@@ -1,0 +1,19 @@
+# LEARNINGS — cross-session patterns (append-only; one line per learning, dated)
+
+Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewrite (deleted). These were earned; do not relearn them.
+
+- 2026-07 Models fill offered structure fields with sentences — headings/lenses/ordering/links/IDs are never model output; prose cells only.
+- 2026-07 Models corrupt 16-hex-char identifiers — cite with short labels (`e12`), never raw checksums.
+- 2026-07 Tabular data asked-for-as-prose comes back as dashes — render tables from records; assembled beats generated.
+- 2026-07 Rejections are stochastic — retry with feedback; never loosen a check to admit a malformed name.
+- 2026-07 Closed-world cannot verify relationships — fusion (two true records, one false sentence) passes every check; only bounded cells + hedge preservation + sampled audits contain it (~4/100 sentences).
+- 2026-07 Rendering the data finds bugs no test does — eyeball a real artifact every slice.
+- 2026-08 Long jobs die with the session — `setsid nohup … < /dev/null &`; plain nohup was killed twice.
+- 2026-08 Launch gates move when the floor feels undeployable — pre-author the ugly deploy or the site rots on an old build (V1 froze 3 weeks on an Aug-11 release).
+- 2026-08 Friction → new machinery is the project's fatal reflex — if a problem can be solved by deleting code, deleting wins.
+- 2026-08 From-scratch rebuilds drift into infrastructure-first (the salvage/v2 rewrite shipped rollback rehearsals before a single visitor) — a slice only counts when a reader can see it within two weeks.
+- 2026-08 Prominence-ranked corpora converge on the famous — schedule the weird (15% quota) or serendipity dies.
+- 2026-08 The moat is joins, not re-formatted Wikipedia — deltas, co-presence, contemporaneity exist nowhere else; assembled insight beats source restatement.
+- 2026-08 `wrangler r2 object put/get` inside a repo with wrangler.jsonc defaults to a local miniflare simulator that silently "succeeds" — pass `--remote` or you are writing to a phantom bucket.
+- 2026-08 Snap-installed bun overrides HOME ($HOME → snap sandbox) for all spawned processes — CLIs that read ~/.config OAuth (wrangler) break under `bun run`; invoke them from the shell instead.
+- 2026-08 A check that depends on another command's side effect (check:perf needing `bun run build`) passes on the author's disk and fails red on first CI — encode the dependency in the pipeline, not in workspace state.

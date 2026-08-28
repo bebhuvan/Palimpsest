@@ -1,0 +1,338 @@
+# Palimpsest V2 Rebuild — Build Plan
+
+Status: adopted. Written 2026-08-28, after an adversarial review of two failed prior versions.
+This file is the constitution. When anything conflicts, this file wins over every other doc,
+every agent memory, and every convenient shortcut.
+
+Authority chain: `docs-vision.md` (the idea — read once, in full, before P0) → this plan →
+`PROGRESS.md` (current state) → everything else. The **Session Ledger (§12) is the single
+source of truth for what is done**: it is append-only; if `PROGRESS.md` and the ledger ever
+disagree, the ledger wins and `PROGRESS.md` gets corrected. The owner's standing instruction
+is just "start building" — the agent reads this plan, finds the first unchecked slice in §12,
+and executes it.
+
+---
+
+## 1. What we are building
+
+A time-scrubbed world map that is a gateway to serendipity. A visitor drags a scrubber across
+all of recorded history, clicks any place, and is **reading within seconds** — then follows
+internal doors (people, battles, works, years) until an hour later they've crossed three
+centuries and know things they never knew they didn't know. Every technical choice serves that
+visitor (see `docs-vision.md` §11).
+
+Two prior versions died for different reasons, and this plan exists to not die like either:
+
+- **V1** (~80k LOC, live beta): over-ceremonied; depth layers architected but never filled —
+  0 prose cells shipped, 44% of map shapes mute, "generic" deterministic dossiers from data
+  starvation. Friction was answered with new machinery.
+- **The salvage/v2 rewrite** (deleted; was built inside V1's repo): a from-scratch rebuild
+  that shipped infrastructure (rollback rehearsals,
+  origin audits, bundle ceilings) before a single visitor ever arrived.
+
+The discipline that prevents both: **nothing gets built unless a reader can see it within two
+weeks**, and **every promise the vision makes loudly is a number a verify script can fail on**.
+
+## 2. Principles
+
+1. **Layer time.** The product's name is the design compass: every feature layers moments
+   (delta strips, period-eyes overlays, "who walked this ground", the scrubber itself). When
+   choosing between two features, pick the one that layers.
+2. **Every section answers a question; no section lists a query result.** V1's surfaces were
+   record-shaped (entities matching place × year × chapter). Insight is story-shaped: it
+   asserts relationships, tensions, and change. Deltas, co-presence, contemporaneity, and
+   cross-time links are the moat — re-formatted Wikipedia is not.
+3. **Assembled insight beats re-formatted source.** Pinned Wikipedia sections are content; the
+   *joins between records* (what changed, who was present, what was connected) exist nowhere
+   else and are pure deterministic assembly.
+4. **Honest gaps.** Missing coverage is shown as missing, never dressed up.
+5. **Render the dream first.** Before the pipeline exists, hand-build the dream pages from real
+   fixture bytes and deploy them. Taste is tuned on rendered truth, not on mocks.
+6. **Deployed ugly beats perfect local.** Every phase has a pre-authorized degradation —
+   decided now, in calm, not at the deploy button.
+7. **Structure is data; prose is the only thing a model writes.** Headings, ordering, lenses,
+   links, IDs: deterministic. Models write bounded prose cells under gates, nothing else.
+8. **Numbers, not adjectives.** "Rich" is not a finish line. Every phase ends on scoreboard
+   numbers (§9) and a deployed URL.
+
+## 3. Invariants (each needs an executable test or verify rule; enforced, not advisory)
+
+- **I1 — No bare labels.** The compiler refuses to emit a named thing without a blurb or a
+  dated-join note ("born here in 1453"). A naked label is a build failure.
+- **I2 — Prose floor.** A place briefing carries ≥150 words of prose above the first item
+  list (lede + chapter overviews + pinned sections count) or renders the honest-gap state.
+  Verify-counted.
+- **I3 — Doors resolve inward.** Every entity named by any published page is in the published
+  set; publish-graph completeness is a verify rule. Outbound Wikipedia is a demoted final row.
+- **I4 — Five artifact families, no more:** release, tiles, entities, place briefing, year
+  dossier. A new family requires deleting one. Ceremony (schemas × 5 representations, config
+  inheritance, provider arbitrage, verify fleets, recovery scripts, launch gates) is banned on
+  sight.
+- **I5 — Pipeline LOC ceiling: 8,000.** CI-checked. Growth beyond it requires deleting code.
+- **I6 — Static, provenant, fail-closed.** No LLM, keys, or live source queries in the browser.
+  Every artifact carries revision pins + checksums; drift ⇒ derived prose dies, never drifts.
+- **I7 — Closed-world + hedges + offsets.** Generated prose: every name/number exists in that
+  cell's evidence packet; hedges present in evidence must survive; links attach at verified
+  character offsets (models never write URLs); output ≤ source length; fail-closed retirement
+  on checksum drift.
+- **I8 — Fusion tripwire.** Per batch, a different model grades a sample; >4 fused claims per
+  100 sampled sentences halts the prose lane until the prompt or gate changes.
+- **I9 — Performance budgets (CI-checked, five numbers):** map first paint <1.5s; sidebar
+  open <200ms after click; briefing JSON <300KB; app shell JS <150KB; per-era tileset <25MB.
+- **I10 — Two-week rule with pre-authorized cuts.** A phase at 150% of budget ships its
+  pre-authorized degradation (§9); it is never silently extended.
+- **I11 — Golden fixtures gate parser/gate changes.** The fixture set (three golden chronicles
+  −600/1066/1543, the 8 reference prose cells, the dream pages from P0a) must pass
+  differentially before any parser or gate change merges.
+- **I12 — Lens rule.** A lens ships with a distinct visual grammar (symbol set, hue, density
+  rule) or demotes to neutral dots with an honest label. Never six flavors of the same dot.
+- **I13 — Economics are measured.** No dollar figure enters a phase budget without a
+  measurement behind it. Cost-per-shipped-cell (including retries) is written down at P2 and
+  re-derived before P5.
+- **I14 — No ceremony growth.** New files/docs/artifacts/scripts require a stated
+  reader-facing purpose; docs cap = README, BUILD_PLAN, CONTRACTS (generated), LEARNINGS,
+  PROGRESS, CHANGELOG. Nothing else. Growth requires a deletion.
+
+## 4. Architecture
+
+```
+palimpsest/
+  apps/web/            # SvelteKit static site (MapLibre + PMTiles)
+  packages/contracts/  # Zod schemas — ONE definition per artifact (type + validator + published contract)
+  packages/llm/        # provider clients, gates, retry-with-feedback, fusion audit
+  pipeline/src/
+    config.ts          # ONE config (default + smoke override), ~100 lines
+    cache/             # content-addressed snapshot cache + manifest (sha256, revision pins)
+    sources/           # wikidata, wikipedia, commons, pleiades, cliopatria, periodo, seshat,
+                       #   chronicles (+ ohm extract, allmaps, whe, wikisource later)
+    identity/          # feature → QID resolution (P1584/P1566/P1667 + label+geo assist) + propose queue
+    graph/             # entity store: kinds, dated relationships, prominence, narrative rank
+    compose/           # place compiler, year compiler (assembled skeletons + delta strips)
+    prose/             # LLM cells + gates (I7) + fail-closed retirement
+    publish/           # builds/<id>/ + manifest + atomic latest.json + R2 sync + PMTiles
+    cli.ts             # ~10 commands
+  fixtures/            # golden chronicles, reference prose cells, dream pages (I11) — committed
+  data/                # gitignored: raw cache, builds/
+```
+
+- **Stack:** TypeScript end-to-end (Bun workspaces), SvelteKit static, MapLibre + PMTiles,
+  DuckDB for bulk geo/tabular joins, tippecanoe (external binary) for tiles, Zod for contracts.
+- **Hosting:** Cloudflare Worker + R2 (the shape V1 proved). App shell <200 files; **all**
+  data — briefings, year JSON, entity records, tiles — is R2 objects with immutable cache
+  keys. (V1 hit 86% of the Workers free file budget with 17k files; objects, not files.)
+- **Source roles:** Wikidata = identity + relationship spine (narrative-first predicates;
+  administrative predicates for resolution only, never rendered). Wikipedia = prose + year
+  chronicles. Commons = media (per-file rights gate). Cliopatria = polity geometry. Pleiades =
+  ancient places. PeriodO/Seshat = context strips. **OHM = build-time local geometry extracts**
+  (city zoom, route geometry; never a runtime dependency). **AllMaps = period-eyes overlay +
+  dossier imagery** (authenticity layer, never a base map). WHE + Wikisource = outbound +
+  later fetchers (P4/P5, or a written deferral).
+- **Data acquisition:** lazy and content-driven. Admit a corpus (~3,000 entities to start:
+  top entities by prominence **plus a 15% weirdness quota** of low-prominence high-narrative
+  picks from curated lists), fetch only what admitted entities need, expand when the product
+  surfaces demand. The old repo's raw vault (`History Joice/data/raw/`, ~33 GB, revision-
+  pinned) is read-only fallback if refetching hits rate-limit walls — bytes are Wikimedia's,
+  not V1's. Fresh fetch is the default; **fixtures are mandatory either way (I11).**
+
+## 5. The surfaces (what "insight-rich" means, concretely)
+
+### 5.1 Sidebar — five questions, not six card-chapters
+
+1. **What is this place right now?** — LLM lede (2–3 sentences) + polity arc + ruler reign
+   bars + wars in progress.
+2. **What changed?** — **the delta strip**: since the previous band/decade — polities
+   risen/fallen, wars begun/ended, successions, works completed, disasters struck. Pure
+   assembly from dated records; the scrubber's payoff made visible. Ships in P2.
+3. **Who is here?** — people constellation, **presence-based** (born/died/lived/worked/fought
+   here, then), grouped by domain, portraits, one-line blurbs, doors. Build-time SVG.
+4. **What was made, thought, lost?** — works, buildings, culture, disasters; ≤5 items,
+   narrative-ranked, annotated facts ("Mehmed II (r. 1451–1481) — besieging this city at the
+   selected moment →"), never labels.
+5. **Where does it connect?** — routes, rivals, trade partners, migrations.
+
+Lens-aware: the active lens reorders 3–5 and injects its own question set (§5.3). Hard rules:
+I1, I2, I3. Honest fallback: Wikidata description **plus dated join qualifier**, or collapse.
+
+### 5.2 Year dossier — a spine with an argument, type-driven
+
+Assembled spine: **throughlines** (2–4 contrast themes — juxtaposition earns the place) →
+**state of the world** (rulers, wars in progress P580/P582, plagues by extent, polities) →
+**the register** (verbatim, grouped by lens, starred, every line with why-here) → **threads
+out** (born/died-this-year doors, mapped places, record doors) → **period eyes** (AllMaps
+image). **Type-driven:** components are summoned by the data present (volcano year → climate
+strip; comet year → astronomy panel; succession year → dynasty diagram). The same spine with
+the same components 2,671 times is a template; density comes from specificity. Lede is
+assembled from top named subjects — "assembles N records" openings are banned.
+
+### 5.3 Lenses — interpretations, not filters
+
+A lens = (distinct map grammar: symbols/hue/density) + (its own sidebar question set) + (its
+own assembled insight strip). Examples: Crisis → active disasters with extents+durations,
+nearby-this-decade, population signal; extent washes on the map. Exchange → routes with
+what-moved/to-where/who-taxed; directional arcs from real geometry (OHM). Power → polity
+extent, ruler line, fronts; boundary emphasis + conflict glyphs. Six lenses: Power & conflict,
+Belief & meaning, Knowledge & ideas, Society & culture, Exchange & movement, Crisis &
+catastrophe. I12 enforced.
+
+### 5.4 Explore — designed serendipity
+
+Nearby-in-time-and-space (DuckDB precompute). Trails. Elsewhere-at-this-moment.
+**Curated walks** (~30–50 human-pinned sequences with one-line transitions — the "1490s
+cascade"). **Who walked this ground** — geolocate → layers under the visitor's feet (peoples,
+polities, battles, births, works within radius, across time). **Today in time** — rotating
+daily door. Serendipity landing page from walks + today.
+
+### 5.5 Search
+
+Record/year/place search from P1 (build-time index). Lenses are presets; search is the
+universal lens. Full query surface ("plagues near trade routes, 1340s") is a P5+ idea, noted,
+not built early.
+
+## 6. The LLM plan
+
+| Lane | Model | Use |
+| --- | --- | --- |
+| Scale | DeepSeek-class paid | year themes, expanded years, bulk blurbs |
+| Trial | Ox Alpha (free) | eligible for publication through the same gates (it passed closed-world in V1); JSON mode + local validation, never schema-trusting endpoints |
+
+Gates (one module, `packages/llm/gates.ts` — port V1's proven logic against fixtures, do not
+re-derive): Zod-validated output per cell type + retry-with-feedback; closed-world per cell;
+hedge preservation (built **before** any scale-up); offset-verified links; fail-closed
+retirement; fusion audit with tripwire (I8). Prose jewel tier: ~200 most-linked records get
+owner-curated prose; next tier LLM cells; tail assembled one-liners.
+
+## 7. Labor model
+
+Fast coding agents do bulk components/parsers against fixtures. The architect instance (or
+owner directly) owns compilers, gates, contracts, structure. The owner reads five rendered
+pages per phase against a 5-question rubric (would a stranger finish it? did anything surprise
+me? is the first sentence alive? is every name a door? does this layer time?) — ten minutes
+that converts taste into prompt/compiler adjustments.
+
+## 8. Scoreboard (the standing measure; every phase finish line is a number on it)
+
+- words of prose per place briefing (floor: I2)
+- % chapters at prose floor; % items with blurbs (floor: 100% — I1 makes it structural)
+- % named things resolving to internal doors (floor: 100%)
+- % lenses with distinct grammar (floor: 100% of shipped lenses)
+- cost per shipped prose cell; sampled fusion rate
+- weekly: year pages rich; places swept; corpus growth
+
+## 9. Phases (each ends: deployed URL + scoreboard numbers + rubric read)
+
+**P0a — Render the dream (wk 1–2).** Hand-built from real fixture bytes, deployed, no pipeline.
+Slices: ① scaffold SvelteKit static + Worker/R2 skeleton, deployed hello; ② dream `/year/1543`
+(type-driven layout, register, threads) from hand-assembled fixture JSON; ③ dream sidebar
+(Constantinople 1453): lede + moment strip + delta mock + constellation; ④ one lens treatment
+(Crisis 1349, extent wash) on a static map snapshot; ⑤ owner rubric read → freeze dream pages
+as fixtures; derive CONTRACTS.md from their shapes.
+*Finish: a stranger calls 1543 and the sidebar rich; dream fixtures frozen (I11).*
+
+**P0b — The compiler reproduces the dream (wk 3–4).** Slices: ⑥ monorepo + pipeline scaffold +
+cache + fixture harness (golden chronicles load; diff green); ⑦ year compiler emits 1543
+beating or tying the dream page on the rubric; ⑧ prose lane + gates on 1543 themes + fusion
+audit script; ⑨ scoreboard + verify + publish (builds/<id>, atomic latest.json, R2 sync).
+*Degradation if 150%: ship without themes (assembled core only).*
+
+**P1 — One map, one place (wk 5–8; ugly checkpoint at wk 6).**
+⑩ Cliopatria ingest → per-era PMTiles + base map, **deployed ugly**.
+⑪ Banded scrubber + year filtering + quiet-cartography pass.
+⑫ Click → honest-gap sidebar + assembled place skeleton.
+⑬ Place compiler: one full briefing meeting I2 + people constellation.
+⑭ Identity (P1584 + propose-queue CLI) + publish-graph completeness verify + 100% inward doors.
+⑮ Search: build-time index (record/year/place) + overlay.
+*Degradation: polity-only map + one place. The old repo's scrubber/tiles edge cases (BCE band
+math, label collision) are reference material — read, don't import.*
+
+**P2 — Fifty places + the exit test (wk 9–11).**
+⑯ Corpus admission to ~3,000 entities incl. 15% weirdness quota (curated lists).
+⑰ Blurb batch = cost measurement (I13) + jewel tier scaffold (first 20 curated records).
+⑱ 50 place briefings across eras/regions + honest-gap audit.
+⑲ Delta-strip compiler + sidebar integration.
+⑳ Pleiades bridges P1566/P1667 + propose-queue review pass.
+㉑ **EXIT TEST:** on the same entities, this build's briefings must beat V1's staged dossiers
+(old repo `data/staged/place-dossiers/`) on prose/place, blurb coverage, inward-door rate.
+*If this build loses, stop and re-base on the old repo's data. Decided now, not at week 11.*
+
+**P3 — The join + lenses + OHM (wk 12–14).**
+㉒ Year↔place cross-navigation (verify rule) + wars-in-progress strips (P580/P582).
+㉓ Entity point layers per lens on the map.
+㉔ Lens design spike: six treatments rendered on real data, owner picks (I12).
+㉕ OHM bounded extracts → zoom-detail layer + route geometry (build-time only).
+
+**P4 — Discovery + belonging (wk 15–16).**
+㉖ Nearby-in-time-and-space + elsewhere-at-this-moment.
+㉗ Trails + first 10 curated walks + serendipity landing.
+㉘ Who-walked-this-ground (geolocate) + today-in-time.
+㉙ WHE/Wikisource fetchers, or a written deferral with reasons.
+
+**P5 — Breadth (ongoing).** 2,671 year pages; hundreds of briefings; multilingual chronicles
+(zh, ja — denser than English for their regions); AllMaps period-eyes; jewel tier; media.
+Campaigns are appended to the ledger as numbered slices when scheduled. Weekly growth
+numbers; a zero-growth fortnight is an alarm, not a schedule detail.
+
+## 10. Execution protocol
+
+One session = one slice, ending green (see `palimpsest-session` skill). Closing ritual:
+gate (`bun lint/typecheck/test` equivalent) → deploy if reader-visible → `palimpsest-review`
+(fresh-context adversarial pass, one reviewer, one pass — **no review fleets**) → **mark the
+slice done in the Session Ledger (§12): ☐ → ☑ with date + one line — append-only, never
+rewrite prior rows** → update docs → rewrite `PROGRESS.md` (≤50 lines) → append
+`CHANGELOG.md` / `LEARNINGS.md`. Bugs get a reproduction test before a second fix attempt.
+Deviations from this plan get a changelog entry and a deliberate decision, never a silent
+drift.
+
+**Repository rule:** the build happens **in this repo** ("V2 Palimpsest Rebuild") — P0a
+slice ① scaffolds the monorepo at the root, alongside this plan. Do not create a second
+project folder. The old repo (`../History Joice`, "V1") is read-only reference and will be
+archived by the owner after the exit test; when that happens, update the two reference paths
+in `AGENTS.md` and §4. **Naming:** in this project's lineage, V1 = the old `History Joice`
+repo, and this repo is the V2 rebuild. The deleted failed rewrite that lived inside V1's
+repo (`salvage/v2/`) is always called **the salvage/v2 rewrite** — never just "V2" — so no
+session confuses the living build with the dead one.
+
+## 11. The single most likely cause of total failure
+
+P1 slips → the shame of deploying thin pages → local accumulation while the deploy rots →
+re-plan. (This is exactly how V1's beta froze on an Aug-11 build for three weeks.) The
+counters are structural: pre-authorized ugly deploys (I10), scoreboard numbers instead of
+adjectives (§8), and the P2 exit test. When it hurts, obey the plan, not the feeling.
+
+## 12. Session Ledger (append-only — the source of truth for what is done)
+
+Rules: one row per session. Mark ☑ with date and one line when the closing ritual completes.
+Never edit or delete prior rows; supersede with a new row if a slice is redone. The first
+unchecked row is the next session. If this table and `PROGRESS.md` disagree, this table wins.
+
+| # | Slice | Status | Date | Note |
+| --- | --- | --- | --- | --- |
+| ① | P0a: scaffold monorepo + Worker/R2 skeleton, deployed hello | ☑ | 2026-08-28 | Bun workspaces + SvelteKit static (apps/web) + empty contracts/llm packages + pipeline CLI stub; CI (gate + I5 LOC 163/8000 + I9 budgets, shell JS 79.4KB PASS); Worker serves app shell from assets + /data/* from R2 palimpsest-data, fail-closed 404/400s. Live: https://palimpsest.r-bhuvanesh2007.workers.dev |
+| ② | P0a: dream `/year/1543` from hand-assembled fixture JSON | ☐ | | |
+| ③ | P0a: dream sidebar (Constantinople 1453) incl. delta mock + constellation | ☐ | | |
+| ④ | P0a: one lens treatment (Crisis 1349 extent wash) on static map | ☐ | | |
+| ⑤ | P0a: owner rubric read → freeze dream fixtures + derive CONTRACTS | ☐ | | |
+| ⑥ | P0b: pipeline scaffold + cache + fixture harness (golden diff green) | ☐ | | |
+| ⑦ | P0b: year compiler reproduces 1543 (rubric tie-or-beat) | ☐ | | |
+| ⑧ | P0b: prose lane + gates on 1543 themes + fusion audit script | ☐ | | |
+| ⑨ | P0b: scoreboard + verify + publish (builds/<id>, latest.json, R2) | ☐ | | |
+| ⑩ | P1: Cliopatria → per-era PMTiles + base map, deployed ugly | ☐ | | |
+| ⑪ | P1: banded scrubber + year filtering + quiet cartography | ☐ | | |
+| ⑫ | P1: click → honest-gap sidebar + assembled place skeleton | ☐ | | |
+| ⑬ | P1: place compiler, one full briefing (I2) + constellation | ☐ | | |
+| ⑭ | P1: identity P1584 + propose queue + 100% inward doors | ☐ | | |
+| ⑮ | P1: search index + overlay | ☐ | | |
+| ⑯ | P2: admit ~3,000 entities incl. 15% weirdness quota | ☐ | | |
+| ⑰ | P2: blurb batch (cost measured) + jewel tier scaffold | ☐ | | |
+| ⑱ | P2: 50 place briefings + honest-gap audit | ☐ | | |
+| ⑲ | P2: delta-strip compiler + sidebar integration | ☐ | | |
+| ⑳ | P2: Pleiades bridges P1566/P1667 + propose-queue pass | ☐ | | |
+| ㉑ | P2: EXIT TEST vs V1 staged dossiers — decision recorded | ☐ | | |
+| ㉒ | P3: year↔place join + wars-in-progress strips | ☐ | | |
+| ㉓ | P3: entity point layers per lens | ☐ | | |
+| ㉔ | P3: lens design spike — six treatments, owner picks | ☐ | | |
+| ㉕ | P3: OHM bounded extracts → zoom detail + route geometry | ☐ | | |
+| ㉖ | P4: nearby-time-space + elsewhere-at-this-moment | ☐ | | |
+| ㉗ | P4: trails + 10 curated walks + serendipity landing | ☐ | | |
+| ㉘ | P4: who-walked-this-ground + today-in-time | ☐ | | |
+| ㉙ | P4: WHE/Wikisource fetchers or written deferral | ☐ | | |
+| ㉚+ | P5 campaigns (appended when scheduled: year pages %, places, media, zh/ja chronicles…) | — | | |

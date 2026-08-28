@@ -1,0 +1,27 @@
+{
+  "name": "palimpsest",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "pipeline"
+  ],
+  "scripts": {
+    "dev": "bun run --filter=@palimpsest/web dev",
+    "build": "bun run --filter=@palimpsest/web build",
+    "lint": "biome check .",
+    "typecheck": "tsc -p . && bun run --filter=@palimpsest/web typecheck",
+    "test": "bun test",
+    "check": "bun run lint && bun run typecheck && bun test",
+    "check:loc": "bun scripts/check-loc.ts",
+    "check:perf": "bun scripts/check-perf.ts",
+    "deploy": "bun run build && npx wrangler deploy"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "@cloudflare/workers-types": "^4.20250810.0",
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,5 +1,51 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0a ④ — Crisis lens on a static map (1349 extent wash)
+- First lens grammar (I12): /lens/crisis/1349 renders the Crisis & catastrophe lens on a
+  hand-assembled static snapshot — no map machinery (no MapLibre/PMTiles/scrubber), per the
+  slice spec. Grammar: plum extent washes (#6d2f78) whose depth encodes duration under the
+  catastrophe (0.55/0.4/0.25 = first struck 1347–48 / 1348 / 1349), stated in the legend in
+  words; glyph symbol set per crisis class — dashed epidemic ring (3 dots), earthquake zigzag,
+  hollow inverted triangle for plague panic, neutral-dot fallback for unused classes.
+- fixtures/dream/crisis-1349.json hand-assembled: lede (~148 words) + 6 washes (Mediterranean
+  core d3, northern Europe/England/Ireland d2, Norway coast + Hijaz d1) + 7 dated events
+  (London mortality, Scottish host, Strasbourg massacre, Rome earthquake, Bergen arrival,
+  Cairo still burying, Mecca) + legend + 2 honest gaps (no washes east of the Mediterranean
+  where the path is debated; no death numbers mapped anywhere) + provenance note.
+- packages/contracts: LensMapSnapshot drafted (ExtentWash ring+depth, MapEvent lon/lat+kind,
+  MAP_EVENT_KINDS, WASH_DEPTHS). Not a published artifact family — freezes at ⑤ only if the
+  owner keeps the surface (N4: at ⑤, fold into a family or make the trade explicit).
+- Backdrop: apps/web/static/map/land-110m.svg — Natural Earth 110m land (public domain,
+  nvkelso/natural-earth-vector @ 693f11422f4e08d2da4566b854dda53eb7c39fb3), generated one-off
+  OUTSIDE the repo (no generator script kept, I14); equirectangular lon −180..180 / lat
+  −56..88, viewBox 1000×400, must match LensMap.svelte; replaced by real PMTiles at P1 ⑩.
+  Rides as a static asset (0 bytes of shell JS).
+- apps/web: LensMap.svelte (projection, graticule, washes with per-depth opacity, glyph
+  snippets reused in map + legend, haloed italic labels with left/right hints, tooltips) +
+  /lens/crisis/1349 route (byte-cast fixture import per convention) + home door.
+- Dream gate: pipeline/test/dream-crisis-lens.test.ts — 9 tests incl. geometry: all three
+  depths demonstrated, ring simplicity (non-adjacent segment crossing fails), every event
+  inside some wash (ray-cast; no catastrophes floating at sea), ≥3 glyph classes used,
+  legend states the density rule, honest gaps present. Gate green: 28 tests total, LOC
+  396/8000, shell JS 138.4KB/150KB PASS (I9 headroom down to ~11.6KB — fixture-inlined
+  route chunks are the burn; watch at ⑤/P0b).
+- Deployed: /lens/crisis/1349 + /map/land-110m.svg live, 200.
+- Review fixes (palimpsest-review): meridians covered only the western hemisphere
+  (length 9 → 17); northern-europe ring self-intersected at Biscay (rewound the ring);
+  Cairo glyph sat outside its deepest wash (Egypt lobe extended south); "through 1348 …
+  Baltic ports" overstated for the Baltic (softened); backdrop provenance pinned to the NE
+  commit SHA; gate gained the ring-simplicity + event-in-wash checks (proven to fail on the
+  pre-fix data).
+- Decisions: "panic" added as a sixth MAP_EVENT_KIND beyond vision §4's five crisis classes —
+  deliberate: the Strasbourg massacre is 1349's hinge event and I12 wants a distinct symbol;
+  surface at ⑤ where the closed set would freeze (S4). Washes render as flat color + rim
+  stroke, no SVG blur filter — group feGaussianBlur is unfaithful across renderers, and
+  crisp "drawn extent" edges are the more honest cartography.
+- Not verified at runtime: real-browser rendering (labels/glyph spacing judged via a
+  composed raster of the prerendered SVG + land asset; librsvg drops :where() selectors and
+  misblurs group filters — verification used a CSS shim; the browser path is plain scoped
+  CSS). Historical claims are standard accounts, hedged; owner's ⑤ pass is the backstop.
+
 ## 2026-08-29 — P0a ③ — dream sidebar (Constantinople 1453) with delta mock + constellation
 - PlaceMomentSidebar shape drafted in packages/contracts as the place-briefing family's §5.1
   surface (lede, polity arcs, ruler reign bars, wars in progress, delta strip mock, people

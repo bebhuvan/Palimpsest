@@ -170,3 +170,67 @@ export interface PlaceMomentSidebar {
     links: ConstellationLink[];
   };
 }
+
+// Lens map snapshot: one lens's grammar applied to one static year (P0a ④), drafted
+// by the dream page. Not a published artifact family — the real lens layers compile
+// from entity data in P3 (§5.3); this shape freezes at ⑤ only if the owner keeps it.
+
+/** Crisis-lens glyph classes; the symbol set a Crisis map may draw (I12). */
+export type MapEventKind = "epidemic" | "famine" | "earthquake" | "eruption" | "flood" | "panic";
+
+export const MAP_EVENT_KINDS: MapEventKind[] = [
+  "epidemic",
+  "famine",
+  "earthquake",
+  "eruption",
+  "flood",
+  "panic",
+];
+
+/** Wash intensity = duration: how long the land beneath had been struck as of the year. */
+export type WashDepth = 1 | 2 | 3;
+
+export const WASH_DEPTHS: WashDepth[] = [1, 2, 3];
+
+/** One catastrophe's extent: a coarse lon/lat ring drawn with soft edges, honestly. */
+export interface ExtentWash {
+  id: string;
+  name: string;
+  /** Human phase label — "first struck 1347–48", not a false-precision date. */
+  phase: string;
+  depth: WashDepth;
+  /** What this extent claims and how coarse it is (I1; no mapped death numbers). */
+  text: string;
+  /** WGS84 lon/lat ring; the renderer softens the edges. */
+  ring: [number, number][];
+}
+
+/** One dated catastrophe of the snapshot year, drawn with its class's glyph. */
+export interface MapEvent {
+  id: string;
+  kind: MapEventKind;
+  name: string;
+  when: string;
+  /** Blurb with real content (I1). */
+  text: string;
+  lon: number;
+  lat: number;
+  door?: string;
+  /** Label placement hint to avoid collisions on the static map. */
+  labelSide: "left" | "right";
+}
+
+export interface LensMapSnapshot {
+  lens: LensId;
+  year: number;
+  /** Opens the page; assembled from the year's catastrophes, never "assembles N records". */
+  lede: { text: string; subjects: DoorRef[] };
+  /** The density rule, stated to the reader in words. */
+  legend: { washes: string; glyphs: string };
+  washes: ExtentWash[];
+  events: MapEvent[];
+  /** Catastrophes we cannot honestly map — shown as missing, never dressed up. */
+  gaps: string[];
+  /** Dream-page provenance: hand-assembled, and what arrives later. */
+  provenance: string;
+}

@@ -26,6 +26,16 @@ export interface GoldenEntry {
   lens: string;
 }
 
+/** The pinned source revision a chronicle was parsed from (fetchers pin these). */
+export interface GoldenSourceRef {
+  sourceId: string;
+  recordId: string;
+  title: string;
+  url: string;
+  version: string;
+  checksumSha256: string;
+}
+
 export interface GoldenChronicle {
   chronicleId: string;
   year: number;
@@ -33,6 +43,8 @@ export interface GoldenChronicle {
   revisionTimestamp: string;
   /** Checksum of the pinned source revision bytes (not this JSON file). */
   contentChecksum: string;
+  /** Main source first, companions after. */
+  sourceRefs: GoldenSourceRef[];
   entries: GoldenEntry[];
 }
 
@@ -81,12 +93,31 @@ export async function loadGoldenChronicles(dir: string): Promise<GoldenChronicle
       throw new Error(`${name}: source_ref checksum disagrees with content_checksum_sha256`);
     }
     const entries = (raw.entries as Array<Record<string, unknown>>).map(entryFromRaw);
+    const refFields = ["source_id", "record_id", "title", "url", "version", "checksum_sha256"];
+    const toSourceRef = (ref: Record<string, unknown>, label: string): GoldenSourceRef => {
+      for (const field of refFields) {
+        if (typeof ref[field] !== "string") throw new Error(`${name}: ${label} missing ${field}`);
+      }
+      return {
+        sourceId: ref.source_id as string,
+        recordId: ref.record_id as string,
+        title: ref.title as string,
+        url: ref.url as string,
+        version: ref.version as string,
+        checksumSha256: ref.checksum_sha256 as string,
+      };
+    };
+    const sourceRefs = [toSourceRef(sourceRef, "source_ref")];
+    for (const companion of (raw.companion_source_refs ?? []) as Array<Record<string, unknown>>) {
+      sourceRefs.push(toSourceRef(companion, "companion_source_ref"));
+    }
     chronicles.push({
       chronicleId: raw.chronicle_id as string,
       year: raw.year as number,
       revisionId,
       revisionTimestamp: raw.revision_timestamp as string,
       contentChecksum: raw.content_checksum_sha256 as string,
+      sourceRefs,
       entries,
     });
   }

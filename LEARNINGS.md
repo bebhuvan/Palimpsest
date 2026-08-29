@@ -34,3 +34,6 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-08 A green that cannot go red is decoration — diffing a baseline against itself and reporting "no differences" (fixtures check, first draft) is the differential-runner cousin of the tautological-test trap; state honestly what a check cannot yet check.
 - 2026-08 Cache.get returning null conflates "never pinned" with "object lost" — fine for a refetch-on-miss cache, but ⑨'s verify pass must distinguish them or silent object loss reads as a clean miss.
 - 2026-08 Never let a test write to the frozen bytes it guards — tamper a tmpdir copy; a killed CI runner between write and restore leaves the committed gate corrupted.
+- 2026-08 A golden-master differential is only honest if the generator demonstrably re-derives its output — project inputs to drop anything recomputable and prove it with a record-mutation test; if the input carried the answer, the tamper test passes vacuously.
+- 2026-08 A join that silently misses must be loud — when a slug join fails, carried fields need an explicit flag (editorialOnly) or no differential can tell a deliberate override ("autumn") from a broken join (al-Ghazi vs ahmad-gragn).
+- 2026-08 Gates on grouped output must assert consumption — cells filtered by a closed set vanish silently on a typo; refuse strays, don't render a shorter register.

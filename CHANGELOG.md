@@ -1,5 +1,48 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0b ⑦ — year compiler reproduces 1543
+- pipeline/src/compose/year.ts: the compiler's inputs are split by authorship. The golden
+  chronicle supplies RECORDS — threads' dates and names compile from birth/death entries by
+  subject-slug join (exact > month > year precision, document order on ties). A YearProsePack
+  supplies approved PROSE + editorial composition (lede/throughlines texts, register cell
+  texts, selection, within-lens sequence, starring, hedge overrides, state records). The
+  compiler alone owns structure: cross-lens register order = contract LENSES order, line ids
+  (default to door), validation, final YearDossierSchema.parse (fail-closed).
+- The 1543 pack is projected from the frozen dream dossier by loadYearProsePack — no second
+  committed copy of approved prose (I4/I14). Projection is derive-eliminating: anything the
+  compiler can recompute from records is dropped, which is what makes the diffJson
+  differential against fixtures/dream/year-1543.json a real test, not a self-copy. Proven:
+  mutating a chronicle record moves the compiled output; Ieyasu/Copernicus carry nothing,
+  Holbein carries only the "autumn" hedge (override beats the disputed 29 Nov record), and
+  al-Ghazi's record (door ahmad-gragn) is flagged editorialOnly so a join miss can never
+  masquerade as a deliberate override.
+- Compiler gates (general, not 1543-calibrated): lede ≥200 chars and never "assembles N
+  records"; throughlines 2–4 with ≥150-char texts; register text ≥60 / whyHere ≥10 (I1);
+  places need notes; ids unique; ≥1 star when ≥5 lines; ruler reigns must cross the year;
+  throughline cites must resolve on-page incl. state doors (I3); a lens outside the closed
+  set refuses to compile (stray cells may not vanish); a thread person with no dated record
+  and no declared date fails closed; corrupt record days/months fail closed.
+- pipeline/src/fixtures.ts: GoldenSourceRef carry-through (source_ref + companions,
+  string-validated) so fetchers can pin what the chronicle was parsed from.
+- pipeline/src/sources/wikipedia.ts + CLI `sources pin <year>`: fetcher as input boundary —
+  fetch target derived from the pin's URL and allowlisted to en.wikipedia.org, explicit
+  User-Agent, redirect:error, content-length + buffered-size caps (20MB), digest verified
+  BEFORE SnapshotCache.put (I6: drift dies). Live-verified: all 10 golden source revisions
+  for 1543 fetched + cached under data/raw; digests match the golden pins (main pin =
+  content_checksum_sha256).
+- CLI `fixtures check` now runs the real differential (replacing ⑥'s honest "loads OK").
+- Not deployed: not reader-visible this slice — routes still serve the frozen fixtures, and
+  their bytes diff green against compiler output; ⑨ repoints routes at published builds.
+- Review (palimpsest-review, fresh context): no blockers; 5 should-fix fixed in-session
+  (editorialOnly loudness + pack-minimality test, state doors in the I3 set, stray-lens
+  refusal, corrupt-day fail-closed, content-length pre-check). Reviewer independently
+  recomputed all 10 cached object digests: 10/10 ok.
+- Decisions: within-lens register order and threads selection/order are editorial composition
+  carried in the pack (structure is the compiler's; composition is not model output per
+  LEARNINGS 2026-07). When ⑧'s prose lane arrives, packs come from lane output + editorial
+  declarations and loadYearProsePack must be deleted or demoted to test-only code. Identity
+  by label-slug is a known alias risk; QID joins are P1 ⑭.
+
 ## 2026-08-29 — P0b ⑥ — pipeline scaffold: golden fixtures + content-addressed cache + harness
 - Golden fixtures (I11) land in fixtures/golden/: chronicles −600/1066/1543 and the 8 V1
   place-prose files (30 cells), copied byte-identical from ../History Joice (cmp-verified by

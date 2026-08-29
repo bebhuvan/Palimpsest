@@ -17,3 +17,5 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-08 `wrangler r2 object put/get` inside a repo with wrangler.jsonc defaults to a local miniflare simulator that silently "succeeds" — pass `--remote` or you are writing to a phantom bucket.
 - 2026-08 Snap-installed bun overrides HOME ($HOME → snap sandbox) for all spawned processes — CLIs that read ~/.config OAuth (wrangler) break under `bun run`; invoke them from the shell instead.
 - 2026-08 A check that depends on another command's side effect (check:perf needing `bun run build`) passes on the author's disk and fails red on first CI — encode the dependency in the pipeline, not in workspace state.
+- 2026-08 Rendered door labels derived from slugs ("italian war 1542 46") are the quiet machine-looking failure — every named thing carries a human title in the structure; never `replaceAll("-", " ")` into the DOM.
+- 2026-08 Direction words are factual claims ("marched down the Danube" — Esztergom is upstream) — the fresh-context reviewer caught what the writer context approved; keep the review pass, it pays for itself every session.

@@ -1,5 +1,32 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0a ② — dream /year/1543 from hand-assembled fixture JSON
+- YearDossier artifact shape drafted in packages/contracts (LensId, DoorRef, DatedDoorRef,
+  YearDossier); Zod validator + CONTRACTS.md entry deliberately deferred to ⑤ when shapes freeze.
+- fixtures/dream/year-1543.json hand-assembled: lede from named subjects, 3 throughlines
+  (anatomies & heavens / the unlikely alliance / ends & beginnings), state of the world
+  (5 rulers, 3 wars, London plague), 15-line register grouped by the six lenses with starred
+  entries and why-here on every line, threads out (born/died/mapped places).
+- apps/web: type-driven YearDossier.svelte (sections render only when data present), route
+  /year/1543 importing the fixture bytes, home-page door. svelte-check added to web typecheck —
+  the decision flagged for ② got made, not skipped.
+- Dream gate: pipeline/test/dream-year.test.ts — I1 analog (titles + why-here everywhere), closed
+  lens set, door slugs, throughline cites resolve within the page, no "assembles N records" ledes.
+  9 tests pass; gate green; LOC 234/8000; shell JS 105.9KB/150KB PASS.
+- Deployed: /year/1543 live, 200, content verified.
+- Decisions: register entries carry a human `title` — slugs never rendered (machine-looking trap);
+  throughline cites are {name, door} pairs for the same reason. I5 LOC counter counts source, not
+  tests — recorded here once so it isn't relitigated. Prerender handleHttpError scoped to /record/*
+  only (doors 404 by design until P1; every other broken link still fails the build).
+- Review fixes (palimpsest-review): lede "marched down the Danube" → "campaigned up" (Esztergom is
+  upstream); "fifteen years of war" → fourteen (1529–1543); dropped unverifiable 1541 Esztergom
+  clause; Osiander preface "apologising" → "recasting as mere calculation"; Toulon "From September"
+  → "in the autumn"; Nice superlative softened; home page de-jargonized; lensOrder deduped into
+  contracts LENSES; orphan "·" separator when `where` absent; test 1543 hardcode → dossier.year;
+  svelte-check added; .svelte-kit/ gitignored and untracked (61 committed build artifacts removed).
+- Quirk: Biome 2.5.11 parses Svelte script blocks but can't see template usage → false-positive
+  unused vars; .svelte stays biome-excluded, svelte-check covers it.
+
 ## 2026-08-28 — P0a ① — scaffold monorepo + Worker/R2 skeleton, deployed hello
 - Bun workspaces monorepo: apps/web (SvelteKit static, adapter-static, Svelte 5, hello page),
   packages/contracts + packages/llm (empty placeholders per plan §4), pipeline/ (CLI stub +

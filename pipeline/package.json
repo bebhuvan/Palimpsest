@@ -1,5 +1,8 @@
 {
   "name": "@palimpsest/pipeline",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@palimpsest/contracts": "workspace:*"
+  }
 }

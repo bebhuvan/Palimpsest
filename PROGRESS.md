@@ -2,39 +2,42 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** P0a — render the dream. Slice ① done (2026-08-28). Deployed: https://palimpsest.r-bhuvanesh2007.workers.dev
-- **Next slice:** ledger row ② — dream `/year/1543` from hand-assembled fixture JSON (type-driven
-  layout, register, threads). Hand-build from real fixture bytes; no pipeline yet.
-- **Before ②:** the first session's fixture debt note still applies (below). The dream pages
-  freeze as fixtures at ⑤, which is also when CONTRACTS.md gets derived from their shapes.
+- **Phase:** P0a — render the dream. Slices ①–② done (② on 2026-08-29). Deployed:
+  https://palimpsest.r-bhuvanesh2007.workers.dev — /year/1543 live.
+- **Next slice:** ledger row ③ — dream sidebar (Constantinople 1453): lede + moment strip +
+  delta mock + people constellation.
+- **After ③:** ④ one lens treatment (Crisis 1349 extent wash) on a static map snapshot; then
+  ⑤ owner rubric read → freeze dream pages as fixtures, derive CONTRACTS.md + Zod from shapes.
 
-## Conventions (established at ①)
+## Conventions (established ①, extended ②)
 
 - Gate: `bun run check` = biome lint + tsc (root tsconfig incl. scripts/worker/pipeline/packages;
-  apps/web has its own) + `bun test` (bun test runner; pipeline/test/cli.test.ts).
-- Extra gates: `bun run check:loc` (I5) and `bun run check:perf` (I9 — unmeasurable budgets print
-  SKIP and don't fail; shell JS is measured on `apps/web/build/_app/immutable/**`).
+  apps/web typecheck = svelte-check + tsc) + `bun test` (pipeline/test/).
+- svelte-check added at ② — Svelte script blocks are type-checked; biome still excludes .svelte
+  (2.5.11 parses scripts but can't see template usage → false positives).
+- Extra gates: `bun run check:loc` (I5; counts src code, not tests — interpretation recorded in
+  CHANGELOG ②) and `bun run check:perf` (I9; unmeasurable budgets print SKIP, don't fail).
 - Build: `bun run build` (vite build → apps/web/build). Deploy: `npx wrangler deploy` **from the
-  shell** — `bun run deploy` breaks on this machine because snap-bun overrides HOME for spawned
-  processes so wrangler can't find the OAuth token. CI (.github/workflows/ci.yml) runs
-  install → check → check:loc → build → check:perf.
-- Layout: apps/web (SvelteKit static, adapter-static, Svelte 5), packages/contracts + packages/llm
-  (empty placeholders), pipeline/src/cli.ts (stub), worker/index.ts (assets + /data/* from R2),
-  wrangler.jsonc at root. fixtures/ arrives with ②/⑤; data/raw + data/builds gitignored.
-- R2 key contract (worker): /data/<key>, decodeURIComponent'd, empty key or `..` → 400; missing
-  object → fail-closed JSON 404 (I6). Keys are immutable once published — decide prefixes before ⑨.
-- tsconfig gotcha: apps/web sets `"types": ["vite/client"]` or bun-types + vite import.meta clash.
+  shell** — `bun run deploy` breaks (snap-bun HOME override). CI runs install → check → loc → build → perf.
+- Layout: apps/web (SvelteKit static, Svelte 5 runes), packages/contracts (YearDossier shape),
+  packages/llm (empty), pipeline/src/cli.ts (stub), worker/ (assets + /data/* from R2), fixtures/dream/.
+- Fixture import path: routes use relative `../../../../../..` to fixtures/ — the frozen bytes are
+  the source; apps/web tsconfig needs resolveJsonModule (set).
+- YearDossier shape: types in packages/contracts (one definition per family, I4); byte-level cast
+  at the route until Zod lands at ⑤. Places vs born/died split: `when` required only for born/died
+  (enforced by test, not type — resolve at ⑤).
 
 ## Known issues
 
-- R2 bucket `palimpsest-data` already holds V1's data (~16.5k objects, 594MB, `v1/` key prefix).
-  Untouched. Slice ⑨'s publish step writes under its own prefix; clearing V1 keys is an owner call.
-- `wrangler r2 object put/get` run inside this repo defaults to a **local miniflare simulator**
-  (no remote write!) — always pass `--remote`.
-- Svelte files are not linted (Biome 2 doesn't process .svelte; no svelte-check). Decide whether to
-  add svelte-check before the dream pages (②③④) grow real markup.
-- Perf budgets (I9): map first paint, sidebar open, briefing JSON, per-era tileset are SKIP-stubbed
-  until their surfaces exist; they must become real CI numbers by P1 ⑩–⑬.
+- Doors on /year/1543 point at /record/* and 404 (I3 by design until record pages exist, P1).
+  svelte.config.js `handleHttpError` suppresses exactly that prefix — delete once records ship.
+- R2 bucket `palimpsest-data` holds V1's data (~16.5k objects, `v1/` prefix). Untouched; ⑨ writes
+  its own prefix; clearing V1 keys is an owner call.
+- `wrangler r2 object` inside the repo defaults to the local miniflare simulator — always `--remote`.
+- Perf budgets (I9): four SKIP-stubbed until their surfaces exist; must be real CI numbers by P1 ⑩–⑬.
+- Shell JS grew 79.4KB → 105.9KB at ② (year page JS is in the shared chunk); 44KB headroom left.
+- Fixture facts (1541 Esztergom attempt, Toulon arrival month, Nice "first time" superlative)
+  were softened/flagged by review; owner does a final factual pass at the ⑤ rubric read.
 
 ## Fixture debt (must exist before P0b ⑥)
 

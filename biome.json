@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!**/node_modules",
+      "!**/*.svelte",
       "!**/.svelte-kit",
       "!**/build",
       "!**/.wrangler",

@@ -5,7 +5,7 @@
 <main>
   <h1>Palimpsest</h1>
   <p>A time-scrubbed world map. The map is the gateway; every name is a door.</p>
-  <p class="quiet">This is the scaffold hello page (P0a ①). The dream pages arrive next.</p>
+  <p><a href="/year/1543">1543</a> — the first year dossier.</p>
 </main>
 
 <style>
@@ -20,8 +20,8 @@
     font-weight: normal;
     margin-bottom: 0.5rem;
   }
-  .quiet {
-    color: #777;
-    font-size: 0.9rem;
+  a {
+    color: #274c43;
+    text-decoration-color: #9db8b0;
   }
 </style>

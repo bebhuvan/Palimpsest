@@ -307,7 +307,7 @@ unchecked row is the next session. If this table and `PROGRESS.md` disagree, thi
 | # | Slice | Status | Date | Note |
 | --- | --- | --- | --- | --- |
 | ① | P0a: scaffold monorepo + Worker/R2 skeleton, deployed hello | ☑ | 2026-08-28 | Bun workspaces + SvelteKit static (apps/web) + empty contracts/llm packages + pipeline CLI stub; CI (gate + I5 LOC 163/8000 + I9 budgets, shell JS 79.4KB PASS); Worker serves app shell from assets + /data/* from R2 palimpsest-data, fail-closed 404/400s. Live: https://palimpsest.r-bhuvanesh2007.workers.dev |
-| ② | P0a: dream `/year/1543` from hand-assembled fixture JSON | ☐ | | |
+| ② | P0a: dream `/year/1543` from hand-assembled fixture JSON | ☑ | 2026-08-29 | YearDossier shape drafted in packages/contracts; fixtures/dream/year-1543.json hand-assembled (lede, 3 throughlines, state, 15-line register × 6 lenses with why-here, threads out); type-driven Svelte renderer + /year/1543 route; dream gate test (9 pass); svelte-check added; deployed, live 200. |
 | ③ | P0a: dream sidebar (Constantinople 1453) incl. delta mock + constellation | ☐ | | |
 | ④ | P0a: one lens treatment (Crisis 1349 extent wash) on static map | ☐ | | |
 | ⑤ | P0a: owner rubric read → freeze dream fixtures + derive CONTRACTS | ☐ | | |

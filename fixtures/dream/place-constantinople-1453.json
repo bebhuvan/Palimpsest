@@ -1,0 +1,195 @@
+{
+  "place": {
+    "name": "Constantinople",
+    "door": "constantinople"
+  },
+  "moment": {
+    "year": 1453,
+    "label": "the morning of 29 May 1453"
+  },
+  "lede": {
+    "text": "This city has been dying for seven weeks and ends this morning. At dawn on 29 May 1453 the land walls were stormed near the Lycus, where the great bombard had hammered one breach for six weeks; by that afternoon Ottoman banners stood over Hagia Sophia, and Constantine XI, last emperor of the Romans, was dead in the fighting on the walls. Mehmed II, twenty-one years old and besieging the city since 6 April, entered a city his great-grandfather Bayezid had besieged for eight years and never breached, held by perhaps seven thousand defenders against an army vastly larger. A state founded on this ground in the year 330 had outlived a thousand years of everything; it did not outlive the day. The night before, the defenders had kept vigil in the city's churches; by the same hour the Genoese captain who had held the great breach was carried dying to his ship, and what had been the queen of cities began its first day under a new order.",
+    "subjects": [
+      {
+        "name": "Constantine XI Palaiologos",
+        "door": "constantine-xi"
+      },
+      {
+        "name": "Mehmed II",
+        "door": "mehmed-ii"
+      },
+      {
+        "name": "Giovanni Giustiniani",
+        "door": "giovanni-giustiniani"
+      },
+      {
+        "name": "Hagia Sophia",
+        "door": "hagia-sophia"
+      }
+    ]
+  },
+  "polityArc": [
+    {
+      "name": "Byzantine Empire",
+      "door": "byzantine-empire",
+      "span": [330, 1453],
+      "note": "the Roman empire on the Bosporus, founded in 330; it ends at this moment — the city falls today"
+    },
+    {
+      "name": "Ottoman Empire",
+      "door": "ottoman-empire",
+      "span": [1299, null],
+      "note": "the besieging power; risen from a frontier beylik to an imperial state in a century and a half"
+    }
+  ],
+  "rulers": [
+    {
+      "name": "Constantine XI Palaiologos",
+      "title": "Emperor of the Romans",
+      "realm": "Byzantine Empire",
+      "reign": [1449, 1453],
+      "door": "constantine-xi",
+      "note": "crowned at Mystras in January 1449, never in Hagia Sophia; dies on the walls this morning"
+    },
+    {
+      "name": "Mehmed II",
+      "title": "Sultan of the Ottoman Empire",
+      "realm": "Ottoman Empire",
+      "reign": [1451, 1481],
+      "door": "mehmed-ii",
+      "note": "second reign; first ruled as a child, 1444–1446"
+    }
+  ],
+  "wars": [
+    {
+      "name": "Siege of Constantinople",
+      "parties": "Ottoman Empire against the Byzantine Empire",
+      "status": "final assault this morning — the inner walls are breached near the Lycus",
+      "begun": 1453,
+      "door": "siege-of-constantinople-1453"
+    }
+  ],
+  "delta": {
+    "since": 1450,
+    "note": "mock — real delta strips compile from dated records in P2 (§5.1 Q2)",
+    "entries": [
+      {
+        "year": 1451,
+        "kind": "succession",
+        "text": "Mehmed II, nineteen, succeeds Murad II (d. 3 February) and at once begins making ready for Constantinople",
+        "door": "mehmed-ii"
+      },
+      {
+        "year": 1452,
+        "kind": "work-completed",
+        "text": "Rumeli Hisarı rises on the Bosphorus in about five months — the 'throat-cutter' that closes the strait to ships bound for the city",
+        "door": "rumeli-hisari"
+      },
+      {
+        "year": 1452,
+        "kind": "work-completed",
+        "text": "Orban casts the great bombard at Edirne for Mehmed — a founder the emperor, short of money, had turned away",
+        "door": "orban"
+      },
+      {
+        "year": 1453,
+        "kind": "war-begun",
+        "text": "The siege opens on 6 April; five days later the Ottoman fleet enters the strait and the city is invested by land and sea",
+        "door": "siege-of-constantinople-1453"
+      },
+      {
+        "year": 1453,
+        "kind": "polity-fallen",
+        "text": "On 29 May the walls are stormed near the Lycus; Constantine XI dies in the fighting; the Roman empire on the Bosporus ends after 1,123 years",
+        "door": "fall-of-constantinople-1453"
+      }
+    ]
+  },
+  "constellation": {
+    "domains": ["Power", "The walls", "Church & letters"],
+    "people": [
+      {
+        "name": "Constantine XI Palaiologos",
+        "door": "constantine-xi",
+        "domain": "Power",
+        "presence": ["ruled", "fought", "died"],
+        "blurb": "last Byzantine emperor (r. 1449–1453), forty-eight years old; died in the fighting on the walls this morning, 29 May",
+        "initials": "CXI"
+      },
+      {
+        "name": "Mehmed II",
+        "door": "mehmed-ii",
+        "domain": "Power",
+        "presence": ["ruled", "fought"],
+        "blurb": "Ottoman sultan (r. 1451–1481), twenty-one; besieging this city since 6 April",
+        "initials": "MII"
+      },
+      {
+        "name": "Loukas Notaras",
+        "door": "loukas-notaras",
+        "domain": "Power",
+        "presence": ["lived", "died"],
+        "blurb": "megas doux, the empire's last grand duke; survived the fall only to be executed in early June",
+        "initials": "LN"
+      },
+      {
+        "name": "Çandarlı Halil Pasha",
+        "door": "candarli-halil-pasha",
+        "domain": "Power",
+        "presence": ["worked"],
+        "blurb": "grand vizier and voice of the peace party; executed weeks after the victory he had counselled against",
+        "initials": "ÇH"
+      },
+      {
+        "name": "Giovanni Giustiniani",
+        "door": "giovanni-giustiniani",
+        "domain": "The walls",
+        "presence": ["fought"],
+        "blurb": "Genoese captain who arrived in January with 700 men and the command of the land-wall defense; gravely wounded on 29 May, dead of the wound within days",
+        "initials": "GG"
+      },
+      {
+        "name": "Orban",
+        "door": "orban",
+        "domain": "The walls",
+        "presence": ["worked", "died"],
+        "blurb": "cannon founder who offered his guns first to the emperor, then to the sultan; master of the great bombard — later accounts say he died when one of his own guns burst, and the sources disagree",
+        "initials": "O"
+      },
+      {
+        "name": "Cardinal Isidore of Kiev",
+        "door": "isidore-of-kiev",
+        "domain": "Church & letters",
+        "presence": ["lived"],
+        "blurb": "papal legate who celebrated the union liturgy in Hagia Sophia on 12 December 1452; survived the fall he had come too late to prevent",
+        "initials": "IK"
+      },
+      {
+        "name": "Gennadius Scholarius",
+        "door": "gennadius-scholarius",
+        "domain": "Church & letters",
+        "presence": ["lived"],
+        "blurb": "philosopher and leader of the city's anti-unionists; survived the fall, and Mehmed installed him as patriarch in January 1454",
+        "initials": "GS"
+      }
+    ],
+    "links": [
+      {
+        "between": ["constantine-xi", "giovanni-giustiniani"],
+        "note": "the emperor and the captain of his land walls — the protostrator he named in January"
+      },
+      {
+        "between": ["constantine-xi", "mehmed-ii"],
+        "note": "two sovereigns meet at one wall — one dies this morning, one is crowned by the victory"
+      },
+      {
+        "between": ["mehmed-ii", "candarli-halil-pasha"],
+        "note": "sultan and grand vizier — the peace party's voice, silenced weeks after the fall"
+      },
+      {
+        "between": ["isidore-of-kiev", "gennadius-scholarius"],
+        "note": "union and anti-union — the church quarrel fought inside the walls while the siege ran outside"
+      }
+    ]
+  }
+}

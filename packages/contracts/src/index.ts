@@ -72,3 +72,101 @@ export interface YearDossier {
     places: DatedDoorRef[];
   };
 }
+
+// Sidebar at a moment: the place-briefing family's §5.1 surface (five questions),
+// drafted by the dream page (P0a ③) and freezing at P0a ⑤ alongside YearDossier.
+// The delta strip is a mock here — real strips compile from dated records in P2.
+
+export type DeltaKind =
+  | "polity-risen"
+  | "polity-fallen"
+  | "war-begun"
+  | "war-ended"
+  | "succession"
+  | "work-completed"
+  | "disaster";
+
+export const DELTA_KINDS: DeltaKind[] = [
+  "polity-risen",
+  "polity-fallen",
+  "war-begun",
+  "war-ended",
+  "succession",
+  "work-completed",
+  "disaster",
+];
+
+export type PresenceKind = "born" | "died" | "lived" | "worked" | "fought" | "ruled";
+
+export const PRESENCE_KINDS: PresenceKind[] = [
+  "born",
+  "died",
+  "lived",
+  "worked",
+  "fought",
+  "ruled",
+];
+
+/** One change since the previous band (§5.1 Q2). The strip itself is pure assembly. */
+export interface DeltaEntry {
+  year: number;
+  kind: DeltaKind;
+  text: string;
+  door?: string;
+}
+
+export interface ConstellationPerson {
+  name: string;
+  door: string;
+  /** Human domain title; the sidebar's closed set is the fixture's own `domains` list. */
+  domain: string;
+  presence: PresenceKind[];
+  /** One dated line: what this person is doing at the selected moment (I1). */
+  blurb: string;
+  /** Medallion text for the dream constellation; portraits arrive with real assets. */
+  initials: string;
+}
+
+export interface ConstellationLink {
+  between: [string, string];
+  /** Why the line exists — a naked edge is a bare label (I1). */
+  note: string;
+}
+
+export interface PlaceMomentSidebar {
+  /** The place the sidebar belongs to. */
+  place: DoorRef;
+  /** The selected moment within the year — "29 May 1453, the morning of the fall". */
+  moment: { year: number; label: string };
+  lede: { text: string; subjects: DoorRef[] };
+  /** Q1 — polity arcs with open or ended spans (null = still standing). */
+  polityArc: {
+    name: string;
+    door: string;
+    span: [number, number | null];
+    note: string;
+  }[];
+  /** Q1 — rulers whose reign bars cross the moment. */
+  rulers: {
+    name: string;
+    title: string;
+    realm: string;
+    reign: [number, number];
+    door: string;
+    note: string;
+  }[];
+  /** Q1 — wars in progress at the moment. */
+  wars: { name: string; parties: string; status: string; begun: number; door: string }[];
+  /** Q2 — what changed since the previous band (mock at P0a). */
+  delta: {
+    since: number;
+    note: string;
+    entries: DeltaEntry[];
+  };
+  /** Q3 — presence-based people, grouped by domain, edges only with reasons. */
+  constellation: {
+    domains: string[];
+    people: ConstellationPerson[];
+    links: ConstellationLink[];
+  };
+}

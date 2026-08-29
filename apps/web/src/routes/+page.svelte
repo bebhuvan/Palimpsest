@@ -6,6 +6,7 @@
   <h1>Palimpsest</h1>
   <p>A time-scrubbed world map. The map is the gateway; every name is a door.</p>
   <p><a href="/year/1543">1543</a> — the first year dossier.</p>
+  <p><a href="/place/constantinople/1453">Constantinople, 29 May 1453</a> — the first sidebar.</p>
 </main>
 
 <style>

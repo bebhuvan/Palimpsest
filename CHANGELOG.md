@@ -1,5 +1,40 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0a ③ — dream sidebar (Constantinople 1453) with delta mock + constellation
+- PlaceMomentSidebar shape drafted in packages/contracts as the place-briefing family's §5.1
+  surface (lede, polity arcs, ruler reign bars, wars in progress, delta strip mock, people
+  constellation); DELTA_KINDS and PRESENCE_KINDS exported as closed sets; Zod + CONTRACTS.md
+  entry deferred to ⑤ like YearDossier. Scope kept to the four ledger-listed pieces — Q4/Q5
+  (made/lost, connections) are ⑤ contract questions, not built here.
+- fixtures/dream/place-constantinople-1453.json hand-assembled from verified history: moment =
+  the morning of 29 May 1453; lede 169 words; Byzantine (330–1453, ends at the moment) and
+  Ottoman (1299–) arcs; Constantine XI and Mehmed II reign bars; siege as the war in progress;
+  delta mock "since 1450" (5 entries: Mehmed's accession, Rumeli Hisarı, Orban's bombard,
+  siege opens, polity-fallen) with an explicit mock note; 8-person constellation in 3 domains
+  with 4 reasoned edges.
+- apps/web: MomentSidebar.svelte (SVG moment strip — arcs, reign bars, dashed moment line,
+  red endcap where an arc ends at the moment; SVG constellation — domain columns, spokes,
+  dashed edges with note <title> + printed edge notes) + /place/constantinople/1453 route
+  importing the fixture bytes + home-page door.
+- Dream gate: pipeline/test/dream-sidebar.test.ts — identity, lede ≥150 words (I2 floor
+  enforced in test), closed delta/presence/domain sets, reigns cross the moment, delta entries
+  inside the since-window, link endpoints resolve to people, door uniqueness/no-collision,
+  I1 sweep. 10 tests; gate green; LOC 332/8000; shell JS ~121KB/150KB PASS.
+- Deployed: /place/constantinople/1453 live, 200; /year/1543 re-verified 200.
+- Review fixes (palimpsest-review, 5 should-fixes): two tautological tests rewritten
+  (doors test asserted membership in the set it built from; presence check duplicated the
+  PRESENCE_KINDS membership test) — the doors test now checks uniqueness and cross-section
+  door agreement; Giustiniani and Orban lost presence "died" (died of wounds aboard ship /
+  fate disputed — "died" means died at the place); Çandarlı Halil likewise (executed at
+  Edirne); lede 122→169 words to clear the I2 floor above the first list; dangling spokes
+  below each column's last node guarded out.
+- Decisions: presence kinds are relations to the place — death elsewhere is a blurb fact, not
+  a kind (small hedge-into-structure rule, applied to Orban's disputed end); the delta strip
+  ships as a marked mock per §5.1 Q2 (real strips compile in P2 ⑲); constellation portraits
+  degrade to initials medallions (no portrait assets yet) — revisit at P2 ⑰.
+- Not verified at runtime: interactive SVG hover beyond static HTML inspection; historical
+  claims checked against model knowledge (standard accounts), owner's ⑤ pass is the backstop.
+
 ## 2026-08-29 — P0a ② — dream /year/1543 from hand-assembled fixture JSON
 - YearDossier artifact shape drafted in packages/contracts (LensId, DoorRef, DatedDoorRef,
   YearDossier); Zod validator + CONTRACTS.md entry deliberately deferred to ⑤ when shapes freeze.

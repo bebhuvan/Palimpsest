@@ -1,0 +1,236 @@
+{
+  "cells": [
+    {
+      "chapter_id": "crisis",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "ancient",
+      "evidence_checksum_sha256": "aced8772ef3c5af77cd13b37b8d93883e9fd048fc7a6e9ab45964af3ed4ecc2d",
+      "generated_at": "2026-08-22T04:28:41.386797+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "In the era before 500 CE, the Byzantine or Eastern Roman Empire weathered two major crises recorded in this dossier: a powerful earthquake that struck its capital in 447, and the fall of the Western Roman Empire in the 5th century, from which the eastern state survived. Its citizens continued to call themselves Romans.",
+      "paragraphs": [
+        "On January 26, 447, an earthquake with a magnitude of 7.3 struck Constantinople, the capital centred on what is now İstanbul in northwestern Turkey. The sources record it as one of the disasters affecting the city during late antiquity, though they do not describe its damage or aftermath in detail.",
+        "A broader crisis of the same era was the fall of the Western Roman Empire in the 5th century AD. The Eastern Roman Empire survived this collapse and endured for another millennium, until Constantinople fell to the Ottoman Empire in 1453. Throughout its history the empire followed a defensive strategy and experienced recurring cycles of decline and recovery."
+      ],
+      "prompt_sha256": "0f9c81dfec7d1c0a17a034db6d0b7987edcd33c5c2d8ef9ce9a7c4566114d767",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372910-LxzeFGhGxOd3auICJj18",
+      "short_answer": "The empire's crises before 500 CE included the Constantinople earthquake of January 26, 447, and the fall of the Western Roman Empire in the 5th century AD, which the Eastern Empire survived.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 805,
+        "output_tokens": 302,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372910-LxzeFGhGxOd3auICJj18",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "ancient",
+      "evidence_checksum_sha256": "b3616e545e061b960e89bc01f79da7c44b17266050ce3d0b148775c81e4b3e27",
+      "generated_at": "2026-08-22T04:28:31.580888+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "Before 500 CE, the Byzantine Empire was the eastern continuation of the Roman Empire, centred on Constantinople. Constantine I legalised Christianity and moved the capital there; Theodosius I made Christianity the state religion and Greek gradually replaced Latin in official use. The empire survived the fall of the Western Roman Empire in the 5th century.",
+      "paragraphs": [
+        "The state was the continuation of the Roman Empire centred on Constantinople during late antiquity. Its citizens called themselves Romans and used the term 'Roman Empire'; the label 'Byzantine Empire' was coined only after its demise. During the early centuries of the Roman Empire, the western provinces were Latinised while the eastern parts kept their Hellenistic culture.",
+        "Constantine I (r. 324–337) legalised Christianity and moved the capital to Constantinople. Theodosius I (r. 379–395) made Christianity the state religion, and Greek gradually replaced Latin for official use. These shifts tied imperial power at Constantinople to the Christian church and to the Greek language of administration.",
+        "The Western Roman Empire fell in the 5th century AD, but the Eastern Empire survived it. The empire adopted a defensive strategy and experienced recurring cycles of decline and recovery throughout its remaining history. Its greatest extent came later, under Justinian I (r. 527–565), who briefly reconquered much of Italy and the western Mediterranean coast."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372900-hEh0oZfxYxGaEwhEUaCV",
+      "short_answer": "Power at Constantinople rested on the continuation of Roman rule: Constantine I moved the capital there (r. 324–337), Theodosius I established Christianity as the state religion (r. 379–395), and the eastern empire outlasted the western collapse in the 5th century.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1029,
+        "output_tokens": 386,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372900-hEh0oZfxYxGaEwhEUaCV",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "society",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "ancient",
+      "evidence_checksum_sha256": "020d514ec197f0aba86b399b06c4a14c97a97e4bf255fd7e2b556c88aab03d82",
+      "generated_at": "2026-08-22T04:28:33.288043+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "Before 500 CE, the Byzantine Empire was the eastern half of the Roman Empire, centred on Constantinople. Its citizens called themselves Romans and spoke Greek in daily life, while Latin gave way to Greek for official use after Theodosius I made Christianity the state religion.",
+      "paragraphs": [
+        "The people of the eastern Roman Empire called themselves Romans and their state the Roman Empire; the term 'Byzantine Empire' was coined only after its demise. While the western provinces had been Latinised during the early centuries of the Empire, the eastern parts kept their Hellenistic culture, and Greek gradually replaced Latin for official use under Theodosius I (r. 379–395).",
+        "Religion changed markedly in this period. Constantine I (r. 324–337) legalised Christianity and moved the capital to Constantinople, and Theodosius I later made Christianity the state religion. Polytheist buildings still existed on the empire's margins: a sanctuary at Budaraj in Libya is recorded as a temple or altar of polytheist building(s) in use from -331 to 640.",
+        "Domestic life in the Greek-speaking provinces is illustrated by surviving housing, such as the House of the Doric Peristyle at Cyrene in Libya, a domestic building or villa dated to around -331 to -300. Settlements like Al Qardabah in Libya also fall within the linked record range for this era."
+      ],
+      "prompt_sha256": "20a6a621fb9d1537c0a082507bcdc366da0a66f8cb4cdc123c91babf2677f58d",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372900-jhXDQt9iCxpjZcpfpYYz",
+      "short_answer": "In this era the empire's society was Roman in name and self-identification but increasingly Greek in language and Christian in religion, with Constantine I legalising Christianity and moving the capital to Constantinople.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 874,
+        "output_tokens": 350,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372900-jhXDQt9iCxpjZcpfpYYz",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "early-modern",
+      "evidence_checksum_sha256": "0d2768375edb51f1ca6a97de3f932f2299a9cf3822ac7bab4e720a7486e4737f",
+      "generated_at": "2026-08-22T04:28:35.933700+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Byzantine Empire did not exist during 1500-1799: according to the evidence packet, it ended with the fall of Constantinople to the Ottoman Empire in 1453. In this era Constantinople was an Ottoman capital, later known as Istanbul. No records in the packet describe Byzantine power or conflict after 1453.",
+      "paragraphs": [
+        "The packet dates the Byzantine Empire's end precisely: it 'endured until the fall of Constantinople to the Ottoman Empire in 1453'. For the era 1500-1799, therefore, the empire had already ceased to exist, and the packet contains no record of any Byzantine authority, army, or conflict operating in these centuries.",
+        "Constantinople itself continued as a place of power under new rule. The linked record for Constantinople (330-1922) describes it as capital of the Eastern Roman, Latin and Ottoman Empires, currently Istanbul, Turkey, and a separate record marks Istanbul from 1453 as the largest city in Turkey. The packet does not say how Ottoman rule was organised there, so no further detail can be given.",
+        "Other places in the packet — Rome, Athens, Jerusalem, Rhodes, Heraklion, Ephesus, Chalcedon, Halabiye, Cyrene, Mangalia — are listed without dates or connections falling within 1500-1799, and none is tied by the sources to Byzantine governance or warfare in that period. Any account of power and conflict at these places in those centuries would go beyond what the packet supports."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372900-8y0639Yon4L9tf1jC8El",
+      "short_answer": "There were no Byzantine rulers, wars, or conflicts at this place between 1500 and 1799; the packet states the empire fell when Constantinople was taken by the Ottoman Empire in 1453.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1036,
+        "output_tokens": 425,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372900-8y0639Yon4L9tf1jC8El",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "crisis",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "28a7463551acdc160258469ff9a8b71de1055278d06f8241db5df3772cf66ba2",
+      "generated_at": "2026-08-22T04:28:40.911738+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Byzantine Empire, the continuation of the Roman Empire centred on Constantinople, endured recurring cycles of decline and recovery across a millennium. Its era of 500–1499 included destructive earthquakes at Antioch in 528 and Constantinople in 557, and it ended with the fall of Constantinople to the Ottoman Empire in 1453.",
+      "paragraphs": [
+        "The Byzantine Empire survived the fall of the Western Roman Empire in the 5th century AD and continued until 1453, adopting a defensive strategy throughout its remaining history. The sources describe its experience as recurring cycles of decline and recovery rather than steady growth or collapse.",
+        "Earthquakes struck imperial cities during this period. On November 29, 528, a 7.1-magnitude earthquake hit Antakya (Antioch) in south-central Turkey. Nearly three decades later, on October 14, 557, a 7.0-magnitude earthquake struck Constantinople itself, the imperial capital.",
+        "In the 12th century, an earthquake struck Syria near Aleppo in 1138, recorded among the linked events of this era. The final crisis came in 1453, when Constantinople fell to the Ottoman Empire, ending the empire whose citizens had called themselves Romans."
+      ],
+      "prompt_sha256": "0f9c81dfec7d1c0a17a034db6d0b7987edcd33c5c2d8ef9ce9a7c4566114d767",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372911-uA305ydlR8voz6wX0dGM",
+      "short_answer": "The empire's crises included major earthquakes such as the Antioch earthquake of 528 and the Constantinople earthquake of 557, and it ultimately fell when Constantinople was taken by the Ottoman Empire in 1453.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 868,
+        "output_tokens": 327,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372911-uA305ydlR8voz6wX0dGM",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "society",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "23cfe16eec23f8d2301ad70aee15a51efe76370c19e95347377a0d7e12b2aabf",
+      "generated_at": "2026-08-22T04:28:31.481461+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Byzantine Empire, the continuation of the Roman Empire centred on Constantinople, endured from late antiquity until the city fell to the Ottoman Empire in 1453. Its citizens called themselves Romans and used the term 'Roman Empire' for their state. Greek gradually replaced Latin in official use, and Christianity became the state religion under Theodosius I.",
+      "paragraphs": [
+        "The empire's inhabitants did not call themselves Byzantines; that term was coined only after the state's demise. They used the term 'Roman Empire' and called themselves 'Romans'. While the western provinces of the early Roman Empire had been Latinised, the eastern parts kept their Hellenistic culture, and Greek gradually replaced Latin for official use.",
+        "Christianity shaped imperial society from its legalisation by Constantine I (r. 324–337), who also moved the capital to Constantinople. Theodosius I (r. 379–395) made Christianity the state religion. The empire adopted a defensive strategy and experienced recurring cycles of decline and recovery across its remaining history.",
+        "Under Justinian I (r. 527–565) the empire reached its greatest extent, briefly reconquering much of Italy and the western Mediterranean coast. It survived the fall of the Western Roman Empire in the 5th century AD and endured until Constantinople fell to the Ottoman Empire in 1453."
+      ],
+      "prompt_sha256": "20a6a621fb9d1537c0a082507bcdc366da0a66f8cb4cdc123c91babf2677f58d",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372900-B95461cG9Qz1tFUj03vz",
+      "short_answer": "Byzantine society was a Greek-speaking, Christian continuation of the Roman Empire, whose citizens identified as Romans and whose capital, Constantinople, survived until the Ottoman conquest of 1453.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 841,
+        "output_tokens": 366,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372900-B95461cG9Qz1tFUj03vz",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "ed961b7ed74b6f81d49c5d5dac2122f95abe29250c16413a3ab3df55c3b9a63b",
+      "generated_at": "2026-08-22T04:28:35.525119+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "Between 1800 and the present, the Byzantine Empire no longer existed as a political power: it had fallen to the Ottoman Empire with the fall of Constantinople in 1453. In this era its former territories were ruled by other states, and 'Byzantine Empire' survives only as a modern label for a state whose citizens called themselves Romans.",
+      "paragraphs": [
+        "The evidence packet places the empire's entire history of rule and conflict before this era. It endured until the fall of Constantinople to the Ottoman Empire in 1453, having survived the fall of the Western Roman Empire in the 5th century AD. Its citizens used the term 'Roman Empire' and called themselves 'Romans'; the term 'Byzantine Empire' was coined only after its demise.",
+        "Power at the places linked to the empire now belongs to other states. Constantinople (330–1922), described as capital of the Eastern Roman, Latin and Ottoman Empires, is currently Istanbul, Turkey, the largest city in Turkey. Rome is the capital and largest city of Italy, Athens the capital and largest city of Greece, and Jerusalem a city holy to the three Abrahamic religions.",
+        "Other linked sites carry their own dates rather than any Byzantine role in this era: Heraklion on Crete from 824, Rhodes an island in the Aegean sea, Chalcedon an ancient city of Bithynia, Ephesus an ancient Greek city in Anatolia, Halabiye an archaeological site in Syria, Cyrene an ancient Greek and Roman city near Shahhat, Libya, and Mangalia a city in Constanța County, Romania. The packet records no conflict involving the Byzantine Empire after 1453."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372900-MjJy2Iyk8fbSkd6Wc262",
+      "short_answer": "In the era 1800 to the present there was no Byzantine power or conflict to record; the empire had ended in 1453 when Constantinople fell to the Ottoman Empire, and the name 'Byzantine' was coined only after its demise.",
+      "subject_entity_id": "wikidata:Q12544",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1036,
+        "output_tokens": 477,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372900-MjJy2Iyk8fbSkd6Wc262",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q12544"
+}

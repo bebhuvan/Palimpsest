@@ -1,0 +1,72 @@
+{
+  "cells": [
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "05dfc6b829359c8599cee1b7b18ac9168d2a294717f4b43600ddaf4e2ad14ec4",
+      "generated_at": "2026-08-22T04:29:28.321169+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Inca Empire's recorded rulers of this era were four emperors: Pachacútec, Túpac Inca Yupanqui, Huayna Capac, and Huascar. The civilization rose from the Peruvian highlands in the early 13th century, with its center at Cusco. Between 1438 and 1533 the Incas expanded across western South America, speaking Quechua.",
+      "paragraphs": [
+        "The eleventh Inca Emperor was Pachacútec (1380-1460). He was followed by Túpac Inca Yupanqui (1441-1493), the twelfth emperor. These reigns fall within the period from 1438 to 1533 during which, according to the source, the Incas incorporated a large portion of western South America through conquest and peaceful assimilation, among other methods.",
+        "The thirteenth Inca Emperor was Huayna Capac (1464-1527). After him came Huascar (1490-1532), the fourteenth emperor. The empire's administrative, political, and military center throughout this period was the city of Cusco, in the Peruvian highlands where the civilization had risen sometime in the early 13th century.",
+        "The empire's official language was Quechua. At its largest it joined modern-day Peru with western Ecuador, western and south-central Bolivia, northwest Argentina, the southwesternmost tip of Colombia, and a large portion of modern-day Chile. The first European to reach the Inca Empire was the Portuguese explorer Aleixo Garcia, in 1524; Spanish conquest began in 1532."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372957-4D1odCAe5k3wZhMdI28c",
+      "short_answer": "The people most closely tied to the Inca Empire in this era are its emperors: Pachacútec, Túpac Inca Yupanqui, Huayna Capac, and Huascar, who ruled from Cusco as the empire grew.",
+      "subject_entity_id": "wikidata:Q28573",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 871,
+        "output_tokens": 399,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372957-4D1odCAe5k3wZhMdI28c",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "df2b59bb308b9d3484ee16ce4badcbaab5d79e7f1ecd9f68ffdef9c5d55735b7",
+      "generated_at": "2026-08-22T04:29:25.689366+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "By 1800 the Inca Empire no longer existed as a state; the last Inca state had been fully conquered by 1572. In the era from 1800 to the present, the packet's evidence for the place is limited to Cusco, recorded from 1534 as a historic city of Peru and capital of the Department of Cusco.",
+      "paragraphs": [
+        "The Inca Empire, officially the Realm of the Four Parts (Tawantinsuyu), had its administrative, political, and military center at Cusco. The Spanish began its conquest in 1532, and by 1572 the last Inca state was fully conquered. The era assigned here, 1800 to the present, therefore falls entirely after the end of Inca rule as described in the packet.",
+        "The packet's linked record for this era is Cusco, dated from 1534, described as a historic city of Peru and the capital of the Department of Cusco. The packet does not state how Cusco was governed or contested after 1800, so no claims about its later political life can be made here.",
+        "The empire at its height had joined modern-day Peru with western Ecuador, western and south-central Bolivia, northwest Argentina, the southwesternmost tip of Colombia and a large portion of modern-day Chile, with Quechua as its official language. The packet does not describe any power, rule, or conflict involving the empire within the 1800-to-present era itself."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372957-ZKbpKxG6DtASJbxa5afT",
+      "short_answer": "In the period from 1800 to the present, no Inca Empire state existed to exercise power or face conflict; the packet's linked evidence concerns Cusco, a historic city of Peru and capital of its department.",
+      "subject_entity_id": "wikidata:Q28573",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 812,
+        "output_tokens": 418,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372957-ZKbpKxG6DtASJbxa5afT",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q28573"
+}

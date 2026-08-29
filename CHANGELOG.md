@@ -1,5 +1,31 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0b ⑥ — pipeline scaffold: golden fixtures + content-addressed cache + harness
+- Golden fixtures (I11) land in fixtures/golden/: chronicles −600/1066/1543 and the 8 V1
+  place-prose files (30 cells), copied byte-identical from ../History Joice (cmp-verified by
+  the review pass). Biome excludes fixtures/golden — frozen bytes must never be reformatted.
+- pipeline/src/cache.ts: SnapshotCache — objects stored once by sha256 (2-hex shard), atomic
+  tmp+rename writes, manifest.json mapping sourceId:recordId → pinned revision (title/url/
+  version/retrievedAt). get() is fail-closed (I6): null = not pinned; digest mismatch throws.
+  Single-writer per manifest documented.
+- pipeline/src/fixtures.ts: harness — readFixtureFiles; loadGoldenChronicles carries the full
+  16-field V1 entry shape and throws on pin inconsistency (revision_id vs source_ref.version,
+  checksum pair); loadProseCells returns 8 file-level records incl. `checks` (⑧ gate
+  calibrations) and prompt/model provenance; diffJson path-localizing differential runner +
+  formatDiffs. Named presence checks replace bare as-casts for corrupt-fixture diagnostics.
+- CLI: `bun pipeline/src/cli.ts fixtures check` — loads all golden fixtures + dream baseline,
+  exits nonzero on failure. Honest scope: verifies load + pin consistency; the real
+  differential diff arrives with compiler output at ⑦.
+- Tests: 12 new (cache roundtrip/dedupe/repin/persist/corrupt-throw; loaders; diffJson added/
+  removed/changed/array drift; dream-baseline self-diff + mutation catch). Gate: 45 pass;
+  LOC 894/8000; contracts drift-free.
+- Review fixes (palimpsest-review): `fixtures check` no longer reports a green that cannot go
+  red (self-diff tautology); tamper-test now writes a tmpdir copy, never frozen golden bytes;
+  lossy 4-field entry projection widened to the full record before ⑦ builds on it; cache
+  object writes made atomic + reads digest-verified (interrupted-write poisoning).
+- Key learning recorded: V1's content_checksum_sha256 pins the fetched source bytes, not the
+  JSON file — asserted otherwise in a test first; cross-checked with python before trusting.
+
 ## 2026-08-29 — P0a ⑤ — rubric read; freeze dream fixtures; Zod + CONTRACTS.md — P0a COMPLETE
 - Owner rubric read on the three deployed pages (rendered full-page screenshots + live URLs)
   against the 5-question rubric; verdict: freeze as-is, with one renderer fix — ruler lines

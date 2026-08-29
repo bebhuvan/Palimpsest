@@ -1,0 +1,39 @@
+{
+  "cells": [
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "3b96c87c47baf42a6ff2f219e6952924ba900755e9f727d0bb4fe3b1dae6a4df",
+      "generated_at": "2026-08-22T04:30:01.901190+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "By 1800 the Most Serene Republic of Venice had completed its long history as a maritime and commercial power founded, by tradition, in 697 under Paolo Lucio Anafesto. Its former territories, from Istria and Dalmatia to Crete and Cyprus, lay within a Mediterranean shared with the Austrian and Ottoman Empires.",
+      "paragraphs": [
+        "The Republic of Venice, officially the Most Serene Republic and known as La Serenissima, was a maritime republic with its capital at Venice on the northeastern coast of Italy. Tradition held that it was founded in 697 by Paolo Lucio Anafesto, and over roughly 1,100 years it became one of the major European commercial and naval powers.",
+        "Its territory grew from the Dogado, comparable to today's Metropolitan City of Venice, to include much of Northeast Italy, Istria, Dalmatia, the coasts of present-day Montenegro and Albania, and islands across the Adriatic and eastern Ionian seas. At its height between the 13th and 16th centuries it also governed Crete, Cyprus, the Peloponnese, several Greek islands, and cities and ports in the eastern Mediterranean.",
+        "In the period from 1800 onward, places once tied to Venetian rule appear under later administrations: Pula in Istria County, Croatia; Zadar in Zadar County, Croatia; Heraklion on Crete, Greece; and Padua in Veneto, Italy. The era's wider setting included the Austrian Empire of 1804 to 1867 and the Ottoman Empire, which lasted from 1299 to 1922."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372982-g66AvVFG3LOJ3cbaWjYT",
+      "short_answer": "In this era Venice appears as a former republic whose eleven centuries of rule had ended, with its once-governed lands now recorded under other states such as Croatia, Greece, and Italy.",
+      "subject_entity_id": "wikidata:Q4948",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 972,
+        "output_tokens": 563,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372982-g66AvVFG3LOJ3cbaWjYT",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q4948"
+}

@@ -1,0 +1,237 @@
+{
+  "cells": [
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "ancient",
+      "evidence_checksum_sha256": "bc7860f1e4ebeb875cf2409f9cf36f0b22540baa14d65674950b3ccf3fc32e93",
+      "generated_at": "2026-08-22T04:28:55.734201+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "This chapter cannot describe power, rule, or conflict at the Ottoman Empire before 500 CE, because the evidence packet places the empire's origins much later: a beylik founded in northwestern Anatolia around 1299 by Osman I. No linked record in this era connects to the Ottomans.",
+      "paragraphs": [
+        "The revision-pinned lead dates the Ottoman Empire from the 14th century to the early 20th century. It states that the empire emerged from a beylik, or principality, founded in northwestern Anatolia in about 1299 by the Turkoman tribal leader Osman I. His successors conquered much of Anatolia and expanded into the Balkans by the mid-14th century.",
+        "Because the packet's only dated material for the empire begins with its founding around 1299, there is nothing in it about who held power, how the place was ruled, or what conflicts occurred there before 500 CE. The linked records for this era, such as Yerevan, Jerusalem, Athens, Konya, Tyre, Rhodes, Aleppo, Ani, and Chalcedon, are listed without any stated connection to the Ottomans in this period.",
+        "The lead does record later developments that fall outside this chapter's era but define the state itself: the conquest of Constantinople in 1453 by Mehmed II ended the Byzantine Empire, further conquests by Selim I led the Sultans to adopt the title of caliph, and the empire granted varying levels of autonomy to confessional communities known as millets under Islamic law."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-ZGRZ4Gqj9V1O1keeBTHP",
+      "short_answer": "According to the packet, the Ottoman Empire did not exist before 500 CE; it emerged from a principality founded by Osman I around 1299, so no pre-500 CE rule or conflict at this place can be described from these sources.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1070,
+        "output_tokens": 449,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-ZGRZ4Gqj9V1O1keeBTHP",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "early-modern",
+      "evidence_checksum_sha256": "1f2a201c17016d7fc741f37a6f16c1d1c97236715a56d7740c07b64bd9cfad3e",
+      "generated_at": "2026-08-22T04:28:52.948753+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "For the sixteenth century, the packet names few individuals tied directly to the Ottoman Empire. The sultans dominate the record: Selim I's conquests led the sultans to adopt the title of caliph. Two other figures, the astronomer Abraham Zacuto and the Mughal prince Kamran Mirza, appear in linked records without a stated connection to the empire.",
+      "paragraphs": [
+        "The lead identifies Selim I as the sultan whose further conquests led the Ottoman rulers to adopt the title of caliph. His reign falls squarely within this era, and the packet gives no dates for it beyond that connection. The empire itself is described as spanning Southeastern Europe, West Asia, and North Africa, centred in modern-day Turkey, with its capital at Constantinople.",
+        "An earlier sultan, Mehmed II, appears in the lead as the conqueror of Constantinople in 1453, an event that ended the Byzantine Empire and so predates this era's start; he is included here only as background to the state the later sultans ruled. The empire under his successors controlled parts of southeastern Central Europe between the early sixteenth and early eighteenth centuries.",
+        "Two linked records sit in this era without the packet explaining their tie to the empire: Abraham Zacuto (1450-1515), described as a Spanish Jewish astronomer and rabbi, and Kamran Mirza (1512-1557), a Mughal prince. Because no connection is stated, no relationship to the Ottoman Empire can be affirmed for either. The lead notes only that the empire ruled diverse peoples through millets granted varying autonomy under Islamic law."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-EBJjSnBi3YVWo2S9DvGw",
+      "short_answer": "The packet's clearest Ottoman-era figures are the sultans, especially Selim I, whose conquests led the sultans to adopt the caliphal title; Zacuto and Kamran Mirza are listed as linked records without described ties to the empire.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 832,
+        "output_tokens": 501,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-EBJjSnBi3YVWo2S9DvGw",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "early-modern",
+      "evidence_checksum_sha256": "84525e8cf6e6955eea7c077e0cec2646708af5d84737689a22af6d7b4937fe78",
+      "generated_at": "2026-08-22T04:28:54.984007+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "Between 1500 and 1799 the Ottoman Empire, centred on Constantinople (Istanbul), ruled a transcontinental state spanning Southeastern Europe, West Asia, North Africa, and parts of Central Europe. Selim I's conquests led the sultans to adopt the title of caliph. The empire governed diverse peoples through millets, confessional communities granted varying autonomy under Islamic law.",
+      "paragraphs": [
+        "The Ottoman Empire of this period was a transcontinental state with its capital at Constantinople, conquered by Mehmed II in 1453 in an assault that ended the Byzantine Empire. Its territory covered much of Southeastern Europe, West Asia, and North Africa, and it also controlled parts of southeastern Central Europe between the early 16th and early 18th centuries. The empire had grown from a beylik founded around 1299 by the Turkoman tribal leader Osman I in northwestern Anatolia.",
+        "Conquest remained central to Ottoman power. Osman's successors conquered much of Anatolia and expanded into the Balkans by the mid-14th century, turning a petty kingdom into an empire. Further conquests by Selim I led the sultans to adopt the title of caliph, adding religious authority to their rule. With control over a significant portion of the Mediterranean Basin, the empire sat at the centre of interactions between the Middle East and Europe for six centuries.",
+        "Ruling over diverse peoples, the Ottomans granted varying levels of autonomy to confessional communities known as millets, allowing them to manage their own affairs according to Islamic law. Cities within or linked to the imperial sphere in this era included Istanbul, Jerusalem, Baghdad, Athens, Konya, Heraklion on Crete, Rhodes, Yerevan, Tyre, Mangalia, Pazardzhik, and the monastery of Narekavank near Van."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-UPoY8NaT6pbS6aBiTDV6",
+      "short_answer": "In this era Ottoman power rested on the sultan's rule from Constantinople, expanded by conquest under rulers such as Mehmed II and Selim I, and administered over diverse populations through autonomous millet communities governed per Islamic law.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1069,
+        "output_tokens": 451,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-UPoY8NaT6pbS6aBiTDV6",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "5bc6ef7fb96eafeae07b02f98c7e06f79deac9bcb5596fdb737b9bd5bb4906ed",
+      "generated_at": "2026-08-22T04:28:55.377438+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Ottoman Empire of this era grew from a beylik founded around 1299 by Osman I into a transcontinental state under his successors. Mehmed II conquered Constantinople in 1453, ending the Byzantine Empire. Among the people recorded in connection with this era is Abraham Zacuto, a Spanish Jewish astronomer and rabbi.",
+      "paragraphs": [
+        "The empire began with Osman I, a Turkoman tribal leader who founded a beylik, or principality, in northwestern Anatolia around 1299. His successors conquered much of Anatolia and expanded into the Balkans by the mid-14th century, turning what had been a petty kingdom into a transcontinental empire.",
+        "Mehmed II brought the Byzantine Empire to an end with the conquest of Constantinople in 1453, which became the imperial capital. Later, further conquests by Selim I led the Sultans to adopt the title of caliph. The empire ruled diverse peoples through millets, confessional communities granted varying levels of autonomy to manage their own affairs per Islamic law.",
+        "The records for this era also include Abraham Zacuto, described as a Spanish Jewish astronomer and rabbi who lived from 1452 to about 1515. He appears among the linked figures associated with the Ottoman Empire in this period."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-ttipC2CspqZdjZoe1iDm",
+      "short_answer": "The key figures named for this period are Osman I, founder of the beylik c. 1299, Mehmed II, conqueror of Constantinople in 1453, and Selim I, whose conquests led the Sultans to adopt the title of caliph.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 812,
+        "output_tokens": 456,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-ttipC2CspqZdjZoe1iDm",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "981b016b2be9e83cc8d594baca360160c641a4e8943838019eabcfc075ce5615",
+      "generated_at": "2026-08-22T04:28:51.528512+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Ottoman Empire began as a beylik founded in northwestern Anatolia around 1299 by the Turkoman leader Osman I. His successors conquered much of Anatolia and expanded into the Balkans by the mid-14th century. In 1453 Mehmed II took Constantinople, ending the Byzantine Empire and making it the Ottoman capital.",
+      "paragraphs": [
+        "The state emerged from a beylik, or principality, founded in northwestern Anatolia in about 1299 by the Turkoman tribal leader Osman I. His successors conquered much of Anatolia and expanded into the Balkans by the mid-14th century, transforming what had been a petty kingdom into a transcontinental empire spanning Southeastern Europe, West Asia, and North Africa.",
+        "Conflict with the Byzantine Empire ended in 1453, when Mehmed II conquered Constantinople, bringing the Byzantine Empire to an end. The city became the empire's capital, known from 1453 as Istanbul, and with control over a significant portion of the Mediterranean Basin the Ottomans sat at the centre of interactions between the Middle East and Europe for six centuries.",
+        "Ruling over diverse peoples, the empire granted varying levels of autonomy to its many confessional communities, or millets, allowing them to manage their own affairs per Islamic law. Further conquests by Selim I led the Sultans to adopt the title of caliph, adding religious authority to their rule."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-6DqAj9yl1SBAyWRvRAnP",
+      "short_answer": "Ottoman power grew from a small Anatolian principality into a transcontinental empire through conquest of Anatolia, the Balkans, and finally Constantinople in 1453 under Mehmed II.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1074,
+        "output_tokens": 352,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-6DqAj9yl1SBAyWRvRAnP",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "d640fd8fdaf89e3cbda72ae0d4c0ac81f75371dadb46ee593154fa76fb582b06",
+      "generated_at": "2026-08-22T04:28:50.987569+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "For the era 1800 to the present, the evidence packet names one person connected to the Ottoman Empire: Muhammad Abduh, an Egyptian Islamic jurist, religious scholar and liberal reformer. The empire itself ended in the early 20th century, and the packet records no other individuals linked to it for this period.",
+      "paragraphs": [
+        "The packet's linked records for the years 1800 onward contain a single individual: Muhammad Abduh, who lived from 1849 to 1905 and is described as an Egyptian Islamic jurist, religious scholar and liberal reformer. The packet lists him as linked to the Ottoman Empire but does not state the nature of that connection, so no further detail about his relationship to the empire can be given here.",
+        "The empire's own timeline frames the period. The packet describes the Ottoman Empire as a state spanning much of Southeastern Europe, West Asia, and North Africa that lasted from the 14th century to the early 20th century, centred in modern-day Turkey. Its capital was Constantinople, and it ruled over diverse peoples through millets, confessional communities granted varying levels of autonomy to manage their own affairs per Islamic law.",
+        "Earlier figures named in the packet's lead — Osman I, Mehmed II and Selim I — belong to the centuries before 1800 and fall outside this chapter's era. The packet records no other people, events or works linked to the Ottoman Empire between 1800 and the present, so Abduh stands alone in this account."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372921-G29CVsg0BIuVrB22gcpY",
+      "short_answer": "The only person the packet links to the Ottoman Empire in this era is Muhammad Abduh (1849-1905), an Egyptian Islamic jurist, religious scholar and liberal reformer.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 815,
+        "output_tokens": 440,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372921-G29CVsg0BIuVrB22gcpY",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "b26166be85bc8f009d9774e4d13fe41e9ecdd854a5f90908aecea1735ec4d5fb",
+      "generated_at": "2026-08-22T04:29:06.089821+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Ottoman Empire, a transcontinental state centred in modern-day Turkey, endured into the early 20th century before ending. It had ruled diverse peoples through confessional communities known as millets, which managed their own affairs under Islamic law with varying levels of autonomy.",
+      "paragraphs": [
+        "The Ottoman Empire spanned much of Southeastern Europe, West Asia, and North Africa, and also controlled parts of southeastern Central Europe between the early 16th and early 18th centuries. Its capital was Constantinople, and its sultans held the title of caliph following the conquests of Selim I. The empire granted varying levels of autonomy to its many confessional communities, or millets, allowing them to manage their own affairs per Islamic law while ruling over diverse peoples.",
+        "According to the packet's dating, the empire lasted from the 14th century to the early 20th century, so the period after 1800 covers its final decades. The sources do not describe specific conflicts, rulers, or reforms of those final years, only that the state came to an end in the early 20th century, centred in modern-day Turkey.",
+        "Several places linked to the empire outlasted it as cities in later states: Istanbul, described as the largest city in Turkey; Athens, capital of Greece; Baghdad, capital of Iraq; Jerusalem, holy to the three Abrahamic religions; and others including Yerevan, Konya, Heraklion, Tyre, Mangalia, Pazardzhik, and Narekavank, a monastery that existed from 901 to 1915. Bosnia and Herzegovina is linked as a country in Southeast Europe from 1992."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372931-fAlUUjXJcYferi1Yb2SL",
+      "short_answer": "In this era the Ottoman Empire persisted as a multi-confessional state centred at Constantinople until its end in the early 20th century, after which places it had ruled became part of new states such as Bosnia and Herzegovina, formed in 1992.",
+      "subject_entity_id": "wikidata:Q12560",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1069,
+        "output_tokens": 473,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372931-fAlUUjXJcYferi1Yb2SL",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q12560"
+}

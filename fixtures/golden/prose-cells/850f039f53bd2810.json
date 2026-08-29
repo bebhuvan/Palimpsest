@@ -1,0 +1,204 @@
+{
+  "cells": [
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "ancient",
+      "evidence_checksum_sha256": "ce78d8e96462ebade8db094f380564e726fefddac9a5965af4c315dc51f4bfae",
+      "generated_at": "2026-08-22T04:28:10.862796+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The evidence packet places the Abbasid Caliphate's rise in 750 CE, long after the assigned era of before 500 CE. Its records for that early period concern Medina and Termez as settlements, without describing rulers or conflicts there. No pre-500 power structure at these places is attested in the packet.",
+      "paragraphs": [
+        "The place under review is the Abbasid Caliphate, described in the lead as the third Islamic caliphate, ruled by a dynasty descended from Muhammad's uncle Abbas ibn Abd al-Muttalib (d. 653). The sources date its rise to 750, when the Abbasid Revolution overthrew the Umayyad Caliphate, with first successes in Khurasan, far from the Levantine center of Umayyad influence.",
+        "The assigned era, before 500 CE, precedes all dated events in the packet. The two linked records for that period are Medina, described simply as a city in Medina Province, Saudi Arabia, and Termez, a town in Uzbekistan. Neither record names a ruler, dynasty, battle or form of government for the pre-500 centuries, so no account of power or conflict there can be drawn from these sources.",
+        "What the packet does establish is later: the Abbasids first governed from Kufa in Iraq, and in 762 the second caliph al-Mansur founded Baghdad and made it his capital. Baghdad became a center of science, culture, arts and invention, hosting institutions such as the House of Wisdom, and remained the caliphs' base until 1258. These developments fall entirely outside the stated era."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372874-DJfYErQHG9tIse1cUPkA",
+      "short_answer": "The packet contains no evidence of power, rule or conflict at Medina or Termez before 500 CE; its Abbasid material begins with the revolution of 750.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 822,
+        "output_tokens": 483,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372874-DJfYErQHG9tIse1cUPkA",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "knowledge",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "early-modern",
+      "evidence_checksum_sha256": "7839c1efa84efdcc1387a540a97e020fe5ec7db3a6f54206a8a0910f70502c74",
+      "generated_at": "2026-08-22T04:28:10.269786+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "By 1500-1799, the Abbasid Caliphate itself was long gone; its caliphs had ruled from Baghdad until 1258. Knowledge of the dynasty in this later era survives chiefly through written history, notably Al-Suyuti's book History of the Caliphs, begun in 1505.",
+      "paragraphs": [
+        "The Abbasid Caliphate did not exist as a ruling power during 1500-1799. The dynasty had risen in 750 through the Abbasid Revolution and ruled as caliphs from Iraq until 1258, with Baghdad as its capital for most of that period. By the sixteenth century, what remained of the Abbasids was their recorded history rather than any continuing institution described in the sources here.",
+        "The evidence packet links one record to this era: History of the Caliphs, a book by Al-Suyuti dating from 1505. This work belongs to the tradition of writing about the caliphs, and it is the connection through which the Abbasid dynasty appears in the knowledge of this later period.",
+        "The packet also preserves the memory of the caliphate's own learned past. Baghdad, founded as capital by al-Mansur in 762, became a center of science, culture, arts, and invention in what became known as the Golden Age of Islam, hosting institutions such as the House of Wisdom and drawing fame as a centre of learning across the world."
+      ],
+      "prompt_sha256": "a3f13f097bfd716b1cbab12a9227dc5b5365ab7cc0853a541e0d6114cc70353f",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372874-NSxE3ffdvGr6YAUIv62J",
+      "short_answer": "In this era the Abbasid Caliphate existed as a subject of historical writing rather than a living state, with Al-Suyuti's History of the Caliphs recording its rulers.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 809,
+        "output_tokens": 463,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372874-NSxE3ffdvGr6YAUIv62J",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "5b717a5252f68ceae5a18a8187a084f6edaa90642599024613ec48383a08fc61",
+      "generated_at": "2026-08-22T04:28:06.790113+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Abbasid Caliphate was ruled by a dynasty descended from Abbas ibn Abd al-Muttalib (d. 653), Muhammad's uncle. The dynasty took power in 750 through the Abbasid Revolution, which overthrew the Umayyad Caliphate. As-Saffah (722-754) is linked to the caliphate as its first Abbasid ruler.",
+      "paragraphs": [
+        "The ruling family traced its descent to Abbas ibn Abd al-Muttalib, an uncle of the prophet Muhammad who died in 653; the dynasty and the caliphate both take their name from him. The family rose to power in 750, when the Abbasid Revolution overthrew the preceding Umayyad Caliphate.",
+        "The revolution had its origins and first successes in Khurasan, a region far to the east of the Levantine center of Umayyad influence. After victory, the Abbasids first centered their government in Kufa in Iraq before moving it to Baghdad, founded in 762 by the second caliph al-Mansur.",
+        "Among the individuals named in connection with this period is As-Saffah (722-754), who is linked to the caliphate as the first Abbasid. Under the dynasty's rule from Baghdad, the city became known for science, culture, arts, and invention, hosting institutions such as the House of Wisdom."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372874-IvZuL7qAoTR4WHDWwO1a",
+      "short_answer": "The people at the center of this era were the Abbasid dynasty itself, descended from Abbas ibn Abd al-Muttalib, with As-Saffah recorded as the first Abbasid ruler after the revolution of 750.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 802,
+        "output_tokens": 372,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372874-IvZuL7qAoTR4WHDWwO1a",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "8e313231dcad9707a337f9b38ca11c50c6771e85918ca8bfc65e94afb20150a2",
+      "generated_at": "2026-08-22T04:28:09.068116+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Abbasid Caliphate, the third Islamic caliphate, was ruled by the Abbasid dynasty, descended from Muhammad's uncle Abbas ibn Abd al-Muttalib. It took power in 750 through the Abbasid Revolution, ruled from Iraq until 1258, and made Baghdad, founded in 762, its capital for most of its history.",
+      "paragraphs": [
+        "The Abbasids rose to power in 750, when the Abbasid Revolution overthrew the preceding Umayyad Caliphate, the second Islamic caliphate, which had ruled from 661. The revolution had its origins and first successes in Khurasan, far from the Levantine center of Umayyad influence. The Battle of the Zab in Iraq in 750 marked the conflict, and the same period saw the Battle of Talas in 751, fought between the Abbasid Caliphate and the Chinese Tang dynasty.",
+        "The dynasty descended from Muhammad's uncle, Abbas ibn Abd al-Muttalib (d. 653), after whom it is named. The Abbasids first centered their government in Kufa, Iraq, but in 762 the second caliph, al-Mansur, founded Baghdad and made it the capital. His reign also faced the Alid revolt of 762–763 against Abbasid rule, and in 876 the Battle of Dayr al-Aqul was fought.",
+        "Abbasid power did not go unchallenged within the Islamic world: the Fatimid Caliphate, an Egyptian Shia Islamic caliphate, ruled from 909 to 1171, and Cairo became the capital of Egypt from 969. The caliphate's rule from Iraq ended in 1258, when the Siege of Baghdad brought the Mongol conquest of the Abbasid Caliphate, in the era of the Ilkhanate, the breakaway khanate of the Mongol Empire that ruled Iran from 1256 to 1335."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372874-RmMp9k0GPG0TWRF81BZ5",
+      "short_answer": "Power at the Abbasid Caliphate was seized in 750 by the Abbasid Revolution, which overthrew the Umayyad Caliphate, and was ultimately broken by the Mongol Siege of Baghdad in 1258.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1072,
+        "output_tokens": 495,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372874-RmMp9k0GPG0TWRF81BZ5",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "knowledge",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "1d66a4b00310ee904799fe08e3e0df510d57043a5e68ba45cb4711959900edc3",
+      "generated_at": "2026-08-22T04:28:20.493513+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Abbasid Caliphate, ruling from 750 until 1258 with Baghdad as its capital for most of that period, made Baghdad famous as a centre of learning across the world. The city hosted key academic institutions such as the House of Wisdom and drew on a multi-ethnic, multi-religious population during the Golden Age of Islam.",
+      "paragraphs": [
+        "The Abbasid dynasty traced its descent to Muhammad's uncle, Abbas ibn Abd al-Muttalib (d. 653), and took power in 750 through the Abbasid Revolution, which overthrew the Umayyad Caliphate. The revolution had its origins and first successes in Khurasan, far from the Levantine center of Umayyad influence. The Abbasids first governed from Kufa in Iraq.",
+        "In 762 the second caliph al-Mansur founded Baghdad and made it the capital, and the city remained the Abbasid seat for most of the dynasty's history, which lasted until 1258. From this base in Iraq the caliphs presided over what became known as the Golden Age of Islam.",
+        "Baghdad became a center of science, culture, arts, and invention. It hosted several key academic institutions, most notably the House of Wisdom, and its multi-ethnic and multi-religious population helped make the city famous as a centre of learning across the world. Later writers also recorded the caliphal past: Al-Suyuti's History of the Caliphs, a book dating from 1505, is among the works linked to this history."
+      ],
+      "prompt_sha256": "a3f13f097bfd716b1cbab12a9227dc5b5365ab7cc0853a541e0d6114cc70353f",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372886-wemUEQcdIgaGDI9LrfQd",
+      "short_answer": "Baghdad under the Abbasids became a world-famous centre of learning, anchored by institutions like the House of Wisdom and sustained by its multi-ethnic, multi-religious population.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 128,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 809,
+        "output_tokens": 456,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372886-wemUEQcdIgaGDI9LrfQd",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "ce288e49bda89210998bdcd9aad48813d9e7f0048d8a0949b9c3202713b39ab9",
+      "generated_at": "2026-08-22T04:28:07.683830+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The evidence packet covers the Abbasid Caliphate, which the sources date from its rise in 750 to its rule from Iraq until 1258. The packet contains no records dated between 1800 and the present, so this chapter can describe power and conflict in the caliphate's own era but cannot address the modern period.",
+      "paragraphs": [
+        "The Abbasid Caliphate was the third Islamic caliphate, ruled by a dynasty descended from Muhammad's uncle, Abbas ibn Abd al-Muttalib (d. 653). Power came through conflict: the Abbasid Revolution overthrew the preceding Umayyad Caliphate in 750. According to the lead, the revolution had its origins and first successes in Khurasan, far from the Levantine center of Umayyad influence.",
+        "The dynasty first centered its government in Kufa, Iraq. In 762 the second caliph, al-Mansur, founded Baghdad and made it the capital, which it remained for most of the caliphate's history. From this base in Iraq the Abbasids ruled as caliphs until 1258.",
+        "Under Abbasid rule Baghdad became a center of science, culture, arts, and invention, ushering in what became known as the Golden Age of Islam. It hosted academic institutions such as the House of Wisdom and had a multi-ethnic and multi-religious population, making it famous as a centre of learning across the world. The packet's linked places for later dates, such as Cairo as capital of Egypt from 969, are not connected by the sources to Abbasid rule."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372874-lKmtzGFl97liEZzuGWky",
+      "short_answer": "The packet documents Abbasid power from the 750 revolution against the Umayyads to rule from Baghdad until 1258, but contains no evidence dated 1800 or later.",
+      "subject_entity_id": "wikidata:Q12536",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 856,
+        "output_tokens": 426,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372874-lKmtzGFl97liEZzuGWky",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q12536"
+}

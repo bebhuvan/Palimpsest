@@ -30,3 +30,7 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-08 A generated doc without an enforcement step is aspirational — `bun run contracts && git diff --exit-code CONTRACTS.md` in CI is what makes "do not edit" true.
 - 2026-08 Keep runtime zod out of the static client: schemas live in a dedicated module (`/schemas`), the public entry exports z.infer types + consts only, `"sideEffects": false` — verified by shell-JS budget, not by hope.
 - 2026-08 svelte-check instantiates zod v4's conditional tuple types with optional slots (plain tsc resolves them fine) — helper signatures that accept the schema-derived element types contain the quirk; a third cast site should become a shared accessor.
+- 2026-08 Verify what a checksum covers before asserting it in a test — V1's content_checksum_sha256 pins the fetched source bytes, not the JSON file that carries it; a python cross-check beat a plausible assumption.
+- 2026-08 A green that cannot go red is decoration — diffing a baseline against itself and reporting "no differences" (fixtures check, first draft) is the differential-runner cousin of the tautological-test trap; state honestly what a check cannot yet check.
+- 2026-08 Cache.get returning null conflates "never pinned" with "object lost" — fine for a refetch-on-miss cache, but ⑨'s verify pass must distinguish them or silent object loss reads as a clean miss.
+- 2026-08 Never let a test write to the frozen bytes it guards — tamper a tmpdir copy; a killed CI runner between write and restore leaves the committed gate corrupted.

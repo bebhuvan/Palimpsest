@@ -1,0 +1,105 @@
+{
+  "cells": [
+    {
+      "chapter_id": "people",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "early-modern",
+      "evidence_checksum_sha256": "925adc225538c8f2f0cd60946c2e3baa0a1f77bf16e70e284855029224fde01f",
+      "generated_at": "2026-08-22T04:29:39.752885+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Mughal Empire, founded in 1526 by Babur after his victory over Ibrahim Lodi at the First Battle of Panipat, drew its strength from a circle of commanders, ministers, and poets. Among those recorded in this era are Bairam Khan, a military commander and statesman, and Abdul Rahim Khan-I-Khana, a court poet and minister.",
+      "paragraphs": [
+        "The empire's founder was Babur, a ruler from what is today Uzbekistan. In 1526, with help from the neighbouring Safavid and Ottoman Empires, he defeated Ibrahim Lodi, Sultan of Delhi, at the First Battle of Panipat and swept down the plains of North India. The imperial structure is sometimes dated instead to 1600, under his grandson Akbar.",
+        "Bairam Khan (1501–1561) served as a Mughal military commander and statesman during the empire's formative decades. His career overlapped with the reigns that followed Babur's conquest, though the packet does not specify which emperor he served or in what campaigns.",
+        "Abdul Rahim Khan-I-Khana (1556–1626) was a Mughal court poet and minister, active through the era when the imperial structure took shape under Akbar and lasted toward Aurangzeb's reign, when the empire reached its maximum geographical extent before declining to the region around Old Delhi by 1760."
+      ],
+      "prompt_sha256": "8cac8fa234c34d5f7f766169aa0e6d449cc126b1147b79968b2d983715e59268",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372968-d9JCsUMVy9OR9zrAzpwz",
+      "short_answer": "The people of the Mughal Empire in this era include its founder Babur and figures such as the commander Bairam Khan and the poet-minister Abdul Rahim Khan-I-Khana.",
+      "subject_entity_id": "wikidata:Q33296",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 840,
+        "output_tokens": 361,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372968-d9JCsUMVy9OR9zrAzpwz",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "medieval",
+      "evidence_checksum_sha256": "73e465e387be6b5fe4f2ecf2da06b5c5b8ee4fcf58f424e3e99365f46dd7faf9",
+      "generated_at": "2026-08-22T04:29:41.033040+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "The Mughal Empire in South Asia is conventionally dated to 1526, when Babur, a ruler from present-day Uzbekistan, defeated Ibrahim Lodi, Sultan of Delhi, at the First Battle of Panipat with help from the Safavid and Ottoman Empires. Some scholars instead date its imperial structure to 1600 under Babur's grandson Akbar.",
+      "paragraphs": [
+        "Before the Mughals, the region was dominated by the Delhi Sultanate, an empire in the Indian subcontinent that lasted from 1206 to 1526. Its seat was Delhi, a place whose recorded history reaches back centuries before that era. To the east lay the Sultanate of Bengal, a state that existed from 1352 to 1576 and overlapped the end of the Delhi Sultanate's rule.",
+        "The founding conflict came in 1526. Babur, a ruler from what is today Uzbekistan, defeated Ibrahim Lodi, the Sultan of Delhi, in the First Battle of Panipat. The lead notes he did so with the help of the neighbouring Safavid and Ottoman Empires, after which his forces swept down the plains of North India.",
+        "The empire's conventional founding date is therefore 1526, though its imperial structure is sometimes dated to 1600, under Babur's grandson Akbar. Kabul, later recorded as the capital and largest city of Afghanistan, appears among the linked places of the wider region, alongside Delhi and Bengal."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372968-Q9Kr8Z17YgjNBQIJJ0ms",
+      "short_answer": "Power at this place passed through conflict: the Delhi Sultanate ruled until 1526, when Babur defeated Sultan Ibrahim Lodi at the First Battle of Panipat and swept down the plains of North India, founding the Mughal Empire.",
+      "subject_entity_id": "wikidata:Q33296",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 871,
+        "output_tokens": 403,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372968-Q9Kr8Z17YgjNBQIJJ0ms",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    },
+    {
+      "chapter_id": "power-conflict",
+      "checks": {
+        "policy_version": "place-prose-closed-world-v1"
+      },
+      "era": "modern",
+      "evidence_checksum_sha256": "8a160363c6d2f3e1d7141e610d3983ac16a8b1e1e57a21e375fb2ba9a2e50bd8",
+      "generated_at": "2026-08-22T04:29:42.292721+00:00",
+      "model_identifier": "stealth/ox-alpha",
+      "overview": "Between 1800 and the present, the Mughal Empire shrank from a diminished North Indian state to a symbolic court in Old Delhi, formally dissolved by the British Raj after the 1857 rebellion. Rival powers such as the Marathas, Sikhs, and Afghans held effective power across former imperial lands. The empire's end came through British colonial rule established from 1858.",
+      "paragraphs": [
+        "By 1800 the Mughal Empire had already been reduced to the region in and around Old Delhi, a decline that followed the death of Aurangzeb, the last major emperor, whose reign had marked both maximum extent and the end of the imperial structure in 1720. The sources do not describe how the remaining Mughal lands were governed after 1760 beyond noting this contraction.",
+        "Other powers recorded for this period controlled parts of the subcontinent: the Maratha Empire (1674–1818), the Durrani Empire founded by Ahmad Shah Durrani (1747–1823/1826), and the Sikh Empire (1799–1849). The packet lists these as linked records but does not state specific battles or territorial exchanges between them and the Mughals in these years.",
+        "The formal end came with the Indian Rebellion of 1857, after which the British Raj — British colonial rule on the Indian subcontinent from 1858 to 1947 — dissolved the empire. The packet does not detail the rebellion's course or the fate of individual Mughal figures; it records only that dissolution followed the uprising."
+      ],
+      "prompt_sha256": "add0ea92879844bdc708f9fbcfd1f66a942a0216b9240566e839664f0842ccae",
+      "prompt_version": "place-chapter-prose-v1",
+      "provider_response_id": "gen-1787372968-gO8h3OdjVxmNRaLZHfoS",
+      "short_answer": "In this era the Mughal Empire lost nearly all territory, retaining only the region around Old Delhi by 1760, and was formally dissolved by the British Raj following the Indian Rebellion of 1857.",
+      "subject_entity_id": "wikidata:Q33296",
+      "usage": {
+        "actual_model": "stealth/ox-alpha",
+        "cached_input_tokens": 448,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1046,
+        "output_tokens": 391,
+        "provider": "openrouter",
+        "provider_reported_cost": 0.0,
+        "provider_response_id": "gen-1787372968-gO8h3OdjVxmNRaLZHfoS",
+        "reasoning_tokens": 0,
+        "requested_model": "stealth/ox-alpha"
+      }
+    }
+  ],
+  "schema_version": "1.0.0",
+  "subject_entity_id": "wikidata:Q33296"
+}

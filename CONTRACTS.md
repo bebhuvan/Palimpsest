@@ -10,6 +10,159 @@ Families (I4, five ever): release · tiles · entities · place briefing · year
 `LensMapSnapshot` is a surface extension of the year-dossier family (owner decision at
 P0a ⑤), not a sixth family.
 
+## ReleaseManifest
+
+The release family (release manifest, builds/<id>/release.json): every published object pinned by sha256, the source revisions it derives from (I6), and the scoreboard (§8) — prose words shipped, fusion rate of shipped model prose (null when none shipped). Written atomically: artifacts first, latest.json pointer last.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "buildId": {
+      "type": "string",
+      "pattern": "^b-\\d{8}T\\d{6}Z-[a-f0-9]{8}$"
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifacts": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9/-]*(\\/[a-z0-9][a-z0-9.-]*)*\\.json$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "year-dossier"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "sha256",
+          "bytes"
+        ]
+      }
+    },
+    "sourceRevisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recordId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checksumSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "sourceId",
+          "recordId",
+          "title",
+          "url",
+          "version",
+          "checksumSha256"
+        ]
+      }
+    },
+    "scoreboard": {
+      "type": "object",
+      "properties": {
+        "yearPages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "proseWords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fusionRatePer100": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "yearPages",
+        "proseWords",
+        "fusionRatePer100"
+      ]
+    }
+  },
+  "required": [
+    "buildId",
+    "createdAt",
+    "artifacts",
+    "sourceRevisions",
+    "scoreboard"
+  ]
+}
+```
+
+## ReleasePointer
+
+The release family's atomic pointer (latest.json): names the current build and carries the release manifest's checksum, so readers verify the manifest before trusting it. Served with no-cache; everything under builds/<id>/ is immutable.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "buildId": {
+      "type": "string",
+      "pattern": "^b-\\d{8}T\\d{6}Z-[a-f0-9]{8}$"
+    },
+    "releaseSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "buildId",
+    "releaseSha256"
+  ]
+}
+```
+
 ## YearDossier
 
 The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 throughlines, state of the world, register grouped by lens, threads out. Renderer rule: a ruler realm is suppressed when the title already contains it. Prose floors and the 'never assembles N records' rule are gate logic, not schema.

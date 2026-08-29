@@ -36,7 +36,12 @@ export default {
       const headers = new Headers();
       object.writeHttpMetadata(headers);
       headers.set("etag", object.httpEtag);
-      headers.set("cache-control", "public, max-age=31536000, immutable");
+      // Build objects are immutable (content-addressed); the latest.json pointer
+      // is the only mutable key and must revalidate (I6 fail-closed chain).
+      headers.set(
+        "cache-control",
+        key.startsWith("builds/") ? "public, max-age=31536000, immutable" : "no-cache",
+      );
       return new Response(object.body, { headers });
     }
 

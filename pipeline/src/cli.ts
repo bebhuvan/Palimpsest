@@ -17,6 +17,13 @@ import {
 } from "./fixtures";
 import { auditLaneRun } from "./prose/audit";
 import { generateYearProse, structureFromDossier } from "./prose/year";
+import {
+  buildRelease,
+  verifyBuild,
+  verifyReleaseTree,
+  writeLatestPointer,
+  writeReleaseFiles,
+} from "./publish";
 import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
@@ -182,6 +189,172 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
   }
 }
 
+/**
+ * Build the publishable release for one year (P0b ⑨). Owner decision this
+ * session: with the lane halted by the fusion tripwire (13.3/100 > 4), the
+ * release compiles from the golden chronicle + the FROZEN DREAM editorial pack
+ * (owner-approved at ⑤) — the exact path the fixture differential proves. The
+ * pack projection is therefore a production input until the lane is approved;
+ * shipped model prose is none, so the scoreboard's fusion rate is null.
+ */
+async function publishBuild(year: number): Promise<number> {
+  try {
+    const golden = `${repoRoot}fixtures/golden`;
+    const chronicles = await loadGoldenChronicles(`${golden}/chronicles`);
+    const chronicle = chronicles.find((c) => c.year === year);
+    if (!chronicle) throw new Error(`no golden chronicle for ${year}`);
+    const baseline = YearDossierSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/year-${year}.json`).json(),
+    );
+    const pack = loadYearProsePack(baseline, chronicle);
+    const dossier = compileYearDossier(pack, chronicle);
+
+    const built = await buildRelease({
+      dossier,
+      sourceRevisions: chronicle.sourceRefs,
+      createdAt: new Date().toISOString(),
+      fusionRatePer100: null,
+    });
+    const root = `${repoRoot}data/builds`;
+    // Fail-closed order: the build must prove itself BEFORE the pointer arms.
+    await writeReleaseFiles(root, built);
+    const report = await verifyBuild(root, built.manifest.buildId);
+    await writeLatestPointer(root, built);
+
+    const sb = report.manifest.scoreboard;
+    console.log(`published build ${report.manifest.buildId} (verified fail-closed):`);
+    for (const file of built.files) console.log(`  ${file.key} (${file.bytes.length} bytes)`);
+    console.log(`  latest.json → ${report.manifest.buildId}`);
+    console.log(
+      `scoreboard: yearPages ${sb.yearPages}, proseWords ${sb.proseWords}, ` +
+        `fusionRatePer100 ${sb.fusionRatePer100} (no model prose shipped — lane halted, I8)`,
+    );
+    console.log(
+      `sources: ${report.manifest.sourceRevisions.map((r) => `${r.sourceId}:${r.recordId}@${r.version}`).join(", ")}`,
+    );
+    console.log(`next: bun pipeline/src/cli.ts publish sync`);
+    return 0;
+  } catch (err) {
+    console.error(`publish build FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+async function publishVerify(root: string): Promise<number> {
+  try {
+    const report = await verifyReleaseTree(root);
+    console.log(
+      `verify ${root}: green — ${report.manifest.buildId}, ` +
+        `${report.manifest.artifacts.length} artifact(s) — checksums verified; scoreboard counts re-measured, fusion rate as reported by the lane audit`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`publish verify FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/**
+ * Locate a node executable for spawning node CLIs (wrangler). Snap-packaged bun
+ * scrubs PATH, so version-manager installs (fnm/nvm) are invisible to children;
+ * probe the usual locations under the real home before giving up.
+ */
+async function resolveNode(): Promise<string> {
+  const onPath = Bun.which("node");
+  if (onPath) return onPath;
+  const home = process.env.SNAP_REAL_HOME ?? process.env.HOME;
+  // Snap confinement denies directory listing, so probe exact paths: version
+  // managers' default aliases first, then common locations.
+  const candidates = [
+    `${home}/.local/share/fnm/aliases/default/bin/node`,
+    `${home}/.nvm/current/bin/node`,
+    `${home}/.volta/bin/node`,
+    `${home}/.local/bin/node`,
+    "/usr/local/bin/node",
+    "/usr/bin/node",
+  ];
+  for (const candidate of candidates) {
+    if (await Bun.file(candidate).exists()) return candidate;
+  }
+  throw new Error(
+    "node not found on PATH or at a known default-alias location — needed for wrangler",
+  );
+}
+
+/** R2 sync (builds/<id>/… immutable, then latest.json LAST). Wrangler puts each object. */
+async function publishSync(root: string, dryRun: boolean): Promise<number> {
+  try {
+    await verifyReleaseTree(root);
+    const node = await resolveNode();
+    const pointer = (await Bun.file(join(root, "latest.json")).json()) as { buildId: string };
+    const buildDir = join(root, "builds", pointer.buildId);
+    const keys: string[] = [];
+    for await (const rel of new Bun.Glob("**/*.json").scan({ cwd: buildDir, onlyFiles: true })) {
+      keys.push(`builds/${pointer.buildId}/${rel}`);
+    }
+    keys.push("latest.json"); // the pointer goes last: readers never see a half build
+
+    for (const key of keys) {
+      const abs = join(root, key);
+      if (dryRun) {
+        console.log(`dry-run: would put palimpsest-data/${key} ← ${abs}`);
+        continue;
+      }
+      const proc = Bun.spawnSync({
+        cmd: [
+          node,
+          join(repoRoot, "node_modules", "wrangler", "bin", "wrangler.js"),
+          "r2",
+          "object",
+          "put",
+          `palimpsest-data/${key}`,
+          "--file",
+          abs,
+          "--content-type",
+          "application/json",
+          "--remote",
+          "-y",
+        ],
+        // Snap-packaged bun remaps HOME into its sandbox; wrangler's credentials
+        // live in the real one. No-op outside snap installs.
+        env: { ...process.env, HOME: process.env.SNAP_REAL_HOME ?? process.env.HOME },
+        stdout: "inherit",
+        stderr: "inherit",
+      });
+      if (proc.exitCode !== 0) {
+        throw new Error(`wrangler put failed for ${key} (exit ${proc.exitCode})`);
+      }
+      console.log(`put palimpsest-data/${key}`);
+    }
+    console.log(
+      `synced ${keys.length} object(s)${dryRun ? " (dry-run, nothing written)" : " — latest.json last, atomic for readers"}`,
+    );
+    return 0;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Snap-confined bun may be unable to spawn wrangler at all (EACCES on
+    // posix_spawn). Fail loudly, never half-synced: the operator runs the puts
+    // from an unconfined shell, in the printed order (pointer last).
+    if (/EACCES|posix_spawn/.test(message)) {
+      console.error(`publish sync BLOCKED by environment confinement: ${message}`);
+      console.error("run these from an unconfined shell, in order:");
+      const pointer = (await Bun.file(join(root, "latest.json")).json()) as { buildId: string };
+      const buildDir = join(root, "builds", pointer.buildId);
+      for await (const rel of new Bun.Glob("**/*.json").scan({ cwd: buildDir, onlyFiles: true })) {
+        console.error(
+          `  npx wrangler r2 object put palimpsest-data/builds/${pointer.buildId}/${rel} --file ${join(buildDir, rel)} --content-type application/json --remote -y`,
+        );
+      }
+      console.error(
+        `  npx wrangler r2 object put palimpsest-data/latest.json --file ${join(root, "latest.json")} --content-type application/json --remote -y`,
+      );
+      return 1;
+    }
+    console.error(`publish sync FAILED: ${message}`);
+    return 1;
+  }
+}
+
 if (import.meta.main) {
   const [command] = process.argv.slice(2);
   if (!command || command === "help") {
@@ -192,6 +365,9 @@ commands:
   sources pin <year>  fetch + verify + cache the chronicle's pinned source revisions
   prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
   prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
+  publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
+  publish verify [root]  fail-closed verification of a build tree (default data/builds)
+  publish sync [--dry-run]  R2 sync of the verified build; latest.json last
   help             show this message`);
     process.exit(0);
   }
@@ -223,6 +399,25 @@ commands:
     const sampleFlag = process.argv.indexOf("--sample");
     const sample = sampleFlag === -1 ? 30 : Number(process.argv[sampleFlag + 1]);
     process.exit(await proseAudit(runPath, sample));
+  }
+  if (command === "publish") {
+    const sub = process.argv[3];
+    if (sub === "build") {
+      const year = Number(process.argv[4]);
+      if (!Number.isInteger(year)) {
+        console.error("usage: publish build <year>");
+        process.exit(1);
+      }
+      process.exit(await publishBuild(year));
+    }
+    if (sub === "verify") {
+      process.exit(await publishVerify(process.argv[4] ?? `${repoRoot}data/builds`));
+    }
+    if (sub === "sync") {
+      process.exit(await publishSync(`${repoRoot}data/builds`, process.argv.includes("--dry-run")));
+    }
+    console.error("usage: publish build <year> | verify [root] | sync [--dry-run]");
+    process.exit(1);
   }
   console.error(`unknown command: ${command} (not built yet — see BUILD_PLAN §9)`);
   process.exit(1);

@@ -1,0 +1,315 @@
+// Publish core gate (I4 release, I6 fail-closed, §8 scoreboard): builds a
+// release from a compiled dossier, writes the build tree atomically (latest.json
+// last), and verifies a tree fail-closed — checksum drift, missing artifacts,
+// and scoreboard lies must all die here.
+import { describe, expect, it } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sha256Hex } from "@palimpsest/contracts/release";
+import { ReleaseManifestSchema, ReleasePointerSchema } from "@palimpsest/contracts/schemas";
+import { compileYearDossier, type YearProsePack } from "../src/compose/year";
+import type { GoldenChronicle } from "../src/fixtures";
+import {
+  buildRelease,
+  countProseWords,
+  verifyBuild,
+  verifyReleaseTree,
+  writeLatestPointer,
+  writeReleaseFiles,
+} from "../src/publish";
+
+const PIN = {
+  sourceId: "wikipedia",
+  recordId: "1543",
+  title: "Wikipedia: 1543",
+  url: "https://en.wikipedia.org/wiki/1543",
+  version: "1",
+  checksumSha256: "c".repeat(64),
+};
+
+const CHRONICLE: GoldenChronicle = {
+  chronicleId: "test-1543",
+  year: 1543,
+  revisionId: 1,
+  revisionTimestamp: "2026-08-29T00:00:00Z",
+  contentChecksum: PIN.checksumSha256,
+  sourceRefs: [PIN],
+  entries: [],
+};
+
+// A minimal pack that clears the compiler's gates. Word counts are chosen so the
+// scoreboard assertion below is a hand count, not a re-run of the counter:
+// lede 1 word, two throughlines 1+1, register text 1 + whyHere 4, place note 3.
+const PACK: YearProsePack = {
+  year: 1543,
+  lede: { text: "X".repeat(200), subjects: [{ name: "Copernicus", door: "nicolaus-copernicus" }] },
+  throughlines: [
+    {
+      id: "t1",
+      lens: "knowledge-ideas",
+      title: "Title one",
+      text: "Y".repeat(150),
+      cites: [{ name: "Copernicus", door: "nicolaus-copernicus" }],
+    },
+    {
+      id: "t2",
+      lens: "power-conflict",
+      title: "Title two",
+      text: "Z".repeat(150),
+      cites: [{ name: "Copernicus", door: "nicolaus-copernicus" }],
+    },
+  ],
+  register: [
+    {
+      door: "nicolaus-copernicus",
+      title: "De revolutionibus",
+      text: "W".repeat(60),
+      whyHere: "Published in this year",
+      lens: "knowledge-ideas",
+      starred: true,
+    },
+  ],
+  state: {
+    rulers: [
+      {
+        name: "Henry VIII",
+        title: "King",
+        realm: "England",
+        reign: [1509, 1547],
+        door: "henry-viii",
+      },
+    ],
+    wars: [],
+  },
+  born: [],
+  died: [],
+  places: [{ door: "mainz", name: "Mainz", note: "A note here" }],
+};
+
+async function buildTestRelease() {
+  const dossier = compileYearDossier(PACK, CHRONICLE);
+  return await buildRelease({
+    dossier,
+    sourceRevisions: [PIN],
+    createdAt: "2026-08-29T12:00:00.000Z",
+    fusionRatePer100: null,
+  });
+}
+
+/** The CLI's publish order: files, verify, then the pointer arms. */
+async function publishTestTree(root: string, built: Awaited<ReturnType<typeof buildRelease>>) {
+  await writeReleaseFiles(root, built);
+  const report = await verifyBuild(root, built.manifest.buildId);
+  await writeLatestPointer(root, built);
+  return report;
+}
+
+function tmpRoot(): string {
+  return mkdtempSync(join(tmpdir(), "palimpsest-publish-"));
+}
+
+describe("buildRelease", () => {
+  it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
+    const built = await buildTestRelease();
+    const manifest = ReleaseManifestSchema.parse(built.manifest);
+    expect(manifest.artifacts).toHaveLength(1);
+    const artifact = manifest.artifacts[0];
+    if (!artifact) throw new Error("manifest must list its artifact");
+    expect(artifact.key).toBe("year/1543.json");
+    expect(artifact.kind).toBe("year-dossier");
+    const dossierBytes = built.files.find(
+      (f) => f.key === `builds/${manifest.buildId}/year/1543.json`,
+    )?.bytes;
+    if (!dossierBytes) throw new Error("release must carry the dossier artifact");
+    expect(artifact.sha256).toBe(await sha256Hex(dossierBytes));
+    expect(artifact.bytes).toBe(dossierBytes.length);
+    expect(manifest.sourceRevisions).toEqual([PIN]);
+  });
+
+  it("derives the pointer honestly: releaseSha256 is the release bytes' digest", async () => {
+    const built = await buildTestRelease();
+    const pointer = ReleasePointerSchema.parse(
+      JSON.parse(new TextDecoder().decode(built.pointer.bytes)),
+    );
+    const releaseBytes = built.files.find(
+      (f) => f.key === `builds/${built.manifest.buildId}/release.json`,
+    )?.bytes as Uint8Array;
+    expect(pointer.buildId).toBe(built.manifest.buildId);
+    expect(pointer.releaseSha256).toBe(await sha256Hex(releaseBytes));
+  });
+
+  it("is deterministic: same inputs, same bytes", async () => {
+    const a = await buildTestRelease();
+    const b = await buildTestRelease();
+    expect(a.manifest.buildId).toBe(b.manifest.buildId);
+    expect(new TextDecoder().decode(a.files[0]?.bytes)).toBe(
+      new TextDecoder().decode(b.files[0]?.bytes),
+    );
+    expect(new TextDecoder().decode(a.pointer.bytes)).toBe(
+      new TextDecoder().decode(b.pointer.bytes),
+    );
+  });
+
+  it("moves the buildId when the prose moves", async () => {
+    const a = await buildTestRelease();
+    const dossierB = compileYearDossier(
+      { ...PACK, places: [{ door: "mainz", name: "Mainz", note: "A different note" }] },
+      CHRONICLE,
+    );
+    const b = await buildRelease({
+      dossier: dossierB,
+      sourceRevisions: [PIN],
+      createdAt: "2026-08-29T12:00:00.000Z",
+      fusionRatePer100: null,
+    });
+    expect(a.manifest.buildId).not.toBe(b.manifest.buildId);
+  });
+
+  it("counts prose words by hand: 1+1+1+1+4+3 = 11 for the synthetic dossier", async () => {
+    const built = await buildTestRelease();
+    expect(built.manifest.scoreboard.yearPages).toBe(1);
+    expect(built.manifest.scoreboard.proseWords).toBe(11);
+    expect(built.manifest.scoreboard.fusionRatePer100).toBeNull();
+    const dossier = compileYearDossier(PACK, CHRONICLE);
+    expect(countProseWords(dossier)).toBe(11);
+  });
+});
+
+describe("write + verify (pointer arms only after the build proves itself)", () => {
+  it("publishes in the CLI's order — files, verifyBuild, pointer last — and verifies green", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      const report = await publishTestTree(root, built);
+      expect(report.manifest.buildId).toBe(built.manifest.buildId);
+      const reread = await verifyReleaseTree(root);
+      expect(reread.manifest.scoreboard.proseWords).toBe(11);
+      const latest = JSON.parse(readFileSync(join(root, "latest.json"), "utf8"));
+      expect(latest.buildId).toBe(built.manifest.buildId);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a build whose scoreboard lies BEFORE the pointer is ever written", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.scoreboard.proseWords = 9999;
+      const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, bytes);
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/scoreboard/i);
+      expect(Bun.file(join(root, "latest.json")).exists()).resolves.toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("counts duplicated artifact entries as shipped pages, so dupes die on scoreboard drift", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.artifacts.push({ ...manifest.artifacts[0] });
+      const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, bytes);
+      // the pointer was never involved: verifyBuild rejects before arming
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/scoreboard/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws fail-closed when an artifact's bytes drift on disk", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await publishTestTree(root, built);
+      const artifactPath = join(root, "builds", built.manifest.buildId, "year", "1543.json");
+      writeFileSync(artifactPath, '{"year":1544}');
+      await expect(verifyReleaseTree(root)).rejects.toThrow(/year\/1543\.json/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws when the release manifest drifts from the pointer checksum", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await publishTestTree(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      writeFileSync(releasePath, '{"tampered":true}');
+      await expect(verifyReleaseTree(root)).rejects.toThrow(/drift|release\.json/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws when a listed artifact is missing from the tree", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await publishTestTree(root, built);
+      const artifactPath = join(root, "builds", built.manifest.buildId, "year", "1543.json");
+      rmSync(artifactPath);
+      await expect(verifyReleaseTree(root)).rejects.toThrow(/missing|not found/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("throws when the scoreboard lies about the shipped prose", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await publishTestTree(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.scoreboard.proseWords = 9999;
+      const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, bytes);
+      // repair the pointer so ONLY the scoreboard is wrong
+      const { sha256Hex } = await import("@palimpsest/contracts/release");
+      writeFileSync(
+        join(root, "latest.json"),
+        JSON.stringify({ buildId: built.manifest.buildId, releaseSha256: await sha256Hex(bytes) }),
+      );
+      await expect(verifyReleaseTree(root)).rejects.toThrow(/scoreboard/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to overwrite an existing buildId with different bytes", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await publishTestTree(root, built);
+      // Same buildId, different release bytes — only a hash collision or a
+      // tampered BuiltRelease can produce this, and the tree must refuse it.
+      const forged = {
+        manifest: built.manifest,
+        files: [
+          {
+            key: `builds/${built.manifest.buildId}/release.json`,
+            bytes: new TextEncoder().encode('{"forged":true}'),
+          },
+        ],
+        pointer: built.pointer,
+      };
+      await expect(writeReleaseFiles(root, forged)).rejects.toThrow(/collision/);
+      // the honest bytes must survive the refusal untouched
+      const reread = await verifyReleaseTree(root);
+      expect(reread.manifest.buildId).toBe(built.manifest.buildId);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

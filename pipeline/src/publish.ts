@@ -1,0 +1,225 @@
+// Publish (BUILD_PLAN §4 publish/, P0b ⑨): builds/<id>/ trees, an atomic
+// latest.json pointer, fail-closed verification, and the §8 scoreboard. The
+// release is the compiler's output — same path the fixture differential proves —
+// so what ships is what the golden chronicle + approved editorial pack compile to.
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { ReleaseManifest, ReleasePointer, YearDossier } from "@palimpsest/contracts";
+import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
+import {
+  ReleaseManifestSchema,
+  ReleasePointerSchema,
+  YearDossierSchema,
+} from "@palimpsest/contracts/schemas";
+
+export type SourcePin = ReleaseManifest["sourceRevisions"][number];
+
+export interface ReleaseBuildInput {
+  dossier: YearDossier;
+  sourceRevisions: SourcePin[];
+  createdAt: string;
+  /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
+  fusionRatePer100: number | null;
+}
+
+export interface ReleaseFile {
+  key: string;
+  bytes: Uint8Array;
+}
+
+export interface BuiltRelease {
+  manifest: ReleaseManifest;
+  /** Artifacts + manifest, in write order; latest.json is the pointer, last. */
+  files: ReleaseFile[];
+  pointer: ReleaseFile & { key: "latest.json" };
+}
+
+/**
+ * §8 scoreboard, honest subset: the prose a reader reads (lede, throughline
+ * bodies, register text + why-here, thread and plague notes) as whitespace
+ * tokens. Titles, dates, places, and state rows are headings/data, not prose.
+ */
+export function countProseWords(dossier: YearDossier): number {
+  const words = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
+  let total = words(dossier.lede.text);
+  for (const t of dossier.throughlines) total += words(t.text);
+  for (const r of dossier.register) total += words(r.text) + words(r.whyHere);
+  for (const p of dossier.state.plagues ?? []) total += words(p.note);
+  const threads = [dossier.threads.born ?? [], dossier.threads.died ?? [], dossier.threads.places];
+  for (const list of threads) {
+    for (const item of list) total += words(item.note ?? "");
+  }
+  return total;
+}
+
+function compactUtc(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) throw new Error(`createdAt is not an ISO instant: ${iso}`);
+  return date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
+}
+
+/**
+ * Build the release: deterministic bytes, buildId derived from the body
+ * (b-<compactUTC>-<bodySha8>), manifest schema-parsed before anything is written.
+ */
+export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelease> {
+  const dossierBytes = new TextEncoder().encode(JSON.stringify(input.dossier));
+  const artifacts = [
+    {
+      key: `year/${input.dossier.year}.json`,
+      kind: "year-dossier" as const,
+      sha256: await sha256Hex(dossierBytes),
+      bytes: dossierBytes.length,
+    },
+  ];
+  const body = {
+    artifacts,
+    sourceRevisions: input.sourceRevisions,
+    scoreboard: {
+      yearPages: 1,
+      proseWords: countProseWords(input.dossier),
+      fusionRatePer100: input.fusionRatePer100,
+    },
+  };
+  const bodySha = await sha256Hex(new TextEncoder().encode(JSON.stringify(body)));
+  const buildId = `b-${compactUtc(input.createdAt)}-${bodySha.slice(0, 8)}`;
+  const manifest = ReleaseManifestSchema.parse({ ...body, buildId, createdAt: input.createdAt });
+  const releaseBytes = new TextEncoder().encode(JSON.stringify(manifest));
+
+  const files: ReleaseFile[] = [
+    { key: `builds/${buildId}/${artifacts[0]?.key}`, bytes: dossierBytes },
+    { key: `builds/${buildId}/release.json`, bytes: releaseBytes },
+  ];
+  const pointer: ReleasePointer = {
+    buildId,
+    releaseSha256: await sha256Hex(releaseBytes),
+  };
+  return {
+    manifest,
+    files,
+    pointer: { key: "latest.json", bytes: new TextEncoder().encode(JSON.stringify(pointer)) },
+  };
+}
+
+async function writeFileAtomic(path: string, bytes: Uint8Array): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp`;
+  await writeFile(tmp, bytes);
+  await rename(tmp, path);
+}
+
+/**
+ * Write one build's files (artifacts + manifest) under builds/<id>/. The root
+ * mirrors the R2 bucket, so keys here are object keys there. The pointer is
+ * written separately — after verification passes (see writeLatestPointer) — so
+ * a build that cannot prove itself never becomes "latest".
+ */
+export async function writeReleaseFiles(root: string, built: BuiltRelease): Promise<void> {
+  for (const file of built.files) {
+    const path = join(root, file.key);
+    if (await Bun.file(path).exists()) {
+      const existing = new Uint8Array(await Bun.file(path).arrayBuffer());
+      if (existing.length !== file.bytes.length || existing.some((b, i) => b !== file.bytes[i])) {
+        throw new Error(
+          `buildId collision: ${file.key} already exists with different bytes — refusing to overwrite`,
+        );
+      }
+      continue;
+    }
+    await writeFileAtomic(path, file.bytes);
+  }
+}
+
+/** Arm the pointer: latest.json flips to this build. Call only after verifyBuild. */
+export async function writeLatestPointer(root: string, built: BuiltRelease): Promise<void> {
+  await writeFileAtomic(join(root, built.pointer.key), built.pointer.bytes);
+}
+
+export interface VerifyReport {
+  manifest: ReleaseManifest;
+}
+
+/**
+ * Fail-closed verification (I6) of the published tree, exactly what a reader
+ * does: the pointer resolves, the manifest matches its checksum, every artifact
+ * matches its pin, every year dossier parses, and the scoreboard counts are
+ * re-measured from the shipped bytes. Any drift throws.
+ */
+export async function verifyReleaseTree(root: string): Promise<VerifyReport> {
+  const pointerFile = Bun.file(join(root, "latest.json"));
+  if (!(await pointerFile.exists())) throw new Error("no release published (latest.json missing)");
+  const pointer = ReleasePointerSchema.parse(await pointerFile.json());
+
+  // The pointer's checksum pins the manifest before anything inside is trusted.
+  const releaseBytes = new Uint8Array(
+    await Bun.file(join(root, "builds", pointer.buildId, "release.json")).arrayBuffer(),
+  );
+  try {
+    await verifyBytes(releaseBytes, pointer.releaseSha256);
+  } catch (err) {
+    throw new Error(`release.json: ${err instanceof Error ? err.message : err}`);
+  }
+
+  const report = await verifyBuild(root, pointer.buildId);
+  if (report.manifest.buildId !== pointer.buildId) {
+    throw new Error(
+      `release.json buildId ${report.manifest.buildId} != pointer ${pointer.buildId}`,
+    );
+  }
+  return report;
+}
+
+/** Verify one build directory (no pointer involved): checksums, schemas, scoreboard. */
+export async function verifyBuild(root: string, buildId: string): Promise<VerifyReport> {
+  const releasePath = join(root, "builds", buildId, "release.json");
+  const releaseFile = Bun.file(releasePath);
+  if (!(await releaseFile.exists())) throw new Error(`dangling pointer: ${releasePath} not found`);
+  const releaseBytes = new Uint8Array(await releaseFile.arrayBuffer());
+  const manifest = ReleaseManifestSchema.parse(JSON.parse(new TextDecoder().decode(releaseBytes)));
+  if (manifest.buildId !== buildId) {
+    throw new Error(`release.json buildId ${manifest.buildId} != build directory ${buildId}`);
+  }
+
+  let yearPages = 0;
+  let proseWords = 0;
+  for (const artifact of manifest.artifacts) {
+    const path = join(root, "builds", buildId, artifact.key);
+    const file = Bun.file(path);
+    if (!(await file.exists())) throw new Error(`artifact ${artifact.key} missing from build`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length !== artifact.bytes) {
+      throw new Error(
+        `artifact ${artifact.key}: ${bytes.length} bytes, manifest pins ${artifact.bytes}`,
+      );
+    }
+    try {
+      await verifyBytes(bytes, artifact.sha256);
+    } catch (err) {
+      throw new Error(`artifact ${artifact.key}: ${err instanceof Error ? err.message : err}`);
+    }
+    if (artifact.kind === "year-dossier") {
+      const dossier = YearDossierSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      yearPages += 1;
+      proseWords += countProseWords(dossier);
+    }
+  }
+
+  const measured = {
+    yearPages,
+    proseWords,
+    fusionRatePer100: manifest.scoreboard.fusionRatePer100,
+  };
+  if (
+    measured.yearPages !== manifest.scoreboard.yearPages ||
+    measured.proseWords !== manifest.scoreboard.proseWords
+  ) {
+    throw new Error(
+      `scoreboard drift: manifest claims ${JSON.stringify(manifest.scoreboard)}, ` +
+        `the shipped artifacts measure ${JSON.stringify(measured)}`,
+    );
+  }
+  return { manifest };
+}

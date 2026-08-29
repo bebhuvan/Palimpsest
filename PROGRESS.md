@@ -2,52 +2,47 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** P0b in progress (⑧ closed 2026-08-29). Deployed (P0a pages, unchanged):
-  https://palimpsest.r-bhuvanesh2007.workers.dev — /year/1543 still serves the frozen dream.
-- **Next slice:** ⑨ — scoreboard + verify + publish. Before repointing /year/1543 at lane
-  output, resolve the fusion tripwire (below) with the owner: mechanical sentence-join gate
-  (reject two-event sequences at the lane) + hedge enforcement, or accept the rate.
+- **Phase:** P0b COMPLETE (⑨ closed 2026-08-29). Live: https://palimpsest.r-bhuvanesh2007.workers.dev
+  — /year/1543 serves the published release (compiler output) through the verified chain.
+- **Next slice:** ⑩ — Cliopatria ingest → per-era PMTiles + base map, **deployed ugly** (P1 begins).
+  Carried decision: the prose lane stays HALTED (I8, 13.3 fused/100); its fix (mechanical
+  sentence-join gate + hedge enforcement vs accept-the-rate) is unscheduled — schedule it
+  before ⑬ (the place compiler wants prose).
 
-## Conventions (established ①–⑧)
+## Conventions (established ①–⑨)
 
-- Gate: `bun run check` = biome lint + tsc (root tsconfig incl. scripts/worker/pipeline/packages;
-  apps/web typecheck = svelte-check + tsc) + `bun test` (pipeline/test/). Extra: `check:loc`
-  (I5; 3021/8000), `check:perf` (I9; shell JS 138.9KB PASS), `contracts` (CI fails on drift).
-  Harness CLI: `bun pipeline/src/cli.ts fixtures check` (real 1543 differential).
-- Prose lane ⑧: `packages/llm` = closed-world V1 port + gates + provider + retry + fusion;
-  `pipeline/src/prose/` = year lane, wikitext normalizer, audit assembly. Provider: Z.ai public
-  endpoint `https://api.z.ai/api/paas/v4`, model `glm-5.3-flash` (owner choice; plan deviation
-  in CHANGELOG). GLM-5.3-family ALWAYS reasons: send `thinking:{type:"enabled"}` +
-  `reasoning_effort:"low"`, max_tokens 8192 (argument) / 4096 (line), else content returns empty.
-- Lane granularity (V1-proven): ONE call for lede+throughlines (must cohere), ONE per register
-  line (rejected line retries alone). Structure via `structureFromDossier` (doors/titles/lenses/
-  ids/starred/state/threads) — never model output. Gate evidence = pinned sources + chronicle
-  lines + compiler-supplied labels; checksum-bound; drift retires.
-- Gates (I7): closed-world names/numbers (V1 port; `common-words.txt` corpus lexicon for
-  sentence-start exemption), word bounds (lede 40–120, throughline 40–120, register 12–60,
-  whyHere 4–25; dream-pinned by test), tell lists (core blocks model cells; mechanism tier warns
-  on frozen V1 reference cells, blocks V2 cells — see lexicon.ts), hedge census (warning only —
-  graded enforcement lives in the audit), evidence-checksum binding.
-- Fusion audit (I8): `prose audit data/prose/year-<y>.prose.json [--sample N]` grades a spread
-  with V1's ported rubric (buildGradePrompt), persists `year-<y>.audit.json`, prints verdicts;
-  exit 2 = HALT. `loadYearProsePack` demoted to fixtures.ts (harness-only, no authoring path).
-- Fetcher (I6), contracts (I4), golden fixtures (I11), cache, build/deploy, crisis grammar (I12),
-  puppeteer verification: unchanged from ④–⑦.
+- Gate: `bun run check` = biome + tsc (root incl. scripts/worker/pipeline/packages; web =
+  svelte-check + tsc) + `bun test`. Extra: `check:loc` (3597/8000), `check:perf` (shell JS
+  130.1KB PASS), `contracts` (CI fails on drift). Harness: `bun pipeline/src/cli.ts fixtures check`.
+- Publish (I6 chain): `publish build <year>` (compile → verifyBuild → pointer arms LAST) →
+  `publish verify` → `publish sync` (R2 puts; on this machine snap-bun cannot spawn wrangler —
+  the command prints the exact ordered puts; run them from an unconfined shell, latest.json
+  last) → `npx wrangler deploy`.
+- Release family (ONE definition, contracts pkg): ReleaseManifest/Pointer schemas +
+  zod-free `@palimpsest/contracts/release` (sha256Hex, verifyBytes, loadRelease). The client
+  verifies checksums only — no zod in the shell bundle (130.1KB). buildId =
+  `b-<compactUTC>-<bodySha8>`; artifacts immutable, latest.json no-cache (worker split).
+- Scoreboard (in the manifest, §8): yearPages, proseWords (lede/throughlines/register text +
+  whyHere/thread+plague notes; verify re-measures from shipped bytes), fusionRatePer100 —
+  null here (no model prose shipped); it is as-reported by the lane audit, not re-derivable.
+- Prose lane ⑧ (HALTED): packages/llm + pipeline/src/prose; provider Z.ai glm-5.3-flash
+  (thinking enabled, effort low, 8192/4096 tokens). Audit: data/prose/year-1543.audit.json.
+- `loadYearProsePack` is now a production input for `publish build` (owner decision ⑨: the
+  frozen-dream editorial pack feeds the compiler until the lane is approved). Lives in
+  fixtures.ts with the deviation noted at the call site; move it if the naming misleads.
+- Fetcher (I6), golden fixtures (I11), crisis grammar (I12), dream sidebar/place/lens pages:
+  unchanged — they still bundle their fixtures; only /year/1543 is release-served.
 
 ## Known issues
 
-- **Fusion tripwire HALT (authoritative):** v4 lane output audits at **13.3 fused/100** with the
-  ported V1 rubric (an earlier 6.7 was measured with an under-specified grader prompt — corrected
-  in-session; report: data/prose/year-1543.audit.json). Residue: temporal joins ("as"/"and"
-  two-event sentences), attribution slips ("Henry passes the Act" vs Parliament+assent), a
-  dropped legend hedge. The lane is NOT approved to repoint /year/1543.
-- Hedge enforcement (I7) is warning-grade at the gate; only the audit's hedge_dropped grade
-  (counted, not halting — I8's letter counts fused only) catches drops. Decide: mechanical
-  hedge rule or I8 extension, with the owner.
-- Lane cost (I13, measured v4): 323–420k prompt + 6–8k completion tokens per successful 1543
-  run incl. retries (16 calls, prompt v1→v4 iterations this session); audit ≈ 30 grades. Grader
-  defaults to the writer's model under the different rubric (V1's approximation) — set
-  PROSE_AUDIT_MODEL for a true second model.
-- Shell JS 138.9KB / 150KB (~11KB headroom). Doors 404 until record pages (P1); svelte.config
-  suppresses exactly that prefix. Thread identity joins label-slug (QID = P1 ⑭). CI workflow
-  never exercised. R2 `palimpsest-data` holds V1 data; ⑨ writes its own prefix.
+- Prerendered /year/1543 ships an honest "verification needs JavaScript" notice; the dossier
+  renders client-side after the checksum chain. Accepted at ⑨; build-time inlining is the
+  later option if no-JS/crawler coverage matters.
+- Fusion tripwire (I8) unresolved: lane HALT stands; hedge enforcement warning-grade; grader =
+  writer's model by default (PROSE_AUDIT_MODEL for a true second model). Lane cost v4: 323–420k
+  prompt + 6–8k completion tokens/run; audit ≈ 30 grades.
+- Doors 404 until record pages (P1 ⑫+); inward-door % is honestly 0 until then. Thread identity
+  joins label-slug (QID = ⑭). CI workflow never exercised. R2 keeps one superseded immutable
+  build (unreferenced by latest.json — harmless). publish-sync's confinement regex
+  (/EACCES|posix_spawn/) could misread a wrangler-internal EACCES as confinement (harmless:
+  the printed order stays correct).

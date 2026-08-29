@@ -68,6 +68,8 @@ import type {
   LensMapSnapshotSchema,
   MapEventSchema,
   PlaceMomentSidebarSchema,
+  ReleaseManifestSchema,
+  ReleasePointerSchema,
   YearDossierSchema,
 } from "./schemas";
 
@@ -97,3 +99,9 @@ export type MapEvent = z.infer<typeof MapEventSchema>;
 
 /** One lens's grammar on one static year (year-dossier family extension, P0a ④). */
 export type LensMapSnapshot = z.infer<typeof LensMapSnapshotSchema>;
+
+/** The release family's manifest (builds/<id>/release.json, P0b ⑨). */
+export type ReleaseManifest = z.infer<typeof ReleaseManifestSchema>;
+
+/** The release family's atomic pointer (latest.json, P0b ⑨). */
+export type ReleasePointer = z.infer<typeof ReleasePointerSchema>;

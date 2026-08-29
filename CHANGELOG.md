@@ -1,5 +1,48 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0b ⑨ — scoreboard + verify + publish — P0b COMPLETE
+
+- **Owner decision (recorded per §10):** with the prose lane halted by the I8 tripwire
+  (13.3 fused/100 > 4), ⑨ repoints /year/1543 at the **⑦ compiler output** — the golden
+  chronicle + the frozen-dream editorial pack, the exact path the fixture differential
+  proves. The lane's fate (mechanical sentence-join gate + hedge enforcement vs accepting
+  the rate) is deferred to a later slice, to be scheduled before ⑬. Consequence: the pack
+  projection `loadYearProsePack` (fixtures.ts) becomes a production input for `publish
+  build` until the lane is approved — deviation noted at the call site.
+- Release family (I4, contracts pkg — ONE definition): `ReleaseManifestSchema` (artifacts
+  pinned by sha256 + bytes, source revisions, §8 scoreboard), `ReleasePointerSchema`
+  (buildId + release sha), plus a deliberately zod-free runtime module
+  `@palimpsest/contracts/release` (`sha256Hex` via WebCrypto, `verifyBytes` fail-closed,
+  `loadRelease` — latest.json → manifest → artifact, every hop checksum-verified) so the
+  browser verifies without pulling zod into the shell. CONTRACTS.md regenerated (5 artifacts).
+- pipeline/src/publish.ts: `buildRelease` (deterministic — buildId `b-<compactUTC>-<bodySha8>`,
+  createdAt outside the hash), `writeReleaseFiles` + `writeLatestPointer` (atomic tmp+rename;
+  **the pointer arms only after verification passes** — review finding S1), `verifyBuild` /
+  `verifyReleaseTree` (fail-closed: pointer checksum → artifact checksums + byte counts →
+  schema parse → scoreboard re-measured from the shipped bytes; duplicate artifact entries
+  die on the recount). `countProseWords` = reader prose (lede, throughlines, register text +
+  whyHere, thread + plague notes).
+- CLI: `publish build <year>` / `publish verify [root]` / `publish sync [--dry-run]`.
+  Environment honesty: snap-packaged bun scrubs PATH, remaps HOME (SNAP_REAL_HOME holds the
+  real one) and refuses to exec outside binaries — so sync resolves node via known
+  default-alias paths and, when posix_spawn is denied (EACCES), refuses to half-sync and
+  prints the exact ordered wrangler puts (artifacts → release.json → **latest.json last**)
+  for an unconfined shell. The real puts were run that way this session.
+- Worker: cache-control split — `builds/*` immutable, everything else `no-cache` (the pointer
+  is the only mutable key). Live headers verified.
+- Web: /year/1543 no longer bundles the dream fixture; it loads through the verified chain
+  (`apps/web/src/lib/release.ts` → contracts/release) with honest loading and fail-closed
+  error states (no-JS copy states the design, review finding S2). Shell JS **138.9 → 130.1KB**
+  (the fixture left the bundle; the verifier is ~1KB).
+- Scoreboard measured (§8): yearPages 1, proseWords 996, fusionRatePer100 **null** — no model
+  prose shipped; the 13.3/100 figure belongs to the unshipped lane. Verify wording says
+  "fusion rate as reported by the lane audit" (finding S3: verify cannot re-derive it).
+- Live verification: latest.json → b-20260829T165552Z-dfdcc157 on R2; release.json and year
+  JSON served with correct cache semantics; headless-chrome render shows the compiled dossier
+  (lede, throughlines, state, register by lens, threads) — no integrity errors.
+- Review (fresh-context): 0 blockers; 3 should-fix fixed in-session (pointer-after-verify,
+  no-JS copy, verify wording); notes → LEARNINGS/PROGRESS.
+
 ## 2026-08-29 — P0b ⑧ — prose lane + I7 gates on 1543 themes + fusion audit (I8)
 - packages/llm (was an empty placeholder): closed-world port of V1's proven machinery
   (restatement.py `closed_world_report`/`source_bound_text_report` + place_prose.py

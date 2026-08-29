@@ -223,9 +223,67 @@ export const LensMapSnapshotSchema = z.object({
   provenance: z.string().min(1),
 });
 
+// ---- Release family --------------------------------------------------------
+
+const sha256hex = z.string().regex(/^[a-f0-9]{64}$/);
+const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
+
+/** One published object: keyed relative to its build (builds/<id>/<key>). */
+export const ReleaseArtifactSchema = z.object({
+  key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
+  kind: z.enum(["year-dossier"]),
+  sha256: sha256hex,
+  bytes: z.number().int().positive(),
+});
+
+/** The pinned source revision an artifact derives from (I6 provenance). */
+export const SourcePinSchema = z.object({
+  sourceId: z.string().min(1),
+  recordId: z.string().min(1),
+  title: z.string().min(1),
+  url: z.string().min(1),
+  version: z.string().min(1),
+  checksumSha256: sha256hex,
+});
+
+/** The release manifest: the build's artifacts, provenance, and scoreboard (§8). */
+export const ReleaseManifestSchema = z.object({
+  buildId,
+  createdAt: z.string().min(1),
+  artifacts: z.array(ReleaseArtifactSchema).min(1),
+  sourceRevisions: z.array(SourcePinSchema),
+  scoreboard: z.object({
+    yearPages: z.number().int().min(0),
+    proseWords: z.number().int().min(0),
+    /** Sampled fusion rate of SHIPPED model prose; null when none shipped. */
+    fusionRatePer100: z.number().nullable(),
+  }),
+});
+
+/** The atomic pointer, written last: names the build and its manifest checksum. */
+export const ReleasePointerSchema = z.object({
+  buildId,
+  releaseSha256: sha256hex,
+});
+
 // ---- Published-contract registry (consumed by scripts/gen-contracts.ts) ----
 
 export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string }> = {
+  ReleaseManifest: {
+    schema: ReleaseManifestSchema,
+    description:
+      "The release family (release manifest, builds/<id>/release.json): every published object " +
+      "pinned by sha256, the source revisions it derives from (I6), and the scoreboard (§8) — " +
+      "prose words shipped, fusion rate of shipped model prose (null when none shipped). " +
+      "Written atomically: artifacts first, latest.json pointer last.",
+  },
+  ReleasePointer: {
+    schema: ReleasePointerSchema,
+    description:
+      "The release family's atomic pointer (latest.json): names the current build and carries " +
+      "the release manifest's checksum, so readers verify the manifest before trusting it. " +
+      "Served with no-cache; everything under builds/<id>/ is immutable.",
+  },
   YearDossier: {
     schema: YearDossierSchema,
     description:

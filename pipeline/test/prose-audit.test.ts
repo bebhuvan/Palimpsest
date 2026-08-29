@@ -1,0 +1,134 @@
+// Fusion audit assembly tests (I8): the audit consumes a lane run output,
+// pairs every gradeable sentence with the exact evidence its cell was written
+// from, re-verifies the evidence binding fail-closed, grades a deterministic
+// sample through the provider, and reports the tripwire verdict.
+import { describe, expect, test } from "bun:test";
+import { bindEvidence, type ChatRequest, type FusionVerdict } from "@palimpsest/llm";
+import { auditLaneRun, type LaneRunFile } from "../src/prose/audit";
+
+const EVIDENCE_TEXT = "EVIDENCE BYTES OF THE YEAR";
+
+const RUN: LaneRunFile = {
+  year: 1543,
+  pack: {
+    lede: {
+      text: "Two publications moved the ground in 1543. Copernicus put the Earth in motion around the Sun, and the heavens were redrawn in print while war continued at sea.",
+      subjects: [{ door: "nicolaus-copernicus", name: "Nicolaus Copernicus" }],
+    },
+    throughlines: [
+      {
+        id: "printing-the-heavens",
+        lens: "knowledge-ideas",
+        title: "Printing the heavens",
+        text: "Copernicus published De revolutionibus in Nuremberg in 1543. The book moved the Earth out of the centre of the printed heavens.",
+        cites: [{ door: "nicolaus-copernicus", name: "Nicolaus Copernicus" }],
+      },
+    ],
+    register: [
+      {
+        door: "ottoman-fleet-at-toulon",
+        title: "Ottoman fleet at Toulon",
+        lens: "power-conflict",
+        text: "The Ottoman fleet wintered at Toulon in 1543.",
+        whyHere: "The wintering shows the war reaching the west.",
+      },
+    ],
+  },
+  provenance: {
+    model: "glm-5.3-flash",
+    promptVersion: "year-prose-v1",
+    promptSha256: "a".repeat(64),
+    evidenceChecksumSha256: "b".repeat(64),
+    providerResponseId: "resp-1",
+    generatedAt: "2026-08-29T00:00:00Z",
+    attemptsUsed: 1,
+  },
+  usage: { promptTokens: 1200, completionTokens: 900 },
+  attemptsUsed: 1,
+  evidence: { text: EVIDENCE_TEXT, checksum: bindEvidence(EVIDENCE_TEXT) },
+};
+
+function scriptedGrader(verdicts: FusionVerdict[]) {
+  let call = 0;
+  return (request: ChatRequest) => {
+    void request;
+    const verdict = verdicts[Math.min(call, verdicts.length - 1)];
+    call++;
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          id: `grade-${call}`,
+          choices: [{ message: { role: "assistant", content: JSON.stringify(verdict) } }],
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        }),
+        { status: 200 },
+      ),
+    );
+  };
+}
+
+describe("auditLaneRun", () => {
+  test("grades a sample spread and reports the tripwire", async () => {
+    const long = {
+      ...RUN,
+      pack: {
+        ...RUN.pack,
+        register: Array.from({ length: 20 }, (_, i) => ({
+          door: `line-${i}`,
+          title: `Line ${i}`,
+          lens: "power-conflict" as const,
+          text: `Sentence number ${i} carries a full claim with enough words to grade. A second sentence adds a further claim worth grading too.`,
+          whyHere: "It belongs on the page this year.",
+        })),
+      },
+    };
+    const { dispatcher } = {
+      dispatcher: scriptedGrader([{ grade: "supported", reason: "in evidence" }]),
+    };
+    const report = await auditLaneRun(long, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher,
+      sample: 10,
+    });
+    expect(report.sampled).toBe(10);
+    expect(report.counts.supported).toBe(10);
+    expect(report.halt).toBe(false);
+  });
+
+  test("fused grades past the tripwire halt the lane", async () => {
+    const long = {
+      ...RUN,
+      pack: {
+        ...RUN.pack,
+        register: Array.from({ length: 20 }, (_, i) => ({
+          door: `line-${i}`,
+          title: `Line ${i}`,
+          lens: "power-conflict" as const,
+          text: `Sentence number ${i} carries a full claim with enough words to grade. A second sentence adds a further claim worth grading too.`,
+          whyHere: "It belongs on the page this year.",
+        })),
+      },
+    };
+    const dispatcher = scriptedGrader([{ grade: "fused", reason: "joined two facts" }]);
+    const report = await auditLaneRun(long, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher,
+      sample: 10,
+    });
+    expect(report.counts.fused).toBe(10);
+    expect(report.halt).toBe(true);
+  });
+
+  test("drifted evidence retires the run fail-closed before any grading", async () => {
+    const drifted = {
+      ...RUN,
+      evidence: { text: "DRIFTED BYTES", checksum: "b".repeat(64) },
+    };
+    const run = auditLaneRun(drifted, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([]),
+      sample: 5,
+    });
+    expect(run).rejects.toThrow(/checksum|retire/i);
+  });
+});

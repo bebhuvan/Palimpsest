@@ -1,11 +1,22 @@
 #!/usr/bin/env bun
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
 import { YearDossierSchema } from "@palimpsest/contracts/schemas";
+import { providerConfigFromEnv } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
-import { compileYearDossier, loadYearProsePack } from "./compose/year";
-import { diffJson, formatDiffs, loadGoldenChronicles, loadProseCells } from "./fixtures";
+import { compileYearDossier } from "./compose/year";
+import {
+  diffJson,
+  formatDiffs,
+  loadGoldenChronicles,
+  loadProseCells,
+  loadYearProsePack,
+} from "./fixtures";
+import { auditLaneRun } from "./prose/audit";
+import { generateYearProse, structureFromDossier } from "./prose/year";
 import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
@@ -77,6 +88,100 @@ async function sourcesPin(year: number): Promise<number> {
   }
 }
 
+/**
+ * Run the prose lane on one year (P0b ⑧). The frozen dream dossier supplies the
+ * page's editorial structure ONLY (register lines, allowed doors, state and
+ * thread specs — never prose); the lane writes lede/throughline/register prose
+ * from the pinned evidence packet under I7 gates. Outputs under data/prose/.
+ */
+async function proseYear(year: number): Promise<number> {
+  try {
+    const chronicles = await loadGoldenChronicles(`${repoRoot}fixtures/golden/chronicles`);
+    const chronicle = chronicles.find((c) => c.year === year);
+    if (!chronicle) throw new Error(`no golden chronicle for ${year}`);
+    const dreamPath = `${repoRoot}fixtures/dream/year-${year}.json`;
+    if (!(await Bun.file(dreamPath).exists())) {
+      throw new Error(
+        `no dream baseline at fixtures/dream/year-${year}.json — the editorial structure must come from an approved page`,
+      );
+    }
+    const dream = YearDossierSchema.parse(await Bun.file(dreamPath).json());
+    const { structure, editorial } = structureFromDossier(dream);
+
+    const result = await generateYearProse(chronicle, structure, `${repoRoot}data/raw`, {
+      config: providerConfigFromEnv(),
+      attempts: 8,
+    });
+    const { evidence } = result;
+
+    const pack = {
+      year,
+      ...result.pack,
+      state: editorial.state,
+      born: editorial.born,
+      died: editorial.died,
+      places: editorial.places,
+    };
+    const compiled = compileYearDossier(pack, chronicle);
+
+    const outDir = `${repoRoot}data/prose`;
+    await mkdir(outDir, { recursive: true });
+    const runFile = join(outDir, `year-${year}.prose.json`);
+    await Bun.write(runFile, `${JSON.stringify({ year, ...result, evidence }, null, 2)}\n`);
+    await Bun.write(join(outDir, `year-${year}.pack.json`), `${JSON.stringify(pack, null, 2)}\n`);
+    await Bun.write(
+      join(outDir, `year-${year}.dossier.json`),
+      `${JSON.stringify(compiled, null, 2)}\n`,
+    );
+    console.log(
+      `prose year ${year}: gated green in ${result.attemptsUsed} attempt(s) — ` +
+        `${result.usage.promptTokens} prompt + ${result.usage.completionTokens} completion tokens, ` +
+        `model ${result.provenance.model}, evidence ${result.provenance.evidenceChecksumSha256.slice(0, 12)}…`,
+    );
+    console.log(
+      `run: ${runFile}\ndossier compiled: year-${year}.dossier.json (eyeball against the dream)`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`prose year FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/** Fusion audit (I8) over a lane run file. Exit 2 = tripwire: halt the lane. */
+async function proseAudit(runPath: string, sample: number): Promise<number> {
+  try {
+    const config = providerConfigFromEnv();
+    // I8: a different model grades the sample than wrote it. With one key, set
+    // PROSE_AUDIT_MODEL to the grader; default is the lane model under a
+    // different prompt (V1's approximation), recorded in the changelog.
+    const grader = { ...config, model: process.env.PROSE_AUDIT_MODEL ?? config.model };
+    const run = (await Bun.file(runPath).json()) as Parameters<typeof auditLaneRun>[0];
+    const report = await auditLaneRun(run, { config: grader, sample });
+    const reportPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+    await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(
+      `fusion audit (${runPath}): sampled ${report.sampled} — ` +
+        `supported ${report.counts.supported}, fused ${report.counts.fused}, ` +
+        `hedge_dropped ${report.counts.hedge_dropped}, unsupported ${report.counts.unsupported}`,
+    );
+    for (const verdict of report.verdicts) {
+      if (verdict.grade !== "supported") {
+        console.log(`  [${verdict.grade}] ${verdict.cellId}: ${verdict.sentence}`);
+        console.log(`    ↳ ${verdict.reason}`);
+      }
+    }
+    console.log(`report: ${reportPath}`);
+    console.log(
+      `fused per 100 sampled: ${report.fusedPer100} (tripwire at >4) — ${report.halt ? "HALT: change the prompt or the gate before shipping this lane" : "pass"}`,
+    );
+    return report.halt ? 2 : 0;
+  } catch (err) {
+    console.error(`prose audit FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
 if (import.meta.main) {
   const [command] = process.argv.slice(2);
   if (!command || command === "help") {
@@ -85,6 +190,8 @@ if (import.meta.main) {
 commands:
   fixtures check   load golden fixtures + differential baselines (I11)
   sources pin <year>  fetch + verify + cache the chronicle's pinned source revisions
+  prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
+  prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
   help             show this message`);
     process.exit(0);
   }
@@ -98,6 +205,24 @@ commands:
       process.exit(1);
     }
     process.exit(await sourcesPin(year));
+  }
+  if (command === "prose" && process.argv[3] === "year") {
+    const year = Number(process.argv[4]);
+    if (!Number.isInteger(year)) {
+      console.error("usage: prose year <year>");
+      process.exit(1);
+    }
+    process.exit(await proseYear(year));
+  }
+  if (command === "prose" && process.argv[3] === "audit") {
+    const runPath = process.argv[4];
+    if (!runPath) {
+      console.error("usage: prose audit <file> [--sample N]");
+      process.exit(1);
+    }
+    const sampleFlag = process.argv.indexOf("--sample");
+    const sample = sampleFlag === -1 ? 30 : Number(process.argv[sampleFlag + 1]);
+    process.exit(await proseAudit(runPath, sample));
   }
   console.error(`unknown command: ${command} (not built yet — see BUILD_PLAN §9)`);
   process.exit(1);

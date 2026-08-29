@@ -5,6 +5,7 @@ build/
 .svelte-kit/
 .env
 .env.*
+data/prose/
 data/raw/
 data/builds/
 *.log

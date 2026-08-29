@@ -36,7 +36,7 @@ describe("dream fixture /place/constantinople/1453", () => {
       if (arc.span[1] !== null) {
         expect(arc.span[1]).toBeGreaterThanOrEqual(sidebar.moment.year);
         if (arc.span[1] === sidebar.moment.year) {
-          expect(arc.note + " " + arc.name).toMatch(/end|fall|1453/);
+          expect(`${arc.note} ${arc.name}`).toMatch(/end|fall|1453/);
         }
       }
     }

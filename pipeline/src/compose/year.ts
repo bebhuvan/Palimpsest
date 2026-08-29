@@ -62,19 +62,10 @@ export interface YearProsePack {
   places: ThreadPlaceSpec[];
 }
 
-// ---- Pack projection from an approved dossier -------------------------------
-
-function isLens(value: string): value is LensId {
-  return (LENSES as readonly string[]).includes(value);
-}
-
-function assertLens(value: string, where: string): LensId {
-  if (!isLens(value)) throw new Error(`${where}: "${value}" is not a lens in the closed set`);
-  return value;
-}
+// ---- (pack projection demoted to fixtures.ts at ⑧) --------------------------
 
 /** Best dated record for a thread person: exact > month > year, then document order. */
-function bestRecord(
+export function bestRecord(
   chronicle: GoldenChronicle,
   kind: "birth" | "death",
   door: string,
@@ -106,7 +97,7 @@ const MONTHS = [
 ];
 
 /** "24 May" for exact dates, "May" for month precision, null when undated or corrupt. */
-function formatDate(entry: GoldenEntry): string | null {
+export function formatDate(entry: GoldenEntry): string | null {
   if (entry.month == null || entry.month < 1 || entry.month > 12) return null;
   if (entry.day != null && (entry.day < 1 || entry.day > 31)) return null;
   const month = MONTHS[entry.month - 1];
@@ -114,59 +105,6 @@ function formatDate(entry: GoldenEntry): string | null {
   if (entry.datePrecision === "exact" && entry.day != null) return `${entry.day} ${month}`;
   if (entry.datePrecision === "month") return month;
   return null;
-}
-
-export function loadYearProsePack(
-  baseline: YearDossier,
-  chronicle: GoldenChronicle,
-): YearProsePack {
-  if (baseline.year !== chronicle.year) {
-    throw new Error(`pack year ${baseline.year} != chronicle year ${chronicle.year}`);
-  }
-  const carryPerson = (
-    kind: "birth" | "death",
-    p: NonNullable<YearDossier["threads"]["born"]>[number],
-  ): ThreadPersonSpec => {
-    const spec: ThreadPersonSpec = { door: p.door };
-    const best = bestRecord(chronicle, kind, p.door);
-    const derivedName = best?.subjectTitle ?? undefined;
-    const derivedWhen = best ? formatDate(best) : null;
-    if (!best && (p.name !== undefined || p.when !== undefined)) spec.editorialOnly = true;
-    if (p.name !== derivedName) spec.name = p.name;
-    if (p.when !== derivedWhen) spec.when = p.when;
-    if (p.where !== undefined) spec.where = p.where;
-    if (p.note !== undefined) spec.note = p.note;
-    return spec;
-  };
-  return {
-    year: baseline.year,
-    lede: baseline.lede,
-    throughlines: baseline.throughlines.map((t) => ({
-      id: t.id,
-      lens: assertLens(t.lens, `throughline ${t.id}`),
-      title: t.title,
-      text: t.text,
-      cites: t.cites,
-    })),
-    register: baseline.register.map((cell) => ({
-      id: cell.id,
-      door: cell.door,
-      title: cell.title,
-      text: cell.text,
-      whyHere: cell.whyHere,
-      where: cell.where,
-      lens: assertLens(cell.lens, `register ${cell.id}`),
-      starred: cell.starred === true ? true : undefined,
-    })),
-    state: baseline.state,
-    born: (baseline.threads.born ?? []).map((p) => carryPerson("birth", p)),
-    died: (baseline.threads.died ?? []).map((p) => carryPerson("death", p)),
-    places: baseline.threads.places.map((p) => ({
-      door: p.door,
-      name: p.name,
-      note: p.note ?? "",
-    })),
-  };
 }
 
 // ---- The compiler -----------------------------------------------------------
@@ -306,7 +244,7 @@ function compilePerson(
   return compact({ name, door: spec.door, when, where: spec.where, note: spec.note });
 }
 
-function slugify(value: string): string {
+export function slugify(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

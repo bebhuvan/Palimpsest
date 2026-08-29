@@ -10,6 +10,11 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-07 Rendering the data finds bugs no test does — eyeball a real artifact every slice.
 - 2026-08 Long jobs die with the session — `setsid nohup … < /dev/null &`; plain nohup was killed twice.
 - 2026-08 Launch gates move when the floor feels undeployable — pre-author the ugly deploy or the site rots on an old build (V1 froze 3 weeks on an Aug-11 release).
+- 2026-08 Reasoning-by-default models eat the whole token budget before writing content — GLM-5.3-family returned empty content at max_tokens 8192 until `reasoning_effort: "low"` was sent; verify provider params against current docs, never memory.
+- 2026-08 Batch-of-19 validation whack-a-moles: one rejected cell reshuffles every retry. V1's granularity wins — author cells that must cohere together (lede+throughlines) in one call, independent cells (register lines) one per call with local retry.
+- 2026-08 Measure the measurer: the fusion rate changed 6.7→13.3/100 when the grader finally received the ported rubric it was tested against. A grade from a under-specified judge is not the plan's number.
+- 2026-08 Tell-gates gate MODEL cells, not editorial prose: the owner-approved dream says "the campaign's hinge" while "hinge" stays banned for lane output. Calibrate bounds on the dream; never calibrate voice tells on it.
+- 2026-08 V1's deny lists are three lists, not one (restatement / place-prose / year-lane) — the year lane's mechanism tells ("the chronicle", "the entry", "recorded births of") live only in expanded_year_promote.py; port all three or the year lane ships unguarded.
 - 2026-08 Friction → new machinery is the project's fatal reflex — if a problem can be solved by deleting code, deleting wins.
 - 2026-08 From-scratch rebuilds drift into infrastructure-first (the salvage/v2 rewrite shipped rollback rehearsals before a single visitor) — a slice only counts when a reader can see it within two weeks.
 - 2026-08 Prominence-ranked corpora converge on the famous — schedule the weird (15% quota) or serendipity dies.

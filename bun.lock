@@ -38,6 +38,7 @@
       "name": "@palimpsest/pipeline",
       "dependencies": {
         "@palimpsest/contracts": "workspace:*",
+        "@palimpsest/llm": "workspace:*",
       },
     },
   },

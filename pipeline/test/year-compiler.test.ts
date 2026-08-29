@@ -7,8 +7,13 @@ import { describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { YearDossier } from "@palimpsest/contracts";
 import { YearDossierSchema } from "@palimpsest/contracts/schemas";
-import { compileYearDossier, loadYearProsePack, type YearProsePack } from "../src/compose/year";
-import { diffJson, type GoldenChronicle, loadGoldenChronicles } from "../src/fixtures";
+import { compileYearDossier, type YearProsePack } from "../src/compose/year";
+import {
+  diffJson,
+  type GoldenChronicle,
+  loadGoldenChronicles,
+  loadYearProsePack,
+} from "../src/fixtures";
 
 const DREAM = fileURLToPath(new URL("../../fixtures/dream", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("../../fixtures/golden", import.meta.url));

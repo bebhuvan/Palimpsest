@@ -250,3 +250,72 @@ export function formatDiffs(diffs: Diff[]): string {
     })
     .join("\n");
 }
+
+// ---- Test-only pack projection (demoted from compose/year at ⑧) -------------
+import { LENSES, type LensId, type YearDossier } from "@palimpsest/contracts";
+import { bestRecord, formatDate, type ThreadPersonSpec, type YearProsePack } from "./compose/year";
+
+/**
+ * Project the editorial prose pack from the frozen dream dossier. HARNESS ONLY —
+ * this is how the compiler differential feeds the baseline back as input; it is
+ * never a production authoring path. The authoring path is the prose lane
+ * (pipeline/src/prose/year.ts), gated by I7.
+ */
+export function loadYearProsePack(
+  baseline: YearDossier,
+  chronicle: GoldenChronicle,
+): YearProsePack {
+  if (baseline.year !== chronicle.year) {
+    throw new Error(`pack year ${baseline.year} != chronicle year ${chronicle.year}`);
+  }
+  const assertLens = (value: string, where: string): LensId => {
+    if (!(LENSES as readonly string[]).includes(value)) {
+      throw new Error(`${where}: "${value}" is not a lens in the closed set`);
+    }
+    return value as LensId;
+  };
+  const carryPerson = (
+    kind: "birth" | "death",
+    p: NonNullable<YearDossier["threads"]["born"]>[number],
+  ): ThreadPersonSpec => {
+    const spec: ThreadPersonSpec = { door: p.door };
+    const best = bestRecord(chronicle, kind, p.door);
+    const derivedName = best?.subjectTitle ?? undefined;
+    const derivedWhen = best ? formatDate(best) : null;
+    if (!best && (p.name !== undefined || p.when !== undefined)) spec.editorialOnly = true;
+    if (p.name !== derivedName) spec.name = p.name;
+    if (p.when !== derivedWhen) spec.when = p.when;
+    if (p.where !== undefined) spec.where = p.where;
+    if (p.note !== undefined) spec.note = p.note;
+    return spec;
+  };
+  return {
+    year: baseline.year,
+    lede: baseline.lede,
+    throughlines: baseline.throughlines.map((t) => ({
+      id: t.id,
+      lens: assertLens(t.lens, `throughline ${t.id}`),
+      title: t.title,
+      text: t.text,
+      cites: t.cites,
+    })),
+    register: baseline.register.map((cell) => ({
+      id: cell.id,
+      door: cell.door,
+      title: cell.title,
+      text: cell.text,
+      whyHere: cell.whyHere,
+      where: cell.where,
+      lens: assertLens(cell.lens, `register ${cell.id}`),
+      starred: cell.starred === true ? true : undefined,
+    })),
+    state: baseline.state,
+    born: (baseline.threads.born ?? []).map((p) => carryPerson("birth", p)),
+    died: (baseline.threads.died ?? []).map((p) => carryPerson("death", p)),
+    places: baseline.threads.places.map((p) => ({
+      door: p.door,
+      name: p.name,
+      note: p.note ?? "",
+    })),
+  };
+}

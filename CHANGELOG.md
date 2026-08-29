@@ -1,5 +1,54 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0b ⑧ — prose lane + I7 gates on 1543 themes + fusion audit (I8)
+- packages/llm (was an empty placeholder): closed-world port of V1's proven machinery
+  (restatement.py `closed_world_report`/`source_bound_text_report` + place_prose.py
+  `check_prose`) — NFC/Cf normalisation, diacritic folding, corpus-lexicon sentence-start
+  exemption (`common-words.txt`, byte-identical port), one-way demonym/plural/possessive name
+  rules, `\d+` numbers; word bounds (lede 40–120, throughline 40–120, register 12–60, whyHere
+  4–25 words, calibrated on the dream, pinned by test); tell lists in two tiers (core machine
+  tells block model cells; MECHANISM_PHRASES block V2 cells but only warn on the frozen V1
+  reference cells, which predate that ban and contain "the packet"/"linked record"); hedge
+  census (warning-grade; the graded half lives in the audit); `bindEvidence` checksum binding
+  (drift ⇒ retire). Port deviations: V1's year-lane YEAR_DENIED_PHRASES merged in (importance
+  tells → core, mechanism tells → mechanism tier); V1 counted deny-list hits only when absent
+  from source — V2 blocks unconditionally (zero hits in the 1543 packet; revisit if a packet
+  legitimately contains a listed phrase).
+- pipeline/src/prose/year.ts: the year lane. Editorial structure comes from
+  `structureFromDossier` (doors/titles/lenses/ids/starred/state/thread specs — never prose;
+  test-enforced). Gate evidence = pinned wikitext sources (normalized by prose/wikitext.ts) +
+  chronicle lines + compiler-supplied labels. Granularity (V1-proven): ONE call authors lede +
+  throughlines (they must cohere as the year's argument), then ONE call per register line — a
+  rejected line retries alone with its reasons, never reshuffling the batch (batch-of-19
+  validation whack-a-moled for a whole session before this restructure). Throughline ids are
+  derived (slugified titles), never model output. `loadYearProsePack` demoted out of
+  compose/year.ts into fixtures.ts — harness-only, not an authoring path.
+- packages/llm provider + retry: OpenAI-compatible client (JSON requested in the prompt and
+  validated locally — never schema-trusting endpoints), usage capture for I13,
+  retry-with-feedback that re-runs identical gates on every attempt. Provider decision
+  (deliberate plan deviation): Z.ai **public** endpoint `https://api.z.ai/api/paas/v4`, model
+  `glm-5.3-flash`, owner's choice over the plan's named lanes (no OpenRouter/DeepSeek key).
+  Verified against docs.z.ai 2026-08-29: GLM-5.3-family always reasons (thinking.type disabled
+  is gone); default effort `max` exhausts any sane max_tokens before emitting content — the
+  client sends `thinking:{type:"enabled"}, reasoning_effort:"low"` and 8192/4096-token budgets.
+- Fusion audit (I8): `prose audit <run> [--sample N]` re-verifies the evidence checksum
+  fail-closed, pairs every gradeable sentence with its packet, grades a deterministic spread
+  with V1's ported rubric (buildGradePrompt: four grades + strict tie-breaker), persists
+  `<run>.audit.json`, prints verdicts; exit 2 = HALT. Grader defaults to the writer's model
+  under the different rubric (V1's own approximation); set PROSE_AUDIT_MODEL for a true second
+  model. **Honest measurement:** the v4 1543 run audits at 13.3 fused/100 → tripwire (>4) HALT.
+  An earlier 6.7 figure came from an under-specified grader prompt and was corrected this
+  session after adversarial review caught that the ported rubric was tested but never wired.
+  The lane is therefore NOT approved to repoint /year/1543; nothing reader-visible changed.
+- Live run economics (I13, measured): successful v4 run = 16 calls, 323,013 prompt + 6,173
+  completion tokens; prompt iterations v1→v4 (frame-sentences, negative-assertions-from-silence,
+  multi-event sentences, one-subject-per-sentence, contested-date hedges) each cost a full
+  re-run (~400k tokens). Audit ≈ 30 grades.
+- Review pass (fresh-context): 2 blockers fixed (grader rubric wiring; data/prose gitignored),
+  should-fixes applied (dead code deleted, year-lane deny list ported, dream-pinned bounds
+  test, sample validation, audit report persistence, honest PROGRESS). Not-fix-now recorded:
+  hedge enforcement is warning-grade at the gate (I7 gap, owner decision pending).
+
 ## 2026-08-29 — P0b ⑦ — year compiler reproduces 1543
 - pipeline/src/compose/year.ts: the compiler's inputs are split by authorship. The golden
   chronicle supplies RECORDS — threads' dates and names compile from birth/death entries by

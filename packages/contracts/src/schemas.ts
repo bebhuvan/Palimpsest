@@ -1,0 +1,250 @@
+// The Zod schemas — the ONE definition per artifact shape (I4). Types in ./index.ts
+// are derived from these. Parsing an artifact against its schema is the fail-closed
+// step: drift between bytes and contract dies at parse, never renders (I6).
+//
+// Structural contract only: shapes, closed sets, slug patterns, coordinate frames.
+// Prose floors, word counts, and hedge rules are gate logic (pipeline/test, and the
+// real gates in P0b), intentionally not schema.
+//
+// CONTRACTS.md is generated from ARTIFACTS below (scripts/gen-contracts.ts).
+
+import { z } from "zod";
+import { DELTA_KINDS, LENSES, MAP_EVENT_KINDS, PRESENCE_KINDS, WASH_DEPTHS } from "./index";
+
+const year = z.number().int();
+const doorSlug = z.string().regex(/^[a-z0-9-]+$/);
+/** The published map frame (static/map/land-110m.svg): lon −180..180, lat −56..88. */
+const mapLon = z.number().min(-180).max(180);
+const mapLat = z.number().min(-56).max(88);
+
+// ---- Shared references ----------------------------------------------------
+
+/** A named thing with its internal door target (record id; resolves to /record/<door>). */
+export const DoorRefSchema = z.object({
+  name: z.string().min(1),
+  door: doorSlug,
+});
+
+export const DatedDoorRefSchema = DoorRefSchema.extend({
+  /** Human-readable date or date range as it should appear ("21 February", "autumn"). */
+  when: z.string().optional(),
+  where: z.string().optional(),
+  note: z.string().optional(),
+});
+
+// ---- Year dossier family --------------------------------------------------
+
+/** The year dossier artifact: the /year/<year> page, assembled at build time. */
+export const YearDossierSchema = z.object({
+  year,
+  /** Assembled from the year's top named subjects — never "assembles N records". */
+  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  /** 2–4 contrast themes; juxtaposition earns the place. Each cites its records. */
+  throughlines: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        lens: z.enum(LENSES),
+        title: z.string().min(1),
+        text: z.string().min(1),
+        cites: z.array(DoorRefSchema),
+      }),
+    )
+    .min(2)
+    .max(4),
+  /** Rulers, wars in progress, plagues by extent, polities. */
+  state: z.object({
+    rulers: z.array(
+      z.object({
+        name: z.string().min(1),
+        title: z.string().min(1),
+        realm: z.string().min(1),
+        reign: z.tuple([year, year]),
+        door: doorSlug,
+      }),
+    ),
+    wars: z.array(
+      z.object({
+        name: z.string().min(1),
+        parties: z.string().min(1),
+        status: z.string().min(1),
+        door: doorSlug,
+      }),
+    ),
+    plagues: z
+      .array(z.object({ name: z.string().min(1), note: z.string().min(1), door: doorSlug }))
+      .optional(),
+  }),
+  /** The register: verbatim lines grouped by lens, starred, every line with why-here. */
+  register: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        /** The named thing as displayed ("Székesfehérvár falls") — never derived from the slug. */
+        title: z.string().min(1),
+        lens: z.enum(LENSES),
+        text: z.string().min(1),
+        whyHere: z.string().min(1),
+        where: z.string().optional(),
+        starred: z.boolean().optional(),
+        door: doorSlug,
+      }),
+    )
+    .min(1),
+  /** Threads out: born/died doors, mapped places, record doors. */
+  threads: z.object({
+    born: z.array(DatedDoorRefSchema).optional(),
+    died: z.array(DatedDoorRefSchema).optional(),
+    places: z.array(DatedDoorRefSchema),
+  }),
+});
+
+// ---- Place briefing family (sidebar surface) ------------------------------
+
+/** One change since the previous band (§5.1 Q2). The strip itself is pure assembly. */
+export const DeltaEntrySchema = z.object({
+  year,
+  kind: z.enum(DELTA_KINDS),
+  text: z.string().min(1),
+  door: doorSlug.optional(),
+});
+
+export const ConstellationPersonSchema = z.object({
+  name: z.string().min(1),
+  door: doorSlug,
+  /** Human domain title; the sidebar's closed set is the fixture's own `domains` list. */
+  domain: z.string().min(1),
+  presence: z.array(z.enum(PRESENCE_KINDS)).min(1),
+  /** One dated line: what this person is doing at the selected moment (I1). */
+  blurb: z.string().min(1),
+  /** Medallion text for the dream constellation; portraits arrive with real assets. */
+  initials: z.string().min(1).max(4),
+});
+
+export const ConstellationLinkSchema = z.object({
+  between: z.tuple([doorSlug, doorSlug]),
+  /** Why the line exists — a naked edge is a bare label (I1). */
+  note: z.string().min(1),
+});
+
+/** The place-briefing family's §5.1 sidebar surface (five questions). Delta is a mock
+ * at P0a — real strips compile from dated records in P2. */
+export const PlaceMomentSidebarSchema = z.object({
+  /** The place the sidebar belongs to. */
+  place: DoorRefSchema,
+  /** The selected moment within the year — "29 May 1453, the morning of the fall". */
+  moment: z.object({ year, label: z.string().min(1) }),
+  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  /** Q1 — polity arcs with open or ended spans (null = still standing). */
+  polityArc: z.array(
+    z.object({
+      name: z.string().min(1),
+      door: doorSlug,
+      span: z.tuple([year, z.number().int().nullable()]),
+      note: z.string().min(1),
+    }),
+  ),
+  /** Q1 — rulers whose reign bars cross the moment. */
+  rulers: z.array(
+    z.object({
+      name: z.string().min(1),
+      title: z.string().min(1),
+      realm: z.string().min(1),
+      reign: z.tuple([year, year]),
+      door: doorSlug,
+      note: z.string().min(1),
+    }),
+  ),
+  /** Q1 — wars in progress at the moment. */
+  wars: z.array(
+    z.object({
+      name: z.string().min(1),
+      parties: z.string().min(1),
+      status: z.string().min(1),
+      begun: year,
+      door: doorSlug,
+    }),
+  ),
+  /** Q2 — what changed since the previous band (mock at P0a). */
+  delta: z.object({
+    since: year,
+    note: z.string().min(1),
+    entries: z.array(DeltaEntrySchema),
+  }),
+  /** Q3 — presence-based people, grouped by domain, edges only with reasons. */
+  constellation: z.object({
+    domains: z.array(z.string().min(1)),
+    people: z.array(ConstellationPersonSchema),
+    links: z.array(ConstellationLinkSchema),
+  }),
+});
+
+// ---- Lens-map snapshot (year-dossier family extension, P0a ④) -------------
+
+/** One catastrophe's extent: a coarse lon/lat ring, honestly coarse. */
+export const ExtentWashSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  /** Human phase label — "first struck 1347–48", not a false-precision date. */
+  phase: z.string().min(1),
+  depth: z.literal(WASH_DEPTHS),
+  /** What this extent claims and how coarse it is (I1; no mapped death numbers). */
+  text: z.string().min(1),
+  ring: z.array(z.tuple([mapLon, mapLat])).min(8),
+});
+
+/** One dated catastrophe of the snapshot year, drawn with its class's glyph. */
+export const MapEventSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(MAP_EVENT_KINDS),
+  name: z.string().min(1),
+  when: z.string().min(1),
+  /** Blurb with real content (I1). */
+  text: z.string().min(1),
+  lon: mapLon,
+  lat: mapLat,
+  door: doorSlug.optional(),
+  /** Label placement hint to avoid collisions on the static map. */
+  labelSide: z.enum(["left", "right"]),
+});
+
+export const LensMapSnapshotSchema = z.object({
+  lens: z.enum(LENSES),
+  year,
+  /** Opens the page; assembled from the year's catastrophes, never "assembles N records". */
+  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  /** The density rule, stated to the reader in words. */
+  legend: z.object({ washes: z.string().min(1), glyphs: z.string().min(1) }),
+  washes: z.array(ExtentWashSchema),
+  events: z.array(MapEventSchema),
+  /** Catastrophes we cannot honestly map — shown as missing, never dressed up. */
+  gaps: z.array(z.string().min(1)),
+  /** Dream-page provenance: hand-assembled, and what arrives later. */
+  provenance: z.string().min(1),
+});
+
+// ---- Published-contract registry (consumed by scripts/gen-contracts.ts) ----
+
+export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string }> = {
+  YearDossier: {
+    schema: YearDossierSchema,
+    description:
+      "The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 throughlines, " +
+      "state of the world, register grouped by lens, threads out. Renderer rule: a ruler realm " +
+      "is suppressed when the title already contains it. Prose floors and the " +
+      "'never assembles N records' rule are gate logic, not schema.",
+  },
+  PlaceMomentSidebar: {
+    schema: PlaceMomentSidebarSchema,
+    description:
+      "The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in " +
+      "progress, delta strip (mock until P2 ⑲), presence-based people constellation.",
+  },
+  LensMapSnapshot: {
+    schema: LensMapSnapshotSchema,
+    description:
+      "One lens's grammar on one static year (year-dossier family extension, folded by owner " +
+      "decision at ⑤): extent washes whose depth encodes duration, glyph events, honest gaps. " +
+      "Rings and event coordinates live in the published map frame lon −180..180 / lat −56..88.",
+  },
+};

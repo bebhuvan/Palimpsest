@@ -99,7 +99,10 @@
       {#each sidebar.rulers as r}
         <li>
           <a class="door" href={doorHref(r.door)}>{r.name}</a>
-          <span class="quiet"> {r.title}, {r.realm}, r. {r.reign[0]}–{r.reign[1]} — {r.note}.</span>
+          <span class="quiet">
+            {r.title},{#if !r.title.includes(r.realm)} {r.realm},{/if} r.
+            {r.reign[0]}–{r.reign[1]} — {r.note}.
+          </span>
         </li>
       {/each}
     </ul>

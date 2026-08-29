@@ -37,8 +37,13 @@
   const X = (lon: number) => (lon + 180) * K;
   const Y = (lat: number) => (LAT_TOP - lat) * K;
 
-  const ringToPath = (ring: [number, number][]) =>
-    ring.map(([lon, lat], i) => `${i === 0 ? "M" : "L"}${X(lon).toFixed(1)},${Y(lat).toFixed(1)}`).join("") + "Z";
+  // Ring points are the schema-derived tuple type (see YearDossier years() note).
+  const ringToPath = (ring: LensMapSnapshot["washes"][number]["ring"]) =>
+    ring
+      .map(
+        (p, i) => `${i === 0 ? "M" : "L"}${X(p[0] as number).toFixed(1)},${Y(p[1] as number).toFixed(1)}`,
+      )
+      .join("") + "Z";
 
   // The density rule: depth = duration under the catastrophe, never a death rate.
   const DEPTH_OPACITY: Record<WashDepth, number> = { 1: 0.25, 2: 0.4, 3: 0.55 };

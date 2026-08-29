@@ -1,5 +1,47 @@
 # CHANGELOG — append-only history
 
+## 2026-08-29 — P0a ⑤ — rubric read; freeze dream fixtures; Zod + CONTRACTS.md — P0a COMPLETE
+- Owner rubric read on the three deployed pages (rendered full-page screenshots + live URLs)
+  against the 5-question rubric; verdict: freeze as-is, with one renderer fix — ruler lines
+  no longer double the realm when the title contains it ("Sultan of the Ottoman Empire, r.
+  1451–1481", not "…, Ottoman Empire, r. …"); applied in YearDossier + MomentSidebar; rule
+  recorded in the YearDossier contract description. Mehmed "nineteen" (1451 accession) vs
+  "twenty-one" (1453 siege) checked — consistent (born 30 March 1432), not a bug.
+- Owner decisions, now canonical: (1) "panic" stays a sixth MAP_EVENT_KIND beyond vision §4's
+  five crisis classes (Strasbourg massacre; I12 symbol set); (2) LensMapSnapshot folds into
+  the YEAR-DOSSIER FAMILY (I4: still five families — it is how a year renders in a lens);
+  (3) hedged fixture wording accepted for freeze; (4) "installed as patriarch in January
+  1454" in the Gennadius blurb stays (accepted at read; flagged in PROGRESS as past-moment
+  frame-drift to revisit if it bothers the P1 compiler pass).
+- packages/contracts rebuilt on Zod (one definition per shape, I4): src/schemas.ts holds the
+  Zod schemas + ARTIFACTS registry; src/index.ts re-exports the published types (z.infer) and
+  closed-set constants with ZERO runtime Zod — the static browser app imports types + consts
+  only, and the schemas module is never in the client graph (verified: shell JS 138.9KB,
+  zod absent from build output; "sideEffects": false). Structural contract only: shapes,
+  closed sets, slug patterns, map frame (lon −180..180 / lat −56..88); prose floors and
+  hedge rules remain gate logic. Closed sets are single-sourced (const → z.enum / z.literal).
+- CONTRACTS.md generated (bun run contracts → scripts/gen-contracts.ts → z.toJSONSchema per
+  artifact, 3 artifacts); CI now runs `bun run contracts && git diff --exit-code CONTRACTS.md`
+  — the doc cannot drift or be hand-edited silently.
+- Freeze semantics (exact): committed fixture bytes + schema-locked shape + quality gates +
+  deterministic generated doc. No checksums yet — fail-closed checksum machinery is P0b ⑨
+  (I6); I11's differential guarantee becomes complete at ⑥ when the golden chronicles land.
+  The three dream gates now parse their fixtures through the schemas in CI (shape is the
+  schema's job; gates hold prose floors, cross-refs, geometry, grammar completeness).
+- Review fixes (palimpsest-review, 1 blocker + 4 should-fix): the crisis gate had silently
+  kept a byte-cast loader — LensMapSnapshotSchema parsed nothing (wired; a string-replace
+  refactor missed its target and asserts are mandatory now); dead code removed (unused
+  imports, an orphaned doors array); WashDepth was two representations (const + hand-written
+  union → single z.literal(WASH_DEPTHS)); CONTRACTS.md drift unenforced in CI (added);
+  duplicate package-level "contracts" script would have written to the wrong cwd (deleted;
+  root script canonical).
+- Gates: 27 tests pass; LOC 546/8000; shell JS 138.9KB/150KB PASS; deployed (realm fix live;
+  verified in browser screenshots). P0a finish line met: a stranger can call 1543, open the
+  Constantinople sidebar, and read the Crisis lens; dream fixtures frozen (I11, partial as
+  scoped above).
+- Not verified at runtime: GitHub Actions itself (no remote run yet); regeneration verified
+  deterministic for unchanged schemas only.
+
 ## 2026-08-29 — P0a ④ — Crisis lens on a static map (1349 extent wash)
 - First lens grammar (I12): /lens/crisis/1349 renders the Crisis & catastrophe lens on a
   hand-assembled static snapshot — no map machinery (no MapLibre/PMTiles/scrubber), per the

@@ -1,0 +1,1010 @@
+# CONTRACTS — the published artifact contracts (generated; do not edit)
+
+Derived from the Zod schemas in `packages/contracts/src/index.ts` — one definition per
+artifact shape (I4). Regenerate with `bun run contracts`. Parsing an artifact against its
+schema is the fail-closed step: drift between bytes and contract dies at parse, never
+renders (I6). Prose floors and hedge rules are gate logic (pipeline/test and the P0b
+gates), intentionally not part of the structural schema.
+
+Families (I4, five ever): release · tiles · entities · place briefing · year dossier.
+`LensMapSnapshot` is a surface extension of the year-dossier family (owner decision at
+P0a ⑤), not a sixth family.
+
+## YearDossier
+
+The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 throughlines, state of the world, register grouped by lens, threads out. Renderer rule: a ruler realm is suppressed when the title already contains it. Prose floors and the 'never assembles N records' rule are gate logic, not schema.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "year": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "lede": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        }
+      },
+      "required": [
+        "text",
+        "subjects"
+      ]
+    },
+    "throughlines": {
+      "minItems": 2,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "power-conflict",
+              "belief-meaning",
+              "knowledge-ideas",
+              "society-culture",
+              "exchange-movement",
+              "crisis-catastrophe"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "door": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              },
+              "required": [
+                "name",
+                "door"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "lens",
+          "title",
+          "text",
+          "cites"
+        ]
+      }
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "rulers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "realm": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reign": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "title",
+              "realm",
+              "reign",
+              "door"
+            ]
+          }
+        },
+        "wars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "parties",
+              "status",
+              "door"
+            ]
+          }
+        },
+        "plagues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "note",
+              "door"
+            ]
+          }
+        }
+      },
+      "required": [
+        "rulers",
+        "wars"
+      ]
+    },
+    "register": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "power-conflict",
+              "belief-meaning",
+              "knowledge-ideas",
+              "society-culture",
+              "exchange-movement",
+              "crisis-catastrophe"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "whyHere": {
+            "type": "string",
+            "minLength": 1
+          },
+          "where": {
+            "type": "string"
+          },
+          "starred": {
+            "type": "boolean"
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "lens",
+          "text",
+          "whyHere",
+          "door"
+        ]
+      }
+    },
+    "threads": {
+      "type": "object",
+      "properties": {
+        "born": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "when": {
+                "type": "string"
+              },
+              "where": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        },
+        "died": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "when": {
+                "type": "string"
+              },
+              "where": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "when": {
+                "type": "string"
+              },
+              "where": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        }
+      },
+      "required": [
+        "places"
+      ]
+    }
+  },
+  "required": [
+    "year",
+    "lede",
+    "throughlines",
+    "state",
+    "register",
+    "threads"
+  ]
+}
+```
+
+## PlaceMomentSidebar
+
+The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in progress, delta strip (mock until P2 ⑲), presence-based people constellation.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "place": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "door": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      "required": [
+        "name",
+        "door"
+      ]
+    },
+    "moment": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "year",
+        "label"
+      ]
+    },
+    "lede": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        }
+      },
+      "required": [
+        "text",
+        "subjects"
+      ]
+    },
+    "polityArc": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "span": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "door",
+          "span",
+          "note"
+        ]
+      }
+    },
+    "rulers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "realm": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reign": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "realm",
+          "reign",
+          "door",
+          "note"
+        ]
+      }
+    },
+    "wars": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "begun": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          }
+        },
+        "required": [
+          "name",
+          "parties",
+          "status",
+          "begun",
+          "door"
+        ]
+      }
+    },
+    "delta": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "year": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "polity-risen",
+                  "polity-fallen",
+                  "war-begun",
+                  "war-ended",
+                  "succession",
+                  "work-completed",
+                  "disaster"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "year",
+              "kind",
+              "text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "since",
+        "note",
+        "entries"
+      ]
+    },
+    "constellation": {
+      "type": "object",
+      "properties": {
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "domain": {
+                "type": "string",
+                "minLength": 1
+              },
+              "presence": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "born",
+                    "died",
+                    "lived",
+                    "worked",
+                    "fought",
+                    "ruled"
+                  ]
+                }
+              },
+              "blurb": {
+                "type": "string",
+                "minLength": 1
+              },
+              "initials": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4
+              }
+            },
+            "required": [
+              "name",
+              "door",
+              "domain",
+              "presence",
+              "blurb",
+              "initials"
+            ]
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "between": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "between",
+              "note"
+            ]
+          }
+        }
+      },
+      "required": [
+        "domains",
+        "people",
+        "links"
+      ]
+    }
+  },
+  "required": [
+    "place",
+    "moment",
+    "lede",
+    "polityArc",
+    "rulers",
+    "wars",
+    "delta",
+    "constellation"
+  ]
+}
+```
+
+## LensMapSnapshot
+
+One lens's grammar on one static year (year-dossier family extension, folded by owner decision at ⑤): extent washes whose depth encodes duration, glyph events, honest gaps. Rings and event coordinates live in the published map frame lon −180..180 / lat −56..88.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "lens": {
+      "type": "string",
+      "enum": [
+        "power-conflict",
+        "belief-meaning",
+        "knowledge-ideas",
+        "society-culture",
+        "exchange-movement",
+        "crisis-catastrophe"
+      ]
+    },
+    "year": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "lede": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "name",
+              "door"
+            ]
+          }
+        }
+      },
+      "required": [
+        "text",
+        "subjects"
+      ]
+    },
+    "legend": {
+      "type": "object",
+      "properties": {
+        "washes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "glyphs": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "washes",
+        "glyphs"
+      ]
+    },
+    "washes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase": {
+            "type": "string",
+            "minLength": 1
+          },
+          "depth": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ring": {
+            "minItems": 8,
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -56,
+                  "maximum": 88
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phase",
+          "depth",
+          "text",
+          "ring"
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "epidemic",
+              "famine",
+              "earthquake",
+              "eruption",
+              "flood",
+              "panic"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "when": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -56,
+            "maximum": 88
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "labelSide": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "when",
+          "text",
+          "lon",
+          "lat",
+          "labelSide"
+        ]
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "lens",
+    "year",
+    "lede",
+    "legend",
+    "washes",
+    "events",
+    "gaps",
+    "provenance"
+  ]
+}
+```

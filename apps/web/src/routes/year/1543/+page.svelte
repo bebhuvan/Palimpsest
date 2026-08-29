@@ -3,7 +3,8 @@
   import type { YearDossier as YearDossierData } from "@palimpsest/contracts";
   import dossierJson from "../../../../../../fixtures/dream/year-1543.json";
 
-  // Byte-level cast: the fixture is the frozen artifact; its Zod validator arrives at ⑤.
+  // The fixture is a frozen artifact: its bytes are parsed against the schema by the
+  // dream gate (pipeline/test) in CI; this route trusts the same bytes.
   const dossier = dossierJson as unknown as YearDossierData;
 </script>
 

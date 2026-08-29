@@ -1,20 +1,15 @@
 // Dream crisis-lens gate: the hand-assembled Crisis 1349 snapshot must obey the lens
-// grammar's own rules before the renderer is allowed to show it. I1/I3/I12 analogs at
-// the fixture level; the real lens layers compile from entity data in P3.
+// grammar's own rules before the renderer is allowed to show it. Shape (kinds, depths,
+// frames, slug patterns) is the schema's job — the parse below enforces it; this gate
+// holds what a schema cannot: grammar completeness, prose honesty, geometry (ring
+// simplicity, event-inside-wash). The real lens layers compile from entity data in P3.
 import { describe, expect, it } from "bun:test";
-import { LENSES, type LensMapSnapshot, MAP_EVENT_KINDS, WASH_DEPTHS } from "@palimpsest/contracts";
+import { LENSES, WASH_DEPTHS } from "@palimpsest/contracts";
+import { LensMapSnapshotSchema } from "@palimpsest/contracts/schemas";
 
 const FIXTURE_PATH = new URL("../../fixtures/dream/crisis-1349.json", import.meta.url);
 
-async function loadSnapshot(): Promise<LensMapSnapshot> {
-  const raw = JSON.parse(await Bun.file(FIXTURE_PATH).text()) as unknown;
-  expect(raw).toBeObject();
-  return raw as LensMapSnapshot;
-}
-const snapshot = await loadSnapshot();
-const doorPattern = /^[a-z0-9-]+$/;
-// The renderer's equirectangular frame: lon −180..180, lat −56..88 (Antarctica cropped).
-const inFrame = (lon: number, lat: number) => lon >= -180 && lon <= 180 && lat >= -56 && lat <= 88;
+const snapshot = LensMapSnapshotSchema.parse(JSON.parse(await Bun.file(FIXTURE_PATH).text()));
 
 /** A ring is simple: non-adjacent edges must not cross (a bowtie draws a hole in the wash). */
 function segmentsCross(
@@ -77,10 +72,6 @@ describe("dream fixture /lens/crisis/1349", () => {
     expect(snapshot.lede.text).not.toMatch(/assembl/i);
     expect(snapshot.lede.text).not.toMatch(/\d+ records/);
     expect(snapshot.lede.subjects.length).toBeGreaterThanOrEqual(2);
-    for (const s of snapshot.lede.subjects) {
-      expect(s.name.length).toBeGreaterThan(1);
-      expect(s.door).toMatch(doorPattern);
-    }
   });
 
   it("washes: coarse rings in the renderer frame, all three depths demonstrated (I12)", () => {
@@ -94,15 +85,9 @@ describe("dream fixture /lens/crisis/1349", () => {
       );
     }
     for (const w of snapshot.washes) {
-      expect(w.name.length).toBeGreaterThan(3);
-      expect(w.phase.length).toBeGreaterThan(3);
       expect(w.text.length).toBeGreaterThan(40);
-      expect(WASH_DEPTHS).toContain(w.depth);
-      expect(w.ring.length).toBeGreaterThanOrEqual(8);
       let prev: [number, number] | undefined;
       for (const pt of w.ring) {
-        const [lon, lat] = pt;
-        expect(inFrame(lon, lat), `wash ${w.id} ring point outside the map frame`).toBe(true);
         expect(pt).not.toEqual(prev);
         prev = pt;
       }
@@ -124,23 +109,8 @@ describe("dream fixture /lens/crisis/1349", () => {
     const kinds = new Set(snapshot.events.map((e) => e.kind));
     expect(kinds.size).toBeGreaterThanOrEqual(3);
     for (const e of snapshot.events) {
-      expect(MAP_EVENT_KINDS).toContain(e.kind);
-      expect(e.name.length).toBeGreaterThan(3);
-      expect(e.when.length).toBeGreaterThanOrEqual(4);
       expect(e.text.length).toBeGreaterThan(40);
-      expect(inFrame(e.lon, e.lat), `event ${e.id} outside the map frame`).toBe(true);
-      expect(["left", "right"]).toContain(e.labelSide);
-      if (e.door) expect(e.door).toMatch(doorPattern);
     }
-  });
-
-  it("every door on the page matches the record-slug pattern (I3 analog)", () => {
-    const doors = [
-      ...snapshot.lede.subjects.map((s) => s.door),
-      ...snapshot.events.flatMap((e) => (e.door ? [e.door] : [])),
-    ];
-    expect(doors.length).toBeGreaterThanOrEqual(4);
-    for (const d of doors) expect(d).toMatch(doorPattern);
   });
 
   it("legend states the density rule in words, not just pixels", () => {

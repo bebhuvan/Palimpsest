@@ -3,7 +3,8 @@
   import type { PlaceMomentSidebar } from "@palimpsest/contracts";
   import sidebarJson from "../../../../../../../fixtures/dream/place-constantinople-1453.json";
 
-  // Byte-level cast: the fixture is the frozen artifact; its Zod validator arrives at ⑤.
+  // The fixture is a frozen artifact: its bytes are parsed against the schema by the
+  // dream gate (pipeline/test) in CI; this route trusts the same bytes.
   const sidebar = sidebarJson as unknown as PlaceMomentSidebar;
 </script>
 

@@ -19,7 +19,10 @@
   );
 
   const doorHref = (door: string) => `/record/${door}`;
-  const years = (reign: readonly [number, number]) => `r. ${reign[0]}–${reign[1]}`;
+  // The parameter type is the schema-derived tuple (svelte-check instantiates zod's
+  // conditional tuple type with optional slots; the schema guarantees both elements).
+  const years = (reign: YearDossier["state"]["rulers"][number]["reign"]) =>
+    `r. ${reign[0] as number}–${reign[1] as number}`;
 </script>
 
 <article class="dossier">
@@ -59,7 +62,10 @@
           {#each dossier.state.rulers as r}
             <li>
               <a class="door" href={doorHref(r.door)}>{r.name}</a>
-              <span class="quiet">{r.title}, {r.realm}, {years(r.reign)}</span>
+              <span class="quiet"
+                >{r.title},{#if !r.title.includes(r.realm)} {r.realm},{/if}
+                {years(r.reign)}</span
+              >
             </li>
           {/each}
         </ul>

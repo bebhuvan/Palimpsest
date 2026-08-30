@@ -1,5 +1,55 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑩ — Cliopatria ingest → per-era PMTiles + base map, deployed ugly
+
+- **The map is live:** https://palimpsest.r-bhuvanesh2007.workers.dev/map — per-era polity
+  tilesets over a Natural Earth land base; era buttons (ancient/medieval/early-modern/modern);
+  honest copy ("polity shapes are historical reconstructions, never contested legal borders").
+  CDP-verified rendering: ancient era 1853 fills, era switch → modern 3323 (≈5–10s first-load
+  per era — ugly-authorized, loading state deferred to ⑪). /year/1543 untouched.
+- Tiles family (I4 family 3 of 5): `TilesManifestSchema` in packages/contracts (eras + base +
+  pinned sources; content-addressed files `tiles/<id>-<sha8>.pmtiles`), CONTRACTS.md
+  regenerated (6 artifacts). One Zod definition; client imports the type only.
+- Sources: `sources/cliopatria.ts` — **Cliopatria v0.2.0** pinned (sha256
+  `d01ae3a2…`, verified at download AND re-proven by a fresh-fetch rebuild reproducing
+  identical content-addressed outputs); zip → cache verify-before-cache (I6). 
+  `sources/natural-earth.ts` — NE 110m land v5.1.2 (public domain), same discipline.
+  CC BY 4.0 attribution ships in every tileset's tippecanoe metadata and the map control.
+- `publish/tiles.ts`: eraPartitions (ancient −3400..499 / medieval 500..1499 / early-modern
+  1500..1799 / modern 1800..2024 — V1's band math, read as reference), inclusive overlap
+  filter, POLITY-only ingest (**RELATION rows excluded** — their geometry duplicates component
+  polities; they are relationship data for later surfaces), whitelist projection
+  (name/type/fromYear/toYear/wikidata — the load-bearing properties ⑪'s year filtering needs),
+  fail-closed row validation, tippecanoe z0–7 → PMTiles v3 header-checked → verifyTilesTree
+  (schema + byte counts + sha256) before the manifest arms (manifest LAST, atomic-for-readers).
+  Era-coverage gate: records outside the windows fail the build (review SF-3) — a future pin
+  bump extending the chronology cannot silently drop polities.
+- Worker: Range support for /data/* (single exact + suffix ranges → 206 with Content-Range;
+  anything else → full 200; zero-length/unserviceable → null → 200, review SF-1) — PMTiles
+  needs ranged reads. cacheControl split: tiles/*.pmtiles immutable, tiles/manifest.json
+  no-cache.
+- Web /map: MapLibre + pmtiles **dynamic imports only** — 1054KB runtime stays out of the
+  shell (check-perf now splits shell vs map runtime by content-sniffing chunks and FAILS if
+  the /map route exists but no split runtime chunk is found). `window.__palimpsestMap` debug
+  hook for browser-side gating and ⑪ work. Home-page door added.
+- **Trust-shape note (I6):** tiles are verified at build/publish time, NOT re-hashed in the
+  browser — the manifest is same-origin no-cache, files content-addressed + immutable; unlike
+  the release family, no client-side checksum chain. Deliberate, recorded here per the review.
+- Toolchain: `scripts/install-tippecanoe.sh` — tippecanoe 2.79.0, checksum-pinned tarball +
+  local compat shim (gcc-13 `__isoc23_*`/`arc4random` + static libstdc++) so the binary runs
+  under snap-bun's core22 spawn environment (glibc 2.35). Binary built in-repo at `.tools/`
+  (gitignored); fresh clones must run the installer once.
+- **Deviations (all deliberate):** projection dropped to MapLibre default mercator (this
+  build rejects `equirectangular` at style validation and stalls bootstrap — the ⑪
+  cartography pass revisits the flat-world frame with the dream pages); `--drop-densest-as-needed`
+  left on for ⑩ (thins dense polities at low zoom — ⑪ must decide this deliberately); V1's
+  DuckDB line skipped (an 18.5k-row JS filter needs no engine); wikipedia.ts fetcher not yet
+  folded onto the shared `fetchPinnedSource` (~30-line duplication, PROGRESS known issue).
+- Review pass: 0 blockers; 2 should-fix fixed in-session (SF-1 zero-length Range guard,
+  SF-3 era-coverage gate); 3 recorded in PROGRESS (fetcher dedup, CI never exercises the
+  tiles gate, installer discoverability). Scores: gate green (164 tests), LOC 4433/8000,
+  shell JS 131.2KB, worst era 7.7MB / 25MB.
+
 ## 2026-08-29 — P0b ⑨ — scoreboard + verify + publish — P0b COMPLETE
 
 - **Owner decision (recorded per §10):** with the prose lane halted by the I8 tripwire

@@ -70,6 +70,9 @@ import type {
   PlaceMomentSidebarSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
+  TileArtifactSchema,
+  TileEraSchema,
+  TilesManifestSchema,
   YearDossierSchema,
 } from "./schemas";
 
@@ -105,3 +108,12 @@ export type ReleaseManifest = z.infer<typeof ReleaseManifestSchema>;
 
 /** The release family's atomic pointer (latest.json, P0b ⑨). */
 export type ReleasePointer = z.infer<typeof ReleasePointerSchema>;
+
+/** One published PMTiles archive (tiles family, P1 ⑩). */
+export type TileArtifact = z.infer<typeof TileArtifactSchema>;
+
+/** One era bucket of the polity layer. */
+export type TileEra = z.infer<typeof TileEraSchema>;
+
+/** The tiles manifest (tiles/manifest.json, P1 ⑩): base + era tilesets + source pins. */
+export type TilesManifest = z.infer<typeof TilesManifestSchema>;

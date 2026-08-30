@@ -1161,3 +1161,145 @@ One lens's grammar on one static year (year-dossier family extension, folded by 
   ]
 }
 ```
+
+## TilesManifest
+
+The tiles family (tiles/manifest.json): the base land layer and one PMTiles archive per era of the polity layer, each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) and pinned by sha256. Sources are the pinned Cliopatria + Natural Earth revisions the tiles derive from (I6). Verified at build/publish time; clients follow the manifest.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "generatedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "eras": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^tiles\\/[a-z0-9-]+-[a-f0-9]{8}\\.pmtiles$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "endYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "featureCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "sha256",
+          "bytes",
+          "startYear",
+          "endYear",
+          "featureCount"
+        ]
+      }
+    },
+    "base": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^tiles\\/[a-z0-9-]+-[a-f0-9]{8}\\.pmtiles$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "sha256",
+        "bytes"
+      ]
+    },
+    "sources": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recordId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "checksumSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "sourceId",
+          "recordId",
+          "title",
+          "url",
+          "version",
+          "checksumSha256"
+        ]
+      }
+    }
+  },
+  "required": [
+    "generatedAt",
+    "eras",
+    "base",
+    "sources"
+  ]
+}
+```

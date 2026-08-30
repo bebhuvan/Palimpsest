@@ -24,6 +24,7 @@ import {
   writeLatestPointer,
   writeReleaseFiles,
 } from "./publish";
+import { buildTiles, verifyTilesTree } from "./publish/tiles";
 import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
@@ -355,6 +356,120 @@ async function publishSync(root: string, dryRun: boolean): Promise<number> {
   }
 }
 
+/**
+ * Build the tiles family (P1 ⑩): Cliopatria → per-era PMTiles + land base,
+ * content-addressed under data/tiles/, fail-closed verified before anything
+ * syncs. The manifest is the pointer — written last, only after every tileset
+ * verified.
+ */
+async function tilesBuild(): Promise<number> {
+  try {
+    const cache = new SnapshotCache(`${repoRoot}data/raw`);
+    const manifest = await buildTiles({ cache, outRoot: `${repoRoot}data` });
+    await verifyTilesTree(`${repoRoot}data`);
+    console.log(`tiles built (verified fail-closed):`);
+    for (const era of manifest.eras) {
+      console.log(
+        `  ${era.id} ${era.startYear}–${era.endYear}: ${era.file} ` +
+          `${(era.bytes / 1024 / 1024).toFixed(1)}MB, ${era.featureCount} polities`,
+      );
+    }
+    console.log(
+      `  ${manifest.base.id}: ${manifest.base.file} ${(manifest.base.bytes / 1024 / 1024).toFixed(1)}MB`,
+    );
+    for (const s of manifest.sources) {
+      console.log(
+        `  source ${s.sourceId}:${s.recordId}@${s.version} → ${s.checksumSha256.slice(0, 12)}…`,
+      );
+    }
+    console.log(`next: bun pipeline/src/cli.ts tiles sync`);
+    return 0;
+  } catch (err) {
+    console.error(`tiles build FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/** R2 sync for tiles: content-addressed .pmtiles first, the manifest LAST. */
+async function tilesSync(dryRun: boolean): Promise<number> {
+  const putOrder = async (): Promise<Array<{ key: string; abs: string; type: string }>> => {
+    await verifyTilesTree(`${repoRoot}data`);
+    const manifest = (await Bun.file(`${repoRoot}data/tiles/manifest.json`).json()) as {
+      eras: { file: string }[];
+      base: { file: string };
+    };
+    const files = [...manifest.eras.map((e) => e.file), manifest.base.file];
+    const puts = files.map((file) => ({
+      key: file,
+      abs: join(repoRoot, "data", file),
+      type: "application/vnd.pmtiles",
+    }));
+    puts.push({
+      key: "tiles/manifest.json",
+      abs: `${repoRoot}data/tiles/manifest.json`,
+      type: "application/json",
+    });
+    return puts;
+  };
+  try {
+    const node = await resolveNode();
+    const puts = await putOrder();
+    for (const put of puts) {
+      if (dryRun) {
+        console.log(`dry-run: would put palimpsest-data/${put.key} ← ${put.abs}`);
+        continue;
+      }
+      const proc = Bun.spawnSync({
+        cmd: [
+          node,
+          join(repoRoot, "node_modules", "wrangler", "bin", "wrangler.js"),
+          "r2",
+          "object",
+          "put",
+          `palimpsest-data/${put.key}`,
+          "--file",
+          put.abs,
+          "--content-type",
+          put.type,
+          "--remote",
+          "-y",
+        ],
+        env: { ...process.env, HOME: process.env.SNAP_REAL_HOME ?? process.env.HOME },
+        stdout: "inherit",
+        stderr: "inherit",
+      });
+      if (proc.exitCode !== 0) {
+        throw new Error(`wrangler put failed for ${put.key} (exit ${proc.exitCode})`);
+      }
+      console.log(`put palimpsest-data/${put.key}`);
+    }
+    console.log(
+      `tiles synced${dryRun ? " (dry-run, nothing written)" : " — manifest last, atomic for readers"}`,
+    );
+    return 0;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Same confinement escape hatch as publish sync: fail loudly, print the
+    // exact ordered puts for an unconfined shell, manifest last.
+    if (/EACCES|posix_spawn|not found/i.test(message)) {
+      console.error(`tiles sync BLOCKED by environment confinement: ${message}`);
+      console.error("run these from an unconfined shell, in order:");
+      try {
+        for (const put of await putOrder()) {
+          console.error(
+            `  npx wrangler r2 object put palimpsest-data/${put.key} --file ${put.abs} --content-type ${put.type} --remote -y`,
+          );
+        }
+      } catch {
+        console.error("  (no tiles manifest to print)");
+      }
+      return 1;
+    }
+    console.error(`tiles sync FAILED: ${message}`);
+    return 1;
+  }
+}
+
 if (import.meta.main) {
   const [command] = process.argv.slice(2);
   if (!command || command === "help") {
@@ -368,6 +483,8 @@ commands:
   publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
   publish verify [root]  fail-closed verification of a build tree (default data/builds)
   publish sync [--dry-run]  R2 sync of the verified build; latest.json last
+  tiles build   Cliopatria → per-era PMTiles + land base, verified (P1 ⑩)
+  tiles sync [--dry-run]  R2 sync of verified tiles; the manifest goes last
   help             show this message`);
     process.exit(0);
   }
@@ -417,6 +534,17 @@ commands:
       process.exit(await publishSync(`${repoRoot}data/builds`, process.argv.includes("--dry-run")));
     }
     console.error("usage: publish build <year> | verify [root] | sync [--dry-run]");
+    process.exit(1);
+  }
+  if (command === "tiles") {
+    const sub = process.argv[3];
+    if (sub === "build") {
+      process.exit(await tilesBuild());
+    }
+    if (sub === "sync") {
+      process.exit(await tilesSync(process.argv.includes("--dry-run")));
+    }
+    console.error("usage: tiles build | sync [--dry-run]");
     process.exit(1);
   }
   console.error(`unknown command: ${command} (not built yet — see BUILD_PLAN §9)`);

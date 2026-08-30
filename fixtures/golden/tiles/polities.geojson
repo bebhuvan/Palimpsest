@@ -1,0 +1,119 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "Kemet",
+        "FromYear": -3400,
+        "ToYear": -3000,
+        "Type": "POLITY",
+        "Area": 100000.0,
+        "Wikidata": "Q999980",
+        "Wikipedia": "https://en.wikipedia.org/wiki/Ancient_Egypt",
+        "SeshatID": "",
+        "Components": "",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[29.0, 25.0], [33.0, 25.0], [33.0, 28.0], [29.0, 28.0], [29.0, 25.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "Testum Perennis",
+        "FromYear": -100,
+        "ToYear": 1600,
+        "Type": "POLITY",
+        "Area": 200000.0,
+        "Wikidata": "Q999981",
+        "Wikipedia": "",
+        "SeshatID": "",
+        "Components": "",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [[[[11.0, 42.0], [14.0, 42.0], [14.0, 45.0], [11.0, 45.0], [11.0, 42.0]]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "Medievala",
+        "FromYear": 500,
+        "ToYear": 1499,
+        "Type": "POLITY",
+        "Area": 300000.0,
+        "Wikidata": "Q999982",
+        "Wikipedia": "",
+        "SeshatID": "",
+        "Components": "",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[2.0, 48.0], [4.0, 48.0], [4.0, 50.0], [2.0, 50.0], [2.0, 48.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "Transita",
+        "FromYear": 400,
+        "ToYear": 520,
+        "Type": "POLITY",
+        "Area": 400000.0,
+        "Wikidata": "Q999983",
+        "Wikipedia": "",
+        "SeshatID": "",
+        "Components": "",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[12.0, 41.5], [15.0, 41.5], [15.0, 43.0], [12.0, 43.0], [12.0, 41.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "Modernia",
+        "FromYear": 1800,
+        "ToYear": 1900,
+        "Type": "POLITY",
+        "Area": 500000.0,
+        "Wikidata": "Q999984",
+        "Wikipedia": "",
+        "SeshatID": "",
+        "Components": "",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-10.0, 50.0], [-6.0, 50.0], [-6.0, 54.0], [-10.0, 54.0], [-10.0, 50.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "Name": "(Alliance of Testa and Testb)",
+        "FromYear": -100,
+        "ToYear": -50,
+        "Type": "RELATION",
+        "Area": 600000.0,
+        "Wikidata": "Q999985",
+        "Wikipedia": "",
+        "SeshatID": "",
+        "Components": "Testa;Testb",
+        "MemberOf": ""
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[10.0, 40.0], [16.0, 40.0], [16.0, 46.0], [10.0, 46.0], [10.0, 40.0]]]
+      }
+    }
+  ]
+}

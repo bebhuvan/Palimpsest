@@ -266,6 +266,37 @@ export const ReleasePointerSchema = z.object({
   releaseSha256: sha256hex,
 });
 
+// ---- Tiles family (P1 ⑩): per-era PMTiles + the manifest that points at them ----
+
+/** One published PMTiles archive; content-addressed file name, immutable. */
+export const TileArtifactSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  file: z.string().regex(/^tiles\/[a-z0-9-]+-[a-f0-9]{8}\.pmtiles$/),
+  sha256: sha256hex,
+  bytes: z.number().int().positive(),
+});
+
+/** One era bucket of the polity layer: features whose validity interval overlaps. */
+export const TileEraSchema = TileArtifactSchema.extend({
+  startYear: z.number().int(),
+  endYear: z.number().int(),
+  featureCount: z.number().int().min(0),
+});
+
+/**
+ * The tiles manifest (tiles/manifest.json, served no-cache): the base layer, the
+ * per-era polity tilesets, and the pinned sources they derive from (I6). The
+ * .pmtiles files are content-addressed and immutable; this manifest is their
+ * pointer, verified at build time (client trusts immutable keys — the bytes are
+ * far over any client-side hashing budget).
+ */
+export const TilesManifestSchema = z.object({
+  generatedAt: z.string().min(1),
+  eras: z.array(TileEraSchema).min(1),
+  base: TileArtifactSchema,
+  sources: z.array(SourcePinSchema).min(1),
+});
+
 // ---- Published-contract registry (consumed by scripts/gen-contracts.ts) ----
 
 export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string }> = {
@@ -304,5 +335,13 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
       "One lens's grammar on one static year (year-dossier family extension, folded by owner " +
       "decision at ⑤): extent washes whose depth encodes duration, glyph events, honest gaps. " +
       "Rings and event coordinates live in the published map frame lon −180..180 / lat −56..88.",
+  },
+  TilesManifest: {
+    schema: TilesManifestSchema,
+    description:
+      "The tiles family (tiles/manifest.json): the base land layer and one PMTiles archive per " +
+      "era of the polity layer, each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) " +
+      "and pinned by sha256. Sources are the pinned Cliopatria + Natural Earth revisions the " +
+      "tiles derive from (I6). Verified at build/publish time; clients follow the manifest.",
   },
 };

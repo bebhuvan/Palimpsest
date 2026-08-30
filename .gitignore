@@ -8,5 +8,7 @@ build/
 data/prose/
 data/raw/
 data/builds/
+data/tiles/
+.tools/
 *.log
 .DS_Store

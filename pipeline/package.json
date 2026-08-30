@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@palimpsest/contracts": "workspace:*",
-    "@palimpsest/llm": "workspace:*"
+    "@palimpsest/llm": "workspace:*",
+    "fflate": "^0.8.2"
   }
 }

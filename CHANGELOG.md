@@ -1,5 +1,38 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑫ — Click → honest-gap sidebar + assembled place skeleton
+
+- **/map clicking now answers, honestly.** Clicking a polity opens `PolityPanel` (overlay card
+  on the map's right edge, owner decision): the assembled place skeleton — name, the I1
+  dated-join note (`attested 1540 CE – 1546 CE; on the map in 1543 CE`), the Wikidata identity
+  as a demoted outbound final row (I3), a named honest-gap block ("Not in the archive: no lede,
+  no people present, nothing made, lost, or changed here"), and a provenance footer from the
+  tiles manifest's pinned Cliopatria version. No new artifact family (I4): the skeleton is
+  assembled client-side from the clicked feature's pinned tile properties — no fetch on the
+  click path (I9 design; measured live at ~184ms including CDP polling granularity, not yet
+  CI-wired). Open water closes the panel (owner decision); rows that cannot be read are
+  counted and left out, never guessed (I6); a click that hits only unreadable rows keeps the
+  panel open to say so. Hovering a polity raises a pointer cursor.
+- `apps/web/src/lib/place.ts` (pure, tested from `pipeline/test/place-skeleton.test.ts`, 13
+  tests): strict property parsing (fail-closed null), tile-boundary duplicate collapse
+  (one feature per vector tile it spans), most-specific-first ordering (shortest span first,
+  owner decision; deterministic ties), calendar wording delegated to `timeline.formatYear`
+  with one honest divergence — a recorded year 0 renders "0 (as recorded)" because 6 real
+  Cliopatria rows end at 0 and the historical calendar has none. Scrubbing away after a click
+  flips the note to "not on the map in …" — layer time made visible.
+- **Data facts verified against the pinned Cliopatria v0.2.0 bytes:** 13,380 polity rows;
+  realms are split into period rows (the 1543 Ottoman click resolves to the 1540–1546 row,
+  Q12560); 4 rows lack a Q-shaped Wikidata id; 6 rows end at year 0; no inverted spans.
+- Verification: live CDP twice (click → panel content, water click → close, hover cursor via
+  synthetic mousemove on the canvas — CDP `mouseMoved` never reaches the canvas in headless,
+  a probe artifact recorded in LEARNINGS). Shell 132.4KB PASS, LOC 4433/8000, 189 tests (+13).
+- Review (fresh-context): 0 blockers; 4 should-fix fixed in-session — Svelte keyed-each crash
+  latent on duplicate names (keyed by full row identity now; unreachable today but armed on a
+  pin bump), calendar wording deduped through `formatYear`, `/data/` made truly gitignored
+  (AGENTS.md said so; the ignore list didn't), intro copy no longer promises "the shape".
+  Notes applied: code-unit tie comparisons (no localeCompare), dot-property access, unreadable
+  counted pre-dedupe documented as defense-in-depth.
+
 ## 2026-08-30 — P1 ⑪ — Banded scrubber + year filtering + quiet cartography
 
 - **/map is now the year map:** a banded scrubber (one equal-width band per era, derived from

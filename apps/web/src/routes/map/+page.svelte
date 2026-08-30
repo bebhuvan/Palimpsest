@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { TilesManifest } from "@palimpsest/contracts";
+  import PolityPanel from "$lib/PolityPanel.svelte";
+  import { clickedPolities, type PolitySkeleton } from "$lib/place";
   import {
     TIMELINE_MAX,
     type TimelineBand,
@@ -28,6 +30,9 @@
   let bands: TimelineBand[] = $state([]);
   let scale: number = $state(0);
   let mapEl: HTMLDivElement | null = $state(null);
+  // The clicked polity set (⑫): null when nothing is clicked or the click
+  // landed on open water.
+  let clicked: { polities: PolitySkeleton[]; unreadable: number } | null = $state(null);
   // Increments on every era tileset load; stale once-handlers compare against it.
   let loadToken = 0;
   // The MapLibre instance stays outside rune reactivity — it is a mutable
@@ -36,6 +41,9 @@
 
   const year = $derived(bands.length > 0 ? yearForScale(bands, scale) : null);
   const loadingBand = $derived(bands.find((band) => band.id === loadingEra) ?? null);
+  const cliopatriaPin = $derived(
+    manifest?.sources.find((source) => source.sourceId === "cliopatria") ?? null,
+  );
 
   onMount(() => {
     void boot();
@@ -101,6 +109,7 @@
       // Debug/test hook: lets the browser gate probe real map state without
       // reaching into closures.
       (window as { __palimpsestMap?: unknown }).__palimpsestMap = map;
+      bindClickSidebar(map);
       // Sources and layers can only touch a loaded style.
       await new Promise<void>((resolve, reject) => {
         map.once("load", () => resolve());
@@ -118,6 +127,35 @@
     if (!band) return;
     if (band.id !== activeEra) showEra(mapInstance, band, year);
     else setYearFilter(mapInstance, year);
+  }
+
+  /**
+   * The click sidebar (⑫): features under the click become the honest place
+   * skeleton — parsed strictly, most specific first, unreadable rows counted
+   * and left out. Open water closes the panel; a click on rows nothing can
+   * read keeps it open to say so. No fetch — the open is synchronous (I9).
+   */
+  function bindClickSidebar(map: import("maplibre-gl").Map): void {
+    const politiesUnder = (point: [number, number]): Array<
+      Record<string, unknown>
+    > | null => {
+      if (!map.getLayer("polities-fill")) return null;
+      return map
+        .queryRenderedFeatures(point, { layers: ["polities-fill"] })
+        .map((feature) => feature.properties as Record<string, unknown>);
+    };
+    map.on("click", (event) => {
+      const hits = politiesUnder([event.point.x, event.point.y]);
+      if (!hits || hits.length === 0) {
+        clicked = null;
+        return;
+      }
+      clicked = clickedPolities(hits);
+    });
+    map.on("mousemove", (event) => {
+      const hits = politiesUnder([event.point.x, event.point.y]);
+      map.getCanvas().style.cursor = hits && hits.length > 0 ? "pointer" : "";
+    });
   }
 
   function setYearFilter(map: import("maplibre-gl").Map, selected: number): void {
@@ -220,8 +258,8 @@
   <p class="honest">
     Drag the scrubber — the map shows the world of the selected year, drawn from Cliopatria's
     historical reconstructions (never contested legal borders). Band heights show how much the
-    archive knows in each era; dense overlaps quiet down at low zooms. Clicking a polity for its
-    story arrives with the place pages.
+    archive knows in each era; dense overlaps quiet down at low zooms. Click any polity for its
+    skeleton: its span of years and an honest list of what the archive does not hold yet.
   </p>
 
   {#if loadError}
@@ -276,6 +314,15 @@
       <div class="notice loading">
         loading {loadingBand.id} tiles — the first visit fetches {eraMegabytes(loadingBand)} MB once
       </div>
+    {/if}
+    {#if clicked && year !== null}
+      <PolityPanel
+        polities={clicked.polities}
+        unreadable={clicked.unreadable}
+        {year}
+        source={cliopatriaPin}
+        onclose={() => (clicked = null)}
+      />
     {/if}
   </div>
   <p class="status">{status}</p>

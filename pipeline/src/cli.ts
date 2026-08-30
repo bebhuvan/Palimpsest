@@ -118,7 +118,9 @@ async function proseYear(year: number): Promise<number> {
 
     const result = await generateYearProse(chronicle, structure, `${repoRoot}data/raw`, {
       config: providerConfigFromEnv(),
-      attempts: 8,
+      // Applies to EVERY call: the argument call and each register line. The
+      // join + hedge gates make the argument call the slow one to converge.
+      attempts: 12,
     });
     const { evidence } = result;
 
@@ -191,12 +193,14 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
 }
 
 /**
- * Build the publishable release for one year (P0b ⑨). Owner decision this
- * session: with the lane halted by the fusion tripwire (13.3/100 > 4), the
+ * Build the publishable release for one year (P0b ⑨). Owner decision ⑨: the
  * release compiles from the golden chronicle + the FROZEN DREAM editorial pack
  * (owner-approved at ⑤) — the exact path the fixture differential proves. The
- * pack projection is therefore a production input until the lane is approved;
- * shipped model prose is none, so the scoreboard's fusion rate is null.
+ * pack projection is therefore a production input until a lane run ships (the
+ * I8 audit passed at 3.3/100 on 2026-08-30, un-halting the lane — but that run
+ * predates the strengthened hedge gate, so a FRESH gated run is required
+ * before any model prose ships). The frozen pack remains the release source,
+ * so shipped model prose is none and the scoreboard's fusion rate is null.
  */
 async function publishBuild(year: number): Promise<number> {
   try {
@@ -228,7 +232,7 @@ async function publishBuild(year: number): Promise<number> {
     console.log(`  latest.json → ${report.manifest.buildId}`);
     console.log(
       `scoreboard: yearPages ${sb.yearPages}, proseWords ${sb.proseWords}, ` +
-        `fusionRatePer100 ${sb.fusionRatePer100} (no model prose shipped — lane halted, I8)`,
+        `fusionRatePer100 ${sb.fusionRatePer100} (no model prose shipped yet)`,
     );
     console.log(
       `sources: ${report.manifest.sourceRevisions.map((r) => `${r.sourceId}:${r.recordId}@${r.version}`).join(", ")}`,

@@ -231,3 +231,33 @@ export const MECHANISM_PHRASES: readonly string[] = [
   "wikidata",
   "year record",
 ];
+
+// Fusion-join machinery (I8, the mechanical half — scheduled before ⑬): the
+// closed-world gate cannot see two true records joined into one false sentence,
+// so the clearest join classes are refused at the sentence level: forward
+// narration, and simultaneity/cause markers ("born ... as the first Europeans
+// arrive"). Calibrated on the real 1543 lane run the audit graded 13.3
+// fused/100 — these classes showed no false positives across its 57 sentences
+// (the final gate flags 4/57, all audit-fused or hedge_dropped).
+// Coordination joins ("marries X and passes Y") are deliberately NOT gated:
+// the strict identity+conjoin gate misfired on the same cells (24/57 flagged)
+// and a verb-shape refinement still 21/57 with plural-noun noise, so that
+// class is covered by the prompt's worked example and graded by the fusion
+// audit (I8 tripwire) — a recorded residual, not an oversight.
+export const FUSION_FORWARD_TELLS: readonly string[] = [
+  "will later",
+  "would later",
+  "eventually",
+  "years later",
+  "decades later",
+  "centuries later",
+];
+
+export const FUSION_JOIN_MARKERS: readonly string[] = [
+  " as the ",
+  " as a ",
+  " as it ",
+  " while ",
+  " whereas ",
+  " because ",
+];

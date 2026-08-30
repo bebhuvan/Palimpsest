@@ -143,8 +143,32 @@ export function closedWorldReport(generated: string, sourceText: string): Closed
   };
 }
 
+/**
+ * The text's capitalized name tokens (folded, lowercased, deduplicated) with
+ * the same sentence-start grammar exemption closedWorldReport applies. Used by
+ * the claim-local hedge rule: who a hedged evidence sentence is about.
+ */
+export function nameTokens(text: string): string[] {
+  const source = normaliseForChecking(text);
+  const lexicon = commonWords();
+  const sentenceStarts = sentenceInitialOffsets(source);
+  return Array.from(
+    new Set(
+      Array.from(source.matchAll(WORD_PATTERN), (m) => ({ token: m[0], start: m.index ?? -1 }))
+        .filter(({ token }) => /\p{Lu}/u.test(token.charAt(0)))
+        // grammar capitals: function words anywhere, lexicon words at sentence starts
+        .filter(({ token }) => !FUNCTION_WORDS.has(token.toLowerCase()))
+        .filter(
+          ({ token, start }) => !(sentenceStarts.has(start) && lexicon.has(token.toLowerCase())),
+        )
+        .map(({ token }) => foldDiacritics(token.toLowerCase())),
+    ),
+  );
+}
+
 /** Hedge vocabulary — the mechanical half of hedge preservation (I7). The
- * graded half (hedge_dropped) lives in the fusion audit (I8). */
+ * graded half (hedge_dropped) lives in the fusion audit (I8).
+ */
 export const HEDGE_TERMS: readonly string[] = [
   "possibly",
   "perhaps",

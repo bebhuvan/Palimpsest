@@ -4,6 +4,7 @@ export {
   foldDiacritics,
   HEDGE_TERMS,
   hedgeCensus,
+  nameTokens,
   normaliseForChecking,
 } from "./closed-world";
 export {
@@ -23,12 +24,14 @@ export {
 } from "./fusion";
 export {
   bindEvidence,
+  fusionReasons,
   type GateResult,
   gatePlaceChapterCell,
   gateRegisterText,
   gateThroughline,
   gateWhyHere,
   gateYearLede,
+  hedgeReasons,
   mechanismReasons,
   type PlaceChapterCell,
   styleReasons,

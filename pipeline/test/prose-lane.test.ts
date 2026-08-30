@@ -98,27 +98,28 @@ const STRUCTURE: YearStructure = {
 
 const VALID_ARGUMENT = {
   lede:
-    "Two publications moved the ground in 1543. Copernicus put the Earth in motion around the Sun, " +
-    "and the Ottoman fleet sailed to Toulon for the winter, a hostile armada berthed inside a Christian " +
-    "kingdom. War continued in the Mediterranean while the heavens were redrawn in print.",
+    "Two publications moved the ground in 1543. Copernicus put the Earth in motion around the Sun " +
+    "in print. The Ottoman fleet sailed to Toulon for the winter. A hostile armada spent the season " +
+    "berthed inside a Christian kingdom. War continued in the Mediterranean. The heavens were " +
+    "redrawn in Nuremberg.",
   subjects: ["nicolaus-copernicus", "ottoman-fleet-at-toulon"],
   throughlines: [
     {
       lens: "knowledge-ideas",
       title: "Printing the heavens",
       text:
-        "Copernicus published De revolutionibus in Nuremberg in 1543, the book that moved the Earth out " +
-        "of the centre. The work appeared in print as the Ottoman fleet wintered at Toulon, and the same " +
-        "year carried both a redrawing of the heavens and a war fleet inside a Christian port.",
+        "Copernicus published De revolutionibus in Nuremberg in 1543. The book moved the Earth out " +
+        "of the centre. The same year carried a redrawing of the heavens. The Ottoman fleet " +
+        "wintered at Toulon in the same months. The year carried a war fleet inside a Christian port.",
       cites: ["nicolaus-copernicus"],
     },
     {
       lens: "power-conflict",
       title: "The fleet at Toulon",
       text:
-        "Suleiman's fleet wintered at Toulon in 1543, an Ottoman armada hosted in a Christian port while " +
-        "the war at sea continued. The town supplied the fleet through the winter months, and the " +
-        "Mediterranean balance of power was visible from the harbour itself.",
+        "Suleiman's fleet wintered at Toulon in 1543. An Ottoman armada lay inside a Christian port. " +
+        "The war at sea continued through the season. The town supplied the fleet through the winter " +
+        "months. The Mediterranean balance of power was visible from the harbour itself.",
       cites: ["ottoman-fleet-at-toulon"],
     },
   ],
@@ -233,7 +234,7 @@ describe("generateYearProse", () => {
     expect(result.pack.register[0]?.text).toBe(VALID_LINES["nicolaus-copernicus"].text);
     expect(result.provenance.evidenceChecksumSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(result.provenance.model).toBe("glm-5.3-flash");
-    expect(result.provenance.promptVersion).toBe("year-prose-v4");
+    expect(result.provenance.promptVersion).toBe("year-prose-v6");
     expect(result.usage.promptTokens).toBeGreaterThan(0);
     expect(result.evidence.text).toContain("Editorial structure");
     expect(requests[0]).toMatch(/evidence packet/i);
@@ -271,6 +272,23 @@ describe("generateYearProse", () => {
     const { dispatcher } = fakeDispatcher([strayed]);
     const run = generateYearProse(miniChronicle(), STRUCTURE, TMP, laneOpts(dispatcher));
     expect(run).rejects.toThrow(/holbein|allowed doors/i);
+  });
+
+  test("a fused register line is refused with join feedback and retried (I8 gate)", async () => {
+    await cacheWithSource();
+    const fused = {
+      ...VALID_LINES["ottoman-fleet-at-toulon"],
+      text: "The Ottoman fleet wintered at Toulon as the town supplied provisions through the winter.",
+    };
+    const { dispatcher, requests } = fakeDispatcher([
+      VALID_ARGUMENT,
+      VALID_LINES["nicolaus-copernicus"],
+      fused, // rejected: two records joined by a simultaneity marker
+      VALID_LINES["ottoman-fleet-at-toulon"], // retry passes
+    ]);
+    const result = await generateYearProse(miniChronicle(), STRUCTURE, TMP, laneOpts(dispatcher));
+    expect(result.pack.register[1]?.text).toBe(VALID_LINES["ottoman-fleet-at-toulon"].text);
+    expect(requests[3]).toMatch(/fusion|separate sentences/);
   });
 
   test("an ungated lede cannot slip through: invented names are refused", async () => {

@@ -4,8 +4,21 @@
 // evidence packet) are ports of V1's proven checks. A rejected cell is
 // retried with its reasons, never accommodated; a cell whose evidence
 // checksum drifts is retired, never rendered (I6).
-import { type ClosedWorldFinding, closedWorldReport, hedgeCensus } from "./closed-world";
-import { DENIED_PHRASES, MECHANISM_PHRASES } from "./lexicon";
+import {
+  type ClosedWorldFinding,
+  closedWorldReport,
+  foldDiacritics,
+  hedgeCensus,
+  nameTokens,
+  normaliseForChecking,
+} from "./closed-world";
+import { splitSentences } from "./fusion";
+import {
+  DENIED_PHRASES,
+  FUSION_FORWARD_TELLS,
+  FUSION_JOIN_MARKERS,
+  MECHANISM_PHRASES,
+} from "./lexicon";
 
 export interface WordBounds {
   minWords: number;
@@ -15,7 +28,6 @@ export interface WordBounds {
 export interface GateResult {
   ok: boolean;
   reasons: string[];
-  warnings: string[];
 }
 
 /** Word count over NFC-normalised whitespace-split tokens. */
@@ -63,12 +75,130 @@ function closedWorldReasons(finding: ClosedWorldFinding): string[] {
   return reasons;
 }
 
-function hedgeWarnings(text: string, evidence: string): string[] {
-  if (hedgeCensus(evidence) > 0 && hedgeCensus(text) === 0) {
-    return ["hedge: evidence qualifies its claims and the cell states them flatly"];
-  }
-  return [];
+/** Grammar, not identity: months (dates in prose) and bare numerals (Charles V's "V"). */
+const NON_SUBJECT_TOKENS: ReadonlySet<string> = new Set([
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "spring",
+  "summer",
+  "autumn",
+  "winter",
+]);
+
+function isSubjectToken(token: string): boolean {
+  return token.length >= 4 && !NON_SUBJECT_TOKENS.has(token);
 }
+
+/**
+ * Claim-local hedge enforcement (I7, blocking for year cells): the named
+ * subjects of a hedged evidence sentence may not be restated flatly. Two
+ * honesty guards found in the live run: a hedged CLAIM is a sentence — the
+ * wikitext normalizer leaves list/index blobs that mention hundreds of names
+ * without claiming anything, so over-long or name-dense "sentences" create no
+ * hedge subjects; and months/numerals are dates, never subjects.
+ */
+export function hedgeReasons(text: string, evidence: string): string[] {
+  const hedgedSubjects = new Set<string>();
+  // The evidence is split line-aware: sentence-splitting alone glues a hedged
+  // sentence to following "===" headings and list residue (the split never
+  // crosses to a non-letter), and the merged blob then escapes the caps below.
+  for (const line of evidence.split(/\n+/)) {
+    for (const sentence of splitSentences(line)) {
+      if (hedgeCensus(sentence) === 0) continue;
+      const names = nameTokens(sentence);
+      if (wordCount(sentence) > 60 || names.length > 12) continue;
+      for (const name of names) {
+        if (isSubjectToken(name)) hedgedSubjects.add(name);
+      }
+    }
+  }
+  if (hedgedSubjects.size === 0) return [];
+  const reasons: string[] = [];
+  for (const sentence of splitSentences(text)) {
+    if (hedgeCensus(sentence) > 0) continue;
+    const subject = nameTokens(sentence).find((name) => hedgedSubjects.has(name));
+    if (subject) {
+      reasons.push(
+        `hedge: the evidence qualifies ${subject}'s claim and this sentence states it flatly`,
+      );
+    }
+  }
+  return reasons.slice(0, 2);
+}
+
+/**
+ * The mechanical half of the I8 fusion defence: the join classes that can be
+ * named exactly are refused at the sentence level — forward narration, and
+ * simultaneity/cause markers (matched against a space-padded sentence so
+ * sentence-initial "While …, …" joins are caught too). Two deliberate
+ * exemptions: a sentence that already carries hedge vocabulary is the hedge
+ * rule's territory, not a join ("as the legend claims"); and an appellation
+ * verb ("known as the father of history") is role language, not simultaneity.
+ * Coordination fusion ("marries X and passes Y") is a recorded residual:
+ * three calibrations on the real 1543 run — the strict identity+conjoin gate
+ * flagged 24/57 sentences, the verb-shape refinement still 21/57, against 4
+ * audit-fused — so that class is covered by the prompt's worked example and
+ * graded by the fusion audit (I8 tripwire). The final gate flags 4/57 of
+ * those sentences, all in the audit's fused or hedge_dropped classes.
+ */
+export function fusionReasons(text: string): string[] {
+  const reasons: string[] = [];
+  for (const sentence of splitSentences(text)) {
+    const sentenceText = ` ${foldDiacritics(normaliseForChecking(sentence)).toLowerCase()} `;
+    if (hedgeCensus(sentence) > 0) continue;
+    const forward = FUSION_FORWARD_TELLS.filter((tell) => sentenceText.includes(tell)).slice(0, 2);
+    if (forward.length > 0) {
+      reasons.push(
+        `fusion: forward narration (${forward.join(", ")}) — tell this record's story, not its future`,
+      );
+    }
+    const hard = FUSION_JOIN_MARKERS.filter((marker) => {
+      if (!sentenceText.includes(marker)) return false;
+      if (marker.startsWith(" as ")) {
+        const index = sentenceText.indexOf(marker);
+        const before = index <= 0 ? "" : (sentenceText.slice(0, index).split(/\s+/).pop() ?? "");
+        if (APPELLATION_VERBS.has(before)) return false;
+      }
+      return true;
+    }).slice(0, 2);
+    if (hard.length > 0) {
+      reasons.push(
+        `fusion: two records joined in one sentence (${hard.join(", ")}) — write them as separate sentences`,
+      );
+    }
+  }
+  return reasons.slice(0, 3);
+}
+
+/** Role language, not a join: "known as the father of history" is one record's fact. */
+const APPELLATION_VERBS: ReadonlySet<string> = new Set([
+  "known",
+  "known.",
+  "served",
+  "described",
+  "regarded",
+  "viewed",
+  "seen",
+  "used",
+  "referred",
+  "chosen",
+  "crowned",
+  "titled",
+  "styled",
+  "remembered",
+  "celebrated",
+  "recorded",
+]);
 
 /** sha256 of the exact evidence bytes a cell was written from (I6/I7 binding). */
 export function bindEvidence(evidence: string): string {
@@ -87,7 +217,10 @@ function gateCell(
     reasons.push("checksum: evidence does not match its binding — retire this cell");
   }
   reasons.push(...closedWorldReasons(closedWorldReport(text, evidence)));
-  return { ok: reasons.length === 0, reasons, warnings: hedgeWarnings(text, evidence) };
+  // I7, owner decision at the ⑬-precondition slice: a dropped hedge blocks
+  // instead of warning, matched claim-locally.
+  reasons.push(...hedgeReasons(text, evidence));
+  return { ok: reasons.length === 0, reasons };
 }
 
 // Year-cell bounds, calibrated on the dream dossier (owner-approved at ⑤):
@@ -165,12 +298,5 @@ export function gatePlaceChapterCell(
   if (!opts.styleOnly) {
     reasons.push(...closedWorldReasons(closedWorldReport(combined, evidence)));
   }
-  return {
-    ok: reasons.length === 0,
-    reasons,
-    warnings: [
-      ...mechanismReasons(combined).map((r) => `mechanism (frozen cell): ${r}`),
-      ...hedgeWarnings(combined, evidence),
-    ],
-  };
+  return { ok: reasons.length === 0, reasons };
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   bindEvidence,
   closedWorldReport,
+  fusionReasons,
   gatePlaceChapterCell,
   gateRegisterText,
   gateThroughline,
@@ -147,16 +148,16 @@ describe("year cell gates (bounds calibrated on the dream dossier)", () => {
   test("a throughline drawn from the evidence passes whole", () => {
     const text =
       "Suleiman led his fleet to Toulon for the winter of 1543, an arrangement the town accepted under pressure. " +
-      "The fleet anchored in the roads while the crews quartered across the town; Nice, farther west, had withstood " +
-      "a bombardment before falling on 22 August. The Roman empire had coined its last solidus under a Thracian " +
-      "emperor, and the legend of the northern lake returned with the freeze.";
+      "The fleet lay in the roads through the cold months. Nice, farther west, had withstood a bombardment. " +
+      "It fell on 22 August. The Roman empire had coined its last solidus under a Thracian emperor. " +
+      "The legend of the northern lake returned with the freeze.";
     expect(gateThroughline(text, EV)).toMatchObject({ ok: true, reasons: [] });
   });
 
   test("a register line and its whyHere drawn from the evidence pass", () => {
     expect(
       gateRegisterText(
-        "The fleet of Suleiman wintered at Toulon while the town supplied provisions through the cold months.",
+        "The fleet of Suleiman wintered at Toulon. The town supplied provisions through the cold months.",
         EV,
       ),
     ).toMatchObject({ ok: true, reasons: [] });
@@ -187,28 +188,182 @@ describe("year cell gates (bounds calibrated on the dream dossier)", () => {
     expect(result.reasons.join(" ")).toContain("Roxelana");
   });
 
-  test("evidence hedges must survive: flat restatement of hedged evidence warns", () => {
+  test("evidence hedges must survive: flat restatement of hedged evidence is refused", () => {
     const flat = gateRegisterText("Hjortensjön freezes each winter.", EV);
-    expect(flat.warnings.some((w) => w.startsWith("hedge"))).toBe(true);
-    const kept = gateRegisterText("Hjortensjön freezes each winter, as the legend claims.", EV);
-    expect(kept.warnings.some((w) => w.startsWith("hedge"))).toBe(false);
+    expect(flat.ok).toBe(false);
+    expect(flat.reasons.some((r) => r.startsWith("hedge"))).toBe(true);
+    const kept = gateRegisterText(
+      "Lake Hjortensjön freezes each winter, as the legend of the lake claims.",
+      EV,
+    );
+    expect(kept.ok).toBe(true);
+    expect(kept.reasons.some((r) => r.startsWith("hedge"))).toBe(false);
+    // unhedged evidence makes no hedge demand
+    const plain = gateRegisterText(
+      "Nice held out through the summer and fell on 22 August after a bombardment.",
+      EV,
+    );
+    expect(plain.ok).toBe(true);
+    expect(plain.reasons.some((r) => r.startsWith("hedge"))).toBe(false);
+  });
+
+  test("grammar capitals are not hedge subjects (the live-run 'in's claim' bug)", () => {
+    const hedgedEv =
+      "In 1543 Copernicus received the first copy, according to the account of the diary.";
+    // "In" is grammar, not a hedged subject — a cell starting "In …" is not flat restatement
+    const cell = gateRegisterText(
+      "In spring the fleet wintered at Toulon through the cold months.",
+      hedgedEv,
+    );
+    expect(cell.reasons.some((r) => r.startsWith("hedge"))).toBe(false);
+    // the genuinely hedged subject is still enforced
+    const flatSubject = gateRegisterText(
+      "Copernicus received the first copy in the spring of the year.",
+      hedgedEv,
+    );
+    expect(flatSubject.reasons.some((r) => r.startsWith("hedge"))).toBe(true);
+  });
+
+  test("a hedged claim is a sentence, not an index blob (the live-run list residue)", () => {
+    // What wikitext normalization leaves behind: a publications index with a
+    // hedge term buried inside — dozens of names, no single claim.
+    const blob = [
+      "==Publications==",
+      "* Guillaume Rouille publishes work in Lyon. * Nicolaus Copernicus - De revolutionibus, apparently in Nuremberg",
+      "* Hans Holbein portrait * John Calvin psalms * Guillaume du Bellay * Mikael Agricola * Francesco Granacci",
+      "* Antonio Veneziano * Pierre Ronsard * Jacques Peletier * Theodore Beze * Edward Dyer * Luis de Vega",
+    ].join(" ");
+    // the blob creates no hedge subjects: the archive's hedged claims come from
+    // sentences, and an index that mentions Copernicus hedges nothing
+    const cell = gateRegisterText(
+      "Copernicus published De revolutionibus at Nuremberg in 1543, moving the Earth in print.",
+      blob,
+    );
+    expect(cell.reasons.some((r) => r.startsWith("hedge"))).toBe(false);
+  });
+
+  test("months and numerals are grammar, not hedged subjects", () => {
+    const hedgedEv =
+      "Copernicus, who had a stroke in December, is presented a copy of the book on his deathbed, according to legend.";
+    // a flat sentence naming the hedged claim's MONTH is not flat restatement of the legend
+    const cell = gateRegisterText(
+      "The stroke came in December and the year turned toward winter. The town supplied it.",
+      hedgedEv,
+    );
+    expect(cell.reasons.some((r) => r.startsWith("hedge"))).toBe(false);
+    // the subject himself is still protected
+    const flatSubject = gateRegisterText(
+      "Copernicus received a copy of the book at the very end of his life.",
+      hedgedEv,
+    );
+    expect(flatSubject.reasons.some((r) => r.startsWith("hedge"))).toBe(true);
+  });
+
+  test("a hedged sentence glued to heading residue still binds its subject", () => {
+    // Real packet shape: the legend sentence ends at a line break, and the
+    // sentence splitter cannot cross the "===" heading — so the hedge rule
+    // must split the evidence on lines before hunting hedged claims.
+    const ev = [
+      "According to legend, Copernicus, who had a stroke in December, is presented a copy of the book on his deathbed shortly before dying on May 24 in Frombork at the age of 70.",
+      "=== April–June ===",
+      "* April 23 – Suleiman the Magnificent invades Hungary a second time.",
+    ].join("\n");
+    const flat = gateRegisterText("Copernicus dies on May 24 in Frombork at the age of 70.", ev);
+    expect(flat.reasons.some((r) => r.startsWith("hedge"))).toBe(true);
   });
 
   test("fail-closed retirement: a cell bound to drifting evidence dies", () => {
     const checksum = bindEvidence(EV);
     const good = gateRegisterText(
-      "The fleet of Suleiman wintered at Toulon while the town supplied provisions through the cold months.",
+      "The fleet of Suleiman wintered at Toulon. The town supplied provisions through the cold months.",
       EV,
       checksum,
     );
     expect(good.ok).toBe(true);
     const drifted = gateRegisterText(
-      "The fleet of Suleiman wintered at Toulon while the town supplied provisions through the cold months.",
+      "The fleet of Suleiman wintered at Toulon. The town supplied provisions through the cold months.",
       `${EV} drifted`,
       checksum,
     );
     expect(drifted.ok).toBe(false);
     expect(drifted.reasons.join(" ")).toContain("checksum");
+  });
+});
+
+describe("fusion join gate (I8's mechanical half, scheduled before ⑬)", () => {
+  test("the audit's mechanically-caught fused classes are all rejected", () => {
+    const fused = [
+      // simultaneity join ("as the ... arrive") (lede)
+      "Tokugawa Ieyasu is born in Japan as the first Europeans arrive there.",
+      // forward narration (register)
+      "He will later become shōgun, dying in 1616.",
+      // causal join
+      "The fleet wintered at Toulon because the king wanted the port watched.",
+    ];
+    for (const sentence of fused) {
+      expect(fusionReasons(sentence).length).toBeGreaterThan(0);
+    }
+  });
+
+  test("one record's sentence naming two participants without a join survives", () => {
+    expect(fusionReasons("Henry VIII allies with Charles V against France.")).toEqual([]);
+  });
+
+  test("one event with a conjoined object list survives ('captures A and B')", () => {
+    expect(
+      fusionReasons("Suleiman the Magnificent captures Esztergom and Székesfehérvár."),
+    ).toEqual([]);
+    expect(
+      fusionReasons("The campaign captured Esztergom, Székesfehérvár, Siklós and Szeged."),
+    ).toEqual([]);
+  });
+
+  test("conjoin fusion is a known residual: it is the audit's job, not the gate's", () => {
+    // Verb-shape heuristics were tried and recalibrated on the v4 cells (21/57
+    // flags, plural-noun noise): coordination cannot be separated mechanically
+    // from compound predicates at this granularity. The gate keeps the
+    // high-precision classes; this class is covered by the prompt's example
+    // and graded by the fusion audit (I8 tripwire).
+    expect(
+      fusionReasons(
+        "Martin Luther publishes On the Jews and Their Lies, and Mikael Agricola publishes Abckiria.",
+      ),
+    ).toEqual([]);
+  });
+
+  test("a bare 'and' inside one record's phrase survives", () => {
+    expect(
+      fusionReasons("The Act for the Advancement of True Religion touched land and sea."),
+    ).toEqual([]);
+  });
+
+  test("forward narration is named even when no second record is named", () => {
+    const reasons = fusionReasons("He will later become shōgun, dying in 1616.");
+    expect(reasons.join(" ")).toContain("forward");
+  });
+
+  test("sentence-initial join markers are caught too (the B1 evasion)", () => {
+    const initial = [
+      "While the fleet wintered at Toulon, the town supplied provisions.",
+      "As the first Europeans arrived, Tokugawa Ieyasu was born.",
+      "Because the king wanted the port watched, the fleet wintered there.",
+    ];
+    for (const sentence of initial) {
+      expect(fusionReasons(sentence).length).toBeGreaterThan(0);
+    }
+  });
+
+  test("a hedge-preserving sentence is exempt from the join scan (S1: the gates divide labour)", () => {
+    // The hedge vocabulary makes this the hedge rule's territory; the gate
+    // must not reject the canonical hedge phrasing as a join.
+    expect(
+      fusionReasons("Lake Hjortensjön freezes each winter, as the legend of the lake claims."),
+    ).toEqual([]);
+  });
+
+  test("appellation role language is not a join (S3: 'known as the father of')", () => {
+    expect(fusionReasons("Herodotus is known as the father of history.")).toEqual([]);
+    expect(fusionReasons("He served as a diplomat in Venice.")).toEqual([]);
   });
 });
 

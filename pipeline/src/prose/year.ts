@@ -13,6 +13,7 @@ import {
   type ChatDispatcher,
   chatJson,
   extractJson,
+  fusionReasons,
   gateRegisterText,
   gateThroughline,
   gateWhyHere,
@@ -25,7 +26,7 @@ import { type RegisterCellSpec, slugify } from "../compose/year";
 import type { GoldenChronicle } from "../fixtures";
 import { evidenceFromWikitext } from "./wikitext";
 
-export const PROMPT_VERSION = "year-prose-v4";
+export const PROMPT_VERSION = "year-prose-v6";
 
 export interface RegisterLineSpec {
   door: string;
@@ -102,11 +103,11 @@ const LineOutputSchema = z.object({
 export function systemPrompt(): string {
   return `You write prose cells for one year of a reader's history dossier.
 
-You receive one closed evidence packet: revision-pinned encyclopedia sources and a chronicle of dated records for the year. Write only from this packet. Every name, number, date and connection you state must be in it; if the packet does not say how two things are connected, do not connect them. Two things that merely happened in the same year are not connected: say them separately, and never imply cause, sequence, preparation or destiny between them ("the boy who would become shōgun", "arrived in the same year the first Europeans reached"). One event per sentence, and one subject per sentence: do not join two events or two people's facts into a single sentence, even with "and" — a birth and a death belong in separate sentences. Keep the packet's own attributions and referents: never name an actor the packet does not name, and never let a pronoun or "the city" attach a fact to the wrong subject — repeat the subject's name when the packet's fact belongs to it. Where two packet sources disagree — a date, a count, a name — carry the disagreement as the sources do ("probably", "in the autumn", "some sources give"); never state a contested detail flatly. Keep the hedges the sources use. Prefer the specific fact to the general claim. Do not judge importance, do not call anything pivotal or a turning point, and do not end with a summary. Every sentence must state something the packet states: no framing sentences that interpret several events at once ("authority was asserted on several fronts", "contact ran through the year's events"), and no negative assertions from the packet's silence ("no plague is recorded", "without precedent") — what the packet does not say is not evidence.
+You receive one closed evidence packet: revision-pinned encyclopedia sources and a chronicle of dated records for the year. Write only from this packet. Every name, number, date and connection you state must be in it; if the packet does not say how two things are connected, do not connect them. Two things that merely happened in the same year are not connected: say them separately, and never imply cause, sequence, preparation or destiny between them ("the boy who would become shōgun", "arrived in the same year the first Europeans reached"). One event per sentence, and one subject per sentence: do not join two events or two people's facts into a single sentence, even with "and" — a birth and a death belong in separate sentences. These rules are enforced mechanically on your answer: a sentence carrying a join marker ("while", ", and", "as the", "after") or forward narration ("will later", "eventually") is rejected, and a sentence naming two of the packet's record subjects is rejected when it conjoins them. Write one record's fact, end the sentence, start the next: "Copernicus published De revolutionibus in 1543. The Ottoman fleet wintered at Toulon." — never "Copernicus published De revolutionibus in 1543, and the Ottoman fleet wintered at Toulon." Keep the packet's own attributions and referents: never name an actor the packet does not name, and never let a pronoun or "the city" attach a fact to the wrong subject — repeat the subject's name when the packet's fact belongs to it. Where two packet sources disagree — a date, a count, a name — carry the disagreement as the sources do ("probably", "in the autumn", "some sources give"); never state a contested detail flatly, and where the packet hedges a subject's claim, your sentence about that subject must keep a hedge of its own. Prefer the specific fact to the general claim. Do not judge importance, do not call anything pivotal or a turning point, and do not end with a summary. Every sentence must state something the packet states: no framing sentences that interpret several events at once ("authority was asserted on several fronts", "contact ran through the year's events"), and no negative assertions from the packet's silence ("no plague is recorded", "without precedent") — what the packet does not say is not evidence.
 
 Write plainly, in the voice of a good encyclopedia entry written for a curious adult: concrete, unhurried, no flourish. Write for a reader of the finished page: never mention the packet, the records, the evidence, the sources, this task, or the instructions; never say why a line is kept. No headings, bullet points, citations, URLs or Markdown.
 
-Hard limits, checked mechanically after you answer: the word bounds in the request; every name and number must exist in the evidence packet; output may not exceed its evidence. A rejected answer is retried with its rejection reasons — fix those exactly; the same checks run again. Return only the JSON object described in the request.`;
+Hard limits, checked mechanically after you answer: the word bounds in the request; every name and number must exist in the evidence packet; output may not exceed its evidence; the join and hedge rules above. A rejected answer is retried with its rejection reasons — fix those exactly; the same checks run again. Return only the JSON object described in the request.`;
 }
 
 function argumentUserPrompt(
@@ -286,6 +287,10 @@ export async function generateYearProse(
   gateEvidence.checksum = bindEvidence(gateEvidence.text);
   const promptSha256 = bindEvidence(`${PROMPT_VERSION}\n${system}`);
   const doorUniverse = new Set(structure.allowedDoors.map((d) => d.door));
+  const fusionGate = (cellText: string): { ok: boolean; reasons: string[] } => {
+    const reasons = fusionReasons(cellText);
+    return { ok: reasons.length === 0, reasons };
+  };
 
   let usage = { promptTokens: 0, completionTokens: 0 };
   let responseId = "";
@@ -338,6 +343,7 @@ export async function generateYearProse(
       if (output.subjects.length < 1)
         reasons.push("subjects: the lede must name at least one subject");
       gateArg(gateYearLede(output.lede, gateEvidence.text, gateEvidence.checksum), "lede");
+      gateArg(fusionGate(output.lede), "lede");
       for (const throughline of output.throughlines) {
         const label = `throughline "${throughline.title}"`;
         if (!(LENSES as readonly string[]).includes(throughline.lens)) {
@@ -348,6 +354,7 @@ export async function generateYearProse(
             reasons.push(`${label}: cite ${cite} is not among the allowed doors`);
         }
         gateArg(gateThroughline(throughline.text, gateEvidence.text, gateEvidence.checksum), label);
+        gateArg(fusionGate(throughline.text), label);
       }
       return reasons;
     },
@@ -384,10 +391,15 @@ export async function generateYearProse(
           gateRegisterText(output.text, gateEvidence.text, gateEvidence.checksum),
           `register ${line.door}`,
         );
+        gateLine(fusionGate(output.text), `register ${line.door}`);
         gateLine(
           gateWhyHere(output.whyHere, gateEvidence.text, gateEvidence.checksum),
           `register ${line.door} whyHere`,
         );
+        // whyHere invites causal language, so it gets the fusion scan too
+        // (recorded: the fusion AUDIT samples lede/throughlines/register text
+        // only — whyHere is gate-only coverage).
+        gateLine(fusionGate(output.whyHere), `register ${line.door} whyHere`);
         return reasons;
       },
     });

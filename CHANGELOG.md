@@ -1,5 +1,42 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑬a (⑬ precondition) — I8 fusion fix: mechanical join gate + blocking hedge gate, lane un-halted
+
+- **The prose lane is un-halted.** The v4 audit's 13.3 fused/100 tripwire HALT (⑧) is lifted:
+  a live v6 run gated green (45 attempts, 639,314 prompt + 20,857 completion tokens, model
+  glm-5.3-flash), and the fusion audit measures **3.3 fused/100 (1 of 30 sampled) ≤ 4 — PASS,
+  exit 0**. Per I8's own rule ("halts … until the prompt or gate changes"), the lane is
+  eligible again. The frozen-pack release is unchanged (owner decision ⑨ stands), nothing
+  reader-visible shipped, and the audited run predates the strengthened hedge gate — so a
+  fresh fully-gated run + audit is required before any model prose ships.
+- **Mechanical fusion gate** (`fusionReasons`): forward-narration tells ("will later") and
+  simultaneity/cause markers (" as the ", " while ", " because ") rejected per sentence,
+  matched space-padded (sentence-initial "While …, …" caught too — review blocker B1).
+  Exemptions: hedged sentences (the hedge rule's territory) and appellation verbs ("known as
+  the father of history" is role language). **Calibration honesty:** the first strict gate
+  (identity+conjoin) flagged 24/57 v4 sentences vs the audit's 4 fused and could not be
+  passed by the model (3 failed live runs, 12 attempts each); a verb-shape refinement still
+  flagged 21/57. The shipped gate flags 4/57 — all in the audit's fused/hedge_dropped classes.
+  Coordination fusion ("marries X and passes Y") is a **recorded residual**: prompt example +
+  audit own it.
+- **Hedge gate upgraded to blocking** (I7 gap, owner decision): claim-local — named subjects
+  of a hedged evidence SENTENCE may not be restated flatly (the packet-wide census would have
+  blocked unrelated cells). Hardening found by live runs: line-aware evidence split (the
+  sentence splitter cannot cross "===" headings, gluing the Copernicus legend sentence to list
+  residue — the blob guard then lost the hedge subject), blob caps (60 words / 12 names),
+  months/seasons and grammar capitals excluded from subjects ("in's claim" bug).
+- Prompt year-prose-v6: states the mechanical rules and carries a worked
+  compliant/non-compliant sentence pair. `prose year` attempts raised to 12 per call.
+- **Owner decisions recorded:** mechanical gate + re-audit (vs keeping the lane halted);
+  hedge blocking (vs warning-grade); close the slice on run 4's audit PASS (vs restructuring
+  the argument call and re-running now — the per-cell restructure is available to ⑬ if
+  convergence stays hard).
+- Verification: full gate 203 tests (+14: fusion matrix, hedge guards, lane retry wiring),
+  fixtures differential green (I11), LOC 4631/8000. Live evidence in gitignored data/prose/
+  (v4 baseline + v6 run + audit reports preserved for comparison). Review (fresh-context):
+  1 blocker (B1 evasion) + 7 should-fix, all fixed in-session; calibration numbers now agree
+  (24 strict / 21 verb-shape / 4 final).
+
 ## 2026-08-30 — P1 ⑫ — Click → honest-gap sidebar + assembled place skeleton
 
 - **/map clicking now answers, honestly.** Clicking a polity opens `PolityPanel` (overlay card

@@ -8,6 +8,7 @@ import type {
   EntityRecord,
   ReleaseManifest,
   ReleasePointer,
+  SearchIndex,
   YearDossier,
 } from "@palimpsest/contracts";
 import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
@@ -15,8 +16,10 @@ import {
   EntityRecordSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
+  SearchIndexSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
+import { buildSearchIndex, compareSearchEntries, type PlaceSearchInput } from "./compose/search";
 
 export type SourcePin = ReleaseManifest["sourceRevisions"][number];
 
@@ -24,6 +27,8 @@ export interface ReleaseBuildInput {
   dossier: YearDossier;
   /** The entities family: one record per door the release names (I3). */
   records: EntityRecord[];
+  /** The statically served place pages, as search inputs (P1 ⑮). */
+  places?: PlaceSearchInput[];
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -81,11 +86,13 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
   }
   const dossierBytes = new TextEncoder().encode(JSON.stringify(input.dossier));
   const recordBytesList = [...input.records]
-    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((record) => ({
       record,
       bytes: new TextEncoder().encode(JSON.stringify(record)),
     }));
+  const searchIndex = buildSearchIndex(input.dossier, input.records, input.places ?? []);
+  const searchBytes = new TextEncoder().encode(JSON.stringify(searchIndex));
   const artifacts = [
     {
       key: `year/${input.dossier.year}.json`,
@@ -101,6 +108,12 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
         bytes: bytes.length,
       })),
     )),
+    {
+      key: "search/index.json",
+      kind: "search-index" as const,
+      sha256: await sha256Hex(searchBytes),
+      bytes: searchBytes.length,
+    },
   ];
   const body = {
     artifacts,
@@ -122,6 +135,7 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       key: `builds/${buildId}/entities/${record.id}.json`,
       bytes,
     })),
+    { key: `builds/${buildId}/search/index.json`, bytes: searchBytes },
     { key: `builds/${buildId}/release.json`, bytes: releaseBytes },
   ];
   const pointer: ReleasePointer = {
@@ -237,8 +251,11 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
 
   let yearPages = 0;
   let proseWords = 0;
+  let searchCount = 0;
   const doors = new Set<string>();
   const recordIds = new Set<string>();
+  const publishedYears = new Set<string>();
+  let searchIndex: SearchIndex | null = null;
   for (const artifact of manifest.artifacts) {
     const path = join(root, "builds", buildId, artifact.key);
     const file = Bun.file(path);
@@ -257,11 +274,56 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     if (artifact.kind === "year-dossier") {
       const dossier = YearDossierSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       collectDoors(dossier, doors);
+      publishedYears.add(String(dossier.year));
       yearPages += 1;
       proseWords += countProseWords(dossier);
     } else if (artifact.kind === "entity-record") {
       const record = EntityRecordSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       recordIds.add(record.id);
+    } else if (artifact.kind === "search-index") {
+      searchCount += 1;
+      searchIndex = SearchIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    }
+  }
+
+  // The overlay reads only this index, so exactly one must ship: a release
+  // without it would verify green while every search dies at the reader.
+  if (searchCount !== 1 || !searchIndex) {
+    throw new Error(`release must ship exactly one search index — found ${searchCount}`);
+  }
+
+  // The search index is a release-family artifact, so it verifies against the
+  // release itself: canonical order, no duplicate doors, and every record/year
+  // it names must be shipped by this build (I3 for the overlay's index).
+  if (searchIndex) {
+    const entries = searchIndex.entries;
+    for (let i = 1; i < entries.length; i += 1) {
+      const prev = entries[i - 1]!;
+      const curr = entries[i]!;
+      if (compareSearchEntries(prev, curr) > 0) {
+        throw new Error(
+          `search index is not in canonical order at entries ${i - 1}→${i} (${prev.href} → ${curr.href})`,
+        );
+      }
+    }
+    const hrefs = new Set(entries.map((e) => e.href));
+    if (hrefs.size !== entries.length) {
+      throw new Error("search index lists a door more than once");
+    }
+    const unpublished: string[] = [];
+    for (const entry of entries) {
+      if (entry.section === "record") {
+        const id = entry.href.slice("/record/".length);
+        if (!recordIds.has(id)) unpublished.push(id);
+      } else if (entry.section === "year") {
+        const y = entry.href.slice("/year/".length);
+        if (!publishedYears.has(y)) unpublished.push(y);
+      }
+    }
+    if (unpublished.length > 0) {
+      throw new Error(
+        `search index names door(s) this build does not publish: ${unpublished.sort().join(", ")}`,
+      );
     }
   }
 

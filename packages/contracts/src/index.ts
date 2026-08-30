@@ -55,6 +55,10 @@ export type MapEventKind = (typeof MAP_EVENT_KINDS)[number];
 export const WASH_DEPTHS = [1, 2, 3] as const;
 export type WashDepth = (typeof WASH_DEPTHS)[number];
 
+/** Search sections of the release family's derived index (P1 ⑮). Fixed order. */
+export const SEARCH_SECTIONS = ["record", "year", "place"] as const;
+export type SearchSection = (typeof SEARCH_SECTIONS)[number];
+
 /** Entity-record kinds (entities family, P1 ⑭). Coarse by design: a wrong fine
  * kind is a false claim; "event" is the honest remainder. */
 export const ENTITY_KINDS = [
@@ -85,6 +89,8 @@ import type {
   PlaceMomentSidebarSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
+  SearchEntrySchema,
+  SearchIndexSchema,
   TileArtifactSchema,
   TileEraSchema,
   TilesManifestSchema,
@@ -135,3 +141,9 @@ export type TileEra = z.infer<typeof TileEraSchema>;
 
 /** The tiles manifest (tiles/manifest.json, P1 ⑩): base + era tilesets + source pins. */
 export type TilesManifest = z.infer<typeof TilesManifestSchema>;
+
+/** One searchable door in the release family's derived search index (P1 ⑮). */
+export type SearchEntry = z.infer<typeof SearchEntrySchema>;
+
+/** The search overlay's index (search/index.json, a release-family artifact). */
+export type SearchIndex = z.infer<typeof SearchIndexSchema>;

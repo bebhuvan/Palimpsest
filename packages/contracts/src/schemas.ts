@@ -15,6 +15,7 @@ import {
   LENSES,
   MAP_EVENT_KINDS,
   PRESENCE_KINDS,
+  SEARCH_SECTIONS,
   WASH_DEPTHS,
 } from "./index";
 
@@ -220,8 +221,9 @@ export const EntityRecordSchema = z.object({
   joins: z
     .array(
       z.object({
-        /** The page that carries the door ("year/1543", "place/x/1453", "lens/y/1349"). */
-        page: z.string().regex(/^(year|place|lens)\/[a-z0-9-]+(\/\d{1,6})?$/),
+        /** The page that carries the door ("year/1543", "place/x/1453", "lens/y/1349").
+         * Years carry no leading zeros — same canonical form as the search index. */
+        page: z.string().regex(/^(year|place|lens)\/[a-z0-9-]+(\/-?(0|[1-9]\d{0,5}))?$/),
         note: z.string().min(1),
       }),
     )
@@ -282,7 +284,7 @@ const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
 /** One published object: keyed relative to its build (builds/<id>/<key>). */
 export const ReleaseArtifactSchema = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
-  kind: z.enum(["year-dossier", "entity-record"]),
+  kind: z.enum(["year-dossier", "entity-record", "search-index"]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
 });
@@ -315,6 +317,46 @@ export const ReleaseManifestSchema = z.object({
 export const ReleasePointerSchema = z.object({
   buildId,
   releaseSha256: sha256hex,
+});
+
+// ---- Search index (release family's derived artifact, P1 ⑮) ----------------
+
+/** A year in a door path: no leading zeros, so the string form is canonical
+ * and verify's string comparison against the shipped artifact years is exact. */
+const pathYear = "-?(0|[1-9]\\d{0,5})";
+
+/** One searchable door. Derived at build time from the release's own inputs,
+ * so it can never name an unpublished page (I3); the standing line keeps every
+ * result from being a bare label (I1). Section and href must agree — a
+ * mislabeled entry cannot dress a record up as a place (refined below). */
+export const SearchEntrySchema = z
+  .object({
+    href: z
+      .string()
+      .regex(
+        new RegExp(
+          `^\\/(record\\/[a-z0-9-]+|year\\/${pathYear}|place\\/[a-z0-9-]+\\/${pathYear})$`,
+        ),
+      ),
+    section: z.enum(SEARCH_SECTIONS),
+    title: z.string().min(1),
+    /** The standing line shown under the title. */
+    detail: z.string().min(1),
+  })
+  .superRefine((entry, ctx) => {
+    if (!entry.href.startsWith(`/${entry.section}/`)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `href ${entry.href} does not belong to section ${entry.section}`,
+      });
+    }
+  });
+
+/** The search overlay's index (search/index.json): one entry per published
+ * door — records, years, the statically served places. Shipped inside the
+ * build, checksum-pinned like every artifact; not a sixth family (I4). */
+export const SearchIndexSchema = z.object({
+  entries: z.array(SearchEntrySchema).min(1),
 });
 
 // ---- Tiles family (P1 ⑩): per-era PMTiles + the manifest that points at them ----
@@ -394,6 +436,15 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
       "One lens's grammar on one static year (year-dossier family extension, folded by owner " +
       "decision at ⑤): extent washes whose depth encodes duration, glyph events, honest gaps. " +
       "Rings and event coordinates live in the published map frame lon −180..180 / lat −56..88.",
+  },
+  SearchIndex: {
+    schema: SearchIndexSchema,
+    description:
+      "The search overlay's index (release family's derived artifact, search/index.json): one " +
+      "entry per published door — records, years, statically served places — each with its " +
+      "standing line (I1). Derived at build time from the release's own inputs, so it can never " +
+      "name an unpublished page (I3); shipped inside the build, checksum-pinned like every " +
+      "artifact — not a sixth family (I4).",
   },
   TilesManifest: {
     schema: TilesManifestSchema,

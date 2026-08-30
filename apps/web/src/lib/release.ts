@@ -1,7 +1,7 @@
 // Client-side release reader (I6): resolves latest.json → release manifest →
 // artifact bytes through the shared fail-closed loader in @palimpsest/contracts.
 // The browser verifies checksums; it never renders unverified bytes.
-import type { EntityRecord, YearDossier } from "@palimpsest/contracts";
+import type { EntityRecord, SearchIndex, YearDossier } from "@palimpsest/contracts";
 import { loadRelease, type ReleaseLoader } from "@palimpsest/contracts/release";
 
 async function releaseLoader(): Promise<ReleaseLoader> {
@@ -42,4 +42,22 @@ export async function loadEntityRecord(slug: string): Promise<EntityRecord> {
   }
   const bytes = await release.artifact(key);
   return JSON.parse(new TextDecoder().decode(bytes)) as EntityRecord;
+}
+
+let searchIndexPromise: Promise<SearchIndex> | null = null;
+
+/** Load the release's search index (checksum-verified), memoized per page load.
+ * A failure is not memoized — closing and reopening the overlay retries. */
+export function loadSearchIndex(): Promise<SearchIndex> {
+  searchIndexPromise ??= (async () => {
+    try {
+      const release = await loadRelease(await releaseLoader());
+      const bytes = await release.artifact("search/index.json");
+      return JSON.parse(new TextDecoder().decode(bytes)) as SearchIndex;
+    } catch (err) {
+      searchIndexPromise = null;
+      throw err;
+    }
+  })();
+  return searchIndexPromise;
 }

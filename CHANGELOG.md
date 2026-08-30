@@ -1,5 +1,50 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑮ — search: build-time index (record/year/place) + overlay
+
+- **The index is a derived artifact of the release family, not a sixth family (I4).**
+  `compose/search.ts` derives it inside `buildRelease` from the release's own inputs — one entry
+  per entity record (`/record/<id>`, name + I1 summary), the year door (`/year/<y>`, lede as
+  detail), and explicit place inputs (cli passes the one statically served briefing,
+  `placeSearchEntry` mapping the schema-parsed frozen fixture). Ships as `search/index.json`
+  (kind `search-index`), checksum-pinned like every artifact, immutable under builds/<id>/.
+  `ReleaseArtifactSchema.kind` gains `search-index`; `SearchEntrySchema`/`SearchIndexSchema` +
+  `SEARCH_SECTIONS` in contracts; CONTRACTS.md regenerated. Schema cross-checks section↔href
+  (a mislabeled entry can't dress a record up as a place) and canonical door years (no leading
+  zeros, BCE `-44` allowed); the entity-joins `page` pattern was aligned to the same year form.
+- **verifyBuild enforces the overlay's contract:** exactly one search-index artifact (a release
+  without one would verify green while every search dies at the reader), canonical order
+  (lowercase-codepoint comparator shared with the compiler — never localeCompare), no duplicate
+  hrefs, and record/year closure — every door the index names must be shipped by that build.
+  Forged-tree tests recompute checksums (index bytes, artifact pin, release.json) so ONLY the
+  intended check can fire; the abs/index/dup/order negatives all have tests.
+- **Client overlay, zero new dependencies:** `SearchOverlay.svelte` is code-split and imported on
+  first open (button on every page via +layout.svelte, `/` shortcut with input/modifier guards;
+  chunk failure closes honestly with a retry link instead of bricking search). Index loads through
+  the existing checksum-verified release chain, memoized per page load with failure un-memoized.
+  Ranking is pure + tested (`$lib/search.ts`): all whitespace tokens AND over title+detail,
+  title-prefix > title-substring > detail-only, ties in index order; results render in GLOBAL rank
+  with section labels at boundaries (a query that names a year surfaces the year door above records
+  that merely mention it — caught in live verification). Keyboard: arrows/enter/escape in the
+  input, escape window-wide; navigation is ordinary page loads.
+- **Deployed + live-verified:** release b-20260830T134159Z-2c66b366 (57 objects incl. the index,
+  12.8KB) built, verified fail-closed, synced to R2 (ordered puts run unconfined; the printed-put
+  paths contain spaces — quote them), shell deployed. Headless-Chrome CDP against production:
+  affordance on /, /year/1543, /map; "constantinople" → place + 3 records ranked correctly;
+  "1543" → year door first; ArrowDown+Enter navigates to a record page. Screenshots eyeballed.
+- **Scoreboard:** 311 tests (+26), LOC 6486/8000 (+247), shell JS 147.2KB/150KB PASS (~2.8KB
+  headroom left — future shell growth must delete first).
+- **Review deviation (recorded honestly):** the fresh-context general reviewer agent was
+  unreachable all session (provider network errors, 5 retries). The adversarial pass ran as a
+  fresh-context explore-scout review with the same checklist instead; it found 4 real blockers,
+  all fixed in-session and re-verified live: (1) closure bypassable via section "place" (schema
+  cross-check now kills it), (2) absent/duplicated index verified green (exactly-one rule), (3)
+  failed overlay chunk permanently bricked search with an unhandled rejection, (4) the ordering
+  test asserted a localeCompare oracle the implementation deliberately rejects. Residuals
+  (place-href existence, no focus trap) live in PROGRESS.md known issues.
+- Owner call confirmed at session start: ⑮ only; the place-briefing ship pass stays deferred to
+  its own session.
+
 ## 2026-08-30 — P1 ⑭ — identity (P1584 + propose queue) + publish-graph completeness + 100% inward doors
 
 - **The entities family is live (I4 family #3).** `EntityRecordSchema` in packages/contracts

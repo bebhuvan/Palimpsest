@@ -19,6 +19,7 @@ import {
   type EntityDecisionFile,
 } from "./compose/entity";
 import { compilePlaceSidebar } from "./compose/place";
+import { buildSearchIndex, placeSearchEntry } from "./compose/search";
 import { compileYearDossier } from "./compose/year";
 import {
   diffJson,
@@ -101,13 +102,28 @@ async function fixturesCheck(): Promise<number> {
     // door universe of the reader-visible pages.
     const records = await entityRecordsFor1543();
     const withIdentity = records.filter((r) => r.identity).length;
-    const queuePath = `${repoRoot}${ENTITY_QUEUE_PATH}`;
-    const queue = (await Bun.file(queuePath).exists())
-      ? ((await Bun.file(queuePath).json()) as QueueFile)
-      : { format: IDENTITY_QUEUE_FORMAT, generatedAt: "", entries: [] };
     console.log(
       `entity records: ${records.length} — every page door resolves inward; ` +
         `${withIdentity} carry resolved identity (the rest ship the honest gap)`,
+    );
+
+    // Search index (P1 ⑮): derived from the same inputs the release ships, so
+    // its doors close over the record set by construction — assert it anyway.
+    const index = buildSearchIndex(compiled, records, [placeSearchEntry(placeBaseline)]);
+    const bySection = (section: string) =>
+      index.entries.filter((e) => e.section === section).length;
+    const unclosed = index.entries.filter(
+      (e) =>
+        e.section === "record" && !records.some((r) => r.id === e.href.slice("/record/".length)),
+    );
+    if (unclosed.length > 0) {
+      throw new Error(
+        `search index names unpublished records: ${unclosed.map((e) => e.href).join(", ")}`,
+      );
+    }
+    console.log(
+      `search index: ${index.entries.length} doors — ${bySection("record")} records, ` +
+        `${bySection("year")} year, ${bySection("place")} place; every record door closes`,
     );
     return 0;
   } catch (err) {
@@ -481,9 +497,15 @@ async function publishBuild(year: number): Promise<number> {
     // the I3 completeness verify pass — the release refuses to ship otherwise.
     const records = await entityRecordsFor1543();
 
+    // The search index (P1 ⑮) also covers the statically served place page.
+    const place = PlaceMomentSidebarSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
+    );
+
     const built = await buildRelease({
       dossier,
       records,
+      places: [placeSearchEntry(place)],
       sourceRevisions: [
         ...chronicle.sourceRefs,
         {

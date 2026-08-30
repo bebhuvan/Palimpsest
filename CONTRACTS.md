@@ -41,7 +41,8 @@ The release family (release manifest, builds/<id>/release.json): every published
             "type": "string",
             "enum": [
               "year-dossier",
-              "entity-record"
+              "entity-record",
+              "search-index"
             ]
           },
           "sha256": {
@@ -1005,7 +1006,7 @@ The /record/<id> page (entities family): one named thing's honest record — kin
         "properties": {
           "page": {
             "type": "string",
-            "pattern": "^(year|place|lens)\\/[a-z0-9-]+(\\/\\d{1,6})?$"
+            "pattern": "^(year|place|lens)\\/[a-z0-9-]+(\\/-?(0|[1-9]\\d{0,5}))?$"
           },
           "note": {
             "type": "string",
@@ -1270,6 +1271,57 @@ One lens's grammar on one static year (year-dossier family extension, folded by 
     "events",
     "gaps",
     "provenance"
+  ]
+}
+```
+
+## SearchIndex
+
+The search overlay's index (release family's derived artifact, search/index.json): one entry per published door — records, years, statically served places — each with its standing line (I1). Derived at build time from the release's own inputs, so it can never name an unpublished page (I3); shipped inside the build, checksum-pinned like every artifact — not a sixth family (I4).
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "href": {
+            "type": "string",
+            "pattern": "^\\/(record\\/[a-z0-9-]+|year\\/-?(0|[1-9]\\d{0,5})|place\\/[a-z0-9-]+\\/-?(0|[1-9]\\d{0,5}))$"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "record",
+              "year",
+              "place"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "href",
+          "section",
+          "title",
+          "detail"
+        ]
+      }
+    }
+  },
+  "required": [
+    "entries"
   ]
 }
 ```

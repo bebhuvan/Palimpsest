@@ -115,7 +115,7 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    expect(manifest.artifacts).toHaveLength(4); // year dossier + 3 entity records
+    expect(manifest.artifacts).toHaveLength(5); // year dossier + 3 entity records + search index
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -381,5 +381,197 @@ describe("publish-graph completeness (I3)", () => {
     await expect(
       buildTestReleaseWithRecords([testRecord("mainz"), testRecord("mainz", "Mainz again")]),
     ).rejects.toThrow(/duplicate/i);
+  });
+});
+
+// ---- Search index (release family's derived artifact, P1 ⑮) ----------------
+
+describe("search index artifact", () => {
+  it("ships the derived index checksum-pinned, with one entry per shipped door", async () => {
+    const built = await buildTestRelease();
+    const artifact = built.manifest.artifacts.find((a) => a.key === "search/index.json");
+    if (!artifact) throw new Error("release must ship search/index.json");
+    expect(artifact.kind).toBe("search-index");
+    const file = built.files.find(
+      (f) => f.key === `builds/${built.manifest.buildId}/search/index.json`,
+    );
+    if (!file) throw new Error("release must carry the search index bytes");
+    expect(artifact.sha256).toBe(await sha256Hex(file.bytes));
+    expect(artifact.bytes).toBe(file.bytes.length);
+    const index = JSON.parse(new TextDecoder().decode(file.bytes));
+    const sections = index.entries.map((e: { section: string }) => e.section);
+    expect(sections).toEqual(["record", "record", "record", "year"]);
+    expect(index.entries.at(-1)).toEqual({
+      href: "/year/1543",
+      section: "year",
+      title: "1543",
+      detail: PACK.lede.text,
+    });
+  });
+
+  it("verifies fail-closed when the index names a record the release does not ship", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      // Forge a consistent tree: new index bytes, repaired artifact pin and
+      // release.json. The forged entry sits in canonical order ("mainz" <
+      // "never-published" < "nicolaus-copernicus") so ONLY the closure can
+      // catch this, and it must.
+      const indexPath = join(root, "builds", built.manifest.buildId, "search", "index.json");
+      const index = JSON.parse(readFileSync(indexPath, "utf8"));
+      index.entries.splice(2, 0, {
+        href: "/record/never-published",
+        section: "record",
+        title: "Never Published",
+        detail: "A door the release does not ship.",
+      });
+      const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+      writeFileSync(indexPath, indexBytes);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const artifact = manifest.artifacts.find(
+        (a: { key: string }) => a.key === "search/index.json",
+      );
+      artifact.sha256 = await sha256Hex(indexBytes);
+      artifact.bytes = indexBytes.length;
+      const releaseBytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, releaseBytes);
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /does not publish: never-published/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the index names a year the release does not ship", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      // Canonical order is records then years, and "1066" < "1543": splice
+      // before the shipped year so ONLY the year closure can catch the forgery.
+      const indexPath = join(root, "builds", built.manifest.buildId, "search", "index.json");
+      const index = JSON.parse(readFileSync(indexPath, "utf8"));
+      index.entries.splice(3, 0, {
+        href: "/year/1066",
+        section: "year",
+        title: "1066",
+        detail: "A year page this release does not ship.",
+      });
+      const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+      writeFileSync(indexPath, indexBytes);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const artifact = manifest.artifacts.find(
+        (a: { key: string }) => a.key === "search/index.json",
+      );
+      artifact.sha256 = await sha256Hex(indexBytes);
+      artifact.bytes = indexBytes.length;
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /does not publish: 1066/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships no search index at all", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.artifacts = manifest.artifacts.filter(
+        (a: { kind: string }) => a.kind !== "search-index",
+      );
+      const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, bytes);
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one search index — found 0/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships two search indexes", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const index = manifest.artifacts.find((a: { kind: string }) => a.kind === "search-index");
+      manifest.artifacts.push({
+        ...index,
+        key: "search/index-copy.json",
+        sha256: index.sha256,
+      });
+      const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+      writeFileSync(releasePath, bytes);
+      // the duplicate's bytes must exist, or the missing-artifact check fires first
+      writeFileSync(
+        join(root, "builds", built.manifest.buildId, "search", "index-copy.json"),
+        readFileSync(join(root, "builds", built.manifest.buildId, "search", "index.json")),
+      );
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one search index — found 2/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("carries place inputs into the index and their hrefs agree with the section", async () => {
+    const dossier = compileYearDossier(PACK, CHRONICLE);
+    const built = await buildRelease({
+      dossier,
+      records: TEST_DOORS.map((d) => testRecord(d)),
+      places: [
+        { href: "/place/constantinople/1453", title: "Constantinople, 1453", detail: "The lede." },
+      ],
+      sourceRevisions: [PIN],
+      createdAt: "2026-08-29T12:00:00.000Z",
+      fusionRatePer100: null,
+    });
+    const file = built.files.find(
+      (f) => f.key === `builds/${built.manifest.buildId}/search/index.json`,
+    );
+    if (!file) throw new Error("release must carry the search index bytes");
+    const index = JSON.parse(new TextDecoder().decode(file.bytes));
+    expect(index.entries.at(-1)).toEqual({
+      href: "/place/constantinople/1453",
+      section: "place",
+      title: "Constantinople, 1453",
+      detail: "The lede.",
+    });
+  });
+
+  it("verifies fail-closed when the index falls out of canonical order", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const indexPath = join(root, "builds", built.manifest.buildId, "search", "index.json");
+      const index = JSON.parse(readFileSync(indexPath, "utf8"));
+      index.entries.reverse();
+      const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+      writeFileSync(indexPath, indexBytes);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const artifact = manifest.artifacts.find(
+        (a: { key: string }) => a.key === "search/index.json",
+      );
+      artifact.sha256 = await sha256Hex(indexBytes);
+      artifact.bytes = indexBytes.length;
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/canonical order/i);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

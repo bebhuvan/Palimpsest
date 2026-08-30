@@ -9,7 +9,14 @@
 // CONTRACTS.md is generated from ARTIFACTS below (scripts/gen-contracts.ts).
 
 import { z } from "zod";
-import { DELTA_KINDS, LENSES, MAP_EVENT_KINDS, PRESENCE_KINDS, WASH_DEPTHS } from "./index";
+import {
+  DELTA_KINDS,
+  ENTITY_KINDS,
+  LENSES,
+  MAP_EVENT_KINDS,
+  PRESENCE_KINDS,
+  WASH_DEPTHS,
+} from "./index";
 
 const year = z.number().int();
 const doorSlug = z.string().regex(/^[a-z0-9-]+$/);
@@ -179,6 +186,50 @@ export const PlaceMomentSidebarSchema = z.object({
   }),
 });
 
+// ---- Entity-record family (P1 ⑭) ------------------------------------------
+
+/**
+ * The /record/<id> artifact: one named thing's honest record. Structure is
+ * deterministic; every prose cell is an assembled dated join from the pages
+ * that name the record — never model output. I3 (doors resolve inward) is the
+ * publish-graph verify rule over these ids; I1 (no bare labels) is the
+ * summary/joins floor.
+ */
+export const EntityRecordSchema = z.object({
+  /** The door slug; the record page lives at /record/<id>. */
+  id: doorSlug,
+  /** The display name as the naming pages show it — never derived from the slug. */
+  name: z.string().min(1),
+  kind: z.enum(ENTITY_KINDS),
+  /** Human date line as known ("1453", "r. 1520–1566", "first struck 1347–48").
+   * Absent = honestly unknown, never guessed. */
+  when: z.string().optional(),
+  /** Wikidata identity when resolved. Absent = unresolved (honest gap), and no
+   * outbound row may exist without it. */
+  identity: z
+    .object({
+      qid: z.string().regex(/^Q\d+$/),
+      /** Pleiades ancient-place id asserted by the item via P1584. */
+      pleiadesId: z.string().regex(/^\d+$/).optional(),
+      resolvedVia: z.enum(["p1584", "label", "owner"]),
+    })
+    .optional(),
+  /** The record's standing line (I1): an assembled blurb or the first dated join. */
+  summary: z.string().min(1),
+  /** The published pages that name this record, each with its dated join (I1). */
+  joins: z
+    .array(
+      z.object({
+        /** The page that carries the door ("year/1543", "place/x/1453", "lens/y/1349"). */
+        page: z.string().regex(/^(year|place|lens)\/[a-z0-9-]+(\/\d{1,6})?$/),
+        note: z.string().min(1),
+      }),
+    )
+    .min(1),
+  /** Outbound Wikipedia — a demoted final row (I3); only with resolved identity. */
+  outbound: z.object({ label: z.literal("Wikipedia"), url: z.string().url() }).optional(),
+});
+
 // ---- Lens-map snapshot (year-dossier family extension, P0a ④) -------------
 
 /** One catastrophe's extent: a coarse lon/lat ring, honestly coarse. */
@@ -231,7 +282,7 @@ const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
 /** One published object: keyed relative to its build (builds/<id>/<key>). */
 export const ReleaseArtifactSchema = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
-  kind: z.enum(["year-dossier"]),
+  kind: z.enum(["year-dossier", "entity-record"]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
 });
@@ -328,6 +379,14 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
     description:
       "The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in " +
       "progress, delta strip (mock until P2 ⑲), presence-based people constellation.",
+  },
+  EntityRecord: {
+    schema: EntityRecordSchema,
+    description:
+      "The /record/<id> page (entities family): one named thing's honest record — kind, human " +
+      "date line when known, Wikidata identity when resolved (P1584 Pleiades id where asserted), " +
+      "an I1 standing line, the dated joins from the pages that name it, and a demoted outbound " +
+      "Wikipedia row (I3). Unresolved identity ships as absence, never a guess.",
   },
   LensMapSnapshot: {
     schema: LensMapSnapshotSchema,

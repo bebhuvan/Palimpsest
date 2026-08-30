@@ -255,7 +255,13 @@ export function formatDiffs(diffs: Diff[]): string {
 import type { PlaceMomentSidebar, YearDossier } from "@palimpsest/contracts";
 import { LENSES, type LensId } from "@palimpsest/contracts";
 import type { PlaceProsePack } from "./compose/place";
-import { bestRecord, formatDate, type ThreadPersonSpec, type YearProsePack } from "./compose/year";
+import {
+  bestRecord,
+  formatDate,
+  slugify,
+  type ThreadPersonSpec,
+  type YearProsePack,
+} from "./compose/year";
 
 /**
  * Project the editorial prose pack from the frozen dream dossier. HARNESS ONLY —

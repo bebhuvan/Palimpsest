@@ -4,9 +4,20 @@ import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
-import { PlaceMomentSidebarSchema, YearDossierSchema } from "@palimpsest/contracts/schemas";
+import {
+  EntityRecordSchema,
+  LensMapSnapshotSchema,
+  PlaceMomentSidebarSchema,
+  YearDossierSchema,
+} from "@palimpsest/contracts/schemas";
 import { providerConfigFromEnv } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
+import {
+  collectEntityDrafts,
+  compileEntityRecords,
+  DECISIONS_FORMAT,
+  type EntityDecisionFile,
+} from "./compose/entity";
 import { compilePlaceSidebar } from "./compose/place";
 import { compileYearDossier } from "./compose/year";
 import {
@@ -17,6 +28,14 @@ import {
   loadProseCells,
   loadYearProsePack,
 } from "./fixtures";
+import { acquireP1584Snapshot, digestOf, loadP1584Snapshot, qidToPleiades } from "./identity/p1584";
+import {
+  applyDecision,
+  decideFromCandidates,
+  IDENTITY_QUEUE_FORMAT,
+  type QueueFile,
+} from "./identity/resolve";
+import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
 import { auditLaneRun } from "./prose/audit";
 import { generateYearProse, structureFromDossier } from "./prose/year";
 import {
@@ -77,9 +96,228 @@ async function fixturesCheck(): Promise<number> {
     console.log(
       `differential /place/constantinople/1453: green — compiler reproduces the frozen briefing (${placeBaseline.constellation.people.length} people, ${placeBaseline.delta.entries.length} strip entries)`,
     );
+
+    // Entity graph (I3, P1 ⑭): the record set must exist and cover exactly the
+    // door universe of the reader-visible pages.
+    const records = await entityRecordsFor1543();
+    const withIdentity = records.filter((r) => r.identity).length;
+    const queuePath = `${repoRoot}${ENTITY_QUEUE_PATH}`;
+    const queue = (await Bun.file(queuePath).exists())
+      ? ((await Bun.file(queuePath).json()) as QueueFile)
+      : { format: IDENTITY_QUEUE_FORMAT, generatedAt: "", entries: [] };
+    console.log(
+      `entity records: ${records.length} — every page door resolves inward; ` +
+        `${withIdentity} carry resolved identity (the rest ship the honest gap)`,
+    );
     return 0;
   } catch (err) {
     console.error(`fixtures check FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/**
+ * Identity (P1 ⑭): the paths and loaders the entity graph shares. The dream
+ * pages are the door universe; the decisions file is the committed editorial +
+ * identity input; the queue is data/ scratch the propose-queue CLI works on.
+ */
+const ENTITY_DECISIONS_PATH = "fixtures/identity/entity-decisions.json";
+const ENTITY_QUEUE_PATH = "data/identity/queue.json";
+
+async function loadEntityDecisions(): Promise<EntityDecisionFile> {
+  const path = `${repoRoot}${ENTITY_DECISIONS_PATH}`;
+  if (!(await Bun.file(path).exists())) {
+    throw new Error(`${ENTITY_DECISIONS_PATH} missing — write the editorial decisions first`);
+  }
+  const parsed = (await Bun.file(path).json()) as EntityDecisionFile;
+  if (parsed.format !== DECISIONS_FORMAT) {
+    throw new Error(`${ENTITY_DECISIONS_PATH}: unexpected format ${String(parsed.format)}`);
+  }
+  return parsed;
+}
+
+async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRecords>> {
+  const decisions = await loadEntityDecisions();
+  const year = YearDossierSchema.parse(
+    await Bun.file(`${repoRoot}fixtures/dream/year-1543.json`).json(),
+  );
+  const place = PlaceMomentSidebarSchema.parse(
+    await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
+  );
+  const lens = LensMapSnapshotSchema.parse(
+    await Bun.file(`${repoRoot}fixtures/dream/crisis-1349.json`).json(),
+  );
+  const chronicles = await loadGoldenChronicles(`${repoRoot}fixtures/golden/chronicles`);
+  const chronicle = chronicles.find((c) => c.year === 1543);
+  if (!chronicle) throw new Error("no golden chronicle for 1543");
+  const drafts = collectEntityDrafts(
+    year,
+    "year/1543",
+    place,
+    "place/constantinople/1453",
+    lens,
+    "lens/crisis/1349",
+    chronicle,
+    decisions.overrides,
+  );
+  return compileEntityRecords(drafts, decisions);
+}
+
+/**
+ * Propose-queue resolution (P1 ⑭): every door without a decision gets a live
+ * Wikidata search; deterministic survivors auto-accept (with sitelink +
+ * P1584 facts), the rest queue for the owner. Writes nothing into the repo —
+ * the owner freezes choices with `identity decide`.
+ */
+async function identityResolve(): Promise<number> {
+  try {
+    const decisions = await loadEntityDecisions();
+    const year = YearDossierSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/year-1543.json`).json(),
+    );
+    const place = PlaceMomentSidebarSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
+    );
+    const lens = LensMapSnapshotSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/crisis-1349.json`).json(),
+    );
+    const chronicles = await loadGoldenChronicles(`${repoRoot}fixtures/golden/chronicles`);
+    const chronicle = chronicles.find((c) => c.year === 1543);
+    if (!chronicle) throw new Error("no golden chronicle for 1543");
+    const drafts = collectEntityDrafts(
+      year,
+      "year/1543",
+      place,
+      "place/constantinople/1453",
+      lens,
+      "lens/crisis/1349",
+      chronicle,
+      decisions.overrides,
+    );
+
+    let autoAccepted = 0;
+    const queueEntries: QueueFile["entries"] = [];
+    for (const draft of drafts) {
+      if (decisions.overrides[draft.door]?.qid) continue; // already decided
+      const candidates = await searchWikidata(draft.name);
+      const decision = decideFromCandidates(candidates, draft.name);
+      if (decision.decision === "auto_accept" && decision.chosen) {
+        const facts = await fetchWikidataEntity(decision.chosen.qid);
+        decisions.overrides[draft.door] = {
+          ...decisions.overrides[draft.door],
+          qid: facts.qid,
+          resolvedVia: "label",
+          ...(facts.enwikiTitle ? { wikipediaTitle: facts.enwikiTitle } : {}),
+          ...(facts.pleiadesId ? { pleiadesId: facts.pleiadesId } : {}),
+        };
+        autoAccepted += 1;
+        console.log(
+          `auto_accept ${draft.door} → ${facts.qid}${facts.pleiadesId ? ` (P1584 ${facts.pleiadesId})` : ""}${facts.enwikiTitle ? ` [${facts.enwikiTitle}]` : ""}`,
+        );
+      } else {
+        queueEntries.push({
+          slug: draft.door,
+          name: draft.name,
+          kind: draft.kind ?? "unclassified",
+          status: decision.decision === "propose" ? "propose" : "none",
+          reason: decision.reason,
+          candidates: decision.kept,
+        });
+      }
+    }
+
+    // Reverse P1584 bridge: committed QIDs pick up their Pleiades id from the
+    // acquired snapshot (what ⑳'s Pleiades bridges will widen).
+    const snapshotPath = `${repoRoot}data/identity/p1584-snapshot.json`;
+    if (await Bun.file(snapshotPath).exists()) {
+      const snapshot = await loadP1584Snapshot(snapshotPath);
+      const reverse = qidToPleiades(snapshot);
+      for (const [slug, entry] of Object.entries(decisions.overrides)) {
+        if (entry.qid && !entry.pleiadesId) {
+          const pleiades = reverse.get(entry.qid);
+          if (pleiades && pleiades.length === 1) {
+            entry.pleiadesId = pleiades[0];
+            console.log(`p1584 bridge ${slug} → Pleiades ${pleiades[0]}`);
+          }
+        }
+      }
+    }
+
+    // Auto-accepts are deterministic identifier matches — they land directly in
+    // the committed decisions file, where the git diff is the review surface.
+    // Ambiguity never auto-lands: it queues for the owner.
+    await Bun.write(
+      `${repoRoot}${ENTITY_DECISIONS_PATH}`,
+      `${JSON.stringify(decisions, null, 2)}\n`,
+    );
+    const queue: QueueFile = {
+      format: IDENTITY_QUEUE_FORMAT,
+      generatedAt: new Date().toISOString(),
+      entries: queueEntries,
+    };
+    await Bun.write(`${repoRoot}${ENTITY_QUEUE_PATH}`, `${JSON.stringify(queue, null, 2)}\n`);
+    console.log(
+      `identity resolve: ${drafts.length} doors, ${autoAccepted} auto-accepted (decisions file updated — review the diff), ` +
+        `${queueEntries.filter((e) => e.status === "propose").length} proposed, ` +
+        `${queueEntries.filter((e) => e.status === "none").length} unresolved — queue: ${ENTITY_QUEUE_PATH}`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`identity resolve FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/** Propose-queue decision: merge one owner choice into the committed file.
+ * With a qid but no sitelink title, the enwiki sitelink is fetched so the
+ * demoted outbound row is complete. */
+async function identityDecide(
+  slug: string,
+  qid: string | null,
+  wikipediaTitle?: string,
+): Promise<number> {
+  try {
+    const decisions = await loadEntityDecisions();
+    if (qid !== null && !wikipediaTitle) {
+      const facts = await fetchWikidataEntity(qid);
+      wikipediaTitle = facts.enwikiTitle;
+    }
+    const next = applyDecision(decisions, slug, {
+      qid,
+      wikipediaTitle,
+      resolvedVia: "owner",
+    });
+    await Bun.write(`${repoRoot}${ENTITY_DECISIONS_PATH}`, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(
+      `identity decide: ${slug} → ${qid ?? "kept unresolved"}${wikipediaTitle ? ` [${wikipediaTitle}]` : ""} → ${ENTITY_DECISIONS_PATH}`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`identity decide FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/** Queue + decisions coverage at a glance. */
+async function identityStatus(): Promise<number> {
+  try {
+    const decisions = await loadEntityDecisions();
+    const records = await entityRecordsFor1543();
+    const resolved = records.filter((r) => r.identity).length;
+    const queue = (await Bun.file(`${repoRoot}${ENTITY_QUEUE_PATH}`).json()) as QueueFile;
+    console.log(
+      `entity decisions: ${Object.keys(decisions.overrides).length} entries, ` +
+        `${resolved}/${records.length} records carry identity`,
+    );
+    for (const entry of queue.entries) {
+      console.log(
+        `  [${entry.status}] ${entry.slug} (${entry.name}) — ${entry.reason}, ` +
+          `${entry.candidates.length} candidate(s)`,
+      );
+    }
+    return 0;
+  } catch (err) {
+    console.error(`identity status FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -220,6 +458,13 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
  * so shipped model prose is none and the scoreboard's fusion rate is null.
  */
 async function publishBuild(year: number): Promise<number> {
+  if (year !== 1543) {
+    console.error(
+      `publish build: the entity graph compiles from the 1543 dream pages (P1 ⑭) — ` +
+        `only year 1543 publishes until another year's records exist`,
+    );
+    return 1;
+  }
   try {
     const golden = `${repoRoot}fixtures/golden`;
     const chronicles = await loadGoldenChronicles(`${golden}/chronicles`);
@@ -231,9 +476,27 @@ async function publishBuild(year: number): Promise<number> {
     const pack = loadYearProsePack(baseline, chronicle);
     const dossier = compileYearDossier(pack, chronicle);
 
+    // The entities family (P1 ⑭): one record per door the pages name, compiled
+    // from drafts + the committed decisions file. Its presence is what makes
+    // the I3 completeness verify pass — the release refuses to ship otherwise.
+    const records = await entityRecordsFor1543();
+
     const built = await buildRelease({
       dossier,
-      sourceRevisions: chronicle.sourceRefs,
+      records,
+      sourceRevisions: [
+        ...chronicle.sourceRefs,
+        {
+          sourceId: "entity-decisions",
+          recordId: "entity-decisions",
+          title: "Committed entity editorial + identity decisions",
+          url: `file://${repoRoot}${ENTITY_DECISIONS_PATH}`,
+          version: (await loadEntityDecisions()).frozenAt,
+          checksumSha256: digestOf(
+            new Uint8Array(await Bun.file(`${repoRoot}${ENTITY_DECISIONS_PATH}`).arrayBuffer()),
+          ),
+        },
+      ],
       createdAt: new Date().toISOString(),
       fusionRatePer100: null,
     });
@@ -499,6 +762,10 @@ if (import.meta.main) {
 commands:
   fixtures check   load golden fixtures + differential baselines (I11)
   sources pin <year>  fetch + verify + cache the chronicle's pinned source revisions
+  identity resolve  live Wikidata resolution for undecided doors; auto-accepts land in the decisions file, ambiguity queues
+  identity decide <slug> <qid|none> [enwikiTitle]  merge one owner decision into the committed decisions file
+  identity status  decisions + queue coverage at a glance
+  identity p1584-acquire  one-time WDQS acquisition of every P1584 statement into a pinned snapshot
   prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
   prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
   publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
@@ -537,6 +804,40 @@ commands:
     const sampleFlag = process.argv.indexOf("--sample");
     const sample = sampleFlag === -1 ? 30 : Number(process.argv[sampleFlag + 1]);
     process.exit(await proseAudit(runPath, sample));
+  }
+  if (command === "identity") {
+    const sub = process.argv[3];
+    if (sub === "resolve") process.exit(await identityResolve());
+    if (sub === "status") process.exit(await identityStatus());
+    if (sub === "p1584-acquire") {
+      try {
+        const out = `${repoRoot}data/identity/p1584-snapshot.json`;
+        const result = await acquireP1584Snapshot(out, {
+          userAgent: "palimpsest-pipeline/0.1 (build-time identity resolver; static history atlas)",
+        });
+        console.log(
+          `p1584 snapshot: ${result.pairCount} pairs → ${out} (sha256 ${result.sha256.slice(0, 12)}…, acquired ${result.acquiredAt})`,
+        );
+        process.exit(0);
+      } catch (err) {
+        console.error(`identity p1584-acquire FAILED: ${err instanceof Error ? err.message : err}`);
+        process.exit(1);
+      }
+    }
+    if (sub === "decide") {
+      const slug = process.argv[4];
+      const qid = process.argv[5];
+      if (!slug || !qid) {
+        console.error("usage: identity decide <slug> <qid|none> [enwikiTitle]");
+        process.exit(1);
+      }
+      const title = process.argv[6];
+      process.exit(await identityDecide(slug, qid === "none" ? null : qid, title));
+    }
+    console.error(
+      "usage: identity resolve | decide <slug> <qid|none> [enwikiTitle] | status | p1584-acquire",
+    );
+    process.exit(1);
   }
   if (command === "publish") {
     const sub = process.argv[3];

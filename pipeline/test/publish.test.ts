@@ -6,6 +6,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { EntityRecord } from "@palimpsest/contracts";
 import { sha256Hex } from "@palimpsest/contracts/release";
 import { ReleaseManifestSchema, ReleasePointerSchema } from "@palimpsest/contracts/schemas";
 import { compileYearDossier, type YearProsePack } from "../src/compose/year";
@@ -91,6 +92,7 @@ async function buildTestRelease() {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
     dossier,
+    records: TEST_DOORS.map((d) => testRecord(d)),
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
     fusionRatePer100: null,
@@ -113,7 +115,7 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    expect(manifest.artifacts).toHaveLength(1);
+    expect(manifest.artifacts).toHaveLength(4); // year dossier + 3 entity records
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -159,6 +161,7 @@ describe("buildRelease", () => {
     );
     const b = await buildRelease({
       dossier: dossierB,
+      records: TEST_DOORS.map((d) => testRecord(d)),
       sourceRevisions: [PIN],
       createdAt: "2026-08-29T12:00:00.000Z",
       fusionRatePer100: null,
@@ -311,5 +314,72 @@ describe("write + verify (pointer arms only after the build proves itself)", () 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// ---- Publish-graph completeness (I3, P1 ⑭): doors resolve inward -----------
+
+const TEST_DOORS = ["henry-viii", "mainz", "nicolaus-copernicus"];
+
+function testRecord(id: string, name = id): EntityRecord {
+  return {
+    id,
+    name,
+    kind: "person",
+    summary: `${name} standing line`,
+    joins: [{ page: "year/1543", note: `${name} dated join` }],
+  };
+}
+
+async function buildTestReleaseWithRecords(records: EntityRecord[]) {
+  const dossier = compileYearDossier(PACK, CHRONICLE);
+  return await buildRelease({
+    dossier,
+    records,
+    sourceRevisions: [PIN],
+    createdAt: "2026-08-29T12:00:00.000Z",
+    fusionRatePer100: null,
+  });
+}
+
+describe("publish-graph completeness (I3)", () => {
+  it("refuses to verify a release whose dossier names an unpublished record", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestReleaseWithRecords(
+        TEST_DOORS.filter((d) => d !== "mainz").map((d) => testRecord(d)),
+      );
+      await writeReleaseFiles(root, built);
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /mainz.*not published|not published.*mainz/i,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies green when every named door resolves to a published record", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestReleaseWithRecords(TEST_DOORS.map((d) => testRecord(d)));
+      await writeReleaseFiles(root, built);
+      const report = await verifyBuild(root, built.manifest.buildId);
+      const entityKeys = report.manifest.artifacts
+        .filter((a) => a.kind === "entity-record")
+        .map((a) => a.key);
+      expect(entityKeys).toHaveLength(3);
+      expect(entityKeys.every((k) => k.startsWith("entities/"))).toBe(true);
+      // pointer flow still arms after the stricter verify
+      await writeLatestPointer(root, built);
+      expect((await verifyReleaseTree(root)).manifest.buildId).toBe(built.manifest.buildId);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses duplicate record ids at build time", async () => {
+    await expect(
+      buildTestReleaseWithRecords([testRecord("mainz"), testRecord("mainz", "Mainz again")]),
+    ).rejects.toThrow(/duplicate/i);
   });
 });

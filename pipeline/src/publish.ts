@@ -4,9 +4,15 @@
 // so what ships is what the golden chronicle + approved editorial pack compile to.
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ReleaseManifest, ReleasePointer, YearDossier } from "@palimpsest/contracts";
+import type {
+  EntityRecord,
+  ReleaseManifest,
+  ReleasePointer,
+  YearDossier,
+} from "@palimpsest/contracts";
 import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
 import {
+  EntityRecordSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
   YearDossierSchema,
@@ -16,6 +22,8 @@ export type SourcePin = ReleaseManifest["sourceRevisions"][number];
 
 export interface ReleaseBuildInput {
   dossier: YearDossier;
+  /** The entities family: one record per door the release names (I3). */
+  records: EntityRecord[];
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -66,7 +74,18 @@ function compactUtc(iso: string): string {
  * (b-<compactUTC>-<bodySha8>), manifest schema-parsed before anything is written.
  */
 export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelease> {
+  const recordIds = input.records.map((r) => r.id);
+  if (new Set(recordIds).size !== recordIds.length) {
+    const dupes = recordIds.filter((id, i) => recordIds.indexOf(id) !== i);
+    throw new Error(`duplicate entity record ids: ${[...new Set(dupes)].join(", ")}`);
+  }
   const dossierBytes = new TextEncoder().encode(JSON.stringify(input.dossier));
+  const recordBytesList = [...input.records]
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((record) => ({
+      record,
+      bytes: new TextEncoder().encode(JSON.stringify(record)),
+    }));
   const artifacts = [
     {
       key: `year/${input.dossier.year}.json`,
@@ -74,6 +93,14 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       sha256: await sha256Hex(dossierBytes),
       bytes: dossierBytes.length,
     },
+    ...(await Promise.all(
+      recordBytesList.map(async ({ record, bytes }) => ({
+        key: `entities/${record.id}.json`,
+        kind: "entity-record" as const,
+        sha256: await sha256Hex(bytes),
+        bytes: bytes.length,
+      })),
+    )),
   ];
   const body = {
     artifacts,
@@ -91,6 +118,10 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
 
   const files: ReleaseFile[] = [
     { key: `builds/${buildId}/${artifacts[0]?.key}`, bytes: dossierBytes },
+    ...recordBytesList.map(({ record, bytes }) => ({
+      key: `builds/${buildId}/entities/${record.id}.json`,
+      bytes,
+    })),
     { key: `builds/${buildId}/release.json`, bytes: releaseBytes },
   ];
   const pointer: ReleasePointer = {
@@ -172,6 +203,27 @@ export async function verifyReleaseTree(root: string): Promise<VerifyReport> {
   return report;
 }
 
+/**
+ * Every internal door an artifact names: any `door` string anywhere in the
+ * parsed artifact, plus `between` link tuples. Schema-agnostic on purpose —
+ * the year dossier names doors a dozen ways, and the place family will too.
+ */
+export function collectDoors(parsed: unknown, into: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(parsed)) {
+    for (const item of parsed) collectDoors(item, into);
+  } else if (parsed && typeof parsed === "object") {
+    const record = parsed as Record<string, unknown>;
+    for (const [key, value] of Object.entries(record)) {
+      if (key === "door" && typeof value === "string") into.add(value);
+      if (key === "between" && Array.isArray(value)) {
+        for (const slug of value) if (typeof slug === "string") into.add(slug);
+      }
+      collectDoors(value, into);
+    }
+  }
+  return into;
+}
+
 /** Verify one build directory (no pointer involved): checksums, schemas, scoreboard. */
 export async function verifyBuild(root: string, buildId: string): Promise<VerifyReport> {
   const releasePath = join(root, "builds", buildId, "release.json");
@@ -185,6 +237,8 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
 
   let yearPages = 0;
   let proseWords = 0;
+  const doors = new Set<string>();
+  const recordIds = new Set<string>();
   for (const artifact of manifest.artifacts) {
     const path = join(root, "builds", buildId, artifact.key);
     const file = Bun.file(path);
@@ -202,9 +256,22 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     }
     if (artifact.kind === "year-dossier") {
       const dossier = YearDossierSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      collectDoors(dossier, doors);
       yearPages += 1;
       proseWords += countProseWords(dossier);
+    } else if (artifact.kind === "entity-record") {
+      const record = EntityRecordSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      recordIds.add(record.id);
     }
+  }
+
+  // I3 — doors resolve inward: every named entity is in the published set.
+  const unresolved = [...doors].filter((door) => !recordIds.has(door)).sort();
+  if (unresolved.length > 0) {
+    throw new Error(
+      `publish graph incomplete: inward door(s) named but not published — ` +
+        `${unresolved.join(", ")}`,
+    );
   }
 
   const measured = {

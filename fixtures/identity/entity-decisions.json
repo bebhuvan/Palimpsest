@@ -1,0 +1,289 @@
+{
+  "format": "palimpsest-entity-decisions-v1",
+  "frozenAt": "2026-08-30T00:00:00Z",
+  "overrides": {
+    "catherine-parr": {
+      "kind": "person",
+      "qid": "Q192943",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Catherine Parr"
+    },
+    "act-for-the-advancement-of-true-religion": {
+      "kind": "work",
+      "qid": "Q4676660",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Act for the Advancement of True Religion"
+    },
+    "de-humani-corporis-fabrica": {
+      "kind": "work",
+      "qid": "Q1233009",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "De Humani Corporis Fabrica Libri Septem"
+    },
+    "de-revolutionibus": {
+      "kind": "work",
+      "qid": "Q845981",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "De revolutionibus orbium coelestium"
+    },
+    "the-grounde-of-artes": {
+      "kind": "work",
+      "qid": "Q7738361",
+      "resolvedVia": "label",
+      "wikipediaTitle": "The Ground of Arts"
+    },
+    "fall-of-constantinople-1453": {
+      "name": "The Fall of Constantinople",
+      "kind": "event",
+      "qid": "Q160077",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Fall of Constantinople"
+    },
+    "fall-of-szekesfehervar": {
+      "name": "The Fall of Székesfehérvár",
+      "kind": "event",
+      "qid": "Q113484900",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Siege of Székesfehérvár (1543)"
+    },
+    "ottoman-capture-of-esztergom": {
+      "name": "The Ottoman capture of Esztergom",
+      "kind": "event",
+      "qid": "Q4207737",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Siege of Esztergom (1543)"
+    },
+    "battle-of-wayna-daga": {
+      "name": "The Battle of Wayna Daga",
+      "kind": "conflict",
+      "qid": "Q957263",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Battle of Wayna Daga"
+    },
+    "battle-of-muros-bay": {
+      "name": "The Battle of Muros Bay",
+      "kind": "conflict",
+      "qid": "Q2744068",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Battle of Muros Bay"
+    },
+    "siege-of-nice": {
+      "name": "The Siege of Nice",
+      "kind": "conflict",
+      "qid": "Q815184",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Siege of Nice"
+    },
+    "siege-of-constantinople-1453": {
+      "name": "The Siege of Constantinople",
+      "kind": "conflict",
+      "qid": "Q160077",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Fall of Constantinople"
+    },
+    "ottoman-fleet-wintering-at-toulon": {
+      "name": "The Ottoman fleet wintering at Toulon",
+      "kind": "event"
+    },
+    "toulon-wintering": {
+      "name": "The Toulon wintering",
+      "kind": "event",
+      "note": "the fleet overwintered in French waters, 1543–44"
+    },
+    "hagia-sophia": {
+      "kind": "structure",
+      "note": "became the sultan's Great Mosque after the fall, 1453",
+      "qid": "Q12506",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Hagia Sophia",
+      "pleiadesId": "307220778"
+    },
+    "rumeli-hisari": {
+      "name": "Rumeli Hisarı",
+      "kind": "structure",
+      "qid": "Q90801",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Rumelihisarı"
+    },
+    "andreas-vesalius": {
+      "qid": "Q170267",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Andreas Vesalius"
+    },
+    "byzantine-empire": {
+      "qid": "Q12544",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Byzantine Empire"
+    },
+    "candarli-halil-pasha": {
+      "qid": "Q1572451",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Çandarlı Halil Pasha the Younger"
+    },
+    "charles-v": {
+      "qid": "Q32500",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Charles V, Holy Roman Emperor"
+    },
+    "ethiopian-adal-war": {
+      "qid": "Q2915203",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Ethiopian–Adal War"
+    },
+    "frombork": {
+      "qid": "Q497115",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Frombork"
+    },
+    "gennadius-scholarius": {
+      "qid": "Q381211",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Gennadius Scholarius"
+    },
+    "italian-war-1542-1546": {
+      "qid": "Q15542964",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Italian War of 1542–1546"
+    },
+    "loukas-notaras": {
+      "qid": "Q715696",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Loukas Notaras"
+    },
+    "mehmed-ii": {
+      "qid": "Q34503",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Mehmed II"
+    },
+    "plague-in-london-1543": {
+      "qid": "Q41551974",
+      "resolvedVia": "label"
+    },
+    "sher-shah-suri": {
+      "qid": "Q83680",
+      "resolvedVia": "label",
+      "wikipediaTitle": "Sher Shah Suri"
+    },
+    "wayna-daga": {
+      "name": "Wayna Daga",
+      "kind": "place"
+    },
+    "basel": {
+      "qid": "Q78",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Basel"
+    },
+    "black-death": {
+      "qid": "Q42005",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Black Death"
+    },
+    "constantinople": {
+      "qid": "Q16869",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Constantinople",
+      "pleiadesId": "520998"
+    },
+    "constantine-xi": {
+      "qid": "Q37142",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Constantine XI Palaiologos"
+    },
+    "esztergom": {
+      "qid": "Q171353",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Esztergom"
+    },
+    "francis-i": {
+      "qid": "Q129857",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Francis I of France"
+    },
+    "giovanni-giustiniani": {
+      "qid": "Q59879",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Giovanni Giustiniani"
+    },
+    "hans-holbein-the-younger": {
+      "qid": "Q48319",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Hans Holbein the Younger"
+    },
+    "henry-viii": {
+      "qid": "Q38370",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Henry VIII"
+    },
+    "isidore-of-kiev": {
+      "qid": "Q707663",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Isidore of Kiev"
+    },
+    "ahmad-gragn": {
+      "qid": "Q335728",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Ahmad ibn Ibrahim al-Ghazi"
+    },
+    "london": {
+      "qid": "Q84",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "London"
+    },
+    "nice": {
+      "qid": "Q33959",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Nice"
+    },
+    "nicolaus-copernicus": {
+      "qid": "Q619",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Nicolaus Copernicus"
+    },
+    "nuremberg": {
+      "qid": "Q2090",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Nuremberg"
+    },
+    "okazaki": {
+      "qid": "Q242783",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Okazaki, Aichi"
+    },
+    "ottoman-empire": {
+      "qid": "Q12560",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Ottoman Empire"
+    },
+    "orban": {
+      "qid": "Q2994652",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Orbán (ironmaster)"
+    },
+    "strasbourg-massacre": {
+      "qid": "Q476345",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Strasbourg massacre"
+    },
+    "suleiman-the-magnificent": {
+      "qid": "Q8474",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Suleiman the Magnificent"
+    },
+    "szekesfehervar": {
+      "qid": "Q130212",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Székesfehérvár"
+    },
+    "tokugawa-ieyasu": {
+      "qid": "Q171977",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Tokugawa Ieyasu"
+    },
+    "toulon": {
+      "qid": "Q44160",
+      "resolvedVia": "owner",
+      "wikipediaTitle": "Toulon",
+      "pleiadesId": "157936"
+    }
+  }
+}

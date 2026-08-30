@@ -1,5 +1,61 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑭ — identity (P1584 + propose queue) + publish-graph completeness + 100% inward doors
+
+- **The entities family is live (I4 family #3).** `EntityRecordSchema` in packages/contracts
+  (`ENTITY_KINDS` closed set: person/place/polity/conflict/work/structure/epidemic/event; identity
+  qid + optional P1584 Pleiades id + resolvedVia; I1 summary floor; dated joins per naming page;
+  demoted outbound Wikipedia row only with identity). `ReleaseArtifactSchema.kind` gains
+  `entity-record`; CONTRACTS.md regenerated.
+- **Deterministic extraction:** `collectEntityDrafts` (compose/entity.ts) walks the three
+  reader-visible pages (year 1543, place 1453, lens 1349) into per-door drafts — display names,
+  kind hints by specificity (epidemic > work > … > event), when hints by source priority, best
+  dated join per page, standing-note candidate. Chronicle backfill gives named-but-undated doors
+  (lede subjects, cite-only) their dated record line. Owner overrides in the committed decisions
+  file fix what data cannot classify (17 doors: kinds for register-only works/people, names for
+  delta-only doors, one where-leaked-as-name fix) and outrank mention-derived values.
+- **Identity resolution (ported from V1's pleiades_wikidata.py, rebuilt):** p1584.ts acquires the
+  full Wikidata P1584 snapshot once via WDQS (15,175 pairs, sha256-pinned envelope, digest-verified
+  on load — acquisition-time network only), resolves auto_accept/propose/none, reverse-bridges
+  QID → Pleiades. resolve.ts decides from search candidates (dab/Wikimedia filtering; auto-accept
+  ONLY on a unique survivor with label agreement or a unique exact label — everything else queues;
+  `identity decide <slug> none` retires identity, stripping the identity fields). wikidata.ts is a
+  thin CLI-only fetcher (1.2s throttle, 429/5xx Retry-After backoff; dead P31/birth/death machinery
+  deleted after review).
+- **Propose-queue outcome (recorded):** 54 doors — 17 auto-accepted live, 32 decided by operator
+  review through `identity decide` (each verifying the candidate's label/description), 5 honest
+  identity-nulls (no Wikidata item: rome-earthquake-1349, ottoman-habsburg-war-in-hungary,
+  ottoman-fleet-wintering-at-toulon, toulon-wintering, wayna-daga). 49/54 records carry qid +
+  Wikipedia outbound; 3 carry Pleiades bridges (constantinople 520998, hagia-sophia 307220778,
+  toulon 157936). Deliberate modeling: siege-of-constantinople-1453 and fall-of-constantinople-1453
+  share Q160077 (one event, two frozen narrative doors — revisit at ⑲).
+- **Publish-graph completeness (I3) is a verify rule:** `buildRelease` writes `entities/<id>.json`
+  artifacts (sorted, duplicate-id refusal) and pins the decisions file into `sourceRevisions`
+  (file digest as checksum); `verifyBuild` collects every door in every parsed artifact and FAILS
+  when a named door lacks a published record. `publish build` compiles the graph from the
+  decisions file; a build cannot ship with a dangling door.
+- **/record/<slug> ships:** CSR route (ssr=false, prerender=false) through the fail-closed release
+  chain (`loadEntityRecord` — manifest-membership guard → checksum-verified bytes), rendering
+  kind kicker, name, when, summary, inward joins (each links back to its naming page), identity
+  row, demoted outbound. Honest 404 state for unpublished slugs. Serving: adapter-static
+  `fallback: "record.html"` + worker rewrite (`run_worker_first` gains /record paths); the P0a
+  prerender allowance for /record/* is deleted (the route exists; broken links fail builds again).
+- **Deployed + verified:** build `b-20260830T130439Z-976d307f` (56 objects: release.json + year +
+  54 records), `publish verify` green, R2 synced (artifacts first, latest.json last), worker
+  deployed. CDP-verified: /record/charles-v, /record/constantinople (identity + Pleiades),
+  /record/fall-of-constantinople-1453 (owner-corrected name), honest-404 state.
+- **Review (fresh-context, adversarial): 0 blockers; 7 should-fix all fixed in-session** — dead
+  wikidata machinery deleted; `decide none` made a real retirement; lone-survivor auto-accept now
+  requires label agreement; I3 non-release-page closure recorded as a known issue (enforced at
+  compile/fixtures-check time until the place repoint); orphan decisions (override keys ⊄ doors)
+  now throw at compile; provenance file URI fixed (repo-root absolute); honest shell number
+  (139,219 bytes, +~7KB for the route + loader — PASS vs 150KB).
+- **Tests 239 → 285 (+46):** schema (11), mentions (8, incl. owner-name precedence), compiler
+  (8, incl. orphan refusal), I3 completeness (3), P1584 (6), decision engine (9), record routing
+  (2), plus the fixtures-check entity coverage. LOC 6239/8000.
+
+---
+
 ## 2026-08-30 — P1 ⑬ — place compiler: one full briefing (I2) + constellation
 
 - **The place-briefing family has its compiler** (`pipeline/src/compose/place.ts`):

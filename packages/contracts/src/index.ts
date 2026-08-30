@@ -55,6 +55,20 @@ export type MapEventKind = (typeof MAP_EVENT_KINDS)[number];
 export const WASH_DEPTHS = [1, 2, 3] as const;
 export type WashDepth = (typeof WASH_DEPTHS)[number];
 
+/** Entity-record kinds (entities family, P1 ⑭). Coarse by design: a wrong fine
+ * kind is a false claim; "event" is the honest remainder. */
+export const ENTITY_KINDS = [
+  "person",
+  "place",
+  "polity",
+  "conflict",
+  "work",
+  "structure",
+  "epidemic",
+  "event",
+] as const;
+export type EntityKind = (typeof ENTITY_KINDS)[number];
+
 // ---- Published artifact types (derived; see ./schemas.ts for the definitions) ----
 
 import type { z } from "zod";
@@ -64,6 +78,7 @@ import type {
   DatedDoorRefSchema,
   DeltaEntrySchema,
   DoorRefSchema,
+  EntityRecordSchema,
   ExtentWashSchema,
   LensMapSnapshotSchema,
   MapEventSchema,
@@ -83,6 +98,9 @@ export type DatedDoorRef = z.infer<typeof DatedDoorRefSchema>;
 
 /** The year dossier artifact: the /year/<year> page, assembled at build time. */
 export type YearDossier = z.infer<typeof YearDossierSchema>;
+
+/** The /record/<id> artifact: one named thing's honest record (entities family). */
+export type EntityRecord = z.infer<typeof EntityRecordSchema>;
 
 /** One change since the previous band (§5.1 Q2). The strip itself is pure assembly. */
 export type DeltaEntry = z.infer<typeof DeltaEntrySchema>;

@@ -2,7 +2,7 @@
 // with HTTP Range requests; the worker must answer 206 with exact byte windows.
 // These tests pin the pure pieces: Range parsing and the cache-control split.
 import { describe, expect, it } from "bun:test";
-import { cacheControlFor, parseByteRange } from "../../worker/index";
+import worker, { cacheControlFor, parseByteRange } from "../../worker/index";
 
 describe("parseByteRange", () => {
   it("parses a single closed range", () => {
@@ -45,5 +45,33 @@ describe("cacheControlFor", () => {
     );
     expect(cacheControlFor("latest.json")).toBe("no-cache");
     expect(cacheControlFor("tiles/manifest.json")).toBe("no-cache");
+  });
+});
+
+describe("record shell routing (P1 ⑭)", () => {
+  const shellEnv = (urls: string[]) => ({
+    DATA: {} as R2Bucket,
+    ASSETS: {
+      fetch: async (request: Request) => {
+        urls.push(request.url);
+        return new Response("shell");
+      },
+    } as unknown as Fetcher,
+  });
+
+  it("serves the SPA fallback for /record/<slug>", async () => {
+    const urls: string[] = [];
+    const response = await worker.fetch(
+      new Request("https://palimpsest.test/record/charles-v"),
+      shellEnv(urls),
+    );
+    expect(response.status).toBe(200);
+    expect(urls).toEqual(["https://palimpsest.test/record.html"]);
+  });
+
+  it("leaves every other path to the assets", async () => {
+    const urls: string[] = [];
+    await worker.fetch(new Request("https://palimpsest.test/year/1543"), shellEnv(urls));
+    expect(urls).toEqual(["https://palimpsest.test/year/1543"]);
   });
 });

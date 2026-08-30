@@ -62,6 +62,12 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    // /record/<slug> (P1 ⑭) is one client-rendered shell: the SPA fallback the
+    // adapter emits. The slug resolves against the release in the browser.
+    if (url.pathname === "/record" || url.pathname.startsWith("/record/")) {
+      return env.ASSETS.fetch(new Request(new URL("/record.html", url)));
+    }
+
     if (url.pathname.startsWith("/data/")) {
       let key: string;
       try {

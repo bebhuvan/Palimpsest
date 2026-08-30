@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./apps/web/build",
     "binding": "ASSETS",
-    "run_worker_first": ["/data/*"]
+    "run_worker_first": ["/data/*", "/record", "/record/*"]
   },
   "r2_buckets": [
     {

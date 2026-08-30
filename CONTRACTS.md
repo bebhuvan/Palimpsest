@@ -40,7 +40,8 @@ The release family (release manifest, builds/<id>/release.json): every published
           "kind": {
             "type": "string",
             "enum": [
-              "year-dossier"
+              "year-dossier",
+              "entity-record"
             ]
           },
           "sha256": {
@@ -930,6 +931,117 @@ The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bar
     "wars",
     "delta",
     "constellation"
+  ]
+}
+```
+
+## EntityRecord
+
+The /record/<id> page (entities family): one named thing's honest record — kind, human date line when known, Wikidata identity when resolved (P1584 Pleiades id where asserted), an I1 standing line, the dated joins from the pages that name it, and a demoted outbound Wikipedia row (I3). Unresolved identity ships as absence, never a guess.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "person",
+        "place",
+        "polity",
+        "conflict",
+        "work",
+        "structure",
+        "epidemic",
+        "event"
+      ]
+    },
+    "when": {
+      "type": "string"
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "qid": {
+          "type": "string",
+          "pattern": "^Q\\d+$"
+        },
+        "pleiadesId": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        },
+        "resolvedVia": {
+          "type": "string",
+          "enum": [
+            "p1584",
+            "label",
+            "owner"
+          ]
+        }
+      },
+      "required": [
+        "qid",
+        "resolvedVia"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "joins": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "pattern": "^(year|place|lens)\\/[a-z0-9-]+(\\/\\d{1,6})?$"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "page",
+          "note"
+        ]
+      }
+    },
+    "outbound": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "const": "Wikipedia"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "summary",
+    "joins"
   ]
 }
 ```

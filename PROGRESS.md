@@ -2,46 +2,45 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** P1 underway (⑩ closed 2026-08-30). Live: https://palimpsest.r-bhuvanesh2007.workers.dev
-  — /year/1543 (release chain, unchanged) + **/map** (per-era polity tilesets, deployed ugly).
-- **Next slice:** ⑪ — banded scrubber + year filtering + quiet-cartography pass. Feature
-  properties `name/type/fromYear/toYear/wikidata` are already in the tiles for within-era
-  filtering; `window.__palimpsestMap` exposes the map for browser-side work.
+- **Phase:** P1 underway (⑪ closed 2026-08-30). Live: https://palimpsest.r-bhuvanesh2007.workers.dev
+  — /year/1543 + **/map**: banded scrubber (no year 0), client-side year filtering, quiet
+  cartography, honest loading notices.
+- **Next slice:** ⑫ — click → honest-gap sidebar + assembled place skeleton. Tile features
+  carry name/type/fromYear/toYear/wikidata; `window.__palimpsestMap` exposes the map;
+  `queryRenderedFeatures` gives the clicked polity.
 
-## Conventions (established ①–⑩)
+## Conventions (established ①–⑪)
 
 - Gate: `bun run check` = biome + tsc (root incl. scripts/worker/pipeline/packages; web =
-  svelte-check + tsc) + `bun test` (164). Extra: `check:loc` (4433/8000), `check:perf`
-  (shell JS 131.2KB PASS — map runtime 1054KB code-split out, guarded; worst era 7.7MB PASS),
-  `contracts` (CI fails on drift). Harness: `bun pipeline/src/cli.ts fixtures check`.
+  svelte-check + tsc) + `bun test` (176). Extra: `check:loc` (4433/8000 — counts pipeline/
+  packages/worker/scripts only, not apps/web), `check:perf` (shell JS 132.4KB PASS — map
+  runtime 1058KB code-split out; worst era 7.65MB PASS), `contracts` (CI fails on drift).
+  Harness: `bun pipeline/src/cli.ts fixtures check`.
 - Publish (I6 chain): `publish build <year>` → `publish verify` → `publish sync` (on this
   machine snap-bun cannot spawn wrangler — run the printed ordered puts from an unconfined
-  shell, pointer last) → `npx wrangler deploy`.
-- Tiles (I4 family 3, ⑩): `tiles build` (fresh fetch of the pinned zip → 4 era tilesets +
-  land base → content-addressed `tiles/<id>-<sha8>.pmtiles` → verify → manifest LAST) →
-  `tiles sync` (same confinement pattern; manifest last). Pins committed in
-  pipeline/src/sources/{cliopatria,natural-earth}.ts. Era filter: inclusive overlap; era
-  featureCounts are NON-exclusive (spanners count in every era).
-- tippecanoe: `bash scripts/install-tippecanoe.sh` (checksum-pinned 2.79.0 + snap-glibc compat
-  shim) → `.tools/bin/`. REQUIRED for `tiles build`; without it the e2e test skips honestly.
-  New machines need this once.
-- Worker serves /data/* with Range support (single exact/suffix ranges → 206; anything else →
-  full 200). tiles/*.pmtiles immutable; tiles/manifest.json + latest.json no-cache.
-- Release family + prose lane ⑧ (HALTED on I8): unchanged from ⑨ — /year/1543 serves the
-  compiled release; `loadYearProsePack` remains a production input (owner decision ⑨).
+  shell, pointer last) → `npx wrangler deploy`. Snap-bun also can't spawn chrome or read /tmp —
+  scratch scripts go in gitignored `data/`, external binaries launched from the shell.
+- Tiles (I4 family 3): `tiles build` (pinned zip → 4 era tilesets + land base → content-addressed
+  `tiles/<id>-<sha8>.pmtiles` → verify → manifest LAST) → `tiles sync`. Era filter: inclusive
+  overlap; era featureCounts are NON-exclusive (spanners count in every era — the /map band
+  bars and status line surface this quantity). tippecanoe via `scripts/install-tippecanoe.sh`
+  (`.tools/bin/`); new machines need it once; CI exercises no tiles gate (known issue).
+- /map timeline: bands always derive from the tiles manifest (validatedBands, fail-closed) —
+  never hardcoded client-side. Scrubber math lives in apps/web/src/lib/timeline.ts (pure,
+  tested from pipeline/test/timeline.test.ts against the pipeline's eraPartitions()).
+- Worker serves /data/* with Range support (206); tiles/*.pmtiles immutable, manifest.json
+  no-cache.
+- Release family + prose lane ⑧ (HALTED on I8): /year/1543 serves the compiled release;
+  `loadYearProsePack` remains a production input (owner decision ⑨).
 
 ## Known issues
 
-- Tiles are NOT client-checksum-verified (deliberate, ⑩): manifest is trusted same-origin
-  no-cache; files are content-addressed + build-time verified. Different trust shape than the
-  release family's client-side chain — recorded in CHANGELOG; revisit only if needed.
-- Era switch latency: first paint of a new era takes ~5–10s (7MB pmtiles via range requests,
-  no client cache warm). Ugly-authorized; ⑪'s cartography pass should add a loading state.
-- tippecanoe `--drop-densest-as-needed` silently thins dense polities at low zooms — ⑪ must
-  decide this deliberately (quiet cartography), not inherit it.
+- Tiles are NOT client-checksum-verified (deliberate, ⑩) — trust shape recorded in CHANGELOG.
+- Era switch latency: ~5–10s cold fetch per era, covered by a loading notice; byte-cache
+  behavior on ranged responses is browser discretion, not a guarantee.
+- Maplibre 5.24 has no flat projection (mercator/globe only — verified in the installed
+  bundle); mercator shipped, globe is a deferred taste call.
 - Fusion tripwire (I8) unresolved: lane HALT stands; schedule the prose-lane fix before ⑬.
+- CI never exercises the tiles gate it appears to enforce. Doors 404 until record pages
+  (P1 ⑫+). R2 accumulates unreferenced superseded tilesets (harmless).
 - wikipedia.ts fetcher duplicates fetchPinnedSource (~30 lines) — dedup when next touched.
-- CI never exercises the tiles gate it appears to enforce (no .tools install step; tileset
-  budget SKIPs without data/) — CI workflow still never exercised. Doors 404 until record
-  pages (P1 ⑫+). R2 keeps one superseded build + will accumulate superseded tilesets
-  (content-addressed, unreferenced — harmless).

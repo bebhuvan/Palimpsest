@@ -1,5 +1,38 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑪ — Banded scrubber + year filtering + quiet cartography
+
+- **/map is now the year map:** a banded scrubber (one equal-width band per era, derived from
+  the tiles manifest via `validatedBands` — fail-closed on gaps/overlaps/degenerate bands)
+  drives a no-year-zero timeline −3400..2024 (V1's band math, read as reference, not imported).
+  Within an era the map filters polities client-side by their validity years (`yearFilter`:
+  inclusive overlap, the same rule the tilesets were cut with); crossing a band edge swaps the
+  era tileset under an honest loading notice ("the first visit fetches 7.7 MB once"), with a
+  token so fast A→B→A scrubs can't let a stale handler claim or clear the wrong load, and a
+  failed fetch says so instead of rendering as success. Era nav buttons deleted (replaced by
+  the band strip). The visitor arrives at 1543 with an inward door to /year/1543 shown only
+  when exactly on that year (I3).
+- `apps/web/src/lib/timeline.ts` is pure with a type-only maplibre import (zero shell bytes);
+  its tests import the pipeline's `eraPartitions()` so client bands cannot drift from the
+  tilesets (deliberate anti-drift seam — see LEARNINGS). Shell JS 132.4KB PASS, tileset budget
+  7.65MB PASS, LOC 4433/8000 (unchanged — apps/web sits outside the I5 perimeter by design),
+  176 tests (+12).
+- **Quiet-cartography decisions, measured then made:** (1) `--drop-densest-as-needed` STAYS —
+  world-view tile contents equal raw-Cliopatria active-polity counts for probed years
+  (−1841: 4=4, 1099: 146=146, 1543: 128=128, 1900: 86≈85): the era tilesets' density was
+  time-overlap and the year filter removes exactly that, so low-zoom thinning has almost
+  nothing to drop; the "4 polities at −1841" is the archive's true thinness, now stated by
+  band-height bars (sqrt featureCount, V1's density lesson) instead of an apology. (2) Mercator
+  stays: maplibre 5.24 offers only mercator/globe (verified — no "equirectangular" token in the
+  installed bundle); globe is a deferred taste call. (3) Paint: muted fills darkening with zoom
+  (opacity 0.3→0.55), thin warm outlines (0.3→0.9px) — less ink where dense, more where focused.
+- Verified live over CDP twice (before and after review fixes): arrival 1543/filter/door;
+  cross-band switches to medieval 1099, ancient 1841 BCE, modern 1874 with the year filter
+  armed on both layers from first paint; the loading notice caught mid-fetch in production and
+  cleared on idle; fast round-trip leaves no stale state. Review pass: 0 blockers, 2 should-fix
+  fixed in-session (load token + honest error routing; NON-exclusive featureCounts caveat kept
+  in PROGRESS), notes folded in (degenerate-band refusal, derived door href, stale comment).
+
 ## 2026-08-30 — P1 ⑩ — Cliopatria ingest → per-era PMTiles + base map, deployed ugly
 
 - **The map is live:** https://palimpsest.r-bhuvanesh2007.workers.dev/map — per-era polity

@@ -1,21 +1,41 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { TilesManifest } from "@palimpsest/contracts";
+  import {
+    TIMELINE_MAX,
+    type TimelineBand,
+    bandForYear,
+    formatYear,
+    scaleForYear,
+    validatedBands,
+    yearFilter,
+    yearForScale,
+  } from "$lib/timeline";
 
-  // The map runtime (~800KB) never ships in the app shell (I9): it is imported
+  // The map runtime (~1MB) never ships in the app shell (I9): it is imported
   // here, on this route, after first paint. Everything it reads is build-time
   // R2 data — no live source queries in the visitor app (I6).
   const ATTRIBUTION =
     'Polity shapes: <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noreferrer">Seshat Databank / Cliopatria v0.2.0</a> (CC BY 4.0) · Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>';
+  // The visitor lands on the year with a published page to read.
+  const ARRIVAL_YEAR = 1543;
 
   let manifest: TilesManifest | null = $state(null);
   let loadError: string | null = $state(null);
   let status: string = $state("loading map runtime…");
   let activeEra: string | null = $state(null);
+  let loadingEra: string | null = $state(null);
+  let bands: TimelineBand[] = $state([]);
+  let scale: number = $state(0);
   let mapEl: HTMLDivElement | null = $state(null);
+  // Increments on every era tileset load; stale once-handlers compare against it.
+  let loadToken = 0;
   // The MapLibre instance stays outside rune reactivity — it is a mutable
   // handle, never rendered state.
   let mapInstance: import("maplibre-gl").Map | null = null;
+
+  const year = $derived(bands.length > 0 ? yearForScale(bands, scale) : null);
+  const loadingBand = $derived(bands.find((band) => band.id === loadingEra) ?? null);
 
   onMount(() => {
     void boot();
@@ -26,6 +46,14 @@
       const response = await fetch("/data/tiles/manifest.json", { cache: "no-cache" });
       if (!response.ok) throw new Error(`tiles manifest: HTTP ${response.status}`);
       manifest = (await response.json()) as TilesManifest;
+      bands = validatedBands(
+        manifest.eras.map((era) => ({
+          id: era.id,
+          startYear: era.startYear,
+          endYear: era.endYear,
+        })),
+      );
+      scale = scaleForYear(bands, ARRIVAL_YEAR);
 
       const [{ default: maplibregl }, pmtiles] = await Promise.all([
         import("maplibre-gl"),
@@ -39,9 +67,8 @@
       const map = new maplibregl.Map({
         container: mapEl!,
         attributionControl: false,
-        // Mercator (this maplibre build rejects "equirectangular" at style
-        // validation and stalls bootstrap); the ⑪ cartography pass revisits
-        // the projection with the dream pages' flat-world frame.
+        // Mercator: this maplibre build (5.24) offers only mercator/globe — no
+        // flat equirectangular frame. Recorded as the ⑪ cartography decision.
         style: {
           version: 8,
           sources: {
@@ -71,48 +98,112 @@
       );
       status = "tiles ready";
       mapInstance = map;
-      // Debug/test hook: lets the browser gate (and ⑪'s scrubber work) probe
-      // real map state without reaching into closures.
+      // Debug/test hook: lets the browser gate probe real map state without
+      // reaching into closures.
       (window as { __palimpsestMap?: unknown }).__palimpsestMap = map;
       // Sources and layers can only touch a loaded style.
       await new Promise<void>((resolve, reject) => {
         map.once("load", () => resolve());
         map.once("error", () => reject(new Error("map style failed to load")));
       });
-      await showEra(map, manifest.eras[0]!.id);
+      syncMapToYear();
     } catch (err) {
       loadError = err instanceof Error ? err.message : String(err);
     }
   }
 
-  async function showEra(
+  function syncMapToYear(): void {
+    if (!mapInstance || year === null) return;
+    const band = bandForYear(bands, year);
+    if (!band) return;
+    if (band.id !== activeEra) showEra(mapInstance, band, year);
+    else setYearFilter(mapInstance, year);
+  }
+
+  function setYearFilter(map: import("maplibre-gl").Map, selected: number): void {
+    const filter = yearFilter(selected);
+    map.setFilter("polities-fill", filter);
+    map.setFilter("polities-outline", filter);
+  }
+
+  function showEra(
     map: import("maplibre-gl").Map,
-    eraId: string,
-  ): Promise<void> {
+    band: TimelineBand,
+    selected: number,
+  ): void {
     if (!manifest) return;
-    const era = manifest.eras.find((e) => e.id === eraId);
+    const era = manifest.eras.find((candidate) => candidate.id === band.id);
     if (!era) return;
-    status = `showing ${era.id}…`;
-    if (map.getLayer("polities-fill")) map.removeLayer("polities-fill");
-    if (map.getLayer("polities-outline")) map.removeLayer("polities-outline");
+    status = `showing ${band.id}…`;
+    for (const id of ["polities-fill", "polities-outline"]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
     if (map.getSource("polities")) map.removeSource("polities");
     map.addSource("polities", { type: "vector", url: `pmtiles:///data/${era.file}` });
+    // Quiet cartography (⑪): muted fills that darken as the visitor zooms in,
+    // thin warm outlines — less ink where the world is dense, more where the
+    // visitor focuses. The year filter rides on the layers from first paint.
     map.addLayer({
       id: "polities-fill",
       type: "fill",
       source: "polities",
       "source-layer": "polities",
-      paint: { "fill-color": "#76584f", "fill-opacity": 0.55 },
+      filter: yearFilter(selected),
+      paint: {
+        "fill-color": "#6b5348",
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.3, 5, 0.5, 7, 0.55],
+      },
     });
     map.addLayer({
       id: "polities-outline",
       type: "line",
       source: "polities",
       "source-layer": "polities",
-      paint: { "line-color": "#3d2c28", "line-width": 0.5 },
+      filter: yearFilter(selected),
+      paint: {
+        "line-color": "#4a3833",
+        "line-opacity": 0.8,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.3, 7, 0.9],
+      },
     });
-    activeEra = era.id;
-    status = `${era.id}: ${era.startYear}–${era.endYear} · ${era.featureCount} polities`;
+    activeEra = band.id;
+    // Token: a stale completion handler from an interrupted era swap (fast
+    // scrubbing A→B→A) must never clear this load's notice or claim its status.
+    const token = ++loadToken;
+    loadingEra = band.id;
+    const done = (): void => {
+      if (token !== loadToken) return;
+      loadingEra = null;
+      status = `${band.id}: ${era.featureCount} polities in the archive for this era`;
+    };
+    const failed = (): void => {
+      if (token !== loadToken || loadingEra !== band.id) return;
+      loadingEra = null;
+      status = `trouble loading ${band.id} tiles — scrub again to retry`;
+    };
+    map.once("idle", done);
+    map.once("error", failed);
+  }
+
+  function jumpToBand(band: TimelineBand): void {
+    scale = scaleForYear(bands, Math.round((band.startYear + band.endYear) / 2));
+    syncMapToYear();
+  }
+
+  function eraFor(band: TimelineBand) {
+    return manifest?.eras.find((candidate) => candidate.id === band.id);
+  }
+
+  function bandHeight(band: TimelineBand): number {
+    const tallest = Math.max(...manifest?.eras.map((candidate) => candidate.featureCount) ?? [1]);
+    const era = eraFor(band);
+    if (!era || tallest === 0) return 4;
+    return Math.max(4, Math.round(Math.sqrt(era.featureCount / tallest) * 100));
+  }
+
+  function eraMegabytes(band: TimelineBand): string {
+    const era = eraFor(band);
+    return era ? (era.bytes / 1_000_000).toFixed(1) : "?";
   }
 </script>
 
@@ -120,42 +211,71 @@
   <title>The map — Palimpsest</title>
   <meta
     name="description"
-    content="The base map: per-era polity tilesets from Cliopatria over a Natural Earth land base. First map slice — deployed ugly on purpose."
+    content="Drag the scrubber through 5,400 years: polity tilesets from Cliopatria filtered to the selected year, over a Natural Earth land base."
   />
 </svelte:head>
 
 <main>
   <h1>The map</h1>
   <p class="honest">
-    First map slice (deployed ugly): four coarse era buckets, polity fills only — no labels, no
-    scrubber yet (those are the next slices). Polity shapes are historical reconstructions, never
-    contested legal borders.
+    Drag the scrubber — the map shows the world of the selected year, drawn from Cliopatria's
+    historical reconstructions (never contested legal borders). Band heights show how much the
+    archive knows in each era; dense overlaps quiet down at low zooms. Clicking a polity for its
+    story arrives with the place pages.
   </p>
 
   {#if loadError}
     <p class="error">
       The map could not load: {loadError}
     </p>
-  {:else if manifest}
-    <nav aria-label="Era selection">
-      {#each manifest.eras as era (era.id)}
-        <button
-          type="button"
-          class:active={activeEra === era.id}
-          onclick={() => {
-            if (mapInstance) void showEra(mapInstance, era.id);
-          }}
-        >
-          {era.id} <span>{era.startYear}–{era.endYear}</span>
-        </button>
-      {/each}
-    </nav>
+  {:else if manifest && year !== null}
+    <section class="scrubber" aria-label="Time scrubber">
+      <div class="bands">
+        {#each bands as band (band.id)}
+          <button
+            type="button"
+            class="band"
+            class:active={activeEra === band.id}
+            onclick={() => jumpToBand(band)}
+          >
+            <span class="bar-track" aria-hidden="true">
+              <span class="bar" style="height: {bandHeight(band)}%"></span>
+            </span>
+            <span class="label">{band.id}</span>
+            <span class="years">{formatYear(band.startYear)} – {formatYear(band.endYear)}</span>
+          </button>
+        {/each}
+      </div>
+      <input
+        type="range"
+        min="0"
+        max={TIMELINE_MAX}
+        step="1"
+        value={scale}
+        aria-label="Year"
+        aria-valuetext={formatYear(year)}
+        oninput={(event) => {
+          scale = event.currentTarget.valueAsNumber;
+          syncMapToYear();
+        }}
+      />
+      <p class="readout">
+        <strong>{formatYear(year)}</strong>
+        {#if year === ARRIVAL_YEAR}
+          <a href={`/year/${ARRIVAL_YEAR}`}>read this year</a>
+        {/if}
+      </p>
+    </section>
   {/if}
 
   <div class="map-wrap">
     <div class="map" bind:this={mapEl}></div>
     {#if !loadError && !manifest}
       <div class="notice">The map needs JavaScript — it is a real map.</div>
+    {:else if loadingBand}
+      <div class="notice loading">
+        loading {loadingBand.id} tiles — the first visit fetches {eraMegabytes(loadingBand)} MB once
+      </div>
     {/if}
   </div>
   <p class="status">{status}</p>
@@ -179,26 +299,68 @@
   .error {
     color: #8c2f1b;
   }
-  nav {
-    display: flex;
-    gap: 0.5rem;
+  .scrubber {
     margin: 0.75rem 0;
-    flex-wrap: wrap;
   }
-  button {
+  .bands {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+  }
+  .band {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
     font: inherit;
-    padding: 0.3rem 0.8rem;
-    border: 1px solid #274c43;
-    background: white;
+    padding: 0.3rem 0.2rem 0.35rem;
+    border: 1px solid #b9b2a4;
+    border-bottom: none;
+    background: #faf8f4;
     cursor: pointer;
+    color: #5b5b56;
   }
-  button.active {
+  .band.active {
     background: #274c43;
     color: white;
+    border-color: #274c43;
   }
-  button span {
-    opacity: 0.65;
-    font-size: 0.8rem;
+  .bar-track {
+    height: 2.2rem;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+  }
+  .bar {
+    width: 100%;
+    background: #76584f;
+    opacity: 0.55;
+  }
+  .band.active .bar {
+    background: #d7e3e8;
+    opacity: 0.9;
+  }
+  .label {
+    font-size: 0.85rem;
+  }
+  .years {
+    font-size: 0.72rem;
+    opacity: 0.7;
+    white-space: nowrap;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #274c43;
+    margin: 0.25rem 0 0;
+  }
+  .readout {
+    font-size: 1.05rem;
+    margin: 0.4rem 0 0.75rem;
+  }
+  .readout a {
+    margin-left: 0.75rem;
+    font-size: 0.85rem;
   }
   .map-wrap {
     position: relative;
@@ -215,5 +377,17 @@
     display: grid;
     place-items: center;
     color: #5b5b56;
+    pointer-events: none;
+  }
+  .notice.loading {
+    place-items: end center;
+    padding-bottom: 1rem;
+    z-index: 2;
+  }
+  .notice.loading::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(241, 237, 228, 0.45);
   }
 </style>

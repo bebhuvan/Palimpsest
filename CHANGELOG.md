@@ -1,5 +1,43 @@
 # CHANGELOG — append-only history
 
+## 2026-08-30 — P1 ⑬ — place compiler: one full briefing (I2) + constellation
+
+- **The place-briefing family has its compiler** (`pipeline/src/compose/place.ts`):
+  `compilePlaceSidebar(pack)` assembles the `PlaceMomentSidebar` from an editorial pack —
+  place, moment, lede, polity arcs, rulers, wars, delta entries, constellation people/links —
+  with the authorship split the year compiler established: the pack carries approved prose and
+  selection (including the domain order, a narrative choice like starring); the compiler owns
+  structure — people grouped contiguously by the declared domains, delta entries year-ordered
+  (editorial sequence preserved within a year), and the strip's provenance note
+  (`DELTA_MOCK_NOTE`, compiler-owned, stripped from the pack). Output is schema-parsed,
+  fail-closed (I6).
+- **Gates, all executable:** I2 lede floor ≥150 words above the first item list
+  (`PLACE_LEDE_FLOOR_WORDS`, 149/150 boundary-tested); the "assembles N records" ban; I1
+  floors (arc/ruler notes >10, delta text >40, blurbs >30, link notes >15 — deliberately
+  at parity with `dream-sidebar.test.ts`, the gate this compiler takes over from); moment
+  honesty (arc span must reach the moment and an arc ENDING at the moment must say so in its
+  note; reigns cross the moment; wars begun ≤ moment; delta window open at `since`, closed at
+  the moment; moment year 0 refused); constellation integrity (unique person doors, place/arc
+  doors never double as people, links resolve inward with distinct endpoints, every declared
+  domain populated, no person under an undeclared domain).
+- **I11 differential green** in `pipeline/test/place-compiler.test.ts` (36 tests) and
+  `fixtures check`: the compiler reproduces the frozen dream briefing byte-equal from the
+  pack projection (`loadPlaceProsePack`, harness-only, strips the derived delta note).
+  Differential honesty proven by movement: cross-domain people shuffles compile identical,
+  within-domain reorders move the artifact, reversed strips re-sort, and every gate has a
+  mutation test.
+- **Scope discipline (compiler-first, like ⑦):** nothing reader-visible changed —
+  /place/constantinople/1453 keeps serving identical bytes; no deploy. Lane consumption
+  (model-written lede under the fresh-gated-run rule from ⑬a), the release-family
+  place-artifact extension, and the route repoint are deliberately deferred to the next
+  session — they pair naturally with ⑭'s record joins. The arc-ending ownership check
+  accepts a mere mention of the moment year (exact port of the standing dream gate) —
+  recorded as a known weakness for an owner decision, not silently tightened.
+- 239 tests (+36), LOC 4883/8000 (I5), contracts drift-free (no schema change). Review
+  (fresh-context, adversarial): 0 blockers; 2 should-fix fixed in-session (five off-by-one
+  floors vs the standing gate; eight gates had no mutation coverage); notes recorded above
+  and in LEARNINGS.
+
 ## 2026-08-30 — P1 ⑬a (⑬ precondition) — I8 fusion fix: mechanical join gate + blocking hedge gate, lane un-halted
 
 - **The prose lane is un-halted.** The v4 audit's 13.3 fused/100 tripwire HALT (⑧) is lifted:

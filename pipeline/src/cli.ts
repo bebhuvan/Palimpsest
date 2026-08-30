@@ -4,14 +4,16 @@ import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
-import { YearDossierSchema } from "@palimpsest/contracts/schemas";
+import { PlaceMomentSidebarSchema, YearDossierSchema } from "@palimpsest/contracts/schemas";
 import { providerConfigFromEnv } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
+import { compilePlaceSidebar } from "./compose/place";
 import { compileYearDossier } from "./compose/year";
 import {
   diffJson,
   formatDiffs,
   loadGoldenChronicles,
+  loadPlaceProsePack,
   loadProseCells,
   loadYearProsePack,
 } from "./fixtures";
@@ -59,6 +61,21 @@ async function fixturesCheck(): Promise<number> {
     }
     console.log(
       `differential /year/1543: green — compiler reproduces the frozen page (${baseline.register.length} register lines, threads compiled from ${chronicle1543.entries.length} records)`,
+    );
+
+    // Differential (I11): the place compiler must reproduce the frozen dream
+    // briefing — the sidebar surface of the place-briefing family.
+    const placeBaseline = PlaceMomentSidebarSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
+    );
+    const placeCompiled = compilePlaceSidebar(loadPlaceProsePack(placeBaseline));
+    const placeDiffs = diffJson(placeCompiled, placeBaseline);
+    if (placeDiffs.length > 0) {
+      console.error(`differential /place/constantinople/1453 FAILED:\n${formatDiffs(placeDiffs)}`);
+      return 1;
+    }
+    console.log(
+      `differential /place/constantinople/1453: green — compiler reproduces the frozen briefing (${placeBaseline.constellation.people.length} people, ${placeBaseline.delta.entries.length} strip entries)`,
     );
     return 0;
   } catch (err) {

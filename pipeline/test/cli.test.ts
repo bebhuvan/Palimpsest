@@ -33,6 +33,12 @@ describe("pipeline cli", () => {
     expect(stdout).toContain("differential /year/1543: green");
   });
 
+  test("fixtures check gates the committed corpus's honesty", async () => {
+    const { code, stdout } = await runCli(["fixtures", "check"]);
+    expect(code).toBe(0);
+    expect(stdout).toContain("corpus:");
+  });
+
   test("sources pin rejects a year with no golden chronicle", async () => {
     const { code, stderr } = await runCli(["sources", "pin", "1492"]);
     expect(code).toBe(1);

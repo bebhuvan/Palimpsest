@@ -1,5 +1,47 @@
 # CHANGELOG — append-only history
 
+## 2026-09-01 — P2 ⑯ — corpus admission: ~3,000-entity build input incl. the 15% weirdness quota
+
+- **The corpus is a committed build input, not a sixth family (I4).** `corpus acquire` (live WDQS)
+  → `data/corpus/candidates.json` (digest-pinned envelope); `corpus admit` (offline) →
+  `fixtures/corpus/entity-corpus.json` (2,514 entities, committed — git diff is the review
+  surface). Kind mix: conflict 300, epidemic 10, person 1102, place 346, polity 300, structure
+  152, work 304. Quota: 9 weird seats filled / 441 reserved — the reservation is real (no
+  backfill); the owner curates `fixtures/corpus/weird-list.json` onward (9 seed picks committed,
+  each with a `why` line: Ravenna Cosmography, Wang Zhenyi, Nuremberg Chronicle, Tomb of the
+  Diver, Antonine Itinerary, Kebra Nagast, Sayyida al-Hurra, Sungbo's Eredo, Plague of Athens).
+- **WDQS staircase, not ORDER BY:** WDQS cannot order by `wikibase:sitelinks` across the KB
+  (504s at the 60s wall, verified twice), but exact-value lookups are indexed scans (<1s) —
+  the acquirer descends values 500→40 in batches of 3 per band until the band's cap fills.
+  Bands are MAXIMA; epidemic is genuinely thin (9 entities with ≥40 sitelinks exist; window
+  exhausted). Prominence floor 2,550 with 5% slack: admitted 2,505 (−45, printed as a gap).
+- **Wikidata dates are astronomical ISO** (verified live: Caesar born 100 BC → YEAR() −99): the
+  acquirer shifts iso ≤ 0 → iso − 1 once at the boundary — consumers get repo years (BCE
+  negative, no year zero) and never see ISO.
+- **Quality gates learned from three polluted runs** (each caught by eyeballing the artifact):
+  (1) the Wikimedia-junk filter (wiki-namespace pages + Q52) runs at row mapping — applying it
+  after band filling let 129 junk rows consume work-band slots; (2) broad class roots are junk
+  magnets — written work reaches websites/list-pages/time zones, architectural structure reaches
+  cities/airports/chains/ships: work's band dropped the written-work root entirely (keeping it
+  only as a `pickRoot` so owner picks like the Ravenna Cosmography still classify), and structure
+  gained verified excludeRoots; polity keeps NO excludes — its NOT EXISTS walk is the one shape
+  WDQS reliably 504s on, and admission's merge already gives city-states one row each.
+- **Failure honesty (review blocker #1):** a band whose fetches fail even after 10×30s escalating
+  retries banks what it walked, the run continues, `failed_bands` rides the envelope, the CLI
+  exits 1 — and `corpus admit` REFUSES a snapshot from an incomplete walk. The final corpus was
+  admitted from a fully complete walk. Review blocker #2 fixed: the admit output prints the
+  prominence shortfall (−45) instead of absorbing it silently.
+- **fixtures check gates the committed corpus offline** (CI needs no data/ snapshot): format,
+  quota accounting vs actual rows (filled == weird rows; reserved arithmetic; over-fill flagged),
+  canonical order (numeric QID), duplicate QIDs, closed kinds, `why` on every weird seat.
+- **Numbers:** 350 tests (+39), LOC 7475/8000 (+989), shell JS unchanged (pipeline-only slice —
+  zero client bytes). Not deployed: nothing reader-visible changed (the corpus feeds ⑰–⑱).
+- **Review:** fresh-context general-agent adversarial pass — 2 blockers + 5 should-fix, all fixed
+  in-session (canonical bytes now codepoint-compared, not localeCompare; mostSpecificKind deduped;
+  dead code deleted). Known gaps recorded in PROGRESS: Hagia Sophia's P31 closure misses the
+  structure band (recall gap); HIV/AIDS ships as epidemic via Wikidata's own typing; kind `event`
+  is unreachable by design (battles ride conflict); sitelink counts include sister projects.
+
 ## 2026-08-30 — P1 ⑮ — search: build-time index (record/year/place) + overlay
 
 - **The index is a derived artifact of the release family, not a sixth family (I4).**

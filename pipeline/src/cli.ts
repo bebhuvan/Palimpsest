@@ -29,6 +29,15 @@ import {
   loadProseCells,
   loadYearProsePack,
 } from "./fixtures";
+import { acquireCandidates, loadCandidates } from "./graph/acquire";
+import {
+  type AdmittedCorpus,
+  admitCorpus,
+  corpusProblems,
+  WEIRD_LIST_FORMAT,
+  type WeirdList,
+  weirdQuotaTarget,
+} from "./graph/corpus";
 import { acquireP1584Snapshot, digestOf, loadP1584Snapshot, qidToPleiades } from "./identity/p1584";
 import {
   applyDecision,
@@ -124,6 +133,34 @@ async function fixturesCheck(): Promise<number> {
     console.log(
       `search index: ${index.entries.length} doors — ${bySection("record")} records, ` +
         `${bySection("year")} year, ${bySection("place")} place; every record door closes`,
+    );
+
+    // Committed corpus (P2 ⑯): the admitted corpus is a build input, so the
+    // harness gates its honesty — format, quota accounting, canonical order,
+    // closed kinds, a why on every weird seat. CI runs this offline (no
+    // data/ snapshot needed).
+    const corpusPath = `${repoRoot}${CORPUS_PATH}`;
+    if (!(await Bun.file(corpusPath).exists())) {
+      throw new Error(
+        "fixtures/corpus/entity-corpus.json missing — the corpus is not admitted (run `corpus acquire` then `corpus admit`)",
+      );
+    }
+    const corpus = (await Bun.file(corpusPath).json()) as AdmittedCorpus;
+    const problems = corpusProblems(corpus);
+    if (problems.length > 0) {
+      throw new Error(`committed corpus is dishonest: ${problems.join("; ")}`);
+    }
+    const byAdmission = corpus.entities.reduce(
+      (acc, e) => {
+        acc[e.admittedVia] += 1;
+        return acc;
+      },
+      { prominence: 0, weird: 0 } as Record<"prominence" | "weird", number>,
+    );
+    console.log(
+      `corpus: ${corpus.entities.length} admitted against a target of ${corpus.target} — ` +
+        `${byAdmission.prominence} by prominence, ${byAdmission.weird} weird seats filled, ` +
+        `${corpus.quota.reserved} reserved for the owner's picks`,
     );
     return 0;
   } catch (err) {
@@ -776,6 +813,121 @@ async function tilesSync(dryRun: boolean): Promise<number> {
   }
 }
 
+/**
+ * Corpus admission (P2 ⑯): the paths the corpus shares. The weird list and
+ * the admitted corpus are committed build inputs (git diff is the review
+ * surface); the candidate snapshot is data/ scratch the acquirer pins.
+ */
+const WEIRD_LIST_PATH = "fixtures/corpus/weird-list.json";
+const CANDIDATES_PATH = "data/corpus/candidates.json";
+const CORPUS_PATH = "fixtures/corpus/entity-corpus.json";
+const CORPUS_TARGET = 3000;
+
+async function loadWeirdList(): Promise<WeirdList> {
+  const path = `${repoRoot}${WEIRD_LIST_PATH}`;
+  if (!(await Bun.file(path).exists())) {
+    return { format: WEIRD_LIST_FORMAT, picks: [] };
+  }
+  const list = (await Bun.file(path).json()) as WeirdList;
+  if (list.format !== WEIRD_LIST_FORMAT) {
+    throw new Error(`${WEIRD_LIST_PATH}: unexpected format ${String(list.format)}`);
+  }
+  return list;
+}
+
+async function corpusAcquire(): Promise<number> {
+  try {
+    const weird = await loadWeirdList();
+    if (weird.picks.length === 0) {
+      console.log(
+        `no picks in ${WEIRD_LIST_PATH} — acquiring prominence bands only (the quota stays reserved, honestly empty)`,
+      );
+    }
+    const out = `${repoRoot}${CANDIDATES_PATH}`;
+    const result = await acquireCandidates({
+      outputPath: out,
+      picks: weird.picks,
+      userAgent: "palimpsest-pipeline/0.2 (build-time corpus acquisition; static history atlas)",
+      log: console.log,
+    });
+    console.log(
+      `corpus acquire: ${result.total} candidates → ${out} (sha256 ${result.sha256.slice(0, 12)}…)\n` +
+        `  per band: ${Object.entries(result.perBand)
+          .map(([k, n]) => `${k} ${n}`)
+          .join(", ")}\n` +
+        `  weird picks fetched: ${result.weird}`,
+    );
+    if (result.failedBands.length > 0) {
+      // The snapshot is written (what completed is banked and admit's floor
+      // still judges it) but the run is honestly a failure.
+      console.error(
+        `corpus acquire INCOMPLETE — bands that failed even after retries: ${result.failedBands
+          .map((b) => `${b.kind} (${b.where})`)
+          .join(", ")} — rerun when WDQS is calm`,
+      );
+      return 1;
+    }
+    return 0;
+  } catch (err) {
+    console.error(`corpus acquire FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+async function corpusAdmit(): Promise<number> {
+  try {
+    const { rows: candidates, failedBands } = await loadCandidates(`${repoRoot}${CANDIDATES_PATH}`);
+    if (failedBands.length > 0) {
+      // A snapshot from a failed walk is a truncated corpus that would admit
+      // silently — the shortfall is a hard failure, not a thin band.
+      console.error(
+        `corpus admit REFUSED — the candidate snapshot came from an incomplete walk: ${failedBands
+          .map((b) => `${b.kind} (${b.where})`)
+          .join(", ")} — rerun \`corpus acquire\` when WDQS is calm`,
+      );
+      return 1;
+    }
+    const weird = await loadWeirdList();
+    const quotaTarget = weirdQuotaTarget(CORPUS_TARGET);
+    const floor = CORPUS_TARGET - quotaTarget;
+    // Bands are maxima, not quotas: a thin band (fewer entities with ≥40
+    // sitelinks than the cap) may undershoot. Admit allows 5% slack and the
+    // shortfall is printed below — a quiet gap would be a lie, a reported
+    // one is not.
+    const minProminence = floor - Math.ceil(floor * 0.05);
+    const admitted = admitCorpus(candidates, weird, {
+      target: CORPUS_TARGET,
+      now: new Date().toISOString(),
+      minProminence,
+    });
+    await Bun.write(`${repoRoot}${CORPUS_PATH}`, `${JSON.stringify(admitted, null, 2)}\n`);
+    const byKind = new Map<string, number>();
+    for (const entity of admitted.entities) {
+      byKind.set(entity.kind, (byKind.get(entity.kind) ?? 0) + 1);
+    }
+    const bandRows = admitted.entities.filter((e) => e.admittedVia === "prominence").length;
+    const sample = admitted.entities
+      .filter((e) => e.admittedVia === "weird")
+      .slice(0, 5)
+      .map((e) => `${e.name} (${e.qid})`);
+    console.log(
+      `corpus admit: ${admitted.entities.length} entities → ${CORPUS_PATH}\n` +
+        `  prominence: ${bandRows}/${floor}${bandRows < floor ? ` (−${floor - bandRows}, within the 5% slack — a reported gap)` : ""}\n` +
+        `  quota: ${admitted.quota.filled} filled / ${admitted.quota.reserved} reserved of ${quotaTarget}\n` +
+        `  kind mix: ${[...byKind.entries()]
+          .sort()
+          .map(([k, n]) => `${k} ${n}`)
+          .join(", ")}\n` +
+        (sample.length > 0 ? `  weird sample: ${sample.join("; ")}\n` : "") +
+        `  review the diff — this file is a committed build input`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`corpus admit FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
 if (import.meta.main) {
   const [command] = process.argv.slice(2);
   if (!command || command === "help") {
@@ -788,6 +940,8 @@ commands:
   identity decide <slug> <qid|none> [enwikiTitle]  merge one owner decision into the committed decisions file
   identity status  decisions + queue coverage at a glance
   identity p1584-acquire  one-time WDQS acquisition of every P1584 statement into a pinned snapshot
+  corpus acquire   live WDQS acquisition of the candidate pool (per-kind sitelink bands + weird picks)
+  corpus admit     admit the corpus → committed fixtures/corpus/entity-corpus.json (review the diff)
   prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
   prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
   publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
@@ -859,6 +1013,13 @@ commands:
     console.error(
       "usage: identity resolve | decide <slug> <qid|none> [enwikiTitle] | status | p1584-acquire",
     );
+    process.exit(1);
+  }
+  if (command === "corpus") {
+    const sub = process.argv[3];
+    if (sub === "acquire") process.exit(await corpusAcquire());
+    if (sub === "admit") process.exit(await corpusAdmit());
+    console.error("usage: corpus acquire | admit");
     process.exit(1);
   }
   if (command === "publish") {

@@ -265,6 +265,13 @@ export function gateWhyHere(text: string, evidence: string, expectedChecksum?: s
   return gateCell(text, YEAR_BOUNDS.whyHere, evidence, expectedChecksum);
 }
 
+/** Record-blurb bounds (P2 ⑰): a standing line — tighter than a register cell. */
+export const BLURB_BOUNDS = { minWords: 10, maxWords: 45 } as const;
+
+export function gateBlurb(text: string, evidence: string, expectedChecksum?: string): GateResult {
+  return gateCell(text, BLURB_BOUNDS, evidence, expectedChecksum);
+}
+
 export interface PlaceChapterCell {
   overview: string;
   shortAnswer: string;

@@ -23,9 +23,11 @@ export {
   tripwire,
 } from "./fusion";
 export {
+  BLURB_BOUNDS,
   bindEvidence,
   fusionReasons,
   type GateResult,
+  gateBlurb,
   gatePlaceChapterCell,
   gateRegisterText,
   gateThroughline,

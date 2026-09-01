@@ -46,7 +46,8 @@ import {
   type QueueFile,
 } from "./identity/resolve";
 import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
-import { auditLaneRun } from "./prose/audit";
+import { auditBlurbRun, auditLaneRun } from "./prose/audit";
+import { type BlurbSpec, blurbCostUsd, generateBlurbBatch } from "./prose/blurb";
 import { generateYearProse, structureFromDossier } from "./prose/year";
 import {
   buildRelease,
@@ -474,8 +475,15 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
     // PROSE_AUDIT_MODEL to the grader; default is the lane model under a
     // different prompt (V1's approximation), recorded in the changelog.
     const grader = { ...config, model: process.env.PROSE_AUDIT_MODEL ?? config.model };
-    const run = (await Bun.file(runPath).json()) as Parameters<typeof auditLaneRun>[0];
-    const report = await auditLaneRun(run, { config: grader, sample });
+    const run = (await Bun.file(runPath).json()) as { format?: string; year?: number };
+    const report =
+      run.format === "palimpsest-blurb-run-v1"
+        ? await auditBlurbRun(run as never, { config: grader, sample })
+        : typeof run.year === "number"
+          ? await auditLaneRun(run as never, { config: grader, sample })
+          : (() => {
+              throw new Error(`audit: unknown run format in ${runPath}`);
+            })();
     const reportPath = runPath.replace(/\.prose\.json$/, ".audit.json");
     await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     console.log(
@@ -496,6 +504,59 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
     return report.halt ? 2 : 0;
   } catch (err) {
     console.error(`prose audit FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/**
+ * Blurb batch (P2 ⑰, I13): one gated standing line per published record that
+ * has a pinned Wikipedia title. The run measures cost per SHIPPED cell —
+ * retries and skipped cells bill to the batch. Held from the release: the
+ * fail-closed retirement check at publish is a later slice's machinery.
+ */
+async function proseBlurbs(): Promise<number> {
+  try {
+    const [records, decisions] = await Promise.all([entityRecordsFor1543(), loadEntityDecisions()]);
+    const noSource: string[] = [];
+    const specs: BlurbSpec[] = [];
+    for (const record of records) {
+      const title = decisions.overrides[record.id]?.wikipediaTitle;
+      if (!record.identity || !title) {
+        noSource.push(record.id);
+        continue;
+      }
+      specs.push({
+        door: record.id,
+        name: record.name,
+        kind: record.kind,
+        when: record.when,
+        wikipediaTitle: title,
+      });
+    }
+    const run = await generateBlurbBatch(specs, `${repoRoot}data/raw`, {
+      config: providerConfigFromEnv(),
+    });
+    const outDir = `${repoRoot}data/prose`;
+    await mkdir(outDir, { recursive: true });
+    const stamp = run.generatedAt.replace(/[:.]/g, "-");
+    const runFile = join(outDir, `blurbs-${stamp}.prose.json`);
+    await Bun.write(runFile, `${JSON.stringify(run, null, 2)}\n`);
+    const cost = blurbCostUsd(run);
+    console.log(
+      `prose blurbs: ${run.cells.length}/${specs.length} shipped in ${run.attemptsUsed} attempt(s), ` +
+        `${run.skipped.length} gate-skipped, ${noSource.length} without a pinned source (${noSource.join(", ")})`,
+    );
+    for (const skip of run.skipped) console.log(`  skipped ${skip.door}: ${skip.reason}`);
+    console.log(
+      `tokens: ${run.usage.promptTokens} prompt + ${run.usage.completionTokens} completion\n` +
+        `cost (I13, promo prices verified 2026-09-01): $${cost.totalUsd.toFixed(4)} total, ` +
+        `$${cost.perShippedCellUsd?.toFixed(5) ?? "—"} per shipped cell ` +
+        `(list price once the promo lapses: $${cost.listTotalUsd.toFixed(4)})`,
+    );
+    console.log(`run: ${runFile}\naudit it: prose audit ${runFile}`);
+    return 0;
+  } catch (err) {
+    console.error(`prose blurbs FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -943,6 +1004,7 @@ commands:
   corpus acquire   live WDQS acquisition of the candidate pool (per-kind sitelink bands + weird picks)
   corpus admit     admit the corpus → committed fixtures/corpus/entity-corpus.json (review the diff)
   prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
+  prose blurbs        gated blurb batch over the published records; cost measured (I13), held from release
   prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
   publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
   publish verify [root]  fail-closed verification of a build tree (default data/builds)
@@ -970,6 +1032,9 @@ commands:
       process.exit(1);
     }
     process.exit(await proseYear(year));
+  }
+  if (command === "prose" && process.argv[3] === "blurbs") {
+    process.exit(await proseBlurbs());
   }
   if (command === "prose" && process.argv[3] === "audit") {
     const runPath = process.argv[4];

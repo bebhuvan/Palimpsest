@@ -20,5 +20,5 @@ export function fetchNaturalEarthLand(
   fetchImpl: FetchLike = fetch as FetchLike,
   pin: PinnedSource = NATURAL_EARTH_LAND_PIN,
 ): Promise<CacheEntry & { bytes: Uint8Array }> {
-  return fetchPinnedSource(pin, cache, fetchImpl, 8 * 1024 * 1024);
+  return fetchPinnedSource(pin, cache, fetchImpl, { maxBytes: 8 * 1024 * 1024 });
 }

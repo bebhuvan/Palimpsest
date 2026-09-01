@@ -40,10 +40,10 @@ export type FetchLike = (
 /** The pinned hosts this fetcher may aim at (the pin's URL must live on one). */
 const ALLOWED_HOSTS = new Set(["github.com", "raw.githubusercontent.com"]);
 
-function pinUrl(pin: PinnedSource): string {
+function pinUrl(pin: PinnedSource, allowedHosts: ReadonlySet<string>): string {
   const parsed = new URL(pin.url);
-  if (parsed.protocol !== "https:" || !ALLOWED_HOSTS.has(parsed.hostname)) {
-    throw new Error(`refusing fetch outside ${[...ALLOWED_HOSTS].join("/")}: ${pin.url}`);
+  if (parsed.protocol !== "https:" || !allowedHosts.has(parsed.hostname)) {
+    throw new Error(`refusing fetch outside ${[...allowedHosts].join("/")}: ${pin.url}`);
   }
   return pin.url;
 }
@@ -53,9 +53,10 @@ export async function fetchPinnedSource(
   pin: PinnedSource,
   cache: SnapshotCache,
   fetchImpl: FetchLike = fetch as FetchLike,
-  maxBytes = MAX_BYTES,
+  opts: { maxBytes?: number; allowedHosts?: ReadonlySet<string> } = {},
 ): Promise<CacheEntry & { bytes: Uint8Array }> {
-  const url = pinUrl(pin);
+  const maxBytes = opts.maxBytes ?? MAX_BYTES;
+  const url = pinUrl(pin, opts.allowedHosts ?? ALLOWED_HOSTS);
   const response = await fetchImpl(url, {
     headers: { "User-Agent": USER_AGENT },
     signal: AbortSignal.timeout(TIMEOUT_MS),

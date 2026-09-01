@@ -4,7 +4,8 @@
 // sample through the provider, and reports the tripwire verdict.
 import { describe, expect, test } from "bun:test";
 import { bindEvidence, type ChatRequest, type FusionVerdict } from "@palimpsest/llm";
-import { auditLaneRun, type LaneRunFile } from "../src/prose/audit";
+import { auditBlurbRun, auditLaneRun, type LaneRunFile } from "../src/prose/audit";
+import type { BlurbRun } from "../src/prose/blurb";
 
 const EVIDENCE_TEXT = "EVIDENCE BYTES OF THE YEAR";
 
@@ -130,5 +131,63 @@ describe("auditLaneRun", () => {
       sample: 5,
     });
     expect(run).rejects.toThrow(/checksum|retire/i);
+  });
+});
+
+describe("auditBlurbRun", () => {
+  const BLURB_EVIDENCE = "BLURB PACKET BYTES FOR ONE RECORD";
+  const BLURB_RUN: BlurbRun = {
+    format: "palimpsest-blurb-run-v1",
+    promptVersion: "blurb-prose-v1",
+    model: "glm-5.3-flash",
+    generatedAt: "2026-09-01T00:00:00Z",
+    cells: [
+      {
+        door: "constantinople",
+        text: "Constantinople was the capital of the Byzantine Empire from 330. It fell in 1453.",
+        revision: "1300000001",
+        evidenceChecksum: bindEvidence(BLURB_EVIDENCE),
+        evidence: BLURB_EVIDENCE,
+        attemptsUsed: 1,
+      },
+    ],
+    skipped: [],
+    usage: { promptTokens: 1000, completionTokens: 40 },
+    attemptsUsed: 1,
+  };
+
+  test("grades blurb cells against their own packets and reports the tripwire", async () => {
+    const dispatcher = scriptedGrader([{ grade: "supported", reason: "in evidence" }]);
+    const report = await auditBlurbRun(BLURB_RUN, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher,
+      sample: 5,
+    });
+    expect(report.sampled).toBeGreaterThan(0);
+    expect(report.counts.supported).toBe(report.sampled);
+    expect(report.halt).toBe(false);
+  });
+
+  test("a drifted cell retires the whole run fail-closed before any grading", async () => {
+    const drifted: BlurbRun = {
+      ...BLURB_RUN,
+      cells: [{ ...BLURB_RUN.cells[0]!, evidence: "DRIFTED PACKET" }],
+    };
+    const run = auditBlurbRun(drifted, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([]),
+      sample: 5,
+    });
+    expect(run).rejects.toThrow(/checksum|retire/i);
+  });
+
+  test("a run of only skipped cells grades nothing, honestly", async () => {
+    const empty: BlurbRun = { ...BLURB_RUN, cells: [], skipped: [{ door: "x", reason: "gone" }] };
+    const report = await auditBlurbRun(empty, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([]),
+      sample: 5,
+    });
+    expect(report.sampled).toBe(0);
   });
 });

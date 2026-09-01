@@ -24,7 +24,8 @@
       "kind": "work",
       "qid": "Q845981",
       "resolvedVia": "owner",
-      "wikipediaTitle": "De revolutionibus orbium coelestium"
+      "wikipediaTitle": "De revolutionibus orbium coelestium",
+      "summary": "Copernicus's six books On the Revolutions of the Heavenly Spheres, printed at Nuremberg in 1543 — the Earth set moving around the Sun, with an unsigned preface recasting the claim as mere calculation."
     },
     "the-grounde-of-artes": {
       "kind": "work",
@@ -37,7 +38,8 @@
       "kind": "event",
       "qid": "Q160077",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Fall of Constantinople"
+      "wikipediaTitle": "Fall of Constantinople",
+      "summary": "On 29 May 1453 Ottoman troops stormed the walls near the Lycus valley; Constantine XI died in the fighting and the Roman empire of the East ended after 1,123 years."
     },
     "fall-of-szekesfehervar": {
       "name": "The Fall of Székesfehérvár",
@@ -79,7 +81,8 @@
       "kind": "conflict",
       "qid": "Q160077",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Fall of Constantinople"
+      "wikipediaTitle": "Fall of Constantinople",
+      "summary": "Mehmed II's fifty-three-day investment of Constantinople, opened on 6 April 1453 — cannon against the Theodosian walls, ships hauled overland into the Golden Horn — ending in the city's fall."
     },
     "ottoman-fleet-wintering-at-toulon": {
       "name": "The Ottoman fleet wintering at Toulon",
@@ -96,7 +99,8 @@
       "qid": "Q12506",
       "resolvedVia": "owner",
       "wikipediaTitle": "Hagia Sophia",
-      "pleiadesId": "307220778"
+      "pleiadesId": "307220778",
+      "summary": "Justinian's great domed church of 537, for nine centuries the seat of the Orthodox patriarch; after the city's fall in 1453 Mehmed II made it his imperial mosque."
     },
     "rumeli-hisari": {
       "name": "Rumeli Hisarı",
@@ -108,12 +112,14 @@
     "andreas-vesalius": {
       "qid": "Q170267",
       "resolvedVia": "label",
-      "wikipediaTitle": "Andreas Vesalius"
+      "wikipediaTitle": "Andreas Vesalius",
+      "summary": "Flemish anatomist whose De humani corporis fabrica, printed at Basel in 1543, corrected Galen from the dissection table and refounded anatomy on observation."
     },
     "byzantine-empire": {
       "qid": "Q12544",
       "resolvedVia": "label",
-      "wikipediaTitle": "Byzantine Empire"
+      "wikipediaTitle": "Byzantine Empire",
+      "summary": "The eastern Roman empire, Greek-speaking and Orthodox, that outlived Rome's fall by a thousand years; it ended when Constantinople fell to the Ottomans on 29 May 1453."
     },
     "candarli-halil-pasha": {
       "qid": "Q1572451",
@@ -123,7 +129,8 @@
     "charles-v": {
       "qid": "Q32500",
       "resolvedVia": "label",
-      "wikipediaTitle": "Charles V, Holy Roman Emperor"
+      "wikipediaTitle": "Charles V, Holy Roman Emperor",
+      "summary": "Holy Roman Emperor from 1519 to 1556 and, as Charles I, king of Spain — ruler of an empire on which the sun was said never to set, and in 1543 at war with France."
     },
     "ethiopian-adal-war": {
       "qid": "Q2915203",
@@ -153,7 +160,8 @@
     "mehmed-ii": {
       "qid": "Q34503",
       "resolvedVia": "label",
-      "wikipediaTitle": "Mehmed II"
+      "wikipediaTitle": "Mehmed II",
+      "summary": "Ottoman sultan from 1451 to 1481, twenty-one when he took Constantinople in 1453 and ended the Roman empire of the East; history knows him as the Conqueror."
     },
     "plague-in-london-1543": {
       "qid": "Q41551974",
@@ -171,18 +179,21 @@
     "basel": {
       "qid": "Q78",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Basel"
+      "wikipediaTitle": "Basel",
+      "summary": "A Swiss university and printing city on the Rhine; in June 1543 its presses issued Vesalius's De humani corporis fabrica."
     },
     "black-death": {
       "qid": "Q42005",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Black Death"
+      "wikipediaTitle": "Black Death",
+      "summary": "The plague pandemic that reached Europe in 1347 and killed, by most estimates, between a third and a half of its people within five years; London's worst months came in 1349."
     },
     "constantinople": {
       "qid": "Q16869",
       "resolvedVia": "owner",
       "wikipediaTitle": "Constantinople",
-      "pleiadesId": "520998"
+      "pleiadesId": "520998",
+      "summary": "The city on the Bosporus dedicated as Rome's new capital in 330, for a thousand years the seat of the Roman empire in the East; today it is Istanbul."
     },
     "constantine-xi": {
       "qid": "Q37142",
@@ -197,7 +208,8 @@
     "francis-i": {
       "qid": "Q129857",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Francis I of France"
+      "wikipediaTitle": "Francis I of France",
+      "summary": "King of France from 1515 to 1547, patron of Leonardo and the Renaissance at his court — and in 1543 allied with the Ottoman fleet against Charles V, to the scandal of Christendom."
     },
     "giovanni-giustiniani": {
       "qid": "Q59879",
@@ -212,7 +224,8 @@
     "henry-viii": {
       "qid": "Q38370",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Henry VIII"
+      "wikipediaTitle": "Henry VIII",
+      "summary": "King of England from 1509 to 1547, who broke with Rome to make himself head of the English church; in 1543 he married his sixth and last wife, Catherine Parr."
     },
     "isidore-of-kiev": {
       "qid": "Q707663",
@@ -227,22 +240,26 @@
     "london": {
       "qid": "Q84",
       "resolvedVia": "owner",
-      "wikipediaTitle": "London"
+      "wikipediaTitle": "London",
+      "summary": "England's capital and largest city, on the Thames — seat of the Tudor court, the country's busiest port, and home to perhaps 60,000 people in the 1540s."
     },
     "nice": {
       "qid": "Q33959",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Nice"
+      "wikipediaTitle": "Nice",
+      "summary": "A Savoyard port on the Mediterranean; in August 1543 a Franco-Ottoman army besieged it, took the town but not the castle, and left it the legend of Catherine Ségurane."
     },
     "nicolaus-copernicus": {
       "qid": "Q619",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Nicolaus Copernicus"
+      "wikipediaTitle": "Nicolaus Copernicus",
+      "summary": "Astronomer and canon of Warmia whose De revolutionibus moved the Earth from the centre of the universe; the first printed copy reportedly reached him on his deathbed in May 1543."
     },
     "nuremberg": {
       "qid": "Q2090",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Nuremberg"
+      "wikipediaTitle": "Nuremberg",
+      "summary": "A free imperial city of the Holy Roman Empire and a centre of German printing; in 1543 its presses issued Copernicus's De revolutionibus."
     },
     "okazaki": {
       "qid": "Q242783",
@@ -252,7 +269,8 @@
     "ottoman-empire": {
       "qid": "Q12560",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Ottoman Empire"
+      "wikipediaTitle": "Ottoman Empire",
+      "summary": "The dominant power of the eastern Mediterranean under Suleiman the Magnificent — in 1543 fighting the Habsburgs in Hungary and wintering its fleet in French Toulon."
     },
     "orban": {
       "qid": "Q2994652",
@@ -267,7 +285,8 @@
     "suleiman-the-magnificent": {
       "qid": "Q8474",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Suleiman the Magnificent"
+      "wikipediaTitle": "Suleiman the Magnificent",
+      "summary": "Sultan of the Ottoman Empire from 1520 to 1566 — taker of Belgrade and Rhodes, besieger of Vienna, and in his own world remembered as the Lawgiver."
     },
     "szekesfehervar": {
       "qid": "Q130212",
@@ -277,7 +296,8 @@
     "tokugawa-ieyasu": {
       "qid": "Q171977",
       "resolvedVia": "owner",
-      "wikipediaTitle": "Tokugawa Ieyasu"
+      "wikipediaTitle": "Tokugawa Ieyasu",
+      "summary": "Born Matsudaira Takechiyo in Okazaki castle in January 1543, he outlasted two generations of rivals to unify Japan and found the Tokugawa shogunate, which ruled until 1868."
     },
     "toulon": {
       "qid": "Q44160",

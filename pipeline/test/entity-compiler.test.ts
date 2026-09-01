@@ -146,4 +146,39 @@ describe("compileEntityRecords", () => {
       }),
     ).toThrow(/typo-do-slug/);
   });
+
+  it("jewel tier: a curated summary in the decisions file becomes the standing line", () => {
+    const curated = "The city that sat astride two continents for a thousand years.";
+    const list = compileEntityRecords(drafts(), {
+      ...EDITORIAL,
+      overrides: {
+        ...EDITORIAL.overrides,
+        constantinople: { ...EDITORIAL.overrides.constantinople, summary: curated },
+      },
+    });
+    expect(list.find((r) => r.id === "constantinople")?.summary).toBe(curated);
+  });
+
+  it("jewel tier: without a curated summary the assembled dated join stands", () => {
+    const withDraft = compileEntityRecords(drafts(), EDITORIAL);
+    const bare = compileEntityRecords(drafts(), { ...EDITORIAL, overrides: {} });
+    for (const record of withDraft) {
+      expect(record.summary.length).toBeGreaterThan(0);
+      const assembled = bare.find((r) => r.id === record.id)?.summary;
+      if (assembled === undefined) throw new Error(`no bare record for ${record.id}`);
+      expect(record.summary).toBe(assembled);
+    }
+  });
+
+  it("jewel tier: a curated summary is schema-checked like any prose (fail-closed)", () => {
+    expect(() =>
+      compileEntityRecords(drafts(), {
+        ...EDITORIAL,
+        overrides: {
+          ...EDITORIAL.overrides,
+          constantinople: { ...EDITORIAL.overrides.constantinople, summary: "" },
+        },
+      }),
+    ).toThrow();
+  });
 });

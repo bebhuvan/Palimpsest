@@ -28,6 +28,9 @@ export interface EntityDecision {
   when?: string;
   /** Owner-authored dated join for doors the pages only name. */
   note?: string;
+  /** Jewel tier (§6, P2 ⑰): the owner's curated standing line. When present
+   * it IS the record's summary — curated prose outranks the assembled join. */
+  summary?: string;
   /** Resolved Wikidata identity (from the propose queue or the owner). */
   qid?: string;
   pleiadesId?: string;
@@ -81,7 +84,7 @@ export function compileEntityRecords(
       id: draft.door,
       name,
       kind,
-      summary: draft.summaryNote,
+      summary: decision?.summary ?? draft.summaryNote,
       joins: draft.joins,
     };
     if (draft.when ?? decision?.when) {

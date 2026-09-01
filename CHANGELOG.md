@@ -1,5 +1,42 @@
 # CHANGELOG — append-only history
 
+## 2026-09-01 — P2 ⑰ — jewel tier live on /record + blurb lane's cost measured (I13)
+
+- **Jewel tier scaffold ships (reader-visible).** `EntityDecision.summary` in the committed
+  decisions file is the owner's curated standing line: `compileEntityRecords` takes
+  `curated ?? assembled-join`, schema-checked fail-closed (an empty curated line is a build
+  failure, not a fallback). 20 blurbs seeded — 15 by corpus sitelinks (London 356 → the
+  Q160077 pair at 80) + 5 reader-central picks the person-band scarcity keeps out of the
+  corpus (Constantinople, De revolutionibus, Tokugawa Ieyasu, Francis I, Vesalius). Build
+  b-20260901T041202Z-b2c42a11 verified + synced; /record pages serve them. Owner curates via
+  git diff toward §6's ~200.
+- **Blurb lane built and measured, held from release (owner call at slice open).** One
+  standing line per published record from its fresh-pinned Wikipedia lead (lead-only packet,
+  templates stripped before the heading split, ≤12K chars), under the same I7 gates as the
+  year lane + fusion scan; rejections retry with feedback, never accommodated — a cell the
+  gates never pass is SKIPPED and still bills. Live batch over the 48 sourced doors:
+  **45 shipped in 59 attempts, 44,236 prompt + 3,514 completion tokens → $0.0042 promo /
+  $0.0084 list = $0.00009 per shipped cell** (I13; prices verified 2026-09-01 against
+  docs.z.ai — GLM-5.3-Flash $0.075/$0.25 per 1M, promo ends 09-09; errored calls like the
+  constantine-xi content-filter 400 contribute no usage rows, so the figure is exact for
+  returned usage). Fusion audit PASS: 2.5 fused/100 (n=40; the one fused was a borderline
+  geography paraphrase on szekesfehervar, honestly reported). Honest skips, not errors:
+  constantine-xi (provider filter), hagia-sophia (hedge gate — Byzantine claim qualified in
+  evidence), battle-of-muros-bay (47 words > 45).
+- **Held-from-release is structural:** nothing outside gitignored `data/prose/` reads the run
+  format; the publish-time fail-closed retirement check for model cells is its own slice.
+- **Fetcher hardening (the first live run 429-stormed at ~10 entities):** `fetchLeadRevision`
+  resolves the live revid via the MediaWiki API (defensive parse — malformed revid refuses to
+  derive a fetch URL), honors `Retry-After` with exponential fallback (capped 30s), reuses
+  already-pinned bytes when the live revision is unchanged, and validates titles before any
+  fetch. `pinRevision`'s body deduped onto cliopatria's `fetchPinnedSource` (~30 lines gone;
+  side effect: wikipedia pins inherit the 120s timeout — recorded in LEARNINGS).
+- **Review (fresh-context adversarial): 0 blockers; 5 should-fix fixed in-session** — the
+  Retry-After-absent zero-wait (`Number(null) === 0` ate the backoff), lead split moved after
+  template stripping (infobox heading-lines truncated packets), fail-closed audit dispatch on
+  unknown run formats, a maxWords gate test, a dead fallback removed. 375 tests (+25), LOC
+  7900/8000, shell JS unchanged 147.2KB.
+
 ## 2026-09-01 — P2 ⑯ — corpus admission: ~3,000-entity build input incl. the 15% weirdness quota
 
 - **The corpus is a committed build input, not a sixth family (I4).** `corpus acquire` (live WDQS)

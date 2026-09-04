@@ -1,5 +1,40 @@
 # CHANGELOG — append-only history
 
+## 2026-09-04 — P2 ㉑ — EXIT TEST run: void on its premise; no re-base; prose verdict rides the owner call
+
+- **The exit test's "same entities" premise is measurably impossible.** V1's staged
+  `data/staged/place-dossiers/` (working tree at HEAD 9dcff48, untracked) is 151
+  **modern-country** dossiers across 113 shards — Vietnam, Ghana, Germany — while this build's
+  universe is historical places: our 50 briefing seats share exactly 2 entities with it
+  (Monaco, Singapore — for which we ship neither a briefing nor a record today), our 48
+  record-door QIDs share 0, and our 2,514-entity corpus contains 2 of its 151. The plan wrote
+  "on the same entities" precisely to prevent this comparison, and it fired.
+- **The scoreboard (every number independently re-measured by the fresh-context reviewer):**
+  - *Inward-door rate* — V2's build FAILS on any dead door (54/54 resolve; I3 enforced in
+    verifyBuild) vs V1's dossier graph dead-ending on 149 of 300 referenced entities (an
+    artifact-graph proxy, not verified click-through — caveat carried).
+  - *Blurb provenance* — 20/54 authored curated standing lines live + 45/48 gated lane cells
+    built and held vs **zero authored text in the staged artifact** (its only free prose is
+    verbatim Wikipedia). V1's separate restatement lane — 11,087 model restatements covering
+    148 subjects — is acknowledged; it is the ancestor of our golden prose cells.
+  - *Prose/place* — **not decidable**: V1 holds 744,312 words of verbatim Wikipedia
+    restatement (42.3% of its 3,641 sections truncated mid-word/mid-sentence; the text
+    modules are revision-pinned and checksummed — an earlier draft claim of null checksums
+    was falsified by the reviewer and corrected) vs V2's exactly 1 full briefing
+    (Constantinople: owner-frozen dream prose at the I2 150-word floor — 169 words —
+    I11-reproduced; no model prose involved) + 50 evidence packs awaiting the owner-gated
+    lede lane.
+- **The decision, applied honestly:** the re-base rule presupposed a shared universe, and
+  re-basing fails on its own remedy — V1's staged data cannot populate a single V2 briefing
+  (2/151 corpus coverage; modern-state framing, not layer time). On the decidable axes V2
+  does not lose. The prose/place verdict is explicitly undecided and bound to the ship-pass
+  owner call. Cheapest future fulfillment recorded in the ledger: when the lede lane ships,
+  compile Monaco + Singapore and compare against V1's two dossiers on real shared entities.
+- Method: one-off comparison against a read-only repo being archived — numbers + counting
+  rule live here and in the ledger (whitespace tokens over source-section `data.text`,
+  shards minus index.json), no committed script (I5 at 8599/8600). P2 is thereby COMPLETE
+  (⑯–㉑ all ☑); P3 begins at ㉒. The owner archives the old repo per AGENTS.md.
+
 ## 2026-09-04 — P2 ⑳ — the Pleiades bridges verified void; the propose-queue pass ran live
 
 - **The plan's property numbers were wrong, caught by live verification.** BUILD_PLAN ⑳ said

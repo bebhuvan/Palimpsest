@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { renameSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
@@ -17,7 +18,7 @@ import {
   DECISIONS_FORMAT,
   type EntityDecisionFile,
 } from "./compose/entity";
-import { compilePlaceSidebar } from "./compose/place";
+import { compilePlaceDeltaStrip, compilePlaceSidebar, DELTA_MOCK_NOTE } from "./compose/place";
 import { buildSearchIndex, placeSearchEntry } from "./compose/search";
 import { compileYearDossier } from "./compose/year";
 import {
@@ -186,6 +187,39 @@ async function fixturesCheck(): Promise<number> {
       .join(", ");
     console.log(
       `briefing inputs: ${gap.places} places — ${mix}; coords ${gap.withCoords}; rulers dark (no source yet)`,
+    );
+
+    // Compiled place sidebar (P2 ⑲): the /place page's bytes must recompile
+    // byte-identically from the dream pack + the committed joins, and stay
+    // dream-equal everywhere but the strip (the pack path owns the rest).
+    const compiledPath = `${repoRoot}${COMPILED_SIDEBAR_PATH}`;
+    if (!(await Bun.file(compiledPath).exists()))
+      throw new Error(
+        "fixtures/places/sidebar-constantinople-1453.json missing — the delta strip is not compiled (run `places compile`)",
+      );
+    const committedSidebar = PlaceMomentSidebarSchema.parse(await Bun.file(compiledPath).json());
+    const recompiled = await compileConstantinopleSidebar(briefings, records);
+    const compiledDiffs = diffJson(recompiled, committedSidebar);
+    if (compiledDiffs.length > 0) {
+      console.error(`differential ${COMPILED_SIDEBAR_PATH} FAILED:\n${formatDiffs(compiledDiffs)}`);
+      return 1;
+    }
+    if (committedSidebar.delta.note === DELTA_MOCK_NOTE)
+      throw new Error("the compiled sidebar still carries the mock provenance note");
+    for (const section of [
+      "place",
+      "moment",
+      "lede",
+      "polityArc",
+      "rulers",
+      "wars",
+      "constellation",
+    ] as const) {
+      if (diffJson(committedSidebar[section], placeBaseline[section]).length > 0)
+        throw new Error(`compiled sidebar drifted from the dream outside the strip: ${section}`);
+    }
+    console.log(
+      `differential ${COMPILED_SIDEBAR_PATH}: green — strip compiled (${committedSidebar.delta.entries.length} entries since ${committedSidebar.delta.since}); the rest is the frozen dream briefing`,
     );
     return 0;
   } catch (err) {
@@ -863,6 +897,42 @@ const CANDIDATES_PATH = "data/corpus/candidates.json";
 const CORPUS_PATH = "fixtures/corpus/entity-corpus.json";
 const CORPUS_TARGET = 3000;
 const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
+const COMPILED_SIDEBAR_PATH = "fixtures/places/sidebar-constantinople-1453.json";
+
+/**
+ * The one composition path for the /place page's sidebar (P2 ⑲): the frozen
+ * dream pack carries the approved prose and selection; the delta strip is
+ * assembled from the committed briefing-input joins, doors resolved through
+ * the entity records (unresolved joins ship doorless — never a guessed door).
+ */
+async function compileConstantinopleSidebar(
+  briefings: BriefingInputs,
+  records: Array<{ id: string; identity?: { qid: string } }>,
+) {
+  const seat = briefings.places.find((p) => p.slug === "constantinople");
+  if (!seat) throw new Error("briefing inputs lost the forced constantinople seat");
+  const dream = PlaceMomentSidebarSchema.parse(
+    await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
+  );
+  // One qid may back two doors today (Q160077: the fall and the siege share it,
+  // a known ⑭ issue) — first in canonical record order wins, deterministically,
+  // and only after (year, kind) dedup so the editorial door is preferred anyway.
+  const doorByQid = new Map<string, string>();
+  for (const record of records) {
+    if (record.identity && !doorByQid.has(record.identity.qid))
+      doorByQid.set(record.identity.qid, record.id);
+  }
+  const strip = compilePlaceDeltaStrip({
+    moment: seat.moment,
+    editorial: dream.delta.entries,
+    events: seat.events.map(({ qid, name, kind, start, end }) => ({ qid, name, kind, start, end })),
+    doorOf: (qid) => doorByQid.get(qid),
+  });
+  return compilePlaceSidebar({
+    ...loadPlaceProsePack(dream),
+    delta: { since: strip.since, entries: strip.entries, note: strip.note },
+  });
+}
 
 // Place-briefing evidence (P2 ⑱): seat 50 places + acquire dated joins
 // into the committed inputs file.
@@ -912,6 +982,34 @@ async function placesAcquire(): Promise<number> {
     return 0;
   } catch (err) {
     console.error(`places acquire FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+// Delta-strip compilation (P2 ⑲): the /place page's sidebar is a committed
+// artifact — the dream pack's approved prose with the strip assembled from the
+// committed joins; the git diff is the review surface, fixtures check
+// recompiles it differentially.
+async function placesCompile(): Promise<number> {
+  try {
+    const briefings = (await Bun.file(
+      `${repoRoot}${BRIEFING_INPUTS_PATH}`,
+    ).json()) as BriefingInputs;
+    const issues = briefingProblems(briefings, eraPartitions());
+    if (issues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const sidebar = await compileConstantinopleSidebar(briefings, await entityRecordsFor1543());
+    await Bun.write(
+      `${repoRoot}${COMPILED_SIDEBAR_PATH}.tmp`,
+      `${JSON.stringify(sidebar, null, 2)}\n`,
+    );
+    renameSync(`${repoRoot}${COMPILED_SIDEBAR_PATH}.tmp`, `${repoRoot}${COMPILED_SIDEBAR_PATH}`);
+    console.log(
+      `places compile: ${COMPILED_SIDEBAR_PATH} — delta since ${sidebar.delta.since}, ${sidebar.delta.entries.length} entries (compiled note; review the diff)`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`places compile FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -1038,6 +1136,8 @@ const USAGE_NOTES: Record<string, string> = {
     "admit the corpus → committed fixtures/corpus/entity-corpus.json (review the diff)",
   "places acquire":
     "seat 50 places across eras + acquire WDQS evidence → committed briefing inputs (review the diff)",
+  "places compile":
+    "recompile the /place sidebar — dream pack + delta strip from the committed joins (review the diff)",
   "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
   "prose blurbs":
     "gated blurb batch over the published records; cost measured (I13), held from release",
@@ -1102,6 +1202,7 @@ if (import.meta.main) {
     "corpus acquire": { usage: "corpus acquire", run: async () => corpusAcquire() },
     "corpus admit": { usage: "corpus admit", run: async () => corpusAdmit() },
     "places acquire": { usage: "places acquire", run: async () => placesAcquire() },
+    "places compile": { usage: "places compile", run: async () => placesCompile() },
     "prose year": {
       usage: "prose year <year>",
       run: async (a) => proseYear(intYear(a[0], "prose year <year>")),

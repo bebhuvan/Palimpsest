@@ -1,5 +1,38 @@
 # CHANGELOG — append-only history
 
+## 2026-09-04 — P2 ⑲ — the delta strip is real: /place's changes compile from dated joins
+
+- **The delta-strip compiler ships (reader-visible at the dream door).** `compilePlaceDeltaStrip`
+  (compose/place.ts) does §5.1 Q2's pure assembly: a conflict opening in the (moment−50,
+  moment] window is war-begun, one carried over from before it that ends here is war-ended,
+  a work/structure dated to the window is work-completed; people never speak on the strip
+  (change is not presence, and no closed kind fits them); editorial entries win their
+  (year, kind) slot where richer; spans must hold AT the moment (a join-dated future end is
+  not shown); an assembled line that cannot clear the I1 floor is refused — the join is
+  "too thin to speak"; unresolved qids ship doorless, never a guessed target.
+- **/place/constantinople/1453 now serves compiled bytes** (committed
+  fixtures/places/sidebar-constantinople-1453.json): the dream pack's approved prose is
+  unchanged and the strip is 7 entries since 1403 — 5 editorial carried + 2 assembled (the
+  1411/1422 sieges of Constantinople, doorless: no record pages exist for them). The mock
+  note retires from the page; the dream fixture stays frozen as the compiler's I11 input.
+  fixtures check recompiles the artifact differentially (byte-identical) and holds every
+  non-strip section dream-equal; CI now runs `fixtures check`, so a drifted or hand-edited
+  artifact fails the build instead of shipping.
+- **I5 paid honestly.** The V1-ported gate word lists (function words, denied/mechanism
+  phrases, fusion tells — 229 strings of pure data) moved from TS arrays to
+  packages/llm/src/lexicon.txt (the common-words.txt precedent), loaded through a fail-closed
+  parser: duplicate sections or entries, section-less entries, and empty sections throw, and
+  entries are read verbatim (the fusion markers' space-padding is semantic — a trim() there
+  silently re-calibrated the fusion gate and was caught by the full gate). lexicon.ts is now
+  53 lines of loader, not 263 lines of data. The slice's ~215 lines of new code landed at
+  8599/8600.
+- **Fresh-context adversarial review: 0 blockers, 4 should-fix, all fixed in-session** (the
+  future-end span clamp; CI enforcement of the recompile differential; deterministic
+  first-wins on the shared-Q160077 door map, documented; parseLexicon made pure and tested).
+  415 tests (+16), LOC 8599/8600, shell 147,479 bytes (+235). Deployed (version 9c33abc3);
+  /place/constantinople/1453 live-verified: 200, with the assembled strip in the served
+  chunk.
+
 ## 2026-09-04 — P2 ⑱ — 50 place briefings evidenced + honest-gap audit
 
 - **Briefing inputs are a committed, gated build input (no reader-visible bytes).** `places

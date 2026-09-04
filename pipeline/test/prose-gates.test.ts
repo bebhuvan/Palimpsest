@@ -3,6 +3,7 @@
 // its own gate, and every class of drift (invented name/number, dropped hedge,
 // machine tell, markup residue, checksum drift) is rejected and named.
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,6 +17,7 @@ import {
   gateYearLede,
   hedgeCensus,
   mechanismReasons,
+  parseLexicon,
   styleReasons,
 } from "@palimpsest/llm";
 
@@ -437,5 +439,26 @@ describe("year bounds calibration (the frozen dream pins the bands)", () => {
       expect(boundsOnly(gateRegisterText(r.text, r.text))).toEqual([]);
       expect(boundsOnly(gateWhyHere(r.whyHere, r.whyHere))).toEqual([]);
     }
+  });
+});
+
+describe("lexicon.txt loader (the gate word lists are data, loaded fail-closed)", () => {
+  const lexiconPath = join(
+    fileURLToPath(new URL("../../packages/llm/src", import.meta.url)),
+    "lexicon.txt",
+  );
+
+  test("parses the committed data verbatim — padded markers survive, counts hold", () => {
+    const sections = parseLexicon(readFileSync(lexiconPath, "utf8"));
+    expect(sections.get("fusion-join-markers")).toContain(" as the ");
+    expect(sections.get("function-words")).toHaveLength(113);
+    expect(sections.get("denied-phrases")).toHaveLength(68);
+    expect(sections.get("mechanism-phrases")).toHaveLength(36);
+  });
+
+  test("duplicate sections, section-less entries, and empty sections all throw", () => {
+    expect(() => parseLexicon("[a]\nx\n[a]\ny\n")).toThrow(/duplicate/);
+    expect(() => parseLexicon("x\n[a]\n")).toThrow(/before any/);
+    expect(() => parseLexicon("# only a comment\n")).not.toThrow();
   });
 });

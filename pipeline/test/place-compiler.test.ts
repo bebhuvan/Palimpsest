@@ -6,13 +6,17 @@
 // classes the dream-sidebar test holds the fixture to.
 import { describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
-import type { PlaceMomentSidebar } from "@palimpsest/contracts";
+import type { DeltaEntry, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import {
+  compilePlaceDeltaStrip,
   compilePlaceSidebar,
+  DELTA_COMPILED_NOTE,
   DELTA_MOCK_NOTE,
+  type DeltaEvidenceEvent,
   PLACE_LEDE_FLOOR_WORDS,
   type PlaceProsePack,
+  placeDeltaSince,
 } from "../src/compose/place";
 import { diffJson, loadPlaceProsePack } from "../src/fixtures";
 
@@ -292,5 +296,168 @@ describe("I1 sweep — every named thing carries its note when the compiler acce
     const arcs = structuredClone(pack.polityArc);
     arcs[1]!.note = "short";
     expect(() => compilePlaceSidebar({ ...pack, polityArc: arcs })).toThrow(/note/);
+  });
+});
+
+// ---- The delta-strip compiler (P2 ⑲) ----------------------------------------
+
+const ev = (over: Partial<DeltaEvidenceEvent> & { qid: string }): DeltaEvidenceEvent => ({
+  name: `Event ${over.qid} (the named join)`,
+  kind: "conflict",
+  ...over,
+});
+const editorial = (year: number, kind: DeltaEntry["kind"], door?: string): DeltaEntry => ({
+  year,
+  kind,
+  text: `An editorial entry long enough to clear the assembled-prose floor (${year})`,
+  ...(door ? { door } : {}),
+});
+
+describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
+  const window = { moment: 1453, editorial: [], events: [] as DeltaEvidenceEvent[] };
+
+  it("maps conflict opens to war-begun and carried-over ends to war-ended", () => {
+    const strip = compilePlaceDeltaStrip({
+      ...window,
+      events: [
+        ev({ qid: "Q2", name: "Siege of Constantinople", start: 1422, end: 1422 }),
+        ev({ qid: "Q3", name: "A carried-over war of the city", start: 1390, end: 1407 }),
+      ],
+    });
+    expect(strip.entries.map((e) => [e.year, e.kind])).toEqual([
+      [1407, "war-ended"],
+      [1422, "war-begun"],
+    ]);
+    expect(strip.entries[0]?.text).toContain("ends here (1407)");
+  });
+
+  it("maps work and structure dates to work-completed, never people", () => {
+    const strip = compilePlaceDeltaStrip({
+      ...window,
+      events: [
+        ev({ qid: "Q4", name: "Paris Psalter", kind: "work", start: 1405 }),
+        ev({ qid: "Q5", name: "A later wing", kind: "structure", start: 1430, end: 1440 }),
+      ],
+    });
+    expect(strip.entries.map((e) => e.kind)).toEqual(["work-completed", "work-completed"]);
+  });
+
+  it("ignores everything outside (since, moment] and never speaks year 0", () => {
+    const strip = compilePlaceDeltaStrip({
+      ...window,
+      events: [
+        ev({ qid: "Q6", start: 1403 }),
+        ev({ qid: "Q7", start: 1453, end: 1454 }),
+        ev({ qid: "Q8", start: 0 }),
+        ev({ qid: "Q9", start: 1300, end: 1453 }),
+      ],
+    });
+    expect(strip.entries.map((e) => [e.year, e.kind])).toEqual([
+      [1453, "war-begun"],
+      [1453, "war-ended"],
+    ]);
+    expect(strip.entries[0]?.text).toContain("opens here (1453).");
+  });
+
+  it("editorial entries win their (year, kind) slot; other kinds coexist", () => {
+    const strip = compilePlaceDeltaStrip({
+      moment: 1453,
+      editorial: [editorial(1453, "war-begun", "the-siege")],
+      events: [ev({ qid: "Q10", name: "Fall of Constantinople", start: 1453, end: 1453 })],
+    });
+    expect(strip.entries).toHaveLength(1);
+    expect(strip.entries[0]?.door).toBe("the-siege");
+    const both = compilePlaceDeltaStrip({
+      moment: 1453,
+      editorial: [editorial(1453, "polity-fallen", "the-fall")],
+      events: [ev({ qid: "Q10", name: "Fall of Constantinople", start: 1453, end: 1453 })],
+    });
+    expect(both.entries.map((e) => e.kind)).toEqual(["polity-fallen", "war-begun"]);
+  });
+
+  it("orders year-ascending with editorial sequence preserved within a year", () => {
+    const strip = compilePlaceDeltaStrip({
+      moment: 1453,
+      editorial: [editorial(1451, "succession", "mehmed"), editorial(1453, "war-begun", "siege")],
+      events: [
+        ev({ qid: "Q11", name: "Rumeli Hisarı rises", kind: "structure", start: 1452 }),
+        ev({ qid: "Q12", name: "A first siege of the city", start: 1422 }),
+      ],
+    });
+    expect(strip.entries.map((e) => e.year)).toEqual([1422, 1451, 1452, 1453]);
+  });
+
+  it("resolves doors through the record set and ships unresolved joins doorless", () => {
+    const strip = compilePlaceDeltaStrip({
+      ...window,
+      events: [ev({ qid: "Q13", start: 1422 }), ev({ qid: "Q14", start: 1411 })],
+      doorOf: (qid) => (qid === "Q13" ? "siege-of-constantinople-1422" : undefined),
+    });
+    expect(strip.entries[0]?.door).toBeUndefined();
+    expect(strip.entries[1]?.door).toBe("siege-of-constantinople-1422");
+  });
+
+  it("stamps the compiled provenance note, never the mock, and defaults since to moment−50", () => {
+    expect(placeDeltaSince(1453)).toBe(1403);
+    const strip = compilePlaceDeltaStrip({ ...window, events: [ev({ qid: "Q15", start: 1422 })] });
+    expect(strip.since).toBe(1403);
+    expect(strip.note).toBe(DELTA_COMPILED_NOTE);
+  });
+
+  it("refuses an assembled line below the I1 floor and a since at or after the moment", () => {
+    expect(() =>
+      compilePlaceDeltaStrip({ ...window, events: [ev({ qid: "Q16", name: "War", start: 1422 })] }),
+    ).toThrow(/I1/);
+    expect(() =>
+      compilePlaceDeltaStrip({ moment: 1453, since: 1453, editorial: [], events: [] }),
+    ).toThrow(/before the moment/);
+  });
+
+  it("absorbs input shuffle (deterministic over the committed evidence order)", () => {
+    const events = [
+      ev({ qid: "Q17", name: "A later siege of the city", start: 1411 }),
+      ev({ qid: "Q18", name: "An earlier siege", start: 1395, end: 1402 }),
+      ev({ qid: "Q19", name: "The last siege of the city", start: 1422 }),
+    ];
+    const a = compilePlaceDeltaStrip({ ...window, events });
+    const b = compilePlaceDeltaStrip({ ...window, events: [...events].reverse() });
+    expect(diffJson(a, b)).toEqual([]);
+  });
+
+  it("compiles the real Constantinople strip: 5 editorial carried + 2 assembled, 1453 deduped", async () => {
+    const inputs = (await Bun.file(
+      fileURLToPath(new URL("../../fixtures/places/briefing-inputs.json", import.meta.url)),
+    ).json()) as { places: Array<{ qid: string; moment: number; events: DeltaEvidenceEvent[] }> };
+    const place = inputs.places.find((p) => p.qid === "Q16869");
+    if (!place) throw new Error("briefing inputs lost the forced Constantinople seat");
+    const strip = compilePlaceDeltaStrip({
+      moment: place.moment,
+      editorial: baseline.delta.entries,
+      events: place.events,
+      doorOf: (qid) => (qid === "Q13166" ? "fall-of-constantinople-1453" : undefined),
+    });
+    expect(strip.since).toBe(1403);
+    expect(strip.entries.map((e) => [e.year, e.kind])).toEqual([
+      [1411, "war-begun"],
+      [1422, "war-begun"],
+      [1451, "succession"],
+      [1452, "work-completed"],
+      [1452, "work-completed"],
+      [1453, "war-begun"],
+      [1453, "polity-fallen"],
+    ]);
+    const doored = strip.entries.filter((e) => e.door);
+    expect(doored.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("a pack carrying a compiled strip overrides the mock note through the sidebar compiler", () => {
+    const strip = compilePlaceDeltaStrip({
+      moment: 1453,
+      editorial: baseline.delta.entries,
+      events: [ev({ qid: "Q20", name: "Siege of Constantinople", start: 1422 })],
+    });
+    const compiled = compilePlaceSidebar({ ...pack, delta: { ...strip } });
+    expect(compiled.delta.note).toBe(DELTA_COMPILED_NOTE);
+    expect(PlaceMomentSidebarSchema.parse(compiled).delta.entries.length).toBeGreaterThan(5);
   });
 });

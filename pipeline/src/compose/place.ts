@@ -22,6 +22,103 @@ export const PLACE_LEDE_FLOOR_WORDS = 150;
 export const DELTA_MOCK_NOTE =
   "mock — real delta strips compile from dated records in P2 (§5.1 Q2)";
 
+/** The compiled strip's provenance line (⑲) — deterministic, never timestamps:
+ * the strip's honesty lives in the pinned briefing inputs, not in this sentence. */
+export const DELTA_COMPILED_NOTE =
+  "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2";
+
+/** The strip's window: the half-century before the moment (the ⑱ audit's
+ * delta-candidate window; §5.1's "previous band" at band grain). */
+export const placeDeltaSince = (moment: number): number => {
+  if (moment === 0) throw new Error("delta: year 0 does not exist (no year zero, as recorded)");
+  return moment - 50;
+};
+
+/** One dated join eligible for the strip (the briefing input's event rows). */
+export interface DeltaEvidenceEvent {
+  qid: string;
+  name: string;
+  kind: "conflict" | "work" | "structure";
+  start?: number;
+  end?: number;
+}
+
+const deltaText = (
+  ev: DeltaEvidenceEvent,
+  kind: "war-begun" | "war-ended" | "work-completed",
+  moment: number,
+): string => {
+  if (kind === "war-ended") return `${ev.name} ends here (${ev.end}).`;
+  if (kind === "work-completed") return `${ev.name} reaches completion here (${ev.start}).`;
+  // The span must hold AT the moment: an end the joins date past it is not
+  // shown — the entry only claims the opening.
+  const span = ev.end !== undefined && ev.end !== ev.start && ev.end <= moment ? `–${ev.end}` : "";
+  return `${ev.name} opens here (${ev.start}${span}).`;
+};
+
+/**
+ * The delta-strip compiler (§5.1 Q2, P2 ⑲): pure assembly from dated joins.
+ * Events map into the closed kind set — a conflict opening in the window is
+ * war-begun, one carried over from before it that ends here is war-ended, a
+ * work/structure dated to the window is work-completed. People never speak on
+ * the strip (births and deaths are presence, not change; no closed kind fits).
+ * Editorial entries are carried where richer and win their (year, kind) slot;
+ * everything is year-ordered, editorial sequence preserved within a year.
+ */
+export function compilePlaceDeltaStrip(opts: {
+  moment: number;
+  /** Default: the half-century window (placeDeltaSince). */
+  since?: number;
+  editorial: PlaceMomentSidebar["delta"]["entries"];
+  events: DeltaEvidenceEvent[];
+  /** Resolve an event's QID to a published record door; unresolved ships
+   * honestly doorless (I3: never invent a target). */
+  doorOf?: (qid: string) => string | undefined;
+}): PlaceMomentSidebar["delta"] {
+  const since = opts.since ?? placeDeltaSince(opts.moment);
+  if (since >= opts.moment)
+    throw new Error(`delta: since ${since} must be before the moment ${opts.moment}`);
+  for (const entry of opts.editorial) {
+    if (entry.year <= since || entry.year > opts.moment || entry.year === 0)
+      throw new Error(
+        `delta entry ${entry.door ?? "(no door)"}: year ${entry.year} outside the since-window (${since}, ${opts.moment}]`,
+      );
+  }
+  const carried = new Set(opts.editorial.map((e) => `${e.year}|${e.kind}`));
+  const ranked = [...opts.events].sort(
+    (a, b) => Number(a.qid.slice(1)) - Number(b.qid.slice(1)) || (a.name < b.name ? -1 : 1),
+  );
+  const assembled: PlaceMomentSidebar["delta"]["entries"] = [];
+  for (const ev of ranked) {
+    const open =
+      ev.start !== undefined && ev.start > since && ev.start <= opts.moment && ev.start !== 0;
+    const closed =
+      ev.kind === "conflict" &&
+      ev.end !== undefined &&
+      ev.end > since &&
+      ev.end <= opts.moment &&
+      ev.end !== 0 &&
+      ev.start !== undefined &&
+      ev.start <= since;
+    if (!open && !closed) continue;
+    const kind = open ? (ev.kind === "conflict" ? "war-begun" : "work-completed") : "war-ended";
+    const year = (open ? ev.start : ev.end) as number;
+    if (carried.has(`${year}|${kind}`)) continue;
+    const text = deltaText(ev, kind, opts.moment);
+    if (text.length <= 40)
+      throw new Error(
+        `delta ${ev.qid}: assembled text below the prose floor (I1): "${text}" — the join is too thin to speak here`,
+      );
+    const door = opts.doorOf?.(ev.qid);
+    assembled.push({ year, kind, text, ...(door ? { door } : {}) });
+  }
+  return {
+    since,
+    note: DELTA_COMPILED_NOTE,
+    entries: [...opts.editorial, ...assembled].sort((a, b) => a.year - b.year),
+  };
+}
+
 export interface PlaceProsePack {
   place: DoorRef;
   moment: { year: number; label: string };
@@ -29,8 +126,9 @@ export interface PlaceProsePack {
   polityArc: PlaceMomentSidebar["polityArc"];
   rulers: PlaceMomentSidebar["rulers"];
   wars: PlaceMomentSidebar["wars"];
-  /** The mock strip's entries, editorially selected; order and note are compiled. */
-  delta: { since: number; entries: PlaceMomentSidebar["delta"]["entries"] };
+  /** The strip's entries, editorially selected or ⑲-compiled; order and the
+   * default (mock) note are compiled — a compiled strip overrides the note. */
+  delta: { since: number; entries: PlaceMomentSidebar["delta"]["entries"]; note?: string };
   /** Domains in their editorial (narrative) order — carried, like starring. */
   constellation: {
     domains: string[];
@@ -67,7 +165,7 @@ export function compilePlaceSidebar(pack: PlaceProsePack): PlaceMomentSidebar {
     polityArc: pack.polityArc,
     rulers: pack.rulers,
     wars: pack.wars,
-    delta: { since: pack.delta.since, note: DELTA_MOCK_NOTE, entries },
+    delta: { since: pack.delta.since, note: pack.delta.note ?? DELTA_MOCK_NOTE, entries },
     constellation: { domains: pack.constellation.domains, people, links: pack.constellation.links },
   });
 }

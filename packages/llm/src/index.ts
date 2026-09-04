@@ -41,6 +41,7 @@ export {
   wordCount,
   YEAR_BOUNDS,
 } from "./gates";
+export { parseLexicon } from "./lexicon";
 export {
   type ChatArgs,
   type ChatDispatcher,

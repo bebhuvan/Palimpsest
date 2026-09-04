@@ -62,6 +62,18 @@
 
 ## Known issues
 
+- **㉓ BLOCKED by I5 (8600/8600, zero headroom).** Entity point layers per lens need
+  ~55–70 new pipeline/schema lines (a coords-bearing derived release artifact), and the
+  build's only geolocated entities are the 50 seated briefing places — the corpus carries
+  no coordinates at all (verified 2026-09-04: no lon/lat in entity-corpus.json, the records,
+  or the year dossier). The ceiling's pre-authorized payment (deleting the retired
+  dream-place path) belongs to the ship pass, which is owner-gated. Unblock paths, owner's
+  choice: (a) authorize the ship pass — deletes the path, frees I5, AND unparks the lede
+  lane that the ㉑ exit test's prose verdict rides; (b) raise I5 by a number you approve;
+  (c) re-order ㉓ behind ㉔ (the lens spike is mostly apps/web + fixtures, outside the
+  counted globs) — re-ordering is itself an owner call against the first-☐-row rule. Until
+  then, unattended ticks hit this note and no-op.
+
 - **Ship-pass owner calls parked (see Next slice).** briefingProblems doesn't reject year-0
   event dates or duplicate event qids per seat (the compiler drops year-0 silently — corrupt
   input hides); work-completed dates a ranged structure at its start (unexercised); the

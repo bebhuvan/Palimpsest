@@ -1,5 +1,30 @@
 # CHANGELOG — append-only history
 
+## 2026-09-04 — P3 ㉒ — wars-in-progress evidence view + the year↔place join verify (compiler-first, no reader bytes)
+
+- **Wars-in-progress (P580/P582) gained its compiler.** `compileWarsInProgress` emits the
+  evidence view of conflicts whose pinned window SPANS a year — start ≤ year ≤ end, both
+  dates carried. A missing P582 end is an unknown, never "ongoing": the Reconquest of
+  Constantinople (begun 1261, end unrecorded) must not claim 1453, and that trap is pinned
+  by a test against the real committed seat. Parties stay deliberately dark — the joins
+  carry windows, not combatants. `warStripContradictions` gates the editorial strip: a
+  same-door war the joins date differently than the dream carries is named and refused.
+  Live: "wars @1453: 1 spanning, 0 same-door editorial pairs checked" — a **lower bound by
+  construction** (undated ends are dark), not a war count.
+- **Year↔place join verify:** the compiled briefing's canonical /place/<slug>/<year> href
+  must be searchable in the release index — a briefing the search cannot reach is a dead
+  door. Green live; searchable ≠ page-exists, so the 404 direction remains the recorded
+  known issue until the ship-pass repoint.
+- **Lexicon move part 2 (I5 payment):** non-subject-tokens (16), appellation-verbs (16) and
+  hedge-terms (29) moved verbatim from gates.ts/closed-world.ts to lexicon.txt behind the
+  fail-closed parser, counts pinned in tests. This was the LAST movable word list — the
+  pipeline now sits at exactly 8600/8600, and the next growth must land with the dream-place
+  deletion the ship pass already owes.
+- Compiler-first: the /place artifact re-verifies byte-identically; no reader-visible change,
+  no deploy. Review: 0 blockers; 3 should-fix fixed in-session (name tiebreak for
+  determinism, an honest doorless test, the contradiction gate extracted and
+  mutation-pinned). 421 tests (+6).
+
 ## 2026-09-04 — P2 ㉑ — EXIT TEST run: void on its premise; no re-base; prose verdict rides the owner call
 
 - **The exit test's "same entities" premise is measurably impossible.** V1's staged

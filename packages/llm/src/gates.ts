@@ -17,6 +17,7 @@ import {
   DENIED_PHRASES,
   FUSION_FORWARD_TELLS,
   FUSION_JOIN_MARKERS,
+  lexiconSection,
   MECHANISM_PHRASES,
 } from "./lexicon";
 
@@ -76,24 +77,7 @@ function closedWorldReasons(finding: ClosedWorldFinding): string[] {
 }
 
 /** Grammar, not identity: months (dates in prose) and bare numerals (Charles V's "V"). */
-const NON_SUBJECT_TOKENS: ReadonlySet<string> = new Set([
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
-  "spring",
-  "summer",
-  "autumn",
-  "winter",
-]);
+const NON_SUBJECT_TOKENS: ReadonlySet<string> = new Set(lexiconSection("non-subject-tokens"));
 
 function isSubjectToken(token: string): boolean {
   return token.length >= 4 && !NON_SUBJECT_TOKENS.has(token);
@@ -181,24 +165,7 @@ export function fusionReasons(text: string): string[] {
 }
 
 /** Role language, not a join: "known as the father of history" is one record's fact. */
-const APPELLATION_VERBS: ReadonlySet<string> = new Set([
-  "known",
-  "known.",
-  "served",
-  "described",
-  "regarded",
-  "viewed",
-  "seen",
-  "used",
-  "referred",
-  "chosen",
-  "crowned",
-  "titled",
-  "styled",
-  "remembered",
-  "celebrated",
-  "recorded",
-]);
+const APPELLATION_VERBS: ReadonlySet<string> = new Set(lexiconSection("appellation-verbs"));
 
 /** sha256 of the exact evidence bytes a cell was written from (I6/I7 binding). */
 export function bindEvidence(evidence: string): string {

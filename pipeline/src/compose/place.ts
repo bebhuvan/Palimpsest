@@ -1,16 +1,9 @@
-// Place compiler (BUILD_PLAN §5.1, P1 ⑬): deterministic assembly of the
-// place-briefing family's sidebar surface. Inputs are strictly separated by
-// who authors them: the editorial pack carries approved PROSE and selection
-// (which people, which arcs, the domain order — a narrative choice); the
-// compiler owns STRUCTURE — domain grouping, delta-strip order, the strip's
-// provenance note, ids, validation, the artifact itself. Nothing model-written
-// or hand-carried may decide structure. Output is schema-parsed before return
-// (fail-closed, I6).
-//
-// Gates (each one executable, refusing the briefing to build): the I2 prose
-// floor above the first item list; the I1 note/blurb floors; moment honesty —
-// every span, reign, war and delta entry must hold AT the selected moment,
-// and an arc that ends here must say so; internal door resolution (I3).
+// Place compiler (BUILD_PLAN §5.1, ⑬): the editorial pack carries approved
+// PROSE and selection; the compiler owns STRUCTURE — grouping, strip order,
+// the provenance note, ids, validation, the artifact. Output is schema-parsed
+// before return (I6). Gates: the I2 prose floor, the I1 note/blurb floors,
+// moment honesty — every span, reign, war and delta entry must hold AT the
+// moment — and internal door resolution (I3).
 import type { DoorRef, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import { wordCount } from "@palimpsest/llm";
@@ -18,12 +11,11 @@ import { wordCount } from "@palimpsest/llm";
 /** I2: prose words required above the first item list (lede carries it here). */
 export const PLACE_LEDE_FLOOR_WORDS = 150;
 
-/** The mock strip's provenance line — compiler-owned, never editorial prose. */
+/** The editorial-only strip's provenance line — compiler-owned, never prose. */
 export const DELTA_MOCK_NOTE =
   "mock — real delta strips compile from dated records in P2 (§5.1 Q2)";
 
-/** The compiled strip's provenance line (⑲) — deterministic, never timestamps:
- * the strip's honesty lives in the pinned briefing inputs, not in this sentence. */
+/** The compiled strip's provenance line (⑲) — deterministic, never timestamps. */
 export const DELTA_COMPILED_NOTE =
   "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2";
 
@@ -50,8 +42,7 @@ const deltaText = (
 ): string => {
   if (kind === "war-ended") return `${ev.name} ends here (${ev.end}).`;
   if (kind === "work-completed") return `${ev.name} reaches completion here (${ev.start}).`;
-  // The span must hold AT the moment: an end the joins date past it is not
-  // shown — the entry only claims the opening.
+  // The span must hold AT the moment: a future-dated end is not shown.
   const span = ev.end !== undefined && ev.end !== ev.start && ev.end <= moment ? `–${ev.end}` : "";
   return `${ev.name} opens here (${ev.start}${span}).`;
 };
@@ -62,8 +53,8 @@ const deltaText = (
  * war-begun, one carried over from before it that ends here is war-ended, a
  * work/structure dated to the window is work-completed. People never speak on
  * the strip (births and deaths are presence, not change; no closed kind fits).
- * Editorial entries are carried where richer and win their (year, kind) slot;
- * everything is year-ordered, editorial sequence preserved within a year.
+ * Editorial entries win their (year, kind) slot; output is year-ordered,
+ * editorial sequence preserved within a year.
  */
 export function compilePlaceDeltaStrip(opts: {
   moment: number;
@@ -117,6 +108,55 @@ export function compilePlaceDeltaStrip(opts: {
     note: DELTA_COMPILED_NOTE,
     entries: [...opts.editorial, ...assembled].sort((a, b) => a.year - b.year),
   };
+}
+
+/**
+ * Wars-in-progress evidence view (㉒): conflicts whose pinned window spans the
+ * year. A missing P582 end is an unknown, never "ongoing" — the 1261
+ * reconquest must not claim 1453. Parties stay dark: windows, not combatants.
+ */
+export interface WarSpan {
+  name: string;
+  begun: number;
+  end: number;
+  door?: string;
+}
+export function compileWarsInProgress(opts: {
+  year: number;
+  events: DeltaEvidenceEvent[];
+  doorOf?: (qid: string) => string | undefined;
+}): WarSpan[] {
+  if (opts.year === 0) throw new Error("wars: year 0 does not exist (no year zero, as recorded)");
+  const spans: WarSpan[] = [];
+  for (const ev of [...opts.events].sort(
+    (a, b) => Number(a.qid.slice(1)) - Number(b.qid.slice(1)),
+  )) {
+    if (ev.kind !== "conflict" || !ev.start || !ev.end) continue; // year 0 is not a date
+    if (ev.start > ev.end)
+      throw new Error(`wars ${ev.qid}: begins ${ev.start} after it ends ${ev.end}`);
+    if (ev.start <= opts.year && opts.year <= ev.end) {
+      const door = opts.doorOf?.(ev.qid);
+      spans.push({ name: ev.name, begun: ev.start, end: ev.end, ...(door ? { door } : {}) });
+    }
+  }
+  return spans;
+}
+
+/** The editorial strip must not contradict a same-door pinned window.
+ * Same-door is the only key: 11 of the seat's 24 conflicts share one name. */
+export function warStripContradictions(
+  wars: PlaceMomentSidebar["wars"],
+  spans: WarSpan[],
+): string[] {
+  const problems: string[] = [];
+  for (const war of wars) {
+    const same = spans.find((s2) => s2.door === war.door);
+    if (same && same.begun !== war.begun)
+      problems.push(
+        `${war.door}: editorial begun ${war.begun} contradicts the pinned window ${same.begun}–${same.end}`,
+      );
+  }
+  return problems;
 }
 
 export interface PlaceProsePack {

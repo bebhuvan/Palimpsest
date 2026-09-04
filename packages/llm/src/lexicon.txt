@@ -242,3 +242,72 @@ centuries later
  while 
  whereas 
  because 
+
+# --- moved from gates.ts / closed-world.ts at P3 ㉒ (same verbatim rule) ---
+
+[non-subject-tokens]
+january
+february
+march
+april
+may
+june
+july
+august
+september
+october
+november
+december
+spring
+summer
+autumn
+winter
+
+[appellation-verbs]
+known
+known.
+served
+described
+regarded
+viewed
+seen
+used
+referred
+chosen
+crowned
+titled
+styled
+remembered
+celebrated
+recorded
+
+[hedge-terms]
+possibly
+perhaps
+probably
+arguably
+traditionally
+reportedly
+allegedly
+supposedly
+reputedly
+apparently
+seemingly
+ostensibly
+purportedly
+according to
+legend
+legendary
+myth
+mythical
+said to
+thought to
+believed to
+claimed to
+some sources
+it is said
+may have
+might have
+could have
+attributed to
+ascribed to

@@ -14,7 +14,6 @@ import {
   BRIEFING_INPUTS_FORMAT,
   type BriefingInputs,
   briefingProblems,
-  type EraWindow,
   type EventJoin,
   eraOfInception,
   gapReport,
@@ -25,6 +24,7 @@ import {
   SEAT_PLAN,
   selectPlaces,
 } from "../src/graph/places";
+import type { EraWindow } from "../src/publish/tiles";
 
 const ERAS: EraWindow[] = [
   { id: "ancient", startYear: -3400, endYear: 499 },

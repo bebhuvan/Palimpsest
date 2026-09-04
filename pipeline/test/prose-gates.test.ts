@@ -454,6 +454,9 @@ describe("lexicon.txt loader (the gate word lists are data, loaded fail-closed)"
     expect(sections.get("function-words")).toHaveLength(113);
     expect(sections.get("denied-phrases")).toHaveLength(68);
     expect(sections.get("mechanism-phrases")).toHaveLength(36);
+    expect(sections.get("non-subject-tokens")).toHaveLength(16);
+    expect(sections.get("appellation-verbs")).toHaveLength(16);
+    expect(sections.get("hedge-terms")).toHaveLength(29);
   });
 
   test("duplicate sections, section-less entries, and empty sections all throw", () => {

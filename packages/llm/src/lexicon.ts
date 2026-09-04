@@ -43,6 +43,8 @@ const section = (name: string): string[] => {
   return entries;
 };
 
+export const lexiconSection = section;
+
 export const FUNCTION_WORDS: ReadonlySet<string> = new Set(section("function-words"));
 export const DENIED_PHRASES: readonly string[] = section("denied-phrases");
 export const MECHANISM_PHRASES: readonly string[] = section("mechanism-phrases");

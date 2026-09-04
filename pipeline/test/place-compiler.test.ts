@@ -461,3 +461,84 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
     expect(PlaceMomentSidebarSchema.parse(compiled).delta.entries.length).toBeGreaterThan(5);
   });
 });
+
+// ---- Wars-in-progress (P3 ㉒) ------------------------------------------------
+
+import { compileWarsInProgress, warStripContradictions } from "../src/compose/place";
+
+describe("compileWarsInProgress (spanning windows, P580/P582 honesty)", () => {
+  const events: DeltaEvidenceEvent[] = [
+    ev({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
+    ev({ qid: "Q101", name: "A long war", start: 1440, end: 1460 }),
+    ev({ qid: "Q102", name: "Reconquest of Constantinople", start: 1261 }),
+    ev({ qid: "Q103", name: "An earlier war", start: 1300, end: 1400 }),
+    ev({ qid: "Q104", name: "Paris Psalter", kind: "work", start: 1405 }),
+    ev({ qid: "Q105", name: "A year-zero war", start: 0, end: 10 }),
+  ];
+
+  it("keeps only conflicts whose pinned window spans the year, both dates carried", () => {
+    const spans = compileWarsInProgress({ year: 1453, events });
+    expect(spans.map((s) => s.name)).toEqual(["Fall of Constantinople", "A long war"]);
+    expect(spans[0]).toMatchObject({ begun: 1453, end: 1453 });
+  });
+
+  it("a missing end is an unknown, never ongoing — the 1261 trap does not claim 1453", () => {
+    expect(compileWarsInProgress({ year: 1453, events }).map((s) => s.name)).not.toContain(
+      "Reconquest of Constantinople",
+    );
+  });
+
+  it("resolves doors and ships unresolved spans doorless", () => {
+    const spans = compileWarsInProgress({
+      year: 1453,
+      events: [
+        ev({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
+        ev({ qid: "Q106", name: "A doorless war", start: 1450, end: 1452 }),
+      ],
+      doorOf: (qid) => (qid === "Q100" ? "fall-of-constantinople-1453" : undefined),
+    });
+    expect(spans[0]?.door).toBe("fall-of-constantinople-1453");
+    expect(spans[1]).not.toHaveProperty("door");
+  });
+
+  it("the editorial strip contradicted by a same-door window is named (mutation-pinned)", () => {
+    const spans = compileWarsInProgress({
+      year: 1453,
+      events: [ev({ qid: "Q107", name: "The siege", start: 1451, end: 1453 })],
+      doorOf: () => "siege-of-constantinople-1453",
+    });
+    const editorial = [
+      {
+        name: "The siege",
+        parties: "p",
+        status: "active",
+        begun: 1453,
+        door: "siege-of-constantinople-1453",
+      },
+    ];
+    expect(warStripContradictions(editorial, spans)).toHaveLength(1);
+    const agreeing = [{ ...editorial[0]!, begun: 1451 }];
+    expect(warStripContradictions(agreeing, spans)).toEqual([]);
+    expect(warStripContradictions(editorial, [])).toEqual([]); // no same-door pair, no claim
+  });
+
+  it("refuses an impossible window and year 0, and absorbs input shuffle", () => {
+    expect(() =>
+      compileWarsInProgress({ year: 1453, events: [ev({ qid: "Q106", start: 1454, end: 1453 })] }),
+    ).toThrow(/after it ends/);
+    expect(() => compileWarsInProgress({ year: 0, events })).toThrow(/year 0/);
+    const a = compileWarsInProgress({ year: 1453, events });
+    const b = compileWarsInProgress({ year: 1453, events: [...events].reverse() });
+    expect(diffJson(a, b)).toEqual([]);
+  });
+
+  it("the committed Constantinople evidence spans exactly the fall at its moment", async () => {
+    const inputs = (await Bun.file(
+      fileURLToPath(new URL("../../fixtures/places/briefing-inputs.json", import.meta.url)),
+    ).json()) as { places: Array<{ slug: string; moment: number; events: DeltaEvidenceEvent[] }> };
+    const seat = inputs.places.find((p) => p.slug === "constantinople");
+    if (!seat) throw new Error("lost the forced seat");
+    const spans = compileWarsInProgress({ year: seat.moment, events: seat.events });
+    expect(spans.map((s) => s.name)).toEqual(["Fall of Constantinople"]);
+  });
+});

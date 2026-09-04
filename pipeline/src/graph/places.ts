@@ -35,8 +35,6 @@ const CANDIDATE_POOL = 150;
 const FACTS_BATCH = 50;
 const JOINS_BATCH = 10;
 
-export type { EraWindow };
-
 export interface PlaceFacts {
   qid: string;
   label: string;

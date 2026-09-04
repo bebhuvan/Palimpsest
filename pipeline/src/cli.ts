@@ -18,7 +18,13 @@ import {
   DECISIONS_FORMAT,
   type EntityDecisionFile,
 } from "./compose/entity";
-import { compilePlaceDeltaStrip, compilePlaceSidebar, DELTA_MOCK_NOTE } from "./compose/place";
+import {
+  compilePlaceDeltaStrip,
+  compilePlaceSidebar,
+  compileWarsInProgress,
+  DELTA_MOCK_NOTE,
+  warStripContradictions,
+} from "./compose/place";
 import { buildSearchIndex, placeSearchEntry } from "./compose/search";
 import { compileYearDossier } from "./compose/year";
 import {
@@ -199,7 +205,7 @@ async function fixturesCheck(): Promise<number> {
       );
     const committedSidebar = PlaceMomentSidebarSchema.parse(await Bun.file(compiledPath).json());
     const recompiled = await compileConstantinopleSidebar(briefings, records);
-    const compiledDiffs = diffJson(recompiled, committedSidebar);
+    const compiledDiffs = diffJson(recompiled.sidebar, committedSidebar);
     if (compiledDiffs.length > 0) {
       console.error(`differential ${COMPILED_SIDEBAR_PATH} FAILED:\n${formatDiffs(compiledDiffs)}`);
       return 1;
@@ -221,6 +227,23 @@ async function fixturesCheck(): Promise<number> {
     console.log(
       `differential ${COMPILED_SIDEBAR_PATH}: green — strip compiled (${committedSidebar.delta.entries.length} entries since ${committedSidebar.delta.since}); the rest is the frozen dream briefing`,
     );
+
+    // Wars in progress (P3 ㉒): the pinned windows spanning the moment.
+    const warSpans = compileWarsInProgress({
+      year: recompiled.seat.moment,
+      events: recompiled.seat.events,
+      doorOf: recompiled.doorOf,
+    });
+    const contradictions = warStripContradictions(committedSidebar.wars, warSpans);
+    if (contradictions.length > 0) throw new Error(`wars strip: ${contradictions.join("; ")}`);
+    console.log(
+      `wars @${recompiled.seat.moment}: ${warSpans.length} spanning, ${warSpans.filter((s2) => committedSidebar.wars.some((w) => w.door === s2.door)).length} same-door editorial pairs checked`,
+    );
+
+    // Year↔place join (P3 ㉒): a briefing the search cannot reach is a dead door.
+    const joinHref = `/place/${committedSidebar.place.door}/${committedSidebar.moment.year}`;
+    if (!index.entries.some((e) => e.href === joinHref))
+      throw new Error(`year↔place join: the compiled briefing ${joinHref} is not searchable`);
     return 0;
   } catch (err) {
     console.error(`fixtures check FAILED: ${err instanceof Error ? err.message : err}`);
@@ -900,10 +923,9 @@ const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
 const COMPILED_SIDEBAR_PATH = "fixtures/places/sidebar-constantinople-1453.json";
 
 /**
- * The one composition path for the /place page's sidebar (P2 ⑲): the frozen
- * dream pack carries the approved prose and selection; the delta strip is
- * assembled from the committed briefing-input joins, doors resolved through
- * the entity records (unresolved joins ship doorless — never a guessed door).
+ * The one composition path for the /place page's sidebar (⑲): the dream pack's
+ * prose with the strip assembled from the committed joins; unresolved joins
+ * ship doorless — never a guessed door (I3).
  */
 async function compileConstantinopleSidebar(
   briefings: BriefingInputs,
@@ -927,10 +949,14 @@ async function compileConstantinopleSidebar(
     events: seat.events.map(({ qid, name, kind, start, end }) => ({ qid, name, kind, start, end })),
     doorOf: (qid) => doorByQid.get(qid),
   });
-  return compilePlaceSidebar({
-    ...loadPlaceProsePack(dream),
-    delta: { since: strip.since, entries: strip.entries, note: strip.note },
-  });
+  return {
+    sidebar: compilePlaceSidebar({
+      ...loadPlaceProsePack(dream),
+      delta: { since: strip.since, entries: strip.entries, note: strip.note },
+    }),
+    seat,
+    doorOf: (qid: string) => doorByQid.get(qid),
+  };
 }
 
 // Place-briefing evidence (P2 ⑱): seat 50 places + acquire dated joins
@@ -985,10 +1011,8 @@ async function placesAcquire(): Promise<number> {
   }
 }
 
-// Delta-strip compilation (P2 ⑲): the /place page's sidebar is a committed
-// artifact — the dream pack's approved prose with the strip assembled from the
-// committed joins; the git diff is the review surface, fixtures check
-// recompiles it differentially.
+// ⑲: the /place sidebar is a committed artifact; git diff is its review
+// surface, fixtures check recompiles it differentially.
 async function placesCompile(): Promise<number> {
   try {
     const briefings = (await Bun.file(
@@ -997,7 +1021,7 @@ async function placesCompile(): Promise<number> {
     const issues = briefingProblems(briefings, eraPartitions());
     if (issues.length > 0)
       throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
-    const sidebar = await compileConstantinopleSidebar(briefings, await entityRecordsFor1543());
+    const { sidebar } = await compileConstantinopleSidebar(briefings, await entityRecordsFor1543());
     await Bun.write(
       `${repoRoot}${COMPILED_SIDEBAR_PATH}.tmp`,
       `${JSON.stringify(sidebar, null, 2)}\n`,

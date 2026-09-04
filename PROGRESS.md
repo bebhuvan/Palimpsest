@@ -2,18 +2,23 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** **P2 COMPLETE** (㉑ closed 2026-09-04 — exit decision: no re-base, test void on
-  its premise; ⑯–㉑ all ☑). P3 begins at ㉒. Live: https://palimpsest.r-bhuvanesh2007.workers.dev
+- **Phase:** P3 underway (㉒ closed 2026-09-04; P2 complete — exit decision: no re-base).
+  Live: https://palimpsest.r-bhuvanesh2007.workers.dev
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Next slice:** ㉒ — P3: year↔place join (verify rule) + wars-in-progress strips (P580/P582).
+- **Next slice:** ㉓ — P3: entity point layers per lens on the map.
   Owner calls parked for the place-briefing ship pass (owner-gated since ⑬): (a) era mix
   collapsed to modern 42/50 under the evidence-peak moment rule; (b) the 49 non-dream places'
   full sidebars need the lede prose lane (fresh FULL-gate run + audit) before any page ships —
   the exit test's prose verdict rides it, and its cheapest fulfillment is compiling Monaco +
   Singapore (the 2 entities shared with V1's staged dossiers) for a real same-entity prose
   comparison.
+- **Wars-in-progress (㉒):** `compileWarsInProgress` — spanning windows only (start ≤ y ≤ end,
+  both carried); missing P582 = unknown, never ongoing; parties dark. The evidence view is a
+  LOWER BOUND by construction. I5 sits at exactly 8600/8600 — the next pipeline growth must
+  land with the ship-pass dream-place deletion (the last word list already moved to
+  lexicon.txt).
 
 ## Conventions (established ①–⑲)
 

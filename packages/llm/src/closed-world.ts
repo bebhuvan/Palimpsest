@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FUNCTION_WORDS } from "./lexicon";
+import { FUNCTION_WORDS, lexiconSection } from "./lexicon";
 
 export interface ClosedWorldFinding {
   unsupportedNumbers: string[];
@@ -169,37 +169,7 @@ export function nameTokens(text: string): string[] {
 /** Hedge vocabulary — the mechanical half of hedge preservation (I7). The
  * graded half (hedge_dropped) lives in the fusion audit (I8).
  */
-export const HEDGE_TERMS: readonly string[] = [
-  "possibly",
-  "perhaps",
-  "probably",
-  "arguably",
-  "traditionally",
-  "reportedly",
-  "allegedly",
-  "supposedly",
-  "reputedly",
-  "apparently",
-  "seemingly",
-  "ostensibly",
-  "purportedly",
-  "according to",
-  "legend",
-  "legendary",
-  "myth",
-  "mythical",
-  "said to",
-  "thought to",
-  "believed to",
-  "claimed to",
-  "some sources",
-  "it is said",
-  "may have",
-  "might have",
-  "could have",
-  "attributed to",
-  "ascribed to",
-];
+export const HEDGE_TERMS: readonly string[] = lexiconSection("hedge-terms");
 
 export function hedgeCensus(text: string): number {
   const lowered = text.toLowerCase();

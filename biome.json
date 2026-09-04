@@ -10,7 +10,9 @@
       "!**/.wrangler",
       "!**/data",
       "!**/.tools",
-      "!**/fixtures/golden"
+      "!**/fixtures/golden",
+      "!**/fixtures/corpus",
+      "!**/fixtures/places"
     ]
   },
   "formatter": {

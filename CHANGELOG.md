@@ -1,5 +1,37 @@
 # CHANGELOG — append-only history
 
+## 2026-09-04 — P2 ⑱ — 50 place briefings evidenced + honest-gap audit
+
+- **Briefing inputs are a committed, gated build input (no reader-visible bytes).** `places
+  acquire` seats 50 places per era quotas over the corpus place-band top-150 (+ the forced
+  Constantinople dream door), acquires dated evidence in per-relation WDQS shapes (people
+  P19/P20/P937 ≥100 sitelinks; conflict/work/structure events ≥10; occupations → closed
+  domain map, labels verified live), applies the evidence-peak moment rule (alive people +
+  fame-weighted active conflicts, ties → earliest, year 0 skipped), and writes
+  fixtures/places/briefing-inputs.json atomically (temp+rename, refuse-on-problems — a
+  failed walk leaves the previous committed bytes untouched). I4 intact: corpus-standing
+  input, not a sixth family; contracts unchanged (8 artifacts).
+- **The honest-gap audit, headline numbers:** 50/50 seated, 50/50 with coords; 44
+  evidence-peak moments, 6 era-start fallbacks; briefable floor (coords + ≥5 people + ≥1
+  conflict + ≥3 delta-window candidates) → **20/50 briefable**; rulers dark everywhere (no
+  reachable source — reported, not faked). Era mix collapsed toward modern (achieved
+  ancient 1 / medieval 4 / early-modern 3 / modern 42 vs the 13/13/12/12 seat plan) — the
+  moment rule follows evidence density and the audit prints achieved-vs-target per era.
+  Owner call parked for the ship pass: accept evidence-first moments or re-anchor eras.
+- **I5 raised 8,000→8,600 (owner-approved, recorded in BUILD_PLAN + check-loc.ts) for the
+  evidence spine; the slice paid its own growth back in-slice** (query-template compaction,
+  domain map reshaped to grouped pairs, error-throw tightening) landing at 8599/8600. The
+  ship pass still owes the dream-place path deletion in the same session it lands.
+- **Gates hardened (review should-fixes):** briefingProblems rejects born>died, event
+  start>end, junk momentBasis/relation/kind, non-finite coords (also fixed at the WKT
+  regex), lying sitelinks; acquire fails fast on a seat shortfall BEFORE the joins walk;
+  `places acquire` corpus-gates before querying; gapReport counts only finite coords;
+  cli.test parity for the briefing-inputs line. fixtures check gates the committed file
+  offline.
+- Fresh-context adversarial review: 0 blockers, 4 should-fix (all fixed in-session).
+  402 tests (+27), LOC 8599/8600, shell unchanged 147.2KB. Not deployed — build input
+  only, no page bytes.
+
 ## 2026-09-01 — P2 ⑰ — jewel tier live on /record + blurb lane's cost measured (I13)
 
 - **Jewel tier scaffold ships (reader-visible).** `EntityDecision.summary` in the committed

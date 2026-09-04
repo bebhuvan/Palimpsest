@@ -1,5 +1,7 @@
-// I5: pipeline LOC ceiling 8,000 — CI-checked. Growth beyond it requires deleting code.
-const CEILING = 8000;
+// I5: pipeline LOC ceiling 8,600 (raised from 8,000 at P2 ⑱, owner-approved:
+// the evidence spine is load-bearing, not ceremony; the ship-pass slice must
+// delete the retired dream-place path in the same session it lands).
+const CEILING = 8600;
 
 const patterns = [
   "pipeline/src/**/*.ts",

@@ -7,9 +7,11 @@
 // band fills. Deterministic: strict descending values, ?item order within a
 // value, band cut recorded in the snapshot. Live WDQS is an acquisition-time
 // dependency only (I6): builds read the digest-verified envelope offline.
-import { createHash } from "node:crypto";
 import { ENTITY_KINDS, type EntityKind } from "@palimpsest/contracts";
+import { digestOf } from "../identity/p1584";
 import { type CorpusCandidate, mostSpecificKind, type WeirdPick } from "./corpus";
+
+export { digestOf };
 
 export const CANDIDATES_FORMAT = "wikidata-corpus-candidates-v1";
 export const WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql";
@@ -38,10 +40,6 @@ const SPAN_END = 2024;
  */
 export function isoYearToRepoYear(isoYear: number): number {
   return isoYear <= 0 ? isoYear - 1 : isoYear;
-}
-
-export function digestOf(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
 }
 
 /** Canonical bytes the envelope's digest pins: rows sorted by numeric QID,
@@ -224,15 +222,8 @@ export const BANDS: Band[] = [
 
 // ---- SPARQL -----------------------------------------------------------------
 
-interface SparqlRow {
-  item?: { value?: string };
-  label?: { value?: string };
-  sl?: { value?: string };
-  enwiki?: { value?: string };
-  ys?: { value?: string };
-  ye?: { value?: string };
-  root?: { value?: string };
-}
+/** One WDQS result binding: variables → (possibly absent) literal. */
+export type SparqlRow = Record<string, { value?: string } | undefined>;
 
 export type Fetcher = (query: string) => Promise<SparqlRow[]>;
 
@@ -320,7 +311,7 @@ ${where.join("\n")}
 }`;
 }
 
-function qidFromUri(uri: string | undefined): string | null {
+export function qidFromUri(uri: string | undefined): string | null {
   if (!uri) return null;
   const qid = uri.replace(/.*\//, "");
   return QID.test(qid) ? qid : null;
@@ -463,6 +454,21 @@ async function fetchWeirdPicks(
   return out;
 }
 
+/** The public WDQS endpoint fetcher all acquisition commands share. */
+export function wdqsFetcher(userAgent: string): Fetcher {
+  return async (query: string) => {
+    const response = await fetch(`${WIKIDATA_SPARQL_URL}?query=${encodeURIComponent(query)}`, {
+      headers: { accept: "application/sparql-results+json", "user-agent": userAgent },
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!response.ok) {
+      throw new Error(`WDQS failed: HTTP ${response.status}`);
+    }
+    const payload = (await response.json()) as { results?: { bindings?: SparqlRow[] } };
+    return payload.results?.bindings ?? [];
+  };
+}
+
 /**
  * Bounded retry with backoff for transient WDQS failures (5xx/timeout blips).
  * A 30-minute acquisition must not die on one bad gateway: attempts burn
@@ -514,22 +520,7 @@ export async function acquireCandidates(opts: {
   }
   const log = opts.log ?? (() => {});
   const bands = opts.bands ?? BANDS;
-  const rawFetcher: Fetcher =
-    opts.fetchWdqs ??
-    (async (query: string) => {
-      const response = await fetch(`${WIKIDATA_SPARQL_URL}?query=${encodeURIComponent(query)}`, {
-        headers: {
-          accept: "application/sparql-results+json",
-          "user-agent": opts.userAgent,
-        },
-        signal: AbortSignal.timeout(120_000),
-      });
-      if (!response.ok) {
-        throw new Error(`WDQS failed: HTTP ${response.status}`);
-      }
-      const payload = (await response.json()) as { results?: { bindings?: SparqlRow[] } };
-      return payload.results?.bindings ?? [];
-    });
+  const rawFetcher: Fetcher = opts.fetchWdqs ?? wdqsFetcher(opts.userAgent);
   const fetcher: Fetcher = opts.fetchWdqs ?? retryFetch(rawFetcher);
 
   const rows: CorpusCandidate[] = [];

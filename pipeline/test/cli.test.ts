@@ -39,6 +39,13 @@ describe("pipeline cli", () => {
     expect(stdout).toContain("corpus:");
   });
 
+  test("fixtures check gates the committed briefing inputs and prints the honest gaps", async () => {
+    const { code, stdout } = await runCli(["fixtures", "check"]);
+    expect(code).toBe(0);
+    expect(stdout).toContain("briefing inputs: 50 places");
+    expect(stdout).toContain("rulers dark");
+  });
+
   test("sources pin rejects a year with no golden chronicle", async () => {
     const { code, stderr } = await runCli(["sources", "pin", "1492"]);
     expect(code).toBe(1);

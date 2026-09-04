@@ -5,7 +5,6 @@ import { join } from "node:path";
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
 import {
-  EntityRecordSchema,
   LensMapSnapshotSchema,
   PlaceMomentSidebarSchema,
   YearDossierSchema,
@@ -38,6 +37,12 @@ import {
   type WeirdList,
   weirdQuotaTarget,
 } from "./graph/corpus";
+import {
+  acquireBriefingInputs,
+  type BriefingInputs,
+  briefingProblems,
+  gapReport,
+} from "./graph/places";
 import { acquireP1584Snapshot, digestOf, loadP1584Snapshot, qidToPleiades } from "./identity/p1584";
 import {
   applyDecision,
@@ -56,7 +61,7 @@ import {
   writeLatestPointer,
   writeReleaseFiles,
 } from "./publish";
-import { buildTiles, verifyTilesTree } from "./publish/tiles";
+import { buildTiles, eraPartitions, verifyTilesTree } from "./publish/tiles";
 import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
@@ -163,6 +168,25 @@ async function fixturesCheck(): Promise<number> {
         `${byAdmission.prominence} by prominence, ${byAdmission.weird} weird seats filled, ` +
         `${corpus.quota.reserved} reserved for the owner's picks`,
     );
+
+    // Committed briefing inputs (P2 ⑱): corpus-standing build input; the
+    // harness gates integrity offline, the report prints the honest gaps.
+    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
+    if (!(await Bun.file(briefingsPath).exists()))
+      throw new Error(
+        "fixtures/places/briefing-inputs.json missing — the 50 seats are not evidenced (run `places acquire`)",
+      );
+    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
+    const briefingIssues = briefingProblems(briefings, eraPartitions());
+    if (briefingIssues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${briefingIssues.join("; ")}`);
+    const gap = gapReport(briefings, eraPartitions());
+    const mix = gap.eraMix
+      .map((m) => `${m.era} ${m.briefable}/${m.achieved} of ${m.target}`)
+      .join(", ");
+    console.log(
+      `briefing inputs: ${gap.places} places — ${mix}; coords ${gap.withCoords}; rulers dark (no source yet)`,
+    );
     return 0;
   } catch (err) {
     console.error(`fixtures check FAILED: ${err instanceof Error ? err.message : err}`);
@@ -190,8 +214,11 @@ async function loadEntityDecisions(): Promise<EntityDecisionFile> {
   return parsed;
 }
 
-async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRecords>> {
-  const decisions = await loadEntityDecisions();
+/**
+ * The three dream pages are the door universe (P1 ⑭): parse them + the golden
+ * 1543 chronicle and collect the entity drafts the pages name.
+ */
+async function draftsForDreamPages(decisions: EntityDecisionFile) {
   const year = YearDossierSchema.parse(
     await Bun.file(`${repoRoot}fixtures/dream/year-1543.json`).json(),
   );
@@ -204,7 +231,7 @@ async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRe
   const chronicles = await loadGoldenChronicles(`${repoRoot}fixtures/golden/chronicles`);
   const chronicle = chronicles.find((c) => c.year === 1543);
   if (!chronicle) throw new Error("no golden chronicle for 1543");
-  const drafts = collectEntityDrafts(
+  return collectEntityDrafts(
     year,
     "year/1543",
     place,
@@ -214,7 +241,11 @@ async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRe
     chronicle,
     decisions.overrides,
   );
-  return compileEntityRecords(drafts, decisions);
+}
+
+async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRecords>> {
+  const decisions = await loadEntityDecisions();
+  return compileEntityRecords(await draftsForDreamPages(decisions), decisions);
 }
 
 /**
@@ -226,28 +257,7 @@ async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRe
 async function identityResolve(): Promise<number> {
   try {
     const decisions = await loadEntityDecisions();
-    const year = YearDossierSchema.parse(
-      await Bun.file(`${repoRoot}fixtures/dream/year-1543.json`).json(),
-    );
-    const place = PlaceMomentSidebarSchema.parse(
-      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
-    );
-    const lens = LensMapSnapshotSchema.parse(
-      await Bun.file(`${repoRoot}fixtures/dream/crisis-1349.json`).json(),
-    );
-    const chronicles = await loadGoldenChronicles(`${repoRoot}fixtures/golden/chronicles`);
-    const chronicle = chronicles.find((c) => c.year === 1543);
-    if (!chronicle) throw new Error("no golden chronicle for 1543");
-    const drafts = collectEntityDrafts(
-      year,
-      "year/1543",
-      place,
-      "place/constantinople/1453",
-      lens,
-      "lens/crisis/1349",
-      chronicle,
-      decisions.overrides,
-    );
+    const drafts = await draftsForDreamPages(decisions);
 
     let autoAccepted = 0;
     const queueEntries: QueueFile["entries"] = [];
@@ -686,23 +696,33 @@ async function resolveNode(): Promise<string> {
   );
 }
 
-/** R2 sync (builds/<id>/… immutable, then latest.json LAST). Wrangler puts each object. */
-async function publishSync(root: string, dryRun: boolean): Promise<number> {
-  try {
-    await verifyReleaseTree(root);
-    const node = await resolveNode();
-    const pointer = (await Bun.file(join(root, "latest.json")).json()) as { buildId: string };
-    const buildDir = join(root, "builds", pointer.buildId);
-    const keys: string[] = [];
-    for await (const rel of new Bun.Glob("**/*.json").scan({ cwd: buildDir, onlyFiles: true })) {
-      keys.push(`builds/${pointer.buildId}/${rel}`);
-    }
-    keys.push("latest.json"); // the pointer goes last: readers never see a half build
+/** One ordered R2 object put. */
+interface R2Put {
+  key: string;
+  abs: string;
+  type: string;
+}
 
-    for (const key of keys) {
-      const abs = join(root, key);
+/**
+ * Shared R2 put runner (publish + tiles sync): every object in the caller's
+ * order — pointers/manifests LAST, so readers never see a half sync. Snap-
+ * confined bun may be unable to spawn wrangler at all (EACCES on posix_spawn,
+ * node invisible on a scrubbed PATH): fail loudly and print the exact puts
+ * for an unconfined shell, in order.
+ */
+async function r2PutOrdered(
+  label: string,
+  putOrder: () => Promise<R2Put[]>,
+  dryRun: boolean,
+  doneNote: string,
+): Promise<number> {
+  let puts: R2Put[] = [];
+  try {
+    puts = await putOrder();
+    const node = await resolveNode();
+    for (const put of puts) {
       if (dryRun) {
-        console.log(`dry-run: would put palimpsest-data/${key} ← ${abs}`);
+        console.log(`dry-run: would put palimpsest-data/${put.key} ← ${put.abs}`);
         continue;
       }
       const proc = Bun.spawnSync({
@@ -712,11 +732,11 @@ async function publishSync(root: string, dryRun: boolean): Promise<number> {
           "r2",
           "object",
           "put",
-          `palimpsest-data/${key}`,
+          `palimpsest-data/${put.key}`,
           "--file",
-          abs,
+          put.abs,
           "--content-type",
-          "application/json",
+          put.type,
           "--remote",
           "-y",
         ],
@@ -726,38 +746,49 @@ async function publishSync(root: string, dryRun: boolean): Promise<number> {
         stdout: "inherit",
         stderr: "inherit",
       });
-      if (proc.exitCode !== 0) {
-        throw new Error(`wrangler put failed for ${key} (exit ${proc.exitCode})`);
-      }
-      console.log(`put palimpsest-data/${key}`);
+      if (proc.exitCode !== 0)
+        throw new Error(`wrangler put failed for ${put.key} (exit ${proc.exitCode})`);
+      console.log(`put palimpsest-data/${put.key}`);
     }
     console.log(
-      `synced ${keys.length} object(s)${dryRun ? " (dry-run, nothing written)" : " — latest.json last, atomic for readers"}`,
+      `${label} synced: ${puts.length} object(s)${dryRun ? " (dry-run, nothing written)" : doneNote}`,
     );
     return 0;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    // Snap-confined bun may be unable to spawn wrangler at all (EACCES on
-    // posix_spawn). Fail loudly, never half-synced: the operator runs the puts
-    // from an unconfined shell, in the printed order (pointer last).
-    if (/EACCES|posix_spawn/.test(message)) {
-      console.error(`publish sync BLOCKED by environment confinement: ${message}`);
+    if (puts.length > 0 && /EACCES|posix_spawn|not found/i.test(message)) {
+      console.error(`${label} sync BLOCKED by environment confinement: ${message}`);
       console.error("run these from an unconfined shell, in order:");
-      const pointer = (await Bun.file(join(root, "latest.json")).json()) as { buildId: string };
-      const buildDir = join(root, "builds", pointer.buildId);
-      for await (const rel of new Bun.Glob("**/*.json").scan({ cwd: buildDir, onlyFiles: true })) {
+      for (const put of puts) {
         console.error(
-          `  npx wrangler r2 object put palimpsest-data/builds/${pointer.buildId}/${rel} --file ${join(buildDir, rel)} --content-type application/json --remote -y`,
+          `  npx wrangler r2 object put palimpsest-data/${put.key} --file "${put.abs}" --content-type ${put.type} --remote -y`,
         );
       }
-      console.error(
-        `  npx wrangler r2 object put palimpsest-data/latest.json --file ${join(root, "latest.json")} --content-type application/json --remote -y`,
-      );
       return 1;
     }
-    console.error(`publish sync FAILED: ${message}`);
+    console.error(`${label} sync FAILED: ${message}`);
     return 1;
   }
+}
+
+/** R2 sync (builds/<id>/… immutable, then latest.json LAST). */
+function publishSync(root: string, dryRun: boolean): Promise<number> {
+  return r2PutOrdered(
+    "publish",
+    async () => {
+      await verifyReleaseTree(root);
+      const pointer = (await Bun.file(join(root, "latest.json")).json()) as { buildId: string };
+      const buildDir = join(root, "builds", pointer.buildId);
+      const keys: string[] = [];
+      for await (const rel of new Bun.Glob("**/*.json").scan({ cwd: buildDir, onlyFiles: true })) {
+        keys.push(`builds/${pointer.buildId}/${rel}`);
+      }
+      keys.push("latest.json"); // the pointer goes last: readers never see a half build
+      return keys.map((key) => ({ key, abs: join(root, key), type: "application/json" }));
+    },
+    dryRun,
+    " — latest.json last, atomic for readers",
+  );
 }
 
 /**
@@ -795,83 +826,31 @@ async function tilesBuild(): Promise<number> {
 }
 
 /** R2 sync for tiles: content-addressed .pmtiles first, the manifest LAST. */
-async function tilesSync(dryRun: boolean): Promise<number> {
-  const putOrder = async (): Promise<Array<{ key: string; abs: string; type: string }>> => {
-    await verifyTilesTree(`${repoRoot}data`);
-    const manifest = (await Bun.file(`${repoRoot}data/tiles/manifest.json`).json()) as {
-      eras: { file: string }[];
-      base: { file: string };
-    };
-    const files = [...manifest.eras.map((e) => e.file), manifest.base.file];
-    const puts = files.map((file) => ({
-      key: file,
-      abs: join(repoRoot, "data", file),
-      type: "application/vnd.pmtiles",
-    }));
-    puts.push({
-      key: "tiles/manifest.json",
-      abs: `${repoRoot}data/tiles/manifest.json`,
-      type: "application/json",
-    });
-    return puts;
-  };
-  try {
-    const node = await resolveNode();
-    const puts = await putOrder();
-    for (const put of puts) {
-      if (dryRun) {
-        console.log(`dry-run: would put palimpsest-data/${put.key} ← ${put.abs}`);
-        continue;
-      }
-      const proc = Bun.spawnSync({
-        cmd: [
-          node,
-          join(repoRoot, "node_modules", "wrangler", "bin", "wrangler.js"),
-          "r2",
-          "object",
-          "put",
-          `palimpsest-data/${put.key}`,
-          "--file",
-          put.abs,
-          "--content-type",
-          put.type,
-          "--remote",
-          "-y",
-        ],
-        env: { ...process.env, HOME: process.env.SNAP_REAL_HOME ?? process.env.HOME },
-        stdout: "inherit",
-        stderr: "inherit",
+function tilesSync(dryRun: boolean): Promise<number> {
+  return r2PutOrdered(
+    "tiles",
+    async () => {
+      await verifyTilesTree(`${repoRoot}data`);
+      const manifest = (await Bun.file(`${repoRoot}data/tiles/manifest.json`).json()) as {
+        eras: { file: string }[];
+        base: { file: string };
+      };
+      const files = [...manifest.eras.map((e) => e.file), manifest.base.file];
+      const puts = files.map((file) => ({
+        key: file,
+        abs: join(repoRoot, "data", file),
+        type: "application/vnd.pmtiles",
+      }));
+      puts.push({
+        key: "tiles/manifest.json",
+        abs: `${repoRoot}data/tiles/manifest.json`,
+        type: "application/json",
       });
-      if (proc.exitCode !== 0) {
-        throw new Error(`wrangler put failed for ${put.key} (exit ${proc.exitCode})`);
-      }
-      console.log(`put palimpsest-data/${put.key}`);
-    }
-    console.log(
-      `tiles synced${dryRun ? " (dry-run, nothing written)" : " — manifest last, atomic for readers"}`,
-    );
-    return 0;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // Same confinement escape hatch as publish sync: fail loudly, print the
-    // exact ordered puts for an unconfined shell, manifest last.
-    if (/EACCES|posix_spawn|not found/i.test(message)) {
-      console.error(`tiles sync BLOCKED by environment confinement: ${message}`);
-      console.error("run these from an unconfined shell, in order:");
-      try {
-        for (const put of await putOrder()) {
-          console.error(
-            `  npx wrangler r2 object put palimpsest-data/${put.key} --file ${put.abs} --content-type ${put.type} --remote -y`,
-          );
-        }
-      } catch {
-        console.error("  (no tiles manifest to print)");
-      }
-      return 1;
-    }
-    console.error(`tiles sync FAILED: ${message}`);
-    return 1;
-  }
+      return puts;
+    },
+    dryRun,
+    " — manifest last, atomic for readers",
+  );
 }
 
 /**
@@ -883,6 +862,59 @@ const WEIRD_LIST_PATH = "fixtures/corpus/weird-list.json";
 const CANDIDATES_PATH = "data/corpus/candidates.json";
 const CORPUS_PATH = "fixtures/corpus/entity-corpus.json";
 const CORPUS_TARGET = 3000;
+const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
+
+// Place-briefing evidence (P2 ⑱): seat 50 places + acquire dated joins
+// into the committed inputs file.
+async function placesAcquire(): Promise<number> {
+  try {
+    const corpus = (await Bun.file(`${repoRoot}${CORPUS_PATH}`).json()) as AdmittedCorpus;
+    const corpusIssues = corpusProblems(corpus);
+    if (corpusIssues.length > 0)
+      throw new Error(`committed corpus is dishonest: ${corpusIssues.join("; ")}`);
+    const decisions = await loadEntityDecisions();
+    const constantinople = decisions.overrides.constantinople;
+    if (!constantinople?.qid)
+      throw new Error("the constantinople door has no committed QID — identity decide it first");
+    const inputs = await acquireBriefingInputs({
+      outputPath: `${repoRoot}${BRIEFING_INPUTS_PATH}`,
+      // The corpus's committed rows say `name`; the acquirer's say `label`.
+      candidates: corpus.entities.map(({ qid, name, kind, sitelinks, enwikiTitle }) => ({
+        qid,
+        label: name,
+        kind,
+        sitelinks,
+        enwikiTitle,
+      })),
+      forced: [
+        {
+          slug: "constantinople",
+          qid: constantinople.qid,
+          why: "the reader-visible dream door — its compiled replacement must exist",
+          era: "medieval",
+        },
+      ],
+      userAgent:
+        "palimpsest-pipeline/0.2 (build-time place-briefing evidence; static history atlas)",
+      log: console.log,
+    });
+    const report = gapReport(inputs, eraPartitions());
+    const floor = (rows: string[]) =>
+      rows.length
+        ? `${rows.length} (${rows.slice(0, 6).join(", ")}${rows.length > 6 ? "…" : ""})`
+        : "none";
+    const mix = report.eraMix.map((m) => `${m.era} ${m.achieved}/${m.target}`).join(", ");
+    console.log(
+      `places acquire: ${report.places} seats — coords ${report.withCoords}, briefable ${report.briefable}\n` +
+        `  era mix achieved/planned: ${mix}\n` +
+        `  below floor — people: ${floor(report.belowFloor.people)}; conflicts: ${floor(report.belowFloor.conflicts)}; ${floor(report.belowFloor.delta)} short on delta`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`places acquire FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
 
 async function loadWeirdList(): Promise<WeirdList> {
   const path = `${repoRoot}${WEIRD_LIST_PATH}`;
@@ -989,134 +1021,135 @@ async function corpusAdmit(): Promise<number> {
   }
 }
 
-if (import.meta.main) {
-  const [command] = process.argv.slice(2);
-  if (!command || command === "help") {
-    console.log(`usage: ${name} <command>
+/** One-line purpose per command — help output only, never parsed. */
+const USAGE_NOTES: Record<string, string> = {
+  "fixtures check": "load golden fixtures + differential baselines (I11)",
+  "sources pin <year>": "fetch + verify + cache the chronicle's pinned source revisions",
+  "identity resolve":
+    "live resolution for undecided doors; auto-accepts land in the decisions file, ambiguity queues",
+  "identity decide <slug> <qid|none> [enwikiTitle]":
+    "merge one owner decision into the committed decisions file",
+  "identity status": "decisions + queue coverage at a glance",
+  "identity p1584-acquire":
+    "one-time WDQS acquisition of every P1584 statement into a pinned snapshot",
+  "corpus acquire":
+    "live WDQS acquisition of the candidate pool (per-kind sitelink bands + weird picks)",
+  "corpus admit":
+    "admit the corpus → committed fixtures/corpus/entity-corpus.json (review the diff)",
+  "places acquire":
+    "seat 50 places across eras + acquire WDQS evidence → committed briefing inputs (review the diff)",
+  "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
+  "prose blurbs":
+    "gated blurb batch over the published records; cost measured (I13), held from release",
+  "prose audit <file> [--sample N]": "fusion audit (I8) over a lane run; exit 2 = halt",
+  "publish build <year>": "compile + write builds/<id>/ + atomic latest.json + verify",
+  "publish verify [root]": "fail-closed verification of a build tree (default data/builds)",
+  "publish sync [--dry-run]": "R2 sync of the verified build; latest.json last",
+  "tiles build": "Cliopatria → per-era PMTiles + land base, verified (P1 ⑩)",
+  "tiles sync [--dry-run]": "R2 sync of verified tiles; the manifest goes last",
+  help: "show this message",
+};
 
-commands:
-  fixtures check   load golden fixtures + differential baselines (I11)
-  sources pin <year>  fetch + verify + cache the chronicle's pinned source revisions
-  identity resolve  live Wikidata resolution for undecided doors; auto-accepts land in the decisions file, ambiguity queues
-  identity decide <slug> <qid|none> [enwikiTitle]  merge one owner decision into the committed decisions file
-  identity status  decisions + queue coverage at a glance
-  identity p1584-acquire  one-time WDQS acquisition of every P1584 statement into a pinned snapshot
-  corpus acquire   live WDQS acquisition of the candidate pool (per-kind sitelink bands + weird picks)
-  corpus admit     admit the corpus → committed fixtures/corpus/entity-corpus.json (review the diff)
-  prose year <year>   run the gated prose lane on a year (dream structure + pinned sources)
-  prose blurbs        gated blurb batch over the published records; cost measured (I13), held from release
-  prose audit <file> [--sample N]  fusion audit (I8) over a lane run; exit 2 = halt
-  publish build <year>  compile + write builds/<id>/ + atomic latest.json + verify
-  publish verify [root]  fail-closed verification of a build tree (default data/builds)
-  publish sync [--dry-run]  R2 sync of the verified build; latest.json last
-  tiles build   Cliopatria → per-era PMTiles + land base, verified (P1 ⑩)
-  tiles sync [--dry-run]  R2 sync of verified tiles; the manifest goes last
-  help             show this message`);
+if (import.meta.main) {
+  const intYear = (raw: string | undefined, usage: string): number => {
+    const year = Number(raw);
+    if (!Number.isInteger(year)) {
+      console.error(`usage: ${usage}`);
+      process.exit(1);
+    }
+    return year;
+  };
+  const argv = process.argv.slice(2);
+  const table: Record<string, { usage: string; run: (args: string[]) => Promise<number> }> = {
+    "fixtures check": { usage: "fixtures check", run: async () => fixturesCheck() },
+    "sources pin": {
+      usage: "sources pin <year>",
+      run: async (a) => sourcesPin(intYear(a[0], "sources pin <year>")),
+    },
+    "identity resolve": { usage: "identity resolve", run: async () => identityResolve() },
+    "identity decide": {
+      usage: "identity decide <slug> <qid|none> [enwikiTitle]",
+      run: async (a) => {
+        if (!a[0] || !a[1]) {
+          console.error("usage: identity decide <slug> <qid|none> [enwikiTitle]");
+          process.exit(1);
+        }
+        return identityDecide(a[0], a[1] === "none" ? null : a[1], a[2]);
+      },
+    },
+    "identity status": { usage: "identity status", run: async () => identityStatus() },
+    "identity p1584-acquire": {
+      usage: "identity p1584-acquire",
+      run: async () => {
+        try {
+          const out = `${repoRoot}data/identity/p1584-snapshot.json`;
+          const result = await acquireP1584Snapshot(out, {
+            userAgent:
+              "palimpsest-pipeline/0.1 (build-time identity resolver; static history atlas)",
+          });
+          console.log(
+            `p1584 snapshot: ${result.pairCount} pairs → ${out} (sha256 ${result.sha256.slice(0, 12)}…, acquired ${result.acquiredAt})`,
+          );
+          return 0;
+        } catch (err) {
+          console.error(
+            `identity p1584-acquire FAILED: ${err instanceof Error ? err.message : err}`,
+          );
+          return 1;
+        }
+      },
+    },
+    "corpus acquire": { usage: "corpus acquire", run: async () => corpusAcquire() },
+    "corpus admit": { usage: "corpus admit", run: async () => corpusAdmit() },
+    "places acquire": { usage: "places acquire", run: async () => placesAcquire() },
+    "prose year": {
+      usage: "prose year <year>",
+      run: async (a) => proseYear(intYear(a[0], "prose year <year>")),
+    },
+    "prose blurbs": { usage: "prose blurbs", run: async () => proseBlurbs() },
+    "prose audit": {
+      usage: "prose audit <file> [--sample N]",
+      run: async (a) => {
+        const runPath = a[0];
+        if (!runPath) {
+          console.error("usage: prose audit <file> [--sample N]");
+          process.exit(1);
+        }
+        const sampleFlag = a.indexOf("--sample");
+        return proseAudit(runPath, sampleFlag === -1 ? 30 : Number(a[sampleFlag + 1]));
+      },
+    },
+    "publish build": {
+      usage: "publish build <year>",
+      run: async (a) => publishBuild(intYear(a[0], "publish build <year>")),
+    },
+    "publish verify": {
+      usage: "publish verify [root]",
+      run: async (a) => publishVerify(a[0] ?? `${repoRoot}data/builds`),
+    },
+    "publish sync": {
+      usage: "publish sync [--dry-run]",
+      run: async (a) => publishSync(`${repoRoot}data/builds`, a.includes("--dry-run")),
+    },
+    "tiles build": { usage: "tiles build", run: async () => tilesBuild() },
+    "tiles sync": {
+      usage: "tiles sync [--dry-run]",
+      run: async (a) => tilesSync(a.includes("--dry-run")),
+    },
+    help: { usage: "help", run: async () => 0 },
+  };
+  const key = argv.length >= 2 ? `${argv[0]} ${argv[1]}` : (argv[0] ?? "help");
+  const command = table[key];
+  if (!command) {
+    console.error(`unknown command: ${argv[0] ?? ""} (not built yet — see BUILD_PLAN §9)`);
+    process.exit(1);
+  }
+  if (key === "help") {
+    console.log(`usage: ${name} <command>\n\ncommands:`);
+    for (const { usage } of Object.values(table)) {
+      console.log(`  ${usage.padEnd(48)}  ${USAGE_NOTES[usage] ?? ""}`);
+    }
     process.exit(0);
   }
-  if (command === "fixtures" && process.argv[3] === "check") {
-    process.exit(await fixturesCheck());
-  }
-  if (command === "sources" && process.argv[3] === "pin") {
-    const year = Number(process.argv[4]);
-    if (!Number.isInteger(year)) {
-      console.error("usage: sources pin <year>");
-      process.exit(1);
-    }
-    process.exit(await sourcesPin(year));
-  }
-  if (command === "prose" && process.argv[3] === "year") {
-    const year = Number(process.argv[4]);
-    if (!Number.isInteger(year)) {
-      console.error("usage: prose year <year>");
-      process.exit(1);
-    }
-    process.exit(await proseYear(year));
-  }
-  if (command === "prose" && process.argv[3] === "blurbs") {
-    process.exit(await proseBlurbs());
-  }
-  if (command === "prose" && process.argv[3] === "audit") {
-    const runPath = process.argv[4];
-    if (!runPath) {
-      console.error("usage: prose audit <file> [--sample N]");
-      process.exit(1);
-    }
-    const sampleFlag = process.argv.indexOf("--sample");
-    const sample = sampleFlag === -1 ? 30 : Number(process.argv[sampleFlag + 1]);
-    process.exit(await proseAudit(runPath, sample));
-  }
-  if (command === "identity") {
-    const sub = process.argv[3];
-    if (sub === "resolve") process.exit(await identityResolve());
-    if (sub === "status") process.exit(await identityStatus());
-    if (sub === "p1584-acquire") {
-      try {
-        const out = `${repoRoot}data/identity/p1584-snapshot.json`;
-        const result = await acquireP1584Snapshot(out, {
-          userAgent: "palimpsest-pipeline/0.1 (build-time identity resolver; static history atlas)",
-        });
-        console.log(
-          `p1584 snapshot: ${result.pairCount} pairs → ${out} (sha256 ${result.sha256.slice(0, 12)}…, acquired ${result.acquiredAt})`,
-        );
-        process.exit(0);
-      } catch (err) {
-        console.error(`identity p1584-acquire FAILED: ${err instanceof Error ? err.message : err}`);
-        process.exit(1);
-      }
-    }
-    if (sub === "decide") {
-      const slug = process.argv[4];
-      const qid = process.argv[5];
-      if (!slug || !qid) {
-        console.error("usage: identity decide <slug> <qid|none> [enwikiTitle]");
-        process.exit(1);
-      }
-      const title = process.argv[6];
-      process.exit(await identityDecide(slug, qid === "none" ? null : qid, title));
-    }
-    console.error(
-      "usage: identity resolve | decide <slug> <qid|none> [enwikiTitle] | status | p1584-acquire",
-    );
-    process.exit(1);
-  }
-  if (command === "corpus") {
-    const sub = process.argv[3];
-    if (sub === "acquire") process.exit(await corpusAcquire());
-    if (sub === "admit") process.exit(await corpusAdmit());
-    console.error("usage: corpus acquire | admit");
-    process.exit(1);
-  }
-  if (command === "publish") {
-    const sub = process.argv[3];
-    if (sub === "build") {
-      const year = Number(process.argv[4]);
-      if (!Number.isInteger(year)) {
-        console.error("usage: publish build <year>");
-        process.exit(1);
-      }
-      process.exit(await publishBuild(year));
-    }
-    if (sub === "verify") {
-      process.exit(await publishVerify(process.argv[4] ?? `${repoRoot}data/builds`));
-    }
-    if (sub === "sync") {
-      process.exit(await publishSync(`${repoRoot}data/builds`, process.argv.includes("--dry-run")));
-    }
-    console.error("usage: publish build <year> | verify [root] | sync [--dry-run]");
-    process.exit(1);
-  }
-  if (command === "tiles") {
-    const sub = process.argv[3];
-    if (sub === "build") {
-      process.exit(await tilesBuild());
-    }
-    if (sub === "sync") {
-      process.exit(await tilesSync(process.argv.includes("--dry-run")));
-    }
-    console.error("usage: tiles build | sync [--dry-run]");
-    process.exit(1);
-  }
-  console.error(`unknown command: ${command} (not built yet — see BUILD_PLAN §9)`);
-  process.exit(1);
+  process.exit(await command.run(argv.slice(key.split(" ").length)));
 }

@@ -62,7 +62,8 @@ export function decideFromCandidates(candidates: Candidate[], label: string): Ca
         decision: "auto_accept",
         chosen: only,
         kept,
-        reason: "single surviving candidate with label agreement — deterministic match",
+        // ⑭ calibration: match-type agreement, not label agreement — say so.
+        reason: "sole surviving candidate with match-type agreement (⑭ calibration)",
       };
     }
     return {

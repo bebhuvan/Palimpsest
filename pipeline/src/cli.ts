@@ -324,8 +324,8 @@ async function identityResolve(): Promise<number> {
       }
     }
 
-    // Reverse P1584 bridge: committed QIDs pick up their Pleiades id from the
-    // acquired snapshot (what ⑳'s Pleiades bridges will widen).
+    // Reverse P1584 bridge: committed QIDs pick up their Pleiades id from the snapshot.
+    // ⑳ verified live: the family is P1584+P2938 (categories); no door asserts P2938.
     const snapshotPath = `${repoRoot}data/identity/p1584-snapshot.json`;
     if (await Bun.file(snapshotPath).exists()) {
       const snapshot = await loadP1584Snapshot(snapshotPath);
@@ -914,9 +914,8 @@ async function compileConstantinopleSidebar(
   const dream = PlaceMomentSidebarSchema.parse(
     await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
   );
-  // One qid may back two doors today (Q160077: the fall and the siege share it,
-  // a known ⑭ issue) — first in canonical record order wins, deterministically,
-  // and only after (year, kind) dedup so the editorial door is preferred anyway.
+  // One qid may back two doors (Q160077 today) — first in canonical order wins,
+  // and only after (year, kind) dedup, so the editorial door is preferred anyway.
   const doorByQid = new Map<string, string>();
   for (const record of records) {
     if (record.identity && !doorByQid.has(record.identity.qid))

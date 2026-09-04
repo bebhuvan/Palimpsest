@@ -1,5 +1,31 @@
 # CHANGELOG — append-only history
 
+## 2026-09-04 — P2 ⑳ — the Pleiades bridges verified void; the propose-queue pass ran live
+
+- **The plan's property numbers were wrong, caught by live verification.** BUILD_PLAN ⑳ said
+  "Pleiades bridges P1566/P1667" — but P1566 is **GeoNames ID** and P1667 is **Getty Thesaurus
+  of Geographic Names ID**. Verified against Wikidata's own entity data, then independently
+  re-verified by the fresh-context reviewer with different query shapes. The real Wikidata
+  Pleiades family is exactly **P1584 (Pleiades ID) + P2938 (Pleiades category ID — categories,
+  i.e. former place types, not places)**. Recorded here because a property number in the
+  constitution is still just a claim.
+- **No bridge widening exists to build.** SPARQL over all 48 committed record QIDs: exactly 3
+  Pleiades claims (Hagia Sophia 307220778, Constantinople 520998, Toulon 157936), all P1584,
+  all bridged at ⑭; zero doors assert P2938. Acquiring a P2938 snapshot would be ceremony
+  without a consumer — deliberately not built. The cli.ts comment that promised the widening
+  now records the verified outcome instead.
+- **The propose-queue pass ran live (2026-09-04):** 54 doors, 0 auto-accepted, 0 proposed,
+  5 honest-null narrative doors — their draft names are prose phrases ("the earthquake at
+  Rome"), and the ⑭-calibrated deterministic resolver requires exact-label agreement, so it
+  can never fire on them by construction (the reviewer confirmed zero search candidates for
+  all five). They ship the honest gap; the owner can supply editorial search names via
+  `identity decide` if any should resolve. The decisions file came out byte-identical — no
+  release rebuild, no deploy owed.
+- One honesty fix in passing: the lone-survivor auto-accept's reason said "label agreement"
+  where the ⑭ calibration accepts match-type agreement — the queue now says exactly what the
+  guarantee is. Review: fresh-context agent, 0 blockers, 1 wording fix applied; gate green
+  (415 tests), no committed-byte changes beyond this record.
+
 ## 2026-09-04 — P2 ⑲ — the delta strip is real: /place's changes compile from dated joins
 
 - **The delta-strip compiler ships (reader-visible at the dream door).** `compilePlaceDeltaStrip`

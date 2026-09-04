@@ -2,16 +2,17 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** P2 underway (⑲ closed 2026-09-04). Live: https://palimpsest.r-bhuvanesh2007.workers.dev
+- **Phase:** P2 underway (⑳ closed 2026-09-04). Live: https://palimpsest.r-bhuvanesh2007.workers.dev
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Next slice:** ⑳ — Pleiades bridges P1566/P1667 + propose-queue pass. Owner calls parked
-  for the place-briefing ship pass (the /place repoint, owner-gated since ⑬): (a) era mix
-  collapsed to modern 42/50 under the evidence-peak moment rule — accept evidence-first
-  moments or re-anchor to founding eras; (b) the 49 non-dream places' full sidebars need the
-  lede prose lane (fresh FULL-gate run + audit) before any page ships; the delta-strip
-  compiler is ready for all 50 inputs today.
+- **Next slice:** ㉑ — **EXIT TEST** vs V1's staged dossiers (old repo `data/staged/
+  place-dossiers/`): on the same entities, this build's briefings must beat V1 on
+  prose/place, blurb coverage, inward-door rate. If this build loses, stop and re-base.
+  Decision recorded in the ledger. Owner calls parked for the place-briefing ship pass
+  (owner-gated since ⑬): (a) era mix collapsed to modern 42/50 under the evidence-peak
+  moment rule; (b) the 49 non-dream places' full sidebars need the lede prose lane (fresh
+  FULL-gate run + audit) before any page ships.
 
 ## Conventions (established ①–⑲)
 
@@ -60,6 +61,11 @@
   input hides); work-completed dates a ranged structure at its start (unexercised); the
   compiled artifact's 1411/1422 siege entries ship doorless (no records exist — fine until
   ⑳'s propose-queue pass might resolve them). A crashed write can leave a `.tmp` (untracked).
+- **Identity (⑳):** the Wikidata Pleiades family is P1584 + P2938 only — the plan's
+  "P1566/P1667" were GeoNames/Getty (live-verified, independently re-verified); no committed
+  door asserts P2938, so the P1584 reverse bridge is the whole bridge (3 doors). The 5
+  unresolved doors are narrative doors (prose-phrase draft names) — deterministic resolution
+  cannot fire on them; the owner can supply editorial search names via `identity decide`.
 - Corpus known gaps: person-band scarcity keeps several 54-door QIDs out; Hagia Sophia
   misses the structure band; HIV/AIDS ships as kind epidemic via Wikidata's typing; kind
   `event` unreachable by band (deliberate); `wikibase:sitelinks` counts sister projects.

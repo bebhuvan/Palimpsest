@@ -7,7 +7,13 @@
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Next slice:** ㉓ — P3: entity point layers per lens on the map.
+- **Next slice:** ship pass part 2 (append its ledger row when it lands) — extend the record
+  universe to place-evidence people so briefing subjects resolve inward (I3): the 50 committed
+  sidebars are pages in the ⑭ sense and can draft records for their people (qids already
+  carried by the briefing inputs; decisions entries mechanically derivable), after which
+  `places compile` + the release + the dynamic /place route complete the pass. ㉓ (point
+  layers) follows — its I5 room comes from the same raise. ㉔ (lens spike) remains owner-pick
+  work. Then: P3 ㉕, P4.
   Owner calls parked for the place-briefing ship pass (owner-gated since ⑬): (a) era mix
   collapsed to modern 42/50 under the evidence-peak moment rule; (b) the 49 non-dream places'
   full sidebars need the lede prose lane (fresh FULL-gate run + audit) before any page ships —

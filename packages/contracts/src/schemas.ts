@@ -201,6 +201,33 @@ export const PlaceMomentSidebarSchema = z.object({
   }),
 });
 
+// ---- Entity point layers (P3 ㉓, release-family derived artifact) ------------
+
+/** One evidenced place on one lens's map layer. Doors are deliberately absent:
+ * a point is provenance-weighted evidence, not a promised page (I3 applies to
+ * doors, and most seated places have no record yet). */
+export const EntityPointSchema = z.object({
+  name: z.string().min(1),
+  slug: z.string().min(1),
+  lon: z.number().min(-180).max(180),
+  lat: z.number().min(-90).max(90),
+  /** Lens classes this place's evidence matches (subset of LENSES). */
+  lenses: z.array(z.enum(LENSES)).min(1),
+  people: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  works: z.number().int().nonnegative(),
+});
+
+export const PointLayersSchema = z.object({
+  format: z.literal("palimpsest-point-layers-v1"),
+  layers: z.array(
+    z.object({
+      lens: z.enum(LENSES),
+      points: z.array(EntityPointSchema),
+    }),
+  ),
+});
+
 // ---- Entity-record family (P1 ⑭) ------------------------------------------
 
 /**
@@ -305,7 +332,7 @@ const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
 /** One published object: keyed relative to its build (builds/<id>/<key>). */
 export const ReleaseArtifactSchema = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
-  kind: z.enum(["year-dossier", "entity-record", "search-index", "place-briefing"]),
+  kind: z.enum(["year-dossier", "entity-record", "search-index", "place-briefing", "point-layers"]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
 });

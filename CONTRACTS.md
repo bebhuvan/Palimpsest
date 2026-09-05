@@ -43,7 +43,8 @@ The release family (release manifest, builds/<id>/release.json): every published
               "year-dossier",
               "entity-record",
               "search-index",
-              "place-briefing"
+              "place-briefing",
+              "point-layers"
             ]
           },
           "sha256": {
@@ -1004,7 +1005,8 @@ The /record/<id> page (entities family): one named thing's honest record — kin
           "enum": [
             "p1584",
             "label",
-            "owner"
+            "owner",
+            "briefing"
           ]
         }
       },

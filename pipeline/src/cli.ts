@@ -28,6 +28,7 @@ import {
   compileWarsInProgress,
   warStripContradictions,
 } from "./compose/place";
+import { buildPointLayers } from "./compose/points";
 import { buildSearchIndex, placeSearchEntry } from "./compose/search";
 import { compileYearDossier } from "./compose/year";
 import {
@@ -679,6 +680,15 @@ async function publishBuild(year: number): Promise<number> {
     // The place-briefing family (ship pass): the committed compiled briefings
     // ship as release artifacts and seed the search index's place section.
     const sidebars = await loadCommittedSidebars();
+    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
+    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
+    const briefingIssues = briefingProblems(briefings, eraPartitions());
+    if (briefingIssues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${briefingIssues.join("; ")}`);
+
+    // Entity point layers (P3 ㉓): derived from the same committed briefing
+    // inputs the sidebars' evidence comes from.
+    const pointLayers = buildPointLayers(briefings);
 
     // The shipped model prose (the place ledes) carries its audited fusion
     // rate — fail-closed: no audit beside the run, no release (I8).
@@ -688,6 +698,7 @@ async function publishBuild(year: number): Promise<number> {
       dossier,
       records,
       sidebars,
+      pointLayers,
       places: sidebars.map(placeSearchEntry),
       sourceRevisions: [
         ...chronicle.sourceRefs,

@@ -4,6 +4,7 @@
 import type {
   EntityRecord,
   PlaceMomentSidebar,
+  PointLayers,
   SearchIndex,
   YearDossier,
 } from "@palimpsest/contracts";
@@ -85,4 +86,12 @@ export async function loadPlaceSidebar(slug: string, year: number): Promise<Plac
   }
   const bytes = await release.artifact(key);
   return JSON.parse(new TextDecoder().decode(bytes)) as PlaceMomentSidebar;
+}
+
+/** Load the entity point layers (P3 ㉓) from the published release,
+ * checksum-verified. */
+export async function loadPointLayers(): Promise<PointLayers> {
+  const release = await loadRelease(await releaseLoader());
+  const bytes = await release.artifact("points/layers.json");
+  return JSON.parse(new TextDecoder().decode(bytes)) as PointLayers;
 }

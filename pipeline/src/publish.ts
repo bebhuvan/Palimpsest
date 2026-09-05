@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type {
   EntityRecord,
   PlaceMomentSidebar,
+  PointLayers,
   ReleaseManifest,
   ReleasePointer,
   SearchIndex,
@@ -16,6 +17,7 @@ import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
 import {
   EntityRecordSchema,
   PlaceMomentSidebarSchema,
+  PointLayersSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
   SearchIndexSchema,
@@ -33,6 +35,8 @@ export interface ReleaseBuildInput {
   places?: PlaceSearchInput[];
   /** The place-briefing family: compiled sidebars (ship pass). */
   sidebars?: PlaceMomentSidebar[];
+  /** Entity point layers per lens (P3 ㉓): derived from the briefing inputs. */
+  pointLayers?: PointLayers;
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -97,6 +101,17 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
     }));
   const searchIndex = buildSearchIndex(input.dossier, input.records, input.places ?? []);
   const searchBytes = new TextEncoder().encode(JSON.stringify(searchIndex));
+  const pointLayersBytes = input.pointLayers
+    ? new TextEncoder().encode(JSON.stringify(input.pointLayers))
+    : null;
+  const pointLayerFiles = pointLayersBytes
+    ? [
+        {
+          key: "points/layers.json",
+          bytes: pointLayersBytes,
+        },
+      ]
+    : [];
   const sidebarBytesList = [...(input.sidebars ?? [])]
     .sort((a, b) => (a.place.door < b.place.door ? -1 : a.place.door > b.place.door ? 1 : 0))
     .map((sidebar) => ({
@@ -124,6 +139,16 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       sha256: await sha256Hex(searchBytes),
       bytes: searchBytes.length,
     },
+    ...(pointLayersBytes
+      ? [
+          {
+            key: "points/layers.json",
+            kind: "point-layers" as const,
+            sha256: await sha256Hex(pointLayersBytes),
+            bytes: pointLayersBytes.length,
+          },
+        ]
+      : []),
     ...(await Promise.all(
       sidebarBytesList.map(async ({ sidebar, bytes }) => ({
         key: `places/${sidebar.place.door}/${sidebar.moment.year}.json`,
@@ -132,6 +157,7 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
         bytes: bytes.length,
       })),
     )),
+    ...pointLayerFiles,
   ];
   const body = {
     artifacts,
@@ -154,6 +180,7 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       bytes,
     })),
     { key: `builds/${buildId}/search/index.json`, bytes: searchBytes },
+    ...pointLayerFiles.map((f) => ({ key: `builds/${buildId}/${f.key}`, bytes: f.bytes })),
     ...sidebarBytesList.map(({ sidebar, bytes }) => ({
       key: `builds/${buildId}/places/${sidebar.place.door}/${sidebar.moment.year}.json`,
       bytes,
@@ -303,6 +330,8 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     } else if (artifact.kind === "entity-record") {
       const record = EntityRecordSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       recordIds.add(record.id);
+    } else if (artifact.kind === "point-layers") {
+      PointLayersSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
     } else if (artifact.kind === "search-index") {
       searchCount += 1;
       searchIndex = SearchIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));

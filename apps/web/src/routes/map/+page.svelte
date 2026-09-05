@@ -3,6 +3,8 @@
   import type { TilesManifest } from "@palimpsest/contracts";
   import PolityPanel from "$lib/PolityPanel.svelte";
   import { clickedPolities, type PolitySkeleton } from "$lib/place";
+  import { loadPointLayers } from "$lib/release";
+  import type { PointLayers } from "@palimpsest/contracts";
   import {
     TIMELINE_MAX,
     type TimelineBand,
@@ -38,6 +40,24 @@
   // The MapLibre instance stays outside rune reactivity — it is a mutable
   // handle, never rendered state.
   let mapInstance: import("maplibre-gl").Map | null = null;
+  // Entity point layers (P3 ㉓): verified release bytes; colored by the place's
+  // first matching lens. Filtering per lens arrives with the lens picker (㉔).
+  let pointLayers: PointLayers | null = $state(null);
+  const LENS_COLORS: Record<string, string> = {
+    "power-conflict": "#8c2f39",
+    "belief-meaning": "#4a6fa5",
+    "knowledge-ideas": "#3a6b35",
+    "society-culture": "#8a5a9e",
+    "exchange-movement": "#b07d3a",
+    "crisis-catastrophe": "#444444",
+  };
+  const lensLegend = $derived(
+    pointLayers
+      ? pointLayers.layers
+          .map((l) => ({ lens: l.lens, count: l.points.length, color: LENS_COLORS[l.lens] }))
+          .filter((l) => l.count > 0)
+      : [],
+  );
 
   const year = $derived(bands.length > 0 ? yearForScale(bands, scale) : null);
   const loadingBand = $derived(bands.find((band) => band.id === loadingEra) ?? null);
@@ -324,6 +344,43 @@
         onclose={() => (clicked = null)}
       />
     {/if}
+
+{#if lensLegend.length > 0}
+  <div class="lens-legend" role="status" aria-label="Entity point layers by lens">
+    {#each lensLegend as entry}
+      <span class="legend-item">
+        <span class="swatch" style="background: {entry.color}"></span>
+        {entry.lens.replace("-", " ")} · {entry.count}
+      </span>
+    {/each}
+  </div>
+{/if}
+<style>
+  .lens-legend {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 5.5rem;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    background: rgba(255, 255, 253, 0.92);
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    display: inline-block;
+  }
+</style>
   </div>
   <p class="status">{status}</p>
 </main>

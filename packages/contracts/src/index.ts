@@ -82,11 +82,13 @@ import type {
   DatedDoorRefSchema,
   DeltaEntrySchema,
   DoorRefSchema,
+  EntityPointSchema,
   EntityRecordSchema,
   ExtentWashSchema,
   LensMapSnapshotSchema,
   MapEventSchema,
   PlaceMomentSidebarSchema,
+  PointLayersSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
   SearchEntrySchema,
@@ -117,6 +119,9 @@ export type ConstellationLink = z.infer<typeof ConstellationLinkSchema>;
 
 /** The place-briefing family's §5.1 sidebar surface (five questions). */
 export type PlaceMomentSidebar = z.infer<typeof PlaceMomentSidebarSchema>;
+
+export type EntityPoint = z.infer<typeof EntityPointSchema>;
+export type PointLayers = z.infer<typeof PointLayersSchema>;
 
 /** One catastrophe's extent: a coarse lon/lat ring, honestly coarse. */
 export type ExtentWash = z.infer<typeof ExtentWashSchema>;

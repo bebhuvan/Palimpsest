@@ -1,16 +1,17 @@
 #!/usr/bin/env bun
 import { renameSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
+import type { PlaceMomentSidebar } from "@palimpsest/contracts";
 import {
   LensMapSnapshotSchema,
   PlaceMomentSidebarSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
-import { providerConfigFromEnv } from "@palimpsest/llm";
+import { providerConfigFromEnv, tripwire } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
 import {
   collectEntityDrafts,
@@ -19,10 +20,9 @@ import {
   type EntityDecisionFile,
 } from "./compose/entity";
 import {
+  assembleCompiledSidebar,
   compilePlaceDeltaStrip,
-  compilePlaceSidebar,
   compileWarsInProgress,
-  DELTA_MOCK_NOTE,
   warStripContradictions,
 } from "./compose/place";
 import { buildSearchIndex, placeSearchEntry } from "./compose/search";
@@ -31,7 +31,6 @@ import {
   diffJson,
   formatDiffs,
   loadGoldenChronicles,
-  loadPlaceProsePack,
   loadProseCells,
   loadYearProsePack,
 } from "./fixtures";
@@ -58,8 +57,9 @@ import {
   type QueueFile,
 } from "./identity/resolve";
 import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
-import { auditBlurbRun, auditLaneRun } from "./prose/audit";
+import { auditBlurbRun, auditLaneRun, auditPlaceLedeRun } from "./prose/audit";
 import { type BlurbSpec, blurbCostUsd, generateBlurbBatch } from "./prose/blurb";
+import { generatePlaceLedeBatch, type PlaceLedeSpec, placeLedeCostUsd } from "./prose/place";
 import { generateYearProse, structureFromDossier } from "./prose/year";
 import {
   buildRelease,
@@ -73,6 +73,32 @@ import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+
+/**
+ * The committed compiled briefings (ship pass): the ⑲ Constantinople artifact
+ * plus every per-place sidebar `places compile` writes. Parsed fail-closed.
+ */
+async function loadCommittedSidebars(): Promise<PlaceMomentSidebar[]> {
+  const sidebars: PlaceMomentSidebar[] = [
+    PlaceMomentSidebarSchema.parse(
+      await Bun.file(`${repoRoot}fixtures/places/sidebar-constantinople-1453.json`).json(),
+    ),
+  ];
+  let names: string[] = [];
+  try {
+    names = await readdir(`${repoRoot}fixtures/places/sidebars`);
+  } catch {
+    names = [];
+  }
+  for (const name of names.filter((n) => n.endsWith(".json")).sort()) {
+    sidebars.push(
+      PlaceMomentSidebarSchema.parse(
+        await Bun.file(`${repoRoot}fixtures/places/sidebars/${name}`).json(),
+      ),
+    );
+  }
+  return sidebars;
+}
 
 async function fixturesCheck(): Promise<number> {
   const golden = `${repoRoot}fixtures/golden`;
@@ -105,21 +131,6 @@ async function fixturesCheck(): Promise<number> {
       `differential /year/1543: green — compiler reproduces the frozen page (${baseline.register.length} register lines, threads compiled from ${chronicle1543.entries.length} records)`,
     );
 
-    // Differential (I11): the place compiler must reproduce the frozen dream
-    // briefing — the sidebar surface of the place-briefing family.
-    const placeBaseline = PlaceMomentSidebarSchema.parse(
-      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
-    );
-    const placeCompiled = compilePlaceSidebar(loadPlaceProsePack(placeBaseline));
-    const placeDiffs = diffJson(placeCompiled, placeBaseline);
-    if (placeDiffs.length > 0) {
-      console.error(`differential /place/constantinople/1453 FAILED:\n${formatDiffs(placeDiffs)}`);
-      return 1;
-    }
-    console.log(
-      `differential /place/constantinople/1453: green — compiler reproduces the frozen briefing (${placeBaseline.constellation.people.length} people, ${placeBaseline.delta.entries.length} strip entries)`,
-    );
-
     // Entity graph (I3, P1 ⑭): the record set must exist and cover exactly the
     // door universe of the reader-visible pages.
     const records = await entityRecordsFor1543();
@@ -131,7 +142,8 @@ async function fixturesCheck(): Promise<number> {
 
     // Search index (P1 ⑮): derived from the same inputs the release ships, so
     // its doors close over the record set by construction — assert it anyway.
-    const index = buildSearchIndex(compiled, records, [placeSearchEntry(placeBaseline)]);
+    const sidebars = await loadCommittedSidebars();
+    const index = buildSearchIndex(compiled, records, sidebars.map(placeSearchEntry));
     const bySection = (section: string) =>
       index.entries.filter((e) => e.section === section).length;
     const unclosed = index.entries.filter(
@@ -195,55 +207,46 @@ async function fixturesCheck(): Promise<number> {
       `briefing inputs: ${gap.places} places — ${mix}; coords ${gap.withCoords}; rulers dark (no source yet)`,
     );
 
-    // Compiled place sidebar (P2 ⑲): the /place page's bytes must recompile
-    // byte-identically from the dream pack + the committed joins, and stay
-    // dream-equal everywhere but the strip (the pack path owns the rest).
-    const compiledPath = `${repoRoot}${COMPILED_SIDEBAR_PATH}`;
-    if (!(await Bun.file(compiledPath).exists()))
-      throw new Error(
-        "fixtures/places/sidebar-constantinople-1453.json missing — the delta strip is not compiled (run `places compile`)",
+    // Committed compiled briefings (ship pass): every sidebar parses, its
+    // delta strip recompiles byte-identically from the pinned joins (the ⑲
+    // Constantinople artifact carries dream editorial entries — verified by
+    // its own committed bytes), every door resolves inward (I3), and every
+    // briefing is searchable (the year↔place join, ㉒).
+    const seatBySlug = new Map(briefings.places.map((place) => [place.slug, place]));
+    const doorByQid = new Map<string, string>();
+    for (const record of records)
+      if (record.identity) doorByQid.set(record.identity.qid, record.id);
+    const doorOf = (qid: string) => doorByQid.get(qid);
+    for (const sidebar of sidebars) {
+      const seat = seatBySlug.get(sidebar.place.door);
+      if (!seat)
+        throw new Error(
+          `sidebar ${sidebar.place.door}: no briefing seat — a briefing without evidence is unshippable`,
+        );
+      const spanProblems = warStripContradictions(
+        sidebar.wars,
+        compileWarsInProgress({ year: seat.moment, events: seat.events, doorOf }),
       );
-    const committedSidebar = PlaceMomentSidebarSchema.parse(await Bun.file(compiledPath).json());
-    const recompiled = await compileConstantinopleSidebar(briefings, records);
-    const compiledDiffs = diffJson(recompiled.sidebar, committedSidebar);
-    if (compiledDiffs.length > 0) {
-      console.error(`differential ${COMPILED_SIDEBAR_PATH} FAILED:\n${formatDiffs(compiledDiffs)}`);
-      return 1;
-    }
-    if (committedSidebar.delta.note === DELTA_MOCK_NOTE)
-      throw new Error("the compiled sidebar still carries the mock provenance note");
-    for (const section of [
-      "place",
-      "moment",
-      "lede",
-      "polityArc",
-      "rulers",
-      "wars",
-      "constellation",
-    ] as const) {
-      if (diffJson(committedSidebar[section], placeBaseline[section]).length > 0)
-        throw new Error(`compiled sidebar drifted from the dream outside the strip: ${section}`);
+      if (spanProblems.length > 0) throw new Error(`wars strip: ${spanProblems.join("; ")}`);
+      const joinHref = `/place/${sidebar.place.door}/${sidebar.moment.year}`;
+      if (!index.entries.some((entry) => entry.href === joinHref))
+        throw new Error(`year↔place join: ${joinHref} is not searchable`);
+      const recordIds = new Set(records.map((r) => r.id));
+      const doors = [
+        sidebar.place.door,
+        ...sidebar.lede.subjects.map((s2) => s2.door),
+        ...sidebar.constellation.people.map((p) => p.door),
+        ...sidebar.constellation.links.flatMap((l) => l.between),
+        ...sidebar.wars.map((w) => w.door),
+      ].filter((d) => !recordIds.has(d));
+      if (doors.length > 0)
+        throw new Error(
+          `sidebar ${sidebar.place.door}: unresolved door(s) ${doors.join(", ")} (I3)`,
+        );
     }
     console.log(
-      `differential ${COMPILED_SIDEBAR_PATH}: green — strip compiled (${committedSidebar.delta.entries.length} entries since ${committedSidebar.delta.since}); the rest is the frozen dream briefing`,
+      `briefings: ${sidebars.length} compiled sidebars — deltas and doors verified, all searchable`,
     );
-
-    // Wars in progress (P3 ㉒): the pinned windows spanning the moment.
-    const warSpans = compileWarsInProgress({
-      year: recompiled.seat.moment,
-      events: recompiled.seat.events,
-      doorOf: recompiled.doorOf,
-    });
-    const contradictions = warStripContradictions(committedSidebar.wars, warSpans);
-    if (contradictions.length > 0) throw new Error(`wars strip: ${contradictions.join("; ")}`);
-    console.log(
-      `wars @${recompiled.seat.moment}: ${warSpans.length} spanning, ${warSpans.filter((s2) => committedSidebar.wars.some((w) => w.door === s2.door)).length} same-door editorial pairs checked`,
-    );
-
-    // Year↔place join (P3 ㉒): a briefing the search cannot reach is a dead door.
-    const joinHref = `/place/${committedSidebar.place.door}/${committedSidebar.moment.year}`;
-    if (!index.entries.some((e) => e.href === joinHref))
-      throw new Error(`year↔place join: the compiled briefing ${joinHref} is not searchable`);
     return 0;
   } catch (err) {
     console.error(`fixtures check FAILED: ${err instanceof Error ? err.message : err}`);
@@ -546,11 +549,13 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
     const report =
       run.format === "palimpsest-blurb-run-v1"
         ? await auditBlurbRun(run as never, { config: grader, sample })
-        : typeof run.year === "number"
-          ? await auditLaneRun(run as never, { config: grader, sample })
-          : (() => {
-              throw new Error(`audit: unknown run format in ${runPath}`);
-            })();
+        : run.format === "palimpsest-place-lede-run-v1"
+          ? await auditPlaceLedeRun(run as never, { config: grader, sample })
+          : typeof run.year === "number"
+            ? await auditLaneRun(run as never, { config: grader, sample })
+            : (() => {
+                throw new Error(`audit: unknown run format in ${runPath}`);
+              })();
     const reportPath = runPath.replace(/\.prose\.json$/, ".audit.json");
     await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     console.log(
@@ -629,14 +634,11 @@ async function proseBlurbs(): Promise<number> {
 }
 
 /**
- * Build the publishable release for one year (P0b ⑨). Owner decision ⑨: the
- * release compiles from the golden chronicle + the FROZEN DREAM editorial pack
- * (owner-approved at ⑤) — the exact path the fixture differential proves. The
- * pack projection is therefore a production input until a lane run ships (the
- * I8 audit passed at 3.3/100 on 2026-08-30, un-halting the lane — but that run
- * predates the strengthened hedge gate, so a FRESH gated run is required
- * before any model prose ships). The frozen pack remains the release source,
- * so shipped model prose is none and the scoreboard's fusion rate is null.
+ * Build the publishable release for one year (P0b ⑨): the golden chronicle +
+ * the frozen dream editorial pack for the YEAR page (⑨'s decision, unchanged),
+ * plus the ship-pass place briefings (2026-09-04, owner-delegated): the 49
+ * seated places' ledes are gated model prose carrying their audited fusion
+ * rate; Constantinople's briefing keeps its owner-frozen dream prose.
  */
 async function publishBuild(year: number): Promise<number> {
   if (year !== 1543) {
@@ -662,15 +664,19 @@ async function publishBuild(year: number): Promise<number> {
     // the I3 completeness verify pass — the release refuses to ship otherwise.
     const records = await entityRecordsFor1543();
 
-    // The search index (P1 ⑮) also covers the statically served place page.
-    const place = PlaceMomentSidebarSchema.parse(
-      await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
-    );
+    // The place-briefing family (ship pass): the committed compiled briefings
+    // ship as release artifacts and seed the search index's place section.
+    const sidebars = await loadCommittedSidebars();
+
+    // The shipped model prose (the place ledes) carries its audited fusion
+    // rate — fail-closed: no audit beside the run, no release (I8).
+    const { fusedPer100 } = await loadLatestPlaceLedeRun();
 
     const built = await buildRelease({
       dossier,
       records,
-      places: [placeSearchEntry(place)],
+      sidebars,
+      places: sidebars.map(placeSearchEntry),
       sourceRevisions: [
         ...chronicle.sourceRefs,
         {
@@ -685,7 +691,7 @@ async function publishBuild(year: number): Promise<number> {
         },
       ],
       createdAt: new Date().toISOString(),
-      fusionRatePer100: null,
+      fusionRatePer100: fusedPer100,
     });
     const root = `${repoRoot}data/builds`;
     // Fail-closed order: the build must prove itself BEFORE the pointer arms.
@@ -699,7 +705,7 @@ async function publishBuild(year: number): Promise<number> {
     console.log(`  latest.json → ${report.manifest.buildId}`);
     console.log(
       `scoreboard: yearPages ${sb.yearPages}, proseWords ${sb.proseWords}, ` +
-        `fusionRatePer100 ${sb.fusionRatePer100} (no model prose shipped yet)`,
+        `fusionRatePer100 ${sb.fusionRatePer100} (the shipped place ledes' audited rate)`,
     );
     console.log(
       `sources: ${report.manifest.sourceRevisions.map((r) => `${r.sourceId}:${r.recordId}@${r.version}`).join(", ")}`,
@@ -922,43 +928,6 @@ const CORPUS_TARGET = 3000;
 const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
 const COMPILED_SIDEBAR_PATH = "fixtures/places/sidebar-constantinople-1453.json";
 
-/**
- * The one composition path for the /place page's sidebar (⑲): the dream pack's
- * prose with the strip assembled from the committed joins; unresolved joins
- * ship doorless — never a guessed door (I3).
- */
-async function compileConstantinopleSidebar(
-  briefings: BriefingInputs,
-  records: Array<{ id: string; identity?: { qid: string } }>,
-) {
-  const seat = briefings.places.find((p) => p.slug === "constantinople");
-  if (!seat) throw new Error("briefing inputs lost the forced constantinople seat");
-  const dream = PlaceMomentSidebarSchema.parse(
-    await Bun.file(`${repoRoot}fixtures/dream/place-constantinople-1453.json`).json(),
-  );
-  // One qid may back two doors (Q160077 today) — first in canonical order wins,
-  // and only after (year, kind) dedup, so the editorial door is preferred anyway.
-  const doorByQid = new Map<string, string>();
-  for (const record of records) {
-    if (record.identity && !doorByQid.has(record.identity.qid))
-      doorByQid.set(record.identity.qid, record.id);
-  }
-  const strip = compilePlaceDeltaStrip({
-    moment: seat.moment,
-    editorial: dream.delta.entries,
-    events: seat.events.map(({ qid, name, kind, start, end }) => ({ qid, name, kind, start, end })),
-    doorOf: (qid) => doorByQid.get(qid),
-  });
-  return {
-    sidebar: compilePlaceSidebar({
-      ...loadPlaceProsePack(dream),
-      delta: { since: strip.since, entries: strip.entries, note: strip.note },
-    }),
-    seat,
-    doorOf: (qid: string) => doorByQid.get(qid),
-  };
-}
-
 // Place-briefing evidence (P2 ⑱): seat 50 places + acquire dated joins
 // into the committed inputs file.
 async function placesAcquire(): Promise<number> {
@@ -1011,28 +980,171 @@ async function placesAcquire(): Promise<number> {
   }
 }
 
-// ⑲: the /place sidebar is a committed artifact; git diff is its review
-// surface, fixtures check recompiles it differentially.
+// ⑲ + ship pass: the /place sidebars are committed artifacts — constantinople
+// keeps its ⑲ artifact; every other seat compiles from its gated fresh lede
+// (the data/prose run file) + the pinned joins. Git diff is the review surface.
+async function loadLatestPlaceLedeRun() {
+  let names: string[] = [];
+  try {
+    names = await readdir(`${repoRoot}data/prose`);
+  } catch {
+    names = [];
+  }
+  const runs = names
+    .filter((n) => n.startsWith("place-ledes-") && n.endsWith(".prose.json"))
+    .sort();
+  if (runs.length === 0)
+    throw new Error(
+      "no place-lede run in data/prose — run `prose place` first (its ledes are this command's input)",
+    );
+  const runPath = `${repoRoot}data/prose/${runs[runs.length - 1]}`;
+  const run = (await Bun.file(runPath).json()) as {
+    cells: Array<{ slug: string; text: string }>;
+    skipped: Array<{ slug: string; reason: string }>;
+  };
+  const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+  if (!(await Bun.file(auditPath).exists()))
+    throw new Error(
+      `no audit beside the lede run (${auditPath}) — run \`prose audit ${runPath}\` first (I8)`,
+    );
+  const audit = (await Bun.file(auditPath).json()) as {
+    sampled: number;
+    counts: { fused: number };
+  };
+  const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
+  if (halt)
+    throw new Error(
+      `the lede run's fusion audit halts the lane (${fusedPer100}/100 — I8); nothing compiles`,
+    );
+  return { run, fusedPer100 };
+}
+
 async function placesCompile(): Promise<number> {
   try {
-    const briefings = (await Bun.file(
-      `${repoRoot}${BRIEFING_INPUTS_PATH}`,
-    ).json()) as BriefingInputs;
+    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
+    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
     const issues = briefingProblems(briefings, eraPartitions());
     if (issues.length > 0)
       throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
-    const { sidebar } = await compileConstantinopleSidebar(briefings, await entityRecordsFor1543());
-    await Bun.write(
-      `${repoRoot}${COMPILED_SIDEBAR_PATH}.tmp`,
-      `${JSON.stringify(sidebar, null, 2)}\n`,
-    );
-    renameSync(`${repoRoot}${COMPILED_SIDEBAR_PATH}.tmp`, `${repoRoot}${COMPILED_SIDEBAR_PATH}`);
+    const records = await entityRecordsFor1543();
+    const doorByQid = new Map<string, string>();
+    for (const record of records) {
+      if (record.identity && !doorByQid.has(record.identity.qid))
+        doorByQid.set(record.identity.qid, record.id);
+    }
+    const doorOf = (qid: string) => doorByQid.get(qid);
+    const { run } = await loadLatestPlaceLedeRun();
+    const cellBySlug = new Map(run.cells.map((c) => [c.slug, c]));
+    const skipBySlug = new Map(run.skipped.map((s2) => [s2.slug, s2.reason]));
+    await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
+    let written = 0;
+    const skipped: string[] = [];
+    for (const seat of briefings.places) {
+      if (seat.slug === "constantinople") continue; // the ⑲ artifact stands
+      const cell = cellBySlug.get(seat.slug);
+      if (!cell) {
+        skipped.push(`${seat.slug} (${skipBySlug.get(seat.slug) ?? "no cell in the run"})`);
+        continue;
+      }
+      const sidebar = assembleCompiledSidebar({
+        seat: {
+          slug: seat.slug,
+          qid: seat.qid,
+          name: seat.label,
+          moment: seat.moment,
+          people: seat.people,
+          events: seat.events,
+        },
+        lede: cell.text,
+        doorOf,
+      });
+      const path = `${repoRoot}fixtures/places/sidebars/${seat.slug}-${seat.moment}.json`;
+      await Bun.write(`${path}.tmp`, `${JSON.stringify(sidebar, null, 2)}\n`);
+      renameSync(`${path}.tmp`, path);
+      written += 1;
+    }
     console.log(
-      `places compile: ${COMPILED_SIDEBAR_PATH} — delta since ${sidebar.delta.since}, ${sidebar.delta.entries.length} entries (compiled note; review the diff)`,
+      `places compile: ${written} sidebars written, ${skipped.length} without a gated lede` +
+        `${skipped.length ? ` (${skipped.join("; ")})` : ""} — review the diff`,
     );
     return 0;
   } catch (err) {
     console.error(`places compile FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/** Gated I2 ledes for the seated briefings (ship pass): one closed packet per
+ * place — its fresh-pinned Wikipedia lead plus the doored people and pinned
+ * conflict windows. Constantinople is skipped: its dream prose stands. */
+async function prosePlace(): Promise<number> {
+  try {
+    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
+    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
+    const issues = briefingProblems(briefings, eraPartitions());
+    if (issues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const records = await entityRecordsFor1543();
+    const doorByQid = new Map<string, string>();
+    for (const record of records) {
+      if (record.identity && !doorByQid.has(record.identity.qid))
+        doorByQid.set(record.identity.qid, record.id);
+    }
+    const specs: PlaceLedeSpec[] = [];
+    const skipped: string[] = [];
+    for (const seat of briefings.places) {
+      if (seat.slug === "constantinople") continue;
+      if (!seat.enwikiTitle) {
+        skipped.push(`${seat.slug}: no enwiki title to pin`);
+        continue;
+      }
+      const people = seat.people.flatMap((p) => {
+        const door = doorByQid.get(p.qid);
+        if (!door) return [];
+        const dates =
+          p.born !== undefined || p.died !== undefined
+            ? `${p.born ?? "?"}–${p.died ?? "?"}`
+            : undefined;
+        return [{ name: p.name, door, dates }];
+      });
+      const conflicts = seat.events
+        .filter((e) => e.kind === "conflict" && e.start !== undefined)
+        .map((e) => ({
+          name: e.name,
+          window: `${e.start}${e.end !== undefined ? `–${e.end}` : ", end unrecorded"}`,
+        }));
+      specs.push({
+        slug: seat.slug,
+        qid: seat.qid,
+        name: seat.label,
+        moment: seat.moment,
+        wikipediaTitle: seat.enwikiTitle,
+        people,
+        conflicts,
+      });
+    }
+    console.log(
+      `prose place: ${specs.length} ledes to write (constantinople keeps its dream prose)` +
+        `${skipped.length ? `; skipped at spec time: ${skipped.join("; ")}` : ""}`,
+    );
+    const run = await generatePlaceLedeBatch(specs, `${repoRoot}data/cache`, {
+      config: providerConfigFromEnv(),
+    });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const runPath = `${repoRoot}data/prose/place-ledes-${stamp}.prose.json`;
+    await Bun.write(runPath, `${JSON.stringify(run, null, 2)}\n`);
+    const cost = placeLedeCostUsd(run);
+    console.log(
+      `prose place: ${run.cells.length} shipped, ${run.skipped.length} gate-skipped — ` +
+        `${run.usage.promptTokens}+${run.usage.completionTokens} tokens, $${cost.totalUsd.toFixed(4)} promo / ` +
+        `$${cost.listTotalUsd.toFixed(4)} list` +
+        `${cost.perShippedCellUsd ? ` ($${cost.perShippedCellUsd.toFixed(5)}/shipped lede)` : ""}`,
+    );
+    for (const s2 of run.skipped) console.log(`  skipped ${s2.slug}: ${s2.reason}`);
+    console.log(`next: bun pipeline/src/cli.ts prose audit ${runPath.replace(repoRoot, "")}`);
+    return 0;
+  } catch (err) {
+    console.error(`prose place FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -1226,6 +1338,7 @@ if (import.meta.main) {
     "corpus admit": { usage: "corpus admit", run: async () => corpusAdmit() },
     "places acquire": { usage: "places acquire", run: async () => placesAcquire() },
     "places compile": { usage: "places compile", run: async () => placesCompile() },
+    "prose place": { usage: "prose place", run: async () => prosePlace() },
     "prose year": {
       usage: "prose year <year>",
       run: async (a) => proseYear(intYear(a[0], "prose year <year>")),

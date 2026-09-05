@@ -90,7 +90,7 @@ describe("release schemas", () => {
     expect(() =>
       ReleaseManifestSchema.parse({
         ...base,
-        artifacts: [{ ...base.artifacts[0], kind: "place-briefing" }],
+        artifacts: [{ ...base.artifacts[0], kind: "podcast" }],
       }),
     ).toThrow();
     expect(() =>

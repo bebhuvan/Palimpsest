@@ -6,6 +6,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   EntityRecord,
+  PlaceMomentSidebar,
   ReleaseManifest,
   ReleasePointer,
   SearchIndex,
@@ -14,6 +15,7 @@ import type {
 import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
 import {
   EntityRecordSchema,
+  PlaceMomentSidebarSchema,
   ReleaseManifestSchema,
   ReleasePointerSchema,
   SearchIndexSchema,
@@ -29,6 +31,8 @@ export interface ReleaseBuildInput {
   records: EntityRecord[];
   /** The statically served place pages, as search inputs (P1 ⑮). */
   places?: PlaceSearchInput[];
+  /** The place-briefing family: compiled sidebars (ship pass). */
+  sidebars?: PlaceMomentSidebar[];
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -93,6 +97,12 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
     }));
   const searchIndex = buildSearchIndex(input.dossier, input.records, input.places ?? []);
   const searchBytes = new TextEncoder().encode(JSON.stringify(searchIndex));
+  const sidebarBytesList = [...(input.sidebars ?? [])]
+    .sort((a, b) => (a.place.door < b.place.door ? -1 : a.place.door > b.place.door ? 1 : 0))
+    .map((sidebar) => ({
+      sidebar,
+      bytes: new TextEncoder().encode(JSON.stringify(sidebar)),
+    }));
   const artifacts = [
     {
       key: `year/${input.dossier.year}.json`,
@@ -114,6 +124,14 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       sha256: await sha256Hex(searchBytes),
       bytes: searchBytes.length,
     },
+    ...(await Promise.all(
+      sidebarBytesList.map(async ({ sidebar, bytes }) => ({
+        key: `places/${sidebar.place.door}/${sidebar.moment.year}.json`,
+        kind: "place-briefing" as const,
+        sha256: await sha256Hex(bytes),
+        bytes: bytes.length,
+      })),
+    )),
   ];
   const body = {
     artifacts,
@@ -136,6 +154,10 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       bytes,
     })),
     { key: `builds/${buildId}/search/index.json`, bytes: searchBytes },
+    ...sidebarBytesList.map(({ sidebar, bytes }) => ({
+      key: `builds/${buildId}/places/${sidebar.place.door}/${sidebar.moment.year}.json`,
+      bytes,
+    })),
     { key: `builds/${buildId}/release.json`, bytes: releaseBytes },
   ];
   const pointer: ReleasePointer = {
@@ -252,6 +274,7 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
   let yearPages = 0;
   let proseWords = 0;
   let searchCount = 0;
+  let placeCount = 0;
   const doors = new Set<string>();
   const recordIds = new Set<string>();
   const publishedYears = new Set<string>();
@@ -283,6 +306,17 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     } else if (artifact.kind === "search-index") {
       searchCount += 1;
       searchIndex = SearchIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    } else if (artifact.kind === "place-briefing") {
+      const sidebar = PlaceMomentSidebarSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      placeCount += 1;
+      doors.add(sidebar.place.door);
+      for (const subject of sidebar.lede.subjects) doors.add(subject.door);
+      for (const person of sidebar.constellation.people) doors.add(person.door);
+      for (const link of sidebar.constellation.links) {
+        doors.add(link.between[0]);
+        doors.add(link.between[1]);
+      }
+      for (const war of sidebar.wars) doors.add(war.door);
     }
   }
 
@@ -336,6 +370,9 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     );
   }
 
+  if (placeCount === 0) {
+    throw new Error("release ships no place briefings — the place-briefing family is required");
+  }
   const measured = {
     yearPages,
     proseWords,

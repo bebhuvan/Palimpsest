@@ -1,7 +1,12 @@
 // Client-side release reader (I6): resolves latest.json → release manifest →
 // artifact bytes through the shared fail-closed loader in @palimpsest/contracts.
 // The browser verifies checksums; it never renders unverified bytes.
-import type { EntityRecord, SearchIndex, YearDossier } from "@palimpsest/contracts";
+import type {
+  EntityRecord,
+  PlaceMomentSidebar,
+  SearchIndex,
+  YearDossier,
+} from "@palimpsest/contracts";
 import { loadRelease, type ReleaseLoader } from "@palimpsest/contracts/release";
 
 async function releaseLoader(): Promise<ReleaseLoader> {
@@ -60,4 +65,24 @@ export function loadSearchIndex(): Promise<SearchIndex> {
     }
   })();
   return searchIndexPromise;
+}
+
+/** Distinguishing absence: no briefing is published for this door+year. */
+export class BriefingNotPublished extends Error {
+  constructor(slug: string, year: number) {
+    super(`no place briefing published for ${slug} at ${year}`);
+  }
+}
+
+/** Load one compiled place briefing from the published release,
+ * checksum-verified (ship pass). */
+export async function loadPlaceSidebar(slug: string, year: number): Promise<PlaceMomentSidebar> {
+  if (!/^[a-z0-9-]+$/.test(slug)) throw new BriefingNotPublished(slug, year);
+  const release = await loadRelease(await releaseLoader());
+  const key = `places/${slug}/${year}.json`;
+  if (!release.manifest.artifacts.some((a) => a.key === key)) {
+    throw new BriefingNotPublished(slug, year);
+  }
+  const bytes = await release.artifact(key);
+  return JSON.parse(new TextDecoder().decode(bytes)) as PlaceMomentSidebar;
 }

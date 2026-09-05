@@ -252,9 +252,8 @@ export function formatDiffs(diffs: Diff[]): string {
 }
 
 // ---- Test-only pack projection (demoted from compose/year at ⑧) -------------
-import type { PlaceMomentSidebar, YearDossier } from "@palimpsest/contracts";
+import type { YearDossier } from "@palimpsest/contracts";
 import { LENSES, type LensId } from "@palimpsest/contracts";
-import type { PlaceProsePack } from "./compose/place";
 import {
   bestRecord,
   formatDate,
@@ -325,30 +324,5 @@ export function loadYearProsePack(
       name: p.name,
       note: p.note ?? "",
     })),
-  };
-}
-
-/**
- * Project the editorial prose pack from the frozen dream briefing. HARNESS ONLY
- * (same discipline as loadYearProsePack): what the compiler derives — the delta
- * strip's provenance note, the people's domain grouping, the strip's order —
- * is deliberately stripped, so the I11 differential against the frozen bytes
- * proves the compiler rather than echoing the baseline. Record joins (dates,
- * names compiled from sources) arrive with identity resolution at ⑭.
- */
-export function loadPlaceProsePack(baseline: PlaceMomentSidebar): PlaceProsePack {
-  return {
-    place: baseline.place,
-    moment: baseline.moment,
-    lede: baseline.lede,
-    polityArc: baseline.polityArc,
-    rulers: baseline.rulers,
-    wars: baseline.wars,
-    delta: { since: baseline.delta.since, entries: baseline.delta.entries },
-    constellation: {
-      domains: baseline.constellation.domains,
-      people: baseline.constellation.people,
-      links: baseline.constellation.links,
-    },
   };
 }

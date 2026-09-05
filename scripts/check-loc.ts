@@ -1,7 +1,8 @@
-// I5: pipeline LOC ceiling 8,600 (raised from 8,000 at P2 ⑱, owner-approved:
-// the evidence spine is load-bearing, not ceremony; the ship-pass slice must
-// delete the retired dream-place path in the same session it lands).
-const CEILING = 8600;
+// I5: pipeline LOC ceiling 9,200. Raised at P2 ⑱ (8,000→8,600, owner-approved)
+// and at the ship pass (8,600→9,200, owner-delegated 2026-09-04 "you decide"):
+// the pass's lede lane + place artifacts are load-bearing, and the dream-place
+// deletion landed in the same session as promised.
+const CEILING = 9200;
 
 const patterns = [
   "pipeline/src/**/*.ts",

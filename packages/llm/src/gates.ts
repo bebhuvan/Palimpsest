@@ -199,6 +199,23 @@ export const YEAR_BOUNDS = {
   whyHere: { minWords: 4, maxWords: 25 },
 } as const;
 
+/** Place ledes carry the I2 floor: 150 words of prose above the first item
+ * list, calibrated with headroom over the dream briefing's own 169-word lede. */
+export const PLACE_LEDE_BOUNDS = { minWords: 150, maxWords: 260 } as const;
+
+/** The place-briefing lede gate: the I2 bounds plus the same assembles-ban. */
+export function gatePlaceLede(
+  text: string,
+  evidence: string,
+  expectedChecksum?: string,
+): GateResult {
+  const extra: string[] = [];
+  if (/assembl/i.test(text) || /\d+ records/.test(text)) {
+    extra.push("lede: must name subjects, never 'assembles N records'");
+  }
+  return gateCell(text, PLACE_LEDE_BOUNDS, evidence, expectedChecksum, extra);
+}
+
 /** A lede must name its subjects; "assembles N records" openings are banned (§5.2). */
 export function gateYearLede(
   text: string,

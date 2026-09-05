@@ -46,7 +46,14 @@ export const DatedDoorRefSchema = DoorRefSchema.extend({
 export const YearDossierSchema = z.object({
   year,
   /** Assembled from the year's top named subjects — never "assembles N records". */
-  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  lede: z.object({
+    text: z.string().min(1),
+    subjects: z.array(DoorRefSchema),
+    /** Model-written ledes carry their pinned-evidence provenance (I6);
+     * owner-frozen editorial ledes omit it. */
+    revision: z.string().min(1).optional(),
+    evidenceChecksum: z.string().length(64).optional(),
+  }),
   /** 2–4 contrast themes; juxtaposition earns the place. Each cites its records. */
   throughlines: z
     .array(
@@ -142,7 +149,14 @@ export const PlaceMomentSidebarSchema = z.object({
   place: DoorRefSchema,
   /** The selected moment within the year — "29 May 1453, the morning of the fall". */
   moment: z.object({ year, label: z.string().min(1) }),
-  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  lede: z.object({
+    text: z.string().min(1),
+    subjects: z.array(DoorRefSchema),
+    /** Model-written ledes carry their pinned-evidence provenance (I6);
+     * owner-frozen editorial ledes omit it. */
+    revision: z.string().min(1).optional(),
+    evidenceChecksum: z.string().length(64).optional(),
+  }),
   /** Q1 — polity arcs with open or ended spans (null = still standing). */
   polityArc: z.array(
     z.object({
@@ -265,7 +279,14 @@ export const LensMapSnapshotSchema = z.object({
   lens: z.enum(LENSES),
   year,
   /** Opens the page; assembled from the year's catastrophes, never "assembles N records". */
-  lede: z.object({ text: z.string().min(1), subjects: z.array(DoorRefSchema) }),
+  lede: z.object({
+    text: z.string().min(1),
+    subjects: z.array(DoorRefSchema),
+    /** Model-written ledes carry their pinned-evidence provenance (I6);
+     * owner-frozen editorial ledes omit it. */
+    revision: z.string().min(1).optional(),
+    evidenceChecksum: z.string().length(64).optional(),
+  }),
   /** The density rule, stated to the reader in words. */
   legend: z.object({ washes: z.string().min(1), glyphs: z.string().min(1) }),
   washes: z.array(ExtentWashSchema),
@@ -284,7 +305,7 @@ const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
 /** One published object: keyed relative to its build (builds/<id>/<key>). */
 export const ReleaseArtifactSchema = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
-  kind: z.enum(["year-dossier", "entity-record", "search-index"]),
+  kind: z.enum(["year-dossier", "entity-record", "search-index", "place-briefing"]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
 });

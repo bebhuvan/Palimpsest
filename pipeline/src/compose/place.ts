@@ -11,10 +11,6 @@ import { wordCount } from "@palimpsest/llm";
 /** I2: prose words required above the first item list (lede carries it here). */
 export const PLACE_LEDE_FLOOR_WORDS = 150;
 
-/** The editorial-only strip's provenance line — compiler-owned, never prose. */
-export const DELTA_MOCK_NOTE =
-  "mock — real delta strips compile from dated records in P2 (§5.1 Q2)";
-
 /** The compiled strip's provenance line (⑲) — deterministic, never timestamps. */
 export const DELTA_COMPILED_NOTE =
   "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2";
@@ -166,9 +162,9 @@ export interface PlaceProsePack {
   polityArc: PlaceMomentSidebar["polityArc"];
   rulers: PlaceMomentSidebar["rulers"];
   wars: PlaceMomentSidebar["wars"];
-  /** The strip's entries, editorially selected or ⑲-compiled; order and the
-   * default (mock) note are compiled — a compiled strip overrides the note. */
-  delta: { since: number; entries: PlaceMomentSidebar["delta"]["entries"]; note?: string };
+  /** The strip's entries with their compiled provenance note; order is
+   * compiled from the pack's sequence. */
+  delta: { since: number; entries: PlaceMomentSidebar["delta"]["entries"]; note: string };
   /** Domains in their editorial (narrative) order — carried, like starring. */
   constellation: {
     domains: string[];
@@ -205,7 +201,7 @@ export function compilePlaceSidebar(pack: PlaceProsePack): PlaceMomentSidebar {
     polityArc: pack.polityArc,
     rulers: pack.rulers,
     wars: pack.wars,
-    delta: { since: pack.delta.since, note: pack.delta.note ?? DELTA_MOCK_NOTE, entries },
+    delta: { since: pack.delta.since, note: pack.delta.note, entries },
     constellation: { domains: pack.constellation.domains, people, links: pack.constellation.links },
   });
 }
@@ -341,4 +337,116 @@ function gateConstellation(pack: PlaceProsePack): void {
     if (link.note.length <= 15)
       throw new Error(`constellation link [${a}, ${b}]: note required (I1)`);
   }
+}
+
+/** The assembled blurb floor: every constellation line must clear I1 with
+ * room, so thin joins carry an explicit dark tail instead of a bare label. */
+const BLURB_FLOOR = 31;
+
+function personBlurb(p: CompiledSidebarSeat["people"][number]): string {
+  const dates =
+    p.born !== undefined && p.died !== undefined
+      ? `${p.born}–${p.died}`
+      : p.born !== undefined
+        ? `born ${p.born}`
+        : p.died !== undefined
+          ? `died ${p.died}`
+          : "dates unrecorded";
+  const relation = p.relations.includes("died")
+    ? "died here"
+    : p.relations.includes("born")
+      ? "born here"
+      : p.relations.includes("worked")
+        ? "worked here"
+        : "recorded here";
+  const text = `${p.name}: ${dates}, ${relation} per the pinned joins`;
+  return text.length >= BLURB_FLOOR ? text : `${text} — the evidence carries no more`;
+}
+
+function initialsOf(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .map((word) => [...word][0]?.toUpperCase() ?? "")
+    .join("")
+    .replace(/[^\p{L}]/gu, "");
+  return (letters || name.slice(0, 2).toUpperCase()).slice(0, 4);
+}
+
+/** The domain list is evidence-ordered (priority first), "unrecorded" last —
+ * a person the occupation joins map to no domain stays visible, honestly dark. */
+const DOMAIN_PRIORITY = ["rulers", "clergy", "thinkers", "artists"];
+const domainOrder = (a: string, b: string): number => {
+  const rank = (d: string) =>
+    DOMAIN_PRIORITY.includes(d) ? DOMAIN_PRIORITY.indexOf(d) : DOMAIN_PRIORITY.length;
+  return rank(a) - rank(b) || (a < b ? -1 : 1);
+};
+
+/**
+ * The compiled-briefing assembly (P3 ship pass): one seated place's sidebar
+ * from its pinned evidence and a gated fresh lede. Honest collapses: no arc
+ * or ruler evidence means those sections ship empty; a constellation person
+ * without a published record door drops out (never a guessed door — I3);
+ * links stay empty, the joins carry no relationships; a lede that names none
+ * of the doored people is refused rather than shipped unlinked.
+ */
+export interface CompiledSidebarSeat {
+  slug: string;
+  qid: string;
+  name: string;
+  moment: number;
+  people: Array<{
+    qid: string;
+    name: string;
+    born?: number;
+    died?: number;
+    relations: Array<"born" | "died" | "worked">;
+    domains: string[];
+  }>;
+  events: DeltaEvidenceEvent[];
+}
+export function assembleCompiledSidebar(opts: {
+  seat: CompiledSidebarSeat;
+  lede: string;
+  doorOf: (qid: string) => string | undefined;
+}): PlaceMomentSidebar {
+  const seat = opts.seat;
+  const doored = seat.people
+    .map((p) => ({ p, door: opts.doorOf(p.qid) }))
+    .filter((x): x is typeof x & { door: string } => Boolean(x.door))
+    .sort(
+      (a, b) =>
+        Number(a.p.qid.slice(1)) - Number(b.p.qid.slice(1)) || (a.p.name < b.p.name ? -1 : 1),
+    );
+  const subjects = doored
+    .filter(({ p }) => opts.lede.includes(p.name))
+    .map(({ p, door }) => ({ name: p.name, door }));
+  if (subjects.length === 0)
+    throw new Error(
+      `assemble ${seat.slug}: the gated lede names none of the doored people — refusing an unlinked lede (I3)`,
+    );
+  const domains = [...new Set(doored.flatMap(({ p }) => p.domains))].sort(domainOrder);
+  const people = doored.map(({ p, door }) => ({
+    name: p.name,
+    door,
+    domain: p.domains[0] ?? "unrecorded",
+    presence: [...p.relations],
+    blurb: personBlurb(p),
+    initials: initialsOf(p.name),
+  }));
+  const delta = compilePlaceDeltaStrip({
+    moment: seat.moment,
+    editorial: [],
+    events: seat.events,
+    doorOf: opts.doorOf,
+  });
+  return compilePlaceSidebar({
+    place: { name: seat.name, door: seat.slug },
+    moment: { year: seat.moment, label: String(seat.moment) },
+    lede: { text: opts.lede, subjects },
+    polityArc: [],
+    rulers: [],
+    wars: [],
+    delta: { since: delta.since, entries: delta.entries, note: delta.note },
+    constellation: { domains, people, links: [] },
+  });
 }

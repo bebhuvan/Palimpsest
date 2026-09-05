@@ -100,3 +100,25 @@ export async function auditBlurbRun(run: BlurbRun, args: AuditArgs): Promise<Fus
     args,
   );
 }
+
+/**
+ * The place-lede batch audit (I8 over the ship-pass runs): same contract as
+ * the blurb audit — every cell re-verifies its evidence binding before grading.
+ */
+export async function auditPlaceLedeRun(
+  run: import("./place").PlaceLedeRun,
+  args: AuditArgs,
+): Promise<FusionReport> {
+  if (!Number.isInteger(args.sample) || args.sample < 1) {
+    throw new Error(`audit: sample must be a positive integer, got ${args.sample}`);
+  }
+  for (const cell of run.cells) {
+    if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
+      throw new Error(`audit: lede ${cell.slug} evidence checksum drift — retire this run (I6)`);
+    }
+  }
+  return gradeCells(
+    run.cells.map((cell) => ({ cellId: cell.slug, text: cell.text, evidence: cell.evidence })),
+    args,
+  );
+}

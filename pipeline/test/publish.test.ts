@@ -6,9 +6,10 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { EntityRecord } from "@palimpsest/contracts";
+import type { EntityRecord, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { sha256Hex } from "@palimpsest/contracts/release";
 import { ReleaseManifestSchema, ReleasePointerSchema } from "@palimpsest/contracts/schemas";
+import { placeSearchEntry } from "../src/compose/search";
 import { compileYearDossier, type YearProsePack } from "../src/compose/year";
 import type { GoldenChronicle } from "../src/fixtures";
 import {
@@ -88,11 +89,26 @@ const PACK: YearProsePack = {
   places: [{ door: "mainz", name: "Mainz", note: "A note here" }],
 };
 
+// The place-briefing family (ship pass): the verify pass refuses a release
+// that ships none, so the test builds carry one minimal, schema-valid sidebar.
+const SIDEBAR: PlaceMomentSidebar = {
+  place: { name: "Test Place", door: "test-place" },
+  moment: { year: 1600, label: "1600" },
+  lede: { text: "A gated lede.", subjects: [] },
+  polityArc: [],
+  rulers: [],
+  wars: [],
+  delta: { since: 1550, note: "compiled", entries: [] },
+  constellation: { domains: [], people: [], links: [] },
+};
+
 async function buildTestRelease() {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
     dossier,
     records: TEST_DOORS.map((d) => testRecord(d)),
+    sidebars: [SIDEBAR],
+    places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
     fusionRatePer100: null,
@@ -115,7 +131,7 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    expect(manifest.artifacts).toHaveLength(5); // year dossier + 3 entity records + search index
+    expect(manifest.artifacts).toHaveLength(7); // year + 4 records + search index + place briefing
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -319,7 +335,7 @@ describe("write + verify (pointer arms only after the build proves itself)", () 
 
 // ---- Publish-graph completeness (I3, P1 ⑭): doors resolve inward -----------
 
-const TEST_DOORS = ["henry-viii", "mainz", "nicolaus-copernicus"];
+const TEST_DOORS = ["henry-viii", "mainz", "nicolaus-copernicus", "test-place"];
 
 function testRecord(id: string, name = id): EntityRecord {
   return {
@@ -331,11 +347,16 @@ function testRecord(id: string, name = id): EntityRecord {
   };
 }
 
-async function buildTestReleaseWithRecords(records: EntityRecord[]) {
+async function buildTestReleaseWithRecords(
+  records: EntityRecord[],
+  sidebars?: PlaceMomentSidebar[],
+) {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
     dossier,
     records,
+    sidebars: sidebars ?? [SIDEBAR],
+    places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
     fusionRatePer100: null,
@@ -361,13 +382,16 @@ describe("publish-graph completeness (I3)", () => {
   it("verifies green when every named door resolves to a published record", async () => {
     const root = tmpRoot();
     try {
-      const built = await buildTestReleaseWithRecords(TEST_DOORS.map((d) => testRecord(d)));
+      const built = await buildTestReleaseWithRecords(
+        TEST_DOORS.map((d) => testRecord(d)),
+        [SIDEBAR],
+      );
       await writeReleaseFiles(root, built);
       const report = await verifyBuild(root, built.manifest.buildId);
       const entityKeys = report.manifest.artifacts
         .filter((a) => a.kind === "entity-record")
         .map((a) => a.key);
-      expect(entityKeys).toHaveLength(3);
+      expect(entityKeys).toHaveLength(4);
       expect(entityKeys.every((k) => k.startsWith("entities/"))).toBe(true);
       // pointer flow still arms after the stricter verify
       await writeLatestPointer(root, built);
@@ -400,12 +424,12 @@ describe("search index artifact", () => {
     expect(artifact.bytes).toBe(file.bytes.length);
     const index = JSON.parse(new TextDecoder().decode(file.bytes));
     const sections = index.entries.map((e: { section: string }) => e.section);
-    expect(sections).toEqual(["record", "record", "record", "year"]);
+    expect(sections).toEqual(["record", "record", "record", "record", "year", "place"]);
     expect(index.entries.at(-1)).toEqual({
-      href: "/year/1543",
-      section: "year",
-      title: "1543",
-      detail: PACK.lede.text,
+      href: "/place/test-place/1600",
+      section: "place",
+      title: "Test Place, 1600",
+      detail: "A gated lede.",
     });
   });
 
@@ -450,11 +474,11 @@ describe("search index artifact", () => {
     try {
       const built = await buildTestRelease();
       await writeReleaseFiles(root, built);
-      // Canonical order is records then years, and "1066" < "1543": splice
-      // before the shipped year so ONLY the year closure can catch the forgery.
+      // Canonical order is records then years then places, and "1066" < "1543":
+      // splice before the shipped year so ONLY the year closure catches it.
       const indexPath = join(root, "builds", built.manifest.buildId, "search", "index.json");
       const index = JSON.parse(readFileSync(indexPath, "utf8"));
-      index.entries.splice(3, 0, {
+      index.entries.splice(4, 0, {
         href: "/year/1066",
         section: "year",
         title: "1066",

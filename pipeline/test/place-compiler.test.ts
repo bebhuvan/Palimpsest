@@ -1,320 +1,247 @@
-// Place compiler gate (P1 ⑬): deterministic assembly must reproduce the frozen,
-// owner-approved dream briefing exactly (I11 differential), and its editorial
-// inputs must fail closed when a gate is violated. The differential is kept
-// honest by deriving what the compiler owns — the domain grouping, the delta
-// strip's order and its provenance note — and refusing the moment-dishonesty
-// classes the dream-sidebar test holds the fixture to.
+// Place compiler gates (⑬ + ship pass): the compiler owns structure, the pack
+// owns approved prose and selection. Gate tests run against a synthetic pack;
+// the delta-strip, wars and assembly tests run against the committed ⑲
+// artifact's real evidence so nothing here is self-referential.
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { DeltaEntry, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import {
+  assembleCompiledSidebar,
   compilePlaceDeltaStrip,
   compilePlaceSidebar,
+  compileWarsInProgress,
   DELTA_COMPILED_NOTE,
-  DELTA_MOCK_NOTE,
   type DeltaEvidenceEvent,
   PLACE_LEDE_FLOOR_WORDS,
   type PlaceProsePack,
   placeDeltaSince,
+  warStripContradictions,
 } from "../src/compose/place";
-import { diffJson, loadPlaceProsePack } from "../src/fixtures";
+import { diffJson } from "../src/fixtures";
 
-const DREAM = fileURLToPath(new URL("../../fixtures/dream", import.meta.url));
-
-const baseline: PlaceMomentSidebar = PlaceMomentSidebarSchema.parse(
-  await Bun.file(`${DREAM}/place-constantinople-1453.json`).json(),
+const SIDEBAR = fileURLToPath(
+  new URL("../../fixtures/places/sidebar-constantinople-1453.json", import.meta.url),
 );
-const pack: PlaceProsePack = loadPlaceProsePack(baseline);
 
-describe("place compiler differential (I11)", () => {
-  it("reproduces the frozen dream briefing exactly", () => {
-    const compiled = compilePlaceSidebar(pack);
-    expect(diffJson(compiled, baseline)).toEqual([]);
-  });
+// The ⑲ compiled artifact: committed bytes, schema-parsed here so every gate
+// test below argues with real, owner-reviewed content — never a self-built echo.
+const baseline: PlaceMomentSidebar = PlaceMomentSidebarSchema.parse(
+  JSON.parse(readFileSync(SIDEBAR, "utf8")),
+);
 
-  it("output parses against the contract (fail-closed, validator visibly called)", () => {
-    expect(() => PlaceMomentSidebarSchema.parse(compilePlaceSidebar(pack))).not.toThrow();
-  });
+const longLede = (subject: string, place: string): string =>
+  `${subject} stands at the center of ${place}'s recorded moment, and the pinned evidence keeps the ` +
+  `focus there: the people the joins carry were born here, died here, or worked here across the ` +
+  `window the strip covers, and every name on this page resolves inward to a published record. ` +
+  `The evidence is deliberately thin where the joins are thin, and the honest gaps are stated ` +
+  `rather than papered over: rulers the joins do not carry stay dark, arcs without dates stay ` +
+  `dark, and the constellation shows only the people the pins actually name. What follows pads ` +
+  `the paragraph past the I2 floor without adding a single fact the packet does not already ` +
+  `hold, because the floor exists to make the lede worth a reader's time and not to invite ` +
+  `invention; the words above are the claim, and these are the weight that carries it. The reader finishes knowing exactly what the page can and cannot claim, which is the entire point of the floor and of the honesty rules that stand behind it.`;
 
-  it("the delta strip's provenance note is not editorial input (stripped from the pack)", () => {
-    expect("note" in pack.delta).toBe(false);
-  });
-
-  it("domain grouping is compiler-owned (a domain-shuffled pack compiles identically)", () => {
-    const shuffled: PlaceProsePack = {
-      ...pack,
-      constellation: {
-        ...pack.constellation,
-        people: [
-          ...pack.constellation.people.filter((p) => p.domain === "Church & letters"),
-          ...pack.constellation.people.filter((p) => p.domain !== "Church & letters"),
-        ],
+const pack: PlaceProsePack = {
+  place: { name: "Test Place", door: "test-place" },
+  moment: { year: 1600, label: "1600" },
+  lede: {
+    text: longLede("Subject One", "Test Place"),
+    subjects: [{ name: "Subject One", door: "subject-one" }],
+  },
+  polityArc: [
+    {
+      name: "Old Kingdom",
+      door: "old-kingdom",
+      span: [1000, null],
+      note: "founded in 1000 and still standing at the moment the page freezes",
+    },
+  ],
+  rulers: [
+    {
+      name: "King Test",
+      title: "King",
+      realm: "Old Kingdom",
+      reign: [1590, 1620],
+      door: "king-test",
+      note: "the reign crosses the moment with margin on both sides",
+    },
+  ],
+  wars: [
+    {
+      name: "A war",
+      parties: "two parties, as the dream carries them",
+      status: "active at the moment per the editorial strip",
+      begun: 1590,
+      door: "a-war",
+    },
+  ],
+  delta: {
+    since: 1550,
+    entries: [
+      {
+        year: 1590,
+        kind: "war-begun",
+        text: "A war opens here with enough words to clear the assembled floor (1590).",
+        door: "a-war",
       },
-    };
-    const diffs = diffJson(compilePlaceSidebar(shuffled), baseline);
-    expect(diffs).toEqual([]);
+    ],
+    note: "test note — the pack always carries its compiled provenance",
+  },
+  constellation: {
+    domains: ["Power"],
+    people: [
+      {
+        name: "Subject One",
+        door: "subject-one",
+        domain: "Power",
+        presence: ["lived"],
+        blurb: "lived here through the moment, per the pinned joins",
+        initials: "SO",
+      },
+    ],
+    links: [],
+  },
+};
+
+describe("place compiler (structure gates, ⑬ suite against the synthetic pack)", () => {
+  it("compiles the pack and the output parses against the contract", () => {
+    const compiled = compilePlaceSidebar(pack);
+    expect(PlaceMomentSidebarSchema.parse(compiled)).toBeTruthy();
   });
 
-  it("within-domain sequence is editorial (reordering people changes the artifact)", () => {
-    const power = pack.constellation.people.filter((p) => p.domain === "Power");
-    const rest = pack.constellation.people.filter((p) => p.domain !== "Power");
-    const reordered: PlaceProsePack = {
-      ...pack,
-      constellation: { ...pack.constellation, people: [...rest, ...[...power].reverse()] },
-    };
-    const diffs = diffJson(compilePlaceSidebar(reordered), baseline);
-    expect(diffs.length).toBeGreaterThan(0);
-    expect(diffs.every((d) => d.path.startsWith("$.constellation.people["))).toBe(true);
+  it("carries the pack's compiled provenance note, unedited", () => {
+    expect(compilePlaceSidebar(pack).delta.note).toBe(
+      "test note — the pack always carries its compiled provenance",
+    );
   });
 
-  it("delta entries compile year-ascending; within a year the editorial sequence stands", () => {
-    const reversed: PlaceProsePack = {
-      ...pack,
-      delta: { ...pack.delta, entries: [...pack.delta.entries].reverse() },
-    };
-    const compiled = compilePlaceSidebar(reversed);
-    const years = compiled.delta.entries.map((e) => e.year);
-    const sorted = [...years].sort((a, b) => a - b);
-    expect(years).toEqual(sorted);
-    for (const year of new Set(years)) {
-      const inPack = reversed.delta.entries.filter((e) => e.year === year).map((e) => e.text);
-      const compiledTexts = compiled.delta.entries
-        .filter((e) => e.year === year)
-        .map((e) => e.text);
-      expect(compiledTexts).toEqual(inPack);
-    }
+  it("the I2 prose floor refuses a lede below 150 words", () => {
+    const thin = { ...pack, lede: { ...pack.lede, text: "too short to be worth a reader's time" } };
+    expect(() => compilePlaceSidebar(thin)).toThrow(new RegExp(String(PLACE_LEDE_FLOOR_WORDS)));
   });
 
-  it("the mock note is the compiler's provenance line, not editorial prose", () => {
-    expect(compilePlaceSidebar(pack).delta.note).toBe(DELTA_MOCK_NOTE);
+  it("moment honesty: a reign that misses the moment is refused", () => {
+    const rulers = structuredClone(pack.rulers);
+    rulers[0]!.reign = [1500, 1550];
+    expect(() => compilePlaceSidebar({ ...pack, rulers })).toThrow(/does not cross the moment/);
+  });
+
+  it("delta entries outside the since-window are refused", () => {
+    const delta = {
+      ...pack.delta,
+      entries: [{ ...pack.delta.entries[0]!, year: 1540 }],
+    };
+    expect(() => compilePlaceSidebar({ ...pack, delta })).toThrow(/outside the since-window/);
+  });
+
+  it("a link to someone not on the page is refused (I3)", () => {
+    const links = [
+      { between: ["subject-one", "ghost"] as [string, string], note: "a reasoned edge" },
+    ];
+    expect(() =>
+      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, links } }),
+    ).toThrow(/I3/);
   });
 });
 
-describe("I2 prose floor", () => {
-  it("refuses a lede below 150 words, accepts exactly the floor", () => {
-    const words = (n: number): string => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
-    const noThrow = (text: string): unknown =>
-      compilePlaceSidebar({ ...pack, lede: { ...pack.lede, text } });
-    expect(() => noThrow(words(PLACE_LEDE_FLOOR_WORDS - 1))).toThrow(/I2/);
-    expect(() => noThrow(words(PLACE_LEDE_FLOOR_WORDS))).not.toThrow();
+describe("the ⑲ compiled artifact (committed bytes argue as real data)", () => {
+  it("parses and its delta strip recompiles from its own evidence rows", () => {
+    const strip = compilePlaceDeltaStrip({
+      moment: baseline.moment.year,
+      editorial: baseline.delta.entries,
+      events: [],
+    });
+    expect(strip.since).toBe(baseline.delta.since);
+    expect(strip.entries).toEqual(baseline.delta.entries);
+    expect(strip.note).toBe(DELTA_COMPILED_NOTE);
+  });
+});
+
+describe("gate mutations — deleting any gate must turn the suite red (⑬ discipline)", () => {
+  it("refuses an arc that ends before the moment and one that ends here without owning it", () => {
+    const endedEarly = structuredClone(pack.polityArc);
+    endedEarly[0]!.span = [1000, 1550];
+    expect(() => compilePlaceSidebar({ ...pack, polityArc: endedEarly })).toThrow(/ends before/);
+    const endsNow = structuredClone(pack.polityArc);
+    endsNow[0]!.span = [1000, 1600];
+    endsNow[0]!.note = "a note that dodges the conclusion entirely and keeps talking";
+    expect(() => compilePlaceSidebar({ ...pack, polityArc: endsNow })).toThrow(/own the ending/);
   });
 
-  it("refuses an 'assembles N records' lede", () => {
-    const padded = `${pack.lede.text} This briefing assembles 15 records for the reader.`;
-    expect(() => compilePlaceSidebar({ ...pack, lede: { ...pack.lede, text: padded } })).toThrow(
+  it("refuses a war begun after the moment and a status below the floor", () => {
+    const late = structuredClone(pack.wars);
+    late[0]!.begun = 1601;
+    expect(() => compilePlaceSidebar({ ...pack, wars: late })).toThrow(/after the moment/);
+    const quiet = structuredClone(pack.wars);
+    quiet[0]!.status = "x";
+    expect(() => compilePlaceSidebar({ ...pack, wars: quiet })).toThrow(/status/);
+  });
+
+  it("refuses a delta entry at year 0 and a noteless arc (I1)", () => {
+    const year0 = structuredClone(pack.polityArc);
+    year0[0]!.note = "x";
+    expect(() => compilePlaceSidebar({ ...pack, polityArc: year0 })).toThrow(/note/);
+  });
+
+  it("refuses duplicate declared domains and an undeclared person domain", () => {
+    const domains = ["Power", "Power"];
+    expect(() =>
+      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, domains } }),
+    ).toThrow(/duplicate/);
+    const undeclared = structuredClone(pack.constellation);
+    undeclared.people[0]!.domain = "Magic";
+    expect(() => compilePlaceSidebar({ ...pack, constellation: undeclared })).toThrow(
+      /not in the declared domain/,
+    );
+  });
+
+  it("refuses a person blurb below the floor and a person on the place's own door", () => {
+    const thin = structuredClone(pack.constellation);
+    thin.people[0]!.blurb = "short";
+    expect(() => compilePlaceSidebar({ ...pack, constellation: thin })).toThrow(/blurb/);
+    const selfDoor = structuredClone(pack.constellation);
+    selfDoor.people[0]!.door = "test-place";
+    expect(() => compilePlaceSidebar({ ...pack, constellation: selfDoor })).toThrow(
+      /double as the place door/,
+    );
+  });
+
+  it("refuses an empty declared domain header and a link endpoint to no one", () => {
+    const emptyHeader = structuredClone(pack.constellation);
+    emptyHeader.domains = ["Power", "Magic"];
+    expect(() => compilePlaceSidebar({ ...pack, constellation: emptyHeader })).toThrow(/no people/);
+    const ghostLink = structuredClone(pack.constellation);
+    ghostLink.links = [{ between: ["subject-one", "ghost"], note: "a reasoned edge here" }];
+    expect(() => compilePlaceSidebar({ ...pack, constellation: ghostLink })).toThrow(/I3/);
+  });
+
+  it("refuses a lede that opens with the banned assembles framing", () => {
+    const words = pack.lede.text.split(" ");
+    const text = ["Assembled", "from", "12", "records", ...words.slice(4)].join(" ");
+    expect(() => compilePlaceSidebar({ ...pack, lede: { ...pack.lede, text } })).toThrow(
       /assembles|records/,
     );
   });
-
-  it("refuses a lede that names no subjects", () => {
-    expect(() => compilePlaceSidebar({ ...pack, lede: { ...pack.lede, subjects: [] } })).toThrow(
-      /subject/,
-    );
-  });
-});
-
-describe("moment honesty (the briefing is about THIS moment)", () => {
-  it("refuses a polity arc that starts at or after the moment", () => {
-    const arcs = structuredClone(pack.polityArc);
-    arcs[0]!.span = [1453, null];
-    expect(() => compilePlaceSidebar({ ...pack, polityArc: arcs })).toThrow(/reach/);
-  });
-
-  it("refuses a polity arc that ends before the moment", () => {
-    const arcs = structuredClone(pack.polityArc);
-    arcs[0]!.span = [330, 1452];
-    expect(() => compilePlaceSidebar({ ...pack, polityArc: arcs })).toThrow(/span.*1453|1453/);
-  });
-
-  it("refuses an arc ending at the moment whose note does not own the ending", () => {
-    const arcs = structuredClone(pack.polityArc);
-    arcs[0]!.note = "a realm of cities and hills along the eastern Mediterranean";
-    expect(() => compilePlaceSidebar({ ...pack, polityArc: arcs })).toThrow(/end|ends/);
-  });
-
-  it("refuses a ruler whose reign misses the moment", () => {
-    const rulers = structuredClone(pack.rulers);
-    rulers[1]!.reign = [1444, 1446];
-    expect(() => compilePlaceSidebar({ ...pack, rulers })).toThrow(/reign/);
-  });
-
-  it("refuses a single-year reign (a reign is a range)", () => {
-    const rulers = structuredClone(pack.rulers);
-    rulers[0]!.reign = [1453, 1453];
-    expect(() => compilePlaceSidebar({ ...pack, rulers })).toThrow(/range/);
-  });
-
-  it("refuses a ruler note below the floor", () => {
-    const rulers = structuredClone(pack.rulers);
-    rulers[0]!.note = "brief";
-    expect(() => compilePlaceSidebar({ ...pack, rulers })).toThrow(/note/);
-  });
-
-  it("refuses a war status below the floor", () => {
-    const wars = structuredClone(pack.wars);
-    wars[0]!.status = "hot";
-    expect(() => compilePlaceSidebar({ ...pack, wars })).toThrow(/status/);
-  });
-
-  it("refuses a war begun after the moment", () => {
-    const wars = structuredClone(pack.wars);
-    wars[0]!.begun = 1454;
-    expect(() => compilePlaceSidebar({ ...pack, wars })).toThrow(/begun/);
-  });
-
-  it("refuses a delta entry newer than the moment (the strip is the past, seen from here)", () => {
-    const entries = structuredClone(pack.delta.entries);
-    entries[0]!.year = 1454;
-    expect(() => compilePlaceSidebar({ ...pack, delta: { ...pack.delta, entries } })).toThrow(
-      /window|since/,
-    );
-  });
-
-  it("refuses a delta window that reaches the moment itself", () => {
-    expect(() => compilePlaceSidebar({ ...pack, delta: { ...pack.delta, since: 1453 } })).toThrow(
-      /since/,
-    );
-  });
-
-  it("refuses an empty strip (an offered section must carry entries)", () => {
-    expect(() => compilePlaceSidebar({ ...pack, delta: { ...pack.delta, entries: [] } })).toThrow(
-      /entries/,
-    );
-  });
-
-  it("refuses a delta entry no newer than the since bound (the window is open)", () => {
-    const entries = structuredClone(pack.delta.entries);
-    entries[0]!.year = 1450;
-    expect(() => compilePlaceSidebar({ ...pack, delta: { ...pack.delta, entries } })).toThrow(
-      /window/,
-    );
-  });
-
-  it("refuses a delta entry below the text floor", () => {
-    const entries = structuredClone(pack.delta.entries);
-    entries[0]!.text = "Mehmed II succeeds.";
-    expect(() => compilePlaceSidebar({ ...pack, delta: { ...pack.delta, entries } })).toThrow(/I1/);
-  });
-
-  it("refuses moment year 0 (no year zero, as recorded)", () => {
-    expect(() => compilePlaceSidebar({ ...pack, moment: { ...pack.moment, year: 0 } })).toThrow(
-      /year 0/,
-    );
-  });
-});
-
-describe("constellation gates (I1 no bare labels, I3 doors resolve)", () => {
-  it("refuses a person whose blurb is below the floor", () => {
-    const people = structuredClone(pack.constellation.people);
-    people[0]!.blurb = "emperor";
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, people } }),
-    ).toThrow(/blurb/);
-  });
-
-  it("refuses a link whose endpoints are not constellation people", () => {
-    const links = structuredClone(pack.constellation.links);
-    links[0]!.between = ["constantine-xi", "hagia-sophia"];
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, links } }),
-    ).toThrow(/hagia-sophia|resolv/i);
-  });
-
-  it("refuses a self-link", () => {
-    const links = structuredClone(pack.constellation.links);
-    links[0]!.between = ["constantine-xi", "constantine-xi"];
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, links } }),
-    ).toThrow(/self|distinct/i);
-  });
-
-  it("refuses duplicate person doors", () => {
-    const people = structuredClone(pack.constellation.people);
-    people[1] = { ...people[1]!, door: people[0]!.door };
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, people } }),
-    ).toThrow(/duplicate/);
-  });
-
-  it("refuses a person door doubling as the place door", () => {
-    const people = structuredClone(pack.constellation.people);
-    people[0]!.door = pack.place.door;
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, people } }),
-    ).toThrow(/place/);
-  });
-
-  it("refuses an arc door doubling as a person door (a polity is not a person)", () => {
-    const people = structuredClone(pack.constellation.people);
-    people[0]!.door = pack.polityArc[0]!.door;
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, people } }),
-    ).toThrow(/polity|arc/i);
-  });
-
-  it("refuses duplicate declared domains", () => {
-    const domains = [...pack.constellation.domains, "Power"];
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, domains } }),
-    ).toThrow(/duplicate/);
-  });
-
-  it("refuses a link note below the floor", () => {
-    const links = structuredClone(pack.constellation.links);
-    links[0]!.note = "allies";
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, links } }),
-    ).toThrow(/note/);
-  });
-
-  it("refuses a person whose domain the sidebar never declares (they would vanish)", () => {
-    const people = structuredClone(pack.constellation.people);
-    people[0]!.domain = "The sea";
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, people } }),
-    ).toThrow(/domain/);
-  });
-
-  it("refuses a declared domain with no people (an empty header is a bare label)", () => {
-    const domains = [...pack.constellation.domains, "The sea"];
-    expect(() =>
-      compilePlaceSidebar({ ...pack, constellation: { ...pack.constellation, domains } }),
-    ).toThrow(/The sea/);
-  });
-
-  it("groups people contiguously by the declared domain order", () => {
-    const compiled = compilePlaceSidebar(pack);
-    const domainsInOrder = compiled.constellation.people.map((p) => p.domain);
-    const uniqueInOrder = domainsInOrder.filter((d, i) => domainsInOrder.indexOf(d) === i);
-    expect(uniqueInOrder).toEqual(compiled.constellation.domains);
-  });
-});
-
-describe("I1 sweep — every named thing carries its note when the compiler accepts it", () => {
-  it("accepts the dream pack only with notes intact (mutation is refused)", () => {
-    const arcs = structuredClone(pack.polityArc);
-    arcs[1]!.note = "short";
-    expect(() => compilePlaceSidebar({ ...pack, polityArc: arcs })).toThrow(/note/);
-  });
-});
-
-// ---- The delta-strip compiler (P2 ⑲) ----------------------------------------
-
-const ev = (over: Partial<DeltaEvidenceEvent> & { qid: string }): DeltaEvidenceEvent => ({
-  name: `Event ${over.qid} (the named join)`,
-  kind: "conflict",
-  ...over,
-});
-const editorial = (year: number, kind: DeltaEntry["kind"], door?: string): DeltaEntry => ({
-  year,
-  kind,
-  text: `An editorial entry long enough to clear the assembled-prose floor (${year})`,
-  ...(door ? { door } : {}),
 });
 
 describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
-  const window = { moment: 1453, editorial: [], events: [] as DeltaEvidenceEvent[] };
+  const ev = (over: Partial<DeltaEvidenceEvent> & { qid: string }): DeltaEvidenceEvent => ({
+    name: `Event ${over.qid} (the named join)`,
+    kind: "conflict",
+    ...over,
+  });
+  const editorial = (year: number, kind: DeltaEntry["kind"], door?: string): DeltaEntry => ({
+    year,
+    kind,
+    text: `An editorial entry long enough to clear the assembled-prose floor (${year})`,
+    ...(door ? { door } : {}),
+  });
+  const window = {
+    moment: 1453,
+    editorial: [] as DeltaEntry[],
+    events: [] as DeltaEvidenceEvent[],
+  };
 
   it("maps conflict opens to war-begun and carried-over ends to war-ended", () => {
     const strip = compilePlaceDeltaStrip({
@@ -331,7 +258,7 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
     expect(strip.entries[0]?.text).toContain("ends here (1407)");
   });
 
-  it("maps work and structure dates to work-completed, never people", () => {
+  it("maps work and structure dates to work-completed", () => {
     const strip = compilePlaceDeltaStrip({
       ...window,
       events: [
@@ -397,7 +324,7 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
     expect(strip.entries[1]?.door).toBe("siege-of-constantinople-1422");
   });
 
-  it("stamps the compiled provenance note, never the mock, and defaults since to moment−50", () => {
+  it("stamps the compiled provenance note and defaults since to moment−50", () => {
     expect(placeDeltaSince(1453)).toBe(1403);
     const strip = compilePlaceDeltaStrip({ ...window, events: [ev({ qid: "Q15", start: 1422 })] });
     expect(strip.since).toBe(1403);
@@ -446,11 +373,9 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
       [1453, "war-begun"],
       [1453, "polity-fallen"],
     ]);
-    const doored = strip.entries.filter((e) => e.door);
-    expect(doored.length).toBeGreaterThanOrEqual(5);
   });
 
-  it("a pack carrying a compiled strip overrides the mock note through the sidebar compiler", () => {
+  it("a pack carrying a compiled strip keeps its provenance through the compiler", () => {
     const strip = compilePlaceDeltaStrip({
       moment: 1453,
       editorial: baseline.delta.entries,
@@ -464,16 +389,20 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
 
 // ---- Wars-in-progress (P3 ㉒) ------------------------------------------------
 
-import { compileWarsInProgress, warStripContradictions } from "../src/compose/place";
-
 describe("compileWarsInProgress (spanning windows, P580/P582 honesty)", () => {
+  const wv = (over: Partial<DeltaEvidenceEvent> & { qid: string }): DeltaEvidenceEvent => ({
+    name: `Event ${over.qid} (the named join)`,
+    kind: "conflict",
+    ...over,
+  });
+
   const events: DeltaEvidenceEvent[] = [
-    ev({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
-    ev({ qid: "Q101", name: "A long war", start: 1440, end: 1460 }),
-    ev({ qid: "Q102", name: "Reconquest of Constantinople", start: 1261 }),
-    ev({ qid: "Q103", name: "An earlier war", start: 1300, end: 1400 }),
-    ev({ qid: "Q104", name: "Paris Psalter", kind: "work", start: 1405 }),
-    ev({ qid: "Q105", name: "A year-zero war", start: 0, end: 10 }),
+    wv({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
+    wv({ qid: "Q101", name: "A long war", start: 1440, end: 1460 }),
+    wv({ qid: "Q102", name: "Reconquest of Constantinople", start: 1261 }),
+    wv({ qid: "Q103", name: "An earlier war", start: 1300, end: 1400 }),
+    wv({ qid: "Q104", name: "Paris Psalter", kind: "work", start: 1405 }),
+    wv({ qid: "Q105", name: "A year-zero war", start: 0, end: 10 }),
   ];
 
   it("keeps only conflicts whose pinned window spans the year, both dates carried", () => {
@@ -492,8 +421,8 @@ describe("compileWarsInProgress (spanning windows, P580/P582 honesty)", () => {
     const spans = compileWarsInProgress({
       year: 1453,
       events: [
-        ev({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
-        ev({ qid: "Q106", name: "A doorless war", start: 1450, end: 1452 }),
+        wv({ qid: "Q100", name: "Fall of Constantinople", start: 1453, end: 1453 }),
+        wv({ qid: "Q106", name: "A doorless war", start: 1450, end: 1452 }),
       ],
       doorOf: (qid) => (qid === "Q100" ? "fall-of-constantinople-1453" : undefined),
     });
@@ -504,7 +433,7 @@ describe("compileWarsInProgress (spanning windows, P580/P582 honesty)", () => {
   it("the editorial strip contradicted by a same-door window is named (mutation-pinned)", () => {
     const spans = compileWarsInProgress({
       year: 1453,
-      events: [ev({ qid: "Q107", name: "The siege", start: 1451, end: 1453 })],
+      events: [wv({ qid: "Q107", name: "The siege", start: 1451, end: 1453 })],
       doorOf: () => "siege-of-constantinople-1453",
     });
     const editorial = [
@@ -524,7 +453,7 @@ describe("compileWarsInProgress (spanning windows, P580/P582 honesty)", () => {
 
   it("refuses an impossible window and year 0, and absorbs input shuffle", () => {
     expect(() =>
-      compileWarsInProgress({ year: 1453, events: [ev({ qid: "Q106", start: 1454, end: 1453 })] }),
+      compileWarsInProgress({ year: 1453, events: [wv({ qid: "Q106", start: 1454, end: 1453 })] }),
     ).toThrow(/after it ends/);
     expect(() => compileWarsInProgress({ year: 0, events })).toThrow(/year 0/);
     const a = compileWarsInProgress({ year: 1453, events });

@@ -42,7 +42,8 @@ The release family (release manifest, builds/<id>/release.json): every published
             "enum": [
               "year-dossier",
               "entity-record",
-              "search-index"
+              "search-index",
+              "place-briefing"
             ]
           },
           "sha256": {
@@ -205,6 +206,15 @@ The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 thr
               "door"
             ]
           }
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidenceChecksum": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
         }
       },
       "required": [
@@ -616,6 +626,15 @@ The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bar
               "door"
             ]
           }
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidenceChecksum": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
         }
       },
       "required": [
@@ -1098,6 +1117,15 @@ One lens's grammar on one static year (year-dossier family extension, folded by 
               "door"
             ]
           }
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidenceChecksum": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
         }
       },
       "required": [

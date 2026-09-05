@@ -9,6 +9,7 @@
   <p><a href="/year/1543">1543</a> — the first year dossier.</p>
   <p><a href="/place/constantinople/1453">Constantinople, 29 May 1453</a> — the first sidebar.</p>
   <p><a href="/lens/crisis/1349">1349 through the Crisis lens</a> — the first lens treatment, on a static map.</p>
+  <p><a href="/lens/spike">Lens design spike</a> — 1543 six ways; the owner picks the grammar.</p>
 </main>
 
 <style>

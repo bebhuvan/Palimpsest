@@ -7,10 +7,14 @@
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Next slice:** ㉔ — lens design spike: six treatments rendered on real data, owner picks
-  (I12). Note: /map now carries lens-colored entity points (㉓) — the spike's treatments
-  should compose with them, and the per-lens map FILTER they introduce completes the ㉓
-  layers' reader story. Then ㉕ (OHM extracts), then P4.
+- **Waiting on the owner:** (a) the ㉔ lens pick — the six treatments are live at
+  /lens/spike/*; a reply with one lens key closes the spike; (b) the ship pass's lede-lane
+  standard (see the in-flight note) — per-sentence assembly is my buildable path, a stronger
+  model or an I8-for-long-form ruling are the owner's alternatives.
+- **Next buildable slice:** ㉕ — OHM bounded extracts → zoom-detail layer + route geometry.
+  I5 has zero headroom (9500/9500): ㉕ needs an owner-approved raise OR ~80 lines of
+  deletions; ship pass part 2 (records for place-evidence people, ~55 lines) is in the same
+  boat. Record the decision and the machinery resumes.
   Owner calls parked for the place-briefing ship pass (owner-gated since ⑬): (a) era mix
   collapsed to modern 42/50 under the evidence-peak moment rule; (b) the 49 non-dream places'
   full sidebars need the lede prose lane (fresh FULL-gate run + audit) before any page ships —
@@ -89,7 +93,8 @@
   ship briefings with unlinked ledes (requires relaxing I3 for place pages — NOT
   pre-authorized). The tripwire, the compile refusal, and I3 all worked as designed: three
   independent fail-closed layers, three honest stops.
-- **㉓ BLOCKED by I5 The pass's machinery
+- **㉓ RESOLVED (2026-09-05):** the I5 raise (9,200→9,500, same delegation) + the
+  point-layers slice landed it; its I5 note above is current.
   is built and green (place-lede lane v1→v3, 50-sidebar compile, place-briefing release family
   + verify, dynamic /place route, worker rewrite; WIP commit 3b67abb + v3). Three live runs:
   20 → 10 → 6.7 fused/100 (tripwire 4) — converging, still halted. Residual class: literary

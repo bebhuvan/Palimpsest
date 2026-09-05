@@ -522,7 +522,7 @@ export function placePeopleDoors(people: PlacePeopleInput): Map<string, string> 
   }
   const doors = new Map<string, string>();
   for (const [slug, qids] of bySlug) {
-    qids.forEach((qid, i) => {
+    qids.forEach((qid) => {
       doors.set(qid, qids.length > 1 ? `${slug}-${qid.slice(1).toLowerCase()}` : slug);
     });
   }

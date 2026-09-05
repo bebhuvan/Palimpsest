@@ -1,5 +1,23 @@
 # CHANGELOG — append-only history
 
+## 2026-09-05 — P3 ㉔ — the lens design spike: 1543 rendered six ways for the owner's pick
+
+- **Six map grammars, one year, real data.** /lens/spike hosts six treatments
+  of 1543 — fronts-and-battles (power-conflict), edicts-and-conscience
+  (belief), the print-year network (knowledge), courts-and-cradles (society),
+  the fleet's flow (exchange), and the ④ crisis glyph grammar — each with its
+  own hue, map overlay (theater washes, flow arcs, node glyphs), and the
+  dossier's real register lines carried verbatim. A differential test enforces
+  the honesty property: every spike line is a truncation of a frozen register
+  line and every door is a dossier door. Static design artifact — no pipeline
+  LOC, no release bytes; the spike retires once the owner picks (the winning
+  grammar becomes the production schema, I12).
+- Review: fresh-context, no blockers; should-fixes applied in-session (idea
+  strings scoped to what renders, the Hungarian label collision offset, the
+  fleet-origin endpoint marked illustrative, the pick-capture mechanism stated
+  on the index). Live: all six treatments + index 200 at version 41b996d9→
+  ce38f5fd.
+
 ## 2026-09-05 — P3 ㉓ — entity point layers per lens, live on /map
 
 - **The map shows its evidence now.** `points/layers.json` — a derived

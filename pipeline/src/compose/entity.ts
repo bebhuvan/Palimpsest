@@ -34,7 +34,7 @@ export interface EntityDecision {
   /** Resolved Wikidata identity (from the propose queue or the owner). */
   qid?: string;
   pleiadesId?: string;
-  resolvedVia?: "p1584" | "label" | "owner";
+  resolvedVia?: "p1584" | "label" | "owner" | "briefing";
   /** Wikipedia sitelink title for the demoted outbound row. */
   wikipediaTitle?: string;
 }
@@ -482,4 +482,121 @@ export function collectEntityDrafts(
     });
   }
   return drafts;
+}
+
+// ---- Place-evidence people (ship pass part 2) ------------------------------
+// The briefings name people the 54-door universe lacks; their QIDs come from
+// the ⑱ acquisition's own rows (resolvedVia "briefing"), not a search.
+
+/** The briefing-input shape the drafts read (structural, duck-typed). */
+export interface PlacePeopleInput {
+  places: Array<{
+    slug: string;
+    moment: number;
+    people: Array<{
+      qid: string;
+      name: string;
+      enwikiTitle?: string;
+      born?: number;
+      died?: number;
+      relations: Array<"born" | "died" | "worked">;
+      domains: string[];
+    }>;
+  }>;
+}
+
+/** Door per unique evidence person: slugified name; QID suffix on collision. */
+export function placePeopleDoors(people: PlacePeopleInput): Map<string, string> {
+  const unique = new Map<string, { name: string; born?: number; died?: number }>();
+  for (const place of people.places) {
+    for (const p of place.people) {
+      if (!unique.has(p.qid)) unique.set(p.qid, { name: p.name, born: p.born, died: p.died });
+    }
+  }
+  const bySlug = new Map<string, string[]>();
+  for (const [qid, p] of [...unique].sort(
+    (a, b) => Number(a[0].slice(1)) - Number(b[0].slice(1)),
+  )) {
+    const slug = slugify(p.name);
+    bySlug.set(slug, [...(bySlug.get(slug) ?? []), qid]);
+  }
+  const doors = new Map<string, string>();
+  for (const [slug, qids] of bySlug) {
+    qids.forEach((qid, i) => {
+      doors.set(qid, qids.length > 1 ? `${slug}-${qid.slice(1).toLowerCase()}` : slug);
+    });
+  }
+  return doors;
+}
+
+const presenceLine = (p: { born?: number; died?: number; relations: Array<string> }): string => {
+  const dates =
+    p.born !== undefined && p.died !== undefined
+      ? `${p.born}–${p.died}`
+      : p.born !== undefined
+        ? `born ${p.born}`
+        : p.died !== undefined
+          ? `died ${p.died}`
+          : "dates unrecorded";
+  const where = p.relations.includes("died")
+    ? "died here"
+    : p.relations.includes("born")
+      ? "born here"
+      : p.relations.includes("worked")
+        ? "worked here"
+        : "recorded here";
+  return `${dates}, ${where} per the pinned joins`;
+};
+
+/** One draft per unique evidence person, joined by every naming briefing —
+ * the records behind a briefing's I3-resolvable subjects. */
+export function collectPlacePeopleDrafts(
+  people: PlacePeopleInput,
+  doors: Map<string, string>,
+): EntityDraft[] {
+  const acc = new Map<
+    string,
+    {
+      door: string;
+      name: string;
+      born?: number;
+      died?: number;
+      relations: Set<string>;
+      joins: Array<{ page: string; note: string }>;
+    }
+  >();
+  for (const place of people.places) {
+    const page = `place/${place.slug}/${place.moment}`;
+    for (const p of place.people) {
+      const door = doors.get(p.qid);
+      if (!door) continue;
+      const entry = acc.get(p.qid) ?? {
+        door,
+        name: p.name,
+        born: p.born,
+        died: p.died,
+        relations: new Set<string>(),
+        joins: [],
+      };
+      entry.relations = new Set([...entry.relations, ...p.relations]);
+      const note = `${p.name}: ${presenceLine(p)}`;
+      if (!entry.joins.some((j) => j.page === page)) {
+        entry.joins.push({ page, note });
+      }
+      acc.set(p.qid, entry);
+    }
+  }
+  return [...acc.values()]
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map((entry) => ({
+      door: entry.door,
+      name: entry.name,
+      kind: "person" as const,
+      when:
+        entry.born !== undefined || entry.died !== undefined
+          ? `${entry.born ?? "?"}–${entry.died ?? "?"}`
+          : null,
+      joins: entry.joins,
+      summaryNote: `${entry.name}: ${presenceLine({ ...entry, relations: [...entry.relations] })}`,
+    }));
 }

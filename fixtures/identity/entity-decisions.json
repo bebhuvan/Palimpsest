@@ -304,6 +304,2238 @@
       "resolvedVia": "owner",
       "wikipediaTitle": "Toulon",
       "pleiadesId": "157936"
+    },
+    "unesco": {
+      "qid": "Q7809",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "UNESCO"
+    },
+    "nikola-tesla": {
+      "qid": "Q9036",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Nikola Tesla",
+      "when": "1856–1943"
+    },
+    "frida-kahlo": {
+      "qid": "Q5588",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Frida Kahlo",
+      "when": "1907–1954"
+    },
+    "bob-dylan": {
+      "qid": "Q392",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Bob Dylan",
+      "when": "1941–?"
+    },
+    "john-lennon": {
+      "qid": "Q1203",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John Lennon",
+      "when": "1940–1980"
+    },
+    "henri-matisse": {
+      "qid": "Q5589",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Henri Matisse",
+      "when": "1869–1954"
+    },
+    "andy-warhol": {
+      "qid": "Q5603",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Andy Warhol",
+      "when": "1928–1987"
+    },
+    "igor-stravinsky": {
+      "qid": "Q7314",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Igor Stravinsky",
+      "when": "1882–1971"
+    },
+    "herbert-hoover": {
+      "qid": "Q35236",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Herbert Hoover",
+      "when": "1874–1964"
+    },
+    "lana-del-rey": {
+      "qid": "Q37150",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Lana Del Rey",
+      "when": "1985–?"
+    },
+    "james-monroe": {
+      "qid": "Q11815",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "James Monroe",
+      "when": "1758–1831"
+    },
+    "kahlil-gibran": {
+      "qid": "Q47737",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Kahlil Gibran",
+      "when": "1883–1931"
+    },
+    "gustav-mahler": {
+      "qid": "Q7304",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gustav Mahler",
+      "when": "1860–1911"
+    },
+    "antonin-dvorak": {
+      "qid": "Q7298",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Antonín Dvořák",
+      "when": "1841–1904"
+    },
+    "john-steinbeck": {
+      "qid": "Q39212",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John Steinbeck",
+      "when": "1902–1968"
+    },
+    "eleanor-roosevelt": {
+      "qid": "Q83396",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Eleanor Roosevelt",
+      "when": "1884–1962"
+    },
+    "robert-de-niro": {
+      "qid": "Q36949",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Robert De Niro",
+      "when": "1943–?"
+    },
+    "david-bowie": {
+      "qid": "Q5383",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "David Bowie",
+      "when": "1947–2016"
+    },
+    "chester-a-arthur": {
+      "qid": "Q35498",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Chester A. Arthur",
+      "when": "1829–1886"
+    },
+    "toni-morrison": {
+      "qid": "Q72334",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Toni Morrison",
+      "when": "1931–2019"
+    },
+    "herman-melville": {
+      "qid": "Q4985",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Herman Melville",
+      "when": "1819–1891"
+    },
+    "emma-goldman": {
+      "qid": "Q79969",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Emma Goldman",
+      "when": "1869–1940"
+    },
+    "jane-fonda": {
+      "qid": "Q41142",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jane Fonda",
+      "when": "1937–?"
+    },
+    "kurt-vonnegut": {
+      "qid": "Q49074",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Kurt Vonnegut",
+      "when": "1922–2007"
+    },
+    "barack-obama": {
+      "qid": "Q76",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Barack Obama",
+      "when": "1961–?"
+    },
+    "ronald-reagan": {
+      "qid": "Q9960",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ronald Reagan",
+      "when": "1911–2004"
+    },
+    "abraham-lincoln": {
+      "qid": "Q91",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Abraham Lincoln",
+      "when": "1809–1865"
+    },
+    "george-w-bush": {
+      "qid": "Q207",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "George W. Bush",
+      "when": "1946–?"
+    },
+    "joe-biden": {
+      "qid": "Q6279",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Joe Biden",
+      "when": "1942–?"
+    },
+    "john-f-kennedy": {
+      "qid": "Q9696",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John F. Kennedy",
+      "when": "1917–1963"
+    },
+    "franklin-delano-roosevelt": {
+      "qid": "Q8007",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Franklin D. Roosevelt",
+      "when": "1882–1945"
+    },
+    "bill-clinton": {
+      "qid": "Q1124",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Bill Clinton",
+      "when": "1946–?"
+    },
+    "harry-s-truman": {
+      "qid": "Q11613",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Harry S. Truman",
+      "when": "1884–1972"
+    },
+    "george-h-w-bush": {
+      "qid": "Q23505",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "George H. W. Bush",
+      "when": "1924–2018"
+    },
+    "theodore-roosevelt": {
+      "qid": "Q33866",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Theodore Roosevelt",
+      "when": "1858–1919"
+    },
+    "kamala-harris": {
+      "qid": "Q10853588",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Kamala Harris",
+      "when": "1964–?"
+    },
+    "richard-nixon": {
+      "qid": "Q9588",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Richard Nixon",
+      "when": "1913–1994"
+    },
+    "woodrow-wilson": {
+      "qid": "Q34296",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Woodrow Wilson",
+      "when": "1856–1924"
+    },
+    "james-madison": {
+      "qid": "Q11813",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "James Madison",
+      "when": "1751–1836"
+    },
+    "gerald-ford": {
+      "qid": "Q9582",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gerald Ford",
+      "when": "1913–2006"
+    },
+    "lyndon-b-johnson": {
+      "qid": "Q9640",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Lyndon B. Johnson",
+      "when": "1908–1973"
+    },
+    "john-quincy-adams": {
+      "qid": "Q11816",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John Quincy Adams",
+      "when": "1767–1848"
+    },
+    "andrew-jackson": {
+      "qid": "Q11817",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Andrew Jackson",
+      "when": "1767–1845"
+    },
+    "james-a-garfield": {
+      "qid": "Q34597",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "James A. Garfield",
+      "when": "1831–1881"
+    },
+    "martin-van-buren": {
+      "qid": "Q11820",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Martin Van Buren",
+      "when": "1782–1862"
+    },
+    "adolf-hitler": {
+      "qid": "Q352",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Adolf Hitler",
+      "when": "1889–1945"
+    },
+    "otto-von-bismarck": {
+      "qid": "Q8442",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Otto von Bismarck",
+      "when": "1815–1898"
+    },
+    "gottfried-wilhelm-leibniz": {
+      "qid": "Q9047",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gottfried Wilhelm Leibniz",
+      "when": "1646–1716"
+    },
+    "marlene-dietrich": {
+      "qid": "Q4612",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Marlene Dietrich",
+      "when": "1901–1992"
+    },
+    "georg-wilhelm-friedrich-hegel": {
+      "qid": "Q9235",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Georg Wilhelm Friedrich Hegel",
+      "when": "1770–1831"
+    },
+    "leonhard-euler": {
+      "qid": "Q7604",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Leonhard Euler",
+      "when": "1707–1783"
+    },
+    "vladimir-nabokov": {
+      "qid": "Q36591",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vladimir Nabokov",
+      "when": "1899–1977"
+    },
+    "alexander-von-humboldt": {
+      "qid": "Q6694",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Alexander von Humboldt",
+      "when": "1769–1859"
+    },
+    "joseph-goebbels": {
+      "qid": "Q41749",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Joseph Goebbels",
+      "when": "1897–1945"
+    },
+    "wilhelm-ii": {
+      "qid": "Q2677",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Wilhelm II",
+      "when": "1859–1941"
+    },
+    "helmut-kohl": {
+      "qid": "Q2518",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Helmut Kohl",
+      "when": "1930–2017"
+    },
+    "herta-muller": {
+      "qid": "Q38049",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Herta Müller",
+      "when": "1953–?"
+    },
+    "theodor-mommsen": {
+      "qid": "Q25351",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Theodor Mommsen",
+      "when": "1817–1903"
+    },
+    "olaf-scholz": {
+      "qid": "Q61053",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Olaf Scholz",
+      "when": "1958–?"
+    },
+    "stefan-zweig": {
+      "qid": "Q78491",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Stefan Zweig",
+      "when": "1881–1942"
+    },
+    "willy-brandt": {
+      "qid": "Q2514",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Willy Brandt",
+      "when": "1913–1992"
+    },
+    "frederick-ii-of-prussia": {
+      "qid": "Q33550",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Frederick the Great",
+      "when": "1712–1786"
+    },
+    "heinrich-himmler": {
+      "qid": "Q43067",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Heinrich Himmler",
+      "when": "1900–1945"
+    },
+    "edvard-munch": {
+      "qid": "Q41406",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Edvard Munch",
+      "when": "1863–1944"
+    },
+    "ursula-von-der-leyen": {
+      "qid": "Q60772",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ursula von der Leyen",
+      "when": "1958–?"
+    },
+    "frank-walter-steinmeier": {
+      "qid": "Q76658",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Frank-Walter Steinmeier",
+      "when": "1956–?"
+    },
+    "johann-gottlieb-fichte": {
+      "qid": "Q102585",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johann Gottlieb Fichte",
+      "when": "1762–1814"
+    },
+    "helmut-schmidt": {
+      "qid": "Q2516",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Helmut Schmidt",
+      "when": "1918–2015"
+    },
+    "michael-jackson": {
+      "qid": "Q2831",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Michael Jackson",
+      "when": "1958–2009"
+    },
+    "charlie-chaplin": {
+      "qid": "Q882",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Charlie Chaplin",
+      "when": "1889–1977"
+    },
+    "marilyn-monroe": {
+      "qid": "Q4616",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Marilyn Monroe",
+      "when": "1926–1962"
+    },
+    "elon-musk": {
+      "qid": "Q317521",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Elon Musk",
+      "when": "1971–?"
+    },
+    "angelina-jolie": {
+      "qid": "Q13909",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Angelina Jolie",
+      "when": "1975–?"
+    },
+    "marlon-brando": {
+      "qid": "Q34012",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Marlon Brando",
+      "when": "1924–2004"
+    },
+    "leonardo-dicaprio": {
+      "qid": "Q38111",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Leonardo DiCaprio",
+      "when": "1974–?"
+    },
+    "britney-spears": {
+      "qid": "Q11975",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Britney Spears",
+      "when": "1981–?"
+    },
+    "aldous-huxley": {
+      "qid": "Q81447",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Aldous Huxley",
+      "when": "1894–1963"
+    },
+    "elizabeth-taylor": {
+      "qid": "Q34851",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Elizabeth Taylor",
+      "when": "1932–2011"
+    },
+    "miley-cyrus": {
+      "qid": "Q4235",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Miley Cyrus",
+      "when": "1992–?"
+    },
+    "avril-lavigne": {
+      "qid": "Q30449",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Avril Lavigne",
+      "when": "1984–?"
+    },
+    "jennifer-lopez": {
+      "qid": "Q40715",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jennifer Lopez",
+      "when": "1969–?"
+    },
+    "frank-sinatra": {
+      "qid": "Q40912",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Frank Sinatra",
+      "when": "1915–1998"
+    },
+    "leonard-cohen": {
+      "qid": "Q1276",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Leonard Cohen",
+      "when": "1934–2016"
+    },
+    "gwyneth-paltrow": {
+      "qid": "Q34460",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gwyneth Paltrow",
+      "when": "1972–?"
+    },
+    "steven-seagal": {
+      "qid": "Q82110",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Steven Seagal",
+      "when": "1952–?"
+    },
+    "george-harrison": {
+      "qid": "Q2643",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "George Harrison",
+      "when": "1943–2001"
+    },
+    "keanu-reeves": {
+      "qid": "Q43416",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Keanu Reeves",
+      "when": "1964–?"
+    },
+    "jane-goodall": {
+      "qid": "Q184746",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jane Goodall",
+      "when": "1934–2025"
+    },
+    "ray-bradbury": {
+      "qid": "Q40640",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ray Bradbury",
+      "when": "1920–2012"
+    },
+    "chris-pine": {
+      "qid": "Q23466",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Chris Pine",
+      "when": "1980–?"
+    },
+    "jodie-foster": {
+      "qid": "Q41351",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jodie Foster",
+      "when": "1962–?"
+    },
+    "james-joyce": {
+      "qid": "Q6882",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "James Joyce",
+      "when": "1882–1941"
+    },
+    "thomas-mann": {
+      "qid": "Q37030",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Thomas Mann",
+      "when": "1875–1955"
+    },
+    "carl-jung": {
+      "qid": "Q41532",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Carl Jung",
+      "when": "1875–1961"
+    },
+    "elias-canetti": {
+      "qid": "Q80064",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Elias Canetti",
+      "when": "1905–1994"
+    },
+    "wolfgang-pauli": {
+      "qid": "Q65989",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Wolfgang Pauli",
+      "when": "1900–1958"
+    },
+    "karl-marx": {
+      "qid": "Q9061",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Karl Marx",
+      "when": "1818–1883"
+    },
+    "isaac-newton": {
+      "qid": "Q935",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Isaac Newton",
+      "when": "1643–1727"
+    },
+    "vincent-van-gogh": {
+      "qid": "Q5582",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vincent van Gogh",
+      "when": "1853–1890"
+    },
+    "winston-churchill": {
+      "qid": "Q8016",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Winston Churchill",
+      "when": "1874–1965"
+    },
+    "sigmund-freud": {
+      "qid": "Q9215",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sigmund Freud",
+      "when": "1856–1939"
+    },
+    "george-orwell": {
+      "qid": "Q3335",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "George Orwell",
+      "when": "1903–1950"
+    },
+    "friedrich-engels": {
+      "qid": "Q34787",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Friedrich Engels",
+      "when": "1820–1895"
+    },
+    "francis-bacon": {
+      "qid": "Q37388",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Francis Bacon",
+      "when": "1561–1626"
+    },
+    "geoffrey-chaucer": {
+      "qid": "Q5683",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Geoffrey Chaucer",
+      "when": "1343–1400"
+    },
+    "charles-iii": {
+      "qid": "Q43274",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Charles III",
+      "when": "1948–?"
+    },
+    "virginia-woolf": {
+      "qid": "Q40909",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Virginia Woolf",
+      "when": "1882–1941"
+    },
+    "peter-paul-rubens": {
+      "qid": "Q5599",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Peter Paul Rubens",
+      "when": "1577–1640"
+    },
+    "h-g-wells": {
+      "qid": "Q42511",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "H. G. Wells",
+      "when": "1866–1946"
+    },
+    "tim-berners-lee": {
+      "qid": "Q80",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Tim Berners-Lee",
+      "when": "1955–?"
+    },
+    "william-blake": {
+      "qid": "Q41513",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "William Blake",
+      "when": "1757–1827"
+    },
+    "tony-blair": {
+      "qid": "Q9545",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Tony Blair",
+      "when": "1953–?"
+    },
+    "claude-monet": {
+      "qid": "Q296",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Claude Monet",
+      "when": "1840–1926"
+    },
+    "florence-nightingale": {
+      "qid": "Q37103",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Florence Nightingale",
+      "when": "1820–1910"
+    },
+    "john-stuart-mill": {
+      "qid": "Q50020",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John Stuart Mill",
+      "when": "1806–1873"
+    },
+    "theresa-may": {
+      "qid": "Q264766",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Theresa May",
+      "when": "1956–?"
+    },
+    "daniel-defoe": {
+      "qid": "Q40946",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Daniel Defoe",
+      "when": "1660–1731"
+    },
+    "ibn-khaldun": {
+      "qid": "Q9294",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ibn Khaldun",
+      "when": "1332–1406"
+    },
+    "yasser-arafat": {
+      "qid": "Q34211",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Yasser Arafat",
+      "when": "1929–2004"
+    },
+    "mimar-sinan": {
+      "qid": "Q5600",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Mimar Sinan",
+      "when": "1490–1588"
+    },
+    "hosni-mubarak": {
+      "qid": "Q34105",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Hosni Mubarak",
+      "when": "1928–2020"
+    },
+    "gamal-abdel-nasser": {
+      "qid": "Q39524",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gamal Abdel Nasser",
+      "when": "1918–1970"
+    },
+    "anwar-sadat": {
+      "qid": "Q42013",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Anwar Sadat",
+      "when": "1918–1981"
+    },
+    "mohammad-reza-i-of-iran": {
+      "qid": "Q128245",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Mohammad Reza Pahlavi",
+      "when": "1919–1980"
+    },
+    "moshe-ben-maimon": {
+      "qid": "Q127398",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Maimonides",
+      "when": "1138–1204"
+    },
+    "umm-kulthum": {
+      "qid": "Q1110560",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Umm Kulthum",
+      "when": "1904–1975"
+    },
+    "ibn-al-haytham": {
+      "qid": "Q11104",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ibn al-Haytham",
+      "when": "965–1039"
+    },
+    "abdel-fattah-el-sisi": {
+      "qid": "Q307871",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Abdel Fattah el-Sisi",
+      "when": "1954–?"
+    },
+    "dorothy-hodgkin": {
+      "qid": "Q7487",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Dorothy Hodgkin",
+      "when": "1910–1994"
+    },
+    "voltaire": {
+      "qid": "Q9068",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Voltaire",
+      "when": "1694–1778"
+    },
+    "salvador-dali": {
+      "qid": "Q5577",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Salvador Dalí",
+      "when": "1904–1989"
+    },
+    "moliere": {
+      "qid": "Q687",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Molière",
+      "when": "1622–1673"
+    },
+    "francois-hollande": {
+      "qid": "Q157",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "François Hollande",
+      "when": "1954–?"
+    },
+    "albert-camus": {
+      "qid": "Q34670",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Albert Camus",
+      "when": "1913–1960"
+    },
+    "frederic-chopin": {
+      "qid": "Q1268",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Frédéric Chopin",
+      "when": "1810–1849"
+    },
+    "jean-paul-sartre": {
+      "qid": "Q9364",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jean-Paul Sartre",
+      "when": "1905–1980"
+    },
+    "le-corbusier": {
+      "qid": "Q4724",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Le Corbusier",
+      "when": "1887–1965"
+    },
+    "blaise-pascal": {
+      "qid": "Q1290",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Blaise Pascal",
+      "when": "1623–1662"
+    },
+    "nicolas-sarkozy": {
+      "qid": "Q329",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Nicolas Sarkozy",
+      "when": "1955–?"
+    },
+    "sarah-bernhardt": {
+      "qid": "Q4605",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sarah Bernhardt",
+      "when": "1844–1923"
+    },
+    "marcel-proust": {
+      "qid": "Q7199",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Marcel Proust",
+      "when": "1871–1922"
+    },
+    "charles-baudelaire": {
+      "qid": "Q501",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Charles Baudelaire",
+      "when": "1821–1867"
+    },
+    "honore-de-balzac": {
+      "qid": "Q9711",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Honoré de Balzac",
+      "when": "1799–1850"
+    },
+    "heinrich-heine": {
+      "qid": "Q44403",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Heinrich Heine",
+      "when": "1797–1856"
+    },
+    "anatole-france": {
+      "qid": "Q42443",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Anatole France",
+      "when": "1844–1924"
+    },
+    "leonardo-da-vinci": {
+      "qid": "Q762",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Leonardo da Vinci",
+      "when": "1452–1519"
+    },
+    "julius-caesar": {
+      "qid": "Q1048",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Julius Caesar",
+      "when": "-100–-44"
+    },
+    "michelangelo": {
+      "qid": "Q5592",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Michelangelo",
+      "when": "1475–1564"
+    },
+    "augustus": {
+      "qid": "Q1405",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Augustus",
+      "when": "-63–14"
+    },
+    "pope-francis": {
+      "qid": "Q450675",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Francis",
+      "when": "1936–2025"
+    },
+    "john-paul": {
+      "qid": "Q989",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope John Paul II",
+      "when": "1920–2005"
+    },
+    "cicero": {
+      "qid": "Q1541",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Cicero",
+      "when": "-107–-43"
+    },
+    "benedict-xvi": {
+      "qid": "Q2494",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Benedict XVI",
+      "when": "1927–2022"
+    },
+    "benito-mussolini": {
+      "qid": "Q23559",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Benito Mussolini",
+      "when": "1883–1945"
+    },
+    "paul-the-apostle": {
+      "qid": "Q9200",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Paul the Apostle",
+      "when": "5–66"
+    },
+    "raphael": {
+      "qid": "Q5597",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Raphael",
+      "when": "1483–1520"
+    },
+    "albrecht-durer": {
+      "qid": "Q5580",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Albrecht Dürer",
+      "when": "1471–1528"
+    },
+    "francisco-goya": {
+      "qid": "Q5432",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Francisco Goya",
+      "when": "1746–1828"
+    },
+    "marcus-aurelius": {
+      "qid": "Q1430",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Marcus Aurelius",
+      "when": "121–180"
+    },
+    "enrico-fermi": {
+      "qid": "Q8753",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Enrico Fermi",
+      "when": "1901–1954"
+    },
+    "horace": {
+      "qid": "Q6197",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Horace",
+      "when": "-65–-8"
+    },
+    "diego-velazquez": {
+      "qid": "Q297",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Diego Velázquez",
+      "when": "1599–1660"
+    },
+    "silvio-berlusconi": {
+      "qid": "Q11860",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Silvio Berlusconi",
+      "when": "1936–2023"
+    },
+    "federico-fellini": {
+      "qid": "Q7371",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Federico Fellini",
+      "when": "1920–1993"
+    },
+    "seneca": {
+      "qid": "Q2054",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Seneca the Younger",
+      "when": "-5–65"
+    },
+    "saint-peter": {
+      "qid": "Q33923",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Saint Peter",
+      "when": "-1–65"
+    },
+    "giordano-bruno": {
+      "qid": "Q36330",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Giordano Bruno",
+      "when": "1548–1600"
+    },
+    "john": {
+      "qid": "Q23873",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope John XXIII",
+      "when": "1881–1963"
+    },
+    "paul-vi": {
+      "qid": "Q16975",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Paul VI",
+      "when": "1897–1978"
+    },
+    "john-paul-i": {
+      "qid": "Q37278",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope John Paul I",
+      "when": "1912–1978"
+    },
+    "pius-xii": {
+      "qid": "Q2604",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Pius XII",
+      "when": "1876–1958"
+    },
+    "pius-xi": {
+      "qid": "Q42323",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Pius XI",
+      "when": "1857–1939"
+    },
+    "leo-xiii": {
+      "qid": "Q43922",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Leo XIII",
+      "when": "1810–1903"
+    },
+    "kuan-yew-lee": {
+      "qid": "Q131248",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Lee Kuan Yew",
+      "when": "1923–2015"
+    },
+    "recep-tayyip-erdogan": {
+      "qid": "Q39259",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Recep Tayyip Erdoğan",
+      "when": "1954–?"
+    },
+    "orhan-pamuk": {
+      "qid": "Q241248",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Orhan Pamuk",
+      "when": "1952–?"
+    },
+    "adam-mickiewicz": {
+      "qid": "Q79822",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Adam Mickiewicz",
+      "when": "1798–1855"
+    },
+    "dani-rodrik": {
+      "qid": "Q559838",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Dani Rodrik",
+      "when": "1957–?"
+    },
+    "abdul-hamid-ii": {
+      "qid": "Q134817",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Abdul Hamid II",
+      "when": "1842–1918"
+    },
+    "vladimir-putin": {
+      "qid": "Q7747",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vladimir Putin",
+      "when": "1952–?"
+    },
+    "vladimir-lenin": {
+      "qid": "Q1394",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vladimir Lenin",
+      "when": "1870–1924"
+    },
+    "joseph-stalin": {
+      "qid": "Q855",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Joseph Stalin",
+      "when": "1878–1953"
+    },
+    "fyodor-dostoyevsky": {
+      "qid": "Q991",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Fyodor Dostoevsky",
+      "when": "1821–1881"
+    },
+    "alexander-pushkin": {
+      "qid": "Q7200",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Alexander Pushkin",
+      "when": "1799–1837"
+    },
+    "pyotr-ilyich-tchaikovsky": {
+      "qid": "Q7315",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pyotr Ilyich Tchaikovsky",
+      "when": "1840–1893"
+    },
+    "leon-trotsky": {
+      "qid": "Q33391",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Leon Trotsky",
+      "when": "1879–1940"
+    },
+    "peter-the-great": {
+      "qid": "Q8479",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Peter the Great",
+      "when": "1672–1725"
+    },
+    "dmitri-mendeleev": {
+      "qid": "Q9106",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Dmitri Mendeleev",
+      "when": "1834–1907"
+    },
+    "dmitry-medvedev": {
+      "qid": "Q23530",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Dmitry Medvedev",
+      "when": "1965–?"
+    },
+    "catherine-ii-of-russia": {
+      "qid": "Q36450",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Catherine the Great",
+      "when": "1729–1796"
+    },
+    "denis-diderot": {
+      "qid": "Q448",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Denis Diderot",
+      "when": "1713–1784"
+    },
+    "taras-shevchenko": {
+      "qid": "Q134958",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Taras Shevchenko",
+      "when": "1814–1861"
+    },
+    "nicholas-ii-of-russia": {
+      "qid": "Q40787",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Nicholas II",
+      "when": "1868–1918"
+    },
+    "ayn-rand": {
+      "qid": "Q132524",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ayn Rand",
+      "when": "1905–1982"
+    },
+    "vladimir-mayakovsky": {
+      "qid": "Q132964",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vladimir Mayakovsky",
+      "when": "1893–1930"
+    },
+    "joseph-brodsky": {
+      "qid": "Q862",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Joseph Brodsky",
+      "when": "1940–1996"
+    },
+    "ivan-pavlov": {
+      "qid": "Q42985",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ivan Pavlov",
+      "when": "1849–1936"
+    },
+    "georg-cantor": {
+      "qid": "Q76420",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Georg Cantor",
+      "when": "1845–1918"
+    },
+    "alexander-i-of-russia": {
+      "qid": "Q15193",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Alexander I of Russia",
+      "when": "1777–1825"
+    },
+    "sergei-yesenin": {
+      "qid": "Q31628",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sergei Yesenin",
+      "when": "1895–1925"
+    },
+    "grigori-rasputin": {
+      "qid": "Q43989",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Grigori Rasputin",
+      "when": "1869–1916"
+    },
+    "rembrandt": {
+      "qid": "Q5598",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Rembrandt",
+      "when": "1606–1669"
+    },
+    "benedictus-de-spinoza": {
+      "qid": "Q35802",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Baruch Spinoza",
+      "when": "1632–1677"
+    },
+    "anne-frank": {
+      "qid": "Q4583",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Anne Frank",
+      "when": "1929–1945"
+    },
+    "johan-cruyff": {
+      "qid": "Q17163",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johan Cruyff",
+      "when": "1947–2016"
+    },
+    "edouard-manet": {
+      "qid": "Q40599",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Édouard Manet",
+      "when": "1832–1883"
+    },
+    "antonie-van-leeuwenhoek": {
+      "qid": "Q43522",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Antonie van Leeuwenhoek",
+      "when": "1632–1723"
+    },
+    "abel-tasman": {
+      "qid": "Q42188",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Abel Tasman",
+      "when": "1603–1659"
+    },
+    "pieter-zeeman": {
+      "qid": "Q79000",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pieter Zeeman",
+      "when": "1865–1943"
+    },
+    "johannes-diderik-van-der-waals": {
+      "qid": "Q131721",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johannes Diderik van der Waals",
+      "when": "1837–1923"
+    },
+    "mikheil-saakashvili": {
+      "qid": "Q43330",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Mikheil Saakashvili",
+      "when": "1967–?"
+    },
+    "eduard-shevardnadze": {
+      "qid": "Q151929",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Eduard Shevardnadze",
+      "when": "1928–2014"
+    },
+    "franz-kafka": {
+      "qid": "Q905",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Franz Kafka",
+      "when": "1883–1924"
+    },
+    "johannes-kepler": {
+      "qid": "Q8963",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johannes Kepler",
+      "when": "1572–1630"
+    },
+    "vaclav-havel": {
+      "qid": "Q36233",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Václav Havel",
+      "when": "1936–2011"
+    },
+    "rainer-maria-rilke": {
+      "qid": "Q76483",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Rainer Maria Rilke",
+      "when": "1875–1926"
+    },
+    "tycho-brahe": {
+      "qid": "Q36620",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Tycho Brahe",
+      "when": "1546–1601"
+    },
+    "karel-capek": {
+      "qid": "Q155855",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Karel Čapek",
+      "when": "1890–1938"
+    },
+    "madeleine-albright": {
+      "qid": "Q174438",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Madeleine Albright",
+      "when": "1937–2022"
+    },
+    "bertha-von-suttner": {
+      "qid": "Q18456",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Bertha von Suttner",
+      "when": "1843–1914"
+    },
+    "jesus-christ": {
+      "qid": "Q302",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jesus",
+      "when": "-6–30"
+    },
+    "benjamin-netanyahu": {
+      "qid": "Q43723",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Benjamin Netanyahu",
+      "when": "1949–?"
+    },
+    "solomon": {
+      "qid": "Q37085",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Solomon",
+      "when": "-990–-931"
+    },
+    "golda-meir": {
+      "qid": "Q42992",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Golda Meir",
+      "when": "1898–1978"
+    },
+    "david": {
+      "qid": "Q41370",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "David",
+      "when": "-1039–-969"
+    },
+    "shimon-peres": {
+      "qid": "Q57410",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Shimon Peres",
+      "when": "1923–2016"
+    },
+    "ariel-sharon": {
+      "qid": "Q60206",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ariel Sharon",
+      "when": "1928–2014"
+    },
+    "yitzhak-rabin": {
+      "qid": "Q34060",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Yitzhak Rabin",
+      "when": "1922–1995"
+    },
+    "walt-disney": {
+      "qid": "Q8704",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Walt Disney",
+      "when": "1901–1966"
+    },
+    "leo-xiv": {
+      "qid": "Q6109517",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pope Leo XIV",
+      "when": "1955–?"
+    },
+    "robin-williams": {
+      "qid": "Q83338",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Robin Williams",
+      "when": "1951–2014"
+    },
+    "michelle-obama": {
+      "qid": "Q13133",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Michelle Obama",
+      "when": "1964–?"
+    },
+    "bobby-fischer": {
+      "qid": "Q41314",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Bobby Fischer",
+      "when": "1943–2008"
+    },
+    "harrison-ford": {
+      "qid": "Q81328",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Harrison Ford",
+      "when": "1942–?"
+    },
+    "edward-snowden": {
+      "qid": "Q13424289",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Edward Snowden",
+      "when": "1983–?"
+    },
+    "james-watson": {
+      "qid": "Q83333",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "James Watson",
+      "when": "1928–2025"
+    },
+    "anastacia": {
+      "qid": "Q34584",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Anastacia",
+      "when": "1968–?"
+    },
+    "gillian-anderson": {
+      "qid": "Q485298",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gillian Anderson",
+      "when": "1968–?"
+    },
+    "b-r-ambedkar": {
+      "qid": "Q231690",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "B. R. Ambedkar",
+      "when": "1891–1956"
+    },
+    "pervez-musharraf": {
+      "qid": "Q40495",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pervez Musharraf",
+      "when": "1943–2023"
+    },
+    "jorge-luis-borges": {
+      "qid": "Q909",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jorge Luis Borges",
+      "when": "1899–1986"
+    },
+    "auguste-rodin": {
+      "qid": "Q30755",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Auguste Rodin",
+      "when": "1840–1917"
+    },
+    "cristina-fernandez-de-kirchner": {
+      "qid": "Q40649",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Cristina Fernández de Kirchner",
+      "when": "1953–?"
+    },
+    "eva-peron": {
+      "qid": "Q40933",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Eva Perón",
+      "when": "1919–1952"
+    },
+    "yukio-mishima": {
+      "qid": "Q134456",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Yukio Mishima",
+      "when": "1925–1970"
+    },
+    "kenzaburo-oe": {
+      "qid": "Q80095",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Kenzaburō Ōe",
+      "when": "1935–2023"
+    },
+    "plato": {
+      "qid": "Q859",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Plato",
+      "when": "-429–-349"
+    },
+    "socrates": {
+      "qid": "Q913",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Socrates",
+      "when": "-470–-399"
+    },
+    "sophocles": {
+      "qid": "Q7235",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sophocles",
+      "when": "-496–-406"
+    },
+    "epicurus": {
+      "qid": "Q43216",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Epicurus",
+      "when": "-342–-270"
+    },
+    "thucydides": {
+      "qid": "Q41683",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Thucydides",
+      "when": "-461–-395"
+    },
+    "pericles": {
+      "qid": "Q80398",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pericles",
+      "when": "-494–-429"
+    },
+    "lucian-of-samosata": {
+      "qid": "Q177847",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Lucian",
+      "when": "120–180"
+    },
+    "muhammad-ibn-musa-al-khwarizmi": {
+      "qid": "Q9038",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Al-Khwarizmi",
+      "when": "780–850"
+    },
+    "abu-nuwas": {
+      "qid": "Q5670",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Abu Nuwas",
+      "when": "762–814"
+    },
+    "ludwig-van-beethoven": {
+      "qid": "Q255",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ludwig van Beethoven",
+      "when": "1770–1827"
+    },
+    "franz-schubert": {
+      "qid": "Q7312",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Franz Schubert",
+      "when": "1797–1828"
+    },
+    "max-weber": {
+      "qid": "Q9387",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Max Weber",
+      "when": "1864–1920"
+    },
+    "antonio-vivaldi": {
+      "qid": "Q1340",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Antonio Vivaldi",
+      "when": "1678–1741"
+    },
+    "erwin-schrodinger": {
+      "qid": "Q9130",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Erwin Schrödinger",
+      "when": "1887–1961"
+    },
+    "johannes-brahms": {
+      "qid": "Q7294",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johannes Brahms",
+      "when": "1833–1897"
+    },
+    "joseph-haydn": {
+      "qid": "Q7349",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Joseph Haydn",
+      "when": "1732–1809"
+    },
+    "josip-broz-tito": {
+      "qid": "Q9161",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Josip Broz Tito",
+      "when": "1892–1980"
+    },
+    "karl-popper": {
+      "qid": "Q81244",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Karl Popper",
+      "when": "1902–1994"
+    },
+    "elfriede-jelinek": {
+      "qid": "Q47243",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Elfriede Jelinek",
+      "when": "1946–?"
+    },
+    "friedrich-hayek": {
+      "qid": "Q1325",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Friedrich Hayek",
+      "when": "1899–1992"
+    },
+    "gustav-klimt": {
+      "qid": "Q34661",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Gustav Klimt",
+      "when": "1862–1918"
+    },
+    "archduke-franz-ferdinand-of-austria": {
+      "qid": "Q43063",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Archduke Franz Ferdinand of Austria",
+      "when": "1863–1914"
+    },
+    "maria-theresa-of-austria": {
+      "qid": "Q131706",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Maria Theresa",
+      "when": "1717–1780"
+    },
+    "theodor-w-adorno": {
+      "qid": "Q152388",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Theodor W. Adorno",
+      "when": "1903–1969"
+    },
+    "hans-christian-andersen": {
+      "qid": "Q5673",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Hans Christian Andersen",
+      "when": "1805–1875"
+    },
+    "niels-bohr": {
+      "qid": "Q7085",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Niels Bohr",
+      "when": "1885–1962"
+    },
+    "s-ren-kierkegaard": {
+      "qid": "Q6512",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Søren Kierkegaard",
+      "when": "1813–1855"
+    },
+    "paul-gauguin": {
+      "qid": "Q37693",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Paul Gauguin",
+      "when": "1848–1903"
+    },
+    "margrethe-ii-of-denmark": {
+      "qid": "Q102139",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Margrethe II",
+      "when": "1940–?"
+    },
+    "rene-descartes": {
+      "qid": "Q9191",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "René Descartes",
+      "when": "1596–1650"
+    },
+    "carl-linnaeus": {
+      "qid": "Q1043",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Carl Linnaeus",
+      "when": "1707–1778"
+    },
+    "selma-lagerlof": {
+      "qid": "Q44519",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Selma Lagerlöf",
+      "when": "1858–1940"
+    },
+    "greta-thunberg": {
+      "qid": "Q56434717",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Greta Thunberg",
+      "when": "2003–?"
+    },
+    "tomas-transtromer": {
+      "qid": "Q42122",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Tomas Tranströmer",
+      "when": "1931–2015"
+    },
+    "svante-august-arrhenius": {
+      "qid": "Q80956",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Svante Arrhenius",
+      "when": "1859–1927"
+    },
+    "wassily-kandinsky": {
+      "qid": "Q61064",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Wassily Kandinsky",
+      "when": "1866–1944"
+    },
+    "linus-torvalds": {
+      "qid": "Q34253",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Linus Torvalds",
+      "when": "1969–?"
+    },
+    "jean-sibelius": {
+      "qid": "Q45682",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jean Sibelius",
+      "when": "1865–1957"
+    },
+    "martti-ahtisaari": {
+      "qid": "Q29230",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Martti Ahtisaari",
+      "when": "1937–2023"
+    },
+    "sauli-niinisto": {
+      "qid": "Q29207",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sauli Niinistö",
+      "when": "1948–?"
+    },
+    "john-von-neumann": {
+      "qid": "Q17455",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "John von Neumann",
+      "when": "1903–1957"
+    },
+    "viktor-orban": {
+      "qid": "Q57641",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Viktor Orbán",
+      "when": "1963–?"
+    },
+    "george-soros": {
+      "qid": "Q12908",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "George Soros",
+      "when": "1930–?"
+    },
+    "imre-kertesz": {
+      "qid": "Q47755",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Imre Kertész",
+      "when": "1929–2016"
+    },
+    "johann-wolfgang-von-goethe": {
+      "qid": "Q5879",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Johann Wolfgang von Goethe",
+      "when": "1749–1832"
+    },
+    "arthur-schopenhauer": {
+      "qid": "Q38193",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Arthur Schopenhauer",
+      "when": "1788–1860"
+    },
+    "erich-fromm": {
+      "qid": "Q57085",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Erich Fromm",
+      "when": "1900–1980"
+    },
+    "jurgen-habermas": {
+      "qid": "Q76357",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jürgen Habermas",
+      "when": "1929–2026"
+    },
+    "vajiralongkorn": {
+      "qid": "Q548733",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Vajiralongkorn",
+      "when": "1952–?"
+    },
+    "volodymyr-zelenskyy": {
+      "qid": "Q3874799",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Volodymyr Zelenskyy",
+      "when": "1978–?"
+    },
+    "mikhail-bulgakov": {
+      "qid": "Q835",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Mikhail Bulgakov",
+      "when": "1891–1940"
+    },
+    "justin-trudeau": {
+      "qid": "Q3099714",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Justin Trudeau",
+      "when": "1971–?"
+    },
+    "stephen-harper": {
+      "qid": "Q206",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Stephen Harper",
+      "when": "1959–?"
+    },
+    "margaret-atwood": {
+      "qid": "Q183492",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Margaret Atwood",
+      "when": "1939–?"
+    },
+    "william-henry-harrison": {
+      "qid": "Q11869",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "William Henry Harrison",
+      "when": "1773–1841"
+    },
+    "juan-manuel-santos": {
+      "qid": "Q57311",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Juan Manuel Santos",
+      "when": "1951–?"
+    },
+    "pele": {
+      "qid": "Q12897",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pelé",
+      "when": "1940–2022"
+    },
+    "jair-bolsonaro": {
+      "qid": "Q10304982",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jair Bolsonaro",
+      "when": "1955–?"
+    },
+    "dilma-rousseff": {
+      "qid": "Q40722",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Dilma Rousseff",
+      "when": "1947–?"
+    },
+    "paulo-coelho": {
+      "qid": "Q12881",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Paulo Coelho",
+      "when": "1947–?"
+    },
+    "pablo-neruda": {
+      "qid": "Q34189",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Pablo Neruda",
+      "when": "1904–1973"
+    },
+    "salvador-allende": {
+      "qid": "Q440",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Salvador Allende",
+      "when": "1908–1973"
+    },
+    "augusto-pinochet": {
+      "qid": "Q368",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Augusto Pinochet",
+      "when": "1915–2006"
+    },
+    "richard-dawkins": {
+      "qid": "Q44461",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Richard Dawkins",
+      "when": "1941–?"
+    },
+    "wangari-muta-maathai": {
+      "qid": "Q46795",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Wangarĩ Maathai",
+      "when": "1940–2011"
+    },
+    "sun-yat-sen": {
+      "qid": "Q8573",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sun Yat-sen",
+      "when": "1866–1925"
+    },
+    "jet-li": {
+      "qid": "Q159577",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jet Li",
+      "when": "1963–?"
+    },
+    "ronaldo": {
+      "qid": "Q529207",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Ronaldo (Brazilian footballer)",
+      "when": "1976–?"
+    },
+    "sung-jae-gi": {
+      "qid": "Q4688112",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Sung Jae-gi",
+      "when": "1967–2013"
+    },
+    "lu-xun": {
+      "qid": "Q23114",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Lu Xun",
+      "when": "1881–1936"
+    },
+    "jiang-zemin": {
+      "qid": "Q16597",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Jiang Zemin",
+      "when": "1926–2022"
+    },
+    "justinian-i": {
+      "qid": "Q41866",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Justinian I",
+      "when": "482–565"
+    },
+    "enver-hoxha": {
+      "qid": "Q53783",
+      "resolvedVia": "briefing",
+      "kind": "person",
+      "wikipediaTitle": "Enver Hoxha",
+      "when": "1908–1985"
     }
   }
 }

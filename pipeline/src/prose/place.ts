@@ -216,7 +216,7 @@ export async function generatePlaceLedeBatch(
           // The v1/v2 audits' fused class: a moment-year sentence stating a
           // standing (present-tense) fact. Mechanically refused pre-audit.
           const momentPattern = new RegExp(
-            `^(in|by) (the year )?${Math.abs(spec.moment)}[,\s]`,
+            `^(in|by) (the year )?${Math.abs(spec.moment)}[,s]`,
             "i",
           );
           for (const sentence of output.text.split(/(?<=[.!?])\s+/)) {

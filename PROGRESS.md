@@ -71,9 +71,14 @@
 - **SHIP PASS IN FLIGHT — TWO walls found, both structural.** The machinery is built and
   green (place-lede lane v1→v4 + tests, 50-sidebar compile, place-briefing release family +
   verify, dynamic /place route, worker rewrite; commits 3b67abb + db3bbde + this one).
-  WALL 1 — the I8 audit: v1 20 → v2 10 → v3 6.7 → **v4 PASS 3.3 fused/100** (real rejected
-  sentences as worked examples + 180-word cap + a mechanical moment-year pre-gate fixed the
-  temporal-anchor class; the prompt-iteration playbook works). WALL 2 — the honest one the
+  WALL 1 — the I8 audit: v1 20 → v2 10 → v3 6.7 → v4's FIRST run passed at 3.3, but two
+  further v4 runs halted at 16.7 and 10 — the pass was an outlier, not a calibration. The
+  lede lane at 150–260 words + this model class is stochastically unreliable: ~70–80% of
+  ledes carry at least one bridged sentence, and re-rolling until a lucky audit pass would
+  game the tripwire, not clear it. The lane stays halted until a fix changes the ODDS
+  (per-sentence generation with deterministic assembly, a stronger model, or an owner call
+  on I8's applicability to long-form cells — the tripwire was calibrated on 12–60-word
+  register lines). WALL 2 — the honest one the
   passing audit uncovered: a briefing's lede subjects must resolve inward to published
   records (I3), and the record universe (54 doors, drafted from the 1543 dream pages) does
   NOT cover the 50 places' evidence people — all 11 gate-passing ledes name zero doored

@@ -226,7 +226,7 @@ export const EntityRecordSchema = z.object({
       qid: z.string().regex(/^Q\d+$/),
       /** Pleiades ancient-place id asserted by the item via P1584. */
       pleiadesId: z.string().regex(/^\d+$/).optional(),
-      resolvedVia: z.enum(["p1584", "label", "owner"]),
+      resolvedVia: z.enum(["p1584", "label", "owner", "briefing"]),
     })
     .optional(),
   /** The record's standing line (I1): an assembled blurb or the first dated join. */

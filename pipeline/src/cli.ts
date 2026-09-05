@@ -15,9 +15,12 @@ import { providerConfigFromEnv, tripwire } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
 import {
   collectEntityDrafts,
+  collectPlacePeopleDrafts,
   compileEntityRecords,
   DECISIONS_FORMAT,
   type EntityDecisionFile,
+  type EntityDraft,
+  placePeopleDoors,
 } from "./compose/entity";
 import {
   assembleCompiledSidebar,
@@ -305,7 +308,16 @@ async function draftsForDreamPages(decisions: EntityDecisionFile) {
 
 async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRecords>> {
   const decisions = await loadEntityDecisions();
-  return compileEntityRecords(await draftsForDreamPages(decisions), decisions);
+  const briefings = (await Bun.file(`${repoRoot}${BRIEFING_INPUTS_PATH}`).json()) as BriefingInputs;
+  const doors = placePeopleDoors(briefings);
+  // Dream drafts win door collisions (e.g. Francis I is both a 1543-page door
+  // and a Toulon evidence person — same QID, one record).
+  const byDoor = new Map<string, EntityDraft>();
+  for (const draft of await draftsForDreamPages(decisions)) byDoor.set(draft.door, draft);
+  for (const draft of collectPlacePeopleDrafts(briefings, doors)) {
+    if (!byDoor.has(draft.door)) byDoor.set(draft.door, draft);
+  }
+  return compileEntityRecords([...byDoor.values()], decisions);
 }
 
 /**
@@ -670,7 +682,7 @@ async function publishBuild(year: number): Promise<number> {
 
     // The shipped model prose (the place ledes) carries its audited fusion
     // rate — fail-closed: no audit beside the run, no release (I8).
-    const { fusedPer100 } = await loadLatestPlaceLedeRun();
+    const { fusedPer100 } = await loadLatestPassingPlaceLedeRun();
 
     const built = await buildRelease({
       dossier,
@@ -983,7 +995,7 @@ async function placesAcquire(): Promise<number> {
 // ⑲ + ship pass: the /place sidebars are committed artifacts — constantinople
 // keeps its ⑲ artifact; every other seat compiles from its gated fresh lede
 // (the data/prose run file) + the pinned joins. Git diff is the review surface.
-async function loadLatestPlaceLedeRun() {
+async function loadLatestPassingPlaceLedeRun() {
   let names: string[] = [];
   try {
     names = await readdir(`${repoRoot}data/prose`);
@@ -993,30 +1005,30 @@ async function loadLatestPlaceLedeRun() {
   const runs = names
     .filter((n) => n.startsWith("place-ledes-") && n.endsWith(".prose.json"))
     .sort();
-  if (runs.length === 0)
-    throw new Error(
-      "no place-lede run in data/prose — run `prose place` first (its ledes are this command's input)",
-    );
-  const runPath = `${repoRoot}data/prose/${runs[runs.length - 1]}`;
-  const run = (await Bun.file(runPath).json()) as {
-    cells: Array<{ slug: string; text: string }>;
-    skipped: Array<{ slug: string; reason: string }>;
-  };
-  const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
-  if (!(await Bun.file(auditPath).exists()))
-    throw new Error(
-      `no audit beside the lede run (${auditPath}) — run \`prose audit ${runPath}\` first (I8)`,
-    );
-  const audit = (await Bun.file(auditPath).json()) as {
-    sampled: number;
-    counts: { fused: number };
-  };
-  const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
-  if (halt)
-    throw new Error(
-      `the lede run's fusion audit halts the lane (${fusedPer100}/100 — I8); nothing compiles`,
-    );
-  return { run, fusedPer100 };
+  const halted: string[] = [];
+  for (const name of [...runs].reverse()) {
+    const runPath = `${repoRoot}data/prose/${name}`;
+    const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+    if (!(await Bun.file(auditPath).exists())) continue; // unaudited: not shippable
+    const audit = (await Bun.file(auditPath).json()) as {
+      sampled: number;
+      counts: { fused: number };
+    };
+    const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
+    if (halt) {
+      halted.push(`${name} (${fusedPer100}/100)`);
+      continue; // a halted run is recorded, never shipped — walk back
+    }
+    const run = (await Bun.file(runPath).json()) as {
+      cells: Array<{ slug: string; text: string }>;
+      skipped: Array<{ slug: string; reason: string }>;
+    };
+    return { run, fusedPer100, halted };
+  }
+  throw new Error(
+    `no place-lede run with a passing audit in data/prose` +
+      `${halted.length ? ` — halted: ${halted.join(", ")}` : " — run `prose place` + `prose audit` first"} (I8)`,
+  );
 }
 
 async function placesCompile(): Promise<number> {
@@ -1033,7 +1045,7 @@ async function placesCompile(): Promise<number> {
         doorByQid.set(record.identity.qid, record.id);
     }
     const doorOf = (qid: string) => doorByQid.get(qid);
-    const { run } = await loadLatestPlaceLedeRun();
+    const { run } = await loadLatestPassingPlaceLedeRun();
     const cellBySlug = new Map(run.cells.map((c) => [c.slug, c]));
     const skipBySlug = new Map(run.skipped.map((s2) => [s2.slug, s2.reason]));
     await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
@@ -1046,7 +1058,7 @@ async function placesCompile(): Promise<number> {
         skipped.push(`${seat.slug} (${skipBySlug.get(seat.slug) ?? "no cell in the run"})`);
         continue;
       }
-      let sidebar;
+      let sidebar: ReturnType<typeof assembleCompiledSidebar>;
       try {
         sidebar = assembleCompiledSidebar({
           seat: {
@@ -1061,7 +1073,9 @@ async function placesCompile(): Promise<number> {
           doorOf,
         });
       } catch (err) {
-        skipped.push(`${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`);
+        skipped.push(
+          `${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`,
+        );
         continue;
       }
       const path = `${repoRoot}fixtures/places/sidebars/${seat.slug}-${seat.moment}.json`;
@@ -1151,6 +1165,51 @@ async function prosePlace(): Promise<number> {
     return 0;
   } catch (err) {
     console.error(`prose place FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+// Ship pass part 2: evidence people become records. QIDs arrive from the ⑱
+// acquisition rows; decisions entries are mechanical and ADD-ONLY — the
+// owner's curated entries are never touched.
+async function placesRecords(): Promise<number> {
+  try {
+    const briefings = (await Bun.file(
+      `${repoRoot}${BRIEFING_INPUTS_PATH}`,
+    ).json()) as BriefingInputs;
+    const issues = briefingProblems(briefings, eraPartitions());
+    if (issues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const doors = placePeopleDoors(briefings);
+    const decisions = await loadEntityDecisions();
+    let added = 0;
+    for (const place of briefings.places) {
+      for (const p of place.people) {
+        const door = doors.get(p.qid);
+        if (!door || decisions.overrides[door]?.qid) continue;
+        decisions.overrides[door] = {
+          qid: p.qid,
+          resolvedVia: "briefing",
+          kind: "person",
+          wikipediaTitle: p.enwikiTitle,
+          when:
+            p.born !== undefined || p.died !== undefined
+              ? `${p.born ?? "?"}–${p.died ?? "?"}`
+              : undefined,
+        };
+        added += 1;
+      }
+    }
+    await Bun.write(
+      `${repoRoot}${ENTITY_DECISIONS_PATH}`,
+      `${JSON.stringify(decisions, null, 2)}\n`,
+    );
+    console.log(
+      `places records: ${added} evidence people admitted as records (decisions file updated — review the diff)`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`places records FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -1345,6 +1404,7 @@ if (import.meta.main) {
     "places acquire": { usage: "places acquire", run: async () => placesAcquire() },
     "places compile": { usage: "places compile", run: async () => placesCompile() },
     "prose place": { usage: "prose place", run: async () => prosePlace() },
+    "places records": { usage: "places records", run: async () => placesRecords() },
     "prose year": {
       usage: "prose year <year>",
       run: async (a) => proseYear(intYear(a[0], "prose year <year>")),

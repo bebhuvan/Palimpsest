@@ -1,8 +1,9 @@
-// I5: pipeline LOC ceiling 9,200. Raised at P2 ⑱ (8,000→8,600, owner-approved)
-// and at the ship pass (8,600→9,200, owner-delegated 2026-09-04 "you decide"):
-// the pass's lede lane + place artifacts are load-bearing, and the dream-place
-// deletion landed in the same session as promised.
-const CEILING = 9200;
+// I5: pipeline LOC ceiling 9,500. History: 8,000→8,600 (P2 ⑱, owner-approved),
+// 8,600→9,200 (ship pass, owner-delegated "you decide" 2026-09-04), and
+// 9,200→9,500 (same delegation, ship pass part 2): the record-universe
+// extension to place-evidence people is the breadth machinery P5 campaigns
+// run on — accounted: part 2 ≈ +210, ㉓ point layers ≈ +60, ㉕ OHM ≈ +80.
+const CEILING = 9500;
 
 const patterns = [
   "pipeline/src/**/*.ts",

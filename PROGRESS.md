@@ -62,6 +62,16 @@
 
 ## Known issues
 
+- **SHIP PASS IN FLIGHT — lede lane HALTED by the I8 audit, honestly.** The pass's machinery
+  is built and green (place-lede lane v1→v3, 50-sidebar compile, place-briefing release family
+  + verify, dynamic /place route, worker rewrite; WIP commit 3b67abb + v3). Three live runs:
+  20 → 10 → 6.7 fused/100 (tripwire 4) — converging, still halted. Residual class: literary
+  inference at lede length ("the streets carry the marks of its past", "was the setting of that
+  founding") — the ⑬a coordination-fusion residual reborn at 150–260 words. Nothing ships
+  (the compile refuses on the halt, by construction). Unblock: prompt v4 targeting
+  characterization/scene-setting with a shorter cap (150–180), or the owner's call on the
+  tripwire for long-form cells (weakening it is NOT pre-authorized). Until the lane passes,
+  the 49 briefings, the exit test's prose verdict, and ㉓ all stay parked on this.
 - **㉓ BLOCKED by I5 (8600/8600, zero headroom).** Entity point layers per lens need
   ~55–70 new pipeline/schema lines (a coords-bearing derived release artifact), and the
   build's only geolocated entities are the 50 seated briefing places — the corpus carries

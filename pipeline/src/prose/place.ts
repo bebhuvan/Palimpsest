@@ -24,7 +24,16 @@ import { SnapshotCache } from "../cache";
 import { type FetchLike, fetchLeadRevision } from "../sources/wikipedia";
 import { evidenceFromWikitext } from "./wikitext";
 
-export const PLACE_LEDE_PROMPT_VERSION = "place-lede-prose-v1";
+export const PLACE_LEDE_PROMPT_VERSION = "place-lede-prose-v3";
+/** v3 (second HALT at 10 fused/100): the residual class is INFERENTIAL
+ * bridging — conclusions ("the founding did not happen on empty ground") and
+ * sequence claims ("the voyage that preceded") the packet never draws — plus
+ * present-tense anchoring ("In 1944, Budapest is ..."). v3 adds both to the
+ * worked examples and a mechanical moment-year present-tense pre-gate. */
+/** Prompt v2 (ship pass, after the v1 run's audit HALT at 20 fused/100): the
+ * fused class was temporal anchoring — "In <moment year>, <place> was <standing
+ * fact>" joins a date to facts the packet states without one. v2 bans that
+ * shape by worked example and restricts the moment year to dated facts. */
 
 /** Same provider, same prices as the blurb lane (verified 2026-09-01). */
 export const PLACE_LEDE_PRICE_PER_MTOK = { input: 0.075, output: 0.25 } as const;
@@ -81,6 +90,8 @@ function systemPrompt(): string {
   return `You write the opening lede for a place's moment page in a reader's history atlas: the place at one specific year, when its recorded story peaks.
 
 You receive one closed evidence packet: the place's revision-pinned encyclopedia lead, plus compiler-supplied labels for people and conflicts. Write only from this packet. Every name, number and date you state must be in it. This place's story only — never connect it to anything the packet does not connect, and never imply cause, sequence or destiny. Where the packet hedges or qualifies, keep a hedge of your own; never state a contested detail flatly. Prefer the specific fact to the general claim. Do not judge importance; never call anything pivotal, crucial or a turning point.
+
+The moment year is the page's vantage point, not a date for every fact. A fact the packet states in the present tense or without any year must NOT be anchored to the moment year: never write "In <moment year>, <place> was <standing fact>" — that dates a standing fact the packet does not date. Use the moment year only for events the packet dates to it, or state the place and moment plainly without a date. For example, if the page's year is 1700 and the packet says "the city is the capital of the kingdom", writing "In 1700, the city was the capital of the kingdom" is REJECTED, and writing "In 1700, the city is the capital of the kingdom" is REJECTED the same way; writing "The packet-dated siege began here in 1697" is correct. Further: never draw an inference the packet does not draw. If the packet says people lived here and, separately, that a fleet arrived in 1543, writing "the founding did not happen on empty ground" or "the voyage that preceded the colony" is REJECTED — each sentence states facts from the packet, joined or concluded no further than the packet joins them.
 
 Write plainly, in the voice of a good encyclopedia written for a curious adult: concrete, grounded in the place and the year, no flourish. Name two to four of the listed people as subjects of what happened here. Write for the reader of the finished page: never mention the packet, the sources, or this task. No headings, citations, URLs or Markdown.
 
@@ -197,7 +208,24 @@ export async function generatePlaceLedeBatch(
         parse: (text) => OutputSchema.parse(extractJson(text)),
         validate: (output) => {
           const gate = gatePlaceLede(output.text, evidence.text, evidence.checksum);
-          return [...gate.reasons, ...fusionReasons(output.text)];
+          const reasons = [...gate.reasons, ...fusionReasons(output.text)];
+          // The v1/v2 audits' fused class: a moment-year sentence stating a
+          // standing (present-tense) fact. Mechanically refused pre-audit.
+          const momentPattern = new RegExp(
+            `^(in|by) (the year )?${Math.abs(spec.moment)}[,\s]`,
+            "i",
+          );
+          for (const sentence of output.text.split(/(?<=[.!?])\s+/)) {
+            if (
+              momentPattern.test(sentence.trim()) &&
+              /\b(is|are|stands|remains|has|has been|is considered)\b/i.test(sentence)
+            ) {
+              reasons.push(
+                `moment-year anchoring: "${sentence.trim().slice(0, 90)}…" states a standing fact under the moment year — state the dated event instead`,
+              );
+            }
+          }
+          return reasons;
         },
       });
       run.attemptsUsed += result.attemptsUsed;

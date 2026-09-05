@@ -62,7 +62,23 @@
 
 ## Known issues
 
-- **SHIP PASS IN FLIGHT — lede lane HALTED by the I8 audit, honestly.** The pass's machinery
+- **SHIP PASS IN FLIGHT — TWO walls found, both structural.** The machinery is built and
+  green (place-lede lane v1→v4 + tests, 50-sidebar compile, place-briefing release family +
+  verify, dynamic /place route, worker rewrite; commits 3b67abb + db3bbde + this one).
+  WALL 1 — the I8 audit: v1 20 → v2 10 → v3 6.7 → **v4 PASS 3.3 fused/100** (real rejected
+  sentences as worked examples + 180-word cap + a mechanical moment-year pre-gate fixed the
+  temporal-anchor class; the prompt-iteration playbook works). WALL 2 — the honest one the
+  passing audit uncovered: a briefing's lede subjects must resolve inward to published
+  records (I3), and the record universe (54 doors, drafted from the 1543 dream pages) does
+  NOT cover the 50 places' evidence people — all 11 gate-passing ledes name zero doored
+  subjects, so `places compile` honestly ships none. The v4 run: 11/49 cells passed all
+  gates; 38 skipped honestly (fusion joins, hedge flattening, moment-year anchoring — the
+  pre-gate works). Unblock: extend the record universe to place-evidence people (a ⑭-mechanism
+  design decision: which pages draft them?) — owner-scale, changes the drafts pipeline; or
+  ship briefings with unlinked ledes (requires relaxing I3 for place pages — NOT
+  pre-authorized). The tripwire, the compile refusal, and I3 all worked as designed: three
+  independent fail-closed layers, three honest stops.
+- **㉓ BLOCKED by I5 The pass's machinery
   is built and green (place-lede lane v1→v3, 50-sidebar compile, place-briefing release family
   + verify, dynamic /place route, worker rewrite; WIP commit 3b67abb + v3). Three live runs:
   20 → 10 → 6.7 fused/100 (tripwire 4) — converging, still halted. Residual class: literary

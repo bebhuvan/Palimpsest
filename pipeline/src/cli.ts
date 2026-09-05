@@ -1046,18 +1046,24 @@ async function placesCompile(): Promise<number> {
         skipped.push(`${seat.slug} (${skipBySlug.get(seat.slug) ?? "no cell in the run"})`);
         continue;
       }
-      const sidebar = assembleCompiledSidebar({
-        seat: {
-          slug: seat.slug,
-          qid: seat.qid,
-          name: seat.label,
-          moment: seat.moment,
-          people: seat.people,
-          events: seat.events,
-        },
-        lede: cell.text,
-        doorOf,
-      });
+      let sidebar;
+      try {
+        sidebar = assembleCompiledSidebar({
+          seat: {
+            slug: seat.slug,
+            qid: seat.qid,
+            name: seat.label,
+            moment: seat.moment,
+            people: seat.people,
+            events: seat.events,
+          },
+          lede: cell.text,
+          doorOf,
+        });
+      } catch (err) {
+        skipped.push(`${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`);
+        continue;
+      }
       const path = `${repoRoot}fixtures/places/sidebars/${seat.slug}-${seat.moment}.json`;
       await Bun.write(`${path}.tmp`, `${JSON.stringify(sidebar, null, 2)}\n`);
       renameSync(`${path}.tmp`, path);

@@ -6,7 +6,12 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { EntityRecord, PlaceMomentSidebar } from "@palimpsest/contracts";
+import {
+  type EntityRecord,
+  LENSES,
+  type PlaceMomentSidebar,
+  type PointLayers,
+} from "@palimpsest/contracts";
 import { sha256Hex } from "@palimpsest/contracts/release";
 import { ReleaseManifestSchema, ReleasePointerSchema } from "@palimpsest/contracts/schemas";
 import { placeSearchEntry } from "../src/compose/search";
@@ -102,12 +107,18 @@ const SIDEBAR: PlaceMomentSidebar = {
   constellation: { domains: [], people: [], links: [] },
 };
 
+const POINT_LAYERS: PointLayers = {
+  format: "palimpsest-point-layers-v1",
+  layers: LENSES.map((lens) => ({ lens, points: [] })),
+};
+
 async function buildTestRelease() {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
     dossier,
     records: TEST_DOORS.map((d) => testRecord(d)),
     sidebars: [SIDEBAR],
+    pointLayers: POINT_LAYERS,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
@@ -131,7 +142,7 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    expect(manifest.artifacts).toHaveLength(7); // year + 4 records + search index + place briefing
+    expect(manifest.artifacts).toHaveLength(8); // year + 4 records + search + place briefing + point layers
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -356,6 +367,7 @@ async function buildTestReleaseWithRecords(
     dossier,
     records,
     sidebars: sidebars ?? [SIDEBAR],
+    pointLayers: POINT_LAYERS,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",

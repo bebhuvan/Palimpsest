@@ -2,27 +2,27 @@
 
 - **Source of truth for what's done:** the Session Ledger in `BUILD_PLAN.md` §12 (append-only).
   If this file and the ledger disagree, the ledger wins.
-- **Phase:** P3 underway (㉒ closed 2026-09-04; P2 complete — exit decision: no re-base).
+- **Phase:** P3 underway (㉒ + ㉓ closed 2026-09-05; P2 complete — exit decision: no re-base).
   Live: https://palimpsest.r-bhuvanesh2007.workers.dev
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Next slice:** ship pass part 2 (append its ledger row when it lands) — extend the record
-  universe to place-evidence people so briefing subjects resolve inward (I3): the 50 committed
-  sidebars are pages in the ⑭ sense and can draft records for their people (qids already
-  carried by the briefing inputs; decisions entries mechanically derivable), after which
-  `places compile` + the release + the dynamic /place route complete the pass. ㉓ (point
-  layers) follows — its I5 room comes from the same raise. ㉔ (lens spike) remains owner-pick
-  work. Then: P3 ㉕, P4.
+- **Next slice:** ㉔ — lens design spike: six treatments rendered on real data, owner picks
+  (I12). Note: /map now carries lens-colored entity points (㉓) — the spike's treatments
+  should compose with them, and the per-lens map FILTER they introduce completes the ㉓
+  layers' reader story. Then ㉕ (OHM extracts), then P4.
   Owner calls parked for the place-briefing ship pass (owner-gated since ⑬): (a) era mix
   collapsed to modern 42/50 under the evidence-peak moment rule; (b) the 49 non-dream places'
   full sidebars need the lede prose lane (fresh FULL-gate run + audit) before any page ships —
   the exit test's prose verdict rides it, and its cheapest fulfillment is compiling Monaco +
   Singapore (the 2 entities shared with V1's staged dossiers) for a real same-entity prose
   comparison.
+- **Point layers (㉓):** points/layers.json in the release; /map renders
+  lens-colored points + legend through the verified chain. I5 now 9,500
+  (raises recorded with accounting in check-loc.ts); 9486/9500.
 - **Wars-in-progress (㉒):** `compileWarsInProgress` — spanning windows only (start ≤ y ≤ end,
   both carried); missing P582 = unknown, never ongoing; parties dark. The evidence view is a
-  LOWER BOUND by construction. I5 sits at exactly 8600/8600 — the next pipeline growth must
+  LOWER BOUND by construction. I5 sits at 9,500 (9486/9500 after ㉓) — growth still costs
   land with the ship-pass dream-place deletion (the last word list already moved to
   lexicon.txt).
 
@@ -30,7 +30,7 @@
 
 - Gate: `bun run check` = biome + tsc (root incl. scripts/worker/pipeline/packages; web =
   svelte-check + tsc) + `bun test` (415). Run it BARE and check the exit code — piping
-  through `tail` reports tail's exit code. Extra: `check:loc` (8599/8600 — 1 line headroom;
+  through `tail` reports tail's exit code. Extra: `check:loc` (9486/9500 — 14 lines headroom;
   I5 raised to 8,600 at ⑱ owner-approved; ship pass must delete the retired dream-place
   path), `check:perf` (shell 147,479B PASS, ~2.5KB headroom; worst era 7.65MB PASS — run
   AFTER `bun run build` or it measures stale bytes), `contracts` (8 artifacts; CI fails on
@@ -99,17 +99,8 @@
   characterization/scene-setting with a shorter cap (150–180), or the owner's call on the
   tripwire for long-form cells (weakening it is NOT pre-authorized). Until the lane passes,
   the 49 briefings, the exit test's prose verdict, and ㉓ all stay parked on this.
-- **㉓ BLOCKED by I5 (8600/8600, zero headroom).** Entity point layers per lens need
-  ~55–70 new pipeline/schema lines (a coords-bearing derived release artifact), and the
-  build's only geolocated entities are the 50 seated briefing places — the corpus carries
-  no coordinates at all (verified 2026-09-04: no lon/lat in entity-corpus.json, the records,
-  or the year dossier). The ceiling's pre-authorized payment (deleting the retired
-  dream-place path) belongs to the ship pass, which is owner-gated. Unblock paths, owner's
-  choice: (a) authorize the ship pass — deletes the path, frees I5, AND unparks the lede
-  lane that the ㉑ exit test's prose verdict rides; (b) raise I5 by a number you approve;
-  (c) re-order ㉓ behind ㉔ (the lens spike is mostly apps/web + fixtures, outside the
-  counted globs) — re-ordering is itself an owner call against the first-☐-row rule. Until
-  then, unattended ticks hit this note and no-op.
+- **Ship-pass part 2 (records for place-evidence people) is the pass's remaining half** —
+  11 gate-passing ledes await resolvable subjects; see the ship-pass in-flight note.
 
 - **Ship-pass owner calls parked (see Next slice).** briefingProblems doesn't reject year-0
   event dates or duplicate event qids per seat (the compiler drops year-0 silently — corrupt

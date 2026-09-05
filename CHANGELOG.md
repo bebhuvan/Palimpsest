@@ -1,5 +1,36 @@
 # CHANGELOG — append-only history
 
+## 2026-09-05 — P3 ㉓ — entity point layers per lens, live on /map
+
+- **The map shows its evidence now.** `points/layers.json` — a derived
+  release-family artifact (the ⑮ search-index precedent: built in-build from
+  the release's own inputs, manifest-pinned, checksum-verified) — carries the
+  50 seated places as per-lens point sets. Lens matching from evidence classes:
+  person domains → power-conflict / belief-meaning / knowledge-ideas /
+  society-culture; conflicts → power-conflict; works and structures →
+  knowledge-ideas. Exchange-movement and crisis-catastrophe ship dark — no
+  matching evidence class exists, and honest darks are never interpolated.
+  Points deliberately carry no doors: they are provenance-weighted evidence,
+  not promised pages (I3 governs doors; most seated places have no record yet —
+  ship pass part 2 extends that universe).
+- **/map renders them** through the checksum-verified release chain: a circle
+  layer colored by lens with a legend; a failed artifact load leaves the
+  polities-only map fully usable. Verify enforces exactly one point-layers
+  artifact, per-layer slug uniqueness, and the published map frame; the
+  EntityPoint schema uses the published frame (mapLat −56..88), not bare ±90.
+- **Two blockers the fresh-context reviewer caught, both real:** the render
+  block had silently failed to apply — the commit claimed reader-facing points
+  that no code path produced; and a stray file-object spread put a
+  half-formed point-layers entry into the artifacts array at HEAD, so the
+  committed source could not reproduce the deployed build. Both fixed, plus a
+  buildRelease/verify test now exercises the point-layers artifact, and the
+  lens ordering is canonical (LENSES order) with the frame check fail-closed at
+  verify.
+- 407 tests (+5), LOC 9486/9500, shell 142,730 bytes (the dream-path deletion
+  paid for the /map additions). Deployed 47438b08; /map 200 with the render
+  code verified in the served chunk and the artifact served at
+  /data/builds/<id>/points/layers.json.
+
 ## 2026-09-04 — P3 ㉒ — wars-in-progress evidence view + the year↔place join verify (compiler-first, no reader bytes)
 
 - **Wars-in-progress (P580/P582) gained its compiler.** `compileWarsInProgress` emits the

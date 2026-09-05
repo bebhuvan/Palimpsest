@@ -392,7 +392,7 @@ const domainOrder = (a: string, b: string): number => {
 export interface CompiledSidebarSeat {
   slug: string;
   qid: string;
-  name: string;
+  label: string;
   moment: number;
   people: Array<{
     qid: string;
@@ -440,7 +440,7 @@ export function assembleCompiledSidebar(opts: {
     doorOf: opts.doorOf,
   });
   return compilePlaceSidebar({
-    place: { name: seat.name, door: seat.slug },
+    place: { name: seat.label, door: seat.slug },
     moment: { year: seat.moment, label: String(seat.moment) },
     lede: { text: opts.lede, subjects },
     polityArc: [],

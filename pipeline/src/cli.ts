@@ -232,6 +232,18 @@ async function fixturesCheck(): Promise<number> {
         compileWarsInProgress({ year: seat.moment, events: seat.events, doorOf }),
       );
       if (spanProblems.length > 0) throw new Error(`wars strip: ${spanProblems.join("; ")}`);
+      if (sidebar.place.door !== "constantinople") {
+        // non-⑲ sidebars: the strip is pure evidence — it must recompile exactly
+        const strip = compilePlaceDeltaStrip({
+          moment: seat.moment,
+          editorial: [],
+          events: seat.events,
+          doorOf,
+        });
+        const deltaDiffs = diffJson(strip, sidebar.delta);
+        if (deltaDiffs.length > 0)
+          throw new Error(`sidebar ${sidebar.place.door} delta drift:\n${formatDiffs(deltaDiffs)}`);
+      }
       const joinHref = `/place/${sidebar.place.door}/${sidebar.moment.year}`;
       if (!index.entries.some((entry) => entry.href === joinHref))
         throw new Error(`year↔place join: ${joinHref} is not searchable`);
@@ -677,14 +689,14 @@ async function publishBuild(year: number): Promise<number> {
     // the I3 completeness verify pass — the release refuses to ship otherwise.
     const records = await entityRecordsFor1543();
 
-    // The place-briefing family (ship pass): the committed compiled briefings
-    // ship as release artifacts and seed the search index's place section.
+    // The place-briefing family (ship pass): committed briefings ship as
+    // artifacts and seed the search index's place section.
     const sidebars = await loadCommittedSidebars();
     const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
     const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
-    const briefingIssues = briefingProblems(briefings, eraPartitions());
-    if (briefingIssues.length > 0)
-      throw new Error(`committed briefing inputs are dishonest: ${briefingIssues.join("; ")}`);
+    const issues = briefingProblems(briefings, eraPartitions());
+    if (issues.length > 0)
+      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
 
     // Entity point layers (P3 ㉓): derived from the same committed briefing
     // inputs the sidebars' evidence comes from.
@@ -1003,9 +1015,8 @@ async function placesAcquire(): Promise<number> {
   }
 }
 
-// ⑲ + ship pass: the /place sidebars are committed artifacts — constantinople
-// keeps its ⑲ artifact; every other seat compiles from its gated fresh lede
-// (the data/prose run file) + the pinned joins. Git diff is the review surface.
+// ⑲ + ship pass: /place sidebars are committed artifacts; git diff is the
+// review surface, fixtures check recompiles their strips differentially.
 async function loadLatestPassingPlaceLedeRun() {
   let names: string[] = [];
   try {
@@ -1071,18 +1082,7 @@ async function placesCompile(): Promise<number> {
       }
       let sidebar: ReturnType<typeof assembleCompiledSidebar>;
       try {
-        sidebar = assembleCompiledSidebar({
-          seat: {
-            slug: seat.slug,
-            qid: seat.qid,
-            name: seat.label,
-            moment: seat.moment,
-            people: seat.people,
-            events: seat.events,
-          },
-          lede: cell.text,
-          doorOf,
-        });
+        sidebar = assembleCompiledSidebar({ seat, lede: cell.text, doorOf });
       } catch (err) {
         skipped.push(
           `${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`,

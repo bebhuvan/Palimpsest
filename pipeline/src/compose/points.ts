@@ -1,18 +1,14 @@
-// Entity point layers (P3 ㉓, BUILD_PLAN §5.3): the seated places rendered as
-// per-lens point sets, derived inside the release from the committed briefing
-// inputs — the same provenance chain as the search index (release family, not
-// a sixth artifact family). A place appears in a lens's layer when its pinned
-// evidence matches the lens's question; lenses with no matching evidence class
-// ship dark (exchange-movement has no trade joins, crisis-catastrophe has no
-// disaster rows) — honest darks, never interpolated. Points carry no doors:
-// a point is provenance-weighted evidence, not a promised page (I3 governs
-// doors, and most seated places have no record yet).
+// Entity point layers (P3 ㉓, §5.3): the seated places as per-lens point sets,
+// derived in-build from the committed briefing inputs (release family, like
+// the search index). A place joins a lens when its pinned evidence answers
+// that lens's question; lenses with no matching class ship dark. Points carry
+// no doors — they are provenance-weighted evidence, not promised pages (I3).
 import type { EntityPoint, PointLayers } from "@palimpsest/contracts";
 import { LENSES } from "@palimpsest/contracts";
 
 type LensId = (typeof LENSES)[number];
 
-/** Which lens each evidence class answers (§5.3's question sets). */
+/** Evidence class → lens (§5.3's question sets). */
 const LENS_FOR_DOMAIN: Record<string, LensId> = {
   rulers: "power-conflict",
   clergy: "belief-meaning",
@@ -24,7 +20,6 @@ export interface PointLayerInput {
   places: Array<{
     slug: string;
     label: string;
-    moment: number;
     lon?: number;
     lat?: number;
     people: Array<{ domains: string[] }>;
@@ -49,9 +44,15 @@ export function buildPointLayers(input: PointLayerInput): PointLayers {
       if (event.kind === "conflict") {
         conflicts += 1;
         lenses.add("power-conflict");
-      } else {
+      } else if (event.kind === "work" || event.kind === "structure") {
+        // A structure is dated like a work for layer purposes (both answer
+        // knowledge-ideas); the record's own kind stays more specific.
         works += 1;
         lenses.add("knowledge-ideas");
+      } else {
+        throw new Error(
+          `point layers ${place.slug}: event kind "${event.kind}" matches no lens — extend the mapping, never misfile`,
+        );
       }
     }
     const point: EntityPoint = {
@@ -59,7 +60,7 @@ export function buildPointLayers(input: PointLayerInput): PointLayers {
       slug: place.slug,
       lon: place.lon,
       lat: place.lat,
-      lenses: [...lenses],
+      lenses: LENSES.filter((lens) => lenses.has(lens)),
       people: place.people.length,
       conflicts,
       works,

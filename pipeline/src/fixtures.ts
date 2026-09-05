@@ -254,13 +254,7 @@ export function formatDiffs(diffs: Diff[]): string {
 // ---- Test-only pack projection (demoted from compose/year at ⑧) -------------
 import type { YearDossier } from "@palimpsest/contracts";
 import { LENSES, type LensId } from "@palimpsest/contracts";
-import {
-  bestRecord,
-  formatDate,
-  slugify,
-  type ThreadPersonSpec,
-  type YearProsePack,
-} from "./compose/year";
+import { bestRecord, formatDate, type ThreadPersonSpec, type YearProsePack } from "./compose/year";
 
 /**
  * Project the editorial prose pack from the frozen dream dossier. HARNESS ONLY —

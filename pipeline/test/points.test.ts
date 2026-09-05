@@ -8,7 +8,6 @@ const input: PointLayerInput = {
     {
       slug: "constantinople",
       label: "Constantinople",
-      moment: 1453,
       lon: 28.98,
       lat: 41.01,
       people: [
@@ -21,7 +20,6 @@ const input: PointLayerInput = {
     {
       slug: "edirne",
       label: "Edirne",
-      moment: 1700,
       // no coords: never rendered, never counted
       people: [{ domains: ["rulers"] }],
       events: [{ kind: "conflict" }],
@@ -29,7 +27,6 @@ const input: PointLayerInput = {
     {
       slug: "helsinki",
       label: "Helsinki",
-      moment: 1900,
       lon: 24.94,
       lat: 60.17,
       people: [{ domains: ["unrecorded"] }],

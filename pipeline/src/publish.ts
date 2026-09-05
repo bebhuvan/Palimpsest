@@ -157,7 +157,6 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
         bytes: bytes.length,
       })),
     )),
-    ...pointLayerFiles,
   ];
   const body = {
     artifacts,
@@ -302,6 +301,7 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
   let proseWords = 0;
   let searchCount = 0;
   let placeCount = 0;
+  let pointLayerCount = 0;
   const doors = new Set<string>();
   const recordIds = new Set<string>();
   const publishedYears = new Set<string>();
@@ -331,7 +331,21 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
       const record = EntityRecordSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       recordIds.add(record.id);
     } else if (artifact.kind === "point-layers") {
-      PointLayersSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      pointLayerCount += 1;
+      const layers = PointLayersSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      for (const layer of layers.layers) {
+        const slugs = layer.points.map((p) => p.slug);
+        if (new Set(slugs).size !== slugs.length) {
+          throw new Error(`point layer ${layer.lens}: duplicate place slugs`);
+        }
+        for (const point of layer.points) {
+          if (point.lon < -180 || point.lon > 180 || point.lat < -56 || point.lat > 88) {
+            throw new Error(
+              `point layer ${layer.lens}: ${point.slug} sits outside the published map frame`,
+            );
+          }
+        }
+      }
     } else if (artifact.kind === "search-index") {
       searchCount += 1;
       searchIndex = SearchIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
@@ -401,6 +415,11 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
 
   if (placeCount === 0) {
     throw new Error("release ships no place briefings — the place-briefing family is required");
+  }
+  if (pointLayerCount !== 1) {
+    throw new Error(
+      `release must ship exactly one point-layers artifact — found ${pointLayerCount}`,
+    );
   }
   const measured = {
     yearPages,

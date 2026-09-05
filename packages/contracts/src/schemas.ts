@@ -209,8 +209,8 @@ export const PlaceMomentSidebarSchema = z.object({
 export const EntityPointSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
-  lon: z.number().min(-180).max(180),
-  lat: z.number().min(-90).max(90),
+  lon: mapLon,
+  lat: mapLat,
   /** Lens classes this place's evidence matches (subset of LENSES). */
   lenses: z.array(z.enum(LENSES)).min(1),
   people: z.number().int().nonnegative(),

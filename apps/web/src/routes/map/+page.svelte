@@ -135,6 +135,43 @@
         map.once("load", () => resolve());
         map.once("error", () => reject(new Error("map style failed to load")));
       });
+      // Entity points (P3 ㉣): checksum-verified release bytes; a missing or
+      // drifted artifact leaves the map polities-only — honest, not broken.
+      try {
+        pointLayers = await loadPointLayers();
+        const features = pointLayers.layers.flatMap((layer) =>
+          layer.points.map((point) => ({
+            type: "Feature" as const,
+            geometry: { type: "Point" as const, coordinates: [point.lon, point.lat] },
+            properties: {
+              name: point.name,
+              lens: layer.lens,
+              color: LENS_COLORS[layer.lens] ?? "#444444",
+              people: point.people,
+              conflicts: point.conflicts,
+            },
+          })),
+        );
+        map.addSource("entity-points", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features },
+        });
+        map.addLayer({
+          id: "entity-points",
+          type: "circle",
+          source: "entity-points",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 3, 5, 6],
+            "circle-color": ["get", "color"],
+            "circle-opacity": 0.75,
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 1,
+            "circle-stroke-opacity": 0.9,
+          },
+        });
+      } catch {
+        // the polities-only map remains fully usable
+      }
       syncMapToYear();
     } catch (err) {
       loadError = err instanceof Error ? err.message : String(err);

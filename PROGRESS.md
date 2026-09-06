@@ -33,6 +33,16 @@
 
 ## Known issues
 
+- **㉕ BLOCKED — no reachable OHM service from this environment (verified 2026-09-06).**
+  DNS fails for overpass.openhistoricalmap.org and tiles.openhistoricalmap.org; the main
+  openhistoricalmap.org site resolves but is a JS app whose tile/extract providers cannot be
+  discovered statically. tile.openstreetmap.org resolves fine, so it is not general network
+  loss. Unblock paths, owner's choice: (a) name/provide a working OHM endpoint or place an
+  OHM extract file (.osm.pbf / GeoJSON) in the repo; (b) network/VPN access that resolves
+  OHM's services; (c) a scope substitution (different historical-geometry source) — a scope
+  change needing the owner. I5 headroom (~200 lines) is reserved; the machinery resumes the
+  moment a source exists.
+
 - **Repetition/page-talk quality class** rides the v6 prompt and assembly policy; the exit-test prose verdict (monaco-only —
   monaco has no doored people) consumes whatever ships, so these are reader-facing.
 - briefingProblems doesn't reject year-0 event dates or duplicate event qids per seat (the compiler drops year-0 silently);

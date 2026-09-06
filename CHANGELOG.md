@@ -2,6 +2,16 @@
 
 ## 2026-09-05 — ship pass part 2 — per-sentence ledes land: 13 briefings live, the honest count
 
+- **Follow-up (b-20260906T083259Z): the compile now excludes audit-flagged cells.** The
+  closing review flagged that 16 cells the audit had graded non-supported (5 fused,
+  2 hedge-dropped, 9 unsupported — including Helsinki's broken "&nbsp;million" lead) were
+  riding the batch tripwire into shipped briefings. `places compile` now consumes the audit
+  verdicts and refuses flagged cellIds before assembly; re-published and live-verified (the
+  briefings count settles at 13, helsinki's under-floor remainder dropping to the honest
+  absence it always was). Recorded residual: the lane's yield, not its purity, is the
+  iterative-admission loop's work.
+
+
 - **The lede lane rebuilt per-sentence, and the yield problem dissolved.** One gated
   8–45-word sentence per evidence row (person/conflict/work), assembled deterministically
   (lead → people → conflicts) into the I2-floored lede. The per-lede-batch design shipped

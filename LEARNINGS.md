@@ -111,3 +111,8 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-09 Rewriting a test fixture to satisfy the new gate under test, without re-running every OTHER gate the fixture crosses, ships a red gate — the place-lede fixtures passed dedup and tripped closed-world/mechanism/fusion at once; run the whole file, not the happy assertion.
 - 2026-09 An audit on a sample measures the sampler, not the run: "0 fused / 30 sampled" became "5 fused / 215" at full coverage. When grading is priced in cents, grade the whole shipped universe and let the tripwire read the real rate.
 - 2026-09 A gate added after artifacts were committed changes what compile produces — re-run the compiler before committing its outputs, or the tree and the live build silently diverge (athens shipped raw "-496"; zurich shipped a duplicate sentence).
+- 2026-09 Deterministic assembly can fuse too: "born at Rome" from a born-1452 fact plus a worked tie is two true records, one false sentence — a text template's place-verb must carry the row's own relation, exactly like model prose gates.
+- 2026-09 A sort comparator must anchor to the thing being ranked against (the moment), not a pairwise difference between the compared items — a self-inconsistent comparator sorts silently wrong and every differential built on it stays green.
+- 2026-09 Content-sniffing artifact classification misses dependency chunks (pmtiles' inflate had no maplibre bytes) — walk the import graph and attribute by reachability, then guard the attribution itself.
+- 2026-09 Two ledger rows for one slice disagreed (24 vs 13 briefings) because the later row recorded a pre-fix state — when ledger rows disagree, the published manifest and the working tree arbitrate, not the newest prose.
+

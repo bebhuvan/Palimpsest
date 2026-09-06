@@ -301,5 +301,115 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Paris",
+          "door": "paris"
+        },
+        "km": 344,
+        "year": 1882,
+        "text": "James Joyce is born in 1882 — the pinned joins tie them to Paris, 344 km away.",
+        "door": "james-joyce"
+      },
+      {
+        "place": {
+          "name": "Zurich",
+          "door": "zurich"
+        },
+        "km": 776,
+        "year": 1882,
+        "text": "James Joyce is born in 1882 — the pinned joins tie them to Zurich, 776 km away.",
+        "door": "james-joyce"
+      },
+      {
+        "place": {
+          "name": "Amsterdam",
+          "door": "amsterdam"
+        },
+        "km": 356,
+        "year": 1883,
+        "text": "Édouard Manet dies in 1883 — the pinned joins tie them to Amsterdam, 356 km away.",
+        "door": "edouard-manet"
+      },
+      {
+        "place": {
+          "name": "Frankfurt",
+          "door": "frankfurt"
+        },
+        "km": 638,
+        "year": 1900,
+        "text": "Erich Fromm is born at Frankfurt in 1900, 638 km away, per the pinned joins.",
+        "door": "erich-fromm"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "New York City",
+          "door": "new-york-city"
+        },
+        "km": 5570,
+        "year": 1882,
+        "text": "Igor Stravinsky is born in 1882 — the pinned joins tie them to New York City, 5,570 km away.",
+        "door": "igor-stravinsky"
+      },
+      {
+        "place": {
+          "name": "Washington, D.C.",
+          "door": "washington-d-c"
+        },
+        "km": 5899,
+        "year": 1882,
+        "text": "Franklin Delano Roosevelt is born in 1882 — the pinned joins tie them to Washington, D.C., 5,899 km away.",
+        "door": "franklin-delano-roosevelt"
+      },
+      {
+        "place": {
+          "name": "Prague",
+          "door": "prague"
+        },
+        "km": 1033,
+        "year": 1883,
+        "text": "Franz Kafka is born at Prague in 1883, 1,033 km away, per the pinned joins.",
+        "door": "franz-kafka"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 1235,
+        "year": 1881,
+        "text": "Stefan Zweig is born at Vienna in 1881, 1,235 km away, per the pinned joins.",
+        "door": "stefan-zweig"
+      },
+      {
+        "place": {
+          "name": "Vatican City",
+          "door": "vatican-city"
+        },
+        "km": 1431,
+        "year": 1881,
+        "text": "John is born in 1881 — the pinned joins tie them to Vatican City, 1,431 km away.",
+        "door": "john"
+      },
+      {
+        "place": {
+          "name": "Rome",
+          "door": "rome"
+        },
+        "km": 1434,
+        "year": 1883,
+        "text": "Benito Mussolini is born in 1883 — the pinned joins tie them to Rome, 1,434 km away.",
+        "door": "benito-mussolini"
+      }
+    ]
   }
 }

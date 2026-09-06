@@ -79,6 +79,7 @@ import type { z } from "zod";
 import type {
   ConstellationLinkSchema,
   ConstellationPersonSchema,
+  CrossPlaceSectionSchema,
   DatedDoorRefSchema,
   DeltaEntrySchema,
   DoorRefSchema,
@@ -116,6 +117,9 @@ export type DeltaEntry = z.infer<typeof DeltaEntrySchema>;
 export type ConstellationPerson = z.infer<typeof ConstellationPersonSchema>;
 
 export type ConstellationLink = z.infer<typeof ConstellationLinkSchema>;
+
+/** One other seat's dated evidence in the §5.4 cross-place sections (P4 ㉖). */
+export type CrossPlaceSection = z.infer<typeof CrossPlaceSectionSchema>;
 
 /** The place-briefing family's §5.1 sidebar surface (five questions). */
 export type PlaceMomentSidebar = z.infer<typeof PlaceMomentSidebarSchema>;

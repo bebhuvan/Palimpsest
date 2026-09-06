@@ -8,7 +8,7 @@
 import type { DoorRef, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import { wordCount } from "@palimpsest/llm";
-import { formatRepoYear } from "./entity";
+import { formatRepoYear, presenceLine } from "./entity";
 
 /** I2: prose words required above the first item list (lede carries it here). */
 export const PLACE_LEDE_FLOOR_WORDS = 150;
@@ -159,6 +159,226 @@ export function warStripContradictions(
   return problems;
 }
 
+// ---- Cross-place sections (§5.4, P4 ㉖) --------------------------------------
+// "Nearby, in time and space" and "elsewhere at this moment": the other seats'
+// dated evidence, assembled exactly like the strip — windows chosen against the
+// measured 50-seat coverage (13 shipping briefings), never tuned per place.
+
+/** Nearby: within this radius of the briefing's place… */
+export const NEARBY_RADIUS_KM = 800;
+/** …and this many years of its moment. */
+export const NEARBY_WINDOW_YEARS = 25;
+/** Elsewhere: at least this far away (the band between the two floors stays
+ * dark on purpose — a place is near or it is elsewhere, never vaguely both). */
+export const ELSEWHERE_MIN_KM = 1000;
+/** Elsewhere point anchors must sit within this many years of the moment;
+ * events whose pinned window SPANS the moment qualify at any anchor. */
+export const ELSEWHERE_WINDOW_YEARS = 5;
+/** Both sections cap here: serendipity, not a query result (§2.2). */
+export const CROSS_SECTION_CAP = 6;
+
+/** I1 floor for an assembled cross line (same bar as the strip's). */
+const CROSS_TEXT_FLOOR = 40;
+
+export const NEARBY_SECTION_NOTE =
+  `other seated places within ${NEARBY_RADIUS_KM} km whose pinned evidence falls within ` +
+  `${NEARBY_WINDOW_YEARS} years of this moment — pure assembly from the briefing joins (§5.4)`;
+export const ELSEWHERE_SECTION_NOTE =
+  `seated places at least ${ELSEWHERE_MIN_KM} km away whose pinned evidence crosses this ` +
+  `moment — pure assembly from the briefing joins (§5.4)`;
+
+/** Great-circle distance in km (haversine; deterministic, no locale). */
+export function greatCircleKm(
+  a: { lon: number; lat: number },
+  b: { lon: number; lat: number },
+): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Thousands-separated integer km — bytes are checksummed, so no toLocaleString. */
+export function formatKm(km: number): string {
+  return String(Math.round(km)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+interface CrossAnchor {
+  year: number;
+  /** For underway spans: the pinned end (the gate honors the span). */
+  end?: number;
+  /** underway < opens < born < died: the boldest honest claim wins a tie. */
+  rank: number;
+  qid: string;
+  text: string;
+}
+
+function crossAnchors(
+  seat: CompiledSidebarSeat,
+  km: number,
+  moment: number,
+  nearby: boolean,
+): CrossAnchor[] {
+  const window = nearby ? NEARBY_WINDOW_YEARS : ELSEWHERE_WINDOW_YEARS;
+  const place = seat.label;
+  const kmText = formatKm(km);
+  const anchors: CrossAnchor[] = [];
+  for (const ev of seat.events) {
+    if (ev.start !== undefined && ev.start !== 0 && Math.abs(ev.start - moment) <= window) {
+      anchors.push({
+        year: ev.start,
+        rank: 1,
+        qid: ev.qid,
+        text: `${ev.name} opens at ${place} in ${formatRepoYear(ev.start)}, ${kmText} km away, per the pinned joins.`,
+      });
+    }
+    if (
+      !nearby &&
+      ev.start !== undefined &&
+      ev.start !== 0 &&
+      ev.end !== undefined &&
+      ev.end !== 0 &&
+      ev.start <= moment &&
+      moment <= ev.end
+    ) {
+      anchors.push({
+        year: ev.start,
+        end: ev.end,
+        rank: 0,
+        qid: ev.qid,
+        text: `${ev.name} is underway at ${place}, dated ${formatRepoYear(ev.start)}–${formatRepoYear(ev.end)} by the pinned joins — ${kmText} km from here.`,
+      });
+    }
+  }
+  for (const p of seat.people) {
+    // The place-verb must match the row's own relation: "born at"/"dies at"
+    // are join claims, and a worked tie never earns them — two true records
+    // must not fuse into one false sentence ("born at Rome").
+    if (p.born !== undefined && p.born !== 0 && Math.abs(p.born - moment) <= window) {
+      const fy = formatRepoYear(p.born);
+      anchors.push({
+        year: p.born,
+        rank: 2,
+        qid: p.qid,
+        text: p.relations.includes("born")
+          ? `${p.name} is born at ${place} in ${fy}, ${kmText} km away, per the pinned joins.`
+          : `${p.name} is born in ${fy} — the pinned joins tie them to ${place}, ${kmText} km away.`,
+      });
+    }
+    if (p.died !== undefined && p.died !== 0 && Math.abs(p.died - moment) <= window) {
+      const fy = formatRepoYear(p.died);
+      anchors.push({
+        year: p.died,
+        rank: 3,
+        qid: p.qid,
+        text: p.relations.includes("died")
+          ? `${p.name} dies at ${place} in ${fy}, ${kmText} km away, per the pinned joins.`
+          : `${p.name} dies in ${fy} — the pinned joins tie them to ${place}, ${kmText} km away.`,
+      });
+    }
+  }
+  return anchors.sort(
+    (a, b) =>
+      Math.abs(a.year - moment) - Math.abs(b.year - moment) ||
+      a.rank - b.rank ||
+      Number(a.qid.slice(1)) - Number(b.qid.slice(1)) ||
+      a.year - b.year,
+  );
+}
+
+/**
+ * The §5.4 cross-place compiler (P4 ㉖): one honest item per other seat per
+ * section — the anchor closest in time wins (ties: boldest claim, then qid) —
+ * ranked by time distance then distance, capped. Doors resolve through
+ * `doorOf`; an unresolved seat or evidence row ships doorless (I3), a seat
+ * with no qualifying anchor is simply absent, and a section with no items
+ * ships honestly empty. Coordinates come in on the seats themselves.
+ */
+export function compileNearbyElsewhere(opts: {
+  seat: CompiledSidebarSeat;
+  allSeats: CompiledSidebarSeat[];
+  doorOf: (qid: string) => string | undefined;
+}): { nearby: PlaceMomentSidebar["nearby"]; elsewhere: PlaceMomentSidebar["elsewhere"] } {
+  if (opts.seat.moment === 0)
+    throw new Error("cross sections: year 0 does not exist (no year zero, as recorded)");
+  const build = (nearby: boolean): PlaceMomentSidebar["nearby"] => {
+    const empty = { note: nearby ? NEARBY_SECTION_NOTE : ELSEWHERE_SECTION_NOTE, items: [] };
+    const selfLon = opts.seat.lon;
+    const selfLat = opts.seat.lat;
+    if (selfLon === undefined || selfLat === undefined) return empty;
+    const selfPos = { lon: selfLon, lat: selfLat };
+    const ranked: Array<{ item: PlaceMomentSidebar["nearby"]["items"][number]; key: string }> = [];
+    for (const other of opts.allSeats) {
+      if (other.slug === opts.seat.slug) continue;
+      if (other.lon === undefined || other.lat === undefined) continue;
+      const km = Math.round(greatCircleKm(selfPos, { lon: other.lon, lat: other.lat }));
+      if (nearby ? km > NEARBY_RADIUS_KM : km < ELSEWHERE_MIN_KM) continue;
+      const anchors = crossAnchors(other, km, opts.seat.moment, nearby);
+      const anchor = anchors.find((a) => a.text.length > CROSS_TEXT_FLOOR);
+      if (!anchor) continue; // a thin or absent join is absent, never dressed up
+      const door = opts.doorOf(other.qid);
+      const evDoor = opts.doorOf(anchor.qid);
+      ranked.push({
+        item: {
+          place: { name: other.label, ...(door ? { door } : {}) },
+          km,
+          year: anchor.year,
+          text: anchor.text,
+          ...(anchor.end !== undefined ? { end: anchor.end } : {}),
+          ...(evDoor ? { door: evDoor } : {}),
+        },
+        key: `${anchor.qid}|${anchor.rank}`,
+      });
+    }
+    ranked.sort(
+      (a, b) =>
+        Math.abs(a.item.year - opts.seat.moment) - Math.abs(b.item.year - opts.seat.moment) ||
+        a.item.km - b.item.km ||
+        (a.key < b.key ? -1 : 1),
+    );
+    return {
+      note: nearby ? NEARBY_SECTION_NOTE : ELSEWHERE_SECTION_NOTE,
+      items: ranked.slice(0, CROSS_SECTION_CAP).map((r) => r.item),
+    };
+  };
+  return { nearby: build(true), elsewhere: build(false) };
+}
+
+function gateCrossSections(pack: PlaceProsePack, year: number): void {
+  const check = (section: PlaceProsePack["nearby"], name: string, nearby: boolean): void => {
+    const seen = new Set<string>();
+    for (const item of section.items) {
+      if (item.place.door === pack.place.door)
+        throw new Error(`${name}: ${item.place.name} cannot be its own ${name} (self-reference)`);
+      if (item.year === 0)
+        throw new Error(`${name} ${item.place.door ?? item.place.name}: year 0 does not exist`);
+      if (item.text.length <= CROSS_TEXT_FLOOR)
+        throw new Error(
+          `${name} ${item.place.door ?? item.place.name}: text below the prose floor (I1)`,
+        );
+      // An elsewhere item may sit outside the ±5 point window while its
+      // pinned span holds at the moment (compiler and gate must agree).
+      const pointWindow = nearby ? NEARBY_WINDOW_YEARS : ELSEWHERE_WINDOW_YEARS;
+      const inWindow =
+        !nearby && item.end !== undefined
+          ? item.year <= year && year <= item.end
+          : Math.abs(item.year - year) <= pointWindow;
+      const inBand = nearby ? item.km <= NEARBY_RADIUS_KM : item.km >= ELSEWHERE_MIN_KM;
+      if (!inWindow || !inBand)
+        throw new Error(
+          `${name} ${item.place.door ?? item.place.name}: ${item.km} km / ${item.year} is outside the ${name} window (${year}±${pointWindow}y)`,
+        );
+      const key = `${item.place.door ?? item.place.name}|${item.year}|${item.text}`;
+      if (seen.has(key)) throw new Error(`${name}: duplicate item ${key}`);
+      seen.add(key);
+    }
+  };
+  check(pack.nearby, "nearby", true);
+  check(pack.elsewhere, "elsewhere", false);
+}
+
 export interface PlaceProsePack {
   place: DoorRef;
   moment: { year: number; label: string };
@@ -175,6 +395,9 @@ export interface PlaceProsePack {
     people: PlaceMomentSidebar["constellation"]["people"];
     links: PlaceMomentSidebar["constellation"]["links"];
   };
+  /** §5.4 cross-place sections (P4 ㉖) — compiled or editorial-carried. */
+  nearby: PlaceMomentSidebar["nearby"];
+  elsewhere: PlaceMomentSidebar["elsewhere"];
 }
 
 // ---- The compiler -----------------------------------------------------------
@@ -191,6 +414,7 @@ export function compilePlaceSidebar(
   gateWars(pack.wars, year);
   gateDelta(pack.delta, year, opts?.compiled === true);
   gateConstellation(pack);
+  gateCrossSections(pack, year);
 
   // People grouped contiguously by the declared domain order, editorial
   // sequence preserved within each domain; pack order never leaks.
@@ -210,6 +434,8 @@ export function compilePlaceSidebar(
     wars: pack.wars,
     delta: { since: pack.delta.since, note: pack.delta.note, entries },
     constellation: { domains: pack.constellation.domains, people, links: pack.constellation.links },
+    nearby: pack.nearby,
+    elsewhere: pack.elsewhere,
   });
 }
 
@@ -352,22 +578,7 @@ function gateConstellation(pack: PlaceProsePack): void {
 const BLURB_FLOOR = 31;
 
 function personBlurb(p: CompiledSidebarSeat["people"][number]): string {
-  const dates =
-    p.born !== undefined && p.died !== undefined
-      ? `${formatRepoYear(p.born)}–${formatRepoYear(p.died)}`
-      : p.born !== undefined
-        ? `born ${formatRepoYear(p.born)}`
-        : p.died !== undefined
-          ? `died ${formatRepoYear(p.died)}`
-          : "dates unrecorded";
-  const relation = p.relations.includes("died")
-    ? "died here"
-    : p.relations.includes("born")
-      ? "born here"
-      : p.relations.includes("worked")
-        ? "worked here"
-        : "recorded here";
-  const text = `${p.name}: ${dates}, ${relation} per the pinned joins`;
+  const text = `${p.name}: ${presenceLine(p)}`;
   return text.length >= BLURB_FLOOR ? text : `${text} — the evidence carries no more`;
 }
 
@@ -402,6 +613,11 @@ export interface CompiledSidebarSeat {
   qid: string;
   label: string;
   moment: number;
+  /** Pinned seat coordinates (briefing inputs). Optional in the type because
+   * the loader's honesty gate, not the type, guarantees them; a seat without
+   * coords contributes no cross-place items and measures no distances. */
+  lon?: number;
+  lat?: number;
   people: Array<{
     qid: string;
     name: string;
@@ -414,6 +630,8 @@ export interface CompiledSidebarSeat {
 }
 export function assembleCompiledSidebar(opts: {
   seat: CompiledSidebarSeat;
+  /** The other briefing seats: the §5.4 sections measure this seat against all of them. */
+  allSeats: CompiledSidebarSeat[];
   lede: string;
   doorOf: (qid: string) => string | undefined;
 }): PlaceMomentSidebar {
@@ -448,6 +666,11 @@ export function assembleCompiledSidebar(opts: {
     events: seat.events,
     doorOf: opts.doorOf,
   });
+  const cross = compileNearbyElsewhere({
+    seat,
+    allSeats: opts.allSeats,
+    doorOf: opts.doorOf,
+  });
   return compilePlaceSidebar(
     {
       place: { name: seat.label, door: seat.slug },
@@ -458,6 +681,8 @@ export function assembleCompiledSidebar(opts: {
       wars: [],
       delta: { since: delta.since, entries: delta.entries, note: delta.note },
       constellation: { domains, people, links: [] },
+      nearby: cross.nearby,
+      elsewhere: cross.elsewhere,
     },
     { compiled: true },
   );

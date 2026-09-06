@@ -535,14 +535,20 @@ export function placePeopleDoors(people: PlacePeopleInput): Map<string, string> 
   return doors;
 }
 
-const presenceLine = (p: { born?: number; died?: number; relations: Array<string> }): string => {
+/** The presence line shared by record drafts and constellation blurbs: dates
+ * (BC-formatted, every branch) plus the row's own relation to the place. */
+export const presenceLine = (p: {
+  born?: number;
+  died?: number;
+  relations: Array<string>;
+}): string => {
   const dates =
     p.born !== undefined && p.died !== undefined
       ? `${formatRepoYear(p.born)}–${formatRepoYear(p.died)}`
       : p.born !== undefined
-        ? `born ${p.born}`
+        ? `born ${formatRepoYear(p.born)}`
         : p.died !== undefined
-          ? `died ${p.died}`
+          ? `died ${formatRepoYear(p.died)}`
           : "dates unrecorded";
   const where = p.relations.includes("died")
     ? "died here"

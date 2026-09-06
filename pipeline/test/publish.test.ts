@@ -105,6 +105,8 @@ const SIDEBAR: PlaceMomentSidebar = {
   wars: [],
   delta: { since: 1550, note: "compiled", entries: [] },
   constellation: { domains: [], people: [], links: [] },
+  nearby: { note: "nearby", items: [] },
+  elsewhere: { note: "elsewhere", items: [] },
 };
 
 const POINT_LAYERS: PointLayers = {

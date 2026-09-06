@@ -284,5 +284,94 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Helsinki",
+          "door": "helsinki"
+        },
+        "km": 299,
+        "year": 1918,
+        "text": "Battle of Helsinki opens at Helsinki in 1918, 299 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Stockholm",
+          "door": "stockholm"
+        },
+        "km": 691,
+        "year": 1927,
+        "text": "Svante August Arrhenius dies at Stockholm in 1927, 691 km away, per the pinned joins.",
+        "door": "svante-august-arrhenius"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 1584,
+        "year": 1905,
+        "text": "Elias Canetti is born in 1905 — the pinned joins tie them to Vienna, 1,584 km away.",
+        "door": "elias-canetti"
+      },
+      {
+        "place": {
+          "name": "Zurich",
+          "door": "zurich"
+        },
+        "km": 1986,
+        "year": 1905,
+        "text": "Elias Canetti is born in 1905 — the pinned joins tie them to Zurich, 1,986 km away.",
+        "door": "elias-canetti"
+      },
+      {
+        "place": {
+          "name": "Paris",
+          "door": "paris"
+        },
+        "km": 2164,
+        "year": 1905,
+        "text": "Jean-Paul Sartre is born at Paris in 1905, 2,164 km away, per the pinned joins.",
+        "door": "jean-paul-sartre"
+      },
+      {
+        "place": {
+          "name": "Cairo",
+          "door": "cairo"
+        },
+        "km": 3326,
+        "year": 1904,
+        "text": "Umm Kulthum is born in 1904 — the pinned joins tie them to Cairo, 3,326 km away.",
+        "door": "umm-kulthum"
+      },
+      {
+        "place": {
+          "name": "New York City",
+          "door": "new-york-city"
+        },
+        "km": 6885,
+        "year": 1904,
+        "text": "Antonín Dvořák dies in 1904 — the pinned joins tie them to New York City, 6,885 km away.",
+        "door": "antonin-dvorak"
+      },
+      {
+        "place": {
+          "name": "Singapore",
+          "door": "singapore"
+        },
+        "km": 8971,
+        "year": 1904,
+        "text": "Salvador Dalí is born in 1904 — the pinned joins tie them to Singapore, 8,971 km away.",
+        "door": "salvador-dali"
+      }
+    ]
   }
 }

@@ -121,5 +121,13 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": []
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": []
   }
 }

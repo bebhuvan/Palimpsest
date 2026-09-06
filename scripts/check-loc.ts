@@ -4,10 +4,23 @@
 // pass part 2 (per-sentence lede lane, records/compile/verify machinery, the
 // adversarial-review fixes and their fail-closed bindings) cost ≈ +264 net
 // since the 9,500 baseline — the 9,700 allocation assumed +55 — after
-// in-slice consolidation (shared briefing/door helpers) and trims. ㉕ OHM
-// (≈ +80 estimated) must land with the still-owed dream-place deletion or
-// its own accounting.
-const CEILING = 9800;
+// in-slice consolidation (shared briefing/door helpers) and trims. 9,800→
+// 10,250 (same delegation, 2026-09-06, P4 ㉖, one raise for the whole session):
+// the §5.4 cross-place sections (nearby + elsewhere-at-this-moment — the
+// ledger's own P4 row), the adversarial-review round (nearest-to-moment anchor
+// rule + regression, the span-aware elsewhere gate + schema end field, the
+// one-route map-runtime guard), and the I9 measurement repair in check-perf.ts
+// (the shell budget now walks the build's import graph; the old content sniff
+// miscounted pmtiles' inflate chunk and the /map node's own chunks as shell —
+// SP2 shipped the budget silently red at 151,244/150,000). Measured 10,208 at
+// close: cross compiler and gates +186 (incl. the worked-tie fusion fix),
+// contracts +57, cli wiring + fixtures-check differential +40, verifyBuild +9,
+// check-perf graph walk +105, check-loc accounting +23, paid back −11 by
+// consolidating personBlurb onto the entity presenceLine (which also fixed its
+// BC single-year dates). The dream fixture's structural seed and the 12+⑲
+// regenerated sidebar bytes are fixtures/, not counted. ㉕ OHM still lands
+// with its own accounting.
+const CEILING = 10250;
 
 const patterns = [
   "pipeline/src/**/*.ts",

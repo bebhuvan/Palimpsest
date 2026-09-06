@@ -71,5 +71,73 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": []
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Los Angeles",
+          "door": "los-angeles"
+        },
+        "km": 8998,
+        "year": 1915,
+        "text": "Frank Sinatra is born in 1915 — the pinned joins tie them to Los Angeles, 8,998 km away.",
+        "door": "frank-sinatra"
+      },
+      {
+        "place": {
+          "name": "Prague",
+          "door": "prague"
+        },
+        "km": 12468,
+        "year": 1914,
+        "text": "Bertha von Suttner dies in 1914 — the pinned joins tie them to Prague, 12,468 km away.",
+        "door": "bertha-von-suttner"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 12504,
+        "year": 1914,
+        "text": "Bertha von Suttner dies at Vienna in 1914, 12,504 km away, per the pinned joins.",
+        "door": "bertha-von-suttner"
+      },
+      {
+        "place": {
+          "name": "Athens",
+          "door": "athens"
+        },
+        "km": 12555,
+        "year": 1916,
+        "text": "Noemvriana opens at Athens in 1916, 12,555 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Saint Petersburg",
+          "door": "saint-petersburg"
+        },
+        "km": 13767,
+        "year": 1916,
+        "text": "Grigori Rasputin dies at Saint Petersburg in 1916, 13,767 km away, per the pinned joins.",
+        "door": "grigori-rasputin"
+      },
+      {
+        "place": {
+          "name": "Buenos Aires",
+          "door": "buenos-aires"
+        },
+        "km": 1137,
+        "year": 1917,
+        "text": "Auguste Rodin dies in 1917 — the pinned joins tie them to Buenos Aires, 1,137 km away.",
+        "door": "auguste-rodin"
+      }
+    ]
   }
 }

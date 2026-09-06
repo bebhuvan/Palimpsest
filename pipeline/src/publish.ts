@@ -363,6 +363,14 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
       for (const entry of sidebar.delta.entries) if (entry.door) doors.add(entry.door);
       for (const arc of sidebar.polityArc) doors.add(arc.door);
       for (const ruler of sidebar.rulers) doors.add(ruler.door);
+      // §5.4 cross sections (P4 ㉖): each item names the other seat's record
+      // and, when resolved, the evidence row's own record (I3).
+      for (const section of [sidebar.nearby, sidebar.elsewhere]) {
+        for (const item of section.items) {
+          if (item.place.door) doors.add(item.place.door);
+          if (item.door) doors.add(item.door);
+        }
+      }
     }
   }
 

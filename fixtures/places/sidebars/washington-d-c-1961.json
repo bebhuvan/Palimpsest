@@ -288,5 +288,95 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "New York City",
+          "door": "new-york-city"
+        },
+        "km": 328,
+        "year": 1962,
+        "text": "Eleanor Roosevelt dies in 1962 — the pinned joins tie them to New York City, 328 km away.",
+        "door": "eleanor-roosevelt"
+      },
+      {
+        "place": {
+          "name": "Ottawa",
+          "door": "ottawa"
+        },
+        "km": 734,
+        "year": 1959,
+        "text": "Stephen Harper is born in 1959 — the pinned joins tie them to Ottawa, 734 km away.",
+        "door": "stephen-harper"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Zurich",
+          "door": "zurich"
+        },
+        "km": 6652,
+        "year": 1961,
+        "text": "Carl Jung dies in 1961 — the pinned joins tie them to Zurich, 6,652 km away.",
+        "door": "carl-jung"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 7124,
+        "year": 1961,
+        "text": "Erwin Schrödinger dies at Vienna in 1961, 7,124 km away, per the pinned joins.",
+        "door": "erwin-schrodinger"
+      },
+      {
+        "place": {
+          "name": "Los Angeles",
+          "door": "los-angeles"
+        },
+        "km": 3692,
+        "year": 1962,
+        "text": "Jodie Foster is born at Los Angeles in 1962, 3,692 km away, per the pinned joins.",
+        "door": "jodie-foster"
+      },
+      {
+        "place": {
+          "name": "Paris",
+          "door": "paris"
+        },
+        "km": 6166,
+        "year": 1960,
+        "text": "Albert Camus dies in 1960 — the pinned joins tie them to Paris, 6,166 km away.",
+        "door": "albert-camus"
+      },
+      {
+        "place": {
+          "name": "Copenhagen",
+          "door": "copenhagen"
+        },
+        "km": 6512,
+        "year": 1962,
+        "text": "Niels Bohr dies at Copenhagen in 1962, 6,512 km away, per the pinned joins.",
+        "door": "niels-bohr"
+      },
+      {
+        "place": {
+          "name": "Vatican City",
+          "door": "vatican-city"
+        },
+        "km": 7214,
+        "year": 1963,
+        "text": "John dies at Vatican City in 1963, 7,214 km away, per the pinned joins.",
+        "door": "john"
+      }
+    ]
   }
 }

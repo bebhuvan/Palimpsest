@@ -101,6 +101,8 @@ const pack: PlaceProsePack = {
     ],
     links: [],
   },
+  nearby: { note: "nearby note", items: [] },
+  elsewhere: { note: "elsewhere note", items: [] },
 };
 
 describe("place compiler (structure gates, ⑬ suite against the synthetic pack)", () => {

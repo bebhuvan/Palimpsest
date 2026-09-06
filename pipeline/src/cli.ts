@@ -24,6 +24,7 @@ import {
 } from "./compose/entity";
 import {
   assembleCompiledSidebar,
+  compileNearbyElsewhere,
   compilePlaceDeltaStrip,
   compileWarsInProgress,
   warStripContradictions,
@@ -245,24 +246,43 @@ async function fixturesCheck(): Promise<number> {
         if (deltaDiffs.length > 0)
           throw new Error(`sidebar ${sidebar.place.door} delta drift:\n${formatDiffs(deltaDiffs)}`);
       }
+      // The §5.4 cross sections are pure evidence for every briefing, ⑲
+      // included — they recompile exactly against the pinned seats (P4 ㉖).
+      const cross = compileNearbyElsewhere({
+        seat,
+        allSeats: briefings.places,
+        doorOf,
+      });
+      const crossDiffs = [
+        ...diffJson(cross.nearby, sidebar.nearby),
+        ...diffJson(cross.elsewhere, sidebar.elsewhere),
+      ];
+      if (crossDiffs.length > 0)
+        throw new Error(
+          `sidebar ${sidebar.place.door} cross-section drift:\n${formatDiffs(crossDiffs)}`,
+        );
       const joinHref = `/place/${sidebar.place.door}/${sidebar.moment.year}`;
       if (!index.entries.some((entry) => entry.href === joinHref))
         throw new Error(`year↔place join: ${joinHref} is not searchable`);
       const recordIds = new Set(records.map((r) => r.id));
+      const crossDoors = [sidebar.nearby, sidebar.elsewhere].flatMap((s) =>
+        s.items.flatMap((item) => [item.place.door, item.door]),
+      );
       const doors = [
         sidebar.place.door,
         ...sidebar.lede.subjects.map((s2) => s2.door),
         ...sidebar.constellation.people.map((p) => p.door),
         ...sidebar.constellation.links.flatMap((l) => l.between),
         ...sidebar.wars.map((w) => w.door),
-      ].filter((d) => !recordIds.has(d));
+        ...crossDoors,
+      ].filter((d): d is string => d !== undefined && !recordIds.has(d));
       if (doors.length > 0)
         throw new Error(
           `sidebar ${sidebar.place.door}: unresolved door(s) ${doors.join(", ")} (I3)`,
         );
     }
     console.log(
-      `briefings: ${sidebars.length} compiled sidebars — deltas and doors verified, all searchable`,
+      `briefings: ${sidebars.length} compiled sidebars — deltas, cross sections and doors verified, all searchable`,
     );
     return 0;
   } catch (err) {
@@ -1141,9 +1161,15 @@ async function placesCompile(): Promise<number> {
       }
       let sidebar: ReturnType<typeof assembleCompiledSidebar>;
       try {
-        // Deterministic assembly (lead → people → conflicts); the compiler's
-        // own I2 floor and I3 subject gates still run inside — fail-closed.
-        sidebar = assembleCompiledSidebar({ seat, lede: assembleLede(cells), doorOf });
+        // Deterministic assembly (lead → people → conflicts + the §5.4 cross
+        // sections); the compiler's own I2 floor and I3 subject gates still run
+        // inside — fail-closed.
+        sidebar = assembleCompiledSidebar({
+          seat,
+          allSeats: briefings.places,
+          lede: assembleLede(cells),
+          doorOf,
+        });
       } catch (err) {
         skipped.push(
           `${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`,
@@ -1154,6 +1180,22 @@ async function placesCompile(): Promise<number> {
       await Bun.write(`${path}.tmp`, `${JSON.stringify(sidebar, null, 2)}\n`);
       renameSync(`${path}.tmp`, path);
       written += 1;
+    }
+    // The ⑲ artifact's dream sections and editorial strip stand byte-for-byte;
+    // its §5.4 cross sections are pure evidence like every other briefing's,
+    // so compile refreshes them in place (P4 ㉖). No-op when nothing moved.
+    const dreamSeat = briefings.places.find((p) => p.slug === "constantinople");
+    if (dreamSeat) {
+      const dreamPath = `${repoRoot}fixtures/places/sidebar-constantinople-1453.json`;
+      const dream = PlaceMomentSidebarSchema.parse(await Bun.file(dreamPath).json());
+      const cross = compileNearbyElsewhere({ seat: dreamSeat, allSeats: briefings.places, doorOf });
+      const updated = { ...dream, nearby: cross.nearby, elsewhere: cross.elsewhere };
+      const bytes = `${JSON.stringify(updated, null, 2)}\n`;
+      if (bytes !== `${JSON.stringify(dream, null, 2)}\n`) {
+        await Bun.write(`${dreamPath}.tmp`, bytes);
+        renameSync(`${dreamPath}.tmp`, dreamPath);
+        written += 1;
+      }
     }
     console.log(
       `places compile: ${written} sidebars written, ${skipped.length} without a gated lede` +

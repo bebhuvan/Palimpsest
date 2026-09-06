@@ -559,7 +559,7 @@ The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 thr
 
 ## PlaceMomentSidebar
 
-The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in progress, delta strip (mock until P2 ⑲), presence-based people constellation.
+The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in progress, delta strip, presence-based people constellation, plus the §5.4 cross-place sections (P4 ㉖): other seats' dated evidence nearby in time and space, and elsewhere (far away) at this moment — pure assembly from the committed briefing joins.
 
 ```json
 {
@@ -941,6 +941,138 @@ The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bar
         "people",
         "links"
       ]
+    },
+    "nearby": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "door": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "km": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "year": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "end": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "place",
+              "km",
+              "year",
+              "text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "note",
+        "items"
+      ]
+    },
+    "elsewhere": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "door": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "km": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "year": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "end": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "door": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "required": [
+              "place",
+              "km",
+              "year",
+              "text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "note",
+        "items"
+      ]
     }
   },
   "required": [
@@ -951,7 +1083,9 @@ The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bar
     "rulers",
     "wars",
     "delta",
-    "constellation"
+    "constellation",
+    "nearby",
+    "elsewhere"
   ]
 }
 ```

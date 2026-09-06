@@ -47,5 +47,84 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Ho Chi Minh City",
+          "door": "ho-chi-minh-city"
+        },
+        "km": 749,
+        "year": 1975,
+        "text": "Fall of Saigon opens at Ho Chi Minh City in 1975, 749 km away, per the pinned joins."
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Istanbul",
+          "door": "istanbul"
+        },
+        "km": 7470,
+        "year": 1952,
+        "text": "Orhan Pamuk is born at Istanbul in 1952, 7,470 km away, per the pinned joins.",
+        "door": "orhan-pamuk"
+      },
+      {
+        "place": {
+          "name": "Saint Petersburg",
+          "door": "saint-petersburg"
+        },
+        "km": 7589,
+        "year": 1952,
+        "text": "Vladimir Putin is born in 1952 — the pinned joins tie them to Saint Petersburg, 7,589 km away.",
+        "door": "vladimir-putin"
+      },
+      {
+        "place": {
+          "name": "Los Angeles",
+          "door": "los-angeles"
+        },
+        "km": 13303,
+        "year": 1952,
+        "text": "Steven Seagal is born in 1952 — the pinned joins tie them to Los Angeles, 13,303 km away.",
+        "door": "steven-seagal"
+      },
+      {
+        "place": {
+          "name": "Buenos Aires",
+          "door": "buenos-aires"
+        },
+        "km": 16874,
+        "year": 1952,
+        "text": "Eva Perón dies at Buenos Aires in 1952, 16,874 km away, per the pinned joins.",
+        "door": "eva-peron"
+      },
+      {
+        "place": {
+          "name": "Berlin",
+          "door": "berlin"
+        },
+        "km": 8606,
+        "year": 1953,
+        "text": "Herta Müller is born in 1953 — the pinned joins tie them to Berlin, 8,606 km away.",
+        "door": "herta-muller"
+      },
+      {
+        "place": {
+          "name": "London",
+          "door": "london"
+        },
+        "km": 9533,
+        "year": 1953,
+        "text": "Tony Blair is born in 1953 — the pinned joins tie them to London, 9,533 km away.",
+        "door": "tony-blair"
+      }
+    ]
   }
 }

@@ -145,5 +145,105 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Rome",
+          "door": "rome"
+        },
+        "km": 3,
+        "year": 1936,
+        "text": "Silvio Berlusconi is born in 1936 — the pinned joins tie them to Rome, 3 km away.",
+        "door": "silvio-berlusconi"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 765,
+        "year": 1939,
+        "text": "Sigmund Freud dies in 1939 — the pinned joins tie them to Vienna, 765 km away.",
+        "door": "sigmund-freud"
+      },
+      {
+        "place": {
+          "name": "Zurich",
+          "door": "zurich"
+        },
+        "km": 682,
+        "year": 1941,
+        "text": "James Joyce dies at Zurich in 1941, 682 km away, per the pinned joins.",
+        "door": "james-joyce"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Saint Petersburg",
+          "door": "saint-petersburg"
+        },
+        "km": 2348,
+        "year": 1936,
+        "text": "Ivan Pavlov dies at Saint Petersburg in 1936, 2,348 km away, per the pinned joins.",
+        "door": "ivan-pavlov"
+      },
+      {
+        "place": {
+          "name": "Shanghai",
+          "door": "shanghai"
+        },
+        "km": 9119,
+        "year": 1936,
+        "text": "Lu Xun dies at Shanghai in 1936, 9,119 km away, per the pinned joins.",
+        "door": "lu-xun"
+      },
+      {
+        "place": {
+          "name": "Buenos Aires",
+          "door": "buenos-aires"
+        },
+        "km": 11148,
+        "year": 1936,
+        "text": "Pope Francis is born in 1936 — the pinned joins tie them to Buenos Aires, 11,148 km away.",
+        "door": "pope-francis"
+      },
+      {
+        "place": {
+          "name": "Helsinki",
+          "door": "helsinki"
+        },
+        "km": 2202,
+        "year": 1937,
+        "text": "Martti Ahtisaari is born in 1937 — the pinned joins tie them to Helsinki, 2,202 km away.",
+        "door": "martti-ahtisaari"
+      },
+      {
+        "place": {
+          "name": "New York City",
+          "door": "new-york-city"
+        },
+        "km": 6887,
+        "year": 1937,
+        "text": "Jane Fonda is born at New York City in 1937, 6,887 km away, per the pinned joins.",
+        "door": "jane-fonda"
+      },
+      {
+        "place": {
+          "name": "Tokyo",
+          "door": "tokyo"
+        },
+        "km": 9856,
+        "year": 1935,
+        "text": "Kenzaburō Ōe is born in 1935 — the pinned joins tie them to Tokyo, 9,856 km away.",
+        "door": "kenzaburo-oe"
+      }
+    ]
   }
 }

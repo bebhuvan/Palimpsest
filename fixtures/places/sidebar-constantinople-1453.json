@@ -250,5 +250,35 @@
         "note": "union and anti-union — the church quarrel fought inside the walls while the siege ran outside"
       }
     ]
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Edirne",
+          "door": "edirne"
+        },
+        "km": 214,
+        "year": 1432,
+        "text": "Mehmed II is born at Edirne in 1432, 214 km away, per the pinned joins.",
+        "door": "mehmed-ii"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Rome",
+          "door": "rome"
+        },
+        "km": 1376,
+        "year": 1452,
+        "text": "Leonardo da Vinci is born in 1452 — the pinned joins tie them to Rome, 1,376 km away.",
+        "door": "leonardo-da-vinci"
+      }
+    ]
   }
 }

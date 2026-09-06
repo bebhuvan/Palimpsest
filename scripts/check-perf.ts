@@ -6,25 +6,66 @@ import { join } from "node:path";
 
 const WEB_BUILD = "apps/web/build";
 
-// All JS under _app/immutable ships with the shell (chunks, entry, nodes) EXCEPT
-// the map runtime: maplibre + pmtiles are dynamic imports of the /map route
-// (P1 ⑩) and must never load on a dossier page. A route that imports them
-// statically would silently drag ~1MB into every page load, so their absence
-// from the split is a failure when the route exists. Chunks are hash-named, so
-// the runtime is detected by content, not file name.
+// The map runtime (maplibre + pmtiles, dynamic imports of the /map route, P1 ⑩)
+// must never load on a dossier page — a route that imported it statically would
+// silently drag ~1MB into every page load. Chunks are hash-named, so the runtime
+// is detected by content, then widened to its route family: every /map node's
+// lazy closure carries the runtime's bytes (including standalone dependencies
+// like pmtiles' inflate chunk, which has no maplibre/pmtiles bytes of its own
+// and escaped the old content sniff). Files reachable STATICALLY from the
+// entries load on every page and can never be map-only, so the family is the
+// lazy closure minus the entry closure: a STATIC import anywhere blows the
+// shell budget, a second LAZY route is refused by the one-route guard; a lazy
+// import in a non-map route is not caught — the old sniff's horizon too.
 const MAP_RUNTIME = /maplibre|pmtiles/i;
 const MAP_ROUTE_SOURCE = "apps/web/src/routes/map/+page.svelte";
+const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)"(\.[^"]+)"/g;
 
-async function immutableJs(dir: string): Promise<Array<{ name: string; size: number }>> {
-  const files: Array<{ name: string; size: number }> = [];
+interface BuiltModule {
+  name: string;
+  size: number;
+  text: string;
+  imports: Array<{ to: string; dynamic: boolean }>;
+}
+
+async function immutableJs(dir: string): Promise<BuiltModule[]> {
+  const files: BuiltModule[] = [];
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   for (const entry of entries) {
     if (entry.isFile() && entry.name.endsWith(".js")) {
       const s = await stat(join(entry.parentPath, entry.name));
-      files.push({ name: join(entry.parentPath, entry.name), size: s.size });
+      const name = join(entry.parentPath, entry.name);
+      const text = await Bun.file(name).text();
+      const imports: BuiltModule["imports"] = [];
+      for (const match of text.matchAll(IMPORT_RE)) {
+        imports.push({ to: join(name, "..", match[2]!), dynamic: match[1]!.includes("(") });
+      }
+      files.push({ name, size: s.size, text, imports });
     }
   }
   return files;
+}
+
+/** BFS over the import graph from roots. staticOnly=true follows only static
+ * imports — bytes that load whether or not the visitor navigates. */
+function closureOf(
+  graph: Map<string, BuiltModule>,
+  roots: string[],
+  staticOnly: boolean,
+): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length > 0) {
+    const name = queue.shift()!;
+    const file = graph.get(name);
+    if (!file || seen.has(name)) continue;
+    seen.add(name);
+    for (const edge of file.imports) {
+      if (staticOnly && edge.dynamic) continue;
+      queue.push(edge.to);
+    }
+  }
+  return seen;
 }
 
 const budgets: { name: string; limit: number; unit: string; actual: number | null }[] = [
@@ -40,12 +81,44 @@ let mapRuntimeJs = 0;
 const immutable = join(WEB_BUILD, "_app", "immutable");
 let built = false;
 try {
-  for (const file of await immutableJs(immutable)) {
-    built = true;
-    if (MAP_RUNTIME.test(await Bun.file(file.name).text())) mapRuntimeJs += file.size;
-    else shellJs += file.size;
+  const files = await immutableJs(immutable);
+  built = files.length > 0;
+  const graph = new Map(files.map((f) => [f.name, f]));
+  const entryNames = files
+    .filter((f) => f.name.includes(`${join("_app", "immutable", "entry")}`))
+    .map((f) => f.name);
+  const everyPage = closureOf(graph, entryNames, true); // loads on every page
+  const seeds = files.filter((f) => MAP_RUNTIME.test(f.text)).map((f) => f.name);
+  const nodes = files.filter((f) => f.name.includes(`${join("_app", "immutable", "nodes")}`));
+  const mapFamily = new Set<string>();
+  const mapNodes: string[] = [];
+  for (const node of nodes) {
+    if (mapFamily.has(node.name)) continue;
+    const reach = closureOf(graph, [node.name], false);
+    if (seeds.some((s) => reach.has(s))) {
+      mapNodes.push(node.name);
+      for (const name of reach) if (!everyPage.has(name)) mapFamily.add(name);
+    }
   }
-} catch {
+  // Exactly one route may reach the runtime: a second one would mean the
+  // map-only attribution (and the shell number) is a guess. (A route lazily
+  // importing the runtime would NOT blow the shell budget — the old content
+  // sniff had the same horizon; the guarded failure is the static import.)
+  if (mapNodes.length > 1) {
+    console.log(
+      `FAIL  map runtime attribution — ${mapNodes.length} route nodes reach maplibre/pmtiles ` +
+        `(${mapNodes.map((n) => n.split("/").pop()).join(", ")}); the shell number would be a guess`,
+    );
+    process.exit(1);
+  }
+  for (const file of files) {
+    if (mapFamily.has(file.name)) mapRuntimeJs += file.size;
+    else shellJs += file.size; // every page, or a lazy route runtime — the budget counts both
+  }
+} catch (err) {
+  console.error(
+    `check:perf could not measure the build: ${err instanceof Error ? err.message : err}`,
+  );
   shellJs = 0;
 }
 if (shellJs > 0) {

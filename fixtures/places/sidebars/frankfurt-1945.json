@@ -121,5 +121,129 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Amsterdam",
+          "door": "amsterdam"
+        },
+        "km": 364,
+        "year": 1945,
+        "text": "Anne Frank dies in 1945 — the pinned joins tie them to Amsterdam, 364 km away.",
+        "door": "anne-frank"
+      },
+      {
+        "place": {
+          "name": "Prague",
+          "door": "prague"
+        },
+        "km": 409,
+        "year": 1945,
+        "text": "Prague offensive opens at Prague in 1945, 409 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Berlin",
+          "door": "berlin"
+        },
+        "km": 422,
+        "year": 1945,
+        "text": "Battle of Berlin opens at Berlin in 1945, 422 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 598,
+        "year": 1945,
+        "text": "Vienna offensive opens at Vienna in 1945, 598 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Copenhagen",
+          "door": "copenhagen"
+        },
+        "km": 671,
+        "year": 1945,
+        "text": "Operation Carthage opens at Copenhagen in 1945, 671 km away, per the pinned joins."
+      },
+      {
+        "place": {
+          "name": "Paris",
+          "door": "paris"
+        },
+        "km": 478,
+        "year": 1944,
+        "text": "Liberation of Paris opens at Paris in 1944, 478 km away, per the pinned joins."
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Washington, D.C.",
+          "door": "washington-d-c"
+        },
+        "km": 6531,
+        "year": 1945,
+        "text": "Franklin Delano Roosevelt dies in 1945 — the pinned joins tie them to Washington, D.C., 6,531 km away.",
+        "door": "franklin-delano-roosevelt"
+      },
+      {
+        "place": {
+          "name": "Singapore",
+          "door": "singapore"
+        },
+        "km": 10261,
+        "year": 1945,
+        "end": 1945,
+        "text": "Operation Tiderace is underway at Singapore, dated 1945–1945 by the pinned joins — 10,261 km from here."
+      },
+      {
+        "place": {
+          "name": "Oslo",
+          "door": "oslo"
+        },
+        "km": 1098,
+        "year": 1944,
+        "text": "Edvard Munch dies in 1944 — the pinned joins tie them to Oslo, 1,098 km away.",
+        "door": "edvard-munch"
+      },
+      {
+        "place": {
+          "name": "Stockholm",
+          "door": "stockholm"
+        },
+        "km": 1187,
+        "year": 1944,
+        "text": "Wassily Kandinsky dies in 1944 — the pinned joins tie them to Stockholm, 1,187 km away.",
+        "door": "wassily-kandinsky"
+      },
+      {
+        "place": {
+          "name": "Athens",
+          "door": "athens"
+        },
+        "km": 1800,
+        "year": 1944,
+        "end": 1945,
+        "text": "Dekemvriana is underway at Athens, dated 1944–1945 by the pinned joins — 1,800 km from here."
+      },
+      {
+        "place": {
+          "name": "Kyiv",
+          "door": "kyiv"
+        },
+        "km": 1547,
+        "year": 1943,
+        "text": "Battle of Kiev opens at Kyiv in 1943, 1,547 km away, per the pinned joins."
+      }
+    ]
   }
 }

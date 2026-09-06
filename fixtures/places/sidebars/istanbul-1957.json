@@ -117,5 +117,84 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Athens",
+          "door": "athens"
+        },
+        "km": 561,
+        "year": 1944,
+        "text": "Dekemvriana opens at Athens in 1944, 561 km away, per the pinned joins."
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Budapest",
+          "door": "budapest"
+        },
+        "km": 1068,
+        "year": 1957,
+        "text": "John von Neumann dies in 1957 — the pinned joins tie them to Budapest, 1,068 km away.",
+        "door": "john-von-neumann"
+      },
+      {
+        "place": {
+          "name": "Helsinki",
+          "door": "helsinki"
+        },
+        "km": 2148,
+        "year": 1957,
+        "text": "Jean Sibelius dies in 1957 — the pinned joins tie them to Helsinki, 2,148 km away.",
+        "door": "jean-sibelius"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 1275,
+        "year": 1958,
+        "text": "Wolfgang Pauli dies in 1958 — the pinned joins tie them to Vienna, 1,275 km away.",
+        "door": "wolfgang-pauli"
+      },
+      {
+        "place": {
+          "name": "Vatican City",
+          "door": "vatican-city"
+        },
+        "km": 1377,
+        "year": 1958,
+        "text": "Pius XII dies in 1958 — the pinned joins tie them to Vatican City, 1,377 km away.",
+        "door": "pius-xii"
+      },
+      {
+        "place": {
+          "name": "Berlin",
+          "door": "berlin"
+        },
+        "km": 1738,
+        "year": 1958,
+        "text": "Ursula von der Leyen is born in 1958 — the pinned joins tie them to Berlin, 1,738 km away.",
+        "door": "ursula-von-der-leyen"
+      },
+      {
+        "place": {
+          "name": "Zurich",
+          "door": "zurich"
+        },
+        "km": 1768,
+        "year": 1958,
+        "text": "Wolfgang Pauli dies at Zurich in 1958, 1,768 km away, per the pinned joins.",
+        "door": "wolfgang-pauli"
+      }
+    ]
   }
 }

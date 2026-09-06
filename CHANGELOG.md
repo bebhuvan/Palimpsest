@@ -1,5 +1,60 @@
 # CHANGELOG — append-only history
 
+## 2026-09-06 — P4 ㉖ — nearby-in-time-and-space + elsewhere-at-this-moment live on every briefing
+
+- **The §5.4 cross-place sections shipped.** Every place briefing now carries two assembled
+  sections: **Nearby, in time and space** (other seated places ≤800 km with dated evidence
+  within ±25 years of the moment) and **Elsewhere at this moment** (seats ≥1,000 km away whose
+  pinned evidence crosses the moment — events whose window SPANS it at any anchor, or
+  born/died ties within ±5 years). One nearest-to-the-moment anchor per place, ranked by time
+  distance then distance, capped at 6; sections with no qualifying evidence ship honestly
+  empty (athens −429: 0/0). Pure assembly from the committed briefing joins — no model output;
+  windows chosen against measured coverage of the 13 shipping briefings. Constantinople 1453
+  reads: Mehmed II born at Edirne in 1432, 214 km away; Leonardo da Vinci born in 1452 — the
+  pinned joins tie them to Rome, 1,376 km away.
+- **The fusion trap recurred at the template layer and was caught before shipping.** The
+  first draft wrote "Leonardo da Vinci is born at Rome" from two true records (born 1452 in
+  Vinci; a worked tie to Rome): deterministic assembly can fuse exactly like a model can.
+  The text templates now key the place-verb off each evidence row's own relation ("born at"/
+  "dies at" are join claims; a worked tie reads "the pinned joins tie them to <place>"), with
+  a regression test. Recorded as a LEARNING.
+- **Fresh-context adversarial review: DO-NOT-COMMIT → fixed in-session.**
+  (1) BLOCKER: the anchor comparator compared the two anchors' year-difference to itself
+  instead of each anchor's distance to the moment — "nearest-in-time wins" was not
+  implemented and 63 shipped sections carried an arbitrary pick (vatican-city showed a 1945
+  Vienna anchor beside a 1936 Rome Δ0). Fixed (sort key anchored to the moment), the 13
+  sidebars regenerated, and the regression test pins the pick under both input orders.
+  (2) The elsewhere gate contradicted the compiler's spanning rule (a far war begun >5 years
+  before the moment would have refused its whole briefing); the schema item now carries the
+  pinned span `end` and the gate honors it. (3) Evidence-record doors were emitted and
+  verify-gated but never rendered — now rendered delta-style ("door →"). (4) check-perf
+  gained a one-route attribution guard, and its overclaim ("static imports caught by
+  construction") was corrected to the true horizon (lazy imports in non-map routes escape
+  both the old and new measurement).
+- **I9 measurement repair (surfaced by this slice, predates it).** The shell-JS budget
+  classified immutable JS by content-sniffing /maplibre|pmtiles/i, so pmtiles' standalone
+  inflate chunk (19.3KB) and the /map route node's own chunks (13.4KB) were silently counted
+  as shell — SP2 shipped the budget red at 151,244/150,000 with no record. check-perf now
+  walks the build's import graph: shell = everything except the one map route node's lazy
+  closure minus entry-reachable files; measured 140,590 PASS, map runtime 1,075.5KB lazy,
+  and a guard refuses a second route reaching the runtime.
+- **I5 9,800→10,250** under the standing owner delegation ("you decide", 2026-09-04/05
+  precedent): the cross sections, the review round, and the I9 repair measured +425 net
+  against the SP2 baseline, paid back −11 by consolidating personBlurb onto the entity
+  presenceLine (which also fixed its BC single-year dates — born-only/died-only BC people
+  rendered raw negatives). Full accounting in scripts/check-loc.ts. Owner may veto at review
+  and demand cuts.
+- Also in this slice: the frozen dream fixture and the 12 committed sidebars gained the two
+  new required structural fields (dream content byte-identical; sidebars regenerated through
+  `places compile`, which now also refreshes the ⑲ artifact's cross sections in place);
+  CONTRACTS.md regenerated; fixtures check differentially recompiles the cross sections for
+  every committed sidebar and closes their doors; verifyBuild collects them (I3). PROGRESS
+  corrections: the "24 briefings" line described the pre-exclusion state (the live count is
+  13, per the ledger's superseding row and the published manifest), and the "dream-place
+  deletion still owed" note was stale (paid at the ship pass, 3b67abb). Re-published
+  b-20260906T151727Z-4736d95d (437 artifacts, pointer armed last); live-verified.
+  466 tests (+25), LOC 10,209/10,250, gate + fixtures check + check:perf green.
+
 ## 2026-09-05 — ship pass part 2 — per-sentence ledes land: 13 briefings live, the honest count
 
 - **Follow-up (b-20260906T083259Z): the compile now excludes audit-flagged cells.** The

@@ -316,5 +316,135 @@
       }
     ],
     "links": []
+  },
+  "nearby": {
+    "note": "other seated places within 800 km whose pinned evidence falls within 25 years of this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Budapest",
+          "door": "budapest"
+        },
+        "km": 689,
+        "year": 1930,
+        "text": "George Soros is born at Budapest in 1930, 689 km away, per the pinned joins.",
+        "door": "george-soros"
+      },
+      {
+        "place": {
+          "name": "Frankfurt",
+          "door": "frankfurt"
+        },
+        "km": 422,
+        "year": 1929,
+        "text": "Jürgen Habermas is born in 1929 — the pinned joins tie them to Frankfurt, 422 km away.",
+        "door": "jurgen-habermas"
+      },
+      {
+        "place": {
+          "name": "Amsterdam",
+          "door": "amsterdam"
+        },
+        "km": 576,
+        "year": 1929,
+        "text": "Anne Frank is born in 1929 — the pinned joins tie them to Amsterdam, 576 km away.",
+        "door": "anne-frank"
+      },
+      {
+        "place": {
+          "name": "Prague",
+          "door": "prague"
+        },
+        "km": 280,
+        "year": 1926,
+        "text": "Rainer Maria Rilke dies in 1926 — the pinned joins tie them to Prague, 280 km away.",
+        "door": "rainer-maria-rilke"
+      },
+      {
+        "place": {
+          "name": "Vienna",
+          "door": "vienna"
+        },
+        "km": 524,
+        "year": 1939,
+        "text": "Sigmund Freud dies in 1939 — the pinned joins tie them to Vienna, 524 km away.",
+        "door": "sigmund-freud"
+      },
+      {
+        "place": {
+          "name": "Copenhagen",
+          "door": "copenhagen"
+        },
+        "km": 355,
+        "year": 1940,
+        "text": "Margrethe II of Denmark is born at Copenhagen in 1940, 355 km away, per the pinned joins.",
+        "door": "margrethe-ii-of-denmark"
+      }
+    ]
+  },
+  "elsewhere": {
+    "note": "seated places at least 1000 km away whose pinned evidence crosses this moment — pure assembly from the briefing joins (§5.4)",
+    "items": [
+      {
+        "place": {
+          "name": "Saint Petersburg",
+          "door": "saint-petersburg"
+        },
+        "km": 1327,
+        "year": 1930,
+        "text": "Vladimir Mayakovsky dies in 1930 — the pinned joins tie them to Saint Petersburg, 1,327 km away.",
+        "door": "vladimir-mayakovsky"
+      },
+      {
+        "place": {
+          "name": "New York City",
+          "door": "new-york-city"
+        },
+        "km": 6384,
+        "year": 1930,
+        "end": 1931,
+        "text": "Castellammarese War is underway at New York City, dated 1930–1931 by the pinned joins — 6,384 km from here."
+      },
+      {
+        "place": {
+          "name": "Cairo",
+          "door": "cairo"
+        },
+        "km": 2892,
+        "year": 1929,
+        "text": "Yasser Arafat is born at Cairo in 1929, 2,892 km away, per the pinned joins.",
+        "door": "yasser-arafat"
+      },
+      {
+        "place": {
+          "name": "Tbilisi",
+          "door": "tbilisi"
+        },
+        "km": 2634,
+        "year": 1928,
+        "text": "Eduard Shevardnadze is born in 1928 — the pinned joins tie them to Tbilisi, 2,634 km away.",
+        "door": "eduard-shevardnadze"
+      },
+      {
+        "place": {
+          "name": "Jerusalem",
+          "door": "jerusalem"
+        },
+        "km": 2902,
+        "year": 1928,
+        "text": "Ariel Sharon is born in 1928 — the pinned joins tie them to Jerusalem, 2,902 km away.",
+        "door": "ariel-sharon"
+      },
+      {
+        "place": {
+          "name": "Chicago",
+          "door": "chicago"
+        },
+        "km": 7082,
+        "year": 1928,
+        "text": "James Watson is born at Chicago in 1928, 7,082 km away, per the pinned joins.",
+        "door": "james-watson"
+      }
+    ]
   }
 }

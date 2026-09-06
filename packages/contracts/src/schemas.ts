@@ -142,6 +142,29 @@ export const ConstellationLinkSchema = z.object({
   note: z.string().min(1),
 });
 
+/** One other seated place's dated evidence, near this briefing in space and
+ * time (P4 ㉖, §5.4). The place door is honest-absent when that seat carries
+ * no record; `door` names the evidence row's own record when resolved. */
+export const CrossPlaceItemSchema = z.object({
+  place: z.object({ name: z.string().min(1), door: doorSlug.optional() }),
+  /** Great-circle distance from the briefing's place, in km. */
+  km: z.number().int().min(0),
+  /** The evidence's anchor year — never 0 (no year zero, as recorded). */
+  year,
+  /** For an underway event: the pinned span end, so the window gate honors
+   * the span rather than the point-anchor window. */
+  end: z.number().int().optional(),
+  /** The I1 dated join line as it should read. */
+  text: z.string().min(1),
+  door: doorSlug.optional(),
+});
+
+/** The §5.4 cross-place sections: pure assembly, one per briefing. */
+export const CrossPlaceSectionSchema = z.object({
+  note: z.string().min(1),
+  items: z.array(CrossPlaceItemSchema),
+});
+
 /** The place-briefing family's §5.1 sidebar surface (five questions). Delta is a mock
  * at P0a — real strips compile from dated records in P2. */
 export const PlaceMomentSidebarSchema = z.object({
@@ -199,6 +222,10 @@ export const PlaceMomentSidebarSchema = z.object({
     people: z.array(ConstellationPersonSchema),
     links: z.array(ConstellationLinkSchema),
   }),
+  /** §5.4 — other seats' dated evidence near this place and moment (P4 ㉖). */
+  nearby: CrossPlaceSectionSchema,
+  /** §5.4 — seats far away whose dated evidence crosses this moment (P4 ㉖). */
+  elsewhere: CrossPlaceSectionSchema,
 });
 
 // ---- Entity point layers (P3 ㉓, release-family derived artifact) ------------
@@ -468,7 +495,9 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
     schema: PlaceMomentSidebarSchema,
     description:
       "The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in " +
-      "progress, delta strip (mock until P2 ⑲), presence-based people constellation.",
+      "progress, delta strip, presence-based people constellation, plus the §5.4 cross-place " +
+      "sections (P4 ㉖): other seats' dated evidence nearby in time and space, and elsewhere " +
+      "(far away) at this moment — pure assembly from the committed briefing joins.",
   },
   EntityRecord: {
     schema: EntityRecordSchema,

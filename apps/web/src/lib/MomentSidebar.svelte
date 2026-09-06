@@ -40,6 +40,10 @@
       return a && b ? { ...l, a, b } : null;
     })
     .filter((l): l is NonNullable<typeof l> => l !== null);
+
+  // Same BC convention as the artifact's assembled lines (formatRepoYear),
+  // so a line saying "450 BC" never sits under a chip saying "450 BCE".
+  const yearChip = (y: number) => (y < 0 ? `${-y} BC` : `${y}`);
 </script>
 
 <article class="sidebar">
@@ -185,6 +189,44 @@
         {/each}
       </ul>
     {/each}
+  </section>
+
+  <section aria-label="Nearby, in time and space">
+    <h2>Nearby, in time and space</h2>
+    <ul class="cross">
+      {#each sidebar.nearby.items as item}
+        <li>
+          <p class="entry">
+            {#if item.place.door}<a class="door" href={doorHref(item.place.door)}>{item.place.name}</a>{:else}<span>{item.place.name}</span>{/if}
+            <span class="presence">{yearChip(item.year)}</span>
+          </p>
+          <p class="blurb">{item.text}{#if item.door}&ensp;<a class="door small" href={doorHref(item.door)}>door →</a>{/if}</p>
+        </li>
+      {/each}
+    </ul>
+    {#if sidebar.nearby.items.length === 0}
+      <p class="absencenote">the pinned joins carry nothing else near here in this window yet</p>
+    {/if}
+    <p class="mocknote">{sidebar.nearby.note}</p>
+  </section>
+
+  <section aria-label="Elsewhere at this moment">
+    <h2>Elsewhere at this moment</h2>
+    <ul class="cross">
+      {#each sidebar.elsewhere.items as item}
+        <li>
+          <p class="entry">
+            {#if item.place.door}<a class="door" href={doorHref(item.place.door)}>{item.place.name}</a>{:else}<span>{item.place.name}</span>{/if}
+            <span class="presence">{yearChip(item.year)}</span>
+          </p>
+          <p class="blurb">{item.text}{#if item.door}&ensp;<a class="door small" href={doorHref(item.door)}>door →</a>{/if}</p>
+        </li>
+      {/each}
+    </ul>
+    {#if sidebar.elsewhere.items.length === 0}
+      <p class="absencenote">the pinned joins carry nothing this far away at this moment yet</p>
+    {/if}
+    <p class="mocknote">{sidebar.elsewhere.note}</p>
   </section>
 </article>
 
@@ -347,6 +389,14 @@
   }
   .people li {
     margin-bottom: 0.8rem;
+  }
+  .cross li {
+    margin-bottom: 0.8rem;
+  }
+  .absencenote {
+    font-style: italic;
+    color: #6d655a;
+    margin: 0.5rem 0 0;
   }
   .people .entry {
     margin: 0;

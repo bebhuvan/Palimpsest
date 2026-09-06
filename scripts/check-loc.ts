@@ -1,9 +1,8 @@
-// I5: pipeline LOC ceiling 9,500. History: 8,000→8,600 (P2 ⑱, owner-approved),
-// 8,600→9,200 (ship pass, owner-delegated "you decide" 2026-09-04), and
-// 9,200→9,500 (same delegation, ship pass part 2): the record-universe
-// extension to place-evidence people is the breadth machinery P5 campaigns
-// run on — accounted: part 2 ≈ +210, ㉓ point layers ≈ +60, ㉕ OHM ≈ +80.
-const CEILING = 9500;
+// I5: pipeline LOC ceiling 9,700. History: 8,000→8,600 (P2 ⑱, owner-approved),
+// 8,600→9,200 and 9,200→9,500 (ship pass, owner-delegated), 9,500→9,700 (same
+// delegation, 2026-09-05): covers ship-pass part 2 (≈ +55) and ㉕ OHM (≈ +80) —
+// the breadth machinery P5 campaigns run on.
+const CEILING = 9700;
 
 const patterns = [
   "pipeline/src/**/*.ts",

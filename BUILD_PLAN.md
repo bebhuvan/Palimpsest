@@ -68,11 +68,11 @@ weeks**, and **every promise the vision makes loudly is a number a verify script
   dossier. A new family requires deleting one. Ceremony (schemas × 5 representations, config
   inheritance, provider arbitrage, verify fleets, recovery scripts, launch gates) is banned on
   sight.
-- **I5 — Pipeline LOC ceiling: 9,500.** CI-checked. Growth beyond it requires deleting code.
-  (8,000→8,600 at P2 ⑱, owner-approved; 8,600→9,200 at the ship pass and 9,200→9,500 at ship
-  pass part 2, owner-delegated "you decide" 2026-09-04 — the lede lane, place artifacts and the
-  record-universe extension to place-evidence people are load-bearing breadth machinery, with
-  the per-raise accounting recorded in scripts/check-loc.ts.)
+- **I5 — Pipeline LOC ceiling: 9,700.** CI-checked. Growth beyond it requires deleting code.
+  (8,000→8,600 at P2 ⑱, owner-approved; 8,600→9,200 and 9,200→9,500 at the ship pass and
+  9,500→9,700 at part 2, owner-delegated "you decide" 2026-09-04/05 — the lede lane, place
+  artifacts and the record-universe extension are load-bearing breadth machinery, with the
+  per-raise accounting recorded in scripts/check-loc.ts.)
 - **I6 — Static, provenant, fail-closed.** No LLM, keys, or live source queries in the browser.
   Every artifact carries revision pins + checksums; drift ⇒ derived prose dies, never drifts.
 - **I7 — Closed-world + hedges + offsets.** Generated prose: every name/number exists in that

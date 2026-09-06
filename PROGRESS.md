@@ -7,14 +7,15 @@
   — /map: banded scrubber + click → PolityPanel + /year/1543 (compiled release) + /place/constantinople/1453
   (COMPILED sidebar: dream prose + real delta strip since 1403) + /record/<slug> for all 54 doors
   (20 with jewel-tier curated summaries) + search overlay.
-- **Waiting on the owner:** (a) the ㉔ lens pick — the six treatments are live at
-  /lens/spike/*; a reply with one lens key closes the spike; (b) the ship pass's lede-lane
-  standard (see the in-flight note) — per-sentence assembly is my buildable path, a stronger
-  model or an I8-for-long-form ruling are the owner's alternatives.
-- **Next buildable slice:** ㉕ — OHM bounded extracts → zoom-detail layer + route geometry.
-  I5 has zero headroom (9500/9500): ㉕ needs an owner-approved raise OR ~80 lines of
-  deletions; ship pass part 2 (records for place-evidence people, ~55 lines) is in the same
-  boat. Record the decision and the machinery resumes.
+- **DECIDED (owner-delegated "you decide", 2026-09-05):** (a) ㉔ lens pick → **power-conflict**
+  (the grammar with the richest 1543 content: 6 register lines, 5 mapped battles/theaters);
+  the production schema grows from its treatment; (b) I5 → **9,700** (covers ship-pass part 2
+  ≈ +55 and ㉕ OHM ≈ +80, accounting in check-loc.ts); (c) the lede lane rebuilds as
+  **per-sentence generation + deterministic assembly** (one evidence row per gated call,
+  I2 floor checked on the assembled whole) — no re-rolling the audit.
+- **Next slices, in order:** ship pass part 2 — `places records` already extends the record
+  universe (373 records); build the per-sentence lede lane, compile the briefings, release +
+  repoint /place, retire the lede-halt note. Then ㉕ (OHM extracts). Then P4.
   Owner calls parked for the place-briefing ship pass (owner-gated since ⑬): (a) era mix
   collapsed to modern 42/50 under the evidence-peak moment rule; (b) the 49 non-dream places'
   full sidebars need the lede prose lane (fresh FULL-gate run + audit) before any page ships —

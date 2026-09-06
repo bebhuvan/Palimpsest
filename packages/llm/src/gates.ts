@@ -199,21 +199,38 @@ export const YEAR_BOUNDS = {
   whyHere: { minWords: 4, maxWords: 25 },
 } as const;
 
-/** Place ledes carry the I2 floor: 150 words of prose above the first item
- * list, calibrated with headroom over the dream briefing's own 169-word lede. */
-export const PLACE_LEDE_BOUNDS = { minWords: 150, maxWords: 260 } as const;
+/** Ship-pass v5 (per-sentence lede lane): the cell is ONE sentence stating
+ * ONE evidence row's fact — bounds hold a single clause, not a lede. The I2
+ * 150-word prose floor is checked on the assembled whole (compose/place), so
+ * nothing here pads or floors a cell. */
+export const PLACE_SENTENCE_BOUNDS = { minWords: 8, maxWords: 45 } as const;
 
-/** The place-briefing lede gate: the I2 bounds plus the same assembles-ban. */
-export function gatePlaceLede(
+export function gatePlaceSentence(
   text: string,
   evidence: string,
   expectedChecksum?: string,
 ): GateResult {
-  const extra: string[] = [];
-  if (/assembl/i.test(text) || /\d+ records/.test(text)) {
-    extra.push("lede: must name subjects, never 'assembles N records'");
+  return gateCell(text, PLACE_SENTENCE_BOUNDS, evidence, expectedChecksum);
+}
+
+/** The v4 run's fused class, made mechanical: a moment-year sentence stating a
+ * standing (present-tense) fact — "In <moment year>, the city is …" dates a
+ * fact the packet does not date. Sentence scope; the year match is
+ * word-bounded (v4 matched only a comma after the year and slipped the rest). */
+export function momentAnchoringReasons(text: string, moment: number): string[] {
+  const reasons: string[] = [];
+  const momentPattern = new RegExp(`^(in|by) (the year )?${Math.abs(moment)}[,s ]`, "i");
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (
+      momentPattern.test(sentence.trim()) &&
+      /\b(is|are|stands|remains|has|has been|is considered)\b/i.test(sentence)
+    ) {
+      reasons.push(
+        `moment-year anchoring: "${sentence.trim().slice(0, 90)}…" states a standing fact under the moment year — state the dated event instead`,
+      );
+    }
   }
-  return gateCell(text, PLACE_LEDE_BOUNDS, evidence, expectedChecksum, extra);
+  return reasons;
 }
 
 /** A lede must name its subjects; "assembles N records" openings are banned (§5.2). */

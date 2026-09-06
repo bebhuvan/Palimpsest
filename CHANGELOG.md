@@ -1,5 +1,58 @@
 # CHANGELOG — append-only history
 
+## 2026-09-06 — ship pass: the lede lane rebuilt per-sentence (v5) — fresh run, audit HALT at 7/100, classes named
+
+- **The owner-delegated rebuild (decision c, 2026-09-05) is built and measured.** One
+  evidence row per gated call — rows are the place's first four lead sentences, its doored
+  people (name/dates/pinned relation), and its pinned conflicts, in that order — with
+  deterministic assembly (lead → people → conflicts, by row index) and the I2 150-word floor
+  checked only on the assembled whole (compose/place gateLede, unchanged). A stop rule stops
+  asking once the assembled words clear the floor with two doored-person sentences; a place
+  whose rows cannot reach the floor is skipped, never padded (tbilisi 147w, tokyo 142w,
+  shanghai 143w dropped honestly). New gate machinery: PLACE_SENTENCE_BOUNDS (8–45 words),
+  gatePlaceSentence, momentAnchoringReasons (extracted, widened from v4's comma-only match to
+  word-boundary), and a mechanical exactly-one-sentence contract. gatePlaceLede/
+  PLACE_LEDE_BOUNDS deleted with their lane (no dead code). Run format
+  `palimpsest-place-sentence-run-v1`; the loader walks newest-first past halted AND
+  stale-format runs fail-closed. Old v1–v4 single-call lane replaced in-slice.
+- **Live run (43 specs; 6 skipped at spec time — no doored people): 211 sentences across 28
+  places, 15 places under floor.** $0.1032 promo / $0.2064 list; 1,206,122 + 50,936 tokens;
+  $0.00049/shipped sentence (I13).
+- **The audit verdict: HALT — 7 fused / 100 sampled (tripwire >4), 87 supported,
+  0 hedge_dropped, 6 unsupported.** The per-sentence scope killed v4's narrative class
+  (no scene-setting, no moment-anchored standing facts in the verdicts) but created row-scope
+  classes of its own: **thin-row epithet invention** ×6 (name+dates+relation rows invite
+  "the climate activist" from world knowledge), **conflict-location attribution** ×2 (the row
+  never says "here", so "was the site of" is ungrounded), **cross-row joins** ×4 (the cell's
+  gate world is the FULL packet, so the model stitches its row to another packet fact —
+  row-scoping was prompt-level only), and one recast. **The lane stays halted; nothing
+  ships** (compile consumes only audit-passing runs). The v6 unblock is recorded in
+  PROGRESS: row-scoped evidence per cell (place header + the row alone), epithets grounded
+  in the pinned domain word, conflicts carrying "pinned to this place".
+- **Quality findings recorded for the assembly policy:** consecutive lead rows restate each
+  other (Istanbul's "largest city" twice); person sentences drift into page-talk ("listed
+  here"). Both are reader-facing and ride the v6 prompt; dedupe belongs in deterministic
+  assembly but needs a stop-rule margin (floor + over-generation) or it pushes places under
+  I2. Also recorded: monaco has no doored people, so the ㉑ exit-test prose comparison can
+  only ever cover singapore.
+- Review: fresh-context adversarial pass — FIX-FIRST, all fixed in-session. **Blocker:**
+  sentenceRows split lead rows on a looser rule than the cell contract's sentence splitter,
+  corrupting real rows (Los Angeles' "in the U.S. state of California" became a lowercase
+  fragment) — and fragment rows INDUCE the cross-row-join fusion class the audit polices;
+  both rules now share splitSentences, regression test pinned, residual recorded (uppercase
+  abbreviations like "St. John" still split — an odd row, never a corrupted one). Should-fix:
+  falsified scoreboard numbers corrected (429 tests +20, LOC 9650/9700); the place-sentence
+  audit had no test — now pinned incl. row-scoped cell ids and checksum-drift retirement;
+  dangling review reference removed. Notes recorded: the stale-format loader walk is
+  load-bearing (without it, compile would consume the passing-audit-but-stale v4 run) and
+  still untested; a person cell need not contain its row's name form ("Kuan Yew Lee" vs
+  "Lee Kuan Yew" — a ⑱ name-order bug now load-bearing under v5). The reviewer independently
+  re-verified the audit math, the run facts, and the invariant sweep (the
+  momentAnchoringReasons widening is a tightening, not a weakening). 429 tests (+20),
+  LOC 9650/9700, fixtures check green (373 records, every page door resolves inward). Not
+  deployed — the lane is halted and no reader byte changed.
+
+
 ## 2026-09-05 — P3 ㉔ — the lens design spike: 1543 rendered six ways for the owner's pick
 
 - **Six map grammars, one year, real data.** /lens/spike hosts six treatments

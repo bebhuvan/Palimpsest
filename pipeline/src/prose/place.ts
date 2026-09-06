@@ -1,11 +1,15 @@
-// The place-briefing lede lane (P3 ship pass, owner-delegated 2026-09-04):
-// one I2 lede per seated briefing place, written from a closed packet — the
-// place's fresh-pinned Wikipedia lead plus the compiler-supplied evidence
-// labels (doored people, pinned conflict windows) — under the I7 gates
-// (closed world, hedge preservation, fusion scan, the 150-word I2 floor).
-// Rejections retry with feedback; a cell the gates never pass is SKIPPED,
-// never accommodated, and its retries still bill to the batch. Run files live
-// in data/prose/ (gitignored); `places compile` consumes them fail-closed and
+// The place-briefing lede lane, per-sentence (P3 ship pass v5, owner
+// decision 2026-09-05): one evidence row per gated call — a lead sentence, a
+// doored person, or a pinned conflict — and deterministic assembly of the
+// passed sentences into the lede. The v1–v4 single-call ledes (150–260 words)
+// were stochastically unreliable at lede length — the audit halted at 20, 10,
+// 6.7, 16.7 and 10 fused/100 — because narrative scope invites bridged,
+// characterized, moment-anchored prose. One sentence per call bounds what the
+// model can bridge; the I2 150-word floor is checked on the assembled whole
+// by the compiler (compose/place), never by padding a cell. Rejections retry
+// with feedback; a row the gates never pass is dropped; a place whose rows
+// cannot reach the floor is SKIPPED, never accommodated. Run files live in
+// data/prose/ (gitignored); `places compile` assembles them fail-closed and
 // the fusion audit re-verifies the evidence binding (I6).
 
 import {
@@ -14,30 +18,27 @@ import {
   chatJson,
   extractJson,
   fusionReasons,
-  gatePlaceLede,
+  gatePlaceSentence,
   generateValidated,
   LaneRejected,
+  momentAnchoringReasons,
   type ProviderConfig,
+  splitSentences,
+  wordCount,
 } from "@palimpsest/llm";
 import { z } from "zod";
 import { SnapshotCache } from "../cache";
+import { PLACE_LEDE_FLOOR_WORDS } from "../compose/place";
 import { type FetchLike, fetchLeadRevision } from "../sources/wikipedia";
 import { evidenceFromWikitext } from "./wikitext";
 
-export const PLACE_LEDE_PROMPT_VERSION = "place-lede-prose-v4";
-/** v4 (third HALT at 6.7/100): the residual is characterization and
- * scene-setting — "the city's recorded story is long and marked by dates",
- * "was the setting of that founding". v4 uses the real rejected sentences as
- * worked examples, caps at 180 words, and adds a no-characterization rule. */
-/** v3 (second HALT at 10 fused/100): the residual class is INFERENTIAL
- * bridging — conclusions ("the founding did not happen on empty ground") and
- * sequence claims ("the voyage that preceded") the packet never draws — plus
- * present-tense anchoring ("In 1944, Budapest is ..."). v3 adds both to the
- * worked examples and a mechanical moment-year present-tense pre-gate. */
-/** Prompt v2 (ship pass, after the v1 run's audit HALT at 20 fused/100): the
- * fused class was temporal anchoring — "In <moment year>, <place> was <standing
- * fact>" joins a date to facts the packet states without one. v2 bans that
- * shape by worked example and restricts the moment year to dated facts. */
+export const PLACE_SENTENCE_PROMPT_VERSION = "place-lede-sentences-v6";
+/** v6 (v5's audit halted at 6.7/100): the fused class was precision and
+ * relational joins — a year the row's label doesn't carry ("in 1930 it
+ * served…"), and "whose preserved X" / "which connects to Y" relative clauses
+ * joining two labeled entities. v6: one sentence, one fact, no borrowed
+ * years, no relative-clause joins; plus compile-time exclusion of any cell
+ * the audit flags. */
 
 /** Same provider, same prices as the blurb lane (verified 2026-09-01). */
 export const PLACE_LEDE_PRICE_PER_MTOK = { input: 0.075, output: 0.25 } as const;
@@ -50,13 +51,20 @@ export interface PlaceLedeSpec {
   moment: number;
   wikipediaTitle: string;
   /** Doored people the lede may name as subjects (the constellation). */
-  people: Array<{ name: string; door: string; dates?: string }>;
+  people: Array<{
+    name: string;
+    door: string;
+    dates?: string;
+    relations: Array<"born" | "died" | "worked">;
+  }>;
   /** Pinned conflict windows the lede may reuse. */
   conflicts: Array<{ name: string; window: string }>;
 }
 
 export interface PlaceLedeEvidence {
   text: string;
+  /** The normalized lead alone — where the lead rows come from. */
+  lead: string;
   checksum: string;
   revision: string;
 }
@@ -77,9 +85,9 @@ export async function buildPlaceLedeEvidence(
     LEAD_CHAR_CAP,
   );
   const structure = [
-    `## Compiler-supplied evidence (labels the lede may reuse; doored people are candidate subjects)`,
-    ...spec.people.map((p) => `- ${p.name} [${p.door}]${p.dates ? ` — ${p.dates}` : ""}`),
-    ...spec.conflicts.map((c) => `- conflict: ${c.name} (${c.window})`),
+    "## Compiler-supplied evidence (labels the lede may reuse; these people are candidate subjects)",
+    ...spec.people.map((p) => `- ${personRowText(p)}`),
+    ...spec.conflicts.map((c) => `- ${conflictRowText(c)}`),
   ].join("\n");
   const text = [
     `## Wikipedia lead: ${spec.wikipediaTitle} (revision ${lead.version})`,
@@ -87,36 +95,103 @@ export async function buildPlaceLedeEvidence(
     "",
     structure,
   ].join("\n");
-  return { text, checksum: bindEvidence(text), revision: lead.version };
+  return { text, lead: normalized, checksum: bindEvidence(text), revision: lead.version };
+}
+
+export type SentenceRowKind = "lead" | "person" | "conflict";
+
+export interface SentenceRow {
+  kind: SentenceRowKind;
+  /** Ordinal within its kind — the deterministic assembly order key. */
+  index: number;
+  text: string;
+}
+
+/** Lead sentences become rows, capped: four sentences carry the place's own
+ * standing facts; the floor must be met with evidence, not restatement mass. */
+export const LEAD_ROWS_PER_PLACE = 4;
+/** A lead sentence too long to be one row is skipped, never truncated mid-fact. */
+export const LEAD_ROW_MAX_CHARS = 600;
+
+export function personRowText(p: PlaceLedeSpec["people"][number]): string {
+  const relation =
+    p.relations.length > 0
+      ? `${p.relations.map((r) => `${r} here`).join(" and ")} (pinned join)`
+      : "recorded here (pinned join)";
+  return `${p.name}${p.dates ? ` — ${p.dates}` : ""} — ${relation}`;
+}
+
+export function conflictRowText(c: PlaceLedeSpec["conflicts"][number]): string {
+  return `conflict: ${c.name} (${c.window})`;
+}
+
+export function sentenceRows(spec: PlaceLedeSpec, lead: string): SentenceRow[] {
+  const rows: SentenceRow[] = [];
+  // The SAME sentence rule the cell contract enforces (splitSentences, which
+  // requires a capital or quote to open the next sentence). A second, looser
+  // definition here corrupted real rows — "…in the U.S. state of California"
+  // split at "U.S." — and fragment rows induce cross-row joins. Residual: an
+  // uppercase abbreviation ("St. John") still splits — the fail direction is
+  // an odd row, never a corrupted one, and the gates still bind every cell.
+  for (const raw of splitSentences(lead)) {
+    if (rows.length >= LEAD_ROWS_PER_PLACE) break;
+    if (raw.length > LEAD_ROW_MAX_CHARS) continue;
+    rows.push({ kind: "lead", index: rows.length, text: raw });
+  }
+  for (const [index, person] of spec.people.entries()) {
+    rows.push({ kind: "person", index, text: personRowText(person) });
+  }
+  for (const [index, conflict] of spec.conflicts.entries()) {
+    rows.push({ kind: "conflict", index, text: conflictRowText(conflict) });
+  }
+  return rows;
+}
+
+const ROW_ORDER: Record<SentenceRowKind, number> = { lead: 0, person: 1, conflict: 2 };
+
+/** Deterministic assembly: lead sentences, then people, then conflicts, each
+ * in row order — generation order and reading order agree. */
+export function assembleLede(
+  cells: Array<Pick<SentenceCell, "rowKind" | "rowIndex" | "text">>,
+): string {
+  return [...cells]
+    .sort((a, b) => ROW_ORDER[a.rowKind] - ROW_ORDER[b.rowKind] || a.rowIndex - b.rowIndex)
+    .map((c) => c.text)
+    .join(" ");
 }
 
 function systemPrompt(): string {
-  return `You write the opening lede for a place's moment page in a reader's history atlas: the place at one specific year, when its recorded story peaks.
+  return `You write one sentence for a place's moment page in a reader's history atlas: the place at one specific year, when its recorded story peaks.
 
-You receive one closed evidence packet: the place's revision-pinned encyclopedia lead, plus compiler-supplied labels for people and conflicts. Write only from this packet. Every name, number and date you state must be in it. This place's story only — never connect it to anything the packet does not connect, and never imply cause, sequence or destiny. Where the packet hedges or qualifies, keep a hedge of your own; never state a contested detail flatly. Prefer the specific fact to the general claim. Do not judge importance; never call anything pivotal, crucial or a turning point.
+You receive one closed evidence packet: the place's revision-pinned encyclopedia lead, plus compiler-supplied labels for its people and conflicts. One line is designated as YOUR ROW. Write exactly one sentence that states YOUR ROW's fact for this place. Every name, number and date you state must be in the packet. Do not state facts from other rows in this sentence; never connect this place to anything the packet does not connect; never imply cause, sequence or destiny. One sentence carries ONE fact and nothing else: no second fact, no year the row's own label does not carry, and no relative clause ("whose …", "which …", "where …") joining your fact to another entity or place feature — write the row's fact as its own sentence instead. Where your row or the packet hedges or qualifies, keep a hedge of your own; never state a contested detail flatly. Prefer the specific fact to the general claim. Do not judge importance; never call anything pivotal, crucial or a turning point.
 
-The moment year is the page's vantage point, not a date for every fact. A fact the packet states in the present tense or without any year must NOT be anchored to the moment year: never write "In <moment year>, <place> was <standing fact>" — that dates a standing fact the packet does not date. Use the moment year only for events the packet dates to it, or state the place and moment plainly without a date. For example, if the page's year is 1700 and the packet says "the city is the capital of the kingdom", writing "In 1700, the city was the capital of the kingdom" is REJECTED, and writing "In 1700, the city is the capital of the kingdom" is REJECTED the same way; writing "The packet-dated siege began here in 1697" is correct. Further: never draw an inference the packet does not draw, and never characterize. If the packet says people lived here and, separately, that a fleet arrived in 1543, writing "the founding did not happen on empty ground", "the voyage that preceded the colony", or "the city's recorded story is long and marked by dates" is REJECTED — each is a conclusion or a scene the packet does not state. Every sentence must state a fact (or a hedged fact) the packet itself states; if the packet runs short, end the lede early rather than filling with atmosphere. Sentences rejected in a real run for exactly this: "The city's recorded story is long and marked by dates.", "The harbour around which the metropolis now spreads … was the setting of that founding."
+The moment year is the page's vantage point, not a date for every fact. A fact the packet states in the present tense or without any year must NOT be anchored to the moment year: never write "In <moment year>, <place> is <standing fact>" — that dates a standing fact the packet does not date. Use the moment year only for events the packet dates to it. For example, if the packet says "the city is the capital of the kingdom", writing "In 1700, the city was the capital of the kingdom" is REJECTED; writing "The packet-dated siege began here in 1697" is correct. Never characterize or set a scene: "the city's recorded story is long and marked by dates", "was the setting of that founding", "the founding did not happen on empty ground" are all REJECTED — each is a conclusion the packet does not state. If the row carries little, state its fact plainly in the fewest honest words.
 
-Write plainly, in the voice of a good encyclopedia written for a curious adult: concrete, grounded in the place and the year, no flourish. Name two to four of the listed people as subjects of what happened here. Write for the reader of the finished page: never mention the packet, the sources, or this task. No headings, citations, URLs or Markdown.
+Write plainly, in the voice of a good encyclopedia written for a curious adult: concrete, grounded in the place and the year, no flourish. Write for the reader of the finished page: never mention the row, the packet, the sources, or this task. No headings, citations, URLs or Markdown. Exactly one sentence.
 
-Hard limits, checked mechanically after you answer: 150 to 260 words; every name and number must exist in the evidence packet; output may not exceed its evidence; the hedge rules above. A rejected answer is retried with its rejection reasons — fix those exactly. Return only the JSON object described in the request.`;
+Hard limits, checked mechanically after you answer: 8 to 45 words; exactly one sentence; every name and number must exist in the evidence packet. A rejected answer is retried with its rejection reasons — fix those exactly. Return only the JSON object described in the request.`;
 }
 
-function userPrompt(spec: PlaceLedeSpec, evidence: PlaceLedeEvidence): string {
+function userPrompt(spec: PlaceLedeSpec, evidence: PlaceLedeEvidence, row: SentenceRow): string {
   return `PLACE: ${spec.name} [${spec.slug}], moment ${spec.moment}
 
-EVIDENCE PACKET (the only source of facts):
+YOUR ROW (state this row's fact in one sentence):
+${row.text}
+
+EVIDENCE PACKET (the only source of names, dates and hedges):
 ${evidence.text}
 
 Return only a JSON object with:
-- \`text\`: 150 to 260 words — this place's lede at its moment, naming two to four of the listed people.`;
+- \`text\`: exactly one sentence, 8 to 45 words, stating the row's fact.`;
 }
 
 const OutputSchema = z.object({ text: z.string() });
 
-export interface PlaceLedeCell {
+export interface SentenceCell {
   slug: string;
   qid: string;
+  rowKind: SentenceRowKind;
+  rowIndex: number;
   text: string;
   revision: string;
   evidenceChecksum: string;
@@ -124,18 +199,18 @@ export interface PlaceLedeCell {
   attemptsUsed: number;
 }
 
-export interface PlaceLedeRun {
-  format: "palimpsest-place-lede-run-v1";
+export interface PlaceSentenceRun {
+  format: "palimpsest-place-sentence-run-v1";
   promptVersion: string;
   model: string;
   generatedAt: string;
-  cells: PlaceLedeCell[];
+  cells: SentenceCell[];
   skipped: Array<{ slug: string; reason: string }>;
   usage: { promptTokens: number; completionTokens: number };
   attemptsUsed: number;
 }
 
-export function placeLedeCostUsd(run: Pick<PlaceLedeRun, "cells" | "usage">): {
+export function placeSentenceCostUsd(run: Pick<PlaceSentenceRun, "cells" | "usage">): {
   totalUsd: number;
   perShippedCellUsd: number | null;
   listTotalUsd: number;
@@ -150,7 +225,7 @@ export function placeLedeCostUsd(run: Pick<PlaceLedeRun, "cells" | "usage">): {
   };
 }
 
-export async function generatePlaceLedeBatch(
+export async function generatePlaceSentenceBatch(
   specs: PlaceLedeSpec[],
   cacheRoot: string,
   opts: {
@@ -161,13 +236,13 @@ export async function generatePlaceLedeBatch(
     attempts?: number;
     politenessMs?: number;
   },
-): Promise<PlaceLedeRun> {
+): Promise<PlaceSentenceRun> {
   const cache = opts.cache ?? new SnapshotCache(cacheRoot);
-  const attemptsPerCell = opts.attempts ?? 3;
+  const attemptsPerRow = opts.attempts ?? 3;
   const system = systemPrompt();
-  const run: PlaceLedeRun = {
-    format: "palimpsest-place-lede-run-v1",
-    promptVersion: PLACE_LEDE_PROMPT_VERSION,
+  const run: PlaceSentenceRun = {
+    format: "palimpsest-place-sentence-run-v1",
+    promptVersion: PLACE_SENTENCE_PROMPT_VERSION,
     model: opts.config.model,
     generatedAt: new Date().toISOString(),
     cells: [],
@@ -175,11 +250,9 @@ export async function generatePlaceLedeBatch(
     usage: { promptTokens: 0, completionTokens: 0 },
     attemptsUsed: 0,
   };
+  let pending = 0; // rows requested so far — politeness applies between rows
 
-  for (const [index, spec] of specs.entries()) {
-    if (index > 0) {
-      await new Promise((resolve) => setTimeout(resolve, opts.politenessMs ?? 250));
-    }
+  for (const spec of specs) {
     let evidence: PlaceLedeEvidence;
     try {
       evidence = await buildPlaceLedeEvidence(spec, cache, opts.fetchImpl);
@@ -190,65 +263,93 @@ export async function generatePlaceLedeBatch(
       });
       continue;
     }
-    const user = userPrompt(spec, evidence);
-    try {
-      const result = await generateValidated({
-        attempts: attemptsPerCell,
-        call: async (feedback) => {
-          const reply = await chatJson(
-            {
-              system,
-              user: feedback ? `${user}\n\n${feedback}` : user,
-              maxTokens: 2048,
-              reasoningEffort: "low",
-            },
-            { config: opts.config, dispatcher: opts.dispatcher },
-          );
-          run.usage.promptTokens += reply.usage.promptTokens;
-          run.usage.completionTokens += reply.usage.completionTokens;
-          run.model = reply.model;
-          return reply.text;
-        },
-        parse: (text) => OutputSchema.parse(extractJson(text)),
-        validate: (output) => {
-          const gate = gatePlaceLede(output.text, evidence.text, evidence.checksum);
-          const reasons = [...gate.reasons, ...fusionReasons(output.text)];
-          // The v1/v2 audits' fused class: a moment-year sentence stating a
-          // standing (present-tense) fact. Mechanically refused pre-audit.
-          const momentPattern = new RegExp(
-            `^(in|by) (the year )?${Math.abs(spec.moment)}[,s]`,
-            "i",
-          );
-          for (const sentence of output.text.split(/(?<=[.!?])\s+/)) {
-            if (
-              momentPattern.test(sentence.trim()) &&
-              /\b(is|are|stands|remains|has|has been|is considered)\b/i.test(sentence)
-            ) {
+    const rows = sentenceRows(spec, evidence.lead);
+    const cells: SentenceCell[] = [];
+    let failedRows = 0;
+    let firstFailure: string | null = null;
+    for (const row of rows) {
+      if (pending > 0) {
+        await new Promise((resolve) => setTimeout(resolve, opts.politenessMs ?? 250));
+      }
+      pending += 1;
+      try {
+        const result = await generateValidated({
+          attempts: attemptsPerRow,
+          call: async (feedback) => {
+            const reply = await chatJson(
+              {
+                system,
+                user: feedback
+                  ? `${userPrompt(spec, evidence, row)}\n\n${feedback}`
+                  : userPrompt(spec, evidence, row),
+                maxTokens: 1024,
+                reasoningEffort: "low",
+              },
+              { config: opts.config, dispatcher: opts.dispatcher },
+            );
+            run.usage.promptTokens += reply.usage.promptTokens;
+            run.usage.completionTokens += reply.usage.completionTokens;
+            run.model = reply.model;
+            return reply.text;
+          },
+          parse: (text) => OutputSchema.parse(extractJson(text)),
+          validate: (output) => {
+            const gate = gatePlaceSentence(output.text, evidence.text, evidence.checksum);
+            const reasons = [
+              ...gate.reasons,
+              ...fusionReasons(output.text),
+              ...momentAnchoringReasons(output.text, spec.moment),
+            ];
+            const sentences = splitSentences(output.text);
+            if (sentences.length !== 1) {
               reasons.push(
-                `moment-year anchoring: "${sentence.trim().slice(0, 90)}…" states a standing fact under the moment year — state the dated event instead`,
+                `cell: exactly one sentence per row — this answer carried ${sentences.length}`,
               );
             }
-          }
-          return reasons;
-        },
-      });
-      run.attemptsUsed += result.attemptsUsed;
-      run.cells.push({
-        slug: spec.slug,
-        qid: spec.qid,
-        text: result.value.text,
-        revision: evidence.revision,
-        evidenceChecksum: evidence.checksum,
-        evidence: evidence.text,
-        attemptsUsed: result.attemptsUsed,
-      });
-    } catch (err) {
-      run.attemptsUsed += err instanceof LaneRejected ? err.attemptsUsed : 0;
+            return reasons;
+          },
+        });
+        run.attemptsUsed += result.attemptsUsed;
+        cells.push({
+          slug: spec.slug,
+          qid: spec.qid,
+          rowKind: row.kind,
+          rowIndex: row.index,
+          text: result.value.text,
+          revision: evidence.revision,
+          evidenceChecksum: evidence.checksum,
+          evidence: evidence.text,
+          attemptsUsed: result.attemptsUsed,
+        });
+        // The stop rule: once the assembled whole clears the I2 floor with
+        // two named doored subjects, this place asks for nothing more.
+        const personSentences = cells.filter((c) => c.rowKind === "person").length;
+        if (wordCount(assembleLede(cells)) >= PLACE_LEDE_FLOOR_WORDS && personSentences >= 2) {
+          break;
+        }
+      } catch (err) {
+        run.attemptsUsed += err instanceof LaneRejected ? err.attemptsUsed : 0;
+        failedRows += 1;
+        if (firstFailure === null) {
+          firstFailure = err instanceof Error ? err.message : String(err);
+        }
+      }
+    }
+    const assembled = assembleLede(cells);
+    const personSentences = cells.filter((c) => c.rowKind === "person").length;
+    if (wordCount(assembled) < PLACE_LEDE_FLOOR_WORDS || personSentences === 0) {
+      // The same refusal the compiler would give (I2 floor, I3 subjects) —
+      // made here so the run file ships only assemblable places. The calls
+      // still bill (I13); the cells are not shipped.
       run.skipped.push({
         slug: spec.slug,
-        reason: err instanceof Error ? err.message : String(err),
+        reason:
+          `floor: ${wordCount(assembled)} words, ${personSentences} person sentences, ` +
+          `${failedRows} of ${rows.length} rows failed their gates${firstFailure ? ` — ${firstFailure}` : ""}`,
       });
+      continue;
     }
+    run.cells.push(...cells);
   }
   return run;
 }

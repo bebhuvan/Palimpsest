@@ -63,7 +63,13 @@ import {
 import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
 import { auditBlurbRun, auditLaneRun, auditPlaceLedeRun } from "./prose/audit";
 import { type BlurbSpec, blurbCostUsd, generateBlurbBatch } from "./prose/blurb";
-import { generatePlaceLedeBatch, type PlaceLedeSpec, placeLedeCostUsd } from "./prose/place";
+import {
+  assembleLede,
+  generatePlaceSentenceBatch,
+  type PlaceLedeSpec,
+  placeSentenceCostUsd,
+  type SentenceCell,
+} from "./prose/place";
 import { generateYearProse, structureFromDossier } from "./prose/year";
 import {
   buildRelease,
@@ -574,7 +580,7 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
     const report =
       run.format === "palimpsest-blurb-run-v1"
         ? await auditBlurbRun(run as never, { config: grader, sample })
-        : run.format === "palimpsest-place-lede-run-v1"
+        : run.format === "palimpsest-place-sentence-run-v1"
           ? await auditPlaceLedeRun(run as never, { config: grader, sample })
           : typeof run.year === "number"
             ? await auditLaneRun(run as never, { config: grader, sample })
@@ -1028,6 +1034,7 @@ async function loadLatestPassingPlaceLedeRun() {
     .filter((n) => n.startsWith("place-ledes-") && n.endsWith(".prose.json"))
     .sort();
   const halted: string[] = [];
+  const stale: string[] = [];
   for (const name of [...runs].reverse()) {
     const runPath = `${repoRoot}data/prose/${name}`;
     const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
@@ -1041,15 +1048,22 @@ async function loadLatestPassingPlaceLedeRun() {
       halted.push(`${name} (${fusedPer100}/100)`);
       continue; // a halted run is recorded, never shipped — walk back
     }
+    const raw = (await Bun.file(runPath).json()) as { format?: string };
+    if (raw.format !== "palimpsest-place-sentence-run-v1") {
+      stale.push(`${name} (${raw.format ?? "unparseable"})`);
+      continue; // a superseded lane's runs are never consumed fail-closed
+    }
     const run = (await Bun.file(runPath).json()) as {
-      cells: Array<{ slug: string; text: string }>;
+      cells: SentenceCell[];
       skipped: Array<{ slug: string; reason: string }>;
     };
     return { run, fusedPer100, halted };
   }
   throw new Error(
     `no place-lede run with a passing audit in data/prose` +
-      `${halted.length ? ` — halted: ${halted.join(", ")}` : " — run `prose place` + `prose audit` first"} (I8)`,
+      `${halted.length ? ` — halted: ${halted.join(", ")}` : ""}` +
+      `${stale.length ? ` — stale format: ${stale.join(", ")}` : ""}` +
+      ` — run \`prose place\` + \`prose audit\` first (I8)`,
   );
 }
 
@@ -1068,21 +1082,28 @@ async function placesCompile(): Promise<number> {
     }
     const doorOf = (qid: string) => doorByQid.get(qid);
     const { run } = await loadLatestPassingPlaceLedeRun();
-    const cellBySlug = new Map(run.cells.map((c) => [c.slug, c]));
+    const cellsBySlug = new Map<string, SentenceCell[]>();
+    for (const cell of run.cells) {
+      const list = cellsBySlug.get(cell.slug) ?? [];
+      list.push(cell);
+      cellsBySlug.set(cell.slug, list);
+    }
     const skipBySlug = new Map(run.skipped.map((s2) => [s2.slug, s2.reason]));
     await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
     let written = 0;
     const skipped: string[] = [];
     for (const seat of briefings.places) {
       if (seat.slug === "constantinople") continue; // the ⑲ artifact stands
-      const cell = cellBySlug.get(seat.slug);
-      if (!cell) {
-        skipped.push(`${seat.slug} (${skipBySlug.get(seat.slug) ?? "no cell in the run"})`);
+      const cells = cellsBySlug.get(seat.slug);
+      if (!cells) {
+        skipped.push(`${seat.slug} (${skipBySlug.get(seat.slug) ?? "no cells in the run"})`);
         continue;
       }
       let sidebar: ReturnType<typeof assembleCompiledSidebar>;
       try {
-        sidebar = assembleCompiledSidebar({ seat, lede: cell.text, doorOf });
+        // Deterministic assembly (lead → people → conflicts); the compiler's
+        // own I2 floor and I3 subject gates still run inside — fail-closed.
+        sidebar = assembleCompiledSidebar({ seat, lede: assembleLede(cells), doorOf });
       } catch (err) {
         skipped.push(
           `${seat.slug} (assembly: ${err instanceof Error ? err.message : String(err)})`,
@@ -1136,8 +1157,12 @@ async function prosePlace(): Promise<number> {
           p.born !== undefined || p.died !== undefined
             ? `${p.born ?? "?"}–${p.died ?? "?"}`
             : undefined;
-        return [{ name: p.name, door, dates }];
+        return [{ name: p.name, door, dates, relations: p.relations }];
       });
+      if (people.length === 0) {
+        skipped.push(`${seat.slug}: no doored people — a lede here could not resolve inward (I3)`);
+        continue;
+      }
       const conflicts = seat.events
         .filter((e) => e.kind === "conflict" && e.start !== undefined)
         .map((e) => ({
@@ -1155,21 +1180,23 @@ async function prosePlace(): Promise<number> {
       });
     }
     console.log(
-      `prose place: ${specs.length} ledes to write (constantinople keeps its dream prose)` +
+      `prose place: ${specs.length} places, one gated sentence per evidence row ` +
+        "(constantinople keeps its dream prose)" +
         `${skipped.length ? `; skipped at spec time: ${skipped.join("; ")}` : ""}`,
     );
-    const run = await generatePlaceLedeBatch(specs, `${repoRoot}data/cache`, {
+    const run = await generatePlaceSentenceBatch(specs, `${repoRoot}data/cache`, {
       config: providerConfigFromEnv(),
     });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const runPath = `${repoRoot}data/prose/place-ledes-${stamp}.prose.json`;
     await Bun.write(runPath, `${JSON.stringify(run, null, 2)}\n`);
-    const cost = placeLedeCostUsd(run);
+    const cost = placeSentenceCostUsd(run);
     console.log(
-      `prose place: ${run.cells.length} shipped, ${run.skipped.length} gate-skipped — ` +
+      `prose place: ${run.cells.length} sentences across ` +
+        `${new Set(run.cells.map((c) => c.slug)).size} places, ${run.skipped.length} places skipped — ` +
         `${run.usage.promptTokens}+${run.usage.completionTokens} tokens, $${cost.totalUsd.toFixed(4)} promo / ` +
         `$${cost.listTotalUsd.toFixed(4)} list` +
-        `${cost.perShippedCellUsd ? ` ($${cost.perShippedCellUsd.toFixed(5)}/shipped lede)` : ""}`,
+        `${cost.perShippedCellUsd ? ` ($${cost.perShippedCellUsd.toFixed(5)}/shipped sentence)` : ""}`,
     );
     for (const s2 of run.skipped) console.log(`  skipped ${s2.slug}: ${s2.reason}`);
     console.log(`next: bun pipeline/src/cli.ts prose audit ${runPath.replace(repoRoot, "")}`);

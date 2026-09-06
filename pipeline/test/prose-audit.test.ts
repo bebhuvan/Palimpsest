@@ -4,8 +4,14 @@
 // sample through the provider, and reports the tripwire verdict.
 import { describe, expect, test } from "bun:test";
 import { bindEvidence, type ChatRequest, type FusionVerdict } from "@palimpsest/llm";
-import { auditBlurbRun, auditLaneRun, type LaneRunFile } from "../src/prose/audit";
+import {
+  auditBlurbRun,
+  auditLaneRun,
+  auditPlaceLedeRun,
+  type LaneRunFile,
+} from "../src/prose/audit";
 import type { BlurbRun } from "../src/prose/blurb";
+import type { PlaceSentenceRun } from "../src/prose/place";
 
 const EVIDENCE_TEXT = "EVIDENCE BYTES OF THE YEAR";
 
@@ -189,5 +195,57 @@ describe("auditBlurbRun", () => {
       sample: 5,
     });
     expect(report.sampled).toBe(0);
+  });
+});
+
+describe("auditPlaceLedeRun", () => {
+  const SENTENCE_EVIDENCE = "SENTENCE PACKET BYTES FOR ONE PLACE";
+  const RUN: PlaceSentenceRun = {
+    format: "palimpsest-place-sentence-run-v1",
+    promptVersion: "place-lede-sentences-v5",
+    model: "glm-5.3-flash",
+    generatedAt: "2026-09-06T00:00:00Z",
+    cells: [
+      {
+        slug: "toulon",
+        qid: "Q44160",
+        rowKind: "lead",
+        rowIndex: 0,
+        text: "The Ottoman fleet used the harbour at Toulon in the winter of 1543.",
+        revision: "1300000001",
+        evidenceChecksum: bindEvidence(SENTENCE_EVIDENCE),
+        evidence: SENTENCE_EVIDENCE,
+        attemptsUsed: 1,
+      },
+    ],
+    skipped: [],
+    usage: { promptTokens: 1000, completionTokens: 40 },
+    attemptsUsed: 1,
+  };
+
+  test("grades sentence cells under row-scoped cell ids", async () => {
+    const dispatcher = scriptedGrader([{ grade: "supported", reason: "in evidence" }]);
+    const report = await auditPlaceLedeRun(RUN, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher,
+      sample: 5,
+    });
+    expect(report.sampled).toBe(1);
+    expect(report.counts.supported).toBe(1);
+    expect(report.verdicts[0]?.cellId).toBe("toulon:lead0");
+    expect(report.halt).toBe(false);
+  });
+
+  test("a drifted cell retires the whole run fail-closed before any grading", async () => {
+    const drifted: PlaceSentenceRun = {
+      ...RUN,
+      cells: [{ ...RUN.cells[0]!, evidence: "DRIFTED PACKET" }],
+    };
+    const run = auditPlaceLedeRun(drifted, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([]),
+      sample: 5,
+    });
+    expect(run).rejects.toThrow(/checksum|retire/i);
   });
 });

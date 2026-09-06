@@ -11,12 +11,14 @@ import {
   closedWorldReport,
   fusionReasons,
   gatePlaceChapterCell,
+  gatePlaceSentence,
   gateRegisterText,
   gateThroughline,
   gateWhyHere,
   gateYearLede,
   hedgeCensus,
   mechanismReasons,
+  momentAnchoringReasons,
   parseLexicon,
   styleReasons,
 } from "@palimpsest/llm";
@@ -463,5 +465,93 @@ describe("lexicon.txt loader (the gate word lists are data, loaded fail-closed)"
     expect(() => parseLexicon("[a]\nx\n[a]\ny\n")).toThrow(/duplicate/);
     expect(() => parseLexicon("x\n[a]\n")).toThrow(/before any/);
     expect(() => parseLexicon("# only a comment\n")).not.toThrow();
+  });
+});
+
+describe("gatePlaceSentence (ship pass v5 — the per-sentence lede lane)", () => {
+  const FILL = "and the town and the harbour and the winter and the lake".split(/\s+/);
+  const sentence = (words: number, stem: string): string => {
+    const parts = stem.split(/\s+/);
+    while (parts.length < words)
+      parts.push(...FILL.slice(0, Math.min(FILL.length, words - parts.length)));
+    return parts.slice(0, words).join(" ");
+  };
+
+  test("a gated sentence inside the closed world passes", () => {
+    const gate = gatePlaceSentence(
+      "Suleiman led his fleet to Toulon for the winter of 1543.",
+      EVIDENCE,
+    );
+    expect(gate.ok).toBe(true);
+  });
+
+  test("boundary: the 8-word floor holds, 7 words refuse", () => {
+    const at = gatePlaceSentence("Suleiman led his whole fleet to Toulon southward.", EVIDENCE);
+    expect(at.ok).toBe(true);
+    const under = gatePlaceSentence("Suleiman led his whole fleet to Toulon.", EVIDENCE);
+    expect(under.ok).toBe(false);
+    expect(under.reasons.join("; ")).toMatch(/outside 8-45/);
+  });
+
+  test("boundary: 45 words pass, 46 refuse", () => {
+    const stem = "Suleiman led his fleet to Toulon.";
+    const at = gatePlaceSentence(sentence(45, stem), EVIDENCE);
+    expect(at.reasons.filter((r) => r.startsWith("words:"))).toEqual([]);
+    const over = gatePlaceSentence(sentence(46, stem), EVIDENCE);
+    expect(over.reasons.some((r) => r.startsWith("words:"))).toBe(true);
+  });
+
+  test("the closed world still binds at sentence scope: an invented name refuses", () => {
+    const gate = gatePlaceSentence(
+      "Roxelana accompanied the fleet to Toulon for the winter.",
+      EVIDENCE,
+    );
+    expect(gate.ok).toBe(false);
+    expect(gate.reasons.join("; ")).toMatch(/Roxelana/);
+  });
+
+  test("checksum drift retires the cell", () => {
+    const gate = gatePlaceSentence(
+      "Suleiman led his fleet to Toulon for the winter.",
+      EVIDENCE,
+      "not-the-checksum",
+    );
+    expect(gate.ok).toBe(false);
+    expect(gate.reasons.join("; ")).toMatch(/checksum/);
+  });
+});
+
+describe("momentAnchoringReasons (the v4 fused class, mechanical pre-gate)", () => {
+  test("a standing fact stated under the moment year is named", () => {
+    const reasons = momentAnchoringReasons(
+      "In 1543, the city is the capital of the kingdom.",
+      1543,
+    );
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/moment-year anchoring/);
+  });
+
+  test("the comma-less form is caught too (widened from v4)", () => {
+    const reasons = momentAnchoringReasons(
+      "By 1543 the harbour remains the fleet's winter base.",
+      1543,
+    );
+    expect(reasons).toHaveLength(1);
+  });
+
+  test("a dated event at the moment year passes", () => {
+    expect(momentAnchoringReasons("In 1543 the Ottoman fleet wintered at Toulon.", 1543)).toEqual(
+      [],
+    );
+  });
+
+  test("a standing fact with no moment year passes", () => {
+    expect(momentAnchoringReasons("The city is the capital of the kingdom.", 1543)).toEqual([]);
+  });
+
+  test("other years are untouched", () => {
+    expect(
+      momentAnchoringReasons("In 1536 the town of Nice withstood a bombardment.", 1543),
+    ).toEqual([]);
   });
 });

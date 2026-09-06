@@ -1,6 +1,9 @@
-// Place-lede lane tests (ship pass): the batch writes from closed packets
-// only, gates refuse invention and thin prose, skips are honest, and the
-// run file's cells carry their evidence binding for the audit (I6/I7).
+// Per-sentence place-lede lane tests (ship pass v5, owner decision
+// 2026-09-05): one evidence row per gated call, deterministic assembly, the
+// I2 floor checked on the assembled whole. The batch writes from a closed
+// packet only, gates refuse invention and thin prose, the stop rule stops
+// asking once the floor is met, and every cell carries its evidence binding
+// for the audit (I6/I7).
 import { describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,9 +11,11 @@ import { join } from "node:path";
 import type { ChatDispatcher, ChatResult } from "@palimpsest/llm";
 import { SnapshotCache } from "../src/cache";
 import {
+  assembleLede,
   buildPlaceLedeEvidence,
-  generatePlaceLedeBatch,
+  generatePlaceSentenceBatch,
   type PlaceLedeSpec,
+  sentenceRows,
 } from "../src/prose/place";
 
 const SPEC: PlaceLedeSpec = {
@@ -20,37 +25,19 @@ const SPEC: PlaceLedeSpec = {
   moment: 1543,
   wikipediaTitle: "Toulon",
   people: [
-    { name: "Barbarossa", door: "barbarossa", dates: "?–1546" },
-    { name: "Francis I", door: "francis-i", dates: "1494–1547" },
+    { name: "Barbarossa", door: "barbarossa", dates: "?–1546", relations: ["worked"] },
+    { name: "Francis I", door: "francis-i", dates: "1494–1547", relations: [] },
   ],
   conflicts: [{ name: "Italian War of 1542–46", window: "1542–1546" }],
 };
 
-const LEAD = `Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. Toulon is a city on the Mediterranean coast of Provence. In 1543 the Ottoman fleet of
-Hayreddin Barbarossa wintered in the harbour at the invitation of King Francis I, an alliance his
-contemporaries called sacrilegious. Perhaps two hundred officers wintered according to some
-sources, and the sources themselves disagree on smaller details of the arrangement. `;
+/** Fifteen lead sentences so a batch can clear the 150-word floor with the
+ * fake's 14-word sentences (11 sentences) and still owe two person cells. */
+const LEAD_SENTENCES = Array.from(
+  { length: 15 },
+  (_, i) => `Toulon record ${i}: the Ottoman fleet used the harbour in 1543.`,
+);
+const LEAD = `${LEAD_SENTENCES.join(" ")}\n`;
 
 function wikiFetch(body: string): import("../src/sources/wikipedia").FetchLike {
   return async (input) => {
@@ -66,14 +53,18 @@ function wikiFetch(body: string): import("../src/sources/wikipedia").FetchLike {
   };
 }
 
-function fakeDispatcher(reply: string, calls: { count: number }): ChatDispatcher {
+function fakeDispatcher(
+  reply: string | ((call: number) => string),
+  calls: { count: number },
+): ChatDispatcher {
   return async () => {
     calls.count += 1;
+    const text = typeof reply === "function" ? reply(calls.count) : reply;
     return new Response(
       JSON.stringify({
         id: `resp-${calls.count}`,
         model: "glm-5.3-flash",
-        choices: [{ index: 0, message: { role: "assistant", content: reply } }],
+        choices: [{ index: 0, message: { role: "assistant", content: text } }],
         usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
       }),
       { status: 200 },
@@ -81,72 +72,211 @@ function fakeDispatcher(reply: string, calls: { count: number }): ChatDispatcher
   };
 }
 
+/** One compliant gated sentence: in-world, 27 words, exactly one sentence, no
+ * moment-year anchoring of a standing fact. Six cells clear the 150-word floor. */
 const COMPLIANT = JSON.stringify({
   text:
-    "The Ottoman fleet winters at Toulon in 1543, invited by Francis I, in an alliance " +
-    "contemporaries called sacrilegious. Hayreddin Barbarossa commands perhaps two hundred " +
-    "officers according to some sources, and the Italian War of 1542 to 1546 frames the " +
-    "harbour's season: the invitation stands written down, the wintering stands written down, " +
-    "and the scandal around the arrangement stands written down beside them. The people named " +
-    "on this page are the ones the pinned sources carry, with their dates and their presence " +
-    "here stated only where those sources state them. Rulers the sources do not name stay " +
-    "unlisted rather than guessed, and a contested detail keeps its hedge; the wintering was " +
-    "contentious enough that the sources themselves disagree on its smaller details. This is " +
-    "the whole of what Toulon's page claims for 1543: a fleet, a king, a harbour, and a war " +
-    "that gave both their meaning that year, each carried by the pinned sources and each " +
-    "refused further embellishment by the gates standing behind the page, so the reader " +
-    "finishes the paragraph knowing what Toulon at this moment can and cannot claim, which is " +
-    "the entire point of writing it this way.",
+    "The Ottoman fleet used the harbour at Toulon in the winter of 1543 under the king's " +
+    "invitation, and the harbour's own account carries the whole winter's season.",
 });
 
-describe("place-lede lane (ship pass)", () => {
-  it("builds a closed, checksummed packet from the pinned lead and the evidence labels", async () => {
+const CONFIG = { baseUrl: "http://x", apiKey: "k", model: "test-model" };
+
+describe("per-sentence place-lede lane (ship pass v5)", () => {
+  it("builds a closed, checksummed packet whose structure lines are the rows", async () => {
     const root = mkdtempSync(join(tmpdir(), "place-lede-"));
     try {
       const evidence = await buildPlaceLedeEvidence(SPEC, new SnapshotCache(root), wikiFetch(LEAD));
       expect(evidence.text).toContain("Wikipedia lead: Toulon");
-      expect(evidence.text).toContain("Barbarossa [barbarossa]");
+      expect(evidence.lead.startsWith("Toulon record 0:")).toBe(true);
+      expect(evidence.text).toContain("Barbarossa — ?–1546 — worked here (pinned join)");
+      expect(evidence.text).toContain("Francis I — 1494–1547 — recorded here (pinned join)");
       expect(evidence.text).toContain("conflict: Italian War of 1542–46 (1542–1546)");
+      // The door slug is routing data, never packet prose the model may restate.
+      expect(evidence.text).not.toContain("[barbarossa]");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it("ships a gated cell and bills the batch (I13 accounting)", async () => {
+  it("derives rows deterministically: lead first (capped), then people, then conflicts", () => {
+    const rows = sentenceRows(SPEC, LEAD_SENTENCES.join(" "));
+    expect(rows.filter((r) => r.kind === "lead").map((r) => r.index)).toEqual([0, 1, 2, 3]);
+    expect(rows.filter((r) => r.kind === "lead")).toHaveLength(4);
+    const people = rows.filter((r) => r.kind === "person");
+    expect(people.map((r) => r.text)).toEqual([
+      "Barbarossa — ?–1546 — worked here (pinned join)",
+      "Francis I — 1494–1547 — recorded here (pinned join)",
+    ]);
+    expect(rows.filter((r) => r.kind === "conflict").map((r) => r.text)).toEqual([
+      "conflict: Italian War of 1542–46 (1542–1546)",
+    ]);
+    // Order is lead → person → conflict; assembly order and generation order agree.
+    expect(rows.map((r) => r.kind)).toEqual([
+      "lead",
+      "lead",
+      "lead",
+      "lead",
+      "person",
+      "person",
+      "conflict",
+    ]);
+  });
+
+  it("skips an over-long lead sentence rather than truncating a fact mid-way", () => {
+    const long = `Toulon begins ${"a very long harbour sentence ".repeat(90)}end.`;
+    const rows = sentenceRows(SPEC, `Short opening sentence here. ${long} Next short sentence.`);
+    expect(rows.filter((r) => r.kind === "lead").map((r) => r.text)).toEqual([
+      "Short opening sentence here.",
+      "Next short sentence.",
+    ]);
+  });
+
+  it("splits lead rows with the one-sentence rule the cell contract enforces", () => {
+    const lead =
+      "Los Angeles is a city in the U.S. state of California. It is the county seat of the county.";
+    const rows = sentenceRows(SPEC, lead).filter((r) => r.kind === "lead");
+    expect(rows.map((r) => r.text)).toEqual([
+      "Los Angeles is a city in the U.S. state of California.",
+      "It is the county seat of the county.",
+    ]);
+  });
+
+  it("assembles the lede in row order regardless of cell order", () => {
+    const lede = assembleLede([
+      { rowKind: "conflict", rowIndex: 0, text: "C." },
+      { rowKind: "person", rowIndex: 1, text: "P2." },
+      { rowKind: "lead", rowIndex: 0, text: "L1." },
+      { rowKind: "person", rowIndex: 0, text: "P1." },
+      { rowKind: "lead", rowIndex: 1, text: "L2." },
+    ]);
+    expect(lede).toBe("L1. L2. P1. P2. C.");
+  });
+
+  it("ships gated sentences, honors the stop rule, and asks for nothing more", async () => {
     const root = mkdtempSync(join(tmpdir(), "place-lede-"));
     try {
       const calls = { count: 0 };
-      const run = await generatePlaceLedeBatch([SPEC], root, {
-        config: { baseUrl: "http://x", apiKey: "k", model: "test-model" },
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
         dispatcher: fakeDispatcher(COMPLIANT, calls),
         fetchImpl: wikiFetch(LEAD),
         politenessMs: 0,
       });
-      console.log("T2 SKIPS:", JSON.stringify(run.skipped));
-      expect(run.cells).toHaveLength(1);
-      expect(run.cells[0]?.slug).toBe("toulon");
+      // 4 lead + 2 person cells clear the floor and the two-subject bar; the
+      // conflict row is never requested because the stop rule fired first.
+      expect(run.cells).toHaveLength(6);
+      expect(run.cells[0]?.rowKind).toBe("lead");
+      expect(run.cells.at(-1)?.rowKind).toBe("person");
+      expect(run.cells.at(-1)?.rowIndex).toBe(1);
       expect(run.skipped).toHaveLength(0);
+      expect(calls.count).toBe(6);
       expect(run.usage.promptTokens).toBeGreaterThan(0);
+      expect(run.cells[0]?.evidenceChecksum).toBe(run.cells[1]?.evidenceChecksum);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it("skips a cell the gates never pass — retries bill, nothing ships", async () => {
+  it("moves past a rejected row — retries bill, the place still assembles from the rest", async () => {
     const root = mkdtempSync(join(tmpdir(), "place-lede-"));
     try {
       const calls = { count: 0 };
-      const run = await generatePlaceLedeBatch([SPEC], root, {
-        config: { baseUrl: "http://x", apiKey: "k", model: "test-model" },
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
+        dispatcher: fakeDispatcher(
+          (call) => (call === 1 ? JSON.stringify({ text: "short" }) : COMPLIANT),
+          calls,
+        ),
+        fetchImpl: wikiFetch(LEAD),
+        politenessMs: 0,
+      });
+      expect(run.cells).toHaveLength(6);
+      expect(calls.count).toBe(7);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("skips the place honestly when the gates never pass a row", async () => {
+    const root = mkdtempSync(join(tmpdir(), "place-lede-"));
+    try {
+      const calls = { count: 0 };
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
         dispatcher: fakeDispatcher(JSON.stringify({ text: "too short" }), calls),
         fetchImpl: wikiFetch(LEAD),
         attempts: 2,
         politenessMs: 0,
       });
       expect(run.cells).toHaveLength(0);
-      console.log("SKIP REASON:", run.skipped[0]?.reason);
       expect(run.skipped).toHaveLength(1);
-      expect(calls.count).toBe(2);
+      expect(run.skipped[0]?.slug).toBe("toulon");
+      expect(run.skipped[0]?.reason).toMatch(/floor/);
+      expect(run.skipped[0]?.reason).toMatch(/7 of 7 rows failed their gates/);
+      expect(run.skipped[0]?.reason).toMatch(/outside 8-45/);
+      expect(calls.count).toBe(14);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a moment-year standing fact and says why in the skip reason", async () => {
+    const root = mkdtempSync(join(tmpdir(), "place-lede-"));
+    try {
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
+        dispatcher: fakeDispatcher(
+          JSON.stringify({ text: "In 1543, the city is the capital of the kingdom." }),
+          { count: 0 },
+        ),
+        fetchImpl: wikiFetch(LEAD),
+        attempts: 1,
+        politenessMs: 0,
+      });
+      expect(run.cells).toHaveLength(0);
+      expect(run.skipped[0]?.reason).toMatch(/moment-year anchoring/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces the one-sentence cell contract mechanically", async () => {
+    const root = mkdtempSync(join(tmpdir(), "place-lede-"));
+    try {
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
+        dispatcher: fakeDispatcher(
+          JSON.stringify({ text: "One sentence arrives here. A second sentence follows it." }),
+          { count: 0 },
+        ),
+        fetchImpl: wikiFetch(LEAD),
+        attempts: 1,
+        politenessMs: 0,
+      });
+      expect(run.cells).toHaveLength(0);
+      expect(run.skipped[0]?.reason).toMatch(/exactly one sentence/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("skips a place whose rows cannot reach the assembled floor", async () => {
+    const root = mkdtempSync(join(tmpdir(), "place-lede-"));
+    const thinLead =
+      "Toulon is a harbour town. The Ottoman fleet used the harbour in 1543 at the king's invitation.";
+    try {
+      const calls = { count: 0 };
+      const run = await generatePlaceSentenceBatch([SPEC], root, {
+        config: CONFIG,
+        dispatcher: fakeDispatcher(COMPLIANT, calls),
+        fetchImpl: wikiFetch(thinLead),
+        politenessMs: 0,
+      });
+      expect(run.cells).toHaveLength(0);
+      expect(run.skipped).toHaveLength(1);
+      expect(run.skipped[0]?.reason).toMatch(/floor: 135 words, 2 person sentences/);
+      expect(run.skipped[0]?.reason).toMatch(/0 of 5 rows failed/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

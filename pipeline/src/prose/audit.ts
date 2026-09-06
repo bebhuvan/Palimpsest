@@ -102,11 +102,12 @@ export async function auditBlurbRun(run: BlurbRun, args: AuditArgs): Promise<Fus
 }
 
 /**
- * The place-lede batch audit (I8 over the ship-pass runs): same contract as
- * the blurb audit — every cell re-verifies its evidence binding before grading.
+ * The place-lede batch audit (I8): sentence cells from the per-sentence run
+ * (v5), each re-verifying its evidence binding fail-closed before anything
+ * grades. The graded unit is the shipped sentence itself.
  */
 export async function auditPlaceLedeRun(
-  run: import("./place").PlaceLedeRun,
+  run: import("./place").PlaceSentenceRun,
   args: AuditArgs,
 ): Promise<FusionReport> {
   if (!Number.isInteger(args.sample) || args.sample < 1) {
@@ -118,7 +119,11 @@ export async function auditPlaceLedeRun(
     }
   }
   return gradeCells(
-    run.cells.map((cell) => ({ cellId: cell.slug, text: cell.text, evidence: cell.evidence })),
+    run.cells.map((cell) => ({
+      cellId: `${cell.slug}:${cell.rowKind}${cell.rowIndex}`,
+      text: cell.text,
+      evidence: cell.evidence,
+    })),
     args,
   );
 }

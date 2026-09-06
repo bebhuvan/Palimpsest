@@ -611,3 +611,82 @@ describe("search index artifact", () => {
     }
   });
 });
+
+describe("point-layers artifact gates (㉓)", () => {
+  const FRAME_POINT = {
+    name: "Vienna",
+    slug: "vienna",
+    lon: 16.37,
+    lat: 48.2,
+    lenses: ["power-conflict" as const],
+    people: 3,
+    conflicts: 1,
+    works: 0,
+  };
+
+  function buildWithLayers(pointLayers: typeof POINT_LAYERS) {
+    return buildRelease({
+      dossier: compileYearDossier(PACK, CHRONICLE),
+      records: TEST_DOORS.map((d) => testRecord(d)),
+      sidebars: [SIDEBAR],
+      pointLayers,
+      places: [placeSearchEntry(SIDEBAR)],
+      sourceRevisions: [PIN],
+      createdAt: "2026-08-29T12:00:00.000Z",
+      fusionRatePer100: null,
+    });
+  }
+
+  it("refuses a release shipping two point-layers artifacts", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildWithLayers(POINT_LAYERS);
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const layers = manifest.artifacts.find((a: { kind: string }) => a.kind === "point-layers");
+      manifest.artifacts.push({ ...layers });
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one point-layers/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses duplicate place slugs inside one lens layer", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildWithLayers({
+        format: "palimpsest-point-layers-v1",
+        layers: [{ lens: "power-conflict", points: [FRAME_POINT, { ...FRAME_POINT, lon: 16.4 }] }],
+      });
+      await writeReleaseFiles(root, built);
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /duplicate place slugs/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a point outside the published map frame", async () => {
+    const root = tmpRoot();
+    try {
+      // The map frame is schema-bounded too; verifyBuild re-checks it after
+      // the parse, so the forged point dies at its artifact either way.
+      const built = await buildWithLayers({
+        format: "palimpsest-point-layers-v1",
+        layers: [{ lens: "power-conflict", points: [{ ...FRAME_POINT, lat: 89 }] }],
+      });
+      await writeReleaseFiles(root, built);
+      // The refusal is the schema frame bound itself: lat 89 against max 88.
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /"too_big"[\s\S]*"lat"[\s\S]*88/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

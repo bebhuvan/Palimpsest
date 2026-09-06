@@ -1,16 +1,13 @@
-// The place-briefing lede lane, per-sentence (P3 ship pass v5, owner
-// decision 2026-09-05): one evidence row per gated call — a lead sentence, a
-// doored person, or a pinned conflict — and deterministic assembly of the
-// passed sentences into the lede. The v1–v4 single-call ledes (150–260 words)
-// were stochastically unreliable at lede length — the audit halted at 20, 10,
-// 6.7, 16.7 and 10 fused/100 — because narrative scope invites bridged,
-// characterized, moment-anchored prose. One sentence per call bounds what the
-// model can bridge; the I2 150-word floor is checked on the assembled whole
-// by the compiler (compose/place), never by padding a cell. Rejections retry
-// with feedback; a row the gates never pass is dropped; a place whose rows
-// cannot reach the floor is SKIPPED, never accommodated. Run files live in
-// data/prose/ (gitignored); `places compile` assembles them fail-closed and
-// the fusion audit re-verifies the evidence binding (I6).
+// The place-briefing lede lane, per-sentence (P3 ship pass, owner decision
+// 2026-09-05): one evidence row per gated call — a lead sentence, a doored
+// person, or a pinned conflict — and deterministic assembly of the passed
+// sentences into the lede. Narrative scope at lede length is what the fusion
+// audit kept halting on (v1–v4, see CHANGELOG); one sentence per call bounds
+// what the model can bridge. The I2 150-word floor is checked on the
+// assembled whole by the compiler (compose/place), never by padding a cell;
+// a place whose rows cannot reach it is SKIPPED, never accommodated. Run
+// files live in data/prose/ (gitignored); `places compile` assembles them
+// fail-closed and the fusion audit re-verifies the evidence binding (I6).
 
 import {
   bindEvidence,
@@ -37,8 +34,10 @@ export const PLACE_SENTENCE_PROMPT_VERSION = "place-lede-sentences-v6";
  * relational joins — a year the row's label doesn't carry ("in 1930 it
  * served…"), and "whose preserved X" / "which connects to Y" relative clauses
  * joining two labeled entities. v6: one sentence, one fact, no borrowed
- * years, no relative-clause joins; plus compile-time exclusion of any cell
- * the audit flags. */
+ * years, no relative-clause joins. The audit gates the RUN, not the cell:
+ * compile consumes only runs whose full-coverage audit stayed under the I8
+ * tripwire, and individual flagged cells ride the rate decision (recorded
+ * per run in the audit report). */
 
 /** Same provider, same prices as the blurb lane (verified 2026-09-01). */
 export const PLACE_LEDE_PRICE_PER_MTOK = { input: 0.075, output: 0.25 } as const;
@@ -127,12 +126,9 @@ export function conflictRowText(c: PlaceLedeSpec["conflicts"][number]): string {
 
 export function sentenceRows(spec: PlaceLedeSpec, lead: string): SentenceRow[] {
   const rows: SentenceRow[] = [];
-  // The SAME sentence rule the cell contract enforces (splitSentences, which
-  // requires a capital or quote to open the next sentence). A second, looser
-  // definition here corrupted real rows — "…in the U.S. state of California"
-  // split at "U.S." — and fragment rows induce cross-row joins. Residual: an
-  // uppercase abbreviation ("St. John") still splits — the fail direction is
-  // an odd row, never a corrupted one, and the gates still bind every cell.
+  // The SAME sentence rule the cell contract enforces (splitSentences) — a
+  // looser definition here corrupted real rows; an uppercase abbreviation
+  // still splits, and the fail direction is an odd row, never a corrupted one.
   for (const raw of splitSentences(lead)) {
     if (rows.length >= LEAD_ROWS_PER_PLACE) break;
     if (raw.length > LEAD_ROW_MAX_CHARS) continue;
@@ -286,6 +282,7 @@ export async function generatePlaceSentenceBatch(
         await new Promise((resolve) => setTimeout(resolve, opts.politenessMs ?? 250));
       }
       pending += 1;
+      const cellCountBefore = cells.length;
       try {
         const result = await generateValidated({
           attempts: attemptsPerRow,
@@ -342,6 +339,11 @@ export async function generatePlaceSentenceBatch(
           break;
         }
       } catch (err) {
+        // The stop-rule assembly can refuse a duplicate sentence. The just-
+        // pushed cell is the offender; leaving it in would crash the WHOLE
+        // batch at the post-loop assembly. Undo the push so this row fails
+        // and the place lands in skipped like any other refusal.
+        cells.length = cellCountBefore;
         run.attemptsUsed += err instanceof LaneRejected ? err.attemptsUsed : 0;
         failedRows += 1;
         if (firstFailure === null) {
@@ -349,7 +351,18 @@ export async function generatePlaceSentenceBatch(
         }
       }
     }
-    const assembled = assembleLede(cells);
+    let assembled: string;
+    try {
+      assembled = assembleLede(cells);
+    } catch (err) {
+      // Defense in depth: a duplicate that somehow reached here skips the
+      // place — it never takes down the rest of the batch.
+      run.skipped.push({
+        slug: spec.slug,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      continue;
+    }
     const personSentences = cells.filter((c) => c.rowKind === "person").length;
     if (wordCount(assembled) < PLACE_LEDE_FLOOR_WORDS || personSentences === 0) {
       // The same refusal the compiler would give (I2 floor, I3 subjects) —

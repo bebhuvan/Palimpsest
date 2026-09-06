@@ -1,5 +1,44 @@
 # CHANGELOG — append-only history
 
+## 2026-09-06 — ship pass part 2 closed: full-coverage audit PASS (2.3/100), 24 briefings compiled, review blockers fixed
+
+- **Audit coverage fixed first: `auditPlaceLedeRun` grades EVERY cell now.** The v6 run's
+  "0 fused / 30 sampled" verdict was a spread subsample of a 215-cell run; grading all cells
+  costs cents at the grader's price, so the lane's audit lost its `sample` argument (the year
+  and blurb lanes keep spread sampling). **Full audit of the v6 run: 2.3 fused/100 — 199
+  supported, 5 fused, 2 hedge_dropped, 9 unsupported across 215 rows — PASS (tripwire >4).**
+  The flagged cells ride the rate decision per I8 and are named in the committed audit
+  report; a per-cell exclusion question is recorded for the owner in PROGRESS.
+- **Fresh-context adversarial review (general-purpose sub-agent, ~23 min): DO-NOT-COMMIT,
+  everything fixed in-session.** Blocker 1 (proven by scratch test): one duplicate model
+  sentence destroyed the ENTIRE paid batch — the stop-rule assembly caught the duplicate but
+  left the cell in `cells`, and the post-loop `assembleLede` then threw outside any catch.
+  Fix: the offending push is unwound so the row fails and the place lands in `skipped`;
+  post-loop assembly guarded as defense in depth; regression test proves a second place in
+  the same batch survives. Blocker 2: LOC — the 9,700 ceiling assumed +55 for part 2; part 2
+  cost ≈ +264 net. Consolidation (shared `loadBriefings`, `doorsOf`, `recordYear`; the door
+  merge extracted to compose/entity.ts) + trims, then ceiling raised 9,700→9,800 under the
+  standing delegation, accounting in scripts/check-loc.ts (owner can veto at review).
+- **I6 symmetry (the carried-over batch-lane followup): `places compile` now re-verifies
+  every cell's `bindEvidence(cell.evidence) === cell.evidenceChecksum` before touching the
+  output dir — a tampered or stale run retires the whole compile.** The other carry-over:
+  `loadLatestPassingPlaceLedeRun` pins `PLACE_SENTENCE_PROMPT_VERSION`, so a passing-audit
+  run from an older prompt is refused as stale; the loader is exported and unit-tested
+  (newest-first walk, halted runs recorded and walked past, stale formats refused).
+- **Honesty fix in comments:** place.ts claimed "compile-time exclusion of any cell the
+  audit flags" — no such mechanism exists or is claimed now; the audit gates the RUN.
+- **`places compile` re-run on the passing run: 23 sidebars + Constantinople = 24 briefings**
+  (was 25 live). **zurich-1905 dropped honestly: its shipped lede contained a literal
+  duplicate sentence** ("Zurich is the largest city in Switzerland and the capital of…" twice)
+  and the assembly's dedup gate refuses rather than pads — the e1724f6 bytes predated the
+  dedup gate. athens--429 regenerated with BC-year formatting ("496 BC to 406 BC", was raw
+  "-496 to -406"). Determinism verified: two compiles of the same inputs agree byte-for-byte.
+- Smaller review fixes: cli help-note key matched its usage string again (a tweak had broken
+  `help`); stale v5 promptVersion string in the audit test; unused test import removed.
+  verifyBuild's ㉓ point-layers gates are now mutation-pinned (exactly-one artifact, duplicate
+  slugs in a layer, published map frame) and the door-collision rules are unit-tested.
+- 441 tests (+12), LOC 9,784/9,800, `bun run check` + `fixtures check` green.
+
 ## 2026-09-06 — ship pass: the lede lane rebuilt per-sentence (v5) — fresh run, audit HALT at 7/100, classes named
 
 - **The owner-delegated rebuild (decision c, 2026-09-05) is built and measured.** One

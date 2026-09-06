@@ -5,13 +5,13 @@ import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
-import type { PlaceMomentSidebar } from "@palimpsest/contracts";
+import type { EntityRecord, PlaceMomentSidebar } from "@palimpsest/contracts";
 import {
   LensMapSnapshotSchema,
   PlaceMomentSidebarSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
-import { providerConfigFromEnv, tripwire } from "@palimpsest/llm";
+import { bindEvidence, providerConfigFromEnv, tripwire } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
 import {
   collectEntityDrafts,
@@ -19,7 +19,7 @@ import {
   compileEntityRecords,
   DECISIONS_FORMAT,
   type EntityDecisionFile,
-  type EntityDraft,
+  mergePlacePeopleDrafts,
   placePeopleDoors,
 } from "./compose/entity";
 import {
@@ -66,6 +66,7 @@ import { type BlurbSpec, blurbCostUsd, generateBlurbBatch } from "./prose/blurb"
 import {
   assembleLede,
   generatePlaceSentenceBatch,
+  PLACE_SENTENCE_PROMPT_VERSION,
   type PlaceLedeSpec,
   placeSentenceCostUsd,
   type SentenceCell,
@@ -200,15 +201,11 @@ async function fixturesCheck(): Promise<number> {
 
     // Committed briefing inputs (P2 ⑱): corpus-standing build input; the
     // harness gates integrity offline, the report prints the honest gaps.
-    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
-    if (!(await Bun.file(briefingsPath).exists()))
+    if (!(await Bun.file(`${repoRoot}${BRIEFING_INPUTS_PATH}`).exists()))
       throw new Error(
         "fixtures/places/briefing-inputs.json missing — the 50 seats are not evidenced (run `places acquire`)",
       );
-    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
-    const briefingIssues = briefingProblems(briefings, eraPartitions());
-    if (briefingIssues.length > 0)
-      throw new Error(`committed briefing inputs are dishonest: ${briefingIssues.join("; ")}`);
+    const briefings = await loadBriefings();
     const gap = gapReport(briefings, eraPartitions());
     const mix = gap.eraMix
       .map((m) => `${m.era} ${m.briefable}/${m.achieved} of ${m.target}`)
@@ -223,9 +220,7 @@ async function fixturesCheck(): Promise<number> {
     // its own committed bytes), every door resolves inward (I3), and every
     // briefing is searchable (the year↔place join, ㉒).
     const seatBySlug = new Map(briefings.places.map((place) => [place.slug, place]));
-    const doorByQid = new Map<string, string>();
-    for (const record of records)
-      if (record.identity) doorByQid.set(record.identity.qid, record.id);
+    const doorByQid = doorsOf(records);
     const doorOf = (qid: string) => doorByQid.get(qid);
     for (const sidebar of sidebars) {
       const seat = seatBySlug.get(sidebar.place.door);
@@ -329,32 +324,13 @@ async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRe
   const decisions = await loadEntityDecisions();
   const briefings = (await Bun.file(`${repoRoot}${BRIEFING_INPUTS_PATH}`).json()) as BriefingInputs;
   const doors = placePeopleDoors(briefings);
-  // Dream drafts win door collisions (e.g. Francis I is both a 1543-page door
-  // and a Toulon evidence person — same QID, one record). A door claimed by a
-  // DIFFERENT qid is a real conflict and refuses loudly.
-  const byDoor = new Map<string, { draft: EntityDraft; qid?: string }>();
-  for (const draft of await draftsForDreamPages(decisions)) {
-    byDoor.set(draft.door, { draft });
-  }
-  for (const draft of collectPlacePeopleDrafts(briefings, doors)) {
-    const existing = byDoor.get(draft.door);
-    if (existing) continue;
-    byDoor.set(draft.door, { draft });
-  }
-  // Integrity: a door the briefings claim for qid X must not carry a record
-  // whose identity says qid Y — that mismatch would misattribute a life.
-  for (const [qid, door] of doors) {
-    const decisionQid = decisions.overrides[door]?.qid;
-    if (byDoor.has(door) && decisionQid && decisionQid !== qid) {
-      throw new Error(
-        `door ${door}: the briefing claims ${qid} but its record resolves ${decisionQid} — resolve before compiling`,
-      );
-    }
-  }
-  return compileEntityRecords(
-    [...byDoor.values()].map((entry) => entry.draft),
+  const drafts = mergePlacePeopleDrafts({
+    dream: await draftsForDreamPages(decisions),
+    briefing: collectPlacePeopleDrafts(briefings, doors),
+    doors,
     decisions,
-  );
+  });
+  return compileEntityRecords(drafts, decisions);
 }
 
 /**
@@ -1039,12 +1015,35 @@ async function placesAcquire(): Promise<number> {
   }
 }
 
+/** The committed briefing inputs, gated for honesty at every load site. */
+async function loadBriefings(): Promise<BriefingInputs> {
+  const briefings = (await Bun.file(`${repoRoot}${BRIEFING_INPUTS_PATH}`).json()) as BriefingInputs;
+  const issues = briefingProblems(briefings, eraPartitions());
+  if (issues.length > 0)
+    throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+  return briefings;
+}
+
+/** The qid → record-door join the /place paths resolve people on (first door
+ * wins — the ⑭ determinism). */
+function doorsOf(records: EntityRecord[]): Map<string, string> {
+  const doorByQid = new Map<string, string>();
+  for (const record of records) {
+    if (record.identity && !doorByQid.has(record.identity.qid))
+      doorByQid.set(record.identity.qid, record.id);
+  }
+  return doorByQid;
+}
+
 // ⑲ + ship pass: /place sidebars are committed artifacts; git diff is the
 // review surface, fixtures check recompiles their strips differentially.
-async function loadLatestPassingPlaceLedeRun() {
+// Newest-first walk over the run dir; a run ships only when its audit PASSED
+// the I8 tripwire AND its format and prompt version match the current lane —
+// a halted or stale run is recorded in the refusal, never consumed (I8).
+export async function loadLatestPassingPlaceLedeRun(proseDir: string = `${repoRoot}data/prose`) {
   let names: string[] = [];
   try {
-    names = await readdir(`${repoRoot}data/prose`);
+    names = await readdir(proseDir);
   } catch {
     names = [];
   }
@@ -1054,7 +1053,7 @@ async function loadLatestPassingPlaceLedeRun() {
   const halted: string[] = [];
   const stale: string[] = [];
   for (const name of [...runs].reverse()) {
-    const runPath = `${repoRoot}data/prose/${name}`;
+    const runPath = `${proseDir}/${name}`;
     const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
     if (!(await Bun.file(auditPath).exists())) continue; // unaudited: not shippable
     const audit = (await Bun.file(auditPath).json()) as {
@@ -1066,9 +1065,17 @@ async function loadLatestPassingPlaceLedeRun() {
       halted.push(`${name} (${fusedPer100}/100)`);
       continue; // a halted run is recorded, never shipped — walk back
     }
-    const raw = (await Bun.file(runPath).json()) as { format?: string };
-    if (raw.format !== "palimpsest-place-sentence-run-v1") {
-      stale.push(`${name} (${raw.format ?? "unparseable"})`);
+    const raw = (await Bun.file(runPath).json()) as {
+      format?: string;
+      promptVersion?: string;
+    };
+    if (
+      raw.format !== "palimpsest-place-sentence-run-v1" ||
+      raw.promptVersion !== PLACE_SENTENCE_PROMPT_VERSION
+    ) {
+      stale.push(
+        `${name} (${raw.format ?? "unparseable"}${raw.promptVersion ? ` / ${raw.promptVersion}` : ""})`,
+      );
       continue; // a superseded lane's runs are never consumed fail-closed
     }
     const run = (await Bun.file(runPath).json()) as {
@@ -1078,7 +1085,7 @@ async function loadLatestPassingPlaceLedeRun() {
     return { run, fusedPer100, halted };
   }
   throw new Error(
-    `no place-lede run with a passing audit in data/prose` +
+    `no place-lede run with a passing audit in ${proseDir}` +
       `${halted.length ? ` — halted: ${halted.join(", ")}` : ""}` +
       `${stale.length ? ` — stale format: ${stale.join(", ")}` : ""}` +
       ` — run \`prose place\` + \`prose audit\` first (I8)`,
@@ -1087,19 +1094,21 @@ async function loadLatestPassingPlaceLedeRun() {
 
 async function placesCompile(): Promise<number> {
   try {
-    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
-    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
-    const issues = briefingProblems(briefings, eraPartitions());
-    if (issues.length > 0)
-      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const briefings = await loadBriefings();
     const records = await entityRecordsFor1543();
-    const doorByQid = new Map<string, string>();
-    for (const record of records) {
-      if (record.identity && !doorByQid.has(record.identity.qid))
-        doorByQid.set(record.identity.qid, record.id);
-    }
+    const doorByQid = doorsOf(records);
     const doorOf = (qid: string) => doorByQid.get(qid);
     const { run } = await loadLatestPassingPlaceLedeRun();
+    // I6 symmetry with the audit: the run is re-verified at consumption,
+    // before the output dir is touched — drifted evidence retires the WHOLE
+    // compile, never a partial ship.
+    for (const cell of run.cells) {
+      if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
+        throw new Error(
+          `cell ${cell.slug}:${cell.rowKind}${cell.rowIndex} evidence checksum drift — retire this run`,
+        );
+      }
+    }
     const cellsBySlug = new Map<string, SentenceCell[]>();
     for (const cell of run.cells) {
       const list = cellsBySlug.get(cell.slug) ?? [];
@@ -1154,17 +1163,9 @@ async function placesCompile(): Promise<number> {
  * conflict windows. Constantinople is skipped: its dream prose stands. */
 async function prosePlace(): Promise<number> {
   try {
-    const briefingsPath = `${repoRoot}${BRIEFING_INPUTS_PATH}`;
-    const briefings = (await Bun.file(briefingsPath).json()) as BriefingInputs;
-    const issues = briefingProblems(briefings, eraPartitions());
-    if (issues.length > 0)
-      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const briefings = await loadBriefings();
     const records = await entityRecordsFor1543();
-    const doorByQid = new Map<string, string>();
-    for (const record of records) {
-      if (record.identity && !doorByQid.has(record.identity.qid))
-        doorByQid.set(record.identity.qid, record.id);
-    }
+    const doorByQid = doorsOf(records);
     const specs: PlaceLedeSpec[] = [];
     const skipped: string[] = [];
     for (const seat of briefings.places) {
@@ -1235,12 +1236,7 @@ async function prosePlace(): Promise<number> {
 // owner's curated entries are never touched.
 async function placesRecords(): Promise<number> {
   try {
-    const briefings = (await Bun.file(
-      `${repoRoot}${BRIEFING_INPUTS_PATH}`,
-    ).json()) as BriefingInputs;
-    const issues = briefingProblems(briefings, eraPartitions());
-    if (issues.length > 0)
-      throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
+    const briefings = await loadBriefings();
     const doors = placePeopleDoors(briefings);
     const decisions = await loadEntityDecisions();
     let added = 0;
@@ -1249,6 +1245,10 @@ async function placesRecords(): Promise<number> {
       decisions.overrides[door] = entry;
       added += 1;
     };
+    // Astronomical years never ship raw in reader data either (assembled at
+    // compile time by formatNegativeYears for prose).
+    const recordYear = (n?: number) =>
+      n === undefined ? "?" : `${Math.abs(n)}${n < 0 ? " BC" : ""}`;
     for (const place of briefings.places) {
       // the place itself: its /place page and point need their own record (I3)
       admit(place.slug, {
@@ -1267,7 +1267,7 @@ async function placesRecords(): Promise<number> {
           wikipediaTitle: p.enwikiTitle,
           when:
             p.born !== undefined || p.died !== undefined
-              ? `${p.born !== undefined ? Math.abs(p.born) + (p.born < 0 ? " BC" : "") : "?"}–${p.died !== undefined ? Math.abs(p.died) + (p.died < 0 ? " BC" : "") : "?"}`
+              ? `${recordYear(p.born)}–${recordYear(p.died)}`
               : undefined,
         });
       }
@@ -1413,7 +1413,8 @@ const USAGE_NOTES: Record<string, string> = {
   "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
   "prose blurbs":
     "gated blurb batch over the published records; cost measured (I13), held from release",
-  "prose audit <file> [--sample N]": "fusion audit (I8) over a lane run; exit 2 = halt",
+  "prose audit <file> [--sample N]  (place-sentence runs grade every cell)":
+    "fusion audit (I8) over a lane run; exit 2 = halt",
   "publish build <year>": "compile + write builds/<id>/ + atomic latest.json + verify",
   "publish verify [root]": "fail-closed verification of a build tree (default data/builds)",
   "publish sync [--dry-run]": "R2 sync of the verified build; latest.json last",
@@ -1483,7 +1484,7 @@ if (import.meta.main) {
     },
     "prose blurbs": { usage: "prose blurbs", run: async () => proseBlurbs() },
     "prose audit": {
-      usage: "prose audit <file> [--sample N]",
+      usage: "prose audit <file> [--sample N]  (place-sentence runs grade every cell)",
       run: async (a) => {
         const runPath = a[0];
         if (!runPath) {

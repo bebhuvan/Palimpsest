@@ -72,26 +72,27 @@ function fakeDispatcher(
   };
 }
 
-/** One compliant gated sentence: in-world, 27 words, exactly one sentence, no
- * moment-year anchoring of a standing fact. Six cells clear the 150-word floor. */
-// One distinct, single-fact sentence per call: two identical cells would be
-// refused by the assembly's duplicate-sentence gate (the ship-pass dedup).
+// One distinct, gated-clear sentence per call: two identical cells would be
+// refused by the assembly's duplicate-sentence gate (the ship-pass dedup), so
+// each variant differs in wording while staying inside the packet — names and
+// numbers the fixture lead already carries, no mechanism or fusion vocabulary.
+// Six cells at these lengths clear the 150-word assembled floor.
 const VARIANTS = [
-  "The harbour at Toulon held the fleet through the winter of 1543 under the king's invitation.",
-  "The fleet arrived at the Mediterranean coast at the king's invitation and stayed the season.",
-  "The alliance behind the winter was one contemporaries called scandalous.",
-  "The town fed the sailors at the king's expense through the cold months of the stay.",
-  "The ships lay in the roads of the Provencal coast for the whole of that season.",
-  "The stay ran from the autumn into the new year, by the account this page pins.",
-  "The fleet's officers kept to the shore town through the cold season of the stay.",
-  "The arrangement scandalised contemporaries and fed the harbour town besides.",
-  "The king's letter to his cousin arranged the winter, and the letter is the packet's anchor for it.",
-  "The harbour's defences watched the roads while the sailors kept to the town's taverns and lodgings.",
-  "The season's cost was charged to the French crown, and the town's accounts carried the burden with it.",
-  "The fleet's carpenters and the town's shipwrights traded work through the winter at the harbour's yards.",
+  "The Ottoman fleet used the harbour at Toulon in the winter of 1543 under the king's invitation, and the harbour's own account carries the whole winter's season.",
+  "The town fed the fleet's sailors through the cold months at the king's expense, and the harbour's own account carries the whole of that season's stay.",
+  "The ships lay in the roads of the coast through the whole of that winter, and the harbour's defences watched the water through the cold months of the stay.",
+  "The fleet's officers kept to the shore town through the cold season, and the town fed the sailors at the king's expense through the whole of the stay.",
+  "Barbarossa held the harbour's work through the winter of 1543, and the king's own account carries the whole of the season's stay at the town.",
+  "Francis I kept the harbour through the winter of 1543, and the town's own account carries the whole of the fleet's stay at the king's invitation.",
 ];
 const VARIANTS_CALL = (call: number): string =>
   JSON.stringify({ text: VARIANTS[(call - 1) % VARIANTS.length] });
+
+/** Gated-clear filler whose only variation is a lowercase ordinal — word ordinals
+ * instead of the digits `${call}` would put in, which the closed-world number gate
+ * rightly refuses (the packet carries no such numerals). */
+const ORDINAL_FILLER = (ordinal: string): string =>
+  `The ${ordinal} harbour account states its single plain fact about the fleet at Toulon with its own date carried plainly, hedged where the harbour hedges, and joined to nothing else in this sentence.`;
 
 const CONFIG = { baseUrl: "http://x", apiKey: "k", model: "test-model" };
 
@@ -202,7 +203,9 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
             call === 1
               ? JSON.stringify({ text: "short" })
               : JSON.stringify({
-                  text: `Row ${call} of the pinned record states its single fact about the place with its own date, plainly, hedged exactly where the packet hedges, and joined to nothing else in this sentence ${call}.`,
+                  text: ORDINAL_FILLER(
+                    ["first", "second", "third", "fourth", "fifth", "sixth"][call - 2] ?? "seventh",
+                  ),
                 }),
           calls,
         ),
@@ -279,6 +282,58 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
     }
   });
 
+  it("a duplicate sentence skips its place — the batch and the other places survive", async () => {
+    const root = mkdtempSync(join(tmpdir(), "place-lede-"));
+    try {
+      const calls = { count: 0 };
+      // A second place whose cells clear every gate, to prove one place's
+      // duplicate cannot take the whole paid run down with it.
+      const other: PlaceLedeSpec = {
+        ...SPEC,
+        slug: "singapore",
+        qid: "Q334",
+        name: "Singapore",
+        wikipediaTitle: "Singapore",
+      };
+      const dispatcher: ChatDispatcher = async (request) => {
+        calls.count += 1;
+        const user = JSON.stringify(request.body);
+        // Toulon returns ONE sentence for every row; Singapore cycles the
+        // distinct variants.
+        const text = user.includes("[toulon]")
+          ? VARIANTS[0]
+          : VARIANTS[calls.count % VARIANTS.length];
+        return new Response(
+          JSON.stringify({
+            id: `resp-${calls.count}`,
+            model: "glm-5.3-flash",
+            choices: [
+              { index: 0, message: { role: "assistant", content: JSON.stringify({ text }) } },
+            ],
+            usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+          }),
+          { status: 200 },
+        );
+      };
+      const run = await generatePlaceSentenceBatch([SPEC, other], root, {
+        config: CONFIG,
+        dispatcher,
+        fetchImpl: wikiFetch(LEAD),
+        attempts: 1,
+        politenessMs: 0,
+      });
+      // Toulon: the first row passes, the rest are duplicates refused at the
+      // stop-rule assembly — the place skips, it never crashes the batch.
+      const toulonSkip = run.skipped.find((s) => s.slug === "toulon");
+      expect(toulonSkip?.reason).toMatch(/duplicate sentence/);
+      expect(run.cells.every((c) => c.slug !== "toulon")).toBe(true);
+      // Singapore: distinct gated sentences clear and ship.
+      expect(run.cells.filter((c) => c.slug === "singapore").length).toBeGreaterThan(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("skips a place whose rows cannot reach the assembled floor", async () => {
     const root = mkdtempSync(join(tmpdir(), "place-lede-"));
     const thinLead =
@@ -290,7 +345,7 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
         dispatcher: fakeDispatcher(
           (call) =>
             JSON.stringify({
-              text: `Thin ${call}: a harbour town on this coast.`,
+              text: `Thin ${["first", "second", "third", "fourth", "fifth"][call - 1] ?? "sixth"}: a harbour town on this coast.`,
             }),
           calls,
         ),

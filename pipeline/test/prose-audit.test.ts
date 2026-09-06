@@ -202,7 +202,7 @@ describe("auditPlaceLedeRun", () => {
   const SENTENCE_EVIDENCE = "SENTENCE PACKET BYTES FOR ONE PLACE";
   const RUN: PlaceSentenceRun = {
     format: "palimpsest-place-sentence-run-v1",
-    promptVersion: "place-lede-sentences-v5",
+    promptVersion: "place-lede-sentences-v6",
     model: "glm-5.3-flash",
     generatedAt: "2026-09-06T00:00:00Z",
     cells: [
@@ -234,6 +234,29 @@ describe("auditPlaceLedeRun", () => {
     expect(report.counts.supported).toBe(1);
     expect(report.verdicts[0]?.cellId).toBe("toulon:lead0");
     expect(report.halt).toBe(false);
+  });
+
+  test("grades EVERY sentence cell — the sample argument does not subsample this lane", async () => {
+    const multi: PlaceSentenceRun = {
+      ...RUN,
+      cells: [
+        { ...RUN.cells[0]!, slug: "toulon", rowKind: "lead" as const, rowIndex: 0 },
+        { ...RUN.cells[0]!, slug: "toulon", rowKind: "person" as const, rowIndex: 0 },
+        { ...RUN.cells[0]!, slug: "singapore", rowKind: "lead" as const, rowIndex: 0 },
+      ],
+    };
+    const dispatcher = scriptedGrader([{ grade: "supported", reason: "in evidence" }]);
+    const report = await auditPlaceLedeRun(multi, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher,
+      sample: 1,
+    });
+    expect(report.sampled).toBe(3);
+    expect(report.verdicts.map((v) => v.cellId)).toEqual([
+      "toulon:lead0",
+      "toulon:person0",
+      "singapore:lead0",
+    ]);
   });
 
   test("a drifted cell retires the whole run fail-closed before any grading", async () => {

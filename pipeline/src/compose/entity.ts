@@ -617,3 +617,34 @@ export function collectPlacePeopleDrafts(
   }
   return drafts.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
+
+/**
+ * The door merge (ship pass part 2): dream drafts win collisions — Francis I
+ * is both a 1543-page constellation door and a Toulon evidence person, and
+ * one door carries one record — and a door the briefings claim for qid X may
+ * not resolve to a record whose identity says qid Y: that mismatch would
+ * misattribute a life, so it refuses instead of picking a winner.
+ */
+export function mergePlacePeopleDrafts(opts: {
+  dream: EntityDraft[];
+  briefing: EntityDraft[];
+  /** The briefing's qid → door claims (placePeopleDoors). */
+  doors: Map<string, string>;
+  decisions: EntityDecisionFile;
+}): EntityDraft[] {
+  const byDoor = new Map<string, EntityDraft>();
+  for (const draft of opts.dream) byDoor.set(draft.door, draft);
+  for (const draft of opts.briefing) {
+    if (byDoor.has(draft.door)) continue;
+    byDoor.set(draft.door, draft);
+  }
+  for (const [qid, door] of opts.doors) {
+    const decisionQid = opts.decisions.overrides[door]?.qid;
+    if (byDoor.has(door) && decisionQid && decisionQid !== qid) {
+      throw new Error(
+        `door ${door}: the briefing claims ${qid} but its record resolves ${decisionQid} — resolve before compiling`,
+      );
+    }
+  }
+  return [...byDoor.values()];
+}

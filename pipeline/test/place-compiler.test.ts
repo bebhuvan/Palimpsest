@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import type { DeltaEntry, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import {
-  assembleCompiledSidebar,
   compilePlaceDeltaStrip,
   compilePlaceSidebar,
   compileWarsInProgress,

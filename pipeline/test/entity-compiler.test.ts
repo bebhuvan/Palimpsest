@@ -6,7 +6,13 @@ import { describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { LensMapSnapshot, PlaceMomentSidebar, YearDossier } from "@palimpsest/contracts";
 import { EntityRecordSchema } from "@palimpsest/contracts/schemas";
-import { collectEntityDrafts, compileEntityRecords, DECISIONS_FORMAT } from "../src/compose/entity";
+import {
+  collectEntityDrafts,
+  compileEntityRecords,
+  DECISIONS_FORMAT,
+  type EntityDecisionFile,
+  mergePlacePeopleDrafts,
+} from "../src/compose/entity";
 import { loadGoldenChronicles } from "../src/fixtures";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -180,5 +186,58 @@ describe("compileEntityRecords", () => {
         },
       }),
     ).toThrow();
+  });
+});
+
+describe("mergePlacePeopleDrafts (ship pass door rules)", () => {
+  const draft = (door: string, name = `Person of ${door}`) => ({
+    door,
+    name,
+    kind: "person" as const,
+    when: null,
+    joins: [{ page: "place/toulon/1543", note: `${name}: worked here` }],
+    summaryNote: `${name}: worked here`,
+  });
+  const decisions: EntityDecisionFile = {
+    format: DECISIONS_FORMAT,
+    frozenAt: "2026-09-06T00:00:00Z",
+    overrides: {
+      "francis-i": { qid: "Q13470", resolvedVia: "owner" },
+    },
+  };
+
+  it("dream drafts win a door collision — one door, one record", () => {
+    const merged = mergePlacePeopleDrafts({
+      dream: [draft("francis-i", "Francis I")],
+      briefing: [draft("francis-i", "Francis I (briefing form)")],
+      doors: new Map([["Q13470", "francis-i"]]),
+      decisions,
+    });
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.summaryNote).toBe("Francis I: worked here");
+  });
+
+  it("refuses a door whose briefing qid differs from the record's resolved qid", () => {
+    expect(() =>
+      mergePlacePeopleDrafts({
+        dream: [],
+        briefing: [draft("francis-i")],
+        doors: new Map([["Q999999", "francis-i"]]),
+        decisions,
+      }),
+    ).toThrow(/claims Q999999.*resolves Q13470|resolves Q13470/s);
+  });
+
+  it("keeps a briefing draft when no dream draft claims the door", () => {
+    const merged = mergePlacePeopleDrafts({
+      dream: [draft("francis-i", "Francis I")],
+      briefing: [draft("barbarossa", "Barbarossa")],
+      doors: new Map([
+        ["Q13470", "francis-i"],
+        ["Q12554", "barbarossa"],
+      ]),
+      decisions,
+    });
+    expect(merged.map((d) => d.door).sort()).toEqual(["barbarossa", "francis-i"]);
   });
 });

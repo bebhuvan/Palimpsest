@@ -34,11 +34,13 @@ export interface AuditCell {
   evidence: string;
 }
 
-/** The shared grading core: deterministic spread sample → provider verdicts → report. */
-async function gradeCells(cells: AuditCell[], args: AuditArgs): Promise<FusionReport> {
-  const sampledRows = sampleSpread(fusionRowsFromCells(cells), args.sample);
+/** The provider half of grading: one verdict per row, then the report. */
+async function gradeRows(
+  rows: ReturnType<typeof fusionRowsFromCells>,
+  args: AuditArgs,
+): Promise<FusionReport> {
   const graded = [];
-  for (const row of sampledRows) {
+  for (const row of rows) {
     const result = await chatJson(
       {
         system:
@@ -53,6 +55,12 @@ async function gradeCells(cells: AuditCell[], args: AuditArgs): Promise<FusionRe
     graded.push({ ...row, grade: verdict.grade, reason: verdict.reason });
   }
   return fusionReport(graded);
+}
+
+/** The year and blurb lanes grade a deterministic spread sample — at those
+ * lanes' lede-length cells, a spread measures the batch. */
+async function gradeCells(cells: AuditCell[], args: AuditArgs): Promise<FusionReport> {
+  return gradeRows(sampleSpread(fusionRowsFromCells(cells), args.sample), args);
 }
 
 export async function auditLaneRun(run: LaneRunFile, args: AuditArgs): Promise<FusionReport> {
@@ -102,28 +110,31 @@ export async function auditBlurbRun(run: BlurbRun, args: AuditArgs): Promise<Fus
 }
 
 /**
- * The place-lede batch audit (I8): sentence cells from the per-sentence run
- * (v5), each re-verifying its evidence binding fail-closed before anything
- * grades. The graded unit is the shipped sentence itself.
+ * The place-lede batch audit (I8): sentence cells from the per-sentence run,
+ * each re-verifying its evidence binding fail-closed before anything grades.
+ * The graded unit is the shipped sentence itself, and EVERY cell grades — the
+ * run's shipped universe is the audit's universe, full coverage costs cents at
+ * the grader's price, and a spread sample would leave most shipped prose
+ * ungraded. (`sample` is accepted for the shared AuditArgs shape and ignored;
+ * the report's `sampled` is the full gradeable row count.)
  */
 export async function auditPlaceLedeRun(
   run: import("./place").PlaceSentenceRun,
   args: AuditArgs,
 ): Promise<FusionReport> {
-  if (!Number.isInteger(args.sample) || args.sample < 1) {
-    throw new Error(`audit: sample must be a positive integer, got ${args.sample}`);
-  }
   for (const cell of run.cells) {
     if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
       throw new Error(`audit: lede ${cell.slug} evidence checksum drift — retire this run (I6)`);
     }
   }
-  return gradeCells(
-    run.cells.map((cell) => ({
-      cellId: `${cell.slug}:${cell.rowKind}${cell.rowIndex}`,
-      text: cell.text,
-      evidence: cell.evidence,
-    })),
+  return gradeRows(
+    fusionRowsFromCells(
+      run.cells.map((cell) => ({
+        cellId: `${cell.slug}:${cell.rowKind}${cell.rowIndex}`,
+        text: cell.text,
+        evidence: cell.evidence,
+      })),
+    ),
     args,
   );
 }

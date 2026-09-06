@@ -85,11 +85,10 @@ function isSubjectToken(token: string): boolean {
 
 /**
  * Claim-local hedge enforcement (I7, blocking for year cells): the named
- * subjects of a hedged evidence sentence may not be restated flatly. Two
- * honesty guards found in the live run: a hedged CLAIM is a sentence — the
- * wikitext normalizer leaves list/index blobs that mention hundreds of names
- * without claiming anything, so over-long or name-dense "sentences" create no
- * hedge subjects; and months/numerals are dates, never subjects.
+ * subjects of a hedged evidence sentence may not be restated flatly. Guards
+ * found in live runs: a hedged CLAIM is a sentence (list blobs from the
+ * normalizer claim nothing, and over-long or name-dense "sentences" are
+ * skipped); months/numerals are dates, never subjects.
  */
 export function hedgeReasons(text: string, evidence: string): string[] {
   const hedgedSubjects = new Set<string>();
@@ -124,16 +123,12 @@ export function hedgeReasons(text: string, evidence: string): string[] {
  * The mechanical half of the I8 fusion defence: the join classes that can be
  * named exactly are refused at the sentence level — forward narration, and
  * simultaneity/cause markers (matched against a space-padded sentence so
- * sentence-initial "While …, …" joins are caught too). Two deliberate
- * exemptions: a sentence that already carries hedge vocabulary is the hedge
- * rule's territory, not a join ("as the legend claims"); and an appellation
- * verb ("known as the father of history") is role language, not simultaneity.
- * Coordination fusion ("marries X and passes Y") is a recorded residual:
- * three calibrations on the real 1543 run — the strict identity+conjoin gate
- * flagged 24/57 sentences, the verb-shape refinement still 21/57, against 4
- * audit-fused — so that class is covered by the prompt's worked example and
- * graded by the fusion audit (I8 tripwire). The final gate flags 4/57 of
- * those sentences, all in the audit's fused or hedge_dropped classes.
+ * sentence-initial "While …, …" joins are caught too). Exemptions: hedge
+ * vocabulary is the hedge rule's territory, and an appellation verb ("known
+ * as the father of history") is role language, not simultaneity.
+ * Coordination fusion ("marries X and passes Y") has no exact mechanical
+ * shape — the prompt's worked example owns it and the fusion audit (I8
+ * tripwire) grades it; the ⑬ calibrations live in the CHANGELOG.
  */
 export function fusionReasons(text: string): string[] {
   const reasons: string[] = [];

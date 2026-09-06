@@ -1059,6 +1059,7 @@ export async function loadLatestPassingPlaceLedeRun(proseDir: string = `${repoRo
     const audit = (await Bun.file(auditPath).json()) as {
       sampled: number;
       counts: { fused: number };
+      verdicts: Array<{ cellId: string; grade: string }>;
     };
     const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
     if (halt) {
@@ -1082,7 +1083,7 @@ export async function loadLatestPassingPlaceLedeRun(proseDir: string = `${repoRo
       cells: SentenceCell[];
       skipped: Array<{ slug: string; reason: string }>;
     };
-    return { run, fusedPer100, halted };
+    return { run, fusedPer100, halted, report: audit };
   }
   throw new Error(
     `no place-lede run with a passing audit in ${proseDir}` +
@@ -1098,7 +1099,7 @@ async function placesCompile(): Promise<number> {
     const records = await entityRecordsFor1543();
     const doorByQid = doorsOf(records);
     const doorOf = (qid: string) => doorByQid.get(qid);
-    const { run } = await loadLatestPassingPlaceLedeRun();
+    const { run, report } = await loadLatestPassingPlaceLedeRun();
     // I6 symmetry with the audit: the run is re-verified at consumption,
     // before the output dir is touched — drifted evidence retires the WHOLE
     // compile, never a partial ship.
@@ -1109,8 +1110,15 @@ async function placesCompile(): Promise<number> {
         );
       }
     }
+    // B2 exclusion: a cell the audit flagged (fused, hedge-dropped,
+    // unsupported) never compiles — the artifact carries only audited-clean
+    // sentences. The audit's verdicts are the ground truth on each cell.
+    const flagged = new Set(
+      report.verdicts.filter((v) => v.grade !== "supported").map((v) => v.cellId),
+    );
     const cellsBySlug = new Map<string, SentenceCell[]>();
     for (const cell of run.cells) {
+      if (flagged.has(`${cell.slug}:${cell.rowKind}${cell.rowIndex}`)) continue;
       const list = cellsBySlug.get(cell.slug) ?? [];
       list.push(cell);
       cellsBySlug.set(cell.slug, list);

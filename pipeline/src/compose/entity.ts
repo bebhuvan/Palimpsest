@@ -48,6 +48,11 @@ export interface EntityDecisionFile {
 const QID = /^Q\d+$/;
 export const DECISIONS_FORMAT = "palimpsest-entity-decisions-v1";
 
+/** Astronomical years never ship raw: "-429" is reader prose for "429 BC". */
+export function formatRepoYear(year: number): string {
+  return `${Math.abs(year)}${year < 0 ? " BC" : ""}`;
+}
+
 function wikipediaUrl(title: string): string {
   // Wikipedia titles: spaces become underscores; commas and other title-safe
   // punctuation stay literal (encodeURIComponent would mangle them).
@@ -533,7 +538,7 @@ export function placePeopleDoors(people: PlacePeopleInput): Map<string, string> 
 const presenceLine = (p: { born?: number; died?: number; relations: Array<string> }): string => {
   const dates =
     p.born !== undefined && p.died !== undefined
-      ? `${p.born}–${p.died}`
+      ? `${formatRepoYear(p.born)}–${formatRepoYear(p.died)}`
       : p.born !== undefined
         ? `born ${p.born}`
         : p.died !== undefined
@@ -593,7 +598,7 @@ export function collectPlacePeopleDrafts(
     kind: "person" as const,
     when:
       entry.born !== undefined || entry.died !== undefined
-        ? `${entry.born !== undefined ? Math.abs(entry.born) + (entry.born < 0 ? " BC" : "") : "?"}–${entry.died !== undefined ? Math.abs(entry.died) + (entry.died < 0 ? " BC" : "") : "?"}`
+        ? `${entry.born !== undefined ? formatRepoYear(entry.born) : "?"}–${entry.died !== undefined ? formatRepoYear(entry.died) : "?"}`
         : null,
     joins: entry.joins,
     summaryNote: `${entry.name}: ${presenceLine({ ...entry, relations: [...entry.relations] })}`,
@@ -612,7 +617,7 @@ export function collectPlacePeopleDrafts(
           note: `${place.label}: seated at ${place.moment} per the pinned joins`,
         },
       ],
-      summaryNote: `${place.label}: seated at ${Math.abs(place.moment)}${place.moment < 0 ? " BC" : ""} per the pinned joins`,
+      summaryNote: `${place.label}: seated at ${formatRepoYear(place.moment)} per the pinned joins`,
     });
   }
   return drafts.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

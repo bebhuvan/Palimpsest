@@ -275,6 +275,7 @@ export async function generatePlaceSentenceBatch(
     }
     const rows = sentenceRows(spec, evidence.lead);
     const cells: SentenceCell[] = [];
+    const acceptedTexts = new Set<string>();
     let failedRows = 0;
     let firstFailure: string | null = null;
     for (const row of rows) {
@@ -321,6 +322,15 @@ export async function generatePlaceSentenceBatch(
           },
         });
         run.attemptsUsed += result.attemptsUsed;
+        if (acceptedTexts.has(result.value.text)) {
+          // A repeated sentence pads the assembled lede with nothing: refuse
+          // it as a failed row (named in the place's skip reason) instead of
+          // shipping the duplicate.
+          throw new Error(
+            `duplicate sentence: this row restates an accepted cell (${result.value.text.slice(0, 40)}…)`,
+          );
+        }
+        acceptedTexts.add(result.value.text);
         cells.push({
           slug: spec.slug,
           qid: spec.qid,

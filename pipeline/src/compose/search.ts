@@ -24,7 +24,7 @@ export interface PlaceSearchInput {
 export function placeSearchEntry(sidebar: PlaceMomentSidebar): PlaceSearchInput {
   return {
     href: `/place/${sidebar.place.door}/${sidebar.moment.year}`,
-    title: `${sidebar.place.name}, ${sidebar.moment.year}`,
+    title: `${sidebar.place.name}, ${sidebar.moment.year < 0 ? Math.abs(sidebar.moment.year) + " BC" : sidebar.moment.year}`,
     detail: sidebar.lede.text,
   };
 }

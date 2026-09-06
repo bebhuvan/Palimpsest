@@ -8,7 +8,7 @@
     "label": "1944"
   },
   "lede": {
-    "text": "Budapest is the capital and most populous city of Hungary, with 1.7 million inhabitants and a greater metro area of about 3.3 million. Budapest is Hungary's primate city, with 1.7 million inhabitants, a greater metro area of about 3.3 million, and roughly one-third of the country's population and over 40% of its economic output. Budapest is the political, economic, and cultural center of Hungary, among the ten largest cities in the European Union and the second largest urban area in Central and Eastern Europe. Budapest stands on the River Danube, strategically located at the center of the Pannonian Basin on ancient trade routes linking the hills of Transdanubia with the Great Plain. John von Neumann, who lived from 1903 to 1957, was born in Budapest. Viktor Orbán, born in 1963, worked in Budapest. George Soros was born in Budapest in 1930. Imre Kertész, the writer who lived from 1929 to 2016, was both born in Budapest and died there.",
+    "text": "Budapest is the capital and most populous city of Hungary, with 1.7 million inhabitants and a greater metro area of about 3.3 million. Budapest is Hungary's primate city, with 1.7 million inhabitants, a greater metro area of about 3.3 million, and roughly one-third of the country's population and over 40% of its economic output. Budapest is the political, economic, and cultural center of Hungary, among the ten largest cities in the European Union and the second largest urban area in Central and Eastern Europe. Budapest stands on the River Danube, strategically located at the center of the Pannonian Basin on ancient trade routes linking the hills of Transdanubia with the Great Plain. John von Neumann, who lived from 1903 to 1957, was born in Budapest. George Soros was born in Budapest in 1930. Imre Kertész, the writer who lived from 1929 to 2016, was both born in Budapest and died there.",
     "subjects": [
       {
         "name": "George Soros",
@@ -21,10 +21,6 @@
       {
         "name": "Imre Kertész",
         "door": "imre-kertesz"
-      },
-      {
-        "name": "Viktor Orbán",
-        "door": "viktor-orban"
       }
     ]
   },

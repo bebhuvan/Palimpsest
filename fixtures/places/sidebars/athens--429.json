@@ -5,7 +5,7 @@
   },
   "moment": {
     "year": -429,
-    "label": "-429"
+    "label": "429 BC"
   },
   "lede": {
     "text": "Athens is the capital and largest city of Greece. Athens is a significant coastal urban area in the Mediterranean, the capital of the Attica region, and the southernmost capital on the European mainland. Athens, the capital and largest city of Greece, has an urban area population of over 3.6 million, making it the eighth-largest urban area in the European Union. The Municipality of Athens, a small administrative unit within the wider urban area, had a population of 643,452 within its official limits in 2021. Plato was born in Athens in 429 BC and died there in 349 BC. Socrates, the philosopher, was born in Athens in 470 BC and died there in 399 BC. Sophocles, the dramatist who lived from 496 BC to 406 BC, died in Athens. The philosopher Epicurus, who lived from 342 to 270 BC, died in Athens. Thucydides, the historian born around 461 BC, died in Athens around 395 BC.",
@@ -53,7 +53,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Sophocles: -496–-406, died here per the pinned joins",
+        "blurb": "Sophocles: 496 BC–406 BC, died here per the pinned joins",
         "initials": "S"
       },
       {
@@ -64,7 +64,7 @@
           "born",
           "died"
         ],
-        "blurb": "Pericles: -494–-429, died here per the pinned joins",
+        "blurb": "Pericles: 494 BC–429 BC, died here per the pinned joins",
         "initials": "P"
       },
       {
@@ -75,7 +75,7 @@
           "born",
           "died"
         ],
-        "blurb": "Plato: -429–-349, died here per the pinned joins",
+        "blurb": "Plato: 429 BC–349 BC, died here per the pinned joins",
         "initials": "P"
       },
       {
@@ -86,7 +86,7 @@
           "born",
           "died"
         ],
-        "blurb": "Socrates: -470–-399, died here per the pinned joins",
+        "blurb": "Socrates: 470 BC–399 BC, died here per the pinned joins",
         "initials": "S"
       },
       {
@@ -96,7 +96,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Thucydides: -461–-395, died here per the pinned joins",
+        "blurb": "Thucydides: 461 BC–395 BC, died here per the pinned joins",
         "initials": "T"
       },
       {
@@ -106,7 +106,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Epicurus: -342–-270, died here per the pinned joins",
+        "blurb": "Epicurus: 342 BC–270 BC, died here per the pinned joins",
         "initials": "E"
       },
       {

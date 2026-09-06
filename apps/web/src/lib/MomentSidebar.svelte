@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PlaceMomentSidebar } from "@palimpsest/contracts";
+  import { formatYear } from "$lib/timeline";
 
   let { sidebar }: { sidebar: PlaceMomentSidebar } = $props();
 
@@ -58,7 +59,7 @@
     <h2>This place, right now</h2>
     <svg viewBox="0 0 {W} {stripH}" role="img" aria-label="polity arcs and ruler reign bars around the selected moment">
       <line x1={X(sidebar.moment.year)} y1="2" x2={X(sidebar.moment.year)} y2={stripH - 2} class="momentline" />
-      <text x={X(sidebar.moment.year) + 4} y="10" class="momentlabel">{sidebar.moment.year}</text>
+      <text x={X(sidebar.moment.year) + 4} y="10" class="momentlabel">{formatYear(sidebar.moment.year)}</text>
       {#each sidebar.polityArc as arc, i}
         {@const rowTop = 8 + i * ROW_H}
         <text x="0" y={rowTop + 8} class="rowlabel">{arc.name}</text>
@@ -120,7 +121,7 @@
   </section>
 
   <section aria-label="What changed">
-    <h2>What changed since {sidebar.delta.since}</h2>
+    <h2>What changed since {formatYear(sidebar.delta.since)}</h2>
     <ul class="delta">
       {#each sidebar.delta.entries as e}
         <li>

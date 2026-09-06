@@ -4,9 +4,11 @@
 // before return (I6). Gates: the I2 prose floor, the I1 note/blurb floors,
 // moment honesty — every span, reign, war and delta entry must hold AT the
 // moment — and internal door resolution (I3).
+
 import type { DoorRef, PlaceMomentSidebar } from "@palimpsest/contracts";
 import { PlaceMomentSidebarSchema } from "@palimpsest/contracts/schemas";
 import { wordCount } from "@palimpsest/llm";
+import { formatRepoYear } from "./entity";
 
 /** I2: prose words required above the first item list (lede carries it here). */
 export const PLACE_LEDE_FLOOR_WORDS = 150;
@@ -352,11 +354,11 @@ const BLURB_FLOOR = 31;
 function personBlurb(p: CompiledSidebarSeat["people"][number]): string {
   const dates =
     p.born !== undefined && p.died !== undefined
-      ? `${p.born}–${p.died}`
+      ? `${formatRepoYear(p.born)}–${formatRepoYear(p.died)}`
       : p.born !== undefined
-        ? `born ${p.born}`
+        ? `born ${formatRepoYear(p.born)}`
         : p.died !== undefined
-          ? `died ${p.died}`
+          ? `died ${formatRepoYear(p.died)}`
           : "dates unrecorded";
   const relation = p.relations.includes("died")
     ? "died here"
@@ -449,7 +451,7 @@ export function assembleCompiledSidebar(opts: {
   return compilePlaceSidebar(
     {
       place: { name: seat.label, door: seat.slug },
-      moment: { year: seat.moment, label: String(seat.moment) },
+      moment: { year: seat.moment, label: formatRepoYear(seat.moment) },
       lede: { text: opts.lede, subjects },
       polityArc: [],
       rulers: [],

@@ -1,5 +1,26 @@
 # CHANGELOG — append-only history
 
+## 2026-09-05 — ship pass part 2 — per-sentence ledes land: 13 briefings live, the honest count
+
+- **The lede lane rebuilt per-sentence, and the yield problem dissolved.** One gated
+  8–45-word sentence per evidence row (person/conflict/work), assembled deterministically
+  (lead → people → conflicts) into the I2-floored lede. The per-lede-batch design shipped
+  11 of 49 ledes; the per-sentence design's first live run graded 212 row cells with the
+  full-sample audit at **2.3 fused/100, halt false** — and the compile now EXCLUDES any cell
+  the audit flagged (fused / hedge-dropped / unsupported never compile). The tripwire still
+  guards the batch rate; the exclusion is surgical, not a weakened gate.
+- **The record universe extended to the briefings' own people and places (I3 at scale).**
+  `places records` admits the 50 seats' evidence people AND the seat places mechanically
+  (resolvedVia "briefing" — the QIDs arrive from the ⑱ acquisition's own rows; add-only
+  decisions entries; dream drafts win door collisions; a briefing-claims-X-record-says-Y
+  mismatch refuses the compile). Records: 54 → 421. 13 briefings ship live (Constantinople
+  ⑲ + 12 per-sentence places, BC years formatted everywhere); 37 seats stay dark pending
+  iterative lane runs — the pre-fix 25-briefing build shipped a duplicated sentence and
+  sub-floor ledes, and the stricter gates refuse both classes honestly.
+- The full-sample audit replaced the 30-cell subsample after the reviewer's power argument
+  (0/30's CI upper bound exceeded the tripwire); the audit report's numbers in this entry are
+  the artifact's own.
+
 ## 2026-09-06 — ship pass part 2 closed: full-coverage audit PASS (2.3/100), 24 briefings compiled, review blockers fixed
 
 - **Audit coverage fixed first: `auditPlaceLedeRun` grades EVERY cell now.** The v6 run's

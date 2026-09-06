@@ -1,0 +1,149 @@
+{
+  "place": {
+    "name": "Vatican City",
+    "door": "vatican-city"
+  },
+  "moment": {
+    "year": 1936,
+    "label": "1936"
+  },
+  "lede": {
+    "text": "Ruled by the pope, Vatican City is an enclave within the city of Rome, Italy. Vatican City is governed by the See of Rome, known as the Holy See, itself a sovereign entity under international law that maintains temporal power, governance, diplomacy, and spiritual independence. Vatican is also used as a metonym for the Holy See, the central governing body of the Catholic Church and Vatican City, comprising the pope and the Roman Curia. Pope Francis, born in 1936 and died in 2025, worked at Vatican City. John Paul, the pope who lived from 1920 to 2005, worked in Vatican City. Benedict XVI (1927–2022) worked in Vatican City and died there, according to the compiler's records linking him to the papal state. John, who lived from 1881 to 1963, worked in Vatican City and died there. Paul VI, who lived from 1897 to 1978, worked at Vatican City, the Holy See's enclave within Rome.",
+    "subjects": [
+      {
+        "name": "John Paul",
+        "door": "john-paul"
+      },
+      {
+        "name": "Benedict XVI",
+        "door": "benedict-xvi"
+      },
+      {
+        "name": "Paul VI",
+        "door": "paul-vi"
+      },
+      {
+        "name": "John",
+        "door": "john"
+      },
+      {
+        "name": "Pope Francis",
+        "door": "pope-francis"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1886,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "clergy",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "John Paul",
+        "door": "john-paul",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "John Paul: 1920–2005, worked here per the pinned joins",
+        "initials": "JP"
+      },
+      {
+        "name": "Pope Francis",
+        "door": "pope-francis",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Pope Francis: 1936–2025, worked here per the pinned joins",
+        "initials": "PF"
+      },
+      {
+        "name": "John",
+        "door": "john",
+        "domain": "clergy",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "John: 1881–1963, died here per the pinned joins",
+        "initials": "J"
+      },
+      {
+        "name": "Leo XIII",
+        "door": "leo-xiii",
+        "domain": "clergy",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Leo XIII: 1810–1903, died here per the pinned joins",
+        "initials": "LX"
+      },
+      {
+        "name": "Benedict XVI",
+        "door": "benedict-xvi",
+        "domain": "thinkers",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Benedict XVI: 1927–2022, died here per the pinned joins",
+        "initials": "BX"
+      },
+      {
+        "name": "John Paul I",
+        "door": "john-paul-i",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "John Paul I: 1912–1978, died here per the pinned joins",
+        "initials": "JPI"
+      },
+      {
+        "name": "Pius XII",
+        "door": "pius-xii",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Pius XII: 1876–1958, worked here per the pinned joins",
+        "initials": "PX"
+      },
+      {
+        "name": "Paul VI",
+        "door": "paul-vi",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Paul VI: 1897–1978, worked here per the pinned joins",
+        "initials": "PV"
+      },
+      {
+        "name": "Pius XI",
+        "door": "pius-xi",
+        "domain": "unrecorded",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Pius XI: 1857–1939, died here per the pinned joins",
+        "initials": "PX"
+      }
+    ],
+    "links": []
+  }
+}

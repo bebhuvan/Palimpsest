@@ -1,0 +1,75 @@
+{
+  "place": {
+    "name": "Santiago",
+    "door": "santiago"
+  },
+  "moment": {
+    "year": 1915,
+    "label": "1915"
+  },
+  "lede": {
+    "text": "Santiago, also known as Santiago de Chile, is the capital and largest city of Chile and one of the largest cities in the Americas. Santiago lies in the Chilean Central Valley's Santiago Basin, between the Andes and the Chilean Coastal Range, and anchors Greater Santiago, a conurbation of more than forty communes holding around 45% of Chile's GDP. Most of Santiago lies between altitudes given as above sea level, with recent urban growth extending into the Andean foothills. The basin Santiago occupies has been inhabited since at least the 10th millennium BC, with early agricultural villages established along the Mapocho River and later incorporated into the Inca sphere of influence. Pablo Neruda, the poet born in 1904, died in Santiago in 1973. Salvador Allende, the Chilean leader who lived from 1908 to 1973, was born in Santiago, worked there, and died there. Augusto Pinochet, the Chilean figure whose recorded life spans 1915 to 2006, died in Santiago in 2006.",
+    "subjects": [
+      {
+        "name": "Augusto Pinochet",
+        "door": "augusto-pinochet"
+      },
+      {
+        "name": "Salvador Allende",
+        "door": "salvador-allende"
+      },
+      {
+        "name": "Pablo Neruda",
+        "door": "pablo-neruda"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1865,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers"
+    ],
+    "people": [
+      {
+        "name": "Augusto Pinochet",
+        "door": "augusto-pinochet",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Augusto Pinochet: 1915–2006, died here per the pinned joins",
+        "initials": "AP"
+      },
+      {
+        "name": "Salvador Allende",
+        "door": "salvador-allende",
+        "domain": "rulers",
+        "presence": [
+          "born",
+          "died",
+          "worked"
+        ],
+        "blurb": "Salvador Allende: 1908–1973, died here per the pinned joins",
+        "initials": "SA"
+      },
+      {
+        "name": "Pablo Neruda",
+        "door": "pablo-neruda",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Pablo Neruda: 1904–1973, died here per the pinned joins",
+        "initials": "PN"
+      }
+    ],
+    "links": []
+  }
+}

@@ -1,0 +1,317 @@
+{
+  "place": {
+    "name": "Paris",
+    "door": "paris"
+  },
+  "moment": {
+    "year": 1913,
+    "label": "1913"
+  },
+  "lede": {
+    "text": "Paris is the capital and largest city of France, with an estimated city population of 2.04 million and a metropolitan population of 13.3 million as of 2023. Paris, located on the river Seine in the centre of the Île-de-France region, is the largest metropolitan area and the fourth-most populous city in the European Union. Paris carries the nickname \"City of Light\", given partly for its role in the Age of Enlightenment. Administratively, Paris is divided into twenty arrondissements, each having its own cultural identity. Vincent van Gogh, the painter who lived from 1853 to 1890, worked in Paris. Voltaire, the writer of the Enlightenment, was born in Paris in 1694 and died there in 1778. Molière, the playwright of 1622–1673, was born in Paris and died there. François Hollande, born in 1954, worked in Paris. Paris is home to the United Nations organisation UNESCO. Albert Camus, who lived from 1913 to 1960, worked in Paris.",
+    "subjects": [
+      {
+        "name": "François Hollande",
+        "door": "francois-hollande"
+      },
+      {
+        "name": "Molière",
+        "door": "moliere"
+      },
+      {
+        "name": "Vincent van Gogh",
+        "door": "vincent-van-gogh"
+      },
+      {
+        "name": "UNESCO",
+        "door": "unesco"
+      },
+      {
+        "name": "Voltaire",
+        "door": "voltaire"
+      },
+      {
+        "name": "Albert Camus",
+        "door": "albert-camus"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1863,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1870,
+        "kind": "war-begun",
+        "text": "Siege of Paris opens at this place, dated 1870–1871 by the pinned sources."
+      },
+      {
+        "year": 1886,
+        "kind": "work-completed",
+        "text": "Statue of Liberty reaches completion here, dated 1886 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "François Hollande",
+        "door": "francois-hollande",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "François Hollande: born 1954, worked here per the pinned joins",
+        "initials": "FH"
+      },
+      {
+        "name": "Nicolas Sarkozy",
+        "door": "nicolas-sarkozy",
+        "domain": "rulers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Nicolas Sarkozy: born 1955, born here per the pinned joins",
+        "initials": "NS"
+      },
+      {
+        "name": "Blaise Pascal",
+        "door": "blaise-pascal",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Blaise Pascal: 1623–1662, died here per the pinned joins",
+        "initials": "BP"
+      },
+      {
+        "name": "James Joyce",
+        "door": "james-joyce",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "James Joyce: 1882–1941, worked here per the pinned joins",
+        "initials": "JJ"
+      },
+      {
+        "name": "Gottfried Wilhelm Leibniz",
+        "door": "gottfried-wilhelm-leibniz",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Gottfried Wilhelm Leibniz: 1646–1716, worked here per the pinned joins",
+        "initials": "GWL"
+      },
+      {
+        "name": "Voltaire",
+        "door": "voltaire",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Voltaire: 1694–1778, died here per the pinned joins",
+        "initials": "V"
+      },
+      {
+        "name": "Jean-Paul Sartre",
+        "door": "jean-paul-sartre",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Jean-Paul Sartre: 1905–1980, born here per the pinned joins",
+        "initials": "JS"
+      },
+      {
+        "name": "Honoré de Balzac",
+        "door": "honore-de-balzac",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Honoré de Balzac: 1799–1850, died here per the pinned joins",
+        "initials": "HDB"
+      },
+      {
+        "name": "Albert Camus",
+        "door": "albert-camus",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Albert Camus: 1913–1960, worked here per the pinned joins",
+        "initials": "AC"
+      },
+      {
+        "name": "Anatole France",
+        "door": "anatole-france",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Anatole France: 1844–1924, born here per the pinned joins",
+        "initials": "AF"
+      },
+      {
+        "name": "Heinrich Heine",
+        "door": "heinrich-heine",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Heinrich Heine: 1797–1856, died here per the pinned joins",
+        "initials": "HH"
+      },
+      {
+        "name": "Claude Monet",
+        "door": "claude-monet",
+        "domain": "artists",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Claude Monet: 1840–1926, born here per the pinned joins",
+        "initials": "CM"
+      },
+      {
+        "name": "Charles Baudelaire",
+        "door": "charles-baudelaire",
+        "domain": "artists",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Charles Baudelaire: 1821–1867, died here per the pinned joins",
+        "initials": "CB"
+      },
+      {
+        "name": "Molière",
+        "door": "moliere",
+        "domain": "artists",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Molière: 1622–1673, died here per the pinned joins",
+        "initials": "M"
+      },
+      {
+        "name": "Frédéric Chopin",
+        "door": "frederic-chopin",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Frédéric Chopin: 1810–1849, died here per the pinned joins",
+        "initials": "FC"
+      },
+      {
+        "name": "Sarah Bernhardt",
+        "door": "sarah-bernhardt",
+        "domain": "artists",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Sarah Bernhardt: 1844–1923, born here per the pinned joins",
+        "initials": "SB"
+      },
+      {
+        "name": "Le Corbusier",
+        "door": "le-corbusier",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Le Corbusier: 1887–1965, worked here per the pinned joins",
+        "initials": "LC"
+      },
+      {
+        "name": "Salvador Dalí",
+        "door": "salvador-dali",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Salvador Dalí: 1904–1989, worked here per the pinned joins",
+        "initials": "SD"
+      },
+      {
+        "name": "Vincent van Gogh",
+        "door": "vincent-van-gogh",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vincent van Gogh: 1853–1890, worked here per the pinned joins",
+        "initials": "VVG"
+      },
+      {
+        "name": "Henri Matisse",
+        "door": "henri-matisse",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Henri Matisse: 1869–1954, worked here per the pinned joins",
+        "initials": "HM"
+      },
+      {
+        "name": "Peter Paul Rubens",
+        "door": "peter-paul-rubens",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Peter Paul Rubens: 1577–1640, worked here per the pinned joins",
+        "initials": "PPR"
+      },
+      {
+        "name": "Andy Warhol",
+        "door": "andy-warhol",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Andy Warhol: 1928–1987, worked here per the pinned joins",
+        "initials": "AW"
+      },
+      {
+        "name": "Marcel Proust",
+        "door": "marcel-proust",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Marcel Proust: 1871–1922, worked here per the pinned joins",
+        "initials": "MP"
+      },
+      {
+        "name": "UNESCO",
+        "door": "unesco",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "UNESCO: dates unrecorded, worked here per the pinned joins",
+        "initials": "U"
+      }
+    ],
+    "links": []
+  }
+}

@@ -1,0 +1,286 @@
+{
+  "place": {
+    "name": "Los Angeles",
+    "door": "los-angeles"
+  },
+  "moment": {
+    "year": 1992,
+    "label": "1992"
+  },
+  "lede": {
+    "text": "Los Angeles is the most populous city in California and the second-most populous city in the United States, behind New York City, with an estimated 3.87 million residents within the city limits. Los Angeles is the most populous city in the state of California and the commercial, financial, and cultural center of Southern California. Los Angeles has an estimated 3.87 million residents within the city limits, making it the second-most populous city in the United States behind New York City and the largest in the Western United States. Los Angeles has an ethnically and culturally diverse population and is the principal city of a metropolitan area of 12.9 million people (2024). Michael Jackson, the American singer who lived from 1958 to 2009, died in Los Angeles in 2009. The film comedian Charlie Chaplin, who lived from 1889 to 1977, worked in Los Angeles. Marilyn Monroe, the actress who lived from 1926 to 1962, was born in Los Angeles.",
+    "subjects": [
+      {
+        "name": "Charlie Chaplin",
+        "door": "charlie-chaplin"
+      },
+      {
+        "name": "Michael Jackson",
+        "door": "michael-jackson"
+      },
+      {
+        "name": "Marilyn Monroe",
+        "door": "marilyn-monroe"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1942,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Elon Musk",
+        "door": "elon-musk",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Elon Musk: born 1971, worked here per the pinned joins",
+        "initials": "EM"
+      },
+      {
+        "name": "Aldous Huxley",
+        "door": "aldous-huxley",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Aldous Huxley: 1894–1963, died here per the pinned joins",
+        "initials": "AH"
+      },
+      {
+        "name": "Charlie Chaplin",
+        "door": "charlie-chaplin",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Charlie Chaplin: 1889–1977, worked here per the pinned joins",
+        "initials": "CC"
+      },
+      {
+        "name": "Leonard Cohen",
+        "door": "leonard-cohen",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Leonard Cohen: 1934–2016, died here per the pinned joins",
+        "initials": "LC"
+      },
+      {
+        "name": "George Harrison",
+        "door": "george-harrison",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "George Harrison: 1943–2001, died here per the pinned joins",
+        "initials": "GH"
+      },
+      {
+        "name": "Michael Jackson",
+        "door": "michael-jackson",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Michael Jackson: 1958–2009, died here per the pinned joins",
+        "initials": "MJ"
+      },
+      {
+        "name": "Miley Cyrus",
+        "door": "miley-cyrus",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Miley Cyrus: born 1992, worked here per the pinned joins",
+        "initials": "MC"
+      },
+      {
+        "name": "Marlene Dietrich",
+        "door": "marlene-dietrich",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Marlene Dietrich: 1901–1992, worked here per the pinned joins",
+        "initials": "MD"
+      },
+      {
+        "name": "Marilyn Monroe",
+        "door": "marilyn-monroe",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Marilyn Monroe: 1926–1962, born here per the pinned joins",
+        "initials": "MM"
+      },
+      {
+        "name": "Britney Spears",
+        "door": "britney-spears",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Britney Spears: born 1981, worked here per the pinned joins",
+        "initials": "BS"
+      },
+      {
+        "name": "Avril Lavigne",
+        "door": "avril-lavigne",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Avril Lavigne: born 1984, worked here per the pinned joins",
+        "initials": "AL"
+      },
+      {
+        "name": "Marlon Brando",
+        "door": "marlon-brando",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Marlon Brando: 1924–2004, died here per the pinned joins",
+        "initials": "MB"
+      },
+      {
+        "name": "Gwyneth Paltrow",
+        "door": "gwyneth-paltrow",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Gwyneth Paltrow: born 1972, born here per the pinned joins",
+        "initials": "GP"
+      },
+      {
+        "name": "Elizabeth Taylor",
+        "door": "elizabeth-taylor",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Elizabeth Taylor: 1932–2011, died here per the pinned joins",
+        "initials": "ET"
+      },
+      {
+        "name": "Ray Bradbury",
+        "door": "ray-bradbury",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Ray Bradbury: 1920–2012, died here per the pinned joins",
+        "initials": "RB"
+      },
+      {
+        "name": "Jennifer Lopez",
+        "door": "jennifer-lopez",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Jennifer Lopez: born 1969, worked here per the pinned joins",
+        "initials": "JL"
+      },
+      {
+        "name": "Keanu Reeves",
+        "door": "keanu-reeves",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Keanu Reeves: born 1964, worked here per the pinned joins",
+        "initials": "KR"
+      },
+      {
+        "name": "Steven Seagal",
+        "door": "steven-seagal",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Steven Seagal: born 1952, worked here per the pinned joins",
+        "initials": "SS"
+      },
+      {
+        "name": "Angelina Jolie",
+        "door": "angelina-jolie",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Angelina Jolie: born 1975, born here per the pinned joins",
+        "initials": "AJ"
+      },
+      {
+        "name": "Chris Pine",
+        "door": "chris-pine",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Chris Pine: born 1980, born here per the pinned joins",
+        "initials": "CP"
+      },
+      {
+        "name": "Leonardo DiCaprio",
+        "door": "leonardo-dicaprio",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Leonardo DiCaprio: born 1974, born here per the pinned joins",
+        "initials": "LD"
+      },
+      {
+        "name": "Frank Sinatra",
+        "door": "frank-sinatra",
+        "domain": "unrecorded",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Frank Sinatra: 1915–1998, died here per the pinned joins",
+        "initials": "FS"
+      },
+      {
+        "name": "Jodie Foster",
+        "door": "jodie-foster",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Jodie Foster: born 1962, born here per the pinned joins",
+        "initials": "JF"
+      },
+      {
+        "name": "Jane Goodall",
+        "door": "jane-goodall",
+        "domain": "unrecorded",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Jane Goodall: 1934–2025, died here per the pinned joins",
+        "initials": "JG"
+      }
+    ],
+    "links": []
+  }
+}

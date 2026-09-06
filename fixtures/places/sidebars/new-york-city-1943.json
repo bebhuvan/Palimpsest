@@ -1,0 +1,302 @@
+{
+  "place": {
+    "name": "New York City",
+    "door": "new-york-city"
+  },
+  "moment": {
+    "year": 1943,
+    "label": "1943"
+  },
+  "lede": {
+    "text": "New York, often called New York City, is the most populous city in the United States. The city stands at the southern tip of New York State on New York Harbor, one of the world's largest natural harbors. The city comprises five boroughs—Manhattan, Brooklyn, Queens, the Bronx, and Staten Island—each being coextensive with its respective county. New York City is the geographical and demographic center of both the Northeast megalopolis and the New York metropolitan area, the largest metropolitan area in the United States by both population and urban area. Among the organizations associated with New York City is UNESCO, which the record lists as having worked here. Nikola Tesla, who lived from 1856 to 1943, died in New York City in 1943. The painter Frida Kahlo (1907–1954) worked in New York City. Bob Dylan, born in 1941, worked in New York City. John Lennon (1940–1980) died in New York City.",
+    "subjects": [
+      {
+        "name": "Bob Dylan",
+        "door": "bob-dylan"
+      },
+      {
+        "name": "John Lennon",
+        "door": "john-lennon"
+      },
+      {
+        "name": "Frida Kahlo",
+        "door": "frida-kahlo"
+      },
+      {
+        "name": "UNESCO",
+        "door": "unesco"
+      },
+      {
+        "name": "Nikola Tesla",
+        "door": "nikola-tesla"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1893,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1930,
+        "kind": "war-begun",
+        "text": "Castellammarese War opens at this place, dated 1930–1931 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "James Monroe",
+        "door": "james-monroe",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "James Monroe: 1758–1831, died here per the pinned joins",
+        "initials": "JM"
+      },
+      {
+        "name": "Herbert Hoover",
+        "door": "herbert-hoover",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Herbert Hoover: 1874–1964, died here per the pinned joins",
+        "initials": "HH"
+      },
+      {
+        "name": "Chester A. Arthur",
+        "door": "chester-a-arthur",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Chester A. Arthur: 1829–1886, died here per the pinned joins",
+        "initials": "CAA"
+      },
+      {
+        "name": "Emma Goldman",
+        "door": "emma-goldman",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Emma Goldman: 1869–1940, worked here per the pinned joins",
+        "initials": "EG"
+      },
+      {
+        "name": "Eleanor Roosevelt",
+        "door": "eleanor-roosevelt",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Eleanor Roosevelt: 1884–1962, worked here per the pinned joins",
+        "initials": "ER"
+      },
+      {
+        "name": "Nikola Tesla",
+        "door": "nikola-tesla",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Nikola Tesla: 1856–1943, died here per the pinned joins",
+        "initials": "NT"
+      },
+      {
+        "name": "Kahlil Gibran",
+        "door": "kahlil-gibran",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Kahlil Gibran: 1883–1931, died here per the pinned joins",
+        "initials": "KG"
+      },
+      {
+        "name": "Bob Dylan",
+        "door": "bob-dylan",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Bob Dylan: born 1941, worked here per the pinned joins",
+        "initials": "BD"
+      },
+      {
+        "name": "John Lennon",
+        "door": "john-lennon",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "John Lennon: 1940–1980, died here per the pinned joins",
+        "initials": "JL"
+      },
+      {
+        "name": "Herman Melville",
+        "door": "herman-melville",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Herman Melville: 1819–1891, died here per the pinned joins",
+        "initials": "HM"
+      },
+      {
+        "name": "David Bowie",
+        "door": "david-bowie",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "David Bowie: 1947–2016, worked here per the pinned joins",
+        "initials": "DB"
+      },
+      {
+        "name": "Frida Kahlo",
+        "door": "frida-kahlo",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Frida Kahlo: 1907–1954, worked here per the pinned joins",
+        "initials": "FK"
+      },
+      {
+        "name": "Henri Matisse",
+        "door": "henri-matisse",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Henri Matisse: 1869–1954, worked here per the pinned joins",
+        "initials": "HM"
+      },
+      {
+        "name": "Andy Warhol",
+        "door": "andy-warhol",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Andy Warhol: 1928–1987, died here per the pinned joins",
+        "initials": "AW"
+      },
+      {
+        "name": "Antonín Dvořák",
+        "door": "antonin-dvorak",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Antonín Dvořák: 1841–1904, worked here per the pinned joins",
+        "initials": "AD"
+      },
+      {
+        "name": "Gustav Mahler",
+        "door": "gustav-mahler",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Gustav Mahler: 1860–1911, worked here per the pinned joins",
+        "initials": "GM"
+      },
+      {
+        "name": "Igor Stravinsky",
+        "door": "igor-stravinsky",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Igor Stravinsky: 1882–1971, died here per the pinned joins",
+        "initials": "IS"
+      },
+      {
+        "name": "Lana Del Rey",
+        "door": "lana-del-rey",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Lana Del Rey: born 1985, born here per the pinned joins",
+        "initials": "LDR"
+      },
+      {
+        "name": "John Steinbeck",
+        "door": "john-steinbeck",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "John Steinbeck: 1902–1968, died here per the pinned joins",
+        "initials": "JS"
+      },
+      {
+        "name": "Jane Fonda",
+        "door": "jane-fonda",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Jane Fonda: born 1937, born here per the pinned joins",
+        "initials": "JF"
+      },
+      {
+        "name": "Kurt Vonnegut",
+        "door": "kurt-vonnegut",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Kurt Vonnegut: 1922–2007, died here per the pinned joins",
+        "initials": "KV"
+      },
+      {
+        "name": "Toni Morrison",
+        "door": "toni-morrison",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Toni Morrison: 1931–2019, died here per the pinned joins",
+        "initials": "TM"
+      },
+      {
+        "name": "UNESCO",
+        "door": "unesco",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "UNESCO: dates unrecorded, worked here per the pinned joins",
+        "initials": "U"
+      },
+      {
+        "name": "Robert De Niro",
+        "door": "robert-de-niro",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Robert De Niro: born 1943, born here per the pinned joins",
+        "initials": "RDN"
+      }
+    ],
+    "links": []
+  }
+}

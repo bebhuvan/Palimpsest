@@ -360,6 +360,9 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
         doors.add(link.between[1]);
       }
       for (const war of sidebar.wars) doors.add(war.door);
+      for (const entry of sidebar.delta.entries) if (entry.door) doors.add(entry.door);
+      for (const arc of sidebar.polityArc) doors.add(arc.door);
+      for (const ruler of sidebar.rulers) doors.add(ruler.door);
     }
   }
 

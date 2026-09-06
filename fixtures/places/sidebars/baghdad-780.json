@@ -1,0 +1,60 @@
+{
+  "place": {
+    "name": "Baghdad",
+    "door": "baghdad"
+  },
+  "moment": {
+    "year": 780,
+    "label": "780"
+  },
+  "lede": {
+    "text": "Baghdad, founded in 762 by al-Mansur on the Tigris, is the capital and largest city in Iraq. Baghdad is located on the banks of the Tigris in central Iraq. Baghdad is estimated to have a population of 8 million, making it among the largest cities in the Middle East and the Arab world. Baghdad ranks among the most populous and largest cities in the Middle East and the Arab world, and constitutes 22% of Iraq's population. Muḥammad ibn Musa al-Khwarizmi, born around 780, died in Baghdad. The poet Abu Nuwas, who lived from 762 to 814, died in Baghdad. Baghdad was largely destroyed in 1258 at the hands of the Mongol Empire, an attack remembered as the Siege of Baghdad. Baghdad was the target of Operation Opera, a 1981 military operation whose end is unrecorded in this account. Baghdad was the site of a July 12, 2007 airstrike, an event recorded only for that year, with its end unrecorded in the sources available.",
+    "subjects": [
+      {
+        "name": "Abu Nuwas",
+        "door": "abu-nuwas"
+      },
+      {
+        "name": "Muḥammad ibn Musa al-Khwarizmi",
+        "door": "muhammad-ibn-musa-al-khwarizmi"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 730,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "thinkers",
+      "artists"
+    ],
+    "people": [
+      {
+        "name": "Muḥammad ibn Musa al-Khwarizmi",
+        "door": "muhammad-ibn-musa-al-khwarizmi",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Muḥammad ibn Musa al-Khwarizmi: 780–850, died here per the pinned joins",
+        "initials": "MIMA"
+      },
+      {
+        "name": "Abu Nuwas",
+        "door": "abu-nuwas",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Abu Nuwas: 762–814, died here per the pinned joins",
+        "initials": "AN"
+      }
+    ],
+    "links": []
+  }
+}

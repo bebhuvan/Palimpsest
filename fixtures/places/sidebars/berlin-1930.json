@@ -1,0 +1,320 @@
+{
+  "place": {
+    "name": "Berlin",
+    "door": "berlin"
+  },
+  "moment": {
+    "year": 1930,
+    "label": "1930"
+  },
+  "lede": {
+    "text": "Berlin is the capital and largest city of Germany. Berlin has 3.7 million inhabitants within its city limits, the highest population of any city in the European Union. Berlin is also one of the states of Germany and is the third-smallest state in the country by area. Berlin is surrounded by the state of Brandenburg and borders Brandenburg's capital, Potsdam, to the southwest. Adolf Hitler, who lived from 1889 to 1945, worked in Berlin. Otto von Bismarck, who lived from 1815 to 1898, worked in Berlin. Gottfried Wilhelm Leibniz, who lived from 1646 to 1716, worked in Berlin. Marlene Dietrich, born in 1901 and living until 1992, worked in Berlin, the capital and largest city of Germany. Georg Wilhelm Friedrich Hegel (1770–1831) worked in Berlin and died there. The mathematician Leonhard Euler, who lived from 1707 to 1783, worked in Berlin. The writer Vladimir Nabokov (1899–1977) worked in Berlin. Alexander von Humboldt, the naturalist who lived from 1769 to 1859, was born in Berlin and also died there.",
+    "subjects": [
+      {
+        "name": "Adolf Hitler",
+        "door": "adolf-hitler"
+      },
+      {
+        "name": "Marlene Dietrich",
+        "door": "marlene-dietrich"
+      },
+      {
+        "name": "Alexander von Humboldt",
+        "door": "alexander-von-humboldt"
+      },
+      {
+        "name": "Leonhard Euler",
+        "door": "leonhard-euler"
+      },
+      {
+        "name": "Otto von Bismarck",
+        "door": "otto-von-bismarck"
+      },
+      {
+        "name": "Gottfried Wilhelm Leibniz",
+        "door": "gottfried-wilhelm-leibniz"
+      },
+      {
+        "name": "Georg Wilhelm Friedrich Hegel",
+        "door": "georg-wilhelm-friedrich-hegel"
+      },
+      {
+        "name": "Vladimir Nabokov",
+        "door": "vladimir-nabokov"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1880,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1891,
+        "kind": "work-completed",
+        "text": "Gösta Berlings Saga reaches completion here, dated 1891 by the pinned sources."
+      },
+      {
+        "year": 1919,
+        "kind": "war-begun",
+        "text": "Spartacist uprising opens at this place, dated 1919 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Adolf Hitler",
+        "door": "adolf-hitler",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Adolf Hitler: 1889–1945, worked here per the pinned joins",
+        "initials": "AH"
+      },
+      {
+        "name": "Willy Brandt",
+        "door": "willy-brandt",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Willy Brandt: 1913–1992, worked here per the pinned joins",
+        "initials": "WB"
+      },
+      {
+        "name": "Helmut Schmidt",
+        "door": "helmut-schmidt",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Helmut Schmidt: 1918–2015, worked here per the pinned joins",
+        "initials": "HS"
+      },
+      {
+        "name": "Helmut Kohl",
+        "door": "helmut-kohl",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Helmut Kohl: 1930–2017, worked here per the pinned joins",
+        "initials": "HK"
+      },
+      {
+        "name": "Wilhelm II",
+        "door": "wilhelm-ii",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Wilhelm II: 1859–1941, worked here per the pinned joins",
+        "initials": "WI"
+      },
+      {
+        "name": "Otto von Bismarck",
+        "door": "otto-von-bismarck",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Otto von Bismarck: 1815–1898, worked here per the pinned joins",
+        "initials": "OVB"
+      },
+      {
+        "name": "Theodor Mommsen",
+        "door": "theodor-mommsen",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Theodor Mommsen: 1817–1903, worked here per the pinned joins",
+        "initials": "TM"
+      },
+      {
+        "name": "Frederick II of Prussia",
+        "door": "frederick-ii-of-prussia",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Frederick II of Prussia: 1712–1786, born here per the pinned joins",
+        "initials": "FIOP"
+      },
+      {
+        "name": "Joseph Goebbels",
+        "door": "joseph-goebbels",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Joseph Goebbels: 1897–1945, worked here per the pinned joins",
+        "initials": "JG"
+      },
+      {
+        "name": "Ursula von der Leyen",
+        "door": "ursula-von-der-leyen",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Ursula von der Leyen: born 1958, worked here per the pinned joins",
+        "initials": "UVDL"
+      },
+      {
+        "name": "Olaf Scholz",
+        "door": "olaf-scholz",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Olaf Scholz: born 1958, worked here per the pinned joins",
+        "initials": "OS"
+      },
+      {
+        "name": "Frank-Walter Steinmeier",
+        "door": "frank-walter-steinmeier",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Frank-Walter Steinmeier: born 1956, worked here per the pinned joins",
+        "initials": "FS"
+      },
+      {
+        "name": "Alexander von Humboldt",
+        "door": "alexander-von-humboldt",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Alexander von Humboldt: 1769–1859, died here per the pinned joins",
+        "initials": "AVH"
+      },
+      {
+        "name": "Leonhard Euler",
+        "door": "leonhard-euler",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Leonhard Euler: 1707–1783, worked here per the pinned joins",
+        "initials": "LE"
+      },
+      {
+        "name": "Gottfried Wilhelm Leibniz",
+        "door": "gottfried-wilhelm-leibniz",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Gottfried Wilhelm Leibniz: 1646–1716, worked here per the pinned joins",
+        "initials": "GWL"
+      },
+      {
+        "name": "Georg Wilhelm Friedrich Hegel",
+        "door": "georg-wilhelm-friedrich-hegel",
+        "domain": "thinkers",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Georg Wilhelm Friedrich Hegel: 1770–1831, died here per the pinned joins",
+        "initials": "GWFH"
+      },
+      {
+        "name": "Vladimir Nabokov",
+        "door": "vladimir-nabokov",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vladimir Nabokov: 1899–1977, worked here per the pinned joins",
+        "initials": "VN"
+      },
+      {
+        "name": "Stefan Zweig",
+        "door": "stefan-zweig",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Stefan Zweig: 1881–1942, worked here per the pinned joins",
+        "initials": "SZ"
+      },
+      {
+        "name": "Johann Gottlieb Fichte",
+        "door": "johann-gottlieb-fichte",
+        "domain": "thinkers",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Johann Gottlieb Fichte: 1762–1814, died here per the pinned joins",
+        "initials": "JGF"
+      },
+      {
+        "name": "Marlene Dietrich",
+        "door": "marlene-dietrich",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Marlene Dietrich: 1901–1992, worked here per the pinned joins",
+        "initials": "MD"
+      },
+      {
+        "name": "David Bowie",
+        "door": "david-bowie",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "David Bowie: 1947–2016, worked here per the pinned joins",
+        "initials": "DB"
+      },
+      {
+        "name": "Herta Müller",
+        "door": "herta-muller",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Herta Müller: born 1953, worked here per the pinned joins",
+        "initials": "HM"
+      },
+      {
+        "name": "Edvard Munch",
+        "door": "edvard-munch",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Edvard Munch: 1863–1944, worked here per the pinned joins",
+        "initials": "EM"
+      },
+      {
+        "name": "Heinrich Himmler",
+        "door": "heinrich-himmler",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Heinrich Himmler: 1900–1945, worked here per the pinned joins",
+        "initials": "HH"
+      }
+    ],
+    "links": []
+  }
+}

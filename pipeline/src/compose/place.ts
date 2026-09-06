@@ -36,11 +36,13 @@ const deltaText = (
   kind: "war-begun" | "war-ended" | "work-completed",
   moment: number,
 ): string => {
-  if (kind === "war-ended") return `${ev.name} ends here (${ev.end}).`;
-  if (kind === "work-completed") return `${ev.name} reaches completion here (${ev.start}).`;
+  if (kind === "war-ended")
+    return `${ev.name} ends at this place, dated ${ev.end} by the pinned sources.`;
+  if (kind === "work-completed")
+    return `${ev.name} reaches completion here, dated ${ev.start} by the pinned sources.`;
   // The span must hold AT the moment: a future-dated end is not shown.
   const span = ev.end !== undefined && ev.end !== ev.start && ev.end <= moment ? `–${ev.end}` : "";
-  return `${ev.name} opens here (${ev.start}${span}).`;
+  return `${ev.name} opens at this place, dated ${ev.start}${span} by the pinned sources.`;
 };
 
 /**
@@ -175,14 +177,17 @@ export interface PlaceProsePack {
 
 // ---- The compiler -----------------------------------------------------------
 
-export function compilePlaceSidebar(pack: PlaceProsePack): PlaceMomentSidebar {
+export function compilePlaceSidebar(
+  pack: PlaceProsePack,
+  opts?: { compiled?: boolean },
+): PlaceMomentSidebar {
   const year = pack.moment.year;
   if (year === 0) throw new Error("moment: year 0 does not exist (no year zero, as recorded)");
   gateLede(pack);
   gatePolityArcs(pack.polityArc, year);
   gateRulers(pack.rulers, year);
   gateWars(pack.wars, year);
-  gateDelta(pack.delta, year);
+  gateDelta(pack.delta, year, opts?.compiled === true);
   gateConstellation(pack);
 
   // People grouped contiguously by the declared domain order, editorial
@@ -265,11 +270,12 @@ function gateWars(wars: PlaceProsePack["wars"], year: number): void {
   }
 }
 
-function gateDelta(delta: PlaceProsePack["delta"], year: number): void {
+function gateDelta(delta: PlaceProsePack["delta"], year: number, compiled: boolean): void {
   if (delta.since >= year) {
     throw new Error(`delta: since ${delta.since} must be before the moment ${year}`);
   }
-  if (delta.entries.length < 1) throw new Error("delta: an offered strip must carry entries");
+  if (!compiled && delta.entries.length < 1)
+    throw new Error("delta: an offered strip must carry entries");
   for (const entry of delta.entries) {
     if (entry.year <= delta.since || entry.year > year) {
       throw new Error(
@@ -424,11 +430,12 @@ export function assembleCompiledSidebar(opts: {
     throw new Error(
       `assemble ${seat.slug}: the gated lede names none of the doored people — refusing an unlinked lede (I3)`,
     );
-  const domains = [...new Set(doored.flatMap(({ p }) => p.domains))].sort(domainOrder);
-  const people = doored.map(({ p, door }) => ({
+  const assignedDomains = doored.map(({ p }) => p.domains[0] ?? "unrecorded");
+  const domains = [...new Set(assignedDomains)].sort(domainOrder);
+  const people = doored.map(({ p, door }, i) => ({
     name: p.name,
     door,
-    domain: p.domains[0] ?? "unrecorded",
+    domain: assignedDomains[i] as string,
     presence: [...p.relations],
     blurb: personBlurb(p),
     initials: initialsOf(p.name),
@@ -439,14 +446,17 @@ export function assembleCompiledSidebar(opts: {
     events: seat.events,
     doorOf: opts.doorOf,
   });
-  return compilePlaceSidebar({
-    place: { name: seat.label, door: seat.slug },
-    moment: { year: seat.moment, label: String(seat.moment) },
-    lede: { text: opts.lede, subjects },
-    polityArc: [],
-    rulers: [],
-    wars: [],
-    delta: { since: delta.since, entries: delta.entries, note: delta.note },
-    constellation: { domains, people, links: [] },
-  });
+  return compilePlaceSidebar(
+    {
+      place: { name: seat.label, door: seat.slug },
+      moment: { year: seat.moment, label: String(seat.moment) },
+      lede: { text: opts.lede, subjects },
+      polityArc: [],
+      rulers: [],
+      wars: [],
+      delta: { since: delta.since, entries: delta.entries, note: delta.note },
+      constellation: { domains, people, links: [] },
+    },
+    { compiled: true },
+  );
 }

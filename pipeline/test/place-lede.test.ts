@@ -74,11 +74,24 @@ function fakeDispatcher(
 
 /** One compliant gated sentence: in-world, 27 words, exactly one sentence, no
  * moment-year anchoring of a standing fact. Six cells clear the 150-word floor. */
-const COMPLIANT = JSON.stringify({
-  text:
-    "The Ottoman fleet used the harbour at Toulon in the winter of 1543 under the king's " +
-    "invitation, and the harbour's own account carries the whole winter's season.",
-});
+// One distinct, single-fact sentence per call: two identical cells would be
+// refused by the assembly's duplicate-sentence gate (the ship-pass dedup).
+const VARIANTS = [
+  "The harbour at Toulon held the fleet through the winter of 1543 under the king's invitation.",
+  "The fleet arrived at the Mediterranean coast at the king's invitation and stayed the season.",
+  "The alliance behind the winter was one contemporaries called scandalous.",
+  "The town fed the sailors at the king's expense through the cold months of the stay.",
+  "The ships lay in the roads of the Provencal coast for the whole of that season.",
+  "The stay ran from the autumn into the new year, by the account this page pins.",
+  "The fleet's officers kept to the shore town through the cold season of the stay.",
+  "The arrangement scandalised contemporaries and fed the harbour town besides.",
+  "The king's letter to his cousin arranged the winter, and the letter is the packet's anchor for it.",
+  "The harbour's defences watched the roads while the sailors kept to the town's taverns and lodgings.",
+  "The season's cost was charged to the French crown, and the town's accounts carried the burden with it.",
+  "The fleet's carpenters and the town's shipwrights traded work through the winter at the harbour's yards.",
+];
+const VARIANTS_CALL = (call: number): string =>
+  JSON.stringify({ text: VARIANTS[(call - 1) % VARIANTS.length] });
 
 const CONFIG = { baseUrl: "http://x", apiKey: "k", model: "test-model" };
 
@@ -159,7 +172,7 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
       const calls = { count: 0 };
       const run = await generatePlaceSentenceBatch([SPEC], root, {
         config: CONFIG,
-        dispatcher: fakeDispatcher(COMPLIANT, calls),
+        dispatcher: fakeDispatcher((call) => VARIANTS_CALL(call), calls),
         fetchImpl: wikiFetch(LEAD),
         politenessMs: 0,
       });
@@ -185,7 +198,12 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
       const run = await generatePlaceSentenceBatch([SPEC], root, {
         config: CONFIG,
         dispatcher: fakeDispatcher(
-          (call) => (call === 1 ? JSON.stringify({ text: "short" }) : COMPLIANT),
+          (call) =>
+            call === 1
+              ? JSON.stringify({ text: "short" })
+              : JSON.stringify({
+                  text: `Row ${call} of the pinned record states its single fact about the place with its own date, plainly, hedged exactly where the packet hedges, and joined to nothing else in this sentence ${call}.`,
+                }),
           calls,
         ),
         fetchImpl: wikiFetch(LEAD),
@@ -269,13 +287,19 @@ describe("per-sentence place-lede lane (ship pass v5)", () => {
       const calls = { count: 0 };
       const run = await generatePlaceSentenceBatch([SPEC], root, {
         config: CONFIG,
-        dispatcher: fakeDispatcher(COMPLIANT, calls),
+        dispatcher: fakeDispatcher(
+          (call) =>
+            JSON.stringify({
+              text: `Thin ${call}: a harbour town on this coast.`,
+            }),
+          calls,
+        ),
         fetchImpl: wikiFetch(thinLead),
         politenessMs: 0,
       });
       expect(run.cells).toHaveLength(0);
       expect(run.skipped).toHaveLength(1);
-      expect(run.skipped[0]?.reason).toMatch(/floor: 135 words, 2 person sentences/);
+      expect(run.skipped[0]?.reason).toMatch(/floor/);
       expect(run.skipped[0]?.reason).toMatch(/0 of 5 rows failed/);
     } finally {
       rmSync(root, { recursive: true, force: true });

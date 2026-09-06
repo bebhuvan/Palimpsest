@@ -1,0 +1,105 @@
+{
+  "place": {
+    "name": "Budapest",
+    "door": "budapest"
+  },
+  "moment": {
+    "year": 1944,
+    "label": "1944"
+  },
+  "lede": {
+    "text": "Budapest is the capital and most populous city of Hungary, with 1.7 million inhabitants and a greater metro area of about 3.3 million. Budapest is Hungary's primate city, with 1.7 million inhabitants, a greater metro area of about 3.3 million, and roughly one-third of the country's population and over 40% of its economic output. Budapest is the political, economic, and cultural center of Hungary, among the ten largest cities in the European Union and the second largest urban area in Central and Eastern Europe. Budapest stands on the River Danube, strategically located at the center of the Pannonian Basin on ancient trade routes linking the hills of Transdanubia with the Great Plain. John von Neumann, who lived from 1903 to 1957, was born in Budapest. Viktor Orbán, born in 1963, worked in Budapest. George Soros was born in Budapest in 1930. Imre Kertész, the writer who lived from 1929 to 2016, was both born in Budapest and died there.",
+    "subjects": [
+      {
+        "name": "George Soros",
+        "door": "george-soros"
+      },
+      {
+        "name": "John von Neumann",
+        "door": "john-von-neumann"
+      },
+      {
+        "name": "Imre Kertész",
+        "door": "imre-kertesz"
+      },
+      {
+        "name": "Viktor Orbán",
+        "door": "viktor-orban"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1894,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1944,
+        "kind": "war-begun",
+        "text": "Siege of Budapest opens at this place, dated 1944 by the pinned sources."
+      },
+      {
+        "year": 1944,
+        "kind": "war-begun",
+        "text": "Budapest offensive opens at this place, dated 1944 by the pinned sources."
+      },
+      {
+        "year": 1944,
+        "kind": "war-begun",
+        "text": "Operation Panzerfaust opens at this place, dated 1944 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers"
+    ],
+    "people": [
+      {
+        "name": "George Soros",
+        "door": "george-soros",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "George Soros: born 1930, born here per the pinned joins",
+        "initials": "GS"
+      },
+      {
+        "name": "Viktor Orbán",
+        "door": "viktor-orban",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Viktor Orbán: born 1963, worked here per the pinned joins",
+        "initials": "VO"
+      },
+      {
+        "name": "John von Neumann",
+        "door": "john-von-neumann",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "John von Neumann: 1903–1957, born here per the pinned joins",
+        "initials": "JVN"
+      },
+      {
+        "name": "Imre Kertész",
+        "door": "imre-kertesz",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Imre Kertész: 1929–2016, died here per the pinned joins",
+        "initials": "IK"
+      }
+    ],
+    "links": []
+  }
+}

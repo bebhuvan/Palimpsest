@@ -65,7 +65,7 @@ export function buildPointLayers(input: PointLayerInput): PointLayers {
       conflicts,
       works,
     };
-    for (const lens of lenses) byLens.get(lens)!.push(point);
+    for (const lens of lenses) byLens.get(lens)?.push(point);
   }
   return {
     format: "palimpsest-point-layers-v1",

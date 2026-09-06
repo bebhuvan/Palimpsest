@@ -2536,6 +2536,294 @@
       "kind": "person",
       "wikipediaTitle": "Enver Hoxha",
       "when": "1908–1985"
+    },
+    "new-york-city": {
+      "qid": "Q60",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "New York City"
+    },
+    "washington-d-c": {
+      "qid": "Q61",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Washington, D.C."
+    },
+    "berlin": {
+      "qid": "Q64",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Berlin"
+    },
+    "los-angeles": {
+      "qid": "Q65",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Los Angeles"
+    },
+    "zurich": {
+      "qid": "Q72",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Zurich"
+    },
+    "cairo": {
+      "qid": "Q85",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Cairo"
+    },
+    "paris": {
+      "qid": "Q90",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Paris"
+    },
+    "rome": {
+      "qid": "Q220",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Rome"
+    },
+    "monaco": {
+      "qid": "Q235",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Monaco"
+    },
+    "vatican-city": {
+      "qid": "Q237",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Vatican City"
+    },
+    "singapore": {
+      "qid": "Q334",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Singapore"
+    },
+    "istanbul": {
+      "qid": "Q406",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Istanbul"
+    },
+    "oslo": {
+      "qid": "Q585",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Oslo"
+    },
+    "saint-petersburg": {
+      "qid": "Q656",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Saint Petersburg"
+    },
+    "amsterdam": {
+      "qid": "Q727",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Amsterdam"
+    },
+    "tbilisi": {
+      "qid": "Q994",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Tbilisi"
+    },
+    "prague": {
+      "qid": "Q1085",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Prague"
+    },
+    "jerusalem": {
+      "qid": "Q1218",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Jerusalem"
+    },
+    "chicago": {
+      "qid": "Q1297",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Chicago"
+    },
+    "delhi": {
+      "qid": "Q1353",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Delhi"
+    },
+    "buenos-aires": {
+      "qid": "Q1486",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Buenos Aires"
+    },
+    "tokyo": {
+      "qid": "Q1490",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Tokyo"
+    },
+    "athens": {
+      "qid": "Q1524",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Athens"
+    },
+    "baghdad": {
+      "qid": "Q1530",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Baghdad"
+    },
+    "vienna": {
+      "qid": "Q1741",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Vienna"
+    },
+    "copenhagen": {
+      "qid": "Q1748",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Copenhagen"
+    },
+    "stockholm": {
+      "qid": "Q1754",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Stockholm"
+    },
+    "helsinki": {
+      "qid": "Q1757",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Helsinki"
+    },
+    "budapest": {
+      "qid": "Q1781",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Budapest"
+    },
+    "frankfurt": {
+      "qid": "Q1794",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Frankfurt"
+    },
+    "ho-chi-minh-city": {
+      "qid": "Q1854",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Ho Chi Minh City"
+    },
+    "bangkok": {
+      "qid": "Q1861",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Bangkok"
+    },
+    "kyiv": {
+      "qid": "Q1899",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Kyiv"
+    },
+    "ottawa": {
+      "qid": "Q1930",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Ottawa"
+    },
+    "yerevan": {
+      "qid": "Q1953",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Yerevan"
+    },
+    "bogota": {
+      "qid": "Q2841",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Bogotá"
+    },
+    "brasilia": {
+      "qid": "Q2844",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Brasília"
+    },
+    "santiago": {
+      "qid": "Q2887",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Santiago"
+    },
+    "sydney": {
+      "qid": "Q3130",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Sydney"
+    },
+    "nairobi": {
+      "qid": "Q3870",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Nairobi"
+    },
+    "hong-kong": {
+      "qid": "Q8646",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Hong Kong"
+    },
+    "rio-de-janeiro": {
+      "qid": "Q8678",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Rio de Janeiro"
+    },
+    "seoul": {
+      "qid": "Q8684",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Seoul"
+    },
+    "shanghai": {
+      "qid": "Q8686",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Shanghai"
+    },
+    "macau": {
+      "qid": "Q14773",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Macau"
+    },
+    "tirana": {
+      "qid": "Q19689",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Tirana"
+    },
+    "kyoto": {
+      "qid": "Q34600",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Kyoto"
+    },
+    "edirne": {
+      "qid": "Q43387",
+      "resolvedVia": "briefing",
+      "kind": "place",
+      "wikipediaTitle": "Edirne"
     }
   }
 }

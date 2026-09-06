@@ -1,0 +1,51 @@
+{
+  "place": {
+    "name": "Bangkok",
+    "door": "bangkok"
+  },
+  "moment": {
+    "year": 1952,
+    "label": "1952"
+  },
+  "lede": {
+    "text": "Bangkok, known in Thai as Krung Thep Maha Nakhon and colloquially as Krung Thep, is the capital and largest city of the Kingdom of Thailand. Bangkok occupies the Chao Phraya River delta in central Thailand and has an estimated population of 9.1 million people as of 2024, about 15.9% of the country's population. By the 2021 estimate, over 17.4 million people — 25% of Thailand's population — lived in the surrounding Bangkok Metropolitan Region, making Bangkok a megacity and an extreme primate city. Bangkok traces its roots to a small trading post during the Ayutthaya era in the 15th century, later becoming the site of the capital cities Thonburi in 1767 and Rattanakosin in 1782. Vajiralongkorn, whose dates the record gives as 1952 onward, worked in Bangkok, the capital of Thailand, according to the pinned join in the city's history atlas. Bangkok was bombed during World War II, in the conflict's years of 1941–1945.",
+    "subjects": [
+      {
+        "name": "Vajiralongkorn",
+        "door": "vajiralongkorn"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1902,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1941,
+        "kind": "war-begun",
+        "text": "Bombing of Bangkok in World War II opens at this place, dated 1941–1945 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers"
+    ],
+    "people": [
+      {
+        "name": "Vajiralongkorn",
+        "door": "vajiralongkorn",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vajiralongkorn: born 1952, worked here per the pinned joins",
+        "initials": "V"
+      }
+    ],
+    "links": []
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "place": {
+    "name": "Istanbul",
+    "door": "istanbul"
+  },
+  "moment": {
+    "year": 1957,
+    "label": "1957"
+  },
+  "lede": {
+    "text": "Istanbul is the largest city in Turkey, a megacity that constitutes the country's economic, cultural, and historical center. Istanbul, the largest city in Turkey, has a population of over 15 million and is home to 18% of the country's population. Istanbul stands among the largest cities in Europe and in the world by population, home to over 15 million people. Istanbul is a city on two continents, with about two-thirds of its population living in Europe and the rest in Asia. Recep Tayyip Erdoğan, born in 1954, was born in Istanbul. Mimar Sinan, who lived from 1490 to 1588, worked and died in Istanbul. Orhan Pamuk, the novelist born in Istanbul in 1952, was born there and later worked there. The poet Adam Mickiewicz, who lived from 1798 to 1855, died in Istanbul. The economist Dani Rodrik was born in Istanbul in 1957. Abdul Hamid II, the Ottoman sultan who lived from 1842 to 1918, was born in Istanbul and worked there.",
+    "subjects": [
+      {
+        "name": "Mimar Sinan",
+        "door": "mimar-sinan"
+      },
+      {
+        "name": "Recep Tayyip Erdoğan",
+        "door": "recep-tayyip-erdogan"
+      },
+      {
+        "name": "Adam Mickiewicz",
+        "door": "adam-mickiewicz"
+      },
+      {
+        "name": "Abdul Hamid II",
+        "door": "abdul-hamid-ii"
+      },
+      {
+        "name": "Orhan Pamuk",
+        "door": "orhan-pamuk"
+      },
+      {
+        "name": "Dani Rodrik",
+        "door": "dani-rodrik"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1907,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Recep Tayyip Erdoğan",
+        "door": "recep-tayyip-erdogan",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Recep Tayyip Erdoğan: born 1954, born here per the pinned joins",
+        "initials": "RTE"
+      },
+      {
+        "name": "Orhan Pamuk",
+        "door": "orhan-pamuk",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Orhan Pamuk: born 1952, born here per the pinned joins",
+        "initials": "OP"
+      },
+      {
+        "name": "Mimar Sinan",
+        "door": "mimar-sinan",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Mimar Sinan: 1490–1588, died here per the pinned joins",
+        "initials": "MS"
+      },
+      {
+        "name": "Adam Mickiewicz",
+        "door": "adam-mickiewicz",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Adam Mickiewicz: 1798–1855, died here per the pinned joins",
+        "initials": "AM"
+      },
+      {
+        "name": "Abdul Hamid II",
+        "door": "abdul-hamid-ii",
+        "domain": "unrecorded",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Abdul Hamid II: 1842–1918, born here per the pinned joins",
+        "initials": "AHI"
+      },
+      {
+        "name": "Dani Rodrik",
+        "door": "dani-rodrik",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Dani Rodrik: born 1957, born here per the pinned joins",
+        "initials": "DR"
+      }
+    ],
+    "links": []
+  }
+}

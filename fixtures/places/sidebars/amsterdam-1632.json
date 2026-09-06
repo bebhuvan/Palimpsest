@@ -1,0 +1,182 @@
+{
+  "place": {
+    "name": "Amsterdam",
+    "door": "amsterdam"
+  },
+  "moment": {
+    "year": 1632,
+    "label": "1632"
+  },
+  "lede": {
+    "text": "Amsterdam is the capital and largest city of the Netherlands, though it is not the seat of government, which lies in The Hague. As of 1 January 2026, Amsterdam had a population of 941,873 within the city proper, 1,457,018 in the urban area and 2,480,394 in the metropolitan area. Amsterdam, located in the Dutch province of North Holland, is colloquially called the \"Venice of the North\" for its large number of canals, now a UNESCO World Heritage Site. Amsterdam was founded at the mouth of the Amstel river, which was dammed to control flooding. The painter Vincent van Gogh (1853–1890) is counted among Amsterdam's notable residents and worked in the city. The painter Rembrandt (1606–1669) worked in Amsterdam and died there, numbering among the city's notable residents. Benedictus de Spinoza, the philosopher counted among Amsterdam's notable residents, was born in the city in 1632 and also worked there. The painter Peter Paul Rubens (1577–1640) worked in Amsterdam.",
+    "subjects": [
+      {
+        "name": "Vincent van Gogh",
+        "door": "vincent-van-gogh"
+      },
+      {
+        "name": "Rembrandt",
+        "door": "rembrandt"
+      },
+      {
+        "name": "Peter Paul Rubens",
+        "door": "peter-paul-rubens"
+      },
+      {
+        "name": "Benedictus de Spinoza",
+        "door": "benedictus-de-spinoza"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1582,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Alexander I of Russia",
+        "door": "alexander-i-of-russia",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Alexander I of Russia: 1777–1825, worked here per the pinned joins",
+        "initials": "AIOR"
+      },
+      {
+        "name": "Benedictus de Spinoza",
+        "door": "benedictus-de-spinoza",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Benedictus de Spinoza: 1632–1677, born here per the pinned joins",
+        "initials": "BDS"
+      },
+      {
+        "name": "Antonie van Leeuwenhoek",
+        "door": "antonie-van-leeuwenhoek",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Antonie van Leeuwenhoek: 1632–1723, worked here per the pinned joins",
+        "initials": "AVL"
+      },
+      {
+        "name": "Johannes Diderik van der Waals",
+        "door": "johannes-diderik-van-der-waals",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Johannes Diderik van der Waals: 1837–1923, died here per the pinned joins",
+        "initials": "JDVD"
+      },
+      {
+        "name": "Claude Monet",
+        "door": "claude-monet",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Claude Monet: 1840–1926, worked here per the pinned joins",
+        "initials": "CM"
+      },
+      {
+        "name": "Vincent van Gogh",
+        "door": "vincent-van-gogh",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vincent van Gogh: 1853–1890, worked here per the pinned joins",
+        "initials": "VVG"
+      },
+      {
+        "name": "Rembrandt",
+        "door": "rembrandt",
+        "domain": "artists",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Rembrandt: 1606–1669, died here per the pinned joins",
+        "initials": "R"
+      },
+      {
+        "name": "Peter Paul Rubens",
+        "door": "peter-paul-rubens",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Peter Paul Rubens: 1577–1640, worked here per the pinned joins",
+        "initials": "PPR"
+      },
+      {
+        "name": "Édouard Manet",
+        "door": "edouard-manet",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Édouard Manet: 1832–1883, worked here per the pinned joins",
+        "initials": "ÉM"
+      },
+      {
+        "name": "Anne Frank",
+        "door": "anne-frank",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Anne Frank: 1929–1945, worked here per the pinned joins",
+        "initials": "AF"
+      },
+      {
+        "name": "Johan Cruyff",
+        "door": "johan-cruyff",
+        "domain": "unrecorded",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Johan Cruyff: 1947–2016, born here per the pinned joins",
+        "initials": "JC"
+      },
+      {
+        "name": "Abel Tasman",
+        "door": "abel-tasman",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Abel Tasman: 1603–1659, worked here per the pinned joins",
+        "initials": "AT"
+      },
+      {
+        "name": "Pieter Zeeman",
+        "door": "pieter-zeeman",
+        "domain": "unrecorded",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Pieter Zeeman: 1865–1943, died here per the pinned joins",
+        "initials": "PZ"
+      }
+    ],
+    "links": []
+  }
+}

@@ -255,7 +255,7 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
       [1407, "war-ended"],
       [1422, "war-begun"],
     ]);
-    expect(strip.entries[0]?.text).toContain("ends here (1407)");
+    expect(strip.entries[0]?.text).toContain("ends at this place, dated 1407");
   });
 
   it("maps work and structure dates to work-completed", () => {
@@ -283,7 +283,9 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
       [1453, "war-begun"],
       [1453, "war-ended"],
     ]);
-    expect(strip.entries[0]?.text).toContain("opens here (1453).");
+    expect(strip.entries[0]?.text).toContain(
+      "opens at this place, dated 1453 by the pinned sources",
+    );
   });
 
   it("editorial entries win their (year, kind) slot; other kinds coexist", () => {
@@ -332,9 +334,14 @@ describe("compilePlaceDeltaStrip (§5.1 Q2 — pure assembly)", () => {
   });
 
   it("refuses an assembled line below the I1 floor and a since at or after the moment", () => {
-    expect(() =>
-      compilePlaceDeltaStrip({ ...window, events: [ev({ qid: "Q16", name: "War", start: 1422 })] }),
-    ).toThrow(/I1/);
+    // The template structurally clears the I1 floor for any name — the
+    // shortest row still states its fact with date and provenance.
+    const thin = compilePlaceDeltaStrip({
+      ...window,
+      events: [ev({ qid: "Q16", name: "W", start: 1422 })],
+    });
+    expect(thin.entries[0]?.text).toBe("W opens at this place, dated 1422 by the pinned sources.");
+    expect(thin.entries[0]?.text.length).toBeGreaterThanOrEqual(40);
     expect(() =>
       compilePlaceDeltaStrip({ moment: 1453, since: 1453, editorial: [], events: [] }),
     ).toThrow(/before the moment/);

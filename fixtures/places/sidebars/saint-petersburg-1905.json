@@ -1,0 +1,288 @@
+{
+  "place": {
+    "name": "Saint Petersburg",
+    "door": "saint-petersburg"
+  },
+  "moment": {
+    "year": 1905,
+    "label": "1905"
+  },
+  "lede": {
+    "text": "Saint Petersburg, earlier known as Petrograd and later Leningrad, is the second-largest city in Russia after Moscow, the nation's capital. Saint Petersburg stands on the Neva River at the head of the Gulf of Finland on the Baltic Sea, and its small area makes it the smallest administrative division of Russia by area. Saint Petersburg had a recorded population of 5,601,911 residents as of 2021, with more than 6.4 million people living in its metropolitan area. Saint Petersburg is the fourth-most populous city in Europe, the most populous city on the Baltic Sea, and the world's northernmost city with more than 1 million residents. Vladimir Putin, born in 1952, worked in Saint Petersburg. Vladimir Lenin, the revolutionary after whom the city was renamed Leningrad in 1924, worked in Saint Petersburg at some point during his lifetime, which spanned 1870 to 1924. Joseph Stalin, the Soviet leader born in 1878 and dead by 1953, worked in Saint Petersburg at some point in his career.",
+    "subjects": [
+      {
+        "name": "Joseph Stalin",
+        "door": "joseph-stalin"
+      },
+      {
+        "name": "Vladimir Lenin",
+        "door": "vladimir-lenin"
+      },
+      {
+        "name": "Vladimir Putin",
+        "door": "vladimir-putin"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1855,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Joseph Stalin",
+        "door": "joseph-stalin",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Joseph Stalin: 1878–1953, worked here per the pinned joins",
+        "initials": "JS"
+      },
+      {
+        "name": "Vladimir Lenin",
+        "door": "vladimir-lenin",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vladimir Lenin: 1870–1924, worked here per the pinned joins",
+        "initials": "VL"
+      },
+      {
+        "name": "Vladimir Putin",
+        "door": "vladimir-putin",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vladimir Putin: born 1952, worked here per the pinned joins",
+        "initials": "VP"
+      },
+      {
+        "name": "Alexander I of Russia",
+        "door": "alexander-i-of-russia",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Alexander I of Russia: 1777–1825, born here per the pinned joins",
+        "initials": "AIOR"
+      },
+      {
+        "name": "Dmitry Medvedev",
+        "door": "dmitry-medvedev",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Dmitry Medvedev: born 1965, born here per the pinned joins",
+        "initials": "DM"
+      },
+      {
+        "name": "Leon Trotsky",
+        "door": "leon-trotsky",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Leon Trotsky: 1879–1940, worked here per the pinned joins",
+        "initials": "LT"
+      },
+      {
+        "name": "Catherine II of Russia",
+        "door": "catherine-ii-of-russia",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Catherine II of Russia: 1729–1796, died here per the pinned joins",
+        "initials": "CIOR"
+      },
+      {
+        "name": "Nicholas II of Russia",
+        "door": "nicholas-ii-of-russia",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Nicholas II of Russia: 1868–1918, worked here per the pinned joins",
+        "initials": "NIOR"
+      },
+      {
+        "name": "Grigori Rasputin",
+        "door": "grigori-rasputin",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Grigori Rasputin: 1869–1916, died here per the pinned joins",
+        "initials": "GR"
+      },
+      {
+        "name": "Denis Diderot",
+        "door": "denis-diderot",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Denis Diderot: 1713–1784, worked here per the pinned joins",
+        "initials": "DD"
+      },
+      {
+        "name": "Fyodor Dostoyevsky",
+        "door": "fyodor-dostoyevsky",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Fyodor Dostoyevsky: 1821–1881, died here per the pinned joins",
+        "initials": "FD"
+      },
+      {
+        "name": "Alexander Pushkin",
+        "door": "alexander-pushkin",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Alexander Pushkin: 1799–1837, died here per the pinned joins",
+        "initials": "AP"
+      },
+      {
+        "name": "Leonhard Euler",
+        "door": "leonhard-euler",
+        "domain": "thinkers",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Leonhard Euler: 1707–1783, died here per the pinned joins",
+        "initials": "LE"
+      },
+      {
+        "name": "Dmitri Mendeleev",
+        "door": "dmitri-mendeleev",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Dmitri Mendeleev: 1834–1907, died here per the pinned joins",
+        "initials": "DM"
+      },
+      {
+        "name": "Vladimir Nabokov",
+        "door": "vladimir-nabokov",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Vladimir Nabokov: 1899–1977, born here per the pinned joins",
+        "initials": "VN"
+      },
+      {
+        "name": "Ivan Pavlov",
+        "door": "ivan-pavlov",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Ivan Pavlov: 1849–1936, died here per the pinned joins",
+        "initials": "IP"
+      },
+      {
+        "name": "Georg Cantor",
+        "door": "georg-cantor",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Georg Cantor: 1845–1918, born here per the pinned joins",
+        "initials": "GC"
+      },
+      {
+        "name": "Ayn Rand",
+        "door": "ayn-rand",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Ayn Rand: 1905–1982, born here per the pinned joins",
+        "initials": "AR"
+      },
+      {
+        "name": "Vladimir Mayakovsky",
+        "door": "vladimir-mayakovsky",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vladimir Mayakovsky: 1893–1930, worked here per the pinned joins",
+        "initials": "VM"
+      },
+      {
+        "name": "Taras Shevchenko",
+        "door": "taras-shevchenko",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Taras Shevchenko: 1814–1861, died here per the pinned joins",
+        "initials": "TS"
+      },
+      {
+        "name": "Joseph Brodsky",
+        "door": "joseph-brodsky",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Joseph Brodsky: 1940–1996, born here per the pinned joins",
+        "initials": "JB"
+      },
+      {
+        "name": "Pyotr Ilyich Tchaikovsky",
+        "door": "pyotr-ilyich-tchaikovsky",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Pyotr Ilyich Tchaikovsky: 1840–1893, worked here per the pinned joins",
+        "initials": "PIT"
+      },
+      {
+        "name": "Sergei Yesenin",
+        "door": "sergei-yesenin",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Sergei Yesenin: 1895–1925, died here per the pinned joins",
+        "initials": "SY"
+      },
+      {
+        "name": "Peter the Great",
+        "door": "peter-the-great",
+        "domain": "unrecorded",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Peter the Great: 1672–1725, died here per the pinned joins",
+        "initials": "PTG"
+      }
+    ],
+    "links": []
+  }
+}

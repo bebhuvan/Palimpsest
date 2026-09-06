@@ -1,0 +1,111 @@
+{
+  "place": {
+    "name": "Helsinki",
+    "door": "helsinki"
+  },
+  "moment": {
+    "year": 1948,
+    "label": "1948"
+  },
+  "lede": {
+    "text": "Helsinki, known in English until about 1930 by its Swedish name Helsingfors, is the capital and most populous city of Finland. Helsinki lies on the shore of the Gulf of Finland, and the city is the seat of southern Finland's Uusimaa region. About people live in the municipality of Helsinki, with roughly &nbsp;million in the capital region and about &nbsp;million in the metropolitan area, according to the encyclopedia's figures. Helsinki is Finland's most significant centre for politics, education, finance, culture, and research, and it is the country's most populous urban area. Peter the Great, who lived from 1672 to 1725, is recorded as having worked in Helsinki. Linus Torvalds, born in 1969, was born in Helsinki and later worked there. Jean Sibelius, the Finnish composer born in 1865, worked in Helsinki. Martti Ahtisaari, born in 1937, died in Helsinki in 2023. Sauli Niinistö, born in 1948, worked in Helsinki. The Battle of Helsinki took place in the city in 1918, with its end unrecorded.",
+    "subjects": [
+      {
+        "name": "Peter the Great",
+        "door": "peter-the-great"
+      },
+      {
+        "name": "Sauli Niinistö",
+        "door": "sauli-niinisto"
+      },
+      {
+        "name": "Martti Ahtisaari",
+        "door": "martti-ahtisaari"
+      },
+      {
+        "name": "Linus Torvalds",
+        "door": "linus-torvalds"
+      },
+      {
+        "name": "Jean Sibelius",
+        "door": "jean-sibelius"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1898,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1918,
+        "kind": "war-begun",
+        "text": "Battle of Helsinki opens at this place, dated 1918 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Sauli Niinistö",
+        "door": "sauli-niinisto",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Sauli Niinistö: born 1948, worked here per the pinned joins",
+        "initials": "SN"
+      },
+      {
+        "name": "Martti Ahtisaari",
+        "door": "martti-ahtisaari",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Martti Ahtisaari: 1937–2023, died here per the pinned joins",
+        "initials": "MA"
+      },
+      {
+        "name": "Linus Torvalds",
+        "door": "linus-torvalds",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Linus Torvalds: born 1969, born here per the pinned joins",
+        "initials": "LT"
+      },
+      {
+        "name": "Jean Sibelius",
+        "door": "jean-sibelius",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Jean Sibelius: 1865–1957, worked here per the pinned joins",
+        "initials": "JS"
+      },
+      {
+        "name": "Peter the Great",
+        "door": "peter-the-great",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Peter the Great: 1672–1725, worked here per the pinned joins",
+        "initials": "PTG"
+      }
+    ],
+    "links": []
+  }
+}

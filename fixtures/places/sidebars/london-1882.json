@@ -1,0 +1,305 @@
+{
+  "place": {
+    "name": "London",
+    "door": "london"
+  },
+  "moment": {
+    "year": 1882,
+    "label": "1882"
+  },
+  "lede": {
+    "text": "London is the capital and largest city of England and the United Kingdom, with a population of 4 million people in 2025. London's wider metropolitan area is the largest in Western Europe, with a population of 15.4 million. London stands on the River Thames in southeast England, at the head of a tidal estuary down to the North Sea, and has been a major settlement for nearly 2,000 years. The City of London, the ancient core and financial centre, was founded by the Romans as Londinium and has retained its medieval boundaries. Karl Marx, who was born in 1818, died in London in 1883. Isaac Newton, who lived from 1643 to 1727, worked in London, though the record does not state when or in what capacity. Charlie Chaplin, born in 1889 and living until 1977, worked in London. Winston Churchill, born in 1874, worked in London. Sigmund Freud, the 1856–1939 psychoanalyst, worked in London and also died here.",
+    "subjects": [
+      {
+        "name": "Charlie Chaplin",
+        "door": "charlie-chaplin"
+      },
+      {
+        "name": "Isaac Newton",
+        "door": "isaac-newton"
+      },
+      {
+        "name": "Winston Churchill",
+        "door": "winston-churchill"
+      },
+      {
+        "name": "Karl Marx",
+        "door": "karl-marx"
+      },
+      {
+        "name": "Sigmund Freud",
+        "door": "sigmund-freud"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1832,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1836,
+        "kind": "work-completed",
+        "text": "Sketches by Boz reaches completion here, dated 1836 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers",
+      "artists",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Geoffrey Chaucer",
+        "door": "geoffrey-chaucer",
+        "domain": "rulers",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Geoffrey Chaucer: 1343–1400, died here per the pinned joins",
+        "initials": "GC"
+      },
+      {
+        "name": "Winston Churchill",
+        "door": "winston-churchill",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Winston Churchill: 1874–1965, worked here per the pinned joins",
+        "initials": "WC"
+      },
+      {
+        "name": "Karl Marx",
+        "door": "karl-marx",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Karl Marx: 1818–1883, died here per the pinned joins",
+        "initials": "KM"
+      },
+      {
+        "name": "Tony Blair",
+        "door": "tony-blair",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Tony Blair: born 1953, worked here per the pinned joins",
+        "initials": "TB"
+      },
+      {
+        "name": "Friedrich Engels",
+        "door": "friedrich-engels",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Friedrich Engels: 1820–1895, died here per the pinned joins",
+        "initials": "FE"
+      },
+      {
+        "name": "Florence Nightingale",
+        "door": "florence-nightingale",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Florence Nightingale: 1820–1910, died here per the pinned joins",
+        "initials": "FN"
+      },
+      {
+        "name": "Francis Bacon",
+        "door": "francis-bacon",
+        "domain": "rulers",
+        "presence": [
+          "born",
+          "died"
+        ],
+        "blurb": "Francis Bacon: 1561–1626, died here per the pinned joins",
+        "initials": "FB"
+      },
+      {
+        "name": "Charles III",
+        "door": "charles-iii",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Charles III: born 1948, worked here per the pinned joins",
+        "initials": "CI"
+      },
+      {
+        "name": "John Stuart Mill",
+        "door": "john-stuart-mill",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "John Stuart Mill: 1806–1873, worked here per the pinned joins",
+        "initials": "JSM"
+      },
+      {
+        "name": "Theresa May",
+        "door": "theresa-may",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Theresa May: born 1956, worked here per the pinned joins",
+        "initials": "TM"
+      },
+      {
+        "name": "Tim Berners-Lee",
+        "door": "tim-berners-lee",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Tim Berners-Lee: born 1955, born here per the pinned joins",
+        "initials": "TB"
+      },
+      {
+        "name": "Isaac Newton",
+        "door": "isaac-newton",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Isaac Newton: 1643–1727, worked here per the pinned joins",
+        "initials": "IN"
+      },
+      {
+        "name": "Gottfried Wilhelm Leibniz",
+        "door": "gottfried-wilhelm-leibniz",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Gottfried Wilhelm Leibniz: 1646–1716, worked here per the pinned joins",
+        "initials": "GWL"
+      },
+      {
+        "name": "Daniel Defoe",
+        "door": "daniel-defoe",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Daniel Defoe: 1660–1731, born here per the pinned joins",
+        "initials": "DD"
+      },
+      {
+        "name": "William Blake",
+        "door": "william-blake",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "died",
+          "worked"
+        ],
+        "blurb": "William Blake: 1757–1827, died here per the pinned joins",
+        "initials": "WB"
+      },
+      {
+        "name": "H. G. Wells",
+        "door": "h-g-wells",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "H. G. Wells: 1866–1946, died here per the pinned joins",
+        "initials": "HGW"
+      },
+      {
+        "name": "Claude Monet",
+        "door": "claude-monet",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Claude Monet: 1840–1926, worked here per the pinned joins",
+        "initials": "CM"
+      },
+      {
+        "name": "Charlie Chaplin",
+        "door": "charlie-chaplin",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Charlie Chaplin: 1889–1977, worked here per the pinned joins",
+        "initials": "CC"
+      },
+      {
+        "name": "George Orwell",
+        "door": "george-orwell",
+        "domain": "artists",
+        "presence": [
+          "died"
+        ],
+        "blurb": "George Orwell: 1903–1950, died here per the pinned joins",
+        "initials": "GO"
+      },
+      {
+        "name": "Vincent van Gogh",
+        "door": "vincent-van-gogh",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Vincent van Gogh: 1853–1890, worked here per the pinned joins",
+        "initials": "VVG"
+      },
+      {
+        "name": "Henri Matisse",
+        "door": "henri-matisse",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Henri Matisse: 1869–1954, worked here per the pinned joins",
+        "initials": "HM"
+      },
+      {
+        "name": "Peter Paul Rubens",
+        "door": "peter-paul-rubens",
+        "domain": "artists",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Peter Paul Rubens: 1577–1640, worked here per the pinned joins",
+        "initials": "PPR"
+      },
+      {
+        "name": "Virginia Woolf",
+        "door": "virginia-woolf",
+        "domain": "artists",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Virginia Woolf: 1882–1941, born here per the pinned joins",
+        "initials": "VW"
+      },
+      {
+        "name": "Sigmund Freud",
+        "door": "sigmund-freud",
+        "domain": "unrecorded",
+        "presence": [
+          "died",
+          "worked"
+        ],
+        "blurb": "Sigmund Freud: 1856–1939, died here per the pinned joins",
+        "initials": "SF"
+      }
+    ],
+    "links": []
+  }
+}

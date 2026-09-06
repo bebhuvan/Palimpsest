@@ -1,0 +1,292 @@
+{
+  "place": {
+    "name": "Washington, D.C.",
+    "door": "washington-d-c"
+  },
+  "moment": {
+    "year": 1961,
+    "label": "1961"
+  },
+  "lede": {
+    "text": "Under the Twenty-third Amendment, passed in 1961, Washington, D.C.'s voters choose three presidential electors. Washington, D.C. stands on the north-east bank of the Potomac River, across from the state of Virginia and surrounded on land by Maryland to its north, east, and south. The district takes its name from Columbia, the female personification of the American nation, a figure through which human form and attributes are applied to the United States. The name \"Washington,\" a more recent addition to the city's common name, comes from George Washington, the first U.S. president. Barack Obama worked in Washington, D.C., the federal capital city of the United States. Ronald Reagan, who lived from 1911 to 2004, worked in Washington, D.C. Abraham Lincoln, who lived from 1809 to 1865, worked in Washington, D.C. Joe Biden, born in 1942, worked in Washington, D.C. Franklin Delano Roosevelt, who lived from 1882 to 1945, worked in Washington, D.C.",
+    "subjects": [
+      {
+        "name": "Barack Obama",
+        "door": "barack-obama"
+      },
+      {
+        "name": "Abraham Lincoln",
+        "door": "abraham-lincoln"
+      },
+      {
+        "name": "Joe Biden",
+        "door": "joe-biden"
+      },
+      {
+        "name": "Franklin Delano Roosevelt",
+        "door": "franklin-delano-roosevelt"
+      },
+      {
+        "name": "Ronald Reagan",
+        "door": "ronald-reagan"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1911,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": []
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "unrecorded"
+    ],
+    "people": [
+      {
+        "name": "Barack Obama",
+        "door": "barack-obama",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Barack Obama: born 1961, worked here per the pinned joins",
+        "initials": "BO"
+      },
+      {
+        "name": "Abraham Lincoln",
+        "door": "abraham-lincoln",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Abraham Lincoln: 1809–1865, worked here per the pinned joins",
+        "initials": "AL"
+      },
+      {
+        "name": "George W. Bush",
+        "door": "george-w-bush",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "George W. Bush: born 1946, worked here per the pinned joins",
+        "initials": "GWB"
+      },
+      {
+        "name": "Bill Clinton",
+        "door": "bill-clinton",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Bill Clinton: born 1946, worked here per the pinned joins",
+        "initials": "BC"
+      },
+      {
+        "name": "Joe Biden",
+        "door": "joe-biden",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Joe Biden: born 1942, worked here per the pinned joins",
+        "initials": "JB"
+      },
+      {
+        "name": "Gerald Ford",
+        "door": "gerald-ford",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Gerald Ford: 1913–2006, worked here per the pinned joins",
+        "initials": "GF"
+      },
+      {
+        "name": "Richard Nixon",
+        "door": "richard-nixon",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Richard Nixon: 1913–1994, worked here per the pinned joins",
+        "initials": "RN"
+      },
+      {
+        "name": "Lyndon B. Johnson",
+        "door": "lyndon-b-johnson",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Lyndon B. Johnson: 1908–1973, worked here per the pinned joins",
+        "initials": "LBJ"
+      },
+      {
+        "name": "John F. Kennedy",
+        "door": "john-f-kennedy",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "John F. Kennedy: 1917–1963, worked here per the pinned joins",
+        "initials": "JFK"
+      },
+      {
+        "name": "Ronald Reagan",
+        "door": "ronald-reagan",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Ronald Reagan: 1911–2004, worked here per the pinned joins",
+        "initials": "RR"
+      },
+      {
+        "name": "Harry S. Truman",
+        "door": "harry-s-truman",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Harry S. Truman: 1884–1972, worked here per the pinned joins",
+        "initials": "HST"
+      },
+      {
+        "name": "James Madison",
+        "door": "james-madison",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "James Madison: 1751–1836, worked here per the pinned joins",
+        "initials": "JM"
+      },
+      {
+        "name": "James Monroe",
+        "door": "james-monroe",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "James Monroe: 1758–1831, worked here per the pinned joins",
+        "initials": "JM"
+      },
+      {
+        "name": "John Quincy Adams",
+        "door": "john-quincy-adams",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "John Quincy Adams: 1767–1848, worked here per the pinned joins",
+        "initials": "JQA"
+      },
+      {
+        "name": "Andrew Jackson",
+        "door": "andrew-jackson",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Andrew Jackson: 1767–1845, worked here per the pinned joins",
+        "initials": "AJ"
+      },
+      {
+        "name": "Martin Van Buren",
+        "door": "martin-van-buren",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Martin Van Buren: 1782–1862, worked here per the pinned joins",
+        "initials": "MVB"
+      },
+      {
+        "name": "George H. W. Bush",
+        "door": "george-h-w-bush",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "George H. W. Bush: 1924–2018, worked here per the pinned joins",
+        "initials": "GHWB"
+      },
+      {
+        "name": "Theodore Roosevelt",
+        "door": "theodore-roosevelt",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Theodore Roosevelt: 1858–1919, worked here per the pinned joins",
+        "initials": "TR"
+      },
+      {
+        "name": "Woodrow Wilson",
+        "door": "woodrow-wilson",
+        "domain": "rulers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Woodrow Wilson: 1856–1924, died here per the pinned joins",
+        "initials": "WW"
+      },
+      {
+        "name": "James A. Garfield",
+        "door": "james-a-garfield",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "James A. Garfield: 1831–1881, worked here per the pinned joins",
+        "initials": "JAG"
+      },
+      {
+        "name": "Herbert Hoover",
+        "door": "herbert-hoover",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Herbert Hoover: 1874–1964, worked here per the pinned joins",
+        "initials": "HH"
+      },
+      {
+        "name": "Eleanor Roosevelt",
+        "door": "eleanor-roosevelt",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Eleanor Roosevelt: 1884–1962, worked here per the pinned joins",
+        "initials": "ER"
+      },
+      {
+        "name": "Kamala Harris",
+        "door": "kamala-harris",
+        "domain": "rulers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Kamala Harris: born 1964, worked here per the pinned joins",
+        "initials": "KH"
+      },
+      {
+        "name": "Franklin Delano Roosevelt",
+        "door": "franklin-delano-roosevelt",
+        "domain": "unrecorded",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Franklin Delano Roosevelt: 1882–1945, worked here per the pinned joins",
+        "initials": "FDR"
+      }
+    ],
+    "links": []
+  }
+}

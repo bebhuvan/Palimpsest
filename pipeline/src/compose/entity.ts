@@ -492,6 +492,7 @@ export function collectEntityDrafts(
 export interface PlacePeopleInput {
   places: Array<{
     slug: string;
+    label: string;
     moment: number;
     people: Array<{
       qid: string;
@@ -586,17 +587,33 @@ export function collectPlacePeopleDrafts(
       acc.set(p.qid, entry);
     }
   }
-  return [...acc.values()]
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .map((entry) => ({
-      door: entry.door,
-      name: entry.name,
-      kind: "person" as const,
-      when:
-        entry.born !== undefined || entry.died !== undefined
-          ? `${entry.born ?? "?"}–${entry.died ?? "?"}`
-          : null,
-      joins: entry.joins,
-      summaryNote: `${entry.name}: ${presenceLine({ ...entry, relations: [...entry.relations] })}`,
-    }));
+  const drafts: EntityDraft[] = [...acc.values()].map((entry) => ({
+    door: entry.door,
+    name: entry.name,
+    kind: "person" as const,
+    when:
+      entry.born !== undefined || entry.died !== undefined
+        ? `${entry.born !== undefined ? Math.abs(entry.born) + (entry.born < 0 ? " BC" : "") : "?"}–${entry.died !== undefined ? Math.abs(entry.died) + (entry.died < 0 ? " BC" : "") : "?"}`
+        : null,
+    joins: entry.joins,
+    summaryNote: `${entry.name}: ${presenceLine({ ...entry, relations: [...entry.relations] })}`,
+  }));
+  // The places themselves: a briefing's own door needs its record too (I3 —
+  // its /place page, point and lede subjects all resolve through it).
+  for (const place of [...people.places].sort((a, b) => (a.slug < b.slug ? -1 : 1))) {
+    drafts.push({
+      door: place.slug,
+      name: place.label,
+      kind: "place",
+      when: null,
+      joins: [
+        {
+          page: `place/${place.slug}/${place.moment}`,
+          note: `${place.label}: seated at ${place.moment} per the pinned joins`,
+        },
+      ],
+      summaryNote: `${place.label}: seated at ${Math.abs(place.moment)}${place.moment < 0 ? " BC" : ""} per the pinned joins`,
+    });
+  }
+  return drafts.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

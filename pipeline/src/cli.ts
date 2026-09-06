@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { renameSync } from "node:fs";
+import { renameSync, rmSync } from "node:fs";
 import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
@@ -330,13 +330,31 @@ async function entityRecordsFor1543(): Promise<ReturnType<typeof compileEntityRe
   const briefings = (await Bun.file(`${repoRoot}${BRIEFING_INPUTS_PATH}`).json()) as BriefingInputs;
   const doors = placePeopleDoors(briefings);
   // Dream drafts win door collisions (e.g. Francis I is both a 1543-page door
-  // and a Toulon evidence person — same QID, one record).
-  const byDoor = new Map<string, EntityDraft>();
-  for (const draft of await draftsForDreamPages(decisions)) byDoor.set(draft.door, draft);
-  for (const draft of collectPlacePeopleDrafts(briefings, doors)) {
-    if (!byDoor.has(draft.door)) byDoor.set(draft.door, draft);
+  // and a Toulon evidence person — same QID, one record). A door claimed by a
+  // DIFFERENT qid is a real conflict and refuses loudly.
+  const byDoor = new Map<string, { draft: EntityDraft; qid?: string }>();
+  for (const draft of await draftsForDreamPages(decisions)) {
+    byDoor.set(draft.door, { draft });
   }
-  return compileEntityRecords([...byDoor.values()], decisions);
+  for (const draft of collectPlacePeopleDrafts(briefings, doors)) {
+    const existing = byDoor.get(draft.door);
+    if (existing) continue;
+    byDoor.set(draft.door, { draft });
+  }
+  // Integrity: a door the briefings claim for qid X must not carry a record
+  // whose identity says qid Y — that mismatch would misattribute a life.
+  for (const [qid, door] of doors) {
+    const decisionQid = decisions.overrides[door]?.qid;
+    if (byDoor.has(door) && decisionQid && decisionQid !== qid) {
+      throw new Error(
+        `door ${door}: the briefing claims ${qid} but its record resolves ${decisionQid} — resolve before compiling`,
+      );
+    }
+  }
+  return compileEntityRecords(
+    [...byDoor.values()].map((entry) => entry.draft),
+    decisions,
+  );
 }
 
 /**
@@ -1090,6 +1108,11 @@ async function placesCompile(): Promise<number> {
     }
     const skipBySlug = new Map(run.skipped.map((s2) => [s2.slug, s2.reason]));
     await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
+    // The dir is this command's deterministic output: stale sidebars from
+    // earlier runs would otherwise masquerade as current.
+    for (const stale of await readdir(`${repoRoot}fixtures/places/sidebars`)) {
+      if (stale.endsWith(".json")) rmSync(`${repoRoot}fixtures/places/sidebars/${stale}`);
+    }
     let written = 0;
     const skipped: string[] = [];
     for (const seat of briefings.places) {
@@ -1221,21 +1244,32 @@ async function placesRecords(): Promise<number> {
     const doors = placePeopleDoors(briefings);
     const decisions = await loadEntityDecisions();
     let added = 0;
+    const admit = (door: string, entry: Record<string, unknown>): void => {
+      if (decisions.overrides[door]?.qid) return;
+      decisions.overrides[door] = entry;
+      added += 1;
+    };
     for (const place of briefings.places) {
+      // the place itself: its /place page and point need their own record (I3)
+      admit(place.slug, {
+        qid: place.qid,
+        resolvedVia: "briefing",
+        kind: "place",
+        wikipediaTitle: place.enwikiTitle,
+      });
       for (const p of place.people) {
         const door = doors.get(p.qid);
-        if (!door || decisions.overrides[door]?.qid) continue;
-        decisions.overrides[door] = {
+        if (!door) continue;
+        admit(door, {
           qid: p.qid,
           resolvedVia: "briefing",
           kind: "person",
           wikipediaTitle: p.enwikiTitle,
           when:
             p.born !== undefined || p.died !== undefined
-              ? `${p.born ?? "?"}–${p.died ?? "?"}`
+              ? `${p.born !== undefined ? Math.abs(p.born) + (p.born < 0 ? " BC" : "") : "?"}–${p.died !== undefined ? Math.abs(p.died) + (p.died < 0 ? " BC" : "") : "?"}`
               : undefined,
-        };
-        added += 1;
+        });
       }
     }
     await Bun.write(

@@ -151,13 +151,27 @@ const ROW_ORDER: Record<SentenceRowKind, number> = { lead: 0, person: 1, conflic
 
 /** Deterministic assembly: lead sentences, then people, then conflicts, each
  * in row order — generation order and reading order agree. */
+/** Astronomical years never ship raw: "-496" is reader prose for "496 BC". */
+export function formatNegativeYears(text: string): string {
+  return text.replace(/(^|\s)-(\d{1,4})\b/g, "$1$2 BC");
+}
+
 export function assembleLede(
   cells: Array<Pick<SentenceCell, "rowKind" | "rowIndex" | "text">>,
 ): string {
-  return [...cells]
+  const ordered = [...cells]
     .sort((a, b) => ROW_ORDER[a.rowKind] - ROW_ORDER[b.rowKind] || a.rowIndex - b.rowIndex)
-    .map((c) => c.text)
-    .join(" ");
+    .map((c) => c.text);
+  const seen = new Set<string>();
+  for (const text of ordered) {
+    if (seen.has(text)) {
+      throw new Error(
+        `assemble: duplicate sentence "${text.slice(0, 60)}…" — two rows produced the same sentence; the place is skipped rather than padded`,
+      );
+    }
+    seen.add(text);
+  }
+  return formatNegativeYears(ordered.join(" "));
 }
 
 function systemPrompt(): string {

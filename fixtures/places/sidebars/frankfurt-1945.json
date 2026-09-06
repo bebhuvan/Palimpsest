@@ -1,0 +1,125 @@
+{
+  "place": {
+    "name": "Frankfurt",
+    "door": "frankfurt"
+  },
+  "moment": {
+    "year": 1945,
+    "label": "1945"
+  },
+  "lede": {
+    "text": "Frankfurt am Main, usually shortened to Frankfurt, is the most populous city in the German state of Hesse, and it has been part of Hesse since 1945. Frankfurt has 778,589 inhabitants as of 2025, making it the fifth-most populous city in Germany. Frankfurt lies in the foreland of the Taunus on the river Main and forms a continuous conurbation with Offenbach, its urban area home to more than 2.7 million people. Frankfurt is the heart of the larger Rhine-Main metropolitan region, whose population of more than 5.8 million makes it Germany's second-largest metropolitan region after the Rhine-Ruhr region. Johann Wolfgang von Goethe, who lived from 1749 to 1832, was born in Frankfurt. The philosopher Georg Wilhelm Friedrich Hegel, who lived from 1770 to 1831, worked in Frankfurt. Albrecht Dürer, the artist who lived from 1471 to 1528, worked in Frankfurt. The philosopher Arthur Schopenhauer, who lived from 1788 to 1860, died in Frankfurt.",
+    "subjects": [
+      {
+        "name": "Albrecht Dürer",
+        "door": "albrecht-durer"
+      },
+      {
+        "name": "Johann Wolfgang von Goethe",
+        "door": "johann-wolfgang-von-goethe"
+      },
+      {
+        "name": "Georg Wilhelm Friedrich Hegel",
+        "door": "georg-wilhelm-friedrich-hegel"
+      },
+      {
+        "name": "Arthur Schopenhauer",
+        "door": "arthur-schopenhauer"
+      }
+    ]
+  },
+  "polityArc": [],
+  "rulers": [],
+  "wars": [],
+  "delta": {
+    "since": 1895,
+    "note": "compiled from dated Wikidata joins (fixtures/places/briefing-inputs.json) with the editorial strip carried where richer — pure assembly, §5.1 Q2",
+    "entries": [
+      {
+        "year": 1945,
+        "kind": "war-begun",
+        "text": "Battle of Frankfurt opens at this place, dated 1945 by the pinned sources."
+      }
+    ]
+  },
+  "constellation": {
+    "domains": [
+      "rulers",
+      "thinkers"
+    ],
+    "people": [
+      {
+        "name": "Johann Wolfgang von Goethe",
+        "door": "johann-wolfgang-von-goethe",
+        "domain": "rulers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Johann Wolfgang von Goethe: 1749–1832, born here per the pinned joins",
+        "initials": "JWVG"
+      },
+      {
+        "name": "Albrecht Dürer",
+        "door": "albrecht-durer",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Albrecht Dürer: 1471–1528, worked here per the pinned joins",
+        "initials": "AD"
+      },
+      {
+        "name": "Georg Wilhelm Friedrich Hegel",
+        "door": "georg-wilhelm-friedrich-hegel",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Georg Wilhelm Friedrich Hegel: 1770–1831, worked here per the pinned joins",
+        "initials": "GWFH"
+      },
+      {
+        "name": "Arthur Schopenhauer",
+        "door": "arthur-schopenhauer",
+        "domain": "thinkers",
+        "presence": [
+          "died"
+        ],
+        "blurb": "Arthur Schopenhauer: 1788–1860, died here per the pinned joins",
+        "initials": "AS"
+      },
+      {
+        "name": "Erich Fromm",
+        "door": "erich-fromm",
+        "domain": "thinkers",
+        "presence": [
+          "born"
+        ],
+        "blurb": "Erich Fromm: 1900–1980, born here per the pinned joins",
+        "initials": "EF"
+      },
+      {
+        "name": "Jürgen Habermas",
+        "door": "jurgen-habermas",
+        "domain": "thinkers",
+        "presence": [
+          "worked"
+        ],
+        "blurb": "Jürgen Habermas: 1929–2026, worked here per the pinned joins",
+        "initials": "JH"
+      },
+      {
+        "name": "Theodor W. Adorno",
+        "door": "theodor-w-adorno",
+        "domain": "thinkers",
+        "presence": [
+          "born",
+          "worked"
+        ],
+        "blurb": "Theodor W. Adorno: 1903–1969, born here per the pinned joins",
+        "initials": "TWA"
+      }
+    ],
+    "links": []
+  }
+}

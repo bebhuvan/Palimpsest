@@ -12,7 +12,8 @@
       "!**/.tools",
       "!**/fixtures/golden",
       "!**/fixtures/corpus",
-      "!**/fixtures/places"
+      "!**/fixtures/places",
+      "!**/fixtures/ohm"
     ]
   },
   "formatter": {

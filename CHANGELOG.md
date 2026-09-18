@@ -1,5 +1,51 @@
 # CHANGELOG — append-only history
 
+## 2026-09-18 — P3 ㉕a — OHM bounded extracts acquired and pinned (the data half of ㉕)
+
+- **The ㉕ "blocked" note was a stale hostname, not a network wall.** OHM's Overpass is
+  `overpass-api.openhistoricalmap.org` (hyphenated); the plan's `overpass.openhistoricalmap.org`
+  is NXDOMAIN even via Cloudflare DoH. `api/status` answered and a bounded query returned data
+  with a same-day `timestamp_osm_base`; no VPN was needed. Owner decisions before building:
+  acquisition-first split covering all 13 shipped places; ±25-year moment windows with real
+  spans carried (the renderer will be scrubber-coupled next session); linear route features
+  extracted now, rendered later with the parked ㉔ lens pick and ㉗.
+- **The lock.** `fixtures/ohm/extracts.json` pins one extract per shipped briefing — canonical
+  Overpass query, ~10km bbox, OHM database timestamp, sha256, byte count, element counts. Raw
+  responses (483.6MB; worst case Berlin 1905–1955 at 160,248,243 bytes) are content-addressed
+  in gitignored `data/raw`. `ohm acquire` is cache-first; fetched bytes are parsed before any
+  cache write, and upstream drift against the lock refuses with a refresh hint (I6: drift dies,
+  never drifts). `fixtures check` recompiles the lock from its own fields offline and enforces
+  exact coverage of the shipped sidebars.
+- **The parser** projects 82,120 dated features from 84,246 elements: 64,468 buildings, 9,391
+  roads, 2,985 rail, 214 boundaries, 178 water, 144 walls, 27 routes, 2,709 other. Closed kind
+  set by tag priority, multipolygon outer-ring assembly (stitching across splits and reversals),
+  honest skip accounting (1,586 holes, 2,070 unnamed non-classified nodes, 51 containers, 2
+  unclosed rings, 4 geometry-less relations, 329 geometry-less members). Deterministic ref order.
+- **I5 raised 10,250→11,100** under the standing owner delegation, measured 11,020 at close:
+  `sources/ohm.ts` +688 (query builder, parser/projection, ring assembly, acquisition, lock
+  validation), `cli.ts` +101 (`ohm acquire` + the fixtures-check gate), check-loc note +8. This
+  is ~2.6× the +300 estimate the session opened with; the overshoot is recorded in
+  `scripts/check-loc.ts` and PROGRESS for the owner's veto.
+- **Fresh-context adversarial review: no blockers, 4 should-fix, all applied in-session.**
+  (1) The ISO date regex required four digits, silently dropping 15 real unpadded-year London
+  streets (`200`, `45`, `-200`); widened to 1–4 digits with unit tests and a real Fleet Street
+  excerpt in the golden fixture (projection +137 net). (2) Line relations were dropped whole
+  when any member lacked geometry (WMATA stop nodes): geometry-less members are now skipped and
+  counted, keeping the relation's ways — all 9 lost routes and ~113 boundaries recovered.
+  (3) `--refresh` no longer validates a stale prior lock, so it can rescue one (tested).
+  (4) MAX_BYTES comment corrected to the pinned sizes; a redundant container branch and an
+  unobservable year-zero clamp deleted.
+- **Residuals recorded in PROGRESS, not hidden.** Overpass string-compares non-numeric tag
+  values, so the ±25y `if:` filter can under-fetch month-precision BCE dates (live A/B:
+  `-0499-01-01` fails `< "-0402"`); the 13 committed extracts are unaffected (Athens carries
+  only year-precision BCE). Raw bytes are cache-only, so a fresh clone must `--refresh`
+  (re-pin) rather than rebuild offline until raw extracts get a published home. Inner rings
+  (1,586 member holes) are dropped pending ㉕b's renderer; skip/coverage counts are session
+  evidence, deliberately not pinned in the upstream lock.
+- 46 new tests (query builder, golden parser, ring assembly, lock discipline, acquisition with
+  fake fetch); `bun run check` 512 green; fixtures check green; no reader-visible bytes, no
+  deploy (⑯/⑱ precedent).
+
 ## 2026-09-06 — P4 ㉖ — nearby-in-time-and-space + elsewhere-at-this-moment live on every briefing
 
 - **The §5.4 cross-place sections shipped.** Every place briefing now carries two assembled

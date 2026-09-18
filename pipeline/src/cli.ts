@@ -81,6 +81,7 @@ import {
   writeReleaseFiles,
 } from "./publish";
 import { buildTiles, eraPartitions, verifyTilesTree } from "./publish/tiles";
+import { acquireOhmExtracts, type OhmExtractLock, ohmProblems } from "./sources/ohm";
 import { pinRevision } from "./sources/wikipedia";
 
 const name = "palimpsest";
@@ -283,6 +284,35 @@ async function fixturesCheck(): Promise<number> {
     }
     console.log(
       `briefings: ${sidebars.length} compiled sidebars — deltas, cross sections and doors verified, all searchable`,
+    );
+
+    // Committed OHM bounded extracts (P3 ㉕a): the lock must recompile from its
+    // own fields and cover exactly the shipped briefings' places. Raw bytes are
+    // cache-only (gitignored); the lock pins sha256 + OHM database timestamp.
+    const ohmLockPath = `${repoRoot}${OHM_LOCK_PATH}`;
+    if (!(await Bun.file(ohmLockPath).exists()))
+      throw new Error(
+        "fixtures/ohm/extracts.json missing — OHM extracts are not pinned (run `ohm acquire`)",
+      );
+    const ohmLock = (await Bun.file(ohmLockPath).json()) as OhmExtractLock;
+    const ohmIssues = ohmProblems(
+      ohmLock,
+      sidebars.map((sidebar) => ({
+        slug: sidebar.place.door,
+        label: sidebar.place.name,
+        moment: sidebar.moment.year,
+      })),
+    );
+    if (ohmIssues.length > 0) throw new Error(`OHM lock is dishonest: ${ohmIssues.join("; ")}`);
+    const ohmElements = ohmLock.extracts.reduce((n, extract) => n + extract.counts.total, 0);
+    const ohmBytes = ohmLock.extracts.reduce((n, extract) => n + extract.bytes, 0);
+    console.log(
+      `OHM extracts: ${ohmLock.extracts.length} pinned — ${ohmElements} elements, ` +
+        `${(ohmBytes / 1024 / 1024).toFixed(1)}MB raw, OHM db ` +
+        `${ohmLock.extracts
+          .map((e) => e.osmTimestamp)
+          .sort()
+          .at(-1)}`,
     );
     return 0;
   } catch (err) {
@@ -982,6 +1012,71 @@ const CORPUS_PATH = "fixtures/corpus/entity-corpus.json";
 const CORPUS_TARGET = 3000;
 const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
 const COMPILED_SIDEBAR_PATH = "fixtures/places/sidebar-constantinople-1453.json";
+const OHM_LOCK_PATH = "fixtures/ohm/extracts.json";
+
+/**
+ * OHM bounded extracts (P3 ㉕a): one ±25-year Overpass extract per shipped
+ * briefing, pinned by sha256 + OHM database timestamp. Raw responses stay in
+ * data/raw (content-addressed, gitignored); the committed lock is the review
+ * surface. Drift refuses — `--refresh` re-pins after review (I6).
+ */
+async function ohmAcquire(refresh: boolean): Promise<number> {
+  try {
+    const sidebars = await loadCommittedSidebars();
+    const briefings = await loadBriefings();
+    const seatBySlug = new Map(briefings.places.map((place) => [place.slug, place]));
+    const places = sidebars.map((sidebar) => {
+      const seat = seatBySlug.get(sidebar.place.door);
+      if (!seat || seat.lon === undefined || seat.lat === undefined) {
+        throw new Error(`ohm: no seated coordinates for ${sidebar.place.door}`);
+      }
+      return {
+        slug: sidebar.place.door,
+        label: sidebar.place.name,
+        moment: sidebar.moment.year,
+        lon: seat.lon,
+        lat: seat.lat,
+      };
+    });
+    const lockPath = `${repoRoot}${OHM_LOCK_PATH}`;
+    const lockExists = await Bun.file(lockPath).exists();
+    const prior = lockExists ? ((await Bun.file(lockPath).json()) as OhmExtractLock) : null;
+    const lock = await acquireOhmExtracts({
+      cache: new SnapshotCache(`${repoRoot}data/raw`),
+      places,
+      prior,
+      refresh,
+    });
+    const serialized = `${JSON.stringify(lock, null, 2)}\n`;
+    const existing = lockExists ? await Bun.file(lockPath).text() : null;
+    if (serialized === existing) {
+      console.log(`OHM extracts: ${lock.extracts.length} pinned, lock unchanged`);
+    } else {
+      await mkdir(`${repoRoot}fixtures/ohm`, { recursive: true });
+      await Bun.write(`${lockPath}.tmp`, serialized);
+      renameSync(`${lockPath}.tmp`, lockPath);
+    }
+    let elements = 0;
+    let bytes = 0;
+    for (const extract of lock.extracts) {
+      elements += extract.counts.total;
+      bytes += extract.bytes;
+      console.log(
+        `  ${extract.slug} ${extract.moment}: ${extract.counts.total} elements ` +
+          `(${extract.counts.nodes}n/${extract.counts.ways}w/${extract.counts.relations}r), ` +
+          `${(extract.bytes / 1024).toFixed(0)}KB, OHM db ${extract.osmTimestamp}`,
+      );
+    }
+    console.log(
+      `OHM extracts: ${lock.extracts.length} pinned — ${elements} elements, ` +
+        `${(bytes / 1024 / 1024).toFixed(1)}MB raw in data/raw; review the git diff of ${OHM_LOCK_PATH}`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`ohm acquire FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
 
 // Place-briefing evidence (P2 ⑱): seat 50 places + acquire dated joins
 // into the committed inputs file.
@@ -1470,6 +1565,8 @@ const USAGE_NOTES: Record<string, string> = {
   "publish sync [--dry-run]": "R2 sync of the verified build; latest.json last",
   "tiles build": "Cliopatria → per-era PMTiles + land base, verified (P1 ⑩)",
   "tiles sync [--dry-run]": "R2 sync of verified tiles; the manifest goes last",
+  "ohm acquire [--refresh]":
+    "bounded Overpass extracts (±25y) per shipped briefing → committed lock (review the diff)",
   help: "show this message",
 };
 
@@ -1561,6 +1658,10 @@ if (import.meta.main) {
     "tiles sync": {
       usage: "tiles sync [--dry-run]",
       run: async (a) => tilesSync(a.includes("--dry-run")),
+    },
+    "ohm acquire": {
+      usage: "ohm acquire [--refresh]",
+      run: async (a) => ohmAcquire(a.includes("--refresh")),
     },
     help: { usage: "help", run: async () => 0 },
   };

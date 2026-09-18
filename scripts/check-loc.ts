@@ -20,7 +20,16 @@
 // BC single-year dates). The dream fixture's structural seed and the 12+⑲
 // regenerated sidebar bytes are fixtures/, not counted. ㉕ OHM still lands
 // with its own accounting.
-const CEILING = 10250;
+// 10,250→11,100 (owner-delegated "you decide", 2026-09-18, P3 ㉕a, one raise
+// for the session): the OHM bounded-extract lane — sources/ohm.ts +688 (query
+// builder with ±25y moment windows and BCE ISO years, parser/projection with
+// multipolygon ring assembly and honest skip accounting, cache-first
+// acquisition with drift refusal, offline lock validation) and cli +101
+// (`ohm acquire` + the fixtures-check closure gate). Measured 10,999 before
+// this note; the owner may veto at review and demand cuts (standing
+// delegation). This is ~2.6× the +300 estimate the session opened with — the
+// overshoot is real and recorded, not hidden.
+const CEILING = 11100;
 
 const patterns = [
   "pipeline/src/**/*.ts",

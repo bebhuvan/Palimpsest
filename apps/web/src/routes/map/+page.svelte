@@ -9,6 +9,7 @@
     TIMELINE_MAX,
     type TimelineBand,
     bandForYear,
+    detailYearFilter,
     formatYear,
     scaleForYear,
     validatedBands,
@@ -19,8 +20,10 @@
   // The map runtime (~1MB) never ships in the app shell (I9): it is imported
   // here, on this route, after first paint. Everything it reads is build-time
   // R2 data — no live source queries in the visitor app (I6).
-  const ATTRIBUTION =
+  const BASE_ATTRIBUTION =
     'Polity shapes: <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noreferrer">Seshat Databank / Cliopatria v0.2.0</a> (CC BY 4.0) · Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>';
+  const DETAIL_ATTRIBUTION =
+    ' · City detail: <a href="https://www.openhistoricalmap.org/" target="_blank" rel="noreferrer">OpenHistoricalMap</a> (CC0)';
   // The visitor lands on the year with a published page to read.
   const ARRIVAL_YEAR = 1543;
 
@@ -58,6 +61,32 @@
           .filter((l) => l.count > 0)
       : [],
   );
+
+  // The ㉕b OHM city-detail layer: which projected kind each layer draws.
+  // `other` rides every layer (named aqueducts/sites/points with no class tag);
+  // the `route` class stays dark by owner decision (its lens grammar waits on
+  // the parked ㉔ pick + ㉗); `boundary` never enters the archive (full-region
+  // geometry, and the polities layer already covers extents).
+  const DETAIL_KINDS = {
+    fill: ["building", "water", "green", "other"],
+    line: ["road", "rail", "wall", "other"],
+  } as const;
+
+  function detailFilter(
+    layer: keyof typeof DETAIL_KINDS,
+    selected: number,
+  ): import("maplibre-gl").FilterSpecification {
+    return [
+      "all",
+      ["in", ["get", "kind"], ["literal", [...DETAIL_KINDS[layer]]]],
+      detailYearFilter(selected),
+    ];
+  }
+
+  /** Any point geometry renders, whatever its class tag says. */
+  function detailPointFilter(selected: number): import("maplibre-gl").FilterSpecification {
+    return ["all", ["==", ["geometry-type"], "Point"], detailYearFilter(selected)];
+  }
 
   const year = $derived(bands.length > 0 ? yearForScale(bands, scale) : null);
   const loadingBand = $derived(bands.find((band) => band.id === loadingEra) ?? null);
@@ -122,7 +151,12 @@
         },
       });
       map.addControl(
-        new maplibregl.AttributionControl({ compact: true, customAttribution: ATTRIBUTION }),
+        new maplibregl.AttributionControl({
+          compact: true,
+          customAttribution: manifest.detail
+            ? BASE_ATTRIBUTION + DETAIL_ATTRIBUTION
+            : BASE_ATTRIBUTION,
+        }),
       );
       status = "tiles ready";
       mapInstance = map;
@@ -135,6 +169,100 @@
         map.once("load", () => resolve());
         map.once("error", () => reject(new Error("map style failed to load")));
       });
+      // OHM city detail (P3 ㉕b): the 13 briefing cities' bounded extracts, z8+
+      // only. The scrubber year must sit inside the feature's real span AND the
+      // place's ±25-year moment window — outside it the extract evidences
+      // nothing, so a 1930-scrubbed Constantinople shows no 1453 walls.
+      if (manifest.detail) {
+        const detail = manifest.detail;
+        map.addSource("ohm-detail", {
+          type: "vector",
+          url: `pmtiles:///data/${detail.file}`,
+          maxzoom: detail.maxZoom,
+        });
+        const filterYear = year ?? ARRIVAL_YEAR;
+        map.addLayer({
+          id: "detail-fill",
+          type: "fill",
+          source: "ohm-detail",
+          "source-layer": "detail",
+          minzoom: detail.minZoom,
+          filter: detailFilter("fill", filterYear),
+          paint: {
+            "fill-color": [
+              "match",
+              ["get", "kind"],
+              "water",
+              "#9fc0d2",
+              "green",
+              "#b3bd97",
+              "building",
+              "#a8927e",
+              "#a8927e",
+            ],
+            "fill-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              detail.minZoom,
+              0.2,
+              12,
+              0.35,
+              14,
+              0.5,
+            ],
+          },
+        });
+        map.addLayer({
+          id: "detail-line",
+          type: "line",
+          source: "ohm-detail",
+          "source-layer": "detail",
+          minzoom: detail.minZoom,
+          filter: detailFilter("line", filterYear),
+          paint: {
+            "line-color": [
+              "match",
+              ["get", "kind"],
+              "rail",
+              "#7d7368",
+              "wall",
+              "#6f5945",
+              "road",
+              "#a6957f",
+              "#a6957f",
+            ],
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              detail.minZoom,
+              0.5,
+              12,
+              1.1,
+              14,
+              2.2,
+            ],
+            "line-opacity": 0.85,
+          },
+        });
+        map.addLayer({
+          id: "detail-point",
+          type: "circle",
+          source: "ohm-detail",
+          "source-layer": "detail",
+          minzoom: detail.minZoom,
+          filter: detailPointFilter(filterYear),
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], detail.minZoom, 2.5, 14, 6],
+            "circle-color": "#5f4f42",
+            "circle-opacity": 0.85,
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 0.8,
+            "circle-stroke-opacity": 0.85,
+          },
+        });
+      }
       // Entity points (P3 ㉣): checksum-verified release bytes; a missing or
       // drifted artifact leaves the map polities-only — honest, not broken.
       try {
@@ -183,7 +311,9 @@
     const band = bandForYear(bands, year);
     if (!band) return;
     if (band.id !== activeEra) showEra(mapInstance, band, year);
-    else setYearFilter(mapInstance, year);
+    // Always re-apply: an era swap rebuilds the polity layers but the detail
+    // layers (㉕b) survive it, and their year filter must never go stale.
+    setYearFilter(mapInstance, year);
   }
 
   /**
@@ -219,6 +349,19 @@
     const filter = yearFilter(selected);
     map.setFilter("polities-fill", filter);
     map.setFilter("polities-outline", filter);
+    if (map.getLayer("detail-fill")) {
+      map.setFilter("detail-fill", detailFilter("fill", selected));
+      map.setFilter("detail-line", detailFilter("line", selected));
+      map.setFilter("detail-point", detailPointFilter(selected));
+    }
+  }
+
+  /** Polities are re-added on every era swap (they end up on top); the detail
+   *  and point overlays must stay above them, points topmost. */
+  function raiseOverlays(map: import("maplibre-gl").Map): void {
+    for (const id of ["detail-fill", "detail-line", "detail-point", "entity-points"]) {
+      if (map.getLayer(id)) map.moveLayer(id);
+    }
   }
 
   function showEra(
@@ -262,6 +405,7 @@
       },
     });
     activeEra = band.id;
+    raiseOverlays(map);
     // Token: a stale completion handler from an interrupted era swap (fast
     // scrubbing A→B→A) must never clear this load's notice or claim its status.
     const token = ++loadToken;
@@ -306,7 +450,7 @@
   <title>The map — Palimpsest</title>
   <meta
     name="description"
-    content="Drag the scrubber through 5,400 years: polity tilesets from Cliopatria filtered to the selected year, over a Natural Earth land base."
+    content="Drag the scrubber through 5,400 years: polity tilesets from Cliopatria filtered to the selected year, over a Natural Earth land base, plus OpenHistoricalMap city detail for the thirteen briefing places."
   />
 </svelte:head>
 
@@ -316,7 +460,10 @@
     Drag the scrubber — the map shows the world of the selected year, drawn from Cliopatria's
     historical reconstructions (never contested legal borders). Band heights show how much the
     archive knows in each era; dense overlaps quiet down at low zooms. Click any polity for its
-    skeleton: its span of years and an honest list of what the archive does not hold yet.
+    skeleton: its span of years and an honest list of what the archive does not hold yet. From
+    zoom 8, the thirteen briefing cities carry OpenHistoricalMap's mapped detail — buildings,
+    roads, walls, water — for the years around each briefing's moment; outside that window the
+    detail hides rather than pretending.
   </p>
 
   {#if loadError}

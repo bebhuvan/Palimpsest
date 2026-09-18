@@ -95,6 +95,7 @@ import type {
   SearchEntrySchema,
   SearchIndexSchema,
   TileArtifactSchema,
+  TileDetailSchema,
   TileEraSchema,
   TilesManifestSchema,
   YearDossierSchema,
@@ -147,6 +148,9 @@ export type TileArtifact = z.infer<typeof TileArtifactSchema>;
 
 /** One era bucket of the polity layer. */
 export type TileEra = z.infer<typeof TileEraSchema>;
+
+/** The OHM city-detail tileset (P3 ㉕b): one archive, z8+ only. */
+export type TileDetail = z.infer<typeof TileDetailSchema>;
 
 /** The tiles manifest (tiles/manifest.json, P1 ⑩): base + era tilesets + source pins. */
 export type TilesManifest = z.infer<typeof TilesManifestSchema>;

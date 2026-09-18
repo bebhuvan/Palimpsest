@@ -1492,7 +1492,7 @@ The search overlay's index (release family's derived artifact, search/index.json
 
 ## TilesManifest
 
-The tiles family (tiles/manifest.json): the base land layer and one PMTiles archive per era of the polity layer, each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) and pinned by sha256. Sources are the pinned Cliopatria + Natural Earth revisions the tiles derive from (I6). Verified at build/publish time; clients follow the manifest.
+The tiles family (tiles/manifest.json): the base land layer, one PMTiles archive per era of the polity layer, and the optional OHM city-detail archive (P3 ㉕b, z8+, with minZoom ≤ maxZoom enforced by the build gate and the parser's exclusions reported), each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) and pinned by sha256. Sources are the pinned Cliopatria + Natural Earth + OpenHistoricalMap revisions the tiles derive from (I6). Verified at build/publish time; clients follow the manifest.
 
 ```json
 {
@@ -1579,6 +1579,108 @@ The tiles family (tiles/manifest.json): the base land layer and one PMTiles arch
         "file",
         "sha256",
         "bytes"
+      ]
+    },
+    "detail": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^tiles\\/[a-z0-9-]+-[a-f0-9]{8}\\.pmtiles$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "minZoom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 22
+        },
+        "maxZoom": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 22
+        },
+        "featureCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "boundariesDropped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "skipped": {
+          "type": "object",
+          "properties": {
+            "unparsableDate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "noGeometry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unclosedRings": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "innerRings": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "containers": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unnamedOtherNodes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "memberNoGeometry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "unparsableDate",
+            "noGeometry",
+            "unclosedRings",
+            "innerRings",
+            "containers",
+            "unnamedOtherNodes",
+            "memberNoGeometry"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "sha256",
+        "bytes",
+        "minZoom",
+        "maxZoom",
+        "featureCount",
+        "boundariesDropped",
+        "skipped"
       ]
     },
     "sources": {

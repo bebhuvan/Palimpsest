@@ -1,5 +1,51 @@
 # CHANGELOG — append-only history
 
+## 2026-09-18 — P3 ㉕b — OHM zoom-detail layer live at z8+ (㉕ closed)
+
+- **The detail layer ships.** `tiles/detail-295afcf1.pmtiles` (7.3MB, 81,906 features) is built
+  from the 13 pinned OHM extracts at z8–14 as one `detail` vector layer. Every feature carries
+  its real span plus the place's ±25-year moment window, so the map can only show what the
+  extract actually evidences. The manifest pins the 13 OHM source revisions, the parser's
+  honest skip accounting (2,070 unnamed nodes, 1,586 holes, 51 containers, 4 geometry-less,
+  329 member geometries, 2 unclosed rings), and the boundary exclusion.
+- **Boundaries were the archive; the fix was a cut, not a compression knob.** 214 boundary
+  relations carried 8.2M points (166MB of coordinates) of full-region geometry — the archive
+  was 119.6MB with them and 7.3MB without, while tippecanoe flags barely moved the number.
+  The map already has polity extents from Cliopatria, so the detail layer excludes them and
+  publishes the count (manifest `boundariesDropped: 214`).
+- **Map rendering (owner decisions from ㉕a).** `ohm-detail` source + three layers at minzoom 8;
+  `detailYearFilter` couples the scrubber to span AND window (`!has toYear` = unknown end);
+  overlays are raised above polities that era swaps re-add, points topmost; `other` kinds ride
+  every layer (named aqueducts/sites with no class tag); the `route` class stays dark pending
+  the ㉔ lens pick and ㉗. OHM attribution appears only when the archive does; the honest copy
+  says the detail hides outside each briefing's moment.
+- **Live browser verification found a real bug.** Headless Chrome + CDP drove the real
+  scrubber: Constantinople 1543 → 0 detail / ~1453 → 11 (Constantinian walls, Aqueduct of
+  Valens); London 1543 → 0 / 1882 → 6,699 (Southwark Bridge, Paddington goods depot); R2 Range
+  206 + PMTiles v3. The first run's screenshot disagreed with the queried state: scrubbing
+  across an era boundary left the detail filter stale because only same-band scrubs re-applied
+  it (`showEra` rebuilt polities but not detail). Fixed (`setYearFilter` always after
+  `showEra`) and re-verified on the cross-band path.
+- **I9 stays five numbers, honestly relabelled.** The detail archive is counted under the
+  renamed "per-tileset <25MB" budget (7,691,359 bytes — actually the largest tileset, larger
+  than every era). Measurable budgets pass; first paint / sidebar / briefing-JSON remain
+  honest SKIPs. Shell unchanged at 140,594 even as the lazy map runtime grew to 1,077.7KB.
+- **Fresh-context review: no blockers; 5 should-fix, all applied.** I9 wording corrected and
+  the budget renamed; parser skip accounting shipped in the manifest instead of dead plumbing;
+  the lock is validated by `ohmProblems` inside `tiles build` (a hand-edited lock must not
+  build); the cache-mismatch drift branch gained a test; the filter↔tiles property bridge is
+  now asserted by decoding the built archive with `tippecanoe-decode`. Notes applied too:
+  conditional attribution, the lock's own `windowYears` used for the window props, `other`
+  kinds rendered, zero-feature wording, and `check-perf` fails on an unreadable manifest
+  instead of silently skipping the budget.
+- **I5 11,100→11,300** under the standing delegation (measured 11,282 at close; the ㉕b half
+  cost ~+210 after the review fixes). Owner may veto. CONTRACTS.md regenerated (TileDetail +
+  OhmSkips schemas). Route rendering stays deferred by owner decision; the ㉕ ledger row closes
+  with that deferral explicit.
+- 11 new tests (projection props/window, boundary exclusion, drift, lock windowYears, schema,
+  manifest verify, real-tippecanoe e2e with the decode assertion); `bun run check` 524 green.
+  Deployed worker c3456264; the tiles manifest was re-armed after the detail archive.
+
 ## 2026-09-18 — P3 ㉕a — OHM bounded extracts acquired and pinned (the data half of ㉕)
 
 - **The ㉕ "blocked" note was a stale hostname, not a network wall.** OHM's Overpass is

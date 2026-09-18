@@ -73,7 +73,7 @@ const budgets: { name: string; limit: number; unit: string; actual: number | nul
   { name: "sidebar open <200ms", limit: 200, unit: "ms", actual: null },
   { name: "briefing JSON <300KB", limit: 300_000, unit: "bytes", actual: null },
   { name: "app shell JS <150KB", limit: 150_000, unit: "bytes", actual: null },
-  { name: "per-era tileset <25MB", limit: 25_000_000, unit: "bytes", actual: null },
+  { name: "per-tileset <25MB", limit: 25_000_000, unit: "bytes", actual: null },
 ];
 
 let shellJs = 0;
@@ -126,16 +126,25 @@ if (shellJs > 0) {
   if (shellBudget) shellBudget.actual = shellJs;
 }
 
-// Per-era tilesets, measured from the verified tiles manifest when one is built.
+// Tilesets, measured from the verified tiles manifest when one is built. The
+// ㉕b OHM detail archive counts under the same per-tileset budget (I9 stays
+// five numbers) — it is capped at z14 for 13 bounded city extracts.
 try {
-  const manifest = (await Bun.file("data/tiles/manifest.json").json()) as {
-    eras: Array<{ id: string; bytes: number }>;
-  };
-  const worst = Math.max(...manifest.eras.map((e) => e.bytes));
-  const tileBudget = budgets.find((b) => b.name.startsWith("per-era tileset"));
-  if (tileBudget) tileBudget.actual = worst;
-} catch {
-  // no tiles built — SKIP honestly
+  const manifestFile = Bun.file("data/tiles/manifest.json");
+  if (await manifestFile.exists()) {
+    const manifest = (await manifestFile.json()) as {
+      eras: Array<{ id: string; bytes: number }>;
+      detail?: { bytes: number };
+    };
+    const worst = Math.max(...manifest.eras.map((e) => e.bytes), manifest.detail?.bytes ?? 0);
+    const tileBudget = budgets.find((b) => b.name.startsWith("per-tileset"));
+    if (tileBudget) tileBudget.actual = worst;
+  }
+} catch (err) {
+  console.error(
+    `check:perf: tiles manifest exists but is unreadable — ${err instanceof Error ? err.message : err}`,
+  );
+  process.exit(1);
 }
 
 // Code-split guard: the map route exists, the app is built, yet no map-runtime

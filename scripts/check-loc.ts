@@ -29,7 +29,16 @@
 // this note; the owner may veto at review and demand cuts (standing
 // delegation). This is ~2.6× the +300 estimate the session opened with — the
 // overshoot is real and recorded, not hidden.
-const CEILING = 11100;
+// 11,100→11,300 (same delegation, 2026-09-18, P3 ㉕b, one raise for the session):
+// the reader-visible detail half — publish/tiles.ts +~100 (detail projection
+// with place moment windows, boundary exclusion and parser-skip accounting,
+// z8-14 tippecanoe build, manifest/verify integration), contracts +~35
+// (TileDetail + skipped schemas + generated description), cli +~25 (lock
+// validation, sync file list, coverage print), check-perf +~10 (detail under
+// the per-tileset budget, I9 stays five numbers). Measured 11,281 at close
+// (11,231 before the review fixes surfaced the skip accounting and lock
+// validation); the map rendering is apps/web, not counted. Owner may veto.
+const CEILING = 11300;
 
 const patterns = [
   "pipeline/src/**/*.ts",

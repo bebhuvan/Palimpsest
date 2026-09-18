@@ -5,7 +5,7 @@
 // of the track), and position within a band is linear over no-year-zero
 // ordinals: 1 BCE is the year before 1 CE, and the scale can never land on 0.
 
-import type { FilterSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification } from "maplibre-gl";
 
 export interface TimelineBand {
   id: string;
@@ -111,4 +111,20 @@ export function formatYear(year: number): string {
  */
 export function yearFilter(year: number): FilterSpecification {
   return ["all", ["<=", ["get", "fromYear"], year], [">=", ["get", "toYear"], year]];
+}
+
+/**
+ * The ㉕b detail filter: a city-detail feature renders only when the scrubber
+ * year sits inside both its real validity span (an absent end is unknown, not
+ * "forever") and the ±25-year window its bounded extract actually evidences
+ * (windowFrom..windowTo) — a 1930s visitor to Constantinople sees no 1453 walls.
+ */
+export function detailYearFilter(year: number): ExpressionSpecification {
+  return [
+    "all",
+    ["<=", ["get", "fromYear"], year],
+    ["any", ["!", ["has", "toYear"]], [">=", ["get", "toYear"], year]],
+    ["<=", ["get", "windowFrom"], year],
+    [">=", ["get", "windowTo"], year],
+  ];
 }

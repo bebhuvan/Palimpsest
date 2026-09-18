@@ -948,7 +948,31 @@ function publishSync(root: string, dryRun: boolean): Promise<number> {
 async function tilesBuild(): Promise<number> {
   try {
     const cache = new SnapshotCache(`${repoRoot}data/raw`);
-    const manifest = await buildTiles({ cache, outRoot: `${repoRoot}data` });
+    const ohmLockPath = `${repoRoot}${OHM_LOCK_PATH}`;
+    if (!(await Bun.file(ohmLockPath).exists())) {
+      throw new Error(
+        "fixtures/ohm/extracts.json missing — run `ohm acquire` first (the detail layer needs its pins)",
+      );
+    }
+    const ohmLock = (await Bun.file(ohmLockPath).json()) as OhmExtractLock;
+    // The lock is the trust anchor, so validate it before consuming it: query
+    // recompilation, window, and exact coverage of the shipped sidebars (the
+    // same gate fixtures check runs — a build must not trust a hand-edited lock).
+    const sidebars = await loadCommittedSidebars();
+    const ohmIssues = ohmProblems(
+      ohmLock,
+      sidebars.map((sidebar) => ({
+        slug: sidebar.place.door,
+        label: sidebar.place.name,
+        moment: sidebar.moment.year,
+      })),
+    );
+    if (ohmIssues.length > 0) throw new Error(`OHM lock is dishonest: ${ohmIssues.join("; ")}`);
+    const manifest = await buildTiles({
+      cache,
+      outRoot: `${repoRoot}data`,
+      ohm: { lock: ohmLock },
+    });
     await verifyTilesTree(`${repoRoot}data`);
     console.log(`tiles built (verified fail-closed):`);
     for (const era of manifest.eras) {
@@ -960,6 +984,21 @@ async function tilesBuild(): Promise<number> {
     console.log(
       `  ${manifest.base.id}: ${manifest.base.file} ${(manifest.base.bytes / 1024 / 1024).toFixed(1)}MB`,
     );
+    if (manifest.detail) {
+      const s = manifest.detail.skipped;
+      console.log(
+        `  detail z${manifest.detail.minZoom}-${manifest.detail.maxZoom}: ${manifest.detail.file} ` +
+          `${(manifest.detail.bytes / 1024 / 1024).toFixed(1)}MB, ${manifest.detail.featureCount} ` +
+          `city features (OpenHistoricalMap, moment-windowed; ` +
+          `${manifest.detail.boundariesDropped} admin boundaries excluded)`,
+      );
+      console.log(
+        `    parser skips: ${s.unnamedOtherNodes} unnamed nodes, ${s.innerRings} holes, ` +
+          `${s.containers} containers, ${s.noGeometry} geometry-less, ` +
+          `${s.memberNoGeometry} member geometries, ${s.unclosedRings} unclosed rings, ` +
+          `${s.unparsableDate} dates`,
+      );
+    }
     for (const s of manifest.sources) {
       console.log(
         `  source ${s.sourceId}:${s.recordId}@${s.version} → ${s.checksumSha256.slice(0, 12)}…`,
@@ -982,8 +1021,10 @@ function tilesSync(dryRun: boolean): Promise<number> {
       const manifest = (await Bun.file(`${repoRoot}data/tiles/manifest.json`).json()) as {
         eras: { file: string }[];
         base: { file: string };
+        detail?: { file: string };
       };
       const files = [...manifest.eras.map((e) => e.file), manifest.base.file];
+      if (manifest.detail) files.push(manifest.detail.file);
       const puts = files.map((file) => ({
         key: file,
         abs: join(repoRoot, "data", file),

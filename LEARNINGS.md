@@ -121,4 +121,8 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-09 Overpass `if:` falls back to string comparison when a tag value isn't numeric, so month-precision BCE dates compare wrongly against zero-padded window bounds ("-0499-01-01" < "-0402" is false lexicographically). Year-only BCE compares fine; mixed precision does not.
 - 2026-09 Route and boundary relations mix way members with geometry and stop/role nodes without it; dropping the relation on the first geometry-less member erases the transit network. Skip and count the member, keep the ways.
 - 2026-09 A raw-response lock pins upstream bytes only, never parser output: coverage/skip counts belong in the session report, or every parser improvement churns a pin whose bytes never changed.
+- 2026-09 A 119.6MB tileset turned out to be 214 boundary relations carrying 8.2M points of full-region geometry from a bounded query; when one class dominates an artifact by two orders of magnitude, measure composition before turning tippecanoe knobs — the fix is a cut.
+- 2026-09 Live browser verification catches what unit tests and API probes cannot: an era-swap stale detail filter shipped green through the unit suite and only a CDP run whose screenshot disagreed with the queried state exposed it.
+- 2026-09 Headless Chrome's compositor surface can be stale while the DOM is current; capture the WebGL canvas inside a render frame (or trust `queryRenderedFeatures` counts) rather than `Page.captureScreenshot` when verifying map state.
+- 2026-09 An I9 budget label is part of the measurement: folding a new artifact under "per-era" made the label false the day the detail archive became the largest tileset; rename the budget when its scope changes, and report SKIPs as SKIPs.
 

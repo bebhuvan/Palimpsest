@@ -451,17 +451,48 @@ export const TileEraSchema = TileArtifactSchema.extend({
   featureCount: z.number().int().min(0),
 });
 
+/** Parser exclusions the detail build reports from the OHM extracts. */
+export const OhmSkipsSchema = z.object({
+  unparsableDate: z.number().int().min(0),
+  noGeometry: z.number().int().min(0),
+  unclosedRings: z.number().int().min(0),
+  innerRings: z.number().int().min(0),
+  containers: z.number().int().min(0),
+  unnamedOtherNodes: z.number().int().min(0),
+  memberNoGeometry: z.number().int().min(0),
+});
+
+/**
+ * The OHM city-detail tileset (P3 ㉕b): bounded extracts around the shipped
+ * briefings' moments, rendered at z8+ only. Feature spans are real; each
+ * feature also carries the place's moment window, so the map can refuse to
+ * show detail outside the years the extract actually evidences. The minZoom ≤
+ * maxZoom rule is build-gate logic (not expressible in the generated JSON
+ * Schema); `skipped` reports the parser's honest exclusions.
+ */
+export const TileDetailSchema = TileArtifactSchema.extend({
+  minZoom: z.number().int().min(0).max(22),
+  maxZoom: z.number().int().min(0).max(22),
+  featureCount: z.number().int().min(0),
+  /** Parsed-but-excluded administrative boundaries (full-region geometry). */
+  boundariesDropped: z.number().int().min(0),
+  skipped: OhmSkipsSchema,
+}).refine((detail) => detail.minZoom <= detail.maxZoom, {
+  message: "detail minZoom must not exceed maxZoom",
+});
+
 /**
  * The tiles manifest (tiles/manifest.json, served no-cache): the base layer, the
- * per-era polity tilesets, and the pinned sources they derive from (I6). The
- * .pmtiles files are content-addressed and immutable; this manifest is their
- * pointer, verified at build time (client trusts immutable keys — the bytes are
- * far over any client-side hashing budget).
+ * per-era polity tilesets, the optional OHM detail tileset (P3 ㉕b), and the
+ * pinned sources they derive from (I6). The .pmtiles files are content-addressed
+ * and immutable; this manifest is their pointer, verified at build time (client
+ * trusts immutable keys — the bytes are far over any client-side hashing budget).
  */
 export const TilesManifestSchema = z.object({
   generatedAt: z.string().min(1),
   eras: z.array(TileEraSchema).min(1),
   base: TileArtifactSchema,
+  detail: TileDetailSchema.optional(),
   sources: z.array(SourcePinSchema).min(1),
 });
 
@@ -526,9 +557,11 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
   TilesManifest: {
     schema: TilesManifestSchema,
     description:
-      "The tiles family (tiles/manifest.json): the base land layer and one PMTiles archive per " +
-      "era of the polity layer, each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) " +
-      "and pinned by sha256. Sources are the pinned Cliopatria + Natural Earth revisions the " +
+      "The tiles family (tiles/manifest.json): the base land layer, one PMTiles archive per " +
+      "era of the polity layer, and the optional OHM city-detail archive (P3 ㉕b, z8+, with " +
+      "minZoom ≤ maxZoom enforced by the build gate and the parser's exclusions reported), " +
+      "each content-addressed (tiles/<id>-<sha8>.pmtiles, immutable) and pinned by sha256. " +
+      "Sources are the pinned Cliopatria + Natural Earth + OpenHistoricalMap revisions the " +
       "tiles derive from (I6). Verified at build/publish time; clients follow the manifest.",
   },
 };

@@ -38,7 +38,16 @@
 // the per-tileset budget, I9 stays five numbers). Measured 11,281 at close
 // (11,231 before the review fixes surfaced the skip accounting and lock
 // validation); the map rendering is apps/web, not counted. Owner may veto.
-const CEILING = 11300;
+// 11,300→11,650 (same delegation, 2026-09-19, P4 ㉗, one raise for the session):
+// the reader-visible trails half — compose/walks.ts (+~145: fixture compiler
+// with derived step names and I1/I3 gates), contracts (+~62: Walk/WalkStep/
+// WalkIndex schemas, walk-index artifact kind, registry description), publish.ts
+// (+~48: compile inside buildRelease, walk artifact, verify closure against
+// records/years/shipped briefings), cli.ts (+~58: fixture loader, fixtures-check
+// closure gate, source pin), check-loc note (this block), paid back −1 by
+// deleting the dead COMPILED_SIDEBAR_PATH. The /explore landing is apps/web,
+// not counted. Measured at close below; owner may veto and demand cuts.
+const CEILING = 11650;
 
 const patterns = [
   "pipeline/src/**/*.ts",

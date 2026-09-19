@@ -15,6 +15,7 @@ import {
 import { sha256Hex } from "@palimpsest/contracts/release";
 import { ReleaseManifestSchema, ReleasePointerSchema } from "@palimpsest/contracts/schemas";
 import { placeSearchEntry } from "../src/compose/search";
+import { WALK_FIXTURE_FORMAT, type WalkFixture } from "../src/compose/walks";
 import { compileYearDossier, type YearProsePack } from "../src/compose/year";
 import type { GoldenChronicle } from "../src/fixtures";
 import {
@@ -114,6 +115,33 @@ const POINT_LAYERS: PointLayers = {
   layers: LENSES.map((lens) => ({ lens, points: [] })),
 };
 
+// The curated walks fixture (P4 ㉗), minimal: four steps naming exactly the
+// pages this test release publishes (the three test records, the year, the
+// place briefing).
+const WALKS: WalkFixture = {
+  format: WALK_FIXTURE_FORMAT,
+  frozenAt: "2026-08-29T00:00:00Z",
+  walks: [
+    {
+      id: "test-trail",
+      title: "A test trail",
+      standfirst: "A walk through the release's own test doors, honestly.",
+      steps: [
+        { href: "/record/henry-viii", line: "The king opens the walk, as kings do in tests." },
+        {
+          href: "/record/nicolaus-copernicus",
+          line: "The astronomer follows, one book behind him.",
+        },
+        { href: "/year/1543", line: "The year itself takes the third step of this walk." },
+        {
+          href: "/place/test-place/1600",
+          line: "And the place closes it, standing still through it all.",
+        },
+      ],
+    },
+  ],
+};
+
 async function buildTestRelease() {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
@@ -121,6 +149,7 @@ async function buildTestRelease() {
     records: TEST_DOORS.map((d) => testRecord(d)),
     sidebars: [SIDEBAR],
     pointLayers: POINT_LAYERS,
+    walks: WALKS,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
@@ -144,7 +173,8 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    expect(manifest.artifacts).toHaveLength(8); // year + 4 records + search + place briefing + point layers
+    // year + 4 records + search + point layers + walk index + place briefing
+    expect(manifest.artifacts).toHaveLength(9);
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -350,7 +380,16 @@ describe("write + verify (pointer arms only after the build proves itself)", () 
 
 const TEST_DOORS = ["henry-viii", "mainz", "nicolaus-copernicus", "test-place"];
 
-function testRecord(id: string, name = id): EntityRecord {
+// Human names, deliberately different from the slugs: a compiler that rendered
+// ids would stay green everywhere else, and the walk test must not.
+const RECORD_NAMES: Record<string, string> = {
+  "henry-viii": "Henry VIII",
+  mainz: "Mainz",
+  "nicolaus-copernicus": "Nicolaus Copernicus",
+  "test-place": "Test Place",
+};
+
+function testRecord(id: string, name = RECORD_NAMES[id] ?? id): EntityRecord {
   return {
     id,
     name,
@@ -370,6 +409,7 @@ async function buildTestReleaseWithRecords(
     records,
     sidebars: sidebars ?? [SIDEBAR],
     pointLayers: POINT_LAYERS,
+    walks: WALKS,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
@@ -632,6 +672,7 @@ describe("point-layers artifact gates (㉓)", () => {
       records: TEST_DOORS.map((d) => testRecord(d)),
       sidebars: [SIDEBAR],
       pointLayers,
+      walks: WALKS,
       places: [placeSearchEntry(SIDEBAR)],
       sourceRevisions: [PIN],
       createdAt: "2026-08-29T12:00:00.000Z",
@@ -690,5 +731,182 @@ describe("point-layers artifact gates (㉓)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("walk index artifact gates (㉗)", () => {
+  /** Forge one walk artifact: new bytes, repaired pin, rewritten release.json. */
+  async function forgeWalks(
+    root: string,
+    built: Awaited<ReturnType<typeof buildRelease>>,
+    mutate: (index: { walks: Array<{ id: string; steps: Array<{ href: string }> }> }) => void,
+  ) {
+    const path = join(root, "builds", built.manifest.buildId, "walks", "index.json");
+    const index = JSON.parse(readFileSync(path, "utf8"));
+    mutate(index);
+    const bytes = new TextEncoder().encode(JSON.stringify(index));
+    writeFileSync(path, bytes);
+    const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+    const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+    const artifact = manifest.artifacts.find((a: { key: string }) => a.key === "walks/index.json");
+    artifact.sha256 = await sha256Hex(bytes);
+    artifact.bytes = bytes.length;
+    writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+  }
+
+  it("ships the compiled walks checksum-pinned, with names derived from the release", async () => {
+    const built = await buildTestRelease();
+    const artifact = built.manifest.artifacts.find((a) => a.key === "walks/index.json");
+    if (!artifact) throw new Error("release must ship walks/index.json");
+    expect(artifact.kind).toBe("walk-index");
+    const file = built.files.find(
+      (f) => f.key === `builds/${built.manifest.buildId}/walks/index.json`,
+    );
+    if (!file) throw new Error("release must carry the walk index bytes");
+    expect(artifact.sha256).toBe(await sha256Hex(file.bytes));
+    expect(artifact.bytes).toBe(file.bytes.length);
+    const index = JSON.parse(new TextDecoder().decode(file.bytes));
+    // Names come from the published records, never from the slugs.
+    expect(index.walks[0].steps.map((s: { name: string }) => s.name)).toEqual([
+      "Henry VIII",
+      "Nicolaus Copernicus",
+      "1543",
+      "Test Place, 1600",
+    ]);
+  });
+
+  it("verifies fail-closed when a walk names a record the release does not ship", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeWalks(root, built, (index) => {
+        index.walks[0]!.steps[1]!.href = "/record/never-published";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/never-published/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a walk names a briefing the release does not ship", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeWalks(root, built, (index) => {
+        index.walks[0]!.steps[3]!.href = "/place/test-place/1700";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /unpublished briefing test-place\/1700/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a walk revisits a door", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeWalks(root, built, (index) => {
+        index.walks[0]!.steps[2]!.href = "/record/henry-viii";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/revisits/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a walk id appears twice", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeWalks(root, built, (index) => {
+        index.walks.push({ ...index.walks[0]! });
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /lists walk test-trail more than once/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships two walk indexes", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const index = manifest.artifacts.find((a: { kind: string }) => a.kind === "walk-index");
+      manifest.artifacts.push({ ...index, key: "walks/index-copy.json" });
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      // the duplicate's bytes must exist, or the missing-artifact check fires first
+      writeFileSync(
+        join(root, "builds", built.manifest.buildId, "walks", "index-copy.json"),
+        readFileSync(join(root, "builds", built.manifest.buildId, "walks", "index.json")),
+      );
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one walk index — found 2/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships no walk index at all", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.artifacts = manifest.artifacts.filter(
+        (a: { kind: string }) => a.kind !== "walk-index",
+      );
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one walk index — found 0/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses at build time to compile a walk naming an unpublished door", async () => {
+    await expect(
+      buildRelease({
+        dossier: compileYearDossier(PACK, CHRONICLE),
+        records: TEST_DOORS.map((d) => testRecord(d)),
+        sidebars: [SIDEBAR],
+        walks: {
+          ...WALKS,
+          walks: [
+            {
+              ...WALKS.walks[0]!,
+              steps: [
+                {
+                  href: "/record/henry-viii",
+                  line: "The king opens the walk, as kings do in tests.",
+                },
+                { href: "/record/absent", line: "A stranger nobody published tries to join." },
+                { href: "/year/1543", line: "The year itself takes the third step of this walk." },
+                {
+                  href: "/place/test-place/1600",
+                  line: "And the place closes it, standing still through it all.",
+                },
+              ],
+            },
+          ],
+        },
+        sourceRevisions: [PIN],
+        createdAt: "2026-08-29T12:00:00.000Z",
+        fusionRatePer100: null,
+      }),
+    ).rejects.toThrow(/absent/);
   });
 });

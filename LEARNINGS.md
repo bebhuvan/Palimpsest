@@ -125,4 +125,8 @@ Seeded from the flight recorders of V1 (`History Joice`) and the salvage/v2 rewr
 - 2026-09 Live browser verification catches what unit tests and API probes cannot: an era-swap stale detail filter shipped green through the unit suite and only a CDP run whose screenshot disagreed with the queried state exposed it.
 - 2026-09 Headless Chrome's compositor surface can be stale while the DOM is current; capture the WebGL canvas inside a render frame (or trust `queryRenderedFeatures` counts) rather than `Page.captureScreenshot` when verifying map state.
 - 2026-09 An I9 budget label is part of the measurement: folding a new artifact under "per-era" made the label false the day the detail archive became the largest tileset; rename the budget when its scope changes, and report SKIPs as SKIPs.
+- 2026-09 A gate's test can trip an earlier gate and never exercise its own: the bare-label test's line was under the word floor, so deleting the equality throw stayed green — craft each gate's input to reach exactly that throw.
+- 2026-09 Human editorial may range beyond the release's closed world; I7 binds generated prose, not owner-reviewed fixtures. Record the provenance class (walk lines cite common history, not the pinned bytes) so no session mistakes one for the other.
+- 2026-09 A derived-name guarantee lives at compile time, not in verify: verify re-checks closure only, so a fully-forged manifest can rename a step while linking correctly — say where each guarantee lives (the 2026-08 completeness-scope lesson, again).
+- 2026-09 An invariant's ceiling lives in two places (BUILD_PLAN §3 and the checker constant) — raising one without the other leaves the constitution red while CI stays green; the reviewer caught it. Update both, and grep the number.
 

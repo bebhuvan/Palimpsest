@@ -463,7 +463,8 @@
     skeleton: its span of years and an honest list of what the archive does not hold yet. From
     zoom 8, the thirteen briefing cities carry OpenHistoricalMap's mapped detail — buildings,
     roads, walls, water — for the years around each briefing's moment; outside that window the
-    detail hides rather than pretending.
+    detail hides rather than pretending. Or leave the scrubber alone and
+    <a href="/explore">follow a curated trail</a> through the collection.
   </p>
 
   {#if loadError}

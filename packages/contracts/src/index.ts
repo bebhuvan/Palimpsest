@@ -98,6 +98,9 @@ import type {
   TileDetailSchema,
   TileEraSchema,
   TilesManifestSchema,
+  WalkIndexSchema,
+  WalkSchema,
+  WalkStepSchema,
   YearDossierSchema,
 } from "./schemas";
 
@@ -160,3 +163,12 @@ export type SearchEntry = z.infer<typeof SearchEntrySchema>;
 
 /** The search overlay's index (search/index.json, a release-family artifact). */
 export type SearchIndex = z.infer<typeof SearchIndexSchema>;
+
+/** One step of a curated walk (P4 ㉗): door + one-line hand-off. */
+export type WalkStep = z.infer<typeof WalkStepSchema>;
+
+/** One human-pinned sequence of published doors. */
+export type Walk = z.infer<typeof WalkSchema>;
+
+/** The serendipity landing's walk index (walks/index.json). */
+export type WalkIndex = z.infer<typeof WalkIndexSchema>;

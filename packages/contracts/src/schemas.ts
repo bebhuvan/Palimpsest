@@ -359,7 +359,14 @@ const buildId = z.string().regex(/^b-\d{8}T\d{6}Z-[a-f0-9]{8}$/);
 /** One published object: keyed relative to its build (builds/<id>/<key>). */
 export const ReleaseArtifactSchema = z.object({
   key: z.string().regex(/^[a-z0-9][a-z0-9/-]*(\/[a-z0-9][a-z0-9.-]*)*\.json$/),
-  kind: z.enum(["year-dossier", "entity-record", "search-index", "place-briefing", "point-layers"]),
+  kind: z.enum([
+    "year-dossier",
+    "entity-record",
+    "search-index",
+    "place-briefing",
+    "point-layers",
+    "walk-index",
+  ]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
 });
@@ -432,6 +439,39 @@ export const SearchEntrySchema = z
  * build, checksum-pinned like every artifact; not a sixth family (I4). */
 export const SearchIndexSchema = z.object({
   entries: z.array(SearchEntrySchema).min(1),
+});
+
+// ---- Walks (release family's derived artifact, P4 ㉗) -----------------------
+
+/** One step of a curated walk: the door and the one-line hand-off into it.
+ * `name` is derived at compile time from the published artifact the door
+ * resolves to (never from the slug), so a page rename cannot leave a stale
+ * label here; `line` is the editorial transition (I1: no bare labels). */
+export const WalkStepSchema = z.object({
+  href: z
+    .string()
+    .regex(
+      new RegExp(`^\\/(record\\/[a-z0-9-]+|year\\/${pathYear}|place\\/[a-z0-9-]+\\/${pathYear})$`),
+    ),
+  name: z.string().min(1),
+  line: z.string().min(1),
+});
+
+/** One human-pinned sequence of published doors (P4 ㉗ §5.4). */
+export const WalkSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  standfirst: z.string().min(1),
+  steps: z.array(WalkStepSchema).min(4),
+});
+
+/** The serendipity landing's walk index (walks/index.json): the curated walks,
+ * every step resolving to a door this release publishes (I3). Built inside the
+ * release from the committed fixture, so an unpublished door is unrepresentable;
+ * shipped checksum-pinned like every artifact — not a sixth family (I4). */
+export const WalkIndexSchema = z.object({
+  format: z.literal("palimpsest-walks-v1"),
+  walks: z.array(WalkSchema).min(1),
 });
 
 // ---- Tiles family (P1 ⑩): per-era PMTiles + the manifest that points at them ----
@@ -553,6 +593,16 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
       "standing line (I1). Derived at build time from the release's own inputs, so it can never " +
       "name an unpublished page (I3); shipped inside the build, checksum-pinned like every " +
       "artifact — not a sixth family (I4).",
+  },
+  WalkIndex: {
+    schema: WalkIndexSchema,
+    description:
+      "The serendipity landing's walk index (release family's derived artifact, walks/index.json): " +
+      "the first curated walks (P4 ㉗), each a human-pinned sequence of published doors with a " +
+      "one-line hand-off at every step. Step display names are derived at build time from the " +
+      "published artifacts the doors resolve to, so labels cannot drift from the pages they open; " +
+      "the index is compiled inside the release from its own inputs (I3), shipped checksum-pinned " +
+      "like every artifact — not a sixth family (I4).",
   },
   TilesManifest: {
     schema: TilesManifestSchema,

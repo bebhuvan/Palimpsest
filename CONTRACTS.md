@@ -44,7 +44,8 @@ The release family (release manifest, builds/<id>/release.json): every published
               "entity-record",
               "search-index",
               "place-briefing",
-              "point-layers"
+              "point-layers",
+              "walk-index"
             ]
           },
           "sha256": {
@@ -1486,6 +1487,80 @@ The search overlay's index (release family's derived artifact, search/index.json
   },
   "required": [
     "entries"
+  ]
+}
+```
+
+## WalkIndex
+
+The serendipity landing's walk index (release family's derived artifact, walks/index.json): the first curated walks (P4 ㉗), each a human-pinned sequence of published doors with a one-line hand-off at every step. Step display names are derived at build time from the published artifacts the doors resolve to, so labels cannot drift from the pages they open; the index is compiled inside the release from its own inputs (I3), shipped checksum-pinned like every artifact — not a sixth family (I4).
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "palimpsest-walks-v1"
+    },
+    "walks": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "standfirst": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steps": {
+            "minItems": 4,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "href": {
+                  "type": "string",
+                  "pattern": "^\\/(record\\/[a-z0-9-]+|year\\/-?(0|[1-9]\\d{0,5})|place\\/[a-z0-9-]+\\/-?(0|[1-9]\\d{0,5}))$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "href",
+                "name",
+                "line"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "standfirst",
+          "steps"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "walks"
   ]
 }
 ```

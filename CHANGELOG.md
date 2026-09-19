@@ -1,5 +1,52 @@
 # CHANGELOG — append-only history
 
+## 2026-09-19 — P4 ㉗ — curated walks + the serendipity landing live at /explore
+
+- **Trails ship as a release-family derived artifact.** `walks/index.json` is compiled inside
+  `buildRelease` from the committed fixture `fixtures/walks/walks.json` against the release's
+  own inputs (records, the year dossier, the shipped place briefings) — the same
+  born-inside-the-builder pattern as the search index and point layers, so a walk can never
+  name a door the release does not publish (I3, I4). The fixture carries only `href` + the
+  editorial `line`; every step's display name is DERIVED from the published artifact (record
+  names, the year, the shared `placeTitle` formatter). Ten walks, 65 steps — 59 records, 4
+  place briefings, 2 year steps. The compiler refuses fewer than four steps, a revisited door
+  within a walk, a sub-four-word line, a line that repeats the derived name, a duplicate walk
+  id, a malformed href, a thin standfirst. `fixtures check` compiles it offline against the
+  committed universe and prints the closure.
+- **The reader surface: `/explore`.** The serendipity landing (§5.4) renders all ten walks
+  fully, one featured as "Today's trail" (deterministic rotation by UTC day, no server):
+  numbered steps, each a door with its one-line hand-off and a quiet kind label. Bytes come
+  through the checksum-verified release chain; loading, drift and no-JS states are honest.
+  Linked from the home page and from /map's honest copy.
+- **verifyBuild gains the walk closure.** Exactly one walk index must ship; duplicate walk ids,
+  revisited doors, and any step naming an unpublished record, year or briefing fail the build
+  after the artifact loop (order-safe: records/years/places are collected first). Five new
+  publish tests cover forged record/briefing doors, a revisited door, a duplicate walk id, two
+  indexes, and no index.
+- **The 10 walks are agent-drafted, owner-reviewable content** (⑰ precedent): the fall of
+  Constantinople, Athens in 429 BC, the books of 1543, 1349's plague/massacre/earthquake,
+  Henry VIII's sixth wife, Berlin 1930's rulers, 1543 beyond Europe, the Franco-Ottoman
+  alliance, Istanbul across five centuries, Suleiman's Hungarian summer.
+- **Fresh-context adversarial review: 2 blockers, 3 should-fix, all fixed in-session.** B1: a
+  shipped line gave Sher Shah Suri's regnal year as "fifth" where the record's span 1540–1545
+  gives the fourth. B2: the I5 raise was recorded only in `check-loc.ts` — `BUILD_PLAN.md` §3
+  still said 11,300, so the constitution now records 11,650 and the ㉗ accounting (measured
+  11,619). S: two hedges the published bytes carry were dropped in walk lines (Holbein
+  "probably in the plague", Charles V "was said never to set") and are restored; "the
+  novelists born where Constantinople used to be" corrected to one novelist; "Two centuries
+  later" (194 years) corrected to "Nearly two centuries"; three delete-one test gaps closed (a
+  bare-label test that actually tripped the word floor, verify-level duplicate-id and
+  two-index tests, and publish-test records now carry names distinct from their slugs so a
+  slug-copying compiler cannot pass). Reviewer notes recorded in PROGRESS (verify re-checks
+  closure not names; the rollback-verification consequence).
+- **I5 11,300→11,650** under the standing owner delegation, measured 11,619 at close:
+  compose/walks.ts +145, contracts +62, publish +48, cli +58, check-loc note; paid back by
+  deleting the dead `COMPILED_SIDEBAR_PATH`. Owner may veto and demand cuts.
+- 22 new tests (546 total, gate green); shell JS 144,413/150,000 PASS; LOC 11,619/11,650.
+  Published b-20260919T043711Z-de963d07 (440 objects, pointer armed last), worker 1570a904;
+  live-verified over CDP: /explore renders 10 walks with the corrected lines, every sampled
+  door 200 (home, /map, record and place pages included).
+
 ## 2026-09-18 — P3 ㉕b — OHM zoom-detail layer live at z8+ (㉕ closed)
 
 - **The detail layer ships.** `tiles/detail-295afcf1.pmtiles` (7.3MB, 81,906 features) is built

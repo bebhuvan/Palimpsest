@@ -1,0 +1,336 @@
+{
+  "format": "palimpsest-walks-fixture-v1",
+  "frozenAt": "2026-09-19T00:00:00Z",
+  "walks": [
+    {
+      "id": "last-morning-of-rome",
+      "title": "The last morning of the Roman empire",
+      "standfirst": "For fifty-three days cannon had hammered the land walls; on 29 May 1453 the city fell. This trail follows the siege from the throat-cutter fortress to the mosque.",
+      "steps": [
+        {
+          "href": "/place/constantinople/1453",
+          "line": "The city on the Bosporus, in its last morning under the Roman name."
+        },
+        {
+          "href": "/record/rumeli-hisari",
+          "line": "His throat-cutter fortress, five months in the building, had closed the strait the year before."
+        },
+        {
+          "href": "/record/siege-of-constantinople-1453",
+          "line": "Fifty-three days of cannon against the Theodosian walls, opened on 6 April."
+        },
+        {
+          "href": "/record/mehmed-ii",
+          "line": "Twenty-one years old, besieging the city since the sixth of April."
+        },
+        {
+          "href": "/record/constantine-xi",
+          "line": "The last emperor, forty-eight years old, died in the fighting on the walls."
+        },
+        {
+          "href": "/record/fall-of-constantinople-1453",
+          "line": "The walls were stormed near the Lycus; the eastern Roman empire ended after 1,123 years."
+        },
+        {
+          "href": "/record/hagia-sophia",
+          "line": "Justinian's great church, nine centuries the patriarch's seat, became the sultan's mosque."
+        },
+        {
+          "href": "/record/byzantine-empire",
+          "line": "What ended that morning: the Roman empire on the Bosporus, founded in 330."
+        }
+      ]
+    },
+    {
+      "id": "athens-when-pericles-died",
+      "title": "Athens, the year Pericles died",
+      "standfirst": "In 429 BC, two years into the Peloponnesian War, the city lost Pericles and gained Plato. The trail runs through the writers who outlived them both.",
+      "steps": [
+        {
+          "href": "/place/athens/-429",
+          "line": "Athens in 429 BC, two years into the Peloponnesian War."
+        },
+        {
+          "href": "/record/pericles",
+          "line": "The leader whose speeches open Thucydides' history of the war."
+        },
+        {
+          "href": "/record/plato",
+          "line": "Plato, 429–349 BC: born in the year the city lost Pericles."
+        },
+        {
+          "href": "/record/socrates",
+          "line": "The teacher Plato would write; Athens executed him in 399 BC."
+        },
+        {
+          "href": "/record/sophocles",
+          "line": "Sophocles, 496–406 BC, outlived Pericles by more than twenty years."
+        },
+        {
+          "href": "/record/thucydides",
+          "line": "Thucydides, 461–395 BC, who wrote the war down."
+        }
+      ]
+    },
+    {
+      "id": "three-books-1543",
+      "title": "Three books and a deathbed, 1543",
+      "standfirst": "Printing made 1543 a year of science: the Earth set moving, the body redrawn from dissection, and an arithmetic course for merchants' sons.",
+      "steps": [
+        {
+          "href": "/year/1543",
+          "line": "A year of war, and of three books that outlasted all of it."
+        },
+        {
+          "href": "/record/de-revolutionibus",
+          "line": "Six books on the heavenly spheres, printed at Nuremberg with an unsigned preface."
+        },
+        {
+          "href": "/record/nicolaus-copernicus",
+          "line": "The canon of Warmia died on 24 May, the first printed copy reportedly reaching him at the end."
+        },
+        {
+          "href": "/record/frombork",
+          "line": "The cathedral town on the Warmian coast where he died."
+        },
+        {
+          "href": "/record/de-humani-corporis-fabrica",
+          "line": "In June, in Basel, anatomy was restated from the dissection table."
+        },
+        {
+          "href": "/record/andreas-vesalius",
+          "line": "The Flemish anatomist who corrected Galen wherever the corpse disagreed."
+        },
+        {
+          "href": "/record/basel",
+          "line": "The Swiss printing city on the Rhine that issued the seven books."
+        },
+        {
+          "href": "/record/the-grounde-of-artes",
+          "line": "Robert Recorde's arithmetic, the first mathematics course in English, printed for merchants' sons and apprentices."
+        }
+      ]
+    },
+    {
+      "id": "plague-massacre-earthquake",
+      "title": "1349: plague, massacre, earthquake",
+      "standfirst": "The pestilence reached London at its worst and turned the Rhine against its Jewish communities; in September the ground shook under Rome.",
+      "steps": [
+        {
+          "href": "/record/black-death",
+          "line": "The pestilence reached Europe in 1347; London's worst months came in 1349."
+        },
+        {
+          "href": "/record/strasbourg-massacre",
+          "line": "On 14 February, hundreds of Strasbourg's Jews were burned in their own cemetery."
+        },
+        {
+          "href": "/record/rome-earthquake-1349",
+          "line": "In September an Apennine earthquake brought down part of the Colosseum's outer ring."
+        },
+        {
+          "href": "/record/geoffrey-chaucer",
+          "line": "Six years old in the plague year; the poet died in this city in 1400."
+        },
+        {
+          "href": "/record/plague-in-london-1543",
+          "line": "Nearly two centuries later, another London summer, and the same pestilence."
+        }
+      ]
+    },
+    {
+      "id": "a-kings-sixth-wife",
+      "title": "A king's sixth wife and the closed Bible",
+      "standfirst": "In 1543 Henry VIII married Catherine Parr and his parliament took the English Bible back from ordinary households, while plague moved through London.",
+      "steps": [
+        {
+          "href": "/record/henry-viii",
+          "line": "The king who broke with Rome to make himself head of the English church."
+        },
+        {
+          "href": "/record/catherine-parr",
+          "line": "On 12 July he married his sixth and last wife at Hampton Court."
+        },
+        {
+          "href": "/record/act-for-the-advancement-of-true-religion",
+          "line": "That parliament restricted Bible reading to gentlemen, merchants and nobles."
+        },
+        {
+          "href": "/record/plague-in-london-1543",
+          "line": "Through the summer and autumn the pestilence ran through London."
+        },
+        {
+          "href": "/record/hans-holbein-the-younger",
+          "line": "It reached the court's workshops and is thought to have taken the painter of the king's face."
+        },
+        {
+          "href": "/record/london",
+          "line": "The city of perhaps sixty thousand that lived all of it."
+        }
+      ]
+    },
+    {
+      "id": "berlin-capital-and-ghosts",
+      "title": "Berlin, 1930: the capital and its ghosts",
+      "standfirst": "In 1930 Berlin was the capital of a fragile republic. Seven rulers in this trail show what the city had already been, and what it was about to become.",
+      "steps": [
+        {
+          "href": "/place/berlin/1930",
+          "line": "The capital of Germany in the republic's last uneasy years."
+        },
+        {
+          "href": "/record/frederick-ii-of-prussia",
+          "line": "Frederick the Great, born here in 1712, king of Prussia from 1740."
+        },
+        {
+          "href": "/record/otto-von-bismarck",
+          "line": "The chancellor who unified Germany in 1871 and made Berlin its capital."
+        },
+        {
+          "href": "/record/wilhelm-ii",
+          "line": "The last kaiser, who abdicated in 1918 and died in exile in 1941."
+        },
+        {
+          "href": "/record/adolf-hitler",
+          "line": "Adolf Hitler, 1889–1945, who became chancellor in 1933 and led Germany into war."
+        },
+        {
+          "href": "/record/willy-brandt",
+          "line": "The anti-Nazi exile who became mayor of West Berlin and chancellor of West Germany."
+        },
+        {
+          "href": "/record/helmut-schmidt",
+          "line": "A Social Democrat who led West Germany from 1974 to 1982."
+        },
+        {
+          "href": "/record/helmut-kohl",
+          "line": "The chancellor who governed through reunification in 1990."
+        }
+      ]
+    },
+    {
+      "id": "beyond-europe-1543",
+      "title": "1543 beyond Europe",
+      "standfirst": "While the presses of Nuremberg and Basel ran, a war ended above Lake Tana, a boy was born in Okazaki, and Delhi had a new sultan.",
+      "steps": [
+        {
+          "href": "/record/ethiopian-adal-war",
+          "line": "The war Ahmad Gragn began in 1529 ended on a February morning."
+        },
+        {
+          "href": "/record/battle-of-wayna-daga",
+          "line": "Ethiopian and Portuguese infantry attacked his camp above Lake Tana."
+        },
+        {
+          "href": "/record/ahmad-gragn",
+          "line": "The sultan of Adal was killed in the fighting; his army dissolved."
+        },
+        {
+          "href": "/record/tokugawa-ieyasu",
+          "line": "On 31 January, at Okazaki castle, the future unifier of Japan was born."
+        },
+        {
+          "href": "/record/sher-shah-suri",
+          "line": "Sultan of Delhi since 1540, in the fourth year of his reign."
+        },
+        {
+          "href": "/year/1543",
+          "line": "The year that held all of it, three continents at once."
+        }
+      ]
+    },
+    {
+      "id": "alliance-that-scandalized-christendom",
+      "title": "The alliance that scandalized Christendom",
+      "standfirst": "Charles V and Francis I went to war again in 1542; France's answer was to buy the Ottoman fleet, and in 1543 it wintered in Toulon.",
+      "steps": [
+        {
+          "href": "/record/italian-war-1542-1546",
+          "line": "A fourth round of the dynastic war, with England on the Emperor's side."
+        },
+        {
+          "href": "/record/francis-i",
+          "line": "The French king, at war with Charles V, bought the Ottoman fleet."
+        },
+        {
+          "href": "/record/siege-of-nice",
+          "line": "In August the Franco-Ottoman fleet besieged Nice and took the town, not the castle."
+        },
+        {
+          "href": "/record/nice",
+          "line": "A Savoyard port left with the legend of Catherine Ségurane."
+        },
+        {
+          "href": "/record/ottoman-fleet-wintering-at-toulon",
+          "line": "In autumn Barbarossa's fleet wintered at Toulon at French expense."
+        },
+        {
+          "href": "/record/toulon",
+          "line": "The harbour became an Ottoman naval base, households requisitioned."
+        },
+        {
+          "href": "/record/charles-v",
+          "line": "On the other side: an empire on which the sun was said never to set, at war with France."
+        }
+      ]
+    },
+    {
+      "id": "istanbul-city-on-two-continents",
+      "title": "Istanbul, the city on two continents",
+      "standfirst": "Tracing the same ground across five hundred years: the Ottoman master builder, a Polish poet in exile, and the novelist born where Constantinople used to be.",
+      "steps": [
+        {
+          "href": "/place/istanbul/1957",
+          "line": "The city on two continents, five centuries after the conquest."
+        },
+        {
+          "href": "/record/mimar-sinan",
+          "line": "Mimar Sinan, 1490–1588, the mosque-builder who died in this city."
+        },
+        {
+          "href": "/record/adam-mickiewicz",
+          "line": "The Polish poet Adam Mickiewicz died here in 1855."
+        },
+        {
+          "href": "/record/orhan-pamuk",
+          "line": "Born here in 1952, the novelist who made this city his subject."
+        },
+        {
+          "href": "/record/recep-tayyip-erdogan",
+          "line": "Born here in 1954; a mayor of the city before he led the country."
+        },
+        {
+          "href": "/record/constantinople",
+          "line": "The same city, a thousand years the seat of the Roman empire in the East."
+        }
+      ]
+    },
+    {
+      "id": "suleimans-hungarian-summer",
+      "title": "Suleiman's summer in Hungary",
+      "standfirst": "In 1543 the sultan took the field in person, and two of Hungary's royal cities fell in a single campaign.",
+      "steps": [
+        {
+          "href": "/record/ottoman-habsburg-war-in-hungary",
+          "line": "Suleiman in the field; Esztergom and Székesfehérvár both fallen this year."
+        },
+        {
+          "href": "/record/ottoman-capture-of-esztergom",
+          "line": "The Danube fortress guarding the road to Vienna was taken, its guns turned on the citadel."
+        },
+        {
+          "href": "/record/esztergom",
+          "line": "A city taken by Suleiman in August."
+        },
+        {
+          "href": "/record/fall-of-szekesfehervar",
+          "line": "The coronation city of Hungarian kings fell in the same campaign."
+        },
+        {
+          "href": "/record/suleiman-the-magnificent",
+          "line": "Taker of Belgrade and Rhodes, besieger of Vienna; his own world called him the Lawgiver."
+        }
+      ]
+    }
+  ]
+}

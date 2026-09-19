@@ -31,6 +31,7 @@ import {
 } from "./compose/place";
 import { buildPointLayers } from "./compose/points";
 import { buildSearchIndex, placeSearchEntry } from "./compose/search";
+import { compileWalkIndex, type WalkFixture } from "./compose/walks";
 import { compileYearDossier } from "./compose/year";
 import {
   diffJson,
@@ -111,6 +112,18 @@ async function loadCommittedSidebars(): Promise<PlaceMomentSidebar[]> {
     );
   }
   return sidebars;
+}
+
+/** The committed curated walks (P4 ㉗): editorial content, gated by the
+ * compiler against the release's own inputs at build time. */
+const WALK_FIXTURE_PATH = "fixtures/walks/walks.json";
+
+async function loadWalkFixture(): Promise<WalkFixture> {
+  const path = `${repoRoot}${WALK_FIXTURE_PATH}`;
+  if (!(await Bun.file(path).exists())) {
+    throw new Error(`${WALK_FIXTURE_PATH} missing — the walks are not curated`);
+  }
+  return (await Bun.file(path).json()) as WalkFixture;
 }
 
 async function fixturesCheck(): Promise<number> {
@@ -284,6 +297,33 @@ async function fixturesCheck(): Promise<number> {
     }
     console.log(
       `briefings: ${sidebars.length} compiled sidebars — deltas, cross sections and doors verified, all searchable`,
+    );
+
+    // Curated walks (P4 ㉗): the committed fixture compiles against the
+    // committed universe — every step names a shipped record, the year
+    // dossier, or a committed briefing (I3), and the compiler derives the
+    // display names, so the fixture can carry no stale labels.
+    const walkIndex = compileWalkIndex(await loadWalkFixture(), {
+      records,
+      sidebars,
+      year: compiled.year,
+    });
+    const stepKinds = { record: 0, place: 0, year: 0 };
+    let walkSteps = 0;
+    for (const walk of walkIndex.walks) {
+      for (const step of walk.steps) {
+        const kind = step.href.startsWith("/record/")
+          ? "record"
+          : step.href.startsWith("/place/")
+            ? "place"
+            : "year";
+        stepKinds[kind] += 1;
+        walkSteps += 1;
+      }
+    }
+    console.log(
+      `walks: ${walkIndex.walks.length} curated — ${walkSteps} steps, every door resolves ` +
+        `(${stepKinds.record} records, ${stepKinds.place} places, ${stepKinds.year} years)`,
     );
 
     // Committed OHM bounded extracts (P3 ㉕a): the lock must recompile from its
@@ -752,6 +792,10 @@ async function publishBuild(year: number): Promise<number> {
     // inputs the sidebars' evidence comes from.
     const pointLayers = buildPointLayers(briefings);
 
+    // Curated walks (P4 ㉗): the committed fixture; buildRelease compiles it
+    // against its own inputs, so an unpublished door is unrepresentable.
+    const walks = await loadWalkFixture();
+
     // The shipped model prose (the place ledes) carries its audited fusion
     // rate — fail-closed: no audit beside the run, no release (I8).
     const { fusedPer100 } = await loadLatestPassingPlaceLedeRun();
@@ -761,6 +805,7 @@ async function publishBuild(year: number): Promise<number> {
       records,
       sidebars,
       pointLayers,
+      walks,
       places: sidebars.map(placeSearchEntry),
       sourceRevisions: [
         ...chronicle.sourceRefs,
@@ -772,6 +817,16 @@ async function publishBuild(year: number): Promise<number> {
           version: (await loadEntityDecisions()).frozenAt,
           checksumSha256: digestOf(
             new Uint8Array(await Bun.file(`${repoRoot}${ENTITY_DECISIONS_PATH}`).arrayBuffer()),
+          ),
+        },
+        {
+          sourceId: "walks",
+          recordId: "walks-fixture",
+          title: "Committed curated walks",
+          url: `file://${repoRoot}${WALK_FIXTURE_PATH}`,
+          version: walks.frozenAt,
+          checksumSha256: digestOf(
+            new Uint8Array(await Bun.file(`${repoRoot}${WALK_FIXTURE_PATH}`).arrayBuffer()),
           ),
         },
       ],
@@ -1052,7 +1107,6 @@ const CANDIDATES_PATH = "data/corpus/candidates.json";
 const CORPUS_PATH = "fixtures/corpus/entity-corpus.json";
 const CORPUS_TARGET = 3000;
 const BRIEFING_INPUTS_PATH = "fixtures/places/briefing-inputs.json";
-const COMPILED_SIDEBAR_PATH = "fixtures/places/sidebar-constantinople-1453.json";
 const OHM_LOCK_PATH = "fixtures/ohm/extracts.json";
 
 /**

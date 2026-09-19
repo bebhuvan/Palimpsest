@@ -20,11 +20,18 @@ export interface PlaceSearchInput {
   detail: string;
 }
 
+/** The place page's display title ("Athens, 429 BC") — one formatting shared by
+ * the search index and the walk compiler, so the two cannot drift. */
+export function placeTitle(sidebar: PlaceMomentSidebar): string {
+  const { year } = sidebar.moment;
+  return `${sidebar.place.name}, ${year < 0 ? Math.abs(year) + " BC" : year}`;
+}
+
 /** The one place briefing the app serves statically, as a search input. */
 export function placeSearchEntry(sidebar: PlaceMomentSidebar): PlaceSearchInput {
   return {
     href: `/place/${sidebar.place.door}/${sidebar.moment.year}`,
-    title: `${sidebar.place.name}, ${sidebar.moment.year < 0 ? Math.abs(sidebar.moment.year) + " BC" : sidebar.moment.year}`,
+    title: placeTitle(sidebar),
     detail: sidebar.lede.text,
   };
 }

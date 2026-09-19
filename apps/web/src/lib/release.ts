@@ -6,6 +6,7 @@ import type {
   PlaceMomentSidebar,
   PointLayers,
   SearchIndex,
+  WalkIndex,
   YearDossier,
 } from "@palimpsest/contracts";
 import { loadRelease, type ReleaseLoader } from "@palimpsest/contracts/release";
@@ -94,4 +95,22 @@ export async function loadPointLayers(): Promise<PointLayers> {
   const release = await loadRelease(await releaseLoader());
   const bytes = await release.artifact("points/layers.json");
   return JSON.parse(new TextDecoder().decode(bytes)) as PointLayers;
+}
+
+let walkIndexPromise: Promise<WalkIndex> | null = null;
+
+/** Load the curated walks (P4 ㉗) from the published release,
+ * checksum-verified; memoized per page load. A failure is not memoized. */
+export function loadWalkIndex(): Promise<WalkIndex> {
+  walkIndexPromise ??= (async () => {
+    try {
+      const release = await loadRelease(await releaseLoader());
+      const bytes = await release.artifact("walks/index.json");
+      return JSON.parse(new TextDecoder().decode(bytes)) as WalkIndex;
+    } catch (err) {
+      walkIndexPromise = null;
+      throw err;
+    }
+  })();
+  return walkIndexPromise;
 }

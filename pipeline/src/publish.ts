@@ -11,6 +11,7 @@ import type {
   ReleaseManifest,
   ReleasePointer,
   SearchIndex,
+  WalkIndex,
   YearDossier,
 } from "@palimpsest/contracts";
 import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
@@ -21,9 +22,11 @@ import {
   ReleaseManifestSchema,
   ReleasePointerSchema,
   SearchIndexSchema,
+  WalkIndexSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
 import { buildSearchIndex, compareSearchEntries, type PlaceSearchInput } from "./compose/search";
+import { compileWalkIndex, type WalkFixture } from "./compose/walks";
 
 export type SourcePin = ReleaseManifest["sourceRevisions"][number];
 
@@ -37,6 +40,9 @@ export interface ReleaseBuildInput {
   sidebars?: PlaceMomentSidebar[];
   /** Entity point layers per lens (P3 ㉓): derived from the briefing inputs. */
   pointLayers?: PointLayers;
+  /** The curated walks fixture (P4 ㉗): compiled inside the builder, so every
+   * step door is structurally one this release publishes (I3). */
+  walks?: WalkFixture;
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -112,6 +118,14 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
         },
       ]
     : [];
+  const walkIndex: WalkIndex | null = input.walks
+    ? compileWalkIndex(input.walks, {
+        records: input.records,
+        sidebars: input.sidebars ?? [],
+        year: input.dossier.year,
+      })
+    : null;
+  const walkBytes = walkIndex ? new TextEncoder().encode(JSON.stringify(walkIndex)) : null;
   const sidebarBytesList = [...(input.sidebars ?? [])]
     .sort((a, b) => (a.place.door < b.place.door ? -1 : a.place.door > b.place.door ? 1 : 0))
     .map((sidebar) => ({
@@ -149,6 +163,16 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
           },
         ]
       : []),
+    ...(walkBytes
+      ? [
+          {
+            key: "walks/index.json",
+            kind: "walk-index" as const,
+            sha256: await sha256Hex(walkBytes),
+            bytes: walkBytes.length,
+          },
+        ]
+      : []),
     ...(await Promise.all(
       sidebarBytesList.map(async ({ sidebar, bytes }) => ({
         key: `places/${sidebar.place.door}/${sidebar.moment.year}.json`,
@@ -180,6 +204,7 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
     })),
     { key: `builds/${buildId}/search/index.json`, bytes: searchBytes },
     ...pointLayerFiles.map((f) => ({ key: `builds/${buildId}/${f.key}`, bytes: f.bytes })),
+    ...(walkBytes ? [{ key: `builds/${buildId}/walks/index.json`, bytes: walkBytes }] : []),
     ...sidebarBytesList.map(({ sidebar, bytes }) => ({
       key: `builds/${buildId}/places/${sidebar.place.door}/${sidebar.moment.year}.json`,
       bytes,
@@ -302,10 +327,14 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
   let searchCount = 0;
   let placeCount = 0;
   let pointLayerCount = 0;
+  let walkCount = 0;
   const doors = new Set<string>();
   const recordIds = new Set<string>();
   const publishedYears = new Set<string>();
+  /** Shipped place briefings, keyed `<door>/<year>` (walks resolve against this). */
+  const placeKeys = new Set<string>();
   let searchIndex: SearchIndex | null = null;
+  let walkIndex: WalkIndex | null = null;
   for (const artifact of manifest.artifacts) {
     const path = join(root, "builds", buildId, artifact.key);
     const file = Bun.file(path);
@@ -349,9 +378,13 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     } else if (artifact.kind === "search-index") {
       searchCount += 1;
       searchIndex = SearchIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    } else if (artifact.kind === "walk-index") {
+      walkCount += 1;
+      walkIndex = WalkIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
     } else if (artifact.kind === "place-briefing") {
       const sidebar = PlaceMomentSidebarSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       placeCount += 1;
+      placeKeys.add(`${sidebar.place.door}/${sidebar.moment.year}`);
       doors.add(sidebar.place.door);
       for (const subject of sidebar.lede.subjects) doors.add(subject.door);
       for (const person of sidebar.constellation.people) doors.add(person.door);
@@ -412,6 +445,38 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
       throw new Error(
         `search index names door(s) this build does not publish: ${unpublished.sort().join(", ")}`,
       );
+    }
+  }
+
+  // The walk index (P4 ㉗) is a release-family artifact too: exactly one ships,
+  // and every step must open a page this build publishes — a record, the year
+  // dossier, or a shipped place briefing (I3 for the serendipity landing).
+  if (walkCount !== 1 || !walkIndex) {
+    throw new Error(`release must ship exactly one walk index — found ${walkCount}`);
+  }
+  const walkIds = new Set<string>();
+  for (const walk of walkIndex.walks) {
+    if (walkIds.has(walk.id)) throw new Error(`walk index lists walk ${walk.id} more than once`);
+    walkIds.add(walk.id);
+    const seen = new Set<string>();
+    for (const step of walk.steps) {
+      if (seen.has(step.href)) throw new Error(`walk ${walk.id} revisits ${step.href}`);
+      seen.add(step.href);
+      if (step.href.startsWith("/record/")) {
+        const id = step.href.slice("/record/".length);
+        if (!recordIds.has(id))
+          throw new Error(`walk ${walk.id} names unpublished record ${id} (I3)`);
+      } else if (step.href.startsWith("/year/")) {
+        const year = step.href.slice("/year/".length);
+        if (!publishedYears.has(year)) {
+          throw new Error(`walk ${walk.id} names unpublished year ${year} (I3)`);
+        }
+      } else {
+        const key = step.href.slice("/place/".length);
+        if (!placeKeys.has(key)) {
+          throw new Error(`walk ${walk.id} names unpublished briefing ${key} (I3)`);
+        }
+      }
     }
   }
 

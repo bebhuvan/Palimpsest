@@ -25,7 +25,7 @@ import { SnapshotCache } from "../cache";
 import { type FetchLike, fetchLeadRevision } from "../sources/wikipedia";
 import { evidenceFromWikitext } from "./wikitext";
 
-export const BLURB_PROMPT_VERSION = "blurb-prose-v1";
+export const BLURB_PROMPT_VERSION = "blurb-prose-v2";
 
 // Z.ai GLM-5.3-Flash pricing, verified 2026-09-01 against
 // docs.z.ai/guides/overview/pricing: promo $0.075/1M input, $0.25/1M output
@@ -85,7 +85,7 @@ export async function buildBlurbEvidence(
 function systemPrompt(): string {
   return `You write one standing line for a record in a reader's history atlas.
 
-You receive one closed evidence packet: the record's revision-pinned encyclopedia lead. Write only from this packet. Every name, number and date you state must be in it. One record's facts only — never connect the record to anything the packet does not connect it to, and never imply cause, sequence or destiny. Where the packet hedges or qualifies, your line keeps a hedge of its own; never state a contested detail flatly. Prefer the specific fact to the general claim. Do not judge importance, never call anything pivotal or a turning point.
+You receive one closed evidence packet: the record's revision-pinned encyclopedia lead. Write only from this packet. Every name, number and date you state must be in it. One record's facts only — never connect the record to anything the packet does not connect it to, and never imply cause, sequence or destiny. Make the record itself the subject of your sentence; never let a place, date or parenthetical stand in for it. Keep every fact attached to exactly the subject and the moment the packet attaches it to: never move a number, prize, office or event from one subject to another, never widen or narrow who did what, never compress a list into a count, and never state a limit the packet sets (for part of a reign, at the close of a war) as if it held throughout. State one of the packet's claims per clause; do not stack two of its claims into one sentence with a connective the packet does not use. Where the packet hedges or qualifies, your line keeps a hedge of its own; never state a contested detail flatly. Prefer the specific fact to the general claim. Do not judge importance, never call anything pivotal or a turning point.
 
 Write plainly, in the voice of a good encyclopedia entry written for a curious adult: concrete, no flourish. Write for a reader of the finished page: never mention the packet, the sources, or this task. No headings, citations, URLs or Markdown.
 
@@ -155,6 +155,8 @@ export async function generateBlurbBatch(
     attempts?: number;
     /** Pause between entities — the lane is a guest of Wikipedia's API. */
     politenessMs?: number;
+    /** Per-cell progress for 100-minute batches (the summary prints last). */
+    progress?: (line: string) => void;
   },
 ): Promise<BlurbRun> {
   const cache = opts.cache ?? new SnapshotCache(cacheRoot);
@@ -183,6 +185,7 @@ export async function generateBlurbBatch(
         door: spec.door,
         reason: `evidence: ${err instanceof Error ? err.message : String(err)}`,
       });
+      opts.progress?.(`[${index + 1}/${specs.length}] ${spec.door} skipped (evidence)`);
       continue;
     }
     const user = userPrompt(spec, evidence);
@@ -221,12 +224,14 @@ export async function generateBlurbBatch(
         evidence: evidence.text,
         attemptsUsed: result.attemptsUsed,
       });
+      opts.progress?.(`[${index + 1}/${specs.length}] ${spec.door} shipped`);
     } catch (err) {
       run.attemptsUsed += err instanceof LaneRejected ? err.attemptsUsed : 0;
       run.skipped.push({
         door: spec.door,
         reason: err instanceof Error ? err.message : String(err),
       });
+      opts.progress?.(`[${index + 1}/${specs.length}] ${spec.door} skipped (gates)`);
     }
   }
   return run;

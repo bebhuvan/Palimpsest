@@ -8,6 +8,7 @@ import {
   auditBlurbRun,
   auditLaneRun,
   auditPlaceLedeRun,
+  flaggedDoorIds,
   type LaneRunFile,
 } from "../src/prose/audit";
 import type { BlurbRun } from "../src/prose/blurb";
@@ -174,6 +175,43 @@ describe("auditBlurbRun", () => {
     expect(report.halt).toBe(false);
   });
 
+  test("grades EVERY blurb cell — the sample argument does not subsample this lane", async () => {
+    const run: BlurbRun = {
+      ...BLURB_RUN,
+      cells: [BLURB_RUN.cells[0]!, { ...BLURB_RUN.cells[0]!, door: "mehmed-ii" }],
+    };
+    const report = await auditBlurbRun(run, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([
+        { grade: "supported", reason: "a" },
+        { grade: "supported", reason: "b" },
+      ]),
+      sample: 1,
+    });
+    // 377 shipped cells would otherwise grade ~40 and leave the rest unseen.
+    expect(report.sampled).toBe(2);
+  });
+
+  test("a cell below the grader's sentence floor counts as unsupported, never absent", async () => {
+    const tiny: BlurbRun = {
+      ...BLURB_RUN,
+      cells: [
+        {
+          ...BLURB_RUN.cells[0]!,
+          text: "Anastacia sings. Anastacia tours.", // two 3-word fragments
+        },
+      ],
+    };
+    const report = await auditBlurbRun(tiny, {
+      config: { baseUrl: "https://x", model: "glm-5.3-flash", apiKey: "k" },
+      dispatcher: scriptedGrader([]),
+      sample: 5,
+    });
+    expect(report.sampled).toBe(1);
+    expect(report.counts.unsupported).toBe(1);
+    expect(report.verdicts[0]?.reason).toMatch(/word floor/);
+  });
+
   test("a drifted cell retires the whole run fail-closed before any grading", async () => {
     const drifted: BlurbRun = {
       ...BLURB_RUN,
@@ -195,6 +233,24 @@ describe("auditBlurbRun", () => {
       sample: 5,
     });
     expect(report.sampled).toBe(0);
+  });
+});
+
+describe("flaggedDoorIds (SP3 adopt safety)", () => {
+  test("one non-supported sentence flags the whole door, whatever the order", () => {
+    const report = {
+      sampled: 2,
+      counts: { supported: 1, fused: 1, hedge_dropped: 0, unsupported: 0 },
+      fusedPer100: 50,
+      halt: true,
+      verdicts: [
+        { cellId: "door-a", sentence: "bad one", grade: "fused", reason: "x" },
+        { cellId: "door-a", sentence: "fine one", grade: "supported", reason: "ok" },
+        { cellId: "door-b", sentence: "fine", grade: "supported", reason: "ok" },
+      ],
+    };
+    const flagged = flaggedDoorIds(report);
+    expect([...flagged]).toEqual(["door-a"]);
   });
 });
 

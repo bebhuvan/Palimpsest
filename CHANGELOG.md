@@ -1,5 +1,48 @@
 # CHANGELOG — append-only history
 
+## 2026-09-19 — SP3 — blurb refresh: 297 standing lines live (Muse Spark via the Responses wire)
+
+- **Owner-directed model choice and shipping path.** Muse Spark 1.3 Contributor on OpenCode
+  Go (free, `/responses` protocol) writes one standing line per record; the audited cells are
+  ADOPTED into the committed `fixtures/identity/entity-decisions.json` (the git diff is the
+  owner's review surface, ⑭ precedent) with a `summaryLane` provenance marker. Owner summaries
+  (no marker) are never touched; lane summaries are replaceable; a re-adopt without
+  `places compile` desyncs sidebars from the scoreboard (recorded residual).
+- **The lane half.** packages/llm gained the OpenAI Responses wire
+  (`PROSE_LLM_PROTOCOL=responses`), gateway headers (`PROSE_LLM_HEADERS`, reserved client
+  headers refused case-insensitively) and the reasoning-params knob for strict upstreams. The
+  blurb audit now grades EVERY shipped cell and counts ungradeable cells as unsupported
+  (a 13-word fragment cell was silently invisible before).
+- **Prompt v2, calibrated on v1's verdicts.** The first full run (180/395, a Wikipedia
+  connection outage ate the middle) audited at **4.1 fused/100 — HALT**: attribution drift
+  (Britney's single "sold 150m"), stacked claims, list-compression (UNESCO "four areas"), a
+  dropped subject ("Louis County, Minnesota, awarded the 2016 Nobel Prize"). Prompt v2 binds
+  claims to the packet's subject/moment and bans compression; the 9 flagged doors re-graded
+  10/10 supported. The full v2 run shipped **299/395**, audited **0.3 fused/100 PASS**
+  (333 sentences; one fused cell refused, one ungradeable refused), and `prose adopt` wrote
+  **297** lines (0 owner lines touched, 2 cells refused). 100-minute free-gateway runs now
+  print per-cell progress, and `prose blurbs` skips doors already carrying the current
+  prompt's adoption, so gap-fills are cheap.
+- **Constellations.** `places compile` sources standing lines from the DECISIONS only (never
+  from a record's compiled summary — B1 below) and strips the renderer's full stop; 109
+  constellation blurbs are verified against the decisions inside `fixtures check`.
+- **Fresh-context adversarial review: 1 blocker + 5 should-fix, all fixed in-session.**
+  B1: the standing map was built from compiled record summaries, so cross-page join notes
+  leaked onto the wrong briefing cards (Euler in Berlin showed Saint Petersburg's "died here";
+  4 factually wrong cards in all, 48 blurbs affected) — fixed and gated offline. S: doubled
+  full stops on 109 cards (renderer supplies "."); adopt was last-verdict-wins (one
+  non-supported sentence must refuse the whole cell); ungraded cells invisible to the audit's
+  coverage claim; an unaudited newest run was silently walked past (now named, and adopt warns);
+  I5 accounting drift again (BUILD_PLAN vs check-loc). Notes: fixtures check still does not gate
+  lede prose; `laneAudits` is a non-re-derived second representation.
+- **I5 11,650→12,100** under the standing owner delegation, measured 12,028 at close (the
+  provider wire + adopt machinery + review fixes); accounting in scripts/check-loc.ts and the
+  BUILD_PLAN §3 paragraph.
+- 561 tests (+15); published b-20260919T174039Z-3ef91b4d (440 objects, pointer last, no worker
+  deploy needed); live-verified: Berlin shows the corrected presence lines and the adopted
+  standing lines, record pages carry the lines; R2 sync throttles long runs, so the 439 puts
+  were resumed and the pointer armed only after every object answered 200 through the worker.
+
 ## 2026-09-19 — P4 ㉗ — curated walks + the serendipity landing live at /explore
 
 - **Trails ship as a release-family derived artifact.** `walks/index.json` is compiled inside

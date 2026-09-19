@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { LensMapSnapshot, PlaceMomentSidebar, YearDossier } from "@palimpsest/contracts";
 import { EntityRecordSchema } from "@palimpsest/contracts/schemas";
 import {
+  adoptBlurbSummaries,
   collectEntityDrafts,
   compileEntityRecords,
   DECISIONS_FORMAT,
@@ -239,5 +240,72 @@ describe("mergePlacePeopleDrafts (ship pass door rules)", () => {
       decisions,
     });
     expect(merged.map((d) => d.door).sort()).toEqual(["barbarossa", "francis-i"]);
+  });
+});
+
+// SP3: the audited blurb lane adopts its cells into the committed decisions
+// file — owner prose is sacred, lane prose is replaceable, flags are refused.
+describe("adoptBlurbSummaries", () => {
+  const base = (): EntityDecisionFile => ({
+    format: DECISIONS_FORMAT,
+    frozenAt: "2026-09-01T00:00:00Z",
+    overrides: {
+      "owner-door": { summary: "The owner wrote this line, and it stays." },
+      "lane-door": { summary: "An older lane line.", summaryLane: "run-a.json@blurb-prose-v1" },
+      bare: { qid: "Q1", resolvedVia: "label" },
+    },
+  });
+  const lane = {
+    runFile: "blurbs-new.prose.json",
+    promptVersion: "blurb-prose-v1",
+    sampled: 3,
+    fusedPer100: 1.5,
+  };
+  const cells = [
+    { door: "owner-door", text: "Lane tries to overwrite.", grade: "supported" },
+    { door: "lane-door", text: "A newer lane line.", grade: "supported" },
+    { door: "bare", text: "A fresh lane line.", grade: "supported" },
+    { door: "flagged-door", text: "Fused line.", grade: "fused" },
+  ];
+
+  it("writes lane summaries, preserves owner prose, re-adopts lane prose", () => {
+    const { file, adopted, keptOwner, flagged } = adoptBlurbSummaries(
+      base(),
+      cells,
+      lane,
+      "2026-09-19T00:00:00Z",
+    );
+    expect(keptOwner).toEqual(["owner-door"]);
+    expect(flagged).toEqual(["flagged-door"]);
+    expect(adopted.sort()).toEqual(["bare", "lane-door"]);
+    expect(file.overrides["owner-door"]?.summary).toBe("The owner wrote this line, and it stays.");
+    expect(file.overrides["owner-door"]?.summaryLane).toBeUndefined();
+    expect(file.overrides["lane-door"]).toMatchObject({
+      summary: "A newer lane line.",
+      summaryLane: "blurbs-new.prose.json@blurb-prose-v1",
+    });
+    expect(file.overrides.bare).toMatchObject({
+      qid: "Q1",
+      summary: "A fresh lane line.",
+      summaryLane: "blurbs-new.prose.json@blurb-prose-v1",
+    });
+    expect(file.frozenAt).toBe("2026-09-19T00:00:00Z");
+    expect(file.laneAudits?.blurbs).toEqual(lane);
+  });
+
+  it("a flagged cell never creates prose, and never deletes a prior lane's", () => {
+    const prior = base();
+    prior.overrides["flagged-door"] = {
+      summary: "Previously adopted.",
+      summaryLane: "run-old.json@blurb-prose-v1",
+    };
+    const { file } = adoptBlurbSummaries(prior, cells, lane, "2026-09-19T00:00:00Z");
+    expect(file.overrides["flagged-door"]?.summary).toBe("Previously adopted.");
+  });
+
+  it("is deterministic: same inputs, same file", () => {
+    const a = adoptBlurbSummaries(base(), cells, lane, "t").file;
+    const b = adoptBlurbSummaries(base(), cells, lane, "t").file;
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });

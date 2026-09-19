@@ -490,6 +490,40 @@ describe("compilePlaceSidebar — cross-section gates", () => {
     expect(sidebar.nearby.items.map((i) => i.place.door)).toEqual(["door-q100"]);
     expect(sidebar.elsewhere.items).toHaveLength(0);
   });
+
+  it("a record's standing line outranks the assembled presence join (SP3)", () => {
+    const self = seat({
+      slug: "self-place",
+      qid: "Q1",
+      people: [
+        {
+          qid: "Q900",
+          name: "Resident Person",
+          born: 1590,
+          died: 1650,
+          relations: ["worked"],
+          domains: ["thinkers"],
+        },
+      ],
+    });
+    const standing = "Resident Person was the adopted standing line, rich and past every floor.";
+    const withStanding = assembleCompiledSidebar({
+      seat: self,
+      allSeats: [self],
+      lede: ledeNaming("Resident Person"),
+      doorOf,
+      standingByDoor: new Map([["door-q900", standing]]),
+    });
+    const without = assembleCompiledSidebar({
+      seat: self,
+      allSeats: [self],
+      lede: ledeNaming("Resident Person"),
+      doorOf,
+    });
+    // The renderer supplies the full stop; the artifact carries the line bare.
+    expect(withStanding.constellation.people[0]?.blurb).toBe(standing.replace(/\.$/, ""));
+    expect(without.constellation.people[0]?.blurb).toMatch(/Resident Person: 1590–1650/);
+  });
 });
 
 // ---- Schema ---------------------------------------------------------------------

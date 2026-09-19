@@ -47,7 +47,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Joseph Stalin: 1878–1953, worked here per the pinned joins",
+        "blurb": "Joseph Stalin held the title of General Secretary of the Communist Party of the Soviet Union from 1922 to 1952",
         "initials": "JS"
       },
       {
@@ -57,7 +57,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Vladimir Lenin: 1870–1924, worked here per the pinned joins",
+        "blurb": "Vladimir Lenin served as the first and founding head of government of Soviet Russia from 1917 to 1924",
         "initials": "VL"
       },
       {
@@ -67,7 +67,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Vladimir Putin: born 1952, worked here per the pinned joins",
+        "blurb": "Vladimir Vladimirovich Putin is a Russian politician and former intelligence officer who has served as President of Russia since 2012",
         "initials": "VP"
       },
       {
@@ -77,7 +77,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Alexander I of Russia: 1777–1825, born here per the pinned joins",
+        "blurb": "Alexander I of Russia was Emperor of Russia from 1801",
         "initials": "AIOR"
       },
       {
@@ -87,7 +87,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Dmitry Medvedev: born 1965, born here per the pinned joins",
+        "blurb": "Dmitry Anatolyevich Medvedev served as president of Russia from 2008 to 2012 and as prime minister of Russia from 2012 to 2020",
         "initials": "DM"
       },
       {
@@ -97,7 +97,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Leon Trotsky: 1879–1940, worked here per the pinned joins",
+        "blurb": "Leon Trotsky was assassinated in 1940 in Mexico City by Ramón Mercader, a Stalinist agent",
         "initials": "LT"
       },
       {
@@ -127,7 +127,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Grigori Rasputin: 1869–1916, died here per the pinned joins",
+        "blurb": "Grigori Yefimovich Rasputin was a Russian mystic. Rasputin was a faith healer",
         "initials": "GR"
       },
       {
@@ -137,7 +137,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Denis Diderot: 1713–1784, worked here per the pinned joins",
+        "blurb": "Denis Diderot was a French philosopher, art critic, and writer",
         "initials": "DD"
       },
       {
@@ -157,7 +157,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Alexander Pushkin: 1799–1837, died here per the pinned joins",
+        "blurb": "Alexander Sergeyevich Pushkin published his first poem at the age of 15",
         "initials": "AP"
       },
       {
@@ -178,7 +178,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Dmitri Mendeleev: 1834–1907, died here per the pinned joins",
+        "blurb": "Dmitri Ivanovich Mendeleev used the periodic law to predict the properties of germanium, gallium, and scandium",
         "initials": "DM"
       },
       {
@@ -188,7 +188,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Vladimir Nabokov: 1899–1977, born here per the pinned joins",
+        "blurb": "Vladimir Vladimirovich Nabokov was a seven-time finalist for the National Book Award for Fiction",
         "initials": "VN"
       },
       {
@@ -198,7 +198,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Ivan Pavlov: 1849–1936, died here per the pinned joins",
+        "blurb": "Ivan Petrovich Pavlov conducted significant research on the physiology of digestion, for which he was awarded the Nobel Prize in Physiology or Medicine in 1904",
         "initials": "IP"
       },
       {
@@ -208,7 +208,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Georg Cantor: 1845–1918, born here per the pinned joins",
+        "blurb": "Georg Cantor proved that the real numbers are more numerous than the natural numbers",
         "initials": "GC"
       },
       {
@@ -218,7 +218,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Ayn Rand: 1905–1982, born here per the pinned joins",
+        "blurb": "Ayn Rand supported rational and ethical egoism as opposed to altruism and hedonism",
         "initials": "AR"
       },
       {
@@ -228,7 +228,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Vladimir Mayakovsky: 1893–1930, worked here per the pinned joins",
+        "blurb": "Vladimir Mayakovsky co-signed the Futurist manifesto, A Slap in the Face of Public Taste (1913)",
         "initials": "VM"
       },
       {
@@ -238,7 +238,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Taras Shevchenko: 1814–1861, died here per the pinned joins",
+        "blurb": "Taras Hryhorovych Shevchenko wrote poetry in Ukrainian and prose in Russian",
         "initials": "TS"
       },
       {
@@ -258,7 +258,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Pyotr Ilyich Tchaikovsky: 1840–1893, worked here per the pinned joins",
+        "blurb": "Pyotr Ilyich Tchaikovsky was a Russian composer whose sudden death at 53 is generally ascribed to cholera",
         "initials": "PIT"
       },
       {
@@ -279,7 +279,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Peter the Great: 1672–1725, died here per the pinned joins",
+        "blurb": "Peter I reigned jointly with his brother, Ivan V, from 1682 until Ivan's death in 1696",
         "initials": "PTG"
       }
     ],

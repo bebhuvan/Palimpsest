@@ -577,7 +577,11 @@ function gateConstellation(pack: PlaceProsePack): void {
  * room, so thin joins carry an explicit dark tail instead of a bare label. */
 const BLURB_FLOOR = 31;
 
-function personBlurb(p: CompiledSidebarSeat["people"][number]): string {
+function personBlurb(p: CompiledSidebarSeat["people"][number], standing?: string): string {
+  // A record's standing line (owner-curated or an adopted lane summary) is
+  // richer than the assembled presence join; when one exists it IS the blurb
+  // (the renderer supplies the sentence's full stop).
+  if (standing) return standing.replace(/\.$/, "");
   const text = `${p.name}: ${presenceLine(p)}`;
   return text.length >= BLURB_FLOOR ? text : `${text} — the evidence carries no more`;
 }
@@ -634,6 +638,9 @@ export function assembleCompiledSidebar(opts: {
   allSeats: CompiledSidebarSeat[];
   lede: string;
   doorOf: (qid: string) => string | undefined;
+  /** Record door → standing line (SP3): a person's adopted/curated summary
+   * outranks the assembled presence join in the constellation. */
+  standingByDoor?: Map<string, string>;
 }): PlaceMomentSidebar {
   const seat = opts.seat;
   const doored = seat.people
@@ -657,7 +664,7 @@ export function assembleCompiledSidebar(opts: {
     door,
     domain: assignedDomains[i] as string,
     presence: [...p.relations],
-    blurb: personBlurb(p),
+    blurb: personBlurb(p, opts.standingByDoor?.get(door)),
     initials: initialsOf(p.name),
   }));
   const delta = compilePlaceDeltaStrip({

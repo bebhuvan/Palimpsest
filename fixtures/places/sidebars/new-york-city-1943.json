@@ -71,7 +71,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Herbert Hoover: 1874–1964, died here per the pinned joins",
+        "blurb": "Herbert Clark Hoover was the 31st president of the United States",
         "initials": "HH"
       },
       {
@@ -81,7 +81,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Chester A. Arthur: 1829–1886, died here per the pinned joins",
+        "blurb": "Chester Alan Arthur was the 21st president of the United States",
         "initials": "CAA"
       },
       {
@@ -91,7 +91,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Emma Goldman: 1869–1940, worked here per the pinned joins",
+        "blurb": "Emma Goldman founded the anarchist journal Mother Earth in 1906",
         "initials": "EG"
       },
       {
@@ -101,7 +101,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Eleanor Roosevelt: 1884–1962, worked here per the pinned joins",
+        "blurb": "Eleanor Roosevelt was the longest-serving first lady of the United States, during her husband Franklin D. Roosevelt's four terms as president from 1933 to 1945",
         "initials": "ER"
       },
       {
@@ -111,7 +111,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Nikola Tesla: 1856–1943, died here per the pinned joins",
+        "blurb": "Nikola Tesla is known for his contributions to the design of the modern alternating current (AC) electricity supply system",
         "initials": "NT"
       },
       {
@@ -131,7 +131,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Bob Dylan: born 1941, worked here per the pinned joins",
+        "blurb": "Bob Dylan is an American singer-songwriter. Bob Dylan was born May 24, 1941",
         "initials": "BD"
       },
       {
@@ -151,7 +151,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Herman Melville: 1819–1891, died here per the pinned joins",
+        "blurb": "Herman Melville was an American writer of the American Renaissance period",
         "initials": "HM"
       },
       {
@@ -161,7 +161,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "David Bowie: 1947–2016, worked here per the pinned joins",
+        "blurb": "David Bowie fronted the hard rock band Tin Machine from 1988 to 1992",
         "initials": "DB"
       },
       {
@@ -181,7 +181,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Henri Matisse: 1869–1954, worked here per the pinned joins",
+        "blurb": "Henri Émile Benoît Matisse was a French visual artist known for both his use of colour and his fluid and original draughtsmanship",
         "initials": "HM"
       },
       {
@@ -202,7 +202,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Antonín Dvořák: 1841–1904, worked here per the pinned joins",
+        "blurb": "Antonín Leopold Dvořák has been described as arguably the most versatile composer of his time",
         "initials": "AD"
       },
       {
@@ -212,7 +212,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Gustav Mahler: 1860–1911, worked here per the pinned joins",
+        "blurb": "Gustav Mahler (7 July 1860 – 18 May 1911) was an Austro-Bohemian Romantic composer",
         "initials": "GM"
       },
       {
@@ -222,7 +222,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Igor Stravinsky: 1882–1971, died here per the pinned joins",
+        "blurb": "Igor Stravinsky was a Russian composer and conductor with French citizenship from 1934 and American citizenship from 1945",
         "initials": "IS"
       },
       {
@@ -232,7 +232,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Lana Del Rey: born 1985, born here per the pinned joins",
+        "blurb": "Lana Del Rey is an American singer-songwriter noted for melancholic exploration of romance and glamour",
         "initials": "LDR"
       },
       {
@@ -262,7 +262,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Kurt Vonnegut: 1922–2007, died here per the pinned joins",
+        "blurb": "Kurt Vonnegut was an American author known for his satirical and darkly humorous novels",
         "initials": "KV"
       },
       {
@@ -273,7 +273,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Toni Morrison: 1931–2019, died here per the pinned joins",
+        "blurb": "Toni Morrison was an American novelist and editor. Toni Morrison was awarded the Nobel Prize in Literature in 1993",
         "initials": "TM"
       },
       {
@@ -283,7 +283,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "UNESCO: dates unrecorded, worked here per the pinned joins",
+        "blurb": "UNESCO has 194 member states and 12 associate members. UNESCO is headquartered in Paris, France",
         "initials": "U"
       },
       {
@@ -293,7 +293,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Robert De Niro: born 1943, born here per the pinned joins",
+        "blurb": "Robert Anthony De Niro won the Academy Award for Best Supporting Actor for his role as Vito Corleone in The Godfather Part II (1974)",
         "initials": "RDN"
       }
     ],

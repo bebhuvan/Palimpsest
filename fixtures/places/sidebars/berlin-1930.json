@@ -78,7 +78,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Adolf Hitler: 1889–1945, worked here per the pinned joins",
+        "blurb": "Adolf Hitler was dictator of Germany in the Nazi era from 1933 until his suicide in 1945",
         "initials": "AH"
       },
       {
@@ -88,7 +88,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Willy Brandt: 1913–1992, worked here per the pinned joins",
+        "blurb": "Willy Brandt was awarded the Nobel Peace Prize in 1971 for his efforts to strengthen cooperation in Western Europe through the EEC",
         "initials": "WB"
       },
       {
@@ -98,7 +98,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Helmut Schmidt: 1918–2015, worked here per the pinned joins",
+        "blurb": "Helmut Schmidt served as the chancellor of West Germany from 1974 to 1982",
         "initials": "HS"
       },
       {
@@ -108,7 +108,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Helmut Kohl: 1930–2017, worked here per the pinned joins",
+        "blurb": "Helmut Kohl served as chancellor of Germany from 1982 to 1998",
         "initials": "HK"
       },
       {
@@ -118,7 +118,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Wilhelm II: 1859–1941, worked here per the pinned joins",
+        "blurb": "Wilhelm II was the last German Emperor from 1888 until his abdication in 1918",
         "initials": "WI"
       },
       {
@@ -128,7 +128,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Otto von Bismarck: 1815–1898, worked here per the pinned joins",
+        "blurb": "Otto von Bismarck oversaw the unification of Germany and served as its first chancellor from 1871 to 1890",
         "initials": "OVB"
       },
       {
@@ -138,7 +138,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Theodor Mommsen: 1817–1903, worked here per the pinned joins",
+        "blurb": "Theodor Mommsen received the 1902 Nobel Prize in Literature for his historical writings, including The History of Rome",
         "initials": "TM"
       },
       {
@@ -148,7 +148,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Frederick II of Prussia: 1712–1786, born here per the pinned joins",
+        "blurb": "Frederick II was the monarch of Prussia from 1740 until his death in 1786",
         "initials": "FIOP"
       },
       {
@@ -168,7 +168,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Ursula von der Leyen: born 1958, worked here per the pinned joins",
+        "blurb": "Ursula von der Leyen has served as President of the European Commission since 2019",
         "initials": "UVDL"
       },
       {
@@ -178,7 +178,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Olaf Scholz: born 1958, worked here per the pinned joins",
+        "blurb": "Olaf Scholz is a German politician. He served as the chancellor of Germany from 2021 to 2025",
         "initials": "OS"
       },
       {
@@ -188,7 +188,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Frank-Walter Steinmeier: born 1956, worked here per the pinned joins",
+        "blurb": "Frank-Walter Steinmeier has served as President of Germany since 2017",
         "initials": "FS"
       },
       {
@@ -199,7 +199,7 @@
           "born",
           "died"
         ],
-        "blurb": "Alexander von Humboldt: 1769–1859, died here per the pinned joins",
+        "blurb": "Alexander von Humboldt travelled extensively in the Americas between 1799 and 1804",
         "initials": "AVH"
       },
       {
@@ -240,7 +240,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Vladimir Nabokov: 1899–1977, worked here per the pinned joins",
+        "blurb": "Vladimir Vladimirovich Nabokov was a seven-time finalist for the National Book Award for Fiction",
         "initials": "VN"
       },
       {
@@ -250,7 +250,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Stefan Zweig: 1881–1942, worked here per the pinned joins",
+        "blurb": "Stefan Zweig was an Austrian writer. He was raised in Vienna, Austria-Hungary",
         "initials": "SZ"
       },
       {
@@ -281,7 +281,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "David Bowie: 1947–2016, worked here per the pinned joins",
+        "blurb": "David Bowie fronted the hard rock band Tin Machine from 1988 to 1992",
         "initials": "DB"
       },
       {
@@ -291,7 +291,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Herta Müller: born 1953, worked here per the pinned joins",
+        "blurb": "Herta Müller was born in Nițchidorf, Timiș County in Romania",
         "initials": "HM"
       },
       {
@@ -311,7 +311,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Heinrich Himmler: 1900–1945, worked here per the pinned joins",
+        "blurb": "Heinrich Luitpold Himmler was a German Nazi politician, police administrator, and military leader. He joined the Nazi Party in 1923",
         "initials": "HH"
       }
     ],

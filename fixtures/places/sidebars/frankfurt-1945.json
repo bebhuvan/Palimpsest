@@ -65,7 +65,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Albrecht Dürer: 1471–1528, worked here per the pinned joins",
+        "blurb": "Albrecht Dürer was patronized by Emperor Maximilian I from 1512",
         "initials": "AD"
       },
       {
@@ -85,7 +85,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Arthur Schopenhauer: 1788–1860, died here per the pinned joins",
+        "blurb": "Arthur Schopenhauer is known for his 1818 work The World as Will and Representation",
         "initials": "AS"
       },
       {
@@ -95,7 +95,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Erich Fromm: 1900–1980, born here per the pinned joins",
+        "blurb": "Erich Seligmann Fromm was a German-American social psychologist, psychoanalyst, sociologist, humanistic philosopher, and democratic socialist",
         "initials": "EF"
       },
       {
@@ -105,7 +105,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Jürgen Habermas: 1929–2026, worked here per the pinned joins",
+        "blurb": "Jürgen Habermas was a German philosopher and social theorist in the tradition of critical theory and pragmatism",
         "initials": "JH"
       },
       {
@@ -116,7 +116,7 @@
           "born",
           "worked"
         ],
-        "blurb": "Theodor W. Adorno: 1903–1969, born here per the pinned joins",
+        "blurb": "Theodor W. Adorno was a German philosopher, cultural, and music critic. He was nominated for the 1965 Nobel Prize in Literature by Helmut Viebrock",
         "initials": "TWA"
       }
     ],

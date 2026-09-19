@@ -390,7 +390,9 @@ export const ReleaseManifestSchema = z.object({
   scoreboard: z.object({
     yearPages: z.number().int().min(0),
     proseWords: z.number().int().min(0),
-    /** Sampled fusion rate of SHIPPED model prose; null when none shipped. */
+    /** Audited fusion rate of SHIPPED model prose: the WORST per-lane rate
+     * when several prose lanes ship (place ledes, adopted record blurbs);
+     * null when none shipped. As reported by the lane audits, not re-derived. */
     fusionRatePer100: z.number().nullable(),
   }),
 });

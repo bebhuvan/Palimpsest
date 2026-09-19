@@ -16,6 +16,7 @@ import {
   fusionRowsFromCells,
   type ProviderConfig,
   sampleSpread,
+  tripwire,
 } from "@palimpsest/llm";
 import type { BlurbRun } from "./blurb";
 import type { LaneRunFile } from "./year";
@@ -91,22 +92,50 @@ export async function auditLaneRun(run: LaneRunFile, args: AuditArgs): Promise<F
 }
 
 /**
- * The blurb-batch audit (I8 over ⑰ runs): every cell carries its own packet;
- * each binding is re-verified fail-closed before anything grades.
+ * The blurb-batch audit (I8 over ⑰/SP3 runs): every cell carries its own
+ * packet; each binding is re-verified fail-closed before anything grades, and
+ * EVERY shipped cell grades — at 377 cells a spread sample would leave most of
+ * the shipped prose unseen (the place-lede lane's coverage lesson). `sample` is
+ * accepted for the shared AuditArgs shape and ignored.
  */
 export async function auditBlurbRun(run: BlurbRun, args: AuditArgs): Promise<FusionReport> {
-  if (!Number.isInteger(args.sample) || args.sample < 1) {
-    throw new Error(`audit: sample must be a positive integer, got ${args.sample}`);
-  }
   for (const cell of run.cells) {
     if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
       throw new Error(`audit: blurb ${cell.door} evidence checksum drift — retire this run (I6)`);
     }
   }
-  return gradeCells(
+  const rows = fusionRowsFromCells(
     run.cells.map((cell) => ({ cellId: cell.door, text: cell.text, evidence: cell.evidence })),
-    args,
   );
+  const report = await gradeRows(rows, args);
+  // A cell whose sentences all fall below the grader's word floor yields no
+  // rows — it must be counted as unsupported, not silently absent from the
+  // coverage claim (a 13-word two-fragment cell did exactly that once).
+  const graded = new Set(rows.map((row) => row.cellId));
+  const ungraded = run.cells.filter((cell) => !graded.has(cell.door));
+  if (ungraded.length > 0) {
+    report.verdicts.push(
+      ...ungraded.map((cell) => ({
+        cellId: cell.door,
+        sentence: cell.text,
+        grade: "unsupported" as const,
+        reason: "no gradeable sentence (below the audit's word floor) — refused",
+      })),
+    );
+    report.counts.unsupported += ungraded.length;
+    report.sampled += ungraded.length;
+    const { fusedPer100, halt } = tripwire(report.counts.fused, report.sampled);
+    report.fusedPer100 = fusedPer100;
+    report.halt = halt;
+  }
+  return report;
+}
+
+/** Doors with ANY non-supported verdict: one bad sentence refuses the cell. */
+export function flaggedDoorIds(report: {
+  verdicts: Array<{ cellId: string; grade: string }>;
+}): Set<string> {
+  return new Set(report.verdicts.filter((v) => v.grade !== "supported").map((v) => v.cellId));
 }
 
 /**

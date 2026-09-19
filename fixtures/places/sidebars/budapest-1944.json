@@ -61,7 +61,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "George Soros: born 1930, born here per the pinned joins",
+        "blurb": "George Soros is a Hungarian and American investor and philanthropist",
         "initials": "GS"
       },
       {
@@ -71,7 +71,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Viktor Orbán: born 1963, worked here per the pinned joins",
+        "blurb": "Viktor Mihály Orbán served as the prime minister of Hungary from 1998 to 2002 and from 2010 to 2026",
         "initials": "VO"
       },
       {
@@ -92,7 +92,7 @@
           "born",
           "died"
         ],
-        "blurb": "Imre Kertész: 1929–2016, died here per the pinned joins",
+        "blurb": "Imre Kertész was the first Hungarian to win the Nobel in Literature",
         "initials": "IK"
       }
     ],

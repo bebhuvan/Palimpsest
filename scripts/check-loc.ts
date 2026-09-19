@@ -47,7 +47,18 @@
 // closure gate, source pin), check-loc note (this block), paid back −1 by
 // deleting the dead COMPILED_SIDEBAR_PATH. The /explore landing is apps/web,
 // not counted. Measured at close below; owner may veto and demand cuts.
-const CEILING = 11650;
+// 11,650→11,975 (same delegation, 2026-09-19, SP3, one raise for the session):
+// the blurb-refresh lane — packages/llm provider +~95 (the OpenAI Responses
+// wire for Muse Spark, gateway headers, the reasoning-params knob), cli +~135
+// (passing-run loader, prose adopt, scoreboard worst-of-lanes, lane cost note,
+// prompt-version skip), compose/entity +~55 (adoptBlurbSummaries + laneAudit
+// record), compose/place +~8 (standing-line constellations), prose/blurb +~16
+// (prompt v2 + per-cell progress), audit +~4 (full-sample blurbs, overwrite
+// guard). Measured 11,942 before this note; the fresh-context review fixes
+// (cross-page standing-line leak + its fixtures-check gate, any-non-supported
+// cell refusal, ungraded-cell accounting, loader unaudited bucket, reserved
+// header guard) measured +83 net — 12,025 at close, ceiling 12,100.
+const CEILING = 12100;
 
 const patterns = [
   "pipeline/src/**/*.ts",

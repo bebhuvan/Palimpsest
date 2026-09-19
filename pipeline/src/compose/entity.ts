@@ -31,6 +31,10 @@ export interface EntityDecision {
   /** Jewel tier (§6, P2 ⑰): the owner's curated standing line. When present
    * it IS the record's summary — curated prose outranks the assembled join. */
   summary?: string;
+  /** Lane provenance for a model-written summary (SP3): the run file and
+   * prompt version it was adopted from. Absent marker + summary = owner prose
+   * (never overwritten by an adopt; lane prose may be re-adopted). */
+  summaryLane?: string;
   /** Resolved Wikidata identity (from the propose queue or the owner). */
   qid?: string;
   pleiadesId?: string;
@@ -39,10 +43,73 @@ export interface EntityDecision {
   wikipediaTitle?: string;
 }
 
+/** One audited blurb cell as the adopter sees it (SP3): the run's text and the
+ * grader's verdict for that door. */
+export interface AdoptedBlurbCell {
+  door: string;
+  text: string;
+  grade: string;
+}
+
+/** The committed record of one prose lane's audit (SP3): a fresh clone can
+ * report the shipped model prose's audited rate without the run file. */
+export interface LaneAuditRecord {
+  runFile: string;
+  promptVersion: string;
+  sampled: number;
+  fusedPer100: number;
+}
+
 export interface EntityDecisionFile {
   format: string;
   frozenAt: string;
   overrides: Record<string, EntityDecision>;
+  /** Per-lane audit provenance of adopted model prose (I8, I13). */
+  laneAudits?: Record<string, LaneAuditRecord>;
+}
+
+/** Merge audited blurb cells into the decisions file (SP3). Owner summaries
+ * (no summaryLane marker) are never touched; a lane-adopted summary may be
+ * replaced by a later passing run; a cell the audit did not grade supported is
+ * refused (a prior lane summary stays — deleting audited prose is worse). */
+export function adoptBlurbSummaries(
+  decisions: EntityDecisionFile,
+  cells: readonly AdoptedBlurbCell[],
+  lane: LaneAuditRecord,
+  frozenAt: string,
+): { file: EntityDecisionFile; adopted: string[]; keptOwner: string[]; flagged: string[] } {
+  const overrides = { ...decisions.overrides };
+  const adopted: string[] = [];
+  const keptOwner: string[] = [];
+  const flagged: string[] = [];
+  for (const cell of cells) {
+    const existing = overrides[cell.door];
+    if (existing?.summary && !existing.summaryLane) {
+      keptOwner.push(cell.door);
+      continue;
+    }
+    if (cell.grade !== "supported") {
+      flagged.push(cell.door);
+      continue;
+    }
+    overrides[cell.door] = {
+      ...existing,
+      summary: cell.text,
+      summaryLane: `${lane.runFile}@${lane.promptVersion}`,
+    };
+    adopted.push(cell.door);
+  }
+  return {
+    file: {
+      ...decisions,
+      overrides,
+      laneAudits: { ...decisions.laneAudits, blurbs: lane },
+      frozenAt,
+    },
+    adopted,
+    keptOwner,
+    flagged,
+  };
 }
 
 const QID = /^Q\d+$/;

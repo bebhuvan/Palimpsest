@@ -3,7 +3,13 @@
 // parsing, usage capture, key handling and reasoning-model quirks are tested
 // hermetically. Retry-with-feedback is tested with scripted call sequences.
 import { describe, expect, test } from "bun:test";
-import { type ChatRequest, chatJson, extractJson, generateValidated } from "@palimpsest/llm";
+import {
+  type ChatRequest,
+  chatJson,
+  extractJson,
+  generateValidated,
+  providerConfigFromEnv,
+} from "@palimpsest/llm";
 import { z } from "zod";
 
 const GLM_REPLY = {
@@ -62,6 +68,157 @@ describe("chatJson (provider client)", () => {
     );
     expect(result).rejects.toThrow("401");
     expect(result).rejects.not.toThrow(/secret-key/);
+  });
+
+  test("extra gateway headers ride every request without displacing the key", async () => {
+    const calls: ChatRequest[] = [];
+    await chatJson(
+      { system: "s", user: "u", maxTokens: 8 },
+      {
+        config: {
+          baseUrl: "https://gateway.example/v1",
+          model: "omen-alpha",
+          apiKey: "k",
+          headers: { "x-opencode-session": "session-1", "User-Agent": "palimpsest-lane/1.0" },
+        },
+        dispatcher: (request) => {
+          calls.push(request);
+          return Promise.resolve(new Response(JSON.stringify(GLM_REPLY), { status: 200 }));
+        },
+      },
+    );
+    expect(calls[0]?.headers["x-opencode-session"]).toBe("session-1");
+    expect(calls[0]?.headers["User-Agent"]).toBe("palimpsest-lane/1.0");
+    expect(calls[0]?.headers.Authorization).toBe("Bearer k");
+    expect(calls[0]?.headers["Content-Type"]).toBe("application/json");
+  });
+
+  test("a gateway that rejects reasoning fields never receives them", async () => {
+    const calls: ChatRequest[] = [];
+    await chatJson(
+      { system: "s", user: "u", maxTokens: 8, reasoningEffort: "low" },
+      {
+        config: {
+          baseUrl: "https://gateway.example/v1",
+          model: "omen-alpha",
+          apiKey: "k",
+          reasoningParams: false,
+        },
+        dispatcher: (request) => {
+          calls.push(request);
+          return Promise.resolve(new Response(JSON.stringify(GLM_REPLY), { status: 200 }));
+        },
+      },
+    );
+    expect(calls[0]?.body.thinking).toBeUndefined();
+    expect(calls[0]?.body.reasoning_effort).toBeUndefined();
+  });
+
+  test("responses protocol builds a Responses request and parses output_text", async () => {
+    const calls: ChatRequest[] = [];
+    const reply = {
+      id: "resp-9",
+      model: "muse-spark-1.3-contributor",
+      status: "completed",
+      usage: { input_tokens: 12, output_tokens: 7, total_tokens: 19 },
+      output: [
+        { type: "reasoning", encrypted_content: "..." },
+        { type: "message", content: [{ type: "output_text", text: '{"answer":"Copernicus"}' }] },
+      ],
+    };
+    const result = await chatJson(
+      { system: "s", user: "u", maxTokens: 64, reasoningEffort: "low" },
+      {
+        config: {
+          baseUrl: "https://opencode.ai/zen/go/v1",
+          model: "muse-spark-1.3-contributor",
+          apiKey: "k",
+          protocol: "responses",
+        },
+        dispatcher: (request) => {
+          calls.push(request);
+          return Promise.resolve(new Response(JSON.stringify(reply), { status: 200 }));
+        },
+      },
+    );
+    expect(calls[0]?.url).toBe("https://opencode.ai/zen/go/v1/responses");
+    expect(calls[0]?.body.instructions).toBe("s");
+    expect(calls[0]?.body.input).toBe("u");
+    expect(calls[0]?.body.max_output_tokens).toBe(64);
+    expect(calls[0]?.body.messages).toBeUndefined();
+    expect(calls[0]?.body.reasoning).toEqual({ effort: "low" });
+    expect(result.text).toBe('{"answer":"Copernicus"}');
+    expect(result.usage.promptTokens).toBe(12);
+    expect(result.usage.completionTokens).toBe(7);
+    expect(result.model).toBe("muse-spark-1.3-contributor");
+  });
+
+  test("responses protocol omits reasoning when the gateway is strict, and refuses empty output", async () => {
+    const calls: ChatRequest[] = [];
+    const config = {
+      baseUrl: "https://x/v1",
+      model: "m",
+      apiKey: "k",
+      protocol: "responses" as const,
+      reasoningParams: false,
+    };
+    await chatJson(
+      { system: "s", user: "u", maxTokens: 8, reasoningEffort: "low" },
+      {
+        config,
+        dispatcher: (request) => {
+          calls.push(request);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                output: [{ type: "message", content: [{ type: "output_text", text: "ok" }] }],
+                usage: {},
+              }),
+              { status: 200 },
+            ),
+          );
+        },
+      },
+    );
+    expect(calls[0]?.body.reasoning).toBeUndefined();
+    await expect(
+      chatJson(
+        { system: "s", user: "u", maxTokens: 8 },
+        {
+          config,
+          dispatcher: () =>
+            Promise.resolve(new Response(JSON.stringify({ output: [] }), { status: 200 })),
+        },
+      ),
+    ).rejects.toThrow(/no content/);
+  });
+
+  test("providerConfigFromEnv reads PROSE_LLM_HEADERS, refusing malformed JSON by name", () => {
+    const config = providerConfigFromEnv({
+      PROSE_LLM_API_KEY: "k",
+      PROSE_LLM_HEADERS: '{"x-opencode-session":"s-1"}',
+    });
+    expect(config.headers).toEqual({ "x-opencode-session": "s-1" });
+    expect(providerConfigFromEnv({ PROSE_LLM_API_KEY: "k" }).headers).toBeUndefined();
+    expect(() =>
+      providerConfigFromEnv({ PROSE_LLM_API_KEY: "k", PROSE_LLM_HEADERS: "not json" }),
+    ).toThrow(/PROSE_LLM_HEADERS/);
+    expect(() =>
+      providerConfigFromEnv({ PROSE_LLM_API_KEY: "k", PROSE_LLM_HEADERS: '{"x":1}' }),
+    ).toThrow(/PROSE_LLM_HEADERS/);
+    // Case-variant duplicates of the client's own headers must never ride.
+    expect(() =>
+      providerConfigFromEnv({
+        PROSE_LLM_API_KEY: "k",
+        PROSE_LLM_HEADERS: '{"authorization":"Bearer other"}',
+      }),
+    ).toThrow(/must not set authorization/);
+    expect(() =>
+      providerConfigFromEnv({
+        PROSE_LLM_API_KEY: "k",
+        PROSE_LLM_HEADERS: '{"Content-Type":"text/plain"}',
+      }),
+    ).toThrow(/must not set Content-Type/);
   });
 });
 

@@ -62,7 +62,7 @@
           "born",
           "died"
         ],
-        "blurb": "Geoffrey Chaucer: 1343–1400, died here per the pinned joins",
+        "blurb": "Geoffrey Chaucer was an English poet, writer and civil servant best known for The Canterbury Tales",
         "initials": "GC"
       },
       {
@@ -72,7 +72,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Winston Churchill: 1874–1965, worked here per the pinned joins",
+        "blurb": "Sir Winston Leonard Spencer Churchill was Prime Minister of the United Kingdom from 1940 to 1945, during the Second World War",
         "initials": "WC"
       },
       {
@@ -82,7 +82,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Karl Marx: 1818–1883, died here per the pinned joins",
+        "blurb": "Karl Marx was a German philosopher, social and political theorist, and revolutionary socialist",
         "initials": "KM"
       },
       {
@@ -102,7 +102,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Friedrich Engels: 1820–1895, died here per the pinned joins",
+        "blurb": "Friedrich Engels co-authored The Communist Manifesto (1848) with Karl Marx",
         "initials": "FE"
       },
       {
@@ -133,7 +133,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Charles III: born 1948, worked here per the pinned joins",
+        "blurb": "Charles III is King of the United Kingdom and 14 other Commonwealth realms",
         "initials": "CI"
       },
       {
@@ -153,7 +153,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Theresa May: born 1956, worked here per the pinned joins",
+        "blurb": "Theresa May served as Prime Minister of the United Kingdom from 2016 to 2019",
         "initials": "TM"
       },
       {
@@ -163,7 +163,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Tim Berners-Lee: born 1955, born here per the pinned joins",
+        "blurb": "Tim Berners-Lee is an English computer scientist. He proposed an information management system on 12 March 1989",
         "initials": "TB"
       },
       {
@@ -173,7 +173,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Isaac Newton: 1643–1727, worked here per the pinned joins",
+        "blurb": "Isaac Newton was the second Lucasian Professor of Mathematics at the University of Cambridge",
         "initials": "IN"
       },
       {
@@ -193,7 +193,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Daniel Defoe: 1660–1731, born here per the pinned joins",
+        "blurb": "Daniel Defoe was an English writer, journalist, merchant and spy",
         "initials": "DD"
       },
       {
@@ -205,7 +205,7 @@
           "died",
           "worked"
         ],
-        "blurb": "William Blake: 1757–1827, died here per the pinned joins",
+        "blurb": "William Blake (28 November 1757 – 12 August 1827) was an English poet, painter and printmaker",
         "initials": "WB"
       },
       {
@@ -225,7 +225,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Claude Monet: 1840–1926, worked here per the pinned joins",
+        "blurb": "Claude Monet lived in Giverny from 1883, where he purchased a house and property",
         "initials": "CM"
       },
       {
@@ -235,7 +235,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Charlie Chaplin: 1889–1977, worked here per the pinned joins",
+        "blurb": "Charlie Chaplin was an English comic actor, filmmaker, singer, film editor and composer",
         "initials": "CC"
       },
       {
@@ -255,7 +255,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Vincent van Gogh: 1853–1890, worked here per the pinned joins",
+        "blurb": "Van Gogh created about 2,100 artworks in just over a decade",
         "initials": "VVG"
       },
       {
@@ -265,7 +265,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Henri Matisse: 1869–1954, worked here per the pinned joins",
+        "blurb": "Henri Émile Benoît Matisse was a French visual artist known for both his use of colour and his fluid and original draughtsmanship",
         "initials": "HM"
       },
       {
@@ -285,7 +285,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Virginia Woolf: 1882–1941, born here per the pinned joins",
+        "blurb": "Virginia Woolf was an English writer. She helped to pioneer the use of stream of consciousness narration",
         "initials": "VW"
       },
       {
@@ -296,7 +296,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Sigmund Freud: 1856–1939, died here per the pinned joins",
+        "blurb": "Sigmund Freud was an Austrian neurologist and the founder of psychoanalysis",
         "initials": "SF"
       }
     ],

@@ -53,7 +53,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Barack Obama: born 1961, worked here per the pinned joins",
+        "blurb": "Barack Hussein Obama II is an American politician who served as the 44th president of the United States from 2009 to 2017",
         "initials": "BO"
       },
       {
@@ -63,7 +63,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Abraham Lincoln: 1809–1865, worked here per the pinned joins",
+        "blurb": "Abraham Lincoln was the 16th president of the United States, serving from 1861 until his assassination in 1865",
         "initials": "AL"
       },
       {
@@ -73,7 +73,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "George W. Bush: born 1946, worked here per the pinned joins",
+        "blurb": "George Walker Bush served as the 43rd president of the United States from 2001 to 2009",
         "initials": "GWB"
       },
       {
@@ -83,7 +83,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Bill Clinton: born 1946, worked here per the pinned joins",
+        "blurb": "William Jefferson Clinton served as the 42nd president of the United States from 1993 to 2001",
         "initials": "BC"
       },
       {
@@ -103,7 +103,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Gerald Ford: 1913–2006, worked here per the pinned joins",
+        "blurb": "Gerald Rudolph Ford Jr. was the 38th president of the United States, serving from 1974 to 1977",
         "initials": "GF"
       },
       {
@@ -113,7 +113,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Richard Nixon: 1913–1994, worked here per the pinned joins",
+        "blurb": "Richard Milhous Nixon was the 37th president of the United States",
         "initials": "RN"
       },
       {
@@ -143,7 +143,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Ronald Reagan: 1911–2004, worked here per the pinned joins",
+        "blurb": "Ronald Wilson Reagan served as the 40th president of the United States from 1981 to 1989",
         "initials": "RR"
       },
       {
@@ -153,7 +153,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Harry S. Truman: 1884–1972, worked here per the pinned joins",
+        "blurb": "Harry S. Truman was the 33rd president of the United States, serving from 1945 to 1953",
         "initials": "HST"
       },
       {
@@ -183,7 +183,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "John Quincy Adams: 1767–1848, worked here per the pinned joins",
+        "blurb": "John Quincy Adams was the sixth president of the United States, serving from 1825 to 1829",
         "initials": "JQA"
       },
       {
@@ -193,7 +193,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Andrew Jackson: 1767–1845, worked here per the pinned joins",
+        "blurb": "Andrew Jackson was the seventh president of the United States from 1829 to 1837",
         "initials": "AJ"
       },
       {
@@ -203,7 +203,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Martin Van Buren: 1782–1862, worked here per the pinned joins",
+        "blurb": "Martin Van Buren was the eighth president of the United States, serving from 1837 to 1841",
         "initials": "MVB"
       },
       {
@@ -213,7 +213,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "George H. W. Bush: 1924–2018, worked here per the pinned joins",
+        "blurb": "George Herbert Walker Bush was the 41st president of the United States, serving from 1989 to 1993",
         "initials": "GHWB"
       },
       {
@@ -223,7 +223,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Theodore Roosevelt: 1858–1919, worked here per the pinned joins",
+        "blurb": "Theodore Roosevelt Jr. was the 26th president of the United States. He was 42 years old upon his first inauguration",
         "initials": "TR"
       },
       {
@@ -233,7 +233,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Woodrow Wilson: 1856–1924, died here per the pinned joins",
+        "blurb": "Woodrow Wilson was the 28th president of the United States",
         "initials": "WW"
       },
       {
@@ -253,7 +253,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Herbert Hoover: 1874–1964, worked here per the pinned joins",
+        "blurb": "Herbert Clark Hoover was the 31st president of the United States",
         "initials": "HH"
       },
       {
@@ -263,7 +263,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Eleanor Roosevelt: 1884–1962, worked here per the pinned joins",
+        "blurb": "Eleanor Roosevelt was the longest-serving first lady of the United States, during her husband Franklin D. Roosevelt's four terms as president from 1933 to 1945",
         "initials": "ER"
       },
       {
@@ -273,7 +273,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Kamala Harris: born 1964, worked here per the pinned joins",
+        "blurb": "Kamala Devi Harris served as the 49th vice president of the United States from 2021 to 2025 under President Joe Biden",
         "initials": "KH"
       },
       {
@@ -283,7 +283,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Franklin Delano Roosevelt: 1882–1945, worked here per the pinned joins",
+        "blurb": "Franklin Delano Roosevelt was the 32nd president of the United States",
         "initials": "FDR"
       }
     ],

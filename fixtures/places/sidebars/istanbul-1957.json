@@ -59,7 +59,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Recep Tayyip Erdoğan: born 1954, born here per the pinned joins",
+        "blurb": "Recep Tayyip Erdoğan has been the president of Turkey since 2014",
         "initials": "RTE"
       },
       {
@@ -70,7 +70,7 @@
           "born",
           "worked"
         ],
-        "blurb": "Orhan Pamuk: born 1952, born here per the pinned joins",
+        "blurb": "Orhan Pamuk is the recipient of the 2006 Nobel Prize in Literature",
         "initials": "OP"
       },
       {
@@ -81,7 +81,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Mimar Sinan: 1490–1588, died here per the pinned joins",
+        "blurb": "Mimar Sinan was the chief Ottoman architect, engineer and mathematician for Suleiman the Magnificent, Selim II and Murad III",
         "initials": "MS"
       },
       {
@@ -91,7 +91,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Adam Mickiewicz: 1798–1855, died here per the pinned joins",
+        "blurb": "Adam Bernard Mickiewicz is widely regarded as Poland's greatest poet",
         "initials": "AM"
       },
       {
@@ -102,7 +102,7 @@
           "born",
           "worked"
         ],
-        "blurb": "Abdul Hamid II: 1842–1918, born here per the pinned joins",
+        "blurb": "Abdul Hamid II was the 34th sultan of the Ottoman Empire",
         "initials": "AHI"
       },
       {
@@ -112,7 +112,7 @@
         "presence": [
           "born"
         ],
-        "blurb": "Dani Rodrik: born 1957, born here per the pinned joins",
+        "blurb": "Dani Rodrik is a Turkish economist and Ford Foundation Professor of International Political Economy at the John F. Kennedy School of Government at Harvard University",
         "initials": "DR"
       }
     ],

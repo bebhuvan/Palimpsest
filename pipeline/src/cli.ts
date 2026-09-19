@@ -14,6 +14,7 @@ import {
 import { bindEvidence, providerConfigFromEnv, tripwire } from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
 import {
+  adoptBlurbSummaries,
   collectEntityDrafts,
   collectPlacePeopleDrafts,
   compileEntityRecords,
@@ -63,8 +64,13 @@ import {
   type QueueFile,
 } from "./identity/resolve";
 import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
-import { auditBlurbRun, auditLaneRun, auditPlaceLedeRun } from "./prose/audit";
-import { type BlurbSpec, blurbCostUsd, generateBlurbBatch } from "./prose/blurb";
+import { auditBlurbRun, auditLaneRun, auditPlaceLedeRun, flaggedDoorIds } from "./prose/audit";
+import {
+  BLURB_PROMPT_VERSION,
+  type BlurbSpec,
+  blurbCostUsd,
+  generateBlurbBatch,
+} from "./prose/blurb";
 import {
   assembleLede,
   generatePlaceSentenceBatch,
@@ -297,6 +303,33 @@ async function fixturesCheck(): Promise<number> {
     }
     console.log(
       `briefings: ${sidebars.length} compiled sidebars — deltas, cross sections and doors verified, all searchable`,
+    );
+
+    // Standing lines (SP3): a constellation blurb backed by a decision summary
+    // must BE that summary (sans the renderer's full stop). This is the check
+    // that catches a cross-page join note leaking onto the wrong briefing.
+    const standingLines = new Map(
+      Object.entries((await loadEntityDecisions()).overrides)
+        .filter(([, decision]) => decision.summary)
+        .map(([door, decision]) => [door, (decision.summary as string).replace(/\.$/, "")]),
+    );
+    let standingChecked = 0;
+    for (const sidebar of sidebars) {
+      // The ⑲ owner-frozen artifact keeps its moment-specific prose.
+      if (sidebar.place.door === "constantinople") continue;
+      for (const person of sidebar.constellation.people) {
+        const standing = standingLines.get(person.door);
+        if (standing === undefined) continue;
+        standingChecked += 1;
+        if (person.blurb !== standing) {
+          throw new Error(
+            `sidebar ${sidebar.place.door}: ${person.door} carries a blurb that is not its standing line`,
+          );
+        }
+      }
+    }
+    console.log(
+      `standing lines: ${standingChecked} constellation blurbs verified against the decisions`,
     );
 
     // Curated walks (P4 ㉗): the committed fixture compiles against the
@@ -672,6 +705,11 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
                 throw new Error(`audit: unknown run format in ${runPath}`);
               })();
     const reportPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+    if (reportPath === runPath) {
+      throw new Error(
+        `audit: ${runPath} is not a *.prose.json lane run — refusing to overwrite it`,
+      );
+    }
     await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     console.log(
       `fusion audit (${runPath}): sampled ${report.sampled} — ` +
@@ -707,7 +745,13 @@ async function proseBlurbs(): Promise<number> {
     const noSource: string[] = [];
     const specs: BlurbSpec[] = [];
     for (const record of records) {
-      const title = decisions.overrides[record.id]?.wikipediaTitle;
+      const override = decisions.overrides[record.id];
+      // Owner prose is final; an adopted summary from the CURRENT prompt is
+      // fresh cache (skip — a re-run fills only the gaps); an older prompt's
+      // summary is regenerated under the new prompt, then re-adopted.
+      if (override?.summary && !override.summaryLane) continue;
+      if (override?.summaryLane?.endsWith(`@${BLURB_PROMPT_VERSION}`)) continue;
+      const title = override?.wikipediaTitle;
       if (!record.identity || !title) {
         noSource.push(record.id);
         continue;
@@ -722,6 +766,7 @@ async function proseBlurbs(): Promise<number> {
     }
     const run = await generateBlurbBatch(specs, `${repoRoot}data/raw`, {
       config: providerConfigFromEnv(),
+      progress: (line) => console.log(line),
     });
     const outDir = `${repoRoot}data/prose`;
     await mkdir(outDir, { recursive: true });
@@ -734,11 +779,16 @@ async function proseBlurbs(): Promise<number> {
         `${run.skipped.length} gate-skipped, ${noSource.length} without a pinned source (${noSource.join(", ")})`,
     );
     for (const skip of run.skipped) console.log(`  skipped ${skip.door}: ${skip.reason}`);
+    const glmPriced =
+      `at GLM promo prices (I13, verified 2026-09-01): $${cost.totalUsd.toFixed(4)} total, ` +
+      `$${cost.perShippedCellUsd?.toFixed(5) ?? "—"} per shipped cell ` +
+      `(list: $${cost.listTotalUsd.toFixed(4)})`;
     console.log(
       `tokens: ${run.usage.promptTokens} prompt + ${run.usage.completionTokens} completion\n` +
-        `cost (I13, promo prices verified 2026-09-01): $${cost.totalUsd.toFixed(4)} total, ` +
-        `$${cost.perShippedCellUsd?.toFixed(5) ?? "—"} per shipped cell ` +
-        `(list price once the promo lapses: $${cost.listTotalUsd.toFixed(4)})`,
+        (run.model === "glm-5.3-flash"
+          ? `cost ${glmPriced}`
+          : `cost: ${run.model} is a $0 trial gateway — record its own billing, not the GLM-price figure ` +
+            `(${glmPriced})`),
     );
     console.log(`run: ${runFile}\naudit it: prose audit ${runFile}`);
     return 0;
@@ -799,6 +849,11 @@ async function publishBuild(year: number): Promise<number> {
     // The shipped model prose (the place ledes) carries its audited fusion
     // rate — fail-closed: no audit beside the run, no release (I8).
     const { fusedPer100 } = await loadLatestPassingPlaceLedeRun();
+    const decisions = await loadEntityDecisions();
+    // Two prose lanes can ship (place ledes + adopted record blurbs): the
+    // scoreboard reports the WORST audited rate, never the friendlier one.
+    const blurbRate = decisions.laneAudits?.blurbs?.fusedPer100 ?? null;
+    const worstFusionRate = blurbRate === null ? fusedPer100 : Math.max(fusedPer100, blurbRate);
 
     const built = await buildRelease({
       dossier,
@@ -814,7 +869,7 @@ async function publishBuild(year: number): Promise<number> {
           recordId: "entity-decisions",
           title: "Committed entity editorial + identity decisions",
           url: `file://${repoRoot}${ENTITY_DECISIONS_PATH}`,
-          version: (await loadEntityDecisions()).frozenAt,
+          version: decisions.frozenAt,
           checksumSha256: digestOf(
             new Uint8Array(await Bun.file(`${repoRoot}${ENTITY_DECISIONS_PATH}`).arrayBuffer()),
           ),
@@ -831,7 +886,7 @@ async function publishBuild(year: number): Promise<number> {
         },
       ],
       createdAt: new Date().toISOString(),
-      fusionRatePer100: fusedPer100,
+      fusionRatePer100: worstFusionRate,
     });
     const root = `${repoRoot}data/builds`;
     // Fail-closed order: the build must prove itself BEFORE the pointer arms.
@@ -845,7 +900,8 @@ async function publishBuild(year: number): Promise<number> {
     console.log(`  latest.json → ${report.manifest.buildId}`);
     console.log(
       `scoreboard: yearPages ${sb.yearPages}, proseWords ${sb.proseWords}, ` +
-        `fusionRatePer100 ${sb.fusionRatePer100} (the shipped place ledes' audited rate)`,
+        `fusionRatePer100 ${sb.fusionRatePer100} (the worst audited rate over the shipping prose lanes: ` +
+        `place ledes ${fusedPer100}${blurbRate === null ? "" : `, record blurbs ${blurbRate}`})`,
     );
     console.log(
       `sources: ${report.manifest.sourceRevisions.map((r) => `${r.sourceId}:${r.recordId}@${r.version}`).join(", ")}`,
@@ -1303,6 +1359,128 @@ export async function loadLatestPassingPlaceLedeRun(proseDir: string = `${repoRo
   );
 }
 
+/**
+ * Newest-first walk over blurb runs; a run is consumable only when its audit
+ * PASSED the I8 tripwire and its format and prompt version match the current
+ * lane. A halted or stale run is recorded in the refusal, never adopted (I8).
+ */
+export async function loadLatestPassingBlurbRun(proseDir: string = `${repoRoot}data/prose`) {
+  let names: string[] = [];
+  try {
+    names = await readdir(proseDir);
+  } catch {
+    names = [];
+  }
+  const runs = names.filter((n) => n.startsWith("blurbs-") && n.endsWith(".prose.json")).sort();
+  const halted: string[] = [];
+  const stale: string[] = [];
+  const unaudited: string[] = [];
+  for (const name of [...runs].reverse()) {
+    const runPath = `${proseDir}/${name}`;
+    const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+    if (!(await Bun.file(auditPath).exists())) {
+      unaudited.push(name); // never shippable; named so a forgotten audit is loud
+      continue;
+    }
+    const audit = (await Bun.file(auditPath).json()) as {
+      sampled: number;
+      counts: { fused: number };
+      verdicts: Array<{ cellId: string; grade: string }>;
+    };
+    const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
+    if (halt) {
+      halted.push(`${name} (${fusedPer100}/100)`);
+      continue; // a halted run is recorded, never adopted — walk back
+    }
+    const raw = (await Bun.file(runPath).json()) as {
+      format?: string;
+      promptVersion?: string;
+      cells?: Array<{
+        door: string;
+        text: string;
+        revision: string;
+        evidenceChecksum: string;
+        evidence: string;
+      }>;
+      skipped?: Array<{ door: string; reason: string }>;
+    };
+    if (
+      raw.format !== "palimpsest-blurb-run-v1" ||
+      raw.promptVersion !== BLURB_PROMPT_VERSION ||
+      !Array.isArray(raw.cells)
+    ) {
+      stale.push(
+        `${name} (${raw.format ?? "unparseable"}${raw.promptVersion ? ` / ${raw.promptVersion}` : ""})`,
+      );
+      continue; // a superseded lane's runs are never consumed fail-closed
+    }
+    return {
+      run: raw as {
+        cells: NonNullable<typeof raw.cells>;
+        skipped: NonNullable<typeof raw.skipped>;
+      },
+      fusedPer100,
+      halted,
+      unaudited,
+      report: audit,
+      runFile: name,
+    };
+  }
+  throw new Error(
+    `no blurb run with a passing audit in ${proseDir}` +
+      `${halted.length ? ` — halted: ${halted.join(", ")}` : ""}` +
+      `${stale.length ? ` — stale format: ${stale.join(", ")}` : ""}` +
+      `${unaudited.length ? ` — unaudited: ${unaudited.join(", ")}` : ""}` +
+      ` — run \`prose blurbs\` + \`prose audit\` first (I8)`,
+  );
+}
+
+/**
+ * Adopt the latest passing blurb run into the committed decisions file (SP3):
+ * the git diff is the owner's review surface (⑭ precedent). Evidence bindings
+ * are re-verified before anything is written (I6), audit-flagged cells never
+ * adopt, and owner prose is never touched.
+ */
+async function proseAdopt(): Promise<number> {
+  try {
+    const decisions = await loadEntityDecisions();
+    const { run, report, fusedPer100, runFile, unaudited } = await loadLatestPassingBlurbRun();
+    for (const cell of run.cells) {
+      if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
+        throw new Error(`blurb ${cell.door}: evidence checksum drift — retire this run (I6)`);
+      }
+    }
+    if (unaudited.length > 0) {
+      console.warn(
+        `prose adopt: newer unaudited run(s) ignored: ${unaudited.join(", ")} — audit them to supersede`,
+      );
+    }
+    const gradeByDoor = new Map(report.verdicts.map((v) => [v.cellId, v.grade]));
+    const flaggedDoors = flaggedDoorIds(report);
+    const { file, adopted, keptOwner, flagged } = adoptBlurbSummaries(
+      decisions,
+      run.cells.map((cell) => ({
+        door: cell.door,
+        text: cell.text,
+        // One non-supported sentence refuses the whole cell (not last-wins).
+        grade: flaggedDoors.has(cell.door) ? "flagged" : (gradeByDoor.get(cell.door) ?? "ungraded"),
+      })),
+      { runFile, promptVersion: BLURB_PROMPT_VERSION, sampled: report.sampled, fusedPer100 },
+      new Date().toISOString(),
+    );
+    await Bun.write(`${repoRoot}${ENTITY_DECISIONS_PATH}`, `${JSON.stringify(file, null, 2)}\n`);
+    console.log(
+      `prose adopt: ${adopted.length} lane summaries adopted from ${runFile} — ` +
+        `${keptOwner.length} owner lines kept, ${flagged.length} flagged cells refused; ` +
+        `run audit ${fusedPer100} fused/100 → ${ENTITY_DECISIONS_PATH}`,
+    );
+    return 0;
+  } catch (err) {
+    console.error(`prose adopt FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
 async function placesCompile(): Promise<number> {
   try {
     const briefings = await loadBriefings();
@@ -1334,6 +1512,14 @@ async function placesCompile(): Promise<number> {
       cellsBySlug.set(cell.slug, list);
     }
     const skipBySlug = new Map(run.skipped.map((s2) => [s2.slug, s2.reason]));
+    // SP3: a person's standing line (owner-curated or lane-adopted) outranks
+    // the assembled presence join in the constellation. Source it from the
+    // DECISIONS only — a record's compiled summary may be a cross-page join
+    // note ("died here per the pinned joins" authored for another briefing).
+    const standingByDoor = new Map<string, string>();
+    for (const [door, decision] of Object.entries((await loadEntityDecisions()).overrides)) {
+      if (decision.summary) standingByDoor.set(door, decision.summary);
+    }
     await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
     // The dir is this command's deterministic output: stale sidebars from
     // earlier runs would otherwise masquerade as current.
@@ -1359,6 +1545,7 @@ async function placesCompile(): Promise<number> {
           allSeats: briefings.places,
           lede: assembleLede(cells),
           doorOf,
+          standingByDoor,
         });
       } catch (err) {
         skipped.push(
@@ -1651,9 +1838,10 @@ const USAGE_NOTES: Record<string, string> = {
   "places compile":
     "recompile the /place sidebar — dream pack + delta strip from the committed joins (review the diff)",
   "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
-  "prose blurbs":
-    "gated blurb batch over the published records; cost measured (I13), held from release",
-  "prose audit <file> [--sample N]  (place-sentence runs grade every cell)":
+  "prose blurbs": "gated blurb batch over the records without prose; cost measured (I13)",
+  "prose adopt":
+    "merge the latest passing blurb run's cells into the decisions file (owner reviews the diff)",
+  "prose audit <file> [--sample N]  (blurb and place-sentence runs grade every cell)":
     "fusion audit (I8) over a lane run; exit 2 = halt",
   "publish build <year>": "compile + write builds/<id>/ + atomic latest.json + verify",
   "publish verify [root]": "fail-closed verification of a build tree (default data/builds)",
@@ -1725,6 +1913,7 @@ if (import.meta.main) {
       run: async (a) => proseYear(intYear(a[0], "prose year <year>")),
     },
     "prose blurbs": { usage: "prose blurbs", run: async () => proseBlurbs() },
+    "prose adopt": { usage: "prose adopt", run: async () => proseAdopt() },
     "prose audit": {
       usage: "prose audit <file> [--sample N]  (place-sentence runs grade every cell)",
       run: async (a) => {

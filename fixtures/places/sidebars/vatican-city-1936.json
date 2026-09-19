@@ -66,7 +66,7 @@
         "presence": [
           "worked"
         ],
-        "blurb": "Pope Francis: 1936–2025, worked here per the pinned joins",
+        "blurb": "Pope Francis was the head of the Catholic Church and sovereign of Vatican City from 13 March 2013 until his death in 2025",
         "initials": "PF"
       },
       {
@@ -87,7 +87,7 @@
         "presence": [
           "died"
         ],
-        "blurb": "Leo XIII: 1810–1903, died here per the pinned joins",
+        "blurb": "Pope Leo XIII was head of the Catholic Church from 1878 until his death in 1903",
         "initials": "LX"
       },
       {
@@ -98,7 +98,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Benedict XVI: 1927–2022, died here per the pinned joins",
+        "blurb": "Benedict XVI was head of the Catholic Church and sovereign of Vatican City from 2005 until his resignation in 2013",
         "initials": "BX"
       },
       {
@@ -140,7 +140,7 @@
           "died",
           "worked"
         ],
-        "blurb": "Pius XI: 1857–1939, died here per the pinned joins",
+        "blurb": "Pius XI was head of the Catholic Church from 6 February 1922 until his death in February 1939",
         "initials": "PX"
       }
     ],

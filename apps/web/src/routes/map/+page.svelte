@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { TilesManifest } from "@palimpsest/contracts";
+  import GroundPanel from "$lib/GroundPanel.svelte";
   import PolityPanel from "$lib/PolityPanel.svelte";
   import { clickedPolities, type PolitySkeleton } from "$lib/place";
   import { loadPointLayers } from "$lib/release";
@@ -38,6 +39,8 @@
   // The clicked polity set (⑫): null when nothing is clicked or the click
   // landed on open water.
   let clicked: { polities: PolitySkeleton[]; unreadable: number } | null = $state(null);
+  // Who walked this ground (P4 ㉘): the geolocate panel, opened on demand.
+  let groundOpen = $state(false);
   // Increments on every era tileset load; stale once-handlers compare against it.
   let loadToken = 0;
   // The MapLibre instance stays outside rune reactivity — it is a mutable
@@ -464,7 +467,13 @@
     zoom 8, the thirteen briefing cities carry OpenHistoricalMap's mapped detail — buildings,
     roads, walls, water — for the years around each briefing's moment; outside that window the
     detail hides rather than pretending. Or leave the scrubber alone and
-    <a href="/explore">follow a curated trail</a> through the collection.
+    <a href="/explore">follow a curated trail</a> through the collection. To stand on
+    your own ground, use <button
+      type="button"
+      class="inline-link"
+      onclick={() => (groundOpen = true)}>who walked this ground</button
+    > — it will ask your browser where you are and fly you to the nearest ground the
+    archive seats.
   </p>
 
   {#if loadError}
@@ -529,8 +538,15 @@
         onclose={() => (clicked = null)}
       />
     {/if}
+    {#if groundOpen}
+      <GroundPanel
+        onclose={() => (groundOpen = false)}
+        onplace={(seat) =>
+          mapInstance?.flyTo({ center: [seat.lon, seat.lat], zoom: 5, duration: 1500 })}
+      />
+    {/if}
 
-{#if lensLegend.length > 0}
+{#if lensLegend.length > 0 && !groundOpen}
   <div class="lens-legend" role="status" aria-label="Entity point layers by lens">
     {#each lensLegend as entry}
       <span class="legend-item">
@@ -650,6 +666,16 @@
   .readout a {
     margin-left: 0.75rem;
     font-size: 0.85rem;
+  }
+  .inline-link {
+    font: inherit;
+    color: #274c43;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: #9db8b0;
   }
   .map-wrap {
     position: relative;

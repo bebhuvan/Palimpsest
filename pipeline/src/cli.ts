@@ -5,7 +5,7 @@ import { join } from "node:path";
 // Pipeline CLI (~10 commands per BUILD_PLAN §4). Commands land with their slices:
 // fixtures check at ⑥–⑦, publish/verify at ⑨.
 import { fileURLToPath } from "node:url";
-import type { EntityRecord, PlaceMomentSidebar } from "@palimpsest/contracts";
+import type { PlaceMomentSidebar } from "@palimpsest/contracts";
 import {
   LensMapSnapshotSchema,
   PlaceMomentSidebarSchema,
@@ -19,10 +19,12 @@ import {
   collectPlacePeopleDrafts,
   compileEntityRecords,
   DECISIONS_FORMAT,
+  doorsOf,
   type EntityDecisionFile,
   mergePlacePeopleDrafts,
   placePeopleDoors,
 } from "./compose/entity";
+import { compileGroundIndex } from "./compose/ground";
 import {
   assembleCompiledSidebar,
   compileNearbyElsewhere,
@@ -357,6 +359,24 @@ async function fixturesCheck(): Promise<number> {
     console.log(
       `walks: ${walkIndex.walks.length} curated — ${walkSteps} steps, every door resolves ` +
         `(${stepKinds.record} records, ${stepKinds.place} places, ${stepKinds.year} years)`,
+    );
+
+    // Who walked this ground (P4 ㉘): the committed joins compile offline
+    // against the committed universe — every seat, row door and seat page
+    // closes (I3), and every line clears the I1 floor.
+    const groundIndex = compileGroundIndex(briefings, {
+      doorOf,
+      briefings: new Map(sidebars.map((s) => [s.place.door, s.moment.year])),
+      recordIds: new Set(records.map((record) => record.id)),
+    });
+    const groundRows = groundIndex.seats.reduce((n, seat) => n + seat.evidence.length, 0);
+    const groundDoors = groundIndex.seats.reduce(
+      (n, seat) => n + seat.evidence.filter((row) => row.door !== undefined).length,
+      0,
+    );
+    console.log(
+      `ground index: ${groundIndex.seats.length} seats, ${groundRows} evidence rows ` +
+        `(${groundDoors} with their own record) — every seat page resolves`,
     );
 
     // Committed OHM bounded extracts (P3 ㉕a): the lock must recompile from its
@@ -846,6 +866,9 @@ async function publishBuild(year: number): Promise<number> {
     // against its own inputs, so an unpublished door is unrepresentable.
     const walks = await loadWalkFixture();
 
+    // Who walked this ground (P4 ㉘): compiled inside the release from the same
+    // committed joins the sidebars and point layers derive from.
+
     // The shipped model prose (the place ledes) carries its audited fusion
     // rate — fail-closed: no audit beside the run, no release (I8).
     const { fusedPer100 } = await loadLatestPassingPlaceLedeRun();
@@ -861,6 +884,7 @@ async function publishBuild(year: number): Promise<number> {
       sidebars,
       pointLayers,
       walks,
+      ground: briefings,
       places: sidebars.map(placeSearchEntry),
       sourceRevisions: [
         ...chronicle.sourceRefs,
@@ -1288,17 +1312,6 @@ async function loadBriefings(): Promise<BriefingInputs> {
   if (issues.length > 0)
     throw new Error(`committed briefing inputs are dishonest: ${issues.join("; ")}`);
   return briefings;
-}
-
-/** The qid → record-door join the /place paths resolve people on (first door
- * wins — the ⑭ determinism). */
-function doorsOf(records: EntityRecord[]): Map<string, string> {
-  const doorByQid = new Map<string, string>();
-  for (const record of records) {
-    if (record.identity && !doorByQid.has(record.identity.qid))
-      doorByQid.set(record.identity.qid, record.id);
-  }
-  return doorByQid;
 }
 
 // ⑲ + ship pass: /place sidebars are committed artifacts; git diff is the

@@ -45,7 +45,8 @@ The release family (release manifest, builds/<id>/release.json): every published
               "search-index",
               "place-briefing",
               "point-layers",
-              "walk-index"
+              "walk-index",
+              "ground-index"
             ]
           },
           "sha256": {
@@ -1561,6 +1562,121 @@ The serendipity landing's walk index (release family's derived artifact, walks/i
   "required": [
     "format",
     "walks"
+  ]
+}
+```
+
+## GroundIndex
+
+The who-walked-this-ground index (release family's derived artifact, ground/index.json, P4 ㉘): every seated place of the committed briefing joins with the people tied to it and the events pinned to it, each row carrying its dated line (I1) and its record door when one is published (I3). The browser ranks seats by distance from the visitor's location and renders the ground under them; compiled inside the release from its own inputs, shipped checksum-pinned like every artifact — not a sixth family (I4).
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "palimpsest-ground-v1"
+    },
+    "seats": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -56,
+            "maximum": 88
+          },
+          "moment": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "era": {
+            "type": "string",
+            "minLength": 1
+          },
+          "door": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "href": {
+            "type": "string",
+            "pattern": "^\\/(record\\/[a-z0-9-]+|place\\/[a-z0-9-]+\\/-?(0|[1-9]\\d{0,5}))$"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "conflict",
+                    "work",
+                    "structure"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "year": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "door": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              },
+              "required": [
+                "kind",
+                "name",
+                "line"
+              ]
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "lon",
+          "lat",
+          "moment",
+          "era",
+          "door",
+          "href",
+          "evidence"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "seats"
   ]
 }
 ```

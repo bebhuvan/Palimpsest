@@ -1,5 +1,48 @@
 # CHANGELOG — append-only history
 
+## 2026-09-20 — P4 ㉘ — who-walked-this-ground + today-in-time live
+
+- **The ground index is a release-family derived artifact, not a sixth family.** `ground/index.json`
+  is compiled inside `buildRelease` from the committed briefing joins (the same evidence the
+  sidebars and point layers derive from): 50 seats, 512 time-ordered rows (374 people + 138
+  events; 375 rows carry their own record door), each row an I1 dated line, each seat's href its
+  shipped briefing when one exists else its record page. `verifyBuild` requires exactly one
+  index, `door === slug`, the seat page recomputed from the release's own record/briefing sets,
+  no year-0 moments or row years, and the I1 line floor; row doors ride the existing `collectDoors`
+  → I3 closure. `fixtures check` compiles the committed joins offline and prints the closure.
+- **Owner decision: the geolocate panel lives on /map.** The /explore version cost ~5.1KB of
+  compiled shell JS (the I9 budget had 5.6KB left in total) and landed at 149.55/150KB after
+  trimming the evidence list, seat notes and states; rather than bend I9 or gut the feature, the
+  owner chose /map, where "layers under your feet" belongs and where the map runtime is outside
+  the shell budget. /explore keeps today-in-time plus a link; §5.4 and the ledger record the
+  placement. Shell now 145,535B PASS; map runtime 1,083.4KB lazy.
+- **The reader surface.** `GroundPanel.svelte` geolocates in the browser, ranks the verified
+  index by haversine distance (≤3 seats within 500 km, nearest first), renders the nearest
+  ground's evidence with kind tags and door links plus the other nearby seats, and flies the map
+  to the nearest seat. Honest states throughout: denied/unsupported location, an integrity-check
+  failure, a beyond-radius nearest, and seats whose joins pin nothing. Coordinates never leave
+  the page ("no Palimpsest server receives them"). `/explore` gained the daily door: one entry
+  of the checksum-verified search index by UTC day, deterministic, no server.
+- **Fresh-context adversarial review: 2 blockers + 4 should-fix, all fixed in-session.**
+  B1: the I5 headline still said 11,650 while the checker enforced 12,450 (the SP3 raise had
+  never fixed the headline) — headline and accounting now current. B2: the /map placement was a
+  code comment, not a recorded decision — now in §5.4 and the ledger. S1 was a real verify
+  bypass: the seat-page check derived the expected href from `slug` while trusting `door`, so a
+  forged `slug ≠ door` artifact verified green — `door === slug` is now enforced and
+  forged-tested. Also fixed: the "+N more on this ground's page" overclaim (the record page does
+  not list them), a stale hardcoded seat count, an unused import, and the test gaps the reviewer
+  named (verify moment-0, year-0 person dates treated as undated, the search index's place
+  entries now close against shipped briefings, decoration assertions removed).
+- **I5 12,100→12,450** under the standing owner delegation, measured 12,351 at close (accounting
+  in `scripts/check-loc.ts` and BUILD_PLAN §3). 597 tests (+36); published
+  b-20260920T071341Z-c097fdbf (441 objects, pointer re-armed last), worker d9505a1a; live
+  CDP-verified against the deployed URL with a Berlin geolocation override: Berlin 2 km away,
+  Leibniz/Euler/Fichte rows with doors, 18 more rows, Prague/Copenhagen within 500 km, the map
+  flew to Berlin, a panel door opened the Leibniz record, and the daily door opened Al-Khwarizmi.
+  Note for the next session: the R2 sync under snap-bun prints its 441 puts (run them from an
+  unconfined shell); parallel puts finish fast but break pointer-last — re-put `latest.json`
+  after any parallel run.
+
 ## 2026-09-19 — SP3 — blurb refresh: 297 standing lines live (Muse Spark via the Responses wire)
 
 - **Owner-directed model choice and shipping path.** Muse Spark 1.3 Contributor on OpenCode

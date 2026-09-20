@@ -12,6 +12,7 @@ import { z } from "zod";
 import {
   DELTA_KINDS,
   ENTITY_KINDS,
+  GROUND_ROW_KINDS,
   LENSES,
   MAP_EVENT_KINDS,
   PRESENCE_KINDS,
@@ -366,6 +367,7 @@ export const ReleaseArtifactSchema = z.object({
     "place-briefing",
     "point-layers",
     "walk-index",
+    "ground-index",
   ]),
   sha256: sha256hex,
   bytes: z.number().int().positive(),
@@ -474,6 +476,46 @@ export const WalkSchema = z.object({
 export const WalkIndexSchema = z.object({
   format: z.literal("palimpsest-walks-v1"),
   walks: z.array(WalkSchema).min(1),
+});
+
+// ---- Ground index (release family's derived artifact, P4 ㉘) ----------------
+
+/** One dated evidence row pinned to a seated place — a person the joins tie to
+ * it, or an event pinned to it. The line is the I1 dated join as it reads;
+ * `year` anchors the row in time (absent = the joins carry no date); `door` is
+ * the row's own record when one is published (I3), absent = doorless evidence. */
+export const GroundRowSchema = z.object({
+  kind: z.enum(GROUND_ROW_KINDS),
+  name: z.string().min(1),
+  line: z.string().min(1),
+  year: year.optional(),
+  door: doorSlug.optional(),
+});
+
+/** One seated place as the ground index carries it: where it is, when the
+ * archive seats it, and its joined evidence, time-ordered. `href` is the best
+ * published page for the seat (its briefing when one ships, else its record);
+ * `door` is the seat's own record id (always published). */
+export const GroundSeatSchema = z.object({
+  slug: doorSlug,
+  name: z.string().min(1),
+  lon: mapLon,
+  lat: mapLat,
+  moment: year,
+  era: z.string().min(1),
+  door: doorSlug,
+  href: z.string().regex(new RegExp(`^\\/(record\\/[a-z0-9-]+|place\\/[a-z0-9-]+\\/${pathYear})$`)),
+  evidence: z.array(GroundRowSchema),
+});
+
+/** The who-walked-this-ground index (ground/index.json): the seated places with
+ * their joined evidence, ranked client-side by distance from the visitor's
+ * location. Built inside the release from the committed briefing joins, so a
+ * named row can never open an unpublished page (I3); shipped checksum-pinned
+ * like every artifact — not a sixth family (I4). */
+export const GroundIndexSchema = z.object({
+  format: z.literal("palimpsest-ground-v1"),
+  seats: z.array(GroundSeatSchema).min(1),
 });
 
 // ---- Tiles family (P1 ⑩): per-era PMTiles + the manifest that points at them ----
@@ -605,6 +647,16 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
       "published artifacts the doors resolve to, so labels cannot drift from the pages they open; " +
       "the index is compiled inside the release from its own inputs (I3), shipped checksum-pinned " +
       "like every artifact — not a sixth family (I4).",
+  },
+  GroundIndex: {
+    schema: GroundIndexSchema,
+    description:
+      "The who-walked-this-ground index (release family's derived artifact, ground/index.json, " +
+      "P4 ㉘): every seated place of the committed briefing joins with the people tied to it and " +
+      "the events pinned to it, each row carrying its dated line (I1) and its record door when " +
+      "one is published (I3). The browser ranks seats by distance from the visitor's location " +
+      "and renders the ground under them; compiled inside the release from its own inputs, " +
+      "shipped checksum-pinned like every artifact — not a sixth family (I4).",
   },
   TilesManifest: {
     schema: TilesManifestSchema,

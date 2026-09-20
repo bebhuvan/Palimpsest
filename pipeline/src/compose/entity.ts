@@ -177,6 +177,17 @@ export function compileEntityRecords(
   });
 }
 
+/** The qid → record-door join the /place and ground paths resolve evidence on
+ * (first door wins — the ⑭ determinism). */
+export function doorsOf(records: readonly EntityRecord[]): Map<string, string> {
+  const doorByQid = new Map<string, string>();
+  for (const record of records) {
+    if (record.identity && !doorByQid.has(record.identity.qid))
+      doorByQid.set(record.identity.qid, record.id);
+  }
+  return doorByQid;
+}
+
 // ---- Entity mentions (P1 ⑭) -------------------------------------------------
 //
 // The door universe of the reader-visible pages, walked into per-door drafts:

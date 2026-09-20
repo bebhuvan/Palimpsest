@@ -3,6 +3,7 @@
 // The browser verifies checksums; it never renders unverified bytes.
 import type {
   EntityRecord,
+  GroundIndex,
   PlaceMomentSidebar,
   PointLayers,
   SearchIndex,
@@ -95,6 +96,25 @@ export async function loadPointLayers(): Promise<PointLayers> {
   const release = await loadRelease(await releaseLoader());
   const bytes = await release.artifact("points/layers.json");
   return JSON.parse(new TextDecoder().decode(bytes)) as PointLayers;
+}
+
+let groundIndexPromise: Promise<GroundIndex> | null = null;
+
+/** Load the who-walked-this-ground index (P4 ㉘) from the published release,
+ * checksum-verified; memoized per page load. A failure is not memoized — the
+ * locate button can retry. */
+export function loadGroundIndex(): Promise<GroundIndex> {
+  groundIndexPromise ??= (async () => {
+    try {
+      const release = await loadRelease(await releaseLoader());
+      const bytes = await release.artifact("ground/index.json");
+      return JSON.parse(new TextDecoder().decode(bytes)) as GroundIndex;
+    } catch (err) {
+      groundIndexPromise = null;
+      throw err;
+    }
+  })();
+  return groundIndexPromise;
 }
 
 let walkIndexPromise: Promise<WalkIndex> | null = null;

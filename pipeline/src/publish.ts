@@ -6,6 +6,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
   EntityRecord,
+  GroundIndex,
   PlaceMomentSidebar,
   PointLayers,
   ReleaseManifest,
@@ -17,6 +18,7 @@ import type {
 import { sha256Hex, verifyBytes } from "@palimpsest/contracts/release";
 import {
   EntityRecordSchema,
+  GroundIndexSchema,
   PlaceMomentSidebarSchema,
   PointLayersSchema,
   ReleaseManifestSchema,
@@ -25,6 +27,8 @@ import {
   WalkIndexSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
+import { doorsOf } from "./compose/entity";
+import { compileGroundIndex, GROUND_LINE_FLOOR, type GroundInput } from "./compose/ground";
 import { buildSearchIndex, compareSearchEntries, type PlaceSearchInput } from "./compose/search";
 import { compileWalkIndex, type WalkFixture } from "./compose/walks";
 
@@ -43,6 +47,9 @@ export interface ReleaseBuildInput {
   /** The curated walks fixture (P4 ㉗): compiled inside the builder, so every
    * step door is structurally one this release publishes (I3). */
   walks?: WalkFixture;
+  /** The briefing joins (P4 ㉘): compiled inside the builder into the ground
+   * index, so every named row opens a page this release publishes (I3). */
+  ground?: GroundInput;
   sourceRevisions: SourcePin[];
   createdAt: string;
   /** Sampled fusion rate of SHIPPED model prose; null — this release ships none. */
@@ -126,6 +133,18 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
       })
     : null;
   const walkBytes = walkIndex ? new TextEncoder().encode(JSON.stringify(walkIndex)) : null;
+  const groundDoorByQid = input.ground ? doorsOf(input.records) : null;
+  const groundIndex: GroundIndex | null =
+    input.ground && groundDoorByQid
+      ? compileGroundIndex(input.ground, {
+          doorOf: (qid) => groundDoorByQid.get(qid),
+          briefings: new Map(
+            (input.sidebars ?? []).map((sidebar) => [sidebar.place.door, sidebar.moment.year]),
+          ),
+          recordIds: new Set(recordIds),
+        })
+      : null;
+  const groundBytes = groundIndex ? new TextEncoder().encode(JSON.stringify(groundIndex)) : null;
   const sidebarBytesList = [...(input.sidebars ?? [])]
     .sort((a, b) => (a.place.door < b.place.door ? -1 : a.place.door > b.place.door ? 1 : 0))
     .map((sidebar) => ({
@@ -173,6 +192,16 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
           },
         ]
       : []),
+    ...(groundBytes
+      ? [
+          {
+            key: "ground/index.json",
+            kind: "ground-index" as const,
+            sha256: await sha256Hex(groundBytes),
+            bytes: groundBytes.length,
+          },
+        ]
+      : []),
     ...(await Promise.all(
       sidebarBytesList.map(async ({ sidebar, bytes }) => ({
         key: `places/${sidebar.place.door}/${sidebar.moment.year}.json`,
@@ -205,6 +234,7 @@ export async function buildRelease(input: ReleaseBuildInput): Promise<BuiltRelea
     { key: `builds/${buildId}/search/index.json`, bytes: searchBytes },
     ...pointLayerFiles.map((f) => ({ key: `builds/${buildId}/${f.key}`, bytes: f.bytes })),
     ...(walkBytes ? [{ key: `builds/${buildId}/walks/index.json`, bytes: walkBytes }] : []),
+    ...(groundBytes ? [{ key: `builds/${buildId}/ground/index.json`, bytes: groundBytes }] : []),
     ...sidebarBytesList.map(({ sidebar, bytes }) => ({
       key: `builds/${buildId}/places/${sidebar.place.door}/${sidebar.moment.year}.json`,
       bytes,
@@ -335,6 +365,8 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
   const placeKeys = new Set<string>();
   let searchIndex: SearchIndex | null = null;
   let walkIndex: WalkIndex | null = null;
+  let groundCount = 0;
+  let groundIndex: GroundIndex | null = null;
   for (const artifact of manifest.artifacts) {
     const path = join(root, "builds", buildId, artifact.key);
     const file = Bun.file(path);
@@ -381,6 +413,10 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
     } else if (artifact.kind === "walk-index") {
       walkCount += 1;
       walkIndex = WalkIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    } else if (artifact.kind === "ground-index") {
+      groundCount += 1;
+      groundIndex = GroundIndexSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+      collectDoors(groundIndex, doors);
     } else if (artifact.kind === "place-briefing") {
       const sidebar = PlaceMomentSidebarSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       placeCount += 1;
@@ -439,6 +475,11 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
       } else if (entry.section === "year") {
         const y = entry.href.slice("/year/".length);
         if (!publishedYears.has(y)) unpublished.push(y);
+      } else {
+        // Place entries are consumed by the search overlay AND the /explore
+        // daily door, so they close against the shipped briefings like the rest.
+        const key = entry.href.slice("/place/".length);
+        if (!placeKeys.has(key)) unpublished.push(key);
       }
     }
     if (unpublished.length > 0) {
@@ -476,6 +517,44 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
         if (!placeKeys.has(key)) {
           throw new Error(`walk ${walk.id} names unpublished briefing ${key} (I3)`);
         }
+      }
+    }
+  }
+
+  // The ground index (P4 ㉘) is a release-family derived artifact too: exactly
+  // one ships, and each seat's page, moment, and rows must hold against the
+  // release it ships with — no year 0, no bare labels (I1), no unpublished
+  // pages (I3). Row doors are collected above; this closes the rest.
+  if (groundCount !== 1 || !groundIndex) {
+    throw new Error(`release must ship exactly one ground index — found ${groundCount}`);
+  }
+  const groundSlugs = new Set<string>();
+  for (const seat of groundIndex.seats) {
+    if (groundSlugs.has(seat.slug)) {
+      throw new Error(`ground index lists seat ${seat.slug} more than once`);
+    }
+    groundSlugs.add(seat.slug);
+    if (seat.moment === 0) throw new Error(`ground seat ${seat.slug}: year 0 does not exist`);
+    if (seat.door !== seat.slug) {
+      throw new Error(
+        `ground seat ${seat.slug}: door ${seat.door} is not the seat's own record id`,
+      );
+    }
+    if (!recordIds.has(seat.door)) {
+      throw new Error(`ground seat ${seat.slug}: record ${seat.door} is not published (I3)`);
+    }
+    const expected = placeKeys.has(`${seat.slug}/${seat.moment}`)
+      ? `/place/${seat.slug}/${seat.moment}`
+      : `/record/${seat.slug}`;
+    if (seat.href !== expected) {
+      throw new Error(
+        `ground seat ${seat.slug}: href ${seat.href} is not its published page ${expected}`,
+      );
+    }
+    for (const row of seat.evidence) {
+      if (row.year === 0) throw new Error(`ground seat ${seat.slug}: ${row.name} carries year 0`);
+      if (row.line.length <= GROUND_LINE_FLOOR) {
+        throw new Error(`ground seat ${seat.slug}: ${row.name} carries a line below the I1 floor`);
       }
     }
   }

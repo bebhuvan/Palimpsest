@@ -59,6 +59,12 @@ export type WashDepth = (typeof WASH_DEPTHS)[number];
 export const SEARCH_SECTIONS = ["record", "year", "place"] as const;
 export type SearchSection = (typeof SEARCH_SECTIONS)[number];
 
+/** Ground-evidence row kinds (P4 ㉘): who walked the ground (person) and what
+ * the joins pin to it (conflict/work/structure). Closed: an unmapped kind
+ * refuses rather than misfiles. */
+export const GROUND_ROW_KINDS = ["person", "conflict", "work", "structure"] as const;
+export type GroundRowKind = (typeof GROUND_ROW_KINDS)[number];
+
 /** Entity-record kinds (entities family, P1 ⑭). Coarse by design: a wrong fine
  * kind is a false claim; "event" is the honest remainder. */
 export const ENTITY_KINDS = [
@@ -86,6 +92,9 @@ import type {
   EntityPointSchema,
   EntityRecordSchema,
   ExtentWashSchema,
+  GroundIndexSchema,
+  GroundRowSchema,
+  GroundSeatSchema,
   LensMapSnapshotSchema,
   MapEventSchema,
   PlaceMomentSidebarSchema,
@@ -172,3 +181,12 @@ export type Walk = z.infer<typeof WalkSchema>;
 
 /** The serendipity landing's walk index (walks/index.json). */
 export type WalkIndex = z.infer<typeof WalkIndexSchema>;
+
+/** One dated evidence row of the ground index (a person or an event, P4 ㉘). */
+export type GroundRow = z.infer<typeof GroundRowSchema>;
+
+/** One seated place with its joined ground evidence. */
+export type GroundSeat = z.infer<typeof GroundSeatSchema>;
+
+/** The who-walked-this-ground index (ground/index.json, P4 ㉘). */
+export type GroundIndex = z.infer<typeof GroundIndexSchema>;

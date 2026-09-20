@@ -115,6 +115,25 @@ const POINT_LAYERS: PointLayers = {
   layers: LENSES.map((lens) => ({ lens, points: [] })),
 };
 
+// Who walked this ground (P4 ㉘): the briefing joins for the one test seat —
+// one doored person, one doorless battle — compiled inside buildRelease.
+const GROUND = {
+  places: [
+    {
+      slug: "test-place",
+      label: "Test Place",
+      lon: 10,
+      lat: 50,
+      moment: 1600,
+      era: "early-modern",
+      people: [
+        { qid: "Q1", name: "Henry VIII", born: 1491, died: 1547, relations: ["died"] as string[] },
+      ],
+      events: [{ qid: "Q999", name: "A Test Battle", kind: "conflict", start: 1599, end: 1601 }],
+    },
+  ],
+};
+
 // The curated walks fixture (P4 ㉗), minimal: four steps naming exactly the
 // pages this test release publishes (the three test records, the year, the
 // place briefing).
@@ -146,10 +165,11 @@ async function buildTestRelease() {
   const dossier = compileYearDossier(PACK, CHRONICLE);
   return await buildRelease({
     dossier,
-    records: TEST_DOORS.map((d) => testRecord(d)),
+    records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
     sidebars: [SIDEBAR],
     pointLayers: POINT_LAYERS,
     walks: WALKS,
+    ground: GROUND,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
@@ -173,8 +193,8 @@ describe("buildRelease", () => {
   it("produces a schema-valid manifest whose artifact checksum matches the dossier bytes", async () => {
     const built = await buildTestRelease();
     const manifest = ReleaseManifestSchema.parse(built.manifest);
-    // year + 4 records + search + point layers + walk index + place briefing
-    expect(manifest.artifacts).toHaveLength(9);
+    // year + 4 records + search + point layers + walk index + ground index + place briefing
+    expect(manifest.artifacts).toHaveLength(10);
     const artifact = manifest.artifacts[0];
     if (!artifact) throw new Error("manifest must list its artifact");
     expect(artifact.key).toBe("year/1543.json");
@@ -220,7 +240,7 @@ describe("buildRelease", () => {
     );
     const b = await buildRelease({
       dossier: dossierB,
-      records: TEST_DOORS.map((d) => testRecord(d)),
+      records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
       sourceRevisions: [PIN],
       createdAt: "2026-08-29T12:00:00.000Z",
       fusionRatePer100: null,
@@ -389,15 +409,20 @@ const RECORD_NAMES: Record<string, string> = {
   "test-place": "Test Place",
 };
 
-function testRecord(id: string, name = RECORD_NAMES[id] ?? id): EntityRecord {
-  return {
+function testRecord(id: string, name = RECORD_NAMES[id] ?? id, qid?: string): EntityRecord {
+  const record: EntityRecord = {
     id,
     name,
     kind: "person",
     summary: `${name} standing line`,
     joins: [{ page: "year/1543", note: `${name} dated join` }],
   };
+  if (qid) record.identity = { qid, resolvedVia: "owner" };
+  return record;
 }
+
+/** Identity for the doors the ground fixture's evidence rows resolve through. */
+const TEST_QIDS: Record<string, string> = { "henry-viii": "Q1" };
 
 async function buildTestReleaseWithRecords(
   records: EntityRecord[],
@@ -410,6 +435,7 @@ async function buildTestReleaseWithRecords(
     sidebars: sidebars ?? [SIDEBAR],
     pointLayers: POINT_LAYERS,
     walks: WALKS,
+    ground: GROUND,
     places: [placeSearchEntry(SIDEBAR)],
     sourceRevisions: [PIN],
     createdAt: "2026-08-29T12:00:00.000Z",
@@ -437,7 +463,7 @@ describe("publish-graph completeness (I3)", () => {
     const root = tmpRoot();
     try {
       const built = await buildTestReleaseWithRecords(
-        TEST_DOORS.map((d) => testRecord(d)),
+        TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
         [SIDEBAR],
       );
       await writeReleaseFiles(root, built);
@@ -608,7 +634,7 @@ describe("search index artifact", () => {
     const dossier = compileYearDossier(PACK, CHRONICLE);
     const built = await buildRelease({
       dossier,
-      records: TEST_DOORS.map((d) => testRecord(d)),
+      records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
       places: [
         { href: "/place/constantinople/1453", title: "Constantinople, 1453", detail: "The lede." },
       ],
@@ -627,6 +653,39 @@ describe("search index artifact", () => {
       title: "Constantinople, 1453",
       detail: "The lede.",
     });
+  });
+
+  it("verifies fail-closed when the index names a place the release does not ship", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      // Places sort after years; "Never Shipped" < "Test Place", so the forged
+      // entry sits in canonical order and ONLY the place closure can catch it.
+      const indexPath = join(root, "builds", built.manifest.buildId, "search", "index.json");
+      const index = JSON.parse(readFileSync(indexPath, "utf8"));
+      index.entries.splice(5, 0, {
+        href: "/place/never-shipped/1600",
+        section: "place",
+        title: "Never Shipped, 1600",
+        detail: "A briefing the release does not ship.",
+      });
+      const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+      writeFileSync(indexPath, indexBytes);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const artifact = manifest.artifacts.find(
+        (a: { key: string }) => a.key === "search/index.json",
+      );
+      artifact.sha256 = await sha256Hex(indexBytes);
+      artifact.bytes = indexBytes.length;
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /does not publish: never-shipped\/1600/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("verifies fail-closed when the index falls out of canonical order", async () => {
@@ -669,10 +728,11 @@ describe("point-layers artifact gates (㉓)", () => {
   function buildWithLayers(pointLayers: typeof POINT_LAYERS) {
     return buildRelease({
       dossier: compileYearDossier(PACK, CHRONICLE),
-      records: TEST_DOORS.map((d) => testRecord(d)),
+      records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
       sidebars: [SIDEBAR],
       pointLayers,
       walks: WALKS,
+      ground: GROUND,
       places: [placeSearchEntry(SIDEBAR)],
       sourceRevisions: [PIN],
       createdAt: "2026-08-29T12:00:00.000Z",
@@ -881,7 +941,7 @@ describe("walk index artifact gates (㉗)", () => {
     await expect(
       buildRelease({
         dossier: compileYearDossier(PACK, CHRONICLE),
-        records: TEST_DOORS.map((d) => testRecord(d)),
+        records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
         sidebars: [SIDEBAR],
         walks: {
           ...WALKS,
@@ -900,6 +960,241 @@ describe("walk index artifact gates (㉗)", () => {
                   line: "And the place closes it, standing still through it all.",
                 },
               ],
+            },
+          ],
+        },
+        sourceRevisions: [PIN],
+        createdAt: "2026-08-29T12:00:00.000Z",
+        fusionRatePer100: null,
+      }),
+    ).rejects.toThrow(/absent/);
+  });
+});
+
+describe("ground index artifact gates (㉘)", () => {
+  interface ForgedGround {
+    seats: Array<{
+      slug: string;
+      name: string;
+      lon: number;
+      lat: number;
+      moment: number;
+      era: string;
+      door: string;
+      href: string;
+      evidence: Array<{ kind: string; name: string; line: string; year?: number; door?: string }>;
+    }>;
+  }
+
+  /** Forge the ground artifact: new bytes, repaired pin, rewritten release.json. */
+  async function forgeGround(
+    root: string,
+    built: Awaited<ReturnType<typeof buildRelease>>,
+    mutate: (index: ForgedGround) => void,
+  ) {
+    const path = join(root, "builds", built.manifest.buildId, "ground", "index.json");
+    const index = JSON.parse(readFileSync(path, "utf8")) as ForgedGround;
+    mutate(index);
+    const bytes = new TextEncoder().encode(JSON.stringify(index));
+    writeFileSync(path, bytes);
+    const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+    const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+    const artifact = manifest.artifacts.find((a: { key: string }) => a.key === "ground/index.json");
+    artifact.sha256 = await sha256Hex(bytes);
+    artifact.bytes = bytes.length;
+    writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+  }
+
+  it("ships the compiled ground index checksum-pinned, with doored people and doorless evidence", async () => {
+    const built = await buildTestRelease();
+    const artifact = built.manifest.artifacts.find((a) => a.key === "ground/index.json");
+    if (!artifact) throw new Error("release must ship ground/index.json");
+    expect(artifact.kind).toBe("ground-index");
+    const file = built.files.find(
+      (f) => f.key === `builds/${built.manifest.buildId}/ground/index.json`,
+    );
+    if (!file) throw new Error("release must carry the ground index bytes");
+    expect(artifact.sha256).toBe(await sha256Hex(file.bytes));
+    expect(artifact.bytes).toBe(file.bytes.length);
+    const index = JSON.parse(new TextDecoder().decode(file.bytes));
+    expect(index.seats[0].href).toBe("/place/test-place/1600");
+    expect(index.seats[0].evidence[0]).toEqual({
+      kind: "person",
+      name: "Henry VIII",
+      line: "1491–1547, died here per the pinned joins.",
+      year: 1491,
+      door: "henry-viii",
+    });
+    expect(index.seats[0].evidence[1]).toEqual({
+      kind: "conflict",
+      name: "A Test Battle",
+      line: "A Test Battle is pinned to this ground, dated 1599–1601 per the pinned joins.",
+      year: 1599,
+    });
+  });
+
+  it("verifies fail-closed when a ground row names an unpublished record", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.evidence[0]!.door = "never-published";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/never-published/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a seat's href is not its published page", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.href = "/record/test-place";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /not its published page/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a seat appears twice", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats.push({ ...index.seats[0]! });
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/more than once/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a seat's door is not its own slug", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.slug = "ghost-place";
+        index.seats[0]!.href = "/record/ghost-place";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /not the seat's own record id/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a seat's moment is year 0", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.moment = 0;
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/year 0/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a row carries year 0", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.evidence[0]!.year = 0;
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/carries year 0/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when a row's line is below the I1 floor", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      await forgeGround(root, built, (index) => {
+        index.seats[0]!.evidence[1]!.line = "A bare label";
+      });
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(/I1 floor/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships two ground indexes", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      const index = manifest.artifacts.find((a: { kind: string }) => a.kind === "ground-index");
+      manifest.artifacts.push({ ...index, key: "ground/index-copy.json" });
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      writeFileSync(
+        join(root, "builds", built.manifest.buildId, "ground", "index-copy.json"),
+        readFileSync(join(root, "builds", built.manifest.buildId, "ground", "index.json")),
+      );
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one ground index — found 2/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies fail-closed when the release ships no ground index at all", async () => {
+    const root = tmpRoot();
+    try {
+      const built = await buildTestRelease();
+      await writeReleaseFiles(root, built);
+      const releasePath = join(root, "builds", built.manifest.buildId, "release.json");
+      const manifest = JSON.parse(readFileSync(releasePath, "utf8"));
+      manifest.artifacts = manifest.artifacts.filter(
+        (a: { kind: string }) => a.kind !== "ground-index",
+      );
+      writeFileSync(releasePath, new TextEncoder().encode(JSON.stringify(manifest)));
+      await expect(verifyBuild(root, built.manifest.buildId)).rejects.toThrow(
+        /exactly one ground index — found 0/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses at build time a seat whose record this release does not publish", async () => {
+    await expect(
+      buildRelease({
+        dossier: compileYearDossier(PACK, CHRONICLE),
+        records: TEST_DOORS.map((d) => testRecord(d, RECORD_NAMES[d]!, TEST_QIDS[d])),
+        sidebars: [SIDEBAR],
+        walks: WALKS,
+        ground: {
+          places: [
+            {
+              slug: "absent",
+              label: "Absent",
+              lon: 0,
+              lat: 0,
+              moment: 1600,
+              era: "early-modern",
+              people: [],
+              events: [],
             },
           ],
         },

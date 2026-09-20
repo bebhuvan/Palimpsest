@@ -58,7 +58,20 @@
 // (cross-page standing-line leak + its fixtures-check gate, any-non-supported
 // cell refusal, ungraded-cell accounting, loader unaudited bucket, reserved
 // header guard) measured +83 net — 12,025 at close, ceiling 12,100.
-const CEILING = 12100;
+// 12,100→12,450 (same delegation, 2026-09-20, P4 ㉘, one raise for the session):
+// the reader-visible ground half — compose/ground.ts (+135: the briefing-join
+// re-projection with the I1 line floor, the drop-undooored rule, the seat
+// href derivation, year-0 and coordinate refusals), contracts (+63: GroundRow/
+// GroundSeat/GroundIndex schemas, the ground-index artifact kind and registry
+// description, the derived types), publish.ts (+69: compile inside buildRelease
+// against the release's own records/briefings, the artifact + file, and the
+// verify rules — exactly one index, seat page/moment/doors, the I1 floor, row
+// year 0), cli.ts (+30 net: the ground input wiring, the offline fixtures-check
+// compile + closure print, minus the doorsOf duplication), entity.ts (+11: the
+// doorsOf join centralized where the record compiler lives). Measured 12,318
+// before this note; the /explore reader code and its client math live in
+// apps/web, not counted. Owner may veto and demand cuts.
+const CEILING = 12450;
 
 const patterns = [
   "pipeline/src/**/*.ts",

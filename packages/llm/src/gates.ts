@@ -83,6 +83,41 @@ function isSubjectToken(token: string): boolean {
   return token.length >= 4 && !NON_SUBJECT_TOKENS.has(token);
 }
 
+/** The hedge vocabulary's own word tokens, so they never count as claim overlap. */
+const HEDGE_WORD_TOKENS: ReadonlySet<string> = new Set(
+  lexiconSection("hedge-terms").flatMap((entry) => entry.toLowerCase().split(/[^a-z]+/)),
+);
+
+/** Significant tokens for claim overlap: 5+ letter words off the hedge vocabulary. */
+function claimTokens(text: string): Set<string> {
+  return new Set(
+    foldDiacritics(normaliseForChecking(text))
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((token) => token.length >= 5 && !HEDGE_WORD_TOKENS.has(token)),
+  );
+}
+
+/** One hedged evidence sentence: its named subjects and its claim vocabulary. */
+function hedgedClaims(evidence: string): Array<{ subjects: string[]; tokens: Set<string> }> {
+  const claims: Array<{ subjects: string[]; tokens: Set<string> }> = [];
+  // The evidence is split line-aware: sentence-splitting alone glues a hedged
+  // sentence to following "===" headings and list residue (the split never
+  // crosses to a non-letter), and the merged blob then escapes the caps below.
+  for (const line of evidence.split(/\n+/)) {
+    for (const sentence of splitSentences(line)) {
+      if (hedgeCensus(sentence) === 0) continue;
+      const names = nameTokens(sentence).filter(isSubjectToken);
+      if (wordCount(sentence) > 60 || names.length > 12 || names.length === 0) continue;
+      claims.push({ subjects: names, tokens: claimTokens(sentence) });
+    }
+  }
+  return claims;
+}
+
+const HEDGE_REASON = (subject: string) =>
+  `hedge: the evidence qualifies ${subject}'s claim and this sentence states it flatly — keep the source's qualification in the sentence (said to, according to, traditionally)`;
+
 /**
  * Claim-local hedge enforcement (I7, blocking for year cells): the named
  * subjects of a hedged evidence sentence may not be restated flatly. Guards
@@ -91,29 +126,55 @@ function isSubjectToken(token: string): boolean {
  * skipped); months/numerals are dates, never subjects.
  */
 export function hedgeReasons(text: string, evidence: string): string[] {
-  const hedgedSubjects = new Set<string>();
-  // The evidence is split line-aware: sentence-splitting alone glues a hedged
-  // sentence to following "===" headings and list residue (the split never
-  // crosses to a non-letter), and the merged blob then escapes the caps below.
-  for (const line of evidence.split(/\n+/)) {
-    for (const sentence of splitSentences(line)) {
-      if (hedgeCensus(sentence) === 0) continue;
-      const names = nameTokens(sentence);
-      if (wordCount(sentence) > 60 || names.length > 12) continue;
-      for (const name of names) {
-        if (isSubjectToken(name)) hedgedSubjects.add(name);
-      }
-    }
-  }
-  if (hedgedSubjects.size === 0) return [];
+  const claims = hedgedClaims(evidence);
+  if (claims.length === 0) return [];
   const reasons: string[] = [];
   for (const sentence of splitSentences(text)) {
     if (hedgeCensus(sentence) > 0) continue;
-    const subject = nameTokens(sentence).find((name) => hedgedSubjects.has(name));
-    if (subject) {
-      reasons.push(
-        `hedge: the evidence qualifies ${subject}'s claim and this sentence states it flatly`,
-      );
+    for (const claim of claims) {
+      const subject = nameTokens(sentence).find((name) => claim.subjects.includes(name));
+      if (!subject) continue;
+      reasons.push(HEDGE_REASON(subject));
+      break;
+    }
+  }
+  return reasons.slice(0, 2);
+}
+
+/**
+ * The dossier lane's hedge variant (SP4): a flat sentence is refused only when
+ * it RESTATES a hedged claim — it names one of the claim's subjects AND shares
+ * a significant claim word (the claim's own names excluded, so naming the same
+ * cast is not restating the claim). The strict gate above
+ * blocks any flat sentence naming a hedged subject, which over-refuses on
+ * narrative packets: one "it is said that he rode at once to Hagia Sophia"
+ * made every flat sentence naming Constantinople, Mehmed II or Hagia Sophia a
+ * violation (the chapter could not be written). The paraphrase gap this
+ * widens is the dossier lane's full-sample audit's territory: every sentence
+ * ships only after a grader read it (I8), and a floor probe is not a licence
+ * to drop hedges.
+ */
+export function claimLocalHedgeReasons(text: string, evidence: string): string[] {
+  const claims = hedgedClaims(evidence).map((claim) => ({
+    subjects: claim.subjects,
+    tokens: new Set(
+      [...claim.tokens].filter(
+        (token) => !claim.subjects.some((name) => name.toLowerCase() === token),
+      ),
+    ),
+  }));
+  if (claims.length === 0) return [];
+  const reasons: string[] = [];
+  for (const sentence of splitSentences(text)) {
+    if (hedgeCensus(sentence) > 0) continue;
+    const sentenceTokens = claimTokens(sentence);
+    for (const claim of claims) {
+      const subject = nameTokens(sentence).find((name) => claim.subjects.includes(name));
+      if (!subject) continue;
+      const overlap = [...sentenceTokens].filter((token) => claim.tokens.has(token)).length;
+      if (overlap < 1) continue;
+      reasons.push(HEDGE_REASON(subject));
+      break;
     }
   }
   return reasons.slice(0, 2);
@@ -275,6 +336,24 @@ export interface PlaceChapterCell {
 }
 
 /**
+ * V1's published place-chapter cell bounds (place_prose.check_prose) — the
+ * eight frozen reference cells clear them exactly. One definition: the
+ * dossier lane's per-cell shape check and gatePlaceChapterCell both read here,
+ * so the numbers cannot drift apart.
+ */
+export function placeChapterShapeReasons(cell: PlaceChapterCell): string[] {
+  const reasons: string[] = [];
+  const overviewWords = wordCount(cell.overview);
+  if (overviewWords < 1 || overviewWords > 80) reasons.push("overview length");
+  if (cell.shortAnswer.trim().length < 40) reasons.push("short answer too short");
+  if (cell.paragraphs.length < 2 || cell.paragraphs.length > 3) reasons.push("paragraph count");
+  if (cell.paragraphs.some((p) => wordCount(p) < 35 || wordCount(p) > 90)) {
+    reasons.push("paragraph length");
+  }
+  return reasons;
+}
+
+/**
  * V1's place-chapter gate (place_prose.check_prose), ported. Bounds are V1's
  * published numbers — the eight frozen reference cells clear them exactly.
  * `styleOnly` runs the self-contained half when the original evidence bytes
@@ -286,14 +365,7 @@ export function gatePlaceChapterCell(
   opts: { styleOnly?: boolean; expectedChecksum?: string } = {},
 ): GateResult {
   const combined = [cell.overview, cell.shortAnswer, ...cell.paragraphs].join("\n\n");
-  const reasons: string[] = [];
-  const overviewWords = wordCount(cell.overview);
-  if (overviewWords < 1 || overviewWords > 80) reasons.push("overview length");
-  if (cell.shortAnswer.trim().length < 40) reasons.push("short answer too short");
-  if (cell.paragraphs.length < 2 || cell.paragraphs.length > 3) reasons.push("paragraph count");
-  if (cell.paragraphs.some((p) => wordCount(p) < 35 || wordCount(p) > 90)) {
-    reasons.push("paragraph length");
-  }
+  const reasons: string[] = [...placeChapterShapeReasons(cell)];
   reasons.push(...styleReasons(combined, { minWords: 0, maxWords: Number.MAX_SAFE_INTEGER }));
   if (opts.expectedChecksum != null && bindEvidence(evidence) !== opts.expectedChecksum) {
     reasons.push("checksum: evidence does not match its binding — retire this cell");
@@ -301,5 +373,35 @@ export function gatePlaceChapterCell(
   if (!opts.styleOnly) {
     reasons.push(...closedWorldReasons(closedWorldReport(combined, evidence)));
   }
+  return { ok: reasons.length === 0, reasons };
+}
+
+/**
+ * The dossier lane's sentence-scope gate (SP4): a chapter cell is a narrative,
+ * but every sentence in it must stand alone against the chapter's evidence
+ * packet — one sentence per check, so fusion, hedging and moment anchoring are
+ * judged at the scope where the claim lives. Bounds are calibrated on V1's
+ * frozen published cells (318 of 321 sentences in 6–60 words; the three named
+ * outliers are a 5-word fragment and two mechanism-leaking 60+ sentences that
+ * the mechanism gate refuses independently). The audit's own grader floor is
+ * six words, so a shorter "sentence" could never be graded — the bounds keep
+ * the shipped universe auditable.
+ */
+export const DOSSIER_SENTENCE_BOUNDS = { minWords: 6, maxWords: 60 } as const;
+
+export function gateDossierSentence(text: string, evidence: string, moment: number): GateResult {
+  const reasons = [...styleReasons(text, DOSSIER_SENTENCE_BOUNDS), ...mechanismReasons(text)];
+  if (splitSentences(text).length !== 1) {
+    reasons.push(
+      `sentence scope: exactly one sentence — this text carries ${splitSentences(text).length}`,
+    );
+  }
+  if (!/[.!?]["')\]]?$/.test(text.trim())) {
+    reasons.push("sentence scope: the sentence has no terminal punctuation");
+  }
+  reasons.push(...closedWorldReasons(closedWorldReport(text, evidence)));
+  reasons.push(...claimLocalHedgeReasons(text, evidence));
+  reasons.push(...fusionReasons(text));
+  reasons.push(...momentAnchoringReasons(text, moment));
   return { ok: reasons.length === 0, reasons };
 }

@@ -50,7 +50,7 @@ check for reassurance.
 
 - One Zod definition per artifact family (type + validator + published contract). No JSON
   Schema files, no mirror tests, no second representation. Five artifact families, ever.
-- Pipeline LOC ceiling 8,000, CI-checked. Docs cap: README, BUILD_PLAN, CONTRACTS (generated),
+- Pipeline LOC ceiling 14,000, CI-checked. Docs cap: README, BUILD_PLAN, CONTRACTS (generated),
   LEARNINGS, PROGRESS, CHANGELOG. Nothing else without deleting something.
 - Static browser: no LLM, no keys, no live source queries in the visitor app. Everything
   build-time, revision-pinned, checksummed, fail-closed on drift.

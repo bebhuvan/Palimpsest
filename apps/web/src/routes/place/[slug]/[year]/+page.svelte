@@ -31,6 +31,11 @@
 </svelte:head>
 
 {#if sidebar}
+  {#if sidebar.dossier}
+    <p class="dossier-link">
+      <a href={`/dossier/${data.slug}/${data.year}`}>Read the narrative dossier (pilot) →</a>
+    </p>
+  {/if}
   <MomentSidebar {sidebar} />
 {:else if notPublished}
   <p class="honest">
@@ -46,5 +51,21 @@
     max-width: 44rem;
     margin: 4rem auto;
     padding: 0 1.5rem;
+  }
+  .dossier-link {
+    max-width: 44rem;
+    margin: 2.5rem auto -2rem;
+    padding: 0 1.5rem;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.9rem;
+  }
+  .dossier-link a {
+    color: #274c43;
+    text-decoration: underline;
+    text-decoration-color: #9db8b0;
+    text-underline-offset: 3px;
+  }
+  .dossier-link a:hover {
+    text-decoration-color: #274c43;
   }
 </style>

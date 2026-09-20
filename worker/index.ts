@@ -62,14 +62,17 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // /record/<slug> (P1 ⑭) and /place/<slug>/<year> (ship pass) are one
-    // client-rendered shell: the SPA fallback the adapter emits. The slug
-    // resolves against the release in the browser.
+    // /record/<slug> (P1 ⑭), /place/<slug>/<year> (ship pass) and
+    // /dossier/<slug>/<year> (SP4) are one client-rendered shell: the SPA
+    // fallback the adapter emits. The slug resolves against the release in the
+    // browser.
     if (
       url.pathname === "/record" ||
       url.pathname.startsWith("/record/") ||
       url.pathname === "/place" ||
-      url.pathname.startsWith("/place/")
+      url.pathname.startsWith("/place/") ||
+      url.pathname === "/dossier" ||
+      url.pathname.startsWith("/dossier/")
     ) {
       return env.ASSETS.fetch(new Request(new URL("/record.html", url)));
     }

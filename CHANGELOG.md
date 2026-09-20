@@ -1,5 +1,71 @@
 # CHANGELOG — append-only history
 
+## 2026-09-20 — SP4 — narrative dossier pilot live at /dossier/constantinople/1453
+
+- **The pilot.** One place, chapters as cells (V1's published chapter shape: overview, short
+  answer, two or three paragraphs), rendered BESIDE the current §5.1 sidebar on a new
+  `/dossier/<slug>/<year>` route (owner choice; /place untouched except a pilot link). The
+  dossier rides inside the place-briefing family as an optional `dossier` field — no sixth
+  family (I4); the artifact's provenance block (prompt version, model, full-sample fused rate)
+  makes the committed bytes self-describing.
+- **The lane** (`prose/dossier.ts`, `prose dossier <slug>`): chapter-scoped evidence packets —
+  the place's revision-pinned article lead plus the sections whose headings match the chapter
+  (a deterministic role map, ancestor-aware, post-moment subsections dropped by heading year
+  including BCE) plus the sidebar's own pinned facts (arcs, rulers, wars, delta, constellation
+  presence lines) — capped, checksummed, and gated sentence by sentence: 6–60 words, exactly
+  one sentence, terminal punctuation, mechanism tells, closed world, hedges, fusion scan,
+  moment anchoring. Refused sentences are repaired ON THEIR OWN with the gate's reasons
+  (ordinal-anchored so a repeated sentence is fixed at its own occurrence; a candidate that
+  duplicates another sentence is refused; transport errors retry with backoff); a sentence that
+  cannot be repaired refuses its chapter — never pads it. The trial model (Muse Spark,
+  Responses wire) over-reasoned the constrained cell at `reasoning: low` past 2048/8192/16384
+  output tokens (empty replies, named by the provider error now); at `minimal` with 16k it
+  ships in ~20s per chapter.
+- **The audit (I8).** `prose audit` grades EVERY sentence of every chapter against its own
+  packet (full coverage; the GLM grader, a different model). The recorded run: **1.2 fused/100
+  over 86 sentences — PASS** (prompt v1 had halted at 6.1; the v1 verdicts named the classes:
+  added hedges ("is said to" on flat facts), dropped temporal situations ("in Justinian's
+  age"), pronoun attachment — prompt v2 bans all three, and the grader prompt now names added
+  hedges explicitly and frames the pair as historical content so provider content filters stop
+  eating legitimate rows). A row the grader refuses twice is recorded unsupported with the
+  cause, never silently absent.
+- **Adoption.** `places compile` consumes only the latest run whose audit passed, re-verifies
+  every cell's evidence binding (I6 — drift now fails the compile instead of being logged),
+  refuses any chapter with a non-supported verdict, attaches doors at verified character
+  offsets from the published records (longest-name-first, word-boundary guarded, one link per
+  name per field; the schema's superRefine asserts every span at its offsets), and carries a
+  committed dossier forward when no passing run is present. `verifyBuild` closes dossier doors
+  (I3) and the scoreboard's worst-of-lanes includes the dossier (1.2 next to ledes 2.3).
+- **What shipped, honestly.** 5 chapters were written; the dossier carries **2** (knowledge,
+  society). people and crisis were excluded because four sentences — the emperor's death in
+  the fighting — hit the **grader provider's content filter**: every ZAI model refuses to
+  grade them (verified across glm-5.3-flash/4.6/4.5/4.5-flash/5.3), so they count unsupported
+  conservatively and their chapters do not ship. exchange was excluded for one fused Ibn
+  Battuta attribution. The policy question (keep excluding, or grade on a disclosed
+  neutralized paraphrase) is recorded for the owner, not decided here.
+- **Also fixed en route.** `evidenceFromWikitext` now drops image/media caption residue
+  (`thumb|…`, `220px|…`, caption-first `…|thumb`) from every prose lane's packets — the
+  Constantinople lead had been opening with "thumb|upright=1.3|Aerial view…". The normalizer
+  change does not invalidate stored runs (their evidence bytes are self-contained).
+- **Fresh-context adversarial review: 1 blocker + 7 should-fix, all fixed in-session.** B1 the
+  I5 headline still said 12,450 while the checker enforced 14,000 (fixed in BUILD_PLAN §3 and
+  AGENTS.md). S1 `verifyBuild`'s I3 closure never walked dossier links; S2 the compile's
+  carry-forward read happened AFTER the output-dir wipe (dead code — now read before); S3
+  evidence drift was swallowed by the compile's catch (now rethrown, I6); S4 refused chapters'
+  paid calls vanished from the run's usage/cost (shared account ledger now); S5 a sentence
+  repeated inside one field was unrepairable (text-matched replace — now ordinal-anchored);
+  S6 delete-one test gaps closed (auditDossierRun full-sample + drift, BCE headings, packet
+  cap trim, loader unaudited/no-run, repeated-sentence repair, schema overlap); S7 stale LOC
+  figures. Notes recorded: post-moment facts inside kept sections and the lead; the media
+  filter's residual class; 20B shell headroom; the dossier reader trusts the verified artifact
+  (the comment now says where offsets are verified).
+- **I5 12,450→14,000** under the standing owner delegation, measured 13,890 at close
+  (accounting in `scripts/check-loc.ts`). 643 tests (+46); shell 149,980/150,000 PASS;
+  published b-20260920T110006Z-3e6dd889 (441 objects; the snap-confined sync printed its
+  ordered puts, they ran parallel from the shell, and `latest.json` was re-put alone last),
+  worker 332a4758; live CDP-verified: 2 chapters, 11 offset-verified links (a link opened
+  /record/constantinople), the sidebar rendered beside it, /place carries the pilot link.
+
 ## 2026-09-20 — P4 ㉘ — who-walked-this-ground + today-in-time live
 
 - **The ground index is a release-family derived artifact, not a sixth family.** `ground/index.json`

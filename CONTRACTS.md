@@ -561,7 +561,7 @@ The /year/<year> page (year-dossier family). Type-driven layout: lede, 2–4 thr
 
 ## PlaceMomentSidebar
 
-The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in progress, delta strip, presence-based people constellation, plus the §5.4 cross-place sections (P4 ㉖): other seats' dated evidence nearby in time and space, and elsewhere (far away) at this moment — pure assembly from the committed briefing joins.
+The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in progress, delta strip, presence-based people constellation, plus the §5.4 cross-place sections (P4 ㉖): other seats' dated evidence nearby in time and space, and elsewhere (far away) at this moment — pure assembly from the committed briefing joins. The optional dossier (SP4) carries the place's narrative chapters: model-written cells adopted only from an audit-passing run, each prose field's internal doors attached at verified character offsets (I7) — the depth behind the sidebar.
 
 ```json
 {
@@ -1074,6 +1074,202 @@ The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bar
       "required": [
         "note",
         "items"
+      ]
+    },
+    "dossier": {
+      "type": "object",
+      "properties": {
+        "generatedAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "promptVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fusedPer100": {
+          "type": "number",
+          "minimum": 0
+        },
+        "chapters": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "people",
+                  "power-conflict",
+                  "belief",
+                  "knowledge",
+                  "exchange",
+                  "society",
+                  "crisis"
+                ]
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceChecksum": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "cell": {
+                "type": "object",
+                "properties": {
+                  "overview": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 2
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "door": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9-]+$"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "offset",
+                            "door"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "links"
+                    ]
+                  },
+                  "shortAnswer": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 2
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "door": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9-]+$"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "offset",
+                            "door"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "links"
+                    ]
+                  },
+                  "paragraphs": {
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "links": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string",
+                                "minLength": 2
+                              },
+                              "offset": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "door": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9-]+$"
+                              }
+                            },
+                            "required": [
+                              "text",
+                              "offset",
+                              "door"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "links"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "overview",
+                  "shortAnswer",
+                  "paragraphs"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "evidenceChecksum",
+              "cell"
+            ]
+          }
+        }
+      },
+      "required": [
+        "generatedAt",
+        "promptVersion",
+        "model",
+        "fusedPer100",
+        "chapters"
       ]
     }
   },

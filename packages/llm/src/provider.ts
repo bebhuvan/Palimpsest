@@ -31,8 +31,10 @@ export interface ChatArgs {
   user: string;
   maxTokens: number;
   /** GLM-5.3-family always reasons (docs: thinking.type only "enabled");
-   * this caps the effort: low | high | max. */
-  reasoningEffort?: "low" | "high" | "max";
+   * this caps the effort: low | high | max. The Responses wire also accepts
+   * "minimal" (a trial model can over-reason a constrained narrative cell at
+   * every larger budget — the SP4 live runs). */
+  reasoningEffort?: "minimal" | "low" | "high" | "max";
 }
 
 export interface ChatResult {
@@ -130,11 +132,14 @@ export async function chatJson(
   const body = (await response.json()) as {
     id?: string;
     model?: string;
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ finish_reason?: string; message?: { content?: string } }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   };
   const text = body.choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new Error("provider reply has no content");
+  if (typeof text !== "string" || text === "") {
+    const finish = body.choices?.[0]?.finish_reason;
+    throw new Error(`provider reply has no content${finish ? ` (finish_reason ${finish})` : ""}`);
+  }
   return {
     text,
     responseId: body.id ?? "",
@@ -175,6 +180,8 @@ async function chatResponses(
   const body = (await response.json()) as {
     id?: string;
     model?: string;
+    status?: string;
+    incomplete_details?: { reason?: string } | null;
     usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
     output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
   };
@@ -184,7 +191,14 @@ async function chatResponses(
     .filter((part) => part.type === "output_text")
     .map((part) => part.text ?? "")
     .join("");
-  if (text === "") throw new Error("provider reply has no content");
+  if (text === "") {
+    // Name the cause: an over-budget reasoning pass returns a 200 with no
+    // message ("provider reply has no content" hid that in the SP4 pilot).
+    const cause = body.incomplete_details?.reason
+      ? `incomplete: ${body.incomplete_details.reason}`
+      : `status ${body.status ?? "unknown"}`;
+    throw new Error(`provider reply has no content (${cause})`);
+  }
   return {
     text,
     responseId: body.id ?? "",

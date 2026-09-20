@@ -65,6 +65,32 @@ export type SearchSection = (typeof SEARCH_SECTIONS)[number];
 export const GROUND_ROW_KINDS = ["person", "conflict", "work", "structure"] as const;
 export type GroundRowKind = (typeof GROUND_ROW_KINDS)[number];
 
+/** A place dossier's chapters (SP4 pilot): the place-briefing family's depth
+ * surface, one narrative chapter per lens — V1's prose chapter taxonomy,
+ * carried into V2 as the closed set. Each id maps to its fixed reader
+ * question below; chapters absent from the artifact are honestly empty. */
+export const DOSSIER_CHAPTERS = [
+  "people",
+  "power-conflict",
+  "belief",
+  "knowledge",
+  "exchange",
+  "society",
+  "crisis",
+] as const;
+export type DossierChapterId = (typeof DOSSIER_CHAPTERS)[number];
+
+/** The chapter questions (deterministic structure, never model output). */
+export const DOSSIER_CHAPTER_QUESTIONS: Record<DossierChapterId, string> = {
+  people: "Who was here?",
+  "power-conflict": "Who ruled, and what was fought over?",
+  belief: "What did people believe?",
+  knowledge: "What was known and taught?",
+  exchange: "What moved through here?",
+  society: "How did people live, and what was made?",
+  crisis: "What disasters struck?",
+};
+
 /** Entity-record kinds (entities family, P1 ⑭). Coarse by design: a wrong fine
  * kind is a false claim; "event" is the honest remainder. */
 export const ENTITY_KINDS = [
@@ -89,6 +115,9 @@ import type {
   DatedDoorRefSchema,
   DeltaEntrySchema,
   DoorRefSchema,
+  DossierCellSchema,
+  DossierChapterSchema,
+  DossierProseSchema,
   EntityPointSchema,
   EntityRecordSchema,
   ExtentWashSchema,
@@ -97,6 +126,7 @@ import type {
   GroundSeatSchema,
   LensMapSnapshotSchema,
   MapEventSchema,
+  PlaceDossierSchema,
   PlaceMomentSidebarSchema,
   PointLayersSchema,
   ReleaseManifestSchema,
@@ -133,6 +163,18 @@ export type ConstellationLink = z.infer<typeof ConstellationLinkSchema>;
 
 /** One other seat's dated evidence in the §5.4 cross-place sections (P4 ㉖). */
 export type CrossPlaceSection = z.infer<typeof CrossPlaceSectionSchema>;
+
+/** One prose field of a dossier cell with its offset-verified doors (I7). */
+export type DossierProse = z.infer<typeof DossierProseSchema>;
+
+/** One chapter's narrative cell (SP4): overview, short answer, paragraphs. */
+export type DossierCell = z.infer<typeof DossierCellSchema>;
+
+/** One lens chapter of a place's narrative dossier. */
+export type DossierChapter = z.infer<typeof DossierChapterSchema>;
+
+/** A place's narrative dossier — the depth behind the sidebar (SP4). */
+export type PlaceDossier = z.infer<typeof PlaceDossierSchema>;
 
 /** The place-briefing family's §5.1 sidebar surface (five questions). */
 export type PlaceMomentSidebar = z.infer<typeof PlaceMomentSidebarSchema>;

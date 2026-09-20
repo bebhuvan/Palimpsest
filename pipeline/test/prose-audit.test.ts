@@ -328,3 +328,45 @@ describe("auditPlaceLedeRun", () => {
     expect(run).rejects.toThrow(/checksum|retire/i);
   });
 });
+
+describe("grader robustness (a refused row is recorded, never a report failure)", () => {
+  test("a row the grader errors on twice grades unsupported with the cause", async () => {
+    const { auditPlaceLedeRun } = await import("../src/prose/audit");
+    const { bindEvidence } = await import("@palimpsest/llm");
+    const evidence = "A closed packet.";
+    const run = {
+      format: "palimpsest-place-sentence-run-v1" as const,
+      promptVersion: "x",
+      model: "m",
+      generatedAt: "2026-09-20T00:00:00Z",
+      skipped: [],
+      usage: { promptTokens: 1, completionTokens: 1 },
+      attemptsUsed: 1,
+      cells: [
+        {
+          slug: "constantinople",
+          qid: "Q16869",
+          rowKind: "lead" as const,
+          rowIndex: 0,
+          text: "The city fell to Mehmed II after a long siege of fifty-three days.",
+          revision: "1",
+          evidenceChecksum: bindEvidence(evidence),
+          evidence,
+          attemptsUsed: 1,
+        },
+      ],
+    };
+    const failing = {
+      dispatcher: () => Promise.resolve(new Response('{"error":"contentFilter"}', { status: 400 })),
+    };
+    const report = await auditPlaceLedeRun(run, {
+      config: { baseUrl: "https://x", model: "grader", apiKey: "k" },
+      dispatcher: failing.dispatcher as never,
+      sample: 30,
+    });
+    expect(report.sampled).toBe(1);
+    expect(report.counts.unsupported).toBe(1);
+    expect(report.verdicts[0]?.reason).toContain("grader refused twice");
+    expect(report.halt).toBe(false);
+  });
+});

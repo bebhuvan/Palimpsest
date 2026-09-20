@@ -35,25 +35,45 @@ export interface AuditCell {
   evidence: string;
 }
 
-/** The provider half of grading: one verdict per row, then the report. */
+/** The provider half of grading: one verdict per row, then the report. A row
+ * the grader refuses twice (provider error, content filter, unparseable
+ * verdict) is recorded as unsupported with the cause — never silently absent
+ * (the SP3 coverage lesson) and never a whole-report failure. */
 async function gradeRows(
   rows: ReturnType<typeof fusionRowsFromCells>,
   args: AuditArgs,
 ): Promise<FusionReport> {
   const graded = [];
   for (const row of rows) {
-    const result = await chatJson(
-      {
-        system:
-          "You audit machine-written history sentences. Return only the JSON object requested.",
-        user: buildGradePrompt(row.sentence, row.evidence),
-        maxTokens: 1024,
-        reasoningEffort: "low",
-      },
-      { config: args.config, dispatcher: args.dispatcher },
-    );
-    const verdict = FusionGradeSchema.parse(extractJson(result.text));
-    graded.push({ ...row, grade: verdict.grade, reason: verdict.reason });
+    let lastError: string | null = null;
+    let graded_ = false;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const result = await chatJson(
+          {
+            system:
+              "You audit machine-written history sentences. Return only the JSON object requested.",
+            user: buildGradePrompt(row.sentence, row.evidence),
+            maxTokens: 1024,
+            reasoningEffort: "low",
+          },
+          { config: args.config, dispatcher: args.dispatcher },
+        );
+        const verdict = FusionGradeSchema.parse(extractJson(result.text));
+        graded.push({ ...row, grade: verdict.grade, reason: verdict.reason });
+        graded_ = true;
+        break;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+    }
+    if (!graded_) {
+      graded.push({
+        ...row,
+        grade: "unsupported" as const,
+        reason: `grader refused twice (${lastError ?? "unknown"}) — refused conservatively`,
+      });
+    }
   }
   return fusionReport(graded);
 }
@@ -161,6 +181,37 @@ export async function auditPlaceLedeRun(
       run.cells.map((cell) => ({
         cellId: `${cell.slug}:${cell.rowKind}${cell.rowIndex}`,
         text: cell.text,
+        evidence: cell.evidence,
+      })),
+    ),
+    args,
+  );
+}
+
+/**
+ * The dossier batch audit (I8, SP4): every chapter's every sentence is graded
+ * against the chapter's own evidence packet — full coverage, no sample, for
+ * the same reason the lede lane grades everything (and because the pilot's
+ * question is exactly how a narrative cell fares under sentence scope). The
+ * cell id is `<slug>:<chapterId>`; `flaggedChapterIds` turns any non-supported
+ * verdict into a refused chapter at compile time.
+ */
+export async function auditDossierRun(
+  run: import("./dossier").DossierRun,
+  args: AuditArgs,
+): Promise<FusionReport> {
+  for (const cell of run.cells) {
+    if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
+      throw new Error(
+        `audit: dossier ${cell.slug}:${cell.chapterId} evidence checksum drift — retire this run (I6)`,
+      );
+    }
+  }
+  return gradeRows(
+    fusionRowsFromCells(
+      run.cells.map((cell) => ({
+        cellId: `${cell.slug}:${cell.chapterId}`,
+        text: [cell.overview, cell.shortAnswer, ...cell.paragraphs].join("\n\n"),
         evidence: cell.evidence,
       })),
     ),

@@ -398,6 +398,8 @@ export interface PlaceProsePack {
   /** §5.4 cross-place sections (P4 ㉖) — compiled or editorial-carried. */
   nearby: PlaceMomentSidebar["nearby"];
   elsewhere: PlaceMomentSidebar["elsewhere"];
+  /** The place's narrative dossier (SP4) when an audit-passing run exists. */
+  dossier?: PlaceMomentSidebar["dossier"];
 }
 
 // ---- The compiler -----------------------------------------------------------
@@ -436,6 +438,7 @@ export function compilePlaceSidebar(
     constellation: { domains: pack.constellation.domains, people, links: pack.constellation.links },
     nearby: pack.nearby,
     elsewhere: pack.elsewhere,
+    ...(pack.dossier ? { dossier: pack.dossier } : {}),
   });
 }
 
@@ -641,6 +644,8 @@ export function assembleCompiledSidebar(opts: {
   /** Record door → standing line (SP3): a person's adopted/curated summary
    * outranks the assembled presence join in the constellation. */
   standingByDoor?: Map<string, string>;
+  /** The place's narrative dossier (SP4) when an audit-passing run adopted one. */
+  dossier?: PlaceMomentSidebar["dossier"];
 }): PlaceMomentSidebar {
   const seat = opts.seat;
   const doored = seat.people
@@ -690,6 +695,7 @@ export function assembleCompiledSidebar(opts: {
       constellation: { domains, people, links: [] },
       nearby: cross.nearby,
       elsewhere: cross.elsewhere,
+      ...(opts.dossier ? { dossier: opts.dossier } : {}),
     },
     { compiled: true },
   );

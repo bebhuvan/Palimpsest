@@ -11,6 +11,7 @@
 import { z } from "zod";
 import {
   DELTA_KINDS,
+  DOSSIER_CHAPTERS,
   ENTITY_KINDS,
   GROUND_ROW_KINDS,
   LENSES,
@@ -166,6 +167,92 @@ export const CrossPlaceSectionSchema = z.object({
   items: z.array(CrossPlaceItemSchema),
 });
 
+// ---- Place dossier: the place-briefing family's depth surface (SP4 pilot) --
+
+/** One prose field with its offset-verified internal doors (I7): the model
+ * never writes URLs, and the link text is asserted at exactly these offsets,
+ * so a drifted link dies at parse (superRefine below). */
+export const DossierProseSchema = z.object({
+  text: z.string().min(1),
+  links: z.array(
+    z.object({
+      /** The exact substring covered, in the field's own text. */
+      text: z.string().min(2),
+      offset: z.number().int().nonnegative(),
+      /** The published record door the span opens (I3). */
+      door: doorSlug,
+    }),
+  ),
+});
+
+/** One chapter's model-written narrative cell (V1's published chapter shape:
+ * an overview, a short answer, two or three paragraphs). Word bounds are gate
+ * logic, not schema; the offsets are structural and verified here. */
+export const DossierCellSchema = z
+  .object({
+    overview: DossierProseSchema,
+    shortAnswer: DossierProseSchema,
+    paragraphs: z.array(DossierProseSchema).min(2).max(3),
+  })
+  .superRefine((cell, ctx) => {
+    const fields = [cell.overview, cell.shortAnswer, ...cell.paragraphs];
+    for (const field of fields) {
+      let previousEnd = 0;
+      for (const link of field.links) {
+        if (field.text.slice(link.offset, link.offset + link.text.length) !== link.text) {
+          ctx.addIssue({
+            code: "custom",
+            message: `dossier link "${link.text}" does not sit at offset ${link.offset} — retire this cell`,
+          });
+        }
+        if (link.offset < previousEnd) {
+          ctx.addIssue({
+            code: "custom",
+            message: `dossier link "${link.text}" overlaps the previous span`,
+          });
+        }
+        previousEnd = link.offset + link.text.length;
+      }
+    }
+  });
+
+/** One lens chapter: the closed chapter id, its model-written cell. The
+ * chapter's reader question is deterministic (DOSSIER_CHAPTER_QUESTIONS) —
+ * never carried in the artifact, so it cannot drift. */
+export const DossierChapterSchema = z.object({
+  id: z.enum(DOSSIER_CHAPTERS),
+  /** Model-written cells carry their pinned-evidence provenance (I6). */
+  revision: z.string().min(1),
+  evidenceChecksum: z.string().length(64),
+  cell: DossierCellSchema,
+});
+
+/** A place's narrative dossier — the depth behind the sidebar (§5 vision:
+ * "the sidebar is the gateway, the dossier is the depth"). Adopted only from a
+ * run whose full-sample fusion audit stayed under the I8 tripwire; the
+ * provenance block makes the committed bytes self-describing. */
+export const PlaceDossierSchema = z
+  .object({
+    generatedAt: z.string().min(1),
+    promptVersion: z.string().min(1),
+    model: z.string().min(1),
+    /** The adopted run's full-sample fused rate (I8, as audited). */
+    fusedPer100: z.number().min(0),
+    chapters: z.array(DossierChapterSchema).min(1),
+  })
+  .superRefine((dossier, ctx) => {
+    const seen = new Set<string>();
+    for (const chapter of dossier.chapters) {
+      if (seen.has(chapter.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `dossier chapter ${chapter.id} appears twice — one cell per chapter`,
+        });
+      }
+      seen.add(chapter.id);
+    }
+  });
+
 /** The place-briefing family's §5.1 sidebar surface (five questions). Delta is a mock
  * at P0a — real strips compile from dated records in P2. */
 export const PlaceMomentSidebarSchema = z.object({
@@ -227,6 +314,10 @@ export const PlaceMomentSidebarSchema = z.object({
   nearby: CrossPlaceSectionSchema,
   /** §5.4 — seats far away whose dated evidence crosses this moment (P4 ㉖). */
   elsewhere: CrossPlaceSectionSchema,
+  /** The place's narrative dossier (SP4): the depth behind the sidebar. Model
+   * prose, adopted only from an audit-passing run (I8); absent where no run
+   * has cleared the gates yet. */
+  dossier: PlaceDossierSchema.optional(),
 });
 
 // ---- Entity point layers (P3 ㉓, release-family derived artifact) ------------
@@ -612,7 +703,10 @@ export const ARTIFACTS: Record<string, { schema: z.ZodType; description: string 
       "The place-briefing family's §5.1 sidebar surface: lede, polity arcs + reign bars, wars in " +
       "progress, delta strip, presence-based people constellation, plus the §5.4 cross-place " +
       "sections (P4 ㉖): other seats' dated evidence nearby in time and space, and elsewhere " +
-      "(far away) at this moment — pure assembly from the committed briefing joins.",
+      "(far away) at this moment — pure assembly from the committed briefing joins. The optional " +
+      "dossier (SP4) carries the place's narrative chapters: model-written cells adopted only " +
+      "from an audit-passing run, each prose field's internal doors attached at verified " +
+      "character offsets (I7) — the depth behind the sidebar.",
   },
   EntityRecord: {
     schema: EntityRecordSchema,

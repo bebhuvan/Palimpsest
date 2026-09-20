@@ -440,6 +440,18 @@ export async function verifyBuild(root: string, buildId: string): Promise<Verify
           if (item.door) doors.add(item.door);
         }
       }
+      // The optional narrative dossier (SP4): every link's door is an internal
+      // door (I3) — compile attaches them from the published records, and this
+      // re-closes them on the shipped bytes.
+      for (const chapter of sidebar.dossier?.chapters ?? []) {
+        for (const field of [
+          chapter.cell.overview,
+          chapter.cell.shortAnswer,
+          ...chapter.cell.paragraphs,
+        ]) {
+          for (const link of field.links) doors.add(link.door);
+        }
+      }
     }
   }
 

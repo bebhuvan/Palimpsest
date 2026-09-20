@@ -71,7 +71,30 @@
 // doorsOf join centralized where the record compiler lives). Measured 12,318
 // before this note; the /explore reader code and its client math live in
 // apps/web, not counted. Owner may veto and demand cuts.
-const CEILING = 12450;
+// 12,450→14,000 (same delegation, 2026-09-20, SP4, one raise for the session):
+// the narrative-dossier lane — prose/dossier.ts +651 (the chapter-scoped
+// evidence packets with the section-role map and moment cut, the 16KB-budget
+// cell call, the sentence-scope repair loop with duplicate handling, the run
+// file and cost accounting, per-chapter progress), compose/dossier.ts +127
+// (the deterministic offset-door attacher and the published-bounds compiler),
+// contracts +138 (DossierProse/Cell/Chapter/PlaceDossier schemas with the
+// offset superRefine, the closed chapter set + questions, the sidebar field),
+// llm gates +57 (gateDossierSentence, placeChapterShapeReasons extracted as
+// the one definition of V1's bounds, the hedge-retry steering), provider +26
+// (the Responses-wire `reasoning: minimal` + named empty-reply causes — the
+// trial model over-reasoned every larger budget), cli +321 (prose dossier,
+// the sidebar-derived pinned facts, the passing-run loader, the compile
+// adoption with audit-flagged chapter refusal, the offline fixtures-check
+// dossier gate), audit +77 (auditDossierRun full-sample + grader-refusal
+// accounting), wikitext +12 (media-caption residue dropped from evidence),
+// worker +11 (/dossier SPA route), check-loc note (this block), plus the
+// fresh-context review fixes (dossier doors in verifyBuild, the per-seat
+// dossier carry-forward read before the output wipe, drift rethrow in
+// compile, refused-chapter usage accounting, the ordinal repair anchor, the
+// per-section evidence trim, and their tests — tests are not counted).
+// Measured 13,890 at close (this note included); the /dossier reader (route)
+// is apps/web, not counted. Owner may veto and demand cuts.
+const CEILING = 14000;
 
 const patterns = [
   "pipeline/src/**/*.ts",

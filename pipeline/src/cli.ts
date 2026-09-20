@@ -11,8 +11,14 @@ import {
   PlaceMomentSidebarSchema,
   YearDossierSchema,
 } from "@palimpsest/contracts/schemas";
-import { bindEvidence, providerConfigFromEnv, tripwire } from "@palimpsest/llm";
+import {
+  bindEvidence,
+  placeChapterShapeReasons,
+  providerConfigFromEnv,
+  tripwire,
+} from "@palimpsest/llm";
 import { SnapshotCache } from "./cache";
+import { compilePlaceDossier, type LinkableName } from "./compose/dossier";
 import {
   adoptBlurbSummaries,
   collectEntityDrafts,
@@ -66,13 +72,26 @@ import {
   type QueueFile,
 } from "./identity/resolve";
 import { fetchWikidataEntity, searchWikidata } from "./identity/wikidata";
-import { auditBlurbRun, auditLaneRun, auditPlaceLedeRun, flaggedDoorIds } from "./prose/audit";
+import {
+  auditBlurbRun,
+  auditDossierRun,
+  auditLaneRun,
+  auditPlaceLedeRun,
+  flaggedDoorIds,
+} from "./prose/audit";
 import {
   BLURB_PROMPT_VERSION,
   type BlurbSpec,
   blurbCostUsd,
   generateBlurbBatch,
 } from "./prose/blurb";
+import {
+  DOSSIER_PROMPT_VERSION,
+  type DossierRun,
+  type DossierSpec,
+  dossierCostUsd,
+  generateDossierRun,
+} from "./prose/dossier";
 import {
   assembleLede,
   generatePlaceSentenceBatch,
@@ -332,6 +351,50 @@ async function fixturesCheck(): Promise<number> {
     }
     console.log(
       `standing lines: ${standingChecked} constellation blurbs verified against the decisions`,
+    );
+
+    // Narrative dossiers (SP4): every committed dossier parses (the schema
+    // asserts each link's span at its offsets), holds V1's published cell
+    // bounds, and opens only published records (I3). The compile-time binding
+    // to the model run lives in `places compile`; this is its offline gate.
+    let dossierCount = 0;
+    let dossierChapters = 0;
+    let dossierLinks = 0;
+    const publishedRecordIds = new Set(records.map((record) => record.id));
+    for (const sidebar of sidebars) {
+      const dossier = sidebar.dossier;
+      if (!dossier) continue;
+      dossierCount += 1;
+      for (const chapter of dossier.chapters) {
+        dossierChapters += 1;
+        const shape = placeChapterShapeReasons({
+          overview: chapter.cell.overview.text,
+          shortAnswer: chapter.cell.shortAnswer.text,
+          paragraphs: chapter.cell.paragraphs.map((paragraph) => paragraph.text),
+        });
+        if (shape.length > 0) {
+          throw new Error(
+            `dossier ${sidebar.place.door}:${chapter.id}: ${shape.join("; ")} — the committed cell is outside V1's published bounds`,
+          );
+        }
+        for (const field of [
+          chapter.cell.overview,
+          chapter.cell.shortAnswer,
+          ...chapter.cell.paragraphs,
+        ]) {
+          for (const link of field.links) {
+            dossierLinks += 1;
+            if (!publishedRecordIds.has(link.door)) {
+              throw new Error(
+                `dossier ${sidebar.place.door}:${chapter.id}: link opens unpublished record ${link.door} (I3)`,
+              );
+            }
+          }
+        }
+      }
+    }
+    console.log(
+      `dossiers: ${dossierCount} — ${dossierChapters} chapters, ${dossierLinks} offset-verified doors, bounds clear`,
     );
 
     // Curated walks (P4 ㉗): the committed fixture compiles against the
@@ -719,11 +782,13 @@ async function proseAudit(runPath: string, sample: number): Promise<number> {
         ? await auditBlurbRun(run as never, { config: grader, sample })
         : run.format === "palimpsest-place-sentence-run-v1"
           ? await auditPlaceLedeRun(run as never, { config: grader, sample })
-          : typeof run.year === "number"
-            ? await auditLaneRun(run as never, { config: grader, sample })
-            : (() => {
-                throw new Error(`audit: unknown run format in ${runPath}`);
-              })();
+          : run.format === "palimpsest-place-dossier-run-v1"
+            ? await auditDossierRun(run as never, { config: grader, sample })
+            : typeof run.year === "number"
+              ? await auditLaneRun(run as never, { config: grader, sample })
+              : (() => {
+                  throw new Error(`audit: unknown run format in ${runPath}`);
+                })();
     const reportPath = runPath.replace(/\.prose\.json$/, ".audit.json");
     if (reportPath === runPath) {
       throw new Error(
@@ -873,10 +938,16 @@ async function publishBuild(year: number): Promise<number> {
     // rate — fail-closed: no audit beside the run, no release (I8).
     const { fusedPer100 } = await loadLatestPassingPlaceLedeRun();
     const decisions = await loadEntityDecisions();
-    // Two prose lanes can ship (place ledes + adopted record blurbs): the
-    // scoreboard reports the WORST audited rate, never the friendlier one.
+    // Three prose lanes can ship (place ledes, adopted record blurbs, narrative
+    // dossiers): the scoreboard reports the WORST audited rate, never the
+    // friendlier one. The dossier's rate rides the committed artifact it was
+    // adopted into, so publish re-reads the shipped bytes, not the run dir.
     const blurbRate = decisions.laneAudits?.blurbs?.fusedPer100 ?? null;
-    const worstFusionRate = blurbRate === null ? fusedPer100 : Math.max(fusedPer100, blurbRate);
+    const dossierRates = sidebars
+      .map((sidebar) => sidebar.dossier?.fusedPer100)
+      .filter((rate): rate is number => rate !== undefined);
+    const dossierRate = dossierRates.length > 0 ? Math.max(...dossierRates) : null;
+    const worstFusionRate = Math.max(fusedPer100, blurbRate ?? 0, dossierRate ?? 0);
 
     const built = await buildRelease({
       dossier,
@@ -925,7 +996,8 @@ async function publishBuild(year: number): Promise<number> {
     console.log(
       `scoreboard: yearPages ${sb.yearPages}, proseWords ${sb.proseWords}, ` +
         `fusionRatePer100 ${sb.fusionRatePer100} (the worst audited rate over the shipping prose lanes: ` +
-        `place ledes ${fusedPer100}${blurbRate === null ? "" : `, record blurbs ${blurbRate}`})`,
+        `place ledes ${fusedPer100}${blurbRate === null ? "" : `, record blurbs ${blurbRate}`}` +
+        `${dossierRate === null ? "" : `, dossiers ${dossierRate}`})`,
     );
     console.log(
       `sources: ${report.manifest.sourceRevisions.map((r) => `${r.sourceId}:${r.recordId}@${r.version}`).join(", ")}`,
@@ -1373,6 +1445,69 @@ export async function loadLatestPassingPlaceLedeRun(proseDir: string = `${repoRo
 }
 
 /**
+ * Newest-first walk over dossier runs; a run is consumable only when its
+ * audit PASSED the I8 tripwire and its format and prompt version match the
+ * current lane. Every cell's evidence binding is re-verified here (I6) before
+ * compile consumes it; the returned report lets compile refuse any chapter
+ * the full-sample audit did not support.
+ */
+export async function loadLatestPassingDossierRun(proseDir: string = `${repoRoot}data/prose`) {
+  let names: string[] = [];
+  try {
+    names = await readdir(proseDir);
+  } catch {
+    names = [];
+  }
+  const runs = names.filter((n) => n.startsWith("dossiers-") && n.endsWith(".prose.json")).sort();
+  const halted: string[] = [];
+  const stale: string[] = [];
+  const unaudited: string[] = [];
+  for (const name of [...runs].reverse()) {
+    const runPath = `${proseDir}/${name}`;
+    const auditPath = runPath.replace(/\.prose\.json$/, ".audit.json");
+    if (!(await Bun.file(auditPath).exists())) {
+      unaudited.push(name);
+      continue; // unaudited is not shippable
+    }
+    const audit = (await Bun.file(auditPath).json()) as {
+      sampled: number;
+      counts: { fused: number };
+      verdicts: Array<{ cellId: string; grade: string }>;
+    };
+    const { fusedPer100, halt } = tripwire(audit.counts.fused, audit.sampled);
+    if (halt) {
+      halted.push(`${name} (${fusedPer100}/100)`);
+      continue; // a halted run is recorded, never shipped — walk back
+    }
+    const raw = (await Bun.file(runPath).json()) as { format?: string; promptVersion?: string };
+    if (
+      raw.format !== "palimpsest-place-dossier-run-v1" ||
+      raw.promptVersion !== DOSSIER_PROMPT_VERSION
+    ) {
+      stale.push(
+        `${name} (${raw.format ?? "unparseable"}${raw.promptVersion ? ` / ${raw.promptVersion}` : ""})`,
+      );
+      continue; // a superseded lane's runs are never consumed fail-closed
+    }
+    const run = (await Bun.file(runPath).json()) as DossierRun;
+    for (const cell of run.cells) {
+      if (bindEvidence(cell.evidence) !== cell.evidenceChecksum) {
+        throw new Error(
+          `dossier ${cell.slug}:${cell.chapterId} evidence checksum drift — retire this run (I6)`,
+        );
+      }
+    }
+    return { run, fusedPer100, halted, stale, unaudited, report: audit };
+  }
+  throw new Error(
+    `no dossier run with a passing audit in ${proseDir}` +
+      `${halted.length ? ` — halted: ${halted.join(", ")}` : ""}` +
+      `${stale.length ? ` — stale format: ${stale.join(", ")}` : ""}` +
+      `${unaudited.length ? ` — unaudited: ${unaudited.join(", ")}` : ""}`,
+  );
+}
+
+/**
  * Newest-first walk over blurb runs; a run is consumable only when its audit
  * PASSED the I8 tripwire and its format and prompt version match the current
  * lane. A halted or stale run is recorded in the refusal, never adopted (I8).
@@ -1533,9 +1668,87 @@ async function placesCompile(): Promise<number> {
     for (const [door, decision] of Object.entries((await loadEntityDecisions()).overrides)) {
       if (decision.summary) standingByDoor.set(door, decision.summary);
     }
+    // SP4: the narrative dossier compiles beside the sidebar for any seat with
+    // an audit-passing run. A chapter the full-sample audit did not support is
+    // refused here (never rendered); a seat whose run is absent keeps the
+    // dossier already committed beside it (compiled bytes are the shipped
+    // bytes — a rerun without the run must not drop them).
+    const dossierBySlug = new Map<string, PlaceMomentSidebar["dossier"]>();
+    try {
+      const {
+        run: dossierRun,
+        report: dossierReport,
+        fusedPer100,
+      } = await loadLatestPassingDossierRun();
+      const dossierFlagged = flaggedDoorIds(dossierReport);
+      const chaptersBySlug = new Map<
+        string,
+        Parameters<typeof compilePlaceDossier>[0]["chapters"]
+      >();
+      for (const cell of dossierRun.cells) {
+        if (dossierFlagged.has(`${cell.slug}:${cell.chapterId}`)) continue;
+        const chapters = chaptersBySlug.get(cell.slug) ?? [];
+        chapters.push({
+          id: cell.chapterId,
+          overview: cell.overview,
+          shortAnswer: cell.shortAnswer,
+          paragraphs: cell.paragraphs,
+          revision: cell.revision,
+          evidenceChecksum: cell.evidenceChecksum,
+        });
+        chaptersBySlug.set(cell.slug, chapters);
+      }
+      const linkables: LinkableName[] = records.map((record) => ({
+        name: record.name,
+        door: record.id,
+      }));
+      for (const [slug, chapters] of chaptersBySlug) {
+        try {
+          dossierBySlug.set(
+            slug,
+            compilePlaceDossier({
+              chapters,
+              linkables,
+              provenance: {
+                generatedAt: dossierRun.generatedAt,
+                promptVersion: dossierRun.promptVersion,
+                model: dossierRun.model,
+                fusedPer100,
+              },
+            }),
+          );
+        } catch (err) {
+          console.log(
+            `dossier ${slug}: refused at compile — ${err instanceof Error ? err.message : err}`,
+          );
+        }
+      }
+      console.log(
+        `places compile: dossier adoption — ${dossierBySlug.size} dossier(s) from ` +
+          `${dossierRun.cells.length} audited chapters, fused ${fusedPer100}/100 ` +
+          `(${dossierReport.sampled} sentences graded)`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Evidence drift retires the run and fails the compile (I6, same as the
+      // lede lane); a missing or unaudited run is benign here — the committed
+      // bytes stay as they are.
+      if (/checksum drift|retire this run/.test(message)) throw err;
+      console.log(`places compile: no dossier adopted (${message})`);
+    }
     await mkdir(`${repoRoot}fixtures/places/sidebars`, { recursive: true });
-    // The dir is this command's deterministic output: stale sidebars from
-    // earlier runs would otherwise masquerade as current.
+    // Read the committed sidebars BEFORE the wipe: a seat that already carries
+    // a dossier keeps it when no passing run is present (the compiled bytes
+    // are the shipped bytes). The dir is this command's deterministic output,
+    // so stale sidebars from earlier runs are removed.
+    const existingBySlug = new Map<string, PlaceMomentSidebar>();
+    for (const name of await readdir(`${repoRoot}fixtures/places/sidebars`)) {
+      if (!name.endsWith(".json")) continue;
+      const parsed = PlaceMomentSidebarSchema.parse(
+        await Bun.file(`${repoRoot}fixtures/places/sidebars/${name}`).json(),
+      );
+      existingBySlug.set(parsed.place.door, parsed);
+    }
     for (const stale of await readdir(`${repoRoot}fixtures/places/sidebars`)) {
       if (stale.endsWith(".json")) rmSync(`${repoRoot}fixtures/places/sidebars/${stale}`);
     }
@@ -1559,6 +1772,7 @@ async function placesCompile(): Promise<number> {
           lede: assembleLede(cells),
           doorOf,
           standingByDoor,
+          dossier: dossierBySlug.get(seat.slug) ?? existingBySlug.get(seat.slug)?.dossier,
         });
       } catch (err) {
         skipped.push(
@@ -1579,7 +1793,13 @@ async function placesCompile(): Promise<number> {
       const dreamPath = `${repoRoot}fixtures/places/sidebar-constantinople-1453.json`;
       const dream = PlaceMomentSidebarSchema.parse(await Bun.file(dreamPath).json());
       const cross = compileNearbyElsewhere({ seat: dreamSeat, allSeats: briefings.places, doorOf });
-      const updated = { ...dream, nearby: cross.nearby, elsewhere: cross.elsewhere };
+      const dossier = dossierBySlug.get("constantinople");
+      const updated = {
+        ...dream,
+        nearby: cross.nearby,
+        elsewhere: cross.elsewhere,
+        ...(dossier ? { dossier } : {}),
+      };
       const bytes = `${JSON.stringify(updated, null, 2)}\n`;
       if (bytes !== `${JSON.stringify(dream, null, 2)}\n`) {
         await Bun.write(`${dreamPath}.tmp`, bytes);
@@ -1667,6 +1887,113 @@ async function prosePlace(): Promise<number> {
     return 0;
   } catch (err) {
     console.error(`prose place FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/**
+ * The compiled sidebar of one seat (the §5.1 surface whose facts the dossier
+ * chapters are pinned to): the ⑲ Constantinople artifact or a ship-pass
+ * sidebar. Fail-closed parse; a seat without one cannot run the lane.
+ */
+async function loadSidebarForSeat(slug: string): Promise<PlaceMomentSidebar> {
+  const candidates: string[] = [];
+  for (const dir of ["fixtures/places", "fixtures/places/sidebars"]) {
+    try {
+      for (const name of await readdir(`${repoRoot}${dir}`)) {
+        if (!name.endsWith(".json")) continue;
+        const matches =
+          dir === "fixtures/places"
+            ? name.startsWith(`sidebar-${slug}-`)
+            : name.startsWith(`${slug}-`);
+        if (matches) candidates.push(`${dir}/${name}`);
+      }
+    } catch {
+      // a missing dir is simply no candidate
+    }
+  }
+  const path = candidates.sort()[0];
+  if (!path) {
+    throw new Error(`no compiled sidebar for ${slug} — run \`places compile\` first`);
+  }
+  return PlaceMomentSidebarSchema.parse(await Bun.file(`${repoRoot}${path}`).json());
+}
+
+/** The pinned facts a dossier chapter may restate: the sidebar's own compiled
+ * structure — arcs, rulers, wars, the strip, the constellation's presence
+ * lines. Owner-frozen facts, deterministic bytes, never model output. */
+function dossierPinnedFacts(sidebar: PlaceMomentSidebar): string[] {
+  const lines: string[] = [];
+  for (const arc of sidebar.polityArc) {
+    lines.push(
+      `polity arc: ${arc.name} — ${arc.span[0]} to ${arc.span[1] ?? "still standing"} (${arc.note})`,
+    );
+  }
+  for (const ruler of sidebar.rulers) {
+    lines.push(
+      `ruler at the moment: ${ruler.name}, ${ruler.title}, reign ${ruler.reign[0]}–${ruler.reign[1]} (${ruler.note})`,
+    );
+  }
+  for (const war of sidebar.wars) {
+    lines.push(
+      `war in progress: ${war.name} — parties ${war.parties}, begun ${war.begun} (${war.status})`,
+    );
+  }
+  for (const entry of sidebar.delta.entries) {
+    lines.push(`${entry.year} — ${entry.text}`);
+  }
+  for (const person of sidebar.constellation.people) {
+    lines.push(`person here: ${person.name} — ${person.blurb}`);
+  }
+  return lines;
+}
+
+/**
+ * The narrative-dossier lane (SP4 pilot): one place, one model call per lens
+ * chapter, sentence-scope I7 gates with per-sentence retry. Run files live in
+ * data/prose/ (gitignored); `places compile` adopts only chapters whose
+ * full-sample audit stayed clean (I8). The pilot is deliberately one place:
+ * breadth follows the owner's rubric read.
+ */
+async function proseDossier(slug: string): Promise<number> {
+  try {
+    const briefings = await loadBriefings();
+    const seat = briefings.places.find((p) => p.slug === slug);
+    if (!seat) throw new Error(`no seated briefing for ${slug}`);
+    if (!seat.enwikiTitle) throw new Error(`${slug}: no enwiki title to pin`);
+    const sidebar = await loadSidebarForSeat(slug);
+    const spec: DossierSpec = {
+      slug: seat.slug,
+      qid: seat.qid,
+      name: seat.label,
+      moment: seat.moment,
+      momentLabel: sidebar.moment.label,
+      wikipediaTitle: seat.enwikiTitle,
+      pinned: dossierPinnedFacts(sidebar),
+    };
+    console.log(
+      `prose dossier ${slug}: ${spec.pinned.length} pinned facts, one call per chapter with matched sections (moment ${seat.moment})`,
+    );
+    const run = await generateDossierRun([spec], `${repoRoot}data/cache`, {
+      config: providerConfigFromEnv(),
+      onProgress: (message) => console.log(`  ${message}`),
+    });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const runPath = `${repoRoot}data/prose/dossiers-${stamp}.prose.json`;
+    await Bun.write(runPath, `${JSON.stringify(run, null, 2)}\n`);
+    const cost = dossierCostUsd(run);
+    const repaired = run.cells.reduce((n, c) => n + c.sentencesRepaired, 0);
+    console.log(
+      `prose dossier ${slug}: ${run.cells.length} chapters shipped, ${run.skipped.length} skipped, ` +
+        `${repaired} sentence(s) repaired, ${run.usage.promptTokens}+${run.usage.completionTokens} tokens, ` +
+        `$${cost.totalUsd.toFixed(4)} promo / $${cost.listTotalUsd.toFixed(4)} list` +
+        `${cost.perShippedChapterUsd ? ` ($${cost.perShippedChapterUsd.toFixed(4)}/shipped chapter)` : ""}`,
+    );
+    for (const skip of run.skipped) console.log(`  skipped ${skip.chapterId}: ${skip.reason}`);
+    console.log(`next: bun pipeline/src/cli.ts prose audit ${runPath.replace(repoRoot, "")}`);
+    return 0;
+  } catch (err) {
+    console.error(`prose dossier FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -1852,6 +2179,8 @@ const USAGE_NOTES: Record<string, string> = {
     "recompile the /place sidebar — dream pack + delta strip from the committed joins (review the diff)",
   "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
   "prose blurbs": "gated blurb batch over the records without prose; cost measured (I13)",
+  "prose dossier <slug>":
+    "SP4 narrative dossier pilot: one place, one gated cell per lens chapter, per-sentence retry",
   "prose adopt":
     "merge the latest passing blurb run's cells into the decisions file (owner reviews the diff)",
   "prose audit <file> [--sample N]  (blurb and place-sentence runs grade every cell)":
@@ -1926,6 +2255,17 @@ if (import.meta.main) {
       run: async (a) => proseYear(intYear(a[0], "prose year <year>")),
     },
     "prose blurbs": { usage: "prose blurbs", run: async () => proseBlurbs() },
+    "prose dossier": {
+      usage: "prose dossier <slug>",
+      run: async (a) => {
+        const slug = a[0];
+        if (!slug) {
+          console.error("usage: prose dossier <slug>");
+          process.exit(1);
+        }
+        return proseDossier(slug);
+      },
+    },
     "prose adopt": { usage: "prose adopt", run: async () => proseAdopt() },
     "prose audit": {
       usage: "prose audit <file> [--sample N]  (place-sentence runs grade every cell)",

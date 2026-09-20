@@ -280,5 +280,130 @@
         "door": "leonardo-da-vinci"
       }
     ]
+  },
+  "dossier": {
+    "generatedAt": "2026-09-20T10:40:23.323Z",
+    "promptVersion": "place-dossier-v2",
+    "model": "muse-spark-1.3-contributor",
+    "fusedPer100": 1.2,
+    "chapters": [
+      {
+        "id": "knowledge",
+        "revision": "1375041443",
+        "evidenceChecksum": "a41a10dadc9a03639782fe444487234d792c7dd879d6993d403f54355d98d4cd",
+        "cell": {
+          "overview": {
+            "text": "Constantinople held the Imperial University of Constantinople. The University included a vast Imperial Library with more than 100,000 volumes.",
+            "links": [
+              {
+                "text": "Constantinople",
+                "offset": 0,
+                "door": "constantinople"
+              }
+            ]
+          },
+          "shortAnswer": {
+            "text": "The Imperial University of Constantinople was sometimes known as the University of the Palace Hall of Magnaura. Emperor Theodosius II founded the Pandidacterium in 425 AD.",
+            "links": [
+              {
+                "text": "Constantinople",
+                "offset": 27,
+                "door": "constantinople"
+              }
+            ]
+          },
+          "paragraphs": [
+            {
+              "text": "The University of Constantinople was founded in the 5th century. The University of Constantinople included a vast Imperial Library. The Imperial Library contained more than 100,000 volumes. The Imperial University of Constantinople could trace its corporate origins to 425 AD.",
+              "links": [
+                {
+                  "text": "Constantinople",
+                  "offset": 18,
+                  "door": "constantinople"
+                }
+              ]
+            },
+            {
+              "text": "The institution could trace its corporate origins to 425 AD. Emperor Theodosius II founded the Pandidacterium as an Eastern Roman educational institution. Gennadius Scholarius was a philosopher in Constantinople. Gennadius Scholarius led the city's anti-unionists. Mehmed installed Gennadius Scholarius as patriarch in January 1454.",
+              "links": [
+                {
+                  "text": "Gennadius Scholarius",
+                  "offset": 155,
+                  "door": "gennadius-scholarius"
+                },
+                {
+                  "text": "Constantinople",
+                  "offset": 197,
+                  "door": "constantinople"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "society",
+        "revision": "1375041443",
+        "evidenceChecksum": "acd28c39ede8720fa73abedabf4900d80e73c24c68b2bcff2dfcf01775ec8077",
+        "cell": {
+          "overview": {
+            "text": "Constantinople was the largest and richest urban center in the Eastern Mediterranean Sea during the late Eastern Roman Empire. Many languages were spoken in Constantinople. The Byzantine Empire continued to produce sound gold coinage alone in Europe until the 13th-century Italian florin.",
+            "links": [
+              {
+                "text": "Constantinople",
+                "offset": 0,
+                "door": "constantinople"
+              },
+              {
+                "text": "Byzantine Empire",
+                "offset": 177,
+                "door": "byzantine-empire"
+              }
+            ]
+          },
+          "shortAnswer": {
+            "text": "In Justinian's age the Mese street running across the city from east to west was a daily market. Ibn Batutta traveled to the city in 1325 and wrote of the bazaars \"Astanbul\".",
+            "links": []
+          },
+          "paragraphs": [
+            {
+              "text": "Constantinople commanded the trade routes between the Aegean Sea and the Black Sea. In Justinian's age the Mese street was a daily market. Ibn Batutta traveled to the city in 1325. Ibn Batutta wrote of the bazaars \"Astanbul\" in which the majority of the artisans and salespeople in them are women.",
+              "links": [
+                {
+                  "text": "Constantinople",
+                  "offset": 0,
+                  "door": "constantinople"
+                }
+              ]
+            },
+            {
+              "text": "Visitors and merchants were especially struck by the beautiful monasteries and churches of the city. Hagia Sophia served as the seat of the Ecumenical Patriarchate. Many tongues could be heard in the city. A 16th century Chinese geographical treatise specifically recorded translators living in the city.",
+              "links": [
+                {
+                  "text": "Hagia Sophia",
+                  "offset": 101,
+                  "door": "hagia-sophia"
+                }
+              ]
+            },
+            {
+              "text": "The Byzantine Empire used Roman and Greek architectural models and styles to create its own unique type of architecture. The solidus of Diocletian became the bezant prized throughout the Middle Ages. Great bathhouses were built in Byzantine centers such as Constantinople and Antioch. The emperor Theodosius II founded the Pandidacterium in 425 AD.",
+              "links": [
+                {
+                  "text": "Byzantine Empire",
+                  "offset": 4,
+                  "door": "byzantine-empire"
+                },
+                {
+                  "text": "Constantinople",
+                  "offset": 257,
+                  "door": "constantinople"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 }

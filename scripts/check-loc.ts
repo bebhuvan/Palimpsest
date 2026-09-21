@@ -94,7 +94,15 @@
 // per-section evidence trim, and their tests — tests are not counted).
 // Measured 13,890 at close (this note included); the /dossier reader (route)
 // is apps/web, not counted. Owner may veto and demand cuts.
-const CEILING = 14000;
+// 14,000→14,450 (same delegation, 2026-09-21, SP5, one raise for the session):
+// the dossier context register + audit-driven repair — prose/dossier.ts +~200
+// (the moment year's article at large with its optional-fetch accounting,
+// fuller per-section budgets, the dated-joins block, the dedicated repair
+// system prompt, and repairDossierRun with its no-op-repair refusal and
+// per-chapter drop), cli.ts +~80 (the year title + joined facts in the spec,
+// `prose dossier-repair`, the fresh-timestamp output naming), tests not
+// counted. Measured 14,212 before this note; owner may veto and demand cuts.
+const CEILING = 14450;
 
 const patterns = [
   "pipeline/src/**/*.ts",

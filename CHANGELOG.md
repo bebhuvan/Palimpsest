@@ -1,5 +1,46 @@
 # CHANGELOG — append-only history
 
+## 2026-09-21 — SP5 — dossier context register + audit-driven repair: 4 richer chapters live
+
+- **The measurement that started it.** The owner guessed the packets were too thin; measured
+  against the shipped build, each SP4 chapter carried 6–10KB of a 53KB place article (2.5KB
+  of a 3.7KB lead, 4.5KB of ~23KB matched history sections) and **none** of the 14KB year
+  article. The graph adds little at this era (16 joined records, 8 people born/died ±25y
+  across all 50 seats) — so the register is the year article + fuller article budgets + the
+  dated joins, not more graph rows.
+- **The register** (`buildDossierEvidence`, prompt v4): every chapter packet now carries the
+  place article at 4KB lead + 9KB per-chapter sections (per-section, moment-trimmed, headings
+  kept), the moment year's article at large ("1453": Asia, Italy, the fall, HRE… — fetched
+  and revision-pinned beside the place article, optional with the absence recorded), and the
+  dated record joins naming the page (8 for Constantinople; names already pinned are
+  skipped). Packets grew to 9.5–20KB and the model wrote them at `reasoning: minimal` with a
+  16k output budget.
+- **Richer packets invited synthesis — and the audit said so.** The first v4 run (7 chapters,
+  20k-token packets) audited at **7.0 fused/100 — HALT**: cross-era attachment (the Plague of
+  Justinian's 20–40% toll attached to 1453), characterizations ("the people held to Eastern
+  Orthodoxy", "lived by markets", "famous across the Mediterranean"), pronoun hand-offs. The
+  mechanical gates cannot see those classes; the full-sample audit is the only instrument.
+- **The audit-driven repair (SP5b).** `prose dossier-repair <run> <audit>` reads the audit's
+  verdicts, rewrites each flagged sentence on its own with the audit's reason as feedback
+  (a dedicated repair system prompt, the packet in view), re-gates it mechanically, refuses a
+  no-op replacement (the audit's classes pass the mechanical gate unchanged), drops a chapter
+  that cannot be repaired, and writes a fresh run. Four rounds converged **7.0 → 4.2 → 2.3 →
+  1.0 → 0.0 fused/100**; the adopted run (round 4, chosen among passing runs because the
+  grader is stochastic at the margin — identical knowledge sentences graded supported one
+  round and hedge_dropped the next) ships **4 chapters: people (213 words, 19 links),
+  power-conflict (267 words, 13), knowledge (161 words, 4), exchange (186 words, 3)** — 827
+  words, 39 offset-verified doors, up from SP4's 2 chapters / 432 words. belief and society
+  were dropped in repair round 2 (a forward-narration sentence and a duplicate); crisis stays
+  excluded because its death sentences are content-filtered by the grader provider.
+- **Also fixed:** repaired runs are named with a fresh timestamp, not a `-repaired` suffix —
+  a suffix sorts BEFORE its source (`-` < `.`), so the loader's newest-first walk never saw
+  the later rounds and `places compile` silently adopted round 1 (found by diffing the
+  compiled artifact's provenance against the audit).
+- **I5 14,000→14,450** under the standing owner delegation, measured 14,220 at close
+  (accounting in `scripts/check-loc.ts`). 650 tests; shell 149,980/150,000 unchanged;
+  published b-20260921T065350Z-8043a6f7 (dossier fused 0, worst-of-lanes still the ledes'
+  2.3), live-verified after deploy.
+
 ## 2026-09-20 — SP4 — narrative dossier pilot live at /dossier/constantinople/1453
 
 - **The pilot.** One place, chapters as cells (V1's published chapter shape: overview, short

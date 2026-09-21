@@ -131,6 +131,7 @@ describe("auditDossierRun (full-sample, per chapter, fail-closed)", () => {
           slug: "constantinople",
           qid: "Q16869",
           chapterId: "people" as const,
+          moment: 1453,
           overview: first,
           shortAnswer: second,
           paragraphs: ["A third sentence about the city and its long history."],

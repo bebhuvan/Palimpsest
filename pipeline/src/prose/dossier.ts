@@ -35,17 +35,24 @@ import { type FetchLike, fetchLeadRevision } from "../sources/wikipedia";
 import { formatNegativeYears } from "./place";
 import { evidenceFromWikitext } from "./wikitext";
 
-export const DOSSIER_PROMPT_VERSION = "place-dossier-v2";
+export const DOSSIER_PROMPT_VERSION = "place-dossier-v4";
 
 /** Same provider, same prices as the blurb/lede lanes (verified 2026-09-01). */
 export const DOSSIER_PRICE_PER_MTOK = { input: 0.075, output: 0.25 } as const;
 export const DOSSIER_LIST_PRICE_PER_MTOK = { input: 0.15, output: 0.5 } as const;
 
-/** The lead and per-chapter section budgets: bounded packets are the I7 world.
- * The first live run (2026-09-20) showed the trial model over-reasoning the
- * 13.6KB history packets past every output budget; at ~7KB it wrote. */
-const DOSSIER_LEAD_CHAR_CAP = 2_500;
-const DOSSIER_SECTION_CHAR_CAP = 4_500;
+/** The lead, per-chapter section and year-context budgets: bounded packets are
+ * the I7 world. SP4's first runs showed the trial model over-reasoning 13.6KB
+ * history packets at `reasoning: low` (it writes them at `minimal`), and the
+ * SP5 measurement showed the old caps fed 13% of the place article and none of
+ * the year — these budgets are the deliberate middle: the whole natural lead,
+ * most of a chapter's matched sections, and the moment year at large. */
+const DOSSIER_LEAD_CHAR_CAP = 4_000;
+const DOSSIER_SECTION_CHAR_CAP = 9_000;
+const DOSSIER_YEAR_CHAR_CAP = 4_000;
+/** The dated record joins naming this place (SP5): pinned lines the graph
+ * actually carries — for Constantinople 16 records, 10 dated. */
+const DOSSIER_JOINED_CHAR_CAP = 2_000;
 
 export interface DossierSpec {
   slug: string;
@@ -55,9 +62,19 @@ export interface DossierSpec {
   /** The page's vantage point ("the morning of 29 May 1453"), from the sidebar. */
   momentLabel: string;
   wikipediaTitle: string;
+  /** The moment year's article ("1453", "429 BC") — the times at large. */
+  yearTitle: string;
   /** Compiler-supplied pinned facts (joins, rulers, the constellation's own
    * presence lines) the chapter may restate. */
   pinned: string[];
+  /** Dated record joins naming this place, from the release's own records. */
+  joined: string[];
+}
+
+/** The Wikipedia article title for a moment's year: "1453" or "429 BC"
+ * (Wikipedia's BCE convention), never the astronomical negative form. */
+export function yearArticleTitle(moment: number): string {
+  return moment > 0 ? String(moment) : `${-moment} BC`;
 }
 
 export interface DossierChapterEvidence {
@@ -70,6 +87,8 @@ export interface DossierChapterEvidence {
 export interface DossierEvidence {
   revision: string;
   lead: string;
+  /** The year context block, when the year article could be fetched (SP5). */
+  year?: { revision: string; text: string };
   /** Chapters with at least one matched section; the rest are honestly absent. */
   chapters: DossierChapterEvidence[];
   skipped: Array<{ id: DossierChapterId; reason: string }>;
@@ -158,14 +177,16 @@ function chapterEvidenceText(
   revision: string,
   lead: string,
   sections: ArticleSection[],
+  year: DossierEvidence["year"],
+  joined: string[],
 ): string | null {
   const patterns = CHAPTER_SECTION_PATTERNS[chapter];
   const matched = sections.filter((section) => {
     if (NON_EVIDENCE_TREES.has(section.ancestors[0]?.toLowerCase() ?? "")) return false;
     const names = [section.heading, ...section.ancestors].map((name) => name.toLowerCase());
     if (!names.some((name) => patterns.some((pattern) => pattern.test(name)))) return false;
-    const year = headingYear(section.heading);
-    return year === null || year <= spec.moment;
+    const yearOfSection = headingYear(section.heading);
+    return yearOfSection === null || yearOfSection <= spec.moment;
   });
   if (matched.length === 0) return null;
   // Trim each section toward its own close (the moment is the vantage point)
@@ -185,16 +206,27 @@ function chapterEvidenceText(
     `## Wikipedia sections for this chapter (revision ${revision}, trimmed to the evidence nearest the moment)`,
     sectionText,
     "",
+    ...(year
+      ? [
+          `## The year at large: ${spec.yearTitle} (revision ${year.revision}) — context for the times, not this chapter's subject`,
+          year.text,
+          "",
+        ]
+      : []),
     "## Pinned facts about this place at this moment (compiler-supplied; these may be restated)",
     ...spec.pinned.map((line) => `- ${line}`),
+    ...joined.map((line) => `- ${line}`),
   ].join("\n");
 }
 
 /**
  * The chapter-scoped closed packets: the place's pinned article (lead plus the
  * sections whose headings belong to the chapter, post-moment sections
- * dropped, tail-trimmed toward the moment) and the compiler-supplied pinned
- * facts. A chapter with no matched section is honestly absent from the run.
+ * dropped, tail-trimmed toward the moment), the moment year's article at
+ * large, and the compiler-supplied pinned facts. A chapter with no matched
+ * section is honestly absent from the run. The year article is optional: a
+ * year without an article (or a fetch failure) leaves the packets without it,
+ * recorded in the evidence, never guessed.
  */
 export async function buildDossierEvidence(
   spec: DossierSpec,
@@ -210,17 +242,36 @@ export async function buildDossierEvidence(
     DOSSIER_LEAD_CHAR_CAP,
   );
   const sections = parseArticleSections(article);
+  // The year at large: the same block in every chapter packet (the times are
+  // shared context), capped from the head — the year lead summarizes it.
+  let year: DossierEvidence["year"];
+  try {
+    const yearPin = await fetchLeadRevision(spec.yearTitle, cache, fetchImpl);
+    const yearArticle = evidenceFromWikitext(new TextDecoder().decode(yearPin.bytes));
+    year = { revision: yearPin.version, text: yearArticle.slice(0, DOSSIER_YEAR_CHAR_CAP) };
+  } catch {
+    year = undefined; // no year article: the register ships without it, recorded
+  }
+  // The dated joins, capped by whole lines (a truncated join line would be a
+  // half-stated fact).
+  const joined: string[] = [];
+  let joinedChars = 0;
+  for (const line of spec.joined) {
+    if (joinedChars + line.length > DOSSIER_JOINED_CHAR_CAP) break;
+    joined.push(line);
+    joinedChars += line.length;
+  }
   const chapters: DossierChapterEvidence[] = [];
   const skipped: DossierEvidence["skipped"] = [];
   for (const id of DOSSIER_CHAPTERS) {
-    const text = chapterEvidenceText(spec, id, lead.version, leadText, sections);
+    const text = chapterEvidenceText(spec, id, lead.version, leadText, sections, year, joined);
     if (text === null) {
       skipped.push({ id, reason: "no pinned section belongs to this chapter" });
       continue;
     }
     chapters.push({ id, text, checksum: bindEvidence(text), revision: lead.version });
   }
-  return { revision: lead.version, lead: leadText, chapters, skipped };
+  return { revision: lead.version, lead: leadText, year, chapters, skipped };
 }
 
 // ---- Cells ------------------------------------------------------------------
@@ -326,6 +377,8 @@ export interface DossierRun {
     slug: string;
     qid: string;
     chapterId: DossierChapterId;
+    /** The moment the cell was written for — the repair pass re-gates with it. */
+    moment: number;
     overview: string;
     shortAnswer: string;
     paragraphs: string[];
@@ -355,10 +408,12 @@ export function dossierCostUsd(run: Pick<DossierRun, "cells" | "usage">): {
   };
 }
 
+const REPAIR_SYSTEM = `You repair one sentence of a machine-written history chapter so it can pass the project's evidence gates. You receive the sentence, the reasons it was refused, the field it sits in, and the closed evidence packet its chapter was written from. Rewrite exactly that one sentence: same subject, same place in the flow, six to sixty words, exactly one sentence ending with a full stop. State only what the packet states; keep the packet's dates, situations, attributions and hedges, and add nothing the packet does not make. Return only a JSON object with \`text\`.`;
+
 function chapterSystemPrompt(spec: DossierSpec): string {
   return `You write one chapter of a place dossier in a reader's history atlas: ${spec.name} at ${spec.moment} (${spec.momentLabel}).
 
-You receive one closed evidence packet: the place's revision-pinned encyclopedia lead, the sections whose subject belongs to your chapter, and pinned facts the compiler supplies. Write only from this packet: every name, number and date you state must be in it; a hedge the packet states (legend, possibly, traditionally, said to) must survive as a hedge, and a fact the packet states flatly stays flat — never add "is said to", "it is said" or any attribution the packet does not make (v1 added them and the audit graded them fused). Never connect two things the packet does not connect; never imply cause, sequence or destiny. Keep the packet's own situation with the fact: when the packet situates something ("in Justinian's age", "under Constantine"), the sentence carries that situation and never turns it into a timeless fact of the moment. Name the subject the packet names; never use a pronoun to hand a fact to a different subject ("it included the library" when the packet says the university did). One sentence carries one fact: no relative clause ("whose …", "which …", "where …") joining facts, no second fact smuggled into a sentence, and no year the packet does not attach to that fact. The page's vantage point is the moment: write the place at that moment; a fact the packet states without a date must not be anchored to the moment year ("In ${spec.moment}, the city is …" is rejected), while events the packet dates are yours to tell. Prefer the specific fact to the general claim.
+You receive one closed evidence packet: the place's revision-pinned encyclopedia lead, the sections whose subject belongs to your chapter, the moment year at large (context for the times), and pinned facts the compiler supplies. The year at large situates the chapter — this chapter is still this place's story, never a summary of the year. Write only from this packet: every name, number and date you state must be in it; a hedge the packet states (legend, possibly, traditionally, said to) must survive as a hedge, and a fact the packet states flatly stays flat — never add "is said to", "it is said" or any attribution the packet does not make (v1 added them and the audit graded them fused). Never connect two things the packet does not connect; never imply cause, sequence or destiny. Keep the packet's own situation with the fact: when the packet situates something ("in Justinian's age", "under Constantine"), the sentence carries that situation and never turns it into a timeless fact of the moment. An event from another era stays in that era: never attach the Plague of Justinian's toll, or any other dated event's detail, to this moment (v3's crisis chapter did exactly that and the audit graded it fused). A report the packet attributes to a named source or account ("Ibn Battuta wrote", "the chronicle records", "later accounts say") stays attributed in your sentence; never state a source's report as an unattributed fact. Name the subject the packet names; never use a pronoun to hand a fact to a different subject ("it included the library" when the packet says the university did). One sentence carries one fact: no relative clause ("whose …", "which …", "where …") joining facts, no second fact smuggled into a sentence, and no year the packet does not attach to that fact. The page's vantage point is the moment: write the place at that moment; a fact the packet states without a date must not be anchored to the moment year ("In ${spec.moment}, the city is …" is rejected), while events the packet dates are yours to tell. Prefer the specific fact to the general claim.
 
 Write plainly, in the voice of a good encyclopedia for a curious adult: concrete, unhurried, no flourish. Do not judge importance (no "pivotal", "turning point", "crucial"), do not set a scene or close with a summary. Never mention the packet, the sources or this task.
 
@@ -430,7 +485,7 @@ export async function generateDossierChapter(
     account?: DossierAccount;
   },
 ): Promise<DossierChapterCellResult> {
-  const system = chapterSystemPrompt(spec);
+  const chapterSystem = chapterSystemPrompt(spec);
   const usage = { promptTokens: 0, completionTokens: 0 };
   let attemptsUsed = 0;
   // Transport retry only (I7's no-accommodation is about gates, not weather):
@@ -438,7 +493,7 @@ export async function generateDossierChapter(
   // lesson is that an honest gap is rerunnable, but one throttled chapter must
   // not cost the whole run. Gate rejections are never retried here.
   const TRANSPORT = /provider (429|500|502|503|504)|fetch failed|socket|timed? ?out/i;
-  const call = async (user: string, maxTokens: number): Promise<string> => {
+  const call = async (user: string, maxTokens: number, system = chapterSystem): Promise<string> => {
     let lastError: Error | null = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
@@ -528,7 +583,11 @@ export async function generateDossierChapter(
       let reasons = initialReasons;
       let repaired = false;
       for (let attempt = 1; attempt <= (opts.repairAttempts ?? 2); attempt++) {
-        const text = await call(repairUserPrompt(slot, cell, reasons, evidence.text), 1024);
+        const text = await call(
+          repairUserPrompt(slot, cell, reasons, evidence.text),
+          1024,
+          REPAIR_SYSTEM,
+        );
         try {
           const parsed = z.object({ text: z.string() }).parse(extractJson(text));
           const candidate = formatNegativeYears(parsed.text.trim());
@@ -674,6 +733,7 @@ export async function generateDossierRun(
           slug: spec.slug,
           qid: spec.qid,
           chapterId: result.id,
+          moment: spec.moment,
           overview: result.cell.overview,
           shortAnswer: result.cell.shortAnswer,
           paragraphs: result.cell.paragraphs,
@@ -698,4 +758,173 @@ export async function generateDossierRun(
     }
   }
   return run;
+}
+
+// ---- Audit-driven repair (SP5b) ---------------------------------------------
+
+export interface DossierRepairResult {
+  run: DossierRun;
+  repairedSentences: number;
+  /** Chapters dropped because a flagged sentence could not be repaired or the
+   * repaired cell left its published shape. Recorded, never hidden. */
+  droppedChapters: Array<{ slug: string; chapterId: DossierChapterId; reason: string }>;
+  /** Audit rows whose sentence could not be located in the cell (a splitter
+   * disagreement): left in place, named here so the next audit sees them. */
+  unlocated: Array<{ cellId: string; sentence: string }>;
+}
+
+/**
+ * The audit-driven repair pass (SP5b): the fusion audit names the exact
+ * sentence and reason for every flagged claim; this rewrites each flagged
+ * sentence on its own with the audit's reason as feedback, re-gates it
+ * mechanically, and writes a NEW run. A chapter whose flagged sentence stays
+ * unrepaired — or whose repaired cell leaves the published shape — is dropped
+ * from the new run (recorded), so the re-audit grades only shippable prose.
+ */
+export async function repairDossierRun(
+  run: DossierRun,
+  report: { verdicts: Array<{ cellId: string; sentence: string; grade: string; reason: string }> },
+  opts: {
+    config: ProviderConfig;
+    dispatcher?: ChatDispatcher;
+    repairAttempts?: number;
+    reasoningEffort?: "minimal" | "low" | "high" | "max";
+    onProgress?: (message: string) => void;
+  },
+): Promise<DossierRepairResult> {
+  const flagged = new Map<string, Map<string, string>>();
+  for (const verdict of report.verdicts) {
+    if (verdict.grade === "supported") continue;
+    const cell = flagged.get(verdict.cellId) ?? new Map<string, string>();
+    cell.set(verdict.sentence, verdict.reason);
+    flagged.set(verdict.cellId, cell);
+  }
+  const progress = opts.onProgress ?? (() => {});
+  const out: DossierRun = {
+    ...run,
+    cells: [],
+    skipped: [...run.skipped],
+    usage: { promptTokens: 0, completionTokens: 0 },
+    attemptsUsed: 0,
+  };
+  let repairedSentences = 0;
+  const droppedChapters: DossierRepairResult["droppedChapters"] = [];
+  const unlocated: DossierRepairResult["unlocated"] = [];
+  const call = async (user: string, maxTokens: number): Promise<string> => {
+    let lastError: Error | null = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const reply = await chatJson(
+          {
+            system: REPAIR_SYSTEM,
+            user,
+            maxTokens,
+            reasoningEffort: opts.reasoningEffort ?? "minimal",
+          },
+          { config: opts.config, dispatcher: opts.dispatcher },
+        );
+        out.usage.promptTokens += reply.usage.promptTokens;
+        out.usage.completionTokens += reply.usage.completionTokens;
+        out.attemptsUsed += 1;
+        return reply.text;
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (
+          attempt === 3 ||
+          !/provider (429|500|502|503|504)|fetch failed|socket|timed? ?out/i.test(lastError.message)
+        ) {
+          throw lastError;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 4000 * attempt));
+      }
+    }
+    throw lastError ?? new Error("unreachable");
+  };
+  for (const cell of run.cells) {
+    const cellId = `${cell.slug}:${cell.chapterId}`;
+    const flags = flagged.get(cellId);
+    if (!flags) {
+      out.cells.push(cell);
+      continue;
+    }
+    progress(`${cellId} — repairing ${flags.size} flagged sentence(s)`);
+    let dossierCell: DossierCell = {
+      overview: cell.overview,
+      shortAnswer: cell.shortAnswer,
+      paragraphs: cell.paragraphs,
+    };
+    let dropped: string | null = null;
+    let repairedHere = 0;
+    for (const [sentence, reason] of flags) {
+      const slot = cellSentences(dossierCell).find((entry) => entry.text === sentence);
+      if (!slot) {
+        unlocated.push({ cellId, sentence });
+        continue;
+      }
+      let reasons = [
+        reason,
+        "state only what the packet states; keep the packet's dates, situations, attributions and hedges",
+      ];
+      let fixed = false;
+      for (let attempt = 1; attempt <= (opts.repairAttempts ?? 2); attempt++) {
+        try {
+          const parsed = z
+            .object({ text: z.string() })
+            .parse(
+              extractJson(
+                await call(repairUserPrompt(slot, dossierCell, reasons, cell.evidence), 1024),
+              ),
+            );
+          const candidate = formatNegativeYears(parsed.text.trim());
+          // The audit's classes (fusion, characterization) are not mechanical,
+          // so the flagged sentence can pass gateDossierSentence unchanged: a
+          // no-op replacement is not a repair.
+          if (candidate === slot.text) {
+            reasons = ["the replacement restates the flagged sentence — write it differently"];
+            continue;
+          }
+          const gate = gateDossierSentence(candidate, cell.evidence, cell.moment);
+          const others = cellSentences(dossierCell)
+            .filter((entry) => entry.ordinal !== slot.ordinal)
+            .map((entry) => entry.text);
+          if (gate.ok && !others.includes(candidate)) {
+            dossierCell = replaceSentence(dossierCell, slot.ordinal, candidate);
+            repairedHere += 1;
+            fixed = true;
+            break;
+          }
+          reasons = gate.ok ? ["duplicate: say it in different words"] : gate.reasons;
+        } catch (err) {
+          reasons = [
+            `the JSON could not be parsed (${err instanceof Error ? err.message : String(err)})`,
+          ];
+        }
+      }
+      if (!fixed) {
+        dropped = `sentence refused after audit repair — ${sentence.slice(0, 60)}… (${reasons.join("; ")})`;
+        break;
+      }
+    }
+    if (dropped === null) {
+      const shape = placeChapterShapeReasons(dossierCell);
+      if (shape.length > 0) dropped = `cell out of shape after audit repair — ${shape.join("; ")}`;
+      else if (duplicateSentences(dossierCell).length > 0) {
+        dropped = `duplicate sentence after audit repair — ${duplicateSentences(dossierCell)[0]!.slice(0, 60)}…`;
+      }
+    }
+    if (dropped !== null) {
+      droppedChapters.push({ slug: cell.slug, chapterId: cell.chapterId, reason: dropped });
+      out.skipped.push({ slug: cell.slug, chapterId: cell.chapterId, reason: dropped });
+      continue;
+    }
+    repairedSentences += repairedHere;
+    out.cells.push({
+      ...cell,
+      overview: dossierCell.overview,
+      shortAnswer: dossierCell.shortAnswer,
+      paragraphs: dossierCell.paragraphs,
+      sentencesRepaired: cell.sentencesRepaired + repairedHere,
+    });
+  }
+  return { run: out, repairedSentences, droppedChapters, unlocated };
 }

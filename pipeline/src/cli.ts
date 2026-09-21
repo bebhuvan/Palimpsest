@@ -91,6 +91,8 @@ import {
   type DossierSpec,
   dossierCostUsd,
   generateDossierRun,
+  repairDossierRun,
+  yearArticleTitle,
 } from "./prose/dossier";
 import {
   assembleLede,
@@ -1948,12 +1950,35 @@ function dossierPinnedFacts(sidebar: PlaceMomentSidebar): string[] {
   return lines;
 }
 
+/** Dated record joins naming this place (SP5): the release's own records
+ * already carry them, so the register adds no fetch. Names the pinned block
+ * already covers (the constellation) are skipped rather than repeated. */
+function dossierJoinedFacts(
+  records: Awaited<ReturnType<typeof entityRecordsFor1543>>,
+  slug: string,
+  moment: number,
+  sidebar: PlaceMomentSidebar,
+): string[] {
+  const pinnedNames = sidebar.constellation.people.map((person) => person.name);
+  const lines: string[] = [];
+  for (const record of records) {
+    const join = record.joins.find((entry) => entry.page === `place/${slug}/${moment}`);
+    if (!join) continue;
+    if (pinnedNames.some((name) => record.name.includes(name) || name.includes(record.name))) {
+      continue;
+    }
+    lines.push(`${record.name} (${record.kind}) — ${join.note}`);
+  }
+  return lines.sort();
+}
+
 /**
- * The narrative-dossier lane (SP4 pilot): one place, one model call per lens
- * chapter, sentence-scope I7 gates with per-sentence retry. Run files live in
- * data/prose/ (gitignored); `places compile` adopts only chapters whose
- * full-sample audit stayed clean (I8). The pilot is deliberately one place:
- * breadth follows the owner's rubric read.
+ * The narrative-dossier lane (SP4 pilot, deepened at SP5): one place, one
+ * model call per lens chapter, sentence-scope I7 gates with per-sentence
+ * retry, and a context register — the place's pinned article at fuller
+ * budgets, the moment year's article at large, and the dated record joins.
+ * Run files live in data/prose/ (gitignored); `places compile` adopts only
+ * chapters whose full-sample audit stayed clean (I8).
  */
 async function proseDossier(slug: string): Promise<number> {
   try {
@@ -1962,6 +1987,8 @@ async function proseDossier(slug: string): Promise<number> {
     if (!seat) throw new Error(`no seated briefing for ${slug}`);
     if (!seat.enwikiTitle) throw new Error(`${slug}: no enwiki title to pin`);
     const sidebar = await loadSidebarForSeat(slug);
+    const records = await entityRecordsFor1543();
+    const joined = dossierJoinedFacts(records, seat.slug, seat.moment, sidebar);
     const spec: DossierSpec = {
       slug: seat.slug,
       qid: seat.qid,
@@ -1969,10 +1996,13 @@ async function proseDossier(slug: string): Promise<number> {
       moment: seat.moment,
       momentLabel: sidebar.moment.label,
       wikipediaTitle: seat.enwikiTitle,
+      yearTitle: yearArticleTitle(seat.moment),
       pinned: dossierPinnedFacts(sidebar),
+      joined,
     };
     console.log(
-      `prose dossier ${slug}: ${spec.pinned.length} pinned facts, one call per chapter with matched sections (moment ${seat.moment})`,
+      `prose dossier ${slug}: ${spec.pinned.length} pinned facts + ${joined.length} dated joins, ` +
+        `the year at large (${spec.yearTitle}), one call per chapter (moment ${seat.moment})`,
     );
     const run = await generateDossierRun([spec], `${repoRoot}data/cache`, {
       config: providerConfigFromEnv(),
@@ -1994,6 +2024,56 @@ async function proseDossier(slug: string): Promise<number> {
     return 0;
   } catch (err) {
     console.error(`prose dossier FAILED: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+}
+
+/**
+ * The audit-driven dossier repair (SP5b): the fusion audit's verdicts name the
+ * flagged sentence and reason; rewrite each on its own, re-gate, and write a
+ * new run for a fresh audit. A chapter that cannot be repaired is dropped from
+ * the new run (recorded), so the re-audit grades only shippable prose.
+ */
+async function proseDossierRepair(runPath: string, auditPath: string): Promise<number> {
+  try {
+    const run = (await Bun.file(runPath).json()) as DossierRun;
+    if (run.format !== "palimpsest-place-dossier-run-v1") {
+      throw new Error(`${runPath}: not a dossier run`);
+    }
+    if (run.promptVersion !== DOSSIER_PROMPT_VERSION) {
+      throw new Error(
+        `${runPath}: stale prompt ${run.promptVersion} (current ${DOSSIER_PROMPT_VERSION})`,
+      );
+    }
+    const report = (await Bun.file(auditPath).json()) as {
+      verdicts: Array<{ cellId: string; sentence: string; grade: string; reason: string }>;
+    };
+    if (!Array.isArray(report.verdicts)) throw new Error(`${auditPath}: no verdicts in the report`);
+    const result = await repairDossierRun(run, report, {
+      config: providerConfigFromEnv(),
+      onProgress: (message) => console.log(`  ${message}`),
+    });
+    // A fresh timestamp, not a suffix: the loader walks runs newest-first by
+    // filename, and a "-repaired" suffix sorts BEFORE its own source ("-" <
+    // "."), so suffixed rounds were invisible to it (the SP5b lesson).
+    if (!runPath.endsWith(".prose.json")) {
+      throw new Error(`${runPath} is not a *.prose.json lane run`);
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const outPath = `${repoRoot}data/prose/dossiers-${stamp}.prose.json`;
+    await Bun.write(outPath, `${JSON.stringify(result.run, null, 2)}\n`);
+    console.log(
+      `prose dossier-repair: ${result.repairedSentences} sentence(s) rewritten, ` +
+        `${result.droppedChapters.length} chapter(s) dropped, ${result.unlocated.length} unlocated` +
+        ` — ${result.run.usage.promptTokens}+${result.run.usage.completionTokens} tokens`,
+    );
+    for (const dropped of result.droppedChapters) {
+      console.log(`  dropped ${dropped.slug}:${dropped.chapterId} — ${dropped.reason}`);
+    }
+    console.log(`next: bun pipeline/src/cli.ts prose audit ${outPath.replace(repoRoot, "")}`);
+    return 0;
+  } catch (err) {
+    console.error(`prose dossier-repair FAILED: ${err instanceof Error ? err.message : err}`);
     return 1;
   }
 }
@@ -2180,7 +2260,9 @@ const USAGE_NOTES: Record<string, string> = {
   "prose year <year>": "run the gated prose lane on a year (dream structure + pinned sources)",
   "prose blurbs": "gated blurb batch over the records without prose; cost measured (I13)",
   "prose dossier <slug>":
-    "SP4 narrative dossier pilot: one place, one gated cell per lens chapter, per-sentence retry",
+    "SP4/SP5 narrative dossier lane: one gated cell per lens chapter + the context register",
+  "prose dossier-repair <run> <audit>":
+    "SP5b: rewrite the audit's flagged sentences, drop unrepairable chapters, write a new run",
   "prose adopt":
     "merge the latest passing blurb run's cells into the decisions file (owner reviews the diff)",
   "prose audit <file> [--sample N]  (blurb and place-sentence runs grade every cell)":
@@ -2264,6 +2346,17 @@ if (import.meta.main) {
           process.exit(1);
         }
         return proseDossier(slug);
+      },
+    },
+    "prose dossier-repair": {
+      usage: "prose dossier-repair <run> <audit>",
+      run: async (a) => {
+        const [runPath, auditPath] = [a[0], a[1]];
+        if (!runPath || !auditPath) {
+          console.error("usage: prose dossier-repair <run> <audit>");
+          process.exit(1);
+        }
+        return proseDossierRepair(runPath, auditPath);
       },
     },
     "prose adopt": { usage: "prose adopt", run: async () => proseAdopt() },

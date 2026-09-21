@@ -6,14 +6,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { bindEvidence } from "@palimpsest/llm";
 import { SnapshotCache } from "../src/cache";
 import {
   buildDossierEvidence,
+  DOSSIER_PROMPT_VERSION,
   type DossierSpec,
   dossierCellReasons,
   generateDossierChapter,
   generateDossierRun,
   parseArticleSections,
+  repairDossierRun,
+  yearArticleTitle,
 } from "../src/prose/dossier";
 import type { FetchLike } from "../src/sources/wikipedia";
 
@@ -25,6 +29,12 @@ afterEach(() => {
 
 const REVID = "1366306458";
 const PAGEID = "5646";
+const YEAR_PAGEID = "1453";
+const YEAR_WIKITEXT = `1453 was a year of sieges and printing.
+
+== Asia ==
+In 1453 the year ran its course elsewhere, and the year's own line is not the place's.
+`;
 
 const HISTORY = `== History ==
 === 1261–1453: Palaiologan Era and the Fall of Constantinople ===
@@ -63,22 +73,44 @@ const SPEC: DossierSpec = {
   moment: 1453,
   momentLabel: "the morning of 29 May 1453",
   wikipediaTitle: "Constantinople",
+  yearTitle: "1453",
   pinned: ["Justinian I (482–565) — died here (pinned join)"],
+  joined: [],
 };
 
 function wikiFetch(wikitext: string, pageid = PAGEID): FetchLike {
   return async (input) => {
+    const url = new URL(input);
     if (input.includes("action=query")) {
+      const title = url.searchParams.get("titles") ?? "";
+      if (title === "1453") {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: [
+                { pageid: Number(YEAR_PAGEID), title, revisions: [{ revid: Number(REVID) }] },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (!["Test", "Constantinople", "Testtown"].includes(title)) {
+        return new Response(JSON.stringify({ query: { pages: [{ title, missing: true }] } }), {
+          status: 200,
+        });
+      }
       return new Response(
         JSON.stringify({
           query: {
-            pages: [
-              { pageid: Number(pageid), title: "Test", revisions: [{ revid: Number(REVID) }] },
-            ],
+            pages: [{ pageid: Number(pageid), title, revisions: [{ revid: Number(REVID) }] }],
           },
         }),
         { status: 200 },
       );
+    }
+    if (url.searchParams.get("title") === "1453") {
+      return new Response(YEAR_WIKITEXT, { status: 200 });
     }
     return new Response(wikitext, { status: 200 });
   };
@@ -90,6 +122,7 @@ async function cacheWithArticle(): Promise<SnapshotCache> {
   for (const [recordId, title, wikitext] of [
     [PAGEID, "Wikipedia: Constantinople", WIKITEXT],
     ["9999", "Wikipedia: Testtown", BARE_WIKITEXT],
+    [YEAR_PAGEID, "Wikipedia: 1453", YEAR_WIKITEXT],
   ] as const) {
     await cache.put(
       {
@@ -395,7 +428,7 @@ A later town grew outside the walls.
 
   test("an over-budget section is trimmed toward the moment, not the opening", async () => {
     const filler = Array.from(
-      { length: 220 },
+      { length: 400 },
       (_, i) => `Filler line ${i} of the long section.`,
     ).join("\n");
     const long = `Testtown was a settlement.
@@ -452,5 +485,146 @@ describe("media residue filtering (the SP4 evidence-hygiene fix)", () => {
     expect(text).not.toContain("Coin.jpg");
     expect(text).toContain("traded grain and silk");
     expect(text).toContain("mentions a thumb, in passing");
+  });
+});
+
+describe("context register (SP5: the year at large and the dated joins)", () => {
+  test("yearArticleTitle follows Wikipedia's BCE convention", () => {
+    expect(yearArticleTitle(1453)).toBe("1453");
+    expect(yearArticleTitle(-429)).toBe("429 BC");
+  });
+
+  test("the year block rides in every chapter packet", async () => {
+    const cache = await cacheWithArticle();
+    const evidence = await buildDossierEvidence(SPEC, cache, wikiFetch(WIKITEXT));
+    expect(evidence.year?.text).toContain("the year ran its course elsewhere");
+    for (const chapter of evidence.chapters) {
+      expect(chapter.text).toContain("## The year at large: 1453");
+      expect(chapter.text).toContain("the year ran its course elsewhere");
+    }
+  });
+
+  test("a missing year article leaves the register without it, recorded", async () => {
+    const cache = await cacheWithArticle();
+    const evidence = await buildDossierEvidence(
+      { ...SPEC, moment: 1200, yearTitle: "1200" },
+      cache,
+      wikiFetch(WIKITEXT),
+    );
+    expect(evidence.year).toBeUndefined();
+    for (const chapter of evidence.chapters) {
+      expect(chapter.text).not.toContain("The year at large");
+    }
+  });
+
+  test("dated record joins ride in every packet, capped by whole lines", async () => {
+    const cache = await cacheWithArticle();
+    const evidence = await buildDossierEvidence(
+      {
+        ...SPEC,
+        joined: ["Great Bombard (work) — cast at Edirne, dated 1452", "x".repeat(3_000)],
+      },
+      cache,
+      wikiFetch(WIKITEXT),
+    );
+    const people = evidence.chapters.find((c) => c.id === "people")!;
+    expect(people.text).toContain("Great Bombard (work) — cast at Edirne, dated 1452");
+    expect(people.text).not.toContain("x".repeat(100));
+  });
+});
+
+describe("repairDossierRun (SP5b: the audit's flagged sentences, rewritten)", () => {
+  const EVIDENCE_TEXT = [
+    "## Place: Constantinople [constantinople], moment 1453",
+    "## Wikipedia lead",
+    "Constantinople was the capital of the Roman empire for centuries.",
+    "Justinian I (482-565) died at the city.",
+    "The city fell to Mehmed II on 29 May 1453 after a siege of fifty-three days.",
+    "The market of the city traded grain and silk through the Bosporus.",
+    "Hagia Sophia served as the great church of the city.",
+    "The university of Constantinople taught law and philosophy.",
+    "The city's walls held for fifty-three days of siege.",
+    "The city stood on a peninsula between two seas.",
+  ].join("\n");
+
+  const FLAGGED = "Justinian I died at the city in 565.";
+  const FIXED = "Justinian I died at the city in the year 565.";
+
+  function runWith() {
+    return {
+      format: "palimpsest-place-dossier-run-v1" as const,
+      promptVersion: DOSSIER_PROMPT_VERSION,
+      model: "test-model",
+      generatedAt: "2026-09-20T00:00:00Z",
+      skipped: [],
+      usage: { promptTokens: 10, completionTokens: 10 },
+      attemptsUsed: 1,
+      cells: [
+        {
+          slug: "constantinople",
+          qid: "Q16869",
+          chapterId: "people" as const,
+          moment: 1453,
+          overview: `${FLAGGED} The city fell to Mehmed II on 29 May 1453.`,
+          shortAnswer: "The city was the capital of the Roman empire for centuries.",
+          paragraphs: [
+            "The market of the city traded grain and silk through the Bosporus. Hagia Sophia served as the great church of the city. The university of Constantinople taught law and philosophy. The city held the university through its last centuries.",
+            "The city fell to Mehmed II on 29 May 1453 after a siege of fifty-three days. Justinian I was the emperor at the city. The city's walls held for fifty-three days of siege. The city stood on a peninsula between two seas.",
+          ],
+          revision: "1",
+          evidenceChecksum: bindEvidence(EVIDENCE_TEXT),
+          evidence: EVIDENCE_TEXT,
+          attemptsUsed: 1,
+          sentencesRepaired: 0,
+        },
+      ],
+    };
+  }
+
+  test("rewrites a flagged sentence with the audit's reason and re-gates it", async () => {
+    const fake = fakeDispatcher([{ text: FIXED }]);
+    const report = {
+      verdicts: [
+        {
+          cellId: "constantinople:people",
+          sentence: FLAGGED,
+          grade: "fused",
+          reason: "the evidence dates the death to 565 but the sentence leaves it undated",
+        },
+      ],
+    };
+    const result = await repairDossierRun(runWith(), report, laneOpts(fake.dispatcher));
+    expect(result.repairedSentences).toBe(1);
+    expect(result.droppedChapters).toEqual([]);
+    const cell = result.run.cells[0]!;
+    expect(cell.overview).not.toContain(FLAGGED);
+    expect(cell.overview).toContain(FIXED);
+    expect(result.run.usage.promptTokens).toBeGreaterThan(10);
+    expect(fake.requests[0]).toContain("the evidence dates the death to 565");
+  });
+
+  test("a sentence the audit flags and repair cannot fix drops the chapter, recorded", async () => {
+    const fake = fakeDispatcher([{ text: FLAGGED }]);
+    const report = {
+      verdicts: [
+        {
+          cellId: "constantinople:people",
+          sentence: FLAGGED,
+          grade: "unsupported",
+          reason: "undated",
+        },
+      ],
+    };
+    const result = await repairDossierRun(runWith(), report, laneOpts(fake.dispatcher));
+    expect(result.run.cells).toEqual([]);
+    expect(result.droppedChapters[0]?.chapterId).toBe("people");
+    expect(result.run.skipped.some((s) => s.reason.includes("audit repair"))).toBe(true);
+  });
+
+  test("cells without flags pass through untouched", async () => {
+    const fake = fakeDispatcher([{ text: "unused" }]);
+    const result = await repairDossierRun(runWith(), { verdicts: [] }, laneOpts(fake.dispatcher));
+    expect(result.run.cells.length).toBe(1);
+    expect(fake.calls()).toBe(0);
   });
 });

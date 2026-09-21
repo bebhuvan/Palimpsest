@@ -282,18 +282,245 @@
     ]
   },
   "dossier": {
-    "generatedAt": "2026-09-20T10:40:23.323Z",
-    "promptVersion": "place-dossier-v2",
+    "generatedAt": "2026-09-21T05:24:03.890Z",
+    "promptVersion": "place-dossier-v4",
     "model": "muse-spark-1.3-contributor",
-    "fusedPer100": 1.2,
+    "fusedPer100": 0,
     "chapters": [
+      {
+        "id": "people",
+        "revision": "1375041443",
+        "evidenceChecksum": "a8e6708a5aeee5a5a79309ec18446ef53cbaeaa38cae152c21c39d7e35f0b3ea",
+        "cell": {
+          "overview": {
+            "text": "On the morning of 29 May 1453 Constantinople holds defenders and besiegers. Constantine XI Palaiologos, the forty-eight-year-old last Byzantine emperor, died in the fighting on the walls this morning. Mehmed II, the twenty-one-year-old Ottoman sultan, has been besieging this city since 6 April.",
+            "links": [
+              {
+                "text": "Constantinople",
+                "offset": 30,
+                "door": "constantinople"
+              },
+              {
+                "text": "Constantine XI Palaiologos",
+                "offset": 76,
+                "door": "constantine-xi"
+              },
+              {
+                "text": "Mehmed II",
+                "offset": 201,
+                "door": "mehmed-ii"
+              }
+            ]
+          },
+          "shortAnswer": {
+            "text": "Constantine XI Palaiologos, Mehmed II, Loukas Notaras, Giovanni Giustiniani, Orban, Isidore of Kiev, and Gennadius Scholarius are here.",
+            "links": [
+              {
+                "text": "Constantine XI Palaiologos",
+                "offset": 0,
+                "door": "constantine-xi"
+              },
+              {
+                "text": "Mehmed II",
+                "offset": 28,
+                "door": "mehmed-ii"
+              },
+              {
+                "text": "Loukas Notaras",
+                "offset": 39,
+                "door": "loukas-notaras"
+              },
+              {
+                "text": "Giovanni Giustiniani",
+                "offset": 55,
+                "door": "giovanni-giustiniani"
+              },
+              {
+                "text": "Orban",
+                "offset": 77,
+                "door": "orban"
+              },
+              {
+                "text": "Gennadius Scholarius",
+                "offset": 105,
+                "door": "gennadius-scholarius"
+              }
+            ]
+          },
+          "paragraphs": [
+            {
+              "text": "Constantine XI Palaiologos is the Emperor of the Romans. His reign runs from 1449 to 1453. He is forty-eight years old at this moment. Mehmed II is the Sultan of the Ottoman Empire. His second reign runs from 1451 to 1481. Mehmed II is twenty-one and has besieged this city since 6 April.",
+              "links": [
+                {
+                  "text": "Constantine XI Palaiologos",
+                  "offset": 0,
+                  "door": "constantine-xi"
+                },
+                {
+                  "text": "Mehmed II",
+                  "offset": 135,
+                  "door": "mehmed-ii"
+                },
+                {
+                  "text": "Ottoman Empire",
+                  "offset": 166,
+                  "door": "ottoman-empire"
+                }
+              ]
+            },
+            {
+              "text": "Giovanni Giustiniani is a Genoese captain. He arrived in January with 700 men. He holds command of the land-wall defense. Loukas Notaras is megas doux of the empire here. Orban is master of the great bombard. He offered his guns first to the emperor.",
+              "links": [
+                {
+                  "text": "Giovanni Giustiniani",
+                  "offset": 0,
+                  "door": "giovanni-giustiniani"
+                },
+                {
+                  "text": "Loukas Notaras",
+                  "offset": 122,
+                  "door": "loukas-notaras"
+                },
+                {
+                  "text": "Orban",
+                  "offset": 171,
+                  "door": "orban"
+                }
+              ]
+            },
+            {
+              "text": "Cardinal Isidore of Kiev is a papal legate. He celebrated the union liturgy in Hagia Sophia on 12 December 1452. Gennadius Scholarius is a philosopher here. He is the leader of the city's anti-unionists. Later accounts say Orban died when one of his own guns burst. The accounts of his death disagree with one another.",
+              "links": [
+                {
+                  "text": "Cardinal Isidore of Kiev",
+                  "offset": 0,
+                  "door": "isidore-of-kiev"
+                },
+                {
+                  "text": "Hagia Sophia",
+                  "offset": 79,
+                  "door": "hagia-sophia"
+                },
+                {
+                  "text": "Gennadius Scholarius",
+                  "offset": 113,
+                  "door": "gennadius-scholarius"
+                },
+                {
+                  "text": "Orban",
+                  "offset": 223,
+                  "door": "orban"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "power-conflict",
+        "revision": "1375041443",
+        "evidenceChecksum": "494a7a287aaf921ec7d59643d34cd5124d7932061adb16d19b609a2e8d5d79d6",
+        "cell": {
+          "overview": {
+            "text": "Constantine XI Palaiologos, Emperor of the Romans from 1449 to 1453, dies in the fighting on the walls on 29 May. Mehmed II besieges the city for the Ottoman Empire. On the morning of 29 May the walls are stormed near the Lycus.",
+            "links": [
+              {
+                "text": "Constantine XI Palaiologos",
+                "offset": 0,
+                "door": "constantine-xi"
+              },
+              {
+                "text": "Mehmed II",
+                "offset": 114,
+                "door": "mehmed-ii"
+              },
+              {
+                "text": "Ottoman Empire",
+                "offset": 150,
+                "door": "ottoman-empire"
+              }
+            ]
+          },
+          "shortAnswer": {
+            "text": "On 29 May the walls are stormed near the Lycus, Constantine XI dies in the fighting, and the Roman empire on the Bosporus ends after 1,123 years.",
+            "links": []
+          },
+          "paragraphs": [
+            {
+              "text": "Constantine XI Palaiologos is Emperor of the Romans. His reign runs 1449 to 1453. He was crowned at Mystras in January 1449. He was never crowned in Hagia Sophia. He is forty-eight years old at this moment. He dies on the walls this morning. Mehmed II is Sultan of the Ottoman Empire. His second reign runs 1451 to 1481.",
+              "links": [
+                {
+                  "text": "Constantine XI Palaiologos",
+                  "offset": 0,
+                  "door": "constantine-xi"
+                },
+                {
+                  "text": "Hagia Sophia",
+                  "offset": 149,
+                  "door": "hagia-sophia"
+                },
+                {
+                  "text": "Mehmed II",
+                  "offset": 242,
+                  "door": "mehmed-ii"
+                },
+                {
+                  "text": "Ottoman Empire",
+                  "offset": 269,
+                  "door": "ottoman-empire"
+                }
+              ]
+            },
+            {
+              "text": "The Siege of Constantinople is Ottoman Empire against the Byzantine Empire. The siege opens on 6 April. Five days later the Ottoman fleet enters the strait. The city is invested by land and sea. On 29 May the walls are stormed near the Lycus. Constantine XI Palaiologos, last Byzantine emperor, dies on the walls this morning, 29 May. The Roman empire on the Bosporus ends after 1,123 years.",
+              "links": [
+                {
+                  "text": "The Siege of Constantinople",
+                  "offset": 0,
+                  "door": "siege-of-constantinople-1453"
+                },
+                {
+                  "text": "Ottoman Empire",
+                  "offset": 31,
+                  "door": "ottoman-empire"
+                },
+                {
+                  "text": "Byzantine Empire",
+                  "offset": 58,
+                  "door": "byzantine-empire"
+                },
+                {
+                  "text": "Constantine XI Palaiologos",
+                  "offset": 243,
+                  "door": "constantine-xi"
+                }
+              ]
+            },
+            {
+              "text": "Giovanni Giustiniani is a Genoese captain. He arrived in January with 700 men. He holds the command of the land-wall defense. He is gravely wounded on 29 May. He dies of the wound within days. Loukas Notaras is megas doux, the empire's last grand duke. He is the empire's last grand duke. Loukas Notaras survived the fall only to be executed in early June. He is executed in early June.",
+              "links": [
+                {
+                  "text": "Giovanni Giustiniani",
+                  "offset": 0,
+                  "door": "giovanni-giustiniani"
+                },
+                {
+                  "text": "Loukas Notaras",
+                  "offset": 193,
+                  "door": "loukas-notaras"
+                }
+              ]
+            }
+          ]
+        }
+      },
       {
         "id": "knowledge",
         "revision": "1375041443",
-        "evidenceChecksum": "a41a10dadc9a03639782fe444487234d792c7dd879d6993d403f54355d98d4cd",
+        "evidenceChecksum": "1b4e527aa51327f7dd34bde5ec5528c98f05608e109afca7bc94b11a43c858e5",
         "cell": {
           "overview": {
-            "text": "Constantinople held the Imperial University of Constantinople. The University included a vast Imperial Library with more than 100,000 volumes.",
+            "text": "Constantinople held the Imperial University of Constantinople. The University was sometimes known as the University of the Palace Hall of Magnaura. It included a vast Imperial Library of more than 100,000 volumes.",
             "links": [
               {
                 "text": "Constantinople",
@@ -303,7 +530,7 @@
             ]
           },
           "shortAnswer": {
-            "text": "The Imperial University of Constantinople was sometimes known as the University of the Palace Hall of Magnaura. Emperor Theodosius II founded the Pandidacterium in 425 AD.",
+            "text": "The Imperial University of Constantinople traced its corporate origins to 425 AD. The emperor Theodosius II founded the Pandidacterium in 425 AD.",
             "links": [
               {
                 "text": "Constantinople",
@@ -314,26 +541,21 @@
           },
           "paragraphs": [
             {
-              "text": "The University of Constantinople was founded in the 5th century. The University of Constantinople included a vast Imperial Library. The Imperial Library contained more than 100,000 volumes. The Imperial University of Constantinople could trace its corporate origins to 425 AD.",
+              "text": "The Imperial University of Constantinople was sometimes known as the University of the Palace Hall of Magnaura. It was an Eastern Roman educational institution. The institution could trace its corporate origins to 425 AD, when the emperor Theodosius II founded the Pandidacterium. Its lineage therefore went back to the Pandidacterium established by Emperor Theodosius II in 425 AD.",
               "links": [
                 {
                   "text": "Constantinople",
-                  "offset": 18,
+                  "offset": 27,
                   "door": "constantinople"
                 }
               ]
             },
             {
-              "text": "The institution could trace its corporate origins to 425 AD. Emperor Theodosius II founded the Pandidacterium as an Eastern Roman educational institution. Gennadius Scholarius was a philosopher in Constantinople. Gennadius Scholarius led the city's anti-unionists. Mehmed installed Gennadius Scholarius as patriarch in January 1454.",
+              "text": "The University of Constantinople was founded in the 5th century. It could trace its corporate origins to 425 AD. It was sometimes known as the University of the Palace Hall of Magnaura. The University of Constantinople included a vast Imperial Library. The Imperial Library contained more than 100,000 volumes.",
               "links": [
                 {
-                  "text": "Gennadius Scholarius",
-                  "offset": 155,
-                  "door": "gennadius-scholarius"
-                },
-                {
                   "text": "Constantinople",
-                  "offset": 197,
+                  "offset": 18,
                   "door": "constantinople"
                 }
               ]
@@ -342,62 +564,46 @@
         }
       },
       {
-        "id": "society",
+        "id": "exchange",
         "revision": "1375041443",
-        "evidenceChecksum": "acd28c39ede8720fa73abedabf4900d80e73c24c68b2bcff2dfcf01775ec8077",
+        "evidenceChecksum": "bb819fc9a87863aef84f4805d1fbd44702599cb8b95cf22f0ae0fef07e8f9913",
         "cell": {
           "overview": {
-            "text": "Constantinople was the largest and richest urban center in the Eastern Mediterranean Sea during the late Eastern Roman Empire. Many languages were spoken in Constantinople. The Byzantine Empire continued to produce sound gold coinage alone in Europe until the 13th-century Italian florin.",
+            "text": "Constantinople achieved prosperity, prosperity, prosperity, prosperity, prosperity. The continents were Europe and Asia. The seas were the Mediterranean and the Black Sea.",
             "links": [
               {
                 "text": "Constantinople",
                 "offset": 0,
                 "door": "constantinople"
-              },
-              {
-                "text": "Byzantine Empire",
-                "offset": 177,
-                "door": "byzantine-empire"
               }
             ]
           },
           "shortAnswer": {
-            "text": "In Justinian's age the Mese street running across the city from east to west was a daily market. Ibn Batutta traveled to the city in 1325 and wrote of the bazaars \"Astanbul\".",
+            "text": "Long before 1453, Xenophon and then Theopompus mentioned the markets of Byzantion, with Theopompus writing that Byzantians spent their time at the market and the harbour. Ships bound for the city passed the Bosphorus.",
             "links": []
           },
           "paragraphs": [
             {
-              "text": "Constantinople commanded the trade routes between the Aegean Sea and the Black Sea. In Justinian's age the Mese street was a daily market. Ibn Batutta traveled to the city in 1325. Ibn Batutta wrote of the bazaars \"Astanbul\" in which the majority of the artisans and salespeople in them are women.",
+              "text": "Even before Constantinople was founded, the markets of Byzantion were mentioned first by Xenophon. Theopompus wrote that Byzantians spent their time at the market and the harbour. In Justinian's age the Mese street running across the city from east to west was a daily market.",
               "links": [
                 {
                   "text": "Constantinople",
+                  "offset": 12,
+                  "door": "constantinople"
+                }
+              ]
+            },
+            {
+              "text": "Procopius claimed more than 500 prostitutes did business along the market street. Ibn Batutta traveled to the city in 1325. Ibn Batutta wrote of the bazaars Astanbul in which the majority of the artisans and salespeople in them are women.",
+              "links": []
+            },
+            {
+              "text": "Rumeli Hisarı rises on the Bosphorus in about five months. Rumeli Hisarı is the 'throat-cutter' for ships bound for the city. The siege opens on 6 April. Five days later the Ottoman fleet enters the strait and the city is invested by land and sea.",
+              "links": [
+                {
+                  "text": "Rumeli Hisarı",
                   "offset": 0,
-                  "door": "constantinople"
-                }
-              ]
-            },
-            {
-              "text": "Visitors and merchants were especially struck by the beautiful monasteries and churches of the city. Hagia Sophia served as the seat of the Ecumenical Patriarchate. Many tongues could be heard in the city. A 16th century Chinese geographical treatise specifically recorded translators living in the city.",
-              "links": [
-                {
-                  "text": "Hagia Sophia",
-                  "offset": 101,
-                  "door": "hagia-sophia"
-                }
-              ]
-            },
-            {
-              "text": "The Byzantine Empire used Roman and Greek architectural models and styles to create its own unique type of architecture. The solidus of Diocletian became the bezant prized throughout the Middle Ages. Great bathhouses were built in Byzantine centers such as Constantinople and Antioch. The emperor Theodosius II founded the Pandidacterium in 425 AD.",
-              "links": [
-                {
-                  "text": "Byzantine Empire",
-                  "offset": 4,
-                  "door": "byzantine-empire"
-                },
-                {
-                  "text": "Constantinople",
-                  "offset": 257,
-                  "door": "constantinople"
+                  "door": "rumeli-hisari"
                 }
               ]
             }

@@ -74,7 +74,7 @@ type Attempt =
   | { kind: "redirect"; status: number; location: string | undefined }
   | { kind: "retry"; last: string; delayMs: number };
 
-/** The target of a redirect if its host is allowlisted, else undefined. */
+/** The target of a redirect if its host is allowlisted, else undefined; throws on a malformed Location. */
 function redirectTarget(
   current: string,
   location: string | undefined,

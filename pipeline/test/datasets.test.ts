@@ -180,9 +180,25 @@ describe("fetchDataset", () => {
     expect(vault.pins("cliopatria")[0]?.sha256).toBe(DIGEST(fresh));
   });
 
+  test("refetches when the vault holds the same digest and licence but a different revision", async () => {
+    const payload = bytes("same bytes");
+    const pin = testPin(payload, { revision: "v2" });
+    // Only the revision differs, so only the revision half of the staleness check can catch it.
+    await vault.put(
+      { source: pin.source, key: pin.id, revision: "v1", retrieved: TODAY, licence: pin.licence },
+      payload,
+    );
+    const http = fakeHttp(payload);
+
+    const first = await fetchDataset({ vault, http, today: TODAY }, pin.id, { [pin.id]: pin });
+
+    expect(http.requests).toEqual([{ url: pin.url, options: undefined }]);
+    expect(first.pin.revision).toBe("v2");
+  });
+
   test("refetches when the vault holds the same revision and digest but a different licence", async () => {
     const payload = bytes("same bytes");
-    const pin = testPin(payload, { licence: "CC-BY-4.0" });
+    const pin = testPin(payload);
     // A re-pin can correct the licence without changing the bytes; the pin's trust includes it.
     await vault.put(
       {

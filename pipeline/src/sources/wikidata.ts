@@ -29,7 +29,7 @@ type Calendar = HistoricalDate["calendar"];
 type Precision = HistoricalDate["precision"];
 type Qualifier = Exclude<NonNullable<HistoricalDate["qualifier"]>, "before" | "after">;
 
-type StatementValue =
+export type StatementValue =
   | { kind: "item"; qid: string }
   | { kind: "time"; time: string; precision: number; calendar: string }
   | { kind: "coordinate"; latitude: number; longitude: number }
@@ -63,7 +63,9 @@ export interface RawTime {
   calendar: string;
 }
 
-type HistoricalDateResult = { ok: true; date: HistoricalDate } | { ok: false; reason: string };
+export type HistoricalDateResult =
+  | { ok: true; date: HistoricalDate }
+  | { ok: false; reason: string };
 
 const CALENDARS: Record<string, Calendar> = {
   "http://www.wikidata.org/entity/Q1985727": "gregorian",
@@ -99,6 +101,7 @@ const RawEntitySchema = z.object({
 });
 
 // wikibase-entityid points at items, properties, lexemes and more; only items are places.
+// A missing entity-type fails the parse on purpose: malformed source data stops the build.
 const EntityValueSchema = z.object({ "entity-type": z.string(), id: z.string() });
 const TimeValueSchema = z.object({
   time: z.string(),

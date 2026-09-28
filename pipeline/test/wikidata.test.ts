@@ -5,10 +5,12 @@ import {
   coordinates,
   type DatedName,
   datedNames,
+  type HistoricalDateResult,
   parseEntity,
   type RawTime,
   resolveDate,
   type Statement,
+  type StatementValue,
   toHistoricalDate,
   type WikidataEntity,
 } from "../src/sources";
@@ -22,9 +24,13 @@ async function loadEntity(name: string): Promise<WikidataEntity> {
 }
 
 function dateOf(entity: WikidataEntity, pid: string): HistoricalDate {
-  const result = resolveDate(entity.claims[pid] ?? []);
+  const result: HistoricalDateResult = resolveDate(entity.claims[pid] ?? []);
   if (!result.ok) throw new Error(`expected ${pid} to resolve: ${result.reason}`);
   return result.date;
+}
+
+function firstValue(entity: WikidataEntity, pid: string): StatementValue | undefined {
+  return entity.claims[pid]?.[0]?.value;
 }
 
 interface RawSnak {
@@ -104,17 +110,26 @@ describe("parseEntity", () => {
 describe("parseEntity value routing", () => {
   test("a property-valued entityid is not an item", () => {
     const entity = entityWith("P31", [statement("normal", itemSnak("P31", "property"))]);
-    expect(entity.claims.P31?.[0]?.value).toEqual({ kind: "other", datatype: "wikibase-item" });
+    expect(firstValue(entity, "P31")).toEqual({ kind: "other", datatype: "wikibase-item" });
   });
 
   test("an item entityid whose id is not a QID is not an item", () => {
     const entity = entityWith("P31", [statement("normal", itemSnak("P31"))]);
-    expect(entity.claims.P31?.[0]?.value).toEqual({ kind: "other", datatype: "wikibase-item" });
+    expect(firstValue(entity, "P31")).toEqual({ kind: "other", datatype: "wikibase-item" });
   });
 
   test("an item entityid with a QID stays an item", () => {
     const entity = entityWith("P31", [statement("normal", itemSnak("Q42"))]);
-    expect(entity.claims.P31?.[0]?.value).toEqual({ kind: "item", qid: "Q42" });
+    expect(firstValue(entity, "P31")).toEqual({ kind: "item", qid: "Q42" });
+  });
+
+  test("a wikibase-entityid without entity-type fails the parse", () => {
+    const snak: RawSnak = {
+      snaktype: "value",
+      datatype: "wikibase-item",
+      datavalue: { type: "wikibase-entityid", value: { id: "Q42" } },
+    };
+    expect(() => entityWith("P31", [statement("normal", snak)])).toThrow();
   });
 });
 
@@ -231,6 +246,16 @@ describe("resolveDate with the fixtures", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.reason);
     expect(result.date.qualifier).toBe("circa");
+  });
+
+  test("an unrelated P1480 value leaves the qualifier undefined", () => {
+    const entity = entityWith("P569", [
+      statement("normal", timeSnak("+1500-00-00T00:00:00Z"), { P1480: [itemSnak("Q123")] }),
+    ]);
+    const result = resolveDate(entity.claims.P569 ?? []);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.date.qualifier).toBeUndefined();
   });
 
   test("a deprecated statement neither wins nor marks the date disputed", () => {

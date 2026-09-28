@@ -299,6 +299,19 @@ describe("rulersInYear", () => {
     expect(rows.map((row) => row.polity.name)).toEqual(["Kingdom of England", "Other"]);
   });
 
+  test("names a merged polity for its largest single shape even when it comes last", async () => {
+    const { rows } = await run(
+      { entities: { Q1: entityJson("Q1") } },
+      [
+        polity({ name: "Small", wikidata: "Q1", areaKm2: 100, geometry: box(-10, -10, 10, 10) }),
+        polity({ name: "Middle", wikidata: "Q1", areaKm2: 200, geometry: box(-20, -20, 20, 20) }),
+        polity({ name: "Largest", wikidata: "Q1", areaKm2: 250, geometry: box(-30, -30, 30, 30) }),
+      ],
+      constantLocator("europe"),
+    );
+    expect(rows.map((row) => row.polity.name)).toEqual(["Largest"]);
+  });
+
   test("uses the bounding-box centre when it lies inside the polity", async () => {
     const points: [number, number][] = [];
     const locator: RegionLocator = {
@@ -1001,6 +1014,33 @@ describe("rulersInYear route 1 fixes", () => {
     expect(rows[0]?.changedHands).toBe(true);
     expect(rows[0]?.reign?.start?.year).toBe(1543);
     expect(rows[0]?.reign?.end?.year).toBe(1600);
+  });
+
+  test("three covering holders resolve by one total order: the latest start wins", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71", "Q72"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          Q70: entityJson("Q70", {
+            label: "P",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "R",
+            p39: [{ office: "Q10", start: "+1510-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q72: entityJson("Q72", {
+            label: "Q",
+            p39: [{ office: "Q10", start: "+1543-01-01T00:00:00Z", end: "+1550-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+    expect(rows[0]?.ruler?.qid).toBe("Q72");
   });
 
   test("prefers a head-of-state office even when it has the higher QID and is listed second", async () => {

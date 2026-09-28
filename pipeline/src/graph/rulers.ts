@@ -304,21 +304,15 @@ function alivePolities(
     (row): row is CliopatriaRow & { wikidata: Qid } =>
       row.wikidata !== undefined && row.from <= year && year <= row.to,
   );
-  const byQid = new Map<Qid, AlivePolity>();
-  for (const row of alive) {
-    const existing = byQid.get(row.wikidata);
-    if (existing === undefined) {
-      byQid.set(row.wikidata, { row, qid: row.wikidata, region: regionOf(row, locator) });
-      continue;
-    }
-    const larger = row.areaKm2 > existing.row.areaKm2 ? row : existing.row;
-    byQid.set(row.wikidata, {
-      row: { ...larger, areaKm2: existing.row.areaKm2 + row.areaKm2 },
-      qid: row.wikidata,
-      region: row.areaKm2 > existing.row.areaKm2 ? regionOf(row, locator) : existing.region,
-    });
-  }
-  return [...byQid.values()];
+  // Group first, then choose: the largest single shape names and places the polity, and the
+  // areas sum (comparing against a running sum would let a middle shape win).
+  const byQid = new Map<Qid, (CliopatriaRow & { wikidata: Qid })[]>();
+  for (const row of alive) byQid.set(row.wikidata, [...(byQid.get(row.wikidata) ?? []), row]);
+  return [...byQid.entries()].map(([qid, rows]) => {
+    const largest = rows.reduce((best, row) => (row.areaKm2 > best.areaKm2 ? row : best));
+    const areaKm2 = rows.reduce((total, row) => total + row.areaKm2, 0);
+    return { row: { ...largest, areaKm2 }, qid, region: regionOf(largest, locator) };
+  });
 }
 
 function regionOf(row: CliopatriaRow, locator: RegionLocator): Region | undefined {
@@ -630,18 +624,15 @@ function containsYear(span: DateSpan, year: Year): boolean {
 }
 
 /** The holder still reigning at the year's end wins; the latest start breaks a same-end tie. */
-function compareCandidates(a: CandidateHolder, b: CandidateHolder, year: Year): number {
-  const aStartsInYear = a.span.start?.year === year;
-  const bStartsInYear = b.span.start?.year === year;
-  if (aStartsInYear !== bStartsInYear) {
-    const predecessor = aStartsInYear ? b : a;
-    // An open-ended predecessor records no terminus, so it cannot outrank the holder who
-    // takes the office in the target year and is the one reigning at its end.
-    if (predecessor.span.end === undefined) return aStartsInYear ? -1 : 1;
-  }
+/**
+ * One total order (a set of pairwise preferences was cyclic for three holders): the holder whose
+ * span starts latest (the most recent to take the office by the year) first, then the latest
+ * end with an open end latest of all, then the lowest QID.
+ */
+function compareCandidates(a: CandidateHolder, b: CandidateHolder, _year: Year): number {
   return (
-    compareEnds(a.span.end, b.span.end) ||
     compareStarts(a.span.start, b.span.start) ||
+    compareEnds(a.span.end, b.span.end) ||
     qidNumber(a.qid) - qidNumber(b.qid)
   );
 }

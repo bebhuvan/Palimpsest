@@ -9,8 +9,16 @@ export interface HttpClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+export interface GetBytesOptions {
+  /**
+   * Hostnames a 3xx Location may point at. The url's own host is not implicitly allowed:
+   * a redirect chain is only ever followed onto the hosts a pin explicitly names.
+   */
+  followRedirectsTo?: string[];
+}
+
 export interface HttpClient {
-  getBytes(url: string): Promise<Uint8Array>;
+  getBytes(url: string, options?: GetBytesOptions): Promise<Uint8Array>;
   sleep(ms: number): Promise<void>;
   readonly maxAttempts: number;
 }
@@ -41,6 +49,7 @@ const REDIRECT_MAX = 400;
 const DEFAULT_MIN_INTERVAL_MS = 200;
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_REDIRECTS = 3;
 
 // Wikimedia asks clients to make requests to one host in series; the gap also absorbs
 // transient errors without turning a retry into a hammer.
@@ -60,7 +69,27 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-type Attempt = { kind: "ok"; bytes: Uint8Array } | { kind: "retry"; last: string; delayMs: number };
+type Attempt =
+  | { kind: "ok"; bytes: Uint8Array }
+  | { kind: "redirect"; status: number; location: string | undefined }
+  | { kind: "retry"; last: string; delayMs: number };
+
+/** The target of a redirect if its host is allowlisted, else undefined. */
+function redirectTarget(
+  current: string,
+  location: string | undefined,
+  allowed: readonly string[],
+): string | undefined {
+  if (location === undefined) return undefined;
+  let resolved: URL;
+  // A malformed Location is treated as no target rather than a thrown parse fault.
+  try {
+    resolved = new URL(location, current);
+  } catch {
+    return undefined;
+  }
+  return allowed.includes(resolved.hostname) ? resolved.toString() : undefined;
+}
 
 function retryAfterMs(response: Response): number | undefined {
   const header = response.headers.get("Retry-After");
@@ -69,8 +98,8 @@ function retryAfterMs(response: Response): number | undefined {
 }
 
 /**
- * A polite HTTP client: identifies itself, refuses redirects rather than following a
- * surprise, serializes same-host requests with a minimum gap, and retries the statuses a
+ * A polite HTTP client: identifies itself, follows a 3xx only onto hosts the caller
+ * allowlists, serializes same-host requests with a minimum gap, and retries the statuses a
  * WMF service uses to say "come back later". `sleep` is injectable so tests never wait.
  */
 export function createHttpClient(options: HttpClientOptions): HttpClient {
@@ -101,7 +130,11 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         signal: controller.signal,
       });
       if (response.status >= REDIRECT_MIN && response.status < REDIRECT_MAX) {
-        throw new HttpError(response.status, url);
+        return {
+          kind: "redirect",
+          status: response.status,
+          location: response.headers.get("Location") ?? undefined,
+        };
       }
       if (response.ok) return { kind: "ok", bytes: new Uint8Array(await response.arrayBuffer()) };
       if (!RETRYABLE_STATUS.has(response.status)) throw new HttpError(response.status, url);
@@ -124,11 +157,17 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     }
   };
 
-  const request = async (url: string): Promise<Uint8Array> => {
+  // Retries one url to a terminal outcome; a redirect is terminal for this url.
+  const fetchUrl = async (
+    url: string,
+  ): Promise<
+    | { kind: "ok"; bytes: Uint8Array }
+    | { kind: "redirect"; status: number; location: string | undefined }
+  > => {
     let last = "no response";
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       const outcome = await attemptFetch(url, attempt);
-      if (outcome.kind === "ok") return outcome.bytes;
+      if (outcome.kind !== "retry") return outcome;
       last = outcome.last;
       // A short Retry-After or backoff must not let a retry jump the host's politeness gap.
       if (attempt < maxAttempts) await sleep(Math.max(outcome.delayMs, minIntervalMs));
@@ -136,26 +175,44 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     throw new Error(`request to ${url} failed after ${maxAttempts} attempts: ${last}`);
   };
 
-  // One tail per host: a request chains behind the previous one plus the politeness gap,
-  // so concurrent callers to one host run in series while other hosts stay independent.
+  // One tail per host: a task chains behind the previous one plus the politeness gap, so
+  // concurrent callers to one host run in series while other hosts stay independent.
   const tails = new Map<string, Promise<void>>();
+
+  const enqueue = <T>(host: string, task: () => Promise<T>): Promise<T> => {
+    const previous = tails.get(host);
+    const start =
+      previous === undefined ? Promise.resolve() : previous.then(() => sleep(minIntervalMs));
+    const result = start.then(task);
+    tails.set(
+      host,
+      result.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return result;
+  };
 
   return {
     // async so an unparseable url rejects like any other request failure, never throws in sync.
-    async getBytes(url) {
-      const host = new URL(url).host;
-      const previous = tails.get(host);
-      const start =
-        previous === undefined ? Promise.resolve() : previous.then(() => sleep(minIntervalMs));
-      const result = start.then(() => request(url));
-      tails.set(
-        host,
-        result.then(
-          () => undefined,
-          () => undefined,
-        ),
-      );
-      return result;
+    async getBytes(url, options) {
+      const followRedirectsTo = options?.followRedirectsTo;
+      let current = url;
+      for (let hops = 0; ; hops += 1) {
+        // Every hop queues on its own host, so a redirect cannot jump the target host's
+        // politeness gap by arriving outside that host's tail.
+        const outcome = await enqueue(new URL(current).host, () => fetchUrl(current));
+        if (outcome.kind === "ok") return outcome.bytes;
+        // Without an allowlist every 3xx stays the definitive answer it has always been.
+        if (followRedirectsTo === undefined) throw new HttpError(outcome.status, current);
+        const target = redirectTarget(current, outcome.location, followRedirectsTo);
+        if (target === undefined) throw new HttpError(outcome.status, current);
+        if (hops === MAX_REDIRECTS) {
+          throw new Error(`request to ${url} exceeded ${MAX_REDIRECTS} redirects`);
+        }
+        current = target;
+      }
     },
     sleep,
     maxAttempts,

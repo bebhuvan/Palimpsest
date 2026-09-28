@@ -1,6 +1,11 @@
+export { type ChandlerCity, parseChandler } from "./chandler";
+export { type CliopatriaRow, parseCliopatria } from "./cliopatria";
+export { DATASETS, type DatasetPin, fetchDataset } from "./datasets";
+export { type GlottologLanguage, parseGlottolog } from "./glottolog";
 export {
   createHttpClient,
   type FetchLike,
+  type GetBytesOptions,
   type HttpClient,
   HttpError,
 } from "./http";

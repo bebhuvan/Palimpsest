@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SourcePin } from "@palimpsest/contracts";
@@ -90,12 +91,42 @@ describe("vault", () => {
     expect(await vault.get("wikidata", "Q1")).toEqual({ status: "missing", pin });
   });
 
-  test("an object whose digest disagrees with the pin throws and names the key", async () => {
+  test("an object whose digest disagrees with the pin throws and names the key and digests", async () => {
     const pin = await vault.put(basePin({ key: "Q42" }), bytes("original"));
-    await writeFile(objectPath(root, pin.sha256), "tampered");
+    const tampered = bytes("tampered");
+    await writeFile(objectPath(root, pin.sha256), tampered);
 
     await expect(vault.get("wikidata", "Q42")).rejects.toThrow(/Q42/);
     await expect(vault.get("wikidata", "Q42")).rejects.toThrow(pin.sha256);
+    await expect(vault.get("wikidata", "Q42")).rejects.toThrow(DIGEST(tampered));
+  });
+
+  test("a corrupted object is repaired by re-putting the correct bytes", async () => {
+    const content = bytes("recoverable");
+    const pin = await vault.put(basePin(), content);
+    await writeFile(objectPath(root, pin.sha256), "corrupted");
+    await expect(vault.get("wikidata", "Q1")).rejects.toThrow(/corruption/);
+
+    const repaired = await vault.put(basePin(), content);
+    expect(repaired.sha256).toBe(pin.sha256);
+
+    const result = await vault.get("wikidata", "Q1");
+    expect(result.status).toBe("hit");
+    if (result.status !== "hit") throw new Error("expected a hit");
+    expect(result.bytes).toEqual(content);
+  });
+
+  test("a correct object is never rewritten", async () => {
+    const content = bytes("immutable");
+    const pin = await vault.put(basePin(), content);
+    const path = objectPath(root, pin.sha256);
+    const before = statSync(path);
+
+    await vault.put(basePin(), content);
+
+    const after = statSync(path);
+    expect(after.ino).toBe(before.ino);
+    expect(after.mtimeMs).toBe(before.mtimeMs);
   });
 
   test("an invalid pin is refused before anything is written", async () => {
@@ -119,11 +150,12 @@ describe("vault", () => {
 
   test("a leftover temp file does not break a later put or get", async () => {
     const content = bytes("interrupted");
-    const first = await vault.put(basePin(), content);
-    await writeFile(join(root, "objects", first.sha256.slice(0, 2), "interrupted.tmp"), "partial");
+    const shard = join(root, "objects", DIGEST(content).slice(0, 2));
+    await mkdir(shard, { recursive: true });
+    await writeFile(join(shard, "interrupted.tmp"), "partial");
 
-    const again = await vault.put(basePin(), content);
-    expect(again.sha256).toBe(first.sha256);
+    const pin = await vault.put(basePin(), content);
+    expect(pin.sha256).toBe(DIGEST(content));
 
     const result = await vault.get("wikidata", "Q1");
     expect(result.status).toBe("hit");

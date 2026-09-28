@@ -299,6 +299,59 @@ describe("buildPacket", () => {
   });
 });
 
+describe("buildPacket gaps and identities", () => {
+  const prose = "<html><body><section><p>Real prose about the subject.</p></section></body></html>";
+
+  test("reports a deleted item as deleted and gives it zero characters", async () => {
+    const packet = await run(
+      { entities: { Q5: { id: "Q5", missing: "" } } },
+      [{ qid: "Q5" }],
+      ["en"],
+    );
+    expect(packet.missing).toEqual([{ qid: "Q5", lang: "en", reason: "deleted" }]);
+    expect(packet.stats.perCandidate).toEqual({ Q5: 0 });
+  });
+
+  test("reports an article that extracts to nothing instead of adding an empty entry", async () => {
+    const scaffolding =
+      '<html><body><section><table class="navbox"><tr><td>nav</td></tr></table></section></body></html>';
+    const packet = await run(
+      {
+        entities: { Q1: entityJson("Q1", { sitelinks: { enwiki: "Empty" } }) },
+        articles: { "en:Empty": article("Empty", scaffolding) },
+      },
+      [{ qid: "Q1" }],
+      ["en"],
+    );
+    expect(packet.entries).toEqual([]);
+    expect(packet.missing).toEqual([{ qid: "Q1", lang: "en", reason: "no-text" }]);
+  });
+
+  test("collapses a language asked for twice", async () => {
+    const packet = await run(
+      {
+        entities: { Q1: entityJson("Q1", { sitelinks: { enwiki: "Thing" } }) },
+        articles: { "en:Thing": article("Thing", prose) },
+      },
+      [{ qid: "Q1" }],
+      ["en", "en"],
+    );
+    expect(packet.entries).toHaveLength(1);
+  });
+
+  test("reads a merged item under the item it now redirects to", async () => {
+    const packet = await run(
+      {
+        entities: { Q1: entityJson("Q9", { sitelinks: { enwiki: "Merged" } }) },
+        articles: { "en:Merged": article("Merged", prose) },
+      },
+      [{ qid: "Q1" }],
+      ["en"],
+    );
+    expect(packet.entries.map((entry) => [entry.qid, entry.title])).toEqual([["Q1", "Merged"]]);
+  });
+});
+
 describe.skipIf(!process.env.LIVE)("buildPacket live", () => {
   test("Q619 and Q170267: en articles over 20,000 chars in en/zh/ar/es", async () => {
     const root = await mkdtemp(join(tmpdir(), "palimpsest-packets-live-"));

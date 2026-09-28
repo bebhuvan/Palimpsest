@@ -62,7 +62,8 @@ export async function buildPacket(
   candidates: CandidateRef[],
   languages: string[],
 ): Promise<Packet> {
-  const entities = await readCandidateEntities(deps, candidates);
+  const { entities, deleted } = await readCandidateEntities(deps, candidates);
+  const uniqueLanguages = [...new Set(languages)];
   const entries: PacketEntry[] = [];
   const missing: Packet["missing"] = [];
   const languageCounts: Record<string, number> = {};
@@ -70,30 +71,15 @@ export async function buildPacket(
   for (const { qid } of candidates) perCandidate[qid] = 0;
 
   for (const { qid } of candidates) {
-    const entity = entities.get(qid);
-    for (const lang of languages) {
-      const sitelink = entity?.sitelinks[`${lang}wiki`];
-      if (sitelink === undefined) {
-        missing.push({ qid, lang, reason: "no-article" });
+    for (const lang of uniqueLanguages) {
+      const outcome = await readEvidence(deps, qid, lang, entities, deleted);
+      if ("reason" in outcome) {
+        missing.push({ qid, lang, reason: outcome.reason });
         continue;
       }
-      let rendered: RenderedArticle;
-      try {
-        rendered = await readArticle(deps, lang, sitelink);
-      } catch (error) {
-        missing.push({ qid, lang, reason: describeError(error) });
-        continue;
-      }
-      entries.push({
-        label: `e${entries.length + 1}`,
-        qid,
-        lang,
-        title: rendered.title,
-        revision: rendered.revision,
-        text: rendered.text,
-      });
+      entries.push({ label: `e${entries.length + 1}`, qid, lang, ...outcome });
       languageCounts[lang] = (languageCounts[lang] ?? 0) + 1;
-      perCandidate[qid] = (perCandidate[qid] ?? 0) + rendered.text.length;
+      perCandidate[qid] = (perCandidate[qid] ?? 0) + outcome.text.length;
     }
   }
 
@@ -109,6 +95,27 @@ export async function buildPacket(
   };
 }
 
+/** One candidate's article in one language, or the reason the packet has a gap there. */
+async function readEvidence(
+  deps: PacketDeps,
+  qid: Qid,
+  lang: string,
+  entities: Map<Qid, WikidataEntity>,
+  deleted: Set<Qid>,
+): Promise<RenderedArticle | { reason: string }> {
+  if (deleted.has(qid)) return { reason: "deleted" };
+  const sitelink = entities.get(qid)?.sitelinks[`${lang}wiki`];
+  if (sitelink === undefined) return { reason: "no-article" };
+  let rendered: RenderedArticle;
+  try {
+    rendered = await readArticle(deps, lang, sitelink);
+  } catch (error) {
+    return { reason: describeError(error) };
+  }
+  // An article whose sections are all scaffolding carries no evidence: report the gap.
+  return rendered.text.trim() === "" ? { reason: "no-text" } : rendered;
+}
+
 /**
  * The pinned entity of each candidate, keyed by the QID asked for so a merged item is read under
  * the target it now redirects to. Candidates come from the harvest, so reading is a cache hit.
@@ -116,7 +123,7 @@ export async function buildPacket(
 async function readCandidateEntities(
   deps: PacketDeps,
   candidates: CandidateRef[],
-): Promise<Map<Qid, WikidataEntity>> {
+): Promise<{ entities: Map<Qid, WikidataEntity>; deleted: Set<Qid> }> {
   const requested = [...new Set(candidates.map((candidate) => candidate.qid))];
   const fetched = await fetchEntities(deps, requested);
   const deleted = new Set(fetched.missing);
@@ -130,7 +137,7 @@ async function readCandidateEntities(
     const raw: unknown = JSON.parse(DECODER.decode(stored.bytes));
     entities.set(qid, parseEntity(raw));
   }
-  return entities;
+  return { entities, deleted };
 }
 
 interface RenderedArticle {

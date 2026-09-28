@@ -22,6 +22,13 @@ describe("buildGradePrompt", () => {
     expect(prompt).toContain("Be strict; when unsure between supported and fused, answer fused.");
   });
 
+  test("defines fused as an asserted relation, not facts listed together or paraphrased", () => {
+    const prompt = buildGradePrompt("A sentence.", "the evidence");
+    expect(prompt).toContain("asserts a relation between facts");
+    expect(prompt).toContain('listed in one sentence with commas or "and", are supported');
+    expect(prompt).toContain("close paraphrase that keeps the meaning");
+  });
+
   test("pairs the sentence with its evidence", () => {
     const prompt = buildGradePrompt("Copernicus died in 1543.", "May 24, 1543, Frombork.");
     expect(prompt).toContain("Copernicus died in 1543.");

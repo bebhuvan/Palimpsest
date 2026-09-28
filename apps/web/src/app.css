@@ -55,3 +55,12 @@ a {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+/* An unaudited preview says so before the first paragraph, not only at the foot. */
+.preview-note {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.95rem;
+}

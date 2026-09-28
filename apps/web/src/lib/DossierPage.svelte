@@ -38,6 +38,12 @@
       <p class="kicker">A place across fifty years</p>
       <h1>{dossier.title}</h1>
     {/if}
+    {#if dossier.disclosure.audit === null}
+      <p class="preview-note">
+        A preview. Every name and number here was checked against the sources, but the sentences
+        have not yet been read one by one by a second model. Read with care.
+      </p>
+    {/if}
   </header>
 
   <section aria-label="In view">

@@ -3,6 +3,7 @@
 //   bun pipeline/src/cli.ts place Q16869 constantinople 1401-1450
 //   bun pipeline/src/cli.ts recompile place-constantinople-1401-1450   (compile only, from a run)
 //   bun pipeline/src/cli.ts resume year-1543   (audit onward, from the drafts a run saved)
+//   bun pipeline/src/cli.ts preview year-1543  (compile the saved drafts unaudited, marked so)
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { bandById, QidSchema, RecordIdSchema, YearSchema } from "@palimpsest/contracts";
@@ -43,7 +44,7 @@ async function runUnit(
   name: string,
   unitArgs: string[],
   runner: Runner,
-  resume?: DraftCheckpoint,
+  from?: { checkpoint: DraftCheckpoint; preview: boolean },
 ): Promise<void> {
   const build = `b-${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
   const vault = new Vault(join(ROOT, "data/vault"));
@@ -78,7 +79,7 @@ async function runUnit(
           JSON.stringify({ args: unitArgs, checkpoint }),
         );
       },
-      ...(resume === undefined ? {} : { resume }),
+      ...(from === undefined ? {} : { resume: from.checkpoint, preview: from.preview }),
     });
     await mkdir(OUT, { recursive: true });
     await Bun.write(join(OUT, `${name}.input.json`), serializeCompileInput(input));
@@ -114,13 +115,16 @@ if (command === "year" || command === "place") {
   const unitArgs = [command, ...args];
   const { name, runner } = unitOf(unitArgs);
   await runUnit(name, unitArgs, runner);
-} else if (command === "resume") {
+} else if (command === "resume" || command === "preview") {
   const saved = (await Bun.file(join(OUT, `${String(args[0])}.drafts.json`)).json()) as {
     args: string[];
     checkpoint: DraftCheckpoint;
   };
   const { name, runner } = unitOf(saved.args);
-  await runUnit(name, saved.args, runner, saved.checkpoint);
+  await runUnit(name, saved.args, runner, {
+    checkpoint: saved.checkpoint,
+    preview: command === "preview",
+  });
 } else if (command === "recompile") {
   const name = String(args[0]);
   const vault = new Vault(join(ROOT, "data/vault"));
@@ -136,7 +140,7 @@ if (command === "year" || command === "place") {
   }
 } else {
   console.error(
-    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name>",
+    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name> | preview <name>",
   );
   process.exit(2);
 }

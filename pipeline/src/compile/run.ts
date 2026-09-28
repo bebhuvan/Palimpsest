@@ -57,6 +57,11 @@ interface RunDeps {
   saveDrafts?: (checkpoint: DraftCheckpoint) => Promise<void>;
   /** A saved checkpoint: the run starts at the audit instead of harvesting and writing again. */
   resume?: DraftCheckpoint;
+  /**
+   * Compile without the audit, as a preview: the dossier's audit is null, the page says it is
+   * unchecked, and publishing refuses it (§6.5). For reading drafts while the grader is down.
+   */
+  preview?: boolean;
 }
 
 /** Everything the audit and compile need from the harvest, scout and writer. */
@@ -80,7 +85,7 @@ interface RunReport {
   chapters: number;
   registerNotes: number;
   mechanismSentencesRemoved: number;
-  audit: AuditResult["report"];
+  audit: AuditResult["report"] | null;
   /** Every sentence the grader did not pass, with its reason and fate: the halt is judged on these. */
   flagged: AuditResult["verdicts"];
   compiled: { ok: true; notes: string[] } | { ok: false; reasons: string[] };
@@ -185,26 +190,7 @@ async function runDossier(
   const { candidates, plan, drafts, removed } = deps.resume ?? (await draft(deps, spec, run));
   if (deps.resume === undefined) await deps.saveDrafts?.({ candidates, plan, drafts, removed });
 
-  deps.log("audit and repair");
-  const evidenceText = await evidenceTexts(base, drafts);
-  const audited = await auditAndRepair(
-    {
-      grader: deps.grader,
-      writer: deps.writer,
-      evidenceText: (label) => evidenceText.get(label) ?? "",
-    },
-    auditUnits(drafts),
-  );
-  deps.log(
-    `audit: ${audited.report.sentences} sentences, ${audited.report.fusedPer100.toFixed(1)} fused/100, halt ${audited.report.halt}`,
-  );
-  if (audited.report.ungraded > audited.report.sentences * MAX_UNGRADED_SHARE) {
-    const cause = audited.verdicts.find((verdict) => verdict.grade === "ungraded")?.reason;
-    throw new Error(
-      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded (${cause}); the drafts are saved, resume when the grader is back`,
-    );
-  }
-  applyAudit(drafts, audited);
+  const audited = deps.preview === true ? null : await audit(deps, base, drafts);
 
   deps.log("blocks and rulers");
   const blocks = await registerBlocks(base, plan.register);
@@ -235,11 +221,14 @@ async function runDossier(
     ),
     disclosure: {
       writer: "Space Bunny (stealth/space-bunny-alpha)",
-      audit: {
-        auditor: "DeepSeek v4 Pro",
-        sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
-        fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
-      },
+      audit:
+        audited === null
+          ? null
+          : {
+              auditor: "DeepSeek v4 Pro",
+              sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
+              fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
+            },
       translatedFrom: translatedFrom(drafts),
       generated: deps.today,
       build: deps.build,
@@ -253,13 +242,41 @@ async function runDossier(
     chapters: drafts.chapters.length,
     registerNotes: drafts.register.length,
     mechanismSentencesRemoved: removed,
-    audit: audited.report,
-    flagged: audited.verdicts.filter((verdict) => verdict.grade !== "supported"),
+    audit: audited?.report ?? null,
+    flagged: (audited?.verdicts ?? []).filter((verdict) => verdict.grade !== "supported"),
     compiled: compiled.ok
       ? { ok: true, notes: compiled.notes }
       : { ok: false, reasons: compiled.reasons },
   };
   return { dossier: compiled.ok ? compiled.dossier : null, report, input };
+}
+
+/**
+ * Every sentence graded by a different model and repaired or dropped (I8). A grader outage
+ * stops the run instead of shipping what fail-closed drops would leave.
+ */
+async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditResult> {
+  deps.log("audit and repair");
+  const evidenceText = await evidenceTexts(base, drafts);
+  const audited = await auditAndRepair(
+    {
+      grader: deps.grader,
+      writer: deps.writer,
+      evidenceText: (label) => evidenceText.get(label) ?? "",
+    },
+    auditUnits(drafts),
+  );
+  deps.log(
+    `audit: ${audited.report.sentences} sentences, ${audited.report.fusedPer100.toFixed(1)} fused/100, halt ${audited.report.halt}`,
+  );
+  if (audited.report.ungraded > audited.report.sentences * MAX_UNGRADED_SHARE) {
+    const cause = audited.verdicts.find((verdict) => verdict.grade === "ungraded")?.reason;
+    throw new Error(
+      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded (${cause}); the drafts are saved, resume when the grader is back`,
+    );
+  }
+  applyAudit(drafts, audited);
+  return audited;
 }
 
 /** Harvest → scout → write → remove mechanism sentences: the half of a run a checkpoint saves. */

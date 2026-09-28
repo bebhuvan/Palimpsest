@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type Source, type SourcePin, SourcePinSchema } from "@palimpsest/contracts";
 
@@ -23,6 +23,11 @@ const UPSERT_PIN = `INSERT INTO pins (${PIN_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)
 
 function digestHex(bytes: Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+}
+
+// A vanished object is a normal state for the cache, not an error; anything else is not.
+function isEnoent(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
 /**
@@ -66,9 +71,14 @@ export class Vault {
   async get(source: Source, key: string): Promise<VaultGetResult> {
     const pin = this.readPin(source, key);
     if (pin === null) return { status: "unpinned" };
-    const file = Bun.file(this.objectPath(pin.sha256));
-    if (!(await file.exists())) return { status: "missing", pin };
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    // The read is the existence check: an object can vanish after any separate probe.
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await readFile(this.objectPath(pin.sha256)));
+    } catch (error) {
+      if (isEnoent(error)) return { status: "missing", pin };
+      throw error;
+    }
     const found = digestHex(bytes);
     if (found !== pin.sha256) {
       throw new Error(
@@ -97,13 +107,23 @@ export class Vault {
 
   private async storeObject(sha256: string, bytes: Uint8Array): Promise<void> {
     const target = this.objectPath(sha256);
-    if (await Bun.file(target).exists()) return;
+    // A correct object is never rewritten; a corrupt one is replaced so recovery is possible.
+    if (await this.objectMatches(target, sha256)) return;
     const shard = dirname(target);
     await mkdir(shard, { recursive: true });
     // Same-directory temp then rename: readers never observe a half-written object.
     const temp = join(shard, `${sha256}.${randomUUID()}.tmp`);
     await writeFile(temp, bytes);
     await rename(temp, target);
+  }
+
+  private async objectMatches(target: string, sha256: string): Promise<boolean> {
+    try {
+      return digestHex(new Uint8Array(await readFile(target))) === sha256;
+    } catch (error) {
+      if (isEnoent(error)) return false;
+      throw error;
+    }
   }
 
   private upsertPin(pin: SourcePin): void {

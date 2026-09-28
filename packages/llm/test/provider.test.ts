@@ -293,32 +293,121 @@ describe("construction", () => {
   });
 });
 
-test.skipIf(!process.env.LIVE)("live: each route answers one tiny JSON request", async () => {
-  const openrouter = createChatClient({
-    model: "openrouter/stealth/space-bunny-alpha",
-    env: process.env,
-    fetch: globalThis.fetch,
-  });
-  const a = await openrouter.chatJson({
-    system: "Return only the JSON object.",
-    user: 'Reply with {"ok": true}.',
-    maxTokens: 64,
-    reasoningEffort: "low",
-    schema: z.object({ ok: z.boolean() }),
-  });
-  expect(a.value.ok).toBe(true);
+test.skipIf(!process.env.LIVE)(
+  "live: each route answers one tiny JSON request",
+  async () => {
+    const openrouter = createChatClient({
+      model: "openrouter/stealth/space-bunny-alpha",
+      env: process.env,
+      fetch: globalThis.fetch,
+    });
+    const a = await openrouter.chatJson({
+      system: "Return only the JSON object.",
+      user: 'Reply with {"ok": true}.',
+      maxTokens: 64,
+      reasoningEffort: "low",
+      schema: z.object({ ok: z.boolean() }),
+    });
+    expect(a.value.ok).toBe(true);
 
-  const opencode = createChatClient({
-    model: "opencode-go/longcat-2.5-preview-free",
-    session: "r3-2-smoke",
-    env: process.env,
-    fetch: globalThis.fetch,
+    const opencode = createChatClient({
+      model: "opencode-go/longcat-2.5-preview-free",
+      session: "r3-2-smoke",
+      env: process.env,
+      fetch: globalThis.fetch,
+    });
+    const b = await opencode.chatJson({
+      system: "Return only the JSON object.",
+      user: 'Reply with {"ok": true}.',
+      maxTokens: 64,
+      schema: z.object({ ok: z.boolean() }),
+    });
+    expect(b.value.ok).toBe(true);
+  },
+  120_000,
+);
+
+describe("review hardening", () => {
+  test("returns every outcome field from the completion", async () => {
+    const { fetch } = serve([reply('{"name":"Vesalius"}', { cost: 0.002 })]);
+    const outcome = await openrouterClient(fetch).chatJson({
+      system: "s",
+      user: "u",
+      maxTokens: 64,
+      schema: PersonSchema,
+    });
+    expect(outcome.value).toEqual({ name: "Vesalius" });
+    expect(outcome.responseId).toBe("resp-1");
+    expect(outcome.model).toBe("measured-model");
+    expect(outcome.usage.promptTokens).toBe(11);
+    expect(outcome.usage.completionTokens).toBe(7);
+    expect(outcome.usage.costUsd).toBe(0.002);
+    expect(outcome.usage.latencyMs).toBeGreaterThanOrEqual(0);
   });
-  const b = await opencode.chatJson({
-    system: "Return only the JSON object.",
-    user: 'Reply with {"ok": true}.',
-    maxTokens: 64,
-    schema: z.object({ ok: z.boolean() }),
+
+  test("times out a reply whose body never finishes", async () => {
+    const stalled: FetchLike = async (_url, init) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"id":'));
+            init.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("aborted", "AbortError")),
+            );
+          },
+        }),
+        { status: 200 },
+      );
+    const client = createChatClient({
+      model: "openrouter/stealth/space-bunny-alpha",
+      env: { OPENROUTER_API_KEY: KEY },
+      fetch: stalled,
+      timeoutMs: 20,
+    });
+    await expect(request(client)).rejects.toThrow(/timed out after 20 ms/);
   });
-  expect(b.value.ok).toBe(true);
+
+  test("never lets the key out through a transport error", async () => {
+    const leaky: FetchLike = async () => {
+      throw new Error(`socket closed while sending Bearer ${KEY}`);
+    };
+    const error = (await request(openrouterClient(leaky)).catch(
+      (cause: unknown) => cause,
+    )) as Error;
+    expect(error.message).not.toContain(KEY);
+    expect(error.message).toContain("provider request failed");
+  });
+
+  test("names a reply without choices as a malformed completion, not an empty one", async () => {
+    const { fetch } = serve([{ body: JSON.stringify({ id: "x", usage: {} }) }]);
+    await expect(request(openrouterClient(fetch))).rejects.toThrow(/not a chat completion/);
+  });
+
+  test("recovers the JSON object when the model wraps it in prose", async () => {
+    const { fetch } = serve([
+      reply('Here is the rewrite:\n{"name":"Osiander"}\nI fixed every check.'),
+    ]);
+    const outcome = (await request(openrouterClient(fetch))) as { value: { name: string } };
+    expect(outcome.value.name).toBe("Osiander");
+  });
+
+  test("caps a Retry-After that would stall a batch", async () => {
+    const slept: number[] = [];
+    const { fetch } = serve([fail(429, "busy", { "retry-after": "86400" }), reply('{"name":"x"}')]);
+    await request(openrouterClient(fetch, { sleep: async (ms) => void slept.push(ms) }));
+    expect(slept).toEqual([120_000]);
+  });
+
+  test("refuses an empty session id and an empty model name", () => {
+    expect(() =>
+      createChatClient({
+        model: "opencode-go/longcat-2.5-preview-free",
+        session: "",
+        env: { OPENCODE_GO_KEY: KEY },
+      }),
+    ).toThrow(/session id/);
+    expect(() =>
+      createChatClient({ model: "openrouter/", env: { OPENROUTER_API_KEY: KEY } }),
+    ).toThrow(/route\/model/);
+  });
 });

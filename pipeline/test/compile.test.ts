@@ -1,0 +1,424 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type Block, DossierSchema, type HistoricalDate } from "@palimpsest/contracts";
+import { compileDossier } from "../src/compile";
+import type { Mention, RulerRow, TaggedCandidate } from "../src/graph";
+import { Vault } from "../src/vault";
+
+type CompileInput = Parameters<typeof compileDossier>[1];
+type CompileResult = Awaited<ReturnType<typeof compileDossier>>;
+
+/** Neutral filler so a paragraph reaches the prose floor without naming any candidate. */
+const FILLER = [
+  "alpha",
+  "bravo",
+  "charlie",
+  "delta",
+  "echo",
+  "foxtrot",
+  "golf",
+  "hotel",
+  "india",
+  "juliett",
+];
+
+function filler(words: number, offset = 0): string {
+  return Array.from(
+    { length: words },
+    (_, index) => FILLER[(offset + index) % FILLER.length] ?? "word",
+  ).join(" ");
+}
+
+function p(text: string, evidence: string[] = ["e1"]): { text: string; evidence: string[] } {
+  return { text, evidence };
+}
+
+function mention(text: string, lang = "en"): Mention {
+  return { lang, section: null, text, start: 0, end: text.length, context: [] };
+}
+
+function dated(via: "born" | "died" | "happened", year: number) {
+  return {
+    via,
+    date: {
+      ok: true as const,
+      date: {
+        year,
+        precision: "year" as const,
+        calendar: "gregorian" as const,
+      } satisfies HistoricalDate,
+    },
+  };
+}
+
+function candidate(qid: string, overrides: Partial<TaggedCandidate> = {}): TaggedCandidate {
+  return {
+    qid,
+    sitelinks: 1,
+    p31: [],
+    via: [],
+    mentions: [],
+    dates: [],
+    region: undefined,
+    era: "late-medieval",
+    ...overrides,
+  };
+}
+
+function baseInput(
+  unit: CompileInput["unit"] = { kind: "place-era", place: "constantinople", band: "1451-1500" },
+  overrides: Partial<CompileInput> = {},
+): CompileInput {
+  const year = unit.kind === "year";
+  const inViewWords = year ? 700 : 300;
+  const chapterWords = year ? 300 : 400;
+  return {
+    unit,
+    plan: {
+      opening: [],
+      chapters: [{ dimension: "war", featured: [] }],
+      curiosities: [],
+      register: [],
+    },
+    drafts: {
+      chapters: [
+        {
+          dimension: "war",
+          title: "A chapter",
+          paragraphs: [p(filler(chapterWords)), p(filler(chapterWords, 1))],
+        },
+      ],
+      inView: [p(filler(inViewWords)), p(filler(inViewWords, 2)), p(filler(inViewWords, 4))],
+      register: [],
+    },
+    candidates: [],
+    blocks: new Map(),
+    rulers: [],
+    evidence: { e1: { key: "en:1543", source: "wikipedia" } },
+    disclosure: {
+      writer: "writer-model",
+      audit: { auditor: "auditor-model", sentencesAudited: 30, fusedPer100: 0 },
+      translatedFrom: [],
+      generated: "2026-09-28",
+      build: "b-20260928T000000Z-00000000",
+    },
+    ...overrides,
+  };
+}
+
+const roots: string[] = [];
+const vaults: Vault[] = [];
+
+afterAll(async () => {
+  for (const vault of vaults) vault.close();
+  for (const root of roots) await rm(root, { recursive: true, force: true });
+});
+
+async function tempVault(): Promise<Vault> {
+  const root = await mkdtemp(join(tmpdir(), "palimpsest-compile-"));
+  roots.push(root);
+  const vault = new Vault(root);
+  vaults.push(vault);
+  return vault;
+}
+
+async function compile(input: CompileInput): Promise<{ result: CompileResult; vault: Vault }> {
+  const vault = await tempVault();
+  for (const [label, entry] of Object.entries(input.evidence)) {
+    await vault.put(
+      {
+        source: entry.source,
+        key: entry.key,
+        revision: `rev-${label}`,
+        retrieved: "2026-09-28",
+        licence: entry.source === "wikipedia" ? "CC-BY-SA-4.0" : "CC0-1.0",
+      },
+      new TextEncoder().encode(`${label}:${entry.key}`),
+    );
+  }
+  return { result: await compileDossier({ vault }, input), vault };
+}
+
+describe("compileDossier", () => {
+  test("a valid small dossier parses and titles a year unit by its numeral", async () => {
+    const { result } = await compile(baseInput({ kind: "year", year: 1543 }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.title).toBe("1543");
+    expect(DossierSchema.safeParse(result.dossier).success).toBe(true);
+  });
+
+  test("a dossier under the prose floor fails with the I2 reason", async () => {
+    const base = baseInput();
+    const { result } = await compile({
+      ...base,
+      drafts: {
+        ...base.drafts,
+        inView: [
+          p("one two three", ["e1"]),
+          p("four five six", ["e1"]),
+          p("seven eight nine", ["e1"]),
+        ],
+        chapters: [{ dimension: "war", title: "Thin", paragraphs: [p("ten eleven", ["e1"])] }],
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reasons.some((reason) => reason.includes("I2"))).toBe(true);
+  });
+
+  test("record ids ASCII-fold labels and disambiguate a collision with -q<number>", async () => {
+    const base = baseInput();
+    const { result } = await compile({
+      ...base,
+      candidates: [candidate("Q100", { label: "Café" }), candidate("Q200", { label: "Cafe" })],
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: [] }],
+        curiosities: [],
+        register: ["Q100", "Q200"],
+      },
+      drafts: {
+        ...base.drafts,
+        register: [
+          { qid: "Q100", paragraphs: [p("Notable café keeper.", ["e1"])] },
+          { qid: "Q200", paragraphs: [p("Also notable.", ["e1"])] },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.register.map((entry) => entry.record)).toEqual(["cafe", "cafe-q200"]);
+  });
+
+  test("doors attach at the first free occurrence, longest label first, never overlapping", async () => {
+    const base = baseInput();
+    const onlyLong = `The Battle of Hastings raged on. ${filler(400)}`;
+    const split = `Hastings fell first. The Battle of Hastings raged on. ${filler(400)}`;
+    const unregistered = `Ravenna burned. ${filler(400)}`;
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q1", { label: "Hastings" }),
+        candidate("Q2", { label: "Battle of Hastings" }),
+      ],
+      drafts: { ...base.drafts, inView: [p(onlyLong), p(split), p(unregistered)] },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [first, second, third] = result.dossier.inView;
+    expect(first?.doors.map((door) => door.record)).toEqual(["battle-of-hastings"]);
+    expect(second?.doors.map((door) => door.record)).toEqual(["hastings", "battle-of-hastings"]);
+    const doors = second?.doors ?? [];
+    expect(doors[0]?.start).toBeLessThan(doors[1]?.start ?? 0);
+    expect(second?.text.slice(doors[0]?.start, doors[0]?.end)).toBe("Hastings");
+    expect(third?.doors).toEqual([]);
+  });
+
+  test("a chapter with no gated draft is omitted and noted", async () => {
+    const base = baseInput();
+    const { result } = await compile({
+      ...base,
+      plan: {
+        opening: [],
+        chapters: [
+          { dimension: "war", featured: [] },
+          { dimension: "faith", featured: [] },
+        ],
+        curiosities: [],
+        register: [],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.chapters.map((chapter) => chapter.dimension)).toEqual(["war"]);
+    expect(result.notes.some((note) => note.includes("faith"))).toBe(true);
+  });
+
+  test("featured entries without a block or register entry are dropped and noted", async () => {
+    const base = baseInput();
+    const block: Block = { kind: "work", title: "A Specimen" };
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q1", { label: "Blocked" }),
+        candidate("Q2", { label: "Unblocked" }),
+        candidate("Q3", { label: "Unlisted" }),
+      ],
+      blocks: new Map([
+        ["Q1", block],
+        ["Q3", block],
+      ]),
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: ["Q1", "Q2", "Q3"] }],
+        curiosities: [],
+        register: ["Q1", "Q2"],
+      },
+      drafts: {
+        ...base.drafts,
+        register: [
+          { qid: "Q1", paragraphs: [p("Blocked note.", ["e1"])] },
+          { qid: "Q2", paragraphs: [p("Unblocked note.", ["e1"])] },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.chapters[0]?.featured).toEqual(["blocked"]);
+    expect(result.notes.some((note) => note.includes("unblocked"))).toBe(true);
+    expect(result.notes.some((note) => note.includes("unlisted"))).toBe(true);
+  });
+
+  test("register kind comes from the P31 class table, else dated or located", async () => {
+    const base = baseInput();
+    const register = ["Q1", "Q2", "Q3", "Q4", "Q5"];
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q1", {
+          label: "A Person",
+          p31: ["Q5"],
+          via: ["born"],
+          dates: [dated("born", 1540)],
+        }),
+        candidate("Q2", {
+          label: "A Battle",
+          p31: ["Q178561"],
+          via: ["happened"],
+          dates: [dated("happened", 1543)],
+        }),
+        candidate("Q3", {
+          label: "A Work",
+          p31: ["Q7725634"],
+          via: ["published"],
+          dates: [dated("happened", 1543)],
+        }),
+        candidate("Q4", { label: "A Place", coordinates: { latitude: 41, longitude: 29 } }),
+        candidate("Q5", { label: "An Event", via: ["happened"], dates: [dated("happened", 1543)] }),
+      ],
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: [] }],
+        curiosities: [],
+        register,
+      },
+      drafts: {
+        ...base.drafts,
+        register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.register.map((entry) => entry.kind)).toEqual([
+      "person",
+      "event",
+      "work",
+      "place",
+      "event",
+    ]);
+  });
+
+  test("born and died captions are assembled from the English year-article mention", async () => {
+    const base = baseInput();
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q10", {
+          label: "Born One",
+          via: ["born"],
+          dates: [dated("born", 1543)],
+          mentions: [mention("Born One arrived in the city.")],
+        }),
+        candidate("Q20", {
+          label: "Died One",
+          via: ["died"],
+          dates: [dated("died", 1543)],
+          mentions: [mention("Died One left the world.")],
+        }),
+      ],
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: [] }],
+        curiosities: [],
+        register: ["Q10", "Q20"],
+      },
+      drafts: {
+        ...base.drafts,
+        register: [
+          { qid: "Q10", paragraphs: [p("A gated birth note.", ["e1"])] },
+          { qid: "Q20", paragraphs: [p("A gated death note.", ["e1"])] },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.born[0]?.caption).toMatchObject({
+      origin: "assembled",
+      evidence: ["e1"],
+      text: "Born One arrived in the city.",
+    });
+    expect(result.dossier.died[0]?.caption).toMatchObject({
+      origin: "assembled",
+      evidence: ["e1"],
+      text: "Died One left the world.",
+    });
+  });
+
+  test("rulers map to entries, with record ids only for registered parties", async () => {
+    const base = baseInput();
+    const row: RulerRow = {
+      polity: { qid: "Q1", name: "Ottoman Empire" },
+      region: "west-asia-north-africa",
+      ruler: { qid: "Q2", name: "Suleiman" },
+      title: "Sultan",
+      reign: { start: { year: 1520, precision: "year", calendar: "julian" } },
+      changedHands: false,
+      alsoHeld: [],
+      evidence: ["Q1", "Q10", "Q2"],
+    };
+    const { result } = await compile({
+      ...base,
+      candidates: [candidate("Q1", { label: "Ottoman Empire" })],
+      rulers: [row],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = result.dossier.rulers[0];
+    expect(entry?.polity).toEqual({ name: "Ottoman Empire", record: "ottoman-empire" });
+    expect(entry?.ruler).toEqual({ name: "Suleiman" });
+    expect(entry?.region).toBe("west-asia-north-africa");
+    expect(entry?.title).toBe("Sultan");
+    expect(entry?.changedHands).toBe(false);
+    expect(entry?.evidence).toEqual(["Q1", "Q10", "Q2"]);
+  });
+
+  test("source pins are read from the vault and de-duplicated", async () => {
+    const base = baseInput();
+    const { result, vault } = await compile({
+      ...base,
+      evidence: {
+        e1: { key: "en:1543", source: "wikipedia" },
+        e2: { key: "Q5", source: "wikidata" },
+      },
+      drafts: {
+        ...base.drafts,
+        inView: [p(filler(300), ["e1"]), p(filler(300), ["e1", "e2"]), p(filler(300), ["e2"])],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const expected = vault.pins().map((pin) => ({
+      source: pin.source,
+      key: pin.key,
+      revision: pin.revision,
+      retrieved: pin.retrieved,
+      sha256: pin.sha256,
+      licence: pin.licence,
+    }));
+    expect(result.dossier.sources).toHaveLength(2);
+    expect(result.dossier.sources).toEqual(expected);
+  });
+});

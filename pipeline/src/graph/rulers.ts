@@ -12,6 +12,7 @@ import {
   type CliopatriaRow,
   fetchEntities,
   type HttpClient,
+  type Position,
   parseEntity,
   rankedStatements,
   type Statement,
@@ -161,15 +162,36 @@ function representativePoint(row: CliopatriaRow): { lat: number; lon: number } |
   return first === undefined ? undefined : { lat: first[1], lon: first[0] };
 }
 
-function boxArea(part: PreparedPart): number {
-  return (part.maxLon - part.minLon) * (part.maxLat - part.minLat);
+/** Shoelace area of a ring in degrees²; the sign depends on winding and is discarded. */
+function ringArea(ring: readonly Position[]): number {
+  const first = ring[0];
+  if (first === undefined) return 0;
+  let twiceArea = 0;
+  let previousLon = first[0];
+  let previousLat = first[1];
+  for (const [lon, lat] of ring) {
+    twiceArea += previousLon * lat - lon * previousLat;
+    previousLon = lon;
+    previousLat = lat;
+  }
+  return Math.abs(twiceArea) / 2;
 }
 
-/** Only the measure of the bounding box is needed, so the largest part is the one whose box is largest. */
+/** A part's ground is its exterior minus its holes; degrees² is enough to compare parts. */
+function partArea(part: PreparedPart): number {
+  let area = ringArea(part.exterior);
+  for (const hole of part.holes) area -= ringArea(hole);
+  return area;
+}
+
+/**
+ * The part that represents the polity is the one with the largest area, not the largest
+ * bounding box: a long thin strip or a ring around a hole has a big box but little ground.
+ */
 function largestPart(parts: readonly PreparedPart[]): PreparedPart | undefined {
   let best: PreparedPart | undefined;
   for (const part of parts) {
-    if (best === undefined || boxArea(part) > boxArea(best)) best = part;
+    if (best === undefined || partArea(part) > partArea(best)) best = part;
   }
   return best;
 }
@@ -288,11 +310,22 @@ function coveringHolders(
 
 function coveringSpan(holder: WikidataEntity, office: Qid, year: Year): DateSpan | undefined {
   // Rank the office's own statements, not all of the holder's: a preferred statement for a
-  // different office must not hide the normal one that actually names this office.
+  // different office must not hide the normal one that actually names this office. Rank only
+  // the statements that carry a date, mirroring `resolveDate`: a preferred statement without
+  // P580/P582 must not hide a dated normal one.
   const matching = (holder.claims.P39 ?? []).filter(
-    (statement) => statement.value.kind === "item" && statement.value.qid === office,
+    (statement) =>
+      statement.rank !== "deprecated" &&
+      statement.value.kind === "item" &&
+      statement.value.qid === office,
   );
-  for (const statement of rankedStatements(matching)) {
+  const datedPreferred = matching.filter(
+    (statement) => statement.rank === "preferred" && spanOf(statement) !== undefined,
+  );
+  const datedNormal = matching.filter(
+    (statement) => statement.rank === "normal" && spanOf(statement) !== undefined,
+  );
+  for (const statement of datedPreferred.length > 0 ? datedPreferred : datedNormal) {
     const span = spanOf(statement);
     if (span !== undefined && containsYear(span, year)) return span;
   }

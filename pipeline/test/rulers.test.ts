@@ -278,6 +278,56 @@ describe("rulersInYear", () => {
     expect(points).toEqual([[0, 0]]);
   });
 
+  test("chooses the largest part by polygon area, not bounding box", async () => {
+    // The compact square is 15 x 15 (area 225); the thin ring spans 100 x 100 (box 10,000)
+    // but its hole is 99 x 99, so its ground is 10000 - 9801 = 199. Box wins the ring, area
+    // wins the square, and the representative point must come from the square.
+    const multipart: CountryGeometry = {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [0, 0],
+            [15, 0],
+            [15, 15],
+            [0, 15],
+            [0, 0],
+          ],
+        ],
+        [
+          [
+            [200, 0],
+            [300, 0],
+            [300, 100],
+            [200, 100],
+            [200, 0],
+          ],
+          [
+            [200.5, 0.5],
+            [299.5, 0.5],
+            [299.5, 99.5],
+            [200.5, 99.5],
+            [200.5, 0.5],
+          ],
+        ],
+      ],
+    };
+    const points: [number, number][] = [];
+    const locator: RegionLocator = {
+      regionOf(lat, lon) {
+        points.push([lat, lon]);
+        return "europe";
+      },
+    };
+    await run(
+      { entities: { Q1: entityJson("Q1", { label: "Multipart" }) } },
+      [polity({ name: "Multipart", wikidata: "Q1", geometry: multipart })],
+      locator,
+    );
+
+    expect(points).toEqual([[7.5, 7.5]]);
+  });
+
   test("queries only the preferred office rank", async () => {
     const { rows, requests } = await run(
       {
@@ -307,6 +357,31 @@ describe("rulersInYear", () => {
     expect(queries).toHaveLength(1);
     expect(decodeURIComponent(queries[0] ?? "")).toContain("wd:Q901");
     expect(queries.some((url) => url.includes("Q900"))).toBe(false);
+  });
+
+  test("falls back to a dated normal statement when preferred statements carry no dates", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q60"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Office" }),
+          Q60: entityJson("Q60", {
+            label: "Dated",
+            p39: [
+              { office: "Q10", rank: "preferred" },
+              { office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" },
+            ],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q60", name: "Dated" });
+    expect(rows[0]?.reign?.start?.year).toBe(1500);
+    expect(rows[0]?.reign?.end?.year).toBe(1600);
   });
 
   test("asks SPARQL for holder QIDs only, never for dates", async () => {
@@ -387,6 +462,31 @@ describe("rulersInYear", () => {
     expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q70", name: "Predecessor" }]);
     expect(rows[0]?.reign?.start?.year).toBe(1543);
     expect(rows[0]?.reign?.end?.year).toBe(1600);
+  });
+
+  test("pins the polity, office and every covering holder QID in a ruled row's evidence", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          Q70: entityJson("Q70", {
+            label: "Predecessor",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1543-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "Successor",
+            p39: [{ office: "Q10", start: "+1543-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toBeDefined();
+    expect(new Set(rows[0]?.evidence)).toEqual(new Set(["Q1", "Q10", "Q70", "Q71"]));
   });
 
   test("keeps a polity whose office has no holder covering the year", async () => {
@@ -500,12 +600,17 @@ function countByRegion(rows: readonly RulerRow[]): Record<string, number> {
   return counts;
 }
 
-function printNamedRulers(rows: readonly RulerRow[], names: readonly string[]): void {
-  for (const name of names) {
-    for (const row of rows.filter((entry) => entry.polity.name.includes(name))) {
-      console.log(`${name}:\t${row.polity.name}\t${row.ruler?.name ?? "—"}`);
-    }
+/** A row carries a Wikidata label and is joined back to its Cliopatria name; either may match. */
+function namedPolityMatcher(
+  polities: readonly CliopatriaRow[],
+): (row: RulerRow, needle: string) => boolean {
+  const cliopatriaName = new Map<string, string>();
+  for (const polity of polities) {
+    if (polity.wikidata !== undefined) cliopatriaName.set(polity.wikidata, polity.name);
   }
+  return (row, needle) =>
+    row.polity.name.includes(needle) ||
+    (cliopatriaName.get(row.polity.qid)?.includes(needle) ?? false);
 }
 
 // Without both pinned datasets the region counts and the rulers are meaningless.
@@ -532,14 +637,16 @@ describe.skipIf(!process.env.LIVE || !hasReal)("rulersInYear live", () => {
       );
 
       console.log(`1543 polities ${rows.length} by region ${JSON.stringify(countByRegion(rows))}`);
-      printNamedRulers(rows, [
-        "Ottoman Empire",
-        "Ming Dynasty",
-        "Kingdom of Portugal",
-        "Songhai Empire",
-      ]);
+      const isNamed = namedPolityMatcher(polities);
+      for (const needle of ["Ottoman", "Ming", "Portugal", "Songhai"]) {
+        const matched = rows.filter((row) => isNamed(row, needle));
+        expect(matched.length).toBeGreaterThan(0);
+        for (const row of matched) {
+          console.log(`${needle}:\t${row.polity.name}\t${row.ruler?.name ?? "—"}`);
+        }
+      }
 
-      const ottoman = rows.find((row) => row.polity.name.includes("Ottoman"));
+      const ottoman = rows.find((row) => isNamed(row, "Ottoman"));
       expect(ottoman?.ruler?.qid).toBe("Q8474");
     } finally {
       vault.close();

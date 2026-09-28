@@ -100,11 +100,13 @@ const ScoutSelectionSchema = z.object({
     z.object({
       dimension: z.string(),
       threads: z.array(z.object({ ids: z.array(z.string().min(1)), note: z.string() })),
-      featured: z.array(z.string().min(1)),
+      // Optional extras: a live scout omitted "featured" on every chapter, which means it
+      // features nothing, not that the plan is broken.
+      featured: z.array(z.string().min(1)).default([]),
     }),
   ),
-  curiosities: z.array(z.string().min(1)),
-  flowedIn: z.array(z.string().min(1)),
+  curiosities: z.array(z.string().min(1)).default([]),
+  flowedIn: z.array(z.string().min(1)).default([]),
   register: z.array(z.string().min(1)),
 });
 

@@ -198,6 +198,22 @@ describe("runScout", () => {
     expect(client.calls).toHaveLength(1);
   });
 
+  test("a plan that omits featured, curiosities and flowedIn features nothing, in one call", async () => {
+    const { curiosities: _c, flowedIn: _f, ...rest } = validSelection();
+    const bare = {
+      ...rest,
+      chapters: rest.chapters.map(({ featured: _x, ...chapter }) => chapter),
+    };
+    const client = new ScriptedClient([JSON.stringify(bare)]);
+
+    const plan = await runScout(client, YEAR, scoutIndex(STANDARD), DIMENSIONS);
+
+    expect(plan.chapters.map((chapter) => chapter.featured)).toEqual([[], []]);
+    expect(plan.curiosities).toEqual([]);
+    expect(plan.flowedIn).toEqual([]);
+    expect(client.calls).toHaveLength(1);
+  });
+
   test("rejects an unknown candidate id, retries once with the reason, then throws", async () => {
     const bad: Selection = {
       opening: ["c9"],

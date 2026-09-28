@@ -22,6 +22,8 @@ export interface Discovered {
   qid: Qid;
   sitelinks: number;
   via: DiscoveryVia[];
+  /** How the item's own date was found: a year-or-finer window, or a decade's window. */
+  precision: "year" | "decade";
 }
 
 const ItemValueSchema = z.object({ value: z.string() }).transform((entry) => {
@@ -48,34 +50,66 @@ const SparqlResponseSchema = z.object({
 
 type Binding = z.infer<typeof SparqlResponseSchema>["results"]["bindings"][number];
 
+interface FoundEntry {
+  sitelinks: number;
+  via: DiscoveryVia[];
+  precision: "year" | "decade";
+}
+
 /**
  * Discover the Wikidata items whose own dates fall near `year`, as QIDs with a prominence
  * count only. Dates are never read here: the query service and the entity JSON number BCE
  * years differently, and precision, calendar and qualifiers live in the JSON, so the
  * harvest re-reads every date from the pinned entity.
+ * A second query per property finds decade-precision items in the decade containing the year
+ * (their value sits on the decade's first day, so no Julian padding); an item found both ways is
+ * kept as year precision.
  */
 export async function discoverYear(deps: { http: HttpClient }, year: Year): Promise<Discovered[]> {
-  const window = sparqlWindow(year);
-  const found = new Map<Qid, { sitelinks: number; via: DiscoveryVia[] }>();
+  const yearWindow = sparqlWindow(year);
+  const decadeWindow = sparqlDecadeWindow(year);
+  const found = new Map<Qid, FoundEntry>();
 
   // Serial: the query service asks clients not to parallelize, and a failed property must
   // abort the whole year rather than leave a silently partial candidate set.
   for (const [property, via] of Object.entries(DISCOVERY_PROPERTIES)) {
-    const bindings = await query(deps.http, property, window);
-    for (const binding of bindings) {
-      const entry = found.get(binding.item);
-      if (entry === undefined) {
-        found.set(binding.item, { sitelinks: binding.sitelinks, via: [via] });
-      } else if (!entry.via.includes(via)) {
-        // An item with two statements of one property in the window comes back once per statement.
-        entry.via.push(via);
-      }
-    }
+    const yearBindings = await query(deps.http, property, sparqlQuery(property, yearWindow));
+    merge(found, yearBindings, via, "year");
+    const decadeBindings = await query(
+      deps.http,
+      property,
+      sparqlDecadeQuery(property, decadeWindow),
+    );
+    merge(found, decadeBindings, via, "decade");
   }
 
   return [...found.entries()]
-    .map(([qid, entry]) => ({ qid, sitelinks: entry.sitelinks, via: entry.via }))
+    .map(([qid, entry]) => ({
+      qid,
+      sitelinks: entry.sitelinks,
+      via: entry.via,
+      precision: entry.precision,
+    }))
     .sort((a, b) => b.sitelinks - a.sitelinks || qidNumber(a.qid) - qidNumber(b.qid));
+}
+
+function merge(
+  found: Map<Qid, FoundEntry>,
+  bindings: Binding[],
+  via: DiscoveryVia,
+  precision: "year" | "decade",
+): void {
+  for (const binding of bindings) {
+    const entry = found.get(binding.item);
+    if (entry === undefined) {
+      found.set(binding.item, { sitelinks: binding.sitelinks, via: [via], precision });
+      continue;
+    }
+    // An item with two statements of one property in the window comes back once per statement.
+    if (!entry.via.includes(via)) entry.via.push(via);
+    // A decade window never downgrades an item the year window already seated exactly.
+    if (precision === "year") entry.precision = "year";
+  }
 }
 
 function qidNumber(qid: Qid): number {
@@ -99,10 +133,28 @@ function sparqlQuery(property: string, window: SparqlWindow): string {
 }`;
 }
 
+function sparqlDecadeQuery(property: string, window: SparqlDecadeWindow): string {
+  // No year-end filter here: precision = 8 already excludes the next decade's year-precision
+  // dates, and a decade value sits on the decade's first day with no calendar shift.
+  return `SELECT ?item ?sitelinks WHERE {
+  ?item p:${property}/psv:${property} ?value .
+  ?value wikibase:timeValue ?time . hint:Prior hint:rangeSafe true .
+  ?value wikibase:timePrecision ?precision .
+  FILTER(?precision = 8 && ?time >= "${window.lo}"^^xsd:dateTime && ?time < "${window.hi}"^^xsd:dateTime)
+  ?item wikibase:sitelinks ?sitelinks .
+  FILTER(?sitelinks > 0)
+}`;
+}
+
 interface SparqlWindow {
   lo: string;
   hi: string;
   yearEnd: string;
+}
+
+interface SparqlDecadeWindow {
+  lo: string;
+  hi: string;
 }
 
 /**
@@ -116,7 +168,7 @@ interface SparqlWindow {
  *   let every year-precision item of the next year in (1543 dropped 498 of them).
  */
 function sparqlWindow(year: Year): SparqlWindow {
-  const astronomical = year < 0 ? year + 1 : year;
+  const astronomical = astronomicalYear(year);
   const padDays = julianGregorianGapDays(astronomical) + 1;
   const start = utcStartOf(astronomical);
   const end = utcStartOf(astronomical + 1);
@@ -125,6 +177,27 @@ function sparqlWindow(year: Year): SparqlWindow {
     hi: sparqlLiteral(end + padDays * DAY_MS),
     yearEnd: sparqlLiteral(end),
   };
+}
+
+/**
+ * The query service's window for the decade containing `year`, in its astronomical numbering.
+ * The decade is the entity JSON's (the 300s BCE runs -309…-300, not -300…-291), so its bounds
+ * are converted the same way the year window converts a year: the service has a year zero,
+ * so a BCE bound shifts by one. No Julian padding: a decade value sits on the decade's first day.
+ */
+function sparqlDecadeWindow(year: Year): SparqlDecadeWindow {
+  const decade = Math.floor(Math.abs(year) / 10) * 10;
+  const start = year < 0 ? -(decade + 9) : decade;
+  const end = year < 0 ? -(decade - 1) : decade + 10;
+  return {
+    lo: sparqlLiteral(utcStartOf(astronomicalYear(start))),
+    hi: sparqlLiteral(utcStartOf(astronomicalYear(end))),
+  };
+}
+
+/** The query service counts astronomically (it has a year zero); the entity JSON does not. */
+function astronomicalYear(year: number): number {
+  return year < 0 ? year + 1 : year;
 }
 
 const DAY_MS = 86_400_000;
@@ -152,8 +225,8 @@ function sparqlLiteral(ms: number): string {
   return `${sign}${digits}-${month}-${day}T00:00:00Z`;
 }
 
-async function query(http: HttpClient, property: string, window: SparqlWindow): Promise<Binding[]> {
-  const url = `${ENDPOINT}?format=json&query=${encodeURIComponent(sparqlQuery(property, window))}`;
+async function query(http: HttpClient, property: string, sparql: string): Promise<Binding[]> {
+  const url = `${ENDPOINT}?format=json&query=${encodeURIComponent(sparql)}`;
   const bytes = await http.getBytes(url);
   let json: unknown;
   try {

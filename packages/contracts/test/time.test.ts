@@ -47,6 +47,18 @@ describe("historical dates", () => {
     expect(formatHistoricalDate(date({ precision: "day", month: 5, day: 29 }))).toBe("29 May 1453");
   });
 
+  test("year bounds are the sharper truth than a coarse precision", () => {
+    const plato = date({ year: -428, precision: "decade", calendar: "julian" });
+    expect(formatHistoricalDate({ ...plato, between: { earliest: -428, latest: -427 } })).toBe(
+      "428–427 BCE",
+    );
+    expect(formatHistoricalDate({ ...plato, between: { earliest: -2, latest: 3 } })).toBe(
+      "2 BCE–3 CE",
+    );
+    const inverted = { ...plato, between: { earliest: -427, latest: -428 } };
+    expect(HistoricalDateSchema.safeParse(inverted).success).toBe(false);
+  });
+
   test("qualifiers become hedges", () => {
     expect(formatHistoricalDate(date({ qualifier: "circa", year: -470 }))).toBe("c. 470 BCE");
     expect(formatHistoricalDate(date({ qualifier: "disputed" }))).toBe("1453 (disputed)");

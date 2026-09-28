@@ -43,6 +43,15 @@ export const HistoricalDateSchema = z
     day: z.number().int().min(1).max(31).optional(),
     calendar: z.enum(CALENDARS),
     qualifier: z.enum(DATE_QUALIFIERS).optional(),
+    /**
+     * Year bounds when the evidence gives them (Wikidata earliest/latest date): Plato's
+     * birth is stored at decade precision but bounded to 428–427 BCE, and the bounds are
+     * the sharper truth.
+     */
+    between: z
+      .object({ earliest: YearSchema, latest: YearSchema })
+      .refine((range) => range.earliest < range.latest, "earliest must precede latest")
+      .optional(),
   })
   .refine(
     (date) =>
@@ -90,8 +99,11 @@ export function formatYear(year: Year): string {
 
 /** Reader-facing rendering that states exactly the precision the evidence carries. */
 export function formatHistoricalDate(date: HistoricalDate): string {
-  const text = formatAtPrecision(date);
-  const calendar = date.calendar === "julian" && date.month !== undefined ? " (Julian)" : "";
+  const text = date.between
+    ? formatYearRange(date.between.earliest, date.between.latest)
+    : formatAtPrecision(date);
+  const calendar =
+    date.calendar === "julian" && date.month !== undefined && !date.between ? " (Julian)" : "";
   switch (date.qualifier) {
     case "circa":
       return `c. ${text}${calendar}`;
@@ -104,6 +116,12 @@ export function formatHistoricalDate(date: HistoricalDate): string {
     case undefined:
       return `${text}${calendar}`;
   }
+}
+
+function formatYearRange(earliest: Year, latest: Year): string {
+  if (earliest < 0 && latest < 0) return `${-earliest}–${-latest} BCE`;
+  if (earliest < 0) return `${-earliest} BCE–${latest} CE`;
+  return `${earliest}–${latest}`;
 }
 
 function formatAtPrecision(date: HistoricalDate): string {

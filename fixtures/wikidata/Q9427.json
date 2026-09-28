@@ -1,0 +1,4628 @@
+{
+ "claims": {
+  "P10565": [
+   {
+    "id": "Q9427$62F5BBD1-7DCF-4B0C-9848-0745A3538337",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "418437"
+     },
+     "hash": "46235d97ff07e7d79af475acaacfeb70e0bd20d5",
+     "property": "P10565",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1082": [
+   {
+    "id": "Q9427$F027F64A-3EB0-4C74-866E-146F8ADAB91C",
+    "mainsnak": {
+     "datatype": "quantity",
+     "datavalue": {
+      "type": "quantity",
+      "value": {
+       "amount": "+54453",
+       "unit": "1"
+      }
+     },
+     "hash": "41db56716bb8fe914bcaa5ed23bc1bdcfd2bf72d",
+     "property": "P1082",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P585": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+2009-01-01T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "2543fbf74a78d2c4db022f7d5805377fef8f0638",
+       "property": "P585",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P585"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "8f08ac3e0839bdbc4c6eb8d671e772deb12ba423",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q465",
+           "numeric-id": 465
+          }
+         },
+         "hash": "250b03083f7971a02473af3e43115ef521b1440d",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$c730d572-46b5-7770-1cd8-3b2a9ee0b070",
+    "mainsnak": {
+     "datatype": "quantity",
+     "datavalue": {
+      "type": "quantity",
+      "value": {
+       "amount": "+35330",
+       "unit": "1"
+      }
+     },
+     "hash": "f67ee841aa352d2d2c942c487547d727c4f816ec",
+     "property": "P1082",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P585": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+2012-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "8f3565657428592dc1dd7f92da0f734724d987d7",
+       "property": "P585",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P585"
+    ],
+    "rank": "preferred",
+    "references": [
+     {
+      "hash": "288ab581e7d2d02995a26dfa8b091d96e78457fc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q206855",
+           "numeric-id": 206855
+          }
+         },
+         "hash": "6a164248fc96bfa583bbb495cb63ae6401ec203c",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P11693": [
+   {
+    "id": "Q9427$DDD2E46C-A3E6-4C66-8FD6-6314D7B47613",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "89381749"
+     },
+     "hash": "bd212c4256640f7d678fe77848c170c63b1cfc6d",
+     "property": "P11693",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P12385": [
+   {
+    "id": "Q9427$793334f6-339b-425e-9341-161326db1b03",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tombouctou-0"
+     },
+     "hash": "2538040f4d9714f17c7f201c92c8ee21f611ee9d",
+     "property": "P12385",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P12749": [
+   {
+    "id": "Q9427$E1D0083E-5E87-4E51-BFC0-7A6782E19FAD",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Q2116"
+     },
+     "hash": "3f107a65cf3ec36ad40699b4b13125e0f1c46167",
+     "property": "P12749",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P12757": [
+   {
+    "id": "Q9427$e7e783ef-403c-2c62-3c9d-962764631b44",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "924"
+     },
+     "hash": "6732327b4826b1c951d448fc73f635f750b6240d",
+     "property": "P12757",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$75a9e0ef-4e97-6f46-24fd-985bc018fe4b",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "931"
+     },
+     "hash": "ee7a07ffa13b55584440c9d97552ef0bba13abec",
+     "property": "P12757",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P12800": [
+   {
+    "id": "Q9427$8556FCBC-98AC-42CA-B83F-F86E3CA7811D",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "fr:Tombouctou"
+     },
+     "hash": "0e091481946fec46dfe09a317c7197df78c2aa5c",
+     "property": "P12800",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1296": [
+   {
+    "id": "Q9427$9C3C54AB-8AC0-4277-AEAB-EFC808952CC1",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "0066391"
+     },
+     "hash": "6ed058abf5735b0a2eca63f504e6e0e44cb20e1c",
+     "property": "P1296",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P13061": [
+   {
+    "id": "Q9427$1831ba56-475e-63fc-1e4e-8b76551f36b9",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "13970069"
+     },
+     "hash": "0df2513bbd3d7b41324eceeb6ad12950e1b48c61",
+     "property": "P13061",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P131": [
+   {
+    "id": "Q9427$0394511f-4936-38b4-a8fc-9af3ed19f0e7",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q339462",
+       "numeric-id": 339462
+      }
+     },
+     "hash": "25955d8f38331aeb974458ce8656780c06500e1b",
+     "property": "P131",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$1D943842-90BE-49DE-A632-992C2DF426B6",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q174455",
+       "numeric-id": 174455
+      }
+     },
+     "hash": "1c55b95a980499e7742ee99c3182f42a8e68bcef",
+     "property": "P131",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "320be70b125c30166da2ab9d9e2d6243d84a07f0",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q8447",
+           "numeric-id": 8447
+          }
+         },
+         "hash": "f30cbd35620c4ea6d0633aaf0210a8916130469b",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ],
+       "P4656": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://fr.wikipedia.org/w/index.php?title=Tombouctou&oldid=231697604"
+         },
+         "hash": "f3e4c042d9cfc0802896518e1fa6a46612b324f7",
+         "property": "P4656",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143",
+       "P4656"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P13204": [
+   {
+    "id": "Q9427$7EFA26D5-5E73-4DED-B925-122829B0CBDE",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "sn4am5bd"
+     },
+     "hash": "6076b20afb818b5a78cdbc3130cb957aa0d6a342",
+     "property": "P13204",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1343": [
+   {
+    "id": "Q9427$9d18b85a-46d9-7016-dd5e-1eadb086fd66",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q3181656",
+       "numeric-id": 3181656
+      }
+     },
+     "hash": "4cfd4eb1fe49d401455df557a7d9b1154f22a725",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuctoo"
+       },
+       "hash": "ac28c444a0795c48c7e20cd80e9f07a7a49ff674",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$07ED5EC3-DF1A-4CB1-8198-3190DB89C19A",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q113243983",
+       "numeric-id": 113243983
+      }
+     },
+     "hash": "4c131ec602c840fb148eefbcf803e76780932401",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P304": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "162-165"
+       },
+       "hash": "88a45d9273a8c3c252c3c77318e6ae5b5921db86",
+       "property": "P304",
+       "snaktype": "value"
+      }
+     ],
+     "P958": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "THREATENED WORLDS"
+       },
+       "hash": "d50e768b5e8cbce8f714b5cdceaf07f6bdded77d",
+       "property": "P958",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P958",
+     "P304"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$9367285F-87C9-47C7-AF6D-FC33209C2A64",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q867541",
+       "numeric-id": 867541
+      }
+     },
+     "hash": "1e87e0f7d2db06ab0ef5ccabd7c6275641f36553",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P805": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q84643889",
+         "numeric-id": 84643889
+        }
+       },
+       "hash": "cf30df4ebed8b623f657ca15bde1ff8aa97c39cc",
+       "property": "P805",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P805"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$bc2443bf-4586-788d-3d34-9ec668d37f8c",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q602358",
+       "numeric-id": 602358
+      }
+     },
+     "hash": "88389772f86dcd7d415ddd029f601412e5cc894a",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P805": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q24491035",
+         "numeric-id": 24491035
+        }
+       },
+       "hash": "1a7526ebb2fc531036f9ed5e49fe5bf0841a3a6a",
+       "property": "P805",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P805"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$466c22f8-4447-d7c3-8541-4df0b48862bf",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q19180675",
+       "numeric-id": 19180675
+      }
+     },
+     "hash": "42346dfe9209b7359c1f5db829a368b38d407797",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P805": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q24755979",
+         "numeric-id": 24755979
+        }
+       },
+       "hash": "7fa5a72db93215371814d529dcc53b1b45a7ceff",
+       "property": "P805",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P805"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$723e87d0-43d9-5d00-5996-993fe5634a7d",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q131447403",
+       "numeric-id": 131447403
+      }
+     },
+     "hash": "0f7a62a3023890ee13c23ed0edbe5c6b18cbc9b2",
+     "property": "P1343",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P577": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1841-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "e9d1ffa3de6025f3b81abfc0d9f8df80748a70ec",
+       "property": "P577",
+       "snaktype": "value"
+      }
+     ],
+     "P805": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q131447524",
+         "numeric-id": 131447524
+        }
+       },
+       "hash": "45ac5649852465b6d2029b60e8758fc83ae145ba",
+       "property": "P805",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P805",
+     "P577"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P13591": [
+   {
+    "id": "Q9427$B3844515-BD7B-4249-B84C-E53711A73D64",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "place/3361b3b5-57ea-494d-9864-fab475dad6c7"
+     },
+     "hash": "7d052e4e2074e2f3247c0c3ed724c9691fb5eded",
+     "property": "P13591",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P13750": [
+   {
+    "id": "Q9427$32EBB022-2248-46ED-926D-6EF9730751E5",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "3761"
+     },
+     "hash": "cff45aa3ee65e65408a29a8e6f8964683e177337",
+     "property": "P13750",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1376": [
+   {
+    "id": "Q9427$5267EB20-6D73-4447-8D8B-40E4081273A6",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q43937",
+       "numeric-id": 43937
+      }
+     },
+     "hash": "f23c90311a743a29e3f1c249cbcd515150febfb4",
+     "property": "P1376",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "bb3acb76747a5524d4a9de59d1684318faf6b46d",
+      "snaks": {
+       "P3452": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q43937",
+           "numeric-id": 43937
+          }
+         },
+         "hash": "dde321a9d1208684c14bd6ea8546ea3c0147456c",
+         "property": "P3452",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P3452"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P13772": [
+   {
+    "id": "Q9427$728942AB-4226-434C-AD44-CA4FBA0F1EAE",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "timbuktu"
+     },
+     "hash": "57c93a4476a3960505f82165df60baf8f7cc6a0e",
+     "property": "P13772",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$8B3C26E4-A5D7-443E-95E3-833C3F97B620",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tombouctou"
+     },
+     "hash": "afba8d4d6c9b7238978cd8ec6e0457b20fdfe44f",
+     "property": "P13772",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$C77F77CC-8C18-4B9C-951D-4A569945B448",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tombouctou-mali"
+     },
+     "hash": "58704b7d51422cc6ea9f6165a750291335413900",
+     "property": "P13772",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P13835": [
+   {
+    "id": "Q9427$EECFB5A7-18BC-42B8-B479-9F06E4309B5D",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "20516"
+     },
+     "hash": "5c0ed9286c6642202d867e704fdffea2cb77bf01",
+     "property": "P13835",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1417": [
+   {
+    "id": "Q9427$D9B3D91C-31C5-4157-85E8-44DA99CE38D5",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "place/Timbuktu-region-Mali"
+     },
+     "hash": "7d42edc88d603ed96e2baef5d7e404e941aec749",
+     "property": "P1417",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuktu"
+       },
+       "hash": "99ae8224737f95559cff1f4a8fabd5bf60a48a3d",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$23BF6224-A20E-4216-9980-DADCC18965BE",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "place/Timbuktu-Mali"
+     },
+     "hash": "fe89d7adc45ca573e0166d896124d4fbe5d3cc73",
+     "property": "P1417",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuktu"
+       },
+       "hash": "99ae8224737f95559cff1f4a8fabd5bf60a48a3d",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1435": [
+   {
+    "id": "Q9427$1be54b7c-4777-9658-cb77-a46aadddc321",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q9259",
+       "numeric-id": 9259
+      }
+     },
+     "hash": "d22546e8bf86b97293821ea8757787befdf35ca8",
+     "property": "P1435",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1448": [
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "en",
+         "text": "Timbuktu"
+        }
+       },
+       "hash": "ba0f2e54f8c3ca2e79f80d9939a71ba17b9b0988",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "fr",
+         "text": "Tombouctou"
+        }
+       },
+       "hash": "b1710118bd07172d568e362ebad75a4f18bebe4c",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "ar",
+         "text": "تمبكتو"
+        }
+       },
+       "hash": "4ae52eb8212e9725d39a9d62946b9729d911f1fa",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "zh",
+         "text": "廷巴克图"
+        }
+       },
+       "hash": "9c68fc3041a39440539c3c9292e3c411292da4ac",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "ru",
+         "text": "Исторический город Томбукту"
+        }
+       },
+       "hash": "e9d2fd661b56c3461ef9c4bbb35f6e978be59301",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "es",
+         "text": "Tombuctú"
+        }
+       },
+       "hash": "de4461c9ace045dd0c4c82ff13122fa882380eb5",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "ja",
+         "text": "トンブクトゥ"
+        }
+       },
+       "hash": "90afbf78a2bd43932e7ce9058c9b28fa8009f7af",
+       "property": "P1448",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "nl",
+         "text": "Timboektoe"
+        }
+       },
+       "hash": "ea58268e63ec690d56c371355dcf2e236fdb0313",
+       "property": "P1448",
+       "snaktype": "value"
+      }
+     ],
+     "P2614": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q23038976",
+         "numeric-id": 23038976
+        }
+       },
+       "hash": "8a15757be66fb6392e3ea58d408565017dbb7532",
+       "property": "P2614",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q23038978",
+         "numeric-id": 23038978
+        }
+       },
+       "hash": "16b5f6994a5a2a152170b737b59af7d93b88c8fe",
+       "property": "P2614",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q23038979",
+         "numeric-id": 23038979
+        }
+       },
+       "hash": "fa447c64a310a8b025977e4491a7f85e4f1a7aba",
+       "property": "P2614",
+       "snaktype": "value"
+      }
+     ],
+     "P580": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1988-01-01T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "d3d1e463312766e817fdf6a3ad0feb5e24617ae8",
+       "property": "P580",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P580",
+     "P1448",
+     "P2614"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1448": [
+   {
+    "id": "Q9427$81889144-4a37-d169-5170-7a305c62a42d",
+    "mainsnak": {
+     "datatype": "monolingualtext",
+     "datavalue": {
+      "type": "monolingualtext",
+      "value": {
+       "language": "fr",
+       "text": "Tombouctou"
+      }
+     },
+     "hash": "b1710118bd07172d568e362ebad75a4f18bebe4c",
+     "property": "P1448",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "288ab581e7d2d02995a26dfa8b091d96e78457fc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q206855",
+           "numeric-id": 206855
+          }
+         },
+         "hash": "6a164248fc96bfa583bbb495cb63ae6401ec203c",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$1598b9e0-49dd-c7f0-1724-6e8d83d5abf7",
+    "mainsnak": {
+     "datatype": "monolingualtext",
+     "datavalue": {
+      "type": "monolingualtext",
+      "value": {
+       "language": "ar",
+       "text": "تمبكتو"
+      }
+     },
+     "hash": "4ae52eb8212e9725d39a9d62946b9729d911f1fa",
+     "property": "P1448",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P14541": [
+   {
+    "id": "Q9427$4345586B-1116-4181-96F1-894A6EA5F4B0",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "3RK58B"
+     },
+     "hash": "aae6272ebfd3f006e146f63969b8b0251b95293a",
+     "property": "P14541",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "廷巴克图"
+       },
+       "hash": "e7b0ad51865f6f6b098a88bd247607db53507737",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ],
+     "P5017": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 11,
+         "time": "+2025-12-11T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "2f8fe8563040483d5cbf8b7764cee3b08e0f670c",
+       "property": "P5017",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810",
+     "P5017"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1464": [
+   {
+    "id": "Q9427$F08B0EDF-33D3-4BE9-9855-AFBCC2DA3687",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q18665531",
+       "numeric-id": 18665531
+      }
+     },
+     "hash": "57054af4a023cdf94fa098d35fd9ca91342c1bea",
+     "property": "P1464",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1465": [
+   {
+    "id": "Q9427$4EA9F892-DF2D-4875-86BF-52CAE3ED80D7",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q27212083",
+       "numeric-id": 27212083
+      }
+     },
+     "hash": "d586ebcb0628bbda3ed843f38756bc513b5c898e",
+     "property": "P1465",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1549": [
+   {
+    "id": "Q9427$69F5072E-7D65-419D-91E3-FD64E3E0F489",
+    "mainsnak": {
+     "datatype": "monolingualtext",
+     "datavalue": {
+      "type": "monolingualtext",
+      "value": {
+       "language": "it",
+       "text": "Timbuctaniki"
+      }
+     },
+     "hash": "6c6f3d3bb77c207d41cbf62585bbd5603821351f",
+     "property": "P1549",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P518": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q47088292",
+         "numeric-id": 47088292
+        }
+       },
+       "hash": "7002a0d0b3dc52a703f036cc2c96b1b6c752ca25",
+       "property": "P518",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P518"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "d5847b9b6032aa8b13dae3c2dfd9ed5d114d21b3",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q11920",
+           "numeric-id": 11920
+          }
+         },
+         "hash": "5a343e7e758a4282a01316d3e959b6e653b767fc",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P1566": [
+   {
+    "id": "Q9427$F7ED8C44-01AA-4E98-952D-6D8EFA6FFD76",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "2449067"
+     },
+     "hash": "39fcd4d8d405be354638d881d6e1540d79186b6e",
+     "property": "P1566",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "88694a0f4d1486770c269f7db16a1982f74da69d",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q830106",
+           "numeric-id": 830106
+          }
+         },
+         "hash": "1b3ef912a2bd61e18dd43abd184337eb010b2e96",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P248"
+      ]
+     },
+     {
+      "hash": "43a0088c51fd85e5a85d1b46412c3a635e6d4edc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q837615",
+           "numeric-id": 837615
+          }
+         },
+         "hash": "d8fbf8671e3c630db61bfac691068cfb6857f243",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P1617": [
+   {
+    "id": "Q9427$F77906B2-80F7-4F39-A346-600F15B37D00",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "5d7f9f16-5fd9-4406-a2e0-8269d7334163"
+     },
+     "hash": "1befbb805cc2ee66c471835054bb9ce9f0ac9224",
+     "property": "P1617",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "8582d8416671f1f2567247201bac753552435ca5",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q18336371",
+           "numeric-id": 18336371
+          }
+         },
+         "hash": "ea55dc6ac5c3ab77c77d4ae7979e3276d0d4cd20",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P248"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P1670": [
+   {
+    "id": "Q9427$f69330e1-4b29-b827-04d7-85305f5e40a1",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "1020K6311"
+     },
+     "hash": "d80971876b2e4ea5c6eee9fd17bd13432370adba",
+     "property": "P1670",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P17": [
+   {
+    "id": "q9427$5AA16D35-4EF4-430C-B681-F04E09029500",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q912",
+       "numeric-id": 912
+      }
+     },
+     "hash": "8df3ff7fea163c76567fb436cd79e9ad02e3f20f",
+     "property": "P17",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q328",
+           "numeric-id": 328
+          }
+         },
+         "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     },
+     {
+      "hash": "43a0088c51fd85e5a85d1b46412c3a635e6d4edc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q837615",
+           "numeric-id": 837615
+          }
+         },
+         "hash": "d8fbf8671e3c630db61bfac691068cfb6857f243",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P1705": [
+   {
+    "id": "Q9427$e994634e-49dd-0fb7-b2cf-619ede08fff1",
+    "mainsnak": {
+     "datatype": "monolingualtext",
+     "datavalue": {
+      "type": "monolingualtext",
+      "value": {
+       "language": "fr",
+       "text": "Tombouctou"
+      }
+     },
+     "hash": "9e58fef59f071f514c35880fbd986a2721971294",
+     "property": "P1705",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "288ab581e7d2d02995a26dfa8b091d96e78457fc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q206855",
+           "numeric-id": 206855
+          }
+         },
+         "hash": "6a164248fc96bfa583bbb495cb63ae6401ec203c",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$53f6edd9-4f75-fe1e-8623-dc17f2673f83",
+    "mainsnak": {
+     "datatype": "monolingualtext",
+     "datavalue": {
+      "type": "monolingualtext",
+      "value": {
+       "language": "ar",
+       "text": "تمبكتو"
+      }
+     },
+     "hash": "fb79c2806bba4c62f6f8561af87d887cb16d8aff",
+     "property": "P1705",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P1792": [
+   {
+    "id": "Q9427$85D4C25C-B61F-4A91-B8FE-7FDA4BC85656",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q8751379",
+       "numeric-id": 8751379
+      }
+     },
+     "hash": "705d9f16803f8194af620d099ef88242863a864c",
+     "property": "P1792",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P18": [
+   {
+    "id": "q9427$6A0501B1-4511-4D95-8615-6136D2C433BE",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu Mosque Sankore.jpg"
+     },
+     "hash": "cf2392f86de2f18f61a94bace77cd5e97d99c91e",
+     "property": "P18",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P585": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1988-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "d2e609f126c696b4a21ddf130156a8b2d7f914ed",
+       "property": "P585",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P585"
+    ],
+    "rank": "preferred",
+    "references": [
+     {
+      "hash": "d5847b9b6032aa8b13dae3c2dfd9ed5d114d21b3",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q11920",
+           "numeric-id": 11920
+          }
+         },
+         "hash": "5a343e7e758a4282a01316d3e959b6e653b767fc",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$8dc3a618-4d08-ccf9-2f5f-8e0b32a7709f",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "TIMBUKTU-EINZUG.jpg"
+     },
+     "hash": "0f636b436a46052e4afffbbcaacc9f1f1ffa867f",
+     "property": "P18",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P585": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1988-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "d2e609f126c696b4a21ddf130156a8b2d7f914ed",
+       "property": "P585",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P585"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "9b889fe5b75fc8eac87bcf53edd730c61f64bf45",
+      "snaks": {
+       "P4656": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://commons.wikimedia.org/wiki/File:TIMBUKTU-EINZUG.jpg"
+         },
+         "hash": "3cab8c62e434f95f976dbf4c1a767f0a159fd4f4",
+         "property": "P4656",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P4656"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P1889": [
+   {
+    "id": "Q9427$b3c92790-4206-6748-19a4-c33ce09d830b",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q339462",
+       "numeric-id": 339462
+      }
+     },
+     "hash": "d07dab49b8679d17255b538ff61ff0f3b89a8c76",
+     "property": "P1889",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P190": [
+   {
+    "id": "Q9427$5e5f202e-4719-7efe-e125-a39c4d047b22",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q101625",
+       "numeric-id": 101625
+      }
+     },
+     "hash": "fb5c750e14d64c14e9858fcd759d480a28fdc5e1",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$084e642c-48a6-ab74-17dc-169c2956311a",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q191126",
+       "numeric-id": 191126
+      }
+     },
+     "hash": "a05e4c3f3f6c2570edda4c770ac9975c89ddf269",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$36bfd0ad-4494-dabb-6af0-6b1f843e70f8",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q217187",
+       "numeric-id": 217187
+      }
+     },
+     "hash": "8fa1b241a3ba3052f0fabed95173daa1f320e062",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$741f557e-4223-866c-10cc-3de0906f893e",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q2795",
+       "numeric-id": 2795
+      }
+     },
+     "hash": "e3a8ca896780e29dce881618c2d36078374a5ccb",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P580": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1968-01-01T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "2465e0efd83625ab862fe37cf12ac401671abac7",
+       "property": "P580",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P580"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$a6fac317-447b-1dc4-56d2-1e757decde65",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q174734",
+       "numeric-id": 174734
+      }
+     },
+     "hash": "4ba865a7626f55aad3ee8c09879f3b70c23dc96a",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$3514d1fa-4fcf-39a4-17bb-e1424df8f593",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q179570",
+       "numeric-id": 179570
+      }
+     },
+     "hash": "be032b62d61f963551a6c074f3cad52a80a83c4b",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$4e8c5324-4c19-744f-af1c-e8939be7484e",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q51685",
+       "numeric-id": 51685
+      }
+     },
+     "hash": "ad64f34f5f15acd24c14bd5326f007c2e9c8b9eb",
+     "property": "P190",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P2044": [
+   {
+    "id": "Q9427$E60C37A8-AC7F-4CD9-BBE6-78008704B9C3",
+    "mainsnak": {
+     "datatype": "quantity",
+     "datavalue": {
+      "type": "quantity",
+      "value": {
+       "amount": "+261",
+       "unit": "http://www.wikidata.org/entity/Q11573"
+      }
+     },
+     "hash": "2665c9e59920557385fe12a5cf05982381cd4990",
+     "property": "P2044",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q328",
+           "numeric-id": 328
+          }
+         },
+         "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P2046": [
+   {
+    "id": "Q9427$e24d6e95-4b1e-7f9c-82e3-451c644db02a",
+    "mainsnak": {
+     "datatype": "quantity",
+     "datavalue": {
+      "type": "quantity",
+      "value": {
+       "amount": "+14789",
+       "unit": "http://www.wikidata.org/entity/Q35852"
+      }
+     },
+     "hash": "df9b4af5b8a7c8903533886b7169cc808f57c31f",
+     "property": "P2046",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "d4bd87b862b12d99d26e86472d44f26858dee639",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q8447",
+           "numeric-id": 8447
+          }
+         },
+         "hash": "f30cbd35620c4ea6d0633aaf0210a8916130469b",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P214": [
+   {
+    "id": "Q9427$F254230B-E881-4856-82B7-A6003F3CFBDA",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "228776244"
+     },
+     "hash": "b1f3ca18adbc11b3ad320f1899506cd85e3e7b94",
+     "property": "P214",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "94cd09bdd3373d7b8eb4e3cc26e524afe7466ff7",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q54919",
+           "numeric-id": 54919
+          }
+         },
+         "hash": "6b7d4330c4aac4caec4ede9de0311ce273f88ecd",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ],
+       "P813": [
+        {
+         "datatype": "time",
+         "datavalue": {
+          "type": "time",
+          "value": {
+           "after": 0,
+           "before": 0,
+           "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+           "precision": 11,
+           "time": "+2015-08-02T00:00:00Z",
+           "timezone": 0
+          }
+         },
+         "hash": "bf4494cf3e2345d75aa355a5847a72d38ca6c55d",
+         "property": "P813",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P248",
+       "P813"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P2163": [
+   {
+    "id": "Q9427$1ba13741-433d-9352-7f34-335f0099f780",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "1220600"
+     },
+     "hash": "4f6ed16f0c48f6aef71e01c3031be8a14d7e6450",
+     "property": "P2163",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P227": [
+   {
+    "id": "Q9427$CEF4060E-AB59-454B-8160-3820CF9D394E",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "4119616-8"
+     },
+     "hash": "726e1f92d0cc3599133e9d16ca40fb6cd416b30d",
+     "property": "P227",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "9a24f7c0208b05d6be97077d855671d1dfdbc0dd",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q48183",
+           "numeric-id": 48183
+          }
+         },
+         "hash": "d38375ffe6fe142663ff55cd783aa4df4301d83d",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P2347": [
+   {
+    "id": "Q9427$E08B0ADC-6CFA-43B7-B122-FAF289EAF051",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "155167"
+     },
+     "hash": "93d422abd13b8b658eabbe2dc4e408b4f9ad9bed",
+     "property": "P2347",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P14457": [
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "sv",
+         "text": "Timbuktu"
+        }
+       },
+       "hash": "6171c276f143f9c68cf47de660a7376e5c1d7f62",
+       "property": "P14457",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "fi",
+         "text": "Timbuktu"
+        }
+       },
+       "hash": "4588e474bf78c3ed254eab9a81ebefc3c2bede48",
+       "property": "P14457",
+       "snaktype": "value"
+      },
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "en",
+         "text": "Timbuktu"
+        }
+       },
+       "hash": "eabfc70abcd5bfd20dc938b8f7216d8bfbeaa107",
+       "property": "P14457",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P14457"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P242": [
+   {
+    "id": "Q9427$97504C85-AFD1-4CE5-BB68-F47ED5AC5E67",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "Niger saharan medieval trade routes.PNG"
+     },
+     "hash": "d6900ce95d8901411fcca50d51f1528e97c365f4",
+     "property": "P242",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P2096": [
+      {
+       "datatype": "monolingualtext",
+       "datavalue": {
+        "type": "monolingualtext",
+        "value": {
+         "language": "es",
+         "text": "Antiguas rutas comerciales transaharianas (c. 1400)"
+        }
+       },
+       "hash": "8518949a5e00c65eb134b789fefc07afee4ba1b1",
+       "property": "P2096",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P2096"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q328",
+           "numeric-id": 328
+          }
+         },
+         "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P244": [
+   {
+    "id": "Q9427$6fb207d7-481a-9039-8901-1ec0e450c606",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "n82085135"
+     },
+     "hash": "ae5c03111cc9d9114ea04096b080db98495b793d",
+     "property": "P244",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P2614": [
+   {
+    "id": "Q9427$37fff9a5-413b-e437-adce-b387658da8e4",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q23038976",
+       "numeric-id": 23038976
+      }
+     },
+     "hash": "8a15757be66fb6392e3ea58d408565017dbb7532",
+     "property": "P2614",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "3a952c4619e840003fc488721ce4df0f606062b8",
+      "snaks": {
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "http://whc.unesco.org/en/list/119"
+         },
+         "hash": "e958f3e0c61062dac43d3d0e3f90770d4344809c",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$2a5e0a22-4a15-8c13-fd51-249423af0629",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q23038978",
+       "numeric-id": 23038978
+      }
+     },
+     "hash": "16b5f6994a5a2a152170b737b59af7d93b88c8fe",
+     "property": "P2614",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "3a952c4619e840003fc488721ce4df0f606062b8",
+      "snaks": {
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "http://whc.unesco.org/en/list/119"
+         },
+         "hash": "e958f3e0c61062dac43d3d0e3f90770d4344809c",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$c0094986-453a-b819-6be3-a1e3cac104a9",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q23038979",
+       "numeric-id": 23038979
+      }
+     },
+     "hash": "fa447c64a310a8b025977e4491a7f85e4f1a7aba",
+     "property": "P2614",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "3a952c4619e840003fc488721ce4df0f606062b8",
+      "snaks": {
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "http://whc.unesco.org/en/list/119"
+         },
+         "hash": "e958f3e0c61062dac43d3d0e3f90770d4344809c",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P269": [
+   {
+    "id": "Q9427$8ac56a49-45da-26ba-69a3-ecd28a2fe6cd",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "027649938"
+     },
+     "hash": "95044a44bde3f2b58f40805078b41d65bd61325e",
+     "property": "P269",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P2924": [
+   {
+    "id": "Q9427$AAAA37D2-EA11-4C8F-9653-AE2706DEFA45",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "4196385"
+     },
+     "hash": "d9ee9b5cd5265e24dfe9198009a9c1dd1ae60fe1",
+     "property": "P2924",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "ТОМБУКТУ"
+       },
+       "hash": "f26cfed9ef739992f8c23372eaca4d5a92bedc91",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P31": [
+   {
+    "id": "Q9427$f86b023b-4da0-1bd3-290f-fb2810b03330",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q515",
+       "numeric-id": 515
+      }
+     },
+     "hash": "1d2d976b06b7bb208fadcff54975cc04295b93c0",
+     "property": "P31",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$744fe3f3-4e09-f2bc-7c6c-52d061127f47",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q702492",
+       "numeric-id": 702492
+      }
+     },
+     "hash": "ff0b3d3b2d89c961a302f75df932ff2f36d07a1d",
+     "property": "P31",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P3219": [
+   {
+    "id": "Q9427$E837F935-053F-42E0-875C-D9CF0BE535BE",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tombouctou"
+     },
+     "hash": "4756eb4fda5947d9bb5b9b4da2a6965c7cb6c118",
+     "property": "P3219",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P3365": [
+   {
+    "id": "Q9427$22042E7F-8D83-4B6F-A631-0B61C4636064",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "timbuctu"
+     },
+     "hash": "40d9b0f7f92927ab6ce45c847e1ecad91709f51b",
+     "property": "P3365",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuctù"
+       },
+       "hash": "1efb66afdfa899fcfd63dd53e95075c80c5be3c9",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "fddecd8440f179a44eed5c94e5a2a7c88e72e716",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q11920",
+           "numeric-id": 11920
+          }
+         },
+         "hash": "5a343e7e758a4282a01316d3e959b6e653b767fc",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ],
+       "P4656": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://it.wikipedia.org/w/index.php?title=Timbuctù&oldid=97776267"
+         },
+         "hash": "68f204a215be5b708dfdd1fa9264eb0b7e9ed22d",
+         "property": "P4656",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143",
+       "P4656"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$01c35ba5-43af-ea09-619b-eca2a821f0c8",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tombouctou"
+     },
+     "hash": "8da71e8772b8b4cd779024ac74534d98a466349a",
+     "property": "P3365",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Tombouctou"
+       },
+       "hash": "190e8588aba6aaab8af0b9aaa595d92854c45407",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P3417": [
+   {
+    "id": "Q9427$FB16E8EC-497C-46F4-BE87-E8459D0C8D9E",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu"
+     },
+     "hash": "fa6c80c65bf54d2cf6664bdca6d131863b3fe662",
+     "property": "P3417",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P349": [
+   {
+    "id": "Q9427$BF80A53D-925E-4561-B704-8570AB4E3003",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "00628823"
+     },
+     "hash": "a362a79c27fd5a31ec0d7f592564fca8b3c6940e",
+     "property": "P349",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P373": [
+   {
+    "id": "q9427$DB39FD46-271B-46CF-B428-2865E9A523D5",
+    "mainsnak": {
+     "datatype": "string",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu"
+     },
+     "hash": "9d5669388473391aba8b33cb0f4ea9294ae59b3b",
+     "property": "P373",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "c456dc5cd2117249948c288206ff3f8b1bf574f0",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q8449",
+           "numeric-id": 8449
+          }
+         },
+         "hash": "e17507043402fe54ae6c4d65cc51f46cec987de9",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P4223": [
+   {
+    "id": "Q9427$1ccbd440-431d-d1b5-5e86-77ac9950c3ae",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "timbuctu"
+     },
+     "hash": "88861467b4391fcc269038b0fdea704feca74a3d",
+     "property": "P4223",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "TIMBUCTU"
+       },
+       "hash": "31b2ed9862876dad60f6b5e99f8344d38ef1a95b",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ],
+     "P50": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q2904093",
+         "numeric-id": 2904093
+        }
+       },
+       "hash": "447d19ec4b4fb4bfbca0f8b2f843023fa63b3f8c",
+       "property": "P50",
+       "snaktype": "value"
+      }
+     ],
+     "P577": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1937-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "81728443be086048e56380181acfeffbb1fae970",
+       "property": "P577",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P577",
+     "P50",
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P4342": [
+   {
+    "id": "Q9427$81C9DF61-9B1F-4432-9E0E-B6F0A938630D",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu"
+     },
+     "hash": "fe6cadcea6128e97e0ebd12927ac5c1ce04b099f",
+     "property": "P4342",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P4390": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q39893449",
+         "numeric-id": 39893449
+        }
+       },
+       "hash": "1a4df62914ea9afca349bd5fb5d8efd5832d83fa",
+       "property": "P4390",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P4390"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P443": [
+   {
+    "id": "Q9427$fe5ae4bf-8dd8-41f4-b0ad-091e9c88367a",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "LL-Q13955 (ara)-Spotless Mind1988-تمبكتو.wav"
+     },
+     "hash": "19271e12c3acd9850f6381e2a93cd0865b5f6234",
+     "property": "P443",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P407": [
+      {
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "type": "wikibase-entityid",
+        "value": {
+         "entity-type": "item",
+         "id": "Q13955",
+         "numeric-id": 13955
+        }
+       },
+       "hash": "1b1356fe89ad919c93fbcf2b7754a7a6ae114093",
+       "property": "P407",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P407"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "9f454dbe57fd3d1e966a5cdb3aa0c4c1374da757",
+      "snaks": {
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://lingualibre.fr/wiki/Q213008"
+         },
+         "hash": "dce988c1fde7f768230080e726d2b1a3167aa512",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P463": [
+   {
+    "id": "Q9427$2880004E-56B9-435D-A7B2-0161473BA656",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q734958",
+       "numeric-id": 734958
+      }
+     },
+     "hash": "3b4bb250c597143b007f7f84f12fdc3a129e96fd",
+     "property": "P463",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "8cde831cbddc1c876529d8ffec6d52c4c3d874ea",
+      "snaks": {
+       "P1065": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://web.archive.org/web/20240528143447/https://www.ovpm.org/members/cities/"
+         },
+         "hash": "3dbc2b1d407fca75f89df1193a50b3758e70cd61",
+         "property": "P1065",
+         "snaktype": "value"
+        }
+       ],
+       "P813": [
+        {
+         "datatype": "time",
+         "datavalue": {
+          "type": "time",
+          "value": {
+           "after": 0,
+           "before": 0,
+           "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+           "precision": 11,
+           "time": "+2023-12-31T00:00:00Z",
+           "timezone": 0
+          }
+         },
+         "hash": "8334de9e25d0fadb7848449e794b778e62ca67d0",
+         "property": "P813",
+         "snaktype": "value"
+        }
+       ],
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://www.ovpm.org/wp-content/uploads/2024/03/liste-villes-en-regle-pour-page-web12-03-2024.pdf"
+         },
+         "hash": "e6bbec4d4f393333842c6ce50cb226192520bafc",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854",
+       "P813",
+       "P1065"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P5008": [
+   {
+    "id": "Q9427$D49DECA6-CFF3-41E7-B769-E6685EA6D9AD",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q109929866",
+       "numeric-id": 109929866
+      }
+     },
+     "hash": "757684534433e0a6a3f9e0b8e741f228fc86173b",
+     "property": "P5008",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$E57A75AD-7E08-4FA0-8E7B-21897A712AC9",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q107414369",
+       "numeric-id": 107414369
+      }
+     },
+     "hash": "8a88e1c4c25ebd5c6c809062d163bff87e3cac68",
+     "property": "P5008",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$821B55B8-51A0-43EE-8D01-B1991A1F31AB",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q6173448",
+       "numeric-id": 6173448
+      }
+     },
+     "hash": "136e3fbe19158e73e4bfebf3f2d98a9df8638b7e",
+     "property": "P5008",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P585": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 11,
+         "time": "+2022-10-31T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "7661f66dd5b82a1ea92515ddb16c09ce3088edea",
+       "property": "P585",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P585"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P5063": [
+   {
+    "id": "Q9427$F5BEFE34-7630-43C5-96C1-74653A4869E4",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "i83815"
+     },
+     "hash": "aff69cbcbac0e878d150289c861e9b0446b3d785",
+     "property": "P5063",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P527": [
+   {
+    "id": "Q9427$87612f71-4cb6-d861-d265-e4a4af4ce90c",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q2480949",
+       "numeric-id": 2480949
+      }
+     },
+     "hash": "a9cb5acbaa84dbc2fd6fd7632cb059a666c48302",
+     "property": "P527",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P5573": [
+   {
+    "id": "Q9427$39598D23-DEA4-4482-8B3F-23B63C328AE4",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "1239"
+     },
+     "hash": "cf2f97e0903ff63bb7f6b4a5d4e4d37722aee9c4",
+     "property": "P5573",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "21494d78c86d729112257391ca4131a84f73b44b",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q265049",
+           "numeric-id": 265049
+          }
+         },
+         "hash": "c619cc6e0e5fe3733a8c4a47939343e5970e0e9d",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ],
+       "P813": [
+        {
+         "datatype": "time",
+         "datavalue": {
+          "type": "time",
+          "value": {
+           "after": 0,
+           "before": 0,
+           "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+           "precision": 11,
+           "time": "+2018-08-05T00:00:00Z",
+           "timezone": 0
+          }
+         },
+         "hash": "83237a37d47a18cacfe2acba0b8c6667601a1f38",
+         "property": "P813",
+         "snaktype": "value"
+        }
+       ],
+       "P854": [
+        {
+         "datatype": "url",
+         "datavalue": {
+          "type": "string",
+          "value": "https://www.archinform.net/service/wd_aiort.php"
+         },
+         "hash": "d845f4eb775982fb2055473e0463f4a17a2cfa54",
+         "property": "P854",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P854",
+       "P248",
+       "P813"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P5905": [
+   {
+    "id": "Q9427$B67C6F5C-FCBA-496F-BC56-BE82745335D6",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "4020-60477"
+     },
+     "hash": "daa13feb6c343a692254ca52815c49b00d14946a",
+     "property": "P5905",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P6200": [
+   {
+    "id": "Q9427$7781421d-3a36-4b0a-a3b0-50206a93cecc",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "c5y4pngkd8dt"
+     },
+     "hash": "c6f458e4b6fc19162d16f6d18b0527a1b21c17e0",
+     "property": "P6200",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P625": [
+   {
+    "id": "q9427$710BB2FD-6C59-4FCC-9546-B378721442C5",
+    "mainsnak": {
+     "datatype": "globe-coordinate",
+     "datavalue": {
+      "type": "globecoordinate",
+      "value": {
+       "altitude": null,
+       "globe": "http://www.wikidata.org/entity/Q2",
+       "latitude": 16.773333055556,
+       "longitude": -2.9994438888889,
+       "precision": 2.7777777777778e-07
+      }
+     },
+     "hash": "f11532662fdff7f2efa1336577cb822504646ac1",
+     "property": "P625",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "288ab581e7d2d02995a26dfa8b091d96e78457fc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q206855",
+           "numeric-id": 206855
+          }
+         },
+         "hash": "6a164248fc96bfa583bbb495cb63ae6401ec203c",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   },
+   {
+    "id": "Q9427$9242BF33-502A-43F5-A746-0D30C5B20264",
+    "mainsnak": {
+     "datatype": "globe-coordinate",
+     "datavalue": {
+      "type": "globecoordinate",
+      "value": {
+       "altitude": null,
+       "globe": "http://www.wikidata.org/entity/Q2",
+       "latitude": 16.77348,
+       "longitude": -3.00742,
+       "precision": 1e-05
+      }
+     },
+     "hash": "de8bd25a70d9e45d61408774ddd20669495694cb",
+     "property": "P625",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "43a0088c51fd85e5a85d1b46412c3a635e6d4edc",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q837615",
+           "numeric-id": 837615
+          }
+         },
+         "hash": "d8fbf8671e3c630db61bfac691068cfb6857f243",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P6404": [
+   {
+    "id": "Q9427$28C61B85-C195-4093-BC07-D3317C2EDF78",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "timbuctu"
+     },
+     "hash": "3c67bef298587adeff88b97e8abbccf00286ad04",
+     "property": "P6404",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuctu"
+       },
+       "hash": "c73ab8632a16e0f690e8bfb229a74aabb3b32654",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ],
+     "P577": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+2011-01-01T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "d2a40d22655021267a9386d3086e000722b5a2d3",
+       "property": "P577",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810",
+     "P577"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P646": [
+   {
+    "id": "Q9427$9272128D-D6B2-4F6E-B49B-0F1701B91440",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "/m/01lp9j"
+     },
+     "hash": "cd793de49c036e875fa69c6e05e406ef78dcdbfc",
+     "property": "P646",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "2b00cb481cddcac7623114367489b5c194901c4a",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q15241312",
+           "numeric-id": 15241312
+          }
+         },
+         "hash": "a94b740202b097dd33355e0e6c00e54b9395e5e0",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ],
+       "P577": [
+        {
+         "datatype": "time",
+         "datavalue": {
+          "type": "time",
+          "value": {
+           "after": 0,
+           "before": 0,
+           "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+           "precision": 11,
+           "time": "+2013-10-28T00:00:00Z",
+           "timezone": 0
+          }
+         },
+         "hash": "fde79ecb015112d2f29229ccc1ec514ed3e71fa2",
+         "property": "P577",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P248",
+       "P577"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P6706": [
+   {
+    "id": "Q9427$09889ea9-4945-9068-9edd-69e5e5fe4bbf",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Tombouctou"
+     },
+     "hash": "144bef1f445eb2755bccea6dc26928d46d4c1fdd",
+     "property": "P6706",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Tombouctou"
+       },
+       "hash": "190e8588aba6aaab8af0b9aaa595d92854c45407",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P6766": [
+   {
+    "id": "Q9427$4A540EF4-85A0-4994-9CD6-C756D47710E7",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "421195697"
+     },
+     "hash": "16c3facf04ad53e6c222f283d15a4fd3486a551c",
+     "property": "P6766",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P691": [
+   {
+    "id": "Q9427$1fc5c209-4545-9481-4f8c-47a58d847861",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "ge507331"
+     },
+     "hash": "2674bd11c0cb1cf8e2f694cda6c781139b198903",
+     "property": "P691",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P1810": [
+      {
+       "datatype": "string",
+       "datavalue": {
+        "type": "string",
+        "value": "Timbuktu (Mali)"
+       },
+       "hash": "2f86ceda3c74e65b45d5e31d95e0de07341d32e4",
+       "property": "P1810",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P1810"
+    ],
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7197": [
+   {
+    "id": "Q9427$C8EA2B58-76BC-44F9-A360-684F6FE817EB",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "2449067"
+     },
+     "hash": "85a42a677504eb26704557b32641e173f537aa04",
+     "property": "P7197",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7305": [
+   {
+    "id": "Q9427$b06c232b-4fc8-136b-4ef3-34ec83c608d9",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "3987377"
+     },
+     "hash": "539ddc9619396434759ba29cec40a25faf9a5ec5",
+     "property": "P7305",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7314": [
+   {
+    "id": "Q9427$113309B7-E8B0-44DD-BD68-CBB6631DA63D",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "tinbuktu"
+     },
+     "hash": "aad4cadba903b7db17d50ad9fcacf371f9cd7898",
+     "property": "P7314",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P757": [
+   {
+    "id": "Q9427$F825F052-BD35-4023-BE0A-7357D9E21FEC",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "119rev"
+     },
+     "hash": "d280353a146e49ceb1c40fc4699b0a0de27f6fc8",
+     "property": "P757",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7850": [
+   {
+    "id": "Q9427$48F339B6-C9CF-4583-9695-774C1A93FC10",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "T84-154"
+     },
+     "hash": "b21e58a3018a00efa7327345425fd3359e234ba9",
+     "property": "P7850",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7867": [
+   {
+    "id": "Q9427$2644c6b0-ef89-451b-bbe5-a784282ef535",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q84039358",
+       "numeric-id": 84039358
+      }
+     },
+     "hash": "f0384da3d946d3df5f72115feb6ca56f31de733b",
+     "property": "P7867",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P7870": [
+   {
+    "id": "Q9427$7A58D275-DBA2-4C62-A19B-9883CA6A905E",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "19859"
+     },
+     "hash": "f34de1514d1f6478821ebd0fbf5df8c85851d177",
+     "property": "P7870",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P793": [
+   {
+    "id": "Q9427$5dde3191-4250-acb4-2f1b-5604d2db3817",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q222384",
+       "numeric-id": 222384
+      }
+     },
+     "hash": "ec342702ae5c6287265ee8af23935efe390aa50c",
+     "property": "P793",
+     "snaktype": "value"
+    },
+    "qualifiers": {
+     "P580": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+1990-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "07c8ccf4e210c8c3fcbd406a4d48af4e4a3d97c9",
+       "property": "P580",
+       "snaktype": "value"
+      }
+     ],
+     "P582": [
+      {
+       "datatype": "time",
+       "datavalue": {
+        "type": "time",
+        "value": {
+         "after": 0,
+         "before": 0,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+         "precision": 9,
+         "time": "+2005-00-00T00:00:00Z",
+         "timezone": 0
+        }
+       },
+       "hash": "873637ae7f17bb28f5dd557da137f00256d6f77e",
+       "property": "P582",
+       "snaktype": "value"
+      }
+     ]
+    },
+    "qualifiers-order": [
+     "P580",
+     "P582"
+    ],
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+      "snaks": {
+       "P143": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q328",
+           "numeric-id": 328
+          }
+         },
+         "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+         "property": "P143",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P143"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P8168": [
+   {
+    "id": "Q9427$068A9AF3-E525-48FB-AE87-F2C0163ED332",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Q92515"
+     },
+     "hash": "2d4853ceba14ab54f6d0a4cf3c35124fb6b56a6a",
+     "property": "P8168",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8189": [
+   {
+    "id": "Q9427$33AA7341-62C7-4836-B954-71C042A3C8AE",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "987007550417805171"
+     },
+     "hash": "c55269eeccc9167c375a733a7f0f90c8a99f0dde",
+     "property": "P8189",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8406": [
+   {
+    "id": "Q9427$0CA9A95D-B0CD-4B69-85A0-006B8CE93797",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "T085110"
+     },
+     "hash": "8546f478d560ca2c61cf415cc5fe2637717971d2",
+     "property": "P8406",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8519": [
+   {
+    "id": "Q9427$22AC19EB-9AD9-49C0-AFA4-998A3764A226",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "44141"
+     },
+     "hash": "29562ac6d474026ec42f18ca64594b0d7ae682dd",
+     "property": "P8519",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8592": [
+   {
+    "id": "Q9427$A970DE9B-9D66-462C-80EA-D3A36E564883",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu, Mali by Planet Labs.jpg"
+     },
+     "hash": "eca4642e1625d9209d7ed9072f6afe8f13fbf257",
+     "property": "P8592",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8814": [
+   {
+    "id": "Q9427$BB640FD9-C321-4FD9-8547-BE2D273A2B26",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "08988436-n"
+     },
+     "hash": "d683b61e5d582f84781155137e054c85c6c21826",
+     "property": "P8814",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P8826": [
+   {
+    "id": "Q9427$4CB5DF00-C8B6-477A-A3D8-56C3935AA807",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "H0009392"
+     },
+     "hash": "d834062bbad3ead61753dca8e5f6da0661914635",
+     "property": "P8826",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P9000": [
+   {
+    "id": "Q9427$B96253E9-04F3-4D7D-BFB9-0275184A793A",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu"
+     },
+     "hash": "59f1b4f5d899e377de2eac848ef5e5e0b75e1951",
+     "property": "P9000",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P910": [
+   {
+    "id": "Q9427$42E655F5-D858-420C-8674-0496390524B7",
+    "mainsnak": {
+     "datatype": "wikibase-item",
+     "datavalue": {
+      "type": "wikibase-entityid",
+      "value": {
+       "entity-type": "item",
+       "id": "Q9104668",
+       "numeric-id": 9104668
+      }
+     },
+     "hash": "7a151355e424ae69d2fd00ff1d5c935827eb80ba",
+     "property": "P910",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P9322": [
+   {
+    "id": "Q9427$29D30EC6-AF3F-4079-AD5C-D4119BE96A9B",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "0339444-Timbuktu-Mali"
+     },
+     "hash": "096062f701699df29f5edab6adfa78ab89f30495",
+     "property": "P9322",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P935": [
+   {
+    "id": "Q9427$C7054400-42D3-42AA-A134-2CC50BD14320",
+    "mainsnak": {
+     "datatype": "string",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu"
+     },
+     "hash": "61300f6c0317b02469cb73220532573f0c550f47",
+     "property": "P935",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P948": [
+   {
+    "id": "Q9427$74472770-EC19-414C-BB84-DE07313C1EDB",
+    "mainsnak": {
+     "datatype": "commonsMedia",
+     "datavalue": {
+      "type": "string",
+      "value": "Timbuktu banner.jpg"
+     },
+     "hash": "71a06be961a5af863d001640cdeb1156aafe8527",
+     "property": "P948",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P949": [
+   {
+    "id": "Q9427$42ef05b9-4d1c-f2f9-ea1d-559038077831",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "000993594"
+     },
+     "hash": "f5f0aebbb211f7bb762663105ad743181a07db40",
+     "property": "P949",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P9495": [
+   {
+    "id": "Q9427$A913480E-8BD7-48B5-AE98-C357443D59D4",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "geo/161755DE-9488-4026-AE2B-6CB165CDAD50"
+     },
+     "hash": "3626897f4d6d3fe21b0258c83142e79fd242d8cf",
+     "property": "P9495",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P950": [
+   {
+    "id": "Q9427$2477535f-426e-17c0-879c-330a519a0c59",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "XX461023"
+     },
+     "hash": "4a42e229c8f16e6a28c67172f528bf48e96d4e8f",
+     "property": "P950",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ],
+  "P9957": [
+   {
+    "id": "Q9427$F9DBBCE7-85A8-473E-BA02-C324FF3A8666",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "20063"
+     },
+     "hash": "e768c7c11c8554557f9f48802f28701b58295985",
+     "property": "P9957",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "references": [
+     {
+      "hash": "190527dca615f4510213808b0e1cb81522b247f6",
+      "snaks": {
+       "P248": [
+        {
+         "datatype": "wikibase-item",
+         "datavalue": {
+          "type": "wikibase-entityid",
+          "value": {
+           "entity-type": "item",
+           "id": "Q1360745",
+           "numeric-id": 1360745
+          }
+         },
+         "hash": "9d638c2b86f0a48538336421421d81e676e6a966",
+         "property": "P248",
+         "snaktype": "value"
+        }
+       ]
+      },
+      "snaks-order": [
+       "P248"
+      ]
+     }
+    ],
+    "type": "statement"
+   }
+  ],
+  "P998": [
+   {
+    "id": "Q9427$d29f1b6d-478d-44a6-509a-25424f15eaa4",
+    "mainsnak": {
+     "datatype": "external-id",
+     "datavalue": {
+      "type": "string",
+      "value": "Regional/Africa/Mali/Localities/Timbuktu/"
+     },
+     "hash": "7320d5a6cf96964873000abfc80950da08dd282e",
+     "property": "P998",
+     "snaktype": "value"
+    },
+    "rank": "normal",
+    "type": "statement"
+   }
+  ]
+ },
+ "descriptions": {
+  "en": {
+   "language": "en",
+   "value": "city in Mali"
+  }
+ },
+ "id": "Q9427",
+ "labels": {
+  "en": {
+   "language": "en",
+   "value": "Timbuktu"
+  }
+ },
+ "lastrevid": 2536030516,
+ "modified": "2026-08-25T03:59:35Z",
+ "ns": 0,
+ "pageid": 10800,
+ "sitelinks": {
+  "afwiki": {
+   "badges": [],
+   "site": "afwiki",
+   "title": "Timboektoe"
+  },
+  "anwiki": {
+   "badges": [],
+   "site": "anwiki",
+   "title": "Timbuktú"
+  },
+  "arwiki": {
+   "badges": [],
+   "site": "arwiki",
+   "title": "تمبكتو"
+  },
+  "arzwiki": {
+   "badges": [],
+   "site": "arzwiki",
+   "title": "تمبكتو"
+  },
+  "astwiki": {
+   "badges": [],
+   "site": "astwiki",
+   "title": "Tombuctú"
+  },
+  "avkwiki": {
+   "badges": [],
+   "site": "avkwiki",
+   "title": "Tumbuktu"
+  },
+  "azbwiki": {
+   "badges": [],
+   "site": "azbwiki",
+   "title": "تیمبوکتو"
+  },
+  "bewiki": {
+   "badges": [],
+   "site": "bewiki",
+   "title": "Тамбукту"
+  },
+  "bgwiki": {
+   "badges": [],
+   "site": "bgwiki",
+   "title": "Тимбукту"
+  },
+  "bmwiki": {
+   "badges": [],
+   "site": "bmwiki",
+   "title": "Timbuktu"
+  },
+  "bnwiki": {
+   "badges": [],
+   "site": "bnwiki",
+   "title": "তিমবুকতু"
+  },
+  "brwiki": {
+   "badges": [],
+   "site": "brwiki",
+   "title": "Tombouktou"
+  },
+  "bswiki": {
+   "badges": [],
+   "site": "bswiki",
+   "title": "Timbuktu"
+  },
+  "cawiki": {
+   "badges": [],
+   "site": "cawiki",
+   "title": "Tombuctú"
+  },
+  "cebwiki": {
+   "badges": [],
+   "site": "cebwiki",
+   "title": "Timbuktu"
+  },
+  "commonswiki": {
+   "badges": [],
+   "site": "commonswiki",
+   "title": "Timbuktu"
+  },
+  "cswiki": {
+   "badges": [],
+   "site": "cswiki",
+   "title": "Timbuktu"
+  },
+  "cywiki": {
+   "badges": [],
+   "site": "cywiki",
+   "title": "Tombouctou"
+  },
+  "dagwiki": {
+   "badges": [],
+   "site": "dagwiki",
+   "title": "Timbuktu"
+  },
+  "dawiki": {
+   "badges": [],
+   "site": "dawiki",
+   "title": "Timbuktu"
+  },
+  "dewiki": {
+   "badges": [],
+   "site": "dewiki",
+   "title": "Timbuktu"
+  },
+  "dewikinews": {
+   "badges": [],
+   "site": "dewikinews",
+   "title": "Kategorie:Timbuktu"
+  },
+  "elwiki": {
+   "badges": [],
+   "site": "elwiki",
+   "title": "Τιμπουκτού"
+  },
+  "enwiki": {
+   "badges": [],
+   "site": "enwiki",
+   "title": "Timbuktu"
+  },
+  "enwikiquote": {
+   "badges": [],
+   "site": "enwikiquote",
+   "title": "Timbuktu"
+  },
+  "enwikivoyage": {
+   "badges": [],
+   "site": "enwikivoyage",
+   "title": "Timbuktu"
+  },
+  "eowiki": {
+   "badges": [],
+   "site": "eowiki",
+   "title": "Timbuktuo"
+  },
+  "eswiki": {
+   "badges": [],
+   "site": "eswiki",
+   "title": "Tombuctú"
+  },
+  "eswikivoyage": {
+   "badges": [],
+   "site": "eswikivoyage",
+   "title": "Tombuctú"
+  },
+  "etwiki": {
+   "badges": [],
+   "site": "etwiki",
+   "title": "Timbuktu"
+  },
+  "euwiki": {
+   "badges": [],
+   "site": "euwiki",
+   "title": "Timbuktu"
+  },
+  "fatwiki": {
+   "badges": [],
+   "site": "fatwiki",
+   "title": "Timbuktu"
+  },
+  "fawiki": {
+   "badges": [],
+   "site": "fawiki",
+   "title": "تیمبوکتو"
+  },
+  "fawikivoyage": {
+   "badges": [],
+   "site": "fawikivoyage",
+   "title": "تیمبوکتو"
+  },
+  "fiwiki": {
+   "badges": [],
+   "site": "fiwiki",
+   "title": "Timbuktu"
+  },
+  "fiwikivoyage": {
+   "badges": [],
+   "site": "fiwikivoyage",
+   "title": "Timbuktu"
+  },
+  "frrwiki": {
+   "badges": [],
+   "site": "frrwiki",
+   "title": "Timbuktu (Steed)"
+  },
+  "frwiki": {
+   "badges": [],
+   "site": "frwiki",
+   "title": "Tombouctou"
+  },
+  "frwikinews": {
+   "badges": [],
+   "site": "frwikinews",
+   "title": "Catégorie:Tombouctou"
+  },
+  "frwikivoyage": {
+   "badges": [],
+   "site": "frwikivoyage",
+   "title": "Tombouctou"
+  },
+  "fywiki": {
+   "badges": [],
+   "site": "fywiki",
+   "title": "Timbûktû"
+  },
+  "gawiki": {
+   "badges": [],
+   "site": "gawiki",
+   "title": "Timbeactú"
+  },
+  "gdwiki": {
+   "badges": [],
+   "site": "gdwiki",
+   "title": "Tiombuctu"
+  },
+  "glwiki": {
+   "badges": [],
+   "site": "glwiki",
+   "title": "Tombouctou"
+  },
+  "gurwiki": {
+   "badges": [],
+   "site": "gurwiki",
+   "title": "Timbuktu"
+  },
+  "guwiki": {
+   "badges": [],
+   "site": "guwiki",
+   "title": "ટિમ્બક્ટુ"
+  },
+  "hawiki": {
+   "badges": [],
+   "site": "hawiki",
+   "title": "Timbuktu"
+  },
+  "hewiki": {
+   "badges": [],
+   "site": "hewiki",
+   "title": "טימבוקטו"
+  },
+  "hewikivoyage": {
+   "badges": [],
+   "site": "hewikivoyage",
+   "title": "טימבוקטו"
+  },
+  "hiwiki": {
+   "badges": [],
+   "site": "hiwiki",
+   "title": "टिम्बकटू"
+  },
+  "hiwikivoyage": {
+   "badges": [],
+   "site": "hiwikivoyage",
+   "title": "टिंबक्टू"
+  },
+  "hrwiki": {
+   "badges": [],
+   "site": "hrwiki",
+   "title": "Timbuktu"
+  },
+  "huwiki": {
+   "badges": [],
+   "site": "huwiki",
+   "title": "Timbuktu"
+  },
+  "hywiki": {
+   "badges": [],
+   "site": "hywiki",
+   "title": "Տիմբուկտու"
+  },
+  "idwiki": {
+   "badges": [],
+   "site": "idwiki",
+   "title": "Timbuktu"
+  },
+  "iewiki": {
+   "badges": [],
+   "site": "iewiki",
+   "title": "Timbuktu"
+  },
+  "iowiki": {
+   "badges": [],
+   "site": "iowiki",
+   "title": "Timbuktu"
+  },
+  "iswiki": {
+   "badges": [],
+   "site": "iswiki",
+   "title": "Timbúktú"
+  },
+  "itwiki": {
+   "badges": [],
+   "site": "itwiki",
+   "title": "Timbuctù"
+  },
+  "itwikinews": {
+   "badges": [],
+   "site": "itwikinews",
+   "title": "Categoria:Timbuctù"
+  },
+  "jawiki": {
+   "badges": [],
+   "site": "jawiki",
+   "title": "トンブクトゥ"
+  },
+  "jvwiki": {
+   "badges": [],
+   "site": "jvwiki",
+   "title": "Timbuktu"
+  },
+  "kabwiki": {
+   "badges": [],
+   "site": "kabwiki",
+   "title": "Tin Buktu"
+  },
+  "kawiki": {
+   "badges": [],
+   "site": "kawiki",
+   "title": "ტომბუქტუ"
+  },
+  "kkwiki": {
+   "badges": [],
+   "site": "kkwiki",
+   "title": "Томбукту"
+  },
+  "knwiki": {
+   "badges": [],
+   "site": "knwiki",
+   "title": "ಟಿಂಬಕ್ಟು"
+  },
+  "kowiki": {
+   "badges": [],
+   "site": "kowiki",
+   "title": "팀북투"
+  },
+  "ladwiki": {
+   "badges": [],
+   "site": "ladwiki",
+   "title": "Timbuktu"
+  },
+  "lawiki": {
+   "badges": [],
+   "site": "lawiki",
+   "title": "Tombutum"
+  },
+  "lbwiki": {
+   "badges": [],
+   "site": "lbwiki",
+   "title": "Timbuktu"
+  },
+  "liwiki": {
+   "badges": [],
+   "site": "liwiki",
+   "title": "Timboektoe"
+  },
+  "ltwiki": {
+   "badges": [],
+   "site": "ltwiki",
+   "title": "Timbuktu"
+  },
+  "lvwiki": {
+   "badges": [],
+   "site": "lvwiki",
+   "title": "Tombuktu"
+  },
+  "maiwiki": {
+   "badges": [],
+   "site": "maiwiki",
+   "title": "तिमबुक्तु"
+  },
+  "mdfwiki": {
+   "badges": [],
+   "site": "mdfwiki",
+   "title": "Тимбукту"
+  },
+  "mgwiki": {
+   "badges": [],
+   "site": "mgwiki",
+   "title": "Tombouctou"
+  },
+  "mlwiki": {
+   "badges": [],
+   "site": "mlwiki",
+   "title": "റ്റിംബക്റ്റൂ"
+  },
+  "moswiki": {
+   "badges": [],
+   "site": "moswiki",
+   "title": "Timbuktu"
+  },
+  "mrwiki": {
+   "badges": [],
+   "site": "mrwiki",
+   "title": "टिंबक्टू"
+  },
+  "mswiki": {
+   "badges": [],
+   "site": "mswiki",
+   "title": "Timbuktu"
+  },
+  "mtwiki": {
+   "badges": [],
+   "site": "mtwiki",
+   "title": "Timbuktu"
+  },
+  "ndswiki": {
+   "badges": [],
+   "site": "ndswiki",
+   "title": "Timbuktu"
+  },
+  "newiki": {
+   "badges": [],
+   "site": "newiki",
+   "title": "तिमबुक्तु"
+  },
+  "nlwiki": {
+   "badges": [],
+   "site": "nlwiki",
+   "title": "Timboektoe (stad)"
+  },
+  "nlwikinews": {
+   "badges": [],
+   "site": "nlwikinews",
+   "title": "Categorie:Timboektoe"
+  },
+  "nlwikivoyage": {
+   "badges": [],
+   "site": "nlwikivoyage",
+   "title": "Timboektoe"
+  },
+  "nnwiki": {
+   "badges": [],
+   "site": "nnwiki",
+   "title": "Timbuktu"
+  },
+  "nowiki": {
+   "badges": [],
+   "site": "nowiki",
+   "title": "Timbuktu"
+  },
+  "ocwiki": {
+   "badges": [],
+   "site": "ocwiki",
+   "title": "Timboctó"
+  },
+  "pamwiki": {
+   "badges": [],
+   "site": "pamwiki",
+   "title": "Timbuktu"
+  },
+  "pawiki": {
+   "badges": [],
+   "site": "pawiki",
+   "title": "ਤਿੰਬਕਤੂ"
+  },
+  "plwiki": {
+   "badges": [],
+   "site": "plwiki",
+   "title": "Timbuktu"
+  },
+  "plwikinews": {
+   "badges": [],
+   "site": "plwikinews",
+   "title": "Kategoria:Timbuktu"
+  },
+  "plwikivoyage": {
+   "badges": [],
+   "site": "plwikivoyage",
+   "title": "Timbuktu"
+  },
+  "pnbwiki": {
+   "badges": [],
+   "site": "pnbwiki",
+   "title": "ٹمبکٹو"
+  },
+  "ptwiki": {
+   "badges": [],
+   "site": "ptwiki",
+   "title": "Tombuctu"
+  },
+  "ptwikivoyage": {
+   "badges": [],
+   "site": "ptwikivoyage",
+   "title": "Timbuktu"
+  },
+  "rowiki": {
+   "badges": [],
+   "site": "rowiki",
+   "title": "Tombouctou"
+  },
+  "ruwiki": {
+   "badges": [],
+   "site": "ruwiki",
+   "title": "Томбукту"
+  },
+  "ruwikinews": {
+   "badges": [],
+   "site": "ruwikinews",
+   "title": "Категория:Тимбукту"
+  },
+  "scnwiki": {
+   "badges": [],
+   "site": "scnwiki",
+   "title": "Timbuctù"
+  },
+  "scowiki": {
+   "badges": [],
+   "site": "scowiki",
+   "title": "Timbuktu"
+  },
+  "sdwiki": {
+   "badges": [],
+   "site": "sdwiki",
+   "title": "ٽمبڪٽو"
+  },
+  "shwiki": {
+   "badges": [],
+   "site": "shwiki",
+   "title": "Timbuktu"
+  },
+  "simplewiki": {
+   "badges": [],
+   "site": "simplewiki",
+   "title": "Timbuktu"
+  },
+  "skwiki": {
+   "badges": [],
+   "site": "skwiki",
+   "title": "Timbuktu (mesto)"
+  },
+  "slwiki": {
+   "badges": [],
+   "site": "slwiki",
+   "title": "Timbuktu"
+  },
+  "srwiki": {
+   "badges": [],
+   "site": "srwiki",
+   "title": "Тимбукту"
+  },
+  "svwiki": {
+   "badges": [],
+   "site": "svwiki",
+   "title": "Timbuktu"
+  },
+  "swwiki": {
+   "badges": [],
+   "site": "swwiki",
+   "title": "Timbuktu"
+  },
+  "szlwiki": {
+   "badges": [],
+   "site": "szlwiki",
+   "title": "Timbuktu"
+  },
+  "tawiki": {
+   "badges": [],
+   "site": "tawiki",
+   "title": "திம்பக்து"
+  },
+  "thwiki": {
+   "badges": [],
+   "site": "thwiki",
+   "title": "ทิมบักตู"
+  },
+  "tlwiki": {
+   "badges": [],
+   "site": "tlwiki",
+   "title": "Timbuktu"
+  },
+  "trwiki": {
+   "badges": [],
+   "site": "trwiki",
+   "title": "Timbuktu"
+  },
+  "twwiki": {
+   "badges": [],
+   "site": "twwiki",
+   "title": "Timbuktu na ɔkyerɛwee"
+  },
+  "ukwiki": {
+   "badges": [],
+   "site": "ukwiki",
+   "title": "Тімбукту"
+  },
+  "urwiki": {
+   "badges": [],
+   "site": "urwiki",
+   "title": "ٹمبکٹو"
+  },
+  "uzwiki": {
+   "badges": [],
+   "site": "uzwiki",
+   "title": "Tombuktu"
+  },
+  "viwiki": {
+   "badges": [],
+   "site": "viwiki",
+   "title": "Timbuktu"
+  },
+  "warwiki": {
+   "badges": [],
+   "site": "warwiki",
+   "title": "Timbuktu"
+  },
+  "wuuwiki": {
+   "badges": [],
+   "site": "wuuwiki",
+   "title": "廷巴克图"
+  },
+  "yiwiki": {
+   "badges": [],
+   "site": "yiwiki",
+   "title": "טימבוקטו"
+  },
+  "yowiki": {
+   "badges": [],
+   "site": "yowiki",
+   "title": "Timbuktu"
+  },
+  "zghwiki": {
+   "badges": [],
+   "site": "zghwiki",
+   "title": "ⵜⵉⵏⴱⵓⴽⵜⵓ"
+  },
+  "zh_classicalwiki": {
+   "badges": [],
+   "site": "zh_classicalwiki",
+   "title": "通布圖"
+  },
+  "zh_min_nanwiki": {
+   "badges": [],
+   "site": "zh_min_nanwiki",
+   "title": "Tombouctou"
+  },
+  "zh_yuewiki": {
+   "badges": [],
+   "site": "zh_yuewiki",
+   "title": "湯瀑圖"
+  },
+  "zhwiki": {
+   "badges": [],
+   "site": "zhwiki",
+   "title": "通布图"
+  }
+ },
+ "title": "Q9427",
+ "type": "item"
+}

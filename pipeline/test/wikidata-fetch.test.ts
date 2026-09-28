@@ -146,6 +146,15 @@ describe("fetchEntities", () => {
     expect(vault.pins("wikidata")).toHaveLength(0);
   });
 
+  test("reads do not opt into maxlag, which would block on unrelated query-service lag", async () => {
+    const http = fakeHttp(() => entitiesResponse({ Q1048: caesar }));
+
+    await fetchEntities({ vault, http, today: TODAY }, ["Q1048"]);
+
+    expect(http.requests).toHaveLength(1);
+    expect(http.requests[0]).not.toContain("maxlag");
+  });
+
   test("backs off and re-requests a maxlag error, never storing it", async () => {
     let attempts = 0;
     const http = fakeHttp(() => {

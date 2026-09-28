@@ -130,3 +130,38 @@ describe("parseQuantity", () => {
     expect(parseQuantity("8,000")).toBeUndefined();
   });
 });
+
+describe("infobox wikitext from the 2026-09-28 sweep of real articles", () => {
+  test("expands a list template spanning lines and drops a footnote template", () => {
+    const wt =
+      "{{ubl|'''Land forces:'''|100,000 soldiers in total, including:}}\n* 75,000 regulars{{efn|A note\nacross lines}}";
+    expect(infoboxText(wt)).toEqual([
+      "Land forces:",
+      "100,000 soldiers in total, including:",
+      "75,000 regulars",
+    ]);
+  });
+
+  test("keeps a piped link inside a list template whole", () => {
+    expect(infoboxText("{{plainlist|[[Ottoman Empire|Ottomans]]|[[Safavid Iran]]}}")).toEqual([
+      "Ottomans",
+      "Safavid Iran",
+    ]);
+  });
+
+  test("drops bullets, emphasis and comments", () => {
+    expect(infoboxText("* Moroccan victory<br>*''Indios auxiliares''<!-- hidden -->")).toEqual([
+      "Moroccan victory",
+      "Indios auxiliares",
+    ]);
+  });
+
+  test("refuses a line that gives alternative figures", () => {
+    expect(parseQuantity("60,000 or 100,000")).toBeUndefined();
+    expect(parseQuantity("700 Spaniards (as for early 1537), 50,000 auxiliaries")).toBeUndefined();
+    expect(parseQuantity("80,000 soldiers in total (estimates)")).toEqual({
+      value: 80000,
+      unit: "soldiers in total (estimates)",
+    });
+  });
+});

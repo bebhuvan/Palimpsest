@@ -32,7 +32,21 @@ const BR = /<br\s*\/?>/gi;
 const NEWLINE = /\n/;
 const REF_SELF_CLOSING = /<ref[^>]*\/>/gi;
 const REF_PAIRED = /<ref[^>]*>[\s\S]*?<\/ref>/gi;
-const TEMPLATE = /\{\{[^{}]*\}\}/g;
+const COMMENT = /<!--[\s\S]*?-->/g;
+/** The innermost template: no braces inside, so nested templates resolve from the inside out. */
+const INNERMOST_TEMPLATE = /\{\{([^{}]*)\}\}/g;
+/** List templates whose parameters are the content, one item per line. */
+const LIST_TEMPLATES: ReadonlySet<string> = new Set([
+  "ubl",
+  "unbulleted list",
+  "plainlist",
+  "plain list",
+  "flatlist",
+  "hlist",
+  "bulleted list",
+]);
+const EMPHASIS = /'{2,}/g;
+const BULLET = /^\s*[*#:;]+\s*/;
 const WIKILINK = /\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g;
 const WHITESPACE = /\s+/g;
 
@@ -60,7 +74,7 @@ function parseTransclusion(raw: string): Infobox | undefined {
   for (const part of parsed.data.parts) {
     const template = part.template;
     if (template === undefined) continue;
-    const name = template.target.wt.trim();
+    const name = template.target.wt.replace(COMMENT, "").trim();
     if (!name.toLowerCase().startsWith("infobox")) continue;
     return { template: name, params: readParams(template.params) };
   }
@@ -90,17 +104,39 @@ function readWt(value: unknown): string | undefined {
 }
 
 /**
- * One parameter's value as display lines: `<br>` variants and newlines split it, references
- * and templates are dropped, wiki links render as their visible label, and empty lines vanish.
- * Dates are left to Wikidata, so a date template disappears with every other template.
+ * One parameter's value as display lines. Comments and references go first; links render as
+ * their visible label (so their pipes cannot split a template); templates resolve from the
+ * innermost out, list templates (ubl, plainlist, hlist…) becoming one line per item and every
+ * other template (footnotes, date templates: dates come from Wikidata) vanishing, even when it
+ * spans lines. Then `<br>`, newlines and bullets split lines, bold/italic marks drop.
  */
 export function infoboxText(wikitext: string): string[] {
+  const cleaned = resolveTemplates(
+    renderLinks(
+      wikitext.replace(COMMENT, "").replace(REF_SELF_CLOSING, "").replace(REF_PAIRED, ""),
+    ),
+  );
   const lines: string[] = [];
-  for (const raw of wikitext.split(BR).flatMap((part) => part.split(NEWLINE))) {
-    const line = renderLine(raw);
+  for (const raw of cleaned.split(BR).flatMap((part) => part.split(NEWLINE))) {
+    const line = raw.replace(BULLET, "").replace(EMPHASIS, "").replace(WHITESPACE, " ").trim();
     if (line !== "") lines.push(line);
   }
   return lines;
+}
+
+function resolveTemplates(text: string): string {
+  let current = text;
+  let previous: string;
+  do {
+    previous = current;
+    current = current.replace(INNERMOST_TEMPLATE, (_match, body: string) => {
+      const [name = "", ...params] = body.split("|");
+      if (!LIST_TEMPLATES.has(name.trim().toLowerCase())) return "";
+      // Named params (class=, style=) are presentation, not content.
+      return `\n${params.filter((param) => !/^\s*\w+\s*=/.test(param)).join("\n")}\n`;
+    });
+  } while (current !== previous);
+  return current;
 }
 
 /** The link targets of a param, in order; a piped link yields its target, never its label. */
@@ -111,21 +147,6 @@ export function infoboxLinks(wikitext: string): string[] {
     if (target !== undefined) targets.push(target.trim());
   }
   return targets;
-}
-
-function renderLine(line: string): string {
-  const withoutRefs = line.replace(REF_SELF_CLOSING, "").replace(REF_PAIRED, "");
-  return renderLinks(dropTemplates(withoutRefs)).replace(WHITESPACE, " ").trim();
-}
-
-function dropTemplates(text: string): string {
-  let current = text;
-  let previous: string;
-  do {
-    previous = current;
-    current = current.replace(TEMPLATE, "");
-  } while (current !== previous);
-  return current;
 }
 
 function renderLinks(text: string): string {
@@ -166,6 +187,9 @@ export function parseQuantity(line: string): ParsedQuantity | undefined {
   if (!Number.isFinite(value)) return undefined;
   rest = rest.slice(match[0].length);
   if (RANGE.test(rest)) return undefined;
+  // A second figure ("60,000 or 100,000", "700 … 50,000 …") means the source gives no single
+  // number; flattening it to the first would hide the source's own uncertainty.
+  if (/[0-9]/.test(rest)) return undefined;
   const unit = rest.replace(WHITESPACE, " ").trim();
   if (unit === "") return undefined;
   return bound === undefined ? { value, unit } : { value, unit, bound };

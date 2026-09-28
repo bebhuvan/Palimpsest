@@ -31,6 +31,10 @@ type DisasterBlock = Extract<Block, { kind: "disaster" }>;
 type Quantity = BattleSide["strength"][number];
 type Verbatim = NonNullable<BattleSide["lossesText"]>;
 
+/** The contract's limits: a longer unit is a sentence, kept as verbatim text instead. */
+const MAX_UNIT = 80;
+const MAX_VERBATIM = 300;
+
 // P31 values that make an item a work even when its article carries no infobox.
 const WRITTEN_WORK = "Q47461344";
 const LITERARY_WORK = "Q7725634";
@@ -108,10 +112,16 @@ function buildSide(context: BuildContext, suffix: "1" | "2"): BattleSide {
   const parties = partiesFromValue(params[`combatant${suffix}`], resolveParty);
   let commanders = partiesFromValue(params[`commander${suffix}`], resolveParty);
   if (commanders.length === 0) commanders = fallbackCommanders(context.entity, parties, labels);
-  const strength = quantitiesFromValue(params[`strength${suffix}`], evidenceLabel);
-  const { losses, lossesText } = lossesFromValue(params[`casualties${suffix}`], evidenceLabel);
-  const side: BattleSide = { parties, commanders, strength, losses };
-  if (lossesText !== undefined) side.lossesText = lossesText;
+  const strength = splitFigures(params[`strength${suffix}`], evidenceLabel);
+  const losses = splitFigures(params[`casualties${suffix}`], evidenceLabel);
+  const side: BattleSide = {
+    parties,
+    commanders,
+    strength: strength.quantities,
+    losses: losses.quantities,
+  };
+  if (strength.text !== undefined) side.strengthText = strength.text;
+  if (losses.text !== undefined) side.lossesText = losses.text;
   return side;
 }
 
@@ -194,16 +204,6 @@ function firstParty(value: string | undefined, resolveParty: PartyResolver): Par
   return party;
 }
 
-function quantitiesFromValue(value: string | undefined, evidence: string): Quantity[] {
-  if (value === undefined) return [];
-  const quantities: Quantity[] = [];
-  for (const line of infoboxText(value)) {
-    const parsed = parseQuantity(line);
-    if (parsed !== undefined) quantities.push(toQuantity(parsed, evidence));
-  }
-  return quantities;
-}
-
 function firstQuantity(value: string | undefined): ParsedQuantity | undefined {
   if (value === undefined) return undefined;
   for (const line of infoboxText(value)) {
@@ -214,32 +214,33 @@ function firstQuantity(value: string | undefined): ParsedQuantity | undefined {
 }
 
 /**
- * Losses split into counted figures and, when the field's first line gives only words, that
- * line verbatim, so the source's own "over half of the army killed or captured" survives.
+ * A strength or losses field split into counted figures and, for every line that is not a
+ * single figure ("60,000 or 100,000", "over half of the army killed or captured"), that text
+ * verbatim, so nothing the source says is dropped or flattened into a false number.
  */
-function lossesFromValue(
+function splitFigures(
   value: string | undefined,
   evidence: string,
-): { losses: Quantity[]; lossesText?: Verbatim } {
-  if (value === undefined) return { losses: [] };
-  const losses: Quantity[] = [];
-  let lossesText: Verbatim | undefined;
-  infoboxText(value).forEach((line, index) => {
+): { quantities: Quantity[]; text?: Verbatim } {
+  if (value === undefined) return { quantities: [] };
+  const quantities: Quantity[] = [];
+  const words: string[] = [];
+  for (const line of infoboxText(value)) {
     const parsed = parseQuantity(line);
-    if (parsed !== undefined) {
-      losses.push(toQuantity(parsed, evidence));
-      return;
+    if (parsed !== undefined && parsed.unit.length <= MAX_UNIT) {
+      quantities.push(toQuantity(parsed, evidence));
+    } else {
+      words.push(line);
     }
-    if (index === 0) lossesText = { text: clamp(line, 300), evidence };
-  });
-  return lossesText === undefined ? { losses } : { losses, lossesText };
+  }
+  if (words.length === 0) return { quantities };
+  return { quantities, text: { text: clamp(words.join("; "), MAX_VERBATIM), evidence } };
 }
 
 function toQuantity(parsed: ParsedQuantity, evidence: string): Quantity {
-  const unit = clamp(parsed.unit, 40);
   return parsed.bound === undefined
-    ? { value: parsed.value, unit, evidence }
-    : { value: parsed.value, unit, bound: parsed.bound, evidence };
+    ? { value: parsed.value, unit: parsed.unit, evidence }
+    : { value: parsed.value, unit: parsed.unit, bound: parsed.bound, evidence };
 }
 
 /** The result names a side when it contains the party's full name or its distinctive first word. */
@@ -320,6 +321,10 @@ export async function fetchLabels(
   return labels;
 }
 
+/** Fit a field's limit without hiding the cut: a shortened source text ends in "…" at a word. */
 function clamp(text: string, max: number): string {
-  return text.length <= max ? text : text.slice(0, max).trimEnd();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const atWord = cut.lastIndexOf(" ");
+  return `${(atWord > max / 2 ? cut.slice(0, atWord) : cut).trimEnd()}…`;
 }

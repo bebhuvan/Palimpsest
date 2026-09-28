@@ -182,3 +182,17 @@ describe("infobox templates that wrap or separate text", () => {
     expect(infoboxText("Ottomans{{·}}Safavids")).toEqual(["Ottomans Safavids"]);
   });
 });
+
+test("a flag icon's file link leaves no size label in a name", () => {
+  expect(
+    infoboxText(
+      "[[File:Flag of the Ottoman Empire.svg|24px]] [[Ottoman Empire]]<br>[[Image:X.png|20px|link=Y]] [[Hayreddin Barbarossa]]",
+    ),
+  ).toEqual(["Ottoman Empire", "Hayreddin Barbarossa"]);
+});
+
+test("a flag icon's file link is never a party's link target", () => {
+  expect(infoboxLinks("[[File:Flag of the Ottoman Empire.svg|24px]] [[Ottoman Empire]]")).toEqual([
+    "Ottoman Empire",
+  ]);
+});

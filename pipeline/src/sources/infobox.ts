@@ -167,7 +167,7 @@ export function infoboxLinks(wikitext: string): string[] {
 
 function linkTargets(line: string): string[] {
   const targets: string[] = [];
-  for (const match of line.matchAll(WIKILINK)) {
+  for (const match of line.replace(MEDIA_LINK, " ").matchAll(WIKILINK)) {
     const target = match[1];
     if (target !== undefined) targets.push(target.trim());
   }
@@ -213,10 +213,15 @@ function splitTopLevel(body: string): string[] {
   return parts;
 }
 
+/** File and image links are pictures (a flag icon's "24px" is its size, not a name): they vanish. */
+const MEDIA_LINK = /\[\[\s*(?:file|image)\s*:[^\]]*\]\]/gi;
+
 function renderLinks(text: string): string {
-  return text.replace(WIKILINK, (_match, target: string, label?: string) =>
-    label === undefined ? target : label,
-  );
+  return text
+    .replace(MEDIA_LINK, " ")
+    .replace(WIKILINK, (_match, target: string, label?: string) =>
+      label === undefined ? target : label,
+    );
 }
 
 const BOUNDS: readonly [RegExp, ParsedQuantity["bound"]][] = [

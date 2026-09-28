@@ -23,6 +23,7 @@
       "name": "@palimpsest/pipeline",
       "dependencies": {
         "@palimpsest/contracts": "workspace:*",
+        "zod": "4.6.5",
       },
     },
   },

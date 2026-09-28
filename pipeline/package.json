@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@palimpsest/contracts": "workspace:*"
+    "@palimpsest/contracts": "workspace:*",
+    "zod": "4.6.5"
   }
 }

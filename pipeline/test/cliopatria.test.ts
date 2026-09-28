@@ -101,6 +101,11 @@ describe("parseCliopatria", () => {
     expect(() => parseCliopatria(zip([bad]))).toThrow(/FromYear 0/);
   });
 
+  test("throws on a feature whose properties have no Type", () => {
+    const untyped = feature({ Name: "Untyped", FromYear: 1, ToYear: 100, Area: 1 });
+    expect(() => parseCliopatria(zip([untyped]))).toThrow();
+  });
+
   test("throws on a Wikidata value that is not a QID", () => {
     const bad = feature({
       Type: "POLITY",

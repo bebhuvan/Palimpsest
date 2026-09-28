@@ -21,7 +21,8 @@ const UPSERT_PIN = `INSERT INTO pins (${PIN_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)
     sha256 = excluded.sha256,
     licence = excluded.licence`;
 
-function digestHex(bytes: Uint8Array): string {
+/** The one digest definition every consumer of vault bytes hashes with. */
+export function digestHex(bytes: Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
 }
 

@@ -44,6 +44,27 @@ describe("parseChandler", () => {
     expect(() => parseChandler(new TextEncoder().encode(csv))).toThrow(/quote/);
   });
 
+  test("sorts populations by year even when the header's year columns are out of order", () => {
+    const csv = [
+      "City,OtherName,Country,Latitude,Longitude,Certainty,AD_1300,AD_1000",
+      "Teston,Testopolis,Nowhere,1,2,1,21000,15000",
+    ].join("\n");
+    const cities = parseChandler(new TextEncoder().encode(csv));
+
+    expect(cities[0]?.populations).toEqual([
+      { year: 1000, population: 15000 },
+      { year: 1300, population: 21000 },
+    ]);
+  });
+
+  test("throws naming a missing required column", () => {
+    const csv = [
+      "OtherName,Country,Latitude,Longitude,Certainty,AD_1000",
+      "Testopolis,Nowhere,1,2,1,15000",
+    ].join("\n");
+    expect(() => parseChandler(new TextEncoder().encode(csv))).toThrow(/City/);
+  });
+
   test("keeps a city that has no populations", async () => {
     const cities = parseChandler(await fixture("chandler-sample.csv"));
     const empty = cities.find((city) => city.city === "Emptyville");

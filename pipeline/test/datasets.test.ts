@@ -155,6 +155,53 @@ describe("fetchDataset", () => {
     expect(vault.pins("cliopatria")).toHaveLength(1);
     expect(vault.pins("cliopatria")[0]?.sha256).toBe(DIGEST(fresh));
   });
+
+  test("refetches when the vault holds the same revision but a different digest", async () => {
+    const stale = bytes("stale bytes");
+    const fresh = bytes("fresh bytes");
+    // Same revision as the pin, so only the digest half of the staleness check can catch it.
+    const pin = testPin(fresh);
+    await vault.put(
+      {
+        source: pin.source,
+        key: pin.id,
+        revision: pin.revision,
+        retrieved: TODAY,
+        licence: pin.licence,
+      },
+      stale,
+    );
+    const http = fakeHttp(fresh);
+
+    const first = await fetchDataset({ vault, http, today: TODAY }, pin.id, { [pin.id]: pin });
+
+    expect(http.requests).toEqual([{ url: pin.url, options: undefined }]);
+    expect(first.bytes).toEqual(fresh);
+    expect(vault.pins("cliopatria")[0]?.sha256).toBe(DIGEST(fresh));
+  });
+
+  test("refetches when the vault holds the same revision and digest but a different licence", async () => {
+    const payload = bytes("same bytes");
+    const pin = testPin(payload, { licence: "CC-BY-4.0" });
+    // A re-pin can correct the licence without changing the bytes; the pin's trust includes it.
+    await vault.put(
+      {
+        source: pin.source,
+        key: pin.id,
+        revision: pin.revision,
+        retrieved: TODAY,
+        licence: "CC0-1.0",
+      },
+      payload,
+    );
+    const http = fakeHttp(payload);
+
+    const first = await fetchDataset({ vault, http, today: TODAY }, pin.id, { [pin.id]: pin });
+
+    expect(http.requests).toEqual([{ url: pin.url, options: undefined }]);
+    expect(first.pin.licence).toBe("CC-BY-4.0");
+    expect(vault.pins("cliopatria")[0]?.licence).toBe("CC-BY-4.0");
+  });
 });
 
 describe("pinned registry", () => {
@@ -238,6 +285,70 @@ describe("allowlisted redirects", () => {
     expect(calls).toEqual(["https://allowed.example/a", "https://allowed.example/b"]);
   });
 
+  test("follows a chain of three redirects across allowlisted hosts", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url);
+      if (url === "https://start.example/file") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://a.example/1" },
+        });
+      }
+      if (url === "https://a.example/1") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://b.example/2" },
+        });
+      }
+      if (url === "https://b.example/2") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://a.example/3" },
+        });
+      }
+      return new Response("payload", { status: 200 });
+    };
+    const client = createHttpClient({ userAgent: "ua/1", fetch: fetchImpl, sleep: async () => {} });
+
+    const out = await client.getBytes("https://start.example/file", {
+      followRedirectsTo: ["a.example", "b.example"],
+    });
+
+    expect(new TextDecoder().decode(out)).toBe("payload");
+    expect(calls).toEqual([
+      "https://start.example/file",
+      "https://a.example/1",
+      "https://b.example/2",
+      "https://a.example/3",
+    ]);
+  });
+
+  test("refuses a chain whose second hop points at a disallowed host", async () => {
+    const calls: string[] = [];
+    const fetchImpl: FetchLike = async (url) => {
+      calls.push(url);
+      if (url === "https://start.example/file") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://allowed.example/1" },
+        });
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://evil.example/2" },
+      });
+    };
+    const client = createHttpClient({ userAgent: "ua/1", fetch: fetchImpl, sleep: async () => {} });
+
+    const error: unknown = await client
+      .getBytes("https://start.example/file", { followRedirectsTo: ["allowed.example"] })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(calls).toEqual(["https://start.example/file", "https://allowed.example/1"]);
+  });
+
   test("queues each redirect hop on the target host's politeness gap", async () => {
     const sleeps: number[] = [];
     const calls: string[] = [];
@@ -302,7 +413,7 @@ describe("allowlisted redirects", () => {
     expect(error).toBeInstanceOf(HttpError);
   });
 
-  test("throws after more than three redirects, re-checking every hop", async () => {
+  test("throws when a redirect chain reaches a fourth hop", async () => {
     const fetchImpl: FetchLike = async (url) => {
       const step = Number(new URL(url).pathname.slice(1));
       return new Response(null, {
@@ -313,8 +424,33 @@ describe("allowlisted redirects", () => {
     const client = createHttpClient({ userAgent: "ua/1", fetch: fetchImpl, sleep: async () => {} });
 
     await expect(
-      client.getBytes("https://allowed.example/1", { followRedirectsTo: ["allowed.example"] }),
+      client.getBytes("https://allowed.example/0", { followRedirectsTo: ["allowed.example"] }),
     ).rejects.toThrow(/redirects/);
+  });
+
+  test("throws a malformed-Location error distinct from a disallowed host", async () => {
+    const malformedClient = createHttpClient({
+      userAgent: "ua/1",
+      fetch: async () => new Response(null, { status: 302, headers: { Location: "http://[" } }),
+      sleep: async () => {},
+    });
+    const malformed: unknown = await malformedClient
+      .getBytes("https://start.example/file", { followRedirectsTo: ["allowed.example"] })
+      .catch((cause: unknown) => cause);
+
+    const disallowedClient = createHttpClient({
+      userAgent: "ua/1",
+      fetch: async () =>
+        new Response(null, { status: 302, headers: { Location: "https://evil.example/x" } }),
+      sleep: async () => {},
+    });
+    const disallowed: unknown = await disallowedClient
+      .getBytes("https://start.example/file", { followRedirectsTo: ["allowed.example"] })
+      .catch((cause: unknown) => cause);
+
+    expect(malformed).toBeInstanceOf(Error);
+    expect((malformed as Error).message).toMatch(/malformed/i);
+    expect((malformed as Error).message).not.toBe((disallowed as Error).message);
   });
 
   test("leaves a 3xx an HttpError when no allowlist is given", async () => {

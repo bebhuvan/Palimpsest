@@ -82,11 +82,12 @@ function redirectTarget(
 ): string | undefined {
   if (location === undefined) return undefined;
   let resolved: URL;
-  // A malformed Location is treated as no target rather than a thrown parse fault.
+  // A malformed Location is refused loudly: it is a source error, not a host the caller
+  // forgot to allowlist, and the two must not read as the same failure.
   try {
     resolved = new URL(location, current);
   } catch {
-    return undefined;
+    throw new Error(`redirect from ${current} has a malformed Location: ${location}`);
   }
   return allowed.includes(resolved.hostname) ? resolved.toString() : undefined;
 }

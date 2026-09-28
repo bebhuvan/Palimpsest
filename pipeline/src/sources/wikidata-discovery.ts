@@ -61,6 +61,9 @@ interface FoundEntry {
  * count only. Dates are never read here: the query service and the entity JSON number BCE
  * years differently, and precision, calendar and qualifiers live in the JSON, so the
  * harvest re-reads every date from the pinned entity.
+ * A second query per property finds decade-precision items in the decade containing the year
+ * (their value sits on the decade's first day, so no Julian padding); an item found both ways is
+ * kept as year precision.
  */
 export async function discoverYear(deps: { http: HttpClient }, year: Year): Promise<Discovered[]> {
   const yearWindow = sparqlWindow(year);

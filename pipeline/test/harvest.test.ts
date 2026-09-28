@@ -605,6 +605,32 @@ describe("harvestYear", () => {
     expect(candidate(harvest, "Q200").approximate).toBe(true);
   });
 
+  test("never lets a BCE decade date into a CE year with the same digits", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q201", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          // The 1540s BCE share 1543's decade group by magnitude alone; the era rule keeps them out.
+          Q201: entityJson("Q201", {
+            p31: ["Q515"],
+            p585: "-1540-01-01T00:00:00Z",
+            p585Precision: 8,
+          }),
+        },
+      },
+      1543,
+    );
+
+    expect(harvest.candidates.map((entry) => entry.qid)).not.toContain("Q201");
+    expect(harvest.dropped.outOfYear).toBe(1);
+  });
+
   test("does not mark a candidate approximate when it also has an in-year year-precision date", async () => {
     const harvest = await run(
       {

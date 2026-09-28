@@ -21,10 +21,19 @@ export interface DatasetPin {
 type DatasetRegistry = Readonly<Record<string, DatasetPin>>;
 
 /**
- * The three R2 datasets. Ids are `<name>@<version>`; the vault key is the id and the
+ * The four R2 datasets. Ids are `<name>@<version>`; the vault key is the id and the
  * revision is the version, so a re-pin on the same id replaces the pinned bytes.
  */
 export const DATASETS: DatasetRegistry = {
+  "natural-earth-admin0@v5.1.2": {
+    id: "natural-earth-admin0@v5.1.2",
+    source: "natural-earth",
+    revision: "v5.1.2",
+    url: "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson",
+    bytes: 3_083_490,
+    sha256: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+    licence: "public-domain",
+  },
   "cliopatria@v0.2.0": {
     id: "cliopatria@v0.2.0",
     source: "cliopatria",

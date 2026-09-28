@@ -10,6 +10,12 @@ export {
   HttpError,
 } from "./http";
 export {
+  type CountryGeometry,
+  type NaturalEarthCountry,
+  type Position,
+  parseNaturalEarthCountries,
+} from "./natural-earth";
+export {
   type Coordinates,
   coordinates,
   type DatedName,

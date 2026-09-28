@@ -87,7 +87,7 @@ function sparqlQuery(property: string, lo: string, hi: string): string {
   // several hit the 60 s gateway timeout; with it, 1543 births returned 400 rows in 1.9 s and
   // 1950 births 38,245 rows in 9.6 s (measured live 2026-09-28). Keep the hint.
   // An item with no article in any language has no prose evidence and no cross-language
-  // prominence; without the sitelinks filter 1950 returned 316,088 items instead of ~57,000.
+  // prominence; without the sitelinks filter 1950 returned 316,088 items instead of 87,931.
   return `SELECT ?item ?sitelinks WHERE {
   ?item p:${property}/psv:${property} ?value .
   ?value wikibase:timeValue ?time . hint:Prior hint:rangeSafe true .
@@ -138,5 +138,11 @@ async function query(
       `SPARQL response from ${url} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  return SparqlResponseSchema.parse(json).results.bindings;
+  const parsed = SparqlResponseSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new Error(
+      `SPARQL response for ${property} from ${url} failed validation: ${parsed.error.message}`,
+    );
+  }
+  return parsed.data.results.bindings;
 }

@@ -185,4 +185,18 @@ describe("discoverYear", () => {
     },
     120_000,
   );
+
+  test.skipIf(!process.env.LIVE)(
+    "discovers 300 BCE live through the astronomical window, including its year item",
+    async () => {
+      // Q47353 ("300 BC") is dated -0300 in its JSON and -0299 in the query service; a window
+      // built on the JSON numbering would miss it.
+      const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
+
+      const result = await discoverYear({ http }, -300);
+
+      expect(result.map((entry) => entry.qid)).toContain("Q47353");
+    },
+    120_000,
+  );
 });

@@ -1,17 +1,33 @@
 <script lang="ts">
-  import type { Chapter } from "@palimpsest/contracts";
+  import type { Block as BlockData, Chapter } from "@palimpsest/contracts";
+  import Block from "./Block.svelte";
   import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { DIMENSION_LABELS } from "./display";
   import Figure from "./Figure.svelte";
   import Paragraph from "./Paragraph.svelte";
 
-  let { chapter }: { chapter: Chapter } = $props();
+  let {
+    chapter,
+    blocks,
+  }: { chapter: Chapter; blocks: Map<string, { heading: string; block: BlockData }> } = $props();
+  const featured = $derived(
+    (chapter.featured ?? []).flatMap((record) => {
+      const found = blocks.get(record);
+      return found === undefined ? [] : [found];
+    }),
+  );
 </script>
 
 <section aria-label={chapter.title}>
   <p class="kicker">{DIMENSION_LABELS[chapter.dimension]}</p>
   <h2>{chapter.title}</h2>
-  {#each chapter.paragraphs as paragraph}<Paragraph {paragraph} />{/each}
+  {#each chapter.paragraphs as paragraph, index}
+    <Paragraph {paragraph} />
+    <!-- Featured blocks sit after the chapter's opening paragraph, beside the prose they illustrate. -->
+    {#if index === 0}
+      {#each featured as entry}<Block block={entry.block} heading={entry.heading} />{/each}
+    {/if}
+  {/each}
   {#if chapter.figures.length > 0}
     <ul class="figures">
       {#each chapter.figures as figure}<li><Figure {figure} /></li>{/each}

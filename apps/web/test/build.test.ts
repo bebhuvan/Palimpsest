@@ -59,6 +59,19 @@ describe("prerendered /year/1543", () => {
     expect(html.lastIndexOf("<h2>")).toBe(html.indexOf("<h2>Disclosure</h2>"));
   });
 
+  test("renders a featured battle block from data inside its chapter", () => {
+    expect(html).toContain('<figure class="block battle">');
+    expect(html).toContain("Andrea Doria");
+    expect(html.indexOf('<figure class="block battle">')).toBeLessThan(
+      html.indexOf("<h2>Register</h2>"),
+    );
+  });
+
+  test("renders who held the ground", () => {
+    expect(html).toContain("<h2>Who held the ground</h2>");
+    expect(html).toContain("Suleiman the Magnificent");
+  });
+
   test("renders the register with its entries' notes", () => {
     expect(html).toContain('<a href="/record/gelawdewos">Gelawdewos</a>');
   });

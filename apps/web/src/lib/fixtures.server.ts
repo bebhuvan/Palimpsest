@@ -47,8 +47,17 @@ function formatIssues(issues: readonly ZodIssueLike[]): string {
     .join("; ");
 }
 
-/** Fixture dir found by walking up from the build's cwd, so it works from root or apps/web. */
+/**
+ * The dossier directory: PALIMPSEST_DOSSIERS when set (a pipeline build's output), else the
+ * fixture dir found by walking up from the build's cwd, so it works from root or apps/web.
+ */
 function directory(): string {
+  const configured = process.env.PALIMPSEST_DOSSIERS;
+  if (configured !== undefined && configured !== "") {
+    if (!existsSync(configured))
+      throw new Error(`PALIMPSEST_DOSSIERS ${configured} does not exist`);
+    return configured;
+  }
   let current = process.cwd();
   for (;;) {
     const candidate = join(current, DOSSIER_DIR);

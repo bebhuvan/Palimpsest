@@ -1,5 +1,6 @@
 <script lang="ts">
   import Chapter from "$lib/Chapter.svelte";
+  import Rulers from "$lib/Rulers.svelte";
   import Disclosure from "$lib/Disclosure.svelte";
   import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { REGION_LABELS, registerGroups, unitHref, unitLabel } from "$lib/display";
@@ -8,6 +9,13 @@
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
+  const blocks = $derived(
+    new Map(
+      data.dossier.register.flatMap((entry) =>
+        entry.block === undefined ? [] : [[entry.record, { heading: entry.heading, block: entry.block }] as const],
+      ),
+    ),
+  );
 </script>
 
 <svelte:head>
@@ -40,7 +48,9 @@
     </section>
   {/if}
 
-  {#each data.dossier.chapters as chapter}<Chapter {chapter} />{/each}
+  {#each data.dossier.chapters as chapter}<Chapter {chapter} {blocks} />{/each}
+
+  <Rulers rulers={data.dossier.rulers} />
 
   {#if data.dossier.primaryVoice}
     <section aria-label="A primary voice">

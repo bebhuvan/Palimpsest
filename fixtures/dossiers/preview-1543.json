@@ -515,7 +515,10 @@
      ]
     }
    ],
-   "figures": []
+   "figures": [],
+   "featured": [
+    "siege-of-nice"
+   ]
   },
   {
    "dimension": "power",
@@ -1902,7 +1905,128 @@
       "en:1543"
      ]
     }
-   ]
+   ],
+   "block": {
+    "kind": "battle",
+    "sides": [
+     {
+      "parties": [
+       {
+        "name": "Holy Roman Empire"
+       },
+       {
+        "name": "Spain"
+       },
+       {
+        "name": "Savoy"
+       },
+       {
+        "name": "Genoa"
+       }
+      ],
+      "commanders": [
+       {
+        "name": "Charles III"
+       },
+       {
+        "name": "Andrea Doria"
+       },
+       {
+        "name": "Alfonso d'Avalos"
+       }
+      ],
+      "strength": [
+       {
+        "value": 57,
+        "unit": "galleys",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 40,
+        "unit": "carracks",
+        "evidence": "wikipedia:en:Siege of Nice"
+       }
+      ],
+      "strengthText": {
+       "text": "Nice:; Unknown; Relief army:",
+       "evidence": "wikipedia:en:Siege of Nice"
+      },
+      "losses": [
+       {
+        "value": 5000,
+        "unit": "captives",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 4,
+        "unit": "galleys",
+        "evidence": "wikipedia:en:Siege of Nice"
+       }
+      ],
+      "lossesText": {
+       "text": "Nice:; Relief army:",
+       "evidence": "wikipedia:en:Siege of Nice"
+      }
+     },
+     {
+      "parties": [
+       {
+        "name": "Ottoman Empire"
+       },
+       {
+        "name": "France"
+       }
+      ],
+      "commanders": [
+       {
+        "name": "Hayreddin Barbarossa"
+       },
+       {
+        "name": "Salah Rais"
+       },
+       {
+        "name": "François de Bourbon"
+       }
+      ],
+      "strength": [
+       {
+        "value": 100,
+        "unit": "galleys",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 30000,
+        "unit": "soldiers",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 26,
+        "unit": "galleys",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 18,
+        "unit": "carracks",
+        "evidence": "wikipedia:en:Siege of Nice"
+       },
+       {
+        "value": 7000,
+        "unit": "soldiers",
+        "evidence": "wikipedia:en:Siege of Nice"
+       }
+      ],
+      "losses": [],
+      "lossesText": {
+       "text": "Unknown",
+       "evidence": "wikipedia:en:Siege of Nice"
+      }
+     }
+    ],
+    "result": {
+     "text": "Imperial-Savoyard victory",
+     "evidence": "wikipedia:en:Siege of Nice"
+    }
+   }
   },
   {
    "record": "abckiria",
@@ -2367,5 +2491,123 @@
    "licence": "CC-BY-SA-4.0"
   }
  ],
- "rulers": []
+ "rulers": [
+  {
+   "polity": {
+    "name": "Sennar Sultanate"
+   },
+   "region": "sub-saharan-africa",
+   "ruler": {
+    "name": "Nayil of Sennar"
+   },
+   "title": "Sultan of Sennar",
+   "reign": {
+    "start": {
+     "year": 1533,
+     "precision": "year",
+     "calendar": "gregorian"
+    },
+    "end": {
+     "year": 1550,
+     "precision": "year",
+     "calendar": "gregorian"
+    }
+   },
+   "changedHands": false,
+   "evidence": [
+    "Q1475713",
+    "Q14954314",
+    "Q14954375"
+   ]
+  },
+  {
+   "polity": {
+    "name": "Kingdom of Kongo"
+   },
+   "region": "sub-saharan-africa",
+   "ruler": {
+    "name": "Peter I of Kongo"
+   },
+   "title": "Manikongo",
+   "reign": {
+    "start": {
+     "year": 1543,
+     "precision": "year",
+     "calendar": "julian"
+    },
+    "end": {
+     "year": 1545,
+     "precision": "year",
+     "calendar": "julian"
+    }
+   },
+   "changedHands": true,
+   "evidence": [
+    "Q796583",
+    "Q926643",
+    "Q2412791",
+    "Q383455"
+   ]
+  },
+  {
+   "polity": {
+    "name": "Ottoman Empire"
+   },
+   "region": "west-asia-north-africa",
+   "ruler": {
+    "name": "Suleiman the Magnificent"
+   },
+   "title": "sultan of the Ottoman Empire",
+   "reign": {
+    "start": {
+     "year": 1520,
+     "precision": "day",
+     "month": 10,
+     "day": 10,
+     "calendar": "julian"
+    },
+    "end": {
+     "year": 1566,
+     "precision": "day",
+     "month": 9,
+     "day": 17,
+     "calendar": "julian"
+    }
+   },
+   "changedHands": false,
+   "evidence": [
+    "Q12560",
+    "Q15315411",
+    "Q8474"
+   ]
+  },
+  {
+   "polity": {
+    "name": "Jaffna kingdom"
+   },
+   "region": "south-asia",
+   "ruler": {
+    "name": "Cankili I"
+   },
+   "title": "King of Jaffna",
+   "reign": {
+    "start": {
+     "year": 1519,
+     "precision": "year",
+     "calendar": "julian"
+    },
+    "end": {
+     "year": 1561,
+     "precision": "year",
+     "calendar": "julian"
+    }
+   },
+   "changedHands": false,
+   "evidence": [
+    "Q1311219",
+    "Q51090576",
+    "Q5032506"
+   ]
+  }
+ ]
 }

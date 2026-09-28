@@ -2,6 +2,13 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-28 — R2 in progress (with R3 llm and R4 page alongside, owner-approved)
+- Sources merged: list-item extraction (29 live articles, 13 languages), title→QID (script conversion + redirects), Wikidata year discovery (rangeSafe hint; astronomical BCE; window padded only for day/month dates by the Julian–Gregorian gap; articles-only: 1950 316,088 → 63,687), Natural Earth regions (Russia/Hawaii splits), fairness grid (floor ≥1 where sources exist), year harvest (1543: 1,023 candidates, 4 languages, 40 s warm; 433/528 located in Europe — the fairness step's job).
+- Map accuracy, modern leg (2020, 2° lattice, 3,857 points): raw disagreement 9.9%; 150 points one country under two QIDs, 167 Greenland (NE separate vs Denmark); ~61 (1.6%) for review, incl. Mali as "Mali Federation" and the UK as "Kingdom of Great Britain" in 2020.
+- packages/llm: truth gates ported, quality gate (I7b) new with architect rulings (names exempt from overuse/phrase; lists = ≥5 short items); provider for OpenRouter + OpenCode Go (body read inside the deadline, JSON recovered from prose, key scrubbed). Writer trial (hand-checked): full 184 KB packets gave Space Bunny and Mimo 0 hard errors; a 36 KB packet gave Space Bunny 1 reversal, LongCat ~4.
+- Owner decisions: 5 agents; dossiers-first beta on workers.dev; R4 pairs Constantinople, Timbuktu, Vijayanagara; multi-pass lane; register + floor 2,500/1,500; **no content ceilings** (length follows evidence, gates refuse padding); audit nullable so previews say they are unaudited.
+- R4 page merged: prerendered, 0 JS; 1543 preview (Space Bunny, hand-scouted, gated, unaudited): 3,767 narrative words + 30 register notes, 82 KB. Visible defects: Scotland told in two chapters, a Eurocentric opening, one Kanō Eitoku fusion — the scout, edit pass and audit exist for these.
+
 ## 2026-09-28 — R1 — skeleton
 - All pre-reshape code deleted (tag pre-reshape). Contracts rewritten: historical years with no zero, date precision + calendar, bands/eras/regions/lenses/dimensions, offset-verified doors, record, dossier (I2 floor, I3 closure), layers, release; 21 tests.
 - Gate `bun run check`: biome, strict tsc (TS 5.9; TS 7 lacks the JS API), dependency-cruiser layering (proven on planted violations), knip, jscpd, tests. LOC caps gone. CONTRACTS.md dropped (the Zod sources are the contract).

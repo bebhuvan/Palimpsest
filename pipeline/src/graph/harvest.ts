@@ -154,6 +154,10 @@ export interface HarvestArticle {
 export interface HarvestDropped {
   outOfYear: number;
   navigation: number;
+  /** Classes and concepts linked from the articles ("city", "gold"): not subjects. */
+  concept: number;
+  /** Items that begin (born, founded, started) after the unit ends. */
+  anachronism: number;
   overPoolLimit: Record<string, number>;
   missing: number;
 }
@@ -482,7 +486,7 @@ async function readArticleHtml(deps: HarvestDeps, key: string): Promise<string> 
 
 interface BuiltCandidates {
   candidates: Candidate[];
-  dropped: { outOfYear: number; navigation: number };
+  dropped: { outOfYear: number; navigation: number; concept: number; anachronism: number };
   overPoolLimit: Record<string, number>;
 }
 
@@ -509,10 +513,24 @@ async function buildCandidates(
   const viable: { candidate: Candidate; entity: WikidataEntity }[] = [];
   let navigation = 0;
   let outOfYear = 0;
+  let concept = 0;
+  let anachronism = 0;
   for (const entry of raw) {
     const candidate = entry.candidate;
     if (candidate.p31.some((classQid) => NAVIGATION_CLASSES.has(classQid))) {
       navigation += 1;
+      continue;
+    }
+    // History's candidates are individuals: an item with a subclass-of statement is a class or
+    // concept ("city", "gold", "International Standard Book Number"), linked but not a subject.
+    if (rankedStatements(entry.entity.claims.P279).length > 0) {
+      concept += 1;
+      continue;
+    }
+    // A thing born, founded or begun after the unit ends cannot be part of its history (a live
+    // Hampi 1501–1550 harvest offered Google and UNESCO through its article's links).
+    if (beginsAfter(entry.entity, span.end)) {
+      anachronism += 1;
       continue;
     }
     // The SPARQL window is deliberately wide; every via date is re-read from the pinned entity.
@@ -543,9 +561,18 @@ async function buildCandidates(
   survivors.sort((a, b) => compareCandidates(a.candidate, b.candidate));
   return {
     candidates: survivors.map((entry) => entry.candidate),
-    dropped: { outOfYear, navigation },
+    dropped: { outOfYear, navigation, concept, anachronism },
     overPoolLimit: budget.dropped,
   };
+}
+
+/** The item's own beginning (birth, inception, start) falls after `end`. */
+function beginsAfter(entity: WikidataEntity, end: Year): boolean {
+  for (const property of ["P569", "P571", "P580"]) {
+    const result = resolveDate(entity.claims[property] ?? []);
+    if (result.ok && result.date.year > end) return true;
+  }
+  return false;
 }
 
 function inSpan(date: HistoricalDateResult, span: Span): boolean {

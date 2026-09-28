@@ -796,6 +796,33 @@ describe("harvestYear", () => {
     expect(candidate(harvest, "Q11").coordinates).toEqual({ latitude: 3, longitude: 4 });
   });
 
+  test("drops a class or concept and an item that begins after the unit, and counts both", async () => {
+    const html =
+      '<html><body><section><p>See <a rel="mw:WikiLink" href="./City">city</a> and <a rel="mw:WikiLink" href="./Google">Google</a>.</p></section></body></html>';
+    const harvest = await run(
+      {
+        discovered: { P585: [{ qid: "Q100", sitelinks: 200 }] },
+        entities: {
+          Q100: yearItem("Q100", { sitelinks: { enwiki: "1543" } }),
+          Q515: entityJson("Q515", {
+            label: "city",
+            raw: { P279: [claim("wikibase-item", itemValue("Q486972"))] },
+          }),
+          Q95: entityJson("Q95", {
+            label: "Google",
+            raw: { P571: [claim("time", timeValue("+1998-09-04T00:00:00Z", 11))] },
+          }),
+        },
+        articles: { en: { title: "1543", revision: 7, html } },
+        links: { en: { City: "Q515", Google: "Q95" } },
+      },
+      1543,
+    );
+    expect(harvest.candidates.map((entry) => entry.qid)).toEqual([]);
+    expect(harvest.dropped.concept).toBe(1);
+    expect(harvest.dropped.anachronism).toBe(1);
+  });
+
   test("skips and counts a deleted item instead of failing the year", async () => {
     const harvest = await run(
       {

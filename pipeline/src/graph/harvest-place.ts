@@ -8,6 +8,7 @@ import {
   type HarvestDeps,
   type HarvestDropped,
   harvestCandidates,
+  type Mention,
   type Span,
 } from "./harvest";
 
@@ -24,21 +25,33 @@ export interface PlaceHarvest {
  * Everything the sources say about one place across one band, as the same closed candidate set
  * the year harvest produces (BUILD_PLAN §6.6 stage 1): the entities linked from the place's own
  * articles for paragraphs and list items naming a year in the band, plus the Wikidata items
- * tied to the place whose own dates fall in the band. The place is the unit, never a candidate.
+ * tied to the place whose own dates fall in the band. `holders` are the polities that held the
+ * place during the band: a small town's own article is thin (Hampi's says little of Vijayanagara's
+ * wars), and the empire's history is where its era is told, under the same year filter.
+ * The place is the unit, never a candidate.
  */
 export async function harvestPlace(
   deps: HarvestDeps,
   place: Qid,
   band: Band,
+  holders: Qid[] = [],
 ): Promise<PlaceHarvest> {
   const span: Span = { start: band.start, end: band.end };
   const discovered = await discoverPlace({ http: deps.http }, place, span);
-  const placeEntity = await readPlaceEntity(deps, place);
-  // A place article spans all its history, so only text naming a year in the band carries this
-  // era's evidence; the year harvest keeps every paragraph because its article is about the year.
-  const { articles, mentions } = await collectMentions(deps, placeEntity, (text) =>
-    mentionsSpan(text, span),
-  );
+  const articles: HarvestArticle[] = [];
+  const mentions = new Map<Qid, Mention[]>();
+  for (const qid of [place, ...holders.filter((holder) => holder !== place)]) {
+    // A place or empire article spans all its history, so only text naming a year in the band
+    // carries this era's evidence; the year harvest keeps every paragraph because its article is
+    // about the year.
+    const read = await collectMentions(deps, await readEntity(deps, qid), (text) =>
+      mentionsSpan(text, span),
+    );
+    articles.push(...read.articles);
+    for (const [target, found] of read.mentions) {
+      mentions.set(target, [...(mentions.get(target) ?? []), ...found]);
+    }
+  }
   // A self-link in the place's own article must not seat the unit as one of its candidates.
   mentions.delete(place);
   const inPlace = discovered.filter((entry) => entry.qid !== place);
@@ -46,11 +59,11 @@ export async function harvestPlace(
   return { place, band: band.id, articles, candidates, dropped };
 }
 
-async function readPlaceEntity(deps: HarvestDeps, place: Qid): Promise<WikidataEntity> {
-  const { entities } = await fetchAndRead(deps, [place]);
-  const entity = entities.get(place);
+async function readEntity(deps: HarvestDeps, qid: Qid): Promise<WikidataEntity> {
+  const { entities } = await fetchAndRead(deps, [qid]);
+  const entity = entities.get(qid);
   if (entity === undefined) {
-    throw new Error(`vault holds no pinned Wikidata entity ${place} after fetch`);
+    throw new Error(`vault holds no pinned Wikidata entity ${qid} after fetch`);
   }
   return entity;
 }

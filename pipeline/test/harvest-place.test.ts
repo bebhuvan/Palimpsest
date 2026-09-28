@@ -36,6 +36,8 @@ interface Scenario {
   entities: Record<string, unknown>;
   /** The place article per language, served by the REST endpoint of the sitelink title. */
   articles?: Record<string, ArticleFixture>;
+  /** Further articles by title, for holders' articles beside the place's own. */
+  byTitle?: Record<string, ArticleFixture>;
   /** Page title → QID per language, served by the MediaWiki resolveTitles query. */
   links?: Record<string, Record<string, string>>;
   /** Regions a located point falls in, for the pool budget; absent means everything is unplaced. */
@@ -196,7 +198,10 @@ function wikidataResponse(scenario: Scenario, url: string): Response {
 
 function restResponse(scenario: Scenario, url: string): Response {
   const lang = languageOf(url);
-  const article = scenario.articles?.[lang];
+  const title = decodeURIComponent(new URL(url).pathname.split("/page/")[1] ?? "")
+    .split("/")[0]
+    ?.replaceAll("_", " ");
+  const article = scenario.byTitle?.[title ?? ""] ?? scenario.articles?.[lang];
   if (article === undefined) throw new Error(`test scenario has no ${lang} article`);
   return Response.json({
     key: article.title,
@@ -254,14 +259,19 @@ function fakeHttp(scenario: Scenario): FakeHttp {
 const vaults: Vault[] = [];
 const roots: string[] = [];
 
-async function run(scenario: Scenario, place: Qid, band: Band): Promise<PlaceHarvest> {
+async function run(
+  scenario: Scenario,
+  place: Qid,
+  band: Band,
+  holders: Qid[] = [],
+): Promise<PlaceHarvest> {
   const root = await mkdtemp(join(tmpdir(), "palimpsest-harvest-place-"));
   roots.push(root);
   const vault = new Vault(root);
   vaults.push(vault);
   const http = fakeHttp(scenario);
   const deps = { vault, http, today: TODAY, locator: scenario.locator ?? createRegionLocator([]) };
-  return harvestPlace(deps, place, band);
+  return harvestPlace(deps, place, band, holders);
 }
 
 afterAll(async () => {
@@ -411,6 +421,52 @@ describe("harvestPlace", () => {
 
     expect(candidate(harvest, "Q300").via).toEqual(["born"]);
     expect(candidate(harvest, "Q300").mentions).toEqual([]);
+  });
+  test("reads the holding polities' articles under the same year filter", async () => {
+    const place =
+      "<html><body><section><h2>History</h2>" +
+      '<p>In 1520 the capital grew around <a rel="mw:WikiLink" href="./Virupaksha_Temple">the temple</a>.</p>' +
+      "</section></body></html>";
+    const empire =
+      "<html><body><section><h2>Wars</h2>" +
+      '<p>In 1520 the army won at <a rel="mw:WikiLink" href="./Battle_of_Raichur">Raichur</a>.</p>' +
+      '<p>In 1565 it lost at <a rel="mw:WikiLink" href="./Battle_of_Talikota">Talikota</a>.</p>' +
+      "</section></body></html>";
+    const harvest = await run(
+      {
+        entities: {
+          Q100: placeItem("Q100", { sitelinks: { enwiki: "Hampi" } }),
+          Q300: entityJson("Q300", {
+            label: "Vijayanagara Empire",
+            sitelinks: { enwiki: "Vijayanagara Empire" },
+          }),
+          Q301: entityJson("Q301", { label: "Virupaksha Temple" }),
+          Q302: entityJson("Q302", { label: "Battle of Raichur" }),
+          Q303: entityJson("Q303", { label: "Battle of Talikota" }),
+        },
+        byTitle: {
+          Hampi: { title: "Hampi", revision: 7, html: place },
+          "Vijayanagara Empire": { title: "Vijayanagara Empire", revision: 9, html: empire },
+        },
+        links: {
+          en: {
+            "Virupaksha Temple": "Q301",
+            "Battle of Raichur": "Q302",
+            "Battle of Talikota": "Q303",
+          },
+        },
+      },
+      "Q100",
+      bandById("1501-1550"),
+      ["Q300", "Q100"],
+    );
+
+    const mentioned = harvest.candidates.map((entry) => entry.qid).sort();
+    expect(mentioned).toEqual(["Q301", "Q302"]);
+    expect(harvest.articles.map((article) => article.title)).toEqual([
+      "Hampi",
+      "Vijayanagara Empire",
+    ]);
   });
 });
 

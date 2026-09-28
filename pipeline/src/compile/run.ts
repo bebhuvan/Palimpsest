@@ -90,20 +90,28 @@ export function runYearDossier(deps: RunDeps, year: Year) {
 
 /**
  * One place across one band, end to end. Who held the ground is every polity whose border
- * contains the place during the band, with its rulers at the band's start, middle and end.
+ * contains the place during the band, with its rulers at the band's start, middle and end; their
+ * own articles join the place's as harvest sources.
  */
 export function runPlaceDossier(deps: RunDeps, place: Qid, record: string, band: Band) {
   return runDossier(deps, {
     unit: { kind: "place-era", place: record, band: band.id },
     harvest: async (d) => {
-      const harvest = await harvestPlace(d, place, band);
+      const holders = (await holdingPolities(d, place, band)).flatMap(
+        (polity) => polity.wikidata ?? [],
+      );
+      const harvest = await harvestPlace(d, place, band, [...new Set(holders)]);
       return tagCandidates(harvest.candidates, d.locator, band.start);
     },
-    rulers: (d) => placeRulers(d, place, band),
+    rulers: async (d) => placeRulers(d, await holdingPolities(d, place, band), band),
   });
 }
 
-async function placeRulers(deps: RunDeps & Base, place: Qid, band: Band): Promise<RulerRow[]> {
+async function holdingPolities(
+  deps: RunDeps & Base,
+  place: Qid,
+  band: Band,
+): Promise<CliopatriaRow[]> {
   await fetchEntities(deps, [place]);
   const stored = await deps.vault.get("wikidata", place);
   const point =
@@ -111,7 +119,7 @@ async function placeRulers(deps: RunDeps & Base, place: Qid, band: Band): Promis
       ? coordinates(parseEntity(JSON.parse(DECODER.decode(stored.bytes))))
       : undefined;
   if (point === undefined) return [];
-  const holding = deps.polities.filter(
+  return deps.polities.filter(
     (polity) =>
       polity.from <= band.end &&
       polity.to >= band.start &&
@@ -119,6 +127,13 @@ async function placeRulers(deps: RunDeps & Base, place: Qid, band: Band): Promis
         partContains(part, point.latitude, point.longitude),
       ),
   );
+}
+
+async function placeRulers(
+  deps: RunDeps & Base,
+  holding: CliopatriaRow[],
+  band: Band,
+): Promise<RulerRow[]> {
   const years = [band.start, Math.round((band.start + band.end) / 2) as Year, band.end];
   const rows: RulerRow[] = [];
   const seen = new Set<string>();

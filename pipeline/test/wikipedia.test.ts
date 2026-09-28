@@ -83,16 +83,61 @@ interface LinkExpectation {
   text: string;
 }
 
+function isRedLink(anchor: Element): boolean {
+  if ((anchor.getAttribute("class") ?? "").split(/\s+/).includes("new")) return true;
+  const href = anchor.getAttribute("href") ?? "";
+  const hash = href.indexOf("#");
+  const path = hash === -1 ? href : href.slice(0, hash);
+  const query = path.indexOf("?");
+  return query !== -1 && /(^|&)redlink=1(&|$)/.test(path.slice(query + 1));
+}
+
+function linkExpectation(anchor: Element): LinkExpectation | null {
+  if (isRemovedAncestor(anchor) || isRedLink(anchor)) return null;
+  const title = decodeTarget(anchor);
+  if (title === "" || isOtherNamespace(title)) return null;
+  const text = normalize(visibleText(anchor));
+  if (text === "") return null;
+  return { title, text };
+}
+
+function pushAnchors(container: Element, links: LinkExpectation[]): void {
+  for (const anchor of Array.from(container.querySelectorAll("a[rel~='mw:WikiLink']"))) {
+    const expectation = linkExpectation(anchor);
+    if (expectation !== null) links.push(expectation);
+  }
+}
+
+// An item owns every anchor under it whose nearest list ancestor is its own list; anchors in a
+// nested list belong to that nested item and are read when the recursion reaches it.
+function pushItemAnchors(list: Element, links: LinkExpectation[]): void {
+  for (const item of Array.from(list.children)) {
+    if (item.tagName !== "LI") continue;
+    pushOwnAnchors(item, list, links);
+    for (const child of Array.from(item.children)) {
+      if (child.tagName === "UL" || child.tagName === "OL") pushItemAnchors(child, links);
+    }
+  }
+}
+
+function pushOwnAnchors(item: Element, list: Element, links: LinkExpectation[]): void {
+  for (const anchor of Array.from(item.querySelectorAll("a[rel~='mw:WikiLink']"))) {
+    if (anchor.closest("ul,ol") !== list) continue;
+    const expectation = linkExpectation(anchor);
+    if (expectation !== null) links.push(expectation);
+  }
+}
+
+// Mirror the extractor's order: per section, paragraph links then item links.
 function expectedLinks(document: Document): LinkExpectation[] {
-  const anchors = Array.from(document.querySelectorAll("section > p a[rel~='mw:WikiLink']"));
   const links: LinkExpectation[] = [];
-  for (const anchor of anchors) {
-    if (isRemovedAncestor(anchor)) continue;
-    const title = decodeTarget(anchor);
-    if (title === "" || isOtherNamespace(title)) continue;
-    const text = normalize(visibleText(anchor));
-    if (text === "") continue;
-    links.push({ title, text });
+  for (const section of Array.from(document.querySelectorAll("section"))) {
+    for (const child of Array.from(section.children)) {
+      if (child.tagName === "P") pushAnchors(child, links);
+    }
+    for (const child of Array.from(section.children)) {
+      if (child.tagName === "UL" || child.tagName === "OL") pushItemAnchors(child, links);
+    }
   }
   return links;
 }
@@ -105,6 +150,11 @@ function actualLinks(article: Article): LinkExpectation[] {
         links.push({ title: link.title, text: paragraph.text.slice(link.start, link.end) });
       }
     }
+    for (const item of section.items) {
+      for (const link of item.links) {
+        links.push({ title: link.title, text: item.text.slice(link.start, link.end) });
+      }
+    }
   }
   return links;
 }
@@ -113,15 +163,18 @@ function assertCleanArticle(article: Article, document: Document): void {
   const keys = new Set<string>();
   expect(article.sections.length).toBeGreaterThan(0);
   for (const section of article.sections) {
-    expect(section.paragraphs.length).toBeGreaterThan(0);
-    const first = section.paragraphs[0];
-    if (first === undefined) throw new Error("section carries no paragraphs");
-    const key = `${section.heading ?? "lead"}\u0000${first.text}`;
+    expect(section.paragraphs.length + section.items.length).toBeGreaterThan(0);
+    const first = section.paragraphs[0]?.text ?? section.items[0]?.text;
+    if (first === undefined) throw new Error("section carries no paragraphs or items");
+    const key = `${section.heading ?? "lead"}\u0000${first}`;
     expect(keys.has(key)).toBe(false);
     keys.add(key);
     for (const paragraph of section.paragraphs) {
       expect(paragraph.text).not.toBe("");
       expect(paragraph.text).not.toMatch(/\[\d+\]/);
+    }
+    for (const item of section.items) {
+      expect(item.text).not.toBe("");
     }
   }
   const actual = actualLinks(article);
@@ -223,10 +276,217 @@ describe("extractArticle", () => {
     ]);
   });
 
+  test("a direct-child list is read as items, a list-only section survives", () => {
+    const fixture = handBuilt(
+      `<section><h2>Events</h2><ul>` +
+        `<li>First event</li><li>Second event</li>` +
+        `</ul></section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    const section = article.sections[0];
+    if (section === undefined) throw new Error("expected a section");
+    expect(section.paragraphs).toHaveLength(0);
+    expect(section.items.map((item) => item.text)).toEqual(["First event", "Second event"]);
+    expect(section.items.map((item) => item.parent)).toEqual([null, null]);
+
+    assertCleanArticle(article, fixture.document);
+  });
+
+  test("lists inside a table or an unrelated div are not article content", () => {
+    const fixture = handBuilt(
+      `<section><h2>Events</h2>` +
+        `<table><tr><td><ul><li>table item</li></ul></td></tr></table>` +
+        `<div class="navbox"><ul><li>navbox item</li></ul></div>` +
+        `<p>Prose only.</p>` +
+        `</section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    expect(article.sections[0]?.items).toEqual([]);
+    expect(article.sections[0]?.paragraphs.map((paragraph) => paragraph.text)).toEqual([
+      "Prose only.",
+    ]);
+  });
+
+  test("nested list items carry their parent index and exclude the child's text", () => {
+    const fixture = handBuilt(
+      `<section><h2>Events</h2><ul>` +
+        `<li>March 7 – <ul><li>Child A</li><li>Child B <ul><li>Grandchild</li></ul></li></ul></li>` +
+        `<li>March 8 – Sibling</li>` +
+        `</ul></section>`,
+    );
+    const article = extractArticle(fixture.html);
+    const items = article.sections[0]?.items ?? [];
+
+    expect(items.map((item) => item.text)).toEqual([
+      "March 7 –",
+      "Child A",
+      "Child B",
+      "Grandchild",
+      "March 8 – Sibling",
+    ]);
+    expect(items.map((item) => item.parent)).toEqual([null, 0, 0, 2, null]);
+  });
+
+  test("an empty item is skipped and its children attach to the nearest kept ancestor", () => {
+    const fixture = handBuilt(
+      `<section><h2>Events</h2><ul>` +
+        `<li>Top<ul><li><ul><li>Grandchild</li></ul></li></ul></li>` +
+        `<li><ul><li>Orphan</li></ul></li>` +
+        `</ul></section>`,
+    );
+    const article = extractArticle(fixture.html);
+    const items = article.sections[0]?.items ?? [];
+
+    expect(items.map((item) => item.text)).toEqual(["Top", "Grandchild", "Orphan"]);
+    expect(items.map((item) => item.parent)).toEqual([null, 0, null]);
+  });
+
+  test("item link offsets cut on code-point boundaries, including astral characters", () => {
+    const fixture = handBuilt(
+      `<section><ul>` +
+        `<li>before <a rel="mw:WikiLink" href="./Emoji_tail">hi😀</a> after</li>` +
+        `<li><a rel="mw:WikiLink" href="./Emoji_head">😀abc</a> tail</li>` +
+        `</ul></section>`,
+    );
+    const article = extractArticle(fixture.html);
+    const items = article.sections[0]?.items ?? [];
+
+    expect(items[0]?.links.map((link) => items[0]?.text.slice(link.start, link.end))).toEqual([
+      "hi😀",
+    ]);
+    expect(items[1]?.links.map((link) => items[1]?.text.slice(link.start, link.end))).toEqual([
+      "😀abc",
+    ]);
+
+    assertCleanArticle(article, fixture.document);
+  });
+
+  test("a red link keeps its text but contributes no link", () => {
+    const fixture = handBuilt(
+      `<section><ul><li>` +
+        `<a rel="mw:WikiLink" href="./火器傳入日本?action=edit&redlink=1" class="new">火器傳入日本</a>。` +
+        `</li></ul></section>`,
+    );
+    const article = extractArticle(fixture.html);
+    const item = article.sections[0]?.items[0];
+    if (item === undefined) throw new Error("expected an item");
+
+    expect(item.text).toBe("火器傳入日本。");
+    expect(item.links).toEqual([]);
+
+    assertCleanArticle(article, fixture.document);
+  });
+
+  test("throws when an internal link carries an unexpected query", () => {
+    const html = `<html><body><section><ul><li>see <a rel="mw:WikiLink" href="./X?foo=1">X</a></li></ul></section></body></html>`;
+
+    expect(() => extractArticle(html)).toThrow(/unexpected query in Wikipedia link href/);
+  });
+
   test("throws naming the href when a wiki link has malformed percent-encoding", () => {
     const html = `<html><body><section><p>see <a rel="mw:WikiLink" href="./Bad%ZZ_title">bad</a></p></section></body></html>`;
 
     expect(() => extractArticle(html)).toThrow(/malformed Wikipedia link href "\.\/Bad%ZZ_title"/);
+  });
+});
+
+describe("extractArticle year articles (lists)", () => {
+  function sectionByHeading(article: Article, heading: string) {
+    const section = article.sections.find((candidate) => candidate.heading === heading);
+    if (section === undefined) throw new Error(`missing section ${heading}`);
+    return section;
+  }
+
+  function assertItemOffsets(article: Article): void {
+    for (const section of article.sections) {
+      for (const item of section.items) {
+        for (const link of item.links) {
+          expect(item.text.slice(link.start, link.end)).not.toBe("");
+        }
+      }
+    }
+  }
+
+  async function extract(name: string) {
+    const fixture = await loadFixture(name);
+    return { article: extractArticle(fixture.html), document: fixture.document };
+  }
+
+  test("en 1543: Events subsections, Births and Deaths carry items", async () => {
+    const { article, document } = await extract("year-1543-en");
+
+    for (const heading of [
+      "January–March",
+      "April–June",
+      "July–September",
+      "October–December",
+      "Date unknown",
+    ]) {
+      expect(sectionByHeading(article, heading).items.length).toBeGreaterThan(0);
+    }
+
+    const march = sectionByHeading(article, "January–March").items.find((item) =>
+      item.text.startsWith("March 21"),
+    );
+    if (march === undefined) throw new Error("expected the March 21 item");
+    const titles = march.links.map((link) => link.title);
+    expect(titles).toContain("Nuremberg");
+    expect(titles).toContain("De revolutionibus orbium coelestium");
+
+    expect(sectionByHeading(article, "Births").items.length).toBeGreaterThanOrEqual(20);
+    expect(sectionByHeading(article, "Deaths").items.length).toBeGreaterThanOrEqual(20);
+
+    for (const item of article.sections.flatMap((section) => section.items)) {
+      expect(item.text).not.toContain("action=edit");
+    }
+
+    assertItemOffsets(article);
+    assertCleanArticle(article, document);
+  });
+
+  test("zh 1543: 大事记, 出生 and 逝世 carry items, link titles carry no query", async () => {
+    const { article, document } = await extract("year-1543-zh");
+
+    for (const heading of ["大事记", "出生", "逝世"]) {
+      expect(sectionByHeading(article, heading).items.length).toBeGreaterThan(0);
+    }
+
+    for (const item of article.sections.flatMap((section) => section.items)) {
+      expect(item.text).not.toContain("action=edit");
+      for (const link of item.links) expect(link.title).not.toContain("?");
+    }
+
+    assertItemOffsets(article);
+    assertCleanArticle(article, document);
+  });
+
+  test("ar 1543: أحداث, مواليد and وفيات carry items without navbox chrome", async () => {
+    const { article, document } = await extract("year-1543-ar");
+
+    for (const heading of ["أحداث", "مواليد", "وفيات"]) {
+      expect(sectionByHeading(article, heading).items.length).toBeGreaterThan(0);
+    }
+
+    for (const item of article.sections.flatMap((section) => section.items)) {
+      expect(item.text).not.toContain("اعرض");
+      expect(item.text).not.toContain("ناقش");
+    }
+
+    assertItemOffsets(article);
+    assertCleanArticle(article, document);
+  });
+
+  test("es 1543: Acontecimientos and Nacimientos carry items", async () => {
+    const { article, document } = await extract("year-1543-es");
+
+    for (const heading of ["Acontecimientos", "Nacimientos"]) {
+      expect(sectionByHeading(article, heading).items.length).toBeGreaterThan(0);
+    }
+
+    assertItemOffsets(article);
+    assertCleanArticle(article, document);
   });
 });
 

@@ -11,10 +11,15 @@ interface ArticleParagraph {
   links: ArticleLink[];
 }
 
+interface ArticleItem extends ArticleParagraph {
+  parent: number | null;
+}
+
 interface ArticleSection {
   heading: string | null;
   level: number;
   paragraphs: ArticleParagraph[];
+  items: ArticleItem[];
 }
 
 export interface Article {
@@ -35,26 +40,38 @@ const WHITESPACE_RUN = /\s+/gu;
 const HIDDEN_STYLE = /display\s*:\s*none/i;
 
 /**
- * Extract a section heading, a section's own paragraphs (never its subsections', which are
- * visited as sections themselves), and paragraph text with the character offsets of every
- * internal wiki link.
+ * Extract a section heading, a section's own paragraphs and list items (never its subsections',
+ * which are visited as sections themselves), and the character offsets of every internal wiki
+ * link in that text.
  */
 export function extractArticle(html: string): Article {
   const { document } = parseHTML(html);
   const sections: ArticleSection[] = [];
   for (const element of Array.from(document.querySelectorAll("section"))) {
-    const paragraphs: ArticleParagraph[] = [];
-    for (const child of Array.from(element.children)) {
-      if (child.tagName !== "P") continue;
-      const paragraph = extractParagraph(child);
-      if (paragraph !== null) paragraphs.push(paragraph);
-    }
-    // A section whose only child paragraphs were template metadata or citations carries no
-    // article prose; dropping it is what removes References, See also and External links.
-    if (paragraphs.length === 0) continue;
-    sections.push({ ...sectionHeading(element), paragraphs });
+    const { paragraphs, items } = readSectionContent(element);
+    // A section with neither prose nor its own list items is template scaffolding: a references
+    // list lives inside a div and a navbox inside a table, so neither is article content.
+    if (paragraphs.length === 0 && items.length === 0) continue;
+    sections.push({ ...sectionHeading(element), paragraphs, items });
   }
   return { sections };
+}
+
+function readSectionContent(section: Element): {
+  paragraphs: ArticleParagraph[];
+  items: ArticleItem[];
+} {
+  const paragraphs: ArticleParagraph[] = [];
+  const items: ArticleItem[] = [];
+  for (const child of Array.from(section.children)) {
+    if (child.tagName === "P") {
+      const paragraph = extractParagraph(child);
+      if (paragraph !== null) paragraphs.push(paragraph);
+    } else if (child.tagName === "UL" || child.tagName === "OL") {
+      collectListItems(child, null, items);
+    }
+  }
+  return { paragraphs, items };
 }
 
 function sectionHeading(section: Element): { heading: string | null; level: number } {
@@ -75,9 +92,47 @@ function extractParagraph(paragraph: Element): ArticleParagraph | null {
   return buildParagraph(tagged, titles);
 }
 
+// Read one list in document order, pushing each item before its children so `parent` can name
+// an index already present. An item with no text of its own is skipped and its children hang
+// off the nearest kept ancestor instead.
+function collectListItems(list: Element, parent: number | null, items: ArticleItem[]): void {
+  for (const item of Array.from(list.children)) {
+    if (item.tagName !== "LI" || isRemoved(item)) continue;
+    let ancestor = parent;
+    const extracted = extractItem(item);
+    if (extracted !== null) {
+      ancestor = items.length;
+      items.push({ ...extracted, parent });
+    }
+    for (const child of Array.from(item.children)) {
+      if (child.tagName === "UL" || child.tagName === "OL")
+        collectListItems(child, ancestor, items);
+    }
+  }
+}
+
+function extractItem(item: Element): ArticleParagraph | null {
+  const titles: string[] = [];
+  const tagged: TaggedChar[] = [];
+  // The item owns only its own text; a nested list is walked as its own items afterwards.
+  walk(item, null, titles, tagged, SKIP_LISTS);
+  return buildParagraph(tagged, titles);
+}
+
+const NEVER_SKIP = (): boolean => false;
+const SKIP_LISTS = (element: Element): boolean =>
+  element.tagName === "UL" || element.tagName === "OL";
+
 // Descend the DOM in document order, tagging each visible character with the wiki link it
-// belongs to. Removed subtrees (references, scripts, hidden elements) never contribute.
-function walk(node: Node, link: number | null, titles: string[], tagged: TaggedChar[]): void {
+// belongs to. Removed subtrees (references, scripts, hidden elements) never contribute; nested
+// lists are skipped when the caller reads them as items of their own.
+function walk(
+  node: Node,
+  link: number | null,
+  titles: string[],
+  tagged: TaggedChar[],
+  skip: (element: Element) => boolean = NEVER_SKIP,
+): void {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === TEXT_NODE) {
       for (const char of child.textContent ?? "") tagged.push({ char, link });
@@ -86,13 +141,14 @@ function walk(node: Node, link: number | null, titles: string[], tagged: TaggedC
     if (child.nodeType !== ELEMENT_NODE) continue;
     const element = child as Element;
     if (isRemoved(element)) continue;
+    if (skip(element)) continue;
     const title = wikiLinkTitle(element);
-    if (title === null || isOtherNamespace(title)) {
-      walk(element, link, titles, tagged);
+    if (title === null) {
+      walk(element, link, titles, tagged, skip);
       continue;
     }
     titles.push(title);
-    walk(element, titles.length - 1, titles, tagged);
+    walk(element, titles.length - 1, titles, tagged, skip);
   }
 }
 
@@ -144,13 +200,29 @@ function wikiLinkTitle(element: Element): string | null {
   if (element.tagName !== "A") return null;
   const rel = element.getAttribute("rel");
   if (rel === null || !rel.split(/\s+/).includes(WIKILINK_REL)) return null;
-  return decodeTarget(element.getAttribute("href"));
+  const href = element.getAttribute("href");
+  // A red link names no article, so its visible text stays but it contributes no link.
+  if (isRedLink(element, href)) return null;
+  const title = decodeTarget(href);
+  return title !== null && isOtherNamespace(title) ? null : title;
+}
+
+const RED_LINK_CLASS = "new";
+
+function isRedLink(element: Element, href: string | null): boolean {
+  if ((element.getAttribute("class") ?? "").split(/\s+/).includes(RED_LINK_CLASS)) return true;
+  const query = queryString(href);
+  return query !== null && /(^|&)redlink=1(&|$)/.test(query);
 }
 
 // Internal links are hrefs like "./Target_title#Fragment"; the anchor's visible text may be
-// piped, so the href target is the link identity, decoded to the article title it names.
+// piped, so the href target is the link identity, decoded to the article title it names. Only a
+// missing-page edit query may remain (already consumed as a red link); anything else is a shape
+// we do not understand and must not silently turn into a title.
 function decodeTarget(href: string | null): string | null {
   if (href === null || !href.startsWith("./")) return null;
+  const query = queryString(href);
+  if (query !== null) throw new Error(`unexpected query in Wikipedia link href "${href}"`);
   const hash = href.indexOf("#");
   const path = hash === -1 ? href : href.slice(0, hash);
   try {
@@ -158,6 +230,14 @@ function decodeTarget(href: string | null): string | null {
   } catch {
     throw new Error(`malformed Wikipedia link href "${href}"`);
   }
+}
+
+function queryString(href: string | null): string | null {
+  if (href === null) return null;
+  const hash = href.indexOf("#");
+  const path = hash === -1 ? href : href.slice(0, hash);
+  const query = path.indexOf("?");
+  return query === -1 ? null : path.slice(query + 1);
 }
 
 // A colon before the first space marks a namespace or interwiki prefix (File:, Category:,

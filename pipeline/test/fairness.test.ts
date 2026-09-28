@@ -14,10 +14,10 @@ const ALL_CELLS: readonly Cell[] = REGIONS.flatMap((region) =>
   ERAS.map((era): Cell => `${region}|${era.id}`),
 );
 
-function grid(counts: Partial<Record<Cell, number>>, unplaced = 0): Grid {
+function grid(counts: Partial<Record<Cell, number>>): Grid {
   const cells = {} as Record<Cell, number>;
   for (const cell of ALL_CELLS) cells[cell] = counts[cell] ?? 0;
-  return { cells, unplaced };
+  return { cells, unplaced: 0 };
 }
 
 function cellVerdict(report: FairnessReport, cell: Cell): CellVerdict {
@@ -93,7 +93,7 @@ describe("checkFairness", () => {
     expect(poor.required).toBe(1);
     expect(poor.status).toBe("source-poor");
     expect(report.failing).not.toContain("europe|modern");
-    expect(report.sourcePoor).toContain("europe|modern");
+    expect(report.sourcePoor).toEqual(["europe|modern"]);
   });
 
   test("a source-poor cell still fails when it leaves available material unused", () => {
@@ -113,11 +113,26 @@ describe("checkFairness", () => {
     for (const cell of ALL_CELLS) counts[cell] = 5;
     const admitted = grid({
       ...counts,
-      "europe|modern": 0,
-      "sub-saharan-africa|before-500-bce": 0,
+      "europe|before-500-bce": 0,
+      "sub-saharan-africa|modern": 0,
     });
     const report = checkFairness(admitted, grid(counts));
-    expect(report.failing).toEqual(["sub-saharan-africa|before-500-bce", "europe|modern"]);
+    // Era-major order would put europe|before-500-bce first.
+    expect(report.failing).toEqual(["sub-saharan-africa|modern", "europe|before-500-bce"]);
+  });
+
+  test("a batch that admits nothing fails every cell that has sources", () => {
+    const available = grid({ "europe|modern": 4, "south-asia|modern": 2 });
+    const report = checkFairness(grid({}), available);
+    expect(cellVerdict(report, "europe|modern").floor).toBe(1);
+    expect(report.failing).toEqual(["south-asia|modern", "europe|modern"]);
+  });
+
+  test("reports a verdict for all 48 cells, empty ones with no floor", () => {
+    const batch = grid({ "europe|modern": 5 });
+    const report = checkFairness(batch, batch);
+    expect(report.cells.map((verdict) => verdict.cell)).toEqual([...ALL_CELLS]);
+    expect(cellVerdict(report, "east-asia|classical")).toMatchObject({ floor: 0, required: 0 });
   });
 
   test("an all-empty grid has no failures and a zero mean", () => {

@@ -9,7 +9,8 @@ import { ERAS, type EraId, REGIONS, type Region } from "@palimpsest/contracts";
  * - `FLOOR_RATIO = 0.6`: a cell's floor is this share of the per-cell mean of the batch.
  * - A cell is **empty** when `available === 0`: no floor, never failing, excluded from the mean.
  * - `meanAdmitted` is the mean of `admitted` over non-empty cells (0 when every cell is empty).
- * - `floor = ceil(floorRatio × meanAdmitted)` and `required = min(floor, available)`.
+ * - `floor = max(1, ceil(floorRatio × meanAdmitted))` and `required = min(floor, available)`;
+ *   an empty cell carries floor and required 0.
  * - **source-poor** when `available < floor`: the sources cannot reach the floor, so the cell
  *   shows a gap meter. It still fails when `admitted < required` (available material was left
  *   unused), and in that case its status is `below-floor`.
@@ -90,29 +91,26 @@ export function checkFairness(
     nonEmpty.length === 0
       ? 0
       : nonEmpty.reduce((sum, cell) => sum + admitted.cells[cell], 0) / nonEmpty.length;
-  const floor = Math.ceil(floorRatio * meanAdmitted);
+  // At least one: a batch that admits nothing has a zero mean, and a zero floor would pass it
+  // while every cell with sources sat empty.
+  const floor = nonEmpty.length === 0 ? 0 : Math.max(1, Math.ceil(floorRatio * meanAdmitted));
 
   const cells = CELLS.map((cell): CellVerdict => {
     const cellAdmitted = admitted.cells[cell];
     const cellAvailable = available.cells[cell];
+    if (cellAvailable === 0) {
+      return { cell, admitted: cellAdmitted, available: 0, floor: 0, required: 0, status: "empty" };
+    }
     const required = Math.min(floor, cellAvailable);
     const status: CellVerdict["status"] =
-      cellAvailable === 0
-        ? "empty"
-        : cellAdmitted < required
-          ? "below-floor"
-          : cellAvailable < floor
-            ? "source-poor"
-            : "ok";
+      cellAdmitted < required ? "below-floor" : cellAvailable < floor ? "source-poor" : "ok";
     return { cell, admitted: cellAdmitted, available: cellAvailable, floor, required, status };
   });
 
-  const failing = CELLS.filter(
-    (cell) => admitted.cells[cell] < Math.min(floor, available.cells[cell]),
-  );
-  const sourcePoor = CELLS.filter(
-    (cell) => available.cells[cell] > 0 && available.cells[cell] < floor,
-  );
+  const failing = cells.filter((verdict) => verdict.admitted < verdict.required).map((v) => v.cell);
+  const sourcePoor = cells
+    .filter((verdict) => verdict.available > 0 && verdict.available < verdict.floor)
+    .map((verdict) => verdict.cell);
 
   return { floorRatio, meanAdmitted, cells, failing, sourcePoor };
 }

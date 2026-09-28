@@ -326,20 +326,30 @@ describe("runScout", () => {
     expect(plan.chapters[0]?.featured).toEqual(["Q2"]);
   });
 
-  test("rejects a thread note longer than 200 characters", async () => {
-    const bad: Selection = {
+  test("trims a thread note longer than 200 characters instead of rejecting the plan", async () => {
+    const long: Selection = {
       opening: ["c1"],
       chapters: [
-        { dimension: "war", threads: [{ ids: ["c1"], note: "n".repeat(201) }], featured: [] },
+        {
+          dimension: "war",
+          threads: [{ ids: ["c1"], note: "word ".repeat(50).trim() }],
+          featured: [],
+        },
       ],
       curiosities: [],
       flowedIn: [],
       register: ["c1"],
     };
-
-    const { error } = await rejected([jsonReply(bad), jsonReply(bad)]);
-
-    expect(error.reasons.some((reason) => reason.includes("200"))).toBe(true);
+    const plan = await runScout(
+      new ScriptedClient([jsonReply(long)]),
+      YEAR,
+      scoutIndex(STANDARD),
+      DIMENSIONS,
+    );
+    const note = plan.chapters[0]?.threads[0]?.note ?? "";
+    expect(note.length).toBeLessThanOrEqual(200);
+    expect(note.endsWith("word")).toBe(true);
+    expect(plan.normalized.some((entry) => entry.includes("trimmed"))).toBe(true);
   });
 
   test("adds every thread item to the register", async () => {

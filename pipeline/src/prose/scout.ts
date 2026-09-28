@@ -281,11 +281,6 @@ function addChapterReasons(
         `a thread in chapter "${chapter.dimension}" lists ${thread.ids.length} items; a thread is one story of at most ${THREAD_MAX_ITEMS}: split it into several threads or keep only the items that belong to the story`,
       );
     }
-    if (thread.note.length > NOTE_MAX_CHARS) {
-      reasons.push(
-        `a note in chapter "${chapter.dimension}" is ${thread.note.length} characters (max ${NOTE_MAX_CHARS})`,
-      );
-    }
   }
   for (const id of chapter.featured) {
     if (!index.byId.has(id)) {
@@ -353,7 +348,9 @@ function normalize(selection: ScoutSelection): ScoutSelection & { normalized: st
   const claimed = new Set<string>();
   const chapters = selection.chapters.map((chapter) => {
     const threads = chapter.threads.map((thread) => ({
-      note: thread.note,
+      // A note is guidance for the writer, never reader text: an over-long one is trimmed, not
+      // a reason to reject the whole plan (Timbuktu's plan failed on a 209-character note).
+      note: trimNote(thread.note, chapter.dimension, normalized),
       ids: thread.ids.filter((id) => {
         if (!claimed.has(id)) return true;
         normalized.push(`${id} kept in its first chapter, dropped from "${chapter.dimension}"`);
@@ -395,6 +392,14 @@ function normalize(selection: ScoutSelection): ScoutSelection & { normalized: st
     normalized.push(`${id} added to the register (it is in a thread)`);
   }
   return { ...selection, chapters: nonEmpty, register, normalized };
+}
+
+function trimNote(note: string, dimension: string, normalized: string[]): string {
+  if (note.length <= NOTE_MAX_CHARS) return note;
+  const cut = note.slice(0, NOTE_MAX_CHARS);
+  const atWord = cut.lastIndexOf(" ");
+  normalized.push(`a note in "${dimension}" trimmed from ${note.length} characters`);
+  return atWord > NOTE_MAX_CHARS / 2 ? cut.slice(0, atWord) : cut;
 }
 
 function toPlan(

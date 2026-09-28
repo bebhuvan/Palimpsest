@@ -286,6 +286,43 @@ describe("compileDossier", () => {
     expect(result.notes.some((note) => note.includes("unlisted"))).toBe(true);
   });
 
+  test("a register entry takes the featuring chapter's dimension, else the chapter that tells it", async () => {
+    const base = baseInput();
+    const register = ["Q1", "Q2", "Q3"];
+    const scienceDraft = {
+      dimension: "science" as const,
+      title: "Another chapter",
+      paragraphs: [p(filler(400, 3)), p(filler(400, 5))],
+    };
+    const { result } = await compile({
+      ...base,
+      candidates: register.map((qid) => candidate(qid, { label: `Item ${qid}` })),
+      plan: {
+        opening: [],
+        chapters: [
+          { dimension: "war", featured: [], told: ["Q3"] },
+          { dimension: "science", featured: ["Q1"], told: ["Q1", "Q2"] },
+        ],
+        curiosities: [],
+        register,
+      },
+      drafts: {
+        ...base.drafts,
+        chapters: [...base.drafts.chapters, scienceDraft],
+        register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const dimension = (qid: string) =>
+      result.dossier.register.find((entry) => entry.heading === `Item ${qid}`)?.dimension;
+    expect([dimension("Q1"), dimension("Q2"), dimension("Q3")]).toEqual([
+      "science",
+      "science",
+      "war",
+    ]);
+  });
+
   test("register kind comes from the P31 class table, else dated or located", async () => {
     const base = baseInput();
     const register = ["Q1", "Q2", "Q3", "Q4", "Q5"];

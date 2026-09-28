@@ -48,7 +48,8 @@ export interface CompileInput {
   name?: string;
   plan: {
     opening: Qid[];
-    chapters: { dimension: Dimension; featured: Qid[] }[];
+    /** `told` is every item the chapter's threads tell, featured or not. */
+    chapters: { dimension: Dimension; featured: Qid[]; told?: Qid[] }[];
     curiosities: Qid[];
     register: Qid[];
   };
@@ -219,15 +220,20 @@ function indexCandidates(candidates: readonly TaggedCandidate[]): Map<Qid, Tagge
   return byQid;
 }
 
+/**
+ * A register entry's dimension: the chapter that features it, else the first chapter whose
+ * threads tell it. A live scout featured nothing, and every entry fell to the first chapter.
+ */
 function featuredDimensions(
-  chapters: readonly { dimension: Dimension; featured: Qid[] }[],
+  chapters: readonly { dimension: Dimension; featured: Qid[]; told?: Qid[] }[],
 ): Map<Qid, Dimension> {
   const dimensions = new Map<Qid, Dimension>();
-  for (const chapter of chapters) {
-    for (const qid of chapter.featured) {
-      if (!dimensions.has(qid)) dimensions.set(qid, chapter.dimension);
-    }
-  }
+  const claim = (qid: Qid, dimension: Dimension) => {
+    if (!dimensions.has(qid)) dimensions.set(qid, dimension);
+  };
+  for (const chapter of chapters) for (const qid of chapter.featured) claim(qid, chapter.dimension);
+  for (const chapter of chapters)
+    for (const qid of chapter.told ?? []) claim(qid, chapter.dimension);
   return dimensions;
 }
 

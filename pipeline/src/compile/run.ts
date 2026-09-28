@@ -193,7 +193,7 @@ async function runDossier(
   const audited = deps.preview === true ? null : await audit(deps, base, drafts);
 
   deps.log("blocks and rulers");
-  const blocks = await registerBlocks(base, plan.register);
+  const { blocks, evidence: blockEvidence } = await registerBlocks(base, plan.register);
   const rulers = await spec.rulers(run);
 
   const name = await spec.name?.(run);
@@ -213,12 +213,15 @@ async function runDossier(
     candidates,
     blocks,
     rulers,
-    evidence: Object.fromEntries(
-      Object.entries(drafts.evidence).map(([label, source]) => [
-        label,
-        { key: `${source.lang}:${source.title}`, source: "wikipedia" as const },
-      ]),
-    ),
+    evidence: {
+      ...Object.fromEntries(
+        Object.entries(drafts.evidence).map(([label, source]) => [
+          label,
+          { key: `${source.lang}:${source.title}`, source: "wikipedia" as const },
+        ]),
+      ),
+      ...blockEvidence,
+    },
     disclosure: {
       writer: "Space Bunny (stealth/space-bunny-alpha)",
       audit:
@@ -365,11 +368,16 @@ function translatedFrom(drafts: Drafts): string[] {
 }
 
 /** A specimen block for each register entry whose kind and infobox earn one. */
+/**
+ * Specimen blocks from each register entry's infobox and Wikidata, with the evidence entry each
+ * block cites: its label names the article pin it was read from, so the compile can find it.
+ */
 async function registerBlocks(
   base: { vault: Vault; http: HttpClient; today: string },
   register: Qid[],
-): Promise<Map<Qid, Block>> {
+): Promise<{ blocks: Map<Qid, Block>; evidence: CompileInput["evidence"] }> {
   const blocks = new Map<Qid, Block>();
+  const evidence: CompileInput["evidence"] = {};
   await fetchEntities(base, register);
   for (const qid of register) {
     const stored = await base.vault.get("wikidata", qid);
@@ -387,8 +395,11 @@ async function registerBlocks(
       ),
     );
     const labels = await fetchLabels(base, itemQids);
-    const block = buildBlock(entity, infobox, `wikipedia:en:${title}`, () => undefined, labels);
-    if (block !== undefined) blocks.set(qid, block);
+    const label = `wikipedia:${article.pin.key}`;
+    const block = buildBlock(entity, infobox, label, () => undefined, labels);
+    if (block === undefined) continue;
+    blocks.set(qid, block);
+    evidence[label] = { key: article.pin.key, source: "wikipedia" };
   }
-  return blocks;
+  return { blocks, evidence };
 }

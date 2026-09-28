@@ -33,7 +33,7 @@
     {#if dossier.unit.kind === "year"}
       <p class="kicker">The year</p>
       <h1>{dossier.unit.year}</h1>
-      <p class="title">{dossier.title}</p>
+      {#if dossier.title !== String(dossier.unit.year)}<p class="title">{dossier.title}</p>{/if}
     {:else}
       <p class="kicker">A place across fifty years</p>
       <h1>{dossier.title}</h1>

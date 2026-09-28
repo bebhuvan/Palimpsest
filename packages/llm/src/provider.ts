@@ -68,6 +68,12 @@ export interface ChatOutcome<T> {
 }
 
 export interface ChatClient {
+  /**
+   * The route-qualified model this client calls. The audit refuses to run
+   * unless the grader and writer report different ids, so a client that does
+   * not report one is rejected there rather than guessed at.
+   */
+  readonly model?: string;
   chatJson<T>(args: ChatArgs<T>): Promise<ChatOutcome<T>>;
 }
 
@@ -318,6 +324,7 @@ export function createChatClient(options: ChatClientOptions): ChatClient {
     headers["x-opencode-session"] = options.session;
 
   return {
+    model: options.model,
     async chatJson<T>(args: ChatArgs<T>): Promise<ChatOutcome<T>> {
       const body = buildBody(route, modelId, args);
       const startedAt = performance.now();

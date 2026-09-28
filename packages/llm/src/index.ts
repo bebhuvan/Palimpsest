@@ -7,6 +7,13 @@ export {
   nameTokens,
   normaliseForChecking,
 } from "./closed-world";
+export {
+  buildGradePrompt,
+  FUSION_GRADES,
+  type FusionGrade,
+  FusionGradeSchema,
+  tripwire,
+} from "./fusion";
 export { parseLexicon } from "./lexicon";
 export {
   BudgetExhausted,

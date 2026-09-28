@@ -53,8 +53,8 @@ check for reassurance.
   Schema files, no mirror tests, no second representation. Five artifact families, ever.
 - Engineering guardrails (BUILD_PLAN §5.3): module boundaries via one `index.ts`, downward
   imports only (I17, dependency-cruiser), strict types, zero knip/jscpd findings, comments that
-  explain why (never project history). No line-count ceilings. Docs cap: README, BUILD_PLAN, CONTRACTS (generated),
-  LEARNINGS, PROGRESS, CHANGELOG. Nothing else without deleting something.
+  explain why (never project history). No line-count ceilings. Docs cap: README, BUILD_PLAN,
+  LEARNINGS, PROGRESS, CHANGELOG (the Zod sources are the contract). Nothing else without deleting something.
 - Static browser: no LLM, no keys, no live source queries in the visitor app. Everything
   build-time, revision-pinned, checksummed, fail-closed on drift.
 - Models write prose cells only, under gates (closed-world, hedge preservation, offset

@@ -3,10 +3,16 @@
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
 - **Phase:** RESHAPE (adopted 2026-09-28). R0 done: constitution + vision rewritten; lens and
   accuracy spike reported (data/spike-2026-09-28/, gitignored; summary in CHANGELOG).
-- **Next slice:** R1 skeleton (layout, contracts, guardrail CI, thin CLI, agent runner,
-  deletions).
-- **Model access:** OpenCode Go paid balance exhausted 2026-09-28 (opencode-go/* fails with
-  "insufficient funds"); opencode/*-free models work. Owner to top up or name another provider.
+- **Current slice:** R1 skeleton, not yet closed. Done: all pre-reshape code deleted (tag
+  `pre-reshape`); contracts package (time, taxonomy, provenance, prose/doors, record, dossier,
+  layers, release; 21 tests); `bun run check` gate (biome, strict tsc, dependency-cruiser
+  layering proven to fail on planted violations, knip, jscpd, tests) green;
+  `scripts/agent.sh` writer path proven end to end (mimo-v2.6-flash-free wrote formatBand,
+  gate passed, merged). Open: the fenced reviewer path produced no output in 15 min on
+  space-bunny (trivial prompts work); prove it or change the reviewer model before closing R1.
+- **Model access (2026-09-28):** opencode/*-free models work. OpenCode Go balance exhausted;
+  opencode's stored DeepSeek key is rejected as invalid; no OpenRouter key stored (the owner
+  wants Space Bunny via OpenRouter: `opencode auth login` → OpenRouter).
 - **Live site:** frozen on the pre-reshape build b-20260921T065350Z-8043a6f7 (git tag
   `pre-reshape`), https://palimpsest.r-bhuvanesh2007.workers.dev — untouched until R6 cutover.
 - **Open owner decisions:** buy a domain for the R2 custom-domain hosting (R4); pick the

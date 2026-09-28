@@ -31,6 +31,13 @@ git -C "$repo" worktree add -b "$branch" "$worktree" "$base"
 cd "$worktree"
 bun install --frozen-lockfile > "$runs/install.log" 2>&1
 
+# Agents are fenced to the worktree: a reviewer once copied the repo into $HOME to run its own
+# experiments. opencode.json is gitignored, so these policies never reach a commit.
+cat > opencode.json <<'JSON'
+{ "$schema": "https://opencode.ai/config.json",
+  "permission": { "edit": "allow", "bash": "allow", "webfetch": "deny", "external_directory": "deny" } }
+JSON
+
 brief="You are implementing one ticket in the Palimpsest repository (current directory).
 Read AGENTS.md and BUILD_PLAN.md §3, §5 and §6 first; they are binding.
 Rules: build only what the ticket asks; follow BUILD_PLAN §5.3 exactly (module index.ts
@@ -48,19 +55,30 @@ gate=0
 bun run check > "$runs/gate.log" 2>&1 || gate=$?
 git diff --stat "$base..HEAD" > "$runs/diffstat.txt"
 
+cat > opencode.json <<'JSON'
+{ "$schema": "https://opencode.ai/config.json",
+  "permission": { "edit": "deny", "webfetch": "deny", "external_directory": "deny",
+    "bash": { "*": "deny", "git diff*": "allow", "git log*": "allow", "git show*": "allow", "bun test*": "allow" } } }
+JSON
+
 review_brief="Adversarially review the change on this branch against its ticket. You did not write it.
-Run \`git diff $base..HEAD\`. Check: does it do exactly what the ticket asks and nothing more;
+The full diff is below; you may read files and run git diff/log/show and bun test, nothing else.
+If a tool is denied, do not retry it: finish the review from what you have. Check: does it do exactly what the ticket asks and nothing more;
 is every claim tested and would each test fail if the code it guards were deleted; any
 violation of BUILD_PLAN §5.3 (boundaries, types, errors, comments, dead code); correctness
 bugs with a concrete failing input. Reply with sections BLOCKERS, SHOULD-FIX, NITS, each item
 with file:line and a one-line reason. Do not edit files.
 
 TICKET:
-$(cat "$ticket")"
+$(cat "$ticket")
+
+DIFF:
+$(git diff "$base..HEAD")"
 
 timeout 1800 opencode run -m "$reviewer" "$review_brief" > "$runs/review.md" 2>&1 || true
 
 echo "ticket:   $name"
 echo "branch:   $branch   worktree: $worktree"
 echo "gate:     $([[ $gate -eq 0 ]] && echo PASS || echo "FAIL ($gate)")   log: $runs/gate.log"
+rm -f opencode.json
 echo "review:   $runs/review.md"

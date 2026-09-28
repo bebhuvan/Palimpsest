@@ -2,6 +2,11 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-28 — R1 (in progress) — skeleton
+- All pre-reshape code deleted (tag pre-reshape). Contracts rewritten: historical years with no zero, date precision + calendar, bands/eras/regions/lenses/dimensions, offset-verified doors, record, dossier (I2 floor, I3 closure), layers, release; 21 tests.
+- Gate `bun run check`: biome, strict tsc (TS 5.9; TS 7 lacks the JS API), dependency-cruiser layering (proven on planted violations), knip, jscpd, tests. LOC caps gone. CONTRACTS.md dropped (the Zod sources are the contract).
+- scripts/agent.sh: worktree + cheap writer + fenced different-model reviewer. Writer path proven (mimo wrote formatBand, merged); reviewer path unproven (space-bunny silent 15 min).
+
 ## 2026-09-28 — R0 — the Reshape constitution + lens data spike
 - Audit: 1 year page, 1 dossier, 14,220 LOC after 9 cap raises, 9/12 sidebars Europe/US. V1 run locally on its R2 data: its app shell was right, its content (meta-prose, link lists, 211-card year grid) wrong. BUILD_PLAN rewritten: two dossier units, 7 lenses, 19 dimensions, I15 fairness, I16 disclosure, I17 deps, I7b prose quality, LOC caps → engineering guardrails, licence policy, phases R0–R6.
 - Spike (5 cheap-model reports; key licences re-verified by hand; kept in gitignored data/spike-2026-09-28/). Ship-ready CC BY/CC0: Cliopatria, Glottolog 5.3 (8,618 langs, globally balanced), Reba/Chandler cities, Pleiades, PeriodO, Maddison, ORBIS. NC-only: D-PLACE, OWTRAD, Slave Voyages, CShapes. Validation-only: historical-basemaps (GPL), CHGIS. Unresolved: NOAA hazards (licence, bulk), GREG (no licence), UNESCO WHC.

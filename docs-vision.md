@@ -67,11 +67,11 @@ data (reshaped 2026-09-28; the old six were textbook categories with no map gram
 
 Rules: a lens exists only when its data covers the eras it claims; it shows a coverage meter
 where sources are thin; it changes the map's visual language, and it opens a place's dossier at
-its matching chapter. The textual side is richer than the map: dossiers draw on nineteen
+its matching chapter. The textual side is richer than the map: dossiers draw on fifteen
 dimensions (power, war, faith, philosophy, money, trade, literature, art, architecture, science,
-medicine, society, everyday life, catastrophe and climate, movement and encounter, births and
-deaths, what flowed in, echoes, curiosities), choosing the four to six each moment's evidence
-best supports.
+medicine, society, everyday life, catastrophe and climate, movement and encounter), choosing
+the four to six each moment's evidence best supports, plus four standing sections: what flowed
+in, born and died, echoes, curiosities.
 
 **A fair world.** No region or era is silent because English Wikipedia is. Evidence is read in
 every language Wikipedia offers and translated to English with disclosure; selection is balanced

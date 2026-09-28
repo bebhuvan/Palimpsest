@@ -87,8 +87,8 @@ they have crossed three centuries and four continents and want to learn more his
   map grammar; otherwise it does not appear.
 - **I13 Economics measured.** Cost per shipped dossier (tokens, retries, wall time) recorded
   per campaign batch.
-- **I14 No ceremony growth.** Docs cap: README, BUILD_PLAN, CONTRACTS (generated), LEARNINGS,
-  PROGRESS, CHANGELOG. CHANGELOG entries ≤5 lines. New scripts/files need a stated purpose.
+- **I14 No ceremony growth.** Docs cap: README, BUILD_PLAN, LEARNINGS, PROGRESS, CHANGELOG
+  (the Zod sources in `packages/contracts` are the contract; no generated mirror). CHANGELOG entries ≤5 lines. New scripts/files need a stated purpose.
 - **I15 Fairness gate.** Admitted entities, place seats and each dossier campaign are balanced
   over the region × era grid (§7); the build fails when a grid cell with available sources
   falls below its floor, and the scoreboard publishes the grid.
@@ -190,7 +190,8 @@ pipeline/src/
   publish/           build dir, verify, atomic pointer, R2 sync, tiles
   cli.ts             thin: parses args and dispatches to one module function per command
 ```
-contracts ← llm ← sources ← vault ← graph ← packets ← prose ← compile ← publish ← cli.
+contracts ← llm ← vault ← sources ← graph ← packets ← prose ← compile ← publish ← cli
+(enforced by `.dependency-cruiser.cjs`).
 The web app imports contracts types only.
 
 ### 5.2 Stack (unchanged, deliberately)
@@ -249,10 +250,12 @@ The Worker keeps only what must be dynamic (nothing, today).
 
 A lens opens its place's dossier at the matching chapter. Every lens carries a coverage meter.
 
-### 6.2 Dossier dimensions (nineteen; each dossier picks 4–6)
+### 6.2 Dossier dimensions (fifteen chapter dimensions; each dossier picks 4–6)
 Power & politics · War · Faith · Philosophy & ideas · Money & economy · Trade · Literature ·
 Art · Architecture · Science & discovery · Medicine · Society · Everyday life · Catastrophe &
-climate · Movement & encounter · Births & deaths · What flowed in · Echoes · Curiosities.
+climate · Movement & encounter. Four standing sections complete every dossier (§4.3): what
+flowed in, born and died, echoes, curiosities. The closed sets live in
+`packages/contracts/src/taxonomy.ts`.
 
 ### 6.3 Lens data test (I12)
 A lens ships when its dataset (licence verified from the official page) has features in every
@@ -363,11 +366,12 @@ as its replacement lands.
 (licence, coverage, regional balance). *Finish: plan adopted, spike report summarized in
 CHANGELOG, lens list confirmed.*
 
-**R1 — Skeleton.** New module layout (§5.1) with CI for I17 + the I5 guardrails (dependency-cruiser,
-knip, jscpd, strict tsconfig, axe); contracts for the
-five families (dossier contract new: units, bands, dimensions, lenses, regions, eras,
-disclosure); thin CLI; `scripts/agent.sh` (worktree + opencode + gate + cross-model review).
-Delete old prose/compose/cli code and the lens-spike, dream and /dossier routes.
+**R1 — Skeleton.** Contracts for the five families (units, bands, eras, regions, lenses,
+dimensions, dates with precision and calendar, doors, disclosure); the I5/I17 guardrail gate
+(`bun run check`: biome, strict tsc, dependency-cruiser layering, knip, jscpd, tests);
+`scripts/agent.sh` (worktree + cheap writer + gate + different-model review); all pre-reshape
+code deleted. Modules, the CLI, the web app and the Worker are created by the slice that
+first gives them content (no empty scaffolding).
 *Degradation: contracts + layout only; agent runner by hand.*
 
 **R2 — Foundations ported.** sources, vault, graph, identity rewritten; pinned fixtures

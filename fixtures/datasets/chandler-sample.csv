@@ -1,0 +1,5 @@
+City,OtherName,Country,Latitude,Longitude,Certainty,BC_500,AD_1000,AD_1300,AD_1400
+A Coruna,"La Coruña, A Coruña",Spain,43.3623,-8.4115,1,,,10000,
+Aachen,"Aix-la-Chapelle, Aken",Germany,50.7756,6.0839,1,,15000,21000,
+Testopolis,"Old Test",Nowhere,0.0,0.0,3,5000,,,
+Emptyville,"",Nowhere,1.0,2.0,2,,,,

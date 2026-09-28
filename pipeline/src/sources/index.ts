@@ -1,4 +1,10 @@
 export {
+  createHttpClient,
+  type FetchLike,
+  type HttpClient,
+  HttpError,
+} from "./http";
+export {
   coordinates,
   datedNames,
   parseEntity,
@@ -6,3 +12,4 @@ export {
   toHistoricalDate,
   type WikidataEntity,
 } from "./wikidata";
+export { fetchEntities } from "./wikidata-fetch";

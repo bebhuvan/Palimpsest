@@ -33,17 +33,19 @@ interface RulerRef {
 export interface RulerRow {
   polity: RulerRef;
   region?: Region;
-  /** Absent when the polity has no office, or no holder's span covers the year. */
+  /** Absent when no route finds an office holder whose span covers the year. */
   ruler?: RulerRef;
   /** The office's English label, the title the ruler held. */
   title?: string;
   reign?: DateSpan;
-  /** True when another holder also reigned inside the year. */
+  /** True when two holders of the same office also reigned inside the year. */
   changedHands: boolean;
-  /** The other holders alive in the year, ruler excluded, latest end first. */
+  /** The other holders of the chosen office alive in the year, ruler excluded, latest end first. */
   alsoHeld: RulerRef[];
   /** Every pinned key the row reads: the polity QID, its office QIDs and the covering holder QIDs. */
   evidence: string[];
+  /** Which lookup found the ruler: 1 = the polity's P1906 office, 2 = an office pointing at it. */
+  route: 1 | 2;
 }
 
 interface RulerDeps {
@@ -56,19 +58,96 @@ const SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
 const ENTITY_PREFIX = "http://www.wikidata.org/entity/";
 const DECODER = new TextDecoder();
 
-// The office holder query is deliberately QIDs-only: the query service numbers dates
-// differently from the entity JSON, and precision, calendar and qualifiers only exist in
-// the JSON, so every span is re-read from the pinned holder afterwards.
-const HolderValueSchema = z.object({ value: z.string() }).transform((entry) => {
+// Both queries are deliberately QIDs-only: the query service numbers dates differently from
+// the entity JSON, and precision, calendar and qualifiers only exist in the JSON, so every
+// span is re-read from the pinned entity afterwards.
+const QidValueSchema = z.object({ value: z.string() }).transform((entry) => {
   if (!entry.value.startsWith(ENTITY_PREFIX)) {
-    throw new Error(`SPARQL holder binding is not a Wikidata entity URI: ${entry.value}`);
+    throw new Error(`SPARQL binding is not a Wikidata entity URI: ${entry.value}`);
   }
   return QidSchema.parse(entry.value.slice(ENTITY_PREFIX.length));
 });
 
 const HolderResponseSchema = z.object({
-  results: z.object({ bindings: z.array(z.object({ holder: HolderValueSchema })) }),
+  results: z.object({ bindings: z.array(z.object({ holder: QidValueSchema })) }),
 });
+
+// Route 2 returns the polity, the office and the holder together; every column is bound.
+const Route2ResponseSchema = z.object({
+  results: z.object({
+    bindings: z.array(
+      z.object({ polity: QidValueSchema, office: QidValueSchema, holder: QidValueSchema }),
+    ),
+  }),
+});
+
+/**
+ * P31 classes that can be a head-of-state office. P17/P1001 point at the polity from
+ * governors, viziers and generals too, so route 2 will only consider an office that carries
+ * one of these classes (labels verified live 2026-09-28).
+ */
+const HEAD_OFFICE_CLASSES = new Set<Qid>([
+  "Q116", // monarch
+  "Q355567", // noble title
+  "Q42045197", // hereditary position
+  "Q83230308", // hereditary office
+  "Q114962596", // historical position
+  "Q48352", // head of state
+  "Q4164871", // position
+  "Q30461", // president
+]);
+
+// The class alone is too loose (a "position" can be a governorship), so route 2 also requires
+// the office's label to name a ruler title. Both conditions must hold.
+const HEAD_TITLE_WORDS = [
+  "emperor",
+  "king",
+  "sultan",
+  "shah",
+  "monarch",
+  "caliph",
+  "khan",
+  "raja",
+  "maharaja",
+  "negus",
+  "padishah",
+  "tsar",
+  "doge",
+  "pope",
+  "shogun",
+  "mansa",
+  "askia",
+  "oba",
+  "manikongo",
+] as const;
+
+// A title word can still name a servant of the crown ("mayordomo mayor of the King of
+// Spain"), so an office whose label names a subordinate role never counts, however it is
+// classed.
+const SUBORDINATE_WORDS = [
+  "mayordomo",
+  "steward",
+  "chancellor",
+  "governor",
+  "viceroy",
+  "vice",
+  "deputy",
+  "lieutenant",
+  "regent",
+  "vizier",
+  "minister",
+  "secretary",
+  "chamberlain",
+  "admiral",
+  "general",
+  "legate",
+  "marshal",
+  "treasurer",
+  "councillor",
+  "ambassador",
+  "consort",
+  "heir",
+] as const;
 
 /** One holder whose reign covers the target year, with the office that made them a candidate. */
 interface CandidateHolder {
@@ -80,9 +159,11 @@ interface CandidateHolder {
 
 /**
  * The polities alive in `year`, each placed on the fairness grid and given the ruler whose
- * reign covers it (BUILD_PLAN §4.3 "Who held the ground"). Polities without an office or
- * without a dated holder still appear, ruler undefined: the panel shows the ground, and an
- * honest gap is better than a guessed name.
+ * reign covers it (BUILD_PLAN §4.3 "Who held the ground"). Route 1 reads the polity's own
+ * P1906 "office held by head of state"; route 2, run only for a polity route 1 leaves
+ * unruled, looks for an office that points back at the polity. Polities without either still
+ * appear, ruler undefined: the panel shows the ground, and an honest gap is better than a
+ * guessed name.
  */
 export async function rulersInYear(
   deps: RulerDeps,
@@ -90,11 +171,7 @@ export async function rulersInYear(
   locator: RegionLocator,
   year: Year,
 ): Promise<RulerRow[]> {
-  const alive = alivePolities(polities, year).map((row) => ({
-    row,
-    qid: row.wikidata,
-    region: regionOf(row, locator),
-  }));
+  const alive = alivePolities(polities, year, locator);
   alive.sort(compareAlive);
 
   const polityEntities = await loadEntities(
@@ -102,43 +179,140 @@ export async function rulersInYear(
     alive.map((entry) => entry.qid),
   );
   const officesByPolity = new Map<Qid, Qid[]>();
-  const offices = new Set<Qid>();
   for (const entry of alive) {
-    const held = officesOf(polityEntities.get(entry.qid));
-    officesByPolity.set(entry.qid, held);
-    for (const office of held) offices.add(office);
+    officesByPolity.set(entry.qid, officesOf(polityEntities.entities.get(entry.qid)));
   }
 
-  const officeEntities = await loadEntities(deps, [...offices]);
+  const officeBatch = await loadEntities(deps, [...new Set([...officesByPolity.values()].flat())]);
+  // A merged office is queried and matched under the QID its pinned object is stored under.
+  const resolveOffice = (qid: Qid): Qid => officeBatch.resolved.get(qid) ?? qid;
+  for (const [polity, offices] of officesByPolity) {
+    officesByPolity.set(polity, [...new Set(offices.map(resolveOffice))]);
+  }
+
   const holdersByOffice = new Map<Qid, Qid[]>();
-  for (const office of offices) {
+  for (const office of new Set([...officesByPolity.values()].flat())) {
     holdersByOffice.set(office, await holdersOf(deps.http, office));
   }
-  const holderQids = [...new Set([...holdersByOffice.values()].flat())];
-  const holderEntities = await loadEntities(deps, holderQids);
+  const holderEntities = await loadEntities(deps, [
+    ...new Set([...holdersByOffice.values()].flat()),
+  ]);
 
-  return alive.map((entry) =>
-    toRow(
+  const route1 = alive.map((entry) => {
+    const offices = officesByPolity.get(entry.qid) ?? [];
+    const candidates = coveringHolders(offices, holdersByOffice, holderEntities.entities, year);
+    return buildRow(
       entry,
-      polityEntities,
-      officesByPolity,
-      officeEntities,
-      holdersByOffice,
-      holderEntities,
+      polityEntities.entities.get(entry.qid),
+      offices,
+      candidates,
+      officeBatch.byResolved,
+      1,
       year,
-    ),
+    );
+  });
+
+  const unruled = alive.filter((_entry, index) => route1[index]?.ruler === undefined);
+  if (unruled.length === 0) return route1;
+
+  const route2 = await rulerRoute2(deps, unruled, polityEntities.entities, year);
+  const recovered = new Map(
+    route2.filter((row) => row.ruler !== undefined).map((row) => [row.polity.qid, row]),
+  );
+  return route1.map((row) =>
+    row.ruler === undefined ? (recovered.get(row.polity.qid) ?? row) : row,
   );
 }
 
-/** The alive window is inclusive and a polity without a Wikidata item has no ruler to look up. */
+/**
+ * Route 2 for the polities route 1 left unruled: one batched query returns offices that
+ * point at the polity through P1001/P17 or holders whose P39 statement carries P642 "of" the
+ * polity. Offices are then filtered to head-of-state titles before any holder is picked.
+ */
+async function rulerRoute2(
+  deps: RulerDeps,
+  entries: readonly AlivePolity[],
+  polityEntities: Map<Qid, WikidataEntity>,
+  year: Year,
+): Promise<RulerRow[]> {
+  const pairs = await route2Pairs(
+    deps.http,
+    entries.map((entry) => entry.qid),
+  );
+  if (pairs.length === 0) return [];
+
+  const officeBatch = await loadEntities(deps, [...new Set(pairs.map((pair) => pair.office))]);
+  const resolveOffice = (qid: Qid): Qid => officeBatch.resolved.get(qid) ?? qid;
+  const resolved = pairs.map((pair) => ({
+    polity: pair.polity,
+    office: resolveOffice(pair.office),
+    holder: pair.holder,
+  }));
+  const qualified = new Set(
+    [...new Set(resolved.map((pair) => pair.office))].filter((office) =>
+      qualifiesAsHeadOffice(officeBatch.byResolved.get(office)),
+    ),
+  );
+  const filtered = resolved.filter((pair) => qualified.has(pair.office));
+  if (filtered.length === 0) return [];
+
+  const holderEntities = await loadEntities(deps, [
+    ...new Set(filtered.map((pair) => pair.holder)),
+  ]);
+
+  const rows: RulerRow[] = [];
+  for (const entry of entries) {
+    // Candidate holders come only from this polity's own pairs. Two polities can share an
+    // office QID, and a holder tied to one of them must never become the other's ruler.
+    const own = filtered.filter((pair) => pair.polity === entry.qid);
+    if (own.length === 0) continue;
+    const offices = [...new Set(own.map((pair) => pair.office))];
+    const holdersByOffice = new Map<Qid, Qid[]>();
+    for (const pair of own) {
+      const holders = holdersByOffice.get(pair.office);
+      if (holders === undefined) holdersByOffice.set(pair.office, [pair.holder]);
+      else if (!holders.includes(pair.holder)) holders.push(pair.holder);
+    }
+    const candidates = coveringHolders(offices, holdersByOffice, holderEntities.entities, year);
+    rows.push(
+      buildRow(
+        entry,
+        polityEntities.get(entry.qid),
+        offices,
+        candidates,
+        officeBatch.byResolved,
+        2,
+        year,
+      ),
+    );
+  }
+  return rows;
+}
+
+/**
+ * The polities alive in `year`, one per QID. Cliopatria can carry several shapes for the same
+ * polity ("Kingdom of England" and "(Kingdom of England)"), so rows sharing a QID merge under
+ * the largest shape's name with their areas summed, and that shape places the region. A polity
+ * without a Wikidata item has no ruler to look up and is dropped.
+ */
 function alivePolities(
   polities: CliopatriaRow[],
   year: Year,
-): (CliopatriaRow & { wikidata: Qid })[] {
-  return polities.filter(
+  locator: RegionLocator,
+): AlivePolity[] {
+  const alive = polities.filter(
     (row): row is CliopatriaRow & { wikidata: Qid } =>
       row.wikidata !== undefined && row.from <= year && year <= row.to,
   );
+  // Group first, then choose: the largest single shape names and places the polity, and the
+  // areas sum (comparing against a running sum would let a middle shape win).
+  const byQid = new Map<Qid, (CliopatriaRow & { wikidata: Qid })[]>();
+  for (const row of alive) byQid.set(row.wikidata, [...(byQid.get(row.wikidata) ?? []), row]);
+  return [...byQid.entries()].map(([qid, rows]) => {
+    const largest = rows.reduce((best, row) => (row.areaKm2 > best.areaKm2 ? row : best));
+    const areaKm2 = rows.reduce((total, row) => total + row.areaKm2, 0);
+    return { row: { ...largest, areaKm2 }, qid, region: regionOf(largest, locator) };
+  });
 }
 
 function regionOf(row: CliopatriaRow, locator: RegionLocator): Region | undefined {
@@ -196,26 +370,42 @@ function largestPart(parts: readonly PreparedPart[]): PreparedPart | undefined {
   return best;
 }
 
+/** A fetched batch with each QID's entity and the pinned key a redirect sent it to. */
+interface EntityBatch {
+  /** Requested QID to entity, so a polity or holder keeps the key it was asked under. */
+  entities: Map<Qid, WikidataEntity>;
+  /** Pinned key to entity, for lookups where the QID was resolved through a redirect. */
+  byResolved: Map<Qid, WikidataEntity>;
+  /** Requested QID to the key its pinned object is stored under. */
+  resolved: Map<Qid, Qid>;
+}
+
 /**
  * Fetch a batch of items and read each pinned object back from the vault. A deleted item is
  * skipped (it names nothing any more); a merged item is read under the QID it redirects to.
  * Every stage is one batch, never one request per polity, office or holder.
  */
-async function loadEntities(deps: RulerDeps, qids: Qid[]): Promise<Map<Qid, WikidataEntity>> {
+async function loadEntities(deps: RulerDeps, qids: Qid[]): Promise<EntityBatch> {
   const entities = new Map<Qid, WikidataEntity>();
+  const byResolved = new Map<Qid, WikidataEntity>();
+  const resolved = new Map<Qid, Qid>();
   const unique = [...new Set(qids)];
-  if (unique.length === 0) return entities;
+  if (unique.length === 0) return { entities, byResolved, resolved };
   const { missing, redirects } = await fetchEntities(deps, unique);
   const absent = new Set(missing);
   for (const qid of unique) {
     if (absent.has(qid)) continue;
-    const stored = await deps.vault.get("wikidata", redirects[qid] ?? qid);
+    const target = redirects[qid] ?? qid;
+    resolved.set(qid, target);
+    const stored = await deps.vault.get("wikidata", target);
     if (stored.status !== "hit") {
       throw new Error(`vault holds no pinned Wikidata entity ${qid} after fetch`);
     }
-    entities.set(qid, parseEntity(JSON.parse(DECODER.decode(stored.bytes))));
+    const entity = parseEntity(JSON.parse(DECODER.decode(stored.bytes)));
+    entities.set(qid, entity);
+    byResolved.set(target, entity);
   }
-  return entities;
+  return { entities, byResolved, resolved };
 }
 
 /** P1906 at its best rank, deduplicated in statement order. */
@@ -233,6 +423,40 @@ function officesOf(entity: WikidataEntity | undefined): Qid[] {
 
 async function holdersOf(http: HttpClient, office: Qid): Promise<Qid[]> {
   const query = `SELECT DISTINCT ?holder WHERE { ?holder p:P39/ps:P39 wd:${office} . }`;
+  const response = await sparqlQuery(http, query, HolderResponseSchema, office);
+  return response.results.bindings.map((binding) => binding.holder);
+}
+
+/** One (polity, office, holder) row the route-2 query returns. */
+interface Route2Pair {
+  polity: Qid;
+  office: Qid;
+  holder: Qid;
+}
+
+async function route2Pairs(http: HttpClient, polities: readonly Qid[]): Promise<Route2Pair[]> {
+  const values = polities.map((qid) => `wd:${qid}`).join(" ");
+  const query = `SELECT DISTINCT ?polity ?office ?holder WHERE {
+  VALUES ?polity { ${values} }
+  {
+    { ?office wdt:P1001 ?polity } UNION { ?office wdt:P17 ?polity }
+    ?holder wdt:P39 ?office .
+  } UNION {
+    ?holder p:P39 ?statement .
+    ?statement ps:P39 ?office .
+    { ?statement pq:P642 ?polity } UNION { ?statement pq:P1001 ?polity }
+  }
+}`;
+  const response = await sparqlQuery(http, query, Route2ResponseSchema, "route 2");
+  return response.results.bindings;
+}
+
+async function sparqlQuery<T>(
+  http: HttpClient,
+  query: string,
+  schema: z.ZodType<T>,
+  subject: string,
+): Promise<T> {
   const url = `${SPARQL_ENDPOINT}?format=json&query=${encodeURIComponent(query)}`;
   const bytes = await http.getBytes(url);
   let json: unknown;
@@ -240,72 +464,109 @@ async function holdersOf(http: HttpClient, office: Qid): Promise<Qid[]> {
     json = JSON.parse(DECODER.decode(bytes));
   } catch (error) {
     throw new Error(
-      `SPARQL response for ${office} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
+      `SPARQL response for ${subject} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const parsed = HolderResponseSchema.safeParse(json);
+  const parsed = schema.safeParse(json);
   if (!parsed.success) {
-    throw new Error(
-      `SPARQL holder response for ${office} failed validation: ${parsed.error.message}`,
-    );
+    throw new Error(`SPARQL response for ${subject} failed validation: ${parsed.error.message}`);
   }
-  return parsed.data.results.bindings.map((binding) => binding.holder);
+  return parsed.data;
 }
 
-function toRow(
-  entry: { row: CliopatriaRow; qid: Qid; region: Region | undefined },
-  polityEntities: Map<Qid, WikidataEntity>,
-  officesByPolity: Map<Qid, Qid[]>,
+/** One row, choosing the office and then its holder; the same code serves both routes. */
+function buildRow(
+  entry: AlivePolity,
+  polityEntity: WikidataEntity | undefined,
+  offices: readonly Qid[],
+  candidates: readonly CandidateHolder[],
   officeEntities: Map<Qid, WikidataEntity>,
-  holdersByOffice: Map<Qid, Qid[]>,
-  holderEntities: Map<Qid, WikidataEntity>,
+  route: 1 | 2,
   year: Year,
 ): RulerRow {
-  const entity = polityEntities.get(entry.qid);
-  const offices = officesByPolity.get(entry.qid) ?? [];
-  const candidates = coveringHolders(offices, holdersByOffice, holderEntities, year);
+  const chosen = pickOfficeCandidates(candidates, officeEntities, year);
+  const first = chosen[0];
   const base: RulerRow = {
-    polity: { qid: entry.qid, name: entity?.label ?? entry.row.name },
+    polity: { qid: entry.qid, name: polityEntity?.label ?? entry.row.name },
     ...(entry.region === undefined ? {} : { region: entry.region }),
-    changedHands: candidates.length > 1,
-    alsoHeld: [],
+    changedHands: chosen.length > 1,
+    alsoHeld: chosen.slice(1).map((candidate) => ({ qid: candidate.qid, name: candidate.name })),
     evidence: evidenceOf(entry.qid, offices, candidates),
+    route,
   };
-  const chosen = candidates[0];
-  if (chosen === undefined) return base;
-  const others = candidates.slice(1).map((candidate) => ({
-    qid: candidate.qid,
-    name: candidate.name,
-  }));
-  const title = officeEntities.get(chosen.office)?.label;
+  if (first === undefined) return base;
+  const title = officeEntities.get(first.office)?.label;
   return {
     ...base,
-    ruler: { qid: chosen.qid, name: chosen.name },
+    ruler: { qid: first.qid, name: first.name },
     ...(title === undefined ? {} : { title }),
-    reign: chosen.span,
-    alsoHeld: others,
+    reign: first.span,
   };
 }
 
-/** Holders whose best-ranked P39 statement for an office spans the year, latest end first. */
+/**
+ * The holder ranking page and route 2 share. Two offices each with a covering holder is not a
+ * change of hands, so the office is chosen first: a head-of-state office outranks any other,
+ * then the lower QID. Within the office the holder is chosen as route 1 always has.
+ */
+function pickOfficeCandidates(
+  candidates: readonly CandidateHolder[],
+  officeEntities: Map<Qid, WikidataEntity>,
+  year: Year,
+): CandidateHolder[] {
+  const byOffice = new Map<Qid, CandidateHolder[]>();
+  for (const candidate of candidates) {
+    const holders = byOffice.get(candidate.office);
+    if (holders === undefined) byOffice.set(candidate.office, [candidate]);
+    else holders.push(candidate);
+  }
+  const chosen = [...byOffice.keys()].sort((a, b) => officePreference(a, b, officeEntities))[0];
+  if (chosen === undefined) return [];
+  return (byOffice.get(chosen) ?? []).slice().sort((a, b) => compareCandidates(a, b, year));
+}
+
+function officePreference(a: Qid, b: Qid, officeEntities: Map<Qid, WikidataEntity>): number {
+  return (
+    Number(qualifiesAsHeadOffice(officeEntities.get(b))) -
+      Number(qualifiesAsHeadOffice(officeEntities.get(a))) || qidNumber(a) - qidNumber(b)
+  );
+}
+
+/**
+ * An office is a head-of-state title only with a head class, a ruler word in its label and no
+ * subordinate word. Every non-deprecated P31 statement is read: a preferred non-head class must
+ * not hide a normal head class on the same office.
+ */
+function qualifiesAsHeadOffice(entity: WikidataEntity | undefined): boolean {
+  if (entity === undefined) return false;
+  const classes = (entity.claims.P31 ?? []).flatMap((statement) =>
+    statement.rank !== "deprecated" && statement.value.kind === "item" ? [statement.value.qid] : [],
+  );
+  if (!classes.some((qid) => HEAD_OFFICE_CLASSES.has(qid))) return false;
+  const label = entity.label?.toLowerCase();
+  if (label === undefined) return false;
+  if (SUBORDINATE_WORDS.some((word) => label.includes(word))) return false;
+  return HEAD_TITLE_WORDS.some((word) => label.includes(word));
+}
+
+/** Holders whose best-ranked P39 statement for one of the offices spans the year. */
 function coveringHolders(
   offices: readonly Qid[],
   holdersByOffice: Map<Qid, Qid[]>,
   holderEntities: Map<Qid, WikidataEntity>,
   year: Year,
 ): CandidateHolder[] {
-  const byHolder = new Map<Qid, CandidateHolder>();
+  const candidates: CandidateHolder[] = [];
   for (const office of offices) {
     for (const qid of holdersByOffice.get(office) ?? []) {
-      if (byHolder.has(qid)) continue;
       const holder = holderEntities.get(qid);
       if (holder === undefined) continue;
       const span = coveringSpan(holder, office, year);
       if (span === undefined) continue;
-      byHolder.set(qid, { office, qid, name: holder.label ?? qid, span });
+      candidates.push({ office, qid, name: holder.label ?? qid, span });
     }
   }
-  return [...byHolder.values()].sort(compareCandidates);
+  return candidates;
 }
 
 function coveringSpan(holder: WikidataEntity, office: Qid, year: Year): DateSpan | undefined {
@@ -333,8 +594,10 @@ function coveringSpan(holder: WikidataEntity, office: Qid, year: Year): DateSpan
 }
 
 function spanOf(statement: Statement): DateSpan | undefined {
-  const start = qualifierDate(statement.qualifiers.P580);
-  const end = qualifierDate(statement.qualifiers.P582);
+  // Build each end with the statement's own qualifiers, as `resolveDate` does, so P1480
+  // circa/disputed and P1319/P1326 earliest/latest survive into the span.
+  const start = qualifierDate(statement.qualifiers.P580, statement.qualifiers);
+  const end = qualifierDate(statement.qualifiers.P582, statement.qualifiers);
   if (start === undefined && end === undefined) return undefined;
   return {
     ...(start === undefined ? {} : { start }),
@@ -342,26 +605,34 @@ function spanOf(statement: Statement): DateSpan | undefined {
   };
 }
 
-function qualifierDate(values: StatementValue[] | undefined): HistoricalDate | undefined {
+function qualifierDate(
+  values: StatementValue[] | undefined,
+  qualifiers: Record<string, StatementValue[]>,
+): HistoricalDate | undefined {
   for (const value of values ?? []) {
     if (value.kind !== "time") continue;
-    const result = toHistoricalDate(value, {});
+    const result = toHistoricalDate(value, qualifiers);
     if (result.ok) return result.date;
   }
   return undefined;
 }
 
-/** A holder lacking a start date says nothing about when they reigned; a missing end means still holding. */
+/** A missing end means the reign is open; a missing start means it reaches back without a bound. */
 function containsYear(span: DateSpan, year: Year): boolean {
-  if (span.start === undefined || span.start.year > year) return false;
+  if (span.start !== undefined && span.start.year > year) return false;
   return span.end === undefined || year <= span.end.year;
 }
 
 /** The holder still reigning at the year's end wins; the latest start breaks a same-end tie. */
-function compareCandidates(a: CandidateHolder, b: CandidateHolder): number {
+/**
+ * One total order (a set of pairwise preferences was cyclic for three holders): the holder whose
+ * span starts latest (the most recent to take the office by the year) first, then the latest
+ * end with an open end latest of all, then the lowest QID.
+ */
+function compareCandidates(a: CandidateHolder, b: CandidateHolder, _year: Year): number {
   return (
-    compareEnds(a.span.end, b.span.end) ||
     compareStarts(a.span.start, b.span.start) ||
+    compareEnds(a.span.end, b.span.end) ||
     qidNumber(a.qid) - qidNumber(b.qid)
   );
 }

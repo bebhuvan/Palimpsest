@@ -1,4 +1,4 @@
-import { type Qid, QidSchema, type Year } from "@palimpsest/contracts";
+import { addYears, type Qid, QidSchema, type Year } from "@palimpsest/contracts";
 import { z } from "zod";
 import type { HttpClient } from "./http";
 
@@ -15,6 +15,8 @@ export const DISCOVERY_PROPERTIES = {
   P571: "founded",
   P577: "published",
 } as const;
+
+const VIA_ORDER = Object.values(DISCOVERY_PROPERTIES);
 
 export type DiscoveryVia = (typeof DISCOVERY_PROPERTIES)[keyof typeof DISCOVERY_PROPERTIES];
 
@@ -158,7 +160,8 @@ export async function discoverPlace(
     .map(([qid, entry]) => ({
       qid,
       sitelinks: entry.sitelinks,
-      via: entry.via,
+      // Union-query rows arrive in no fixed order; a fixed via order keeps builds identical.
+      via: VIA_ORDER.filter((via) => entry.via.includes(via)),
       where: entry.where,
     }))
     .sort(compareDiscovery);
@@ -203,7 +206,10 @@ function compareDiscovery(
  * harvest re-checks every date anyway.
  */
 function sparqlSpanWindow(span: { start: Year; end: Year }): SparqlWindow {
-  const start = sparqlWindow(span.start);
+  // Reach back ten years: a decade value sits on its decade's first day (1401–1450 overlaps the
+  // 1400s, stored at 1400-01-01, before the band starts). The harvest re-checks every date, so
+  // the few year-precision items this admits from the decade before are dropped there.
+  const start = sparqlWindow(addYears(span.start, -10) as Year);
   const end = sparqlWindow(span.end);
   return { lo: start.lo, hi: end.hi, yearEnd: end.yearEnd };
 }

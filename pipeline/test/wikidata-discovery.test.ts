@@ -330,8 +330,9 @@ describe("discoverPlace", () => {
       expect(query).toContain("hint:Prior hint:rangeSafe true");
       expect(query).toContain("?precision >= 8");
       expect(query).toContain("FILTER(?sitelinks > 0)");
-      // 1401 opens at 1400-12-22 (a 10-day Julian pad) and 1450 closes at 1451-01-11.
-      expect(query).toContain('"+1400-12-22T00:00:00Z"^^xsd:dateTime');
+      // The window reaches back ten years so the 1400s decade (stored at 1400-01-01) is found:
+      // 1391 opens at 1390-12-23 (Julian pad); 1450 closes at 1451-01-11.
+      expect(query).toContain('"+1390-12-23T00:00:00Z"^^xsd:dateTime');
       expect(query).toContain('"+1451-01-11T00:00:00Z"^^xsd:dateTime');
       expect(query).toContain(
         'FILTER(?precision >= 10 || ?time < "+1451-01-01T00:00:00Z"^^xsd:dateTime)',
@@ -358,7 +359,8 @@ describe("discoverPlace", () => {
 
     expect(result).toEqual([
       { qid: "Q11", sitelinks: 9, via: ["founded"], where: "territory" },
-      { qid: "Q10", sitelinks: 5, via: ["happened", "born"], where: "location" },
+      // via follows the fixed property order (born before happened), whatever the row order.
+      { qid: "Q10", sitelinks: 5, via: ["born", "happened"], where: "location" },
     ]);
   });
 

@@ -456,3 +456,10 @@ describe.skipIf(!process.env.LIVE)("harvestPlace live", () => {
     }
   }, 600_000);
 });
+
+test("a comma-grouped figure is never read as a year", async () => {
+  const { mentionsSpan } = await import("../src/graph/harvest-place");
+  expect(mentionsSpan("a population of 1,453,000 people", { start: 401, end: 500 })).toBe(false);
+  expect(mentionsSpan("the city fell in 1453.", { start: 1401, end: 1450 })).toBe(false);
+  expect(mentionsSpan("the city fell in 1453.", { start: 1451, end: 1500 })).toBe(true);
+});

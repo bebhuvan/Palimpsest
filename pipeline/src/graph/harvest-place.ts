@@ -61,11 +61,12 @@ async function readPlaceEntity(deps: HarvestDeps, place: Qid): Promise<WikidataE
  * would make them part of a larger number. "BC"/"BCE" signs a token, and in a BCE band a bare
  * token is a magnitude because prose writes "480 BC"; "CE"/"AD" forces the positive sign.
  */
-const YEAR_RANGE = /(?<!\d)(\d{3,4})(?:\s*(?:[–—-]|\bto\b)\s*(\d{3,4}))?\s*(BCE?|CE|AD)?(?!\d)/gi;
+const YEAR_RANGE =
+  /(?<![\d,.])(\d{3,4})(?:\s*(?:[–—-]|\bto\b)\s*(\d{3,4}))?\s*(BCE?|CE|AD)?(?![\d]|[,.]\d)/gi;
 
 const BCE_ERA = /^BC/i;
 
-function mentionsSpan(text: string, span: Span): boolean {
+export function mentionsSpan(text: string, span: Span): boolean {
   const bceBand = span.end < 0;
   for (const match of text.matchAll(YEAR_RANGE)) {
     const first = match[1];

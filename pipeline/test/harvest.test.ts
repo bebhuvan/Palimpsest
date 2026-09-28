@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Year } from "@palimpsest/contracts";
 import {
   type Candidate,
+  createRegionLocator,
   harvestYear,
   type LocatedBy,
   type Mention,
@@ -291,10 +292,8 @@ async function runWithRequests(
   const vault = new Vault(root);
   vaults.push(vault);
   const http = fakeHttp(scenario);
-  const deps =
-    scenario.locator === undefined
-      ? { vault, http, today: TODAY }
-      : { vault, http, today: TODAY, locator: scenario.locator };
+  // A locator is required; a scenario without one places nothing (every item unplaced).
+  const deps = { vault, http, today: TODAY, locator: scenario.locator ?? createRegionLocator([]) };
   const harvest = await harvestYear(deps, year);
   return { harvest, requests: http.requests };
 }
@@ -707,13 +706,15 @@ describe("harvestYear", () => {
       1543,
     );
 
-    expect(harvest.dropped.overPoolLimit).toEqual({ unplaced: 5 });
-    expect(harvest.candidates).toHaveLength(1000);
+    // The year item is navigation and is filtered before the budget, so it takes no slot:
+    // 1,004 viable discovered-only items compete for 1,000 and the four least prominent go.
+    expect(harvest.dropped.overPoolLimit).toEqual({ unplaced: 4 });
+    expect(harvest.candidates).toHaveLength(1001);
     expect(harvest.candidates.map((entry) => entry.qid)).toContain("Q900");
-    // The five lowest sitelinks (1..5) are the last five generated QIDs.
-    for (const qid of ["Q1999", "Q2000", "Q2001", "Q2002", "Q2003"]) {
+    for (const qid of ["Q2000", "Q2001", "Q2002", "Q2003"]) {
       expect(harvest.candidates.map((entry) => entry.qid)).not.toContain(qid);
     }
+    expect(harvest.candidates.map((entry) => entry.qid)).toContain("Q1999");
     expect(POOL_LIMIT).toBe(1000);
   }, 30_000);
 
@@ -1249,7 +1250,10 @@ describe.skipIf(!process.env.LIVE)("harvestYear live", () => {
     const vault = new Vault(root);
     try {
       const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
-      const harvest = await harvestYear({ vault, http, today: TODAY }, 1543);
+      const harvest = await harvestYear(
+        { vault, http, today: TODAY, locator: createRegionLocator([]) },
+        1543,
+      );
 
       expect(harvest.yearItem).toBe("Q6523");
       expect(harvest.articles.map((article) => article.lang).sort()).toEqual([

@@ -151,8 +151,8 @@ interface HarvestDeps {
   vault: Vault;
   http: HttpClient;
   today: string;
-  /** Maps a located point to a fairness region; without it every item is unplaced and pooled as one share. */
-  locator?: RegionLocator;
+  /** Maps a located point to a fairness region; the pool budget is shared by region (I15). */
+  locator: RegionLocator;
 }
 
 /**
@@ -318,9 +318,9 @@ function buildPool(discovered: Discovered[], mentions: Map<Qid, Mention[]>): Poo
 /** The share a discovered-only candidate belongs to: a fairness region, or `unplaced`. */
 type PoolShare = Region | "unplaced";
 
-function poolRegion(candidate: Candidate, locator: RegionLocator | undefined): PoolShare {
+function poolRegion(candidate: Candidate, locator: RegionLocator): PoolShare {
   const point = candidate.coordinates;
-  if (point === undefined || locator === undefined) return "unplaced";
+  if (point === undefined) return "unplaced";
   return locator.regionOf(point.latitude, point.longitude) ?? "unplaced";
 }
 
@@ -451,48 +451,45 @@ async function buildCandidates(
       entity,
     });
   }
-  // Everything is located before the cut: the per-region budget needs each item's region, and
-  // navigation or out-of-year items still occupy a share until the budget has allocated it.
+  // Everything is located before the cut: the per-region budget needs each item's region.
   await assignCoordinates(deps, raw);
 
-  const mentioned: { candidate: Candidate; entity: WikidataEntity }[] = [];
-  const discoveredOnly: { candidate: Candidate; entity: WikidataEntity }[] = [];
-  for (const entry of raw) {
-    if (mentions.has(entry.candidate.qid)) mentioned.push(entry);
-    else discoveredOnly.push(entry);
-  }
-  const budget = allocatePoolBudget(
-    discoveredOnly.map((entry) => entry.candidate),
-    (candidate) => poolRegion(candidate, deps.locator),
-    POOL_LIMIT,
-  );
-  const kept = new Set(budget.kept);
-
-  const survivors: { candidate: Candidate; entity: WikidataEntity }[] = [];
+  // Viability first, so a region's share is never spent on items that would be dropped anyway
+  // (a share consumed by out-of-year items would starve exactly the thin region I15 protects).
+  const viable: { candidate: Candidate; entity: WikidataEntity }[] = [];
   let navigation = 0;
   let outOfYear = 0;
-  const considered = [
-    ...mentioned,
-    ...discoveredOnly.filter((entry) => kept.has(entry.candidate.qid)),
-  ];
-  for (const entry of considered) {
+  for (const entry of raw) {
     const candidate = entry.candidate;
     if (candidate.p31.some((classQid) => NAVIGATION_CLASSES.has(classQid))) {
       navigation += 1;
       continue;
     }
     // The SPARQL window is deliberately wide; every via date is re-read from the pinned entity.
-    const matches = candidate.dates.filter((entry) => inYear(entry.date, year));
+    const matches = candidate.dates.filter((dated) => inYear(dated.date, year));
     if (candidate.via.length > 0 && matches.length === 0) {
       outOfYear += 1;
       continue;
     }
     // Admitted by a decade alone: mark it approximate, but leave its dates at their precision.
-    if (matches.length > 0 && matches.every((entry) => isDecade(entry.date))) {
+    if (matches.length > 0 && matches.every((dated) => isDecade(dated.date))) {
       candidate.approximate = true;
     }
-    survivors.push(entry);
+    viable.push(entry);
   }
+
+  const mentioned = viable.filter((entry) => mentions.has(entry.candidate.qid));
+  const discoveredOnly = viable.filter((entry) => !mentions.has(entry.candidate.qid));
+  const budget = allocatePoolBudget(
+    discoveredOnly.map((entry) => entry.candidate),
+    (candidate) => poolRegion(candidate, deps.locator),
+    POOL_LIMIT,
+  );
+  const kept = new Set(budget.kept);
+  const survivors = [
+    ...mentioned,
+    ...discoveredOnly.filter((entry) => kept.has(entry.candidate.qid)),
+  ];
   survivors.sort((a, b) => compareCandidates(a.candidate, b.candidate));
   return {
     candidates: survivors.map((entry) => entry.candidate),

@@ -103,8 +103,8 @@ describe.skipIf(!process.env.LIVE || !hasReal)("tagCandidates live", () => {
     const vault = new Vault(root);
     try {
       const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
-      const harvest = await harvestYear({ vault, http, today: TODAY }, 1543);
       if (realLocator === undefined) throw new Error("live tagging needs the Natural Earth file");
+      const harvest = await harvestYear({ vault, http, today: TODAY, locator: realLocator }, 1543);
       const tagged = tagCandidates(harvest.candidates, realLocator, 1543);
       const located = tagged.filter((entry) => entry.coordinates !== undefined).length;
       const share = tagged.length === 0 ? 0 : located / tagged.length;

@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@palimpsest/contracts": "workspace:*",
+    "linkedom": "^0.18.13",
     "zod": "4.6.5"
   }
 }

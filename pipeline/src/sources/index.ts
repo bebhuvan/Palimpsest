@@ -19,3 +19,5 @@ export {
   type WikidataEntity,
 } from "./wikidata";
 export { fetchEntities } from "./wikidata-fetch";
+export { type Article, extractArticle } from "./wikipedia-extract";
+export { fetchArticle } from "./wikipedia-fetch";

@@ -1,0 +1,170 @@
+import { describe, expect, test } from "bun:test";
+import {
+  createHttpClient,
+  DISCOVERY_PROPERTIES,
+  type Discovered,
+  type DiscoveryVia,
+  discoverYear,
+  type HttpClient,
+  HttpError,
+} from "../src/sources";
+
+interface FakeHttp extends HttpClient {
+  requests: string[];
+}
+
+function fakeHttp(handler: (url: string) => Response | Promise<Response>): FakeHttp {
+  const requests: string[] = [];
+  return {
+    async getBytes(url) {
+      requests.push(url);
+      return new Uint8Array(await (await handler(url)).arrayBuffer());
+    },
+    async sleep() {},
+    maxAttempts: 5,
+    requests,
+  };
+}
+
+const itemUri = (qid: string): string => `http://www.wikidata.org/entity/${qid}`;
+
+function sparqlResponse(bindings: Array<{ item: string; sitelinks: number | string }>): Response {
+  return Response.json({
+    results: {
+      bindings: bindings.map((binding) => ({
+        item: { type: "uri", value: binding.item },
+        sitelinks: { type: "literal", value: String(binding.sitelinks) },
+      })),
+    },
+  });
+}
+
+function queryOf(url: string): string {
+  const query = new URL(url).searchParams.get("query");
+  if (query === null) throw new Error(`no query param in ${url}`);
+  return query;
+}
+
+const foundBy = (url: string, property: string): boolean =>
+  queryOf(url).includes(`p:${property}/psv:${property}`);
+
+describe("discoverYear", () => {
+  test("maps every discovery property to a via label", () => {
+    const vias: DiscoveryVia[] = Object.values(DISCOVERY_PROPERTIES);
+
+    expect(vias).toEqual(["born", "died", "happened", "began", "ended", "founded", "published"]);
+  });
+
+  test("builds the P569 query with the hint, precision filter and wide window", async () => {
+    const http = fakeHttp(() => sparqlResponse([]));
+
+    await discoverYear({ http }, 1543);
+
+    expect(http.requests).toHaveLength(Object.keys(DISCOVERY_PROPERTIES).length);
+    const query = queryOf(http.requests[0] ?? "");
+    expect(query).toContain("p:P569/psv:P569");
+    expect(query).toContain("hint:Prior hint:rangeSafe true");
+    expect(query).toContain("?precision >= 9");
+    expect(query).toContain('"+1542-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"+1545-01-01T00:00:00Z"^^xsd:dateTime');
+  });
+
+  test("windows a BCE target with signed, zero-padded literals", async () => {
+    const http = fakeHttp(() => sparqlResponse([]));
+
+    await discoverYear({ http }, -300);
+
+    const query = queryOf(http.requests[0] ?? "");
+    expect(query).toContain('"-0301-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0298-01-01T00:00:00Z"^^xsd:dateTime');
+  });
+
+  test("skips the missing year zero when widening the window", async () => {
+    const bce = fakeHttp(() => sparqlResponse([]));
+    await discoverYear({ http: bce }, -1);
+    const bceQuery = queryOf(bce.requests[0] ?? "");
+    expect(bceQuery).toContain('"-0002-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(bceQuery).toContain('"+0002-01-01T00:00:00Z"^^xsd:dateTime');
+
+    const ce = fakeHttp(() => sparqlResponse([]));
+    await discoverYear({ http: ce }, 1);
+    const ceQuery = queryOf(ce.requests[0] ?? "");
+    expect(ceQuery).toContain('"-0001-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(ceQuery).toContain('"+0003-01-01T00:00:00Z"^^xsd:dateTime');
+  });
+
+  test("merges one QID found by two properties and lists both vias", async () => {
+    const http = fakeHttp((url) => {
+      if (foundBy(url, "P569") || foundBy(url, "P570")) {
+        return sparqlResponse([{ item: itemUri("Q42"), sitelinks: 12 }]);
+      }
+      return sparqlResponse([]);
+    });
+
+    const result: Discovered[] = await discoverYear({ http }, 1543);
+
+    expect(result).toEqual([{ qid: "Q42", sitelinks: 12, via: ["born", "died"] }]);
+  });
+
+  test("orders by sitelinks descending, then QID number ascending", async () => {
+    const http = fakeHttp((url) => {
+      if (!foundBy(url, "P569")) return sparqlResponse([]);
+      return sparqlResponse([
+        { item: itemUri("Q100"), sitelinks: 5 },
+        { item: itemUri("Q20"), sitelinks: 5 },
+        { item: itemUri("Q3"), sitelinks: 9 },
+      ]);
+    });
+
+    const result = await discoverYear({ http }, 1543);
+
+    expect(result.map((entry) => entry.qid)).toEqual(["Q3", "Q20", "Q100"]);
+  });
+
+  test("throws naming a binding that is not a Wikidata entity URI", async () => {
+    const http = fakeHttp((url) => {
+      if (foundBy(url, "P569")) {
+        return sparqlResponse([{ item: "http://example.org/Q1", sitelinks: 1 }]);
+      }
+      return sparqlResponse([]);
+    });
+
+    const error: unknown = await discoverYear({ http }, 1543).catch((cause: unknown) => cause);
+
+    expect(error instanceof Error ? error.message : "").toContain("http://example.org/Q1");
+  });
+
+  test("throws when sitelinks is not a non-negative integer", async () => {
+    const http = fakeHttp((url) => {
+      if (foundBy(url, "P569")) {
+        return sparqlResponse([{ item: itemUri("Q1"), sitelinks: "1.5" }]);
+      }
+      return sparqlResponse([]);
+    });
+
+    await expect(discoverYear({ http }, 1543)).rejects.toThrow();
+  });
+
+  test("a failed query rejects the whole year with no partial result", async () => {
+    const http = fakeHttp((url) => {
+      if (foundBy(url, "P585")) throw new HttpError(503, url);
+      if (foundBy(url, "P569")) return sparqlResponse([{ item: itemUri("Q1"), sitelinks: 1 }]);
+      return sparqlResponse([]);
+    });
+
+    await expect(discoverYear({ http }, 1543)).rejects.toBeInstanceOf(HttpError);
+  });
+
+  test.skipIf(!process.env.LIVE)(
+    "discovers 1543 live, including Copernicus (Q619)",
+    async () => {
+      const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
+
+      const result = await discoverYear({ http }, 1543);
+
+      expect(result.length).toBeGreaterThanOrEqual(500);
+      expect(result.map((entry) => entry.qid)).toContain("Q619");
+    },
+    120_000,
+  );
+});

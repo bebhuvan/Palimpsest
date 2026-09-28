@@ -187,17 +187,30 @@ describe("dossiers", () => {
         kind: "battle",
         sides: [
           {
-            party: { name: "Ethiopian Empire", record: "ethiopian-empire" },
+            parties: [
+              { name: "Ethiopian Empire", record: "ethiopian-empire" },
+              { name: "Portuguese Empire" },
+            ],
             commanders: [{ name: "Gelawdewos", record: "gelawdewos" }],
-            strength: { value: 8500, unit: "soldiers", evidence: "e3" },
+            strength: [
+              { value: 8000, unit: "infantry", evidence: "e3" },
+              { value: 500, unit: "cavalry", evidence: "e3" },
+            ],
+            losses: [{ value: 4, unit: "Portuguese killed", evidence: "e3" }],
           },
           {
-            party: { name: "Adal Sultanate", record: "adal-sultanate" },
+            parties: [{ name: "Adal Sultanate", record: "adal-sultanate" }],
             commanders: [{ name: "Ahmad ibn Ibrahim al-Ghazi" }],
-            strength: { value: 14000, unit: "soldiers", bound: "over", evidence: "e3" },
+            strength: [{ value: 14000, unit: "infantry", evidence: "e3" }],
+            losses: [],
+            lossesText: {
+              text: "Extensive; over half of the army killed or captured",
+              evidence: "e3",
+            },
           },
         ],
         winner: 0,
+        result: { text: "Ethiopian–Portuguese victory", evidence: "e3" },
       },
       notes: [paragraph(60)],
     };

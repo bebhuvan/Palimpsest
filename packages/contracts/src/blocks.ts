@@ -31,11 +31,18 @@ export const PointSchema = z.object({
   lon: z.number().min(-180).max(180),
 });
 
+/** Source text shown exactly as the source states it (an infobox field), never a model's words. */
+const VerbatimSchema = z.object({ text: z.string().min(1).max(300), evidence: z.string().min(1) });
+
 const BattleSideSchema = z.object({
-  party: PartySchema,
+  /** The combatants on this side (Ethiopian Empire and Portuguese Empire fought as one side). */
+  parties: z.array(PartySchema).min(1),
   commanders: z.array(PartySchema),
-  strength: QuantitySchema.optional(),
-  losses: QuantitySchema.optional(),
+  /** Each arm the source counts separately: 8,000 infantry, 500 cavalry, 70 arquebusiers. */
+  strength: z.array(QuantitySchema),
+  losses: z.array(QuantitySchema),
+  /** Losses the source gives only in words ("over half of the army killed or captured"). */
+  lossesText: VerbatimSchema.optional(),
 });
 
 /** One specimen block per kind of thing; the shape of the block comes from its kind. */
@@ -45,6 +52,8 @@ export const BlockSchema = z.discriminatedUnion("kind", [
     sides: z.array(BattleSideSchema).min(2),
     /** Index into `sides` when the evidence names a winner; absent when it does not. */
     winner: z.number().int().nonnegative().optional(),
+    /** The result as the source words it ("Ethiopian–Portuguese victory"). */
+    result: VerbatimSchema.optional(),
     place: PartySchema.optional(),
   }),
   z.object({
@@ -111,7 +120,7 @@ export function partyRecords(parties: readonly (Party | undefined)[]): string[] 
 export function blockParties(block: Block): (Party | undefined)[] {
   switch (block.kind) {
     case "battle":
-      return [...block.sides.flatMap((side) => [side.party, ...side.commanders]), block.place];
+      return [...block.sides.flatMap((side) => [...side.parties, ...side.commanders]), block.place];
     case "work":
       return [block.author];
     case "discovery":

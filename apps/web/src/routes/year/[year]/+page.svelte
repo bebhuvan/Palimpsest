@@ -4,6 +4,7 @@
   import Disclosure from "$lib/Disclosure.svelte";
   import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { REGION_LABELS, registerGroups, unitHref, unitLabel } from "$lib/display";
+  import { recordHref } from "$lib/prose";
   import Figure from "$lib/Figure.svelte";
   import Paragraph from "$lib/Paragraph.svelte";
   import type { PageData } from "./$types";
@@ -57,7 +58,7 @@
       <h2>A primary voice</h2>
       <blockquote>{data.dossier.primaryVoice.quote}</blockquote>
       <p class="muted">
-        <a href={`/record/${data.dossier.primaryVoice.work}`}>{data.dossier.primaryVoice.work}</a>,
+        <a href={recordHref(data.dossier.primaryVoice.work)}>{data.dossier.primaryVoice.work}</a>,
         {formatDate(data.dossier.primaryVoice.date)}{#if data.dossier.primaryVoice.translatedFrom},
           translated from {data.dossier.primaryVoice.translatedFrom}{/if}
       </p>
@@ -110,8 +111,8 @@
         <section class="register-group" aria-label={group.label}>
           <h3>{group.label}</h3>
           {#each group.entries as entry}
-            <article class="register-entry">
-              <h4><a href={`/record/${entry.record}`}>{entry.heading}</a></h4>
+            <article class="register-entry" id={entry.record}>
+              <h4>{entry.heading}</h4>
               <p class="muted">
                 {#if entry.date}{formatDate(entry.date)}{/if}{#if entry.date && entry.region} · {/if}{#if entry.region}{REGION_LABELS[entry.region]}{/if}
               </p>

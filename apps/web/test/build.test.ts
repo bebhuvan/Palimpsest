@@ -73,10 +73,10 @@ describe("prerendered /year/1543", () => {
   });
 
   test("renders the register with its entries' notes", () => {
-    expect(html).toContain('<a href="/record/gelawdewos">Gelawdewos</a>');
+    expect(html).toContain('<a href="#gelawdewos">Gelawdewos</a>');
   });
 
   test("renders a door as a record link", () => {
-    expect(html).toContain('<a href="/record/nicolaus-copernicus">');
+    expect(html).toContain('<a href="#nicolaus-copernicus">');
   });
 });

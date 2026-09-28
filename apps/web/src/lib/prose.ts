@@ -29,3 +29,12 @@ export function paragraphSegments(paragraph: Paragraph): Segment[] {
   }
   return segments;
 }
+
+/**
+ * Where a door leads. Record pages are not built yet (they arrive with the record slice), so a
+ * door jumps to the entity's register note on the same page: every door names a registered
+ * record, so none can be dead. Changing this one function moves every door when records ship.
+ */
+export function recordHref(record: string): string {
+  return `#${record}`;
+}

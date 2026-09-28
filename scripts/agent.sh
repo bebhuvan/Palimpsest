@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Run one ticket through a cheap coding model in an isolated git worktree, gate it, and have a
+# different model review the diff adversarially (BUILD_PLAN §8). Nothing is merged: the
+# architect reads the review and merges the branch by hand.
+#
+#   scripts/agent.sh <ticket.md> <writer-model> <reviewer-model>
+#   e.g. scripts/agent.sh data/tickets/r2-vault.md opencode-go/deepseek-v4-flash opencode/mimo-v2.6-flash-free
+set -euo pipefail
+
+if [[ $# -ne 3 ]]; then
+  echo "usage: $0 <ticket.md> <writer-model> <reviewer-model>" >&2
+  exit 2
+fi
+ticket=$(realpath "$1")
+writer=$2
+reviewer=$3
+if [[ "$writer" == "$reviewer" ]]; then
+  echo "the reviewer must be a different model from the writer" >&2
+  exit 2
+fi
+
+repo=$(git rev-parse --show-toplevel)
+name=$(basename "$ticket" .md)
+branch="agent/$name"
+worktree="$repo/.worktrees/$name"
+runs="$repo/data/agent-runs/$name"
+mkdir -p "$runs"
+
+base=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" worktree add -b "$branch" "$worktree" "$base"
+cd "$worktree"
+bun install --frozen-lockfile > "$runs/install.log" 2>&1
+
+brief="You are implementing one ticket in the Palimpsest repository (current directory).
+Read AGENTS.md and BUILD_PLAN.md §3, §5 and §6 first; they are binding.
+Rules: build only what the ticket asks; follow BUILD_PLAN §5.3 exactly (module index.ts
+boundaries, strict types, no any, no non-null assertions in src, Zod at external boundaries,
+comments explain why and never narrate project history); write the tests the ticket names
+first; run \`bun run check\` until it exits 0; then commit on the current branch with a
+message that says what changed. Do not touch files the ticket does not name.
+
+TICKET:
+$(cat "$ticket")"
+
+timeout 5400 opencode run -m "$writer" "$brief" > "$runs/writer.log" 2>&1 || echo "writer exited $?" >> "$runs/writer.log"
+
+gate=0
+bun run check > "$runs/gate.log" 2>&1 || gate=$?
+git diff --stat "$base..HEAD" > "$runs/diffstat.txt"
+
+review_brief="Adversarially review the change on this branch against its ticket. You did not write it.
+Run \`git diff $base..HEAD\`. Check: does it do exactly what the ticket asks and nothing more;
+is every claim tested and would each test fail if the code it guards were deleted; any
+violation of BUILD_PLAN §5.3 (boundaries, types, errors, comments, dead code); correctness
+bugs with a concrete failing input. Reply with sections BLOCKERS, SHOULD-FIX, NITS, each item
+with file:line and a one-line reason. Do not edit files.
+
+TICKET:
+$(cat "$ticket")"
+
+timeout 1800 opencode run -m "$reviewer" "$review_brief" > "$runs/review.md" 2>&1 || true
+
+echo "ticket:   $name"
+echo "branch:   $branch   worktree: $worktree"
+echo "gate:     $([[ $gate -eq 0 ]] && echo PASS || echo "FAIL ($gate)")   log: $runs/gate.log"
+echo "review:   $runs/review.md"

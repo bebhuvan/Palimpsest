@@ -1,33 +1,29 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
     "includes": [
       "**",
       "!**/node_modules",
-      "!**/*.svelte",
-      "!**/.svelte-kit",
-      "!**/build",
-      "!**/.wrangler",
       "!**/data",
       "!**/.tools",
-      "!**/fixtures/golden",
-      "!**/fixtures/corpus",
-      "!**/fixtures/places",
-      "!**/fixtures/ohm"
+      "!**/fixtures",
+      "!**/.wrangler"
     ]
   },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "lineWidth": 100
-  },
+  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended",
+      "complexity": { "noExcessiveCognitiveComplexity": "error" },
+      "style": { "noNonNullAssertion": "error", "useImportType": "error" },
+      "suspicious": { "noExplicitAny": "error", "noConsole": "off" }
     }
   },
-  "javascript": {
-    "globals": ["Bun"]
-  }
+  "overrides": [
+    {
+      "includes": ["**/test/**"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    }
+  ]
 }

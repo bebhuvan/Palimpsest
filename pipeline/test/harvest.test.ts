@@ -6,6 +6,7 @@ import type { Year } from "@palimpsest/contracts";
 import {
   type Candidate,
   harvestYear,
+  type LocatedBy,
   type Mention,
   POOL_LIMIT,
   type YearHarvest,
@@ -48,8 +49,15 @@ interface EntityOptions {
   p19?: string;
   p20?: string;
   p276?: string;
+  p131?: string;
+  p17?: string;
+  p495?: string;
+  p27?: string;
+  p36?: string;
   p625?: [number, number];
   sitelinks?: Record<string, string>;
+  /** Raw statements merged last, for rank and duplicate-claim cases the typed options can't state. */
+  raw?: Record<string, unknown[]>;
 }
 
 function itemValue(qid: string): unknown {
@@ -70,9 +78,30 @@ function timeValue(time: string, precision: number): unknown {
   };
 }
 
-function claim(datatype: string, datavalue: unknown): unknown {
-  return { rank: "normal", mainsnak: { snaktype: "value", datatype, datavalue }, qualifiers: {} };
+type Rank = "preferred" | "normal" | "deprecated";
+
+function claim(datatype: string, datavalue: unknown, rank: Rank = "normal"): unknown {
+  return { rank, mainsnak: { snaktype: "value", datatype, datavalue }, qualifiers: {} };
 }
+
+type ItemProperty = "p19" | "p20" | "p276" | "p131" | "p17" | "p495" | "p27" | "p36";
+
+const ITEM_PROPERTIES: Readonly<Record<ItemProperty, string>> = {
+  p19: "P19",
+  p20: "P20",
+  p276: "P276",
+  p131: "P131",
+  p17: "P17",
+  p495: "P495",
+  p27: "P27",
+  p36: "P36",
+};
+
+const TIME_PROPERTIES = {
+  p585: { id: "P585", precision: 9 },
+  p569: { id: "P569", precision: 11 },
+  p570: { id: "P570", precision: 11 },
+} as const;
 
 /**
  * A raw wbgetentities object shaped like the API's, carrying only what `parseEntity` reads.
@@ -86,15 +115,20 @@ function entityJson(id: string, options: EntityOptions = {}): Record<string, unk
     claims[property] = existing;
   };
   for (const qid of options.p31 ?? []) add("P31", "wikibase-item", itemValue(qid));
-  if (options.p585 !== undefined) add("P585", "time", timeValue(options.p585, 9));
-  if (options.p569 !== undefined) add("P569", "time", timeValue(options.p569, 11));
-  if (options.p570 !== undefined) add("P570", "time", timeValue(options.p570, 11));
-  if (options.p19 !== undefined) add("P19", "wikibase-item", itemValue(options.p19));
-  if (options.p20 !== undefined) add("P20", "wikibase-item", itemValue(options.p20));
-  if (options.p276 !== undefined) add("P276", "wikibase-item", itemValue(options.p276));
+  for (const [key, { id: property, precision }] of Object.entries(TIME_PROPERTIES)) {
+    const time = options[key as keyof typeof TIME_PROPERTIES];
+    if (time !== undefined) add(property, "time", timeValue(time, precision));
+  }
+  for (const [key, property] of Object.entries(ITEM_PROPERTIES)) {
+    const qid = options[key as ItemProperty];
+    if (qid !== undefined) add(property, "wikibase-item", itemValue(qid));
+  }
   if (options.p625 !== undefined) {
     const [latitude, longitude] = options.p625;
     add("P625", "globe-coordinate", { type: "globecoordinate", value: { latitude, longitude } });
+  }
+  for (const [property, statements] of Object.entries(options.raw ?? {})) {
+    claims[property] = [...(claims[property] ?? []), ...statements];
   }
   const entity: Record<string, unknown> = { id, lastrevid: 1 };
   if (options.label !== undefined) entity.labels = { en: { value: options.label } };
@@ -208,12 +242,21 @@ function fakeHttp(scenario: Scenario): FakeHttp {
 const vaults: Vault[] = [];
 const roots: string[] = [];
 
-async function run(scenario: Scenario, year: Year): Promise<YearHarvest> {
+async function runWithRequests(
+  scenario: Scenario,
+  year: Year,
+): Promise<{ harvest: YearHarvest; requests: string[] }> {
   const root = await mkdtemp(join(tmpdir(), "palimpsest-harvest-"));
   roots.push(root);
   const vault = new Vault(root);
   vaults.push(vault);
-  return harvestYear({ vault, http: fakeHttp(scenario), today: TODAY }, year);
+  const http = fakeHttp(scenario);
+  const harvest = await harvestYear({ vault, http, today: TODAY }, year);
+  return { harvest, requests: http.requests };
+}
+
+async function run(scenario: Scenario, year: Year): Promise<YearHarvest> {
+  return (await runWithRequests(scenario, year)).harvest;
 }
 
 afterAll(async () => {
@@ -225,6 +268,10 @@ function candidate(harvest: YearHarvest, qid: string): Candidate {
   const found = harvest.candidates.find((entry) => entry.qid === qid);
   if (found === undefined) throw new Error(`no candidate ${qid}`);
   return found;
+}
+
+function locatedBy(harvest: YearHarvest, qid: string): LocatedBy | undefined {
+  return candidate(harvest, qid).locatedBy;
 }
 
 function yearItem(id = "Q100", options: EntityOptions = {}): Record<string, unknown> {
@@ -559,6 +606,224 @@ describe("harvestYear", () => {
     );
 
     expect(harvest.candidates.map((entry) => entry.qid)).toEqual(["Q30", "Q31", "Q32"]);
+  });
+
+  test("records the step that placed each candidate along the location chain", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+            { qid: "Q11", sitelinks: 9 },
+            { qid: "Q12", sitelinks: 8 },
+            { qid: "Q13", sitelinks: 7 },
+            { qid: "Q14", sitelinks: 6 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p625: [10, 20] }),
+          Q11: entityJson("Q11", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p276: "Q20" }),
+          Q12: entityJson("Q12", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p131: "Q21" }),
+          Q13: entityJson("Q13", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p17: "Q22" }),
+          Q14: entityJson("Q14", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p495: "Q23" }),
+          Q20: entityJson("Q20", { p625: [1, 2] }),
+          Q21: entityJson("Q21", { p625: [2, 3] }),
+          Q22: entityJson("Q22", { p625: [3, 4] }),
+          Q23: entityJson("Q23", { p625: [4, 5] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q10")).toBe("self");
+    expect(locatedBy(harvest, "Q11")).toBe("location");
+    expect(candidate(harvest, "Q11").coordinates).toEqual({ latitude: 1, longitude: 2 });
+    expect(locatedBy(harvest, "Q12")).toBe("territory");
+    expect(locatedBy(harvest, "Q13")).toBe("country");
+    expect(locatedBy(harvest, "Q14")).toBe("origin");
+  });
+
+  test("places persons by the birth/death chain, born before died, then P19 then P20", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q32", sitelinks: 7 },
+            { qid: "Q33", sitelinks: 6 },
+          ],
+          P569: [{ qid: "Q30", sitelinks: 9 }],
+          P570: [{ qid: "Q31", sitelinks: 8 }],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q30: entityJson("Q30", { p31: ["Q5"], p569: "+1543-01-01T00:00:00Z", p19: "Q40" }),
+          Q31: entityJson("Q31", { p31: ["Q5"], p570: "+1543-01-01T00:00:00Z", p20: "Q41" }),
+          Q32: entityJson("Q32", { p31: ["Q5"], p585: "+1543-01-01T00:00:00Z", p20: "Q42" }),
+          Q33: entityJson("Q33", { p31: ["Q5"], p585: "+1543-01-01T00:00:00Z", p19: "Q43" }),
+          Q40: entityJson("Q40", { p625: [1, 1] }),
+          Q41: entityJson("Q41", { p625: [2, 2] }),
+          Q42: entityJson("Q42", { p625: [3, 3] }),
+          Q43: entityJson("Q43", { p625: [4, 4] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q30")).toBe("birthplace");
+    expect(candidate(harvest, "Q30").coordinates).toEqual({ latitude: 1, longitude: 1 });
+    expect(locatedBy(harvest, "Q31")).toBe("deathplace");
+    expect(locatedBy(harvest, "Q32")).toBe("deathplace");
+    expect(locatedBy(harvest, "Q33")).toBe("birthplace");
+  });
+
+  test("prefers a person's birthplace over P276, and falls back to citizenship when no place does", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q34", sitelinks: 5 },
+          ],
+          P569: [{ qid: "Q35", sitelinks: 9 }],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q34: entityJson("Q34", { p31: ["Q5"], p585: "+1543-01-01T00:00:00Z", p27: "Q44" }),
+          Q35: entityJson("Q35", {
+            p31: ["Q5"],
+            p569: "+1543-01-01T00:00:00Z",
+            p19: "Q45",
+            p276: "Q46",
+          }),
+          Q44: entityJson("Q44", { p625: [1, 1] }),
+          Q45: entityJson("Q45", { p625: [2, 2] }),
+          Q46: entityJson("Q46", { p625: [3, 3] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q34")).toBe("citizenship");
+    expect(locatedBy(harvest, "Q35")).toBe("birthplace");
+    expect(candidate(harvest, "Q35").coordinates).toEqual({ latitude: 2, longitude: 2 });
+  });
+
+  test("a target with no P625 of its own hops to its capital and marks viaCapital", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q11", sitelinks: 9 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q11: entityJson("Q11", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p276: "Q20" }),
+          Q20: entityJson("Q20", { p31: ["Q6256"], p36: "Q30" }),
+          Q30: entityJson("Q30", { p625: [7, 8] }),
+        },
+      },
+      1543,
+    );
+
+    const placed = candidate(harvest, "Q11");
+    expect(placed.coordinates).toEqual({ latitude: 7, longitude: 8 });
+    expect(placed.locatedBy).toBe("location");
+    expect(placed.viaCapital).toBe(true);
+  });
+
+  test("ignores deprecated statements and prefers a preferred target", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q15", sitelinks: 5 },
+            { qid: "Q16", sitelinks: 4 },
+          ],
+          P569: [{ qid: "Q17", sitelinks: 3 }],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q15: entityJson("Q15", {
+            p31: ["Q515"],
+            p585: "+1543-01-01T00:00:00Z",
+            p276: "Q24",
+            raw: {
+              P625: [
+                claim(
+                  "globe-coordinate",
+                  { type: "globecoordinate", value: { latitude: 99, longitude: 99 } },
+                  "deprecated",
+                ),
+              ],
+            },
+          }),
+          Q16: entityJson("Q16", {
+            p31: ["Q515"],
+            p585: "+1543-01-01T00:00:00Z",
+            raw: {
+              P276: [
+                // Normal first, so only the rank rule (not statement order) can pick Q26.
+                claim("wikibase-item", itemValue("Q25"), "normal"),
+                claim("wikibase-item", itemValue("Q26"), "preferred"),
+              ],
+            },
+          }),
+          Q17: entityJson("Q17", {
+            p31: ["Q5"],
+            p569: "+1543-01-01T00:00:00Z",
+            p20: "Q28",
+            raw: {
+              P19: [claim("wikibase-item", itemValue("Q27"), "deprecated")],
+            },
+          }),
+          Q24: entityJson("Q24", { p625: [1, 9] }),
+          Q25: entityJson("Q25", { p625: [5, 5] }),
+          Q26: entityJson("Q26", { p625: [6, 6] }),
+          Q28: entityJson("Q28", { p625: [8, 8] }),
+        },
+      },
+      1543,
+    );
+
+    expect(candidate(harvest, "Q15").coordinates).toEqual({ latitude: 1, longitude: 9 });
+    expect(locatedBy(harvest, "Q15")).toBe("location");
+    expect(candidate(harvest, "Q16").coordinates).toEqual({ latitude: 6, longitude: 6 });
+    expect(locatedBy(harvest, "Q17")).toBe("deathplace");
+  });
+
+  test("batches all targets into one round and all capitals into a second, never one per candidate", async () => {
+    const discovered: DiscoveredRow[] = [{ qid: "Q100", sitelinks: 200 }];
+    const entities: Record<string, unknown> = { Q100: yearItem("Q100") };
+    for (let index = 0; index < 4; index += 1) {
+      const qid = `Q1${index}`;
+      discovered.push({ qid, sitelinks: 10 - index });
+      entities[qid] = entityJson(qid, {
+        p31: ["Q515"],
+        p585: "+1543-01-01T00:00:00Z",
+        p276: `Q2${index}`,
+      });
+      entities[`Q2${index}`] = entityJson(`Q2${index}`, { p36: `Q3${index}` });
+      entities[`Q3${index}`] = entityJson(`Q3${index}`, { p625: [index, index] });
+    }
+
+    const { requests } = await runWithRequests(
+      { discovered: { P585: discovered }, entities },
+      1543,
+    );
+    const idLists = requests
+      .filter((url) => url.startsWith(WIKIDATA))
+      .map((url) => (new URL(url).searchParams.get("ids") ?? "").split("|"));
+
+    const targetBatch = idLists.filter((ids) => ids.includes("Q20"));
+    const capitalBatch = idLists.filter((ids) => ids.includes("Q30"));
+    expect(targetBatch).toEqual([["Q20", "Q21", "Q22", "Q23"]]);
+    expect(capitalBatch).toEqual([["Q30", "Q31", "Q32", "Q33"]]);
   });
 });
 

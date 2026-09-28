@@ -12,6 +12,7 @@ import {
   type HistoricalDateResult,
   type HttpClient,
   parseEntity,
+  rankedStatements,
   resolveDate,
   resolveTitles,
   type Statement,
@@ -80,6 +81,17 @@ interface CandidateDate {
   date: HistoricalDateResult;
 }
 
+/** How a candidate was located along the chain in `assignCoordinates`, in chain order. */
+export type LocatedBy =
+  | "self"
+  | "birthplace"
+  | "deathplace"
+  | "location"
+  | "territory"
+  | "country"
+  | "origin"
+  | "citizenship";
+
 export interface Candidate {
   qid: Qid;
   label?: string;
@@ -88,8 +100,12 @@ export interface Candidate {
   via: DiscoveryVia[];
   mentions: Mention[];
   dates: CandidateDate[];
-  /** P625, or a person's P19/P20, or P276; absent when no place in the evidence carries one. */
+  /** The resolved point, from the candidate or a place it names; absent when the chain runs dry. */
   coordinates?: Coordinates;
+  /** Which chain step produced `coordinates`; absent when the candidate has none. */
+  locatedBy?: LocatedBy;
+  /** True when `coordinates` is the target item's capital's P625 rather than the target's own. */
+  viaCapital?: boolean;
 }
 
 export interface YearHarvest {
@@ -372,48 +388,152 @@ function toCandidate(
   return candidate;
 }
 
-/** Resolve each survivor's point: its own P625, else a person's P19/P20, else P276; fetch places. */
+interface PlaceStep {
+  property: string;
+  locatedBy: LocatedBy;
+}
+
+/** One target item on a candidate's chain, with the step that named it. */
+interface ChainEntry {
+  qid: Qid;
+  locatedBy: LocatedBy;
+}
+
+/**
+ * The item-valued properties to try for one candidate, in chain order (BUILD_PLAN §6.6 stage 1):
+ * a person's birth then death place first (the via that found them decides which leads), then
+ * location/territory/country/origin, and a person's citizenship last. The P19/P20 entries repeat
+ * after the via-led pair so a person found another way still falls back to them.
+ */
+function locationChain(isHuman: boolean, via: DiscoveryVia[]): PlaceStep[] {
+  const steps: PlaceStep[] = [];
+  if (isHuman) {
+    if (via.includes("born")) steps.push({ property: "P19", locatedBy: "birthplace" });
+    if (via.includes("died")) steps.push({ property: "P20", locatedBy: "deathplace" });
+    steps.push({ property: "P19", locatedBy: "birthplace" });
+    steps.push({ property: "P20", locatedBy: "deathplace" });
+  }
+  steps.push(
+    { property: "P276", locatedBy: "location" },
+    { property: "P131", locatedBy: "territory" },
+    { property: "P17", locatedBy: "country" },
+    { property: "P495", locatedBy: "origin" },
+  );
+  if (isHuman) steps.push({ property: "P27", locatedBy: "citizenship" });
+  return steps;
+}
+
+/**
+ * Resolve each survivor's point over the ordered location chain: the candidate's own P625, then
+ * the item properties of `locationChain`, and only then the P36 capital of a target that carries
+ * no P625 of its own. Targets and capitals are each fetched in one batch, so the whole pool costs
+ * at most two extra wbgetentities rounds, never one request per candidate.
+ */
 async function assignCoordinates(
   deps: HarvestDeps,
   survivors: { candidate: Candidate; entity: WikidataEntity }[],
 ): Promise<void> {
-  const placeByCandidate = new Map<Qid, Qid>();
-  const places = new Set<Qid>();
+  const chains = new Map<Qid, ChainEntry[]>();
+  const targets = new Set<Qid>();
   for (const { candidate, entity } of survivors) {
     const own = coordinates(entity);
     if (own !== undefined) {
       candidate.coordinates = own;
+      candidate.locatedBy = "self";
       continue;
     }
-    const place = placeQid(entity, candidate.p31, candidate.via);
-    if (place === undefined) continue;
-    placeByCandidate.set(candidate.qid, place);
-    places.add(place);
+    const chain = chainFor(entity, candidate.p31, candidate.via);
+    if (chain.length === 0) continue;
+    chains.set(candidate.qid, chain);
+    for (const entry of chain) targets.add(entry.qid);
   }
-  if (places.size === 0) return;
-  const { entities: placeEntities } = await fetchAndRead(deps, [...places]);
+  if (targets.size === 0) return;
+
+  const { entities: targetEntities } = await fetchAndRead(deps, [...targets]);
+  const pending: { candidate: Candidate; chain: ChainEntry[] }[] = [];
   for (const { candidate } of survivors) {
-    if (candidate.coordinates !== undefined) continue;
-    const place = placeByCandidate.get(candidate.qid);
-    const placeEntity = place === undefined ? undefined : placeEntities.get(place);
-    if (placeEntity === undefined) continue;
-    const point = coordinates(placeEntity);
-    if (point !== undefined) candidate.coordinates = point;
+    const chain = chains.get(candidate.qid);
+    if (chain !== undefined && candidate.coordinates === undefined) {
+      pending.push({ candidate, chain });
+    }
+  }
+  resolveFromTargetPoints(pending, targetEntities);
+  await resolveFromCapitals(deps, pending, targetEntities);
+}
+
+function chainFor(entity: WikidataEntity, p31: Qid[], via: DiscoveryVia[]): ChainEntry[] {
+  const chain: ChainEntry[] = [];
+  for (const step of locationChain(p31.includes(HUMAN_CLASS), via)) {
+    const qid = firstItemQid(entity.claims[step.property]);
+    if (qid !== undefined) chain.push({ qid, locatedBy: step.locatedBy });
+  }
+  return chain;
+}
+
+/** The first target that carries its own P625 wins its step; a later step's own point beats a capital hop. */
+function resolveFromTargetPoints(
+  pending: { candidate: Candidate; chain: ChainEntry[] }[],
+  targetEntities: Map<Qid, WikidataEntity>,
+): void {
+  for (const { candidate, chain } of pending) {
+    for (const entry of chain) {
+      const target = targetEntities.get(entry.qid);
+      const point = target === undefined ? undefined : coordinates(target);
+      if (point !== undefined) {
+        candidate.coordinates = point;
+        candidate.locatedBy = entry.locatedBy;
+        break;
+      }
+    }
   }
 }
 
-function placeQid(entity: WikidataEntity, p31: Qid[], via: DiscoveryVia[]): Qid | undefined {
-  if (p31.includes(HUMAN_CLASS)) {
-    if (via.includes("born")) {
-      const born = firstItemQid(entity.claims.P19);
-      if (born !== undefined) return born;
-    }
-    if (via.includes("died")) {
-      const died = firstItemQid(entity.claims.P20);
-      if (died !== undefined) return died;
+function capitalOf(targetEntities: Map<Qid, WikidataEntity>, entry: ChainEntry): Qid | undefined {
+  const target = targetEntities.get(entry.qid);
+  return target === undefined ? undefined : firstItemQid(target.claims.P36);
+}
+
+/** Step four: a target with no P625 borrows its P36 capital's point, flagged `viaCapital`. */
+async function resolveFromCapitals(
+  deps: HarvestDeps,
+  pending: { candidate: Candidate; chain: ChainEntry[] }[],
+  targetEntities: Map<Qid, WikidataEntity>,
+): Promise<void> {
+  const open = pending.filter(({ candidate }) => candidate.coordinates === undefined);
+  const capitalByTarget = new Map<Qid, Qid>();
+  for (const { chain } of open) {
+    for (const entry of chain) {
+      const capital = capitalOf(targetEntities, entry);
+      if (capital !== undefined) capitalByTarget.set(entry.qid, capital);
     }
   }
-  return firstItemQid(entity.claims.P276);
+  if (capitalByTarget.size === 0) return;
+
+  const capitals = new Set(capitalByTarget.values());
+  const { entities: capitalEntities } = await fetchAndRead(deps, [...capitals]);
+  for (const { candidate, chain } of open) {
+    assignCapital(candidate, chain, capitalByTarget, capitalEntities);
+  }
+}
+
+function assignCapital(
+  candidate: Candidate,
+  chain: ChainEntry[],
+  capitalByTarget: Map<Qid, Qid>,
+  capitalEntities: Map<Qid, WikidataEntity>,
+): void {
+  for (const entry of chain) {
+    const capital = capitalByTarget.get(entry.qid);
+    if (capital === undefined) continue;
+    const entity = capitalEntities.get(capital);
+    const point = entity === undefined ? undefined : coordinates(entity);
+    if (point !== undefined) {
+      candidate.coordinates = point;
+      candidate.locatedBy = entry.locatedBy;
+      candidate.viaCapital = true;
+      return;
+    }
+  }
 }
 
 function compareCandidates(a: Candidate, b: Candidate): number {
@@ -442,8 +562,7 @@ function itemQids(statements: Statement[] | undefined): Qid[] {
 }
 
 function firstItemQid(statements: Statement[] | undefined): Qid | undefined {
-  for (const statement of statements ?? []) {
-    if (statement.rank === "deprecated") continue;
+  for (const statement of rankedStatements(statements)) {
     if (statement.value.kind === "item") return statement.value.qid;
   }
   return undefined;

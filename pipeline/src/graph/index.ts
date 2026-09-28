@@ -12,8 +12,10 @@ export { partContains, prepareGeometry } from "./geometry";
 export {
   type Candidate,
   harvestYear,
+  type LocatedBy,
   type Mention,
   POOL_LIMIT,
   type YearHarvest,
 } from "./harvest";
 export { createRegionLocator, SUBREGION_REGION } from "./regions";
+export { type TaggedCandidate, tagCandidates, yearGrid } from "./tag";

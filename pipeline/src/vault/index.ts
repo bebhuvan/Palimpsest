@@ -47,6 +47,9 @@ export class Vault {
     this.db = new Database(join(root, "pins.sqlite"), { create: true });
     // WAL keeps reads unblocked while a build writes pins; the index is single-file otherwise.
     this.db.exec("PRAGMA journal_mode = WAL");
+    // Several unit runs share one vault; a writer waits for another's short write lock rather
+    // than failing the run (a year run and two place runs collided, 2026-09-28).
+    this.db.exec("PRAGMA busy_timeout = 30000");
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS pins (
         source TEXT NOT NULL,

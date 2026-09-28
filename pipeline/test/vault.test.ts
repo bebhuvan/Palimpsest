@@ -180,3 +180,29 @@ describe("vault", () => {
     db.close();
   });
 });
+
+describe("Vault concurrency", () => {
+  test("waits for another process's write lock instead of failing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "palimpsest-vault-busy-"));
+    const vault = new Vault(root);
+    try {
+      // Another run holds the write lock for a moment, as a concurrent unit build does.
+      const holder = Bun.spawn([
+        process.execPath,
+        "-e",
+        `const { Database } = require("bun:sqlite");
+         const db = new Database(${JSON.stringify(join(root, "pins.sqlite"))});
+         db.exec("BEGIN IMMEDIATE"); console.log("locked");
+         await Bun.sleep(400); db.exec("COMMIT");`,
+      ]);
+      const reader = holder.stdout.getReader();
+      await reader.read();
+      await vault.put(basePin({ key: "Q1" }), bytes("{}"));
+      expect((await vault.get("wikidata", "Q1")).status).toBe("hit");
+      await holder.exited;
+    } finally {
+      vault.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

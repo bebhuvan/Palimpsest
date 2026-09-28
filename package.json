@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "apps/*",
     "packages/*",
     "pipeline"
   ],
   "scripts": {
     "lint": "biome check .",
-    "typecheck": "tsc -p .",
-    "test": "bun test packages pipeline",
+    "typecheck": "tsc -p . && bun run --filter=@palimpsest/web typecheck",
+    "test": "bun test packages pipeline apps",
     "deps": "depcruise . --config .dependency-cruiser.cjs",
     "dead": "knip",
     "dup": "jscpd packages pipeline",

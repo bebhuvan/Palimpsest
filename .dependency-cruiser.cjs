@@ -45,7 +45,7 @@ module.exports = {
   ],
   options: {
     includeOnly: "^(packages|pipeline|apps)/",
-    exclude: { path: "node_modules" },
+    exclude: { path: "node_modules|apps/web/\\.svelte-kit|apps/web/build" },
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },

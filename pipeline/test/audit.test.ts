@@ -165,6 +165,29 @@ describe("auditAndRepair", () => {
     // An ungraded sentence is never counted supported and is dropped fail-closed.
     expect(writer.calls).toHaveLength(0);
     expect(result.units[0]?.paragraphs).toEqual([]);
+    expect(grader.calls).toHaveLength(2);
+    // Nothing graded is no measurement: the batch halts.
+    expect(result.report.halt).toBe(true);
+  });
+
+  test("a writer outage during repair is named in the verdict, not passed off as a refusal", async () => {
+    const grader = new FakeClient("grader-f", fused);
+    const writer = new FakeClient("writer-f", (): never => {
+      throw new Error("writer unreachable");
+    });
+    const result = await auditAndRepair(deps(grader, writer), [
+      unit("u1", "Copernicus died shortly before the book appeared."),
+    ]);
+    expect(result.verdicts[0]?.outcome).toBe("dropped");
+    expect(result.verdicts[0]?.reason).toContain("repair failed: writer unreachable");
+  });
+
+  test("an evidence label with no text fails loud instead of erasing the paragraph", async () => {
+    const grader = new FakeClient("grader-g", supported);
+    const writer = new FakeClient("writer-g", () => ({ text: "x" }));
+    await expect(
+      auditAndRepair(deps(grader, writer), [unit("u1", "A fact.", ["typo"])]),
+    ).rejects.toThrow(/cites evidence "typo"/);
   });
 
   test("5 fused of 100 graded sentences trips the halt", async () => {

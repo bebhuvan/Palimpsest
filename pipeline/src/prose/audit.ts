@@ -67,8 +67,10 @@ const GRADE_SYSTEM =
   "You audit machine-written history sentences. Return only the JSON object requested.";
 const WRITER_SYSTEM =
   "You rewrite one machine-written history sentence so it stays inside its evidence. Return only the JSON object requested.";
-const GRADE_MAX_TOKENS = 1024;
-const REPAIR_MAX_TOKENS = 1024;
+// Generous on purpose: DeepSeek v4 Pro on OpenCode Go spent a 1,024-token budget reasoning and
+// returned nothing (measured 2026-09-28). These models are free; the cap only bounds thought.
+const GRADE_MAX_TOKENS = 8_000;
+const REPAIR_MAX_TOKENS = 8_000;
 const GRADE_ATTEMPTS = 2;
 const DEFAULT_CONCURRENCY = 4;
 /** Grading is a short, high-volume call; more than four at once buys little. */
@@ -94,6 +96,8 @@ interface SentenceTask {
 interface RepairOutcome {
   outcome: "repaired" | "dropped";
   replacement: string | null;
+  /** Why a repair could not run (a writer outage), as distinct from a refused rewrite. */
+  cause?: string;
 }
 
 interface SentenceResult {
@@ -150,7 +154,15 @@ function buildTasks(units: AuditUnit[], evidenceText: (label: string) => string)
   const tasks: SentenceTask[] = [];
   units.forEach((unit, unitIndex) => {
     unit.paragraphs.forEach((paragraph, paragraphIndex) => {
-      const evidence = paragraph.evidence.map(evidenceText).join("\n\n");
+      const evidence = paragraph.evidence
+        .map((label) => {
+          const text = evidenceText(label);
+          // Grading against empty evidence would erase true prose; a missing label is a bug.
+          if (text.trim() === "")
+            throw new Error(`unit ${unit.id} cites evidence "${label}" with no text`);
+          return text;
+        })
+        .join("\n\n");
       splitSentences(paragraph.text).forEach((sentence, sentenceIndex) => {
         tasks.push({
           unitIndex,
@@ -239,10 +251,11 @@ async function applyRepairs(
         replacement: outcome.replacement,
       };
     }
+    const cause = outcome?.cause;
     return {
       task,
       grade: grade.grade,
-      reason: grade.reason,
+      reason: cause === undefined ? grade.reason : `${grade.reason} (${cause})`,
       outcome: "dropped",
       replacement: null,
     };
@@ -275,8 +288,10 @@ async function repairSentence(
       schema: RepairSchema,
     });
     replacement = outcome.value.text.trim();
-  } catch {
-    return { outcome: "dropped", replacement: null };
+  } catch (error) {
+    // An outage is not a refusal: the cause travels into the verdict's reason.
+    const message = error instanceof Error ? error.message : String(error);
+    return { outcome: "dropped", replacement: null, cause: `repair failed: ${message}` };
   }
   if (replacement === "" || replacement === input.sentence.trim()) {
     return { outcome: "dropped", replacement: null };
@@ -366,7 +381,10 @@ function summarize(results: SentenceResult[]): AuditResult["report"] {
     else if (result.outcome === "dropped") dropped++;
   }
   const graded = counts.supported + counts.fused + counts.hedgeDropped + counts.unsupported;
-  const { fusedPer100, halt } = tripwire(counts.fused, graded);
+  const measured = tripwire(counts.fused, graded);
+  // Nothing graded is no measurement at all: the batch halts rather than passing unexamined.
+  const halt = measured.halt || (results.length > 0 && graded === 0);
+  const { fusedPer100 } = measured;
   return { sentences: results.length, ...counts, repaired, dropped, fusedPer100, halt };
 }
 

@@ -68,7 +68,7 @@ describe.skipIf(!process.env.LIVE)("live fusion grade", () => {
     const outcome = await grader.chatJson({
       system: "You audit machine-written history sentences. Return only the JSON object requested.",
       user: buildGradePrompt(trial, evidence),
-      maxTokens: 1024,
+      maxTokens: 8_000,
       reasoningEffort: "low",
       schema: FusionGradeSchema,
     });

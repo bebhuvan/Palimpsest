@@ -2,6 +2,12 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-28 (night) — the lane end to end, visual data, the beta shell
+- Merged: rulers (routes 1+2: 33 of 121 polities in 1543, Jiajing, Gelawdewos, Sadasiva Raya…; subordinate offices refused), specimen blocks (infobox + Wikidata; alternative figures kept verbatim; winner only from "<side> victory"; flag icons dropped), decade candidates, fair pool (works located where made; budget shared by region), scout (bookkeeping in code, one story per thread), writer (multi-pass when a chapter exceeds a pass: the first run overflowed 1M tokens), audit (DeepSeek v4 Pro grades every sentence; caught the trial's Copernicus reversal), compiler, `bun pipeline/src/cli.ts year <y>`.
+- Contracts: elastic dossier (no ceilings), register, blocks, rulers, featured, nullable audit. Web: blocks, rulers, front page, 404, doors to register notes; wrangler.jsonc for a separate "palimpsest-beta" Worker (dry-run only; owner said build, don't deploy).
+- Three design directions drawn on real data (data/scratch/design: vellum, atlas, almanac) for the owner to choose.
+- Measured: more languages do not fix the regional skew (1543 Africa 7→8 at 16 languages); OpenCode Go honours thinking:disabled, not reasoning_effort; graders need room (1,024 tokens returned nothing).
+
 ## 2026-09-28 — R2 in progress (with R3 llm and R4 page alongside, owner-approved)
 - Sources merged: list-item extraction (29 live articles, 13 languages), title→QID (script conversion + redirects), Wikidata year discovery (rangeSafe hint; astronomical BCE; window padded only for day/month dates by the Julian–Gregorian gap; articles-only: 1950 316,088 → 63,687), Natural Earth regions (Russia/Hawaii splits), fairness grid (floor ≥1 where sources exist), year harvest (1543: 1,023 candidates, 4 languages, 40 s warm; 433/528 located in Europe — the fairness step's job).
 - Map accuracy, modern leg (2020, 2° lattice, 3,857 points): raw disagreement 9.9%; 150 points one country under two QIDs, 167 Greenland (NE separate vs Denmark); ~61 (1.6%) for review, incl. Mali as "Mali Federation" and the UK as "Kingdom of Great Britain" in 2020.

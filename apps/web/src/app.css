@@ -64,3 +64,60 @@ a {
   color: var(--muted);
   font-size: 0.95rem;
 }
+
+/* Specimen blocks: a restrained baseline until the owner picks a design direction. The
+   shape comes from the block's kind; every figure is from data. */
+.block {
+  margin: 1.6rem 0;
+  padding: 0.9rem 0 1rem;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+.block figcaption {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
+}
+.block p {
+  margin: 0.15rem 0;
+}
+.block .sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+.block .parties {
+  font-weight: bold;
+}
+.block .won .parties::after {
+  content: " (prevailed)";
+  font-weight: normal;
+  color: var(--door);
+}
+.block .cmd,
+.block .loss,
+.block .words,
+.block .wmeta {
+  color: var(--muted);
+}
+.block .figs {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0;
+}
+.block .n {
+  font-variant-numeric: tabular-nums;
+}
+.block .result {
+  margin-top: 0.7rem;
+  font-style: italic;
+}
+.block.work .wtitle {
+  font-style: italic;
+  font-size: 1.05rem;
+}
+.block blockquote {
+  margin: 0.6rem 0 0;
+  font-style: italic;
+}

@@ -227,16 +227,23 @@ function firstParty(value: string | undefined, resolveParty: PartyResolver): Par
 /**
  * A strength or losses field split into counted figures and, for every line that is not a
  * single figure ("60,000 or 100,000", "over half of the army killed or captured"), that text
- * verbatim, so nothing the source says is dropped or flattened into a false number.
+ * verbatim, so nothing the source says is dropped or flattened into a false number. A field
+ * the source divides under headings ("Contemporary sources:" … "Modern estimates:", or a field
+ * army and "Inside fort:") holds groups that may be alternatives or parts, which code cannot
+ * tell apart: it is kept verbatim, group by group, and yields no figures to sum or compare.
  */
 function splitFigures(
   value: string | undefined,
   evidence: string,
 ): { quantities: Quantity[]; text?: Verbatim } {
   if (value === undefined) return { quantities: [] };
+  const lines = infoboxText(value);
+  if (lines.some(isGroupHeading)) {
+    return { quantities: [], text: { text: clamp(groupedText(lines), MAX_VERBATIM), evidence } };
+  }
   const quantities: Quantity[] = [];
   const words: string[] = [];
-  for (const line of infoboxText(value)) {
+  for (const line of lines) {
     const parsed = parseQuantity(line);
     if (parsed !== undefined && parsed.unit.length <= MAX_UNIT) {
       quantities.push(toQuantity(parsed, evidence));
@@ -246,6 +253,26 @@ function splitFigures(
   }
   if (words.length === 0) return { quantities };
   return { quantities, text: { text: clamp(words.join("; "), MAX_VERBATIM), evidence } };
+}
+
+function isGroupHeading(line: string): boolean {
+  return /:\s*$/.test(line);
+}
+
+/** "Contemporary sources: 32,000 cavalry, 550 elephants; Modern estimates: 30,000 troops". */
+function groupedText(lines: readonly string[]): string {
+  const groups: string[][] = [];
+  for (const line of lines) {
+    if (isGroupHeading(line) || groups.length === 0) groups.push([line.replace(/\s*$/, "")]);
+    else groups[groups.length - 1]?.push(line);
+  }
+  return groups
+    .map(([head, ...rest]) =>
+      head !== undefined && isGroupHeading(head)
+        ? `${head} ${rest.join(", ")}`.trim()
+        : [head, ...rest].join(", "),
+    )
+    .join("; ");
 }
 
 function toQuantity(parsed: ParsedQuantity, evidence: string): Quantity {

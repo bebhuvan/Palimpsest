@@ -228,6 +228,25 @@ describe("buildBlock battle", () => {
     expect(block.sides[0]?.strengthText?.text).toBe(`1,000 ${unit}`);
   });
 
+  test("keeps a strength divided under headings verbatim, with no figures to sum", () => {
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: {
+        combatant1: "[[Vijayanagara Empire]]",
+        combatant2: "[[Bijapur Sultanate]]",
+        strength1:
+          "'''Contemporary sources:'''<br>32,000 cavalry<br>550 elephants<br>'''Modern estimates:'''<br>30,000 troops",
+        strength2: "120,000 infantry<br>18,000 cavalry",
+      },
+    };
+    const block = asBattle(buildBlock(battleEntity, infobox, "battle", resolveParty, new Map()));
+    expect(block.sides[0]?.strength).toEqual([]);
+    expect(block.sides[0]?.strengthText?.text).toBe(
+      "Contemporary sources: 32,000 cavalry, 550 elephants; Modern estimates: 30,000 troops",
+    );
+    expect(block.sides[1]?.strength.map((quantity) => quantity.value)).toEqual([120_000, 18_000]);
+  });
+
   test("shortens verbatim source text at a word with an ellipsis", () => {
     const infobox: Infobox = {
       template: "Infobox military conflict",

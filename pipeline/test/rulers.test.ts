@@ -84,7 +84,7 @@ interface PositionStatement {
 
 interface EntityOptions {
   label?: string;
-  p31?: string[];
+  p31?: (string | OfficeStatement)[];
   p1906?: OfficeStatement[];
   p39?: PositionStatement[];
 }
@@ -104,7 +104,11 @@ function p39Qualifiers(entry: PositionStatement): Record<string, unknown[]> {
 function entityJson(id: string, options: EntityOptions = {}): Record<string, unknown> {
   const claims: Record<string, unknown[]> = {};
   if (options.p31 !== undefined) {
-    claims.P31 = options.p31.map((qid) => claim("wikibase-item", itemValue(qid), "normal"));
+    claims.P31 = options.p31.map((entry) =>
+      typeof entry === "string"
+        ? claim("wikibase-item", itemValue(entry), "normal")
+        : claim("wikibase-item", itemValue(entry.qid), entry.rank ?? "normal"),
+    );
   }
   if (options.p1906 !== undefined) {
     claims.P1906 = options.p1906.map((entry) =>
@@ -260,6 +264,39 @@ describe("rulersInYear", () => {
 
     expect(rows.map((row) => row.polity.name)).toEqual(["Alive"]);
     expect(rows[0]?.polity.qid).toBe("Q1");
+  });
+
+  test("merges Cliopatria shapes for one QID, keeping the largest name and the summed area", async () => {
+    const { rows } = await run(
+      {
+        entities: { Q1: entityJson("Q1"), Q2: entityJson("Q2") },
+      },
+      [
+        polity({
+          name: "(Kingdom of England)",
+          wikidata: "Q1",
+          areaKm2: 100,
+          geometry: box(-10, -10, 10, 10),
+        }),
+        polity({
+          name: "Kingdom of England",
+          wikidata: "Q1",
+          areaKm2: 200,
+          geometry: box(-20, -20, 20, 20),
+        }),
+        polity({
+          name: "Other",
+          wikidata: "Q2",
+          areaKm2: 250,
+          geometry: box(-30, -30, 30, 30),
+        }),
+      ],
+      constantLocator("europe"),
+    );
+
+    // One row per QID, named for its largest shape; the summed area (300) outranks Other (250).
+    expect(rows.map((row) => row.polity.qid)).toEqual(["Q1", "Q2"]);
+    expect(rows.map((row) => row.polity.name)).toEqual(["Kingdom of England", "Other"]);
   });
 
   test("uses the bounding-box centre when it lies inside the polity", async () => {
@@ -703,6 +740,158 @@ describe("rulersInYear route 2", () => {
 
     expect(requests.some((url) => url.includes("P1001"))).toBe(false);
   });
+
+  test("never uses a holder tied only to another polity through a shared office", async () => {
+    const { rows } = await run(
+      {
+        route2: [
+          { polity: "Q1", office: "Q500", holder: "Q600" },
+          { polity: "Q2", office: "Q500", holder: "Q601" },
+        ],
+        entities: {
+          Q1: entityJson("Q1", { label: "One" }),
+          Q2: entityJson("Q2", { label: "Two" }),
+          Q500: entityJson("Q500", { label: "King", p31: ["Q116"] }),
+          Q600: entityJson("Q600", {
+            label: "Ruler of One",
+            p39: [{ office: "Q500", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q601: entityJson("Q601", {
+            label: "Ruler of Two",
+            p39: [{ office: "Q500", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "One", wikidata: "Q1" }), polity({ name: "Two", wikidata: "Q2" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows.find((row) => row.polity.qid === "Q1")?.ruler).toEqual({
+      qid: "Q600",
+      name: "Ruler of One",
+    });
+    expect(rows.find((row) => row.polity.qid === "Q2")?.ruler).toEqual({
+      qid: "Q601",
+      name: "Ruler of Two",
+    });
+  });
+
+  test("ignores an office whose label names a subordinate role under a ruler", async () => {
+    const { rows } = await run(
+      {
+        route2: [{ polity: "Q1", office: "Q700", holder: "Q600" }],
+        entities: {
+          Q1: entityJson("Q1", { label: "Spain" }),
+          Q700: entityJson("Q700", {
+            label: "Mayordomo mayor of the King of Spain",
+            p31: ["Q4164871"],
+          }),
+          Q600: entityJson("Q600", {
+            label: "Duke of Alba",
+            p39: [{ office: "Q700", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Spain", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toBeUndefined();
+    expect(rows[0]?.route).toBe(1);
+  });
+
+  test("accepts a P39 statement qualified by P1001 as well as P642", async () => {
+    const { rows, requests } = await run(
+      {
+        route2: [{ polity: "Q1", office: "Q500", holder: "Q600" }],
+        entities: {
+          Q1: entityJson("Q1", { label: "Ming" }),
+          Q500: entityJson("Q500", { label: "Emperor of China", p31: ["Q116"] }),
+          Q600: entityJson("Q600", {
+            label: "Jiajing Emperor",
+            p39: [{ office: "Q500", start: "+1521-01-01T00:00:00Z", end: "+1567-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Ming", wikidata: "Q1" })],
+      constantLocator("east-asia"),
+      1543,
+    );
+
+    const query = decodeURIComponent(
+      new URL(requests.find((url) => url.startsWith(SPARQL)) ?? "").searchParams.get("query") ?? "",
+    );
+    expect(query).toContain("pq:P1001");
+    expect(rows[0]?.ruler).toEqual({ qid: "Q600", name: "Jiajing Emperor" });
+    expect(rows[0]?.route).toBe(2);
+  });
+
+  test("ignores an office whose P31 is not a head-of-state class even with a ruler title", async () => {
+    const { rows } = await run(
+      {
+        route2: [{ polity: "Q1", office: "Q700", holder: "Q600" }],
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity" }),
+          Q700: entityJson("Q700", { label: "King of Nowhere", p31: ["Q13218630"] }),
+          Q600: entityJson("Q600", {
+            label: "Ruler",
+            p39: [{ office: "Q700", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toBeUndefined();
+  });
+
+  test("ignores an office whose label carries no ruler word even with a head-class P31", async () => {
+    const { rows } = await run(
+      {
+        route2: [{ polity: "Q1", office: "Q700", holder: "Q600" }],
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity" }),
+          Q700: entityJson("Q700", { label: "Administrator", p31: ["Q4164871"] }),
+          Q600: entityJson("Q600", {
+            label: "Holder",
+            p39: [{ office: "Q700", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toBeUndefined();
+  });
+
+  test("reads every non-deprecated P31, not only the preferred rank", async () => {
+    const { rows } = await run(
+      {
+        route2: [{ polity: "Q1", office: "Q700", holder: "Q600" }],
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity" }),
+          Q700: entityJson("Q700", {
+            label: "King of Nowhere",
+            p31: [
+              { qid: "Q13218630", rank: "preferred" },
+              { qid: "Q116", rank: "normal" },
+            ],
+          }),
+          Q600: entityJson("Q600", {
+            label: "Ruler",
+            p39: [{ office: "Q700", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q600", name: "Ruler" });
+    expect(rows[0]?.route).toBe(2);
+  });
 });
 
 describe("rulersInYear route 1 fixes", () => {
@@ -812,6 +1001,59 @@ describe("rulersInYear route 1 fixes", () => {
     expect(rows[0]?.changedHands).toBe(true);
     expect(rows[0]?.reign?.start?.year).toBe(1543);
     expect(rows[0]?.reign?.end?.year).toBe(1600);
+  });
+
+  test("prefers a head-of-state office even when it has the higher QID and is listed second", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q501: ["Q600"], Q502: ["Q601"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q501" }, { qid: "Q502" }] }),
+          Q501: entityJson("Q501", { label: "Governor", p31: ["Q13218630"] }),
+          Q502: entityJson("Q502", { label: "King", p31: ["Q116"] }),
+          Q600: entityJson("Q600", {
+            label: "Governor",
+            p39: [{ office: "Q501", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q601: entityJson("Q601", {
+            label: "King",
+            p39: [{ office: "Q502", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q601", name: "King" });
+    expect(rows[0]?.title).toBe("King");
+    expect(rows[0]?.changedHands).toBe(false);
+  });
+
+  test("breaks a tie between two head-of-state offices by the lower QID", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q500: ["Q600"], Q502: ["Q601"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q502" }, { qid: "Q500" }] }),
+          Q500: entityJson("Q500", { label: "King", p31: ["Q116"] }),
+          Q502: entityJson("Q502", { label: "Emperor", p31: ["Q116"] }),
+          Q600: entityJson("Q600", {
+            label: "King",
+            p39: [{ office: "Q500", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q601: entityJson("Q601", {
+            label: "Emperor",
+            p39: [{ office: "Q502", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q600", name: "King" });
+    expect(rows[0]?.title).toBe("King");
   });
 
   test("resolves an office redirect before querying and matching holders", async () => {
@@ -940,17 +1182,19 @@ describe.skipIf(!process.env.LIVE || !hasReal)("rulersInYear live", () => {
         "Ethiopia",
         "Ottoman",
       ]) {
-        for (const row of rows.filter((row) => isNamed(row, needle))) {
+        const matches = rows.filter((row) => isNamed(row, needle));
+        for (const row of matches) {
           console.log(
             `${needle}:\t${row.polity.name}\t${row.ruler?.name ?? "—"}\troute ${row.route}`,
           );
         }
+        expect(matches.length).toBeGreaterThan(0);
       }
 
       const ottoman = rows.find((row) => isNamed(row, "Ottoman"));
       expect(ottoman?.ruler?.qid).toBe("Q8474");
       const recovered = ["Ming", "Mughal", "Ethiopia"].some((needle) =>
-        rows.some((row) => isNamed(row, needle) && row.ruler !== undefined),
+        rows.some((row) => isNamed(row, needle) && row.ruler !== undefined && row.route === 2),
       );
       expect(recovered).toBe(true);
     } finally {

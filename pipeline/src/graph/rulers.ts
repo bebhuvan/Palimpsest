@@ -121,6 +121,34 @@ const HEAD_TITLE_WORDS = [
   "manikongo",
 ] as const;
 
+// A title word can still name a servant of the crown ("mayordomo mayor of the King of
+// Spain"), so an office whose label names a subordinate role never counts, however it is
+// classed.
+const SUBORDINATE_WORDS = [
+  "mayordomo",
+  "steward",
+  "chancellor",
+  "governor",
+  "viceroy",
+  "vice",
+  "deputy",
+  "lieutenant",
+  "regent",
+  "vizier",
+  "minister",
+  "secretary",
+  "chamberlain",
+  "admiral",
+  "general",
+  "legate",
+  "marshal",
+  "treasurer",
+  "councillor",
+  "ambassador",
+  "consort",
+  "heir",
+] as const;
+
 /** One holder whose reign covers the target year, with the office that made them a candidate. */
 interface CandidateHolder {
   office: Qid;
@@ -143,11 +171,7 @@ export async function rulersInYear(
   locator: RegionLocator,
   year: Year,
 ): Promise<RulerRow[]> {
-  const alive = alivePolities(polities, year).map((row) => ({
-    row,
-    qid: row.wikidata,
-    region: regionOf(row, locator),
-  }));
+  const alive = alivePolities(polities, year, locator);
   alive.sort(compareAlive);
 
   const polityEntities = await loadEntities(
@@ -235,19 +259,20 @@ async function rulerRoute2(
   const holderEntities = await loadEntities(deps, [
     ...new Set(filtered.map((pair) => pair.holder)),
   ]);
-  const holdersByOffice = new Map<Qid, Qid[]>();
-  for (const pair of filtered) {
-    const holders = holdersByOffice.get(pair.office);
-    if (holders === undefined) holdersByOffice.set(pair.office, [pair.holder]);
-    else if (!holders.includes(pair.holder)) holders.push(pair.holder);
-  }
 
   const rows: RulerRow[] = [];
   for (const entry of entries) {
-    const offices = [
-      ...new Set(filtered.filter((pair) => pair.polity === entry.qid).map((pair) => pair.office)),
-    ];
-    if (offices.length === 0) continue;
+    // Candidate holders come only from this polity's own pairs. Two polities can share an
+    // office QID, and a holder tied to one of them must never become the other's ruler.
+    const own = filtered.filter((pair) => pair.polity === entry.qid);
+    if (own.length === 0) continue;
+    const offices = [...new Set(own.map((pair) => pair.office))];
+    const holdersByOffice = new Map<Qid, Qid[]>();
+    for (const pair of own) {
+      const holders = holdersByOffice.get(pair.office);
+      if (holders === undefined) holdersByOffice.set(pair.office, [pair.holder]);
+      else if (!holders.includes(pair.holder)) holders.push(pair.holder);
+    }
     const candidates = coveringHolders(offices, holdersByOffice, holderEntities.entities, year);
     rows.push(
       buildRow(
@@ -264,15 +289,36 @@ async function rulerRoute2(
   return rows;
 }
 
-/** The alive window is inclusive and a polity without a Wikidata item has no ruler to look up. */
+/**
+ * The polities alive in `year`, one per QID. Cliopatria can carry several shapes for the same
+ * polity ("Kingdom of England" and "(Kingdom of England)"), so rows sharing a QID merge under
+ * the largest shape's name with their areas summed, and that shape places the region. A polity
+ * without a Wikidata item has no ruler to look up and is dropped.
+ */
 function alivePolities(
   polities: CliopatriaRow[],
   year: Year,
-): (CliopatriaRow & { wikidata: Qid })[] {
-  return polities.filter(
+  locator: RegionLocator,
+): AlivePolity[] {
+  const alive = polities.filter(
     (row): row is CliopatriaRow & { wikidata: Qid } =>
       row.wikidata !== undefined && row.from <= year && year <= row.to,
   );
+  const byQid = new Map<Qid, AlivePolity>();
+  for (const row of alive) {
+    const existing = byQid.get(row.wikidata);
+    if (existing === undefined) {
+      byQid.set(row.wikidata, { row, qid: row.wikidata, region: regionOf(row, locator) });
+      continue;
+    }
+    const larger = row.areaKm2 > existing.row.areaKm2 ? row : existing.row;
+    byQid.set(row.wikidata, {
+      row: { ...larger, areaKm2: existing.row.areaKm2 + row.areaKm2 },
+      qid: row.wikidata,
+      region: row.areaKm2 > existing.row.areaKm2 ? regionOf(row, locator) : existing.region,
+    });
+  }
+  return [...byQid.values()];
 }
 
 function regionOf(row: CliopatriaRow, locator: RegionLocator): Region | undefined {
@@ -403,7 +449,8 @@ async function route2Pairs(http: HttpClient, polities: readonly Qid[]): Promise<
     ?holder wdt:P39 ?office .
   } UNION {
     ?holder p:P39 ?statement .
-    ?statement ps:P39 ?office ; pq:P642 ?polity .
+    ?statement ps:P39 ?office .
+    { ?statement pq:P642 ?polity } UNION { ?statement pq:P1001 ?polity }
   }
 }`;
   const response = await sparqlQuery(http, query, Route2ResponseSchema, "route 2");
@@ -491,15 +538,21 @@ function officePreference(a: Qid, b: Qid, officeEntities: Map<Qid, WikidataEntit
   );
 }
 
-/** An office is a head-of-state title only with both a head class and a ruler word in its label. */
+/**
+ * An office is a head-of-state title only with a head class, a ruler word in its label and no
+ * subordinate word. Every non-deprecated P31 statement is read: a preferred non-head class must
+ * not hide a normal head class on the same office.
+ */
 function qualifiesAsHeadOffice(entity: WikidataEntity | undefined): boolean {
   if (entity === undefined) return false;
-  const classes = rankedStatements(entity.claims.P31).flatMap((statement) =>
-    statement.value.kind === "item" ? [statement.value.qid] : [],
+  const classes = (entity.claims.P31 ?? []).flatMap((statement) =>
+    statement.rank !== "deprecated" && statement.value.kind === "item" ? [statement.value.qid] : [],
   );
   if (!classes.some((qid) => HEAD_OFFICE_CLASSES.has(qid))) return false;
   const label = entity.label?.toLowerCase();
-  return label !== undefined && HEAD_TITLE_WORDS.some((word) => label.includes(word));
+  if (label === undefined) return false;
+  if (SUBORDINATE_WORDS.some((word) => label.includes(word))) return false;
+  return HEAD_TITLE_WORDS.some((word) => label.includes(word));
 }
 
 /** Holders whose best-ranked P39 statement for one of the offices spans the year. */

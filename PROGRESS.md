@@ -3,15 +3,26 @@
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
 - **Phase:** RESHAPE (adopted 2026-09-28). R0 + R1 done (constitution, spike, contracts, guardrail
   gate, agent runner). Spike reports: data/spike-2026-09-28/ (gitignored).
-- **Current slice:** R2 foundations, in progress. Merged: vault (SQLite pin index,
-  corruption recovery), Wikidata parsing (honest dates: precision, calendar, bounds, disputed)
-  and fetching (live-verified; no maxlag on reads), polite HTTP client (per-host serial,
-  timeouts incl. body, manual redirects). Running on agents: `r2-wikipedia` (core REST
-  with_html, any language, section/paragraph/link extraction) and `r2-datasets` (Cliopatria
-  v0.2.0, Glottolog CLDF v5.3, Chandler v2 — pins verified; Chandler is Windows-1252;
-  Cliopatria writes the last BCE year as 0). Tickets live in data/tickets/ (gitignored).
-  Still to do in R2: graph (entities, dated relations, region/era tags), fairness grid, map
-  accuracy audit, and the `cli.ts` commands that run them.
+- **Current slice:** R2 foundations, in progress (ledger row R2 still ☐). Merged on master
+  (gate green, 139 tests): vault; Wikidata parse + fetch (live-verified, no maxlag on reads);
+  polite HTTP client (serial per host, body timeouts, manual + allowlisted redirects); Wikipedia
+  core-REST fetch + section/paragraph/link extraction in any language; pinned datasets
+  (Cliopatria v0.2.0 13,380 polities, Glottolog CLDF v5.3 8,618 languages, Chandler v2 cities —
+  real-data tests pass on master only, downloads live in data/downloads/).
+- **In flight (agents, 2026-09-28 ~15:30):** `r2-datasets-fixes` (committed b357c08 in
+  .worktrees/r2-datasets-fixes, awaiting Mimo review) and `r2-regions` (Natural Earth
+  region locator with historian's overrides; writer still running). Check
+  `data/agent-runs-<ticket>.log` for `gate:`/`review:` lines, read
+  `data/agent-runs/<ticket>/review.md`, read the diff, merge with `--no-ff`, fix small review
+  items directly, run real-data tests on master. Tickets: data/tickets/ (gitignored).
+- **Next in R2:** harvest (candidate entities per year/place-era: year articles in several
+  languages — note extraction keeps only <p>, year articles are mostly lists, so extraction
+  must gain list items — plus Wikidata discovery; SPARQL for QIDs only, never dates),
+  graph (entity store, kinds, dated relations, region/era tags), fairness grid, map accuracy
+  audit, CLI commands. Then R3 prose lane, R4 first rendered dossiers.
+- **Labor model (owner to choose):** proposed hybrid — Claude writes small/tricky/architectural
+  code and fixes, agents write large well-specified modules, Mimo reviews everything
+  (incl. Claude's code). Full delegation remains the default until the owner decides.
 - **Model routing:** coding via `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
   opencode-go/mimo-v2.6-flash` (v4-flash is "access disabled"; v4-pro also works). Dossier prose
   (R3) via Space Bunny on OpenRouter (`OPENROUTER_API_KEY` in `.env`, verified; $250 limit,

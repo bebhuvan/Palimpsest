@@ -89,6 +89,23 @@ const constantinople = await loadEntity("Q16869");
 const timbuktu = await loadEntity("Q9427");
 
 describe("parseEntity", () => {
+  test("names an entity by its en label, else its mul label, else its English article", () => {
+    const base = { id: "Q42891", lastrevid: 1 };
+    const mul = parseEntity({ ...base, labels: { mul: { value: "Krishna" } } });
+    expect(mul.label).toBe("Krishna");
+    const both = parseEntity({
+      ...base,
+      labels: { en: { value: "Lord Krishna" }, mul: { value: "Krishna" } },
+    });
+    expect(both.label).toBe("Lord Krishna");
+    const titled = parseEntity({
+      ...base,
+      sitelinks: { enwiki: { title: "Mercury (planet)" } },
+    });
+    expect(titled.label).toBe("Mercury");
+    expect(parseEntity(base).label).toBeUndefined();
+  });
+
   test("reads the fields the pipeline uses", () => {
     expect(caesar.qid).toBe("Q1048");
     expect(caesar.revision).toBe(2548779039);

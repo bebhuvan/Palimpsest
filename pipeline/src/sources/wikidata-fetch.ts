@@ -75,7 +75,7 @@ function batchUrl(batch: string[]): string {
   // No maxlag: Wikidata folds query-service lag into it to throttle editing bots, and that
   // lag says nothing about the replicas serving these reads (measured 2026-09-28: query
   // service 6.5 s behind, replicas 0.5 s). Serial requests and Retry-After keep us polite.
-  return `${WIKIDATA_API}?action=wbgetentities&ids=${batch.join("|")}&props=${PROPS}&languages=en&format=json&formatversion=2`;
+  return `${WIKIDATA_API}?action=wbgetentities&ids=${batch.join("|")}&props=${PROPS}&languages=en|mul&format=json&formatversion=2`;
 }
 
 function describeError(error: unknown): string {

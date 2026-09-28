@@ -94,7 +94,7 @@ const RawStatementSchema = z.object({
 const RawEntitySchema = z.object({
   id: QidSchema,
   lastrevid: z.number().int(),
-  labels: z.object({ en: RawTermSchema.optional() }).optional(),
+  labels: z.object({ en: RawTermSchema.optional(), mul: RawTermSchema.optional() }).optional(),
   descriptions: z.object({ en: RawTermSchema.optional() }).optional(),
   sitelinks: z.record(z.string(), z.object({ title: z.string() })).optional(),
   claims: z.record(z.string(), z.array(RawStatementSchema)).optional(),
@@ -124,7 +124,13 @@ export function parseEntity(raw: unknown): WikidataEntity {
     sitelinks: toSitelinks(parsed.sitelinks),
     claims: toClaims(parsed.claims),
   };
-  const label = parsed.labels?.en?.value;
+  // Wikidata is moving shared names to the language-neutral "mul" label (Krishna, Q42891, has
+  // no "en" label), and entities pinned before that request carry neither; the English
+  // article's title, without its disambiguator, is the name a reader meets there.
+  const label =
+    parsed.labels?.en?.value ??
+    parsed.labels?.mul?.value ??
+    entity.sitelinks.enwiki?.replace(/ \([^)]*\)$/, "");
   if (label !== undefined) entity.label = label;
   const description = parsed.descriptions?.en?.value;
   if (description !== undefined) entity.description = description;

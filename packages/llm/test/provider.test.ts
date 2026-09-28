@@ -217,11 +217,11 @@ describe("transport", () => {
     expect(sleeps).toEqual([2000]);
   });
 
-  test("a 500 is retried and gives up after four attempts", async () => {
+  test("a 500 is retried and gives up after six attempts", async () => {
     const fake = serve([fail(500, "boom")]);
     const client = openrouterClient(fake.fetch, { sleep: () => Promise.resolve() });
     await expect(request(client)).rejects.toBeInstanceOf(HttpError);
-    expect(fake.calls).toHaveLength(4);
+    expect(fake.calls).toHaveLength(6);
   });
 
   test("a 400 is not retried", async () => {

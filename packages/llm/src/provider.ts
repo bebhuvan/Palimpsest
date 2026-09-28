@@ -17,8 +17,11 @@ type RouteName = keyof typeof ROUTES;
 // Mimo 2.6 Flash took 148 s on a 184 KB packet under load (LongCat 59 s on
 // 36 KB): the per-request timeout must cover the slowest measured case.
 const DEFAULT_TIMEOUT_MS = 300_000;
-const MAX_ATTEMPTS = 4;
-const BACKOFF_BASE_MS = 500;
+// Batch runs outlive short upstream outages: Space Bunny answered "upstream error 502" through
+// four attempts spread over 3.5 s and killed a 20-minute writing job. Six attempts from 2 s
+// wait about a minute in all before giving up.
+const MAX_ATTEMPTS = 6;
+const BACKOFF_BASE_MS = 2_000;
 const ERROR_BODY_LIMIT = 300;
 const REDACTED = "[redacted-key]";
 // A Retry-After beyond this is a provider outage, not a pause; waiting a day per attempt

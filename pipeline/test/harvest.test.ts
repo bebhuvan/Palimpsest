@@ -528,6 +528,109 @@ describe("harvestYear", () => {
     expect(dropped.dropped.outOfYear).toBe(1);
   });
 
+  test("keeps a decade date stored at the target year itself, not only the decade's first year", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q200", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q200: entityJson("Q200", {
+            p31: ["Q515"],
+            // Stored at 1543 itself though precision 8: 1543 sits in the 1540s (1540–1549).
+            p585: "+1543-01-01T00:00:00Z",
+            p585Precision: 8,
+          }),
+        },
+      },
+      1543,
+    );
+
+    expect(candidate(harvest, "Q200").approximate).toBe(true);
+    expect(harvest.dropped.outOfYear).toBe(0);
+  });
+
+  test("keeps a BCE decade date anywhere in the decade, by magnitude group and era", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q200", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100", { p585: "-0427-01-01T00:00:00Z" }),
+          Q200: entityJson("Q200", {
+            p31: ["Q515"],
+            // 427 BCE sits in the 420s (-0429…-0420), so a value stored at -0428 is contained.
+            p585: "-0428-01-01T00:00:00Z",
+            p585Precision: 8,
+          }),
+        },
+      },
+      -427,
+    );
+
+    expect(candidate(harvest, "Q200").approximate).toBe(true);
+    expect(harvest.dropped.outOfYear).toBe(0);
+  });
+
+  test("keeps a mid-decade BCE target against a decade date stored at the decade's number", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q200", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100", { p585: "-0305-01-01T00:00:00Z" }),
+          Q200: entityJson("Q200", {
+            p31: ["Q515"],
+            // 305 BCE sits in the 300s (300–309 BC), whose decade date is stored at -0300.
+            p585: "-0300-01-01T00:00:00Z",
+            p585Precision: 8,
+          }),
+        },
+      },
+      -305,
+    );
+
+    expect(candidate(harvest, "Q200").approximate).toBe(true);
+  });
+
+  test("does not mark a candidate approximate when it also has an in-year year-precision date", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q200", sitelinks: 10 },
+          ],
+          P569: [{ qid: "Q200", sitelinks: 10 }],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q200: entityJson("Q200", {
+            p31: ["Q5"],
+            p569: "+1543-05-24T00:00:00Z",
+            p585: "+1540-01-01T00:00:00Z",
+            p585Precision: 8,
+          }),
+        },
+      },
+      1543,
+    );
+
+    expect(candidate(harvest, "Q200").approximate).toBeUndefined();
+  });
+
   test("caps discovered-only items at POOL_LIMIT, keeps mentioned ones, and reports the cut", async () => {
     const discovered: DiscoveredRow[] = [{ qid: "Q100", sitelinks: 9999 }];
     const entities: Record<string, unknown> = {

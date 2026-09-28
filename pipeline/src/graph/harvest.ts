@@ -371,14 +371,14 @@ function inYear(date: HistoricalDateResult, year: Year): boolean {
 }
 
 /**
- * A decade-precision date is stored at the decade's numbered year (the 300s BCE at -300), so
- * containment mirrors for BCE, where magnitudes count away from the missing year zero.
+ * A decade-precision date is contained by decade group and era: the 1540s run 1540–1549 and the
+ * 420s BCE run 429–420, so truncating the magnitudes groups both. But BCE and CE never contain
+ * each other, because their magnitudes count in opposite directions from the missing year zero.
  */
 function matchesYear(date: HistoricalDate, year: Year): boolean {
   if (date.precision !== "decade") return date.year === year;
-  return date.year < 0
-    ? Math.floor(-year / 10) * 10 === -date.year
-    : Math.floor(year / 10) * 10 === date.year;
+  if (Math.sign(date.year) !== Math.sign(year)) return false;
+  return Math.floor(Math.abs(year) / 10) === Math.floor(Math.abs(date.year) / 10);
 }
 
 function isDecade(date: HistoricalDateResult): boolean {

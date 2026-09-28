@@ -178,6 +178,23 @@ describe("discoverYear", () => {
     ]);
   });
 
+  test("upgrades to year when one property finds an item by decade and another by year", async () => {
+    const http = fakeHttp((url) => {
+      const decade = queryOf(url).includes("?precision = 8");
+      if (foundBy(url, "P569")) {
+        return sparqlResponse(decade ? [{ item: itemUri("Q42"), sitelinks: 9 }] : []);
+      }
+      if (foundBy(url, "P570")) {
+        return sparqlResponse(decade ? [] : [{ item: itemUri("Q42"), sitelinks: 9 }]);
+      }
+      return sparqlResponse([]);
+    });
+
+    expect(await discoverYear({ http }, 1543)).toEqual([
+      { qid: "Q42", sitelinks: 9, via: ["born", "died"], precision: "year" },
+    ]);
+  });
+
   test("lists a via once when one property matches an item twice", async () => {
     // Copernicus carries two death-date statements in the window, so the query returns him twice.
     const http = fakeHttp((url) =>

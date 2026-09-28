@@ -9,11 +9,11 @@
   "scripts": {
     "lint": "biome check .",
     "typecheck": "tsc -p .",
-    "test": "bun test",
+    "test": "bun test packages pipeline",
     "deps": "depcruise . --config .dependency-cruiser.cjs",
     "dead": "knip",
     "dup": "jscpd packages pipeline",
-    "check": "bun run lint && bun run typecheck && bun run deps && bun run dead && bun run dup && bun test"
+    "check": "bun run lint && bun run typecheck && bun run deps && bun run dead && bun run dup && bun run test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

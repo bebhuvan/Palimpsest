@@ -212,20 +212,29 @@ describe("createHttpClient", () => {
     await expect(pending).rejects.toThrow();
   });
 
-  test("times out a fetch that never resolves", async () => {
+  test("times out a fetch that never resolves, retrying before giving up", async () => {
+    let attempts = 0;
     const client = createHttpClient({
       userAgent: "ua/1",
       timeoutMs: 50,
-      fetch: () => new Promise<Response>(() => {}),
+      maxAttempts: 3,
+      sleep: async () => {},
+      fetch: () => {
+        attempts += 1;
+        return new Promise<Response>(() => {});
+      },
     });
 
-    await expect(client.getBytes("https://slow.example/never")).rejects.toThrow();
+    await expect(client.getBytes("https://slow.example/never")).rejects.toThrow(/3 attempts/);
+    expect(attempts).toBe(3);
   }, 2000);
 
   test("times out while reading a body that never completes", async () => {
     const client = createHttpClient({
       userAgent: "ua/1",
       timeoutMs: 50,
+      maxAttempts: 2,
+      sleep: async () => {},
       fetch: async () => new Response(new ReadableStream({ start() {} }), { status: 200 }),
     });
 

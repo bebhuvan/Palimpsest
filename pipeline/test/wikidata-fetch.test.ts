@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fetchEntities, type HttpClient } from "../src/sources";
+import { fetchEntities, type HttpClient, HttpError } from "../src/sources";
 import { Vault } from "../src/vault";
 
 const TODAY = "2026-09-28";
@@ -102,6 +102,7 @@ describe("fetchEntities", () => {
     expect(result.cached).toEqual(["Q1048"]);
     expect(result.fetched).toEqual(["Q9427"]);
     expect(http.requests).toHaveLength(1);
+    expect(http.requests).toHaveLength(1);
     expect(requestedIds(http.requests[0] ?? "")).toEqual(["Q9427"]);
   });
 
@@ -171,6 +172,19 @@ describe("fetchEntities", () => {
     expect(http.requests).toHaveLength(0);
   });
 
+  test("a transport failure surfaces as itself, not as a parse fault", async () => {
+    const http = fakeHttp((url) => {
+      throw new HttpError(404, url);
+    });
+
+    const error: unknown = await fetchEntities({ vault, http, today: TODAY }, ["Q1048"]).catch(
+      (cause: unknown) => cause,
+    );
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error instanceof Error ? error.message : "").not.toContain("failed to parse");
+  });
+
   test("names the batch ends and url when the response is not JSON", async () => {
     const http = fakeHttp(() => new Response("not json", { status: 200 }));
 
@@ -181,6 +195,7 @@ describe("fetchEntities", () => {
 
     const message = error instanceof Error ? error.message : "";
     expect(message).toContain("Q1048..Q9427");
+    expect(http.requests).toHaveLength(1);
     expect(message).toContain(http.requests[0] ?? "");
   });
 
@@ -193,6 +208,7 @@ describe("fetchEntities", () => {
 
     const message = error instanceof Error ? error.message : "";
     expect(message).toContain("Q1048..Q1048");
+    expect(http.requests).toHaveLength(1);
     expect(message).toContain(http.requests[0] ?? "");
   });
 

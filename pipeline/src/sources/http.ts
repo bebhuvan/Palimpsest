@@ -115,7 +115,9 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     try {
       return await Promise.race([run(), timedOut]);
     } catch (error) {
-      if (error instanceof HttpError || error instanceof TimeoutError) throw error;
+      // Timeouts are transient like network errors and get the same bounded retries;
+      // only a definitive HTTP answer ends the attempt loop early.
+      if (error instanceof HttpError) throw error;
       return { kind: "retry", last: describeError(error), delayMs: backoffMs(attempt) };
     } finally {
       clearTimeout(timer);

@@ -85,11 +85,12 @@ async function fetchBatch(deps: FetchEntitiesDeps, batch: string[]): Promise<Fet
   const last = batch[batch.length - 1] ?? "";
   let lastError = "no response";
   for (let attempt = 1; attempt <= deps.http.maxAttempts; attempt += 1) {
+    // Transport failures surface as themselves (HttpError, retries exhausted); only the
+    // decode and schema steps below are source-data faults.
+    const bytes = await deps.http.getBytes(url);
     let response: FetchResponse;
     try {
-      response = ResponseSchema.parse(
-        JSON.parse(new TextDecoder().decode(await deps.http.getBytes(url))),
-      );
+      response = ResponseSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
     } catch (error) {
       // A malformed batch is a source-data fault; name its ends and url so it can be located.
       throw new Error(

@@ -1,10 +1,11 @@
 // Thin CLI (BUILD_PLAN §5.1): parse arguments, build the dependencies, call one module function.
 //   bun pipeline/src/cli.ts year 1543
+//   bun pipeline/src/cli.ts place Q16869 constantinople 1401-1450
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { YearSchema } from "@palimpsest/contracts";
+import { bandById, QidSchema, RecordIdSchema, YearSchema } from "@palimpsest/contracts";
 import { createChatClient } from "@palimpsest/llm";
-import { runYearDossier } from "./compile";
+import { runPlaceDossier, runYearDossier } from "./compile";
 import { createRegionLocator } from "./graph";
 import { createHttpClient, parseCliopatria, parseNaturalEarthCountries } from "./sources";
 import { Vault } from "./vault";
@@ -17,50 +18,48 @@ async function bytes(path: string): Promise<Uint8Array> {
   return new Uint8Array(await Bun.file(join(ROOT, path)).arrayBuffer());
 }
 
-async function year(arg: string | undefined): Promise<void> {
-  const target = YearSchema.parse(Number(arg));
+type Runner = (deps: Parameters<typeof runYearDossier>[0]) => ReturnType<typeof runYearDossier>;
+
+/** Build the dependencies once, run one unit, write its dossier and report. */
+async function runUnit(name: string, runner: Runner): Promise<void> {
   const build = `b-${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
   const vault = new Vault(join(ROOT, "data/vault"));
   try {
     const session = `palimpsest-${build}`;
-    const { dossier, report } = await runYearDossier(
-      {
-        vault,
-        http: createHttpClient({ userAgent: USER_AGENT }),
-        today: new Date().toISOString().slice(0, 10),
-        locator: createRegionLocator(
-          parseNaturalEarthCountries(await bytes("data/downloads/ne50.geojson")),
-        ),
-        polities: parseCliopatria(await bytes("data/downloads/cliopatria-v0.2.0.zip")),
-        writer: createChatClient({
-          model: "openrouter/stealth/space-bunny-alpha",
-          env: process.env,
-        }),
-        grader: createChatClient({
-          model: "opencode-go/deepseek-v4-pro",
-          env: process.env,
-          session,
-        }),
-        languages: LANGUAGES,
-        build,
-        log: (line) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`),
-      },
-      target,
-    );
+    const { dossier, report } = await runner({
+      vault,
+      http: createHttpClient({ userAgent: USER_AGENT }),
+      today: new Date().toISOString().slice(0, 10),
+      locator: createRegionLocator(
+        parseNaturalEarthCountries(await bytes("data/downloads/ne50.geojson")),
+      ),
+      polities: parseCliopatria(await bytes("data/downloads/cliopatria-v0.2.0.zip")),
+      writer: createChatClient({ model: "openrouter/stealth/space-bunny-alpha", env: process.env }),
+      grader: createChatClient({ model: "opencode-go/deepseek-v4-pro", env: process.env, session }),
+      languages: LANGUAGES,
+      build,
+      log: (line) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`),
+    });
     const out = join(ROOT, "data/builds/dossiers");
     await mkdir(out, { recursive: true });
-    await Bun.write(join(out, `year-${target}.report.json`), JSON.stringify(report, null, 1));
-    if (dossier !== null)
-      await Bun.write(join(out, `year-${target}.json`), JSON.stringify(dossier));
-    console.log(JSON.stringify({ ...report, audit: report.audit }, null, 1));
+    await Bun.write(join(out, `${name}.report.json`), JSON.stringify(report, null, 1));
+    if (dossier !== null) await Bun.write(join(out, `${name}.json`), JSON.stringify(dossier));
+    console.log(JSON.stringify(report, null, 1));
   } finally {
     vault.close();
   }
 }
 
-const [command, arg] = process.argv.slice(2);
-if (command === "year") await year(arg);
-else {
-  console.error("usage: bun pipeline/src/cli.ts year <year>");
+const [command, ...args] = process.argv.slice(2);
+if (command === "year") {
+  const year = YearSchema.parse(Number(args[0]));
+  await runUnit(`year-${year}`, (deps) => runYearDossier(deps, year));
+} else if (command === "place") {
+  const place = QidSchema.parse(args[0]);
+  const record = RecordIdSchema.parse(args[1]);
+  const band = bandById(String(args[2]));
+  await runUnit(`place-${record}-${band.id}`, (deps) => runPlaceDossier(deps, place, record, band));
+} else {
+  console.error("usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band>");
   process.exit(2);
 }

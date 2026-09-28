@@ -1,2 +1,2 @@
 export { compileDossier } from "./dossier";
-export { runYearDossier } from "./year-run";
+export { runPlaceDossier, runYearDossier } from "./run";

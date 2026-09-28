@@ -1,4 +1,5 @@
 import {
+  type Band,
   type Block,
   DIMENSIONS,
   type DossierUnit,
@@ -9,9 +10,14 @@ import { type ChatClient, mechanismReasons, splitSentences } from "@palimpsest/l
 import {
   buildBlock,
   fetchLabels,
+  harvestPlace,
   harvestYear,
+  partContains,
+  prepareGeometry,
   type RegionLocator,
+  type RulerRow,
   rulersInYear,
+  type TaggedCandidate,
   tagCandidates,
 } from "../graph";
 import { buildPacket } from "../packets";
@@ -26,6 +32,7 @@ import {
 } from "../prose";
 import {
   type CliopatriaRow,
+  coordinates,
   fetchArticle,
   fetchEntities,
   type HttpClient,
@@ -48,8 +55,8 @@ interface RunDeps {
   log: (line: string) => void;
 }
 
-interface YearRunReport {
-  year: Year;
+interface RunReport {
+  unit: DossierUnit;
   candidates: number;
   chapters: number;
   registerNotes: number;
@@ -60,21 +67,87 @@ interface YearRunReport {
 
 const DECODER = new TextDecoder();
 
-/**
- * One year, end to end: harvest → tag → scout → write → remove mechanism sentences → audit and
- * repair by a different model → blocks and rulers from data → compile. Every stage is one of the
- * lane's own modules; this function only sequences them and records what each did.
- */
-export async function runYearDossier(
-  deps: RunDeps,
-  year: Year,
-): Promise<{ dossier: unknown; report: YearRunReport }> {
-  const unit: DossierUnit = { kind: "year", year };
-  const base = { vault: deps.vault, http: deps.http, today: deps.today };
+type Base = { vault: Vault; http: HttpClient; today: string };
 
-  deps.log(`harvest ${year}`);
-  const harvest = await harvestYear({ ...base, locator: deps.locator }, year);
-  const candidates = tagCandidates(harvest.candidates, deps.locator, year);
+/** What differs between a year and a place-era: its unit, its candidates, who held the ground. */
+interface UnitSpec {
+  unit: DossierUnit;
+  harvest: (deps: RunDeps & Base) => Promise<TaggedCandidate[]>;
+  rulers: (deps: RunDeps & Base) => Promise<RulerRow[]>;
+}
+
+/** One year, end to end. */
+export function runYearDossier(deps: RunDeps, year: Year) {
+  return runDossier(deps, {
+    unit: { kind: "year", year },
+    harvest: async (d) => {
+      const harvest = await harvestYear({ ...d, locator: d.locator }, year);
+      return tagCandidates(harvest.candidates, d.locator, year);
+    },
+    rulers: (d) => rulersInYear(d, d.polities, d.locator, year),
+  });
+}
+
+/**
+ * One place across one band, end to end. Who held the ground is every polity whose border
+ * contains the place during the band, with its rulers at the band's start, middle and end.
+ */
+export function runPlaceDossier(deps: RunDeps, place: Qid, record: string, band: Band) {
+  return runDossier(deps, {
+    unit: { kind: "place-era", place: record, band: band.id },
+    harvest: async (d) => {
+      const harvest = await harvestPlace(d, place, band);
+      return tagCandidates(harvest.candidates, d.locator, band.start);
+    },
+    rulers: (d) => placeRulers(d, place, band),
+  });
+}
+
+async function placeRulers(deps: RunDeps & Base, place: Qid, band: Band): Promise<RulerRow[]> {
+  await fetchEntities(deps, [place]);
+  const stored = await deps.vault.get("wikidata", place);
+  const point =
+    stored.status === "hit"
+      ? coordinates(parseEntity(JSON.parse(DECODER.decode(stored.bytes))))
+      : undefined;
+  if (point === undefined) return [];
+  const holding = deps.polities.filter(
+    (polity) =>
+      polity.from <= band.end &&
+      polity.to >= band.start &&
+      prepareGeometry(polity.geometry).some((part) =>
+        partContains(part, point.latitude, point.longitude),
+      ),
+  );
+  const years = [band.start, Math.round((band.start + band.end) / 2) as Year, band.end];
+  const rows: RulerRow[] = [];
+  const seen = new Set<string>();
+  for (const year of years) {
+    for (const row of await rulersInYear(deps, holding, deps.locator, year)) {
+      const key = `${row.polity.qid}:${row.ruler?.qid ?? "none"}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+/**
+ * One unit, end to end: harvest → scout → write → remove mechanism sentences → audit and repair
+ * by a different model → blocks and rulers from data → compile. Every stage is one of the lane's
+ * own modules; this function only sequences them and records what each did.
+ */
+async function runDossier(
+  deps: RunDeps,
+  spec: UnitSpec,
+): Promise<{ dossier: unknown; report: RunReport }> {
+  const unit = spec.unit;
+  const base = { vault: deps.vault, http: deps.http, today: deps.today };
+  const run = { ...deps, ...base };
+
+  deps.log(`harvest ${JSON.stringify(unit)}`);
+  const candidates = await spec.harvest(run);
 
   deps.log(`scout over ${candidates.length} candidates`);
   const plan = await runScout(deps.writer, unit, scoutIndex(candidates), DIMENSIONS);
@@ -102,7 +175,7 @@ export async function runYearDossier(
 
   deps.log("blocks and rulers");
   const blocks = await registerBlocks(base, plan.register);
-  const rulers = await rulersInYear(base, deps.polities, deps.locator, year);
+  const rulers = await spec.rulers(run);
 
   const compiled = await compileDossier(
     { vault: deps.vault },
@@ -141,8 +214,8 @@ export async function runYearDossier(
     },
   );
 
-  const report: YearRunReport = {
-    year,
+  const report: RunReport = {
+    unit,
     candidates: candidates.length,
     chapters: drafts.chapters.length,
     registerNotes: drafts.register.length,

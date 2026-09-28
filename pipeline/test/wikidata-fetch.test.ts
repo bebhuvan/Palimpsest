@@ -102,6 +102,7 @@ describe("fetchEntities", () => {
     expect(result.cached).toEqual(["Q1048"]);
     expect(result.fetched).toEqual(["Q9427"]);
     expect(http.requests).toHaveLength(1);
+    expect(requestedIds(http.requests[0] ?? "")).toEqual(["Q9427"]);
   });
 
   test("refresh re-requests a cached QID", async () => {
@@ -168,6 +169,31 @@ describe("fetchEntities", () => {
       fetchEntities({ vault, http, today: TODAY }, ["Q1048", "not-a-qid"]),
     ).rejects.toThrow();
     expect(http.requests).toHaveLength(0);
+  });
+
+  test("names the batch ends and url when the response is not JSON", async () => {
+    const http = fakeHttp(() => new Response("not json", { status: 200 }));
+
+    const error: unknown = await fetchEntities({ vault, http, today: TODAY }, [
+      "Q1048",
+      "Q9427",
+    ]).catch((cause: unknown) => cause);
+
+    const message = error instanceof Error ? error.message : "";
+    expect(message).toContain("Q1048..Q9427");
+    expect(message).toContain(http.requests[0] ?? "");
+  });
+
+  test("names the batch ends and url when the response fails the schema", async () => {
+    const http = fakeHttp(() => Response.json({ entities: { Q1048: { id: 42 } } }));
+
+    const error: unknown = await fetchEntities({ vault, http, today: TODAY }, ["Q1048"]).catch(
+      (cause: unknown) => cause,
+    );
+
+    const message = error instanceof Error ? error.message : "";
+    expect(message).toContain("Q1048..Q1048");
+    expect(message).toContain(http.requests[0] ?? "");
   });
 
   test("stores the entity bytes and pins the revision to lastrevid", async () => {

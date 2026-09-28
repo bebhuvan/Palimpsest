@@ -9,10 +9,12 @@ export {
   coordinates,
   type DatedName,
   datedNames,
+  type HistoricalDateResult,
   parseEntity,
   type RawTime,
   resolveDate,
   type Statement,
+  type StatementValue,
   toHistoricalDate,
   type WikidataEntity,
 } from "./wikidata";

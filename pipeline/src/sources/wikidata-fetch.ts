@@ -75,20 +75,34 @@ function batchUrl(batch: string[]): string {
   return `${WIKIDATA_API}?action=wbgetentities&ids=${batch.join("|")}&props=${PROPS}&languages=en&format=json&formatversion=2&maxlag=5`;
 }
 
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function fetchBatch(deps: FetchEntitiesDeps, batch: string[]): Promise<FetchResponse> {
   const url = batchUrl(batch);
-  let last = "no response";
+  const first = batch[0] ?? "";
+  const last = batch[batch.length - 1] ?? "";
+  let lastError = "no response";
   for (let attempt = 1; attempt <= deps.http.maxAttempts; attempt += 1) {
-    const response = ResponseSchema.parse(
-      JSON.parse(new TextDecoder().decode(await deps.http.getBytes(url))),
-    );
+    let response: FetchResponse;
+    try {
+      response = ResponseSchema.parse(
+        JSON.parse(new TextDecoder().decode(await deps.http.getBytes(url))),
+      );
+    } catch (error) {
+      // A malformed batch is a source-data fault; name its ends and url so it can be located.
+      throw new Error(
+        `Wikidata batch ${first}..${last} failed to parse from ${url}: ${describeError(error)}`,
+      );
+    }
     if (response.error === undefined) return response;
-    last = `Wikidata API error ${response.error.code}`;
-    if (response.error.code !== "maxlag") throw new Error(`${last} for ${url}`);
+    lastError = `Wikidata API error ${response.error.code}`;
+    if (response.error.code !== "maxlag") throw new Error(`${lastError} for ${url}`);
     if (attempt < deps.http.maxAttempts) await deps.http.sleep(1000 * 2 ** (attempt - 1));
   }
   throw new Error(
-    `Wikidata request to ${url} failed after ${deps.http.maxAttempts} attempts: ${last}`,
+    `Wikidata request to ${url} failed after ${deps.http.maxAttempts} attempts: ${lastError}`,
   );
 }
 

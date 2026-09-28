@@ -10,7 +10,7 @@ describe("createHttpClient", () => {
     expect(() => createHttpClient({ userAgent: "  " })).toThrow();
   });
 
-  test("sends the User-Agent header and refuses redirects", async () => {
+  test("sends the User-Agent header and does not follow redirects", async () => {
     const calls: RequestInit[] = [];
     const fetchImpl: FetchLike = async (_url, init) => {
       calls.push(init);
@@ -26,7 +26,7 @@ describe("createHttpClient", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers).toEqual({ "User-Agent": "palimpsest-build/1.0" });
-    expect(calls[0]?.redirect).toBe("error");
+    expect(calls[0]?.redirect).toBe("manual");
     expect(calls[0]?.signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -121,6 +121,28 @@ describe("createHttpClient", () => {
     expect(sleeps).toEqual([7000]);
   });
 
+  test("a retry waits the host interval even when the backoff is shorter", async () => {
+    let attempts = 0;
+    const sleeps: number[] = [];
+    const fetchImpl: FetchLike = async () => {
+      attempts += 1;
+      return attempts === 1 ? new Response("busy", { status: 503 }) : ok();
+    };
+    const client = createHttpClient({
+      userAgent: "ua/1",
+      minIntervalMs: 5000,
+      fetch: fetchImpl,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+    });
+
+    await client.getBytes("https://a.example/1");
+
+    expect(attempts).toBe(2);
+    expect(sleeps).toEqual([5000]);
+  });
+
   test("retries a network error", async () => {
     let attempts = 0;
     const fetchImpl: FetchLike = async () => {
@@ -154,6 +176,61 @@ describe("createHttpClient", () => {
     expect(error.url).toBe("https://a.example/missing");
     expect(attempts).toBe(1);
   });
+
+  test("treats a redirect as an HttpError without retrying", async () => {
+    let attempts = 0;
+    const fetchImpl: FetchLike = async (_url, init) => {
+      attempts += 1;
+      // Like real fetch, following redirects is refused by rejecting; manual surfaces the 3xx.
+      if (init.redirect === "error") throw new TypeError("fetch failed: redirect");
+      return new Response(null, { status: 301 });
+    };
+    const client = createHttpClient({
+      userAgent: "ua/1",
+      maxAttempts: 3,
+      fetch: fetchImpl,
+      sleep: async () => {},
+    });
+
+    const error: unknown = await client
+      .getBytes("https://a.example/moved")
+      .catch((cause: unknown) => cause);
+
+    expect(error).toBeInstanceOf(HttpError);
+    if (!(error instanceof HttpError)) throw new Error("expected HttpError");
+    expect(error.status).toBe(301);
+    expect(error.url).toBe("https://a.example/moved");
+    expect(attempts).toBe(1);
+  });
+
+  test("rejects, rather than throwing, on an unparseable url", async () => {
+    const client = createHttpClient({ userAgent: "ua/1", sleep: async () => {} });
+
+    const pending = client.getBytes("not a url");
+
+    expect(pending).toBeInstanceOf(Promise);
+    await expect(pending).rejects.toThrow();
+  });
+
+  test("times out a fetch that never resolves", async () => {
+    const client = createHttpClient({
+      userAgent: "ua/1",
+      timeoutMs: 50,
+      fetch: () => new Promise<Response>(() => {}),
+    });
+
+    await expect(client.getBytes("https://slow.example/never")).rejects.toThrow();
+  }, 2000);
+
+  test("times out while reading a body that never completes", async () => {
+    const client = createHttpClient({
+      userAgent: "ua/1",
+      timeoutMs: 50,
+      fetch: async () => new Response(new ReadableStream({ start() {} }), { status: 200 }),
+    });
+
+    await expect(client.getBytes("https://a.example/body")).rejects.toThrow();
+  }, 2000);
 
   test("gives up after maxAttempts and names the url and attempts", async () => {
     let attempts = 0;

@@ -91,6 +91,14 @@ describe("vault", () => {
     expect(await vault.get("wikidata", "Q1")).toEqual({ status: "missing", pin });
   });
 
+  test("an unreadable object is an error, not a missing object", async () => {
+    const pin = await vault.put(basePin(), bytes("shadowed"));
+    await rm(objectPath(root, pin.sha256));
+    await mkdir(objectPath(root, pin.sha256));
+
+    await expect(vault.get("wikidata", "Q1")).rejects.toThrow();
+  });
+
   test("an object whose digest disagrees with the pin throws and names the key and digests", async () => {
     const pin = await vault.put(basePin({ key: "Q42" }), bytes("original"));
     const tampered = bytes("tampered");
@@ -161,6 +169,8 @@ describe("vault", () => {
     expect(result.status).toBe("hit");
     if (result.status !== "hit") throw new Error("expected a hit");
     expect(result.bytes).toEqual(content);
+    // The stray temp is left alone: the put wrote through its own uniquely named temp.
+    expect(await readdir(shard)).toContain("interrupted.tmp");
   });
 
   test("the pin index runs in WAL mode", () => {

@@ -1,4 +1,4 @@
-import { type SourcePin, SourcePinSchema } from "@palimpsest/contracts";
+import type { SourcePin } from "@palimpsest/contracts";
 import { z } from "zod";
 import type { Vault } from "../vault/index";
 import type { HttpClient } from "./http";
@@ -124,14 +124,16 @@ function verifyLicence(lang: string, page: Page): void {
 }
 
 async function storePage(deps: FetchArticleDeps, lang: string, page: Page): Promise<SourcePin> {
-  const pin = SourcePinSchema.omit({ sha256: true }).parse({
-    source: "wikipedia",
-    key: `${lang}:${page.response.title}`,
-    revision: String(page.response.latest.id),
-    retrieved: deps.today,
-    licence: LICENCE,
-  });
-  return deps.vault.put(pin, page.bytes);
+  return deps.vault.put(
+    {
+      source: "wikipedia",
+      key: `${lang}:${page.response.title}`,
+      revision: String(page.response.latest.id),
+      retrieved: deps.today,
+      licence: LICENCE,
+    },
+    page.bytes,
+  );
 }
 
 function articleUrl(lang: string, title: string): string {

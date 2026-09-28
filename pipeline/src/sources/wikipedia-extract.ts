@@ -114,7 +114,9 @@ function buildParagraph(tagged: TaggedChar[], titles: string[]): ArticleParagrap
     text += char;
     if (link === null) continue;
     if (!starts.has(link)) starts.set(link, at);
-    ends.set(link, at + 1);
+    // `char` is a full code point, so its length is the UTF-16 width (2 for astral characters);
+    // ending at `at + 1` would slice through the low surrogate.
+    ends.set(link, at + char.length);
   }
   if (text === "") return null;
   const links: ArticleLink[] = [];
@@ -154,7 +156,7 @@ function decodeTarget(href: string | null): string | null {
   try {
     return decodeURIComponent(path.slice(2)).replaceAll("_", " ");
   } catch {
-    return null;
+    throw new Error(`malformed Wikipedia link href "${href}"`);
   }
 }
 

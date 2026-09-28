@@ -21,6 +21,11 @@ async function loadFixture(name: string): Promise<Fixture> {
   return { html, bytes, document: parseHTML(html).document };
 }
 
+function handBuilt(body: string): { html: string; document: Document } {
+  const html = `<html><body>${body}</body></html>`;
+  return { html, document: parseHTML(html).document };
+}
+
 function normalize(value: string): string {
   return value.replace(/\s+/gu, " ").trim();
 }
@@ -56,6 +61,23 @@ function isOtherNamespace(title: string): boolean {
   return space === -1 || colon < space;
 }
 
+// Mirror the extractor's removals: an anchor's visible text excludes removed descendants, so a
+// citation marker nested inside a link must not appear in the oracle either.
+function visibleText(element: Element): string {
+  let text = "";
+  for (const child of Array.from(element.childNodes)) {
+    if (child.nodeType === 3) {
+      text += child.textContent ?? "";
+      continue;
+    }
+    if (child.nodeType !== 1) continue;
+    const node = child as Element;
+    if (isRemovedAncestor(node)) continue;
+    text += visibleText(node);
+  }
+  return text;
+}
+
 interface LinkExpectation {
   title: string;
   text: string;
@@ -68,7 +90,7 @@ function expectedLinks(document: Document): LinkExpectation[] {
     if (isRemovedAncestor(anchor)) continue;
     const title = decodeTarget(anchor);
     if (title === "" || isOtherNamespace(title)) continue;
-    const text = normalize(anchor.textContent ?? "");
+    const text = normalize(visibleText(anchor));
     if (text === "") continue;
     links.push({ title, text });
   }
@@ -139,6 +161,73 @@ describe("extractArticle", () => {
       assertCleanArticle(article, fixture.document);
     });
   }
+
+  test("link offsets cut on code-point boundaries, including astral characters", () => {
+    const fixture = handBuilt(
+      `<section><p>` +
+        `<a rel="mw:WikiLink" href="./Emoji_tail">hi😀</a> ` +
+        `<a rel="mw:WikiLink" href="./Cjk_tail">x𰻝</a> ` +
+        `<a rel="mw:WikiLink" href="./Emoji_head">😀abc</a>.</p></section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    const paragraph = article.sections[0]?.paragraphs[0];
+    if (paragraph === undefined) throw new Error("expected a paragraph");
+    expect(paragraph.links.map((link) => paragraph.text.slice(link.start, link.end))).toEqual([
+      "hi😀",
+      "x𰻝",
+      "😀abc",
+    ]);
+
+    assertCleanArticle(article, fixture.document);
+  });
+
+  test("a citation marker nested inside a link is not part of its text", () => {
+    const fixture = handBuilt(
+      `<section><p>before <a rel="mw:WikiLink" href="./Mali">Mali<sup class="mw-ref">[1]</sup></a> after</p></section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    const paragraph = article.sections[0]?.paragraphs[0];
+    if (paragraph === undefined) throw new Error("expected a paragraph");
+    expect(paragraph.text).toBe("before Mali after");
+
+    assertCleanArticle(article, fixture.document);
+  });
+
+  test("numbered headings carry their level", () => {
+    const fixture = handBuilt(
+      `<section><h2>History</h2><p>A History paragraph.</p></section>` +
+        `<section><h3>Subsection</h3><p>A Subsection paragraph.</p></section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    expect(article.sections[0]).toMatchObject({ heading: "History", level: 2 });
+    expect(article.sections[1]).toMatchObject({ heading: "Subsection", level: 3 });
+  });
+
+  test("style, script and display:none inside a kept paragraph never reach the text", () => {
+    const fixture = handBuilt(
+      `<section>` +
+        `<p>alpha <style>.x{color:red}</style> omega</p>` +
+        `<p>beta <script>evil()</script> omega</p>` +
+        `<p>gamma <span style="display:none">hidden</span> omega</p>` +
+        `</section>`,
+    );
+    const article = extractArticle(fixture.html);
+
+    expect(article.sections[0]?.paragraphs.map((paragraph) => paragraph.text)).toEqual([
+      "alpha omega",
+      "beta omega",
+      "gamma omega",
+    ]);
+  });
+
+  test("throws naming the href when a wiki link has malformed percent-encoding", () => {
+    const html = `<html><body><section><p>see <a rel="mw:WikiLink" href="./Bad%ZZ_title">bad</a></p></section></body></html>`;
+
+    expect(() => extractArticle(html)).toThrow(/malformed Wikipedia link href "\.\/Bad%ZZ_title"/);
+  });
 });
 
 interface FakeHttp extends HttpClient {
@@ -255,6 +344,20 @@ describe("fetchArticle", () => {
     expect(vault.pins("wikipedia")).toHaveLength(0);
   });
 
+  test("refuses a redirect target that is not a path and stores nothing", async () => {
+    const bad = jsonBytes({
+      ...minimalPage(),
+      redirect_target: "https://example.org/United_Kingdom",
+    });
+    const http = fakeHttp(() => bad);
+
+    await expect(fetchArticle({ vault, http, today: TODAY }, "en", "UK")).rejects.toThrow(
+      /redirect target is not a path/,
+    );
+    expect(http.requests).toHaveLength(1);
+    expect(vault.pins("wikipedia")).toHaveLength(0);
+  });
+
   test("refuses a licence that is not CC BY-SA 4.0 and stores nothing", async () => {
     const bad = jsonBytes({
       key: "Timbuktu",
@@ -292,6 +395,7 @@ describe("fetchArticle", () => {
       "Timbuktu",
     ).catch((cause: unknown) => cause);
 
+    expect(http.requests).toHaveLength(1);
     const message = error instanceof Error ? error.message : "";
     expect(message).toContain("en:Timbuktu");
     expect(message).toContain(http.requests[0] ?? "");

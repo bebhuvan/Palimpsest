@@ -377,6 +377,7 @@ describe("compileDossier", () => {
       reign: { start: { year: 1520, precision: "year", calendar: "julian" } },
       changedHands: false,
       alsoHeld: [],
+      route: 1,
       evidence: ["Q1", "Q10", "Q2"],
     };
     const { result } = await compile({

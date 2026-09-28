@@ -1,4 +1,10 @@
-import type { HistoricalDate, Qid, Year } from "@palimpsest/contracts";
+import {
+  type HistoricalDate,
+  type Qid,
+  REGIONS,
+  type Region,
+  type Year,
+} from "@palimpsest/contracts";
 import { z } from "zod";
 import {
   type Coordinates,
@@ -19,6 +25,7 @@ import {
   type WikidataEntity,
 } from "../sources";
 import type { Vault } from "../vault";
+import type { RegionLocator } from "./regions";
 
 /** BUILD_PLAN §6.6: 2.5× the scout's 400-item capacity, so fairness can rebalance the pool. */
 export const POOL_LIMIT = 1000;
@@ -48,6 +55,21 @@ const NAVIGATION_CLASSES: ReadonlySet<string> = new Set([
 const YEAR_CLASSES: ReadonlySet<string> = new Set(["Q577", "Q3186692", "Q29964144"]);
 
 const HUMAN_CLASS = "Q5";
+
+/**
+ * P31 values that mark a work. For a work, P276 names the collection that holds it today (a
+ * Titian portrait hangs in Washington), not where it was made, so following P276 files it in the
+ * holding museum's region and hides the European skew. Works are located by creation instead.
+ */
+const CREATIVE_WORK_CLASSES: ReadonlySet<string> = new Set([
+  "Q3305213", // painting
+  "Q838948", // work of art
+  "Q860861", // sculpture
+  "Q7725634", // literary work
+  "Q47461344", // written work
+  "Q571", // book
+  "Q2188189", // musical work
+]);
 
 /** A candidate's `via` maps back to the property whose statement is re-read for its date. */
 const PROPERTY_BY_VIA: Readonly<Record<DiscoveryVia, string>> = {
@@ -87,6 +109,8 @@ export type LocatedBy =
   | "birthplace"
   | "deathplace"
   | "location"
+  | "creation"
+  | "creator"
   | "territory"
   | "country"
   | "origin"
@@ -115,13 +139,20 @@ export interface YearHarvest {
   yearItem: Qid;
   articles: { lang: string; title: string; revision: number }[];
   candidates: Candidate[];
-  dropped: { outOfYear: number; navigation: number; overPoolLimit: number; missing: number };
+  dropped: {
+    outOfYear: number;
+    navigation: number;
+    overPoolLimit: Record<string, number>;
+    missing: number;
+  };
 }
 
 interface HarvestDeps {
   vault: Vault;
   http: HttpClient;
   today: string;
+  /** Maps a located point to a fairness region; the pool budget is shared by region (I15). */
+  locator: RegionLocator;
 }
 
 /**
@@ -143,7 +174,7 @@ export async function harvestYear(deps: HarvestDeps, year: Year): Promise<YearHa
     yearItem: yearEntity.qid,
     articles,
     candidates: built.candidates,
-    dropped: { ...built.dropped, overPoolLimit: pool.overPoolLimit, missing },
+    dropped: { ...built.dropped, overPoolLimit: built.overPoolLimit, missing },
   };
 }
 
@@ -267,12 +298,13 @@ function itemContext(items: { text: string; parent: number | null }[], index: nu
 
 interface Pool {
   qids: Qid[];
-  overPoolLimit: number;
 }
 
 /**
- * Mentioned QIDs are never cut; discovered-only items are ranked by sitelinks (already sorted by
- * discovery) and capped at POOL_LIMIT, so the pool can carry the wide SPARQL window's neighbours.
+ * The whole fetch set: every mentioned QID, plus every discovered-only item. The per-region pool
+ * budget is applied only after these are located, so all of them must be read here; one batched
+ * wbgetentities cost across the wide SPARQL window is acceptable at build time and the vault
+ * caches it.
  */
 function buildPool(discovered: Discovered[], mentions: Map<Qid, Mention[]>): Pool {
   const mentioned = [...mentions.keys()];
@@ -280,8 +312,82 @@ function buildPool(discovered: Discovered[], mentions: Map<Qid, Mention[]>): Poo
   const discoveredOnly = discovered
     .map((entry) => entry.qid)
     .filter((qid) => !mentionedSet.has(qid));
-  const kept = discoveredOnly.slice(0, POOL_LIMIT);
-  return { qids: [...mentioned, ...kept], overPoolLimit: discoveredOnly.length - kept.length };
+  return { qids: [...mentioned, ...discoveredOnly] };
+}
+
+/** The share a discovered-only candidate belongs to: a fairness region, or `unplaced`. */
+type PoolShare = Region | "unplaced";
+
+function poolRegion(candidate: Candidate, locator: RegionLocator): PoolShare {
+  const point = candidate.coordinates;
+  if (point === undefined) return "unplaced";
+  return locator.regionOf(point.latitude, point.longitude) ?? "unplaced";
+}
+
+/**
+ * Fairness (BUILD_PLAN §7, I15): the discovered-only pool is split per region before it is cut,
+ * so a crowded region cannot starve a thin one. The shares are the regions present, plus
+ * `unplaced` as its own share; each starts with floor(limit / shares), and a share that cannot
+ * fill its quota returns the rest, which is handed out round-robin in REGIONS order. Within a
+ * share the highest sitelinks win, then the lowest QID. Returns the kept QIDs and every share's
+ * cut, so the report names the starved regions.
+ */
+export function allocatePoolBudget(
+  candidates: readonly Candidate[],
+  regionOf: (candidate: Candidate) => Region | "unplaced",
+  limit: number,
+): { kept: Qid[]; dropped: Record<string, number> } {
+  const groups = new Map<PoolShare, Candidate[]>();
+  for (const candidate of candidates) {
+    const key = regionOf(candidate);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [candidate]);
+    else group.push(candidate);
+  }
+  const shares: PoolShare[] = REGIONS.filter((region) => (groups.get(region)?.length ?? 0) > 0);
+  shares.push("unplaced");
+  const quota = allocateQuota(shares, groups, limit);
+  const kept: Qid[] = [];
+  const dropped: Record<string, number> = {};
+  for (const share of shares) {
+    const group = groups.get(share) ?? [];
+    group.sort(comparePoolCandidates);
+    const take = Math.min(quota.get(share) ?? 0, group.length);
+    for (const candidate of group.slice(0, take)) kept.push(candidate.qid);
+    dropped[share] = group.length - take;
+  }
+  return { kept, dropped };
+}
+
+function comparePoolCandidates(a: Candidate, b: Candidate): number {
+  return b.sitelinks - a.sitelinks || qidNumber(a.qid) - qidNumber(b.qid);
+}
+
+/** The equal floor shares, then the swell of unfilled quotas and the division remainder. */
+function allocateQuota(
+  shares: readonly PoolShare[],
+  groups: ReadonlyMap<PoolShare, Candidate[]>,
+  limit: number,
+): Map<PoolShare, number> {
+  const supply = (share: PoolShare): number => groups.get(share)?.length ?? 0;
+  const total = shares.reduce((sum, share) => sum + supply(share), 0);
+  const target = Math.min(limit, total);
+  const base = Math.floor(limit / shares.length);
+  const quota = new Map<PoolShare, number>();
+  for (const share of shares) quota.set(share, Math.min(base, supply(share)));
+  let allocated = shares.reduce((sum, share) => sum + (quota.get(share) ?? 0), 0);
+  let progressed = true;
+  while (allocated < target && progressed) {
+    progressed = false;
+    for (const share of shares) {
+      if (allocated >= target) break;
+      if ((quota.get(share) ?? 0) >= supply(share)) continue;
+      quota.set(share, (quota.get(share) ?? 0) + 1);
+      allocated += 1;
+      progressed = true;
+    }
+  }
+  return quota;
 }
 
 /**
@@ -327,6 +433,7 @@ async function readArticleHtml(deps: HarvestDeps, key: string): Promise<string> 
 interface BuiltCandidates {
   candidates: Candidate[];
   dropped: { outOfYear: number; navigation: number };
+  overPoolLimit: Record<string, number>;
 }
 
 async function buildCandidates(
@@ -337,32 +444,57 @@ async function buildCandidates(
   entities: Map<Qid, WikidataEntity>,
 ): Promise<BuiltCandidates> {
   const discoveredByQid = new Map(discovered.map((entry) => [entry.qid, entry]));
-  const survivors: { candidate: Candidate; entity: WikidataEntity }[] = [];
+  const raw: { candidate: Candidate; entity: WikidataEntity }[] = [];
+  for (const [qid, entity] of entities) {
+    raw.push({
+      candidate: toCandidate(qid, entity, discoveredByQid, mentions.get(qid) ?? []),
+      entity,
+    });
+  }
+  // Everything is located before the cut: the per-region budget needs each item's region.
+  await assignCoordinates(deps, raw);
+
+  // Viability first, so a region's share is never spent on items that would be dropped anyway
+  // (a share consumed by out-of-year items would starve exactly the thin region I15 protects).
+  const viable: { candidate: Candidate; entity: WikidataEntity }[] = [];
   let navigation = 0;
   let outOfYear = 0;
-  for (const [qid, entity] of entities) {
-    const candidate = toCandidate(qid, entity, discoveredByQid, mentions.get(qid) ?? []);
+  for (const entry of raw) {
+    const candidate = entry.candidate;
     if (candidate.p31.some((classQid) => NAVIGATION_CLASSES.has(classQid))) {
       navigation += 1;
       continue;
     }
     // The SPARQL window is deliberately wide; every via date is re-read from the pinned entity.
-    const matches = candidate.dates.filter((entry) => inYear(entry.date, year));
+    const matches = candidate.dates.filter((dated) => inYear(dated.date, year));
     if (candidate.via.length > 0 && matches.length === 0) {
       outOfYear += 1;
       continue;
     }
     // Admitted by a decade alone: mark it approximate, but leave its dates at their precision.
-    if (matches.length > 0 && matches.every((entry) => isDecade(entry.date))) {
+    if (matches.length > 0 && matches.every((dated) => isDecade(dated.date))) {
       candidate.approximate = true;
     }
-    survivors.push({ candidate, entity });
+    viable.push(entry);
   }
-  await assignCoordinates(deps, survivors);
+
+  const mentioned = viable.filter((entry) => mentions.has(entry.candidate.qid));
+  const discoveredOnly = viable.filter((entry) => !mentions.has(entry.candidate.qid));
+  const budget = allocatePoolBudget(
+    discoveredOnly.map((entry) => entry.candidate),
+    (candidate) => poolRegion(candidate, deps.locator),
+    POOL_LIMIT,
+  );
+  const kept = new Set(budget.kept);
+  const survivors = [
+    ...mentioned,
+    ...discoveredOnly.filter((entry) => kept.has(entry.candidate.qid)),
+  ];
   survivors.sort((a, b) => compareCandidates(a.candidate, b.candidate));
   return {
     candidates: survivors.map((entry) => entry.candidate),
     dropped: { outOfYear, navigation },
+    overPoolLimit: budget.dropped,
   };
 }
 
@@ -415,28 +547,31 @@ interface PlaceStep {
   locatedBy: LocatedBy;
 }
 
-/** One target item on a candidate's chain, with the step that named it. */
-interface ChainEntry {
-  qid: Qid;
-  locatedBy: LocatedBy;
-}
+/** A work's creator hop: resolve P170/P50, then read the creator's own P19 birthplace. */
+type LocationStep = PlaceStep | { locatedBy: "creator" };
 
 /**
- * The item-valued properties to try for one candidate, in chain order (BUILD_PLAN §6.6 stage 1):
- * a person's birth then death place first (the via that found them decides which leads), then
- * location/territory/country/origin, and a person's citizenship last. The P19/P20 entries repeat
- * after the via-led pair so a person found another way still falls back to them.
+ * The items to try for one candidate, in chain order (BUILD_PLAN §6.6 stage 1): a person's birth
+ * then death place first (the via that found them decides which leads), then the work's creation
+ * place or a non-work's location, then territory/country/origin, and a person's citizenship last.
+ * A work skips P276 and asks for its P170/P50 creator's birthplace instead, because P276 records
+ * where the work is kept today, not where it was made.
  */
-function locationChain(isHuman: boolean, via: DiscoveryVia[]): PlaceStep[] {
-  const steps: PlaceStep[] = [];
+function locationChain(isHuman: boolean, via: DiscoveryVia[], isWork: boolean): LocationStep[] {
+  const steps: LocationStep[] = [];
   if (isHuman) {
     if (via.includes("born")) steps.push({ property: "P19", locatedBy: "birthplace" });
     if (via.includes("died")) steps.push({ property: "P20", locatedBy: "deathplace" });
     steps.push({ property: "P19", locatedBy: "birthplace" });
     steps.push({ property: "P20", locatedBy: "deathplace" });
   }
+  if (isWork) {
+    steps.push({ property: "P1071", locatedBy: "creation" });
+    steps.push({ locatedBy: "creator" });
+  } else {
+    steps.push({ property: "P276", locatedBy: "location" });
+  }
   steps.push(
-    { property: "P276", locatedBy: "location" },
     { property: "P131", locatedBy: "territory" },
     { property: "P17", locatedBy: "country" },
     { property: "P495", locatedBy: "origin" },
@@ -445,19 +580,51 @@ function locationChain(isHuman: boolean, via: DiscoveryVia[]): PlaceStep[] {
   return steps;
 }
 
+/** One hop on a candidate's chain: a direct place, or a creator whose P19 is read later. */
+type Hop =
+  | { kind: "place"; qid: Qid; locatedBy: LocatedBy }
+  | { kind: "creator"; qid: Qid; locatedBy: "creator" };
+
 /**
- * Resolve each survivor's point over the ordered location chain: the candidate's own P625, then
- * the item properties of `locationChain`, and only then the P36 capital of a target that carries
- * no P625 of its own. Targets and capitals are each fetched in one batch, so the whole pool costs
- * at most two extra wbgetentities rounds, never one request per candidate.
+ * Resolve each candidate's point over the ordered location chain: the candidate's own P625, then
+ * the chain's hops, and only then the P36 capital of a direct target that carries no P625. Direct
+ * targets and creator entities share one batched round; creator birthplaces and capitals share a
+ * second. No request is ever made per candidate.
  */
 async function assignCoordinates(
   deps: HarvestDeps,
-  survivors: { candidate: Candidate; entity: WikidataEntity }[],
+  candidates: { candidate: Candidate; entity: WikidataEntity }[],
 ): Promise<void> {
-  const chains = new Map<Qid, ChainEntry[]>();
-  const targets = new Set<Qid>();
-  for (const { candidate, entity } of survivors) {
+  const { chains, round1 } = buildChains(candidates);
+  if (round1.size === 0) return;
+
+  const { entities: round1Entities } = await fetchAndRead(deps, [...round1]);
+  const birthplaceByCreator = creatorBirthplaces(chains, round1Entities);
+  const pending = pendingChains(candidates, chains);
+  if (pending.length === 0) return;
+
+  const { round2, capitalByTarget } = collectSecondRound(
+    pending,
+    round1Entities,
+    birthplaceByCreator,
+  );
+  const round2Entities =
+    round2.size === 0
+      ? new Map<Qid, WikidataEntity>()
+      : (await fetchAndRead(deps, [...round2])).entities;
+
+  resolveFromPoints(pending, round1Entities, round2Entities, birthplaceByCreator);
+  assignFromCapitals(pending, capitalByTarget, round2Entities);
+}
+
+/** Each candidate's chain and the first-round QIDs to fetch: its own P625 needs no round. */
+function buildChains(candidates: { candidate: Candidate; entity: WikidataEntity }[]): {
+  chains: Map<Qid, Hop[]>;
+  round1: Set<Qid>;
+} {
+  const chains = new Map<Qid, Hop[]>();
+  const round1 = new Set<Qid>();
+  for (const { candidate, entity } of candidates) {
     const own = coordinates(entity);
     if (own !== undefined) {
       candidate.coordinates = own;
@@ -467,91 +634,140 @@ async function assignCoordinates(
     const chain = chainFor(entity, candidate.p31, candidate.via);
     if (chain.length === 0) continue;
     chains.set(candidate.qid, chain);
-    for (const entry of chain) targets.add(entry.qid);
+    for (const hop of chain) round1.add(hop.qid);
   }
-  if (targets.size === 0) return;
+  return { chains, round1 };
+}
 
-  const { entities: targetEntities } = await fetchAndRead(deps, [...targets]);
-  const pending: { candidate: Candidate; chain: ChainEntry[] }[] = [];
-  for (const { candidate } of survivors) {
+function pendingChains(
+  candidates: { candidate: Candidate; entity: WikidataEntity }[],
+  chains: ReadonlyMap<Qid, Hop[]>,
+): { candidate: Candidate; chain: Hop[] }[] {
+  const pending: { candidate: Candidate; chain: Hop[] }[] = [];
+  for (const { candidate } of candidates) {
     const chain = chains.get(candidate.qid);
     if (chain !== undefined && candidate.coordinates === undefined) {
       pending.push({ candidate, chain });
     }
   }
-  resolveFromTargetPoints(pending, targetEntities);
-  await resolveFromCapitals(deps, pending, targetEntities);
+  return pending;
 }
 
-function chainFor(entity: WikidataEntity, p31: Qid[], via: DiscoveryVia[]): ChainEntry[] {
-  const chain: ChainEntry[] = [];
-  for (const step of locationChain(p31.includes(HUMAN_CLASS), via)) {
-    const qid = firstItemQid(entity.claims[step.property]);
-    if (qid !== undefined) chain.push({ qid, locatedBy: step.locatedBy });
+/** The second-round QIDs: creator birthplaces and the capitals of direct targets without P625. */
+function collectSecondRound(
+  pending: { candidate: Candidate; chain: Hop[] }[],
+  round1Entities: Map<Qid, WikidataEntity>,
+  birthplaceByCreator: ReadonlyMap<Qid, Qid>,
+): { round2: Set<Qid>; capitalByTarget: Map<Qid, Qid> } {
+  const round2 = new Set<Qid>();
+  const capitalByTarget = new Map<Qid, Qid>();
+  for (const { chain } of pending) {
+    for (const hop of chain) {
+      if (hop.kind === "creator") {
+        const birthplace = birthplaceByCreator.get(hop.qid);
+        if (birthplace !== undefined) round2.add(birthplace);
+        continue;
+      }
+      const capital = capitalOf(round1Entities, hop.qid);
+      if (capital !== undefined) {
+        capitalByTarget.set(hop.qid, capital);
+        round2.add(capital);
+      }
+    }
+  }
+  return { round2, capitalByTarget };
+}
+
+function chainFor(entity: WikidataEntity, p31: Qid[], via: DiscoveryVia[]): Hop[] {
+  const isWork = p31.some((qid) => CREATIVE_WORK_CLASSES.has(qid));
+  const chain: Hop[] = [];
+  for (const step of locationChain(p31.includes(HUMAN_CLASS), via, isWork)) {
+    if ("property" in step) {
+      const qid = firstItemQid(entity.claims[step.property]);
+      if (qid !== undefined) chain.push({ kind: "place", qid, locatedBy: step.locatedBy });
+      continue;
+    }
+    const creator = firstItemQid(entity.claims.P170) ?? firstItemQid(entity.claims.P50);
+    if (creator !== undefined) chain.push({ kind: "creator", qid: creator, locatedBy: "creator" });
   }
   return chain;
 }
 
-/** The first target that carries its own P625 wins its step; a later step's own point beats a capital hop. */
-function resolveFromTargetPoints(
-  pending: { candidate: Candidate; chain: ChainEntry[] }[],
-  targetEntities: Map<Qid, WikidataEntity>,
+/** Each creator's P19, read from the first round; a creator with no birthplace contributes none. */
+function creatorBirthplaces(
+  chains: ReadonlyMap<Qid, Hop[]>,
+  round1Entities: Map<Qid, WikidataEntity>,
+): Map<Qid, Qid> {
+  const birthplace = new Map<Qid, Qid>();
+  for (const chain of chains.values()) {
+    for (const hop of chain) {
+      if (hop.kind !== "creator" || birthplace.has(hop.qid)) continue;
+      const entity = round1Entities.get(hop.qid);
+      const place = entity === undefined ? undefined : firstItemQid(entity.claims.P19);
+      if (place !== undefined) birthplace.set(hop.qid, place);
+    }
+  }
+  return birthplace;
+}
+
+/** The place QID a hop points at: its own target, or a creator's fetched P19. */
+function hopPlace(hop: Hop, birthplaceByCreator: ReadonlyMap<Qid, Qid>): Qid | undefined {
+  return hop.kind === "place" ? hop.qid : birthplaceByCreator.get(hop.qid);
+}
+
+/** The first hop that carries its own P625 wins; a later hop's own point beats a capital hop. */
+function resolveFromPoints(
+  pending: { candidate: Candidate; chain: Hop[] }[],
+  round1Entities: Map<Qid, WikidataEntity>,
+  round2Entities: Map<Qid, WikidataEntity>,
+  birthplaceByCreator: Map<Qid, Qid>,
 ): void {
   for (const { candidate, chain } of pending) {
-    for (const entry of chain) {
-      const target = targetEntities.get(entry.qid);
+    for (const hop of chain) {
+      const qid = hopPlace(hop, birthplaceByCreator);
+      if (qid === undefined) continue;
+      const target = round1Entities.get(qid) ?? round2Entities.get(qid);
       const point = target === undefined ? undefined : coordinates(target);
       if (point !== undefined) {
         candidate.coordinates = point;
-        candidate.locatedBy = entry.locatedBy;
+        candidate.locatedBy = hop.locatedBy;
         break;
       }
     }
   }
 }
 
-function capitalOf(targetEntities: Map<Qid, WikidataEntity>, entry: ChainEntry): Qid | undefined {
-  const target = targetEntities.get(entry.qid);
-  return target === undefined ? undefined : firstItemQid(target.claims.P36);
+function capitalOf(targetEntities: Map<Qid, WikidataEntity>, target: Qid): Qid | undefined {
+  const entity = targetEntities.get(target);
+  return entity === undefined ? undefined : firstItemQid(entity.claims.P36);
 }
 
-/** Step four: a target with no P625 borrows its P36 capital's point, flagged `viaCapital`. */
-async function resolveFromCapitals(
-  deps: HarvestDeps,
-  pending: { candidate: Candidate; chain: ChainEntry[] }[],
-  targetEntities: Map<Qid, WikidataEntity>,
-): Promise<void> {
-  const open = pending.filter(({ candidate }) => candidate.coordinates === undefined);
-  const capitalByTarget = new Map<Qid, Qid>();
-  for (const { chain } of open) {
-    for (const entry of chain) {
-      const capital = capitalOf(targetEntities, entry);
-      if (capital !== undefined) capitalByTarget.set(entry.qid, capital);
-    }
-  }
-  if (capitalByTarget.size === 0) return;
-
-  const capitals = new Set(capitalByTarget.values());
-  const { entities: capitalEntities } = await fetchAndRead(deps, [...capitals]);
-  for (const { candidate, chain } of open) {
-    assignCapital(candidate, chain, capitalByTarget, capitalEntities);
-  }
+/** The capital's point for a direct hop, or undefined when the hop has no fetched capital. */
+function capitalPoint(
+  hop: Hop,
+  capitalByTarget: ReadonlyMap<Qid, Qid>,
+  capitalEntities: Map<Qid, WikidataEntity>,
+): Coordinates | undefined {
+  if (hop.kind !== "place") return undefined;
+  const capital = capitalByTarget.get(hop.qid);
+  if (capital === undefined) return undefined;
+  const entity = capitalEntities.get(capital);
+  return entity === undefined ? undefined : coordinates(entity);
 }
 
-function assignCapital(
-  candidate: Candidate,
-  chain: ChainEntry[],
+/** A direct target with no P625 borrows its P36 capital's point, flagged `viaCapital`. */
+function assignFromCapitals(
+  pending: { candidate: Candidate; chain: Hop[] }[],
   capitalByTarget: Map<Qid, Qid>,
   capitalEntities: Map<Qid, WikidataEntity>,
 ): void {
-  for (const entry of chain) {
-    const capital = capitalByTarget.get(entry.qid);
-    if (capital === undefined) continue;
-    const entity = capitalEntities.get(capital);
-    const point = entity === undefined ? undefined : coordinates(entity);
-    if (point !== undefined) {
+  for (const { candidate, chain } of pending) {
+    if (candidate.coordinates !== undefined) continue;
+    for (const hop of chain) {
+      const point = capitalPoint(hop, capitalByTarget, capitalEntities);
+      if (point === undefined) continue;
       candidate.coordinates = point;
-      candidate.locatedBy = entry.locatedBy;
+      candidate.locatedBy = hop.locatedBy;
       candidate.viaCapital = true;
       return;
     }

@@ -5,12 +5,15 @@ import { join } from "node:path";
 import type { Year } from "@palimpsest/contracts";
 import {
   type Candidate,
+  createRegionLocator,
   harvestYear,
   type LocatedBy,
   type Mention,
   POOL_LIMIT,
   type YearHarvest,
 } from "../src/graph";
+import { allocatePoolBudget } from "../src/graph/harvest";
+import type { RegionLocator } from "../src/graph/regions";
 import { createHttpClient, type HttpClient, HttpError } from "../src/sources";
 import { Vault } from "../src/vault";
 
@@ -38,6 +41,8 @@ interface Scenario {
   articles?: Record<string, ArticleFixture>;
   /** Page title → QID per language, served by the MediaWiki resolveTitles query. */
   links?: Record<string, Record<string, string>>;
+  /** Regions a located point falls in, for the pool budget; absent means everything is unplaced. */
+  locator?: RegionLocator;
 }
 
 interface EntityOptions {
@@ -51,6 +56,9 @@ interface EntityOptions {
   p570Precision?: number;
   p19?: string;
   p20?: string;
+  p1071?: string;
+  p170?: string;
+  p50?: string;
   p276?: string;
   p131?: string;
   p17?: string;
@@ -87,11 +95,25 @@ function claim(datatype: string, datavalue: unknown, rank: Rank = "normal"): unk
   return { rank, mainsnak: { snaktype: "value", datatype, datavalue }, qualifiers: {} };
 }
 
-type ItemProperty = "p19" | "p20" | "p276" | "p131" | "p17" | "p495" | "p27" | "p36";
+type ItemProperty =
+  | "p19"
+  | "p20"
+  | "p1071"
+  | "p170"
+  | "p50"
+  | "p276"
+  | "p131"
+  | "p17"
+  | "p495"
+  | "p27"
+  | "p36";
 
 const ITEM_PROPERTIES: Readonly<Record<ItemProperty, string>> = {
   p19: "P19",
   p20: "P20",
+  p1071: "P1071",
+  p170: "P170",
+  p50: "P50",
   p276: "P276",
   p131: "P131",
   p17: "P17",
@@ -270,7 +292,9 @@ async function runWithRequests(
   const vault = new Vault(root);
   vaults.push(vault);
   const http = fakeHttp(scenario);
-  const harvest = await harvestYear({ vault, http, today: TODAY }, year);
+  // A locator is required; a scenario without one places nothing (every item unplaced).
+  const deps = { vault, http, today: TODAY, locator: scenario.locator ?? createRegionLocator([]) };
+  const harvest = await harvestYear(deps, year);
   return { harvest, requests: http.requests };
 }
 
@@ -682,13 +706,15 @@ describe("harvestYear", () => {
       1543,
     );
 
-    expect(harvest.dropped.overPoolLimit).toBe(5);
-    expect(harvest.candidates).toHaveLength(1000);
+    // The year item is navigation and is filtered before the budget, so it takes no slot:
+    // 1,004 viable discovered-only items compete for 1,000 and the four least prominent go.
+    expect(harvest.dropped.overPoolLimit).toEqual({ unplaced: 4 });
+    expect(harvest.candidates).toHaveLength(1001);
     expect(harvest.candidates.map((entry) => entry.qid)).toContain("Q900");
-    // The five lowest sitelinks (1..5) are the last five generated QIDs.
-    for (const qid of ["Q1999", "Q2000", "Q2001", "Q2002", "Q2003"]) {
+    for (const qid of ["Q2000", "Q2001", "Q2002", "Q2003"]) {
       expect(harvest.candidates.map((entry) => entry.qid)).not.toContain(qid);
     }
+    expect(harvest.candidates.map((entry) => entry.qid)).toContain("Q1999");
     expect(POOL_LIMIT).toBe(1000);
   }, 30_000);
 
@@ -949,6 +975,123 @@ describe("harvestYear", () => {
     expect(candidate(harvest, "Q35").coordinates).toEqual({ latitude: 2, longitude: 2 });
   });
 
+  test("locates a work at its P1071 creation place, not the museum holding it", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", {
+            label: "A Titian portrait",
+            p31: ["Q3305213"],
+            p585: "+1543-01-01T00:00:00Z",
+            p276: "Q30",
+            p1071: "Q20",
+          }),
+          // The holding museum is abroad; P1071 must win, so it is never even fetched.
+          Q30: entityJson("Q30", { p625: [38, -77] }),
+          Q20: entityJson("Q20", { p625: [45.4, 12.3] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q10")).toBe("creation");
+    expect(candidate(harvest, "Q10").coordinates).toEqual({ latitude: 45.4, longitude: 12.3 });
+  });
+
+  test("falls back to the creator's birthplace for a work with no P1071", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", {
+            label: "A painting",
+            p31: ["Q838948"],
+            p585: "+1543-01-01T00:00:00Z",
+            p276: "Q30",
+            p170: "Q40",
+          }),
+          Q30: entityJson("Q30", { p625: [38, -77] }),
+          Q40: entityJson("Q40", { p19: "Q21" }),
+          Q21: entityJson("Q21", { p625: [41, 14] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q10")).toBe("creator");
+    expect(candidate(harvest, "Q10").coordinates).toEqual({ latitude: 41, longitude: 14 });
+  });
+
+  test("leaves a non-work on the P276 location chain", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", {
+            p31: ["Q515"],
+            p585: "+1543-01-01T00:00:00Z",
+            p276: "Q30",
+          }),
+          Q30: entityJson("Q30", { p625: [50, 50] }),
+        },
+      },
+      1543,
+    );
+
+    expect(locatedBy(harvest, "Q10")).toBe("location");
+    expect(candidate(harvest, "Q10").coordinates).toEqual({ latitude: 50, longitude: 50 });
+  });
+
+  test("splits the pool budget over the located regions, unplaced as its own share", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+            { qid: "Q11", sitelinks: 9 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", { p31: ["Q515"], p585: "+1543-01-01T00:00:00Z", p625: [48, 2] }),
+          Q11: entityJson("Q11", {
+            p31: ["Q515"],
+            p585: "+1543-01-01T00:00:00Z",
+            p625: [-10, 20],
+          }),
+        },
+        locator: { regionOf: (lat) => (lat >= 0 ? "europe" : "sub-saharan-africa") },
+      },
+      1543,
+    );
+
+    expect(harvest.dropped.overPoolLimit).toEqual({
+      "sub-saharan-africa": 0,
+      europe: 0,
+      unplaced: 0,
+    });
+  });
+
   test("a target with no P625 of its own hops to its capital and marks viaCapital", async () => {
     const harvest = await run(
       {
@@ -1065,13 +1208,52 @@ describe("harvestYear", () => {
   });
 });
 
+describe("allocatePoolBudget", () => {
+  function poolCandidate(qid: string, sitelinks: number): Candidate {
+    return { qid, sitelinks, p31: [], via: [], mentions: [], dates: [] };
+  }
+
+  test("gives every share floor(limit/shares), then returns an unfilled share round-robin", () => {
+    const europe = Array.from({ length: 10 }, (_, index) =>
+      poolCandidate(`Q${100 + index}`, 10 - index),
+    );
+    const southAsia = Array.from({ length: 3 }, (_, index) =>
+      poolCandidate(`Q${200 + index}`, 5 - index),
+    );
+
+    const { kept, dropped } = allocatePoolBudget(
+      [...europe, ...southAsia],
+      (candidate) => (Number(candidate.qid.slice(1)) < 200 ? "europe" : "south-asia"),
+      6,
+    );
+
+    expect(kept).toHaveLength(6);
+    // floor(6/3) = 2 across europe, south-asia and the empty unplaced share; unplaced returns its
+    // two slots round-robin, so europe and south-asia end on 3 each.
+    expect(dropped).toEqual({ europe: 7, "south-asia": 0, unplaced: 0 });
+  });
+
+  test("orders each share by sitelinks, then by QID", () => {
+    const { kept } = allocatePoolBudget(
+      [poolCandidate("Q10", 1), poolCandidate("Q11", 9), poolCandidate("Q12", 9)],
+      () => "europe",
+      2,
+    );
+
+    expect(kept).toEqual(["Q11", "Q12"]);
+  });
+});
+
 describe.skipIf(!process.env.LIVE)("harvestYear live", () => {
   test("1543: year item Q6523, all four languages, Copernicus with a died via and an en mention", async () => {
     const root = await mkdtemp(join(tmpdir(), "palimpsest-harvest-live-"));
     const vault = new Vault(root);
     try {
       const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
-      const harvest = await harvestYear({ vault, http, today: TODAY }, 1543);
+      const harvest = await harvestYear(
+        { vault, http, today: TODAY, locator: createRegionLocator([]) },
+        1543,
+      );
 
       expect(harvest.yearItem).toBe("Q6523");
       expect(harvest.articles.map((article) => article.lang).sort()).toEqual([

@@ -424,6 +424,45 @@ describe("writeDrafts restatement across chapters", () => {
   });
 });
 
+describe("writeDrafts restatement said verbatim", () => {
+  test("retries the later chapter, not the earlier, when both say the same sentence", async () => {
+    const text = "Suleiman captured Esztergom with the fleet in 1543 and the garrison surrendered.";
+    const same = "Suleiman captured Esztergom in 1543.";
+    const handlers = cleanHandlers();
+    handlers.war = (_attempt, label) => chapter("The campaign", same, label);
+    handlers.science = (attempt, label) =>
+      attempt === 1
+        ? chapter("Another account", same, label)
+        : chapter("A siege in 1543", "The siege ended in 1543.", label);
+    const client = new ScriptedClient(keyed(handlers, note));
+    const drafts = await runWrite(
+      fixture({ ...BASE_TEXT, Q1: text, Q2: text }),
+      twoChapters(),
+      client,
+    );
+
+    expect(drafts.chapters[0]?.attempts).toBe(1);
+    expect(drafts.chapters[1]?.attempts).toBe(2);
+  });
+});
+
+describe("writeDrafts empty drafts", () => {
+  test("a chapter reply with no paragraphs is a reason, never a clean draft", async () => {
+    const handlers = cleanHandlers();
+    const original = handlers.war;
+    if (original === undefined) throw new Error("the clean handlers include war");
+    handlers.war = (attempt, label) =>
+      attempt === 1 ? { title: "The campaign", paragraphs: [] } : original(attempt, label);
+    const client = new ScriptedClient(keyed(handlers, note));
+    const drafts = await runWrite(fixture(), twoChapters(), client);
+
+    expect(drafts.chapters[0]?.attempts).toBe(2);
+    expect(client.calls.some((call) => call.user.includes("the draft has no paragraphs"))).toBe(
+      true,
+    );
+  });
+});
+
 describe("writeDrafts register", () => {
   test("skips chapter-thread items and runs four notes at once", async () => {
     const client = new ScriptedClient(keyed(cleanHandlers(), note));

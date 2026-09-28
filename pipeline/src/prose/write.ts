@@ -249,11 +249,14 @@ async function resolveRestatements(client: ChatClient, contexts: ChapterContext[
   const texts = (): string[] => contexts.map((context) => chapterText(context.draft));
   const reasons = restatementReasons(texts().map(splitSentences));
   if (reasons.length === 0) return;
-  const retried = new Set<number>();
+  // Every restated pair's reason reaches its later chapter; each such chapter is retried once.
+  const byChapter = new Map<number, string[]>();
   for (const reason of reasons) {
     const later = restatedLaterChapter(reason, texts());
-    if (later === null || retried.has(later)) continue;
-    retried.add(later);
+    if (later === null) continue;
+    byChapter.set(later, [...(byChapter.get(later) ?? []), reason]);
+  }
+  for (const [later, chapterReasons] of byChapter) {
     const context = contexts[later];
     if (context === undefined) continue;
     const retry = await attemptDraft(
@@ -266,13 +269,15 @@ async function resolveRestatements(client: ChatClient, contexts: ChapterContext[
           title: value.title,
           dimension: context.plan.dimension,
         }),
-      [reason],
+      chapterReasons,
       { title: context.draft.title, paragraphs: context.draft.paragraphs },
     );
     context.draft.attempts += 1;
     if (retry.value !== null && retry.reasons.length === 0) {
       context.draft.title = retry.value.title;
       context.draft.paragraphs = retry.value.paragraphs;
+      // The residual described prose that no longer exists.
+      context.draft.residual = [];
     }
   }
   for (const reason of restatementReasons(texts().map(splitSentences))) {
@@ -370,6 +375,8 @@ function draftReasons(
   options: { title?: string; dimension?: string; wordBounds?: WordBounds },
 ): string[] {
   const reasons = titleReasons(options);
+  // An empty section must never read as a clean one.
+  if (paragraphs.length === 0) reasons.push("the draft has no paragraphs");
   const text = paragraphText(paragraphs);
   for (const paragraph of paragraphs) {
     reasons.push(...paragraphReasons(paragraph, packet, options.wordBounds));
@@ -559,12 +566,16 @@ function quotedSentences(reason: string): string[] {
   return [match[1], match[2]].filter((sentence): sentence is string => sentence !== undefined);
 }
 
-/** The index of the later chapter of a restated pair, by finding each quoted sentence. */
+/**
+ * The later chapter of a restated pair: the highest-indexed chapter containing either quoted
+ * sentence. Searching for all occurrences matters when both chapters say it verbatim, where a
+ * first-match search would name the earlier chapter twice.
+ */
 function restatedLaterChapter(reason: string, texts: readonly string[]): number | null {
-  const indices = quotedSentences(reason)
-    .map((sentence) => texts.findIndex((text) => text.includes(sentence)))
-    .filter((index) => index >= 0);
-  return indices.length < 2 ? null : Math.max(...indices);
+  const indices = quotedSentences(reason).flatMap((sentence) =>
+    texts.flatMap((text, index) => (text.includes(sentence) ? [index] : [])),
+  );
+  return new Set(indices).size < 2 ? null : Math.max(...indices);
 }
 
 async function mapWithConcurrency<T, R>(

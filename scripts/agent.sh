@@ -57,7 +57,10 @@ earlier attempt, continue from it rather than starting over.
 TICKET:
 $(cat "$ticket")"
 
-timeout 5400 opencode run -m "$writer" "$brief" > "$runs/writer.log" 2>&1 || echo "writer exited $?" >> "$runs/writer.log"
+# REVIEW_ONLY=1 re-gates and re-reviews an existing worktree without running the writer again.
+if [[ "${REVIEW_ONLY:-}" != "1" ]]; then
+  timeout 5400 opencode run -m "$writer" "$brief" > "$runs/writer.log" 2>&1 || echo "writer exited $?" >> "$runs/writer.log"
+fi
 
 gate=0
 bun run check > "$runs/gate.log" 2>&1 || gate=$?
@@ -69,11 +72,24 @@ cat > opencode.json <<'JSON'
     "bash": { "*": "deny", "git diff*": "allow", "git log*": "allow", "git show*": "allow", "bun test*": "allow" } } }
 JSON
 
+# Fixtures and word lists can run to megabytes, past the kernel's argument limit; the reviewer
+# sees them in the stat and reads them from disk if it needs to.
+review_diff=$(git diff "$base..HEAD" -- . ':(exclude)fixtures/**' ':(exclude)*.txt')
+if (( ${#review_diff} > 400000 )); then
+  review_diff="(diff too large to inline; read it with git diff $base..HEAD -- <path>)
+$(git diff --stat "$base..HEAD")"
+else
+  review_diff="$(git diff --stat "$base..HEAD")
+
+$review_diff"
+fi
+
 review_brief="Adversarially review the change on this branch against its ticket. You did not write it.
 The full diff is below; you may read files and run git diff/log/show and bun test, nothing else.
 If a tool is denied, do not retry it: finish the review from what you have.
 Stay on this change: read the diff, the files it touches and their direct imports, and the
-plan sections the ticket names; do not survey other commits or unrelated modules. Check: does it do exactly what the ticket asks and nothing more;
+plan sections the ticket names; do not survey other commits or unrelated modules. Fixture
+JSON files are single huge lines: never grep them; load them in a bun test if you must. Check: does it do exactly what the ticket asks and nothing more;
 is every claim tested and would each test fail if the code it guards were deleted; any
 violation of BUILD_PLAN §5.3 (boundaries, types, errors, comments, dead code); correctness
 bugs with a concrete failing input. Reply with sections BLOCKERS, SHOULD-FIX, NITS, each item
@@ -83,7 +99,7 @@ TICKET:
 $(cat "$ticket")
 
 DIFF:
-$(git diff "$base..HEAD")"
+$review_diff"
 
 timeout 1800 opencode run -m "$reviewer" "$review_brief" > "$runs/review.md" 2>&1 || true
 

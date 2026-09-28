@@ -9,10 +9,26 @@ import {
   parseEntity,
   parseQuantity,
   rankedStatements,
+  resolveDate,
   type Statement,
   type WikidataEntity,
 } from "../sources";
 import type { Vault } from "../vault";
+
+/**
+ * Whether a thing's own dates (point in time, start and end, publication) meet a unit's span.
+ * A specimen block reads as an event of the unit, so a battle a paragraph only looks back to
+ * (Kosovo, 1389, in Constantinople 1401–1450) keeps its register note but earns no block. An
+ * item with none of these dates is not judged here.
+ */
+export function happensIn(entity: WikidataEntity, span: { start: number; end: number }): boolean {
+  const years = ["P585", "P580", "P582", "P577"].flatMap((property) => {
+    const result = resolveDate(entity.claims[property] ?? []);
+    return result.ok ? [result.date.year] : [];
+  });
+  if (years.length === 0) return true;
+  return Math.max(...years) >= span.start && Math.min(...years) <= span.end;
+}
 
 /** Maps a Wikipedia article title to the record it opens, or undefined when there is none. */
 type PartyResolver = (title: string) => RecordId | undefined;

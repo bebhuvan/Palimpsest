@@ -1,6 +1,7 @@
 import {
   type Band,
   type Block,
+  bandById,
   DIMENSIONS,
   type DossierUnit,
   type Qid,
@@ -10,6 +11,7 @@ import { type ChatClient, mechanismReasons, splitSentences } from "@palimpsest/l
 import {
   buildBlock,
   fetchLabels,
+  happensIn,
   harvestPlace,
   harvestYear,
   politiesHolding,
@@ -193,7 +195,11 @@ async function runDossier(
   const audited = deps.preview === true ? null : await audit(deps, base, drafts);
 
   deps.log("blocks and rulers");
-  const { blocks, evidence: blockEvidence } = await registerBlocks(base, plan.register);
+  const { blocks, evidence: blockEvidence } = await registerBlocks(
+    base,
+    plan.register,
+    unitSpan(unit),
+  );
   const rulers = await spec.rulers(run);
 
   const name = await spec.name?.(run);
@@ -281,6 +287,12 @@ async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditRe
   }
   applyAudit(drafts, audited);
   return audited;
+}
+
+function unitSpan(unit: DossierUnit): { start: number; end: number } {
+  if (unit.kind === "year") return { start: unit.year, end: unit.year };
+  const band = bandById(unit.band);
+  return { start: band.start, end: band.end };
 }
 
 /** Harvest → scout → write → remove mechanism sentences: the half of a run a checkpoint saves. */
@@ -376,6 +388,7 @@ function translatedFrom(drafts: Drafts): string[] {
 async function registerBlocks(
   base: { vault: Vault; http: HttpClient; today: string },
   register: Qid[],
+  span: { start: number; end: number },
 ): Promise<{ blocks: Map<Qid, Block>; evidence: CompileInput["evidence"] }> {
   const blocks = new Map<Qid, Block>();
   const evidence: CompileInput["evidence"] = {};
@@ -384,6 +397,7 @@ async function registerBlocks(
     const stored = await base.vault.get("wikidata", qid);
     if (stored.status !== "hit") continue;
     const entity = parseEntity(JSON.parse(DECODER.decode(stored.bytes)));
+    if (!happensIn(entity, span)) continue;
     const title = entity.sitelinks.enwiki;
     if (title === undefined) continue;
     const article = await fetchArticle(base, "en", title);

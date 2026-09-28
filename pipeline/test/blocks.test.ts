@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Block, BlockSchema } from "@palimpsest/contracts";
-import { buildBlock, fetchLabels } from "../src/graph";
+import { buildBlock, fetchLabels, happensIn } from "../src/graph";
 import {
   type HttpClient,
   type Infobox,
@@ -32,6 +32,24 @@ function itemSnak(id: string): RawSnak {
     snaktype: "value",
     datatype: "wikibase-item",
     datavalue: { type: "wikibase-entityid", value: { "entity-type": "item", id } },
+  };
+}
+
+function yearSnak(year: number): RawSnak {
+  return {
+    snaktype: "value",
+    datatype: "time",
+    datavalue: {
+      type: "time",
+      value: {
+        time: `+${String(year).padStart(4, "0")}-00-00T00:00:00Z`,
+        precision: 9,
+        calendarmodel: "http://www.wikidata.org/entity/Q1985727",
+        timezone: 0,
+        before: 0,
+        after: 0,
+      },
+    },
   };
 }
 
@@ -497,5 +515,27 @@ describe("fetchLabels", () => {
     expect(labels.get("Q397")).toBe("Latin");
     expect(http.requests).toHaveLength(1);
     expect(http.requests[0]?.startsWith(WIKIDATA)).toBe(true);
+  });
+});
+
+describe("happensIn", () => {
+  const band = { start: 1401, end: 1450 };
+
+  test("a battle dated before the unit earns no block; one inside it does", () => {
+    const kosovo = wikidataEntity("Q1", "Battle of Kosovo", { P585: [claim(yearSnak(1389))] });
+    const ankara = wikidataEntity("Q2", "Battle of Ankara", { P585: [claim(yearSnak(1402))] });
+    expect(happensIn(kosovo, band)).toBe(false);
+    expect(happensIn(ankara, band)).toBe(true);
+  });
+
+  test("a span meeting the unit counts, and an item with no dates is not judged", () => {
+    const war = wikidataEntity("Q3", "A long war", {
+      P580: [claim(yearSnak(1394))],
+      P582: [claim(yearSnak(1402))],
+    });
+    const later = wikidataEntity("Q4", "A later chronicle", { P577: [claim(yearSnak(1655))] });
+    expect(happensIn(war, band)).toBe(true);
+    expect(happensIn(later, band)).toBe(false);
+    expect(happensIn(wikidataEntity("Q5", "Undated", {}), band)).toBe(true);
   });
 });

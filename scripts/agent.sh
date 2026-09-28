@@ -71,7 +71,9 @@ JSON
 
 review_brief="Adversarially review the change on this branch against its ticket. You did not write it.
 The full diff is below; you may read files and run git diff/log/show and bun test, nothing else.
-If a tool is denied, do not retry it: finish the review from what you have. Check: does it do exactly what the ticket asks and nothing more;
+If a tool is denied, do not retry it: finish the review from what you have.
+Stay on this change: read the diff, the files it touches and their direct imports, and the
+plan sections the ticket names; do not survey other commits or unrelated modules. Check: does it do exactly what the ticket asks and nothing more;
 is every claim tested and would each test fail if the code it guards were deleted; any
 violation of BUILD_PLAN §5.3 (boundaries, types, errors, comments, dead code); correctness
 bugs with a concrete failing input. Reply with sections BLOCKERS, SHOULD-FIX, NITS, each item

@@ -347,7 +347,8 @@ picks one before it becomes the component set.
 - **Coders (cheap models via the `opencode` CLI, verified available 2026-09-28):**
   deepseek-v4-flash, mimo-v2.6-flash, kimi-k2.7-code, glm-5.3. Each takes one ticket in its
   own git worktree with **disjoint file ownership** and acceptance tests written first. At most
-  **three** in parallel. Output passes the gate, then an adversarial review by a *different*
+  **five** in parallel (owner, 2026-09-28: raised from three; the models are free and the
+  architect's merge review is the bottleneck). Output passes the gate, then an adversarial review by a *different*
   model, then architect review for contracts/gates only.
 - **Writers:** the winner of the bake-off (space-bunny, longcat-2.5, mimo-v2.6-flash,
   deepseek-v4-flash) on identical packets, graded by one fixed auditor.
@@ -379,15 +380,17 @@ reproduce byte-identically; region/era tagging; multilingual sitelink fetch; fai
 computed; date precision/calendar carried; the map accuracy audit (§6.7) run and its
 disagreement rate recorded. *Degradation: English + zh/ar/es only.*
 
-**R3 — One prose lane.** The §6.6 lane (harvest → scout → write → audit/repair), gates ported
+**R3 — One prose lane.** (Its `packages/llm` port — provider, gates, audit — may run alongside R2, owner 2026-09-28: it sits below `graph` and needs nothing from it.) The §6.6 lane (harvest → scout → write → audit/repair), gates ported
 against the golden fixtures, translation marking, writer bake-off recorded (I13). From here the
 year campaign runs **in the background** on free models while R4–R6 proceed.
 *Degradation: DeepSeek writes and Pro audits.*
 
-**R4 — Dossiers rendered.** One compiler + prerendered renderer (V1 design lineage) for year
-1543 and place-era Constantinople 1400–1450, plus one non-European pair (owner picks, e.g.
-Timbuktu 1300–1350, Vijayanagara 1500–1550); disclosure; hosting on custom domain. Owner
-rubric read. *Degradation: year dossier only.*
+**R4 — Dossiers rendered (the beta).** One compiler + prerendered renderer (V1 design lineage)
+for year 1543 and place-eras Constantinople 1400–1450, Timbuktu 1300–1350 and Vijayanagara
+1500–1550 (owner, 2026-09-28), plus the first years the background campaign has adopted;
+disclosure. The beta ships on a new workers.dev Worker (owner, 2026-09-28); the custom domain
+comes before public launch. The live map stays on `pre-reshape` until R5/R6. Owner rubric
+read. *Degradation: year dossier only.*
 
 **R5 — Map rebuilt.** Tiles ported, scrubber, Rulers + Peoples lenses, sidebar as compact
 place-era dossier, search, perf budgets. *Degradation: Rulers only.*

@@ -38,3 +38,4 @@ export {
 export { fetchEntities } from "./wikidata-fetch";
 export { type Article, extractArticle } from "./wikipedia-extract";
 export { fetchArticle } from "./wikipedia-fetch";
+export { resolveTitles, type TitleResolution } from "./wikipedia-qids";

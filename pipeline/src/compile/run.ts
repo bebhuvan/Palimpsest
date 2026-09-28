@@ -205,6 +205,7 @@ async function runDossier(
       chapters: plan.chapters.map((chapter) => ({
         dimension: chapter.dimension,
         featured: chapter.featured,
+        told: chapter.threads.flatMap((thread) => thread.ids),
       })),
       curiosities: plan.curiosities,
       register: plan.register,

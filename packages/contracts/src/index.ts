@@ -1,3 +1,4 @@
+export { type Block, BlockSchema, type Party } from "./blocks";
 export { type Disclosure, DisclosureSchema } from "./disclosure";
 export {
   type Chapter,

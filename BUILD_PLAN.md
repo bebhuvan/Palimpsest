@@ -171,9 +171,21 @@ chapters and a register index, with the register opening by dimension on sub-pag
    region. This is where the dossier's breadth lives: V1's 1543 carried 211 such
    notes (~37,000 words) and read as deep, while a page of chapters alone read thin. Headings
    are record names from data; notes pass the same gates as chapters.
-9. **Disclosure** (§6.5).
+9. **Who held the ground** (owner, 2026-09-28): the polities alive in the unit, by region, each
+   with its ruler at the time and a reign bar placing the unit inside the reign; changes of
+   hands marked. On place-era pages the same data draws a succession timeline.
+10. **Disclosure** (§6.5).
 
-Visual rhythm: prose → figures → timeline → prose → quote. Design lineage: V1's
+Visual rhythm: prose → figures → timeline → prose → quote. **Every visual is drawn from data,
+never from a model** (owner, 2026-09-28): timelines from dated records, maps from coordinates,
+trees from Wikidata relations, number panels from sourced quantities (a figure with no evidence
+label cannot enter a block). **Specimen blocks** give each kind of thing its own shape — a
+battle's two sides with commanders, strengths and outcome; a literary work's title page with
+its opening line; a discovery's plate; a treaty's parties facing each other; a disaster's reach;
+a reign's bar — and the design system gives each kind its mood (restrained: accent, rule and
+type, nothing cartoonish). A model may only choose which register entries a chapter features.
+The month-by-month year strip and the map of where the unit happened are derived from register
+dates and points. Components are summoned by the data present and built progressively. Design lineage: V1's
 `ExpandedYearReader` (read-only reference), rebuilt as **prerendered static HTML** with
 ≤20 KB JS.
 

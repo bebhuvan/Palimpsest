@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BlockSchema, blockParties, PointSchema, partyRecords, RulerEntrySchema } from "./blocks";
 import { DisclosureSchema } from "./disclosure";
 import { type Paragraph, ParagraphSchema, RecordIdSchema, wordCount } from "./prose";
 import { CommonsImageSchema, SourcePinSchema } from "./provenance";
@@ -42,6 +43,8 @@ export const ChapterSchema = z.object({
   figures: z.array(FigureSchema),
   timeline: z.array(TimelineEntrySchema).optional(),
   tree: TreeSchema.optional(),
+  /** Register entries whose blocks render inline beside this chapter's prose (the scout picks). */
+  featured: z.array(RecordIdSchema).optional(),
 });
 export type Chapter = z.infer<typeof ChapterSchema>;
 
@@ -59,6 +62,10 @@ const RegisterEntrySchema = z.object({
   region: RegionSchema.optional(),
   date: HistoricalDateSchema.optional(),
   image: CommonsImageSchema.optional(),
+  /** Where the entry happened or lived, for the dossier's map; from data, never a model. */
+  point: PointSchema.optional(),
+  /** The specimen block its kind earns (a battle's sides, a work's title page), from data. */
+  block: BlockSchema.optional(),
   notes: z.array(ParagraphSchema).min(1),
 });
 
@@ -99,6 +106,8 @@ export const DossierSchema = z
     echoes: z.array(EchoSchema),
     curiosities: z.array(ParagraphSchema),
     register: z.array(RegisterEntrySchema),
+    /** Who held the ground in this unit: polities alive, with rulers where the evidence names them. */
+    rulers: z.array(RulerEntrySchema),
     disclosure: DisclosureSchema,
     sources: z.array(SourcePinSchema).min(1),
   })
@@ -119,12 +128,33 @@ export const DossierSchema = z
     if (new Set(registered).size !== registered.length) {
       ctx.addIssue({ code: "custom", message: "a record appears twice in the register" });
     }
+    const withBlocks = new Set(
+      dossier.register.filter((entry) => entry.block !== undefined).map((entry) => entry.record),
+    );
+    for (const chapter of dossier.chapters) {
+      for (const record of chapter.featured ?? []) {
+        if (!withBlocks.has(record)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `chapter features ${record}, which has no block in the register`,
+          });
+        }
+      }
+    }
   });
 export type Dossier = z.infer<typeof DossierSchema>;
 
 /** Every record a dossier names; publish verifies each one ships (I3). */
 export function dossierRecordIds(dossier: Dossier): Set<string> {
-  const paragraphs: Paragraph[] = [
+  const ids = new Set(proseParagraphs(dossier).flatMap((p) => p.doors.map((door) => door.record)));
+  for (const id of [...figureRecords(dossier), ...visualRecords(dossier)]) ids.add(id);
+  if (dossier.primaryVoice) ids.add(dossier.primaryVoice.work);
+  if (dossier.unit.kind === "place-era") ids.add(dossier.unit.place);
+  return ids;
+}
+
+function proseParagraphs(dossier: Dossier): Paragraph[] {
+  return [
     ...dossier.inView,
     ...dossier.flowedIn.map((entry) => entry.text),
     ...dossier.chapters.flatMap((chapter) => [
@@ -138,17 +168,24 @@ export function dossierRecordIds(dossier: Dossier): Set<string> {
     ...dossier.curiosities,
     ...dossier.register.flatMap((entry) => entry.notes),
   ];
-  const ids = new Set(paragraphs.flatMap((p) => p.doors.map((door) => door.record)));
-  for (const chapter of dossier.chapters) {
-    for (const figure of chapter.figures) ids.add(figure.record);
-    for (const edge of chapter.tree?.edges ?? []) {
-      ids.add(edge.from);
-      ids.add(edge.to);
-    }
-  }
-  for (const figure of [...dossier.born, ...dossier.died]) ids.add(figure.record);
-  for (const entry of dossier.register) ids.add(entry.record);
-  if (dossier.primaryVoice) ids.add(dossier.primaryVoice.work);
-  if (dossier.unit.kind === "place-era") ids.add(dossier.unit.place);
-  return ids;
+}
+
+function figureRecords(dossier: Dossier): string[] {
+  return [
+    ...dossier.chapters.flatMap((chapter) => [
+      ...chapter.figures.map((figure) => figure.record),
+      ...(chapter.tree?.edges ?? []).flatMap((edge) => [edge.from, edge.to]),
+    ]),
+    ...[...dossier.born, ...dossier.died].map((figure) => figure.record),
+  ];
+}
+
+function visualRecords(dossier: Dossier): string[] {
+  return [
+    ...dossier.register.flatMap((entry) => [
+      entry.record,
+      ...(entry.block ? partyRecords(blockParties(entry.block)) : []),
+    ]),
+    ...dossier.rulers.flatMap((ruler) => partyRecords([ruler.polity, ruler.ruler])),
+  ];
 }

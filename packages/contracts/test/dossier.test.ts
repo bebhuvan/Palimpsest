@@ -43,6 +43,7 @@ function dossier(overrides: Partial<Dossier> = {}): unknown {
     died: [],
     echoes: [],
     curiosities: [],
+    rulers: [],
     register: [
       {
         record: "andreas-vesalius",
@@ -172,6 +173,88 @@ describe("dossiers", () => {
       register: register as Dossier["register"],
     });
     expect(DossierSchema.safeParse(dense).success).toBe(true);
+  });
+
+  test("a battle block carries sourced sides, and its parties join the inward doors", () => {
+    const base = dossier() as { register: unknown[]; chapters: Record<string, unknown>[] };
+    const waynaDaga = {
+      record: "battle-of-wayna-daga",
+      heading: "Battle of Wayna Daga",
+      kind: "event",
+      dimension: "war",
+      point: { lat: 12.2, lon: 37.3 },
+      block: {
+        kind: "battle",
+        sides: [
+          {
+            party: { name: "Ethiopian Empire", record: "ethiopian-empire" },
+            commanders: [{ name: "Gelawdewos", record: "gelawdewos" }],
+            strength: { value: 8500, unit: "soldiers", evidence: "e3" },
+          },
+          {
+            party: { name: "Adal Sultanate", record: "adal-sultanate" },
+            commanders: [{ name: "Ahmad ibn Ibrahim al-Ghazi" }],
+            strength: { value: 14000, unit: "soldiers", bound: "over", evidence: "e3" },
+          },
+        ],
+        winner: 0,
+      },
+      notes: [paragraph(60)],
+    };
+    const chapters = [{ ...base.chapters[0], featured: ["battle-of-wayna-daga"] }];
+    const parsed = DossierSchema.parse(
+      dossier({ register: [...base.register, waynaDaga], chapters } as Partial<Dossier>),
+    );
+    const ids = dossierRecordIds(parsed);
+    for (const id of ["battle-of-wayna-daga", "ethiopian-empire", "gelawdewos", "adal-sultanate"]) {
+      expect(ids.has(id)).toBe(true);
+    }
+  });
+
+  test("refuse a featured entry that has no block, and a number with no source", () => {
+    const base = dossier() as { chapters: Record<string, unknown>[] };
+    const featuresNothing = dossier({
+      chapters: [{ ...base.chapters[0], featured: ["andreas-vesalius"] }],
+    } as Partial<Dossier>);
+    expect(DossierSchema.safeParse(featuresNothing).success).toBe(false);
+
+    const unsourced = {
+      record: "siege-of-nice",
+      heading: "Siege of Nice",
+      kind: "event",
+      dimension: "war",
+      block: {
+        kind: "disaster",
+        hazard: "bombardment",
+        deaths: { value: 2500, unit: "captives" },
+      },
+      notes: [paragraph(60)],
+    };
+    const withUnsourced = dossier({ register: [unsourced] } as Partial<Dossier>);
+    expect(DossierSchema.safeParse(withUnsourced).success).toBe(false);
+  });
+
+  test("a ruler entry names the polity and cites its evidence", () => {
+    const rulers = [
+      {
+        polity: { name: "Ottoman Empire", record: "ottoman-empire" },
+        region: "west-asia-north-africa",
+        ruler: { name: "Suleiman the Magnificent", record: "suleiman-the-magnificent" },
+        title: "Sultan",
+        reign: {
+          start: { year: 1520, precision: "year", calendar: "julian" },
+          end: { year: 1566, precision: "year", calendar: "julian" },
+        },
+        changedHands: false,
+        evidence: ["e9"],
+      },
+    ];
+    const parsed = DossierSchema.parse(dossier({ rulers } as Partial<Dossier>));
+    expect(dossierRecordIds(parsed).has("suleiman-the-magnificent")).toBe(true);
+    const unsourced = [{ ...rulers[0], evidence: [] }];
+    expect(
+      DossierSchema.safeParse(dossier({ rulers: unsourced } as Partial<Dossier>)).success,
+    ).toBe(false);
   });
 
   test("refuse a record registered twice", () => {

@@ -21,7 +21,12 @@ function feature(properties: unknown, geometry: unknown): unknown {
   return { type: "Feature", properties, geometry };
 }
 
-const PROPS = { ADM0_A3: "TST", NAME: "Testland", SUBREGION: "Western Asia" };
+const PROPS = {
+  ADM0_A3: "TST",
+  NAME: "Testland",
+  SUBREGION: "Western Asia",
+  WIKIDATAID: "Q42",
+};
 
 describe("parseNaturalEarthCountries", () => {
   test("reads ADM0_A3, NAME and SUBREGION and keeps the geometry", () => {
@@ -34,6 +39,7 @@ describe("parseNaturalEarthCountries", () => {
       adm0: "TST",
       name: "Testland",
       subregion: "Western Asia",
+      wikidata: "Q42",
       geometry: { type: "Polygon", coordinates: [RING] },
     });
   });
@@ -98,6 +104,7 @@ describe("pinned Natural Earth file", () => {
     expect(countries).toHaveLength(242);
     const russia = countries.find((country) => country.adm0 === "RUS");
     expect(russia?.geometry.type).toBe("MultiPolygon");
+    expect(russia?.wikidata).toBe("Q159");
     const iran = countries.find((country) => country.adm0 === "IRN");
     expect(iran?.name).toBe("Iran");
     expect(iran?.subregion).toBe("Southern Asia");

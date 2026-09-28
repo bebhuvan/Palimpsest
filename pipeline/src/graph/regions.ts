@@ -1,5 +1,6 @@
 import type { Region } from "@palimpsest/contracts";
-import type { CountryGeometry, NaturalEarthCountry, Position } from "../sources";
+import type { NaturalEarthCountry, Position } from "../sources";
+import { type PreparedPart, partContains, prepareGeometry } from "./geometry";
 
 /** Mean Earth radius (IUGG), used to turn great-circle angles into kilometres. */
 const EARTH_RADIUS_KM = 6371.0088;
@@ -8,9 +9,6 @@ const EARTH_RADIUS_KM = 6371.0088;
 const SEA_FALLBACK_KM = 300;
 
 const KM_PER_DEGREE = (Math.PI / 180) * EARTH_RADIUS_KM;
-
-/** Ray casting compares raw longitudes, so a query near ±180 is also tested one turn either side. */
-const LONGITUDE_CANDIDATE_OFFSETS = [0, 360, -360] as const;
 
 /** The 60°E meridian and its antipode at 120°W divide Europe from the steppe in Russia. */
 const RUSSIA_SPLIT_LON = 60;
@@ -64,15 +62,6 @@ const ADM0_OVERRIDES: Readonly<Record<string, Region>> = {
   MDV: "south-asia",
 };
 
-interface PreparedPart {
-  exterior: readonly Position[];
-  holes: readonly (readonly Position[])[];
-  minLon: number;
-  maxLon: number;
-  minLat: number;
-  maxLat: number;
-}
-
 interface PreparedCountry {
   adm0: string;
   subregion: string;
@@ -86,96 +75,12 @@ export interface RegionLocator {
 
 type Vector = readonly [number, number, number];
 
-function polygonsOf(geometry: CountryGeometry): readonly Position[][][] {
-  return geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-}
-
-function shiftAcrossAntimeridian(ring: readonly Position[]): Position[] {
-  return ring.map(([lon, lat]) => [lon < 0 ? lon + 360 : lon, lat]);
-}
-
-function bounds(rings: readonly (readonly Position[])[]): {
-  minLon: number;
-  maxLon: number;
-  minLat: number;
-  maxLat: number;
-} {
-  let minLon = Infinity;
-  let maxLon = -Infinity;
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  for (const ring of rings) {
-    for (const [lon, lat] of ring) {
-      if (lon < minLon) minLon = lon;
-      if (lon > maxLon) maxLon = lon;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-  }
-  return { minLon, maxLon, minLat, maxLat };
-}
-
-function preparePart(rings: readonly Position[][]): PreparedPart | undefined {
-  const [exterior, ...rawHoles] = rings;
-  if (exterior === undefined) return undefined;
-  const rawBounds = bounds(rings);
-  // A ring crossing the antimeridian carries a false jump from +180 to -180, which ray
-  // casting reads as an edge across the whole map. Shift its western longitudes east by a
-  // full turn to make the ring continuous, and shift queries the same way when testing.
-  if (rawBounds.maxLon - rawBounds.minLon <= 180) {
-    return { exterior, holes: rawHoles, ...rawBounds };
-  }
-  const shiftedExterior = shiftAcrossAntimeridian(exterior);
-  const shiftedHoles = rawHoles.map(shiftAcrossAntimeridian);
-  return {
-    exterior: shiftedExterior,
-    holes: shiftedHoles,
-    ...bounds([shiftedExterior, ...shiftedHoles]),
-  };
-}
-
 function prepareCountry(country: NaturalEarthCountry): PreparedCountry {
-  const parts: PreparedPart[] = [];
-  for (const polygon of polygonsOf(country.geometry)) {
-    const part = preparePart(polygon);
-    if (part !== undefined) parts.push(part);
-  }
-  return { adm0: country.adm0, subregion: country.subregion, parts };
-}
-
-/** Ray casting; `previous` starts at the closing point so every edge is visited once. */
-function pointInRing(lon: number, lat: number, ring: readonly Position[]): boolean {
-  const last = ring[ring.length - 1];
-  if (last === undefined) return false;
-  let previousLon = last[0];
-  let previousLat = last[1];
-  let inside = false;
-  for (const [currentLon, currentLat] of ring) {
-    const crossesLatitude = previousLat > lat !== currentLat > lat;
-    if (
-      crossesLatitude &&
-      lon <
-        ((currentLon - previousLon) * (lat - previousLat)) / (currentLat - previousLat) +
-          previousLon
-    ) {
-      inside = !inside;
-    }
-    previousLon = currentLon;
-    previousLat = currentLat;
-  }
-  return inside;
-}
-
-function partContains(part: PreparedPart, lat: number, lon: number): boolean {
-  if (lat < part.minLat || lat > part.maxLat) return false;
-  for (const offset of LONGITUDE_CANDIDATE_OFFSETS) {
-    const candidateLon = lon + offset;
-    if (candidateLon < part.minLon || candidateLon > part.maxLon) continue;
-    if (!pointInRing(candidateLon, lat, part.exterior)) continue;
-    if (part.holes.some((hole) => pointInRing(candidateLon, lat, hole))) continue;
-    return true;
-  }
-  return false;
+  return {
+    adm0: country.adm0,
+    subregion: country.subregion,
+    parts: prepareGeometry(country.geometry),
+  };
 }
 
 function toVector(lat: number, lon: number): Vector {

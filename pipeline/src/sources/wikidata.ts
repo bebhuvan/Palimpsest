@@ -1,5 +1,6 @@
 import {
   type DateSpan,
+  DateSpanSchema,
   HISTORY_END,
   HISTORY_START,
   type HistoricalDate,
@@ -23,9 +24,10 @@ export interface WikidataEntity {
 }
 
 type Rank = "preferred" | "normal" | "deprecated";
-type Calendar = "gregorian" | "julian";
-type Precision = "millennium" | "century" | "decade" | "year" | "month" | "day";
-type Qualifier = "circa" | "disputed" | "before" | "after";
+// The date vocabulary is the contract's; this module only ever emits circa/disputed.
+type Calendar = HistoricalDate["calendar"];
+type Precision = HistoricalDate["precision"];
+type Qualifier = Exclude<NonNullable<HistoricalDate["qualifier"]>, "before" | "after">;
 
 type StatementValue =
   | { kind: "item"; qid: string }
@@ -38,24 +40,24 @@ type StatementValue =
   | { kind: "novalue" }
   | { kind: "other"; datatype: string };
 
-interface Statement {
+export interface Statement {
   rank: Rank;
   value: StatementValue;
   qualifiers: Record<string, StatementValue[]>;
 }
 
-interface DatedName {
+export interface DatedName {
   name: string;
   lang: string;
   span?: DateSpan;
 }
 
-interface Coordinates {
+export interface Coordinates {
   latitude: number;
   longitude: number;
 }
 
-interface RawTime {
+export interface RawTime {
   time: string;
   precision: number;
   calendar: string;
@@ -89,14 +91,15 @@ const RawStatementSchema = z.object({
 });
 const RawEntitySchema = z.object({
   id: QidSchema,
-  lastrevid: z.number(),
+  lastrevid: z.number().int(),
   labels: z.object({ en: RawTermSchema.optional() }).optional(),
   descriptions: z.object({ en: RawTermSchema.optional() }).optional(),
   sitelinks: z.record(z.string(), z.object({ title: z.string() })).optional(),
   claims: z.record(z.string(), z.array(RawStatementSchema)).optional(),
 });
 
-const ItemValueSchema = z.object({ id: z.string() });
+// wikibase-entityid points at items, properties, lexemes and more; only items are places.
+const EntityValueSchema = z.object({ "entity-type": z.string(), id: z.string() });
 const TimeValueSchema = z.object({
   time: z.string(),
   precision: z.number(),
@@ -158,33 +161,39 @@ export function toHistoricalDate(
 }
 
 /**
- * Choose the statement the reader should see: preferred rank if present, else normal,
- * always ignoring deprecated and non-time statements. When the chosen rank holds
+ * Choose the statement the reader should see: preferred rank when it yields a date, else
+ * normal, always ignoring deprecated and non-time statements. When the chosen rank holds
  * genuinely different dates the first is returned, flagged disputed unless the evidence
  * already hedged it.
  */
 export function resolveDate(statements: Statement[]): HistoricalDateResult {
-  const ranked = statements.filter((s) => s.rank !== "deprecated" && s.value.kind === "time");
-  const preferred = ranked.filter((s) => s.rank === "preferred");
-  const chosen = preferred.length > 0 ? preferred : ranked.filter((s) => s.rank === "normal");
-  const dates: HistoricalDate[] = [];
-  for (const statement of chosen) {
-    if (statement.value.kind !== "time") continue;
-    const result = toHistoricalDate(statement.value, statement.qualifiers);
-    if (result.ok) dates.push(result.date);
-  }
-  const first = dates[0];
+  const usable = statements.filter((s) => s.rank !== "deprecated" && s.value.kind === "time");
+  const preferred = convertedDates(usable.filter((s) => s.rank === "preferred"));
+  const normal = convertedDates(usable.filter((s) => s.rank === "normal"));
+  // A preferred value that cannot be seated must not hide normal evidence that can.
+  const chosen = preferred.length > 0 ? preferred : normal;
+  const first = chosen[0];
   if (first === undefined) {
     return { ok: false, reason: "no statement converts to a historical date" };
   }
   if (
-    dates.some((date) => !sameDate(date, first)) &&
+    chosen.some((date) => !sameDate(date, first)) &&
     first.qualifier === undefined &&
     first.between === undefined
   ) {
     return { ok: true, date: { ...first, qualifier: "disputed" } };
   }
   return { ok: true, date: first };
+}
+
+function convertedDates(statements: Statement[]): HistoricalDate[] {
+  const dates: HistoricalDate[] = [];
+  for (const statement of statements) {
+    if (statement.value.kind !== "time") continue;
+    const result = toHistoricalDate(statement.value, statement.qualifiers);
+    if (result.ok) dates.push(result.date);
+  }
+  return dates;
 }
 
 /** P1448 official names in every language, each with the span its P580/P582 qualifiers give. */
@@ -195,12 +204,11 @@ export function datedNames(entity: WikidataEntity): DatedName[] {
     const name: DatedName = { name: statement.value.text, lang: statement.value.lang };
     const start = firstDate(statement.qualifiers.P580);
     const end = firstDate(statement.qualifiers.P582);
-    if (start !== undefined || end !== undefined) {
-      name.span = {
-        ...(start === undefined ? {} : { start }),
-        ...(end === undefined ? {} : { end }),
-      };
-    }
+    const span = DateSpanSchema.safeParse({
+      ...(start === undefined ? {} : { start }),
+      ...(end === undefined ? {} : { end }),
+    });
+    if (span.success) name.span = span.data;
     names.push(name);
   }
   return names;
@@ -310,8 +318,12 @@ function toStatementValue(snak: RawSnak): StatementValue {
   }
   switch (datavalue.type) {
     case "wikibase-entityid": {
-      const item = ItemValueSchema.parse(datavalue.value);
-      return { kind: "item", qid: item.id };
+      const entity = EntityValueSchema.parse(datavalue.value);
+      if (entity["entity-type"] !== "item") return { kind: "other", datatype: snak.datatype };
+      const qid = QidSchema.safeParse(entity.id);
+      return qid.success
+        ? { kind: "item", qid: qid.data }
+        : { kind: "other", datatype: snak.datatype };
     }
     case "time": {
       const time = TimeValueSchema.parse(datavalue.value);

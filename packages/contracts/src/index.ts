@@ -53,6 +53,7 @@ export {
 export {
   addYears,
   type DateSpan,
+  DateSpanSchema,
   formatHistoricalDate,
   formatYear,
   HISTORY_END,

@@ -5,7 +5,7 @@ import {
   type Qid,
   type Region,
 } from "@palimpsest/contracts";
-import type { ChatClient } from "@palimpsest/llm";
+import { type ChatClient, InvalidOutput } from "@palimpsest/llm";
 import { z } from "zod";
 import type { TaggedCandidate } from "../graph";
 
@@ -30,6 +30,8 @@ export interface ScoutPlan {
   curiosities: Qid[];
   flowedIn: Qid[];
   register: Qid[];
+  /** Bookkeeping code applied to the model's plan (duplicates, coverage), stated, never silent. */
+  normalized: string[];
 }
 
 /** The second failed validation; carries the reasons so a campaign can log why a plan died. */
@@ -52,7 +54,14 @@ export const SCOUT_PROMPT =
   "of candidates that belong in one story, with a short note on what connects them. Never put a " +
   "candidate in two chapters. Choose the opening from across the world: several regions, not the " +
   "most famous item first. Feature (as a visual block) only battles, works, treaties and " +
-  "disasters. Curiosities are the strangest true items. Return JSON only.";
+  "disasters. A thread is one story of at most 15 items, never a list of everything of a kind. " +
+  "Curiosities are the strangest true items. The register is the candidates with a story worth " +
+  "a note, drawn from every region present, and always every candidate in a thread; leave out " +
+  "items whose only fact is a name or a founding date, and list pages or calendar entries. " +
+  "Return JSON only, exactly in this shape, with no other fields:\n" +
+  '{"opening": ["c12", "c40"], "chapters": [{"dimension": "war", "threads": [{"ids": ["c3", ' +
+  '"c9"], "note": "what connects them"}], "featured": ["c3"]}], "curiosities": ["c77"], ' +
+  '"flowedIn": ["c5"], "register": ["c3", "c9", "c12", "c40"]}';
 
 const PERSON_CLASS = "Q5";
 
@@ -60,7 +69,15 @@ const MENTION_MAX_CHARS = 200;
 
 const NOTE_MAX_CHARS = 200;
 
-const SCOUT_MAX_TOKENS = 4_000;
+/**
+ * A thread is one story a chapter tells; past about fifteen items it has become a list (a live
+ * 1543 plan put 383 founded-in-1543 villages in one "everyday life" thread). A structural limit
+ * on a thread, not on the dossier: a big year simply has more threads and chapters.
+ */
+const THREAD_MAX_ITEMS = 15;
+
+/** An output budget, not a content cap: a dense year's register can list hundreds of ids. */
+const SCOUT_MAX_TOKENS = 16_000;
 
 const ATTEMPTS = 2;
 
@@ -169,16 +186,25 @@ export async function runScout(
         : `${request}\n\nYour previous plan was rejected for:\n${reasons
             .map((reason) => `- ${reason}`)
             .join("\n")}\nReturn a corrected JSON plan.`;
-    const outcome = await client.chatJson({
-      system: SCOUT_PROMPT,
-      user,
-      maxTokens: SCOUT_MAX_TOKENS,
-      // Selection is a short structured task; Space Bunny spends its whole hidden reasoning
-      // budget and returns null content unless low effort is sent (OpenRouter ignores it elsewhere).
-      reasoningEffort: "low",
-      schema: ScoutSelectionSchema,
-    });
-    const validation = validateSelection(outcome.value, index, dimensions);
+    let selection: ScoutSelection;
+    try {
+      const outcome = await client.chatJson({
+        system: SCOUT_PROMPT,
+        user,
+        maxTokens: SCOUT_MAX_TOKENS,
+        // Selection is a short structured task; Space Bunny spends its whole hidden reasoning
+        // budget and returns null content unless low effort is sent (OpenRouter ignores it elsewhere).
+        reasoningEffort: "low",
+        schema: ScoutSelectionSchema,
+      });
+      selection = outcome.value;
+    } catch (error) {
+      // A reply in the wrong shape is a rejection like any other: retried once with the reason.
+      if (!(error instanceof InvalidOutput)) throw error;
+      reasons = [`the reply was not the required JSON shape (${error.message})`];
+      continue;
+    }
+    const validation = validateSelection(selection, index, dimensions);
     if (validation.ok) return validation.plan;
     reasons = validation.reasons;
   }
@@ -221,13 +247,11 @@ function validateSelection(
   checkKnownIds(selection.curiosities, index, "curiosities", reasons);
   checkKnownIds(selection.flowedIn, index, "flowedIn", reasons);
   checkKnownIds(selection.register, index, "register", reasons);
-  addRepeatedChapterReasons(chapterIds, reasons);
-  addRegisterCoverageReasons(selection.register, threadIds, reasons);
   addOpeningRegionReasons(selection.opening, index, reasons);
   const unique = [...new Set(reasons)];
   return unique.length > 0
     ? { ok: false, reasons: unique }
-    : { ok: true, plan: toPlan(selection, index, dimensions) };
+    : { ok: true, plan: toPlan(normalize(selection), index, dimensions) };
 }
 
 /** One chapter's ids and rules: a known dimension, known thread notes, featured inside threads. */
@@ -252,6 +276,11 @@ function addChapterReasons(
       ids.add(id);
       threadIds.add(id);
     }
+    if (thread.ids.length > THREAD_MAX_ITEMS) {
+      reasons.push(
+        `a thread in chapter "${chapter.dimension}" lists ${thread.ids.length} items; a thread is one story of at most ${THREAD_MAX_ITEMS}: split it into several threads or keep only the items that belong to the story`,
+      );
+    }
     if (thread.note.length > NOTE_MAX_CHARS) {
       reasons.push(
         `a note in chapter "${chapter.dimension}" is ${thread.note.length} characters (max ${NOTE_MAX_CHARS})`,
@@ -262,11 +291,6 @@ function addChapterReasons(
     if (!index.byId.has(id)) {
       reasons.push(`chapter "${chapter.dimension}" features unknown candidate "${id}"`);
     }
-    if (!ids.has(id)) {
-      reasons.push(
-        `chapter "${chapter.dimension}" features "${id}", which is not one of its thread ids`,
-      );
-    }
     ids.add(id);
   }
   return ids;
@@ -275,27 +299,6 @@ function addChapterReasons(
 function addRepeatedDimensionReasons(counts: ReadonlyMap<string, number>, reasons: string[]): void {
   for (const [dimension, count] of counts) {
     if (count > 1) reasons.push(`dimension "${dimension}" appears in ${count} chapters`);
-  }
-}
-
-function addRepeatedChapterReasons(chapterIds: readonly Set<string>[], reasons: string[]): void {
-  const seen = new Set<string>();
-  for (const ids of chapterIds) {
-    for (const id of ids) {
-      if (seen.has(id)) reasons.push(`candidate "${id}" appears in two chapters`);
-      else seen.add(id);
-    }
-  }
-}
-
-function addRegisterCoverageReasons(
-  register: readonly string[],
-  threadIds: ReadonlySet<string>,
-  reasons: string[],
-): void {
-  const covered = new Set(register);
-  for (const id of threadIds) {
-    if (!covered.has(id)) reasons.push(`register omits thread candidate "${id}"`);
   }
 }
 
@@ -339,8 +342,63 @@ function addOpeningRegionReasons(
   }
 }
 
+/**
+ * Bookkeeping over hundreds of candidates is code's job, not the model's (a live 1543 plan put
+ * 60+ candidates in two chapters): a candidate stays in the first chapter that lists it, a
+ * featured item outside its chapter's threads joins the chapter's first thread, and the register
+ * always holds every thread item. Each change is recorded on the plan.
+ */
+function normalize(selection: ScoutSelection): ScoutSelection & { normalized: string[] } {
+  const normalized: string[] = [];
+  const claimed = new Set<string>();
+  const chapters = selection.chapters.map((chapter) => {
+    const threads = chapter.threads.map((thread) => ({
+      note: thread.note,
+      ids: thread.ids.filter((id) => {
+        if (!claimed.has(id)) return true;
+        normalized.push(`${id} kept in its first chapter, dropped from "${chapter.dimension}"`);
+        return false;
+      }),
+    }));
+    for (const thread of threads) for (const id of thread.ids) claimed.add(id);
+    const own = new Set(threads.flatMap((thread) => thread.ids));
+    const featured = chapter.featured.filter((id) => own.has(id) || !claimed.has(id));
+    for (const id of featured) {
+      if (own.has(id)) continue;
+      const first = threads[0];
+      if (first === undefined) continue;
+      first.ids.push(id);
+      claimed.add(id);
+      normalized.push(`${id} featured in "${chapter.dimension}", added to its first thread`);
+    }
+    const kept = threads.filter((thread) => thread.ids.length > 0);
+    if (kept.length < threads.length) {
+      normalized.push(`emptied thread(s) removed from "${chapter.dimension}"`);
+    }
+    return {
+      dimension: chapter.dimension,
+      threads: kept,
+      featured: featured.filter((id) => claimed.has(id)),
+    };
+  });
+  const nonEmpty = chapters.filter((chapter) => chapter.threads.length > 0);
+  for (const chapter of chapters) {
+    if (chapter.threads.length === 0) {
+      normalized.push(`chapter "${chapter.dimension}" had nothing left and was removed`);
+    }
+  }
+  const register = [...selection.register];
+  const listed = new Set(register);
+  for (const id of claimed) {
+    if (listed.has(id)) continue;
+    register.push(id);
+    normalized.push(`${id} added to the register (it is in a thread)`);
+  }
+  return { ...selection, chapters: nonEmpty, register, normalized };
+}
+
 function toPlan(
-  selection: ScoutSelection,
+  selection: ScoutSelection & { normalized: string[] },
   index: ScoutIndex,
   dimensions: readonly Dimension[],
 ): ScoutPlan {
@@ -368,5 +426,6 @@ function toPlan(
     curiosities: selection.curiosities.map(qid),
     flowedIn: selection.flowedIn.map(qid),
     register: selection.register.map(qid),
+    normalized: selection.normalized,
   };
 }

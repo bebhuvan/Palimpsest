@@ -245,35 +245,85 @@ describe("runScout", () => {
     ).toBe(true);
   });
 
-  test("rejects a candidate that appears in two chapters", async () => {
-    const bad: Selection = {
+  test("rejects a thread that has become a list", async () => {
+    const many = Array.from({ length: 16 }, (_, index) => tagged(`Q${index + 1}`, "europe"));
+    const dump: Selection = {
       opening: ["c1"],
       chapters: [
-        { dimension: "war", threads: [{ ids: ["c1", "c2"], note: "a" }], featured: [] },
-        { dimension: "science", threads: [{ ids: ["c2"], note: "b" }], featured: [] },
+        {
+          dimension: "war",
+          threads: [{ ids: many.map((_, index) => `c${index + 1}`), note: "everything" }],
+          featured: [],
+        },
       ],
       curiosities: [],
       flowedIn: [],
-      register: ["c1", "c2"],
+      register: [],
     };
-
-    const { error } = await rejected([jsonReply(bad), jsonReply(bad)]);
-
-    expect(error.reasons.some((reason) => reason.includes('candidate "c2"'))).toBe(true);
+    const { error } = await rejected([jsonReply(dump), jsonReply(dump)], many);
+    expect(error.reasons.some((reason) => reason.includes("16 items"))).toBe(true);
   });
 
-  test("rejects a featured id that is not one of its chapter's threads", async () => {
-    const bad: Selection = {
+  test("removes a chapter the no-repeat rule emptied, and says so", async () => {
+    const emptied: Selection = {
+      opening: ["c1"],
+      chapters: [
+        { dimension: "war", threads: [{ ids: ["c1"], note: "a" }], featured: [] },
+        { dimension: "science", threads: [{ ids: ["c1"], note: "b" }], featured: [] },
+      ],
+      curiosities: [],
+      flowedIn: [],
+      register: ["c1"],
+    };
+    const plan = await runScout(
+      new ScriptedClient([jsonReply(emptied)]),
+      YEAR,
+      scoutIndex(STANDARD),
+      DIMENSIONS,
+    );
+    expect(plan.chapters.map((chapter) => chapter.dimension)).toEqual(["war"]);
+    expect(plan.normalized).toContain('chapter "science" had nothing left and was removed');
+  });
+
+  test("keeps a candidate in its first chapter only, and says so", async () => {
+    const twice: Selection = {
+      opening: ["c1"],
+      chapters: [
+        { dimension: "war", threads: [{ ids: ["c1", "c2"], note: "a" }], featured: [] },
+        { dimension: "science", threads: [{ ids: ["c2", "c3"], note: "b" }], featured: [] },
+      ],
+      curiosities: [],
+      flowedIn: [],
+      register: ["c1", "c2", "c3"],
+    };
+    const plan = await runScout(
+      new ScriptedClient([jsonReply(twice)]),
+      YEAR,
+      scoutIndex(STANDARD),
+      DIMENSIONS,
+    );
+    expect(plan.chapters[1]?.threads[0]?.ids).toEqual(["Q3"]);
+    expect(plan.normalized.some((note) => note.includes("c2") && note.includes("science"))).toBe(
+      true,
+    );
+  });
+
+  test("adds a featured item to its chapter's first thread", async () => {
+    const featuredOutside: Selection = {
       opening: ["c1"],
       chapters: [{ dimension: "war", threads: [{ ids: ["c1"], note: "a" }], featured: ["c2"] }],
       curiosities: [],
       flowedIn: [],
       register: ["c1", "c2"],
     };
-
-    const { error } = await rejected([jsonReply(bad), jsonReply(bad)]);
-
-    expect(error.reasons.some((reason) => reason.includes('features "c2"'))).toBe(true);
+    const plan = await runScout(
+      new ScriptedClient([jsonReply(featuredOutside)]),
+      YEAR,
+      scoutIndex(STANDARD),
+      DIMENSIONS,
+    );
+    expect(plan.chapters[0]?.threads[0]?.ids).toEqual(["Q1", "Q2"]);
+    expect(plan.chapters[0]?.featured).toEqual(["Q2"]);
   });
 
   test("rejects a thread note longer than 200 characters", async () => {
@@ -292,20 +342,22 @@ describe("runScout", () => {
     expect(error.reasons.some((reason) => reason.includes("200"))).toBe(true);
   });
 
-  test("rejects a register that omits a chapter-thread id", async () => {
-    const bad: Selection = {
+  test("adds every thread item to the register", async () => {
+    const thin: Selection = {
       opening: ["c1"],
       chapters: [{ dimension: "war", threads: [{ ids: ["c1", "c2"], note: "a" }], featured: [] }],
       curiosities: [],
       flowedIn: [],
       register: ["c1"],
     };
-
-    const { error } = await rejected([jsonReply(bad), jsonReply(bad)]);
-
-    expect(
-      error.reasons.some((reason) => reason.includes("register") && reason.includes("c2")),
-    ).toBe(true);
+    const plan = await runScout(
+      new ScriptedClient([jsonReply(thin)]),
+      YEAR,
+      scoutIndex(STANDARD),
+      DIMENSIONS,
+    );
+    expect(plan.register).toEqual(["Q1", "Q2"]);
+    expect(plan.normalized).toContain("c2 added to the register (it is in a thread)");
   });
 
   test("rejects an opening drawn from one region when the index spans three", async () => {

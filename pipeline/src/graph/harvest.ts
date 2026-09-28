@@ -7,6 +7,7 @@ import {
 } from "@palimpsest/contracts";
 import { z } from "zod";
 import {
+  type Article,
   type Coordinates,
   coordinates,
   type Discovered,
@@ -134,20 +135,38 @@ export interface Candidate {
   viaCapital?: boolean;
 }
 
+/** A half-open idea of history: a year (start = end) or a place-era band both fit. */
+export interface Span {
+  readonly start: Year;
+  readonly end: Year;
+}
+
+export interface HarvestArticle {
+  lang: string;
+  title: string;
+  revision: number;
+}
+
+/**
+ * What the harvest refused. `outOfYear` keeps its year-harvest name so year and place-era
+ * results share one shape; for a place-era it counts via dates outside the band.
+ */
+export interface HarvestDropped {
+  outOfYear: number;
+  navigation: number;
+  overPoolLimit: Record<string, number>;
+  missing: number;
+}
+
 export interface YearHarvest {
   year: Year;
   yearItem: Qid;
-  articles: { lang: string; title: string; revision: number }[];
+  articles: HarvestArticle[];
   candidates: Candidate[];
-  dropped: {
-    outOfYear: number;
-    navigation: number;
-    overPoolLimit: Record<string, number>;
-    missing: number;
-  };
+  dropped: HarvestDropped;
 }
 
-interface HarvestDeps {
+export interface HarvestDeps {
   vault: Vault;
   http: HttpClient;
   today: string;
@@ -165,14 +184,31 @@ export async function harvestYear(deps: HarvestDeps, year: Year): Promise<YearHa
   const discovered = await discoverYear({ http: deps.http }, year);
   const yearEntity = await findYearEntity(deps, discovered, year);
   const { articles, mentions } = await collectMentions(deps, yearEntity);
+  const { candidates, dropped } = await harvestCandidates(
+    deps,
+    { start: year, end: year },
+    discovered,
+    mentions,
+  );
+
+  return { year, yearItem: yearEntity.qid, articles, candidates, dropped };
+}
+
+/**
+ * Turn a discovered set and its mention set into the closed candidate set, shared by the year
+ * and place-era harvests: fetch every QID, locate each, filter viability, then apply the
+ * per-region pool budget. `discovered` only needs the fields the candidate builder re-reads.
+ */
+export async function harvestCandidates(
+  deps: HarvestDeps,
+  span: Span,
+  discovered: readonly { qid: Qid; via: DiscoveryVia[] }[],
+  mentions: ReadonlyMap<Qid, Mention[]>,
+): Promise<{ candidates: Candidate[]; dropped: HarvestDropped }> {
   const pool = buildPool(discovered, mentions);
   const { entities, missing } = await fetchAndRead(deps, pool.qids);
-  const built = await buildCandidates(deps, year, discovered, mentions, entities);
-
+  const built = await buildCandidates(deps, span, discovered, mentions, entities);
   return {
-    year,
-    yearItem: yearEntity.qid,
-    articles,
     candidates: built.candidates,
     dropped: { ...built.dropped, overPoolLimit: built.overPoolLimit, missing },
   };
@@ -205,19 +241,20 @@ function isYearItem(entity: WikidataEntity, year: Year): boolean {
 }
 
 /** Per language, fetch the year article and turn its links into mentions keyed by QID. */
-async function collectMentions(
+export async function collectMentions(
   deps: HarvestDeps,
-  yearEntity: WikidataEntity,
-): Promise<{ articles: YearHarvest["articles"]; mentions: Map<Qid, Mention[]> }> {
-  const articles: YearHarvest["articles"] = [];
+  entity: WikidataEntity,
+  keepText: (text: string) => boolean = () => true,
+): Promise<{ articles: HarvestArticle[]; mentions: Map<Qid, Mention[]> }> {
+  const articles: HarvestArticle[] = [];
   const mentions = new Map<Qid, Mention[]>();
   for (const lang of LANGUAGES) {
-    const title = yearEntity.sitelinks[SITELINK_BY_LANGUAGE[lang]];
+    const title = entity.sitelinks[SITELINK_BY_LANGUAGE[lang]];
     if (title === undefined) continue; // no sitelink: the language is absent, not an error
     const fetched = await fetchArticle(deps, lang, title);
     const html = await readArticleHtml(deps, fetched.pin.key);
     articles.push({ lang, title: fetched.resolvedTitle, revision: Number(fetched.pin.revision) });
-    await addArticleMentions(deps, lang, extractArticle(html), mentions);
+    await addArticleMentions(deps, lang, extractArticle(html), mentions, keepText);
   }
   return { articles, mentions };
 }
@@ -234,23 +271,12 @@ interface LinkOccurrence {
 async function addArticleMentions(
   deps: HarvestDeps,
   lang: string,
-  article: ReturnType<typeof extractArticle>,
+  article: Article,
   mentions: Map<Qid, Mention[]>,
+  keepText: (text: string) => boolean,
 ): Promise<void> {
   const occurrences: LinkOccurrence[] = [];
-  for (const section of article.sections) {
-    for (const paragraph of section.paragraphs) {
-      for (const link of paragraph.links) {
-        occurrences.push(toOccurrence(section.heading, paragraph.text, link, []));
-      }
-    }
-    section.items.forEach((item, index) => {
-      const context = itemContext(section.items, index);
-      for (const link of item.links) {
-        occurrences.push(toOccurrence(section.heading, item.text, link, context));
-      }
-    });
-  }
+  for (const section of article.sections) collectSectionOccurrences(section, occurrences, keepText);
   if (occurrences.length === 0) return;
   const resolutions = await resolveTitles(
     { http: deps.http },
@@ -272,6 +298,27 @@ async function addArticleMentions(
     if (list === undefined) mentions.set(resolution.qid, [mention]);
     else list.push(mention);
   }
+}
+
+/** One section's kept paragraphs and list items, with their links as link occurrences. */
+function collectSectionOccurrences(
+  section: Article["sections"][number],
+  occurrences: LinkOccurrence[],
+  keepText: (text: string) => boolean,
+): void {
+  for (const paragraph of section.paragraphs) {
+    if (!keepText(paragraph.text)) continue;
+    for (const link of paragraph.links) {
+      occurrences.push(toOccurrence(section.heading, paragraph.text, link, []));
+    }
+  }
+  section.items.forEach((item, index) => {
+    if (!keepText(item.text)) return;
+    const context = itemContext(section.items, index);
+    for (const link of item.links) {
+      occurrences.push(toOccurrence(section.heading, item.text, link, context));
+    }
+  });
 }
 
 function toOccurrence(
@@ -306,7 +353,10 @@ interface Pool {
  * wbgetentities cost across the wide SPARQL window is acceptable at build time and the vault
  * caches it.
  */
-function buildPool(discovered: Discovered[], mentions: Map<Qid, Mention[]>): Pool {
+function buildPool(
+  discovered: readonly { qid: Qid }[],
+  mentions: ReadonlyMap<Qid, Mention[]>,
+): Pool {
   const mentioned = [...mentions.keys()];
   const mentionedSet = new Set(mentioned);
   const discoveredOnly = discovered
@@ -395,7 +445,7 @@ function allocateQuota(
  * is skipped and counted (it names nothing any more); a merged item is read under the QID it
  * now redirects to, which is where the fetcher stored it.
  */
-async function fetchAndRead(
+export async function fetchAndRead(
   deps: HarvestDeps,
   qids: Qid[],
 ): Promise<{ entities: Map<Qid, WikidataEntity>; missing: number }> {
@@ -438,9 +488,9 @@ interface BuiltCandidates {
 
 async function buildCandidates(
   deps: HarvestDeps,
-  year: Year,
-  discovered: Discovered[],
-  mentions: Map<Qid, Mention[]>,
+  span: Span,
+  discovered: readonly { qid: Qid; via: DiscoveryVia[] }[],
+  mentions: ReadonlyMap<Qid, Mention[]>,
   entities: Map<Qid, WikidataEntity>,
 ): Promise<BuiltCandidates> {
   const discoveredByQid = new Map(discovered.map((entry) => [entry.qid, entry]));
@@ -466,7 +516,7 @@ async function buildCandidates(
       continue;
     }
     // The SPARQL window is deliberately wide; every via date is re-read from the pinned entity.
-    const matches = candidate.dates.filter((dated) => inYear(dated.date, year));
+    const matches = candidate.dates.filter((dated) => inSpan(dated.date, span));
     if (candidate.via.length > 0 && matches.length === 0) {
       outOfYear += 1;
       continue;
@@ -498,19 +548,29 @@ async function buildCandidates(
   };
 }
 
-function inYear(date: HistoricalDateResult, year: Year): boolean {
-  return date.ok && matchesYear(date.date, year);
+function inSpan(date: HistoricalDateResult, span: Span): boolean {
+  return date.ok && matchesSpan(date.date, span);
 }
 
 /**
- * A decade-precision date is contained by decade group and era: the 1540s run 1540–1549 and the
- * 420s BCE run 429–420, so truncating the magnitudes groups both. But BCE and CE never contain
- * each other, because their magnitudes count in opposite directions from the missing year zero.
+ * The span predicate: an exact date is in when its year is, and a decade date is in when its
+ * decade overlaps the span. A year is the span `{start: y, end: y}`; a place-era band is wider.
+ * BCE decades count by magnitude and run downward (the 300s BCE are -309…-300), and the era
+ * sign is checked through the interval bounds so 1543 CE never meets the 1540s BCE.
  */
-function matchesYear(date: HistoricalDate, year: Year): boolean {
-  if (date.precision !== "decade") return date.year === year;
-  if (Math.sign(date.year) !== Math.sign(year)) return false;
-  return Math.floor(Math.abs(year) / 10) === Math.floor(Math.abs(date.year) / 10);
+export function matchesSpan(date: HistoricalDate, span: Span): boolean {
+  if (date.precision !== "decade") return date.year >= span.start && date.year <= span.end;
+  return decadeStart(date.year) <= span.end && decadeEnd(date.year) >= span.start;
+}
+
+function decadeStart(year: Year): Year {
+  const magnitude = Math.floor(Math.abs(year) / 10) * 10;
+  return year < 0 ? -(magnitude + 9) : magnitude;
+}
+
+function decadeEnd(year: Year): Year {
+  const magnitude = Math.floor(Math.abs(year) / 10) * 10;
+  return year < 0 ? -magnitude : magnitude + 9;
 }
 
 function isDecade(date: HistoricalDateResult): boolean {
@@ -520,7 +580,7 @@ function isDecade(date: HistoricalDateResult): boolean {
 function toCandidate(
   qid: Qid,
   entity: WikidataEntity,
-  discoveredByQid: Map<Qid, Discovered>,
+  discoveredByQid: Map<Qid, { via: DiscoveryVia[] }>,
   mentions: Mention[],
 ): Candidate {
   const via = discoveredByQid.get(qid)?.via ?? [];

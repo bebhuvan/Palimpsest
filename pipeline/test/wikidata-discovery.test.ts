@@ -3,10 +3,13 @@ import {
   createHttpClient,
   DISCOVERY_PROPERTIES,
   type Discovered,
+  type DiscoveredPlace,
   type DiscoveryVia,
+  discoverPlace,
   discoverYear,
   type HttpClient,
   HttpError,
+  PLACE_PROPERTIES,
 } from "../src/sources";
 
 interface FakeHttp extends HttpClient {
@@ -34,6 +37,20 @@ function sparqlResponse(bindings: Array<{ item: string; sitelinks: number | stri
       bindings: bindings.map((binding) => ({
         item: { type: "uri", value: binding.item },
         sitelinks: { type: "literal", value: String(binding.sitelinks) },
+      })),
+    },
+  });
+}
+
+function placeResponse(
+  bindings: Array<{ item: string; sitelinks: number | string; via: string }>,
+): Response {
+  return Response.json({
+    results: {
+      bindings: bindings.map((binding) => ({
+        item: { type: "uri", value: binding.item },
+        sitelinks: { type: "literal", value: String(binding.sitelinks) },
+        via: { type: "literal", value: binding.via },
       })),
     },
   });
@@ -289,4 +306,69 @@ describe("discoverYear", () => {
     },
     120_000,
   );
+});
+
+describe("discoverPlace", () => {
+  const PLACE = "Q16869";
+  const SPAN = { start: 1401, end: 1450 };
+
+  test("runs one query per place property, unioning every date property inside the span window", async () => {
+    const http = fakeHttp(() => sparqlResponse([]));
+
+    await discoverPlace({ http }, PLACE, SPAN);
+
+    expect(http.requests).toHaveLength(Object.keys(PLACE_PROPERTIES).length);
+    for (const property of Object.keys(PLACE_PROPERTIES)) {
+      const request = http.requests.find((url) =>
+        queryOf(url).includes(`wdt:${property} wd:${PLACE}`),
+      );
+      expect(request).toBeDefined();
+      const query = queryOf(request ?? "");
+      for (const dateProperty of Object.keys(DISCOVERY_PROPERTIES)) {
+        expect(query).toContain(`p:${dateProperty}/psv:${dateProperty}`);
+      }
+      expect(query).toContain("hint:Prior hint:rangeSafe true");
+      expect(query).toContain("?precision >= 8");
+      expect(query).toContain("FILTER(?sitelinks > 0)");
+      // 1401 opens at 1400-12-22 (a 10-day Julian pad) and 1450 closes at 1451-01-11.
+      expect(query).toContain('"+1400-12-22T00:00:00Z"^^xsd:dateTime');
+      expect(query).toContain('"+1451-01-11T00:00:00Z"^^xsd:dateTime');
+      expect(query).toContain(
+        'FILTER(?precision >= 10 || ?time < "+1451-01-01T00:00:00Z"^^xsd:dateTime)',
+      );
+    }
+  });
+
+  test("merges ties across place properties, keeping every via and the first tie", async () => {
+    const http = fakeHttp((url) => {
+      const query = queryOf(url);
+      if (query.includes("wdt:P276")) {
+        return placeResponse([{ item: itemUri("Q10"), sitelinks: 5, via: "happened" }]);
+      }
+      if (query.includes("wdt:P131")) {
+        return placeResponse([
+          { item: itemUri("Q10"), sitelinks: 5, via: "born" },
+          { item: itemUri("Q11"), sitelinks: 9, via: "founded" },
+        ]);
+      }
+      return sparqlResponse([]);
+    });
+
+    const result: DiscoveredPlace[] = await discoverPlace({ http }, PLACE, SPAN);
+
+    expect(result).toEqual([
+      { qid: "Q11", sitelinks: 9, via: ["founded"], where: "territory" },
+      { qid: "Q10", sitelinks: 5, via: ["happened", "born"], where: "location" },
+    ]);
+  });
+
+  test("throws naming a binding with no via", async () => {
+    const http = fakeHttp((url) =>
+      queryOf(url).includes("wdt:P276")
+        ? sparqlResponse([{ item: itemUri("Q1"), sitelinks: 1 }])
+        : sparqlResponse([]),
+    );
+
+    await expect(discoverPlace({ http }, PLACE, SPAN)).rejects.toThrow(/via/);
+  });
 });

@@ -3,10 +3,15 @@
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
 - **Phase:** RESHAPE (adopted 2026-09-28). R0 + R1 done (constitution, spike, contracts, guardrail
   gate, agent runner). Spike reports: data/spike-2026-09-28/ (gitignored).
-- **Next slice:** R2 foundations: vault (content-addressed cache), sources (Wikidata,
-  Wikipedia all languages, Commons, Cliopatria, Glottolog, Reba/Chandler) rewritten and
-  proven byte-identical against `fixtures/`, graph with date precision/calendar and
-  region/era tags, fairness grid, map accuracy audit.
+- **Current slice:** R2 foundations, in progress. Merged: vault (SQLite pin index,
+  corruption recovery), Wikidata parsing (honest dates: precision, calendar, bounds, disputed)
+  and fetching (live-verified; no maxlag on reads), polite HTTP client (per-host serial,
+  timeouts incl. body, manual redirects). Running on agents: `r2-wikipedia` (core REST
+  with_html, any language, section/paragraph/link extraction) and `r2-datasets` (Cliopatria
+  v0.2.0, Glottolog CLDF v5.3, Chandler v2 — pins verified; Chandler is Windows-1252;
+  Cliopatria writes the last BCE year as 0). Tickets live in data/tickets/ (gitignored).
+  Still to do in R2: graph (entities, dated relations, region/era tags), fairness grid, map
+  accuracy audit, and the `cli.ts` commands that run them.
 - **Model routing:** coding via `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
   opencode-go/mimo-v2.6-flash` (v4-flash is "access disabled"; v4-pro also works). Dossier prose
   (R3) via Space Bunny on OpenRouter (`OPENROUTER_API_KEY` in `.env`, verified; $250 limit,

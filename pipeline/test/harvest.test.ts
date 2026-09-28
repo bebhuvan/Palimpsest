@@ -440,6 +440,89 @@ describe("harvestYear", () => {
     expect(candidate(harvest, "Q12").coordinates).toEqual({ latitude: 3, longitude: 4 });
   });
 
+  test("keeps a candidate's own P625 when no candidate needs a place fetched", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q10", sitelinks: 10 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q10: entityJson("Q10", { p31: ["Q515"], p585: "+1543-06-01T00:00:00Z", p625: [10, 20] }),
+        },
+      },
+      1543,
+    );
+
+    expect(candidate(harvest, "Q10").coordinates).toEqual({ latitude: 10, longitude: 20 });
+  });
+
+  test("places a person discovered by death at their P20", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [{ qid: "Q100", sitelinks: 200 }],
+          P570: [{ qid: "Q11", sitelinks: 9 }],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q11: entityJson("Q11", {
+            p31: ["Q5"],
+            p570: "+1543-05-24T00:00:00Z",
+            p19: "Q20",
+            p20: "Q21",
+          }),
+          Q20: entityJson("Q20", { p625: [1, 2] }),
+          Q21: entityJson("Q21", { p625: [3, 4] }),
+        },
+      },
+      1543,
+    );
+
+    expect(candidate(harvest, "Q11").coordinates).toEqual({ latitude: 3, longitude: 4 });
+  });
+
+  test("skips and counts a deleted item instead of failing the year", async () => {
+    const harvest = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q100", sitelinks: 200 },
+            { qid: "Q13", sitelinks: 3 },
+          ],
+        },
+        entities: { Q100: yearItem("Q100"), Q13: { id: "Q13", missing: "" } },
+      },
+      1543,
+    );
+
+    expect(harvest.dropped.missing).toBe(1);
+    expect(harvest.candidates.map((entry) => entry.qid)).not.toContain("Q13");
+  });
+
+  test("checks the year item's own date and precision, even ahead of it in prominence", async () => {
+    const { yearItem: found } = await run(
+      {
+        discovered: {
+          P585: [
+            { qid: "Q102", sitelinks: 300 },
+            { qid: "Q100", sitelinks: 200 },
+          ],
+        },
+        entities: {
+          Q100: yearItem("Q100"),
+          Q102: yearItem("Q102", { p585: "+1542-01-01T00:00:00Z" }),
+        },
+      },
+      1543,
+    );
+
+    expect(found).toBe("Q100");
+  });
+
   test("orders by mentioned languages, then sitelinks, then QID number", async () => {
     const html =
       '<html><body><section><p>See <a rel="mw:WikiLink" href="./Thing">Thing</a>.</p></section></body></html>';

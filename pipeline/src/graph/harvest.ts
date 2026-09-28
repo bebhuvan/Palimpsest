@@ -35,6 +35,7 @@ const SITELINK_BY_LANGUAGE: Readonly<Record<(typeof LANGUAGES)[number], string>>
 /** P31 values that mark the unit itself, or its navigation neighbours, not history. */
 const NAVIGATION_CLASSES: ReadonlySet<string> = new Set([
   "Q577", // year
+  "Q3186692", // calendar year (1616 is typed only as this, measured 2026-09-28)
   "Q29964144", // year BCE
   "Q39911", // decade
   "Q578", // century
@@ -43,7 +44,7 @@ const NAVIGATION_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /** P31 values that make an item a year (the item the articles belong to). */
-const YEAR_CLASSES: ReadonlySet<string> = new Set(["Q577", "Q29964144"]);
+const YEAR_CLASSES: ReadonlySet<string> = new Set(["Q577", "Q3186692", "Q29964144"]);
 
 const HUMAN_CLASS = "Q5";
 
@@ -96,7 +97,7 @@ export interface YearHarvest {
   yearItem: Qid;
   articles: { lang: string; title: string; revision: number }[];
   candidates: Candidate[];
-  dropped: { outOfYear: number; navigation: number; overPoolLimit: number };
+  dropped: { outOfYear: number; navigation: number; overPoolLimit: number; missing: number };
 }
 
 interface HarvestDeps {
@@ -116,8 +117,7 @@ export async function harvestYear(deps: HarvestDeps, year: Year): Promise<YearHa
   const yearEntity = await findYearEntity(deps, discovered, year);
   const { articles, mentions } = await collectMentions(deps, yearEntity);
   const pool = buildPool(discovered, mentions);
-  await fetchEntities(deps, pool.qids);
-  const entities = await readEntities(deps, pool.qids);
+  const { entities, missing } = await fetchAndRead(deps, pool.qids);
   const built = await buildCandidates(deps, year, discovered, mentions, entities);
 
   return {
@@ -125,7 +125,7 @@ export async function harvestYear(deps: HarvestDeps, year: Year): Promise<YearHa
     yearItem: yearEntity.qid,
     articles,
     candidates: built.candidates,
-    dropped: { ...built.dropped, overPoolLimit: pool.overPoolLimit },
+    dropped: { ...built.dropped, overPoolLimit: pool.overPoolLimit, missing },
   };
 }
 
@@ -140,9 +140,8 @@ async function findYearEntity(
   year: Year,
 ): Promise<WikidataEntity> {
   const happened = discovered.filter((entry) => entry.via.includes("happened")).map((e) => e.qid);
-  await fetchEntities(deps, happened);
-  for (const qid of happened) {
-    const entity = await readEntity(deps, qid);
+  const { entities } = await fetchAndRead(deps, happened);
+  for (const entity of entities.values()) {
     if (isYearItem(entity, year)) return entity;
   }
   throw new Error(
@@ -267,10 +266,23 @@ function buildPool(discovered: Discovered[], mentions: Map<Qid, Mention[]>): Poo
   return { qids: [...mentioned, ...kept], overPoolLimit: discoveredOnly.length - kept.length };
 }
 
-async function readEntities(deps: HarvestDeps, qids: Qid[]): Promise<Map<Qid, WikidataEntity>> {
+/**
+ * Fetch items and read them back from the vault, keyed by the QID asked for. A deleted item
+ * is skipped and counted (it names nothing any more); a merged item is read under the QID it
+ * now redirects to, which is where the fetcher stored it.
+ */
+async function fetchAndRead(
+  deps: HarvestDeps,
+  qids: Qid[],
+): Promise<{ entities: Map<Qid, WikidataEntity>; missing: number }> {
+  const result = await fetchEntities(deps, qids);
+  const missing = new Set(result.missing);
   const entities = new Map<Qid, WikidataEntity>();
-  for (const qid of qids) entities.set(qid, await readEntity(deps, qid));
-  return entities;
+  for (const qid of qids) {
+    if (missing.has(qid)) continue;
+    entities.set(qid, await readEntity(deps, result.redirects[qid] ?? qid));
+  }
+  return { entities, missing: missing.size };
 }
 
 async function readEntity(deps: HarvestDeps, qid: Qid): Promise<WikidataEntity> {
@@ -368,21 +380,20 @@ async function assignCoordinates(
   const placeByCandidate = new Map<Qid, Qid>();
   const places = new Set<Qid>();
   for (const { candidate, entity } of survivors) {
-    if (coordinates(entity) !== undefined) continue;
+    const own = coordinates(entity);
+    if (own !== undefined) {
+      candidate.coordinates = own;
+      continue;
+    }
     const place = placeQid(entity, candidate.p31, candidate.via);
     if (place === undefined) continue;
     placeByCandidate.set(candidate.qid, place);
     places.add(place);
   }
   if (places.size === 0) return;
-  await fetchEntities(deps, [...places]);
-  const placeEntities = await readEntities(deps, [...places]);
-  for (const { candidate, entity } of survivors) {
-    const own = coordinates(entity);
-    if (own !== undefined) {
-      candidate.coordinates = own;
-      continue;
-    }
+  const { entities: placeEntities } = await fetchAndRead(deps, [...places]);
+  for (const { candidate } of survivors) {
+    if (candidate.coordinates !== undefined) continue;
     const place = placeByCandidate.get(candidate.qid);
     const placeEntity = place === undefined ? undefined : placeEntities.get(place);
     if (placeEntity === undefined) continue;

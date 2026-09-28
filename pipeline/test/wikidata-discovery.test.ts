@@ -65,8 +65,12 @@ describe("discoverYear", () => {
     expect(query).toContain("p:P569/psv:P569");
     expect(query).toContain("hint:Prior hint:rangeSafe true");
     expect(query).toContain("?precision >= 9");
-    expect(query).toContain('"+1542-12-01T00:00:00Z"^^xsd:dateTime');
-    expect(query).toContain('"+1544-02-01T00:00:00Z"^^xsd:dateTime');
+    // 1543's Julian–Gregorian gap is 10 days; the window pads by 11, day and month dates only.
+    expect(query).toContain('"+1542-12-21T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"+1544-01-12T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain(
+      'FILTER(?precision >= 10 || ?time < "+1544-01-01T00:00:00Z"^^xsd:dateTime)',
+    );
     expect(query).toContain("FILTER(?sitelinks > 0)");
   });
 
@@ -77,22 +81,22 @@ describe("discoverYear", () => {
     await discoverYear({ http }, -300);
 
     const query = queryOf(http.requests[0] ?? "");
-    expect(query).toContain('"-0300-12-01T00:00:00Z"^^xsd:dateTime');
-    expect(query).toContain('"-0298-02-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0300-12-27T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0298-01-06T00:00:00Z"^^xsd:dateTime');
   });
 
   test("crosses the year-zero boundary in astronomical numbering", async () => {
     const bce = fakeHttp(() => sparqlResponse([]));
     await discoverYear({ http: bce }, -1);
     const bceQuery = queryOf(bce.requests[0] ?? "");
-    expect(bceQuery).toContain('"-0001-12-01T00:00:00Z"^^xsd:dateTime');
-    expect(bceQuery).toContain('"+0001-02-01T00:00:00Z"^^xsd:dateTime');
+    expect(bceQuery).toContain('"-0001-12-29T00:00:00Z"^^xsd:dateTime');
+    expect(bceQuery).toContain('"+0001-01-04T00:00:00Z"^^xsd:dateTime');
 
     const ce = fakeHttp(() => sparqlResponse([]));
     await discoverYear({ http: ce }, 1);
     const ceQuery = queryOf(ce.requests[0] ?? "");
-    expect(ceQuery).toContain('"+0000-12-01T00:00:00Z"^^xsd:dateTime');
-    expect(ceQuery).toContain('"+0002-02-01T00:00:00Z"^^xsd:dateTime');
+    expect(ceQuery).toContain('"+0000-12-29T00:00:00Z"^^xsd:dateTime');
+    expect(ceQuery).toContain('"+0002-01-04T00:00:00Z"^^xsd:dateTime');
   });
 
   test("merges one QID found by two properties and lists both vias", async () => {

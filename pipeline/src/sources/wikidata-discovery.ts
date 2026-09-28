@@ -55,13 +55,13 @@ type Binding = z.infer<typeof SparqlResponseSchema>["results"]["bindings"][numbe
  * harvest re-reads every date from the pinned entity.
  */
 export async function discoverYear(deps: { http: HttpClient }, year: Year): Promise<Discovered[]> {
-  const { lo, hi } = sparqlWindow(year);
+  const window = sparqlWindow(year);
   const found = new Map<Qid, { sitelinks: number; via: DiscoveryVia[] }>();
 
   // Serial: the query service asks clients not to parallelize, and a failed property must
   // abort the whole year rather than leave a silently partial candidate set.
   for (const [property, via] of Object.entries(DISCOVERY_PROPERTIES)) {
-    const bindings = await query(deps.http, property, lo, hi);
+    const bindings = await query(deps.http, property, window);
     for (const binding of bindings) {
       const entry = found.get(binding.item);
       if (entry === undefined) {
@@ -82,7 +82,7 @@ function qidNumber(qid: Qid): number {
   return Number(qid.slice(1));
 }
 
-function sparqlQuery(property: string, lo: string, hi: string): string {
+function sparqlQuery(property: string, window: SparqlWindow): string {
   // hint:rangeSafe is what makes the FILTER fast: without it the same queries took ~20 s and
   // several hit the 60 s gateway timeout; with it, 1543 births returned 400 rows in 1.9 s and
   // 1950 births 38,245 rows in 9.6 s (measured live 2026-09-28). Keep the hint.
@@ -92,43 +92,68 @@ function sparqlQuery(property: string, lo: string, hi: string): string {
   ?item p:${property}/psv:${property} ?value .
   ?value wikibase:timeValue ?time . hint:Prior hint:rangeSafe true .
   ?value wikibase:timePrecision ?precision .
-  FILTER(?time >= "${lo}"^^xsd:dateTime && ?time < "${hi}"^^xsd:dateTime && ?precision >= 9)
+  FILTER(?precision >= 9 && ?time >= "${window.lo}"^^xsd:dateTime && ?time < "${window.hi}"^^xsd:dateTime)
+  FILTER(?precision >= 10 || ?time < "${window.yearEnd}"^^xsd:dateTime)
   ?item wikibase:sitelinks ?sitelinks .
   FILTER(?sitelinks > 0)
 }`;
 }
 
+interface SparqlWindow {
+  lo: string;
+  hi: string;
+  yearEnd: string;
+}
+
 /**
  * The query service's window for a year as the entity JSON numbers it (measured live
- * 2026-09-28 on Q47353 and Q619):
+ * 2026-09-28 on Q47353, Q619 and the 1543 harvest):
  * - BCE: the service counts astronomically (it has a year 0), so JSON -0300 is -0299 there.
  * - Julian dates are stored converted to Gregorian (Copernicus's death, 24 May 1543 Julian,
- *   is 3 June there), so a date near a year's edge can shift across it. A month of padding on
- *   each side covers the whole calendar drift in the history span; the harvest drops the
- *   neighbours it lets in by re-reading each date from the entity.
+ *   is 3 June there), so a day or month date near the year's edge can shift across it by the
+ *   calendars' gap for that century. The window is padded by exactly that gap, and only for
+ *   day and month dates: a year-precision date sits on 1 January, and a month of padding once
+ *   let every year-precision item of the next year in (1543 dropped 498 of them).
  */
-function sparqlWindow(year: Year): { lo: string; hi: string } {
+function sparqlWindow(year: Year): SparqlWindow {
   const astronomical = year < 0 ? year + 1 : year;
+  const padDays = julianGregorianGapDays(astronomical) + 1;
+  const start = utcStartOf(astronomical);
+  const end = utcStartOf(astronomical + 1);
   return {
-    lo: sparqlLiteral(astronomical - 1, 12),
-    hi: sparqlLiteral(astronomical + 1, 2),
+    lo: sparqlLiteral(start - padDays * DAY_MS),
+    hi: sparqlLiteral(end + padDays * DAY_MS),
+    yearEnd: sparqlLiteral(end),
   };
 }
 
-/** SPARQL dateTime literals carry a sign and at least four digits: `-0299-12-01T00:00:00Z`. */
-function sparqlLiteral(astronomicalYear: number, month: number): string {
-  const sign = astronomicalYear < 0 ? "-" : "+";
-  const digits = String(Math.abs(astronomicalYear)).padStart(4, "0");
-  return `${sign}${digits}-${String(month).padStart(2, "0")}-01T00:00:00Z`;
+const DAY_MS = 86_400_000;
+
+/** Days between the Julian and proleptic Gregorian calendars in a year: 10 in 1543, 28 near 3500 BCE. */
+function julianGregorianGapDays(astronomicalYear: number): number {
+  const century = Math.floor(astronomicalYear / 100);
+  return Math.abs(century - Math.floor(astronomicalYear / 400) - 2);
 }
 
-async function query(
-  http: HttpClient,
-  property: string,
-  lo: string,
-  hi: string,
-): Promise<Binding[]> {
-  const url = `${ENDPOINT}?format=json&query=${encodeURIComponent(sparqlQuery(property, lo, hi))}`;
+function utcStartOf(astronomicalYear: number): number {
+  const date = new Date(0);
+  date.setUTCFullYear(astronomicalYear, 0, 1);
+  return date.getTime();
+}
+
+/** SPARQL dateTime literals carry a sign and at least four digits: `-0299-12-22T00:00:00Z`. */
+function sparqlLiteral(ms: number): string {
+  const date = new Date(ms);
+  const year = date.getUTCFullYear();
+  const sign = year < 0 ? "-" : "+";
+  const digits = String(Math.abs(year)).padStart(4, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${sign}${digits}-${month}-${day}T00:00:00Z`;
+}
+
+async function query(http: HttpClient, property: string, window: SparqlWindow): Promise<Binding[]> {
+  const url = `${ENDPOINT}?format=json&query=${encodeURIComponent(sparqlQuery(property, window))}`;
   const bytes = await http.getBytes(url);
   let json: unknown;
   try {

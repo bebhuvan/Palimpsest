@@ -27,6 +27,10 @@ describe("prerendered /year/1543", () => {
     expect(html.includes("<script")).toBe(false);
   });
 
+  test("carries no hydration markers (the page has no JavaScript to hydrate)", () => {
+    expect(html.match(/<!--.*?-->/g) ?? []).toEqual([]);
+  });
+
   test("stays under the dossier HTML budget", () => {
     expect(statSync(pagePath).size).toBeLessThan(SIZE_BUDGET_BYTES);
   });

@@ -42,7 +42,7 @@ interface DraftRegisterNote {
   paragraphs: DraftParagraph[];
 }
 
-interface CompileInput {
+export interface CompileInput {
   unit: DossierUnit;
   /** A place-era's place as readers know it ("Timbuktu"); the unit carries only its record id. */
   name?: string;
@@ -126,6 +126,20 @@ interface PlannedChapter {
  * rulers, sources, disclosure) is code; prose comes from the drafts unchanged except for doors.
  * A result that fails the contract returns the reasons for the page's honest-gap state.
  */
+/**
+ * A compile input as JSON, so a compile-only change re-runs in seconds from a finished run
+ * instead of re-running the prose lane. It is a build intermediate the run itself wrote, not a
+ * published artifact; the dossier compiled from it is validated by the Dossier contract.
+ */
+export function serializeCompileInput(input: CompileInput): string {
+  return JSON.stringify({ ...input, blocks: [...input.blocks.entries()] });
+}
+
+export function parseCompileInput(json: string): CompileInput {
+  const raw = JSON.parse(json) as Omit<CompileInput, "blocks"> & { blocks: [Qid, Block][] };
+  return { ...raw, blocks: new Map(raw.blocks) };
+}
+
 export async function compileDossier(
   deps: { vault: Vault },
   input: CompileInput,

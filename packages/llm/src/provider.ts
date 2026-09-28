@@ -287,7 +287,14 @@ function readOutcome<T>(
     throw new InvalidOutput(raw, "not valid JSON");
   }
   const result = schema.safeParse(decoded);
-  if (!result.success) throw new InvalidOutput(raw, "failed schema validation");
+  if (!result.success) {
+    // The first issues say which field was wrong, for the log and for a caller's retry prompt.
+    const issues = result.error.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    throw new InvalidOutput(raw, `failed schema validation (${issues})`);
+  }
   return {
     value: result.data,
     usage: {

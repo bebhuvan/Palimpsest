@@ -1,5 +1,5 @@
 import type { Region } from "@palimpsest/contracts";
-import type { NaturalEarthCountry, Position } from "../sources";
+import type { NaturalEarthCountry } from "../sources";
 import {
   distanceToPartKm,
   KM_PER_DEGREE,

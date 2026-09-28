@@ -40,7 +40,7 @@ import {
   type WikidataEntity,
 } from "../sources";
 import type { Vault } from "../vault";
-import { compileDossier } from "./dossier";
+import { type CompileInput, compileDossier } from "./dossier";
 
 interface RunDeps {
   vault: Vault;
@@ -158,7 +158,7 @@ async function placeRulers(
 async function runDossier(
   deps: RunDeps,
   spec: UnitSpec,
-): Promise<{ dossier: unknown; report: RunReport }> {
+): Promise<{ dossier: unknown; report: RunReport; input: CompileInput }> {
   const unit = spec.unit;
   const base = { vault: deps.vault, http: deps.http, today: deps.today };
   const run = { ...deps, ...base };
@@ -195,43 +195,41 @@ async function runDossier(
   const rulers = await spec.rulers(run);
 
   const name = await spec.name?.(run);
-  const compiled = await compileDossier(
-    { vault: deps.vault },
-    {
-      unit,
-      ...(name === undefined ? {} : { name }),
-      plan: {
-        opening: plan.opening,
-        chapters: plan.chapters.map((chapter) => ({
-          dimension: chapter.dimension,
-          featured: chapter.featured,
-        })),
-        curiosities: plan.curiosities,
-        register: plan.register,
-      },
-      drafts: { chapters: drafts.chapters, inView: drafts.inView, register: drafts.register },
-      candidates,
-      blocks,
-      rulers,
-      evidence: Object.fromEntries(
-        Object.entries(drafts.evidence).map(([label, source]) => [
-          label,
-          { key: `${source.lang}:${source.title}`, source: "wikipedia" as const },
-        ]),
-      ),
-      disclosure: {
-        writer: "Space Bunny (stealth/space-bunny-alpha)",
-        audit: {
-          auditor: "DeepSeek v4 Pro",
-          sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
-          fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
-        },
-        translatedFrom: translatedFrom(drafts),
-        generated: deps.today,
-        build: deps.build,
-      },
+  const input: CompileInput = {
+    unit,
+    ...(name === undefined ? {} : { name }),
+    plan: {
+      opening: plan.opening,
+      chapters: plan.chapters.map((chapter) => ({
+        dimension: chapter.dimension,
+        featured: chapter.featured,
+      })),
+      curiosities: plan.curiosities,
+      register: plan.register,
     },
-  );
+    drafts: { chapters: drafts.chapters, inView: drafts.inView, register: drafts.register },
+    candidates,
+    blocks,
+    rulers,
+    evidence: Object.fromEntries(
+      Object.entries(drafts.evidence).map(([label, source]) => [
+        label,
+        { key: `${source.lang}:${source.title}`, source: "wikipedia" as const },
+      ]),
+    ),
+    disclosure: {
+      writer: "Space Bunny (stealth/space-bunny-alpha)",
+      audit: {
+        auditor: "DeepSeek v4 Pro",
+        sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
+        fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
+      },
+      translatedFrom: translatedFrom(drafts),
+      generated: deps.today,
+      build: deps.build,
+    },
+  };
+  const compiled = await compileDossier({ vault: deps.vault }, input);
 
   const report: RunReport = {
     unit,
@@ -245,7 +243,7 @@ async function runDossier(
       ? { ok: true, notes: compiled.notes }
       : { ok: false, reasons: compiled.reasons },
   };
-  return { dossier: compiled.ok ? compiled.dossier : null, report };
+  return { dossier: compiled.ok ? compiled.dossier : null, report, input };
 }
 
 /**

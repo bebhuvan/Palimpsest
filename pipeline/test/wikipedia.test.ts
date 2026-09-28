@@ -385,6 +385,38 @@ describe("extractArticle", () => {
     expect(() => extractArticle(html)).toThrow(/unexpected query in Wikipedia link href/);
   });
 
+  test("never reads a hidden list", () => {
+    const html = `<html><body><section><p>Prose.</p><ul style="display:none"><li>ghost</li></ul><ul><li>seen<ul style="display: none"><li>ghost child</li></ul></li></ul></section></body></html>`;
+    const [section] = extractArticle(html).sections;
+    expect(section?.items.map((item) => item.text)).toEqual(["seen"]);
+  });
+
+  test("collects a nested list wrapped in a div inside an item", () => {
+    const html = `<html><body><section><ul><li>A<div><ul><li>B</li></ul></div></li></ul></section></body></html>`;
+    const [section] = extractArticle(html).sections;
+    expect(section?.items).toMatchObject([
+      { text: "A", parent: null },
+      { text: "B", parent: 0 },
+    ]);
+  });
+
+  test("treats a link as red on its class alone and on its query alone", () => {
+    const byClass = `<html><body><section><ul><li><a rel="mw:WikiLink" class="new" href="./Ghost">Ghost</a></li></ul></section></body></html>`;
+    const byQuery = `<html><body><section><ul><li><a rel="mw:WikiLink" href="./Ghost?action=edit&amp;redlink=1">Ghost</a></li></ul></section></body></html>`;
+    for (const html of [byClass, byQuery]) {
+      const [section] = extractArticle(html).sections;
+      expect(section?.items[0]?.text).toBe("Ghost");
+      expect(section?.items[0]?.links).toEqual([]);
+    }
+  });
+
+  test("drops a link into another namespace even when it carries a query", () => {
+    const html = `<html><body><section><ul><li>see <a rel="mw:WikiLink" href="./Special:Search?search=x">search</a></li></ul></section></body></html>`;
+    const [section] = extractArticle(html).sections;
+    expect(section?.items[0]?.text).toBe("see search");
+    expect(section?.items[0]?.links).toEqual([]);
+  });
+
   test("throws naming the href when a wiki link has malformed percent-encoding", () => {
     const html = `<html><body><section><p>see <a rel="mw:WikiLink" href="./Bad%ZZ_title">bad</a></p></section></body></html>`;
 

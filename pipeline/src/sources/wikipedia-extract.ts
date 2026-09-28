@@ -67,7 +67,7 @@ function readSectionContent(section: Element): {
     if (child.tagName === "P") {
       const paragraph = extractParagraph(child);
       if (paragraph !== null) paragraphs.push(paragraph);
-    } else if (child.tagName === "UL" || child.tagName === "OL") {
+    } else if (isList(child) && !isRemoved(child)) {
       collectListItems(child, null, items);
     }
   }
@@ -104,11 +104,22 @@ function collectListItems(list: Element, parent: number | null, items: ArticleIt
       ancestor = items.length;
       items.push({ ...extracted, parent });
     }
-    for (const child of Array.from(item.children)) {
-      if (child.tagName === "UL" || child.tagName === "OL")
-        collectListItems(child, ancestor, items);
-    }
+    collectNestedLists(item, ancestor, items);
   }
+}
+
+// An item's own text skips every nested list, so every nested list must be collected, even
+// one wrapped in a div or span; stopping at a deeper <li> keeps each list with its own item.
+function collectNestedLists(node: Element, parent: number | null, items: ArticleItem[]): void {
+  for (const child of Array.from(node.children)) {
+    if (isRemoved(child) || child.tagName === "LI") continue;
+    if (isList(child)) collectListItems(child, parent, items);
+    else collectNestedLists(child, parent, items);
+  }
+}
+
+function isList(element: Element): boolean {
+  return element.tagName === "UL" || element.tagName === "OL";
 }
 
 function extractItem(item: Element): ArticleParagraph | null {
@@ -120,8 +131,7 @@ function extractItem(item: Element): ArticleParagraph | null {
 }
 
 const NEVER_SKIP = (): boolean => false;
-const SKIP_LISTS = (element: Element): boolean =>
-  element.tagName === "UL" || element.tagName === "OL";
+const SKIP_LISTS = isList;
 
 // Descend the DOM in document order, tagging each visible character with the wiki link it
 // belongs to. Removed subtrees (references, scripts, hidden elements) never contribute; nested
@@ -203,41 +213,44 @@ function wikiLinkTitle(element: Element): string | null {
   const href = element.getAttribute("href");
   // A red link names no article, so its visible text stays but it contributes no link.
   if (isRedLink(element, href)) return null;
-  const title = decodeTarget(href);
-  return title !== null && isOtherNamespace(title) ? null : title;
+  return decodeTarget(href);
 }
 
 const RED_LINK_CLASS = "new";
 
 function isRedLink(element: Element, href: string | null): boolean {
   if ((element.getAttribute("class") ?? "").split(/\s+/).includes(RED_LINK_CLASS)) return true;
-  const query = queryString(href);
+  const query = href === null ? null : splitHref(href).query;
   return query !== null && /(^|&)redlink=1(&|$)/.test(query);
 }
 
+/** An internal href's path and query, with any #fragment dropped. */
+function splitHref(href: string): { path: string; query: string | null } {
+  const hash = href.indexOf("#");
+  const beforeHash = hash === -1 ? href : href.slice(0, hash);
+  const questionMark = beforeHash.indexOf("?");
+  return questionMark === -1
+    ? { path: beforeHash, query: null }
+    : { path: beforeHash.slice(0, questionMark), query: beforeHash.slice(questionMark + 1) };
+}
+
 // Internal links are hrefs like "./Target_title#Fragment"; the anchor's visible text may be
-// piped, so the href target is the link identity, decoded to the article title it names. Only a
-// missing-page edit query may remain (already consumed as a red link); anything else is a shape
-// we do not understand and must not silently turn into a title.
+// piped, so the href target is the link identity, decoded to the article title it names. A link
+// into another namespace (Special:, File:) is never an article, whatever query it carries; an
+// article link with a query (red links are consumed before this) is a shape we do not
+// understand and must not silently turn into a title.
 function decodeTarget(href: string | null): string | null {
   if (href === null || !href.startsWith("./")) return null;
-  const query = queryString(href);
-  if (query !== null) throw new Error(`unexpected query in Wikipedia link href "${href}"`);
-  const hash = href.indexOf("#");
-  const path = hash === -1 ? href : href.slice(0, hash);
+  const { path, query } = splitHref(href);
+  let title: string;
   try {
-    return decodeURIComponent(path.slice(2)).replaceAll("_", " ");
+    title = decodeURIComponent(path.slice(2)).replaceAll("_", " ");
   } catch {
     throw new Error(`malformed Wikipedia link href "${href}"`);
   }
-}
-
-function queryString(href: string | null): string | null {
-  if (href === null) return null;
-  const hash = href.indexOf("#");
-  const path = hash === -1 ? href : href.slice(0, hash);
-  const query = path.indexOf("?");
-  return query === -1 ? null : path.slice(query + 1);
+  if (isOtherNamespace(title)) return null;
+  if (query !== null) throw new Error(`unexpected query in Wikipedia link href "${href}"`);
+  return title;
 }
 
 // A colon before the first space marks a namespace or interwiki prefix (File:, Category:,

@@ -14,5 +14,10 @@
     "noEmit": true,
     "types": ["@types/bun"]
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "pipeline/src/**/*.ts",
+    "pipeline/test/**/*.ts"
+  ]
 }

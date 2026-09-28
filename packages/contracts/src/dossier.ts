@@ -36,18 +36,20 @@ export const ChapterSchema = z.object({
   dimension: DimensionSchema,
   /** A short gated prose title ("Anatomies and heavens"); the dimension is its kicker. */
   title: z.string().min(1).max(80),
-  /** Three to six connected paragraphs is the target (§4.3); eight is the hard ceiling. */
-  paragraphs: z.array(ParagraphSchema).min(1).max(8),
-  figures: z.array(FigureSchema).max(6),
-  timeline: z.array(TimelineEntrySchema).max(12).optional(),
+  // No ceilings on content (owner, 2026-09-28): length follows the evidence, and the gates
+  // (closed world, restatement, "longer than source") are what refuse padding.
+  paragraphs: z.array(ParagraphSchema).min(1),
+  figures: z.array(FigureSchema),
+  timeline: z.array(TimelineEntrySchema).optional(),
   tree: TreeSchema.optional(),
 });
 export type Chapter = z.infer<typeof ChapterSchema>;
 
 /**
- * One admitted person, event or work, with a note of substance: the register is where a
- * dossier's breadth lives (V1's 1543 carried 211 such notes). The heading is the record's
- * name from data, never model output; the notes are gated prose like any chapter's.
+ * One admitted person, event or work, with a note as long as its evidence in this unit
+ * supports: the register is where a dossier's breadth lives (V1's 1543 carried 211 such
+ * notes). The heading is the record's name from data, never model output; the notes are
+ * gated prose like any chapter's.
  */
 const RegisterEntrySchema = z.object({
   record: RecordIdSchema,
@@ -57,7 +59,7 @@ const RegisterEntrySchema = z.object({
   region: RegionSchema.optional(),
   date: HistoricalDateSchema.optional(),
   image: CommonsImageSchema.optional(),
-  notes: z.array(ParagraphSchema).min(1).max(3),
+  notes: z.array(ParagraphSchema).min(1),
 });
 
 const PrimaryVoiceSchema = z.object({
@@ -75,7 +77,8 @@ const EchoSchema = z.object({
 
 /**
  * Minimum narrative prose (In view + chapters) before a dossier may publish (I2, owner
- * 2026-09-28). The register adds depth on top and never counts toward the floor.
+ * 2026-09-28): a publish threshold, not a target. There is no ceiling; a thinner result
+ * renders the honest-gap state. The register adds depth on top and never counts here.
  */
 export const PROSE_FLOOR_WORDS: Readonly<Record<DossierUnit["kind"], number>> = {
   year: 2500,
@@ -86,14 +89,15 @@ export const DossierSchema = z
   .object({
     unit: DossierUnitSchema,
     title: z.string().min(1),
-    inView: z.array(ParagraphSchema).min(3).max(6),
-    flowedIn: z.array(TimelineEntrySchema).max(8),
-    chapters: z.array(ChapterSchema).min(1).max(6),
+    inView: z.array(ParagraphSchema).min(3),
+    flowedIn: z.array(TimelineEntrySchema),
+    /** One per dimension at most (refined below), so never more than the fifteen dimensions. */
+    chapters: z.array(ChapterSchema).min(1),
     primaryVoice: PrimaryVoiceSchema.optional(),
     born: z.array(FigureSchema),
     died: z.array(FigureSchema),
-    echoes: z.array(EchoSchema).max(5),
-    curiosities: z.array(ParagraphSchema).max(3),
+    echoes: z.array(EchoSchema),
+    curiosities: z.array(ParagraphSchema),
     register: z.array(RegisterEntrySchema),
     disclosure: DisclosureSchema,
     sources: z.array(SourcePinSchema).min(1),

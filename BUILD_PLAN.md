@@ -148,21 +148,27 @@ returns to the map in the exact prior state.
   links into their year dossiers.
 
 ### 4.3 Dossier anatomy (both units; components summoned by the data present)
-1. **In view**: 5–6 paragraphs (year) / 3–5 (place-era), a historian introducing the moment and
-   naming its tensions.
-2. **What flowed in**: vertical timeline of 5–8 earlier events, one sentence each on how it leads
-   here.
-3. **Chapters**: the 4–6 dimensions (§6.2) the evidence best supports, never a fixed template.
-   Each: 3–6 connected paragraphs (at most 8) + a portrait/figure strip (circular Commons
-   images with one-line captions) + an inline timeline, map inset or **lineage tree** where
-   the data exists.
+**Elastic, not capped** (owner, 2026-09-28): no section has a length ceiling. A dense year
+(1944) may run to 30,000 words; a sparse one to 3,000. Length follows the evidence (one
+paragraph per distinct evidenced thread; every admitted entity gets a register note), and
+the gates, not a number, refuse padding: closed world, "longer than its source", phrase and
+restatement rules. The floor (I2) is a publish threshold only. The one hard limit is page
+weight (I9): a dossier heavier than one page splits, the main page carrying In view, the
+chapters and a register index, with the register opening by dimension on sub-pages.
+1. **In view**: at least 3 paragraphs, a historian introducing the moment and naming its
+   tensions.
+2. **What flowed in**: vertical timeline of the earlier events that lead here, one sentence each.
+3. **Chapters**: every dimension (§6.2) the evidence supports, never a fixed template, each at
+   most once. Each: connected paragraphs + a portrait/figure strip (circular Commons images
+   with one-line captions) + an inline timeline, map inset or **lineage tree** where the data
+   exists.
 4. **A primary voice**: a pull quote from a dated Wikisource text, when one exists.
 5. **Born and died**: portrait strip with one line each.
-6. **Echoes**: 3–5 other years/places, one sentence each on why.
-7. **Curiosities**: 1–3 oddities from the evidence (the serendipity ambush).
-8. **The register** (owner, 2026-09-28): a note of substance (1–3 gated paragraphs) on every
-   admitted person, event and work, typically 60–200 for a year, fairness-balanced, grouped by
-   dimension and region. This is where the dossier's breadth lives: V1's 1543 carried 211 such
+6. **Echoes**: other years/places, one sentence each on why.
+7. **Curiosities**: oddities from the evidence (the serendipity ambush).
+8. **The register** (owner, 2026-09-28): a gated note on every admitted person, event and work,
+   as long as its evidence in this unit supports, fairness-balanced, grouped by dimension and
+   region. This is where the dossier's breadth lives: V1's 1543 carried 211 such
    notes (~37,000 words) and read as deep, while a page of chapters alone read thin. Headings
    are record names from data; notes pass the same gates as chapters.
 9. **Disclosure** (§6.5).

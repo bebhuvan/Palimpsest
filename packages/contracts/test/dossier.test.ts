@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type Dossier, DossierSchema, dossierRecordIds, ParagraphSchema } from "../src/index";
+import {
+  DIMENSIONS,
+  type Dossier,
+  DossierSchema,
+  dossierRecordIds,
+  ParagraphSchema,
+} from "../src/index";
 
 const pin = {
   source: "wikipedia",
@@ -144,6 +150,28 @@ describe("dossiers", () => {
     expect(
       DossierSchema.safeParse(dossier({ disclosure: missing } as Partial<Dossier>)).success,
     ).toBe(false);
+  });
+
+  test("accept a dossier as long as a dense year needs: no content ceilings", () => {
+    const chapters = DIMENSIONS.map((dimension) => ({
+      dimension,
+      title: `On ${dimension}`,
+      paragraphs: Array.from({ length: 20 }, () => paragraph(150)),
+      figures: [],
+    }));
+    const register = Array.from({ length: 300 }, (_, index) => ({
+      record: `entry-${index}`,
+      heading: `Entry ${index}`,
+      kind: "event",
+      dimension: "war",
+      notes: Array.from({ length: 6 }, () => paragraph(120)),
+    }));
+    const dense = dossier({
+      inView: Array.from({ length: 12 }, () => paragraph(150)) as Dossier["inView"],
+      chapters: chapters as Dossier["chapters"],
+      register: register as Dossier["register"],
+    });
+    expect(DossierSchema.safeParse(dense).success).toBe(true);
   });
 
   test("refuse a record registered twice", () => {

@@ -8,7 +8,7 @@
       "!**/.tools",
       "!**/fixtures",
       "!**/.wrangler",
-      "!!**/.worktrees"
+      "!!.worktrees"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },

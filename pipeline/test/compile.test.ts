@@ -286,6 +286,47 @@ describe("compileDossier", () => {
     expect(result.notes.some((note) => note.includes("unlisted"))).toBe(true);
   });
 
+  test("a block no chapter features goes to the chapter its kind belongs in, at most three", async () => {
+    const base = baseInput();
+    const side = (name: string) => ({
+      parties: [{ name }],
+      commanders: [],
+      strength: [],
+      losses: [],
+    });
+    const battle: Block = { kind: "battle", sides: [side("North"), side("South")] };
+    const work: Block = { kind: "work", title: "A Specimen" };
+    const register = ["Q1", "Q2", "Q3", "Q4", "Q5"];
+    const { result } = await compile({
+      ...base,
+      candidates: register.map((qid) => candidate(qid, { label: `Item ${qid}` })),
+      // Q1–Q4 are battles; Q5 a work with no literature chapter to go to.
+      blocks: new Map<string, Block>([
+        ["Q1", battle],
+        ["Q2", battle],
+        ["Q3", battle],
+        ["Q4", battle],
+        ["Q5", work],
+      ]),
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: [] }],
+        curiosities: [],
+        register,
+      },
+      drafts: {
+        ...base.drafts,
+        register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.chapters[0]?.featured).toEqual(["item-q1", "item-q2", "item-q3"]);
+    const dimension = (heading: string) =>
+      result.dossier.register.find((entry) => entry.heading === heading)?.dimension;
+    expect(dimension("Item Q4")).toBe("war");
+  });
+
   test("a register entry takes the featuring chapter's dimension, else the chapter that tells it", async () => {
     const base = baseInput();
     const register = ["Q1", "Q2", "Q3"];

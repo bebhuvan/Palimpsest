@@ -38,8 +38,9 @@ export function readDossiers(): Dossier[] {
 function listDossierFiles(): string[] {
   return (
     readdirSync(directory())
-      // A pipeline build writes each dossier's run report beside it; only dossiers are pages.
-      .filter((file) => file.endsWith(".json") && !file.endsWith(".report.json"))
+      // A pipeline build writes its report, drafts and compile input beside each dossier
+      // (<name>.report.json and so on); only a plain <name>.json is a page.
+      .filter((file) => /^[^.]+\.json$/.test(file))
       .sort()
   );
 }

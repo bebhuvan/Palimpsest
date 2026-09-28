@@ -149,7 +149,7 @@ export async function compileDossier(
   const candidateByQid = indexCandidates(input.candidates);
   const idByQid = buildRecordIds(input.candidates);
   const anchors = doorAnchors(input.candidates, idByQid);
-  const dimensionByQid = featuredDimensions(input.plan.chapters);
+  const dimensionByQid = featuredDimensions(input.plan.chapters, input.blocks);
   const chapterPlans = planChapters(input, notes);
   const firstDimension = chapterPlans[0]?.dimension ?? input.plan.chapters[0]?.dimension;
   const builtRegister = buildRegister(
@@ -167,6 +167,7 @@ export async function compileDossier(
   const chapters = chapterPlans.map((chapter) =>
     buildChapter(chapter, indexed.blocks, idByQid, anchors, notes),
   );
+  featureUnclaimedBlocks(chapters, builtRegister, notes);
   const inView = input.drafts.inView.map((paragraph) => generatedParagraph(paragraph, anchors));
 
   const yearArticleLabel = enYearArticleLabel(input.unit, input.evidence);
@@ -220,12 +221,27 @@ function indexCandidates(candidates: readonly TaggedCandidate[]): Map<Qid, Tagge
   return byQid;
 }
 
+/** The chapter a specimen block belongs in when no chapter claims its entry: its kind says. */
+const BLOCK_DIMENSION: Record<Block["kind"], Dimension> = {
+  battle: "war",
+  work: "literature",
+  discovery: "science",
+  treaty: "power",
+  disaster: "catastrophe-climate",
+  reign: "power",
+};
+
+/** A chapter shows at most this many blocks the scout did not pick, so prose stays the spine. */
+const MAX_DEFAULT_FEATURED = 3;
+
 /**
  * A register entry's dimension: the chapter that features it, else the first chapter whose
- * threads tell it. A live scout featured nothing, and every entry fell to the first chapter.
+ * threads tell it, else, for an entry with a block, the chapter its block's kind belongs in when
+ * the dossier has one. A live scout featured nothing, and every entry fell to the first chapter.
  */
 function featuredDimensions(
   chapters: readonly { dimension: Dimension; featured: Qid[]; told?: Qid[] }[],
+  blocks: ReadonlyMap<Qid, Block>,
 ): Map<Qid, Dimension> {
   const dimensions = new Map<Qid, Dimension>();
   const claim = (qid: Qid, dimension: Dimension) => {
@@ -440,6 +456,36 @@ function buildChapter(
   }
   if (featured.length > 0) output.featured = featured;
   return output;
+}
+
+/**
+ * A block no chapter features would never be seen (the register shows notes, not blocks), so
+ * each chapter shows the unclaimed blocks of its own dimension, in register order, up to a few.
+ * Selection by the scout comes first; this only fills what it left empty, from data.
+ */
+function featureUnclaimedBlocks(
+  chapters: Chapter[],
+  register: readonly BuiltRegisterEntry[],
+  notes: string[],
+): void {
+  const claimed = new Set(chapters.flatMap((chapter) => chapter.featured ?? []));
+  for (const chapter of chapters) {
+    const own = chapter.featured ?? [];
+    const added = register
+      .map(({ entry }) => entry)
+      .filter(
+        (entry) =>
+          entry.block !== undefined &&
+          entry.dimension === chapter.dimension &&
+          !claimed.has(entry.record),
+      )
+      .slice(0, Math.max(0, MAX_DEFAULT_FEATURED - own.length))
+      .map((entry) => entry.record);
+    if (added.length === 0) continue;
+    for (const record of added) claimed.add(record);
+    chapter.featured = [...own, ...added];
+    notes.push(`chapter "${chapter.dimension}" shows unclaimed blocks: ${added.join(", ")}`);
+  }
 }
 
 function buildRegister(

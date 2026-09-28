@@ -9,6 +9,13 @@ const LICENCE_MARKER = "creativecommons.org/licenses/by-sa/4.0";
 const LANG_PATTERN = /^[a-z]{2,3}(-[a-z]+)?$/;
 const DECODER = new TextDecoder();
 
+/** Reject a language code that could smuggle a host or path into a Wikipedia URL. */
+export function requireWikipediaLanguage(lang: string): void {
+  if (!LANG_PATTERN.test(lang)) {
+    throw new Error(`invalid Wikipedia language code "${lang}"`);
+  }
+}
+
 const LicenseSchema = z.object({
   url: z.string(),
   title: z.string(),
@@ -55,9 +62,7 @@ export async function fetchArticle(
   title: string,
   options: FetchArticleOptions = {},
 ): Promise<FetchArticleResult> {
-  if (!LANG_PATTERN.test(lang)) {
-    throw new Error(`invalid Wikipedia language code "${lang}"`);
-  }
+  requireWikipediaLanguage(lang);
   const requestedKey = `${lang}:${title}`;
   if (!options.refresh) {
     const cached = await deps.vault.get("wikipedia", requestedKey);

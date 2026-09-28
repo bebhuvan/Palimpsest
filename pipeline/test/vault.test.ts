@@ -1,0 +1,140 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { SourcePin } from "@palimpsest/contracts";
+import { Vault } from "../src/vault";
+
+const DIGEST = (bytes: Uint8Array): string =>
+  new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+function basePin(overrides: Partial<Omit<SourcePin, "sha256">> = {}): Omit<SourcePin, "sha256"> {
+  return {
+    source: "wikidata",
+    key: "Q1",
+    revision: "1",
+    retrieved: "2026-09-28",
+    licence: "CC0-1.0",
+    ...overrides,
+  };
+}
+
+function objectPath(root: string, sha256: string): string {
+  return join(root, "objects", sha256.slice(0, 2), sha256);
+}
+
+async function objectFiles(root: string): Promise<string[]> {
+  const entries = await readdir(join(root, "objects"), { recursive: true, withFileTypes: true });
+  return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+}
+
+describe("vault", () => {
+  let root: string;
+  let vault: Vault;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "palimpsest-vault-"));
+    vault = new Vault(root);
+  });
+
+  afterEach(async () => {
+    vault.close();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  test("put then get returns the bytes and the independently computed digest", async () => {
+    const content = bytes('{"claim":"constantinople"}');
+    const pin = await vault.put(basePin(), content);
+
+    expect(pin.sha256).toBe(DIGEST(content));
+
+    const result = await vault.get("wikidata", "Q1");
+    expect(result.status).toBe("hit");
+    if (result.status !== "hit") throw new Error("expected a hit");
+    expect(result.pin).toEqual(pin);
+    expect(result.bytes).toEqual(content);
+  });
+
+  test("the same bytes under two keys are stored as one object", async () => {
+    const content = bytes("shared payload");
+    await vault.put(basePin({ key: "Q1" }), content);
+    await vault.put(basePin({ key: "Q2" }), content);
+
+    expect(await objectFiles(root)).toHaveLength(1);
+  });
+
+  test("put for an existing key replaces the bytes and revision", async () => {
+    await vault.put(basePin({ key: "Q1", revision: "1" }), bytes("first"));
+    const replaced = await vault.put(basePin({ key: "Q1", revision: "2" }), bytes("second"));
+
+    const result = await vault.get("wikidata", "Q1");
+    expect(result.status).toBe("hit");
+    if (result.status !== "hit") throw new Error("expected a hit");
+    expect(result.pin).toEqual(replaced);
+    expect(result.pin.revision).toBe("2");
+    expect(result.bytes).toEqual(bytes("second"));
+    expect(vault.pins()).toHaveLength(1);
+  });
+
+  test("get for a key never put returns unpinned", async () => {
+    expect(await vault.get("wikidata", "Q404")).toEqual({ status: "unpinned" });
+  });
+
+  test("a pin whose object file is gone returns missing with the pin", async () => {
+    const pin = await vault.put(basePin(), bytes("vanishing"));
+    await rm(objectPath(root, pin.sha256));
+
+    expect(await vault.get("wikidata", "Q1")).toEqual({ status: "missing", pin });
+  });
+
+  test("an object whose digest disagrees with the pin throws and names the key", async () => {
+    const pin = await vault.put(basePin({ key: "Q42" }), bytes("original"));
+    await writeFile(objectPath(root, pin.sha256), "tampered");
+
+    await expect(vault.get("wikidata", "Q42")).rejects.toThrow(/Q42/);
+    await expect(vault.get("wikidata", "Q42")).rejects.toThrow(pin.sha256);
+  });
+
+  test("an invalid pin is refused before anything is written", async () => {
+    const invalid = { ...basePin(), licence: "GPL-3.0" } as unknown as Omit<SourcePin, "sha256">;
+
+    await expect(vault.put(invalid, bytes("unshippable"))).rejects.toThrow();
+    expect(await objectFiles(root)).toHaveLength(0);
+    expect(vault.pins()).toHaveLength(0);
+  });
+
+  test("pins(source) returns only that source, sorted by key", async () => {
+    await vault.put(basePin({ source: "wikidata", key: "Q2" }), bytes("q2"));
+    await vault.put(basePin({ source: "wikipedia", key: "en:1543" }), bytes("en"));
+    await vault.put(basePin({ source: "wikidata", key: "Q1" }), bytes("q1"));
+    await vault.put(basePin({ source: "wikidata", key: "Q10" }), bytes("q10"));
+
+    const keys = vault.pins("wikidata").map((pin) => pin.key);
+    expect(keys).toEqual(["Q1", "Q10", "Q2"]);
+    expect(vault.pins("wikidata").every((pin) => pin.source === "wikidata")).toBe(true);
+  });
+
+  test("a leftover temp file does not break a later put or get", async () => {
+    const content = bytes("interrupted");
+    const first = await vault.put(basePin(), content);
+    await writeFile(join(root, "objects", first.sha256.slice(0, 2), "interrupted.tmp"), "partial");
+
+    const again = await vault.put(basePin(), content);
+    expect(again.sha256).toBe(first.sha256);
+
+    const result = await vault.get("wikidata", "Q1");
+    expect(result.status).toBe("hit");
+    if (result.status !== "hit") throw new Error("expected a hit");
+    expect(result.bytes).toEqual(content);
+  });
+
+  test("the pin index runs in WAL mode", () => {
+    const db = new Database(join(root, "pins.sqlite"));
+    const row = db.query("PRAGMA journal_mode").get() as { journal_mode: string };
+    expect(row.journal_mode).toBe("wal");
+    db.close();
+  });
+});

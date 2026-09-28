@@ -9,4 +9,11 @@ export {
   type Grid,
 } from "./fairness";
 export { partContains, prepareGeometry } from "./geometry";
+export {
+  type Candidate,
+  harvestYear,
+  type Mention,
+  POOL_LIMIT,
+  type YearHarvest,
+} from "./harvest";
 export { createRegionLocator, SUBREGION_REGION } from "./regions";

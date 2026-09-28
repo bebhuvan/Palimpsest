@@ -175,3 +175,10 @@ describe("infobox wikitext from the 2026-09-28 sweep of real articles", () => {
     });
   });
 });
+
+describe("infobox templates that wrap or separate text", () => {
+  test("a wrapper keeps its text and a dropped template never fuses words", () => {
+    expect(infoboxText("{{nowrap|Ottoman Empire}}")).toEqual(["Ottoman Empire"]);
+    expect(infoboxText("Ottomans{{·}}Safavids")).toEqual(["Ottomans Safavids"]);
+  });
+});

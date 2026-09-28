@@ -353,6 +353,46 @@ describe("buildBlock other kinds and gaps", () => {
     expect(block.deaths?.value).toBe(12000);
   });
 
+  test("keeps a disaster's second figure beside the first", () => {
+    const quake = wikidataEntity("Q2", "Earthquake", {});
+    const infobox: Infobox = {
+      template: "Infobox earthquake",
+      params: { casualties: "16,000 killed<br>500 missing" },
+    };
+    const block = buildBlock(quake, infobox, "earthquake", resolveParty, new Map());
+    if (block?.kind !== "disaster") throw new Error("expected a disaster block");
+    expect(block.deaths?.value).toBe(16000);
+    expect(block.deathsText?.text).toBe("500 missing");
+  });
+
+  test("names a winner only from '<side> victory', never from a defeat", () => {
+    const entity = wikidataEntity("Q3", "A battle", {});
+    const sides = { combatant1: "[[Ethiopian Empire]]", combatant2: "[[Adal Sultanate]]" };
+    const defeat = buildBlock(
+      entity,
+      { template: "Infobox military conflict", params: { ...sides, result: "Adal defeat" } },
+      "battle",
+      resolveParty,
+      new Map(),
+    );
+    if (defeat?.kind !== "battle") throw new Error("expected a battle block");
+    expect(defeat.winner).toBeUndefined();
+    expect(defeat.result?.text).toBe("Adal defeat");
+    const victory = buildBlock(
+      entity,
+      {
+        template: "Infobox military conflict",
+        params: { ...sides, result: "Decisive Adal victory<br>End of the campaign" },
+      },
+      "battle",
+      resolveParty,
+      new Map(),
+    );
+    if (victory?.kind !== "battle") throw new Error("expected a battle block");
+    expect(victory.winner).toBe(1);
+    expect(victory.result?.text).toBe("Decisive Adal victory; End of the campaign");
+  });
+
   test("reads disaster casualties through the same figures path as strength", () => {
     const quake = wikidataEntity("Q2", "Earthquake", {});
     const infobox: Infobox = {

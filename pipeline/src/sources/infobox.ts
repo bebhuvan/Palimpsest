@@ -32,9 +32,21 @@ const TemplateSchema = z.object({
   target: z.object({ wt: z.string() }),
   params: z.record(z.string(), z.unknown()).optional(),
 });
+// Parsoid interleaves literal wikitext strings with template parts.
 const TransclusionSchema = z.object({
-  parts: z.array(z.object({ template: TemplateSchema.optional() })),
+  parts: z.array(z.union([z.string(), z.object({ template: TemplateSchema.optional() })])),
 });
+/** Templates that only wrap their text (keep the text), as opposed to footnotes and dates (drop). */
+const WRAPPER_TEMPLATES: ReadonlySet<string> = new Set([
+  "nowrap",
+  "lang",
+  "transl",
+  "small",
+  "smaller",
+  "big",
+  "nobold",
+  "noitalic",
+]);
 
 const BR = /<br\s*\/?>/gi;
 const NEWLINE = /\n/;
@@ -81,8 +93,11 @@ function parseTransclusion(raw: string, page: string): Infobox | undefined {
     throw new Error(`malformed data-mw JSON on "${page}": ${reason}`);
   }
   const parsed = TransclusionSchema.safeParse(data);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    throw new Error(`unexpected data-mw shape on "${page}": ${parsed.error.message}`);
+  }
   for (const part of parsed.data.parts) {
+    if (typeof part === "string") continue;
     const template = part.template;
     if (template === undefined) continue;
     const name = template.target.wt.replace(COMMENT, "").trim();
@@ -166,7 +181,11 @@ function resolveTemplates(text: string): string {
     previous = current;
     current = current.replace(INNERMOST_TEMPLATE, (_match, body: string) => {
       const [name = "", ...params] = splitTopLevel(body);
-      if (!LIST_TEMPLATES.has(name.trim().toLowerCase())) return "";
+      const key = name.trim().toLowerCase();
+      const positional = params.filter((param) => !/^\s*\w+\s*=/.test(param));
+      // A wrapper keeps its text; any other template leaves a space so words never fuse.
+      if (WRAPPER_TEMPLATES.has(key)) return positional.at(-1) ?? " ";
+      if (!LIST_TEMPLATES.has(key)) return " ";
       // Named params (class=, style=) are presentation, not content.
       return `\n${params.filter((param) => !/^\s*\w+\s*=/.test(param)).join("\n")}\n`;
     });

@@ -98,10 +98,13 @@ function buildBattle(context: BuildContext): BattleBlock | undefined {
   const sideB = buildSide(context, "2");
   if (sideA.parties.length === 0 || sideB.parties.length === 0) return undefined;
   const block: BattleBlock = { kind: "battle", sides: [sideA, sideB] };
-  const result = firstLine(context.infobox.params.result);
+  const resultLines =
+    context.infobox.params.result === undefined ? [] : infoboxText(context.infobox.params.result);
+  // Every line the source gives ("Moroccan victory", "Collapse of the Songhai Empire").
+  const result = resultLines.length > 0 ? resultLines.join("; ") : undefined;
   if (result !== undefined)
     block.result = { text: clamp(result, 300), evidence: context.evidenceLabel };
-  const winner = winnerIndex(block.sides, result);
+  const winner = winnerIndex(block.sides, resultLines[0]);
   if (winner !== undefined) block.winner = winner;
   return block;
 }
@@ -185,9 +188,19 @@ function buildDisaster(context: BuildContext): DisasterBlock | undefined {
     context.infobox.params.casualties ?? context.infobox.params.deaths,
     context.evidenceLabel,
   );
-  const [counted] = deaths.quantities;
+  const [counted, ...others] = deaths.quantities;
   if (counted !== undefined) block.deaths = counted;
-  if (deaths.text !== undefined) block.deathsText = deaths.text;
+  // The contract holds one counted figure; every further one stays, verbatim, beside it.
+  const extra = [
+    ...others.map((quantity) => `${quantity.value.toLocaleString("en")} ${quantity.unit}`),
+    ...(deaths.text === undefined ? [] : [deaths.text.text]),
+  ];
+  if (extra.length > 0) {
+    block.deathsText = {
+      text: clamp(extra.join("; "), MAX_VERBATIM),
+      evidence: context.evidenceLabel,
+    };
+  }
   return block;
 }
 
@@ -242,13 +255,23 @@ function toQuantity(parsed: ParsedQuantity, evidence: string): Quantity {
 }
 
 /** The result names a side when it contains the party's full name or its distinctive first word. */
+/**
+ * The winning side only when the result says so in the form "<side> victory" (or win), naming
+ * exactly one side: "Adal defeat" or "Portuguese withdrawal" name a side but not a winner, and
+ * guessing would invert the source. Otherwise no winner; the verbatim result still shows.
+ */
 function winnerIndex(sides: BattleSide[], result: string | undefined): number | undefined {
   if (result === undefined) return undefined;
-  const lower = result.toLowerCase();
+  const claim =
+    /^(.*?)\s+(?:(?:decisive|pyrrhic|major|minor|tactical|strategic)\s+)?(?:victory|win)\b/i.exec(
+      result.trim(),
+    );
+  const victor = claim?.[1]?.toLowerCase();
+  if (victor === undefined || victor === "") return undefined;
   const named: number[] = [];
   sides.forEach((side, index) => {
     const first = side.parties[0];
-    if (first !== undefined && namesParty(lower, first.name)) named.push(index);
+    if (first !== undefined && namesParty(victor, first.name)) named.push(index);
   });
   return named.length === 1 ? named[0] : undefined;
 }
@@ -258,11 +281,6 @@ function namesParty(lowerResult: string, name: string): boolean {
   if (lowerResult.includes(lowerName)) return true;
   const firstWord = lowerName.split(/\s+/)[0] ?? "";
   return firstWord.length >= 4 && lowerResult.includes(firstWord);
-}
-
-function firstLine(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  return infoboxText(value)[0];
 }
 
 function firstMonolingual(statements: Statement[] | undefined): string | undefined {

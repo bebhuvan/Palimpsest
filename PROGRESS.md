@@ -1,18 +1,16 @@
 # PROGRESS — current state (rewrite each session; ≤50 lines; history lives in CHANGELOG.md and the BUILD_PLAN §12 ledger)
 
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
-- **Phase:** RESHAPE (adopted 2026-09-28). R0 done: constitution + vision rewritten; lens and
-  accuracy spike reported (data/spike-2026-09-28/, gitignored; summary in CHANGELOG).
-- **Current slice:** R1 skeleton, not yet closed. Done: all pre-reshape code deleted (tag
-  `pre-reshape`); contracts package (time, taxonomy, provenance, prose/doors, record, dossier,
-  layers, release; 21 tests); `bun run check` gate (biome, strict tsc, dependency-cruiser
-  layering proven to fail on planted violations, knip, jscpd, tests) green;
-  `scripts/agent.sh` writer path proven end to end (mimo-v2.6-flash-free wrote formatBand,
-  gate passed, merged). Open: the fenced reviewer path produced no output in 15 min on
-  space-bunny (trivial prompts work); prove it or change the reviewer model before closing R1.
-- **Model access (2026-09-28):** opencode/*-free models work. OpenCode Go balance exhausted;
-  opencode's stored DeepSeek key is rejected as invalid; no OpenRouter key stored (the owner
-  wants Space Bunny via OpenRouter: `opencode auth login` → OpenRouter).
+- **Phase:** RESHAPE (adopted 2026-09-28). R0 + R1 done (constitution, spike, contracts, guardrail
+  gate, agent runner). Spike reports: data/spike-2026-09-28/ (gitignored).
+- **Next slice:** R2 foundations: vault (content-addressed cache), sources (Wikidata,
+  Wikipedia all languages, Commons, Cliopatria, Glottolog, Reba/Chandler) rewritten and
+  proven byte-identical against `fixtures/`, graph with date precision/calendar and
+  region/era tags, fairness grid, map accuracy audit.
+- **Model routing:** coding via `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
+  opencode-go/mimo-v2.6-flash` (v4-flash is "access disabled"; v4-pro also works). Dossier prose
+  (R3) via Space Bunny on OpenRouter (`OPENROUTER_API_KEY` in `.env`, verified; $250 limit,
+  expires 2026-10-28), called directly over the chat-completions API. Free: opencode/*-free.
 - **Live site:** frozen on the pre-reshape build b-20260921T065350Z-8043a6f7 (git tag
   `pre-reshape`), https://palimpsest.r-bhuvanesh2007.workers.dev — untouched until R6 cutover.
 - **Open owner decisions:** buy a domain for the R2 custom-domain hosting (R4); pick the
@@ -24,16 +22,15 @@
 
 ## Conventions
 
-- Gate: `bun run check` (biome + tsc + svelte-check + `bun test`). Run it bare, check the exit
-  code. Pre-reshape extras (`check:loc`, `check:perf`, `contracts`, `fixtures check`) are
-  replaced in R1 by the I5 guardrails (dependency-cruiser, knip, jscpd) and I17.
-- Cheap models: `opencode run -m <provider/model> "<prompt>"` works headless on this machine
-  (verified 2026-09-28: opencode-go/deepseek-v4-flash, opencode/mimo-v2.6-flash-free,
-  opencode/space-bunny-free, opencode/longcat-2.5-preview-free; full list via `opencode models`).
-  Long runs: `setsid nohup … < /dev/null &`.
-- Keys live in gitignored `.env` (`ZAI_API_KEY`, `OPENCODE_GO_KEY`); never echo them.
-- Deploy (pre-reshape path, still valid for the frozen site): `publish sync` under snap-bun
-  hits EACCES and prints ordered puts; run them from the shell with `--remote`, re-put
-  `latest.json` alone last, then `npx wrangler deploy`. Run node CLIs under node, not bun.
+- Gate: `bun run check` = biome, strict tsc, dependency-cruiser (I17 layering, no deep imports,
+  no cycles), knip (zero unused exports/files/deps), jscpd (zero clones), `bun test`. Run it
+  bare and check the exit code. TypeScript stays on 5.x (7.x has no JS API for the tooling).
+- Agents: `opencode run -m <provider/model>` works headless; `scripts/agent.sh` fences writer
+  and reviewer with a gitignored per-worktree opencode.json (never weaken it: a reviewer once
+  copied the repo into $HOME). Long runs: `setsid nohup … < /dev/null &`.
+- Keys live in gitignored `.env` (`ZAI_API_KEY`, `OPENCODE_GO_KEY`, `OPENROUTER_API_KEY`);
+  never echo them, never put them in commands or configs.
+- The pre-reshape deploy path no longer exists in the tree (see tag `pre-reshape`); the next
+  deploy is R4's, under a new Worker name so it cannot overwrite the live site by accident.
 - Old repo `../History Joice` (V1) is read-only reference; its 1543 expanded dossier and
   `src/lib/components/ExpandedYearReader.svelte` are the R4 design lineage.

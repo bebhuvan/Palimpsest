@@ -419,7 +419,7 @@ Pre-reshape history (slices ①–㉘, SP2–SP5) is in git at tag `pre-reshape`
 | # | Slice | Status | Date | Note |
 | --- | --- | --- | --- | --- |
 | R0 | Constitution + vision update + lens data spike | ☑ | 2026-09-28 | Plan rewritten; V1 UI reviewed live (shell kept, content rebuilt); 5-report spike, licences hand-verified; lens order Rulers/Peoples/Cities/War first. Planning slice: no reader-facing number moved. |
-| R1 | Skeleton: layout, contracts, I5/I17 CI, thin CLI, agent runner, deletions | ☐ | | |
+| R1 | Skeleton: layout, contracts, I5/I17 CI, thin CLI, agent runner, deletions | ☑ | 2026-09-28 | Pre-reshape code deleted; contracts rewritten (21 tests); `bun run check` guardrail gate proven on planted violations; agent runner proven both halves (mimo wrote formatBand; fenced mimo review found a real untested invariant, now tested). CLI/web/Worker deferred to the slices that fill them. No reader-facing number moved (infrastructure). |
 | R2 | Foundations ported (differential), multilingual, fairness grid | ☐ | | |
 | R3 | One prose lane + writer bake-off | ☐ | | |
 | R4 | Dossiers rendered (4 pages) + hosting on custom domain | ☐ | | |

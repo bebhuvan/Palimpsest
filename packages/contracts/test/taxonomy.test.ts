@@ -21,6 +21,7 @@ describe("bands", () => {
       expect(current.start).toBe(expectedStart);
     }
     expect(BANDS.some((band) => band.start === 0 || band.end === 0)).toBe(false);
+    expect(BANDS.every((band) => Math.sign(band.start) === Math.sign(band.end))).toBe(true);
   });
 
   test("widths follow the plan: 250, 100, 50, then 25 years", () => {

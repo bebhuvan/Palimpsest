@@ -4,7 +4,7 @@
 # architect reads the review and merges the branch by hand.
 #
 #   scripts/agent.sh <ticket.md> <writer-model> <reviewer-model>
-#   e.g. scripts/agent.sh data/tickets/r2-vault.md opencode-go/deepseek-v4-flash opencode/mimo-v2.6-flash-free
+#   e.g. scripts/agent.sh data/tickets/r2-vault.md opencode-go/deepseek-v4.1-flash opencode-go/mimo-v2.6-flash
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then

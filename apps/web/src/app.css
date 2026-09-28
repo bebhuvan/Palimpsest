@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  --ground: #f7f4ee;
+  --ink: #201d18;
+  --muted: #6d655a;
+  --rule: #ded7c8;
+  --door: #27564a;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.page {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 5rem;
+}
+h1 {
+  font-size: 3.4rem;
+  font-weight: normal;
+  line-height: 1.05;
+  margin: 0.2rem 0 0;
+}
+h2 {
+  font-size: 1.4rem;
+  font-weight: normal;
+  margin: 2.4rem 0 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 0.3rem;
+}
+.kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin: 0;
+}
+.title,
+.muted {
+  color: var(--muted);
+}
+a {
+  color: var(--door);
+  text-decoration: underline;
+  text-decoration-color: #9db8b0;
+  text-underline-offset: 3px;
+}
+.disclosure,
+.sources {
+  margin-top: 3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

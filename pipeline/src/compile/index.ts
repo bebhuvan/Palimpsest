@@ -1,2 +1,2 @@
 export { compileDossier, parseCompileInput, serializeCompileInput } from "./dossier";
-export { runPlaceDossier, runYearDossier } from "./run";
+export { type DraftCheckpoint, runPlaceDossier, runYearDossier } from "./run";

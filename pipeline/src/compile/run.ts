@@ -53,7 +53,26 @@ interface RunDeps {
   languages: string[];
   build: string;
   log: (line: string) => void;
+  /** Written drafts, saved before the audit so a grader outage never costs the writing. */
+  saveDrafts?: (checkpoint: DraftCheckpoint) => Promise<void>;
+  /** A saved checkpoint: the run starts at the audit instead of harvesting and writing again. */
+  resume?: DraftCheckpoint;
 }
+
+/** Everything the audit and compile need from the harvest, scout and writer. */
+export interface DraftCheckpoint {
+  candidates: TaggedCandidate[];
+  plan: Awaited<ReturnType<typeof runScout>>;
+  drafts: Drafts;
+  removed: number;
+}
+
+/**
+ * More ungraded sentences than this share means the grader was down (an exhausted account
+ * returned HTTP 402 for 663 of 905), not that the prose failed: the run stops before compiling
+ * a dossier gutted by fail-closed drops, and resumes from its saved drafts.
+ */
+const MAX_UNGRADED_SHARE = 0.2;
 
 interface RunReport {
   unit: DossierUnit;
@@ -163,17 +182,8 @@ async function runDossier(
   const base = { vault: deps.vault, http: deps.http, today: deps.today };
   const run = { ...deps, ...base };
 
-  deps.log(`harvest ${JSON.stringify(unit)}`);
-  const candidates = await spec.harvest(run);
-
-  deps.log(`scout over ${candidates.length} candidates`);
-  const plan = await runScout(deps.writer, unit, scoutIndex(candidates), DIMENSIONS);
-
-  deps.log(`write ${plan.chapters.length} chapters and ${plan.register.length} register notes`);
-  const drafts = await writeDrafts({ ...base, client: deps.writer }, unit, plan, deps.languages);
-
-  const removed = removeMechanismSentences(drafts);
-  deps.log(`removed ${removed} sentences carrying mechanism language`);
+  const { candidates, plan, drafts, removed } = deps.resume ?? (await draft(deps, spec, run));
+  if (deps.resume === undefined) await deps.saveDrafts?.({ candidates, plan, drafts, removed });
 
   deps.log("audit and repair");
   const evidenceText = await evidenceTexts(base, drafts);
@@ -185,10 +195,16 @@ async function runDossier(
     },
     auditUnits(drafts),
   );
-  applyAudit(drafts, audited);
   deps.log(
     `audit: ${audited.report.sentences} sentences, ${audited.report.fusedPer100.toFixed(1)} fused/100, halt ${audited.report.halt}`,
   );
+  if (audited.report.ungraded > audited.report.sentences * MAX_UNGRADED_SHARE) {
+    const cause = audited.verdicts.find((verdict) => verdict.grade === "ungraded")?.reason;
+    throw new Error(
+      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded (${cause}); the drafts are saved, resume when the grader is back`,
+    );
+  }
+  applyAudit(drafts, audited);
 
   deps.log("blocks and rulers");
   const blocks = await registerBlocks(base, plan.register);
@@ -244,6 +260,28 @@ async function runDossier(
       : { ok: false, reasons: compiled.reasons },
   };
   return { dossier: compiled.ok ? compiled.dossier : null, report, input };
+}
+
+/** Harvest → scout → write → remove mechanism sentences: the half of a run a checkpoint saves. */
+async function draft(deps: RunDeps, spec: UnitSpec, run: RunDeps & Base): Promise<DraftCheckpoint> {
+  const unit = spec.unit;
+  deps.log(`harvest ${JSON.stringify(unit)}`);
+  const candidates = await spec.harvest(run);
+
+  deps.log(`scout over ${candidates.length} candidates`);
+  const plan = await runScout(deps.writer, unit, scoutIndex(candidates), DIMENSIONS);
+
+  deps.log(`write ${plan.chapters.length} chapters and ${plan.register.length} register notes`);
+  const drafts = await writeDrafts(
+    { vault: deps.vault, http: deps.http, today: deps.today, client: deps.writer },
+    unit,
+    plan,
+    deps.languages,
+  );
+
+  const removed = removeMechanismSentences(drafts);
+  deps.log(`removed ${removed} sentences carrying mechanism language`);
+  return { candidates, plan, drafts, removed };
 }
 
 /**

@@ -2,12 +2,14 @@
 //   bun pipeline/src/cli.ts year 1543
 //   bun pipeline/src/cli.ts place Q16869 constantinople 1401-1450
 //   bun pipeline/src/cli.ts recompile place-constantinople-1401-1450   (compile only, from a run)
+//   bun pipeline/src/cli.ts resume year-1543   (audit onward, from the drafts a run saved)
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { bandById, QidSchema, RecordIdSchema, YearSchema } from "@palimpsest/contracts";
 import { createChatClient } from "@palimpsest/llm";
 import {
   compileDossier,
+  type DraftCheckpoint,
   parseCompileInput,
   runPlaceDossier,
   runYearDossier,
@@ -33,8 +35,16 @@ async function bytes(path: string): Promise<Uint8Array> {
 
 type Runner = (deps: Parameters<typeof runYearDossier>[0]) => ReturnType<typeof runYearDossier>;
 
-/** Build the dependencies once, run one unit, write its dossier and report. */
-async function runUnit(name: string, runner: Runner): Promise<void> {
+/**
+ * Build the dependencies once, run one unit, write its dossier and report. The unit's own
+ * arguments travel with its saved drafts, so `resume` rebuilds the same unit from them.
+ */
+async function runUnit(
+  name: string,
+  unitArgs: string[],
+  runner: Runner,
+  resume?: DraftCheckpoint,
+): Promise<void> {
   const build = `b-${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
   const vault = new Vault(join(ROOT, "data/vault"));
   try {
@@ -61,6 +71,14 @@ async function runUnit(name: string, runner: Runner): Promise<void> {
       languages: LANGUAGES,
       build,
       log,
+      saveDrafts: async (checkpoint) => {
+        await mkdir(OUT, { recursive: true });
+        await Bun.write(
+          join(OUT, `${name}.drafts.json`),
+          JSON.stringify({ args: unitArgs, checkpoint }),
+        );
+      },
+      ...(resume === undefined ? {} : { resume }),
     });
     await mkdir(OUT, { recursive: true });
     await Bun.write(join(OUT, `${name}.input.json`), serializeCompileInput(input));
@@ -72,15 +90,37 @@ async function runUnit(name: string, runner: Runner): Promise<void> {
   }
 }
 
+/** The unit a command names: its output name and how to run it. */
+function unitOf(unitArgs: string[]): { name: string; runner: Runner } {
+  const [kind, ...rest] = unitArgs;
+  if (kind === "year") {
+    const year = YearSchema.parse(Number(rest[0]));
+    return { name: `year-${year}`, runner: (deps) => runYearDossier(deps, year) };
+  }
+  if (kind === "place") {
+    const place = QidSchema.parse(rest[0]);
+    const record = RecordIdSchema.parse(rest[1]);
+    const band = bandById(String(rest[2]));
+    return {
+      name: `place-${record}-${band.id}`,
+      runner: (deps) => runPlaceDossier(deps, place, record, band),
+    };
+  }
+  throw new Error(`not a unit: ${unitArgs.join(" ")}`);
+}
+
 const [command, ...args] = process.argv.slice(2);
-if (command === "year") {
-  const year = YearSchema.parse(Number(args[0]));
-  await runUnit(`year-${year}`, (deps) => runYearDossier(deps, year));
-} else if (command === "place") {
-  const place = QidSchema.parse(args[0]);
-  const record = RecordIdSchema.parse(args[1]);
-  const band = bandById(String(args[2]));
-  await runUnit(`place-${record}-${band.id}`, (deps) => runPlaceDossier(deps, place, record, band));
+if (command === "year" || command === "place") {
+  const unitArgs = [command, ...args];
+  const { name, runner } = unitOf(unitArgs);
+  await runUnit(name, unitArgs, runner);
+} else if (command === "resume") {
+  const saved = (await Bun.file(join(OUT, `${String(args[0])}.drafts.json`)).json()) as {
+    args: string[];
+    checkpoint: DraftCheckpoint;
+  };
+  const { name, runner } = unitOf(saved.args);
+  await runUnit(name, saved.args, runner, saved.checkpoint);
 } else if (command === "recompile") {
   const name = String(args[0]);
   const vault = new Vault(join(ROOT, "data/vault"));
@@ -96,7 +136,7 @@ if (command === "year") {
   }
 } else {
   console.error(
-    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name>",
+    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name>",
   );
   process.exit(2);
 }

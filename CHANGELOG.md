@@ -2,6 +2,12 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-29 (small hours) — place-era sources and polity identity
+- A place-era also reads the articles of the polities that held it, under the same year filter: Timbuktu 1301–1350 went from 21 to 48 candidates (the Mali Empire's article), Hampi/Vijayanagara 1501–1550 from 23 to 51.
+- A place in no polity border takes the single nearest within 25 km: Constantinople sat in the water between the simplified Byzantine (8 km) and Ottoman (13 km) outlines and had no holder.
+- Cliopatria polity QIDs reconciled against their own Wikipedia titles at every run: 76 of 1,457 pairs disagree; the item whose inception–dissolution lifespan best overlaps the drawn years wins (never a disambiguation page). 42 corrections live, among them Byzantine Empire (was "Foreign relations of…"), Roman Empire (was Byzantium), Roman Republic (was the 1798 sister republic), Cao (was Cao Cao). Title resolution now reports disambiguation pages.
+- Vault waits 30 s for another run's write lock (three concurrent runs collided on SQLITE_BUSY). Run reports list every sentence the grader did not pass, with its reason.
+
 ## 2026-09-28 (night) — the lane end to end, visual data, the beta shell
 - Merged: rulers (routes 1+2: 33 of 121 polities in 1543, Jiajing, Gelawdewos, Sadasiva Raya…; subordinate offices refused), specimen blocks (infobox + Wikidata; alternative figures kept verbatim; winner only from "<side> victory"; flag icons dropped), decade candidates, fair pool (works located where made; budget shared by region), scout (bookkeeping in code, one story per thread), writer (multi-pass when a chapter exceeds a pass: the first run overflowed 1M tokens), audit (DeepSeek v4 Pro grades every sentence; caught the trial's Copernicus reversal), compiler, `bun pipeline/src/cli.ts year <y>`.
 - Contracts: elastic dossier (no ceilings), register, blocks, rulers, featured, nullable audit. Web: blocks, rulers, front page, 404, doors to register notes; wrangler.jsonc for a separate "palimpsest-beta" Worker (dry-run only; owner said build, don't deploy).

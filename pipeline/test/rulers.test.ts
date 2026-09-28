@@ -1,0 +1,656 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Region } from "@palimpsest/contracts";
+import { createRegionLocator, type RegionLocator, type RulerRow, rulersInYear } from "../src/graph";
+import {
+  type CliopatriaRow,
+  type CountryGeometry,
+  createHttpClient,
+  HttpError,
+  parseCliopatria,
+  parseNaturalEarthCountries,
+} from "../src/sources";
+import { Vault } from "../src/vault";
+
+const TODAY = "2026-09-28";
+const SPARQL = "https://query.wikidata.org/sparql";
+const WIKIDATA = "https://www.wikidata.org/w/api.php";
+
+interface Scenario {
+  /** Holder QIDs per office QID, as the office's SPARQL query returns them. */
+  holders?: Record<string, string[]>;
+  /** Raw wbgetentities objects keyed by QID; every fetched QID needs one. */
+  entities: Record<string, unknown>;
+}
+
+type Rank = "preferred" | "normal" | "deprecated";
+
+function itemValue(qid: string): unknown {
+  return { type: "wikibase-entityid", value: { "entity-type": "item", id: qid } };
+}
+
+function timeValue(time: string, precision = 9): unknown {
+  return {
+    type: "time",
+    value: {
+      time,
+      precision,
+      calendarmodel: "http://www.wikidata.org/entity/Q1985727",
+      timezone: 0,
+      before: 0,
+      after: 0,
+    },
+  };
+}
+
+function snak(datatype: string, datavalue: unknown): unknown {
+  return { snaktype: "value", datatype, datavalue };
+}
+
+function claim(
+  datatype: string,
+  datavalue: unknown,
+  rank: Rank,
+  qualifiers: Record<string, unknown[]> = {},
+): unknown {
+  return { rank, mainsnak: snak(datatype, datavalue), qualifiers };
+}
+
+interface OfficeStatement {
+  qid: string;
+  rank?: Rank;
+}
+
+interface PositionStatement {
+  office: string;
+  start?: string;
+  end?: string;
+  rank?: Rank;
+}
+
+interface EntityOptions {
+  label?: string;
+  p1906?: OfficeStatement[];
+  p39?: PositionStatement[];
+}
+
+/** A raw wbgetentities object carrying only what `parseEntity` and the ruler reader consume. */
+function entityJson(id: string, options: EntityOptions = {}): Record<string, unknown> {
+  const claims: Record<string, unknown[]> = {};
+  if (options.p1906 !== undefined) {
+    claims.P1906 = options.p1906.map((entry) =>
+      claim("wikibase-item", itemValue(entry.qid), entry.rank ?? "normal"),
+    );
+  }
+  if (options.p39 !== undefined) {
+    claims.P39 = options.p39.map((entry) =>
+      claim("wikibase-item", itemValue(entry.office), entry.rank ?? "normal", {
+        ...(entry.start === undefined ? {} : { P580: [snak("time", timeValue(entry.start))] }),
+        ...(entry.end === undefined ? {} : { P582: [snak("time", timeValue(entry.end))] }),
+      }),
+    );
+  }
+  const entity: Record<string, unknown> = { id, lastrevid: 1 };
+  if (options.label !== undefined) entity.labels = { en: { value: options.label } };
+  if (Object.keys(claims).length > 0) entity.claims = claims;
+  return entity;
+}
+
+interface FakeHttp {
+  requests: string[];
+  maxAttempts: number;
+  sleep(): Promise<void>;
+  getBytes(url: string): Promise<Uint8Array>;
+}
+
+async function bytesOf(response: Response): Promise<Uint8Array> {
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+function officeOf(query: string): string {
+  return /wd:(Q\d+)/.exec(query)?.[1] ?? "";
+}
+
+function sparqlResponse(scenario: Scenario, url: string): Response {
+  const query = new URL(url).searchParams.get("query") ?? "";
+  const held = scenario.holders?.[officeOf(query)] ?? [];
+  return Response.json({
+    results: {
+      bindings: held.map((qid) => ({
+        holder: { type: "uri", value: `http://www.wikidata.org/entity/${qid}` },
+      })),
+    },
+  });
+}
+
+function wikidataResponse(scenario: Scenario, url: string): Response {
+  const ids = (new URL(url).searchParams.get("ids") ?? "").split("|");
+  const entities: Record<string, unknown> = {};
+  for (const id of ids) {
+    const entity = scenario.entities[id];
+    if (entity === undefined) throw new Error(`test scenario has no entity ${id}`);
+    entities[id] = entity;
+  }
+  return Response.json({ entities });
+}
+
+function fakeHttp(scenario: Scenario): FakeHttp {
+  const requests: string[] = [];
+  const resolve = (url: string): Response => {
+    if (url.startsWith(SPARQL)) return sparqlResponse(scenario, url);
+    if (url.startsWith(WIKIDATA)) return wikidataResponse(scenario, url);
+    throw new HttpError(404, url);
+  };
+  return {
+    requests,
+    maxAttempts: 3,
+    async sleep() {},
+    async getBytes(url) {
+      requests.push(url);
+      return bytesOf(resolve(url));
+    },
+  };
+}
+
+const vaults: Vault[] = [];
+const roots: string[] = [];
+
+afterAll(async () => {
+  for (const vault of vaults) vault.close();
+  for (const root of roots) await rm(root, { recursive: true, force: true });
+});
+
+function box(west: number, south: number, east: number, north: number): CountryGeometry {
+  return {
+    type: "Polygon",
+    coordinates: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ],
+    ],
+  };
+}
+
+function polity(overrides: Partial<CliopatriaRow> & { name: string }): CliopatriaRow {
+  return { from: 1400, to: 1600, areaKm2: 1, geometry: box(-10, -10, 10, 10), ...overrides };
+}
+
+function constantLocator(region: Region | undefined): RegionLocator {
+  return { regionOf: () => region };
+}
+
+interface RunResult {
+  rows: RulerRow[];
+  requests: string[];
+}
+
+async function run(
+  scenario: Scenario,
+  polities: CliopatriaRow[],
+  locator: RegionLocator,
+  year = 1543,
+): Promise<RunResult> {
+  const root = await mkdtemp(join(tmpdir(), "palimpsest-rulers-"));
+  roots.push(root);
+  const vault = new Vault(root);
+  vaults.push(vault);
+  const http = fakeHttp(scenario);
+  const rows = await rulersInYear({ vault, http, today: TODAY }, polities, locator, year);
+  return { rows, requests: http.requests };
+}
+
+describe("rulersInYear", () => {
+  test("keeps only polities alive in the year and carrying a QID", async () => {
+    const { rows } = await run(
+      {
+        entities: {
+          Q1: entityJson("Q1", { label: "Alive" }),
+          Q2: entityJson("Q2", { label: "Dead" }),
+        },
+      },
+      [
+        polity({ name: "Alive", wikidata: "Q1" }),
+        polity({ name: "Dead", from: 1400, to: 1500, wikidata: "Q2" }),
+        polity({ name: "No QID" }),
+      ],
+      constantLocator("europe"),
+    );
+
+    expect(rows.map((row) => row.polity.name)).toEqual(["Alive"]);
+    expect(rows[0]?.polity.qid).toBe("Q1");
+  });
+
+  test("uses the bounding-box centre when it lies inside the polity", async () => {
+    const points: [number, number][] = [];
+    const locator: RegionLocator = {
+      regionOf(lat, lon) {
+        points.push([lat, lon]);
+        return "europe";
+      },
+    };
+    const { rows } = await run(
+      { entities: { Q1: entityJson("Q1", { label: "Convex" }) } },
+      [polity({ name: "Convex", wikidata: "Q1", geometry: box(-10, -10, 10, 10) })],
+      locator,
+    );
+
+    expect(points).toEqual([[0, 0]]);
+    expect(rows[0]?.region).toBe("europe");
+  });
+
+  test("falls back to the first vertex when a concave part's box centre lies in its notch", async () => {
+    const concave: CountryGeometry = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 0],
+          [10, 0],
+          [10, 2],
+          [3, 2],
+          [3, 8],
+          [10, 8],
+          [10, 10],
+          [0, 10],
+          [0, 0],
+        ],
+      ],
+    };
+    const points: [number, number][] = [];
+    const locator: RegionLocator = {
+      regionOf(lat, lon) {
+        points.push([lat, lon]);
+        return "europe";
+      },
+    };
+    await run(
+      { entities: { Q1: entityJson("Q1", { label: "Concave" }) } },
+      [polity({ name: "Concave", wikidata: "Q1", geometry: concave })],
+      locator,
+    );
+
+    // The box centre (5, 5) sits in the cut-out; the representative point is the first vertex.
+    expect(points).toEqual([[0, 0]]);
+  });
+
+  test("chooses the largest part by polygon area, not bounding box", async () => {
+    // The compact square is 15 x 15 (area 225); the thin ring spans 100 x 100 (box 10,000)
+    // but its hole is 99 x 99, so its ground is 10000 - 9801 = 199. Box wins the ring, area
+    // wins the square, and the representative point must come from the square.
+    const multipart: CountryGeometry = {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [0, 0],
+            [15, 0],
+            [15, 15],
+            [0, 15],
+            [0, 0],
+          ],
+        ],
+        [
+          [
+            [200, 0],
+            [300, 0],
+            [300, 100],
+            [200, 100],
+            [200, 0],
+          ],
+          [
+            [200.5, 0.5],
+            [299.5, 0.5],
+            [299.5, 99.5],
+            [200.5, 99.5],
+            [200.5, 0.5],
+          ],
+        ],
+      ],
+    };
+    const points: [number, number][] = [];
+    const locator: RegionLocator = {
+      regionOf(lat, lon) {
+        points.push([lat, lon]);
+        return "europe";
+      },
+    };
+    await run(
+      { entities: { Q1: entityJson("Q1", { label: "Multipart" }) } },
+      [polity({ name: "Multipart", wikidata: "Q1", geometry: multipart })],
+      locator,
+    );
+
+    expect(points).toEqual([[7.5, 7.5]]);
+  });
+
+  test("queries only the preferred office rank", async () => {
+    const { rows, requests } = await run(
+      {
+        holders: { Q901: ["Q50"] },
+        entities: {
+          Q1: entityJson("Q1", {
+            label: "Polity",
+            p1906: [
+              { qid: "Q900", rank: "normal" },
+              { qid: "Q901", rank: "preferred" },
+            ],
+          }),
+          Q901: entityJson("Q901", { label: "King" }),
+          Q50: entityJson("Q50", {
+            label: "Ruler",
+            p39: [{ office: "Q901", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q50", name: "Ruler" });
+    expect(rows[0]?.title).toBe("King");
+    const queries = requests.filter((url) => url.startsWith(SPARQL));
+    expect(queries).toHaveLength(1);
+    expect(decodeURIComponent(queries[0] ?? "")).toContain("wd:Q901");
+    expect(queries.some((url) => url.includes("Q900"))).toBe(false);
+  });
+
+  test("falls back to a dated normal statement when preferred statements carry no dates", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q60"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Office" }),
+          Q60: entityJson("Q60", {
+            label: "Dated",
+            p39: [
+              { office: "Q10", rank: "preferred" },
+              { office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" },
+            ],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q60", name: "Dated" });
+    expect(rows[0]?.reign?.start?.year).toBe(1500);
+    expect(rows[0]?.reign?.end?.year).toBe(1600);
+  });
+
+  test("asks SPARQL for holder QIDs only, never for dates", async () => {
+    const { requests } = await run(
+      {
+        holders: { Q10: ["Q60"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Office" }),
+          Q60: entityJson("Q60", {
+            label: "Ruler",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    const query = decodeURIComponent(
+      new URL(requests.find((url) => url.startsWith(SPARQL)) ?? "").searchParams.get("query") ?? "",
+    );
+    expect(query).toContain("p:P39/ps:P39");
+    expect(query).toContain("wd:Q10");
+    expect(query).not.toMatch(/P580|P582|timeValue|timePrecision/i);
+  });
+
+  test("keeps a holder whose reign has no end (still holding)", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q60", "Q61"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Office" }),
+          Q60: entityJson("Q60", {
+            label: "Old",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1520-01-01T00:00:00Z" }],
+          }),
+          Q61: entityJson("Q61", {
+            label: "Current",
+            p39: [{ office: "Q10", start: "+1540-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q61", name: "Current" });
+    expect(rows[0]?.changedHands).toBe(false);
+    expect(rows[0]?.reign?.start?.year).toBe(1540);
+    expect(rows[0]?.reign?.end).toBeUndefined();
+  });
+
+  test("marks changed hands when two holders reign in the year and keeps the later one", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          Q70: entityJson("Q70", {
+            label: "Predecessor",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1543-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "Successor",
+            p39: [{ office: "Q10", start: "+1543-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q71", name: "Successor" });
+    expect(rows[0]?.changedHands).toBe(true);
+    expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q70", name: "Predecessor" }]);
+    expect(rows[0]?.reign?.start?.year).toBe(1543);
+    expect(rows[0]?.reign?.end?.year).toBe(1600);
+  });
+
+  test("pins the polity, office and every covering holder QID in a ruled row's evidence", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          Q70: entityJson("Q70", {
+            label: "Predecessor",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1543-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "Successor",
+            p39: [{ office: "Q10", start: "+1543-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+    );
+
+    expect(rows[0]?.ruler).toBeDefined();
+    expect(new Set(rows[0]?.evidence)).toEqual(new Set(["Q1", "Q10", "Q70", "Q71"]));
+  });
+
+  test("keeps a polity whose office has no holder covering the year", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q20: ["Q80"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "No office" }),
+          Q2: entityJson("Q2", { label: "No holder", p1906: [{ qid: "Q20" }] }),
+          Q20: entityJson("Q20", { label: "Office" }),
+          Q80: entityJson("Q80", {
+            label: "Later",
+            p39: [{ office: "Q20", start: "+1600-01-01T00:00:00Z", end: "+1700-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [
+        polity({ name: "No office", wikidata: "Q1" }),
+        polity({ name: "No holder", wikidata: "Q2" }),
+      ],
+      constantLocator("europe"),
+    );
+
+    expect(rows.map((row) => row.polity.name)).toEqual(["No office", "No holder"]);
+    expect(rows[0]?.ruler).toBeUndefined();
+    expect(rows[0]?.evidence).toEqual(["Q1"]);
+    expect(rows[1]?.ruler).toBeUndefined();
+    expect(rows[1]?.evidence).toEqual(["Q2", "Q20"]);
+    expect(rows[1]?.changedHands).toBe(false);
+  });
+
+  test("orders by region grid order, then polity area descending", async () => {
+    const locator: RegionLocator = {
+      regionOf: (_lat, lon) => (lon < 0 ? "europe" : lon < 30 ? "sub-saharan-africa" : "east-asia"),
+    };
+    const { rows } = await run(
+      {
+        entities: {
+          Q1: entityJson("Q1", { label: "af" }),
+          Q2: entityJson("Q2", { label: "ea" }),
+          Q3: entityJson("Q3", { label: "eu-big" }),
+          Q4: entityJson("Q4", { label: "eu-small" }),
+        },
+      },
+      [
+        polity({ name: "eu-small", wikidata: "Q4", areaKm2: 100, geometry: box(-20, 0, -10, 10) }),
+        polity({ name: "af", wikidata: "Q1", areaKm2: 50, geometry: box(10, 0, 20, 10) }),
+        polity({ name: "eu-big", wikidata: "Q3", areaKm2: 500, geometry: box(-40, 0, -30, 10) }),
+        polity({ name: "ea", wikidata: "Q2", areaKm2: 300, geometry: box(40, 0, 50, 10) }),
+      ],
+      locator,
+    );
+
+    expect(rows.map((row) => row.polity.name)).toEqual(["af", "ea", "eu-big", "eu-small"]);
+  });
+
+  test("fetches each stage in one batch, never one request per polity", async () => {
+    const { requests } = await run(
+      {
+        holders: { Q10: ["Q40"], Q20: ["Q50"], Q30: ["Q60"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "One", p1906: [{ qid: "Q10" }] }),
+          Q2: entityJson("Q2", { label: "Two", p1906: [{ qid: "Q20" }] }),
+          Q3: entityJson("Q3", { label: "Three", p1906: [{ qid: "Q30" }] }),
+          Q10: entityJson("Q10", { label: "Office one" }),
+          Q20: entityJson("Q20", { label: "Office two" }),
+          Q30: entityJson("Q30", { label: "Office three" }),
+          Q40: entityJson("Q40", {
+            label: "Ruler one",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q50: entityJson("Q50", {
+            label: "Ruler two",
+            p39: [{ office: "Q20", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+          Q60: entityJson("Q60", {
+            label: "Ruler three",
+            p39: [{ office: "Q30", start: "+1500-01-01T00:00:00Z", end: "+1600-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [
+        polity({ name: "One", wikidata: "Q1" }),
+        polity({ name: "Two", wikidata: "Q2" }),
+        polity({ name: "Three", wikidata: "Q3" }),
+      ],
+      constantLocator("europe"),
+    );
+
+    const idLists = requests
+      .filter((url) => url.startsWith(WIKIDATA))
+      .map((url) => (new URL(url).searchParams.get("ids") ?? "").split("|"));
+    expect(idLists).toEqual([
+      ["Q1", "Q2", "Q3"],
+      ["Q10", "Q20", "Q30"],
+      ["Q40", "Q50", "Q60"],
+    ]);
+  });
+});
+
+const nePath = "data/downloads/ne50.geojson";
+const cliopatriaPath = "data/downloads/cliopatria-v0.2.0.zip";
+const hasReal = (await Bun.file(nePath).exists()) && (await Bun.file(cliopatriaPath).exists());
+
+function countByRegion(rows: readonly RulerRow[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    const key = row.region ?? "unregioned";
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** A row carries a Wikidata label and is joined back to its Cliopatria name; either may match. */
+function namedPolityMatcher(
+  polities: readonly CliopatriaRow[],
+): (row: RulerRow, needle: string) => boolean {
+  const cliopatriaName = new Map<string, string>();
+  for (const polity of polities) {
+    if (polity.wikidata !== undefined) cliopatriaName.set(polity.wikidata, polity.name);
+  }
+  return (row, needle) =>
+    row.polity.name.includes(needle) ||
+    (cliopatriaName.get(row.polity.qid)?.includes(needle) ?? false);
+}
+
+// Without both pinned datasets the region counts and the rulers are meaningless.
+describe.skipIf(!process.env.LIVE || !hasReal)("rulersInYear live", () => {
+  test("1543: per-region counts and the rulers of four named polities", async () => {
+    const temporary = process.env.PALIMPSEST_VAULT === undefined;
+    const root =
+      process.env.PALIMPSEST_VAULT ?? (await mkdtemp(join(tmpdir(), "palimpsest-live-rulers-")));
+    if (temporary) roots.push(root);
+    const vault = new Vault(root);
+    try {
+      const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
+      const polities = parseCliopatria(
+        new Uint8Array(await Bun.file(cliopatriaPath).arrayBuffer()),
+      );
+      const countries = parseNaturalEarthCountries(
+        new Uint8Array(await Bun.file(nePath).arrayBuffer()),
+      );
+      const rows = await rulersInYear(
+        { vault, http, today: TODAY },
+        polities,
+        createRegionLocator(countries),
+        1543,
+      );
+
+      console.log(`1543 polities ${rows.length} by region ${JSON.stringify(countByRegion(rows))}`);
+      const isNamed = namedPolityMatcher(polities);
+      for (const needle of ["Ottoman", "Ming", "Portugal", "Songhai"]) {
+        const matched = rows.filter((row) => isNamed(row, needle));
+        expect(matched.length).toBeGreaterThan(0);
+        for (const row of matched) {
+          console.log(`${needle}:\t${row.polity.name}\t${row.ruler?.name ?? "—"}`);
+        }
+      }
+
+      const ottoman = rows.find((row) => isNamed(row, "Ottoman"));
+      expect(ottoman?.ruler?.qid).toBe("Q8474");
+    } finally {
+      vault.close();
+      if (temporary) await rm(root, { recursive: true, force: true });
+    }
+  }, 600_000);
+});

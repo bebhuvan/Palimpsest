@@ -1,38 +1,36 @@
 # PROGRESS — current state (rewrite each session; ≤50 lines; history lives in CHANGELOG.md and the BUILD_PLAN §12 ledger)
 
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
-- **Phase:** R2 foundations in progress (ledger row ☐), R3 `packages/llm` and the R4 page built
-  alongside (owner-approved). Owner decisions 2026-09-28 are in BUILD_PLAN (§8 five agents,
-  §9 R4 beta scope, §6.6 multi-pass, §4.3 elastic dossiers + register, I2 floor 2,500/1,500,
-  §6.5 nullable audit, §4.3 visual blocks and rulers panel).
-- **Built (master green, 488 tests):** sources (Wikipedia paragraphs + nested items, title→QID,
-  Wikidata fetch + year and decade discovery, infobox reader, datasets), graph (regions, fairness
-  grid, border audit, year harvest with location chain, tagging, rulers route 1, specimen
-  blocks), packets (full multilingual text, no truncation), llm (truth + quality gates, provider
-  with upstream-error retries), prose (the scout: closed selection, bookkeeping in code, one
-  story per thread), web (prerendered page with register). Contracts: elastic dossier, register,
-  blocks (battle/work/discovery/treaty/disaster/reign), rulers panel, nullable audit.
-- **Live 1543:** 1,141 candidates (220 decade-only); 79% located; scout plan 10 chapters /
-  45 threads / register 147 with an opening across four continents; rulers found for 12 of 128
-  polities (route 1). Europe dominates the candidates (~73%): fairness work in flight.
-- **In flight:** `r2-fair-pool` (works located where made; pool budget shared by region),
-  `r2-rulers-2` (offices that point at their polity + route-1 edge fixes).
-- **Next:** the writer lane on scout plans (per-chapter packets → write → gates → audit by a
-  different model → repair), block/rulers wiring into the compiler, the three design directions
-  (with specimen-block glosses), beta deploy. Harvest follow-ups: filter concept/list items
-  ("1543 in music", Islamic-calendar years); Cliopatria QID join issues (1543 Korea → Gojoseon).
+- **Phase:** R2 foundations + R3 lane + R4 page built together (owner-approved); ledger rows still ☐
+  until the owner reads the beta. Master green: 570 tests (+ LIVE-only skips).
+- **The lane runs end to end:** `bun pipeline/src/cli.ts year 1543` and
+  `bun pipeline/src/cli.ts place <qid> <record-id> <band>` → harvest (year or place-era; concepts
+  and anachronisms dropped; fair per-region pool) → scout (closed selection, bookkeeping in code) →
+  writer (Space Bunny; multi-pass above 1.2M chars per pass) → mechanism sentences removed →
+  audit + repair (DeepSeek v4 Pro, 8k budget) → blocks (infobox + Wikidata) and rulers (routes 1+2)
+  → compile → `data/builds/dossiers/<unit>.json` + `.report.json`.
+- **Web beta shell:** prerendered, 0 JS; blocks, rulers panel, register, front page, 404; doors
+  jump to register notes (record pages later); `PALIMPSEST_DOSSIERS=<dir>` points the build at
+  pipeline output; `wrangler.jsonc` = separate Worker "palimpsest-beta" (dry-run verified; the
+  owner deploys: `npx wrangler deploy` after `bun run --cwd apps/web build`).
+- **Overnight 2026-09-28 (owner asleep, "build only, don't deploy"):** runs for 1543 and
+  Timbuktu 1301–1350, Constantinople 1401–1450, Vijayanagara (Hampi, Q26732) 1501–1550 — see
+  `data/builds/run-*.log` and the reports. Three design directions drawn on real data:
+  `data/scratch/design/{vellum,atlas,almanac}.html` + screenshots — **owner picks one**, then it is
+  ported into the Svelte components (the page's classes already match the prototypes).
+- **Known gaps:** Atlas map outline is 480 KB (must be simplified or cached if chosen); Vijayanagara's
+  place harvest is thin (only the Hampi article: add the holding polities' history sections);
+  rulers 33/121 in 1543 (Safavid, Songhai, Sur, Spain are gaps); Europe dominates year candidates
+  (source skew); cross-chapter stitch pass for multi-pass chapters not built; record pages not built;
+  Cliopatria join oddities (Korea label).
 - **Agent runner:** `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
-  opencode-go/mimo-v2.6-flash`; `REVIEW_ONLY=1` re-reviews an existing worktree. Tickets in
-  data/tickets/ (gitignored). Review diffs exclude fixtures and *.txt. After merging, run
-  `bun install --frozen-lockfile` before the gate. Every source/harvest change gets a live
-  run whose numbers the architect reads before merge.
-- **Models:** prose — Space Bunny (OpenRouter, needs reasoning effort low), LongCat 2.5 and Mimo
-  2.6 Flash (OpenCode Go, needs x-opencode-session); audit must be a different model
-  (DeepSeek v4 Pro). Mimo on OpenCode Go spends its whole budget on hidden reasoning for large prompts (a 16k-token scout run returned nothing): cap its reasoning before using it there. Coding — DeepSeek writes, Mimo reviews. All free.
-- **Live site:** frozen on `pre-reshape` until R6; the beta deploys under a new Worker name.
-- **Overnight 2026-09-28 (owner asleep):** build only, NO deploy (owner said "Build only, don't deploy"); draw three design directions on the real 1543 dossier for the owner to pick; aim beta-ready (1543 end to end audited; place-era units if time).
-- **Open owner decisions:** pick one of three design directions (when drawn); custom domain
-  before public launch.
+  opencode-go/mimo-v2.6-flash`; `REVIEW_ONLY=1` re-reviews. Tickets in data/tickets/. After merging,
+  `bun install --frozen-lockfile` before the gate. Every source/harvest change gets a live run.
+- **Models:** prose Space Bunny (OpenRouter, reasoning low); audit DeepSeek v4 Pro (OpenCode Go,
+  x-opencode-session, give 8k tokens; `thinking:{type:"disabled"}` is honoured there); coding
+  DeepSeek v4.1 Flash writes, Mimo 2.6 Flash reviews (reviews time out on big diffs: read them).
+- **Live site:** frozen on `pre-reshape` until R6. **Open owner decisions:** the design direction;
+  whether to deploy the beta; custom domain before public launch.
 
 ## Conventions
 

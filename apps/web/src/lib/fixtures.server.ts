@@ -36,9 +36,12 @@ export function readDossiers(): Dossier[] {
 }
 
 function listDossierFiles(): string[] {
-  return readdirSync(directory())
-    .filter((file) => file.endsWith(".json"))
-    .sort();
+  return (
+    readdirSync(directory())
+      // A pipeline build writes each dossier's run report beside it; only dossiers are pages.
+      .filter((file) => file.endsWith(".json") && !file.endsWith(".report.json"))
+      .sort()
+  );
 }
 
 function formatIssues(issues: readonly ZodIssueLike[]): string {

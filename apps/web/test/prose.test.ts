@@ -5,14 +5,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Door, Paragraph } from "@palimpsest/contracts";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
-import { paragraphSegments } from "../src/lib/prose";
+import { paragraphSegments, RECORDS_ON_PAGE } from "../src/lib/prose";
 
 const lib = fileURLToPath(new URL("../src/lib/", import.meta.url));
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 let counter = 0;
 
 /** Render the real Paragraph component server-side, as the build does. */
-async function renderParagraph(paragraph: Paragraph): Promise<string> {
+async function renderParagraph(
+  paragraph: Paragraph,
+  onPage: ReadonlySet<string> = new Set(paragraph.doors.map((door) => door.record)),
+): Promise<string> {
   const source = readFileSync(join(lib, "Paragraph.svelte"), "utf8");
   const compiled = compile(source, {
     generate: "server",
@@ -22,9 +25,11 @@ async function renderParagraph(paragraph: Paragraph): Promise<string> {
   const prose = JSON.stringify(pathToFileURL(join(lib, "prose.ts")).href);
   const file = join(testDir, `.__render.${process.pid}.${counter++}.mjs`);
   writeFileSync(file, compiled.js.code.replace('"./prose"', prose));
+  // The imported module must share the context key the test passes, so both read one prose.ts.
   try {
     const component = await import(pathToFileURL(file).href);
-    return render(component.default, { props: { paragraph } }).body;
+    const context = new Map([[RECORDS_ON_PAGE, onPage]]);
+    return render(component.default, { props: { paragraph }, context }).body;
   } finally {
     rmSync(file, { force: true });
   }
@@ -49,6 +54,15 @@ describe("Paragraph rendering", () => {
     expect(body).toContain('<a href="#nicolaus-copernicus">Nicholas Copernicus</a>');
     expect(body).toContain("On 21 March, ");
     expect(body).toContain(" died.");
+  });
+
+  test("a door whose record is not on the page renders as plain text", async () => {
+    const body = await renderParagraph(
+      paragraph("Salt went north to the coast.", "north", "north"),
+      new Set(["nicolaus-copernicus"]),
+    );
+    expect(body).not.toContain("<a");
+    expect(body.replace(/<!--[^>]*-->/g, "")).toContain("Salt went north to the coast.");
   });
 
   test("an astral character before a door keeps the anchor exact", async () => {

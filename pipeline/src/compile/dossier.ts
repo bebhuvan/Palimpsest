@@ -44,6 +44,8 @@ interface DraftRegisterNote {
 
 interface CompileInput {
   unit: DossierUnit;
+  /** A place-era's place as readers know it ("Timbuktu"); the unit carries only its record id. */
+  name?: string;
   plan: {
     opening: Qid[];
     chapters: { dimension: Dimension; featured: Qid[] }[];
@@ -176,7 +178,7 @@ export async function compileDossier(
 
   const parsed = DossierSchema.safeParse({
     unit: input.unit,
-    title: dossierTitle(input.unit),
+    title: dossierTitle(input.unit, input.name),
     inView,
     flowedIn: [],
     chapters,
@@ -321,32 +323,40 @@ function doorAnchors(
   return anchors;
 }
 
-/** Doors at the first free occurrence of each label, longest first, never overlapping. */
+/**
+ * Doors at the first free occurrence of each label, longest first, never overlapping. Every
+ * occurrence of a longer label is claimed, linked or not, so a shorter one never opens inside
+ * it: once "Mansa Musa" has its door, a later "Mansa Musa" must not become a door to "Mansa".
+ */
 function attachDoors(text: string, anchors: readonly LabelAnchor[]): Door[] {
   const doors: Door[] = [];
+  const claimed: { start: number; end: number }[] = [];
   for (const anchor of anchors) {
-    const found = firstFreeMatch(text, anchor.label, doors);
-    if (found !== undefined) doors.push({ ...found, record: anchor.record });
+    const found = freeMatches(text, anchor.label, claimed);
+    const first = found[0];
+    if (first !== undefined) doors.push({ ...first, record: anchor.record });
+    claimed.push(...found);
   }
   doors.sort((a, b) => a.start - b.start);
   return doors;
 }
 
-function firstFreeMatch(
+function freeMatches(
   text: string,
   label: string,
-  doors: readonly Door[],
-): { start: number; end: number } | undefined {
+  claimed: readonly { start: number; end: number }[],
+): { start: number; end: number }[] {
+  const matches: { start: number; end: number }[] = [];
   let from = 0;
   while (from <= text.length - label.length) {
     const start = text.indexOf(label, from);
-    if (start === -1) return undefined;
+    if (start === -1) break;
     const end = start + label.length;
-    const free = !doors.some((door) => start < door.end && end > door.start);
-    if (free && isWordBoundary(text, start, end)) return { start, end };
+    const free = !claimed.some((span) => start < span.end && end > span.start);
+    if (free && isWordBoundary(text, start, end)) matches.push({ start, end });
     from = start + 1;
   }
-  return undefined;
+  return matches;
 }
 
 function isWordBoundary(text: string, start: number, end: number): boolean {
@@ -724,9 +734,9 @@ function licencesFrom(pins: readonly SourcePin[]): Disclosure["licences"] {
   return licences;
 }
 
-function dossierTitle(unit: DossierUnit): string {
+function dossierTitle(unit: DossierUnit, name: string | undefined): string {
   if (unit.kind === "year") return formatYear(unit.year);
-  return `${unit.place}, ${formatBand(bandById(unit.band))}`;
+  return `${name ?? unit.place}, ${formatBand(bandById(unit.band))}`;
 }
 
 function describeIssue(issue: { path: PropertyKey[]; message: string }): string {

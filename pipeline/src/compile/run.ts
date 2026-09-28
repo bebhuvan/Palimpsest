@@ -37,6 +37,7 @@ import {
   type HttpClient,
   parseEntity,
   readInfobox,
+  type WikidataEntity,
 } from "../sources";
 import type { Vault } from "../vault";
 import { compileDossier } from "./dossier";
@@ -75,6 +76,8 @@ interface UnitSpec {
   unit: DossierUnit;
   harvest: (deps: RunDeps & Base) => Promise<TaggedCandidate[]>;
   rulers: (deps: RunDeps & Base) => Promise<RulerRow[]>;
+  /** The reader-facing name of a place-era's place; a year is its own name. */
+  name?: (deps: RunDeps & Base) => Promise<string | undefined>;
 }
 
 /** One year, end to end. */
@@ -105,7 +108,16 @@ export function runPlaceDossier(deps: RunDeps, place: Qid, record: string, band:
       return tagCandidates(harvest.candidates, d.locator, band.start);
     },
     rulers: async (d) => placeRulers(d, await holdingPolities(d, place, band), band),
+    name: async (d) => (await readEntity(d, place))?.label,
   });
+}
+
+async function readEntity(deps: RunDeps & Base, qid: Qid): Promise<WikidataEntity | undefined> {
+  await fetchEntities(deps, [qid]);
+  const stored = await deps.vault.get("wikidata", qid);
+  return stored.status === "hit"
+    ? parseEntity(JSON.parse(DECODER.decode(stored.bytes)))
+    : undefined;
 }
 
 async function holdingPolities(
@@ -113,12 +125,8 @@ async function holdingPolities(
   place: Qid,
   band: Band,
 ): Promise<CliopatriaRow[]> {
-  await fetchEntities(deps, [place]);
-  const stored = await deps.vault.get("wikidata", place);
-  const point =
-    stored.status === "hit"
-      ? coordinates(parseEntity(JSON.parse(DECODER.decode(stored.bytes))))
-      : undefined;
+  const entity = await readEntity(deps, place);
+  const point = entity === undefined ? undefined : coordinates(entity);
   if (point === undefined) return [];
   return politiesHolding(deps.polities, point, band);
 }
@@ -186,10 +194,12 @@ async function runDossier(
   const blocks = await registerBlocks(base, plan.register);
   const rulers = await spec.rulers(run);
 
+  const name = await spec.name?.(run);
   const compiled = await compileDossier(
     { vault: deps.vault },
     {
       unit,
+      ...(name === undefined ? {} : { name }),
       plan: {
         opening: plan.opening,
         chapters: plan.chapters.map((chapter) => ({

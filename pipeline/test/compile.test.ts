@@ -150,6 +150,14 @@ describe("compileDossier", () => {
     expect(DossierSchema.safeParse(result.dossier).success).toBe(true);
   });
 
+  test("a place-era is titled by the place's name, else its record id, and its band", async () => {
+    const unit = { kind: "place-era", place: "constantinople", band: "1451-1500" } as const;
+    const named = await compile(baseInput(unit, { name: "Constantinople" }));
+    const bare = await compile(baseInput(unit));
+    expect(named.result.ok && named.result.dossier.title).toBe("Constantinople, 1451–1500");
+    expect(bare.result.ok && bare.result.dossier.title).toBe("constantinople, 1451–1500");
+  });
+
   test("a dossier under the prose floor fails with the I2 reason", async () => {
     const base = baseInput();
     const { result } = await compile({
@@ -198,23 +206,29 @@ describe("compileDossier", () => {
     const onlyLong = `The Battle of Hastings raged on. ${filler(400)}`;
     const split = `Hastings fell first. The Battle of Hastings raged on. ${filler(400)}`;
     const unregistered = `Ravenna burned. ${filler(400)}`;
+    const repeated = `The Battle of Hastings began. The Battle of Hastings ended. ${filler(400)}`;
     const { result } = await compile({
       ...base,
       candidates: [
         candidate("Q1", { label: "Hastings" }),
         candidate("Q2", { label: "Battle of Hastings" }),
       ],
-      drafts: { ...base.drafts, inView: [p(onlyLong), p(split), p(unregistered)] },
+      drafts: {
+        ...base.drafts,
+        inView: [p(onlyLong), p(split), p(unregistered), p(repeated)],
+      },
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const [first, second, third] = result.dossier.inView;
+    const [first, second, third, fourth] = result.dossier.inView;
     expect(first?.doors.map((door) => door.record)).toEqual(["battle-of-hastings"]);
     expect(second?.doors.map((door) => door.record)).toEqual(["hastings", "battle-of-hastings"]);
     const doors = second?.doors ?? [];
     expect(doors[0]?.start).toBeLessThan(doors[1]?.start ?? 0);
     expect(second?.text.slice(doors[0]?.start, doors[0]?.end)).toBe("Hastings");
     expect(third?.doors).toEqual([]);
+    // The second "Battle of Hastings" is claimed by the longer label, not opened as "Hastings".
+    expect(fourth?.doors.map((door) => door.record)).toEqual(["battle-of-hastings"]);
   });
 
   test("a chapter with no gated draft is omitted and noted", async () => {

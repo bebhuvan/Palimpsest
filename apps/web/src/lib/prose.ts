@@ -32,9 +32,14 @@ export function paragraphSegments(paragraph: Paragraph): Segment[] {
 
 /**
  * Where a door leads. Record pages are not built yet (they arrive with the record slice), so a
- * door jumps to the entity's register note on the same page: every door names a registered
- * record, so none can be dead. Changing this one function moves every door when records ship.
+ * door jumps to the entity's register note on the same page. The compiler opens doors to every
+ * candidate's record, and most candidates have no register note, so a door whose record is not
+ * on the page has nowhere to go and renders as plain text. Changing this one function moves
+ * every door when records ship.
  */
-export function recordHref(record: string): string {
-  return `#${record}`;
+export function recordHref(record: string, onPage: ReadonlySet<string>): string | undefined {
+  return onPage.has(record) ? `#${record}` : undefined;
 }
+
+/** The context key under which a dossier page shares the records its register holds. */
+export const RECORDS_ON_PAGE = Symbol("records-on-page");

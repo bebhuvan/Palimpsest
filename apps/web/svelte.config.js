@@ -8,6 +8,9 @@ const config = {
     // that later slices will build, so the crawler must not chase them yet.
     prerender: {
       crawl: false,
+      // A build may hold no dossier of one kind (no years, or no place-eras); that route then
+      // has no pages, which is not an error.
+      handleUnseenRoutes: "ignore",
     },
   },
 };

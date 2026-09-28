@@ -3,7 +3,7 @@
   import Block from "./Block.svelte";
   import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { DIMENSION_LABELS } from "./display";
-  import { recordHref } from "./prose";
+  import RecordLink from "./RecordLink.svelte";
   import Figure from "./Figure.svelte";
   import Paragraph from "./Paragraph.svelte";
 
@@ -45,8 +45,8 @@
     <ul class="tree">
       {#each chapter.tree.edges as edge}
         <li>
-          <a href={recordHref(edge.from)}>{edge.from}</a> →
-          <a href={recordHref(edge.to)}>{edge.to}</a>
+          <RecordLink record={edge.from} text={edge.from} /> →
+          <RecordLink record={edge.to} text={edge.to} />
         </li>
       {/each}
     </ul>

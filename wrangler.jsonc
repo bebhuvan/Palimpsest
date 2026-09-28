@@ -1,0 +1,11 @@
+{
+  // The beta: prerendered dossier pages as static assets under a Worker name of its own, so a
+  // deploy can never replace the live pre-reshape site (Worker "palimpsest"). No Worker script:
+  // every page is static HTML with no JavaScript.
+  "name": "palimpsest-beta",
+  "compatibility_date": "2026-09-01",
+  "assets": {
+    "directory": "./apps/web/build",
+    "not_found_handling": "404-page"
+  }
+}

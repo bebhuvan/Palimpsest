@@ -228,6 +228,26 @@ async function dispatch(
   }
 }
 
+const UpstreamErrorSchema = z.object({
+  error: z.object({
+    message: z.string().optional(),
+    code: z.union([z.string(), z.number()]).optional(),
+  }),
+});
+
+/** The error an HTTP-200 body carries instead of a completion, or undefined when it has none. */
+function upstreamError(text: string): string | undefined {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const parsed = UpstreamErrorSchema.safeParse(payload);
+  if (!parsed.success) return undefined;
+  return `upstream error ${parsed.data.error.code ?? ""}: ${parsed.data.error.message ?? "no message"}`;
+}
+
 function readOutcome<T>(
   reply: Reply,
   schema: ZodType<T>,
@@ -303,9 +323,14 @@ export function createChatClient(options: ChatClientOptions): ChatClient {
       const startedAt = performance.now();
       for (let attempt = 1; ; attempt++) {
         const reply = await dispatch(fetchImpl, url, headers, body, timeoutMs, key);
-        if (reply.ok) return readOutcome(reply, args.schema, key, modelId, startedAt);
-        const detail = scrub(reply.text, key).slice(0, ERROR_BODY_LIMIT);
-        const retryable = reply.status === 429 || reply.status >= 500;
+        const upstream = reply.ok ? upstreamError(reply.text) : undefined;
+        if (reply.ok && upstream === undefined) {
+          return readOutcome(reply, args.schema, key, modelId, startedAt);
+        }
+        const detail = scrub(upstream ?? reply.text, key).slice(0, ERROR_BODY_LIMIT);
+        // OpenRouter can answer 200 with an error body when the upstream model fails
+        // (measured 2026-09-28 on a 100 KB scout prompt); that is a transient fault, like a 5xx.
+        const retryable = upstream !== undefined || reply.status === 429 || reply.status >= 500;
         if (!retryable || attempt >= MAX_ATTEMPTS) throw new HttpError(reply.status, detail);
         await sleep(reply.retryAfterMs(attempt));
       }

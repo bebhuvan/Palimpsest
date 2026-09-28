@@ -411,3 +411,19 @@ describe("review hardening", () => {
     ).toThrow(/route\/model/);
   });
 });
+
+test("retries a 200 whose body is an upstream error, and names it when it persists", async () => {
+  const upstream = {
+    body: JSON.stringify({ error: { code: 502, message: "Provider returned error" } }),
+  };
+  const slept: number[] = [];
+  const { fetch } = serve([upstream, reply('{"name":"x"}')]);
+  await request(openrouterClient(fetch, { sleep: async (ms) => void slept.push(ms) }));
+  expect(slept).toHaveLength(1);
+
+  const { fetch: always } = serve([upstream]);
+  const error = (await request(openrouterClient(always, { sleep: async () => {} })).catch(
+    (cause: unknown) => cause,
+  )) as Error;
+  expect(error.message).toContain("Provider returned error");
+});

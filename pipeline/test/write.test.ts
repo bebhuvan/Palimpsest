@@ -463,6 +463,39 @@ describe("writeDrafts empty drafts", () => {
   });
 });
 
+describe("writeDrafts multi-pass", () => {
+  test("writes a chapter too heavy for one pass thread by thread, each pass under the limit", async () => {
+    // Two items of ~700,000 characters: together over the 1,200,000-character pass limit.
+    const heavy = (seed: string) => `${seed} `.repeat(Math.ceil(700_000 / (seed.length + 1)));
+    const texts = {
+      ...BASE_TEXT,
+      Q1: heavy("Roxelana sailed with the fleet in 1543."),
+      Q7: heavy("Suleiman besieged Esztergom in 1543."),
+    };
+    const plan = twoChapters();
+    const war = plan.chapters[0];
+    if (war === undefined) throw new Error("the plan has a war chapter");
+    war.threads = [
+      { ids: ["Q1"], note: "The fleet." },
+      { ids: ["Q7"], note: "The siege." },
+    ];
+    const client = new ScriptedClient(keyed(cleanHandlers(), note));
+    const drafts = await runWrite(fixture(texts), plan, client);
+
+    const warCalls = client.calls.filter((call) => call.user.includes('dimension "war"'));
+    // One pass per thread (a pass whose draft names what its evidence lacks is rightly retried).
+    expect(warCalls.some((call) => call.user.includes("- The fleet."))).toBe(true);
+    expect(warCalls.some((call) => call.user.includes("- The siege."))).toBe(true);
+    expect(
+      warCalls.some(
+        (call) => call.user.includes("- The fleet.") && call.user.includes("- The siege."),
+      ),
+    ).toBe(false);
+    for (const call of warCalls) expect(call.user.length).toBeLessThan(1_300_000);
+    expect(drafts.chapters[0]?.packetChars).toBeGreaterThan(1_200_000);
+  }, 60_000);
+});
+
 describe("writeDrafts register", () => {
   test("skips chapter-thread items and runs four notes at once", async () => {
     const client = new ScriptedClient(keyed(cleanHandlers(), note));

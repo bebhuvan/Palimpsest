@@ -177,7 +177,18 @@ interface ChapterContext {
   packet: LabeledPacket;
   request: string;
   draft: ChapterDraft;
+  /** Written in several passes: a whole-chapter retry would re-send what did not fit. */
+  multiPass: boolean;
 }
+
+/**
+ * The most evidence one writing pass sends. The first full 1543 run sent a chapter packet of
+ * about 1,021,000 tokens (full articles for 15 thread items in four languages) and overflowed
+ * Space Bunny's 1M context. A heavier chapter is written thread by thread (BUILD_PLAN §6.6
+ * multi-pass), never truncated. ~300k tokens keeps a pass well inside the context; the recall
+ * test (per model) will replace this number with a measured reading size.
+ */
+const PASS_MAX_CHARS = 1_200_000;
 
 interface DraftOutcome<P> {
   value: P | null;
@@ -201,35 +212,8 @@ export async function writeDrafts(
   const threadQids = new Set<Qid>();
   const contexts: ChapterContext[] = [];
   for (const chapter of plan.chapters) {
-    const qids = chapter.threads.flatMap((thread) => thread.ids);
-    for (const qid of qids) threadQids.add(qid);
-    const packet = book.adopt(await book.build(deps, qids, languages));
-    const request = chapterRequest(unit, chapter, packet);
-    const outcome = await runGated(
-      deps.client,
-      CHAPTER_PROMPT,
-      request,
-      ChapterResponseSchema,
-      (value) =>
-        draftReasons(value.paragraphs, packet, {
-          title: value.title,
-          dimension: chapter.dimension,
-        }),
-    );
-    contexts.push({
-      plan: chapter,
-      packet,
-      request,
-      draft: {
-        dimension: chapter.dimension,
-        title: outcome.value?.title ?? "",
-        paragraphs: outcome.value?.paragraphs ?? [],
-        featured: chapter.featured,
-        packetChars: packet.chars,
-        attempts: outcome.attempts,
-        residual: outcome.residual,
-      },
-    });
+    for (const thread of chapter.threads) for (const qid of thread.ids) threadQids.add(qid);
+    contexts.push(await writeChapter(deps, book, unit, chapter, languages));
   }
 
   await resolveRestatements(deps.client, contexts);
@@ -242,6 +226,95 @@ export async function writeDrafts(
     register,
     evidence: book.evidence(),
   };
+}
+
+/**
+ * One chapter: a single pass when its whole packet fits one pass, else one pass per thread (a
+ * thread too heavy for a pass is split into item groups). Each pass is gated on its own; the
+ * chapter is the passes in thread order, its title the first pass's.
+ */
+async function writeChapter(
+  deps: WriteDeps,
+  book: LabelBook,
+  unit: DossierUnit,
+  chapter: ScoutPlan["chapters"][number],
+  languages: string[],
+): Promise<ChapterContext> {
+  const qids = chapter.threads.flatMap((thread) => thread.ids);
+  const whole = await book.build(deps, qids, languages);
+  const passes: { plan: ScoutPlan["chapters"][number]; raw: RawPacket }[] =
+    whole.chars <= PASS_MAX_CHARS
+      ? [{ plan: chapter, raw: whole }]
+      : await threadPasses(deps, book, chapter, languages);
+  const drafts: ChapterDraft[] = [];
+  let lastPacket: LabeledPacket | null = null;
+  let lastRequest = "";
+  for (const pass of passes) {
+    const packet = book.adopt(pass.raw);
+    const request = chapterRequest(unit, pass.plan, packet);
+    const outcome = await runGated(
+      deps.client,
+      CHAPTER_PROMPT,
+      request,
+      ChapterResponseSchema,
+      (value) =>
+        draftReasons(value.paragraphs, packet, {
+          title: value.title,
+          dimension: chapter.dimension,
+        }),
+    );
+    drafts.push({
+      dimension: chapter.dimension,
+      title: outcome.value?.title ?? "",
+      paragraphs: outcome.value?.paragraphs ?? [],
+      featured: chapter.featured,
+      packetChars: packet.chars,
+      attempts: outcome.attempts,
+      residual: outcome.residual,
+    });
+    lastPacket = packet;
+    lastRequest = request;
+  }
+  const first = drafts[0];
+  if (first === undefined || lastPacket === null)
+    throw new Error(`chapter ${chapter.dimension} planned no pass`);
+  return {
+    plan: chapter,
+    packet: lastPacket,
+    request: lastRequest,
+    multiPass: passes.length > 1,
+    draft: {
+      dimension: chapter.dimension,
+      title: first.title,
+      paragraphs: drafts.flatMap((draft) => draft.paragraphs),
+      featured: chapter.featured,
+      packetChars: drafts.reduce((total, draft) => total + draft.packetChars, 0),
+      attempts: drafts.reduce((total, draft) => total + draft.attempts, 0),
+      residual: drafts.flatMap((draft) => draft.residual),
+    },
+  };
+}
+
+/** One pass per thread; a thread whose packet exceeds a pass is halved until each part fits. */
+async function threadPasses(
+  deps: WriteDeps,
+  book: LabelBook,
+  chapter: ScoutPlan["chapters"][number],
+  languages: string[],
+): Promise<{ plan: ScoutPlan["chapters"][number]; raw: RawPacket }[]> {
+  const passes: { plan: ScoutPlan["chapters"][number]; raw: RawPacket }[] = [];
+  const split = async (thread: ScoutPlan["chapters"][number]["threads"][number]): Promise<void> => {
+    const raw = await book.build(deps, thread.ids, languages);
+    if (raw.chars <= PASS_MAX_CHARS || thread.ids.length <= 1) {
+      passes.push({ plan: { ...chapter, threads: [thread] }, raw: fitOnePass(raw) });
+      return;
+    }
+    const middle = Math.ceil(thread.ids.length / 2);
+    await split({ ...thread, ids: thread.ids.slice(0, middle) });
+    await split({ ...thread, ids: thread.ids.slice(middle) });
+  };
+  for (const thread of chapter.threads) await split(thread);
+  return passes;
 }
 
 /** The later chapter of a restated pair is retried once; whatever still restates is recorded. */
@@ -258,32 +331,42 @@ async function resolveRestatements(client: ChatClient, contexts: ChapterContext[
   }
   for (const [later, chapterReasons] of byChapter) {
     const context = contexts[later];
-    if (context === undefined) continue;
-    const retry = await attemptDraft(
-      client,
-      CHAPTER_PROMPT,
-      context.request,
-      ChapterResponseSchema,
-      (value) =>
-        draftReasons(value.paragraphs, context.packet, {
-          title: value.title,
-          dimension: context.plan.dimension,
-        }),
-      chapterReasons,
-      { title: context.draft.title, paragraphs: context.draft.paragraphs },
-    );
-    context.draft.attempts += 1;
-    if (retry.value !== null && retry.reasons.length === 0) {
-      context.draft.title = retry.value.title;
-      context.draft.paragraphs = retry.value.paragraphs;
-      // The residual described prose that no longer exists.
-      context.draft.residual = [];
+    // A multi-pass chapter cannot be re-sent whole; its restatement stays on the record below.
+    if (context !== undefined && !context.multiPass) {
+      await retryRestatedChapter(client, context, chapterReasons);
     }
   }
   for (const reason of restatementReasons(texts().map(splitSentences))) {
     const later = restatedLaterChapter(reason, texts());
     if (later === null) continue;
     contexts[later]?.draft.residual.push(reason);
+  }
+}
+
+async function retryRestatedChapter(
+  client: ChatClient,
+  context: ChapterContext,
+  reasons: string[],
+): Promise<void> {
+  const retry = await attemptDraft(
+    client,
+    CHAPTER_PROMPT,
+    context.request,
+    ChapterResponseSchema,
+    (value) =>
+      draftReasons(value.paragraphs, context.packet, {
+        title: value.title,
+        dimension: context.plan.dimension,
+      }),
+    reasons,
+    { title: context.draft.title, paragraphs: context.draft.paragraphs },
+  );
+  context.draft.attempts += 1;
+  if (retry.value !== null && retry.reasons.length === 0) {
+    context.draft.title = retry.value.title;
+    context.draft.paragraphs = retry.value.paragraphs;
+    // The residual described prose that no longer exists.
+    context.draft.residual = [];
   }
 }
 
@@ -296,7 +379,9 @@ async function writeRegister(
   languages: string[],
 ): Promise<NoteDraft[]> {
   const qids = plan.register.filter((qid) => !threadQids.has(qid));
-  const raws = await Promise.all(qids.map((qid) => book.build(deps, [qid], languages)));
+  const raws = await Promise.all(
+    qids.map(async (qid) => fitOnePass(await book.build(deps, [qid], languages))),
+  );
   const items: { qid: Qid; packet: LabeledPacket }[] = [];
   raws.forEach((raw, index) => {
     const qid = qids[index];
@@ -330,7 +415,7 @@ async function writeInView(
   deps: WriteDeps,
   languages: string[],
 ): Promise<DraftParagraph[]> {
-  const packet = book.adopt(await book.build(deps, plan.opening, languages));
+  const packet = book.adopt(fitOnePass(await book.build(deps, plan.opening, languages)));
   const request = inViewRequest(unit, contexts, packet);
   const evaluate = (value: ParagraphsResponse): string[] =>
     draftReasons(value.paragraphs, packet, {});
@@ -539,6 +624,27 @@ function inViewRequest(
     lines.push(`- ${context.draft.title}: ${chapterText(context.draft)}`);
   lines.push("Evidence entries:", renderEntries(packet.entries), "Return JSON only.");
   return lines.join("\n");
+}
+
+/**
+ * In view needs one call over several opening items. When their packet exceeds one pass, whole
+ * entries are chosen (never cut): English first, then the other languages, each in opening
+ * order, until the pass is full. The chapters' own text already carries the depth.
+ */
+function fitOnePass(raw: RawPacket): RawPacket {
+  if (raw.chars <= PASS_MAX_CHARS) return raw;
+  const ordered = [
+    ...raw.entries.filter((entry) => entry.lang === "en"),
+    ...raw.entries.filter((entry) => entry.lang !== "en"),
+  ];
+  const entries: PacketEntry[] = [];
+  let chars = 0;
+  for (const entry of ordered) {
+    if (chars + entry.text.length > PASS_MAX_CHARS) continue;
+    entries.push(entry);
+    chars += entry.text.length;
+  }
+  return { entries, chars };
 }
 
 function renderEntries(entries: readonly PacketEntry[]): string {

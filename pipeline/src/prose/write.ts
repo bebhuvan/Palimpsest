@@ -72,12 +72,29 @@ const PARAGRAPH_WORDS: WordBounds = { minWords: 1, maxWords: 220 };
 /** A register note is a short aside, not a chapter. */
 const NOTE_WORDS: WordBounds = { minWords: 60, maxWords: 220 };
 
+// A different model grades every sentence against the labels its paragraph cites (I8). The
+// first full runs failed that audit at 22-29 fused per 100, almost all of it the writer's own
+// glue: causes and summaries the evidence never states, attributions moved between sources,
+// and dropped qualifiers. The rules name those failures in the grader's terms.
 const HOUSE_RULES =
-  "Only facts that appear in the evidence. Keep every hedge the evidence carries. Write plain, " +
-  'vivid English. Never write "discovered" for an arrival. Name local actors, not only ' +
-  "outsiders. Never mention evidence, sources or packets. Do not read out lists. Do not repeat " +
-  "words or facts. Connect events only where the evidence connects them. Translate non-English " +
-  "evidence faithfully and never add facts.";
+  "Only facts that appear in the evidence. Write plain, vivid English. Never write " +
+  '"discovered" for an arrival. Name local actors, not only outsiders. Never mention evidence, ' +
+  "sources or packets. Do not read out lists. Do not repeat words or facts. Translate " +
+  "non-English evidence faithfully and never add facts. " +
+  "Every sentence must be something the cited evidence itself says: " +
+  "(1) Never add a cause, effect, purpose or lesson the evidence does not state: no " +
+  '"his wealth supported the expansion", "this exposed the limits of power", "showing the ' +
+  'reach of", "helped make". Two facts side by side stay two facts. ' +
+  "(2) No framing or summary sentences of your own: no opening that says what a place " +
+  '"stood for", no "across these regions" or "the wider world" sentence, no closing moral. ' +
+  "Begin with a fact and end with a fact. " +
+  "(3) Keep every qualifier and attribution exactly: considered, possibly, may have, " +
+  "traditionally, legend says, according to X, X says. Credit each report to the writer the " +
+  "evidence credits it to, and never move a detail from one source's account to another's. " +
+  "Do not add a hedge the evidence does not make. " +
+  "(4) Dates, numbers, sequences and who-did-what stay as the evidence gives them: if the " +
+  "evidence says a thing happened under someone's reign, do not say that person did it. " +
+  "(5) Cite, in the paragraph's evidence, every label any of its sentences draws on. ";
 
 const CHAPTER_SHAPE = '{"title": "...", "paragraphs": [{"text": "...", "evidence": ["e1"]}]}';
 const PARAGRAPHS_SHAPE = '{"paragraphs": [{"text": "...", "evidence": ["e1"]}]}';

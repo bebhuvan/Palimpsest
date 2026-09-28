@@ -70,7 +70,8 @@ const WRITER_SYSTEM =
 // Generous on purpose: DeepSeek v4 Pro on OpenCode Go spent a 1,024-token budget reasoning and
 // returned nothing (measured 2026-09-28). These models are free; the cap only bounds thought.
 const GRADE_MAX_TOKENS = 8_000;
-const REPAIR_MAX_TOKENS = 8_000;
+// The repair writer reasons before answering; 8,000 ran out four times on Timbuktu.
+const REPAIR_MAX_TOKENS = 16_000;
 const GRADE_ATTEMPTS = 2;
 const DEFAULT_CONCURRENCY = 4;
 /** Grading is a short, high-volume call; more than four at once buys little. */
@@ -122,7 +123,7 @@ export async function auditAndRepair(
   const concurrency = resolveConcurrency(options);
   const tasks = buildTasks(units, deps.evidenceText);
   const grades = await mapWithConcurrency(tasks, concurrency, (task) =>
-    gradeSentence(deps.grader, task.sentence, task.evidence),
+    gradeSentence(deps.grader, task.sentence, task.evidence, task.paragraph),
   );
   const results = await applyRepairs(tasks, grades, deps, concurrency);
   return {
@@ -184,13 +185,14 @@ async function gradeSentence(
   grader: ChatClient,
   sentence: string,
   evidence: string,
+  paragraph: string,
 ): Promise<GradeOutcome> {
   let cause = "unknown error";
   for (let attempt = 0; attempt < GRADE_ATTEMPTS; attempt++) {
     try {
       const outcome = await grader.chatJson({
         system: GRADE_SYSTEM,
-        user: buildGradePrompt(sentence, evidence),
+        user: buildGradePrompt(sentence, evidence, paragraph),
         maxTokens: GRADE_MAX_TOKENS,
         reasoningEffort: "low",
         schema: FusionGradeSchema,
@@ -304,7 +306,8 @@ async function repairSentence(
   ) {
     return { outcome: "dropped", replacement: null };
   }
-  const regrade = await gradeSentence(grader, replacement, input.evidence);
+  const repaired = input.paragraph.replace(input.sentence, replacement);
+  const regrade = await gradeSentence(grader, replacement, input.evidence, repaired);
   if (regrade.grade !== "supported") return { outcome: "dropped", replacement: null };
   return { outcome: "repaired", replacement };
 }

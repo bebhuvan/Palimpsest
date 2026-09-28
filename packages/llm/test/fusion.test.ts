@@ -27,6 +27,17 @@ describe("buildGradePrompt", () => {
     expect(prompt).toContain("Copernicus died in 1543.");
     expect(prompt).toContain("May 24, 1543, Frombork.");
   });
+
+  test("gives the paragraph as context only, and omits it when it is the sentence itself", () => {
+    const paragraph = "Copernicus finished the book. He died in 1543.";
+    const prompt = buildGradePrompt("He died in 1543.", "May 24, 1543, Frombork.", paragraph);
+    expect(prompt).toContain(
+      `context only, to resolve pronouns and references; not evidence):\n${paragraph}`,
+    );
+    expect(prompt.indexOf(paragraph)).toBeLessThan(prompt.indexOf("EVIDENCE:"));
+    const alone = buildGradePrompt("He died in 1543.", "May 24, 1543.", "He died in 1543.");
+    expect(alone).not.toContain("PARAGRAPH");
+  });
 });
 
 describe("tripwire", () => {

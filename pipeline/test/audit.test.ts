@@ -71,6 +71,11 @@ const fused = () => ({
   reason: "the evidence does not order the death and the book",
 });
 
+/** The sentence under grade, without the paragraph the prompt adds as context. */
+function gradedSentence(user: string): string {
+  return /SENTENCE:\n(.*)/.exec(user)?.[1] ?? "";
+}
+
 describe("auditAndRepair", () => {
   test("all supported: no writer calls and the prose is untouched", async () => {
     const grader = new FakeClient("grader-a", supported);
@@ -95,7 +100,7 @@ describe("auditAndRepair", () => {
     const original = "Copernicus died shortly before the book appeared.";
     const replacement = "Copernicus died on May 24 in Frombork.";
     const grader = new FakeClient("grader-b", (user) =>
-      user.includes(original) ? fused() : supported(),
+      gradedSentence(user).includes(original) ? fused() : supported(),
     );
     const writer = new FakeClient("writer-b", () => ({ text: replacement }));
 
@@ -202,7 +207,7 @@ describe("auditAndRepair", () => {
     const paragraph = [...fusedSentences, ...supportedSentences].join(" ");
     const marker = "joined two facts";
     const grader = new FakeClient("grader-f", (user) =>
-      user.includes(marker) ? fused() : supported(),
+      gradedSentence(user).includes(marker) ? fused() : supported(),
     );
     const writer = new FakeClient("writer-f", () => ({
       text: "The evidence records one fact at a time.",

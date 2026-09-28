@@ -55,8 +55,10 @@ they have crossed three centuries and four continents and want to learn more his
 ## 3. Invariants (each has an executable test or verify rule)
 
 - **I1 No bare labels.** A named thing ships with a blurb or a dated-join note, or not at all.
-- **I2 Prose floor.** A dossier carries ≥400 words of prose (place-era) / ≥600 (year) above its
-  first list, or renders the honest-gap state. Verify-counted.
+- **I2 Prose floor.** A dossier carries ≥2,500 words of narrative prose (year) / ≥1,500
+  (place-era) in In view and its chapters (owner, 2026-09-28; was 600/400, which let a page read
+  thin), or renders the honest-gap state. The register adds depth on top and never counts.
+  Verify-counted.
 - **I3 Doors resolve inward.** Every entity a published page names is in the published set.
   Outbound links (Wikipedia, Wikisource, WHE, Commons) are a demoted "keep digging" row.
 - **I4 Five artifact families:** release (manifest + derived indexes), tiles, records,
@@ -151,13 +153,19 @@ returns to the map in the exact prior state.
 2. **What flowed in**: vertical timeline of 5–8 earlier events, one sentence each on how it leads
    here.
 3. **Chapters**: the 4–6 dimensions (§6.2) the evidence best supports, never a fixed template.
-   Each: 2–3 connected paragraphs + a portrait/figure strip (circular Commons images with
-   one-line captions) + an inline timeline, map inset or **lineage tree** where the data exists.
+   Each: 3–6 connected paragraphs (at most 8) + a portrait/figure strip (circular Commons
+   images with one-line captions) + an inline timeline, map inset or **lineage tree** where
+   the data exists.
 4. **A primary voice**: a pull quote from a dated Wikisource text, when one exists.
 5. **Born and died**: portrait strip with one line each.
 6. **Echoes**: 3–5 other years/places, one sentence each on why.
 7. **Curiosities**: 1–3 oddities from the evidence (the serendipity ambush).
-8. **Disclosure** (§6.5).
+8. **The register** (owner, 2026-09-28): a note of substance (1–3 gated paragraphs) on every
+   admitted person, event and work, typically 60–200 for a year, fairness-balanced, grouped by
+   dimension and region. This is where the dossier's breadth lives: V1's 1543 carried 211 such
+   notes (~37,000 words) and read as deep, while a page of chapters alone read thin. Headings
+   are record names from data; notes pass the same gates as chapters.
+9. **Disclosure** (§6.5).
 
 Visual rhythm: prose → figures → timeline → prose → quote. Design lineage: V1's
 `ExpandedYearReader` (read-only reference), rebuilt as **prerendered static HTML** with

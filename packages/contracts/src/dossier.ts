@@ -2,7 +2,8 @@ import { z } from "zod";
 import { DisclosureSchema } from "./disclosure";
 import { type Paragraph, ParagraphSchema, RecordIdSchema, wordCount } from "./prose";
 import { CommonsImageSchema, SourcePinSchema } from "./provenance";
-import { BandIdSchema, DimensionSchema } from "./taxonomy";
+import { RecordKindSchema } from "./record";
+import { BandIdSchema, DimensionSchema, RegionSchema } from "./taxonomy";
 import { HistoricalDateSchema, YearSchema } from "./time";
 
 export const DossierUnitSchema = z.discriminatedUnion("kind", [
@@ -35,12 +36,29 @@ export const ChapterSchema = z.object({
   dimension: DimensionSchema,
   /** A short gated prose title ("Anatomies and heavens"); the dimension is its kicker. */
   title: z.string().min(1).max(80),
-  paragraphs: z.array(ParagraphSchema).min(1).max(4),
+  /** Three to six connected paragraphs is the target (§4.3); eight is the hard ceiling. */
+  paragraphs: z.array(ParagraphSchema).min(1).max(8),
   figures: z.array(FigureSchema).max(6),
   timeline: z.array(TimelineEntrySchema).max(12).optional(),
   tree: TreeSchema.optional(),
 });
 export type Chapter = z.infer<typeof ChapterSchema>;
+
+/**
+ * One admitted person, event or work, with a note of substance: the register is where a
+ * dossier's breadth lives (V1's 1543 carried 211 such notes). The heading is the record's
+ * name from data, never model output; the notes are gated prose like any chapter's.
+ */
+const RegisterEntrySchema = z.object({
+  record: RecordIdSchema,
+  heading: z.string().min(1).max(120),
+  kind: RecordKindSchema,
+  dimension: DimensionSchema,
+  region: RegionSchema.optional(),
+  date: HistoricalDateSchema.optional(),
+  image: CommonsImageSchema.optional(),
+  notes: z.array(ParagraphSchema).min(1).max(3),
+});
 
 const PrimaryVoiceSchema = z.object({
   quote: z.string().min(1).max(600),
@@ -55,10 +73,13 @@ const EchoSchema = z.object({
   note: ParagraphSchema,
 });
 
-/** Minimum prose above the first list (I2), by unit. */
+/**
+ * Minimum narrative prose (In view + chapters) before a dossier may publish (I2, owner
+ * 2026-09-28). The register adds depth on top and never counts toward the floor.
+ */
 export const PROSE_FLOOR_WORDS: Readonly<Record<DossierUnit["kind"], number>> = {
-  year: 600,
-  "place-era": 400,
+  year: 2500,
+  "place-era": 1500,
 };
 
 export const DossierSchema = z
@@ -73,6 +94,7 @@ export const DossierSchema = z
     died: z.array(FigureSchema),
     echoes: z.array(EchoSchema).max(5),
     curiosities: z.array(ParagraphSchema).max(3),
+    register: z.array(RegisterEntrySchema),
     disclosure: DisclosureSchema,
     sources: z.array(SourcePinSchema).min(1),
   })
@@ -88,6 +110,10 @@ export const DossierSchema = z
     const floor = PROSE_FLOOR_WORDS[dossier.unit.kind];
     if (wordCount(leadingProse) < floor) {
       ctx.addIssue({ code: "custom", message: `below the ${floor}-word prose floor (I2)` });
+    }
+    const registered = dossier.register.map((entry) => entry.record);
+    if (new Set(registered).size !== registered.length) {
+      ctx.addIssue({ code: "custom", message: "a record appears twice in the register" });
     }
   });
 export type Dossier = z.infer<typeof DossierSchema>;
@@ -106,6 +132,7 @@ export function dossierRecordIds(dossier: Dossier): Set<string> {
     ...dossier.died.map((figure) => figure.caption),
     ...dossier.echoes.map((echo) => echo.note),
     ...dossier.curiosities,
+    ...dossier.register.flatMap((entry) => entry.notes),
   ];
   const ids = new Set(paragraphs.flatMap((p) => p.doors.map((door) => door.record)));
   for (const chapter of dossier.chapters) {
@@ -116,6 +143,7 @@ export function dossierRecordIds(dossier: Dossier): Set<string> {
     }
   }
   for (const figure of [...dossier.born, ...dossier.died]) ids.add(figure.record);
+  for (const entry of dossier.register) ids.add(entry.record);
   if (dossier.primaryVoice) ids.add(dossier.primaryVoice.work);
   if (dossier.unit.kind === "place-era") ids.add(dossier.unit.place);
   return ids;

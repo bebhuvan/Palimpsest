@@ -497,11 +497,24 @@ describe("writeDrafts multi-pass", () => {
 });
 
 describe("writeDrafts register", () => {
-  test("skips chapter-thread items and runs four notes at once", async () => {
+  test("writes a note for every register entry, chapter-thread items included, four at once", async () => {
     const client = new ScriptedClient(keyed(cleanHandlers(), note));
-    const drafts = await runWrite(fixture(), twoChapters(), client);
+    // The thread items' evidence also carries the note's text, so their notes pass the gates.
+    const texts = {
+      ...BASE_TEXT,
+      Q1: `${BASE_TEXT.Q1} ${NOTE_TEXT}`,
+      Q2: `${BASE_TEXT.Q2} ${NOTE_TEXT}`,
+    };
+    const drafts = await runWrite(fixture(texts), twoChapters(), client);
 
-    expect(drafts.register.map((draft) => draft.qid).sort()).toEqual(["Q3", "Q4", "Q5", "Q6"]);
+    expect(drafts.register.map((draft) => draft.qid).sort()).toEqual([
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q5",
+      "Q6",
+    ]);
     expect(client.peak).toBe(4);
     for (const draft of drafts.register) {
       expect(draft.attempts).toBe(1);

@@ -209,15 +209,13 @@ export async function writeDrafts(
   languages: string[],
 ): Promise<Drafts> {
   const book = new LabelBook();
-  const threadQids = new Set<Qid>();
   const contexts: ChapterContext[] = [];
   for (const chapter of plan.chapters) {
-    for (const thread of chapter.threads) for (const qid of thread.ids) threadQids.add(qid);
     contexts.push(await writeChapter(deps, book, unit, chapter, languages));
   }
 
   await resolveRestatements(deps.client, contexts);
-  const register = await writeRegister(deps, unit, plan, threadQids, book, languages);
+  const register = await writeRegister(deps, unit, plan, book, languages);
   const inView = await writeInView(deps.client, unit, plan, contexts, book, deps, languages);
 
   return {
@@ -374,11 +372,13 @@ async function writeRegister(
   deps: WriteDeps,
   unit: DossierUnit,
   plan: ScoutPlan,
-  threadQids: ReadonlySet<Qid>,
   book: LabelBook,
   languages: string[],
 ): Promise<NoteDraft[]> {
-  const qids = plan.register.filter((qid) => !threadQids.has(qid));
+  // Every admitted entity gets its note (BUILD_PLAN §4.3), those a chapter tells included: the
+  // chapter tells the story across items, the note is the item's own entry, and the entries
+  // a chapter features must exist for its specimen blocks to appear.
+  const qids = plan.register;
   const raws = await Promise.all(
     qids.map(async (qid) => fitOnePass(await book.build(deps, [qid], languages))),
   );

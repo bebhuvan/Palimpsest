@@ -3,11 +3,13 @@ interface CsvState {
   row: string[];
   field: string;
   quoted: boolean;
+  atFieldStart: boolean;
 }
 
 function endField(state: CsvState): void {
   state.row.push(state.field);
   state.field = "";
+  state.atFieldStart = true;
 }
 
 function endRow(state: CsvState): void {
@@ -33,7 +35,11 @@ function consumeQuoted(state: CsvState, text: string, index: number, char: strin
 function consumePlain(state: CsvState, index: number, char: string): number {
   switch (char) {
     case '"':
-      state.quoted = true;
+      // A quote opens quoting only as a field's first character; anywhere else it is literal
+      // text, so an unquoted `Foo"bar` cannot swallow the rows that follow it.
+      if (state.atFieldStart) state.quoted = true;
+      else state.field += char;
+      state.atFieldStart = false;
       return index + 1;
     case ",":
       endField(state);
@@ -46,6 +52,7 @@ function consumePlain(state: CsvState, index: number, char: string): number {
       return index + 1;
     default:
       state.field += char;
+      state.atFieldStart = false;
       return index + 1;
   }
 }
@@ -56,7 +63,7 @@ function consumePlain(state: CsvState, index: number, char: string): number {
  * swallowing the remaining rows into one field.
  */
 export function parseCsv(text: string): string[][] {
-  const state: CsvState = { rows: [], row: [], field: "", quoted: false };
+  const state: CsvState = { rows: [], row: [], field: "", quoted: false, atFieldStart: true };
   let index = 0;
   while (index < text.length) {
     const char = text[index] ?? "";

@@ -17,9 +17,13 @@ const HEADER = [
   "Last_Year_Of_Documentation",
 ];
 
-function zipWith(rows: string[][]): Uint8Array {
-  const csv = [HEADER, ...rows].map((row) => row.join(",")).join("\n");
+function zipWithHeader(header: string[], rows: string[][]): Uint8Array {
+  const csv = [header, ...rows].map((row) => row.join(",")).join("\n");
   return zipSync({ "glottolog/cldf/languages.csv": strToU8(csv) });
+}
+
+function zipWith(rows: string[][]): Uint8Array {
+  return zipWithHeader(HEADER, rows);
 }
 
 const FAMILY = [
@@ -111,6 +115,25 @@ describe("parseGlottolog", () => {
     const nameless = [...SPANISH];
     nameless[1] = "";
     expect(() => parseGlottolog(zipWith([nameless]))).toThrow(/name/);
+  });
+
+  test("throws when the Glottocode column is missing instead of falling back to ID", () => {
+    const withoutGlottocode = HEADER.filter((column) => column !== "Glottocode");
+    expect(() => parseGlottolog(zipWithHeader(withoutGlottocode, [SPANISH]))).toThrow(/Glottocode/);
+  });
+
+  test("throws naming a missing required column", () => {
+    const withoutName = HEADER.filter((column) => column !== "Name");
+    expect(() => parseGlottolog(zipWithHeader(withoutName, [SPANISH]))).toThrow(/Name/);
+  });
+
+  test("compares the Level column case-insensitively", () => {
+    const upperLevel = [...SPANISH];
+    upperLevel[HEADER.indexOf("Level")] = "Language";
+    const languages = parseGlottolog(zipWith([upperLevel]));
+
+    expect(languages).toHaveLength(1);
+    expect(languages[0]?.glottocode).toBe("stan1288");
   });
 
   test("throws when the zip has no CLDF languages table", () => {

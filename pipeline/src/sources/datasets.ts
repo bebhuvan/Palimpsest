@@ -1,5 +1,5 @@
 import type { Licence, Source, SourcePin } from "@palimpsest/contracts";
-import type { Vault } from "../vault/index";
+import { digestHex, type Vault } from "../vault/index";
 import type { GetBytesOptions, HttpClient } from "./http";
 
 /**
@@ -63,10 +63,6 @@ interface FetchedDataset {
   bytes: Uint8Array;
 }
 
-function digestHex(bytes: Uint8Array): string {
-  return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
-}
-
 function redirectOptions(pin: DatasetPin): GetBytesOptions | undefined {
   if (pin.followRedirectsTo === undefined || pin.followRedirectsTo.length === 0) return undefined;
   return { followRedirectsTo: [...pin.followRedirectsTo] };
@@ -96,11 +92,12 @@ export async function fetchDataset(
   if (pin === undefined) throw new Error(`unknown dataset ${id}`);
   const cached = await deps.vault.get(pin.source, pin.id);
   // A vault entry can outlive the pin it was stored under. Serving it after a re-pin would
-  // silently hand back the old bytes, so a stale digest or revision forces a refetch.
+  // silently hand back the old bytes, so any changed digest, revision or licence forces a refetch.
   if (
     cached.status === "hit" &&
     cached.pin.sha256 === pin.sha256 &&
-    cached.pin.revision === pin.revision
+    cached.pin.revision === pin.revision &&
+    cached.pin.licence === pin.licence
   ) {
     return { pin: cached.pin, bytes: cached.bytes };
   }

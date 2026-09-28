@@ -70,11 +70,10 @@ interface GlottologColumns {
 }
 
 function columnsFrom(header: string[]): GlottologColumns {
-  // ID is the CLDF row id; Glottocode is the language code. Prefer the latter when present.
-  const glottocode = findColumn(header, ["glottocode"]);
+  // Glottocode is the language code; ID is the CLDF row id and must never stand in for it.
   return {
     level: requireColumn(header, ["level"], "Level"),
-    code: glottocode < 0 ? requireColumn(header, ["id"], "Glottocode or ID") : glottocode,
+    code: requireColumn(header, ["glottocode"], "Glottocode"),
     name: requireColumn(header, ["name"], "Name"),
     macroarea: findColumn(header, ["macroarea"]),
     lat: findColumn(header, ["latitude", "lat"]),
@@ -141,7 +140,9 @@ export function parseGlottolog(zipBytes: Uint8Array): GlottologLanguage[] {
 
   const languages: GlottologLanguage[] = [];
   for (const row of rows.slice(1)) {
-    if (cellAt(row, columns.level) !== "language") continue;
+    // The CLDF spec writes "language" lowercase, but a differently-cased release is still
+    // the language level, not a family to drop.
+    if (cellAt(row, columns.level).toLowerCase() !== "language") continue;
     languages.push(toLanguage(row, columns));
   }
   return languages;

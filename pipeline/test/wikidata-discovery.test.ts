@@ -55,7 +55,7 @@ describe("discoverYear", () => {
     expect(vias).toEqual(["born", "died", "happened", "began", "ended", "founded", "published"]);
   });
 
-  test("builds the P569 query with the hint, precision filter and wide window", async () => {
+  test("builds the P569 query with the hint, precision filter and padded window", async () => {
     const http = fakeHttp(() => sparqlResponse([]));
 
     await discoverYear({ http }, 1543);
@@ -65,32 +65,34 @@ describe("discoverYear", () => {
     expect(query).toContain("p:P569/psv:P569");
     expect(query).toContain("hint:Prior hint:rangeSafe true");
     expect(query).toContain("?precision >= 9");
-    expect(query).toContain('"+1542-01-01T00:00:00Z"^^xsd:dateTime');
-    expect(query).toContain('"+1545-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"+1542-12-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"+1544-02-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain("FILTER(?sitelinks > 0)");
   });
 
-  test("windows a BCE target with signed, zero-padded literals", async () => {
+  test("windows a BCE target in the query service's astronomical numbering", async () => {
+    // 300 BCE is -0300 in the entity JSON but -0299 in the query service, which has a year 0.
     const http = fakeHttp(() => sparqlResponse([]));
 
     await discoverYear({ http }, -300);
 
     const query = queryOf(http.requests[0] ?? "");
-    expect(query).toContain('"-0301-01-01T00:00:00Z"^^xsd:dateTime');
-    expect(query).toContain('"-0298-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0300-12-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0298-02-01T00:00:00Z"^^xsd:dateTime');
   });
 
-  test("skips the missing year zero when widening the window", async () => {
+  test("crosses the year-zero boundary in astronomical numbering", async () => {
     const bce = fakeHttp(() => sparqlResponse([]));
     await discoverYear({ http: bce }, -1);
     const bceQuery = queryOf(bce.requests[0] ?? "");
-    expect(bceQuery).toContain('"-0002-01-01T00:00:00Z"^^xsd:dateTime');
-    expect(bceQuery).toContain('"+0002-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(bceQuery).toContain('"-0001-12-01T00:00:00Z"^^xsd:dateTime');
+    expect(bceQuery).toContain('"+0001-02-01T00:00:00Z"^^xsd:dateTime');
 
     const ce = fakeHttp(() => sparqlResponse([]));
     await discoverYear({ http: ce }, 1);
     const ceQuery = queryOf(ce.requests[0] ?? "");
-    expect(ceQuery).toContain('"-0001-01-01T00:00:00Z"^^xsd:dateTime');
-    expect(ceQuery).toContain('"+0003-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(ceQuery).toContain('"+0000-12-01T00:00:00Z"^^xsd:dateTime');
+    expect(ceQuery).toContain('"+0002-02-01T00:00:00Z"^^xsd:dateTime');
   });
 
   test("merges one QID found by two properties and lists both vias", async () => {
@@ -104,6 +106,22 @@ describe("discoverYear", () => {
     const result: Discovered[] = await discoverYear({ http }, 1543);
 
     expect(result).toEqual([{ qid: "Q42", sitelinks: 12, via: ["born", "died"] }]);
+  });
+
+  test("lists a via once when one property matches an item twice", async () => {
+    // Copernicus carries two death-date statements in the window, so the query returns him twice.
+    const http = fakeHttp((url) =>
+      foundBy(url, "P570")
+        ? sparqlResponse([
+            { item: itemUri("Q619"), sitelinks: 214 },
+            { item: itemUri("Q619"), sitelinks: 214 },
+          ])
+        : sparqlResponse([]),
+    );
+
+    expect(await discoverYear({ http }, 1543)).toEqual([
+      { qid: "Q619", sitelinks: 214, via: ["died"] },
+    ]);
   });
 
   test("orders by sitelinks descending, then QID number ascending", async () => {

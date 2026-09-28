@@ -1,4 +1,4 @@
-import { addYears, type Qid, QidSchema, type Year } from "@palimpsest/contracts";
+import { type Qid, QidSchema, type Year } from "@palimpsest/contracts";
 import { z } from "zod";
 import type { HttpClient } from "./http";
 
@@ -55,8 +55,7 @@ type Binding = z.infer<typeof SparqlResponseSchema>["results"]["bindings"][numbe
  * harvest re-reads every date from the pinned entity.
  */
 export async function discoverYear(deps: { http: HttpClient }, year: Year): Promise<Discovered[]> {
-  const lo = sparqlYearLiteral(addYears(year, -1));
-  const hi = sparqlYearLiteral(addYears(year, 2));
+  const { lo, hi } = sparqlWindow(year);
   const found = new Map<Qid, { sitelinks: number; via: DiscoveryVia[] }>();
 
   // Serial: the query service asks clients not to parallelize, and a failed property must
@@ -67,7 +66,8 @@ export async function discoverYear(deps: { http: HttpClient }, year: Year): Prom
       const entry = found.get(binding.item);
       if (entry === undefined) {
         found.set(binding.item, { sitelinks: binding.sitelinks, via: [via] });
-      } else {
+      } else if (!entry.via.includes(via)) {
+        // An item with two statements of one property in the window comes back once per statement.
         entry.via.push(via);
       }
     }
@@ -82,28 +82,44 @@ function qidNumber(qid: Qid): number {
   return Number(qid.slice(1));
 }
 
-/**
- * The wide window deliberately over-reaches: the RDF literal's BCE numbering is off by one
- * against the entity JSON, and the harvest filters by the entity's own resolved date, so a
- * too-narrow window would silently drop candidates.
- */
 function sparqlQuery(property: string, lo: string, hi: string): string {
   // hint:rangeSafe is what makes the FILTER fast: without it the same queries took ~20 s and
   // several hit the 60 s gateway timeout; with it, 1543 births returned 400 rows in 1.9 s and
   // 1950 births 38,245 rows in 9.6 s (measured live 2026-09-28). Keep the hint.
+  // An item with no article in any language has no prose evidence and no cross-language
+  // prominence; without the sitelinks filter 1950 returned 316,088 items instead of ~57,000.
   return `SELECT ?item ?sitelinks WHERE {
   ?item p:${property}/psv:${property} ?value .
   ?value wikibase:timeValue ?time . hint:Prior hint:rangeSafe true .
   ?value wikibase:timePrecision ?precision .
   FILTER(?time >= "${lo}"^^xsd:dateTime && ?time < "${hi}"^^xsd:dateTime && ?precision >= 9)
   ?item wikibase:sitelinks ?sitelinks .
+  FILTER(?sitelinks > 0)
 }`;
 }
 
-/** SPARQL dateTime literals carry a sign and at least four digits, so 301 BCE is `-0301`. */
-function sparqlYearLiteral(year: number): string {
-  const sign = year < 0 ? "-" : "+";
-  return `${sign}${String(Math.abs(year)).padStart(4, "0")}-01-01T00:00:00Z`;
+/**
+ * The query service's window for a year as the entity JSON numbers it (measured live
+ * 2026-09-28 on Q47353 and Q619):
+ * - BCE: the service counts astronomically (it has a year 0), so JSON -0300 is -0299 there.
+ * - Julian dates are stored converted to Gregorian (Copernicus's death, 24 May 1543 Julian,
+ *   is 3 June there), so a date near a year's edge can shift across it. A month of padding on
+ *   each side covers the whole calendar drift in the history span; the harvest drops the
+ *   neighbours it lets in by re-reading each date from the entity.
+ */
+function sparqlWindow(year: Year): { lo: string; hi: string } {
+  const astronomical = year < 0 ? year + 1 : year;
+  return {
+    lo: sparqlLiteral(astronomical - 1, 12),
+    hi: sparqlLiteral(astronomical + 1, 2),
+  };
+}
+
+/** SPARQL dateTime literals carry a sign and at least four digits: `-0299-12-01T00:00:00Z`. */
+function sparqlLiteral(astronomicalYear: number, month: number): string {
+  const sign = astronomicalYear < 0 ? "-" : "+";
+  const digits = String(Math.abs(astronomicalYear)).padStart(4, "0");
+  return `${sign}${digits}-${String(month).padStart(2, "0")}-01T00:00:00Z`;
 }
 
 async function query(

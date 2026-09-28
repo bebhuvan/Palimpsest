@@ -221,11 +221,12 @@ describe("fetchDataset", () => {
 });
 
 describe("pinned registry", () => {
-  test("carries the three verified datasets with their exact pins", () => {
+  test("carries the four verified datasets with their exact pins", () => {
     expect(Object.keys(DATASETS).sort()).toEqual([
       "chandler@v2",
       "cliopatria@v0.2.0",
       "glottolog-cldf@v5.3",
+      "natural-earth-admin0@v5.1.2",
     ]);
     expect(DATASETS["cliopatria@v0.2.0"]).toEqual({
       id: "cliopatria@v0.2.0",
@@ -255,6 +256,15 @@ describe("pinned registry", () => {
       sha256: "5b8df64e46988b216988eef18b46ebc2cba57ecc1adc8a5c2e1e6d5b78068031",
       licence: "CC-BY-4.0",
       followRedirectsTo: ["s3-eu-west-1.amazonaws.com"],
+    });
+    expect(DATASETS["natural-earth-admin0@v5.1.2"]).toEqual({
+      id: "natural-earth-admin0@v5.1.2",
+      source: "natural-earth",
+      revision: "v5.1.2",
+      url: "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson",
+      bytes: 3_083_490,
+      sha256: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+      licence: "public-domain",
     });
   });
 });

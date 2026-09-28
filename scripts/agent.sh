@@ -26,8 +26,15 @@ worktree="$repo/.worktrees/$name"
 runs="$repo/data/agent-runs/$name"
 mkdir -p "$runs"
 
-base=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" worktree add -b "$branch" "$worktree" "$base"
+# Re-running a ticket whose worktree exists resumes it (a writer can die on a provider error
+# with its work uncommitted): same branch, same base, the ticket's new notes on top.
+if [[ -d "$worktree" ]]; then
+  base=$(cat "$runs/base.txt")
+else
+  base=$(git -C "$repo" rev-parse HEAD)
+  echo "$base" > "$runs/base.txt"
+  git -C "$repo" worktree add -b "$branch" "$worktree" "$base"
+fi
 cd "$worktree"
 bun install --frozen-lockfile > "$runs/install.log" 2>&1
 
@@ -44,7 +51,8 @@ Rules: build only what the ticket asks; follow BUILD_PLAN §5.3 exactly (module 
 boundaries, strict types, no any, no non-null assertions in src, Zod at external boundaries,
 comments explain why and never narrate project history); write the tests the ticket names
 first; run \`bun run check\` until it exits 0; then commit on the current branch with a
-message that says what changed. Do not touch files the ticket does not name.
+message that says what changed. Do not touch files the ticket does not name. If the worktree already holds work from an
+earlier attempt, continue from it rather than starting over.
 
 TICKET:
 $(cat "$ticket")"

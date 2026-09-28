@@ -1,14 +1,15 @@
 import type { Region } from "@palimpsest/contracts";
 import type { NaturalEarthCountry, Position } from "../sources";
-import { type PreparedPart, partContains, prepareGeometry } from "./geometry";
-
-/** Mean Earth radius (IUGG), used to turn great-circle angles into kilometres. */
-const EARTH_RADIUS_KM = 6371.0088;
+import {
+  distanceToPartKm,
+  KM_PER_DEGREE,
+  type PreparedPart,
+  partContains,
+  prepareGeometry,
+} from "./geometry";
 
 /** A point in no polygon is tagged with the nearest country only within this distance. */
 const SEA_FALLBACK_KM = 300;
-
-const KM_PER_DEGREE = (Math.PI / 180) * EARTH_RADIUS_KM;
 
 /** The 60°E meridian and its antipode at 120°W divide Europe from the steppe in Russia. */
 const RUSSIA_SPLIT_LON = 60;
@@ -73,88 +74,12 @@ export interface RegionLocator {
   regionOf(lat: number, lon: number): Region | undefined;
 }
 
-type Vector = readonly [number, number, number];
-
 function prepareCountry(country: NaturalEarthCountry): PreparedCountry {
   return {
     adm0: country.adm0,
     subregion: country.subregion,
     parts: prepareGeometry(country.geometry),
   };
-}
-
-function toVector(lat: number, lon: number): Vector {
-  const phi = (lat * Math.PI) / 180;
-  const lambda = (lon * Math.PI) / 180;
-  return [Math.cos(phi) * Math.cos(lambda), Math.cos(phi) * Math.sin(lambda), Math.sin(phi)];
-}
-
-function dot(a: Vector, b: Vector): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function cross(a: Vector, b: Vector): Vector {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-
-function scale(vector: Vector, factor: number): Vector {
-  return [vector[0] * factor, vector[1] * factor, vector[2] * factor];
-}
-
-function subtract(a: Vector, b: Vector): Vector {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function length(vector: Vector): number {
-  return Math.sqrt(dot(vector, vector));
-}
-
-function angleBetween(a: Vector, b: Vector): number {
-  return Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
-}
-
-/** Great-circle distance from a point to the nearest point of the arc ab, in kilometres. */
-function distanceToArcKm(point: Vector, a: Vector, b: Vector): number {
-  const endpointKm = Math.min(angleBetween(point, a), angleBetween(point, b)) * EARTH_RADIUS_KM;
-  const pole = cross(a, b);
-  const poleLength = length(pole);
-  // Antipodal or coincident endpoints make the great circle undefined; use the endpoints.
-  if (poleLength < 1e-12) return endpointKm;
-  const unitPole = scale(pole, 1 / poleLength);
-  const closest = subtract(point, scale(unitPole, dot(point, unitPole)));
-  const closestLength = length(closest);
-  // A point at the circle's pole is 90° from every point of the arc; the endpoints say so.
-  if (closestLength < 1e-12) return endpointKm;
-  const onCircle = scale(closest, 1 / closestLength);
-  // The foot of the perpendicular lies on the arc when it turns the same way from a to b.
-  const withinArc =
-    dot(cross(a, onCircle), unitPole) >= -1e-12 && dot(cross(onCircle, b), unitPole) >= -1e-12;
-  return withinArc ? angleBetween(point, onCircle) * EARTH_RADIUS_KM : endpointKm;
-}
-
-function distanceToRingKm(point: Vector, ring: readonly Position[]): number {
-  const last = ring[ring.length - 1];
-  if (last === undefined) return Infinity;
-  let best = Infinity;
-  let previousLon = last[0];
-  let previousLat = last[1];
-  for (const [currentLon, currentLat] of ring) {
-    const a = toVector(previousLat, previousLon);
-    const b = toVector(currentLat, currentLon);
-    best = Math.min(best, distanceToArcKm(point, a, b));
-    previousLon = currentLon;
-    previousLat = currentLat;
-  }
-  return best;
-}
-
-function distanceToPartKm(part: PreparedPart, lat: number, lon: number): number {
-  const point = toVector(lat, lon);
-  let best = Infinity;
-  for (const ring of [part.exterior, ...part.holes]) {
-    best = Math.min(best, distanceToRingKm(point, ring));
-  }
-  return best;
 }
 
 function normaliseLongitude(lon: number): number {

@@ -12,8 +12,7 @@ import {
   fetchLabels,
   harvestPlace,
   harvestYear,
-  partContains,
-  prepareGeometry,
+  politiesHolding,
   type RegionLocator,
   type RulerRow,
   rulersInYear,
@@ -62,6 +61,8 @@ interface RunReport {
   registerNotes: number;
   mechanismSentencesRemoved: number;
   audit: AuditResult["report"];
+  /** Every sentence the grader did not pass, with its reason and fate: the halt is judged on these. */
+  flagged: AuditResult["verdicts"];
   compiled: { ok: true; notes: string[] } | { ok: false; reasons: string[] };
 }
 
@@ -119,14 +120,7 @@ async function holdingPolities(
       ? coordinates(parseEntity(JSON.parse(DECODER.decode(stored.bytes))))
       : undefined;
   if (point === undefined) return [];
-  return deps.polities.filter(
-    (polity) =>
-      polity.from <= band.end &&
-      polity.to >= band.start &&
-      prepareGeometry(polity.geometry).some((part) =>
-        partContains(part, point.latitude, point.longitude),
-      ),
-  );
+  return politiesHolding(deps.polities, point, band);
 }
 
 async function placeRulers(
@@ -236,6 +230,7 @@ async function runDossier(
     registerNotes: drafts.register.length,
     mechanismSentencesRemoved: removed,
     audit: audited.report,
+    flagged: audited.verdicts.filter((verdict) => verdict.grade !== "supported"),
     compiled: compiled.ok
       ? { ok: true, notes: compiled.notes }
       : { ok: false, reasons: compiled.reasons },

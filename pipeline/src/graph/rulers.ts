@@ -21,8 +21,45 @@ import {
   type WikidataEntity,
 } from "../sources";
 import type { Vault } from "../vault";
-import { type PreparedPart, partContains, prepareGeometry } from "./geometry";
+import { distanceToPartKm, type PreparedPart, partContains, prepareGeometry } from "./geometry";
 import type { RegionLocator } from "./regions";
+
+/**
+ * How far a place may sit outside every border and still be held by the nearest polity.
+ * Polity outlines are simplified, and a port on a strait falls into the water between them
+ * (Constantinople is 8 km from the Byzantine outline, 13 km from the Ottoman one).
+ */
+const HOLDER_TOLERANCE_KM = 25;
+
+/**
+ * The polities that held a point during a span: every one whose border contains it, or, when
+ * none does, the single nearest within the tolerance. Only the nearest, because a city between
+ * two outlines belongs to one of them, and the second is usually the neighbour besieging it.
+ */
+export function politiesHolding(
+  polities: readonly CliopatriaRow[],
+  point: { latitude: number; longitude: number },
+  span: { start: Year; end: Year },
+): CliopatriaRow[] {
+  const alive = polities.filter((polity) => polity.from <= span.end && polity.to >= span.start);
+  const parts = alive.map((polity) => prepareGeometry(polity.geometry));
+  const containing = alive.filter((_, index) =>
+    (parts[index] ?? []).some((part) => partContains(part, point.latitude, point.longitude)),
+  );
+  if (containing.length > 0) return containing;
+  const distances = alive.map((_, index) =>
+    Math.min(
+      ...(parts[index] ?? []).map((part) =>
+        distanceToPartKm(part, point.latitude, point.longitude),
+      ),
+    ),
+  );
+  const nearest = Math.min(Infinity, ...distances);
+  if (nearest > HOLDER_TOLERANCE_KM) return [];
+  const polity = alive[distances.indexOf(nearest)];
+  // Every time slice of the nearest polity holds the point, not only its closest outline.
+  return alive.filter((row) => row.name === polity?.name && row.wikidata === polity?.wikidata);
+}
 
 /** A polity or person the panel names, always keyed by the QID its evidence is pinned under. */
 interface RulerRef {

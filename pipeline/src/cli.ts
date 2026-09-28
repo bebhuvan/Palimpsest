@@ -7,7 +7,12 @@ import { bandById, QidSchema, RecordIdSchema, YearSchema } from "@palimpsest/con
 import { createChatClient } from "@palimpsest/llm";
 import { runPlaceDossier, runYearDossier } from "./compile";
 import { createRegionLocator } from "./graph";
-import { createHttpClient, parseCliopatria, parseNaturalEarthCountries } from "./sources";
+import {
+  createHttpClient,
+  parseCliopatria,
+  parseNaturalEarthCountries,
+  reconcilePolityQids,
+} from "./sources";
 import { Vault } from "./vault";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -26,19 +31,28 @@ async function runUnit(name: string, runner: Runner): Promise<void> {
   const vault = new Vault(join(ROOT, "data/vault"));
   try {
     const session = `palimpsest-${build}`;
+    const http = createHttpClient({ userAgent: USER_AGENT });
+    const today = new Date().toISOString().slice(0, 10);
+    const log = (line: string) =>
+      console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`);
+    const { rows: polities, corrections } = await reconcilePolityQids(
+      { vault, http, today },
+      parseCliopatria(await bytes("data/downloads/cliopatria-v0.2.0.zip")),
+    );
+    log(`polity identities: ${corrections.length} Cliopatria QIDs replaced by their titles' items`);
     const { dossier, report } = await runner({
       vault,
-      http: createHttpClient({ userAgent: USER_AGENT }),
-      today: new Date().toISOString().slice(0, 10),
+      http,
+      today,
       locator: createRegionLocator(
         parseNaturalEarthCountries(await bytes("data/downloads/ne50.geojson")),
       ),
-      polities: parseCliopatria(await bytes("data/downloads/cliopatria-v0.2.0.zip")),
+      polities,
       writer: createChatClient({ model: "openrouter/stealth/space-bunny-alpha", env: process.env }),
       grader: createChatClient({ model: "opencode-go/deepseek-v4-pro", env: process.env, session }),
       languages: LANGUAGES,
       build,
-      log: (line) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${line}`),
+      log,
     });
     const out = join(ROOT, "data/builds/dossiers");
     await mkdir(out, { recursive: true });

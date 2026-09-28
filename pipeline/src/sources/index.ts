@@ -1,5 +1,6 @@
 export { type ChandlerCity, parseChandler } from "./chandler";
 export { type CliopatriaRow, parseCliopatria } from "./cliopatria";
+export { reconcilePolityQids } from "./cliopatria-identity";
 export { DATASETS, type DatasetPin, fetchDataset } from "./datasets";
 export { type GlottologLanguage, parseGlottolog } from "./glottolog";
 export {

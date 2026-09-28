@@ -77,6 +77,7 @@ describe("resolveTitles", () => {
       title: "安德烈亚斯·维萨留斯",
       length: 1234,
       revision: 42,
+      disambiguation: false,
     });
   });
 
@@ -128,6 +129,7 @@ describe("resolveTitles", () => {
       title: "A",
       length: 1234,
       revision: 42,
+      disambiguation: false,
     });
   });
 
@@ -210,7 +212,7 @@ describe("resolveTitles", () => {
     await resolveTitles({ http }, "en", ["A & B", "维萨里", "C D"]);
 
     expect(http.requests[0]).toBe(
-      "https://en.wikipedia.org/w/api.php?action=query&prop=pageprops|info&ppprop=wikibase_item&redirects=1&converttitles=1&format=json&formatversion=2&titles=A%20%26%20B|%E7%BB%B4%E8%90%A8%E9%87%8C|C%20D",
+      "https://en.wikipedia.org/w/api.php?action=query&prop=pageprops|info&ppprop=wikibase_item|disambiguation&redirects=1&converttitles=1&format=json&formatversion=2&titles=A%20%26%20B|%E7%BB%B4%E8%90%A8%E9%87%8C|C%20D",
     );
   });
 });

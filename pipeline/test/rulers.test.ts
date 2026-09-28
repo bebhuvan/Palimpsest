@@ -2,8 +2,14 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Region } from "@palimpsest/contracts";
-import { createRegionLocator, type RegionLocator, type RulerRow, rulersInYear } from "../src/graph";
+import type { Region, Year } from "@palimpsest/contracts";
+import {
+  createRegionLocator,
+  politiesHolding,
+  type RegionLocator,
+  type RulerRow,
+  rulersInYear,
+} from "../src/graph";
 import {
   type CliopatriaRow,
   type CountryGeometry,
@@ -1242,4 +1248,52 @@ describe.skipIf(!process.env.LIVE || !hasReal)("rulersInYear live", () => {
       if (temporary) await rm(root, { recursive: true, force: true });
     }
   }, 600_000);
+});
+
+describe("politiesHolding", () => {
+  const square = (west: number, south: number, size: number): CliopatriaRow["geometry"] => ({
+    type: "Polygon",
+    coordinates: [
+      [
+        [west, south],
+        [west + size, south],
+        [west + size, south + size],
+        [west, south + size],
+        [west, south],
+      ],
+    ],
+  });
+  const polity = (name: string, geometry: CliopatriaRow["geometry"], from = 1400, to = 1450) =>
+    ({ name, from, to, areaKm2: 1, geometry }) as CliopatriaRow;
+  const span = { start: 1401 as Year, end: 1450 as Year };
+
+  test("a point inside borders takes every containing polity alive in the span", () => {
+    const rows = [
+      polity("Inner", square(0, 0, 1)),
+      polity("Outer", square(-1, -1, 3)),
+      polity("Dead", square(0, 0, 1), 1300, 1350),
+    ];
+    const held = politiesHolding(rows, { latitude: 0.5, longitude: 0.5 }, span);
+    expect(held.map((row) => row.name)).toEqual(["Inner", "Outer"]);
+  });
+
+  test("a point between outlines takes only the nearest polity within the tolerance", () => {
+    // 0.1° of longitude at the equator is about 11 km; 0.15° about 17 km.
+    const rows = [
+      polity("Near", square(-1.1, 0, 1)),
+      polity("Near", square(-1.1, 0, 1), 1440, 1467),
+      polity("Far", square(0.15, 0, 1)),
+    ];
+    const held = politiesHolding(rows, { latitude: 0.5, longitude: 0 }, span);
+    expect(held.map((row) => `${row.name} ${row.from}`)).toEqual(["Near 1400", "Near 1440"]);
+  });
+
+  test("a point far from every outline has no holder", () => {
+    const held = politiesHolding(
+      [polity("Away", square(5, 5, 1))],
+      { latitude: 0, longitude: 0 },
+      span,
+    );
+    expect(held).toEqual([]);
+  });
 });

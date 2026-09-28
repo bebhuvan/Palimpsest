@@ -19,7 +19,9 @@ const PageSchema = z.looseObject({
   pageid: z.number().int().optional(),
   invalid: z.literal(true).optional(),
   invalidreason: z.string().optional(),
-  pageprops: z.object({ wikibase_item: QidSchema.optional() }).optional(),
+  pageprops: z
+    .object({ wikibase_item: QidSchema.optional(), disambiguation: z.string().optional() })
+    .optional(),
 });
 
 const QuerySchema = z.looseObject({
@@ -39,9 +41,19 @@ const ResponseSchema = z.looseObject({
 type Page = z.infer<typeof PageSchema>;
 type Response = z.infer<typeof ResponseSchema>;
 
-/** One requested title's outcome: a Wikidata item, a missing page, or a page with no item. */
+/**
+ * One requested title's outcome: a Wikidata item, a missing page, or a page with no item. A
+ * disambiguation page still has an item, so the flag says the title names no single thing.
+ */
 export type TitleResolution =
-  | { status: "found"; qid: Qid; title: string; length: number; revision: number }
+  | {
+      status: "found";
+      qid: Qid;
+      title: string;
+      length: number;
+      revision: number;
+      disambiguation: boolean;
+    }
   | { status: "missing" }
   | { status: "no-item" };
 
@@ -160,7 +172,14 @@ function toResolution(page: Page): TitleResolution {
   if (page.length === undefined || page.lastrevid === undefined) {
     throw new Error(`Wikipedia page "${page.title}" has a wikibase_item but no length or revision`);
   }
-  return { status: "found", qid, title: page.title, length: page.length, revision: page.lastrevid };
+  return {
+    status: "found",
+    qid,
+    title: page.title,
+    length: page.length,
+    revision: page.lastrevid,
+    disambiguation: page.pageprops?.disambiguation !== undefined,
+  };
 }
 
 function toMap(pairs: { from: string; to: string }[] | undefined): Map<string, string> {
@@ -171,7 +190,7 @@ function apiUrl(lang: string, titles: string[]): string {
   const encoded = titles.map((title) => encodeURIComponent(title)).join("|");
   return (
     `https://${lang}.wikipedia.org/w/api.php` +
-    "?action=query&prop=pageprops|info&ppprop=wikibase_item&redirects=1&converttitles=1" +
+    "?action=query&prop=pageprops|info&ppprop=wikibase_item|disambiguation&redirects=1&converttitles=1" +
     `&format=json&formatversion=2&titles=${encoded}`
   );
 }

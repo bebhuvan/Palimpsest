@@ -20,5 +20,5 @@ export {
 } from "./harvest";
 export { harvestPlace, type PlaceHarvest } from "./harvest-place";
 export { createRegionLocator, type RegionLocator, SUBREGION_REGION } from "./regions";
-export { type RulerRow, rulersInYear } from "./rulers";
+export { politiesHolding, type RulerRow, rulersInYear } from "./rulers";
 export { type TaggedCandidate, tagCandidates, yearGrid } from "./tag";

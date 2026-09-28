@@ -48,6 +48,17 @@ function queryOf(url: string): string {
 const foundBy = (url: string, property: string): boolean =>
   queryOf(url).includes(`p:${property}/psv:${property}`);
 
+/** The year and decade queries a property ran, in that order (discovery is serial per property). */
+function queriesFor(http: FakeHttp, property: string): { year: string; decade: string } {
+  const matches = http.requests.filter((url) => foundBy(url, property));
+  const year = matches.find((url) => queryOf(url).includes("?precision >= 9"));
+  const decade = matches.find((url) => queryOf(url).includes("?precision = 8"));
+  if (year === undefined || decade === undefined) {
+    throw new Error(`missing year or decade query for ${property}`);
+  }
+  return { year: queryOf(year), decade: queryOf(decade) };
+}
+
 describe("discoverYear", () => {
   test("maps every discovery property to a via label", () => {
     const vias: DiscoveryVia[] = Object.values(DISCOVERY_PROPERTIES);
@@ -55,13 +66,14 @@ describe("discoverYear", () => {
     expect(vias).toEqual(["born", "died", "happened", "began", "ended", "founded", "published"]);
   });
 
-  test("builds the P569 query with the hint, precision filter and padded window", async () => {
+  test("builds the P569 year query with the hint, precision filter and padded window", async () => {
     const http = fakeHttp(() => sparqlResponse([]));
 
     await discoverYear({ http }, 1543);
 
-    expect(http.requests).toHaveLength(Object.keys(DISCOVERY_PROPERTIES).length);
-    const query = queryOf(http.requests[0] ?? "");
+    // Two queries per property: the year-or-finer window, then the decade window.
+    expect(http.requests).toHaveLength(2 * Object.keys(DISCOVERY_PROPERTIES).length);
+    const { year: query } = queriesFor(http, "P569");
     expect(query).toContain("p:P569/psv:P569");
     expect(query).toContain("hint:Prior hint:rangeSafe true");
     expect(query).toContain("?precision >= 9");
@@ -74,6 +86,21 @@ describe("discoverYear", () => {
     expect(query).toContain("FILTER(?sitelinks > 0)");
   });
 
+  test("builds the P569 decade query with precision 8 over the decade containing 1543", async () => {
+    const http = fakeHttp(() => sparqlResponse([]));
+
+    await discoverYear({ http }, 1543);
+
+    const { decade: query } = queriesFor(http, "P569");
+    expect(query).toContain("p:P569/psv:P569");
+    expect(query).toContain("hint:Prior hint:rangeSafe true");
+    expect(query).toContain("?precision = 8");
+    // 1543's decade is 1540–1549: no Julian padding, so the bounds are the decade's first days.
+    expect(query).toContain('"+1540-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"+1550-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain("FILTER(?sitelinks > 0)");
+  });
+
   test("windows a BCE target in the query service's astronomical numbering", async () => {
     // 300 BCE is -0300 in the entity JSON but -0299 in the query service, which has a year 0.
     const http = fakeHttp(() => sparqlResponse([]));
@@ -83,6 +110,19 @@ describe("discoverYear", () => {
     const query = queryOf(http.requests[0] ?? "");
     expect(query).toContain('"-0300-12-27T00:00:00Z"^^xsd:dateTime');
     expect(query).toContain('"-0298-01-06T00:00:00Z"^^xsd:dateTime');
+  });
+
+  test("windows a BCE decade in the service's astronomical numbering", async () => {
+    const http = fakeHttp(() => sparqlResponse([]));
+
+    await discoverYear({ http }, -300);
+
+    const { decade: query } = queriesFor(http, "P569");
+    // 300 BCE is -0300 in the entity JSON; the 300s BCE decade runs -0309…-0300 there, and the
+    // service (which has a year zero) sees those bounds as -0308…-0298 after the same +1 shift.
+    expect(query).toContain("?precision = 8");
+    expect(query).toContain('"-0308-01-01T00:00:00Z"^^xsd:dateTime');
+    expect(query).toContain('"-0298-01-01T00:00:00Z"^^xsd:dateTime');
   });
 
   test("crosses the year-zero boundary in astronomical numbering", async () => {
@@ -109,7 +149,33 @@ describe("discoverYear", () => {
 
     const result: Discovered[] = await discoverYear({ http }, 1543);
 
-    expect(result).toEqual([{ qid: "Q42", sitelinks: 12, via: ["born", "died"] }]);
+    expect(result).toEqual([
+      { qid: "Q42", sitelinks: 12, via: ["born", "died"], precision: "year" },
+    ]);
+  });
+
+  test("keeps a decade-only find as decade and upgrades it to year when found both ways", async () => {
+    const http = fakeHttp((url) => {
+      const decade = queryOf(url).includes("?precision = 8");
+      if (foundBy(url, "P569")) {
+        return sparqlResponse(
+          decade
+            ? [
+                { item: itemUri("Q42"), sitelinks: 5 },
+                { item: itemUri("Q7"), sitelinks: 9 },
+              ]
+            : [{ item: itemUri("Q7"), sitelinks: 9 }],
+        );
+      }
+      return sparqlResponse([]);
+    });
+
+    const result = await discoverYear({ http }, 1543);
+
+    expect(result).toEqual([
+      { qid: "Q7", sitelinks: 9, via: ["born"], precision: "year" },
+      { qid: "Q42", sitelinks: 5, via: ["born"], precision: "decade" },
+    ]);
   });
 
   test("lists a via once when one property matches an item twice", async () => {
@@ -124,7 +190,7 @@ describe("discoverYear", () => {
     );
 
     expect(await discoverYear({ http }, 1543)).toEqual([
-      { qid: "Q619", sitelinks: 214, via: ["died"] },
+      { qid: "Q619", sitelinks: 214, via: ["died"], precision: "year" },
     ]);
   });
 
@@ -186,6 +252,9 @@ describe("discoverYear", () => {
 
       expect(result.length).toBeGreaterThanOrEqual(500);
       expect(result.map((entry) => entry.qid)).toContain("Q619");
+      const decades = result.filter((entry) => entry.precision === "decade");
+      console.log(`1543 decade-precision discoveries: ${decades.length}`);
+      expect(decades.length).toBeGreaterThan(0);
     },
     120_000,
   );

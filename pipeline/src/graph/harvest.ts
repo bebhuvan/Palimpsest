@@ -1,4 +1,4 @@
-import type { Qid, Year } from "@palimpsest/contracts";
+import type { HistoricalDate, Qid, Year } from "@palimpsest/contracts";
 import { z } from "zod";
 import {
   type Coordinates,
@@ -100,6 +100,8 @@ export interface Candidate {
   via: DiscoveryVia[];
   mentions: Mention[];
   dates: CandidateDate[];
+  /** True when the candidate is admitted only by a decade-precision date, not an exact one. */
+  approximate?: boolean;
   /** The resolved point, from the candidate or a place it names; absent when the chain runs dry. */
   coordinates?: Coordinates;
   /** Which chain step produced `coordinates`; absent when the candidate has none. */
@@ -345,9 +347,14 @@ async function buildCandidates(
       continue;
     }
     // The SPARQL window is deliberately wide; every via date is re-read from the pinned entity.
-    if (candidate.via.length > 0 && !candidate.dates.some((entry) => inYear(entry.date, year))) {
+    const matches = candidate.dates.filter((entry) => inYear(entry.date, year));
+    if (candidate.via.length > 0 && matches.length === 0) {
       outOfYear += 1;
       continue;
+    }
+    // Admitted by a decade alone: mark it approximate, but leave its dates at their precision.
+    if (matches.length > 0 && matches.every((entry) => isDecade(entry.date))) {
+      candidate.approximate = true;
     }
     survivors.push({ candidate, entity });
   }
@@ -360,7 +367,22 @@ async function buildCandidates(
 }
 
 function inYear(date: HistoricalDateResult, year: Year): boolean {
-  return date.ok && date.date.year === year;
+  return date.ok && matchesYear(date.date, year);
+}
+
+/**
+ * A decade-precision date is stored at the decade's numbered year (the 300s BCE at -300), so
+ * containment mirrors for BCE, where magnitudes count away from the missing year zero.
+ */
+function matchesYear(date: HistoricalDate, year: Year): boolean {
+  if (date.precision !== "decade") return date.year === year;
+  return date.year < 0
+    ? Math.floor(-year / 10) * 10 === -date.year
+    : Math.floor(year / 10) * 10 === date.year;
+}
+
+function isDecade(date: HistoricalDateResult): boolean {
+  return date.ok && date.date.precision === "decade";
 }
 
 function toCandidate(

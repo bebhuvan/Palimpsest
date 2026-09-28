@@ -1,4 +1,5 @@
 export { auditModernBorders, type ModernAudit } from "./accuracy";
+export { buildBlock, fetchLabels } from "./blocks";
 export {
   type Cell,
   type CellVerdict,

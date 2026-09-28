@@ -10,6 +10,14 @@ export {
   HttpError,
 } from "./http";
 export {
+  type Infobox,
+  infoboxLinks,
+  infoboxText,
+  type ParsedQuantity,
+  parseQuantity,
+  readInfobox,
+} from "./infobox";
+export {
   type CountryGeometry,
   type NaturalEarthCountry,
   type Position,

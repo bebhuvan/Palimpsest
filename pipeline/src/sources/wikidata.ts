@@ -217,11 +217,16 @@ export function datedNames(entity: WikidataEntity): DatedName[] {
   return names;
 }
 
+/** The statements a reader should see: preferred when any is present, else normal; never deprecated. */
+export function rankedStatements(statements: Statement[] | undefined): Statement[] {
+  const usable = (statements ?? []).filter((statement) => statement.rank !== "deprecated");
+  const preferred = usable.filter((statement) => statement.rank === "preferred");
+  return preferred.length > 0 ? preferred : usable;
+}
+
 /** The P625 point of the best-ranked statement, or undefined when none is usable. */
 export function coordinates(entity: WikidataEntity): Coordinates | undefined {
-  const statements = entity.claims.P625 ?? [];
-  const rank: Rank = statements.some((s) => s.rank === "preferred") ? "preferred" : "normal";
-  const statement = statements.find((s) => s.rank === rank && s.value.kind === "coordinate");
+  const statement = rankedStatements(entity.claims.P625).find((s) => s.value.kind === "coordinate");
   if (statement === undefined || statement.value.kind !== "coordinate") return undefined;
   return {
     latitude: statement.value.latitude,

@@ -23,6 +23,7 @@ export {
   type HistoricalDateResult,
   parseEntity,
   type RawTime,
+  rankedStatements,
   resolveDate,
   type Statement,
   type StatementValue,

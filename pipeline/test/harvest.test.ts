@@ -768,8 +768,9 @@ describe("harvestYear", () => {
             p585: "+1543-01-01T00:00:00Z",
             raw: {
               P276: [
-                claim("wikibase-item", itemValue("Q26"), "preferred"),
+                // Normal first, so only the rank rule (not statement order) can pick Q26.
                 claim("wikibase-item", itemValue("Q25"), "normal"),
+                claim("wikibase-item", itemValue("Q26"), "preferred"),
               ],
             },
           }),

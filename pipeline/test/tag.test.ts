@@ -85,7 +85,7 @@ const realLocator = hasReal
   ? createRegionLocator(
       parseNaturalEarthCountries(new Uint8Array(await Bun.file(REAL_PATH).arrayBuffer())),
     )
-  : createRegionLocator([]);
+  : undefined;
 
 const roots: string[] = [];
 
@@ -93,7 +93,8 @@ afterAll(async () => {
   for (const root of roots) await rm(root, { recursive: true, force: true });
 });
 
-describe.skipIf(!process.env.LIVE)("tagCandidates live", () => {
+// Without the real map file every point would be unplaced and the printed regions meaningless.
+describe.skipIf(!process.env.LIVE || !hasReal)("tagCandidates live", () => {
   test("1543: prints the located share and region counts, and asserts most are located", async () => {
     const temporary = process.env.PALIMPSEST_VAULT === undefined;
     const root =
@@ -103,6 +104,7 @@ describe.skipIf(!process.env.LIVE)("tagCandidates live", () => {
     try {
       const http = createHttpClient({ userAgent: "palimpsest-build/1.0 (test)" });
       const harvest = await harvestYear({ vault, http, today: TODAY }, 1543);
+      if (realLocator === undefined) throw new Error("live tagging needs the Natural Earth file");
       const tagged = tagCandidates(harvest.candidates, realLocator, 1543);
       const located = tagged.filter((entry) => entry.coordinates !== undefined).length;
       const share = tagged.length === 0 ? 0 : located / tagged.length;

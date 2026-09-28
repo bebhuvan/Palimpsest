@@ -12,6 +12,7 @@ import {
   type HistoricalDateResult,
   type HttpClient,
   parseEntity,
+  rankedStatements,
   resolveDate,
   resolveTitles,
   type Statement,
@@ -558,16 +559,6 @@ function itemQids(statements: Statement[] | undefined): Qid[] {
     qids.push(statement.value.qid);
   }
   return qids;
-}
-
-/**
- * The statements a reader should see, by the same rank rule `coordinates()` applies to P625:
- * preferred when any is present, else normal, deprecated never.
- */
-function rankedStatements(statements: Statement[] | undefined): Statement[] {
-  const usable = (statements ?? []).filter((statement) => statement.rank !== "deprecated");
-  const preferred = usable.filter((statement) => statement.rank === "preferred");
-  return preferred.length > 0 ? preferred : usable;
 }
 
 function firstItemQid(statements: Statement[] | undefined): Qid | undefined {

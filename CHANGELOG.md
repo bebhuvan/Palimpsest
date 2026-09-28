@@ -2,6 +2,12 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-29 (night, continued) — four preview dossiers; the grader ran out of funds
+- Built, not deployed: previews of 1543, Constantinople 1401–1450, Timbuktu 1301–1350 and Vijayanagara (Hampi) 1501–1550 (1,943–3,809 narrative words, 3,537–9,729 register words each), pages 50–131 KB, 0 JS, 0 dead links. OpenCode Go returned HTTP 402 (insufficient funds) for every call, so none is audited; each page says it is a preview.
+- Lane: every register entry gets its note (1543 had kept 9 of 119); writer house rules name the grader's refusals (Timbuktu first-pass fusion 28.7 → 16.0/100); the grader reads the paragraph as context and "fused" means an asserted relation; drafts saved before the audit, a grader outage stops the run, `resume` / `preview` / `recompile`; provider retries last ~1 min; scout lists default empty.
+- Compile and blocks: blocks carry their evidence pin (every dossier with a block had failed to compile); register entries group by the chapter that tells them; unclaimed blocks shown by the chapter their kind belongs in; blocks only for things dated in the unit (Kosovo 1389 left Constantinople 1401–1450); grouped strength fields stay verbatim; "Supported by:" is not a party; doors never open inside a longer name; entities fall back to mul labels (Krishna).
+- Web: place-era route, shared DossierPage, doors link only to records on the page, preview notice at the top, hydration markers stripped (1543 154 → 131 KB), baseline block style.
+
 ## 2026-09-29 (small hours) — place-era sources and polity identity
 - A place-era also reads the articles of the polities that held it, under the same year filter: Timbuktu 1301–1350 went from 21 to 48 candidates (the Mali Empire's article), Hampi/Vijayanagara 1501–1550 from 23 to 51.
 - A place in no polity border takes the single nearest within 25 km: Constantinople sat in the water between the simplified Byzantine (8 km) and Ottoman (13 km) outlines and had no holder.

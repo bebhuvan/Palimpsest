@@ -42,8 +42,11 @@ export {
 export {
   DISCOVERY_PROPERTIES,
   type Discovered,
+  type DiscoveredPlace,
   type DiscoveryVia,
+  discoverPlace,
   discoverYear,
+  PLACE_PROPERTIES,
 } from "./wikidata-discovery";
 export { fetchEntities } from "./wikidata-fetch";
 export { type Article, extractArticle } from "./wikipedia-extract";

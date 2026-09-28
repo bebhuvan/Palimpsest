@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Year } from "@palimpsest/contracts";
+import type { HistoricalDate, Year } from "@palimpsest/contracts";
 import {
   type Candidate,
   createRegionLocator,
@@ -12,7 +12,7 @@ import {
   POOL_LIMIT,
   type YearHarvest,
 } from "../src/graph";
-import { allocatePoolBudget } from "../src/graph/harvest";
+import { allocatePoolBudget, matchesSpan } from "../src/graph/harvest";
 import type { RegionLocator } from "../src/graph/regions";
 import { createHttpClient, type HttpClient, HttpError } from "../src/sources";
 import { Vault } from "../src/vault";
@@ -1241,6 +1241,42 @@ describe("allocatePoolBudget", () => {
     );
 
     expect(kept).toEqual(["Q11", "Q12"]);
+  });
+});
+
+describe("matchesSpan", () => {
+  const band = { start: 1401, end: 1450 };
+
+  function date(year: number, precision: HistoricalDate["precision"]): HistoricalDate {
+    return { year, precision, calendar: "gregorian" };
+  }
+
+  test("keeps an exact date inside the band and drops one outside", () => {
+    expect(matchesSpan(date(1441, "year"), band)).toBe(true);
+    expect(matchesSpan(date(1451, "year"), band)).toBe(false);
+    expect(matchesSpan(date(1400, "year"), band)).toBe(false);
+  });
+
+  test("keeps a decade date overlapping a band edge and drops one that does not", () => {
+    // The 1400s run 1400–1409, touching 1401; the 1390s end at 1399 and never reach the band.
+    expect(matchesSpan(date(1400, "decade"), band)).toBe(true);
+    expect(matchesSpan(date(1390, "decade"), band)).toBe(false);
+  });
+
+  test("keeps BCE decade overlap by magnitude, without mixing eras", () => {
+    const bce = { start: -500, end: -401 };
+    // The 490s BCE run -499…-490, inside the band; the 400s BCE touch it at -401.
+    expect(matchesSpan(date(-490, "decade"), bce)).toBe(true);
+    expect(matchesSpan(date(-400, "decade"), bce)).toBe(true);
+    // The 390s BCE run -399…-390, entirely after the band's newer edge.
+    expect(matchesSpan(date(-390, "decade"), bce)).toBe(false);
+  });
+
+  test("treats a year as the one-year span", () => {
+    const year = { start: 1543, end: 1543 };
+    expect(matchesSpan(date(1543, "year"), year)).toBe(true);
+    expect(matchesSpan(date(1542, "year"), year)).toBe(false);
+    expect(matchesSpan(date(1540, "decade"), year)).toBe(true);
   });
 });
 

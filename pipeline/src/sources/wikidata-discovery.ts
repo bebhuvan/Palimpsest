@@ -1,4 +1,4 @@
-import { type Qid, QidSchema, type Year } from "@palimpsest/contracts";
+import { addYears, type Qid, QidSchema, type Year } from "@palimpsest/contracts";
 import { z } from "zod";
 import type { HttpClient } from "./http";
 
@@ -16,7 +16,24 @@ export const DISCOVERY_PROPERTIES = {
   P577: "published",
 } as const;
 
+const VIA_ORDER = Object.values(DISCOVERY_PROPERTIES);
+
 export type DiscoveryVia = (typeof DISCOVERY_PROPERTIES)[keyof typeof DISCOVERY_PROPERTIES];
+
+/**
+ * The place-side properties a place-era draws candidates from, keyed by Wikidata property id.
+ * Each names how the item is tied to the unit place: where it is, where it was made, or a
+ * person's birth/death place.
+ */
+export const PLACE_PROPERTIES = {
+  P276: "location",
+  P131: "territory",
+  P19: "birthplace",
+  P20: "deathplace",
+  P1071: "creation",
+} as const;
+
+type PlaceWhere = (typeof PLACE_PROPERTIES)[keyof typeof PLACE_PROPERTIES];
 
 export interface Discovered {
   qid: Qid;
@@ -24,6 +41,14 @@ export interface Discovered {
   via: DiscoveryVia[];
   /** How the item's own date was found: a year-or-finer window, or a decade's window. */
   precision: "year" | "decade";
+}
+
+/** A discovered item tied to a place, and how it is tied. Never a date: the harvest re-reads it. */
+export interface DiscoveredPlace {
+  qid: Qid;
+  sitelinks: number;
+  via: DiscoveryVia[];
+  where: PlaceWhere;
 }
 
 const ItemValueSchema = z.object({ value: z.string() }).transform((entry) => {
@@ -41,10 +66,26 @@ const SitelinksValueSchema = z
   .object({ value: z.string().regex(/^\d+$/, "sitelinks must be a non-negative integer") })
   .transform((entry) => Number(entry.value));
 
+const VIA_LABELS: readonly DiscoveryVia[] = Object.values(DISCOVERY_PROPERTIES);
+
+const ViaValueSchema = z.object({ value: z.string() }).transform((entry) => {
+  const via = VIA_LABELS.find((label) => label === entry.value);
+  if (via === undefined) {
+    throw new Error(`SPARQL binding via is not a discovery via: ${entry.value}`);
+  }
+  return via;
+});
+
 // Only the shape read below is asserted; the rest of the SPARQL envelope is ignored.
 const SparqlResponseSchema = z.object({
   results: z.object({
-    bindings: z.array(z.object({ item: ItemValueSchema, sitelinks: SitelinksValueSchema })),
+    bindings: z.array(
+      z.object({
+        item: ItemValueSchema,
+        sitelinks: SitelinksValueSchema,
+        via: ViaValueSchema.optional(),
+      }),
+    ),
   }),
 });
 
@@ -90,7 +131,117 @@ export async function discoverYear(deps: { http: HttpClient }, year: Year): Prom
       via: entry.via,
       precision: entry.precision,
     }))
-    .sort((a, b) => b.sitelinks - a.sitelinks || qidNumber(a.qid) - qidNumber(b.qid));
+    .sort(compareDiscovery);
+}
+
+/**
+ * Discover the Wikidata items tied to `place` by one of PLACE_PROPERTIES whose own date falls in
+ * `span`, as QIDs with a prominence count and the tie. Dates are never read here: the query
+ * service and the entity JSON number BCE years differently, and precision and calendar live in
+ * the JSON, so the harvest re-reads every date from the pinned entity. One query per place
+ * property unions the date properties inside it, so an item's tie and its date agree.
+ */
+export async function discoverPlace(
+  deps: { http: HttpClient },
+  place: Qid,
+  span: { start: Year; end: Year },
+): Promise<DiscoveredPlace[]> {
+  const window = sparqlSpanWindow(span);
+  const found = new Map<Qid, FoundPlaceEntry>();
+
+  // Serial: the query service asks clients not to parallelize, and a failed property must
+  // abort the whole place-era rather than leave a silently partial candidate set.
+  for (const [property, where] of Object.entries(PLACE_PROPERTIES)) {
+    const bindings = await query(deps.http, property, placeSparql(property, place, window));
+    mergePlace(found, bindings, where);
+  }
+
+  return [...found.entries()]
+    .map(([qid, entry]) => ({
+      qid,
+      sitelinks: entry.sitelinks,
+      // Union-query rows arrive in no fixed order; a fixed via order keeps builds identical.
+      via: VIA_ORDER.filter((via) => entry.via.includes(via)),
+      where: entry.where,
+    }))
+    .sort(compareDiscovery);
+}
+
+interface FoundPlaceEntry {
+  sitelinks: number;
+  via: DiscoveryVia[];
+  where: PlaceWhere;
+}
+
+function mergePlace(
+  found: Map<Qid, FoundPlaceEntry>,
+  bindings: Binding[],
+  where: PlaceWhere,
+): void {
+  for (const binding of bindings) {
+    const via = binding.via;
+    if (via === undefined) throw new Error("a place SPARQL binding carried no via");
+    const entry = found.get(binding.item);
+    if (entry === undefined) {
+      found.set(binding.item, { sitelinks: binding.sitelinks, via: [via], where });
+      continue;
+    }
+    if (!entry.via.includes(via)) entry.via.push(via);
+    // The first place property that found the item names its tie; a later one does not overwrite.
+  }
+}
+
+function compareDiscovery(
+  a: { qid: Qid; sitelinks: number },
+  b: { qid: Qid; sitelinks: number },
+): number {
+  return b.sitelinks - a.sitelinks || qidNumber(a.qid) - qidNumber(b.qid);
+}
+
+/**
+ * The span's window in the query service's numbering: the start end uses the year window's low
+ * bound and the end end its high bound, so the Julian padding that catches day and month dates
+ * at each edge still applies. Precision 8 is a decade: the query keeps decades, so a decade
+ * whose first day falls in the window and whose span overlaps the band is found, and the
+ * harvest re-checks every date anyway.
+ */
+function sparqlSpanWindow(span: { start: Year; end: Year }): SparqlWindow {
+  // Reach back ten years: a decade value sits on its decade's first day (1401–1450 overlaps the
+  // 1400s, stored at 1400-01-01, before the band starts). The harvest re-checks every date, so
+  // the few year-precision items this admits from the decade before are dropped there.
+  const start = sparqlWindow(addYears(span.start, -10) as Year);
+  const end = sparqlWindow(span.end);
+  return { lo: start.lo, hi: end.hi, yearEnd: end.yearEnd };
+}
+
+function placeSparql(property: string, place: Qid, window: SparqlWindow): string {
+  const branches = Object.entries(DISCOVERY_PROPERTIES)
+    .map(([dateProperty, via]) => dateBranch(dateProperty, via, window))
+    .join(" UNION ");
+  // hint:rangeSafe is what makes the FILTER fast (measured live 2026-09-28, see sparqlQuery); the
+  // sitelinks filter drops items with no article in any language, whose dates are all the evidence
+  // they carry. The time pattern and its filters repeat inside every union branch on purpose: one
+  // shared time filter outside the union made the service scan every time value (the P19 branch
+  // took 51 s and timed out; each branch filtered separately returns in under a second).
+  return `SELECT ?item ?sitelinks ?via WHERE {
+  ?item wdt:${property} wd:${place} .
+  ${branches}
+  ?item wikibase:sitelinks ?sitelinks .
+  FILTER(?sitelinks > 0)
+}`;
+}
+
+function dateBranch(dateProperty: string, via: DiscoveryVia, window: SparqlWindow): string {
+  // The second FILTER keeps a year-precision date of the year after the span's end out of the
+  // padded window, exactly as the year query does.
+  return `{
+    ?item p:${dateProperty}/psv:${dateProperty} ?value .
+    ?value wikibase:timeValue ?time . hint:Prior hint:rangeSafe true .
+    ?value wikibase:timePrecision ?precision .
+    FILTER(?precision >= 8 && ?time >= "${window.lo}"^^xsd:dateTime && ?time < "${window.hi}"^^xsd:dateTime)
+    FILTER(?precision >= 10 || ?time < "${window.yearEnd}"^^xsd:dateTime)
+    BIND("${via}" AS ?via)
+  }`;
 }
 
 function merge(

@@ -9,6 +9,19 @@ export {
 } from "./closed-world";
 export { parseLexicon } from "./lexicon";
 export {
+  BudgetExhausted,
+  type ChatArgs,
+  type ChatClient,
+  type ChatClientOptions,
+  type ChatOutcome,
+  type ChatUsage,
+  createChatClient,
+  EmptyResponse,
+  type FetchLike,
+  HttpError,
+  InvalidOutput,
+} from "./provider";
+export {
   LIST_ITEM_MAX_WORDS,
   LIST_RUN,
   MIN_CONTENT_WORD_LENGTH,

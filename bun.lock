@@ -21,6 +21,9 @@
     },
     "packages/llm": {
       "name": "@palimpsest/llm",
+      "dependencies": {
+        "zod": "4.6.5",
+      },
     },
     "pipeline": {
       "name": "@palimpsest/pipeline",

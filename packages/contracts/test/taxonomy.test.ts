@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { BANDS, bandById, bandOf, ERAS, eraOf, HISTORY_END, HISTORY_START } from "../src/index";
+import {
+  BANDS,
+  bandById,
+  bandOf,
+  ERAS,
+  eraOf,
+  formatBand,
+  HISTORY_END,
+  HISTORY_START,
+} from "../src/index";
 
 describe("bands", () => {
   test("tile the whole history span with no gaps, overlaps, or year zero", () => {
@@ -41,5 +50,23 @@ describe("eras", () => {
     expect(eraOf(500)).toBe("classical");
     expect(eraOf(1500)).toBe("late-medieval");
     expect(eraOf(1501)).toBe("early-modern");
+  });
+});
+
+describe("formatBand", () => {
+  test("renders CE bands as a plain en-dash range", () => {
+    expect(formatBand(bandOf(1453))).toBe("1451–1500");
+    expect(formatBand(bandById("1-100"))).toBe("1–100");
+    expect(formatBand(bandOf(2025))).toBe("2001–2025");
+  });
+
+  test("renders BCE bands as magnitudes with a BCE suffix", () => {
+    expect(formatBand(bandById("500-401-bce"))).toBe("500–401 BCE");
+    expect(formatBand(bandOf(-44))).toBe("100–1 BCE");
+    expect(formatBand(bandById("3500-3251-bce"))).toBe("3500–3251 BCE");
+  });
+
+  test("every band formats to an en-dash range with an optional BCE suffix", () => {
+    for (const band of BANDS) expect(formatBand(band)).toMatch(/^\d+–\d+( BCE)?$/);
   });
 });

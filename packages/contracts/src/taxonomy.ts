@@ -83,6 +83,15 @@ export function bandById(id: string): Band {
   return band;
 }
 
+/**
+ * Reader-facing band label: en dash between magnitudes. A band never straddles the
+ * 1 BCE / 1 CE boundary, so one sign decides the era for the whole label and there is
+ * no mixed case; years are magnitudes because a year zero does not exist to print.
+ */
+export function formatBand(band: Band): string {
+  return band.start < 0 ? `${-band.start}–${-band.end} BCE` : `${band.start}–${band.end}`;
+}
+
 /** Map lenses (BUILD_PLAN §6.1): each one a question the map can answer. */
 export const LENSES = [
   "rulers",

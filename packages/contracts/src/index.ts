@@ -43,6 +43,7 @@ export {
   ERAS,
   type EraId,
   eraOf,
+  formatBand,
   LENS_DIMENSION,
   LENSES,
   type Lens,

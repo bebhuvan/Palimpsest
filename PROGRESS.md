@@ -30,6 +30,7 @@
   2.6 Flash (OpenCode Go, needs x-opencode-session); audit must be a different model
   (DeepSeek v4 Pro). Mimo on OpenCode Go spends its whole budget on hidden reasoning for large prompts (a 16k-token scout run returned nothing): cap its reasoning before using it there. Coding — DeepSeek writes, Mimo reviews. All free.
 - **Live site:** frozen on `pre-reshape` until R6; the beta deploys under a new Worker name.
+- **Overnight 2026-09-28 (owner asleep):** build only, NO deploy (owner said "Build only, don't deploy"); draw three design directions on the real 1543 dossier for the owner to pick; aim beta-ready (1543 end to end audited; place-era units if time).
 - **Open owner decisions:** pick one of three design directions (when drawn); custom domain
   before public launch.
 

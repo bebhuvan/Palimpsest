@@ -304,6 +304,22 @@ packet by a four-stage lane, all pinned and replayable:
    4 KB extract), the scout's thread notes, the house style guide, and the framing rules.
 4. **Audit + repair (different model):** every sentence graded; flagged sentences rewritten with
    the reason and re-gated; unrepairable chapters dropped (I8). Output is an adopted run.
+**Multi-pass for rich units** (owner, 2026-09-28). A dense unit (1950: 87,931 dated Wikidata
+items) cannot be scouted or written in one call without the model skimming. The lane scales
+by passes, never by cutting evidence:
+- *Scout in rounds:* the candidate index is split into shards no larger than the measured
+  reliable reading size; each shard's scout selects from its own closed set; a final scout
+  chooses among the shard winners. Every round's output is validated against its closed set.
+- *Write by thread when a chapter is heavy:* a chapter whose evidence exceeds the reliable
+  size is written thread by thread (each thread with its full evidence), then a stitch pass
+  may only order, connect and trim those gated sentences; its output is re-gated against the
+  union of the threads' evidence.
+- *Edit pass across chapters:* after every chapter is gated, one pass reads the whole dossier
+  for restatement, monotony and missing connections (I7b) and returns edits, which are
+  re-gated like any other prose.
+- The reliable reading size is **measured, not assumed**: a recall test (plant known items
+  in growing packets, ask the scout to find them) per model, recorded in the bake-off (I13),
+  re-measured when a model changes. A sparse year stays single-pass.
 Dossier generation is **asynchronous**: once R3 lands, campaigns run unattended on free models
 in the background while R4–R6 proceed; the renderer consumes whatever adopted runs exist.
 

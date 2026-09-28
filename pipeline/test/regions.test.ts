@@ -86,6 +86,23 @@ describe("createRegionLocator", () => {
     expect(locator.regionOf(13.2, 5)).toBeUndefined();
   });
 
+  test("measures a query at the pole of an edge's great circle as 90° away, not zero", () => {
+    // The box's southern edge lies on the equator, whose pole is the North Pole.
+    const locator = createRegionLocator([
+      country("TST", "Western Asia", polygon(box(0, -5, 10, 0))),
+    ]);
+    expect(locator.regionOf(90, 0)).toBeUndefined();
+  });
+
+  test("takes the nearest coast, not the first one within range", () => {
+    const locator = createRegionLocator([
+      country("FAR", "Western Asia", polygon(box(0, 0, 10, 10))),
+      country("NEAR", "Eastern Asia", polygon(box(0, 14, 10, 20))),
+    ]);
+    // 2.8° from FAR's northern edge, 1.2° from NEAR's southern edge: both within 300 km.
+    expect(locator.regionOf(12.8, 5)).toBe("east-asia");
+  });
+
   test("overrides the UN subregion with the historian's mapping", () => {
     const locator = createRegionLocator([
       country("IRN", "Southern Asia", polygon(box(0, 0, 5, 5))),
@@ -126,6 +143,17 @@ describe("createRegionLocator", () => {
     expect(locator.regionOf(64, -175)).toBe("central-asia-steppe");
   });
 
+  test("files Hawaii with Polynesia and the rest of the USA with the Americas", () => {
+    const geometry: CountryGeometry = {
+      type: "MultiPolygon",
+      coordinates: [[box(-125, 30, -70, 48)], [box(-160, 18, -154, 23)], [box(-170, 52, -140, 70)]],
+    };
+    const locator = createRegionLocator([country("USA", "Northern America", geometry)]);
+    expect(locator.regionOf(40, -100)).toBe("americas");
+    expect(locator.regionOf(21, -157)).toBe("southeast-asia-oceania");
+    expect(locator.regionOf(60, -150)).toBe("americas");
+  });
+
   test("throws loudly for an unmapped subregion", () => {
     const locator = createRegionLocator([country("TST", "Atlantis", polygon(box(0, 0, 5, 5)))]);
     expect(() => locator.regionOf(2.5, 2.5)).toThrow(/Atlantis/);
@@ -135,8 +163,10 @@ describe("createRegionLocator", () => {
 describe("regionOf against the pinned Natural Earth file", () => {
   test.skipIf(!hasReal)("maps every subregion in the file, or knows it is regionless", () => {
     const subregions = new Set(realCountries.map((country) => country.subregion));
+    const regionless = new Set(["Antarctica", "Seven seas (open ocean)"]);
     for (const subregion of subregions) {
       expect(Object.hasOwn(SUBREGION_REGION, subregion)).toBe(true);
+      if (!regionless.has(subregion)) expect(SUBREGION_REGION[subregion]).toBeDefined();
     }
   });
 
@@ -159,6 +189,9 @@ describe("regionOf against the pinned Natural Earth file", () => {
     ["Salamis strait", 37.95, 23.56, "europe"],
     ["mid-Pacific", 0, -140, undefined],
     ["Antarctica", -80, 0, undefined],
+    ["Honolulu", 21.31, -157.86, "southeast-asia-oceania"],
+    ["Anchorage", 61.22, -149.9, "americas"],
+    ["Arabian Sea at the pole of a meridian edge", 0, 51, undefined],
   ];
 
   for (const [name, lat, lon, expected] of cases) {

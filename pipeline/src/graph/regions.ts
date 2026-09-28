@@ -7,10 +7,11 @@ const EARTH_RADIUS_KM = 6371.0088;
 /** A point in no polygon is tagged with the nearest country only within this distance. */
 const SEA_FALLBACK_KM = 300;
 
+const KM_PER_DEGREE = (Math.PI / 180) * EARTH_RADIUS_KM;
+
 /** Ray casting compares raw longitudes, so a query near ±180 is also tested one turn either side. */
 const LONGITUDE_CANDIDATE_OFFSETS = [0, 360, -360] as const;
 
-const RUSSIA_ADM0 = "RUS";
 /** The 60°E meridian and its antipode at 120°W divide Europe from the steppe in Russia. */
 const RUSSIA_SPLIT_LON = 60;
 
@@ -53,7 +54,7 @@ export const SUBREGION_REGION: Readonly<Record<string, Region | undefined>> = {
  * - AFG, MNG: the steppe belt runs through Afghanistan and Mongolia.
  * - SDN: Nubia and Kush are African history, not a Middle-East appendix.
  * - MDV: the Maldives sit in the South Asian sphere.
- * Russia is not a fixed region: see `regionFor`, which splits it at 60°E.
+ * Russia and the USA are split by position instead: see `COUNTRY_SPLITS`.
  */
 const ADM0_OVERRIDES: Readonly<Record<string, Region>> = {
   IRN: "west-asia-north-africa",
@@ -209,22 +210,21 @@ function angleBetween(a: Vector, b: Vector): number {
 
 /** Great-circle distance from a point to the nearest point of the arc ab, in kilometres. */
 function distanceToArcKm(point: Vector, a: Vector, b: Vector): number {
+  const endpointKm = Math.min(angleBetween(point, a), angleBetween(point, b)) * EARTH_RADIUS_KM;
   const pole = cross(a, b);
   const poleLength = length(pole);
   // Antipodal or coincident endpoints make the great circle undefined; use the endpoints.
-  if (poleLength < 1e-12) {
-    return Math.min(angleBetween(point, a), angleBetween(point, b)) * EARTH_RADIUS_KM;
-  }
+  if (poleLength < 1e-12) return endpointKm;
   const unitPole = scale(pole, 1 / poleLength);
   const closest = subtract(point, scale(unitPole, dot(point, unitPole)));
   const closestLength = length(closest);
-  if (closestLength < 1e-12) return 0;
+  // A point at the circle's pole is 90° from every point of the arc; the endpoints say so.
+  if (closestLength < 1e-12) return endpointKm;
   const onCircle = scale(closest, 1 / closestLength);
   // The foot of the perpendicular lies on the arc when it turns the same way from a to b.
   const withinArc =
     dot(cross(a, onCircle), unitPole) >= -1e-12 && dot(cross(onCircle, b), unitPole) >= -1e-12;
-  if (withinArc) return angleBetween(point, onCircle) * EARTH_RADIUS_KM;
-  return Math.min(angleBetween(point, a), angleBetween(point, b)) * EARTH_RADIUS_KM;
+  return withinArc ? angleBetween(point, onCircle) * EARTH_RADIUS_KM : endpointKm;
 }
 
 function distanceToRingKm(point: Vector, ring: readonly Position[]): number {
@@ -261,10 +261,21 @@ function isEastOfRussiaSplit(lon: number): boolean {
   return normaliseLongitude(lon - RUSSIA_SPLIT_LON) > 0;
 }
 
-function regionFor(adm0: string, subregion: string, lon: number): Region | undefined {
-  if (adm0 === RUSSIA_ADM0) {
-    return isEastOfRussiaSplit(lon) ? "central-asia-steppe" : "europe";
-  }
+/**
+ * Countries whose one polygon spans two histories, split by position:
+ * - RUS: Europe west of 60°E, the steppe east of it.
+ * - USA: Hawaii (south of 29°N, west of 150°W) is Polynesian history, not the Americas';
+ *   Alaska's Aleutians lie north of 51°N, so the box cannot catch them.
+ */
+const COUNTRY_SPLITS: Readonly<Record<string, (lat: number, lon: number) => Region | undefined>> = {
+  RUS: (_lat, lon) => (isEastOfRussiaSplit(lon) ? "central-asia-steppe" : "europe"),
+  USA: (lat, lon) =>
+    lat < 29 && normaliseLongitude(lon) < -150 ? "southeast-asia-oceania" : undefined,
+};
+
+function regionFor(adm0: string, subregion: string, lat: number, lon: number): Region | undefined {
+  const split = COUNTRY_SPLITS[adm0]?.(lat, lon);
+  if (split !== undefined) return split;
   const override = ADM0_OVERRIDES[adm0];
   if (override !== undefined) return override;
   if (!Object.hasOwn(SUBREGION_REGION, subregion)) {
@@ -294,6 +305,10 @@ function findNearestCountry(
   let nearest: { country: PreparedCountry; distanceKm: number } | undefined;
   for (const country of countries) {
     for (const part of country.parts) {
+      // Great-circle distance is never less than the latitude gap, so a part whose latitude
+      // band is out of fallback range cannot be the answer and skips the edge-by-edge scan.
+      const latGapKm = Math.max(part.minLat - lat, lat - part.maxLat, 0) * KM_PER_DEGREE;
+      if (latGapKm > SEA_FALLBACK_KM) continue;
       const distanceKm = distanceToPartKm(part, lat, lon);
       if (nearest === undefined || distanceKm < nearest.distanceKm) {
         nearest = { country, distanceKm };
@@ -314,13 +329,13 @@ export function createRegionLocator(countries: readonly NaturalEarthCountry[]): 
   function regionOf(lat: number, lon: number): Region | undefined {
     const containing = findContainingCountry(prepared, lat, lon);
     if (containing !== undefined) {
-      return regionFor(containing.adm0, containing.subregion, lon);
+      return regionFor(containing.adm0, containing.subregion, lat, lon);
     }
     const nearest = findNearestCountry(prepared, lat, lon);
     if (nearest === undefined || nearest.distanceKm > SEA_FALLBACK_KM) {
       return undefined;
     }
-    return regionFor(nearest.country.adm0, nearest.country.subregion, lon);
+    return regionFor(nearest.country.adm0, nearest.country.subregion, lat, lon);
   }
 
   return { regionOf };

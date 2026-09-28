@@ -63,7 +63,9 @@ function yearsFrom(properties: Record<string, unknown>): { from: Year; to: Year 
 function parseGeometry(geometry: unknown, name: string): CountryGeometry {
   const result = GeometrySchema.safeParse(geometry);
   if (!result.success) {
-    throw new Error(`Cliopatria polity ${name} has an unsupported geometry`);
+    throw new Error(
+      `Cliopatria polity ${name} has an unsupported geometry: ${result.error.message}`,
+    );
   }
   return result.data;
 }

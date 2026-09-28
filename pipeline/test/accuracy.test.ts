@@ -75,6 +75,20 @@ describe("auditModernBorders", () => {
     expect(audit.disagreementRate).toBe(1);
   });
 
+  test("keeps a polity whose span ends in the audited year", () => {
+    const audit = auditModernBorders(
+      [polity("EndsNow", "Q1", 1900, 2020, polygon(0, 0, 10, 10))],
+      [country("AAA", "Testland", "Q1", polygon(0, 0, 10, 10))],
+      2020,
+      1,
+    );
+    expect(audit.agree).toBe(100);
+  });
+
+  test("refuses a step that is not a positive finite number", () => {
+    expect(() => auditModernBorders([], [], 2020, Number.NaN)).toThrow(/stepDegrees/);
+  });
+
   test("excludes a polity whose span ends before the year", () => {
     const audit = auditModernBorders(
       [
@@ -232,6 +246,8 @@ describe("auditModernBorders against the pinned datasets", () => {
     }
 
     expect(audit.points).toBeGreaterThanOrEqual(2000);
+    // A broken QID join or alive window would leave every point no-polity and a rate of 0.
+    expect(audit.agree + audit.disagree).toBeGreaterThan(audit.points / 2);
     expect(audit.disagreementRate).toBeLessThan(0.5);
   });
 });

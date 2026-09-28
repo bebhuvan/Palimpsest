@@ -175,7 +175,9 @@ export function auditModernBorders(
   year = 2020,
   stepDegrees = 1,
 ): ModernAudit {
-  if (stepDegrees <= 0) throw new Error("stepDegrees must be positive");
+  if (!Number.isFinite(stepDegrees) || stepDegrees <= 0) {
+    throw new Error(`stepDegrees must be a positive finite number, got ${stepDegrees}`);
+  }
   const preparedCountries: PreparedCountry[] = countries.map((country) => ({
     adm0: country.adm0,
     name: country.name,

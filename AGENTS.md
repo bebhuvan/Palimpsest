@@ -4,9 +4,11 @@ Time-scrubbed world map → serendipity portal. Static site, build-time everythi
 
 ## Authority and scope
 
-- `BUILD_PLAN.md` is the constitution: principles (§2), invariants I1–I14 (§3), surfaces (§5),
-  phases and slices with pre-authorized degradations (§9), execution protocol (§10). When
-  anything conflicts, the plan wins.
+- `BUILD_PLAN.md` is the constitution (the 2026-09-28 Reshape): the audit (§0), principles
+  (§2), invariants I1–I17 (§3), surfaces (§4), architecture + per-module LOC ceilings (§5),
+  content model, dossier lane, accuracy and design (§6), fairness (§7), labor (§8), phases
+  R0–R6 with pre-authorized degradations (§9), protocol (§11). When anything conflicts, the
+  plan wins. The pre-reshape repo state is git tag `pre-reshape`.
 - `docs-vision.md` is the idea — context and compass ("layer time"; every section answers a
   question), not a task list. Read it in full before your first slice, never again unless
   taste-questioned.
@@ -15,7 +17,6 @@ Time-scrubbed world map → serendipity portal. Static site, build-time everythi
 - `CHANGELOG.md` and `LEARNINGS.md` are append-only history and cross-session patterns.
 - Build only the current slice. Do not scaffold future phases or add abstractions, flags, or
   TODOs for hypothetical work. Two prior versions of this product died of exactly that.
-- The repo is pre-P0 until `PROGRESS.md` says otherwise; P0a slice ① creates the monorepo.
 
 ## Session protocol
 
@@ -50,13 +51,18 @@ check for reassurance.
 
 - One Zod definition per artifact family (type + validator + published contract). No JSON
   Schema files, no mirror tests, no second representation. Five artifact families, ever.
-- Pipeline LOC ceiling 14,000, CI-checked. Docs cap: README, BUILD_PLAN, CONTRACTS (generated),
+- Engineering guardrails (BUILD_PLAN §5.3): module boundaries via one `index.ts`, downward
+  imports only (I17, dependency-cruiser), strict types, zero knip/jscpd findings, comments that
+  explain why (never project history). No line-count ceilings. Docs cap: README, BUILD_PLAN, CONTRACTS (generated),
   LEARNINGS, PROGRESS, CHANGELOG. Nothing else without deleting something.
 - Static browser: no LLM, no keys, no live source queries in the visitor app. Everything
   build-time, revision-pinned, checksummed, fail-closed on drift.
 - Models write prose cells only, under gates (closed-world, hedge preservation, offset
-  links, fail-closed retirement). Structure, ordering, links, IDs are deterministic.
-- Data on R2 (objects, not Worker files); app shell <200 files. OHM consumed at build time
+  links, fail-closed retirement), and may *select* from closed evidence sets (the scout,
+  §6.6). Structure, ordering, links, IDs are deterministic. Every generated page carries the
+  disclosure block (I16); every campaign is fairness-balanced (I15).
+- Hosting per BUILD_PLAN §5.4: dossier/record pages prerendered; data and tiles never routed
+  through the Worker once the custom domain lands; images hotlinked from Commons, never copied. OHM consumed at build time
   only. Perf budgets are five numbers in CI.
 - Golden fixtures (`fixtures/`) gate every parser/gate change — differential test first.
 - Delete code replaced by the change in the same slice. No dead code, stale flags, or

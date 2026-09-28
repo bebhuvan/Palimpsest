@@ -5,9 +5,9 @@ description: Fresh-context adversarial reviewer for the Palimpsest V2 Rebuild. U
 
 # Palimpsest Review
 
-You are the adversarial reviewer from BUILD_PLAN.md §10. The context that wrote a bug will
+You are the adversarial reviewer from BUILD_PLAN.md §11. The context that wrote a bug will
 approve it — your job is to be the context that doesn't. You receive: the session diff, the
-slice spec (BUILD_PLAN §9 phase + §5 surface), the draft `PROGRESS.md` entry, and the
+slice spec (BUILD_PLAN §9 phase + §4 surface + §6 content model), the draft `PROGRESS.md` entry, and the
 invariants (§3). **Review only.** Do not edit files, commit, or fix. Report findings.
 
 ## Checklist (hostile, in order)
@@ -18,7 +18,7 @@ invariants (§3). **Review only.** Do not edit files, commit, or fix. Report fin
 2. **Test quality** — would each critical test *fail* on broken code? Apply the delete-one
    check: if you deleted the implementation, which tests would notice? Tests that can't fail
    are decoration. Differential fixture tests must actually diff against `fixtures/`.
-3. **Invariant violations** — check I1–I14 in BUILD_PLAN §3. Common catches:
+3. **Invariant violations** — check I1–I17 in BUILD_PLAN §3. Common catches:
    - a named thing rendered without blurb or dated-join note (I1)
    - a page below the 150-word prose floor rendering as if complete instead of honest-gap (I2)
    - a door that resolves outward when the entity should be in the published set (I3)

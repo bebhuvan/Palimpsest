@@ -5,8 +5,8 @@ description: Session protocol for building the Palimpsest V2 Rebuild. Load at th
 
 # Palimpsest Session Protocol
 
-Authority: `BUILD_PLAN.md` is the constitution (principles §2, invariants I1–I14 §3, surfaces §5,
-phases/slices §9, execution protocol §10). `PROGRESS.md` is current state. When they conflict,
+Authority: `BUILD_PLAN.md` is the constitution (principles §2, invariants I1–I17 §3, surfaces §4, content model §6,
+phases/slices §9, execution protocol §11). `PROGRESS.md` is current state. When they conflict,
 the plan wins. `docs-vision.md` is the idea every decision serves.
 
 ## Opening ritual (every session, no exceptions)
@@ -14,7 +14,7 @@ the plan wins. `docs-vision.md` is the idea every decision serves.
 1. Read the **Session Ledger** (`BUILD_PLAN.md` §12) — the first unchecked row **is** your
    session. Then read `PROGRESS.md` for known issues and conventions. If they disagree, the
    ledger wins; correct `PROGRESS.md` in this session.
-2. Read the plan sections for that slice: the phase entry in §9, the surface spec in §5, and
+2. Read the plan sections for that slice: the phase entry in §9, the surface spec in §4, the content model in §6, and
    any invariants it touches (§3).
 3. Invoke skills explicitly (never rely on auto-activation):
    - Gates, parsers, compilers, delta strips, identity joins → `test-driven-development`
@@ -45,7 +45,7 @@ the plan wins. `docs-vision.md` is the idea every decision serves.
 closed-world gate · hedge-preservation check · offset-verified links · chronicle parser edge
 cases (BCE years, prose-by-region sections) · delta-strip computation · identity resolution
 and the propose queue · publish-graph completeness · checksum/fail-closed retirement · perf
-budgets. Every invariant I1–I14 needs at least one executable test or verify rule. Golden
+budgets. Every invariant I1–I17 needs at least one executable test or verify rule. Golden
 fixtures gate every parser/gate change (I11) — differential test first, then code.
 
 ## Known traps from the two dead versions (do not relearn these)
@@ -76,5 +76,7 @@ fixtures gate every parser/gate change (I11) — differential test first, then c
    line. Append-only — never rewrite a prior row.
 6. Rewrite `PROGRESS.md`: current phase / next slice / done / known issues / conventions.
    Under ~50 lines, current state only.
-7. Append `CHANGELOG.md` (date, slice, what shipped, decisions, deviations) and
-   `LEARNINGS.md` (cross-session patterns only).
+7. Append `CHANGELOG.md` (≤5 lines: date, slice, what shipped, the scoreboard numbers it
+   moved, deviations) and `LEARNINGS.md` (only genuinely new cross-session patterns).
+8. If the slice did not move a reader-facing scoreboard number (BUILD_PLAN §10), say so
+   plainly in the ledger note. Never weaken a guardrail (I5) yourself: ask the owner.

@@ -49,24 +49,34 @@ The loop never dead-ends. Outbound links (Wikipedia, Wikisource, World History E
 Wikimedia Commons) exist and are honored — but they come *after* internal doors, as "keep
 digging", never as the default exit.
 
-## 4. The lenses: ways of seeing, not tabs
+## 4. The lenses: questions the map can answer
 
-History is not one story. The visitor looks at the world through six lenses, each a genuine
-frame with its own data, its own map layer, and its own chapters in the sidebar and dossiers:
+History is not one story. A map is good at *where*, *how far*, *what spread*, *what rose and
+fell*, and *what happened at the same time*, so each lens is one such question, backed by real
+data (reshaped 2026-09-28; the old six were textbook categories with no map grammar):
 
-| Lens | What it holds |
+| Lens | The question |
 | --- | --- |
-| **Power & conflict** | polities, wars, battles, sieges, revolts, treaties, rulers, commanders |
-| **Belief & meaning** | religions, sacred sites, monasticism, religious figures, mythology |
-| **Knowledge & ideas** | philosophers, scientists, discoveries, inventions, universities |
-| **Society & culture** | literature, artworks, music, architecture, daily life, archaeology |
-| **Exchange & movement** | trade routes with geometry, ports, commodities, exploration, migration |
-| **Crisis & catastrophe** | epidemics, famines, earthquakes, eruptions, floods |
+| **Rulers** | Who held this ground? (borders, capitals, rulers) |
+| **Peoples** | Who lived here beyond states? (languages, societies, nomadic ranges) |
+| **War** | Who fought, and where did the front move? |
+| **Cities** | Where did people gather, and which cities rose and fell? |
+| **Movement** | What travelled: goods, faiths, scripts, plagues, peoples? |
+| **Earth** | What went wrong, and how far did it reach? (eruptions, quakes, epidemics, famine, climate) |
+| **Ideas & Makers** | Where was the world thinking and making? (literature, art, architecture, science, medicine, philosophy) |
 
-Rules: a lens may be empty for a place/year — and then it says so honestly and gets out of the
-way. Selecting a lens changes the map's visual language (distinct symbols, colors, densities —
-never six flavors of the same dot) *and* reorders what the sidebar foregrounds. The lens is a
-way of seeing; the sidebar tells that lens's story.
+Rules: a lens exists only when its data covers the eras it claims; it shows a coverage meter
+where sources are thin; it changes the map's visual language, and it opens a place's dossier at
+its matching chapter. The textual side is richer than the map: dossiers draw on nineteen
+dimensions (power, war, faith, philosophy, money, trade, literature, art, architecture, science,
+medicine, society, everyday life, catastrophe and climate, movement and encounter, births and
+deaths, what flowed in, echoes, curiosities), choosing the four to six each moment's evidence
+best supports.
+
+**A fair world.** No region or era is silent because English Wikipedia is. Evidence is read in
+every language Wikipedia offers and translated to English with disclosure; selection is balanced
+across regions and eras as a build gate; peoples without states, ordinary life and the
+non-canonical get deliberate room; gaps are shown, never read as "nothing happened".
 
 ## 5. The sidebar: written, not generated
 
@@ -100,7 +110,10 @@ Hard rules that make it brilliant rather than a link salad:
   that year — never raw popularity.
 - **Every named thing is a clickable internal door.** Not a feature; the product.
 - **The sidebar links into the full dossier** for the place — the sidebar is the gateway, the
-  dossier is the depth.
+  dossier is the depth. Dossiers come in two units only: the **year** (the world in that year)
+  and the **place-era** (a place across one scrubber band); see BUILD_PLAN §4.
+- **Every generated page discloses itself**: which models wrote and checked it, from which
+  sources and revisions, what was translated, and the measured error rate.
 
 ## 6. The year dossier: every year, rich and honest
 

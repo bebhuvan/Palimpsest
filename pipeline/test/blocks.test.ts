@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Block } from "@palimpsest/contracts";
+import { type Block, BlockSchema } from "@palimpsest/contracts";
 import { buildBlock, fetchLabels } from "../src/graph";
 import {
   type HttpClient,
@@ -12,16 +12,11 @@ import {
   type WikidataEntity,
 } from "../src/sources";
 import { Vault } from "../src/vault";
+import { loadHtml } from "./helpers";
 
 const TODAY = "2026-09-28";
 const WIKIDATA = "https://www.wikidata.org/w/api.php";
 const ENCODER = new TextEncoder();
-
-async function loadHtml(name: string): Promise<string> {
-  const file = Bun.file(new URL(`../../fixtures/wikipedia/${name}`, import.meta.url));
-  const page = (await file.json()) as { html: string };
-  return page.html;
-}
 
 const waynaDaga = await loadHtml("infobox-wayna-daga.json");
 const revolutionibus = await loadHtml("infobox-de-revolutionibus.json");
@@ -134,6 +129,7 @@ describe("buildBlock battle", () => {
     expect(block.sides[0]?.losses.map((q) => [q.value, q.unit])).toEqual([
       [4, "Portuguese killed"],
     ]);
+    expect(block.sides[0]?.lossesText?.text).toBe("Unknown");
     expect(block.sides[1]?.lossesText?.text).toBe(
       "Extensive; over half of the army killed or captured",
     );
@@ -185,12 +181,84 @@ describe("buildBlock battle", () => {
     ]);
   });
 
+  test("gives each line its own record when one line carries two links", () => {
+    const records: Record<string, string> = { A: "rec-a", B: "rec-b", C: "rec-c", D: "rec-d" };
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: { combatant1: "[[A]] and [[B]]<br>[[C]]", combatant2: "[[D]]" },
+    };
+    const block = asBattle(
+      buildBlock(battleEntity, infobox, "battle", (title) => records[title], new Map()),
+    );
+    expect(block.sides[0]?.parties).toEqual([
+      { name: "A and B", record: "rec-a" },
+      { name: "C", record: "rec-c" },
+    ]);
+  });
+
+  test("ignores a link inside a ref when recording a party", () => {
+    const records: Record<string, string> = {
+      A: "rec-a",
+      C: "rec-c",
+      X: "rec-x",
+      D: "rec-d",
+    };
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: { combatant1: "[[A]]<ref>[[X]]</ref><br>[[C]]", combatant2: "[[D]]" },
+    };
+    const block = asBattle(
+      buildBlock(battleEntity, infobox, "battle", (title) => records[title], new Map()),
+    );
+    expect(block.sides[0]?.parties.map((party) => party.record)).toEqual(["rec-a", "rec-c"]);
+  });
+
+  test("keeps a strength unit over the contract limit as verbatim text", () => {
+    const unit = "x".repeat(93);
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: {
+        combatant1: "[[Ethiopian Empire]]",
+        combatant2: "[[Adal Sultanate]]",
+        strength1: `1,000 ${unit}`,
+      },
+    };
+    const block = asBattle(buildBlock(battleEntity, infobox, "battle", resolveParty, new Map()));
+    expect(block.sides[0]?.strength).toEqual([]);
+    expect(block.sides[0]?.strengthText?.text).toBe(`1,000 ${unit}`);
+  });
+
+  test("shortens verbatim source text at a word with an ellipsis", () => {
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: {
+        combatant1: "[[Ethiopian Empire]]",
+        combatant2: "[[Adal Sultanate]]",
+        casualties1: `word ${"long ".repeat(80)}end`,
+      },
+    };
+    const block = asBattle(buildBlock(battleEntity, infobox, "battle", resolveParty, new Map()));
+    const text = block.sides[0]?.lossesText?.text ?? "";
+    expect(text.length).toBeLessThanOrEqual(300);
+    expect(text.endsWith("…")).toBe(true);
+  });
+
   test("builds no block when fewer than two sides carry parties", () => {
     const oneSided: Infobox = {
       template: "Infobox military conflict",
       params: { combatant1: "[[Ethiopian Empire]]" },
     };
     expect(buildBlock(battleEntity, oneSided, "battle", resolveParty, new Map())).toBeUndefined();
+  });
+
+  test("BlockSchema parses buildBlock output and refuses an invalid block", () => {
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: { combatant1: "[[Ethiopian Empire]]", combatant2: "[[Adal Sultanate]]" },
+    };
+    const built = buildBlock(battleEntity, infobox, "battle", resolveParty, new Map());
+    expect(BlockSchema.safeParse(built).success).toBe(true);
+    expect(BlockSchema.safeParse({ kind: "battle", sides: [] }).success).toBe(false);
   });
 });
 
@@ -257,6 +325,20 @@ describe("buildBlock other kinds and gaps", () => {
     expect(block.place?.name).toBe("London");
   });
 
+  test("reads treaty parties from signatories when the parties field is absent", () => {
+    const treaty = wikidataEntity("Q1", "Treaty", {});
+    const infobox: Infobox = {
+      template: "Infobox treaty",
+      params: { signatories: "[[Kingdom of England]]<br />[[Kingdom of France]]" },
+    };
+    const block = buildBlock(treaty, infobox, "treaty", resolveParty, new Map());
+    if (block?.kind !== "treaty") throw new Error("expected a treaty block");
+    expect(block.parties.map((party) => party.name)).toEqual([
+      "Kingdom of England",
+      "Kingdom of France",
+    ]);
+  });
+
   test("reads a disaster's hazard, place and deaths", () => {
     const quake = wikidataEntity("Q2", "Earthquake", {});
     const infobox: Infobox = {
@@ -269,6 +351,30 @@ describe("buildBlock other kinds and gaps", () => {
     expect(block.hazard).toBe("earthquake");
     expect(block.place?.name).toBe("Lisbon");
     expect(block.deaths?.value).toBe(12000);
+  });
+
+  test("reads disaster casualties through the same figures path as strength", () => {
+    const quake = wikidataEntity("Q2", "Earthquake", {});
+    const infobox: Infobox = {
+      template: "Infobox flood",
+      params: { casualties: "10,000 people" },
+    };
+    const block = buildBlock(quake, infobox, "flood", resolveParty, new Map());
+    if (block?.kind !== "disaster") throw new Error("expected a disaster block");
+    expect(block.deaths?.value).toBe(10000);
+  });
+
+  test("keeps a disaster deaths unit over the contract limit as verbatim text", () => {
+    const unit = "x".repeat(93);
+    const quake = wikidataEntity("Q2", "Earthquake", {});
+    const infobox: Infobox = {
+      template: "Infobox earthquake",
+      params: { deaths: `1 ${unit}` },
+    };
+    const block = buildBlock(quake, infobox, "earthquake", resolveParty, new Map());
+    if (block?.kind !== "disaster") throw new Error("expected a disaster block");
+    expect(block.deaths).toBeUndefined();
+    expect(block.deathsText?.text).toBe(`1 ${unit}`);
   });
 });
 

@@ -40,10 +40,10 @@ const BattleSideSchema = z.object({
   commanders: z.array(PartySchema),
   /** Each arm the source counts separately: 8,000 infantry, 500 cavalry, 70 arquebusiers. */
   strength: z.array(QuantitySchema),
-  /** Strength the source gives other than as single figures ("60,000 or 100,000"). */
+  /** Strength lines the source gives in words ("60,000 or 100,000"). */
   strengthText: VerbatimSchema.optional(),
   losses: z.array(QuantitySchema),
-  /** Losses the source gives only in words ("over half of the army killed or captured"). */
+  /** Losses lines the source gives in words ("over half of the army killed or captured"). */
   lossesText: VerbatimSchema.optional(),
 });
 
@@ -89,6 +89,8 @@ export const BlockSchema = z.discriminatedUnion("kind", [
     hazard: z.string().min(1).max(80),
     place: PartySchema.optional(),
     deaths: QuantitySchema.optional(),
+    /** Deaths lines the source gives in words rather than as a single figure. */
+    deathsText: VerbatimSchema.optional(),
   }),
   z.object({
     kind: z.literal("reign"),

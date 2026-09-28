@@ -3,7 +3,7 @@ import {
   fetchEntities,
   type HttpClient,
   type Infobox,
-  infoboxLinks,
+  infoboxLines,
   infoboxText,
   type ParsedQuantity,
   parseEntity,
@@ -179,18 +179,25 @@ function buildDisaster(context: BuildContext): DisasterBlock | undefined {
     context.resolveParty,
   );
   if (place !== undefined) block.place = place;
-  const deaths = firstQuantity(context.infobox.params.casualties ?? context.infobox.params.deaths);
-  if (deaths !== undefined) block.deaths = toQuantity(deaths, context.evidenceLabel);
+  // Same figures path as a battle's strength: a counted death goes in `deaths`, a line the
+  // source gives only in words stays verbatim, and an over-long unit never fails the contract.
+  const deaths = splitFigures(
+    context.infobox.params.casualties ?? context.infobox.params.deaths,
+    context.evidenceLabel,
+  );
+  const [counted] = deaths.quantities;
+  if (counted !== undefined) block.deaths = counted;
+  if (deaths.text !== undefined) block.deathsText = deaths.text;
   return block;
 }
 
+// One party per line, each resolving against its own line's first link, so an extra link on one
+// line ("[[A]] and [[B]]") cannot hand its target to the next line's party.
 function partiesFromValue(value: string | undefined, resolveParty: PartyResolver): Party[] {
   if (value === undefined) return [];
-  const names = infoboxText(value);
-  const targets = infoboxLinks(value);
-  return names.map((name, index) => {
-    const party: Party = { name: clamp(name, 120) };
-    const target = targets[index];
+  return infoboxLines(value).map((line) => {
+    const party: Party = { name: clamp(line.text, 120) };
+    const [target] = line.links;
     if (target !== undefined) {
       const record = resolveParty(target);
       if (record !== undefined) party.record = record;
@@ -202,15 +209,6 @@ function partiesFromValue(value: string | undefined, resolveParty: PartyResolver
 function firstParty(value: string | undefined, resolveParty: PartyResolver): Party | undefined {
   const [party] = partiesFromValue(value, resolveParty);
   return party;
-}
-
-function firstQuantity(value: string | undefined): ParsedQuantity | undefined {
-  if (value === undefined) return undefined;
-  for (const line of infoboxText(value)) {
-    const parsed = parseQuantity(line);
-    if (parsed !== undefined) return parsed;
-  }
-  return undefined;
 }
 
 /**

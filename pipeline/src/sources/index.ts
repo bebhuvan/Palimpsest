@@ -11,6 +11,7 @@ export {
 } from "./http";
 export {
   type Infobox,
+  infoboxLines,
   infoboxLinks,
   infoboxText,
   type ParsedQuantity,

@@ -19,6 +19,14 @@ export interface ParsedQuantity {
   bound?: "about" | "at-least" | "over" | "at-most";
 }
 
+/** One display line of a parameter, with its own link targets kept beside it. */
+interface InfoboxLine {
+  /** The line as displayed: refs, comments and templates gone, links shown as their labels. */
+  text: string;
+  /** The link targets this line names, in order; empty when it names nothing linkable. */
+  links: string[];
+}
+
 const ParamSchema = z.object({ wt: z.string() });
 const TemplateSchema = z.object({
   target: z.object({ wt: z.string() }),
@@ -53,21 +61,24 @@ const WHITESPACE = /\s+/g;
 /** The first Infobox template in the article, or undefined when there is none. */
 export function readInfobox(html: string): Infobox | undefined {
   const { document } = parseHTML(html);
+  // Named so a malformed transclusion fails with the page, not just an offset into its HTML.
+  const page = document.querySelector("title")?.textContent?.trim() ?? "unknown page";
   for (const element of Array.from(document.querySelectorAll('[typeof="mw:Transclusion"]'))) {
     const raw = element.getAttribute("data-mw");
     if (raw === null) continue;
-    const infobox = parseTransclusion(raw);
+    const infobox = parseTransclusion(raw, page);
     if (infobox !== undefined) return infobox;
   }
   return undefined;
 }
 
-function parseTransclusion(raw: string): Infobox | undefined {
+function parseTransclusion(raw: string, page: string): Infobox | undefined {
   let data: unknown;
   try {
     data = JSON.parse(raw);
-  } catch {
-    return undefined;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`malformed data-mw JSON on "${page}": ${reason}`);
   }
   const parsed = TransclusionSchema.safeParse(data);
   if (!parsed.success) return undefined;
@@ -104,24 +115,48 @@ function readWt(value: unknown): string | undefined {
 }
 
 /**
- * One parameter's value as display lines. Comments and references go first; links render as
- * their visible label (so their pipes cannot split a template); templates resolve from the
- * innermost out, list templates (ubl, plainlist, hlist…) becoming one line per item and every
- * other template (footnotes, date templates: dates come from Wikidata) vanishing, even when it
- * spans lines. Then `<br>`, newlines and bullets split lines, bold/italic marks drop.
+ * One parameter's value as display lines, each with its own link targets. Comments, references
+ * and non-list templates go first (a link inside a footnote or an sfn never lends its record to
+ * a line); templates then resolve from the innermost out, list templates (ubl, plainlist,
+ * hlist…) becoming one line per item and every other template (footnotes, date templates: dates
+ * come from Wikidata) vanishing, even when it spans lines. `<br>`, newlines and bullets split
+ * the rest; links render as their visible label and bold/italic marks drop. Links are read per
+ * line, so a line with two links cannot shift the next line's record.
  */
-export function infoboxText(wikitext: string): string[] {
+export function infoboxLines(wikitext: string): InfoboxLine[] {
   const cleaned = resolveTemplates(
-    renderLinks(
-      wikitext.replace(COMMENT, "").replace(REF_SELF_CLOSING, "").replace(REF_PAIRED, ""),
-    ),
+    wikitext.replace(COMMENT, "").replace(REF_SELF_CLOSING, "").replace(REF_PAIRED, ""),
   );
-  const lines: string[] = [];
+  const lines: InfoboxLine[] = [];
   for (const raw of cleaned.split(BR).flatMap((part) => part.split(NEWLINE))) {
-    const line = raw.replace(BULLET, "").replace(EMPHASIS, "").replace(WHITESPACE, " ").trim();
-    if (line !== "") lines.push(line);
+    const links = linkTargets(raw);
+    const text = renderLinks(raw)
+      .replace(BULLET, "")
+      .replace(EMPHASIS, "")
+      .replace(WHITESPACE, " ")
+      .trim();
+    if (text !== "") lines.push({ text, links });
   }
   return lines;
+}
+
+/** One parameter's value as display lines, without their link targets. */
+export function infoboxText(wikitext: string): string[] {
+  return infoboxLines(wikitext).map((line) => line.text);
+}
+
+/** Every link target a parameter names, in order; targets inside refs and templates are unseen. */
+export function infoboxLinks(wikitext: string): string[] {
+  return infoboxLines(wikitext).flatMap((line) => line.links);
+}
+
+function linkTargets(line: string): string[] {
+  const targets: string[] = [];
+  for (const match of line.matchAll(WIKILINK)) {
+    const target = match[1];
+    if (target !== undefined) targets.push(target.trim());
+  }
+  return targets;
 }
 
 function resolveTemplates(text: string): string {
@@ -130,7 +165,7 @@ function resolveTemplates(text: string): string {
   do {
     previous = current;
     current = current.replace(INNERMOST_TEMPLATE, (_match, body: string) => {
-      const [name = "", ...params] = body.split("|");
+      const [name = "", ...params] = splitTopLevel(body);
       if (!LIST_TEMPLATES.has(name.trim().toLowerCase())) return "";
       // Named params (class=, style=) are presentation, not content.
       return `\n${params.filter((param) => !/^\s*\w+\s*=/.test(param)).join("\n")}\n`;
@@ -139,14 +174,24 @@ function resolveTemplates(text: string): string {
   return current;
 }
 
-/** The link targets of a param, in order; a piped link yields its target, never its label. */
-export function infoboxLinks(wikitext: string): string[] {
-  const targets: string[] = [];
-  for (const match of wikitext.matchAll(WIKILINK)) {
-    const target = match[1];
-    if (target !== undefined) targets.push(target.trim());
+// Split a template body on "|" that is not inside a link, so a piped link ([[A|B]]) stays one
+// parameter instead of its own pipe tearing the link apart.
+function splitTopLevel(body: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const character of body) {
+    if (character === "[") depth += 1;
+    else if (character === "]" && depth > 0) depth -= 1;
+    if (character === "|" && depth === 0) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += character;
+    }
   }
-  return targets;
+  parts.push(current);
+  return parts;
 }
 
 function renderLinks(text: string): string {

@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { infoboxLinks, infoboxText, parseQuantity, readInfobox } from "../src/sources";
-
-async function loadHtml(name: string): Promise<string> {
-  const file = Bun.file(new URL(`../../fixtures/wikipedia/${name}`, import.meta.url));
-  const page = (await file.json()) as { html: string };
-  return page.html;
-}
+import { loadHtml } from "./helpers";
 
 const waynaDaga = await loadHtml("infobox-wayna-daga.json");
 const revolutionibus = await loadHtml("infobox-de-revolutionibus.json");
@@ -24,6 +19,13 @@ describe("readInfobox", () => {
 
   test("returns undefined when no transclusion names an infobox", () => {
     expect(readInfobox("<html><body><p>No template here.</p></body></html>")).toBeUndefined();
+  });
+
+  test("throws with the page context when a transclusion's data-mw is malformed", () => {
+    const html =
+      "<html><head><title>Broken page</title></head><body>" +
+      '<div typeof="mw:Transclusion" data-mw="{not json"></div></body></html>';
+    expect(() => readInfobox(html)).toThrow(/Broken page/);
   });
 });
 
@@ -64,6 +66,14 @@ describe("infoboxLinks", () => {
     expect(infoboxLinks("[[Gelawdewos of Ethiopia|Gelawdewos]]")).toEqual([
       "Gelawdewos of Ethiopia",
     ]);
+  });
+
+  test("reads each line's own links, so a line with two does not shift the next", () => {
+    expect(infoboxLinks("[[A]] and [[B]]<br>[[C]]")).toEqual(["A", "B", "C"]);
+  });
+
+  test("ignores links inside refs and templates", () => {
+    expect(infoboxLinks("[[A]]<ref>[[X]]</ref>{{sfn|[[Y]]}}<br>[[C]]")).toEqual(["A", "C"]);
   });
 });
 

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type Dossier, DossierSchema, dossierRecordIds, ParagraphSchema } from "../src/index";
+import {
+  DIMENSIONS,
+  type Dossier,
+  DossierSchema,
+  dossierRecordIds,
+  ParagraphSchema,
+} from "../src/index";
 
 const pin = {
   source: "wikipedia",
@@ -20,16 +26,16 @@ function dossier(overrides: Partial<Dossier> = {}): unknown {
     unit: { kind: "year", year: 1543 },
     title: "1543",
     inView: [
-      paragraph(120, [{ start: 0, end: 10, record: "nicolaus-copernicus" }]),
-      paragraph(120),
-      paragraph(120),
+      paragraph(500, [{ start: 0, end: 10, record: "nicolaus-copernicus" }]),
+      paragraph(500),
+      paragraph(500),
     ],
     flowedIn: [],
     chapters: [
       {
         dimension: "science",
         title: "Anatomies and heavens",
-        paragraphs: [paragraph(260)],
+        paragraphs: [paragraph(500), paragraph(500)],
         figures: [],
       },
     ],
@@ -37,11 +43,18 @@ function dossier(overrides: Partial<Dossier> = {}): unknown {
     died: [],
     echoes: [],
     curiosities: [],
+    register: [
+      {
+        record: "andreas-vesalius",
+        heading: "Andreas Vesalius",
+        kind: "person",
+        dimension: "medicine",
+        notes: [paragraph(80, [{ start: 0, end: 10, record: "nicolaus-copernicus" }])],
+      },
+    ],
     disclosure: {
       writer: "model-a",
-      auditor: "model-b",
-      sentencesAudited: 40,
-      fusedPer100: 0,
+      audit: { auditor: "model-b", sentencesAudited: 40, fusedPer100: 0 },
       translatedFrom: [],
       generated: "2026-09-28",
       build: "b-20260928T000000Z-00000000",
@@ -119,6 +132,72 @@ describe("dossiers", () => {
         unit: { kind: "place-era", place: "constantinople", band: "1451-1500" },
       } as Partial<Dossier>),
     );
-    expect([...dossierRecordIds(parsed)].sort()).toEqual(["constantinople", "nicolaus-copernicus"]);
+    expect([...dossierRecordIds(parsed)].sort()).toEqual([
+      "andreas-vesalius",
+      "constantinople",
+      "nicolaus-copernicus",
+    ]);
+  });
+
+  test("an unaudited preview says so rather than claiming an audit", () => {
+    const base = dossier() as { disclosure: Record<string, unknown> };
+    const preview = dossier({
+      disclosure: { ...base.disclosure, audit: null },
+    } as Partial<Dossier>);
+    expect(DossierSchema.safeParse(preview).success).toBe(true);
+    const missing = { ...base.disclosure };
+    delete missing.audit;
+    expect(
+      DossierSchema.safeParse(dossier({ disclosure: missing } as Partial<Dossier>)).success,
+    ).toBe(false);
+  });
+
+  test("accept a dossier as long as a dense year needs: no content ceilings", () => {
+    const chapters = DIMENSIONS.map((dimension) => ({
+      dimension,
+      title: `On ${dimension}`,
+      paragraphs: Array.from({ length: 20 }, () => paragraph(150)),
+      figures: [],
+    }));
+    const register = Array.from({ length: 300 }, (_, index) => ({
+      record: `entry-${index}`,
+      heading: `Entry ${index}`,
+      kind: "event",
+      dimension: "war",
+      notes: Array.from({ length: 6 }, () => paragraph(120)),
+    }));
+    const dense = dossier({
+      inView: Array.from({ length: 12 }, () => paragraph(150)) as Dossier["inView"],
+      chapters: chapters as Dossier["chapters"],
+      register: register as Dossier["register"],
+    });
+    expect(DossierSchema.safeParse(dense).success).toBe(true);
+  });
+
+  test("refuse a record registered twice", () => {
+    const entry = {
+      record: "andreas-vesalius",
+      heading: "Andreas Vesalius",
+      kind: "person",
+      dimension: "medicine",
+      notes: [paragraph(80)],
+    };
+    const twice = dossier({ register: [entry, entry] as Dossier["register"] });
+    expect(DossierSchema.safeParse(twice).success).toBe(false);
+  });
+
+  test("a large register cannot stand in for thin narrative", () => {
+    const entries = Array.from({ length: 40 }, (_, index) => ({
+      record: `person-${index}`,
+      heading: `Person ${index}`,
+      kind: "person",
+      dimension: "society",
+      notes: [paragraph(150)],
+    }));
+    const thinButBroad = dossier({
+      inView: [paragraph(50), paragraph(50), paragraph(50)] as Dossier["inView"],
+      register: entries as Dossier["register"],
+    });
+    expect(DossierSchema.safeParse(thinButBroad).success).toBe(false);
   });
 });

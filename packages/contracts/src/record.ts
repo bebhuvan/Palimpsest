@@ -18,7 +18,7 @@ export const RECORD_KINDS = [
   "society",
   "hazard",
 ] as const;
-const RecordKindSchema = z.enum(RECORD_KINDS);
+export const RecordKindSchema = z.enum(RECORD_KINDS);
 
 /** Narrative relations only; administrative predicates resolve identity and are never shown. */
 export const RELATION_KINDS = [

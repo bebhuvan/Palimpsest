@@ -51,7 +51,9 @@ Rules: build only what the ticket asks; follow BUILD_PLAN §5.3 exactly (module 
 boundaries, strict types, no any, no non-null assertions in src, Zod at external boundaries,
 comments explain why and never narrate project history); write the tests the ticket names
 first; run \`bun run check\` until it exits 0; then commit on the current branch with a
-message that says what changed. Do not touch files the ticket does not name. If the worktree already holds work from an
+message that says what changed. If you add a workspace or a dependency, run \`bun install\` and
+commit the updated bun.lock (a fresh checkout installs with --frozen-lockfile). Do not touch
+files the ticket does not name. If the worktree already holds work from an
 earlier attempt, continue from it rather than starting over.
 
 TICKET:

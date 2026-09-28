@@ -228,6 +228,21 @@ describe("buildBlock battle", () => {
     expect(block.sides[0]?.strengthText?.text).toBe(`1,000 ${unit}`);
   });
 
+  test("never takes a heading line such as 'Supported by:' for a party", () => {
+    const infobox: Infobox = {
+      template: "Infobox military conflict",
+      params: {
+        combatant1: "[[Holy Roman Empire]]",
+        combatant2: "[[Ottoman Empire]]<br>'''Supported by:'''<br>[[Kingdom of France]]",
+      },
+    };
+    const block = asBattle(buildBlock(battleEntity, infobox, "battle", resolveParty, new Map()));
+    expect(block.sides[1]?.parties.map((party) => party.name)).toEqual([
+      "Ottoman Empire",
+      "Kingdom of France",
+    ]);
+  });
+
   test("keeps a strength divided under headings verbatim, with no figures to sum", () => {
     const infobox: Infobox = {
       template: "Infobox military conflict",

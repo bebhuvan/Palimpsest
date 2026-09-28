@@ -208,15 +208,18 @@ function buildDisaster(context: BuildContext): DisasterBlock | undefined {
 // line ("[[A]] and [[B]]") cannot hand its target to the next line's party.
 function partiesFromValue(value: string | undefined, resolveParty: PartyResolver): Party[] {
   if (value === undefined) return [];
-  return infoboxLines(value).map((line) => {
-    const party: Party = { name: clamp(line.text, 120) };
-    const [target] = line.links;
-    if (target !== undefined) {
-      const record = resolveParty(target);
-      if (record !== undefined) party.record = record;
-    }
-    return party;
-  });
+  // A line ending in a colon ("Supported by:") labels the lines under it; it is not a party.
+  return infoboxLines(value)
+    .filter((line) => !isGroupHeading(line.text))
+    .map((line) => {
+      const party: Party = { name: clamp(line.text, 120) };
+      const [target] = line.links;
+      if (target !== undefined) {
+        const record = resolveParty(target);
+        if (record !== undefined) party.record = record;
+      }
+      return party;
+    });
 }
 
 function firstParty(value: string | undefined, resolveParty: PartyResolver): Party | undefined {

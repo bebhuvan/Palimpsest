@@ -12,9 +12,14 @@ export function disclosureText(
 ): DisclosureText {
   const summary = [
     "Written with AI assistance from public sources.",
-    `Prose drafted by ${disclosure.writer}, checked sentence-by-sentence by ${disclosure.auditor} ` +
-      `(${disclosure.sentencesAudited} sentences); every name and number was verified against the ` +
-      `cited evidence; measured error rate for this batch: ${disclosure.fusedPer100}/100 sentences.`,
+    disclosure.audit === null
+      ? `Prose drafted by ${disclosure.writer}. This is a preview: it passed the mechanical ` +
+        "checks for names, numbers and repetition, but has not yet been checked sentence by " +
+        "sentence by a second model."
+      : `Prose drafted by ${disclosure.writer}, checked sentence-by-sentence by ` +
+        `${disclosure.audit.auditor} (${disclosure.audit.sentencesAudited} sentences); every name ` +
+        "and number was verified against the cited evidence; measured error rate for this batch: " +
+        `${disclosure.audit.fusedPer100}/100 sentences.`,
     `Sources: ${sources.map(sourceLine).join("; ")}.`,
   ];
   if (disclosure.translatedFrom.length > 0) {

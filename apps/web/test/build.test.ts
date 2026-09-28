@@ -33,18 +33,15 @@ describe("prerendered /year/1543", () => {
 
   test("renders every section in order", () => {
     const headings = [
-      "In view",
-      "What flowed in",
-      "Science &amp; discovery",
-      "Print, Bodies, and Matchlocks",
-      "War",
-      "Sieges and alliances",
-      "Born",
-      "Died",
-      "Echoes",
-      "Curiosities",
-      "Disclosure",
-      "Sources",
+      "<h1>1543</h1>",
+      "<h2>In view</h2>",
+      "When Heavens and Bodies Moved",
+      "Fires Across Three Continents",
+      "<h2>Born</h2>",
+      "<h2>Died</h2>",
+      "<h2>Register</h2>",
+      "<h3>Power &amp; politics</h3>",
+      "<h2>Disclosure</h2>",
     ];
     let cursor = -1;
     for (const heading of headings) {
@@ -54,11 +51,16 @@ describe("prerendered /year/1543", () => {
     }
   });
 
-  test("carries the disclosure block with its licence attribution", () => {
+  test("ends with a disclosure that says the preview is unaudited", () => {
     expect(html).toContain("Written with AI assistance from public sources.");
-    expect(html).toContain("fixture: hand-assembled from the 2026-09-28 writer trial");
-    expect(html).toContain("none (fixture)");
+    expect(html).toContain("has not yet been checked sentence by sentence by a second model");
+    expect(html).not.toContain("every name and number was verified");
     expect(html).toContain("Wikipedia contributors");
+    expect(html.lastIndexOf("<h2>")).toBe(html.indexOf("<h2>Disclosure</h2>"));
+  });
+
+  test("renders the register with its entries' notes", () => {
+    expect(html).toContain('<a href="/record/gelawdewos">Gelawdewos</a>');
   });
 
   test("renders a door as a record link", () => {

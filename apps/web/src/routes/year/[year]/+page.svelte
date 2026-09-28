@@ -1,8 +1,8 @@
 <script lang="ts">
   import Chapter from "$lib/Chapter.svelte";
   import Disclosure from "$lib/Disclosure.svelte";
-  import { formatDate } from "$lib/dates";
-  import { unitHref, unitLabel } from "$lib/display";
+  import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
+  import { REGION_LABELS, registerGroups, unitHref, unitLabel } from "$lib/display";
   import Figure from "$lib/Figure.svelte";
   import Paragraph from "$lib/Paragraph.svelte";
   import type { PageData } from "./$types";
@@ -93,17 +93,26 @@
     </section>
   {/if}
 
+  {#if data.dossier.register.length > 0}
+    <section class="register" aria-label="Register">
+      <h2>Register</h2>
+      {#each registerGroups(data.dossier.register) as group}
+        <section class="register-group" aria-label={group.label}>
+          <h3>{group.label}</h3>
+          {#each group.entries as entry}
+            <article class="register-entry">
+              <h4><a href={`/record/${entry.record}`}>{entry.heading}</a></h4>
+              <p class="muted">
+                {#if entry.date}{formatDate(entry.date)}{/if}{#if entry.date && entry.region} · {/if}{#if entry.region}{REGION_LABELS[entry.region]}{/if}
+              </p>
+              {#each entry.notes as paragraph}<Paragraph {paragraph} />{/each}
+            </article>
+          {/each}
+        </section>
+      {/each}
+    </section>
+  {/if}
+
   <Disclosure disclosure={data.dossier.disclosure} sources={data.dossier.sources} />
 
-  <section class="sources" aria-label="Sources">
-    <h2>Sources</h2>
-    <ul>
-      {#each data.dossier.sources as source}
-        <li>
-          {source.source}: {source.key} (revision {source.revision}; retrieved {source.retrieved}; {source
-            .licence})
-        </li>
-      {/each}
-    </ul>
-  </section>
 </article>

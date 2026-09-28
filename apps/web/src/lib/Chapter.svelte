@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Chapter } from "@palimpsest/contracts";
-  import { formatDate } from "./dates";
+  import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { DIMENSION_LABELS } from "./display";
   import Figure from "./Figure.svelte";
   import Paragraph from "./Paragraph.svelte";

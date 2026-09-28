@@ -1,0 +1,2370 @@
+{
+ "unit": {
+  "kind": "year",
+  "year": 1543
+ },
+ "title": "1543",
+ "inView": [
+  {
+   "text": "The year 1543 opened with a child at the center of royal ambition. James V of Scotland was buried at Holyrood Abbey on 8 January, leaving his infant daughter Mary as sovereign. Parliament chose James Hamilton, 2nd Earl of Arran, as Regent on 15 March, but struggle followed over who could govern in her name and whether she should marry Edward, heir to Henry VIII of England. A marriage settlement briefly promised cooperation, yet Scotland’s Parliament rejected the Treaty of Greenwich in December and declared war on England. Across the narrow waters, Henry joined Charles V against France, tightened the royal succession, married Catherine Parr, and placed limits on who might read an English Bible.",
+   "doors": [
+    {
+     "start": 353,
+     "end": 363,
+     "record": "henry-viii-of-england"
+    },
+    {
+     "start": 467,
+     "end": 486,
+     "record": "treaty-of-greenwich"
+    },
+    {
+     "start": 567,
+     "end": 576,
+     "record": "charles-v-holy-roman-emperor"
+    },
+    {
+     "start": 633,
+     "end": 647,
+     "record": "catherine-parr"
+    }
+   ],
+   "origin": "generated",
+   "evidence": [
+    "en:1543",
+    "en:De revolutionibus orbium coelestium",
+    "en:De humani corporis fabrica",
+    "en:Nicolaus Copernicus",
+    "en:Andreas Vesalius",
+    "en:Battle of Wayna Daga",
+    "en:Ethiopian–Adal War",
+    "en:Siege of Nice",
+    "en:Siege of Esztergom (1543)",
+    "en:Suleiman the Magnificent's campaign of 1543",
+    "en:Rough Wooing",
+    "en:Treaty of Greenwich",
+    "en:Mary, Queen of Scots",
+    "en:James Hamilton, Duke of Châtellerault",
+    "en:Dacke War",
+    "en:Catherine Parr",
+    "en:Tanegashima (Japanese matchlock)",
+    "en:Nanban trade",
+    "en:Ruy López de Villalobos",
+    "en:Hernando de Soto",
+    "en:Juan Rodríguez Cabrillo",
+    "en:On the Jews and Their Lies",
+    "en:Index Librorum Prohibitorum",
+    "en:Act for the Advancement of True Religion",
+    "en:Pope Paul III"
+   ]
+  },
+  {
+   "text": "War and conquest bound much of the year together. Emperor Gelawdewos of Ethiopia and his Portuguese allies defeated Imam Ahmad ibn Ibrahim al-Ghazi at Wayna Daga on 21 February, ending the Ethiopian–Adal War. Suleiman the Magnificent returned to Hungary, taking Esztergom, Székesfehérvár, Siklós and Szeged by November. At Nice, Ottoman and French forces worked together under Hayreddin Barbarossa, while Spanish and Habsburg forces supported Savoy. The city fell after a sixteen-day siege, though the Château de Cimiez held out. In the Atlantic, the first large naval battle in that ocean ended with Spain taking 23 ships and 3,000 prisoners after French casualties of 3,000 dead and injured.",
+   "doors": [
+    {
+     "start": 58,
+     "end": 68,
+     "record": "gelawdewos"
+    },
+    {
+     "start": 121,
+     "end": 147,
+     "record": "ahmad-ibn-ibrahim-al-ghazi"
+    },
+    {
+     "start": 209,
+     "end": 233,
+     "record": "suleiman-the-magnificent"
+    },
+    {
+     "start": 262,
+     "end": 271,
+     "record": "esztergom"
+    },
+    {
+     "start": 323,
+     "end": 327,
+     "record": "nice"
+    },
+    {
+     "start": 377,
+     "end": 397,
+     "record": "hayreddin-barbarossa"
+    }
+   ],
+   "origin": "generated",
+   "evidence": [
+    "en:1543",
+    "en:De revolutionibus orbium coelestium",
+    "en:De humani corporis fabrica",
+    "en:Nicolaus Copernicus",
+    "en:Andreas Vesalius",
+    "en:Battle of Wayna Daga",
+    "en:Ethiopian–Adal War",
+    "en:Siege of Nice",
+    "en:Siege of Esztergom (1543)",
+    "en:Suleiman the Magnificent's campaign of 1543",
+    "en:Rough Wooing",
+    "en:Treaty of Greenwich",
+    "en:Mary, Queen of Scots",
+    "en:James Hamilton, Duke of Châtellerault",
+    "en:Dacke War",
+    "en:Catherine Parr",
+    "en:Tanegashima (Japanese matchlock)",
+    "en:Nanban trade",
+    "en:Ruy López de Villalobos",
+    "en:Hernando de Soto",
+    "en:Juan Rodríguez Cabrillo",
+    "en:On the Jews and Their Lies",
+    "en:Index Librorum Prohibitorum",
+    "en:Act for the Advancement of True Religion",
+    "en:Pope Paul III"
+   ]
+  },
+  {
+   "text": "Knowledge also unsettle inherited authority. During his severe illness, Nicolaus Copernicus saw his mathematical account of a Sun-centered universe printed in Nuremberg on 21 March. According to legend, a copy was placed before him shortly before his death at Frombork on 24 May, aged 70. That June, Andreas Vesalius released an anatomy that put direct examination of human bodies above inherited description. Venice joined governments and religious authorities in regulating books, while Henry’s Act for the Advancement of True Religion restricted biblical reading in England. Martin Luther’s On the Jews and Their Lies pursued a harsher course, calling for the destruction of Jewish schools and synagogues, bans on Jewish teachers, seizure of homes and removal of money; he probably advocated killing. These measures exposed a mounting struggle among rulers, religious authorities and readers over what could be said, taught and believed.",
+   "doors": [
+    {
+     "start": 72,
+     "end": 91,
+     "record": "nicolaus-copernicus"
+    },
+    {
+     "start": 159,
+     "end": 168,
+     "record": "nuremberg"
+    },
+    {
+     "start": 300,
+     "end": 316,
+     "record": "andreas-vesalius"
+    },
+    {
+     "start": 578,
+     "end": 591,
+     "record": "martin-luther"
+    }
+   ],
+   "origin": "generated",
+   "evidence": [
+    "en:1543",
+    "en:De revolutionibus orbium coelestium",
+    "en:De humani corporis fabrica",
+    "en:Nicolaus Copernicus",
+    "en:Andreas Vesalius",
+    "en:Battle of Wayna Daga",
+    "en:Ethiopian–Adal War",
+    "en:Siege of Nice",
+    "en:Siege of Esztergom (1543)",
+    "en:Suleiman the Magnificent's campaign of 1543",
+    "en:Rough Wooing",
+    "en:Treaty of Greenwich",
+    "en:Mary, Queen of Scots",
+    "en:James Hamilton, Duke of Châtellerault",
+    "en:Dacke War",
+    "en:Catherine Parr",
+    "en:Tanegashima (Japanese matchlock)",
+    "en:Nanban trade",
+    "en:Ruy López de Villalobos",
+    "en:Hernando de Soto",
+    "en:Juan Rodríguez Cabrillo",
+    "en:On the Jews and Their Lies",
+    "en:Index Librorum Prohibitorum",
+    "en:Act for the Advancement of True Religion",
+    "en:Pope Paul III"
+   ]
+  },
+  {
+   "text": "Far beyond courts and battlefields, movement forced strangers into contact. Wang Zhi escorted Portuguese traders to Tanegashima on 25 August, where firearms were studied and adapted by Japanese smiths. Ruy López de Villalobos reached Mindanao and then Sarangani with six ships and roughly 370 to 400 men, but scarce food, local resistance and the absence of relief left his expedition in peril. Hernando de Soto had died beside the Mississippi in 1542, yet survivors continued under Luis de Moscoso Alvarado. Forty days of severe flooding along the Mississippi and Arkansas entered Aminoya during a religious procession; two days later, its streets could be crossed only by canoe. These journeys met communities with their own interests, defenses and capacity to withhold what newcomers demanded.",
+   "doors": [
+    {
+     "start": 76,
+     "end": 84,
+     "record": "wang-zhi"
+    },
+    {
+     "start": 116,
+     "end": 127,
+     "record": "tanegashima"
+    },
+    {
+     "start": 202,
+     "end": 225,
+     "record": "ruy-lopez-de-villalobos"
+    },
+    {
+     "start": 395,
+     "end": 411,
+     "record": "hernando-de-soto"
+    }
+   ],
+   "origin": "generated",
+   "evidence": [
+    "en:1543",
+    "en:De revolutionibus orbium coelestium",
+    "en:De humani corporis fabrica",
+    "en:Nicolaus Copernicus",
+    "en:Andreas Vesalius",
+    "en:Battle of Wayna Daga",
+    "en:Ethiopian–Adal War",
+    "en:Siege of Nice",
+    "en:Siege of Esztergom (1543)",
+    "en:Suleiman the Magnificent's campaign of 1543",
+    "en:Rough Wooing",
+    "en:Treaty of Greenwich",
+    "en:Mary, Queen of Scots",
+    "en:James Hamilton, Duke of Châtellerault",
+    "en:Dacke War",
+    "en:Catherine Parr",
+    "en:Tanegashima (Japanese matchlock)",
+    "en:Nanban trade",
+    "en:Ruy López de Villalobos",
+    "en:Hernando de Soto",
+    "en:Juan Rodríguez Cabrillo",
+    "en:On the Jews and Their Lies",
+    "en:Index Librorum Prohibitorum",
+    "en:Act for the Advancement of True Religion",
+    "en:Pope Paul III"
+   ]
+  },
+  {
+   "text": "The closing months brought another contest far away and renewed danger in the north. Nils Dacke’s rebellion, rooted in taxation, church metal and the old faith, was crushed by Gustav of Sweden at Hjortensjon on 20 March. In upper Myanmar, Prince Sawlon of Mohnyin and King Hkonmaing led the Shan Confederation from Awa against the Toungoo Empire, easily overrunning Toungoo and reaching Prome a week later. Meanwhile, Henry and Charles V agreed to invade France with at least 35,000 infantry and 7,000 cavalry. From infant succession to religious control, contested sovereignty and widening encounters, 1543 joined old orders to pressures that would not soon recede.",
+   "doors": [
+    {
+     "start": 85,
+     "end": 95,
+     "record": "nils-dacke"
+    },
+    {
+     "start": 428,
+     "end": 437,
+     "record": "charles-v-holy-roman-emperor"
+    }
+   ],
+   "origin": "generated",
+   "evidence": [
+    "en:1543",
+    "en:De revolutionibus orbium coelestium",
+    "en:De humani corporis fabrica",
+    "en:Nicolaus Copernicus",
+    "en:Andreas Vesalius",
+    "en:Battle of Wayna Daga",
+    "en:Ethiopian–Adal War",
+    "en:Siege of Nice",
+    "en:Siege of Esztergom (1543)",
+    "en:Suleiman the Magnificent's campaign of 1543",
+    "en:Rough Wooing",
+    "en:Treaty of Greenwich",
+    "en:Mary, Queen of Scots",
+    "en:James Hamilton, Duke of Châtellerault",
+    "en:Dacke War",
+    "en:Catherine Parr",
+    "en:Tanegashima (Japanese matchlock)",
+    "en:Nanban trade",
+    "en:Ruy López de Villalobos",
+    "en:Hernando de Soto",
+    "en:Juan Rodríguez Cabrillo",
+    "en:On the Jews and Their Lies",
+    "en:Index Librorum Prohibitorum",
+    "en:Act for the Advancement of True Religion",
+    "en:Pope Paul III"
+   ]
+  }
+ ],
+ "flowedIn": [],
+ "chapters": [
+  {
+   "dimension": "science",
+   "title": "When Heavens and Bodies Moved",
+   "paragraphs": [
+    {
+     "text": "In 1543, Nicolaus Copernicus published On the Revolutions of the Heavenly Spheres in Nuremberg, presenting mathematical arguments for a universe with the Sun at its center rather than Earth. The Polish mathematician, born in 1473 in Thorn, had worked on this arrangement for decades. His model rotated the globe daily and carried it around the Sun, while Mercury, Venus, Mars, Jupiter, and Saturn followed their own paths. The Moon still moved around Earth. Copernicus retained perfect celestial circles, including complicated devices called epicycles, so his breakthrough changed the center of the cosmos without replacing every inherited astronomical mechanism.",
+     "doors": [
+      {
+       "start": 9,
+       "end": 28,
+       "record": "nicolaus-copernicus"
+      },
+      {
+       "start": 85,
+       "end": 94,
+       "record": "nuremberg"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De revolutionibus orbium coelestium",
+      "en:De humani corporis fabrica",
+      "en:Nicolaus Copernicus",
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Publication came during severe illness, shortly after Copernicus suffered a stroke. He died at Frombork on May 24, aged 70. According to legend, a copy reached him on his deathbed, allowing him to see the finished work shortly before dying. Georg Joachim Rheticus, his pupil and energetic advocate, had urged publication and supervised the early printing until leaving Nuremberg. He then entrusted the task to Andreas Osiander, who inserted an unsigned address to the reader. Osiander argued that astronomical hypotheses merely needed to match observations and need not be true or even probable. Copernicus’s own dedication instead invited Pope Paul III to judge the mathematics. The first edition’s initial printing of 400 copies did not sell out, but many leading astronomers studied and annotated surviving examples.",
+     "doors": [
+      {
+       "start": 54,
+       "end": 64,
+       "record": "nicolaus-copernicus"
+      },
+      {
+       "start": 369,
+       "end": 378,
+       "record": "nuremberg"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De revolutionibus orbium coelestium",
+      "en:De humani corporis fabrica",
+      "en:Nicolaus Copernicus",
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Elsewhere that June, Andreas Vesalius released On the Fabric of the Human Body in seven books. At 28, the Brussels-born anatomist transformed the study of bodies by placing direct human dissection above unquestioning reliance upon texts. Earlier teachers commonly left manual cutting to a barber surgeon while a physician directed the lesson from a book. Vesalius performed the work himself and urged pupils to examine cadavers personally. In Paduan lectures, a Basel criminal court supplied him with executed people, allowing careful investigation of muscles, vessels, nerves, organs, and bones. His images depended upon Renaissance artistic skill and newly refined woodcut printing, combining bodily detail with unusually vivid scenes.",
+     "doors": [
+      {
+       "start": 21,
+       "end": 37,
+       "record": "andreas-vesalius"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De revolutionibus orbium coelestium",
+      "en:De humani corporis fabrica",
+      "en:Nicolaus Copernicus",
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The seven sections exposed numerous mistakes inherited from Galen, whose anatomical work had often relied upon Barbary macaques and other animals rather than humans. Vesalius found that the lower jaw formed one piece, not two, and rejected the claim that men possessed one fewer rib than women. Human cadavers also failed to reveal the small network of vessels at the base of the brain that Galen had described from sheep. The great vessels did not originate in the liver, and no pores pierced the partition between the heart’s ventricles. Even so, Vesalius retained parts of Galenic thought, including the division of veins and arteries, while his first edition reproduced an erroneous band-shaped placenta based upon canine reproduction. That mistake disappeared in the revised edition of 1555.",
+     "doors": [
+      {
+       "start": 166,
+       "end": 174,
+       "record": "andreas-vesalius"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De revolutionibus orbium coelestium",
+      "en:De humani corporis fabrica",
+      "en:Nicolaus Copernicus",
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Together, these works changed the standards behind astronomy and anatomy. Copernicus displaced Earth from the supposed center of the heavens, though his circular heavens and epicycles would later require further changes. Vesalius displaced Galen where observation of human remains contradicted inherited description, though physiology beyond dissection still resisted explanation. The first printing of his seven-book anatomy contained more than 250 illustrations, considered by modern scholars to be generally attributable to the studio of Titian. Vesalius dedicated the volume to Charles V, sent the emperor a copy bound in silk of imperial purple, and soon entered imperial service. Cheap unauthorized editions widened circulation, and a concise illustrated Epitome made the anatomical material more accessible to students.",
+     "doors": [
+      {
+       "start": 74,
+       "end": 84,
+       "record": "nicolaus-copernicus"
+      },
+      {
+       "start": 221,
+       "end": 229,
+       "record": "andreas-vesalius"
+      },
+      {
+       "start": 582,
+       "end": 591,
+       "record": "charles-v-holy-roman-emperor"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De revolutionibus orbium coelestium",
+      "en:De humani corporis fabrica",
+      "en:Nicolaus Copernicus",
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    }
+   ],
+   "figures": []
+  },
+  {
+   "dimension": "war",
+   "title": "Fires Across Three Continents",
+   "paragraphs": [
+    {
+     "text": "In Ethiopia, the long Ethiopian–Adal War ended near Lake Tana on 21 February. Emperor Gelawdewos led about 8,500 Ethiopian and Portuguese troops against Imam Ahmad ibn Ibrahim al-Ghazi, whose army numbered more than 14,000. Gelawdewos advised patience while waiting for 50 missing Portuguese soldiers, considering them a crucial reinforcement. After Ahmad’s lieutenant Sayid Mehmed was killed at Wogera, the allies learned that their enemy’s camp lay only five days’ march away. At the battle, Portuguese and Ethiopian troops faced Adal and Ottoman forces commanded personally by Ahmad. The allies charged as the opposing line seemed to gain ground, and the Imam was mortally wounded when he came close enough to be identified by Portuguese arquebusiers. Accounts differ over who fired the fatal shot and how he died. His death broke the Adal army, while the Ethiopian-Portuguese pursuit was devastating. Ahmad’s wife, Bati del Wambara, escaped with surviving Turks, 300 horsemen from her personal guard, and as much treasure as they could carry. Christian captives encountered during the aftermath included women who found sisters, daughters, or wives among those released. Gelawdewos camped beside Lake Tana and then began consolidating his rule as Adal withdrew from Ethiopia.",
+     "doors": [
+      {
+       "start": 86,
+       "end": 96,
+       "record": "gelawdewos"
+      },
+      {
+       "start": 158,
+       "end": 184,
+       "record": "ahmad-ibn-ibrahim-al-ghazi"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Battle of Wayna Daga",
+      "en:Ethiopian–Adal War",
+      "en:Siege of Nice",
+      "en:Siege of Esztergom (1543)",
+      "en:Suleiman the Magnificent's campaign of 1543",
+      "en:Rough Wooing",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Suleiman the Magnificent’s campaign in Hungary followed his capture of Buda and Pest in 1541. Archduke Ferdinand had taken Esztergom, prompting the Ottoman sultan to return in 1543. After a siege lasting about two weeks, the city surrendered on 10 August. Ottoman forces also captured Székesfehérvár, the Hungarian coronation city, following a siege that began on 20 August, while Siklós and Szeged were taken to strengthen control around Buda. By 16 November, Suleiman’s campaign had secured these gains, although central Hungary would remain under Ottoman control until 1686. Cooperation between France and the Ottoman Empire also carried to the Mediterranean. Hayreddin Barbarossa joined forces led by François of Bourbon, Count of Enghien, at Marseille. Their fleet sailed out on 5 August, occupied Villefranche, and attacked Nice, which belonged to Charles III, Duke of Savoy and was supported by Spanish and Habsburg forces.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 24,
+       "record": "suleiman-the-magnificent"
+      },
+      {
+       "start": 123,
+       "end": 132,
+       "record": "esztergom"
+      },
+      {
+       "start": 663,
+       "end": 683,
+       "record": "hayreddin-barbarossa"
+      },
+      {
+       "start": 830,
+       "end": 834,
+       "record": "nice"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Battle of Wayna Daga",
+      "en:Ethiopian–Adal War",
+      "en:Siege of Nice",
+      "en:Siege of Esztergom (1543)",
+      "en:Suleiman the Magnificent's campaign of 1543",
+      "en:Rough Wooing",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Nice resisted the combined French-Ottoman army until 22 August, but the Château de Cimiez remained beyond the attackers’ reach. The French had not supplied sufficient gunpowder to their Ottoman allies for a successful assault on that fortress. Accounts differ over the city’s destruction: some placed responsibility with Barbarossa’s troops, while Spanish accounts said the French burned the town after his fleet had withdrawn. Andrea Doria’s Imperial-Savoyard relief fleet soon made further advance impossible. According to legend, Catherine Ségurane, a common washerwoman, rallied the townspeople during the defense, struck down a standard-bearer with her beater, and seized his flag. Her existence has never been definitively proven, and Jean Badat, who witnessed the siege, did not mention her. Historically attested actions by the townspeople included destroying a key bridge, while an army mustered by Charles III later arrived to relieve the city. The siege consequently strengthened demands for coastal defenses.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 4,
+       "record": "nice"
+      },
+      {
+       "start": 321,
+       "end": 331,
+       "record": "hayreddin-barbarossa"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Battle of Wayna Daga",
+      "en:Ethiopian–Adal War",
+      "en:Siege of Nice",
+      "en:Siege of Esztergom (1543)",
+      "en:Suleiman the Magnificent's campaign of 1543",
+      "en:Rough Wooing",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "In Scotland, succession and religion sharpened the break with England. James Hamilton, 2nd Earl of Arran, was elected Regent for Mary, Queen of Scots, who was crowned at Stirling on 9 September at nine months old. The Treaty of Greenwich had proposed that Mary marry Edward, Henry VIII’s heir, but Scotland’s Parliament rejected it in December, citing attacks on Scottish merchants. War was declared on 20 December. Henry had already allied with Charles V against France, and the Anglo-Scottish conflict, later called the Rough Wooing, developed around the marriage alliance and fears that Scotland could serve France as a springboard for invasion. French efforts to assist Arran against Matthew Stewart, 4th Earl of Lennox, went badly when envoys Jacques de La Brosse and Jacques Ménage delivered money and munitions to Lennox instead. Mary’s infant reign therefore unfolded amid rebellion, foreign intervention, religious tension, and the collapse of the proposed union with England.",
+     "doors": [
+      {
+       "start": 129,
+       "end": 149,
+       "record": "mary-queen-of-scots"
+      },
+      {
+       "start": 218,
+       "end": 237,
+       "record": "treaty-of-greenwich"
+      },
+      {
+       "start": 275,
+       "end": 285,
+       "record": "henry-viii-of-england"
+      },
+      {
+       "start": 446,
+       "end": 455,
+       "record": "charles-v-holy-roman-emperor"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Battle of Wayna Daga",
+      "en:Ethiopian–Adal War",
+      "en:Siege of Nice",
+      "en:Siege of Esztergom (1543)",
+      "en:Suleiman the Magnificent's campaign of 1543",
+      "en:Rough Wooing",
+      "en:1543"
+     ]
+    }
+   ],
+   "figures": []
+  },
+  {
+   "dimension": "power",
+   "title": "A Crown Between Kingdoms",
+   "paragraphs": [
+    {
+     "text": "James V of Scotland was buried at Holyrood Abbey on 8 January 1543, six days after the death of the only legitimate child he had ever known. Mary, born at Linlithgow Palace on 8 December 1542, inherited the Scottish throne while still an infant. The English diplomat Ralph Sadler saw her at Linlithgow in March, when her nurse unwrapped her, and reported that she was “as goodly a child as I have seen of her age, and as like to live.” On 15 March, the Scottish Parliament chose James Hamilton, 2nd Earl of Arran, as regent. He initially favored cooperation with Protestant England, opposing Cardinal Beaton and helping negotiate a royal match.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:Mary, Queen of Scots",
+      "en:James Hamilton, Duke of Châtellerault",
+      "en:Dacke War",
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Henry VIII saw an infant queen as the key to a union of the crowns. Two agreements signed at Greenwich Palace on 1 July 1543 offered peace between England and Scotland and proposed that Mary marry Edward, Henry’s five-year-old son and heir. The marriage treaty allowed Scotland to retain its ancient laws, while Henry might send an English nobleman or gentleman and his wife to live with Mary. She was to remain under Scottish custody until ten, then go to Berwick and afterward reside in England until the wedding. If Edward died without issue, Mary would be free to return unmarried to Scotland. During a brief diplomatic triumph, Arran ratified the agreement on 25 August and celebrated it at Holyrood Abbey.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 10,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:Mary, Queen of Scots",
+      "en:James Hamilton, Duke of Châtellerault",
+      "en:Dacke War",
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The settlement soon came apart. Arran secretly met his former enemy Beaton, reconciled with him, became Catholic and joined the French-aligned faction. Mary’s mother brought the infant queen to Stirling, escorted by Matthew Stewart, 4th Earl of Lennox, with 3,500 armed men. On 9 September, Mary was crowned in the castle chapel at nine months old. In France, meanwhile, Francois arranged money and munitions for Arran’s defense against Lennox. Jacques de La Brosse and Jacques Ménage inadvertently delivered the supplies to Lennox at Dumbarton Castle, exposing the confused struggle over the regency and the queen. On 11 December, Scotland’s Parliament rejected ratification of the Greenwich agreements. Nine days later, it declared war on England, beginning the Rough Wooing. Henry’s wider war against France also deepened: his alliance with Charles V had been announced in February, and a formal invasion agreement followed on 31 December for 35,000 infantry and 7,000 cavalry.",
+     "doors": [
+      {
+       "start": 844,
+       "end": 853,
+       "record": "charles-v-holy-roman-emperor"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:Mary, Queen of Scots",
+      "en:James Hamilton, Duke of Châtellerault",
+      "en:Dacke War",
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The abandoned marriage project turned an infant sovereign into the center of royal strategy. Henry married Catherine Parr in July, and Parliament restored Princesses Mary and Elizabeth to England’s line of succession that same month. The rejection of Greenwich did not end Henry’s effort to secure the Scottish match, but it transformed diplomacy into military coercion. The treaty had promised a union while preserving Scotland’s separate laws; war instead opened an eight-year struggle. Meanwhile, Mary’s infant status left government in adult hands. Arran’s authority rested on his place next to the throne, but Lennox challenged the legitimacy of his parentage, and support among nobles, clergy and ordinary people proved too strong for the challenge to succeed.",
+     "doors": [
+      {
+       "start": 107,
+       "end": 121,
+       "record": "catherine-parr"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:Mary, Queen of Scots",
+      "en:James Hamilton, Duke of Châtellerault",
+      "en:Dacke War",
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Far to the north, another ruler faced a rebellion rooted in taxation and religion. Nils Dacke had led peasant opposition to Gustav Vasa in Småland after royal officials took church silver and bells to finance the king’s army. Dacke defended the old faith and attracted support from local priests, though not from the nobility. The government cut off provisions, spread propaganda branding him a traitor and heretic, and finally sent Swedish recruits and German landsknecht mercenaries against him. On 20 March 1543, troops led by Gustav crushed the revolt at Hjortensjon. Dacke escaped while wounded but was caught and killed in August. Captured leaders and supporting priests were executed, supporting peasants were sent to Finland for military service, and the affected counties paid heavy fines. According to legend, Dacke’s severed head was displayed at Kalmar beneath a copper crown. Unrest continued in Ydre until a force of 400 men brought it under control, allowing Gustav to consolidate royal power.",
+     "doors": [
+      {
+       "start": 83,
+       "end": 93,
+       "record": "nils-dacke"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:Mary, Queen of Scots",
+      "en:James Hamilton, Duke of Châtellerault",
+      "en:Dacke War",
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    }
+   ],
+   "figures": []
+  },
+  {
+   "dimension": "movement-encounter",
+   "title": "Ports of the Pacific",
+   "paragraphs": [
+    {
+     "text": "On August 25, the Chinese pirate Wang Zhi escorted Portuguese traders to Tanegashima, a southern island of Kyushu. The European party included António Mota, António Peixoto, Francisco Zeimoto, and Fernão Mendes Pinto, although accounts differ about who was aboard. Tanegashima’s lord, Tokitaka, bought two matchlock muskets and set a swordsmith, Yaita Kinbee Kiyosoda, to copying them. The barrel was the chief difficulty: drilling it helically so the bisen bolt could fit tightly was a technique that did not apparently exist in Japan. After the Portuguese repaired their ship and left, another Portuguese blacksmith came to Japan the following year and solved the problem. Japanese smiths soon reproduced the guns, and the weapon became known as the tanegashima. Its long range and penetrating power changed warfare during the Sengoku period, although the matchlock never fully replaced the yumi, the traditional bow. It was slow to fire and could not operate in rain, so archers remained important. The guns eventually became part of the equipment of samurai and their ashigaru foot soldiers.",
+     "doors": [
+      {
+       "start": 33,
+       "end": 41,
+       "record": "wang-zhi"
+      },
+      {
+       "start": 73,
+       "end": 84,
+       "record": "tanegashima"
+      },
+      {
+       "start": 197,
+       "end": 216,
+       "record": "fernao-mendes-pinto"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Tanegashima (Japanese matchlock)",
+      "en:Nanban trade",
+      "en:Ruy López de Villalobos",
+      "en:Hernando de Soto",
+      "en:Juan Rodríguez Cabrillo",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "In the islands of the western Pacific, another encounter was taking a harsher turn. Ruy López de Villalobos commanded a Spanish expedition of six ships and roughly 370 to 400 men that had sailed from Barra de Navidad in November 1542. The fleet reached northeastern Mindanao in February and stayed there while the crews repaired their vessels. Food was scarce and unfamiliar. The Spaniards ate grubs, unknown plants, land crabs that sickened them, and a phosphorescent gray lizard that killed most of those who tasted it. They moved to Sarangani, where six men were lost during a raid on a local village for supplies. During this period, either Villalobos or his captain Bernardo de la Torre named Leyte and Samar “Las Islas Filipinas” in honor of Philip, the Spanish crown prince and later King Philip II. A Portuguese ship brought a demand for an explanation in August. Villalobos answered that the islands belonged to Spain under the demarcation line. Help never came, and local communities refused provisions even for sail. Villalobos eventually took refuge in the Portuguese-held Moluccas, was imprisoned, and died of tropical fever on Ambon Island in 1546. According to popular legend, Francis Xavier nursed him on his deathbed.",
+     "doors": [
+      {
+       "start": 84,
+       "end": 107,
+       "record": "ruy-lopez-de-villalobos"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Tanegashima (Japanese matchlock)",
+      "en:Nanban trade",
+      "en:Ruy López de Villalobos",
+      "en:Hernando de Soto",
+      "en:Juan Rodríguez Cabrillo",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Across the Atlantic, the surviving members of Hernando de Soto’s expedition were enduring a crisis of their own. De Soto had died in 1542 beside the Mississippi, and Luis de Moscoso Alvarado had taken command. The Spaniards had lost nearly half their company and most of their horses, and they had found neither the treasure nor a suitable colony they had sought. When they chose to descend the river, they built seven small vessels, melting iron from horse tackle and slave shackles to make nails. Spring floods held them back for two months. During the journey, massive flooding began along the Mississippi and Arkansas over about forty days. Garcilaso de la Vega later described the moment: while the Spaniards were making a procession in honor of the Redeemer’s entry into Jerusalem, the river entered Aminoya, a little village in the wilderness, with the fury of its flood. Two days later, its streets could be crossed only by canoe. The water delayed the expedition, but the men finally launched their boats in July. Hostile fleets of war canoes pursued them along the river, and about eleven Spaniards were killed before the boats reached the coast. After roughly fifty more days near the Gulf shore, the survivors reached Pánuco and eventually Mexico City.",
+     "doors": [
+      {
+       "start": 46,
+       "end": 62,
+       "record": "hernando-de-soto"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Tanegashima (Japanese matchlock)",
+      "en:Nanban trade",
+      "en:Ruy López de Villalobos",
+      "en:Hernando de Soto",
+      "en:Juan Rodríguez Cabrillo",
+      "en:1543"
+     ]
+    }
+   ],
+   "figures": []
+  },
+  {
+   "dimension": "faith",
+   "title": "Faith Under Strict Control",
+   "paragraphs": [
+    {
+     "text": "Martin Luther’s On the Jews and Their Lies appeared in 1543, a 65,000-word antisemitic treatise by the German Reformation leader. The change in him was stark. Until about 1537, he had hoped to convert Jewish people to Lutheranism and had condemned the inhumane treatment they received. In his later years, he turned toward denunciation and persecution. This attack called for Jewish synagogues and schools to be burned, religious writings destroyed, rabbis forbidden to preach, and homes seized. He demanded neither kindness nor legal protection for Jews, demanded that their money be removed, and seems to have advocated killing them. The prevailing scholarly view since the Second World War holds that the treatise had a major, lasting influence on German antisemitism between the Reformation and the Holocaust, although theologian Johannes Wallmann argued that it was largely ignored during the eighteenth and nineteenth centuries. Nazi supporters later embraced it, and several Lutheran church bodies have formally repudiated Luther’s anti-Jewish statements.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 13,
+       "record": "martin-luther"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:On the Jews and Their Lies",
+      "en:Index Librorum Prohibitorum",
+      "en:Act for the Advancement of True Religion",
+      "en:Pope Paul III",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Luther’s reversal was tied to his conviction that salvation required acceptance of Jesus as the Son of God. Michael Berenbaum argued that his reliance on the Bible as Christian authority helped feed his anger toward Jewish rejection of Jesus as the Messiah. He treated converts differently from those who continued to practise Judaism, directing his bitterest condemnation at the latter. Graham Noble said that Luther sought to save Jewish people in his own terms, but his insistence on conversion contained a biting intolerance. When conversion failed, that intolerance produced increasingly furious demands. The significance of the pamphlet did not end with Luther: according to the prevailing scholarly assessment, it helped shape hostile attitudes across German society, while Lutheran authorities have since acknowledged its theological anti-Judaism and its consequences.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:On the Jews and Their Lies",
+      "en:Index Librorum Prohibitorum",
+      "en:Act for the Advancement of True Religion",
+      "en:Pope Paul III",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "In the same year, Venice joined the growing movement to control printed matter. Its 1543 prohibition list came before the permanent Roman Index of Forbidden Books. The first Roman list was printed in 1557 and withdrawn, while a replacement in 1559 condemned the entire output of about 550 authors as well as individual publications. Martin Luther, John Calvin, and Philipp Melanchthon were among the authors Catholics could not consult without a dispensation. A book was not always rejected without qualification: a condemnation could be temporary, lasting only until the text had been corrected or purged. The Roman system became formal in 1571, when the Sacred Congregation of the Index was created. Two examiners scrutinized each publication, the congregation decided its fate, and the pope approved inclusion or removal.",
+     "doors": [
+      {
+       "start": 333,
+       "end": 346,
+       "record": "martin-luther"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:On the Jews and Their Lies",
+      "en:Index Librorum Prohibitorum",
+      "en:Act for the Advancement of True Religion",
+      "en:Pope Paul III",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "These controls arose because printing enabled religious arguments and dissent to travel rapidly. Churches and governments supported the production of Bibles and official information, yet feared the speed with which criticism could also spread. Official licences increasingly determined who could operate presses. Venice was home to one of the era’s largest concentrations of printers, and publishers repeatedly challenged attempts to silence them; its list was more than once suspended when people opposed it. Catholic authorities sought to protect the faithful from texts considered heretical, misleading, or morally objectionable. The later Roman catalogue could enforce its own rules within the Papal States, but elsewhere civil governments had to adopt or adapt such restrictions. The Venetian measure therefore belonged to an early phase in a long struggle among religious authority, printers, publishers, and readers over who might shape public belief.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:On the Jews and Their Lies",
+      "en:Index Librorum Prohibitorum",
+      "en:Act for the Advancement of True Religion",
+      "en:Pope Paul III",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "In England, Henry VIII imposed a separate barrier around scripture. On 12 May, he gave royal assent to the Act for the Advancement of True Religion, intended to prevent the lower orders from possessing Tyndale’s translations and to silence interpretations that contradicted Henry’s theology, especially concerning the eucharist and baptism. Access to the English Bible was confined to clerics, noblemen, wealthy merchants, and men of the gentry. Women below that rank, servants, apprentices, and the poor were barred from it; women of higher status were permitted private access but could not share it with others. Moral plays remained lawful when they encouraged virtue and opposed vice, provided they did not contradict the king’s interpretation. Older literary material escaped the measure, which spared earlier statutes and chronicles, the Canterbury Tales, books by Geoffrey Chaucer and John Gower, and stories of individual lives. Under Henry’s son Edward VI, the restriction was repealed in 1547. Together, Luther’s polemic, Venice’s catalogue, and Henry’s statute showed how sharply religious authority contested control of speech, interpretation, and the printed word.",
+     "doors": [
+      {
+       "start": 12,
+       "end": 22,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:On the Jews and Their Lies",
+      "en:Index Librorum Prohibitorum",
+      "en:Act for the Advancement of True Religion",
+      "en:Pope Paul III",
+      "en:1543"
+     ]
+    }
+   ],
+   "figures": []
+  }
+ ],
+ "born": [
+  {
+   "record": "tokugawa-ieyasu",
+   "caption": {
+    "text": "January 31 – Tokugawa Ieyasu, Japanese shōgun (d. 1616)",
+    "doors": [
+     {
+      "start": 13,
+      "end": 28,
+      "record": "tokugawa-ieyasu"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  },
+  {
+   "record": "kano-eitoku",
+   "caption": {
+    "text": "February 16 – Kanō Eitoku, Japanese painter (d. 1590)",
+    "doors": [
+     {
+      "start": 14,
+      "end": 25,
+      "record": "kano-eitoku"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  },
+  {
+   "record": "sharaf-khan-bidlisi",
+   "caption": {
+    "text": "February 25 – Sharaf Khan Bidlisi, Emir of Bitlis (d. 1603)",
+    "doors": [
+     {
+      "start": 14,
+      "end": 33,
+      "record": "sharaf-khan-bidlisi"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  }
+ ],
+ "died": [
+  {
+   "record": "nicolaus-copernicus",
+   "caption": {
+    "text": "May 24 – Nicolaus Copernicus, Polish mathematician and astronomer (b. 1473)",
+    "doors": [
+     {
+      "start": 9,
+      "end": 28,
+      "record": "nicolaus-copernicus"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  },
+  {
+   "record": "hans-holbein-the-younger",
+   "caption": {
+    "text": "November 29 – Hans Holbein the Younger, German artist, active in England",
+    "doors": [
+     {
+      "start": 14,
+      "end": 38,
+      "record": "hans-holbein-the-younger"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  },
+  {
+   "record": "ahmad-ibn-ibrahim-al-ghazi",
+   "caption": {
+    "text": "February 21 – Ahmad ibn Ibrahim al-Ghazi, Imam of Adal (in battle) (b. c. 1506)",
+    "doors": [
+     {
+      "start": 14,
+      "end": 40,
+      "record": "ahmad-ibn-ibrahim-al-ghazi"
+     }
+    ],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  },
+  {
+   "record": "sultan-quli-qutb-ul-mulk",
+   "caption": {
+    "text": "September 2 – Sultan Quli Qutb Mulk, founder of the Qutb Shahi dynasty of Golconda (b. 1470)",
+    "doors": [],
+    "origin": "assembled",
+    "evidence": [
+     "en:1543"
+    ]
+   }
+  }
+ ],
+ "echoes": [],
+ "curiosities": [],
+ "register": [
+  {
+   "record": "gelawdewos",
+   "heading": "Gelawdewos",
+   "kind": "person",
+   "dimension": "power",
+   "region": "sub-saharan-africa",
+   "notes": [
+    {
+     "text": "Gelawdewos, emperor of Ethiopia from 1540, won the decisive Battle of Wayna Daga on February 21, 1543. Leading a joint Ethiopian-Portuguese force of 8,500, he defeated Imam Ahmad ibn Ibrahim al-Ghazi’s army of more than 14,000 and killed him. The victory ended the Ethiopian–Adal War, allowed Muslim forces to be driven from the highlands without major resistance, and established Gelawdewos as the ruler who restored Ethiopian control.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 10,
+       "record": "gelawdewos"
+      },
+      {
+       "start": 173,
+       "end": 199,
+       "record": "ahmad-ibn-ibrahim-al-ghazi"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Gelawdewos",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The victory came after years of resistance. Gelawdewos had taken the throne at eighteen, fought guerrilla campaigns from Gafat and northern Shewa, then joined Portuguese survivors after their defeat at Wofla. He later established his capital at Wej, built a palace near Zef Bar, and conquered Dawaro, Fetegar, Bali, Hadiya, and other Muslim-held provinces except Adal. He also wrote a Confession of Faith defending the Ethiopian Orthodox Tewahedo Church’s Miaphysitism. Gelawdewos died in battle at Nech Sar on March 23, 1559.",
+     "doors": [
+      {
+       "start": 44,
+       "end": 54,
+       "record": "gelawdewos"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Gelawdewos",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "suleiman-the-magnificent",
+   "heading": "Suleiman the Magnificent",
+   "kind": "person",
+   "dimension": "power",
+   "region": "west-asia-north-africa",
+   "notes": [
+    {
+     "text": "Suleiman the Magnificent, the Ottoman sultan from 1520 to 1566, renewed his campaign against Hungary on 23 April 1543, seeking to reverse Archduke Ferdinand’s recovery of territory after the Ottoman annexation of Hungary in 1541. His forces captured Esztergom on 8 August, then took Székesfehérvár, Siklós and Szeged within weeks. Székesfehérvár, Hungary’s coronation city, was occupied by the Ottoman Empire for 145 years. The campaign forced Ferdinand and Charles into a humiliating five-year treaty: Ferdinand gave up his claim to the Hungarian crown and paid a yearly sum for lands still under his control. Charles was reduced from “Emperor” to “King of Spain,” while Suleiman presented himself as the true “Caesar.”",
+     "doors": [
+      {
+       "start": 0,
+       "end": 24,
+       "record": "suleiman-the-magnificent"
+      },
+      {
+       "start": 250,
+       "end": 259,
+       "record": "esztergom"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Suleiman the Magnificent",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "ahmad-ibn-ibrahim-al-ghazi",
+   "heading": "Ahmad ibn Ibrahim al-Ghazi",
+   "kind": "person",
+   "dimension": "war",
+   "region": "sub-saharan-africa",
+   "notes": [
+    {
+     "text": "On February 21, 1543, Imam Ahmad ibn Ibrahim al-Ghazi, ruler of the Adal Sultanate, was killed at the Battle of Wayna Daga while trying to rally his army against a joint Ethiopian-Portuguese force under Emperor Gelawdewos of Ethiopia. The allied force numbered about 8,500, while Ahmad commanded more than 14,000, including Turkish musketeers. His death caused his followers to flee, and the defeat ended the Ethiopian–Adal War.",
+     "doors": [
+      {
+       "start": 27,
+       "end": 53,
+       "record": "ahmad-ibn-ibrahim-al-ghazi"
+      },
+      {
+       "start": 211,
+       "end": 221,
+       "record": "gelawdewos"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Ahmad ibn Ibrahim al-Ghazi",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Ahmad had invaded Abyssinia from Adal and built a powerful army using firearms, artillery and alliances with Somali, Harla, Argobba, Afar and Arab groups. Portuguese intervention turned the conflict into a wider struggle involving Portugal and the Ottoman Empire. After Ahmad’s death, his wife Bati del Wambara escaped to Harar, and the occupation of Abyssinia collapsed. His memory remains prominent in Ethiopia and Somalia, where his campaigns are remembered as a major and destructive chapter in regional history.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Ahmad ibn Ibrahim al-Ghazi",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "al-mutawakkil-iii",
+   "heading": "Al-Mutawakkil III",
+   "kind": "person",
+   "dimension": "faith",
+   "region": "west-asia-north-africa",
+   "notes": [
+    {
+     "text": "Al-Mutawakkil III was the last caliph of the Cairo-based Abbasid caliphate, and 1543 marks the end of his active life. He served as the seventeenth Abbasid caliph of Cairo from 1508 to 1516 and again in 1517, when the Mamluk Sultanate held the real political power and the caliphate served as a nominal source of legitimacy. Al-Musta’sim had been executed in 1258 after the Mongol sack of Baghdad, after which the Abbasid caliphs lived in Cairo. Ottoman Sultan Selim I defeated the Mamluk Sultanate in 1517, took Egypt into the Ottoman Empire, and carried Al-Mutawakkil III and his family to Constantinople. According to traditional history, there the caliph formally surrendered his title along with Muhammad’s sword and mantle, although this account first appeared only in the 1780s and was advanced to support later claims of Ottoman caliphal authority.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 17,
+       "record": "al-mutawakkil-iii"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Al-Mutawakkil III",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "sultan-quli-qutb-ul-mulk",
+   "heading": "Sultan Quli Qutb-ul-Mulk",
+   "kind": "person",
+   "dimension": "power",
+   "region": "south-asia",
+   "notes": [
+    {
+     "text": "Sultan Quli Qutb-ul-Mulk was assassinated while praying in 1543, making his death the central event of that year. His second son, Jamsheed Quli Qutb Shah, then blinded Sultan Quli’s eldest son and heir, Qutbuddin Quli, and seized the throne. Jamsheed Quli also killed another brother, Abdul Qadeer, after Abdul Qadeer revolted, while the ruler’s sixth son, Ibrahim Quli Qutb Shah, fled to Vijayanagara.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 24,
+       "record": "sultan-quli-qutb-ul-mulk"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Sultan Quli Qutb-ul-Mulk",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Sultan Quli, born in Hamadan in Persia in 1485, founded the Qutb Shahi dynasty that governed the Sultanate of Golconda in southern India from 1518 to 1687. After serving the Bahmani sultan as a military chief, he received the title Qutb-ul-Mulk, meaning “Pillar of the Realm,” and took control of Golconda as the Bahmani Sultanate broke apart. He extended his territory by capturing Warangal, Kondapalli, Eluru, Rajamundry, and Khammam, and defeated Vijayanagara forces at Pangala in 1513. His gravestone called him Sultan Quli Qutb-ul-Mulk, although ample evidence suggests that he never proclaimed himself king.",
+     "doors": [
+      {
+       "start": 516,
+       "end": 540,
+       "record": "sultan-quli-qutb-ul-mulk"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Sultan Quli Qutb-ul-Mulk",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "sharaf-khan-bidlisi",
+   "heading": "Sharaf Khan Bidlisi",
+   "kind": "person",
+   "dimension": "literature",
+   "region": "west-asia-north-africa",
+   "notes": [
+    {
+     "text": "Sharaf Khan Bidlisi was born on 25 February 1543 in Garmrood village, in what is now Iran’s Markazi province, while his father was in exile. His father, Shams al-Din, was a Kurdish beg from the ruling house of the Rojaki tribal confederation, whose members governed the Bitlis Emirate. The boy was later educated at the Safavid court, where he studied the Quran, the principles of shari’a, piety and purity alongside lessons in archery, polo, racing, swordsmanship and chivalry.\n\nBidlisi later became emir of Bitlis, a historian, writer, poet and gifted artist, with knowledge of mathematics and military strategy. In 1597, after handing authority to his son Shams al-Din, he began the Sharafnama, a major work on medieval Kurdish history written exclusively in Persian. Its four parts trace Kurdish dynasties, hereditary governors and the rulers of Bitlis, preserving a detailed picture of Kurdish life in the 16th century and the history of Bidlisi’s own family.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 19,
+       "record": "sharaf-khan-bidlisi"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Sharaf Khan Bidlisi",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "hayreddin-barbarossa",
+   "heading": "Hayreddin Barbarossa",
+   "kind": "person",
+   "dimension": "war",
+   "region": "west-asia-north-africa",
+   "notes": [
+    {
+     "text": "Hayreddin Barbarossa’s defining campaign came in 1543, when he sailed toward Marseilles to support France, an Ottoman ally. His armada comprised 210 ships—70 galleys, 40 galiots and 100 other warships—carrying 14,000 Turkish soldiers, with roughly 30,000 Ottoman troops overall. At Reggio Calabria, cannon fire answered his demand for surrender and killed three Turkish sailors, prompting an attack on Nice.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 20,
+       "record": "hayreddin-barbarossa"
+      },
+      {
+       "start": 402,
+       "end": 406,
+       "record": "nice"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hayreddin Barbarossa",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The siege opened on August 6 against Savoyard defenders assisted by Habsburg troops from Spain and the Holy Roman Empire. After sixteen days and a long bombardment, the invaders seized Nice on August 22, pillaged it, and carried off 2,500 captives for sale into slavery. Francis I evacuated Toulon and handed it to Barbarossa; for six months it functioned under Turkish control with a mosque and slave market. The campaign extended Franco-Ottoman cooperation, whose naval alliance had already prevailed against the Holy League at Preveza in 1538.",
+     "doors": [
+      {
+       "start": 185,
+       "end": 189,
+       "record": "nice"
+      },
+      {
+       "start": 315,
+       "end": 325,
+       "record": "hayreddin-barbarossa"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hayreddin Barbarossa",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "tokugawa-ieyasu",
+   "heading": "Tokugawa Ieyasu",
+   "kind": "person",
+   "dimension": "power",
+   "region": "east-asia",
+   "notes": [
+    {
+     "text": "Tokugawa Ieyasu was born on January 31, 1543, at Okazaki Castle in Mikawa Province. He was the son of minor daimyo Matsudaira Hirotada and Odai no Kata, who were then 15 and 17 years old. His birth came during a dangerous struggle: stronger neighbors surrounded the family, while the Matsudaira clan itself split that year after Hirotada’s uncle, Matsudaira Nobutaka, joined the Oda clan.\n\nThis obscure beginning belonged to the man who would become the founder and first shogun of the Tokugawa shogunate. Ieyasu later served Oda Nobunaga, rivaled Toyotomi Hideyoshi, survived Hideyoshi’s failed Korean campaigns, and seized power in 1600 after the Battle of Sekigahara. Appointed shogun in 1603, he established a system of graded rewards and punishments designed to keep daimyo and samurai at peace. The year of his birth also saw Portuguese traders reach Japan and introduce firearms; Ieyasu’s forces would use the new gunpowder weapons in the 1564 Battle of Azukizaka.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 15,
+       "record": "tokugawa-ieyasu"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Tokugawa Ieyasu",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "wang-zhi",
+   "heading": "Wang Zhi",
+   "kind": "person",
+   "dimension": "trade",
+   "region": "east-asia",
+   "notes": [
+    {
+     "text": "In 1543, the Chinese merchant-pirate Wang Zhi escorted Portuguese traders to Tanegashima in southern Kyushu, where they were introduced to the Japanese court and, according to the account, their matchlocks helped transform warfare. Wang Zhi acted as interpreter, explaining the guns to the island’s young lord, Tanegashima Tokitaka. The weapons were quickly copied, their use spread across Japan, and they became known as tanegashima, named after the island. Wang Zhi, also called Wufeng, had begun as a salt merchant before turning to illegal overseas trade during the Ming maritime prohibitions. He supplied saltpeter to fuel demand for gunpowder and built commercial ties with Japanese ports, including Fukue and Hirado. The following year he joined the Xu brothers’ Shuangyu syndicate, rising from financial supervisor to commander of its armed fleet. Thus, 1543 marked the meeting point between his smuggling network, Portuguese contact, and the spread of firearms in Japan.",
+     "doors": [
+      {
+       "start": 37,
+       "end": 45,
+       "record": "wang-zhi"
+      },
+      {
+       "start": 77,
+       "end": 88,
+       "record": "tanegashima"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Wang Zhi (pirate)",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "chen-lin",
+   "heading": "Chen Lin",
+   "kind": "person",
+   "dimension": "war",
+   "region": "east-asia",
+   "notes": [
+    {
+     "text": "Chen Lin was born in 1543 in Shaoguan, Guangdong, the year that began the life of a Ming dynasty general who would later become a naval commander and founder of the Gwangdong Jin clan. His connection to 1543 is his birth; the military campaigns and alliances that made him famous came decades later. Chen Lin later quelled uprisings in Guangdong and Guizhou, commanded Ming forces in Korea alongside Admiral Yi Sun-shin, and helped defeat the Japanese army during the Imjin War. He became a hero in China and Korea, and his descendants later settled in Korea, where the Gwangdong Jin clan took root.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 8,
+       "record": "chen-lin"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Chen Lin (Ming dynasty)",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "sonam-gyatso",
+   "heading": "Sonam Gyatso",
+   "kind": "person",
+   "dimension": "faith",
+   "region": "east-asia",
+   "notes": [
+    {
+     "text": "Sonam Gyatso was born near Lhasa in 1543. Recognized as the reincarnation of Gendun Gyatso, he was enthroned at Drepung Monastery and tutored by Panchen Sonam Dragpa. He later served as abbot at both Drepung and Sera, spreading his reputation through Gelug monasteries while also studying Nyingma tantric doctrines according to Sumpa Khenpo.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 12,
+       "record": "sonam-gyatso"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Sonam Gyatso, 3rd Dalai Lama",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Born in the same year that De revolutionibus orbium coelestium and Vesalius’s De humani corporis fabrica challenged major views of the heavens and the human body, Sonam Gyatso would become the first tulku formally entitled Dalai Lama. Altan Khan gave him that spiritual title in 1578 after his teachings in Mongolia. Their partnership advanced Tibetan Buddhism among Mongol peoples, opposed animal sacrifice, and strengthened the Gelug school. Sonam Gyatso founded Kumbum, Lithang, and Namgyal monasteries. By the 1570s, his political power and that of the Gelug school had become dominant in Tibet, shaping the later alliance that established it as Tibet’s spiritual and political leader.",
+     "doors": [
+      {
+       "start": 67,
+       "end": 75,
+       "record": "andreas-vesalius"
+      },
+      {
+       "start": 78,
+       "end": 104,
+       "record": "de-humani-corporis-fabrica"
+      },
+      {
+       "start": 163,
+       "end": 175,
+       "record": "sonam-gyatso"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Sonam Gyatso, 3rd Dalai Lama",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "juan-rodriguez-cabrillo",
+   "heading": "Juan Rodríguez Cabrillo",
+   "kind": "person",
+   "dimension": "movement-encounter",
+   "region": "americas",
+   "notes": [
+    {
+     "text": "Juan Rodríguez Cabrillo, a Portuguese maritime explorer working for the Spanish Empire, died on January 3, 1543, at San Miguel Island after an infected leg injury suffered while rescuing his men from attacking Tongva warriors. His death came after leading the 1542–1543 expedition along the Pacific coast of North America, becoming the first European to travel the coast of present-day Alta California. Cabrillo had set out from Navidad, Mexico, on June 27, 1542, commanding the galleon San Salvador, La Victoria, and the San Miguel. He reached San Diego Bay on September 28, naming it San Miguel, then continued north past Santa Catalina, San Pedro, Santa Monica, Point Conception, and Monterey Bay. The expedition possibly reached as far north as the Russian River or the Columbia before autumn storms forced a return. After overwintering at Santa Catalina, the injured explorer was taken to San Miguel Island, where he died and was buried. His second-in-command later brought the remaining party back to Navidad on April 14, 1543.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 23,
+       "record": "juan-rodriguez-cabrillo"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Juan Rodríguez Cabrillo",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "hernando-de-soto",
+   "heading": "Hernando de Soto",
+   "kind": "person",
+   "dimension": "movement-encounter",
+   "region": "americas",
+   "notes": [
+    {
+     "text": "In 1543, Hernando de Soto’s expedition was still moving through the American Southeast after its leader had died of fever in 1542. Massive flooding began along the Mississippi and Arkansas rivers as the Spaniards passed through, forcing them to travel by canoe and endure swollen rivers and flooded settlements.",
+     "doors": [
+      {
+       "start": 9,
+       "end": 25,
+       "record": "hernando-de-soto"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hernando de Soto",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The Spanish explorer and conquistador was the first European documented to have crossed the Mississippi River. His expedition had traveled through Florida, Georgia, Tennessee, Alabama, the Carolinas and Mississippi, searching for gold and a passage toward China or the Pacific coast. The flood struck while Inca Garcilaso de la Vega was chronicling the journey, making this a defining moment in the account of an expedition that brought severe violence, forced labor, disease and destruction to Native American communities. Although de Soto himself had died the previous year, his men continued under Luis de Moscoso Alvarado before eventually reaching Mexico.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Hernando de Soto",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "ruy-lopez-de-villalobos",
+   "heading": "Ruy López de Villalobos",
+   "kind": "person",
+   "dimension": "movement-encounter",
+   "region": "southeast-asia-oceania",
+   "notes": [
+    {
+     "text": "In 1543, Ruy López de Villalobos led a failed Spanish attempt to establish control in the Philippines, then called the “Islands of the West.” His fleet had left Barra de Navidad, in New Spain, with six ships and 370–400 men. After reaching the northeastern coast of Mindanao, the expedition struggled to obtain food, lost six men while raiding a village for supplies, and could not obtain reinforcements from New Spain because of poor knowledge of Pacific winds and currents.",
+     "doors": [
+      {
+       "start": 9,
+       "end": 32,
+       "record": "ruy-lopez-de-villalobos"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Ruy López de Villalobos",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Villalobos’s expedition mattered especially for the name given to Leyte and Samar: some sources credit him with calling them “Las Islas Filipinas” in 1543, honoring the Spanish crown prince Philip, later King Philip II; others credit his captain, Bernardo de la Torre. The name later spread across the Philippine Archipelago. By August, Villalobos was defending Spanish claims based on the treaties of Tordesillas and Zaragoza. His mission failed, and he eventually fled to the Portuguese-held Moluccas, where he died in prison on April 23, 1546.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 10,
+       "record": "ruy-lopez-de-villalobos"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Ruy López de Villalobos",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "fernao-mendes-pinto",
+   "heading": "Fernão Mendes Pinto",
+   "kind": "person",
+   "dimension": "literature",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "On August 25, 1543, Portuguese explorer Fernão Mendes Pinto reached Tanegashima, an island south of Kyūshū, after a shipwreck. He later claimed to have been the first European to set foot in Japan and to have introduced the arquebus, now called the tanegashima. Those claims remain controversial: Portuguese traders, including António Mota and Francisco Zeimoto, had probably visited Japan a year earlier, but the firearm’s arrival that August is widely accepted.",
+     "doors": [
+      {
+       "start": 40,
+       "end": 59,
+       "record": "fernao-mendes-pinto"
+      },
+      {
+       "start": 68,
+       "end": 79,
+       "record": "tanegashima"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Fernão Mendes Pinto",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Pinto also helped build Portuguese trade with Japan. A shipwreck later stranded him on the Ryukyu Islands, and in 1549 he returned to the country with the Japanese fugitive Anjirō. In 1554 he joined the Society of Jesus and contributed substantially from his trading wealth to its mission. His adventurous life was later described in Pilgrimage, an autobiography begun in 1569, although its far-fetched episodes and claims of being first gave rise to doubts about his reliability.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Fernão Mendes Pinto",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "nicolaus-copernicus",
+   "heading": "Nicolaus Copernicus",
+   "kind": "person",
+   "dimension": "science",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Nicolaus Copernicus’s De revolutionibus orbium coelestium, printed in Nuremberg on March 21, 1543, placed the Sun rather than Earth at the center of the universe. Its mathematical arguments rejected the geocentric model and helped trigger the Copernican Revolution, making a pioneering contribution to the Scientific Revolution. The Polish mathematician and astronomer, born in 1473, had already spent years developing the system through observation, study and calculation.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 19,
+       "record": "nicolaus-copernicus"
+      },
+      {
+       "start": 70,
+       "end": 79,
+       "record": "nuremberg"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Nicolaus Copernicus",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Copernicus was then 70 and suffering from paralysis. He died at Frombork on May 24. According to legend, a copy of the book was presented to him shortly before his death, allowing him to see the printed work at the end of his life. Beyond astronomy, he served as a canon, physician, diplomat, governor and economist, making his 1543 book the culminating publication of a wide career.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 10,
+       "record": "nicolaus-copernicus"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Nicolaus Copernicus",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "kano-eitoku",
+   "heading": "Kanō Eitoku",
+   "kind": "person",
+   "dimension": "art",
+   "region": "east-asia",
+   "notes": [
+    {
+     "text": "Kanō Eitoku was born in Kyoto on February 16, 1543, during the Azuchi–Momoyama period. His grandfather, Kanō Motonobu, served as an official painter to the Ashikaga shogunate, and Eitoku’s own talent was evident early: at ten, he appeared before shōgun Ashikaga Yoshiteru alongside Motonobu. Eitoku later became one of the Kanō school’s most prominent patriarchs, serving powerful patrons including Oda Nobunaga and Toyotomi Hideyoshi. His paintings decorated Azuchi Castle, Hideyoshi’s Kyoto residence and Osaka Castle. He developed the Kanō school’s “monumental style,” marked by bold, rapid brushwork, strong foregrounds and oversized motifs. Contemporary accounts describe him as one of his age’s most sought-after artists. He also built a steady flow of commissions and an efficient workshop, helping preserve the school’s artistic and political preeminence. Among his celebrated works are the folding screen Rakuchū rakugai zu byōbu, painted in 1565, and bird-and-flower sliding-door paintings at Jukō-in.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 11,
+       "record": "kano-eitoku"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Kanō Eitoku",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "andreas-vesalius",
+   "heading": "Andreas Vesalius",
+   "kind": "person",
+   "dimension": "medicine",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "In 1543, Andreas Vesalius published De Humani Corporis Fabrica, a seven-volume work on the fabric of the human body that revolutionized anatomy and helped establish it as a modern descriptive science. Born Andries van Wezel in Brussels, the 28-year-old physician emphasized direct human dissection, intricate illustrations and careful observation over unquestioned reliance on Galen. The book challenged the ancient anatomist’s claims, including his belief that the heart’s ventricles contained openings that Vesalius could not find. He also showed that the lower jaw has one bone, not two, and that the human sternum has three parts rather than seven. The volume was dedicated to Charles V.",
+     "doors": [
+      {
+       "start": 9,
+       "end": 25,
+       "record": "andreas-vesalius"
+      },
+      {
+       "start": 681,
+       "end": 690,
+       "record": "charles-v-holy-roman-emperor"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "That same year, Vesalius publicly dissected the body of Jakob Karrer von Gebweiler in Basel, assembled his bones and donated the skeleton to the university. Known as the Basel Skeleton, it remains his only well-preserved skeletal preparation and the world’s oldest surviving anatomical preparation. He also issued an illustrated abridgment for students, dedicated to Philip II of Spain. Many believe Jan Stephen van Calcar helped illustrate the major work, though the attribution remains uncertain.",
+     "doors": [
+      {
+       "start": 16,
+       "end": 24,
+       "record": "andreas-vesalius"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Andreas Vesalius",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "nils-dacke",
+   "heading": "Nils Dacke",
+   "kind": "person",
+   "dimension": "war",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "In March 1543, King Gustav I of Sweden’s army crushed Nils Dacke’s rebellion at the Battle of Hjortensjon, ending the peasant leader’s brief control over much of southern Sweden. Dacke, a Småland yeoman, had led the revolt since 1542, using steel crossbows and forest fighting to defeat Gustav’s German mercenaries. The uprising became Sweden’s most widespread and serious civil war and nearly toppled the king.",
+     "doors": [
+      {
+       "start": 54,
+       "end": 64,
+       "record": "nils-dacke"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Nils Dacke",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Badly wounded in the decisive battle, Dacke fled into the forests of Virserum. Contemporary accounts say he was probably trying to escape the king’s mercenaries when he was shot; he fell in August 1543 at a farm in Gullabo parish, Södra Möre. Gustav then had his body quartered, with his limbs displayed in communities that had supported him, while several relatives were executed. Dacke’s death helped restore the unity of the realm, and he remains a Småland freedom hero commemorated by statues in Virserum and other local places.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Nils Dacke",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "hans-holbein-the-younger",
+   "heading": "Hans Holbein the Younger",
+   "kind": "person",
+   "dimension": "art",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Hans Holbein the Younger died in London in 1543, between 7 October and 29 November, aged 45. The German painter and printmaker had served Henry VIII as King’s Painter since 1536 and produced portraits, royal images, designs for jewellery and plate, religious satire, and Reformation propaganda. His final portrait of Henry, dated 1543 and perhaps completed by others, shows the king with his barber surgeons.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 24,
+       "record": "hans-holbein-the-younger"
+      },
+      {
+       "start": 138,
+       "end": 148,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hans Holbein the Younger",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Holbein made his will on 7 October at his home in Aldgate, calling himself “servant to the king’s majesty.” John of Antwerp, one of his subjects and a witness to the document, took charge of his affairs on 29 November, including the care of two young children in England. His portraits of Henry VIII, Anne of Cleves, Thomas More, and Desiderius Erasmus preserve the faces and fashions of Tudor court life, while his book illustrations, woodcuts, and designs transformed printing and the decorative arts.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 7,
+       "record": "hans-holbein-the-younger"
+      },
+      {
+       "start": 289,
+       "end": 299,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hans Holbein the Younger",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "mikael-agricola",
+   "heading": "Mikael Agricola",
+   "kind": "person",
+   "dimension": "literature",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Mikael Agricola’s first book, Abckiria, appeared in 1543, making that year the starting point of his work as a Finnish Lutheran clergyman and reformer. Printed in only 16 pages, this primer taught reading and included a catechism because few people could afford a complete Bible. Agricola was already developing a standard written form of Finnish, since no standard form existed when he began considering the translation of the New Testament. His work later established spelling rules that became the basis of modern Finnish, helping earn him the name “father of literary Finnish.”",
+     "doors": [
+      {
+       "start": 0,
+       "end": 15,
+       "record": "mikael-agricola"
+      },
+      {
+       "start": 30,
+       "end": 38,
+       "record": "abckiria"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Mikael Agricola",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "In 1543 Agricola was serving as rector of Turku Cathedral School, after returning from study in Wittenberg, where he had studied under Martin Luther and Philipp Melanchthon. The book was an early part of his continuing work for the Reformation in Finland, then part of Sweden. He began translating the New Testament into Finnish in 1537, completed the manuscript in 1548, and went on to produce a prayer book and hymns for Finland’s new Lutheran Church. Agricola was later consecrated bishop of Turku in 1554 without papal approval.",
+     "doors": [
+      {
+       "start": 135,
+       "end": 148,
+       "record": "martin-luther"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Mikael Agricola",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "domenico-fontana",
+   "heading": "Domenico Fontana",
+   "kind": "person",
+   "dimension": "architecture",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Domenico Fontana, an Italian architect of the late Renaissance, was born in 1543 in Melide, a village on Lake Lugano. The village then belonged to several Swiss cantons of the old Swiss Confederacy and is now part of Ticino, Switzerland. His birth marked the beginning of a career centered mainly in Rome and Naples, where he became known for buildings, fountains and the movement of enormous stone monuments. After starting as a plasterer, he worked as a mason and master builder, developing particular skill in measuring and technical construction. His connection to 1543 is therefore his birth; the major works for which he later became famous came decades afterward in Italian cities, especially Rome and Naples.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 16,
+       "record": "domenico-fontana"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Domenico Fontana",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "catherine-parr",
+   "heading": "Catherine Parr",
+   "kind": "person",
+   "dimension": "power",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "On 12 July 1543, Catherine Parr married King Henry VIII at Hampton Court Palace, becoming his sixth and final wife and Queen of England and Ireland. Princess Elizabeth attended the ceremony. That same month, Parliament passed the Third Succession Act, restoring Henry’s daughters Mary and Elizabeth to the English line of succession; Parr was influential in Henry’s support for the measure.",
+     "doors": [
+      {
+       "start": 17,
+       "end": 31,
+       "record": "catherine-parr"
+      },
+      {
+       "start": 45,
+       "end": 55,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Parr had entered the royal household through the service of Henry’s daughter Mary, and she quickly gained a place within the family by helping reconcile Henry with Mary and Elizabeth while developing a close relationship with the young Edward. She took part in Edward’s and Elizabeth’s education. Her importance extended beyond the family circle: when Henry went to France in July 1544, Parliament named her regent, placing her at the center of government during his absence.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Catherine Parr",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "mary-boleyn",
+   "heading": "Mary Boleyn",
+   "kind": "person",
+   "dimension": "society",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Mary Boleyn died on 19 or 30 July 1543, most likely at Rochford Hall in Essex, seven years after a secret marriage to William Stafford led to her banishment from court. The cause of her death is unknown. Her final years were spent in obscurity after the pregnancy that exposed the marriage brought her conflict with King Henry VIII and her sister, Queen Anne Boleyn.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 11,
+       "record": "mary-boleyn"
+      },
+      {
+       "start": 321,
+       "end": 331,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Mary Boleyn",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Born around 1499, Mary was an English noblewoman and courtier, probably the eldest of the three surviving children of Thomas Boleyn and Elizabeth Howard. She became Henry VIII’s mistress for an unknown period. It was rumoured that the King fathered one or both of her children, though he acknowledged neither. She was also rumoured to have been the mistress of Francis I between 1515 and 1519. Before those royal affairs, Mary served Catherine of Aragon as a maid-of-honour. Her daughter Catherine Carey later became a courtier to Queen Elizabeth I, while her son Henry Carey was ennobled by that monarch.",
+     "doors": [
+      {
+       "start": 165,
+       "end": 175,
+       "record": "henry-viii-of-england"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Mary Boleyn",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "hayyim-vital",
+   "heading": "Hayyim Vital",
+   "kind": "person",
+   "dimension": "faith",
+   "region": "west-asia-north-africa",
+   "notes": [
+    {
+     "text": "Hayyim Vital, later known as Hayyim ben Joseph Vital, was born in Safed in 1542, placing his early life just before the events of 1543. As a young boy, he was educated by Moshe Alshich, and Joseph Karo is said to have recognized his talents and asked Alshich to guide him closely. During 1543, the wider world saw Copernicus’s mathematical account of a heliocentric universe printed in Nuremberg, Henry VIII renew his conflict with France, and Ottoman forces under Suleiman complete their campaign to bring Hungary under Ottoman rule. Vital himself was still at the beginning of a life that would reshape Kabbalah through his connection with Isaac Luria, whom he met in 1557.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 12,
+       "record": "hayyim-vital"
+      },
+      {
+       "start": 314,
+       "end": 324,
+       "record": "nicolaus-copernicus"
+      },
+      {
+       "start": 386,
+       "end": 395,
+       "record": "nuremberg"
+      },
+      {
+       "start": 397,
+       "end": 407,
+       "record": "henry-viii-of-england"
+      },
+      {
+       "start": 465,
+       "end": 473,
+       "record": "suleiman-the-magnificent"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Hayyim ben Joseph Vital",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "johann-eck",
+   "heading": "Johann Eck",
+   "kind": "person",
+   "dimension": "faith",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Johann Eck died at Ingolstadt on 10 February 1543. Born Johann Maier near Memmingen in 1486, this German Roman Catholic theologian, scholastic and prelate became one of Martin Luther’s most determined intellectual opponents. His long campaign against the Reformation included public disputes with Luther, Andreas Karlstadt and Huldrych Zwingli, along with repeated attacks on Philipp Melanchthon.",
+     "doors": [
+      {
+       "start": 0,
+       "end": 10,
+       "record": "johann-eck"
+      },
+      {
+       "start": 169,
+       "end": 182,
+       "record": "martin-luther"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Johann Eck",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "Eck’s importance around 1543 also lay in his influence within the Church’s response to reform. As a leading Catholic theologian at the 1530 Diet of Augsburg, he helped prepare a refutation of the Lutheran Augsburg Confession and conducted unsuccessful negotiations with Melanchthon. He advocated papal authority, defended doctrines including purgatory, confession and the Mass, and helped turn the University of Ingolstadt into a bulwark of Catholicism. His Enchiridion locorum communium adversus Lutherum ran through 46 editions between 1525 and 1576.",
+     "doors": [],
+     "origin": "generated",
+     "evidence": [
+      "en:Johann Eck",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "treaty-of-greenwich",
+   "heading": "Treaty of Greenwich",
+   "kind": "event",
+   "dimension": "power",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Signed at Greenwich Palace on 1 July 1543, two agreements between England and Scotland sought peace and a royal marriage. Henry VIII’s plan proposed uniting the kingdoms through the marriage of his son Edward, Prince of Wales, to Mary, Queen of Scots. Scotland was to retain its name, ancient laws, and liberties, while Mary would enter England at ten and remain there until the marriage. Her proposed dower included English lands, and six Scottish nobles were to serve as hostages for Scotland’s observance of key conditions.\n\nThe Earl of Arran signed on 1 July and ratified the accord on 25 August, but Scotland’s Parliament rejected it on 11 December. That rejection helped open the Rough Wooing, eight years of conflict between the kingdoms. A further dynastic link formed part of the negotiations: Regent Arran’s son James Hamilton was to marry Elizabeth, Henry VIII’s daughter from Anne Boleyn.",
+     "doors": [
+      {
+       "start": 122,
+       "end": 132,
+       "record": "henry-viii-of-england"
+      },
+      {
+       "start": 230,
+       "end": 250,
+       "record": "mary-queen-of-scots"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Treaty of Greenwich",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "siege-of-nice",
+   "heading": "Siege of Nice",
+   "kind": "event",
+   "dimension": "war",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "The siege of Nice began on 6 August 1543, when French and Ottoman forces under Admiral Hayreddin Barbarossa attacked this Savoyard city during their campaign against Emperor Charles V and his allies. After breaching Nice’s walls and capturing much of it, the attackers failed to take the Château de Cimiez. Barbarossa then withdrew just before an Imperial-Savoyard relief fleet led by Andrea Doria arrived. Nice surrendered on 22 August, while the castle remained in the hands of Charles III, Duke of Savoy.",
+     "doors": [
+      {
+       "start": 13,
+       "end": 17,
+       "record": "nice"
+      },
+      {
+       "start": 87,
+       "end": 107,
+       "record": "hayreddin-barbarossa"
+      },
+      {
+       "start": 174,
+       "end": 183,
+       "record": "charles-v-holy-roman-emperor"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Siege of Nice",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The assault led to stronger coastal defenses at the castle, Fort du mont Alban and Saint-Elme de Villefranche. Nice also acquired a celebrated local tradition about Catherine Ségurane, a common washerwoman who supposedly rallied the townspeople during the fighting and struck down a standard-bearer with her beater. Her existence has never been definitively proven, and her role is probably pure fiction or highly exaggerated.",
+     "doors": [
+      {
+       "start": 111,
+       "end": 115,
+       "record": "nice"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Siege of Nice",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "abckiria",
+   "heading": "Abckiria",
+   "kind": "work",
+   "dimension": "literature",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Published in 1543, Abckiria was the initial book issued in the Finnish language. Its author, Mikael Agricola, was a bishop and Lutheran Reformer who prepared the primer while translating the New Testament into Finnish, a project completed in 1548 as Se Wsi Testamenti. Designed to teach reading and writing, the 16-page edition combined the alphabet, spelling exercises and catechism. Its opening poem urges old and young to learn God’s commandments and Finnish, warning that the law fills the soul with fear while Christ brings comfort. The religious material included the Ten Commandments, Apostles’ Creed, Lord’s Prayer, part of the Hail Mary, and New Testament passages on baptism, confession, and the Sacrament of the Body and Blood of Christ. Agricola also added grace, morning and evening prayers based on Luther’s Small Catechism, along with three prayers used while the church bell rang.",
+     "doors": [
+      {
+       "start": 19,
+       "end": 27,
+       "record": "abckiria"
+      },
+      {
+       "start": 93,
+       "end": 108,
+       "record": "mikael-agricola"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:Abckiria",
+      "en:1543"
+     ]
+    }
+   ]
+  },
+  {
+   "record": "de-humani-corporis-fabrica",
+   "heading": "De humani corporis fabrica",
+   "kind": "work",
+   "dimension": "medicine",
+   "region": "europe",
+   "notes": [
+    {
+     "text": "Published in June 1543, Andreas Vesalius’s De humani corporis fabrica, or On the Fabric of the Human Body in Seven Books, transformed the study of human anatomy. The 28-year-old physician challenged the long-dominant work of Galen, whose descriptions had often relied on dogs and monkeys rather than human bodies. Vesalius’s direct dissections, beginning with observations made during his Paduan lectures, helped him correct approximately 300 errors attributed to Galen, including claims that the great blood vessels began in the liver, that the human mandible had two parts, and that men had fewer ribs than women.",
+     "doors": [
+      {
+       "start": 24,
+       "end": 40,
+       "record": "andreas-vesalius"
+      },
+      {
+       "start": 43,
+       "end": 69,
+       "record": "de-humani-corporis-fabrica"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De humani corporis fabrica",
+      "en:1543"
+     ]
+    },
+    {
+     "text": "The seven books examined bones and cartilage, ligaments and muscles, vessels and nerves, organs of nutrition and generation, the heart and lungs, and the brain and senses. Its more than 250 illustrations used refined woodcuts and Renaissance artistic developments to present anatomy with striking precision. Dedicated to Charles V, Holy Roman Emperor, the work brought Vesalius European fame and became a landmark in the history of anatomy.",
+     "doors": [
+      {
+       "start": 321,
+       "end": 330,
+       "record": "charles-v-holy-roman-emperor"
+      },
+      {
+       "start": 369,
+       "end": 377,
+       "record": "andreas-vesalius"
+      }
+     ],
+     "origin": "generated",
+     "evidence": [
+      "en:De humani corporis fabrica",
+      "en:1543"
+     ]
+    }
+   ]
+  }
+ ],
+ "disclosure": {
+  "writer": "Space Bunny (stealth/space-bunny-alpha on OpenRouter); a hand-scouted preview",
+  "audit": null,
+  "translatedFrom": [],
+  "generated": "2026-09-28",
+  "build": "preview-1543",
+  "licences": [
+   {
+    "source": "wikipedia",
+    "licence": "CC-BY-SA-4.0",
+    "attribution": "Wikipedia contributors"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "source": "wikipedia",
+   "key": "en:1543",
+   "revision": "1374166627",
+   "retrieved": "2026-09-28",
+   "sha256": "fb42c14d9d5cb4447889624cd92f128cf11d3f1ce8e000634f1c8c37b4671395",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Abckiria",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "54fa90feef6bb817589982f668c03aafe6eaeffacf7145ada056f849c94cf2b9",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Act for the Advancement of True Religion",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "b3ca0ee1c2c887b565ff24eb7106da1159c7eff5a0911e58ecda6a329684c9b6",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Ahmad ibn Ibrahim al-Ghazi",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "152c86ea4c3e15e743336bff61f40bc1967a0231fccd2d380b13b610ff8412ba",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Al-Mutawakkil III",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "03b15beee0aa706a22c77f3155aebba0acb84039288a091c025de73f10967083",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Andreas Vesalius",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "3a2835e5ec8c6ea88c60f00497cdecbeeadc105ba09c443656480d19d7ab917c",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Battle of Wayna Daga",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "1a49a353429f2e42c8d32e5309520592f1f4d6660383ca4f0e1c595f794865c1",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Catherine Parr",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "80efd1b1fd574f2243044b1faa14a2d528144b0c879a9e01b144924c47ca34fd",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Chen Lin (Ming dynasty)",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "de6e761736d64f5d40755726074b612d5d2fb9613481eee0e6aa2ca06767b568",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Dacke War",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "8c7d8202b4f2f4c6c7b09e921d2b3697afa2fba1990345f80d474ab7811a422c",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:De humani corporis fabrica",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "9b620046f447adf7cca034556c873231d157ac30310879437c01c9c97abada1a",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:De revolutionibus orbium coelestium",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "2a6057069e52486eceec7b5b0cd983c17cf30727443dc8c0e93ada09d1353e3f",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Domenico Fontana",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "52e9495f9c06fd60adc04b16b8e304726ca8655d093b9b87e0dcdb3ee11b0b60",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Ethiopian–Adal War",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "afcac4d7aa2dae6a332420785a4a7cac4d6ec029b7e58cbf52d77fca0eba91ad",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Fernão Mendes Pinto",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "d5f4c8026483840578efaf8aefa9d145e9b81bc01073a507f57fdd30ac44ced3",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Gelawdewos",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "0e42545506732f24dd35e8e688607f4556af04edd36a230db1391580fa07c4a0",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Hans Holbein the Younger",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "d60887bf47f13ee602502f76c7b3d7a40fa864bbbc08501c250661c1b4dd8e36",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Hayreddin Barbarossa",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "e934577d2453ae07d415342093e959088220393e1ed46763ce40a1e776680ddf",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Hayyim ben Joseph Vital",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "462fd696a9ba0c2b8118652a84758f2a26b4ccad763548e86088c0db3da52660",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Hernando de Soto",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "09d253b0a0a1979433474bf9e977e318e0c68eadadb405cbe1305eaab5150931",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Index Librorum Prohibitorum",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "d0a337e5a0ed42edf94c7c5f3934e5315f2fd208357b5262ffd3179a980d0f4b",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:James Hamilton, Duke of Châtellerault",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "b2c02a0df3c8d29f1d06c13cf064f4ffdbd0ae02ad8e090ac008e5f5e5b2aa44",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Johann Eck",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "3a4e5d95daae8d3a4f85b1249a3e834101bf3171a044e98303766adc96c57f5e",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Juan Rodríguez Cabrillo",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "dc572e0cdbd41984220bcdecb18635bfb7a5c1743afa20f93c5b9014df3fbd3b",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Kanō Eitoku",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "ad9b108a65bcd0897ff14e9ef67e37750c49ca8effba28fe30a4bf1bf77d9709",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Mary Boleyn",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "188b89d2cf6eea2c23b65cd0c1d928c4cd590881b53bd520a1caa440a990ad0e",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Mary, Queen of Scots",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "f5f90711c57adadfbf9dafac629805729f099b2f6b3c3c8dee2baf9910df4486",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Mikael Agricola",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "8d7945b8b0db7d888224fd096d9c9066fc377cb73959fccbd499c96a8f062623",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Nanban trade",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "ea796fb4c628d88c37c3a811317918b2bcb3c65e5e65466666ff300c4b882afb",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Nicolaus Copernicus",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "c9f2d4daa968d491c6ba4915771a5bc0facdf02ff30b0d1e8879b29ad3b56824",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Nils Dacke",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "670643b303b3d605e61d10f7ae8c5a704f441967f6089be871fa0314f048b6f6",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:On the Jews and Their Lies",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "bd756804f10d864a8e032b65b2c2b7391fe362e802fc030a51e8c98628882874",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Pope Paul III",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "0239b3acd36b9513da46a10a157203a3e8df6296cefc7c58b9ce3346de309136",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Rough Wooing",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "fc43ea9c63811501c36d14074e4f5d6ce26eaf0e74cda63a331b8552163e932f",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Ruy López de Villalobos",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "ffa87770c47c8e0c22fe0e4505d0413a7755f06ccdbde41ae08eaddca91d46c7",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Sharaf Khan Bidlisi",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "8127ea5a8ebaa64fe7445d71858e2524cc479f5392c55a2d67b8ab9fa3b18e41",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Siege of Esztergom (1543)",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "e970e7c78485854468691399694cb0219e557c7e449672c6c126bb462bb60893",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Siege of Nice",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "7c26de94c3ee329ca1eae5d07ac15739f7c4c7bd5585b605d9e0390317e62405",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Sonam Gyatso, 3rd Dalai Lama",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "0f7e2aa191f54122187646072e78786e96115c23da1e0c2581ef0884b9e296fb",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Suleiman the Magnificent",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "c4e4a426eb50cfb3d358d141a066d6be98134380b742b1099ebcbd636f51a96b",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Suleiman the Magnificent's campaign of 1543",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "b62d942f53a172ee8d24736c25e5f496768357138f0d216aa1d93841c205a334",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Sultan Quli Qutb-ul-Mulk",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "a1e002a00591e57587575f8edab5313df950e19cb3ec6724113efa843fa425e2",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Tanegashima (Japanese matchlock)",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "65a7ac3c1b5fe1a60b92a62e968df2ad2e7dec5ae6046b0b1f812fa527e527de",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Tokugawa Ieyasu",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "564a350c1d167cf58318c97c76e8440ec77129592c79a565fa635f1bb2c36482",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Treaty of Greenwich",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "5bd0e4bf50c7c7fefeccab475dcce2174815bb74b3b44bb83a26c0a5cde31720",
+   "licence": "CC-BY-SA-4.0"
+  },
+  {
+   "source": "wikipedia",
+   "key": "en:Wang Zhi (pirate)",
+   "revision": "plain-text extract, 2026-09-28",
+   "retrieved": "2026-09-28",
+   "sha256": "f7f4e0fb3bbda43c86c8c4661d71dfe8da7b34424598a0d431157a99f4e3b46f",
+   "licence": "CC-BY-SA-4.0"
+  }
+ ]
+}

@@ -19,6 +19,9 @@
         "zod": "4.6.5",
       },
     },
+    "packages/llm": {
+      "name": "@palimpsest/llm",
+    },
     "pipeline": {
       "name": "@palimpsest/pipeline",
       "dependencies": {
@@ -135,6 +138,8 @@
     "@oxc-resolver/binding-win32-x64-msvc": ["@oxc-resolver/binding-win32-x64-msvc@11.24.2", "", { "os": "win32", "cpu": "x64" }, "sha512-UqGPmo56KDfLlfXFAFIrNflHT8tFxWGEivWg3Zeyp4Uy2NlKN1FGPr6/BxcLGG3+kZ6Wp14g5Uj+n71boqZfiw=="],
 
     "@palimpsest/contracts": ["@palimpsest/contracts@workspace:packages/contracts"],
+
+    "@palimpsest/llm": ["@palimpsest/llm@workspace:packages/llm"],
 
     "@palimpsest/pipeline": ["@palimpsest/pipeline@workspace:pipeline"],
 

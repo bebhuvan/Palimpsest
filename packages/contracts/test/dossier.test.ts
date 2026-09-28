@@ -48,9 +48,7 @@ function dossier(overrides: Partial<Dossier> = {}): unknown {
     ],
     disclosure: {
       writer: "model-a",
-      auditor: "model-b",
-      sentencesAudited: 40,
-      fusedPer100: 0,
+      audit: { auditor: "model-b", sentencesAudited: 40, fusedPer100: 0 },
       translatedFrom: [],
       generated: "2026-09-28",
       build: "b-20260928T000000Z-00000000",
@@ -133,6 +131,19 @@ describe("dossiers", () => {
       "constantinople",
       "nicolaus-copernicus",
     ]);
+  });
+
+  test("an unaudited preview says so rather than claiming an audit", () => {
+    const base = dossier() as { disclosure: Record<string, unknown> };
+    const preview = dossier({
+      disclosure: { ...base.disclosure, audit: null },
+    } as Partial<Dossier>);
+    expect(DossierSchema.safeParse(preview).success).toBe(true);
+    const missing = { ...base.disclosure };
+    delete missing.audit;
+    expect(
+      DossierSchema.safeParse(dossier({ disclosure: missing } as Partial<Dossier>)).success,
+    ).toBe(false);
   });
 
   test("refuse a record registered twice", () => {

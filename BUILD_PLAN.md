@@ -289,7 +289,8 @@ sources. Prose drafted by <writer model>, checked sentence-by-sentence by <audit
 every name and number was verified against the cited evidence; measured error rate for this
 batch: <n>/100 sentences. Sources: <list with revision dates>. Translated from: <languages>.
 Generated <date>, build <id>. Spot an error? <report link>." Plus the per-source licence
-attributions.
+attributions. A page not yet audited (a preview) carries `audit: null` and says "not yet
+checked by a second model" in place of the audit sentence; publish refuses it.
 
 ### 6.6 How a dossier is made (the anti-generic framework)
 Generic prose comes from starved packets (V1's "generic dossiers from data starvation"). Models

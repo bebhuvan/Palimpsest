@@ -12,3 +12,14 @@ export {
   ScoutRejected,
   scoutIndex,
 } from "./scout";
+export {
+  CHAPTER_PROMPT,
+  type ChapterDraft,
+  type DraftParagraph,
+  type Drafts,
+  type EvidenceSource,
+  IN_VIEW_PROMPT,
+  type NoteDraft,
+  REGISTER_PROMPT,
+  writeDrafts,
+} from "./write";

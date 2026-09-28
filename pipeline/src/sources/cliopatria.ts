@@ -1,12 +1,7 @@
 import { type Qid, QidSchema, type Year, YearSchema } from "@palimpsest/contracts";
 import { unzipSync } from "fflate";
 import { z } from "zod";
-
-/** A GeoJSON geometry kept as the source wrote it; the tile step reads the coordinates. */
-interface CliopatriaGeometry {
-  type: string;
-  coordinates: unknown;
-}
+import { type CountryGeometry, GeometrySchema } from "./natural-earth";
 
 export interface CliopatriaRow {
   name: string;
@@ -15,7 +10,8 @@ export interface CliopatriaRow {
   wikidata?: Qid;
   wikipedia?: string;
   areaKm2: number;
-  geometry: CliopatriaGeometry;
+  /** A border polygon or multipolygon; the only geometries the map draws or the audit tests. */
+  geometry: CountryGeometry;
 }
 
 const MEMBER = "cliopatria_polities_only.geojson";
@@ -27,7 +23,7 @@ const RawFeatureSchema = z.looseObject({
 const FeatureSchema = z.looseObject({
   type: z.literal("Feature"),
   properties: z.looseObject({ Type: z.string() }),
-  geometry: z.looseObject({ type: z.string() }),
+  geometry: z.unknown(),
 });
 
 const CollectionSchema = z.looseObject({
@@ -63,10 +59,18 @@ function yearsFrom(properties: Record<string, unknown>): { from: Year; to: Year 
   return { from: YearSchema.parse(from), to: YearSchema.parse(to === 0 ? -1 : to) };
 }
 
-function toRow(
-  properties: Record<string, unknown>,
-  geometry: { type: string; [key: string]: unknown },
-): CliopatriaRow {
+/** Validate the border at the source boundary, naming the polity so a bad geometry is traceable. */
+function parseGeometry(geometry: unknown, name: string): CountryGeometry {
+  const result = GeometrySchema.safeParse(geometry);
+  if (!result.success) {
+    throw new Error(
+      `Cliopatria polity ${name} has an unsupported geometry: ${result.error.message}`,
+    );
+  }
+  return result.data;
+}
+
+function toRow(properties: Record<string, unknown>, rawGeometry: unknown): CliopatriaRow {
   const name = stringField(properties, ["Name"]);
   if (name === undefined) throw new Error("Cliopatria POLITY feature has no Name");
   const areaKm2 = numberField(properties, ["AreaKm2", "Area"]);
@@ -77,7 +81,7 @@ function toRow(
     from,
     to,
     areaKm2,
-    geometry: { type: geometry.type, coordinates: geometry.coordinates },
+    geometry: parseGeometry(rawGeometry, name),
   };
   const wikidata = stringField(properties, ["Wikidata"]);
   if (wikidata !== undefined) row.wikidata = QidSchema.parse(wikidata);

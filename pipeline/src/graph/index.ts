@@ -1,3 +1,4 @@
+export { auditModernBorders, type ModernAudit } from "./accuracy";
 export {
   type Cell,
   type CellVerdict,
@@ -7,4 +8,5 @@ export {
   FLOOR_RATIO,
   type Grid,
 } from "./fairness";
+export { partContains, prepareGeometry } from "./geometry";
 export { createRegionLocator, SUBREGION_REGION } from "./regions";

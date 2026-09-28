@@ -118,6 +118,21 @@ describe("parseCliopatria", () => {
     expect(() => parseCliopatria(zip([bad]))).toThrow();
   });
 
+  test("throws naming the polity when its geometry is not a polygon", () => {
+    const line = {
+      type: "Feature",
+      properties: { Type: "POLITY", Name: "Bad geometry", FromYear: 1, ToYear: 100, Area: 1 },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+    };
+    expect(() => parseCliopatria(zip([line]))).toThrow(/Bad geometry/);
+  });
+
   test("throws when the zip has no polity GeoJSON member", () => {
     const archive = zipSync({ "other.geojson": strToU8("{}") });
     expect(() => parseCliopatria(archive)).toThrow(/cliopatria_polities_only/);

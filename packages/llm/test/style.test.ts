@@ -116,7 +116,7 @@ describe("hedge preservation (I7)", () => {
     expect(plain).toEqual([]);
   });
 
-  test("grammar capitals are not hedge subjects (the live-run 'in's claim' bug)", () => {
+  test("grammar capitals are not hedge subjects", () => {
     const hedged =
       "In 1543 Copernicus received the first copy, according to the account of the diary.";
     const grammar = hedgeReasons(

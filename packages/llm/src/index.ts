@@ -9,7 +9,8 @@ export {
 } from "./closed-world";
 export { parseLexicon } from "./lexicon";
 export {
-  LIST_SEPARATORS,
+  LIST_ITEM_MAX_WORDS,
+  LIST_RUN,
   MIN_CONTENT_WORD_LENGTH,
   MONOTONY_RUN,
   OVERUSE_COUNT,

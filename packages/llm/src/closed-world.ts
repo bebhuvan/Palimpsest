@@ -42,21 +42,18 @@ function sourceVocabulary(sourceText: string): ReadonlySet<string> {
 
 // Words English writes in lower case across the corpus, checked in for hermetic
 // determinism. A capital on one of these at a sentence start is grammar, not a
-// name; and a word this common cannot itself be a quality offence (see quality.ts).
+// name.
 let lexiconCache: ReadonlySet<string> | null = null;
-export function commonWords(): ReadonlySet<string> {
+function commonWords(): ReadonlySet<string> {
   if (lexiconCache == null) {
-    try {
-      const text = readFileSync(join(import.meta.dir, "common-words.txt"), "utf8");
-      lexiconCache = new Set(
-        text
-          .split("\n")
-          .map((line) => line.trim())
-          .filter((line) => line.length > 0 && !line.startsWith("#")),
-      );
-    } catch {
-      lexiconCache = new Set();
-    }
+    // No fallback: an empty set would silently loosen both the truth gate and the quality gate.
+    const text = readFileSync(join(import.meta.dir, "common-words.txt"), "utf8");
+    lexiconCache = new Set(
+      text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.startsWith("#")),
+    );
   }
   return lexiconCache;
 }
@@ -117,10 +114,6 @@ function nameIsSupported(token: string, vocabulary: ReadonlySet<string>): boolea
   return hasInflectedForm(folded, vocabulary) || hasDemonymStem(folded, vocabulary);
 }
 
-/**
- * Report every way generated text stepped outside its evidence. Empty arrays
- * and false mean it stayed inside.
- */
 interface TokenAt {
   token: string;
   start: number;
@@ -141,6 +134,10 @@ function capitalisedTokens(
     .filter(({ token, start }) => !(sentenceStarts.has(start) && lexicon.has(token.toLowerCase())));
 }
 
+/**
+ * Report every way generated text stepped outside its evidence. Empty arrays
+ * and false mean it stayed inside.
+ */
 export function closedWorldReport(generated: string, sourceText: string): ClosedWorldFinding {
   const out = normaliseForChecking(generated);
   const source = normaliseForChecking(sourceText);

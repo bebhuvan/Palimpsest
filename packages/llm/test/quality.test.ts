@@ -32,9 +32,15 @@ describe("rule 1: immediate repetition", () => {
 
 describe("rule 2: word overuse", () => {
   test("fires three mentions inside a forty-word window", () => {
-    expect(reasonsFor("Roxelana met Roxelana and Roxelana left the court.")).toContain(
-      "overuse: roxelana",
-    );
+    expect(
+      reasonsFor("The harvest failed, a second harvest rotted, and the harvest tax rose."),
+    ).toContain("overuse: harvest");
+  });
+
+  test("lets a name recur: a chapter about Roxelana may keep naming her", () => {
+    expect(
+      reasonsFor("Then Roxelana met Suleiman, Roxelana wrote, and Roxelana left."),
+    ).not.toContain("overuse: roxelana");
   });
 
   test("stays silent on two mentions forty-five words apart", () => {
@@ -49,8 +55,11 @@ describe("rule 2: word overuse", () => {
 
 describe("rule 3: repeated phrase", () => {
   test("fires on a four-word content span seen twice", () => {
-    const reasons = reasonsFor("Milo crossed the Nile at dawn.", "Milo crossed the Nile by dusk.");
-    expect(reasons).toContain("phrase: milo crossed the nile");
+    const reasons = reasonsFor(
+      "Greek gradually replaced Latin in the courts.",
+      "In the markets, Greek gradually replaced Latin too.",
+    );
+    expect(reasons).toContain("phrase: greek gradually replaced latin");
   });
 
   test("stays silent when the span carries fewer than two content words", () => {
@@ -141,134 +150,159 @@ describe("golden negative: the prosperity sentence", () => {
 });
 
 const GOLDEN_EXPECTED: Record<string, string[]> = {
-  "3b86b5b18405e8dc:0:people": [
-    "phrase: the mongol led yuan",
-    "phrase: mongol led yuan dynasty",
-    "phrase: the huang ming zuxun",
-  ],
-  "3b86b5b18405e8dc:1:power-conflict": [
-    "overuse: ming",
-    "phrase: the mongol led yuan",
-    "list: Its founder, the Hongwu Emperor (r. 1368–1398), sought to cr",
-  ],
-  "3b86b5b18405e8dc:2:power-conflict": ["overuse: ming", "overuse: dynasty", "overuse: capital"],
+  "3b86b5b18405e8dc:0:people": ["phrase: one million troops and", "phrase: million troops and the"],
+  "3b86b5b18405e8dc:1:power-conflict": [],
+  "3b86b5b18405e8dc:2:power-conflict": ["overuse: dynasty", "overuse: capital"],
   "41acf8cdafa0c38d:0:people": [
-    "overuse: inca",
-    "phrase: emperors pachacutec tupac inca",
-    "phrase: pachacutec tupac inca yupanqui",
-    "phrase: tupac inca yupanqui huayna",
-    "phrase: inca yupanqui huayna capac",
-    "phrase: yupanqui huayna capac and",
-    "phrase: huayna capac and huascar",
+    "phrase: in the early 13th",
+    "phrase: the early 13th century",
+    "phrase: a large portion of",
   ],
-  "41acf8cdafa0c38d:1:power-conflict": ["overuse: cusco", "monotony: the the the the the the the"],
+  "41acf8cdafa0c38d:1:power-conflict": [
+    "phrase: the last inca state",
+    "phrase: as a historic city",
+    "phrase: a historic city of",
+    "phrase: historic city of peru",
+    "monotony: the the the the the the the",
+  ],
   "4d261a436a72dd5e:0:power-conflict": [
-    "overuse: empire",
+    "phrase: rule or conflict at",
+    "phrase: founded in northwestern anatolia",
     "list: The linked records for this era, such as Yerevan, Jerusalem,",
   ],
-  "4d261a436a72dd5e:1:people": [],
+  "4d261a436a72dd5e:1:people": [
+    "phrase: conquests led the sultans",
+    "phrase: the sultans to adopt",
+    "phrase: sultans to adopt the",
+    "phrase: to adopt the title",
+    "phrase: adopt the title of",
+    "phrase: the title of caliph",
+  ],
   "4d261a436a72dd5e:2:power-conflict": [
-    "phrase: southeastern europe west asia",
-    "list: Between 1500 and 1799 the Ottoman Empire, centred on Constan",
+    "phrase: the sultans to adopt",
+    "phrase: sultans to adopt the",
+    "phrase: to adopt the title",
+    "phrase: adopt the title of",
+    "phrase: the title of caliph",
     "list: Cities within or linked to the imperial sphere in this era i",
   ],
   "4d261a436a72dd5e:3:people": [
-    "overuse: empire",
-    "phrase: a spanish jewish astronomer",
-    "phrase: spanish jewish astronomer and",
     "phrase: jewish astronomer and rabbi",
-    "list: The key figures named for this period are Osman I, founder o",
+    "phrase: to adopt the title",
+    "phrase: adopt the title of",
+    "phrase: the title of caliph",
   ],
   "4d261a436a72dd5e:4:power-conflict": [
-    "overuse: empire",
-    "list: The state emerged from a beylik, or principality, founded in",
+    "phrase: founded in northwestern anatolia",
+    "phrase: i his successors conquered",
+    "phrase: his successors conquered much",
+    "phrase: successors conquered much of",
+    "phrase: the mid 14th century",
   ],
   "4d261a436a72dd5e:5:people": [
-    "overuse: empire",
-    "phrase: an egyptian islamic jurist",
     "phrase: egyptian islamic jurist religious",
+    "phrase: islamic jurist religious scholar",
+    "phrase: jurist religious scholar and",
+    "phrase: religious scholar and liberal",
+    "phrase: scholar and liberal reformer",
+    "phrase: and liberal reformer the",
+    "phrase: the early 20th century",
+    "phrase: the packet records no",
+    "phrase: packet records no other",
     "monotony: the the the the the",
   ],
   "4d261a436a72dd5e:6:power-conflict": [
+    "phrase: centred in modern day",
+    "phrase: the early 20th century",
+    "phrase: varying levels of autonomy",
+    "phrase: in the early 20th",
     "list: Several places linked to the empire outlasted it as cities i",
   ],
-  "6c5f2af5a1642177:0:people": ["phrase: abdul rahim khan i", "phrase: rahim khan i khana"],
-  "6c5f2af5a1642177:1:power-conflict": [
-    "phrase: uzbekistan defeated ibrahim lodi",
-    "phrase: safavid and ottoman empires",
-    "phrase: under babur's grandson akbar",
-    "list: The Mughal Empire in South Asia is conventionally dated to 1",
+  "6c5f2af5a1642177:0:people": [
+    "phrase: military commander and statesman",
+    "phrase: court poet and minister",
   ],
-  "6c5f2af5a1642177:2:power-conflict": ["overuse: empire", "monotony: the the the"],
+  "6c5f2af5a1642177:1:power-conflict": [
+    "phrase: swept down the plains",
+    "phrase: down the plains of",
+  ],
+  "6c5f2af5a1642177:2:power-conflict": [
+    "phrase: formally dissolved by the",
+    "monotony: the the the",
+  ],
   "6fdea11e81486f72:0:power-conflict": [
     "repeat: zadar",
-    "overuse: republic",
-    "list: Its territory grew from the Dogado, comparable to today's Me",
     "list: In the period from 1800 onward, places once tied to Venetian",
   ],
-  "850f039f53bd2810:0:power-conflict": ["overuse: caliphate", "monotony: the the the the"],
-  "850f039f53bd2810:1:knowledge": [
-    "list: Baghdad, founded as capital by al-Mansur in 762, became a ce",
-  ],
-  "850f039f53bd2810:2:people": [
-    "monotony: the the the",
-    "list: Under the dynasty's rule from Baghdad, the city became known",
-  ],
+  "850f039f53bd2810:0:power-conflict": ["monotony: the the the the"],
+  "850f039f53bd2810:1:knowledge": [],
+  "850f039f53bd2810:2:people": ["monotony: the the the"],
   "850f039f53bd2810:3:power-conflict": [
     "repeat: dynasty",
-    "overuse: abbasid",
-    "overuse: caliphate",
-    "phrase: from muhammad's uncle abbas",
-    "phrase: muhammad's uncle abbas ibn",
+    "phrase: dynasty descended from muhammad's",
+    "phrase: descended from muhammad's uncle",
     "monotony: the the the the the",
   ],
-  "850f039f53bd2810:4:knowledge": ["monotony: the the the the the"],
-  "850f039f53bd2810:5:power-conflict": ["overuse: caliphate", "monotony: the the the"],
-  "d29d456a08afa394:0:power-conflict": [
-    "repeat: musa",
-    "overuse: empire",
-    "overuse: sosso",
-    "overuse: mansa",
+  "850f039f53bd2810:4:knowledge": [
+    "phrase: famous as a centre",
+    "phrase: a centre of learning",
+    "phrase: centre of learning across",
+    "phrase: of learning across the",
+    "phrase: learning across the world",
+    "phrase: multi ethnic multi religious",
+    "phrase: ethnic multi religious population",
+    "monotony: the the the the the",
   ],
-  "ec79e4890bd8ed74:0:crisis": ["overuse: empire"],
+  "850f039f53bd2810:5:power-conflict": ["monotony: the the the"],
+  "d29d456a08afa394:0:power-conflict": ["repeat: musa", "phrase: as a major power"],
+  "ec79e4890bd8ed74:0:crisis": [],
   "ec79e4890bd8ed74:1:power-conflict": [
-    "overuse: empire",
-    "overuse: roman",
+    "phrase: legalised christianity and moved",
+    "phrase: and moved the capital",
+    "phrase: moved the capital there",
+    "phrase: christianity the state religion",
+    "phrase: the state religion and",
+    "phrase: state religion and greek",
+    "phrase: religion and greek gradually",
+    "phrase: and greek gradually replaced",
     "phrase: greek gradually replaced latin",
   ],
-  "ec79e4890bd8ed74:2:society": ["repeat: era", "overuse: empire"],
+  "ec79e4890bd8ed74:2:society": [
+    "repeat: era",
+    "phrase: called themselves romans and",
+    "phrase: christianity the state religion",
+  ],
   "ec79e4890bd8ed74:3:power-conflict": [
     "overuse: packet",
-    "phrase: constantinople to the ottoman",
-    "list: For the era 1500-1799, therefore, the empire had already cea",
     "list: Other places in the packet — Rome, Athens, Jerusalem, Rhodes",
   ],
   "ec79e4890bd8ed74:4:crisis": [
-    "overuse: empire",
-    "overuse: constantinople",
     "overuse: earthquake",
+    "phrase: recurring cycles of decline",
+    "phrase: cycles of decline and",
+    "phrase: of decline and recovery",
   ],
-  "ec79e4890bd8ed74:5:society": ["overuse: empire", "phrase: greek gradually replaced latin"],
+  "ec79e4890bd8ed74:5:society": [
+    "phrase: used the term roman",
+    "phrase: greek gradually replaced latin",
+  ],
   "ec79e4890bd8ed74:6:power-conflict": [
-    "overuse: byzantine",
-    "overuse: empire",
     "overuse: capital",
     "overuse: largest",
     "overuse: city",
     "overuse: ancient",
-    "list: Constantinople (330–1922), described as capital of the Easte",
-    "list: Other linked sites carry their own dates rather than any Byz",
+    "phrase: called themselves romans the",
+    "phrase: the capital and largest",
+    "phrase: capital and largest city",
+    "phrase: and largest city of",
   ],
 };
 
 const DREAM_EXPECTED: Record<string, string[]> = {
-  "dream:lede": [
-    "repeat: point",
-    "list: In London, Henry VIII married Catherine Parr, his sixth and ",
-  ],
+  "dream:lede": ["repeat: point"],
   "dream:throughline:0": [],
   "dream:throughline:1": [],
-  "dream:throughline:2": ["list: The register tips toward deaths this year — Copernicus in Fr"],
+  "dream:throughline:2": [],
   "dream:register:0:text": [],
   "dream:register:0:whyHere": [],
   "dream:register:1:text": [],

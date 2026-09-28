@@ -16,6 +16,9 @@ const PageSchema = z.looseObject({
   missing: z.literal(true).optional(),
   lastrevid: z.number().int().optional(),
   length: z.number().int().optional(),
+  pageid: z.number().int().optional(),
+  invalid: z.literal(true).optional(),
+  invalidreason: z.string().optional(),
   pageprops: z.object({ wikibase_item: QidSchema.optional() }).optional(),
 });
 
@@ -29,10 +32,10 @@ const QuerySchema = z.looseObject({
 const ResponseSchema = z.looseObject({
   batchcomplete: z.unknown().optional(),
   continue: z.unknown().optional(),
+  error: z.looseObject({ code: z.string(), info: z.string().optional() }).optional(),
   query: QuerySchema.optional(),
 });
 
-type Query = z.infer<typeof QuerySchema>;
 type Page = z.infer<typeof PageSchema>;
 type Response = z.infer<typeof ResponseSchema>;
 
@@ -84,6 +87,11 @@ async function fetchBatch(
       `Wikipedia query ${lang} titles ${first}..${last} failed to parse from ${url}: ${describeError(error)}`,
     );
   }
+  if (response.error !== undefined) {
+    throw new Error(
+      `Wikipedia query ${lang} titles ${first}..${last} failed: ${response.error.code} ${response.error.info ?? ""} (${url})`,
+    );
+  }
   if (response.batchcomplete === undefined || response.continue !== undefined) {
     throw new Error(
       `Wikipedia query ${lang} titles ${first}..${last} returned a partial answer from ${url}`,
@@ -99,8 +107,9 @@ function applyBatch(
 ): void {
   const query = response.query ?? {};
   const pages = new Map((query.pages ?? []).map((page) => [page.title, page]));
+  const maps = [toMap(query.normalized), toMap(query.converted), toMap(query.redirects)];
   for (const requested of batch) {
-    const resolved = resolveChain(requested, query);
+    const resolved = resolveChain(requested, maps);
     const page = pages.get(resolved);
     if (page === undefined) {
       throw new Error(
@@ -113,17 +122,13 @@ function applyBatch(
 
 // The maps are chained in the order MediaWiki resolves a title; seen guards a cycle, and the
 // hop cap refuses a response whose chain is longer than the three maps can represent.
-function resolveChain(requested: string, query: Query): string {
-  const maps = {
-    normalized: toMap(query.normalized),
-    converted: toMap(query.converted),
-    redirects: toMap(query.redirects),
-  };
+function resolveChain(requested: string, maps: readonly Map<string, string>[]): string {
+  const step = (title: string): string | undefined =>
+    maps.map((map) => map.get(title)).find((next) => next !== undefined);
   let current = requested;
   const seen = new Set([current]);
   for (let hop = 0; hop < MAX_RESOLUTION_HOPS; hop += 1) {
-    const next =
-      maps.normalized.get(current) ?? maps.converted.get(current) ?? maps.redirects.get(current);
+    const next = step(current);
     if (next === undefined) return current;
     if (seen.has(next)) {
       throw new Error(`Wikipedia title "${requested}" is in a redirect cycle`);
@@ -131,9 +136,7 @@ function resolveChain(requested: string, query: Query): string {
     seen.add(next);
     current = next;
   }
-  const overflow =
-    maps.normalized.get(current) ?? maps.converted.get(current) ?? maps.redirects.get(current);
-  if (overflow !== undefined) {
+  if (step(current) !== undefined) {
     throw new Error(
       `Wikipedia title "${requested}" resolves through a chain longer than ${MAX_RESOLUTION_HOPS} hops`,
     );
@@ -142,7 +145,16 @@ function resolveChain(requested: string, query: Query): string {
 }
 
 function toResolution(page: Page): TitleResolution {
+  if (page.invalid === true) {
+    throw new Error(
+      `Wikipedia title "${page.title}" is invalid: ${page.invalidreason ?? "no reason given"}`,
+    );
+  }
   if (page.missing === true) return { status: "missing" };
+  // Only a page id proves the page exists; any other shape is one we do not understand.
+  if (page.pageid === undefined) {
+    throw new Error(`Wikipedia page "${page.title}" is neither missing nor has a page id`);
+  }
   const qid = page.pageprops?.wikibase_item;
   if (qid === undefined) return { status: "no-item" };
   if (page.length === undefined || page.lastrevid === undefined) {

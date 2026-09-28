@@ -90,6 +90,22 @@ describe("resolveTitles", () => {
     expect(result.get("火器傳入日本")).toEqual({ status: "missing" });
   });
 
+  test("throws naming an invalid title instead of calling it an existing page", async () => {
+    const http = fakeHttp(() =>
+      fullResponse({
+        pages: [{ title: "<bad>", invalid: true, invalidreason: "contains invalid characters" }],
+      }),
+    );
+
+    await expect(resolveTitles({ http }, "en", ["<bad>"])).rejects.toThrow(/<bad>.*invalid/);
+  });
+
+  test("names an API error body instead of calling it a partial answer", async () => {
+    const http = fakeHttp(() => ({ error: { code: "ratelimited", info: "slow down" } }));
+
+    await expect(resolveTitles({ http }, "en", ["A"])).rejects.toThrow(/ratelimited/);
+  });
+
   test("reports an existing page with no wikibase_item as no-item", async () => {
     const http = fakeHttp(() =>
       fullResponse({ pages: [{ title: "A", pageid: 2, lastrevid: 3, length: 4 }] }),
@@ -200,17 +216,21 @@ describe("resolveTitles", () => {
 });
 
 const live = test.skipIf(!process.env.LIVE);
-live("zh live: resolves 菲律賓, 維薩里 and the converted 火器傳入日本", async () => {
-  const http = createHttpClient({
-    userAgent: "Palimpsest/0.1 (https://github.com/anomalyco/opencode; build-time)",
-  });
+live(
+  "zh live: resolves 菲律賓, 維薩里 and the converted 火器傳入日本",
+  async () => {
+    const http = createHttpClient({
+      userAgent: "palimpsest-build/1.0 (test)",
+    });
 
-  const result = await resolveTitles({ http }, "zh", ["菲律賓", "維薩里", "火器傳入日本"]);
+    const result = await resolveTitles({ http }, "zh", ["菲律賓", "維薩里", "火器傳入日本"]);
 
-  expect(result.get("菲律賓")).toMatchObject({ status: "found", qid: "Q928" });
-  expect(result.get("維薩里")).toMatchObject({ status: "found", qid: "Q170267" });
-  // converttitles turns 火器傳入日本 into 火器传入日本, which then redirects to 鐵砲傳來, so the
-  // live answer is an item; a redirects-only query, where no conversion applies, is where this
-  // title is missing, and the fake tests cover the missing path.
-  expect(result.get("火器傳入日本")).toMatchObject({ status: "found", qid: "Q11649593" });
-});
+    expect(result.get("菲律賓")).toMatchObject({ status: "found", qid: "Q928" });
+    expect(result.get("維薩里")).toMatchObject({ status: "found", qid: "Q170267" });
+    // converttitles turns 火器傳入日本 into 火器传入日本, which then redirects to 鐵砲傳來, so the
+    // live answer is an item; a redirects-only query, where no conversion applies, is where this
+    // title is missing, and the fake tests cover the missing path.
+    expect(result.get("火器傳入日本")).toMatchObject({ status: "found", qid: "Q11649593" });
+  },
+  60_000,
+);

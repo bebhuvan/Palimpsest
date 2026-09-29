@@ -76,6 +76,19 @@ function gradedSentence(user: string): string {
   return /SENTENCE:\n(.*)/.exec(user)?.[1] ?? "";
 }
 
+/** A grader reply to a paragraph prompt: one verdict per numbered sentence, in order. */
+function paragraphReply(user: string, verdict: (sentence: string) => unknown): unknown {
+  if (!user.includes("SENTENCES:")) return verdict(gradedSentence(user));
+  const block = user.slice(user.indexOf("SENTENCES:"), user.indexOf("EVIDENCE:"));
+  const sentences = [...block.matchAll(/^(\d+)\. (.*)$/gm)];
+  return {
+    grades: sentences.map(([, index, sentence]) => ({
+      sentence: Number(index),
+      ...(verdict(sentence ?? "") as object),
+    })),
+  };
+}
+
 describe("auditAndRepair", () => {
   test("all supported: no writer calls and the prose is untouched", async () => {
     const grader = new FakeClient("grader-a", supported);
@@ -235,17 +248,46 @@ describe("auditAndRepair", () => {
     expect(grader.calls).toHaveLength(0);
   });
 
-  test("grades at most four sentences at once", async () => {
-    const grader = new FakeClient("grader-g", supported);
+  test("grades at most four paragraphs at once, each in one call", async () => {
+    const grader = new FakeClient("grader-g", (user) => paragraphReply(user, () => supported()));
     const writer = new FakeClient("writer-g", () => ({ text: "never used" }));
-    const paragraph = Array.from(
-      { length: 10 },
-      (_, index) => `Fact number ${index + 1} is in the evidence.`,
-    ).join(" ");
+    const units = Array.from({ length: 10 }, (_, index) =>
+      unit(`u${index}`, `Fact ${index} is in the evidence. So is fact ${index} again.`, ["facts"]),
+    );
 
-    await auditAndRepair(deps(grader, writer), [unit("u1", paragraph)]);
+    await auditAndRepair(deps(grader, writer), units);
 
-    expect(grader.maxInFlight).toBeLessThanOrEqual(4);
+    expect(grader.calls).toHaveLength(10);
     expect(grader.maxInFlight).toBe(4);
+  });
+
+  test("a paragraph is graded in one call, with one verdict per sentence", async () => {
+    const grader = new FakeClient("grader-p", (user) =>
+      paragraphReply(user, (sentence) => (sentence.includes("joined") ? fused() : supported())),
+    );
+    const writer = new FakeClient("writer-p", () => ({ text: "The evidence records one fact." }));
+    const text = "Fact one is stated. Fact two joined two facts. Fact three is stated.";
+
+    const result = await auditAndRepair(deps(grader, writer), [unit("u1", text, ["facts"])]);
+
+    const paragraphCalls = grader.calls.filter((call) => call.user.includes("SENTENCES:"));
+    expect(paragraphCalls).toHaveLength(1);
+    expect(result.report).toMatchObject({ sentences: 3, supported: 2, fused: 1 });
+  });
+
+  test("a reply that misses a sentence falls back to grading each sentence", async () => {
+    const grader = new FakeClient("grader-m", (user) =>
+      user.includes("SENTENCES:")
+        ? { grades: [{ sentence: 1, grade: "supported", reason: "only one" }] }
+        : supported(),
+    );
+    const writer = new FakeClient("writer-m", () => ({ text: "never used" }));
+    const text = "Fact one is stated. Fact two is stated. Fact three is stated.";
+
+    const result = await auditAndRepair(deps(grader, writer), [unit("u1", text, ["facts"])]);
+
+    expect(result.report).toMatchObject({ sentences: 3, supported: 3, ungraded: 0 });
+    // Two paragraph attempts, then three single-sentence calls.
+    expect(grader.calls).toHaveLength(5);
   });
 });

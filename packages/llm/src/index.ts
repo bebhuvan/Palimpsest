@@ -9,9 +9,11 @@ export {
 } from "./closed-world";
 export {
   buildGradePrompt,
+  buildParagraphGradePrompt,
   FUSION_GRADES,
   type FusionGrade,
   FusionGradeSchema,
+  ParagraphGradesSchema,
   tripwire,
 } from "./fusion";
 export { parseLexicon } from "./lexicon";

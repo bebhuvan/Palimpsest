@@ -5,10 +5,12 @@
 // repair, so a grader that fixes its own complaints cannot hide a bad writer.
 import {
   buildGradePrompt,
+  buildParagraphGradePrompt,
   type ChatClient,
   closedWorldReport,
   type FusionGrade,
   FusionGradeSchema,
+  ParagraphGradesSchema,
   splitSentences,
   tripwire,
 } from "@palimpsest/llm";
@@ -69,7 +71,8 @@ const WRITER_SYSTEM =
   "You rewrite one machine-written history sentence so it stays inside its evidence. Return only the JSON object requested.";
 // Generous on purpose: DeepSeek v4 Pro on OpenCode Go spent a 1,024-token budget reasoning and
 // returned nothing (measured 2026-09-28). These models are free; the cap only bounds thought.
-const GRADE_MAX_TOKENS = 8_000;
+// A paragraph's verdicts run longer than one sentence's, and 8,000 ran out on 272 sentences.
+const GRADE_MAX_TOKENS = 16_000;
 // The repair writer reasons before answering; 8,000 ran out four times on Timbuktu.
 const REPAIR_MAX_TOKENS = 16_000;
 const GRADE_ATTEMPTS = 2;
@@ -122,9 +125,11 @@ export async function auditAndRepair(
   assertDistinctModels(deps.grader, deps.writer);
   const concurrency = resolveConcurrency(options);
   const tasks = buildTasks(units, deps.evidenceText);
-  const grades = await mapWithConcurrency(tasks, concurrency, (task) =>
-    gradeSentence(deps.grader, task.sentence, task.evidence, task.paragraph),
+  const paragraphs = paragraphTasks(tasks);
+  const graded = await mapWithConcurrency(paragraphs, concurrency, (group) =>
+    gradeParagraph(deps.grader, group),
   );
+  const grades = graded.flat();
   const results = await applyRepairs(tasks, grades, deps, concurrency);
   return {
     units: rebuildUnits(units, results),
@@ -178,6 +183,63 @@ function buildTasks(units: AuditUnit[], evidenceText: (label: string) => string)
     });
   });
   return tasks;
+}
+
+/** Tasks in order, split where the paragraph changes; buildTasks emits a paragraph's together. */
+function paragraphTasks(tasks: SentenceTask[]): SentenceTask[][] {
+  const groups: SentenceTask[][] = [];
+  for (const task of tasks) {
+    const last = groups[groups.length - 1];
+    const head = last?.[0];
+    if (
+      last !== undefined &&
+      head !== undefined &&
+      head.unitIndex === task.unitIndex &&
+      head.paragraphIndex === task.paragraphIndex
+    ) {
+      last.push(task);
+    } else {
+      groups.push([task]);
+    }
+  }
+  return groups;
+}
+
+/**
+ * A paragraph's sentences graded in one call. A reply that does not give exactly one verdict
+ * per sentence, in order, is retried once; then the paragraph falls back to one call per
+ * sentence, so a malformed reply costs tokens, never a sentence's grade.
+ */
+async function gradeParagraph(grader: ChatClient, group: SentenceTask[]): Promise<GradeOutcome[]> {
+  const first = group[0];
+  if (first === undefined) return [];
+  if (group.length === 1) {
+    return [await gradeSentence(grader, first.sentence, first.evidence, first.paragraph)];
+  }
+  const sentences = group.map((task) => task.sentence);
+  for (let attempt = 0; attempt < GRADE_ATTEMPTS; attempt++) {
+    try {
+      const outcome = await grader.chatJson({
+        system: GRADE_SYSTEM,
+        user: buildParagraphGradePrompt(sentences, first.evidence),
+        maxTokens: GRADE_MAX_TOKENS,
+        reasoningEffort: "low",
+        schema: ParagraphGradesSchema,
+      });
+      const grades = outcome.value.grades;
+      const aligned =
+        grades.length === group.length &&
+        grades.every((entry, index) => entry.sentence === index + 1);
+      if (aligned) return grades.map((entry) => ({ grade: entry.grade, reason: entry.reason }));
+    } catch {
+      // A failed or malformed paragraph call is retried, then graded sentence by sentence.
+    }
+  }
+  const fallback: GradeOutcome[] = [];
+  for (const task of group) {
+    fallback.push(await gradeSentence(grader, task.sentence, task.evidence, task.paragraph));
+  }
+  return fallback;
 }
 
 /** One sentence, graded twice before it is declared ungraded with the cause. */

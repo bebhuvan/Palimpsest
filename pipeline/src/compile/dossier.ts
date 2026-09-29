@@ -250,6 +250,11 @@ function featuredDimensions(
   for (const chapter of chapters) for (const qid of chapter.featured) claim(qid, chapter.dimension);
   for (const chapter of chapters)
     for (const qid of chapter.told ?? []) claim(qid, chapter.dimension);
+  const present = new Set(chapters.map((chapter) => chapter.dimension));
+  for (const [qid, block] of blocks) {
+    const dimension = BLOCK_DIMENSION[block.kind];
+    if (present.has(dimension)) claim(qid, dimension);
+  }
   return dimensions;
 }
 

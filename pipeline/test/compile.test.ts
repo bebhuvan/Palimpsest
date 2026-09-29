@@ -308,20 +308,33 @@ describe("compileDossier", () => {
         ["Q4", battle],
         ["Q5", work],
       ]),
+      // War is not the first chapter, so only the block's kind can file the battles there.
       plan: {
         opening: [],
-        chapters: [{ dimension: "war", featured: [] }],
+        chapters: [
+          { dimension: "science", featured: [] },
+          { dimension: "war", featured: [] },
+        ],
         curiosities: [],
         register,
       },
       drafts: {
         ...base.drafts,
+        chapters: [
+          {
+            dimension: "science",
+            title: "First chapter",
+            paragraphs: [p(filler(400, 3)), p(filler(400, 5))],
+          },
+          ...base.drafts.chapters,
+        ],
         register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
       },
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.dossier.chapters[0]?.featured).toEqual(["item-q1", "item-q2", "item-q3"]);
+    const war = result.dossier.chapters.find((chapter) => chapter.dimension === "war");
+    expect(war?.featured).toEqual(["item-q1", "item-q2", "item-q3"]);
     const dimension = (heading: string) =>
       result.dossier.register.find((entry) => entry.heading === heading)?.dimension;
     expect(dimension("Item Q4")).toBe("war");

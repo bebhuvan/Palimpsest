@@ -279,10 +279,15 @@ async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditRe
   deps.log(
     `audit: ${audited.report.sentences} sentences, ${audited.report.fusedPer100.toFixed(1)} fused/100, halt ${audited.report.halt}`,
   );
-  if (audited.report.ungraded > audited.report.sentences * MAX_UNGRADED_SHARE) {
-    const cause = audited.verdicts.find((verdict) => verdict.grade === "ungraded")?.reason;
+  // Sentences never graded and flagged sentences whose repair could not run are both an
+  // outage's toll: Constantinople compiled with 56 ungraded and 60 repairs lost to HTTP 402.
+  const lost = audited.report.ungraded + audited.report.repairsLost;
+  if (lost > audited.report.sentences * MAX_UNGRADED_SHARE) {
+    const cause = audited.verdicts.find(
+      (verdict) => verdict.grade === "ungraded" || verdict.reason.includes("failed:"),
+    )?.reason;
     throw new Error(
-      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded (${cause}); the drafts are saved, resume when the grader is back`,
+      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded and ${audited.report.repairsLost} repairs lost (${cause}); the drafts are saved, resume when the grader is back`,
     );
   }
   applyAudit(drafts, audited);

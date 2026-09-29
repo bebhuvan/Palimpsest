@@ -198,6 +198,20 @@ describe("auditAndRepair", () => {
     ]);
     expect(result.verdicts[0]?.outcome).toBe("dropped");
     expect(result.verdicts[0]?.reason).toContain("repair failed: writer unreachable");
+    expect(result.report.repairsLost).toBe(1);
+  });
+
+  test("a repair whose re-grade the grader cannot give is lost to the outage, not refused", async () => {
+    const original = "Copernicus died shortly before the book appeared.";
+    const grader = new FakeClient("grader-r", (user) => {
+      if (gradedSentence(user).includes(original)) return fused();
+      throw new Error("HTTP 402 insufficient funds");
+    });
+    const writer = new FakeClient("writer-r", () => ({ text: "Copernicus died on May 24." }));
+    const result = await auditAndRepair(deps(grader, writer), [unit("u1", original)]);
+    expect(result.verdicts[0]?.outcome).toBe("dropped");
+    expect(result.verdicts[0]?.reason).toContain("re-grade failed");
+    expect(result.report.repairsLost).toBe(1);
   });
 
   test("an evidence label with no text fails loud instead of erasing the paragraph", async () => {

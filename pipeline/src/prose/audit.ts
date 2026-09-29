@@ -53,6 +53,8 @@ export interface AuditResult {
     ungraded: number;
     repaired: number;
     dropped: number;
+    /** Flagged sentences dropped because a repair or its re-grade could not run (an outage). */
+    repairsLost: number;
     fusedPer100: number;
     halt: boolean;
   };
@@ -100,7 +102,7 @@ interface SentenceTask {
 interface RepairOutcome {
   outcome: "repaired" | "dropped";
   replacement: string | null;
-  /** Why a repair could not run (a writer outage), as distinct from a refused rewrite. */
+  /** Why a repair could not run (a writer or grader outage), as distinct from a refused rewrite. */
   cause?: string;
 }
 
@@ -108,6 +110,8 @@ interface SentenceResult {
   task: SentenceTask;
   grade: FusionGrade | "ungraded";
   reason: string;
+  /** Dropped because the repair could not run, not because the rewrite was refused. */
+  lost?: boolean;
   outcome: SentenceOutcome;
   replacement: string | null;
 }
@@ -322,6 +326,7 @@ async function applyRepairs(
       reason: cause === undefined ? grade.reason : `${grade.reason} (${cause})`,
       outcome: "dropped",
       replacement: null,
+      ...(cause === undefined ? {} : { lost: true }),
     };
   });
 }
@@ -370,6 +375,10 @@ async function repairSentence(
   }
   const repaired = input.paragraph.replace(input.sentence, replacement);
   const regrade = await gradeSentence(grader, replacement, input.evidence, repaired);
+  // A re-grade the grader could not give is an outage, not a refused rewrite.
+  if (regrade.grade === "ungraded") {
+    return { outcome: "dropped", replacement: null, cause: `re-grade failed: ${regrade.reason}` };
+  }
   if (regrade.grade !== "supported") return { outcome: "dropped", replacement: null };
   return { outcome: "repaired", replacement };
 }
@@ -434,23 +443,31 @@ function replacementOrOriginal(result: SentenceResult): string {
 
 function summarize(results: SentenceResult[]): AuditResult["report"] {
   const counts = { supported: 0, fused: 0, hedgeDropped: 0, unsupported: 0, ungraded: 0 };
-  let repaired = 0;
-  let dropped = 0;
-  for (const result of results) {
-    if (result.grade === "supported") counts.supported++;
-    else if (result.grade === "fused") counts.fused++;
-    else if (result.grade === "hedge_dropped") counts.hedgeDropped++;
-    else if (result.grade === "unsupported") counts.unsupported++;
-    else counts.ungraded++;
-    if (result.outcome === "repaired") repaired++;
-    else if (result.outcome === "dropped") dropped++;
-  }
+  const countKey = {
+    supported: "supported",
+    fused: "fused",
+    hedge_dropped: "hedgeDropped",
+    unsupported: "unsupported",
+    ungraded: "ungraded",
+  } as const;
+  for (const result of results) counts[countKey[result.grade]]++;
+  const repaired = results.filter((result) => result.outcome === "repaired").length;
+  const dropped = results.filter((result) => result.outcome === "dropped").length;
+  const repairsLost = results.filter((result) => result.lost === true).length;
   const graded = counts.supported + counts.fused + counts.hedgeDropped + counts.unsupported;
   const measured = tripwire(counts.fused, graded);
   // Nothing graded is no measurement at all: the batch halts rather than passing unexamined.
   const halt = measured.halt || (results.length > 0 && graded === 0);
   const { fusedPer100 } = measured;
-  return { sentences: results.length, ...counts, repaired, dropped, fusedPer100, halt };
+  return {
+    sentences: results.length,
+    ...counts,
+    repaired,
+    dropped,
+    repairsLost,
+    fusedPer100,
+    halt,
+  };
 }
 
 function toVerdict(result: SentenceResult): SentenceVerdict {

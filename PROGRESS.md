@@ -21,10 +21,6 @@
 - **CLI:** `year <y>` | `place <qid> <record> <band>` → `data/builds/dossiers/<name>.{drafts,input,report}.json`
   + `<name>.json`; `resume <name>` (audit onward), `preview <name>` (unaudited, marked),
   `recompile <name>` (compile only, seconds). A grader outage (>20% ungraded) stops before compiling.
-- **Quality measured tonight:** writer house rules naming the grader's refusals cut Timbuktu's
-  first-pass fusion 28.7 → 16.0/100 (grader fixed); the grader's "fused" now means an asserted
-  relation, not facts listed together (calibrated on 25 read verdicts). Still above the 4/100
-  tripwire: expect the first audited batch to halt; flagged sentences are in each report.
 - **Design:** three directions on the real 1543 preview: `data/scratch/design/{vellum,atlas,almanac}.html`
   + `shot-*.png` — **owner picks one**, then it is ported into the Svelte components. The beta
   meanwhile uses a restrained baseline (blocks styled in app.css).

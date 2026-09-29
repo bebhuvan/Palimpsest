@@ -2,6 +2,11 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-09-29 (morning) — paragraph grading; first audited dossier; coding-model trial
+- Audit grades a paragraph per call (one verdict per numbered sentence, shared rubric, per-sentence fallback on a misaligned reply), 16k tokens; Timbuktu audited clean: 258 sentences, 0 ungraded, 53 repaired, 3 dropped, 10.5 fused/100. The account ran dry again mid-batch; repairs lost to HTTP 402 now count toward stopping the run.
+- Restored the block-kind pass lost in a tidy (three trial agents' lint flagged the unused table); its test now puts War second so it can fail.
+- Trial of one ticket by Muse Spark 1.3, DeepSeek v4.1 Flash and GPT-6-Luna (see PROGRESS); Codex CLI blocked by Ubuntu's userns restriction.
+
 ## 2026-09-29 (night, continued) — four preview dossiers; the grader ran out of funds
 - Built, not deployed: previews of 1543, Constantinople 1401–1450, Timbuktu 1301–1350 and Vijayanagara (Hampi) 1501–1550 (1,943–3,809 narrative words, 3,537–9,729 register words each), pages 50–131 KB, 0 JS, 0 dead links. OpenCode Go returned HTTP 402 (insufficient funds) for every call, so none is audited; each page says it is a preview.
 - Lane: every register entry gets its note (1543 had kept 9 of 119); writer house rules name the grader's refusals (Timbuktu first-pass fusion 28.7 → 16.0/100); the grader reads the paragraph as context and "fused" means an asserted relation; drafts saved before the audit, a grader outage stops the run, `resume` / `preview` / `recompile`; provider retries last ~1 min; scout lists default empty.

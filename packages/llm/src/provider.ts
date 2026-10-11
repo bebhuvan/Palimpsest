@@ -185,8 +185,8 @@ function buildBody<T>(
       { role: "user", content: args.user },
     ],
     response_format: { type: "json_object" },
-    // Space Bunny spends a 4,000-token hidden reasoning budget and returns
-    // content:null unless this is sent; it is OpenRouter's parameter.
+    // Space Bunny on OpenRouter spent a 4,000-token hidden reasoning budget and
+    // returned content:null unless this was sent; it is OpenRouter's parameter.
     ...(route === "openrouter" && args.reasoningEffort !== undefined
       ? { reasoning: { effort: args.reasoningEffort } }
       : {}),

@@ -218,10 +218,12 @@ describe("Vault concurrency", () => {
          db.exec("BEGIN EXCLUSIVE"); db.exec("CREATE TABLE t (x)"); console.log("locked");
          await Bun.sleep(400); db.exec("COMMIT");`,
       ]);
-      await holder.stdout.getReader().read();
+      // A holder that died before locking would let the open pass without testing anything.
+      const first = await holder.stdout.getReader().read();
+      expect(new TextDecoder().decode(first.value)).toContain("locked");
       const vault = new Vault(root);
       vault.close();
-      await holder.exited;
+      expect(await holder.exited).toBe(0);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

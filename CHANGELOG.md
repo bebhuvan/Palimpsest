@@ -2,6 +2,12 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-10-11 — all four beta dossiers audited; the writer moves to OpenCode Go
+- OpenRouter withdrew `stealth/space-bunny-alpha` (HTTP 404): a resume lost all 82/57/55 repairs and still compiled, as 13% of sentences sat under the stop share. The stop rule now also measures lost repairs against flagged sentences (floor 2), and a writer's malformed reply counts as refused, not lost. Writer is `opencode-go/space-bunny`; Step 5 Preview joins the bake-off (owner).
+- Audited: 1543 633 sentences, 66 repaired, 0 lost, 5.1 fused/100; Constantinople 468, 57, 1, 9.0; Vijayanagara 396, 52, 0, 8.2 (4 Ming Beijing sentences refused by DeepSeek's content filter, dropped); Timbuktu unchanged. Beta rebuilt: 4 pages, 53–136 KB, 0 JS, not deployed.
+- Disclosure names the drafting model from the checkpoint and the repairing one if different, by display name; an unnamed model id stops the compile. The four saved checkpoints and inputs were migrated (all drafts were written via OpenRouter, per git history of cli.ts) and recompiled.
+- Vault sets busy_timeout before the WAL switch: three runs launched together had crashed one with SQLITE_BUSY.
+
 ## 2026-09-29 (morning) — paragraph grading; first audited dossier; coding-model trial
 - Audit grades a paragraph per call (one verdict per numbered sentence, shared rubric, per-sentence fallback on a misaligned reply), 16k tokens; Timbuktu audited clean: 258 sentences, 0 ungraded, 53 repaired, 3 dropped, 10.5 fused/100. The account ran dry again mid-batch; repairs lost to HTTP 402 now count toward stopping the run.
 - Restored the block-kind pass lost in a tidy (three trial agents' lint flagged the unused table); its test now puts War second so it can fail.

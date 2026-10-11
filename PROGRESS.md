@@ -2,47 +2,49 @@
 
 - **Source of truth:** the Session Ledger in `BUILD_PLAN.md` §12; if this file disagrees, the ledger wins.
 - **Phase:** R2 foundations + R3 lane + R4 page built together (owner-approved); ledger rows still ☐
-  until the owner reads the beta. Master green: 591 tests (+ LIVE-only skips).
-- **BLOCKER — OpenCode Go out of funds again (HTTP 402).** The audit now grades a paragraph per
-  call (evidence sent once, 16k tokens). Audited so far: Timbuktu 1301–1350 clean (258 sentences,
-  0 ungraded, 53 repaired, 10.5 fused/100). Constantinople and Vijayanagara compiled but their
-  repairs were lost to the 402 (116 and 43 sentences dropped instead of fixed); 1543 stopped
-  (229 ungraded). After a top-up: `bun pipeline/src/cli.ts resume <name>` for `year-1543`,
-  `place-constantinople-1401-1450`, `place-vijayanagara-1501-1550`. A run now stops when ungraded
-  plus repairs lost exceed 20%, so a dry account can no longer thin a dossier silently.
+  until the owner reads the beta. Master green: 606 tests (+ LIVE-only skips).
+- **All four beta dossiers audited (2026-10-11).** 1543: 633 sentences, 66 repaired, 0 lost;
+  Constantinople 468/57/1; Vijayanagara 396/52/0; Timbuktu 258/53 (09-29). First-pass fusion
+  5.1–10.5/100, still above the 4/100 tripwire (measured before repair).
 - **Beta (build only, not deployed):** `PALIMPSEST_DOSSIERS=$PWD/data/builds/dossiers bun run
-  --cwd apps/web build`; pages 50–131 KB, 0 JS, 0 dead links; screenshots in `data/scratch/beta-shots/`.
-  First-pass fusion across units 6.6–10.5/100 (was 16–29), still above the 4/100 tripwire.
-- **Coding-model trial (one ticket, same brief):** Muse Spark 1.3 (13 min, cleanest headings,
-  committed a formatting-red gate), DeepSeek v4.1 Flash (15 min, only green gate), GPT-6-Luna
-  (10 min, best test, formatting-red). Branches `agent/trial-headings-*` kept, not merged.
-  Codex CLI cannot sandbox here (Ubuntu userns restriction; needs an AppArmor profile).
-- **Disk:** the root disk hit 100% (other projects' scratch in /tmp/claude-*, 7 GB); ~2 GB free.
+  --cwd apps/web build`; 4 pages 53–136 KB, 0 JS. Disclosure names drafter + repairer by display name.
+- **Next slice (needs owner go-ahead): R3 writer bake-off** (BUILD_PLAN §8): space-bunny (Go),
+  step-5-preview-free, longcat-2.5 on identical 1543 packets, DeepSeek v4 Pro grading; record
+  fused/100, unsupported, repairs, wall time. Step 5 probed: correct JSON repair, ~5 s at low reasoning.
+- **Open issue — grader content filter (I15):** DeepSeek's upstream refuses some China-politics
+  sentences ("Content Exists Risk", HTTP 400): 4 Ming Beijing sentences in Vijayanagara went
+  ungraded and were dropped. Systematic regional loss; needs a fallback auditor (owner picks; must
+  differ from the writer). Also: a re-grade refused this way still counts as a lost repair.
 - **CLI:** `year <y>` | `place <qid> <record> <band>` → `data/builds/dossiers/<name>.{drafts,input,report}.json`
   + `<name>.json`; `resume <name>` (audit onward), `preview <name>` (unaudited, marked),
-  `recompile <name>` (compile only, seconds). A grader outage (>20% ungraded) stops before compiling.
+  `recompile <name>` (compile only, seconds). The run stops when lost grades + repairs exceed 20%
+  of sentences, or lost repairs exceed max(2, 20% of flagged). Probe the Go account before a batch.
+- **Models:** writer `opencode-go/space-bunny` (OpenRouter withdrew the stealth alpha, HTTP 404);
+  audit `opencode-go/deepseek-v4-pro` (x-opencode-session, 16k tokens). A new model needs a display
+  name in `MODEL_NAMES` (compile/run.ts) or the compile stops. Checkpoints record their writer.
 - **Design:** three directions on the real 1543 preview: `data/scratch/design/{vellum,atlas,almanac}.html`
-  + `shot-*.png` — **owner picks one**, then it is ported into the Svelte components. The beta
-  meanwhile uses a restrained baseline (blocks styled in app.css).
-- **Known gaps:** In view openers can be weak ("The available sources give…"); regional skew (1543
-  register 56/79 Europe); Wikidata error makes Irene Gattilusio a "Byzantine emperor" 1399–1408, and
-  the overlap rule (latest start wins) shows her for 1401; undated works (Ramayana, Tarikh al-Sudan)
-  still earn blocks; "Hampi" titles the Vijayanagara unit; `namaste` (a gesture) passed the concept
-  filter; rulers gaps (Safavid, Songhai, Sur, Spain); record pages; cross-chapter stitch pass.
+  + `shot-*.png` — **owner picks one**, then it is ported into the Svelte components.
+- **Known gaps:** In view openers can be weak; regional skew (1543 register 56/79 Europe); Wikidata
+  makes Irene Gattilusio a "Byzantine emperor" 1399–1408; undated works (Ramayana, Tarikh al-Sudan)
+  earn blocks; "Hampi" titles the Vijayanagara unit; `namaste` passed the concept filter; rulers gaps
+  (Safavid, Songhai, Sur, Spain); record pages; cross-chapter stitch pass.
+- **Coding-model trial:** branches `agent/trial-headings-*` kept, not merged (see CHANGELOG 09-29).
+  Codex CLI cannot sandbox here (Ubuntu userns restriction).
+- **Disk:** root disk ~99% (7 GB free); other projects' scratch in /tmp/claude-* is the bulk.
 - **Agent runner:** `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
-  opencode-go/mimo-v2.6-flash` (needs OpenCode Go funds). `REVIEW_ONLY=1` re-reviews. Every
-  source/harvest change gets a live run. Commit before launching a run (code loads at launch).
-- **Models:** prose Space Bunny (OpenRouter, reasoning low; transient "upstream 502", now retried
-  ~1 min); audit DeepSeek v4 Pro (OpenCode Go, x-opencode-session, 8k grade / 16k repair tokens).
-- **Live site:** frozen on `pre-reshape` until R6. **Open owner decisions:** top up OpenCode Go;
-  the design direction; whether to deploy the beta (previews or audited only); custom domain.
+  opencode-go/mimo-v2.6-flash`. `REVIEW_ONLY=1` re-reviews. Every source/harvest change gets a live
+  run. Commit before launching a run (code loads at launch).
+- **Live site:** frozen on `pre-reshape` until R6. **Open owner decisions:** fallback auditor;
+  bake-off go-ahead; the design direction; whether to deploy the beta; custom domain.
 
 ## Conventions
 
 - Gate: `bun run check` = biome, strict tsc, dependency-cruiser (I17 layering, no deep imports,
   no cycles), knip, jscpd, `bun test`. Run it in the foreground and chain `&& git commit`, never
   with a trailing `&`. TypeScript stays on 5.x (7.x has no JS API for the tooling).
-- Scripted edits (python replace) must assert the old text matched; one silently no-op'd tonight.
+- Scripted edits (python replace) must assert the old text matched.
+- Long runs: `setsid nohup bun pipeline/src/cli.ts … < /dev/null &`; logs in `data/scratch/logs/`.
+  Snap bun has a private /tmp: scratch bun reads lives in gitignored `data/scratch/`.
 - Agents: `opencode run -m <provider/model>` works headless; `scripts/agent.sh` fences writer
   and reviewer with a gitignored per-worktree opencode.json (never weaken it).
 - Keys live in gitignored `.env` (`ZAI_API_KEY`, `OPENCODE_GO_KEY`, `OPENROUTER_API_KEY`);

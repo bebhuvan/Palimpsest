@@ -4,12 +4,15 @@
 // when unrepairable. The report measures the writer's first pass, never the
 // repair, so a grader that fixes its own complaints cannot hide a bad writer.
 import {
+  BudgetExhausted,
   buildGradePrompt,
   buildParagraphGradePrompt,
   type ChatClient,
   closedWorldReport,
+  EmptyResponse,
   type FusionGrade,
   FusionGradeSchema,
+  InvalidOutput,
   ParagraphGradesSchema,
   splitSentences,
   tripwire,
@@ -102,8 +105,10 @@ interface SentenceTask {
 interface RepairOutcome {
   outcome: "repaired" | "dropped";
   replacement: string | null;
-  /** Why a repair could not run (a writer or grader outage), as distinct from a refused rewrite. */
+  /** Why the repair failed, carried into the verdict's reason. */
   cause?: string;
+  /** The repair could not run (a writer or grader outage), as distinct from a refused rewrite. */
+  lost?: boolean;
 }
 
 interface SentenceResult {
@@ -326,7 +331,7 @@ async function applyRepairs(
       reason: cause === undefined ? grade.reason : `${grade.reason} (${cause})`,
       outcome: "dropped",
       replacement: null,
-      ...(cause === undefined ? {} : { lost: true }),
+      ...(outcome?.lost === true ? { lost: true } : {}),
     };
   });
 }
@@ -358,9 +363,19 @@ async function repairSentence(
     });
     replacement = outcome.value.text.trim();
   } catch (error) {
-    // An outage is not a refusal: the cause travels into the verdict's reason.
+    // A reply the writer got wrong is a refused rewrite; anything else is an outage. Either
+    // way the cause travels into the verdict's reason.
     const message = error instanceof Error ? error.message : String(error);
-    return { outcome: "dropped", replacement: null, cause: `repair failed: ${message}` };
+    const refused =
+      error instanceof InvalidOutput ||
+      error instanceof EmptyResponse ||
+      error instanceof BudgetExhausted;
+    return {
+      outcome: "dropped",
+      replacement: null,
+      cause: `repair failed: ${message}`,
+      ...(refused ? {} : { lost: true }),
+    };
   }
   if (replacement === "" || replacement === input.sentence.trim()) {
     return { outcome: "dropped", replacement: null };
@@ -377,7 +392,12 @@ async function repairSentence(
   const regrade = await gradeSentence(grader, replacement, input.evidence, repaired);
   // A re-grade the grader could not give is an outage, not a refused rewrite.
   if (regrade.grade === "ungraded") {
-    return { outcome: "dropped", replacement: null, cause: `re-grade failed: ${regrade.reason}` };
+    return {
+      outcome: "dropped",
+      replacement: null,
+      cause: `re-grade failed: ${regrade.reason}`,
+      lost: true,
+    };
   }
   if (regrade.grade !== "supported") return { outcome: "dropped", replacement: null };
   return { outcome: "repaired", replacement };
@@ -476,17 +496,20 @@ function summarize(results: SentenceResult[]): AuditResult["report"] {
  * 1543's repairs while touching only 13% of its sentences.
  */
 const MAX_LOST_SHARE = 0.2;
+// A unit with a handful of flagged sentences must not stop on one flaky call.
+const MIN_LOST_REPAIRS = 2;
 
 /**
  * Whether the audit was gutted by an outage of either model, measured both over the
- * sentences (grades and repairs lost) and over the repairs attempted, so a broken repair
+ * sentences (grades and repairs lost) and over the flagged sentences, so a broken repair
  * route stops the run even when few sentences needed repair.
  */
 export function auditOutage(report: AuditResult["report"]): boolean {
   const lost = report.ungraded + report.repairsLost;
-  const attempted = report.repaired + report.repairsLost;
+  const flagged = report.fused + report.hedgeDropped + report.unsupported;
   return (
-    lost > report.sentences * MAX_LOST_SHARE || report.repairsLost > attempted * MAX_LOST_SHARE
+    lost > report.sentences * MAX_LOST_SHARE ||
+    report.repairsLost > Math.max(MIN_LOST_REPAIRS, flagged * MAX_LOST_SHARE)
   );
 }
 

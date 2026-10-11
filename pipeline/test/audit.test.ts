@@ -5,7 +5,7 @@
 // no-op repair is refused, a repair that leaves the closed world is refused,
 // and an ungraded sentence is recorded rather than silently absent.
 import { describe, expect, test } from "bun:test";
-import type { ChatArgs, ChatClient, ChatOutcome } from "@palimpsest/llm";
+import { type ChatArgs, type ChatClient, type ChatOutcome, InvalidOutput } from "@palimpsest/llm";
 import {
   type AuditResult,
   type AuditUnit,
@@ -202,6 +202,19 @@ describe("auditAndRepair", () => {
     expect(result.report.repairsLost).toBe(1);
   });
 
+  test("a writer reply that fails its schema is a refused rewrite, not an outage", async () => {
+    const grader = new FakeClient("grader-s", fused);
+    const writer = new FakeClient("writer-s", (): never => {
+      throw new InvalidOutput("{}", "failed schema validation (text: required)");
+    });
+    const result = await auditAndRepair(deps(grader, writer), [
+      unit("u1", "Copernicus died shortly before the book appeared."),
+    ]);
+    expect(result.verdicts[0]?.outcome).toBe("dropped");
+    expect(result.verdicts[0]?.reason).toContain("failed schema validation");
+    expect(result.report.repairsLost).toBe(0);
+  });
+
   test("a repair whose re-grade the grader cannot give is lost to the outage, not refused", async () => {
     const original = "Copernicus died shortly before the book appeared.";
     const grader = new FakeClient("grader-r", (user) => {
@@ -341,5 +354,21 @@ describe("auditOutage", () => {
 
   test("one repair lost among many is the price of a flaky call, not an outage", () => {
     expect(auditOutage(report({ repaired: 69, repairsLost: 1 }))).toBe(false);
+  });
+
+  test("the repair share counts every flagged sentence, refused rewrites included", () => {
+    // 3 repaired, 1 refused, 1 lost of 5 flagged: a flaky call, not a dead route.
+    const small = { sentences: 60, supported: 55, fused: 3, hedgeDropped: 1, unsupported: 1 };
+    expect(auditOutage(report({ ...small, repaired: 3, dropped: 2, repairsLost: 1 }))).toBe(false);
+  });
+
+  test("a small unit stops when its few repairs are all lost", () => {
+    const small = { sentences: 60, supported: 55, fused: 3, hedgeDropped: 1, unsupported: 1 };
+    expect(auditOutage(report({ ...small, repaired: 0, dropped: 5, repairsLost: 5 }))).toBe(true);
+  });
+
+  test("an empty audit is no outage", () => {
+    const empty = { sentences: 0, supported: 0, fused: 0, hedgeDropped: 0, unsupported: 0 };
+    expect(auditOutage(report({ ...empty, repaired: 0, dropped: 0, repairsLost: 0 }))).toBe(false);
   });
 });

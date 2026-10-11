@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Block, DossierSchema, type HistoricalDate } from "@palimpsest/contracts";
-import { compileDossier } from "../src/compile";
+import { compileDossier, modelName, writerDisclosure } from "../src/compile";
 import type { Mention, RulerRow, TaggedCandidate } from "../src/graph";
 import { Vault } from "../src/vault";
 
@@ -526,5 +526,24 @@ describe("compileDossier", () => {
     }));
     expect(result.dossier.sources).toHaveLength(2);
     expect(result.dossier.sources).toEqual(expected);
+  });
+});
+
+describe("disclosure model names", () => {
+  test("a resumed run names the model that drafted and the one that repaired", () => {
+    expect(
+      writerDisclosure("openrouter/stealth/space-bunny-alpha", "opencode-go/space-bunny"),
+    ).toBe("Space Bunny (via OpenRouter), with repairs by Space Bunny (via OpenCode Go)");
+  });
+
+  test("one model, or no audit, names the drafter alone", () => {
+    expect(writerDisclosure("opencode-go/space-bunny", "opencode-go/space-bunny")).toBe(
+      "Space Bunny (via OpenCode Go)",
+    );
+    expect(writerDisclosure("opencode-go/space-bunny", null)).toBe("Space Bunny (via OpenCode Go)");
+  });
+
+  test("a model with no disclosure name stops the compile instead of printing its route id", () => {
+    expect(() => modelName("opencode-go/step-5-preview-free")).toThrow("no disclosure name");
   });
 });

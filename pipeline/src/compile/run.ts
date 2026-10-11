@@ -69,6 +69,8 @@ interface RunDeps {
 
 /** Everything the audit and compile need from the harvest, scout and writer. */
 export interface DraftCheckpoint {
+  /** The route-qualified model that wrote the drafts; a resume may repair with another. */
+  writer: string;
   candidates: TaggedCandidate[];
   plan: Awaited<ReturnType<typeof runScout>>;
   drafts: Drafts;
@@ -183,8 +185,12 @@ async function runDossier(
   const base = { vault: deps.vault, http: deps.http, today: deps.today };
   const run = { ...deps, ...base };
 
-  const { candidates, plan, drafts, removed } = deps.resume ?? (await draft(deps, spec, run));
-  if (deps.resume === undefined) await deps.saveDrafts?.({ candidates, plan, drafts, removed });
+  const checkpoint = deps.resume ?? {
+    writer: reportedModel(deps.writer),
+    ...(await draft(deps, spec, run)),
+  };
+  if (deps.resume === undefined) await deps.saveDrafts?.(checkpoint);
+  const { candidates, plan, drafts, removed } = checkpoint;
 
   const audited = deps.preview === true ? null : await audit(deps, base, drafts);
 
@@ -224,13 +230,16 @@ async function runDossier(
       ...blockEvidence,
     },
     disclosure: {
-      // Named from the clients that ran, so a route change cannot leave the disclosure stale.
-      writer: deps.writer.model ?? "unreported writer model",
+      // Named from the models that ran, so a route change cannot leave the disclosure stale.
+      writer: writerDisclosure(
+        checkpoint.writer,
+        audited === null ? null : reportedModel(deps.writer),
+      ),
       audit:
         audited === null
           ? null
           : {
-              auditor: deps.grader.model ?? "unreported grader model",
+              auditor: modelName(reportedModel(deps.grader)),
               sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
               fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
             },
@@ -257,8 +266,8 @@ async function runDossier(
 }
 
 /**
- * Every sentence graded by a different model and repaired or dropped (I8). A grader outage
- * stops the run instead of shipping what fail-closed drops would leave.
+ * Every sentence graded by a different model and repaired or dropped (I8). A grader or
+ * writer outage stops the run instead of shipping what fail-closed drops would leave.
  */
 async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditResult> {
   deps.log("audit and repair");
@@ -288,6 +297,34 @@ async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditRe
   return audited;
 }
 
+/**
+ * Reader-facing names for the models a run reports. A model missing here stops the compile
+ * rather than putting a route id on a page or naming the wrong model (I16).
+ */
+const MODEL_NAMES: Readonly<Record<string, string>> = {
+  "openrouter/stealth/space-bunny-alpha": "Space Bunny (via OpenRouter)",
+  "opencode-go/space-bunny": "Space Bunny (via OpenCode Go)",
+  "opencode-go/deepseek-v4-pro": "DeepSeek v4 Pro",
+};
+
+export function modelName(model: string): string {
+  const name = MODEL_NAMES[model];
+  if (name === undefined) throw new Error(`no disclosure name for model "${model}"`);
+  return name;
+}
+
+function reportedModel(client: ChatClient): string {
+  if (client.model === undefined) throw new Error("the disclosure needs each client's model id");
+  return client.model;
+}
+
+/** The drafting model, and the repairing one when a resumed run repaired with another. */
+export function writerDisclosure(drafter: string, repairer: string | null): string {
+  const drafted = modelName(drafter);
+  if (repairer === null || repairer === drafter) return drafted;
+  return `${drafted}, with repairs by ${modelName(repairer)}`;
+}
+
 function unitSpan(unit: DossierUnit): { start: number; end: number } {
   if (unit.kind === "year") return { start: unit.year, end: unit.year };
   const band = bandById(unit.band);
@@ -295,7 +332,11 @@ function unitSpan(unit: DossierUnit): { start: number; end: number } {
 }
 
 /** Harvest → scout → write → remove mechanism sentences: the half of a run a checkpoint saves. */
-async function draft(deps: RunDeps, spec: UnitSpec, run: RunDeps & Base): Promise<DraftCheckpoint> {
+async function draft(
+  deps: RunDeps,
+  spec: UnitSpec,
+  run: RunDeps & Base,
+): Promise<Omit<DraftCheckpoint, "writer">> {
   const unit = spec.unit;
   deps.log(`harvest ${JSON.stringify(unit)}`);
   const candidates = await spec.harvest(run);

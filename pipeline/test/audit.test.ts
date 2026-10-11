@@ -179,6 +179,7 @@ describe("auditAndRepair", () => {
     expect(result.report).toMatchObject({ sentences: 1, ungraded: 1, supported: 0, dropped: 1 });
     const verdict: SentenceVerdict | undefined = result.verdicts[0];
     expect(verdict?.grade).toBe("ungraded");
+    expect(verdict?.flag).toBe("ungraded");
     expect(verdict?.outcome).toBe("dropped");
     expect(verdict?.reason).toContain("grader unavailable");
     // An ungraded sentence is never counted supported and is dropped fail-closed.
@@ -199,6 +200,7 @@ describe("auditAndRepair", () => {
     ]);
     expect(result.verdicts[0]?.outcome).toBe("dropped");
     expect(result.verdicts[0]?.reason).toContain("repair failed: writer unreachable");
+    expect(result.verdicts[0]?.flag).toBe("repair-lost");
     expect(result.report.repairsLost).toBe(1);
   });
 
@@ -212,6 +214,7 @@ describe("auditAndRepair", () => {
     ]);
     expect(result.verdicts[0]?.outcome).toBe("dropped");
     expect(result.verdicts[0]?.reason).toContain("failed schema validation");
+    expect(result.verdicts[0]?.flag).toBeUndefined();
     expect(result.report.repairsLost).toBe(0);
   });
 
@@ -225,6 +228,7 @@ describe("auditAndRepair", () => {
     const result = await auditAndRepair(deps(grader, writer), [unit("u1", original)]);
     expect(result.verdicts[0]?.outcome).toBe("dropped");
     expect(result.verdicts[0]?.reason).toContain("re-grade failed");
+    expect(result.verdicts[0]?.flag).toBe("repair-lost");
     expect(result.report.repairsLost).toBe(1);
   });
 

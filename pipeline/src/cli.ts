@@ -4,7 +4,8 @@
 //   bun pipeline/src/cli.ts recompile place-constantinople-1401-1450   (compile only, from a run)
 //   bun pipeline/src/cli.ts resume year-1543   (audit onward, from the drafts a run saved)
 //   bun pipeline/src/cli.ts preview year-1543  (compile the saved drafts unaudited, marked so)
-import { mkdir } from "node:fs/promises";
+//   bun pipeline/src/cli.ts flags [name...]     (sentences dropped unjudged, left to fix later)
+import { mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { bandById, QidSchema, RecordIdSchema, YearSchema } from "@palimpsest/contracts";
 import { createChatClient } from "@palimpsest/llm";
@@ -17,6 +18,7 @@ import {
   serializeCompileInput,
 } from "./compile";
 import { createRegionLocator } from "./graph";
+import type { SentenceVerdict } from "./prose";
 import {
   createHttpClient,
   parseCliopatria,
@@ -139,9 +141,31 @@ if (command === "year" || command === "place") {
   } finally {
     vault.close();
   }
+} else if (command === "flags") {
+  const names =
+    args.length > 0
+      ? args
+      : (await readdir(OUT))
+          .filter((file) => file.endsWith(".report.json"))
+          .map((file) => file.slice(0, -".report.json".length))
+          .sort();
+  for (const name of names) {
+    const report = (await Bun.file(join(OUT, `${name}.report.json`)).json()) as {
+      flagged: SentenceVerdict[];
+    };
+    const flags = report.flagged.filter((verdict) => verdict.flag !== undefined);
+    console.log(`${name}: ${flags.length} open flag${flags.length === 1 ? "" : "s"}`);
+    for (const verdict of flags) {
+      // DeepSeek's upstream answers HTTP 400 "Content Exists Risk" to some China-politics prose.
+      const cause = verdict.reason.includes("Content Exists Risk") ? " (content filter)" : "";
+      console.log(
+        `  ${verdict.flag}${cause} · ${verdict.unitId} ¶${verdict.paragraphIndex}.${verdict.sentenceIndex} · ${verdict.sentence}`,
+      );
+    }
+  }
 } else {
   console.error(
-    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name> | preview <name>",
+    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name> | preview <name> | flags [name...]",
   );
   process.exit(2);
 }

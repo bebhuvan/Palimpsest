@@ -33,6 +33,13 @@ export interface AuditUnit {
 /** What the repair loop did with a sentence: kept, rewritten, or dropped. */
 type SentenceOutcome = "supported" | "repaired" | "dropped";
 
+/**
+ * Why a sentence was dropped without the audit judging it: no grade came back (an outage or a
+ * provider's content refusal), or its repair could not run. Flags are left for a later fix,
+ * such as a re-grade by another auditor; they are listed by the CLI's `flags` command.
+ */
+type SentenceFlag = "ungraded" | "repair-lost";
+
 /** One sentence's first-pass grade, the reason it was flagged, and its fate. */
 export interface SentenceVerdict {
   unitId: string;
@@ -43,6 +50,7 @@ export interface SentenceVerdict {
   reason: string;
   outcome: SentenceOutcome;
   replacement: string | null;
+  flag?: SentenceFlag;
 }
 
 export interface AuditResult {
@@ -523,6 +531,8 @@ function toVerdict(result: SentenceResult): SentenceVerdict {
     reason: result.reason,
     outcome: result.outcome,
     replacement: result.replacement,
+    ...(result.grade === "ungraded" ? { flag: "ungraded" as const } : {}),
+    ...(result.lost === true ? { flag: "repair-lost" as const } : {}),
   };
 }
 

@@ -2,6 +2,11 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-10-11 (afternoon) — beta deployed; flags
+- Beta deployed to the workers.dev Worker `palimpsest-beta` (owner): 4 pages 200, 404 page, live `palimpsest` untouched.
+- Verdicts carry a `flag` (`ungraded`, `repair-lost`) for sentences dropped unjudged; CLI `flags` lists them. Open: the 4-sentence Beijing note in Vijayanagara (DeepSeek content filter), kept dropped and flagged per owner. Reports migrated; Constantinople's one "lost" repair was budget exhaustion, now a refusal.
+- Free models: only Step 5 Preview and LongCat 2.5 Preview on Go; Space Bunny on Go is paid; Zen free tier refuses API use outside OpenCode.
+
 ## 2026-10-11 — all four beta dossiers audited; the writer moves to OpenCode Go
 - OpenRouter withdrew `stealth/space-bunny-alpha` (HTTP 404): a resume lost all 82/57/55 repairs and still compiled, as 13% of sentences sat under the stop share. The stop rule now also measures lost repairs against flagged sentences (floor 2), and a writer's malformed reply counts as refused, not lost. Writer is `opencode-go/space-bunny`; Step 5 Preview joins the bake-off (owner).
 - Audited: 1543 633 sentences, 66 repaired, 0 lost, 5.1 fused/100; Constantinople 468, 57, 1, 9.0; Vijayanagara 396, 52, 0, 8.2 (4 Ming Beijing sentences refused by DeepSeek's content filter, dropped); Timbuktu unchanged. Beta rebuilt: 4 pages, 53–136 KB, 0 JS, not deployed.

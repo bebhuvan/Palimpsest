@@ -6,20 +6,20 @@
 - **All four beta dossiers audited (2026-10-11).** 1543: 633 sentences, 66 repaired, 0 lost;
   Constantinople 468/57/1; Vijayanagara 396/52/0; Timbuktu 258/53 (09-29). First-pass fusion
   5.1–10.5/100, still above the 4/100 tripwire (measured before repair).
-- **Beta (build only, not deployed):** `PALIMPSEST_DOSSIERS=$PWD/data/builds/dossiers bun run
-  --cwd apps/web build`; 4 pages 53–136 KB, 0 JS. Disclosure names drafter + repairer by display name.
-- **Next slice (needs owner go-ahead): R3 writer bake-off** (BUILD_PLAN §8): space-bunny (Go),
-  step-5-preview-free, longcat-2.5 on identical 1543 packets, DeepSeek v4 Pro grading; record
-  fused/100, unsupported, repairs, wall time. Step 5 probed: correct JSON repair, ~5 s at low reasoning.
-- **Open issue — grader content filter (I15):** DeepSeek's upstream refuses some China-politics
-  sentences ("Content Exists Risk", HTTP 400): 4 Ming Beijing sentences in Vijayanagara went
-  ungraded and were dropped. Systematic regional loss; needs a fallback auditor (owner picks; must
-  differ from the writer). Also: a re-grade refused this way still counts as a lost repair.
+- **Beta deployed (owner: workers.dev):** https://palimpsest-beta.r-bhuvanesh2007.workers.dev — build
+  `PALIMPSEST_DOSSIERS=$PWD/data/builds/dossiers bun run --cwd apps/web build`, then `npx wrangler deploy`.
+- **Next slice (needs owner go-ahead): R3 writer bake-off** (§8): space-bunny, step-5, longcat-2.5 on
+  identical 1543 packets, DeepSeek v4 Pro grading; record fused/100, unsupported, repairs, wall time.
+- **Flags (owner: keep, fix later):** `bun pipeline/src/cli.ts flags [name…]` lists sentences dropped
+  unjudged (`ungraded`, `repair-lost`). Open: 4 in Vijayanagara, the Beijing note, refused by
+  DeepSeek's content filter ("Content Exists Risk"; I15 regional loss). Fix later with a fallback auditor.
 - **CLI:** `year <y>` | `place <qid> <record> <band>` → `data/builds/dossiers/<name>.{drafts,input,report}.json`
   + `<name>.json`; `resume <name>` (audit onward), `preview <name>` (unaudited, marked),
   `recompile <name>` (compile only, seconds). The run stops when lost grades + repairs exceed 20%
   of sentences, or lost repairs exceed max(2, 20% of flagged). Probe the Go account before a batch.
-- **Models:** writer `opencode-go/space-bunny` (OpenRouter withdrew the stealth alpha, HTTP 404);
+- **Free models (verified 2026-10-11):** only `step-5-preview-free` and `longcat-2.5-preview-free` on Go
+  (free, limited time, zero retention). Zen's free tier refuses API calls outside OpenCode (403).
+- **Models:** writer `opencode-go/space-bunny` — **paid** on Go ($30/mo limit; OpenRouter withdrew the alpha);
   audit `opencode-go/deepseek-v4-pro` (x-opencode-session, 16k tokens). A new model needs a display
   name in `MODEL_NAMES` (compile/run.ts) or the compile stops. Checkpoints record their writer.
 - **Design:** three directions on the real 1543 preview: `data/scratch/design/{vellum,atlas,almanac}.html`
@@ -32,8 +32,8 @@
 - **Agent runner:** `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
   opencode-go/mimo-v2.6-flash`. `REVIEW_ONLY=1` re-reviews. Every source/harvest change gets a live
   run. Commit before launching a run (code loads at launch).
-- **Live site:** frozen on `pre-reshape` until R6. **Open owner decisions:** fallback auditor;
-  bake-off go-ahead; the design direction; whether to deploy the beta; custom domain.
+- **Live site:** frozen on `pre-reshape` until R6. **Open owner decisions:** bake-off go-ahead
+  (free writers); the design direction (later); custom domain before public launch.
 
 ## Conventions
 

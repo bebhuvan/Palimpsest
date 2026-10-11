@@ -10,6 +10,7 @@ import {
   type AuditResult,
   type AuditUnit,
   auditAndRepair,
+  auditOutage,
   type SentenceVerdict,
 } from "../src/prose";
 
@@ -303,5 +304,42 @@ describe("auditAndRepair", () => {
     expect(result.report).toMatchObject({ sentences: 3, supported: 3, ungraded: 0 });
     // Two paragraph attempts, then three single-sentence calls.
     expect(grader.calls).toHaveLength(5);
+  });
+});
+
+describe("auditOutage", () => {
+  const report = (overrides: Partial<AuditResult["report"]>): AuditResult["report"] => ({
+    sentences: 600,
+    supported: 520,
+    fused: 30,
+    hedgeDropped: 20,
+    unsupported: 30,
+    ungraded: 0,
+    repaired: 70,
+    dropped: 10,
+    repairsLost: 0,
+    fusedPer100: 5,
+    halt: true,
+    ...overrides,
+  });
+
+  test("a healthy audit is no outage", () => {
+    expect(auditOutage(report({}))).toBe(false);
+  });
+
+  test("a grader down for a fifth of the sentences is an outage", () => {
+    expect(auditOutage(report({ ungraded: 121 }))).toBe(true);
+  });
+
+  test("a repair route that loses every repair is an outage, however few sentences it touches", () => {
+    // 1543, 2026-10-11: the writer's model was withdrawn (HTTP 404), all 82 repairs were lost,
+    // and 82 of 633 sentences stayed under the sentence share, so the dossier compiled thinned.
+    expect(auditOutage(report({ sentences: 633, repaired: 0, dropped: 82, repairsLost: 82 }))).toBe(
+      true,
+    );
+  });
+
+  test("one repair lost among many is the price of a flaky call, not an outage", () => {
+    expect(auditOutage(report({ repaired: 69, repairsLost: 1 }))).toBe(false);
   });
 });

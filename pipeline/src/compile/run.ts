@@ -26,6 +26,7 @@ import {
   type AuditResult,
   type AuditUnit,
   auditAndRepair,
+  auditOutage,
   type Drafts,
   runScout,
   scoutIndex,
@@ -73,13 +74,6 @@ export interface DraftCheckpoint {
   drafts: Drafts;
   removed: number;
 }
-
-/**
- * More ungraded sentences than this share means the grader was down (an exhausted account
- * returned HTTP 402 for 663 of 905), not that the prose failed: the run stops before compiling
- * a dossier gutted by fail-closed drops, and resumes from its saved drafts.
- */
-const MAX_UNGRADED_SHARE = 0.2;
 
 interface RunReport {
   unit: DossierUnit;
@@ -230,12 +224,13 @@ async function runDossier(
       ...blockEvidence,
     },
     disclosure: {
-      writer: "Space Bunny (stealth/space-bunny-alpha)",
+      // Named from the clients that ran, so a route change cannot leave the disclosure stale.
+      writer: deps.writer.model ?? "unreported writer model",
       audit:
         audited === null
           ? null
           : {
-              auditor: "DeepSeek v4 Pro",
+              auditor: deps.grader.model ?? "unreported grader model",
               sentencesAudited: Math.max(1, audited.report.sentences - audited.report.ungraded),
               fusedPer100: Number(audited.report.fusedPer100.toFixed(1)),
             },
@@ -279,15 +274,14 @@ async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditRe
   deps.log(
     `audit: ${audited.report.sentences} sentences, ${audited.report.fusedPer100.toFixed(1)} fused/100, halt ${audited.report.halt}`,
   );
-  // Sentences never graded and flagged sentences whose repair could not run are both an
-  // outage's toll: Constantinople compiled with 56 ungraded and 60 repairs lost to HTTP 402.
-  const lost = audited.report.ungraded + audited.report.repairsLost;
-  if (lost > audited.report.sentences * MAX_UNGRADED_SHARE) {
+  // The run stops before compiling a dossier gutted by fail-closed drops, and resumes from
+  // its saved drafts.
+  if (auditOutage(audited.report)) {
     const cause = audited.verdicts.find(
       (verdict) => verdict.grade === "ungraded" || verdict.reason.includes("failed:"),
     )?.reason;
     throw new Error(
-      `grader unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded and ${audited.report.repairsLost} repairs lost (${cause}); the drafts are saved, resume when the grader is back`,
+      `grader or writer unavailable: ${audited.report.ungraded} of ${audited.report.sentences} sentences ungraded and ${audited.report.repairsLost} repairs lost (${cause}); the drafts are saved, resume when both are back`,
     );
   }
   applyAudit(drafts, audited);

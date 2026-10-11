@@ -470,6 +470,26 @@ function summarize(results: SentenceResult[]): AuditResult["report"] {
   };
 }
 
+/**
+ * More than this share lost means a model was down, not that the prose failed: an exhausted
+ * account returned HTTP 402 for 663 of 905 grades, and a withdrawn writer lost all 82 of
+ * 1543's repairs while touching only 13% of its sentences.
+ */
+const MAX_LOST_SHARE = 0.2;
+
+/**
+ * Whether the audit was gutted by an outage of either model, measured both over the
+ * sentences (grades and repairs lost) and over the repairs attempted, so a broken repair
+ * route stops the run even when few sentences needed repair.
+ */
+export function auditOutage(report: AuditResult["report"]): boolean {
+  const lost = report.ungraded + report.repairsLost;
+  const attempted = report.repaired + report.repairsLost;
+  return (
+    lost > report.sentences * MAX_LOST_SHARE || report.repairsLost > attempted * MAX_LOST_SHARE
+  );
+}
+
 function toVerdict(result: SentenceResult): SentenceVerdict {
   return {
     unitId: result.task.unitId,

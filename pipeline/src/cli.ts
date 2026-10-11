@@ -67,7 +67,8 @@ async function runUnit(
         parseNaturalEarthCountries(await bytes("data/downloads/ne50.geojson")),
       ),
       polities,
-      writer: createChatClient({ model: "openrouter/stealth/space-bunny-alpha", env: process.env }),
+      // OpenRouter withdrew the stealth Space Bunny (HTTP 404, 2026-10-11); Go serves it.
+      writer: createChatClient({ model: "opencode-go/space-bunny", env: process.env, session }),
       grader: createChatClient({ model: "opencode-go/deepseek-v4-pro", env: process.env, session }),
       languages: LANGUAGES,
       build,

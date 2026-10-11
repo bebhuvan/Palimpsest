@@ -2,6 +2,7 @@ export {
   type AuditResult,
   type AuditUnit,
   auditAndRepair,
+  auditOutage,
   type SentenceVerdict,
 } from "./audit";
 export {

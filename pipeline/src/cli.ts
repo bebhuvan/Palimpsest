@@ -1,7 +1,7 @@
 // Thin CLI (BUILD_PLAN §5.1): parse arguments, build the dependencies, call one module function.
 //   bun pipeline/src/cli.ts year 1543
 //   bun pipeline/src/cli.ts place Q16869 constantinople 1401-1450
-//   bun pipeline/src/cli.ts recompile place-constantinople-1401-1450   (compile only, from a run)
+//   bun pipeline/src/cli.ts recompile place-constantinople-1401-1450   (compile from a run's saved input)
 //   bun pipeline/src/cli.ts resume year-1543   (audit onward, from the drafts a run saved)
 //   bun pipeline/src/cli.ts preview year-1543  (compile the saved drafts unaudited, marked so)
 //   bun pipeline/src/cli.ts flags [name...]     (sentences dropped unjudged, left to fix later)
@@ -13,6 +13,7 @@ import {
   compileDossier,
   type DraftCheckpoint,
   parseCompileInput,
+  registerImages,
   runPlaceDossier,
   runYearDossier,
   serializeCompileInput,
@@ -132,7 +133,15 @@ if (command === "year" || command === "place") {
   const name = String(args[0]);
   const vault = new Vault(join(ROOT, "data/vault"));
   try {
-    const input = parseCompileInput(await Bun.file(join(OUT, `${name}.input.json`)).text());
+    let input = parseCompileInput(await Bun.file(join(OUT, `${name}.input.json`)).text());
+    // An input saved before images existed gains them once, then recompiles offline from the file.
+    if (input.images.size === 0) {
+      const http = createHttpClient({ userAgent: USER_AGENT });
+      const today = new Date().toISOString().slice(0, 10);
+      const { images } = await registerImages({ vault, http, today }, input.plan.register);
+      input = { ...input, images };
+      await Bun.write(join(OUT, `${name}.input.json`), serializeCompileInput(input));
+    }
     const compiled = await compileDossier({ vault }, input);
     if (compiled.ok) await Bun.write(join(OUT, `${name}.json`), JSON.stringify(compiled.dossier));
     console.log(

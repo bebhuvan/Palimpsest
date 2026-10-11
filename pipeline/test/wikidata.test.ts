@@ -6,6 +6,7 @@ import {
   type DatedName,
   datedNames,
   type HistoricalDateResult,
+  imageFile,
   parseEntity,
   type RawTime,
   resolveDate,
@@ -338,6 +339,22 @@ describe("datedNames", () => {
     expect(names).toHaveLength(1);
     expect(names[0]?.name).toBe("Test name");
     expect(names[0]?.span).toBeUndefined();
+  });
+});
+
+describe("imageFile", () => {
+  test("the preferred image wins over a normal one", () => {
+    expect(imageFile(timbuktu)).toBe("Timbuktu Mosque Sankore.jpg");
+  });
+
+  test("an item with only normal-rank images gets the first", () => {
+    expect(imageFile(caesar)).toBe("Retrato de Julio César (26724093101) (cropped).jpg");
+  });
+
+  test("an item without P18 has no image", () => {
+    expect(
+      imageFile(entityWith("P625", [statement("normal", coordinateSnak(1, 2))])),
+    ).toBeUndefined();
   });
 });
 

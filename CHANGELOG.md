@@ -2,6 +2,11 @@
 
 Pre-reshape history (2026-08-28 → 2026-09-21, 1,428 lines) lives at git tag `pre-reshape`.
 
+## 2026-10-11 (evening) — pictures in the dossiers
+- Commons images from each register item's P18, hotlinked, pinned per file page at its revision and read back as dossier sources (I6); credit + licence linked under every picture. Shown only for classed items (people, works, battles, sieges): places' and unclassed items' P18s were modern photos (a hotel employee for "namaste", a 1912 wildfowler for heliocentrism).
+- Chapter strips (≤4, after the opening paragraph), register thumbnails, born/died portraits. Live: 1543 37/79 entries, Constantinople 20/60, Vijayanagara 10/44, Timbuktu 3/32. Credits: placeholder "Own work" falls to the uploader; attribution-required credits never cut; licence templates stripped.
+- `recompile` resolves images once for an input saved without them, then compiles offline. Deviation: plates are 4:5 rectangles, not §4.3's circles (battle paintings crop badly in a circle); owner's design pick decides.
+
 ## 2026-10-11 (afternoon) — beta deployed; flags
 - Beta deployed to the workers.dev Worker `palimpsest-beta` (owner): 4 pages 200, 404 page, live `palimpsest` untouched.
 - Verdicts carry a `flag` (`ungraded`, `repair-lost`) for sentences dropped unjudged; CLI `flags` lists them. Open: the 4-sentence Beijing note in Vijayanagara (DeepSeek content filter), kept dropped and flagged per owner. Reports migrated; Constantinople's one "lost" repair was budget exhaustion, now a refusal.

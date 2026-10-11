@@ -26,14 +26,16 @@
     <Paragraph {paragraph} />
     <!-- Featured blocks sit after the chapter's opening paragraph, beside the prose they illustrate. -->
     {#if index === 0}
+      <!-- Pictures come straight after the opening, before the blocks, so the chapter reads
+           prose, figures, prose rather than a wall of text and tables. -->
+      {#if chapter.figures.length > 0}
+        <ul class="figures">
+          {#each chapter.figures as figure}<li><Figure {figure} /></li>{/each}
+        </ul>
+      {/if}
       {#each featured as entry}<Block block={entry.block} heading={entry.heading} />{/each}
     {/if}
   {/each}
-  {#if chapter.figures.length > 0}
-    <ul class="figures">
-      {#each chapter.figures as figure}<li><Figure {figure} /></li>{/each}
-    </ul>
-  {/if}
   {#if chapter.timeline}
     <ol class="timeline">
       {#each chapter.timeline as entry}

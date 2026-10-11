@@ -55,15 +55,22 @@ export type SourcePin = z.infer<typeof SourcePinSchema>;
 /** A Wikimedia Commons image, hotlinked (never copied) with its required attribution. */
 export const CommonsImageSchema = z.object({
   file: z.string().regex(/^File:.+/, "Commons file title"),
-  thumbUrl: z.url().refine((url) => url.startsWith("https://upload.wikimedia.org/"), {
-    message: "thumbnails are served from upload.wikimedia.org",
-  }),
+  // Commons now serves thumbnails from thumb.wikimedia.org and small originals from upload.
+  thumbUrl: z
+    .url()
+    .refine(
+      (url) =>
+        url.startsWith("https://upload.wikimedia.org/") ||
+        url.startsWith("https://thumb.wikimedia.org/"),
+      { message: "thumbnails are served from Wikimedia's image hosts" },
+    ),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   author: z.string().min(1),
   /** Displayed verbatim: Commons licences are many, and hotlinking does not relicense them. */
   licenceName: z.string().min(1),
-  licenceUrl: z.url().optional(),
+  // Rendered as a link: only a web address may become an href.
+  licenceUrl: z.url({ protocol: /^https?$/ }).optional(),
   alt: z.string().min(1),
 });
 export type CommonsImage = z.infer<typeof CommonsImageSchema>;

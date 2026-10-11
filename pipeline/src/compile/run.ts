@@ -36,8 +36,10 @@ import {
   type CliopatriaRow,
   coordinates,
   fetchArticle,
+  fetchCommonsImages,
   fetchEntities,
   type HttpClient,
+  imageFile,
   parseEntity,
   readInfobox,
   type WikidataEntity,
@@ -201,6 +203,10 @@ async function runDossier(
     unitSpan(unit),
   );
   const rulers = await spec.rulers(run);
+  const { images, refused } = await registerImages(base, plan.register);
+  deps.log(
+    `images: ${images.size} of ${plan.register.length} register items have one; ${refused} refused`,
+  );
 
   const name = await spec.name?.(run);
   const input: CompileInput = {
@@ -219,6 +225,7 @@ async function runDossier(
     drafts: { chapters: drafts.chapters, inView: drafts.inView, register: drafts.register },
     candidates,
     blocks,
+    images,
     rulers,
     evidence: {
       ...Object.fromEntries(
@@ -420,7 +427,31 @@ function translatedFrom(drafts: Drafts): string[] {
     .sort();
 }
 
-/** A specimen block for each register entry whose kind and infobox earn one. */
+/**
+ * Each register item's Commons image (its best-ranked P18), pinned. The compiler decides which
+ * entries show one; a file Commons cannot attribute or serve is left out and counted.
+ */
+export async function registerImages(
+  base: { vault: Vault; http: HttpClient; today: string },
+  register: readonly Qid[],
+): Promise<{ images: CompileInput["images"]; refused: number }> {
+  await fetchEntities(base, [...register]);
+  const fileByQid = new Map<Qid, string>();
+  for (const qid of register) {
+    const stored = await base.vault.get("wikidata", qid);
+    if (stored.status !== "hit") continue;
+    const file = imageFile(parseEntity(JSON.parse(DECODER.decode(stored.bytes))));
+    if (file !== undefined) fileByQid.set(qid, file);
+  }
+  const { images, refused } = await fetchCommonsImages(base, [...fileByQid.values()]);
+  const byQid: CompileInput["images"] = new Map();
+  for (const [qid, file] of fileByQid) {
+    const image = images.get(file);
+    if (image !== undefined) byQid.set(qid, image);
+  }
+  return { images: byQid, refused: refused.size };
+}
+
 /**
  * Specimen blocks from each register entry's infobox and Wikidata, with the evidence entry each
  * block cites: its label names the article pin it was read from, so the compile can find it.

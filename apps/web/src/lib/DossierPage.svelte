@@ -7,6 +7,7 @@
   import { RECORDS_ON_PAGE } from "$lib/prose";
   import RecordLink from "$lib/RecordLink.svelte";
   import { setContext } from "svelte";
+  import Credit from "$lib/Credit.svelte";
   import Figure from "$lib/Figure.svelte";
   import Paragraph from "$lib/Paragraph.svelte";
   import type { Dossier } from "@palimpsest/contracts";
@@ -125,6 +126,18 @@
           <h3>{group.label}</h3>
           {#each group.entries as entry}
             <article class="register-entry" id={entry.record}>
+              {#if entry.image}
+                <figure class="register-image">
+                  <img
+                    src={entry.image.thumbUrl}
+                    alt={entry.image.alt}
+                    width={entry.image.width}
+                    height={entry.image.height}
+                    loading="lazy"
+                  />
+                  <figcaption><Credit image={entry.image} /></figcaption>
+                </figure>
+              {/if}
               <h4>{entry.heading}</h4>
               <p class="muted">
                 {#if entry.date}{formatDate(entry.date)}{/if}{#if entry.date && entry.region} · {/if}{#if entry.region}{REGION_LABELS[entry.region]}{/if}

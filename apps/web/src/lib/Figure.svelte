@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Chapter } from "@palimpsest/contracts";
+  import Credit from "./Credit.svelte";
   import Paragraph from "./Paragraph.svelte";
 
   let { figure }: { figure: Chapter["figures"][number] } = $props();
@@ -14,11 +15,9 @@
       height={figure.image.height}
       loading="lazy"
     />
-    <figcaption>
-      <Paragraph paragraph={figure.caption} />
-      <span class="muted">{figure.image.author} — {figure.image.licenceName}</span>
-    </figcaption>
-  {:else}
-    <figcaption><Paragraph paragraph={figure.caption} /></figcaption>
   {/if}
+  <figcaption>
+    <Paragraph paragraph={figure.caption} />
+    {#if figure.image}<Credit image={figure.image} />{/if}
+  </figcaption>
 </figure>

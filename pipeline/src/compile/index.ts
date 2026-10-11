@@ -2,6 +2,7 @@ export { compileDossier, parseCompileInput, serializeCompileInput } from "./doss
 export {
   type DraftCheckpoint,
   modelName,
+  registerImages,
   runPlaceDossier,
   runYearDossier,
   writerDisclosure,

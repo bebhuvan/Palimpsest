@@ -2,6 +2,7 @@ import {
   type Block,
   bandById,
   type Chapter,
+  type CommonsImage,
   type Dimension,
   type Disclosure,
   type Door,
@@ -60,8 +61,10 @@ export interface CompileInput {
   };
   candidates: TaggedCandidate[];
   blocks: Map<Qid, Block>;
+  /** Commons images by item (from P18); the page names what each shows. */
+  images: Map<Qid, Omit<CommonsImage, "alt">>;
   rulers: RulerRow[];
-  evidence: Record<string, { key: string; source: "wikipedia" | "wikidata" }>;
+  evidence: Record<string, { key: string; source: "wikipedia" | "wikidata" | "commons" }>;
   disclosure: {
     writer: string;
     audit: { auditor: string; sentencesAudited: number; fusedPer100: number } | null;
@@ -119,6 +122,7 @@ interface LabelAnchor {
 interface PlannedChapter {
   dimension: Dimension;
   featured: Qid[];
+  told: Qid[];
   draft: DraftChapter;
 }
 
@@ -133,12 +137,20 @@ interface PlannedChapter {
  * published artifact; the dossier compiled from it is validated by the Dossier contract.
  */
 export function serializeCompileInput(input: CompileInput): string {
-  return JSON.stringify({ ...input, blocks: [...input.blocks.entries()] });
+  return JSON.stringify({
+    ...input,
+    blocks: [...input.blocks.entries()],
+    images: [...input.images.entries()],
+  });
 }
 
 export function parseCompileInput(json: string): CompileInput {
-  const raw = JSON.parse(json) as Omit<CompileInput, "blocks"> & { blocks: [Qid, Block][] };
-  return { ...raw, blocks: new Map(raw.blocks) };
+  const raw = JSON.parse(json) as Omit<CompileInput, "blocks" | "images"> & {
+    blocks: [Qid, Block][];
+    // Inputs saved before images existed have none; `recompile` resolves them afresh.
+    images?: [Qid, Omit<CommonsImage, "alt">][];
+  };
+  return { ...raw, blocks: new Map(raw.blocks), images: new Map(raw.images) };
 }
 
 export async function compileDossier(
@@ -168,6 +180,10 @@ export async function compileDossier(
     buildChapter(chapter, indexed.blocks, idByQid, anchors, notes),
   );
   featureUnclaimedBlocks(chapters, builtRegister, notes);
+  chapters.forEach((chapter, index) => {
+    const plan = chapterPlans[index];
+    if (plan !== undefined) chapter.figures = chapterFigures(plan, idByQid, builtRegister);
+  });
   const inView = input.drafts.inView.map((paragraph) => generatedParagraph(paragraph, anchors));
 
   const yearArticleLabel = enYearArticleLabel(input.unit, input.evidence);
@@ -186,8 +202,14 @@ export async function compileDossier(
     died.map((figure) => figure.caption),
   ]);
   addBlockLabels(usedLabels, builtRegister);
+  const imageEvidence = imageSources(builtRegister);
+  for (const label of Object.keys(imageEvidence)) usedLabels.add(label);
 
-  const { pins: sources, reasons } = await readSources(deps, input.evidence, usedLabels);
+  const { pins: sources, reasons } = await readSources(
+    deps,
+    { ...input.evidence, ...imageEvidence },
+    usedLabels,
+  );
   if (reasons.length > 0) return { ok: false, reasons };
 
   const disclosure: Disclosure = { ...input.disclosure, licences: licencesFrom(sources) };
@@ -277,7 +299,12 @@ function planChapters(input: CompileInput, notes: string[]): PlannedChapter[] {
       notes.push(`chapter "${chapter.dimension}" omitted: no gated draft`);
       continue;
     }
-    output.push({ dimension: chapter.dimension, featured: chapter.featured, draft });
+    output.push({
+      dimension: chapter.dimension,
+      featured: chapter.featured,
+      told: chapter.told ?? [],
+      draft,
+    });
   }
   return output;
 }
@@ -534,6 +561,27 @@ interface RegisterContext {
   anchors: readonly LabelAnchor[];
 }
 
+/** The facts an entry carries when its data has them: region, date, point, image, block. */
+function addEntryFacts(
+  entry: RegisterEntry,
+  candidate: TaggedCandidate,
+  input: CompileInput,
+): void {
+  if (candidate.region !== undefined) entry.region = candidate.region;
+  const date = firstInUnitDate(candidate, input.unit);
+  if (date !== undefined) entry.date = date;
+  const point = candidate.coordinates;
+  if (point !== undefined) entry.point = { lat: point.latitude, lon: point.longitude };
+  // Only a classed item (a person, a work, a battle) shows its picture: a place's or an
+  // unclassed concept's Commons image is as likely a photograph of today as of the unit's time.
+  const image = input.images.get(candidate.qid);
+  const classed = candidate.p31.some((qid) => KIND_BY_CLASS[qid] !== undefined);
+  if (image !== undefined && classed)
+    entry.image = { ...image, alt: `Picture of ${entry.heading}` };
+  const block = input.blocks.get(candidate.qid);
+  if (block !== undefined) entry.block = block;
+}
+
 function buildRegisterEntry(
   qid: Qid,
   context: RegisterContext,
@@ -566,13 +614,7 @@ function buildRegisterEntry(
     dimension,
     notes: draft.paragraphs.map((paragraph) => generatedParagraph(paragraph, context.anchors)),
   };
-  if (candidate.region !== undefined) entry.region = candidate.region;
-  const date = firstInUnitDate(candidate, context.input.unit);
-  if (date !== undefined) entry.date = date;
-  const point = candidate.coordinates;
-  if (point !== undefined) entry.point = { lat: point.latitude, lon: point.longitude };
-  const block = context.input.blocks.get(qid);
-  if (block !== undefined) entry.block = block;
+  addEntryFacts(entry, candidate, context.input);
   const notes =
     assigned === undefined
       ? [`register entry "${heading}" has no featured chapter; placed in "${dimension}"`]
@@ -658,8 +700,48 @@ function assembleFigures(kind: "born" | "died", context: CaptionContext): Dossie
     }
     figures.push({
       record: entry.record,
+      ...(entry.image === undefined ? {} : { image: entry.image }),
       caption: assembledParagraph(mention.text, context.yearArticleLabel, context.anchors),
     });
+  }
+  return figures;
+}
+
+/** A chapter's figure strip holds at most this many pictures, so the prose stays the spine. */
+const MAX_CHAPTER_FIGURES = 4;
+
+/**
+ * Pictures for a chapter, nearest first: what it features, then what its threads tell, then the
+ * register entries filed under it. Each is captioned by its name as a door to its note.
+ */
+function chapterFigures(
+  plan: PlannedChapter,
+  idByQid: ReadonlyMap<Qid, RecordId>,
+  register: readonly BuiltRegisterEntry[],
+): Chapter["figures"] {
+  const entries = new Map(register.map(({ entry }) => [entry.record, entry]));
+  const order = [
+    ...[...plan.featured, ...plan.told].flatMap((qid) => idByQid.get(qid) ?? []),
+    ...register
+      .filter(({ entry }) => entry.dimension === plan.dimension)
+      .map(({ entry }) => entry.record),
+  ];
+  const figures: Chapter["figures"] = [];
+  for (const record of new Set(order)) {
+    const entry = entries.get(record);
+    if (entry?.image === undefined) continue;
+    const name = entry.heading.trim();
+    figures.push({
+      record,
+      image: entry.image,
+      caption: {
+        text: name,
+        doors: [{ start: 0, end: name.length, record }],
+        origin: "assembled",
+        evidence: [],
+      },
+    });
+    if (figures.length === MAX_CHAPTER_FIGURES) break;
   }
   return figures;
 }
@@ -759,6 +841,19 @@ function disasterEvidence(block: Extract<Block, { kind: "disaster" }>): string[]
   if (block.deaths !== undefined) labels.push(block.deaths.evidence);
   if (block.deathsText !== undefined) labels.push(block.deathsText.evidence);
   return labels;
+}
+
+/**
+ * Each shown image's Commons page, as evidence the compile reads back from the vault: its
+ * author and licence come from that pinned revision, so it is a source like any other (I6).
+ */
+function imageSources(register: readonly BuiltRegisterEntry[]): CompileInput["evidence"] {
+  const evidence: CompileInput["evidence"] = {};
+  for (const { entry } of register) {
+    if (entry.image === undefined) continue;
+    evidence[`commons:${entry.image.file}`] = { key: entry.image.file, source: "commons" };
+  }
+  return evidence;
 }
 
 async function readSources(

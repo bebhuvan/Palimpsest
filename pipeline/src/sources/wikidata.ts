@@ -240,6 +240,12 @@ export function coordinates(entity: WikidataEntity): Coordinates | undefined {
   };
 }
 
+/** The Commons file (P18, without "File:") of the best-ranked image statement, if any. */
+export function imageFile(entity: WikidataEntity): string | undefined {
+  const statement = rankedStatements(entity.claims.P18).find((s) => s.value.kind === "string");
+  return statement?.value.kind === "string" ? statement.value.value : undefined;
+}
+
 interface ParsedTime {
   year: number;
   month: number;

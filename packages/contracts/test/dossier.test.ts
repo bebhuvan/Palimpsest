@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CommonsImageSchema,
   DIMENSIONS,
   type Dossier,
   DossierSchema,
@@ -295,5 +296,33 @@ describe("dossiers", () => {
       register: entries as Dossier["register"],
     });
     expect(DossierSchema.safeParse(thinButBroad).success).toBe(false);
+  });
+});
+
+describe("CommonsImageSchema", () => {
+  const image = {
+    file: "File:Nikolaus Kopernikus MOT.jpg",
+    width: 320,
+    height: 400,
+    author: "Unknown author",
+    licenceName: "Public domain",
+    alt: "Nicolaus Copernicus",
+  };
+
+  test("thumbnails come from Wikimedia's own image hosts only", () => {
+    const thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/x.jpg/330px-x.jpg";
+    const original = "https://upload.wikimedia.org/wikipedia/commons/c/c1/x.jpg";
+    expect(CommonsImageSchema.safeParse({ ...image, thumbUrl: thumb }).success).toBe(true);
+    expect(CommonsImageSchema.safeParse({ ...image, thumbUrl: original }).success).toBe(true);
+    const elsewhere = "https://example.org/wikipedia/commons/c/c1/x.jpg";
+    expect(CommonsImageSchema.safeParse({ ...image, thumbUrl: elsewhere }).success).toBe(false);
+  });
+
+  test("a licence link is a web address, never a script", () => {
+    const thumbUrl = "https://upload.wikimedia.org/wikipedia/commons/c/c1/x.jpg";
+    const withLink = (licenceUrl: string) =>
+      CommonsImageSchema.safeParse({ ...image, thumbUrl, licenceUrl }).success;
+    expect(withLink("https://creativecommons.org/licenses/by-sa/4.0")).toBe(true);
+    expect(withLink("javascript:alert(1)")).toBe(false);
   });
 });

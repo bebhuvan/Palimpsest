@@ -10,12 +10,13 @@
   `PALIMPSEST_DOSSIERS=$PWD/data/builds/dossiers bun run --cwd apps/web build`, then `npx wrangler deploy`.
 - **Next slice (needs owner go-ahead): R3 writer bake-off** (§8): space-bunny, step-5, longcat-2.5 on
   identical 1543 packets, DeepSeek v4 Pro grading; record fused/100, unsupported, repairs, wall time.
+- **Pictures (2026-10-11):** Commons P18 images for classed register items; chapter strips, register
+  thumbnails, born/died. Next visual: a build-time SVG "where it happened" map (71/79 of 1543 have points).
 - **Flags (owner: keep, fix later):** `bun pipeline/src/cli.ts flags [name…]` lists sentences dropped
   unjudged (`ungraded`, `repair-lost`). Open: 4 in Vijayanagara, the Beijing note, refused by
   DeepSeek's content filter ("Content Exists Risk"; I15 regional loss). Fix later with a fallback auditor.
 - **CLI:** `year <y>` | `place <qid> <record> <band>` → `data/builds/dossiers/<name>.{drafts,input,report}.json`
-  + `<name>.json`; `resume <name>` (audit onward), `preview <name>` (unaudited, marked),
-  `recompile <name>` (compile only, seconds). The run stops when lost grades + repairs exceed 20%
+  + `<name>.json`; `resume`, `preview`, `recompile <name>` (seconds; adds images once), `flags`. The run stops when lost grades + repairs exceed 20%
   of sentences, or lost repairs exceed max(2, 20% of flagged). Probe the Go account before a batch.
 - **Free models (verified 2026-10-11):** only `step-5-preview-free` and `longcat-2.5-preview-free` on Go
   (free, limited time, zero retention). Zen's free tier refuses API calls outside OpenCode (403).
@@ -28,7 +29,6 @@
   makes Irene Gattilusio a "Byzantine emperor" 1399–1408; undated works (Ramayana, Tarikh al-Sudan)
   earn blocks; "Hampi" titles the Vijayanagara unit; `namaste` passed the concept filter; rulers gaps
   (Safavid, Songhai, Sur, Spain); record pages; cross-chapter stitch pass.
-- **Disk:** root ~99% (7 GB free). Trial branches `agent/trial-headings-*` kept, unmerged.
 - **Agent runner:** `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
   opencode-go/mimo-v2.6-flash`. `REVIEW_ONLY=1` re-reviews. Every source/harvest change gets a live
   run. Commit before launching a run (code loads at launch).

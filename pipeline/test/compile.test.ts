@@ -95,6 +95,7 @@ function baseInput(
     },
     candidates: [],
     blocks: new Map(),
+    images: new Map(),
     rulers: [],
     evidence: { e1: { key: "en:1543", source: "wikipedia" } },
     disclosure: {
@@ -136,6 +137,18 @@ async function compile(input: CompileInput): Promise<{ result: CompileResult; va
         licence: entry.source === "wikipedia" ? "CC-BY-SA-4.0" : "CC0-1.0",
       },
       new TextEncoder().encode(`${label}:${entry.key}`),
+    );
+  }
+  for (const image of input.images.values()) {
+    await vault.put(
+      {
+        source: "commons",
+        key: image.file,
+        revision: "rev-commons",
+        retrieved: "2026-10-11",
+        licence: "CC-BY-SA-4.0",
+      },
+      new TextEncoder().encode(image.file),
     );
   }
   return { result: await compileDossier({ vault }, input), vault };
@@ -470,6 +483,85 @@ describe("compileDossier", () => {
       evidence: ["e1"],
       text: "Died One left the world.",
     });
+  });
+
+  test("images go to people, works and classed events only, and fill chapter and born strips", async () => {
+    const base = baseInput();
+    const facts = (file: string) => ({
+      file: `File:${file}`,
+      thumbUrl: `https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/${file}/330px-${file}`,
+      width: 320,
+      height: 400,
+      author: "Unknown author",
+      licenceName: "Public domain",
+    });
+    const register = ["Q1", "Q3", "Q4", "Q5"];
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q1", {
+          label: "A Person",
+          p31: ["Q5"],
+          via: ["born"],
+          dates: [dated("born", 1543)],
+          mentions: [mention("A Person was born.")],
+        }),
+        candidate("Q3", { label: "A Work", p31: ["Q7725634"], via: ["published"] }),
+        // A place's Commons image is a photograph of today, not of the unit's time.
+        candidate("Q4", { label: "A Place", coordinates: { latitude: 41, longitude: 29 } }),
+        // An unclassed dated item (a gesture, a concept) is an "event" only by fallback; its
+        // image is as likely a modern photograph as a period one.
+        candidate("Q5", {
+          label: "A Concept",
+          via: ["happened"],
+          dates: [dated("happened", 1543)],
+        }),
+      ],
+      images: new Map([
+        ["Q1", facts("person.jpg")],
+        ["Q4", facts("place.jpg")],
+        ["Q5", facts("concept.jpg")],
+      ]),
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: ["Q1", "Q3", "Q4", "Q5"] }],
+        curiosities: [],
+        register,
+      },
+      drafts: {
+        ...base.drafts,
+        register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = (heading: string) => result.dossier.register.find((e) => e.heading === heading);
+    expect(entry("A Person")?.image).toMatchObject({
+      file: "File:person.jpg",
+      alt: "Picture of A Person",
+    });
+    expect(entry("A Work")?.image).toBeUndefined();
+    expect(entry("A Place")?.image).toBeUndefined();
+    expect(entry("A Concept")?.image).toBeUndefined();
+    // The shown image's Commons page is a source, read back from the vault (I6).
+    expect(result.dossier.sources.map((pin) => `${pin.source}:${pin.key}`)).toContain(
+      "commons:File:person.jpg",
+    );
+    expect(result.dossier.sources.map((pin) => pin.key)).not.toContain("File:place.jpg");
+    const record = entry("A Person")?.record ?? "";
+    expect(result.dossier.chapters[0]?.figures).toEqual([
+      {
+        record,
+        image: { ...facts("person.jpg"), alt: "Picture of A Person" },
+        caption: {
+          text: "A Person",
+          doors: [{ start: 0, end: 8, record }],
+          origin: "assembled",
+          evidence: [],
+        },
+      },
+    ]);
+    expect(result.dossier.born[0]?.image?.file).toBe("File:person.jpg");
   });
 
   test("rulers map to entries, with record ids only for registered parties", async () => {

@@ -121,3 +121,60 @@ a {
   margin: 0.6rem 0 0;
   font-style: italic;
 }
+
+/* Pictures: small plates hotlinked from Commons, each with its credit. Portraits and battle
+   paintings share one plate shape, cropped from the top where faces usually sit. */
+.figures {
+  list-style: none;
+  padding: 0;
+  margin: 1.6rem 0 1.8rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 1.2rem 1rem;
+}
+.figures figure,
+.register-image {
+  margin: 0;
+}
+.figures img,
+.register-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: top;
+  background: var(--rule);
+}
+.figures figcaption {
+  margin-top: 0.45rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.figures figcaption p {
+  margin: 0;
+}
+.credit {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.credit a {
+  color: inherit;
+  text-decoration-color: var(--rule);
+}
+.register-entry {
+  overflow: hidden;
+}
+.register-image {
+  float: right;
+  width: 7rem;
+  margin: 0.3rem 0 0.6rem 1rem;
+}
+@media (max-width: 30rem) {
+  .register-image {
+    width: 5.5rem;
+  }
+}

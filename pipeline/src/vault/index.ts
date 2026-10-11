@@ -45,11 +45,12 @@ export class Vault {
     // The objects root is created eagerly so callers can count what a failed put wrote.
     mkdirSync(this.objectsRoot, { recursive: true });
     this.db = new Database(join(root, "pins.sqlite"), { create: true });
+    // Several unit runs share one vault; a writer waits for another's short write lock rather
+    // than failing the run (a year run and two place runs collided, 2026-09-28). Set first: the
+    // WAL switch below takes a lock too, and runs launched together race for it.
+    this.db.exec("PRAGMA busy_timeout = 30000");
     // WAL keeps reads unblocked while a build writes pins; the index is single-file otherwise.
     this.db.exec("PRAGMA journal_mode = WAL");
-    // Several unit runs share one vault; a writer waits for another's short write lock rather
-    // than failing the run (a year run and two place runs collided, 2026-09-28).
-    this.db.exec("PRAGMA busy_timeout = 30000");
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS pins (
         source TEXT NOT NULL,

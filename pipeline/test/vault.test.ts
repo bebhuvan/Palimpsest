@@ -205,4 +205,25 @@ describe("Vault concurrency", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  test("opening waits for another process's lock instead of failing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "palimpsest-vault-open-"));
+    try {
+      // Runs launched together race to switch the index to WAL; that switch must wait too.
+      const holder = Bun.spawn([
+        process.execPath,
+        "-e",
+        `const { Database } = require("bun:sqlite");
+         const db = new Database(${JSON.stringify(join(root, "pins.sqlite"))}, { create: true });
+         db.exec("BEGIN EXCLUSIVE"); db.exec("CREATE TABLE t (x)"); console.log("locked");
+         await Bun.sleep(400); db.exec("COMMIT");`,
+      ]);
+      await holder.stdout.getReader().read();
+      const vault = new Vault(root);
+      vault.close();
+      await holder.exited;
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

@@ -394,7 +394,7 @@ picks one before it becomes the component set.
   architect's merge review is the bottleneck). Output passes the gate, then an adversarial review by a *different*
   model, then architect review for contracts/gates only.
 - **Writers:** the winner of the bake-off (space-bunny, longcat-2.5, mimo-v2.6-flash,
-  deepseek-v4-flash) on identical packets, graded by one fixed auditor.
+  deepseek-v4-flash, step-5-preview (owner, 2026-10-11)) on identical packets, graded by one fixed auditor.
 - **Auditor:** deepseek-v4-flash or -pro (must differ from the writer; GLM excluded because its
   provider content-filters violence and death, which history needs).
 - **Owner:** reads five rendered pages per phase against the rubric (would a stranger finish

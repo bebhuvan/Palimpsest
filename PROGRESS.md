@@ -28,9 +28,7 @@
   makes Irene Gattilusio a "Byzantine emperor" 1399–1408; undated works (Ramayana, Tarikh al-Sudan)
   earn blocks; "Hampi" titles the Vijayanagara unit; `namaste` passed the concept filter; rulers gaps
   (Safavid, Songhai, Sur, Spain); record pages; cross-chapter stitch pass.
-- **Coding-model trial:** branches `agent/trial-headings-*` kept, not merged (see CHANGELOG 09-29).
-  Codex CLI cannot sandbox here (Ubuntu userns restriction).
-- **Disk:** root disk ~99% (7 GB free); other projects' scratch in /tmp/claude-* is the bulk.
+- **Disk:** root ~99% (7 GB free). Trial branches `agent/trial-headings-*` kept, unmerged.
 - **Agent runner:** `scripts/agent.sh <ticket> opencode-go/deepseek-v4.1-flash
   opencode-go/mimo-v2.6-flash`. `REVIEW_ONLY=1` re-reviews. Every source/harvest change gets a live
   run. Commit before launching a run (code loads at launch).

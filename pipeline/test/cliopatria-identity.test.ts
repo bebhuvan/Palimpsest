@@ -8,10 +8,10 @@ import { Vault } from "../src/vault";
 
 const TODAY = "2026-09-28";
 
-function year(value: number): unknown {
+function year(value: number, rank = "normal"): unknown {
   const sign = value < 0 ? "-" : "+";
   return {
-    rank: "normal",
+    rank,
     mainsnak: {
       snaktype: "value",
       datatype: "time",
@@ -217,5 +217,34 @@ describe("reconcilePolityQids", () => {
     );
     expect(result.refused).toEqual([{ name: "Sultanate", qid: "Q103", label: "Q103" }]);
     expect(result.rows.map((entry) => entry.wikidata)).toEqual([undefined, undefined]);
+  });
+
+  test("ignores a deprecated inception, so a date-less concept is still refused", async () => {
+    const rows = [row("Concept", "Q105", "Concept", 1500, 1540)];
+    const result = await reconcile(
+      rows,
+      {
+        Q105: {
+          id: "Q105",
+          lastrevid: 1,
+          labels: { en: { value: "Q105" } },
+          claims: { P571: [year(1500, "deprecated")], P31: [classClaim("Q12737077")] },
+        },
+      },
+      { Concept: { qid: "Q105" } },
+    );
+    expect(result.rows[0]?.wikidata).toBeUndefined();
+    expect(result.refused).toEqual([{ name: "Concept", qid: "Q105", label: "Q105" }]);
+  });
+
+  test("keeps a row whose item Wikidata does not hold, refusing nothing", async () => {
+    const rows = [row("Kingdom", "Q104", "Kingdom", 1500, 1540)];
+    const result = await reconcile(
+      rows,
+      { Q104: { id: "Q104", missing: true } },
+      { Kingdom: { qid: "Q104" } },
+    );
+    expect(result.rows[0]?.wikidata).toBe("Q104");
+    expect(result.refused).toEqual([]);
   });
 });

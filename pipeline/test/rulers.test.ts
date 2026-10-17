@@ -252,7 +252,7 @@ async function run(
 }
 
 describe("rulersInYear", () => {
-  test("keeps only polities alive in the year and carrying a QID", async () => {
+  test("keeps every polity alive in the year, named or not", async () => {
     const { rows } = await run(
       {
         entities: {
@@ -268,8 +268,27 @@ describe("rulersInYear", () => {
       constantLocator("europe"),
     );
 
-    expect(rows.map((row) => row.polity.name)).toEqual(["Alive"]);
+    // Dead is outside the year; the QID-less row stays, shown under Cliopatria's name, unruled.
+    expect(rows.map((row) => row.polity.name)).toEqual(["Alive", "No QID"]);
     expect(rows[0]?.polity.qid).toBe("Q1");
+    expect(rows[1]?.polity.qid).toBeUndefined();
+    expect(rows[1]?.ruler).toBeUndefined();
+  });
+
+  test("shows a refused polity unruled under Cliopatria's own name", async () => {
+    const { rows } = await run(
+      { entities: {} },
+      [polity({ name: "sultan" })],
+      constantLocator("europe"),
+    );
+
+    const row = rows[0];
+    expect(row?.polity).toEqual({ name: "sultan" });
+    expect(row?.ruler).toBeUndefined();
+    expect(row?.changedHands).toBe(false);
+    expect(row?.alsoHeld).toEqual([]);
+    expect(row?.evidence).toEqual(["cliopatria:sultan"]);
+    expect(row?.region).toBe("europe");
   });
 
   test("merges Cliopatria shapes for one QID, keeping the largest name and the summed area", async () => {
@@ -937,9 +956,10 @@ describe("rulersInYear co-holder ranking", () => {
     );
 
     // Both spans began before 1401, so the longer tenure (Manuel, 34 years) is the holder and
-    // the later-starting co-holder (Irene) is listed beside him.
+    // the later-starting co-holder (Irene) is listed beside him. Co-holding is not succession.
     expect(rows[0]?.ruler).toEqual({ qid: "Q37097", name: "Manuel II Palaiologos" });
     expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q3657814", name: "Irene Gattilusio" }]);
+    expect(rows[0]?.changedHands).toBe(false);
   });
 
   test("a holder starting in the year beats the predecessor whose span ends that year", async () => {
@@ -968,6 +988,7 @@ describe("rulersInYear co-holder ranking", () => {
 
     expect(rows[0]?.ruler).toEqual({ qid: "Q71", name: "Successor" });
     expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q70", name: "Predecessor" }]);
+    expect(rows[0]?.changedHands).toBe(true);
   });
 
   test("two co-holders with unknown ends: the earlier start (longer tenure) wins", async () => {
@@ -1272,7 +1293,7 @@ function namedPolityMatcher(
   }
   return (row, needle) =>
     row.polity.name.includes(needle) ||
-    (cliopatriaName.get(row.polity.qid)?.includes(needle) ?? false);
+    (cliopatriaName.get(row.polity.qid ?? "")?.includes(needle) ?? false);
 }
 
 // Without both pinned datasets the region counts and the rulers are meaningless.

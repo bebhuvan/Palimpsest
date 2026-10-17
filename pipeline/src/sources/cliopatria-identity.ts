@@ -2,7 +2,7 @@ import type { Qid, Year } from "@palimpsest/contracts";
 import type { Vault } from "../vault";
 import type { CliopatriaRow } from "./cliopatria";
 import type { HttpClient } from "./http";
-import { parseEntity, resolveDate, type WikidataEntity } from "./wikidata";
+import { parseEntity, resolveDate, type Statement, type WikidataEntity } from "./wikidata";
 import { fetchEntities } from "./wikidata-fetch";
 import { resolveTitles } from "./wikipedia-qids";
 
@@ -136,15 +136,24 @@ async function checkPolities(
   return { rows: checked, refused };
 }
 
-/** A dissolution counts as much as an inception; either dates the item to the years it is drawn. */
+/**
+ * A dissolution counts as much as an inception; either dates the item to the years it is drawn.
+ * Deprecated statements never count, for P31 as in `qualifiesAsHeadOffice` and for P571/P576 too:
+ * a curator deprecating a claim withdraws it from the item's story.
+ */
 function isPolity(entity: WikidataEntity): boolean {
-  if ((entity.claims.P571 ?? []).length > 0 || (entity.claims.P576 ?? []).length > 0) return true;
+  if (hasCurrentClaim(entity.claims.P571) || hasCurrentClaim(entity.claims.P576)) return true;
   return (entity.claims.P31 ?? []).some(
     (statement) =>
       statement.rank !== "deprecated" &&
       statement.value.kind === "item" &&
       POLITY_CLASSES.has(statement.value.qid),
   );
+}
+
+/** Whether any statement survives at a rank other than deprecated. */
+function hasCurrentClaim(statements: Statement[] | undefined): boolean {
+  return (statements ?? []).some((statement) => statement.rank !== "deprecated");
 }
 
 /** Drop the QID rather than set it undefined, so the row matches CliopatriaRow under exactOptional. */

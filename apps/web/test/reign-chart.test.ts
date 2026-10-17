@@ -253,7 +253,11 @@ describe("reignChart", () => {
       "europe",
       "elsewhere",
     ]);
-    expect(chart.groups.map((entry) => entry.label)).toEqual(["Africa", "Europe", "Elsewhere"]);
+    expect(chart.groups.map((entry) => entry.label)).toEqual([
+      "Sub-Saharan Africa",
+      "Europe",
+      "Elsewhere",
+    ]);
   });
 
   test("a place-era band sets the axis from half the band's length", () => {

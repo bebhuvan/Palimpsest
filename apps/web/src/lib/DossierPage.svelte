@@ -10,6 +10,8 @@
   import Credit from "$lib/Credit.svelte";
   import Figure from "$lib/Figure.svelte";
   import Paragraph from "$lib/Paragraph.svelte";
+  import Glyph from "$lib/Glyph.svelte";
+  import { MARK_LABELS, markOf } from "$lib/records";
   import type { Dossier } from "@palimpsest/contracts";
 
   let { dossier }: { dossier: Dossier } = $props();
@@ -138,7 +140,8 @@
                   <figcaption><Credit image={entry.image} /></figcaption>
                 </figure>
               {/if}
-              <h4>{entry.heading}</h4>
+              <h4><Glyph mark={markOf(entry.kind)} /> {entry.heading}</h4>
+              <p class="label">{MARK_LABELS[markOf(entry.kind)]}</p>
               <p class="muted">
                 {#if entry.date}{formatDate(entry.date)}{/if}{#if entry.date && entry.region} · {/if}{#if entry.region}{REGION_LABELS[entry.region]}{/if}
               </p>

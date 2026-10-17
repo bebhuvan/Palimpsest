@@ -1,4 +1,9 @@
-import type { Dimension, DossierUnit, Qid } from "@palimpsest/contracts";
+import {
+  type Dimension,
+  type DossierUnit,
+  IN_VIEW_MIN_PARAGRAPHS,
+  type Qid,
+} from "@palimpsest/contracts";
 import {
   BudgetExhausted,
   type ChatClient,
@@ -114,7 +119,10 @@ export const REGISTER_PROMPT =
 
 export const IN_VIEW_PROMPT =
   "You write the In view opening of a historical dossier: the moment and its tensions across " +
-  "regions, not a retelling of the chapters. " +
+  "regions, not a retelling of the chapters. Write four or five paragraphs, each on a different " +
+  "defining development of the unit and, where the evidence allows, each in a different region; " +
+  "put the most consequential development first, open each paragraph on its strongest fact, and " +
+  "never open on a dispute between sources or a question of dates. " +
   `${HOUSE_RULES} Return JSON only, exactly ${PARAGRAPHS_SHAPE}. Every paragraph cites the ` +
   "labels it rests on.";
 
@@ -436,8 +444,14 @@ async function writeInView(
 ): Promise<DraftParagraph[]> {
   const packet = book.adopt(fitOnePass(await book.build(deps, plan.opening, languages)));
   const request = inViewRequest(unit, contexts, packet);
-  const evaluate = (value: ParagraphsResponse): string[] =>
-    draftReasons(value.paragraphs, packet, {});
+  const evaluate = (value: ParagraphsResponse): string[] => [
+    ...(value.paragraphs.length < IN_VIEW_MIN_PARAGRAPHS
+      ? [
+          `In view needs at least ${IN_VIEW_MIN_PARAGRAPHS} paragraphs, each on a different development; it has ${value.paragraphs.length}`,
+        ]
+      : []),
+    ...draftReasons(value.paragraphs, packet, {}),
+  ];
   const outcome = await runGated(
     client,
     IN_VIEW_PROMPT,

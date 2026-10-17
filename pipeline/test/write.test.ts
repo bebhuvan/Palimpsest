@@ -225,8 +225,16 @@ function note(label: string): unknown {
   return { paragraphs: [{ text: NOTE_TEXT, evidence: [label] }] };
 }
 
-function inView(label: string, text = "Roxelana held the fleet as winter passed."): unknown {
-  return { paragraphs: [{ text, evidence: [label] }] };
+/** The three supported openings In view's gate needs; a test may replace the first. */
+const IN_VIEW_TEXTS = [
+  "Roxelana held the fleet as winter passed.",
+  "Suleiman trusted her judgement in matters of the court.",
+  "Traders brought silk and spice to the harbour.",
+];
+
+function inView(label: string, first = IN_VIEW_TEXTS[0] ?? "", count = 3): unknown {
+  const texts = [first, ...IN_VIEW_TEXTS.slice(1)].slice(0, count);
+  return { paragraphs: texts.map((text) => ({ text, evidence: [label] })) };
 }
 
 function twoChapters(): ScoutPlan {
@@ -546,13 +554,28 @@ describe("writeDrafts In view", () => {
     const client = new ScriptedClient(keyed(handlers, note));
     const drafts = await runWrite(fixture(), twoChapters(), client);
 
-    expect(drafts.inView).toHaveLength(1);
+    expect(drafts.inView).toHaveLength(3);
     expect(drafts.inView[0]?.text).toBe("Roxelana held the fleet as winter passed.");
     const inViewCalls = client.calls.filter((call) => call.user.includes("In view"));
     expect(inViewCalls).toHaveLength(2);
     expect(inViewCalls[0]?.user).toContain("do not retell");
     expect(inViewCalls[1]?.user).toContain("Hannibal");
     expect(client.calls[client.calls.length - 1]?.user).toContain("In view");
+  });
+});
+
+describe("writeDrafts In view paragraphs", () => {
+  test("an In view shorter than three paragraphs is retried with the reason", async () => {
+    const handlers = cleanHandlers();
+    handlers.inview = (attempt, label) =>
+      attempt === 1 ? inView(label, IN_VIEW_TEXTS[0], 2) : inView(label);
+    const client = new ScriptedClient(keyed(handlers, note));
+    const drafts = await runWrite(fixture(), twoChapters(), client);
+
+    expect(drafts.inView).toHaveLength(3);
+    const inViewCalls = client.calls.filter((call) => call.user.includes("In view"));
+    expect(inViewCalls).toHaveLength(2);
+    expect(inViewCalls[1]?.user).toContain("at least 3 paragraphs");
   });
 });
 

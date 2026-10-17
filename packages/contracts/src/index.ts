@@ -8,6 +8,7 @@ export {
   type DossierUnit,
   DossierUnitSchema,
   dossierRecordIds,
+  IN_VIEW_MIN_PARAGRAPHS,
   PROSE_FLOOR_WORDS,
 } from "./dossier";
 export { type MapLayer, MapLayerSchema } from "./layers";

@@ -7,6 +7,9 @@ import { RecordKindSchema } from "./record";
 import { BandIdSchema, DimensionSchema, RegionSchema } from "./taxonomy";
 import { DateRoleSchema, HistoricalDateSchema, YearSchema } from "./time";
 
+/** In view introduces the moment through at least this many developments (BUILD_PLAN §4.3). */
+export const IN_VIEW_MIN_PARAGRAPHS = 3;
+
 export const DossierUnitSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("year"), year: YearSchema }),
   z.object({ kind: z.literal("place-era"), place: RecordIdSchema, band: BandIdSchema }),
@@ -103,7 +106,7 @@ export const DossierSchema = z
   .object({
     unit: DossierUnitSchema,
     title: z.string().min(1),
-    inView: z.array(ParagraphSchema).min(3),
+    inView: z.array(ParagraphSchema).min(IN_VIEW_MIN_PARAGRAPHS),
     flowedIn: z.array(TimelineEntrySchema),
     /** One per dimension at most (refined below), so never more than the fifteen dimensions. */
     chapters: z.array(ChapterSchema).min(1),

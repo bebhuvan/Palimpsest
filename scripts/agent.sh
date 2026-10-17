@@ -36,7 +36,13 @@ else
   git -C "$repo" worktree add -b "$branch" "$worktree" "$base"
 fi
 cd "$worktree"
-bun install --frozen-lockfile > "$runs/install.log" 2>&1
+# Disk is tight: the worktree borrows the main checkout's installed packages instead of
+# installing its own. The root node_modules is linked; the per-workspace ones hold only
+# relative workspace links, so copies of them resolve inside the worktree, not the main repo.
+[[ -e node_modules ]] || ln -s "$repo/node_modules" node_modules
+for dir in pipeline apps/web packages/contracts packages/llm; do
+  [[ -e "$dir/node_modules" || ! -d "$repo/$dir/node_modules" ]] || cp -a "$repo/$dir/node_modules" "$dir/node_modules"
+done
 
 # Agents are fenced to the worktree: a reviewer once copied the repo into $HOME to run its own
 # experiments. opencode.json is gitignored, so these policies never reach a commit.
@@ -51,8 +57,8 @@ Rules: build only what the ticket asks; follow BUILD_PLAN §5.3 exactly (module 
 boundaries, strict types, no any, no non-null assertions in src, Zod at external boundaries,
 comments explain why and never narrate project history); write the tests the ticket names
 first; run \`bun run check\` until it exits 0; then commit on the current branch with a
-message that says what changed. If you add a workspace or a dependency, run \`bun install\` and
-commit the updated bun.lock (a fresh checkout installs with --frozen-lockfile). Do not touch
+message that says what changed. Never run \`bun install\` or add a dependency: node_modules is
+shared with the main checkout; if the ticket seems to need one, stop and say so. Do not touch
 files the ticket does not name. If the worktree already holds work from an
 earlier attempt, continue from it rather than starting over.
 

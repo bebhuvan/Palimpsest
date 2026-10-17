@@ -19,14 +19,14 @@ export const DIMENSION_LABELS = {
   "movement-encounter": "Movement & encounter",
 } satisfies Record<Dimension, string>;
 
-/** BUILD_PLAN §7 regions, as reader-facing labels. */
+/** BUILD_PLAN §7 regions, worded as the approved design writes them. */
 export const REGION_LABELS = {
-  "sub-saharan-africa": "Africa",
-  "west-asia-north-africa": "West Asia & North Africa",
+  "sub-saharan-africa": "Sub-Saharan Africa",
+  "west-asia-north-africa": "West Asia and North Africa",
   "south-asia": "South Asia",
   "east-asia": "East Asia",
-  "southeast-asia-oceania": "Southeast Asia & Oceania",
-  "central-asia-steppe": "Central Asia & the steppe",
+  "southeast-asia-oceania": "Southeast Asia and Oceania",
+  "central-asia-steppe": "Central Asia and the steppe",
   europe: "Europe",
   americas: "The Americas",
 } satisfies Record<Region, string>;

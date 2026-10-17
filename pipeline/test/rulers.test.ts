@@ -252,7 +252,7 @@ async function run(
 }
 
 describe("rulersInYear", () => {
-  test("keeps only polities alive in the year and carrying a QID", async () => {
+  test("keeps every polity alive in the year, named or not", async () => {
     const { rows } = await run(
       {
         entities: {
@@ -268,8 +268,27 @@ describe("rulersInYear", () => {
       constantLocator("europe"),
     );
 
-    expect(rows.map((row) => row.polity.name)).toEqual(["Alive"]);
+    // Dead is outside the year; the QID-less row stays, shown under Cliopatria's name, unruled.
+    expect(rows.map((row) => row.polity.name)).toEqual(["Alive", "No QID"]);
     expect(rows[0]?.polity.qid).toBe("Q1");
+    expect(rows[1]?.polity.qid).toBeUndefined();
+    expect(rows[1]?.ruler).toBeUndefined();
+  });
+
+  test("shows a refused polity unruled under Cliopatria's own name", async () => {
+    const { rows } = await run(
+      { entities: {} },
+      [polity({ name: "sultan" })],
+      constantLocator("europe"),
+    );
+
+    const row = rows[0];
+    expect(row?.polity).toEqual({ name: "sultan" });
+    expect(row?.ruler).toBeUndefined();
+    expect(row?.changedHands).toBe(false);
+    expect(row?.alsoHeld).toEqual([]);
+    expect(row?.evidence).toEqual(["cliopatria:sultan"]);
+    expect(row?.region).toBe("europe");
   });
 
   test("merges Cliopatria shapes for one QID, keeping the largest name and the summed area", async () => {
@@ -913,6 +932,93 @@ describe("rulersInYear route 2", () => {
   });
 });
 
+describe("rulersInYear co-holder ranking", () => {
+  test("a senior co-holder outranks a junior co-holder, whatever the start dates", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q37097", "Q3657814"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Byzantine Empire", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Byzantine emperor", p31: ["Q116"] }),
+          Q37097: entityJson("Q37097", {
+            label: "Manuel II Palaiologos",
+            p39: [{ office: "Q10", start: "+1391-02-16T00:00:00Z", end: "+1425-07-21T00:00:00Z" }],
+          }),
+          Q3657814: entityJson("Q3657814", {
+            label: "Irene Gattilusio",
+            p39: [{ office: "Q10", start: "+1399-01-01T00:00:00Z", end: "+1408-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Byzantine Empire", wikidata: "Q1", from: 1395, to: 1467 })],
+      constantLocator("europe"),
+      1401,
+    );
+
+    // Both spans began before 1401, so the longer tenure (Manuel, 34 years) is the holder and
+    // the later-starting co-holder (Irene) is listed beside him. Co-holding is not succession.
+    expect(rows[0]?.ruler).toEqual({ qid: "Q37097", name: "Manuel II Palaiologos" });
+    expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q3657814", name: "Irene Gattilusio" }]);
+    expect(rows[0]?.changedHands).toBe(false);
+  });
+
+  test("a holder starting in the year beats the predecessor whose span ends that year", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          // The predecessor's tenure (43 years) is longer than the successor's (2), so the
+          // change of hands must outrank tenure, not fall through to it.
+          Q70: entityJson("Q70", {
+            label: "Predecessor",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z", end: "+1543-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "Successor",
+            p39: [{ office: "Q10", start: "+1543-01-01T00:00:00Z", end: "+1545-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+      1543,
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q71", name: "Successor" });
+    expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q70", name: "Predecessor" }]);
+    expect(rows[0]?.changedHands).toBe(true);
+  });
+
+  test("two co-holders with unknown ends: the earlier start (longer tenure) wins", async () => {
+    const { rows } = await run(
+      {
+        holders: { Q10: ["Q70", "Q71"] },
+        entities: {
+          Q1: entityJson("Q1", { label: "Polity", p1906: [{ qid: "Q10" }] }),
+          Q10: entityJson("Q10", { label: "Throne" }),
+          // Neither began in 1543, and both runs reach the year: tenure decides, not start date.
+          Q70: entityJson("Q70", {
+            label: "Elder",
+            p39: [{ office: "Q10", start: "+1500-01-01T00:00:00Z" }],
+          }),
+          Q71: entityJson("Q71", {
+            label: "Junior",
+            p39: [{ office: "Q10", start: "+1540-01-01T00:00:00Z" }],
+          }),
+        },
+      },
+      [polity({ name: "Polity", wikidata: "Q1" })],
+      constantLocator("europe"),
+      1543,
+    );
+
+    expect(rows[0]?.ruler).toEqual({ qid: "Q70", name: "Elder" });
+    expect(rows[0]?.alsoHeld).toEqual([{ qid: "Q71", name: "Junior" }]);
+  });
+});
+
 describe("rulersInYear route 1 fixes", () => {
   test("a span with only an end covers every year up to it", async () => {
     const scenario: Scenario = {
@@ -1187,7 +1293,7 @@ function namedPolityMatcher(
   }
   return (row, needle) =>
     row.polity.name.includes(needle) ||
-    (cliopatriaName.get(row.polity.qid)?.includes(needle) ?? false);
+    (cliopatriaName.get(row.polity.qid ?? "")?.includes(needle) ?? false);
 }
 
 // Without both pinned datasets the region counts and the rulers are meaningless.

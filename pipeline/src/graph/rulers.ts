@@ -67,17 +67,27 @@ interface RulerRef {
   name: string;
 }
 
+/**
+ * The polity the panel names. Its QID is absent when Wikidata's item for it proved not to be a
+ * polity (cliopatria-identity refused it): the row still shows the ground, under Cliopatria's
+ * own name and unruled, and there is no QID to pin it to.
+ */
+interface PolityRef {
+  qid?: Qid;
+  name: string;
+}
+
 export interface RulerRow {
-  polity: RulerRef;
+  polity: PolityRef;
   region?: Region;
   /** Absent when no route finds an office holder whose span covers the year. */
   ruler?: RulerRef;
   /** The office's English label, the title the ruler held. */
   title?: string;
   reign?: DateSpan;
-  /** True when two holders of the same office also reigned inside the year. */
+  /** True when the chosen office changed hands inside the year (a holder's span starts in it). */
   changedHands: boolean;
-  /** The other holders of the chosen office alive in the year, ruler excluded, latest end first. */
+  /** The other holders of the chosen office alive in the year, ruler excluded, in the same ranking. */
   alsoHeld: RulerRef[];
   /** Every pinned key the row reads: the polity QID, its office QIDs and the covering holder QIDs. */
   evidence: string[];
@@ -210,13 +220,14 @@ export async function rulersInYear(
 ): Promise<RulerRow[]> {
   const alive = alivePolities(polities, year, locator);
   alive.sort(compareAlive);
+  const identified = alive.filter((entry): entry is IdentifiedPolity => entry.qid !== undefined);
 
   const polityEntities = await loadEntities(
     deps,
-    alive.map((entry) => entry.qid),
+    identified.map((entry) => entry.qid),
   );
   const officesByPolity = new Map<Qid, Qid[]>();
-  for (const entry of alive) {
+  for (const entry of identified) {
     officesByPolity.set(entry.qid, officesOf(polityEntities.entities.get(entry.qid)));
   }
 
@@ -235,25 +246,33 @@ export async function rulersInYear(
     ...new Set([...holdersByOffice.values()].flat()),
   ]);
 
-  const route1 = alive.map((entry) => {
-    const offices = officesByPolity.get(entry.qid) ?? [];
+  const route1: RulerRow[] = [];
+  const unruled: IdentifiedPolity[] = [];
+  for (const entry of alive) {
+    if (entry.qid === undefined) {
+      route1.push(unruledRow(entry));
+      continue;
+    }
+    const polity: IdentifiedPolity = { ...entry, qid: entry.qid };
+    const offices = officesByPolity.get(polity.qid) ?? [];
     const candidates = coveringHolders(offices, holdersByOffice, holderEntities.entities, year);
-    return buildRow(
-      entry,
-      polityEntities.entities.get(entry.qid),
+    const row = buildRow(
+      polity,
+      polityEntities.entities.get(polity.qid),
       offices,
       candidates,
       officeBatch.byResolved,
       1,
       year,
     );
-  });
+    route1.push(row);
+    if (row.ruler === undefined) unruled.push(polity);
+  }
 
-  const unruled = alive.filter((_entry, index) => route1[index]?.ruler === undefined);
   if (unruled.length === 0) return route1;
 
   const route2 = await rulerRoute2(deps, unruled, polityEntities.entities, year);
-  const recovered = new Map(
+  const recovered = new Map<Qid | undefined, RulerRow>(
     route2.filter((row) => row.ruler !== undefined).map((row) => [row.polity.qid, row]),
   );
   return route1.map((row) =>
@@ -268,7 +287,7 @@ export async function rulersInYear(
  */
 async function rulerRoute2(
   deps: RulerDeps,
-  entries: readonly AlivePolity[],
+  entries: readonly IdentifiedPolity[],
   polityEntities: Map<Qid, WikidataEntity>,
   year: Year,
 ): Promise<RulerRow[]> {
@@ -329,27 +348,45 @@ async function rulerRoute2(
 /**
  * The polities alive in `year`, one per QID. Cliopatria can carry several shapes for the same
  * polity ("Kingdom of England" and "(Kingdom of England)"), so rows sharing a QID merge under
- * the largest shape's name with their areas summed, and that shape places the region. A polity
- * without a Wikidata item has no ruler to look up and is dropped.
+ * the largest shape's name with their areas summed, and that shape places the region. A row
+ * whose item was refused as not a polity carries no QID: it merges by name instead and is shown
+ * unruled, because the ground it covers is real even when the item behind it is not.
  */
 function alivePolities(
   polities: CliopatriaRow[],
   year: Year,
   locator: RegionLocator,
 ): AlivePolity[] {
-  const alive = polities.filter(
-    (row): row is CliopatriaRow & { wikidata: Qid } =>
-      row.wikidata !== undefined && row.from <= year && year <= row.to,
-  );
+  const alive = polities.filter((row) => row.from <= year && row.to >= year);
   // Group first, then choose: the largest single shape names and places the polity, and the
   // areas sum (comparing against a running sum would let a middle shape win).
-  const byQid = new Map<Qid, (CliopatriaRow & { wikidata: Qid })[]>();
-  for (const row of alive) byQid.set(row.wikidata, [...(byQid.get(row.wikidata) ?? []), row]);
-  return [...byQid.entries()].map(([qid, rows]) => {
+  const groups = new Map<string, { qid: Qid | undefined; rows: CliopatriaRow[] }>();
+  for (const row of alive) {
+    const key = row.wikidata ?? `name:${row.name}`;
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, { qid: row.wikidata, rows: [row] });
+    else group.rows.push(row);
+  }
+  return [...groups.values()].map(({ qid, rows }) => {
     const largest = rows.reduce((best, row) => (row.areaKm2 > best.areaKm2 ? row : best));
     const areaKm2 = rows.reduce((total, row) => total + row.areaKm2, 0);
     return { row: { ...largest, areaKm2 }, qid, region: regionOf(largest, locator) };
   });
+}
+
+/**
+ * A polity whose Wikidata item was refused: the ground still shows under Cliopatria's own name,
+ * with no ruler and no QID. Evidence names the Cliopatria row, since no Wikidata key pins it.
+ */
+function unruledRow(entry: AlivePolity): RulerRow {
+  return {
+    polity: { name: entry.row.name },
+    ...(entry.region === undefined ? {} : { region: entry.region }),
+    changedHands: false,
+    alsoHeld: [],
+    evidence: [`cliopatria:${entry.row.name}`],
+    route: 1,
+  };
 }
 
 function regionOf(row: CliopatriaRow, locator: RegionLocator): Region | undefined {
@@ -513,7 +550,7 @@ async function sparqlQuery<T>(
 
 /** One row, choosing the office and then its holder; the same code serves both routes. */
 function buildRow(
-  entry: AlivePolity,
+  entry: IdentifiedPolity,
   polityEntity: WikidataEntity | undefined,
   offices: readonly Qid[],
   candidates: readonly CandidateHolder[],
@@ -526,7 +563,9 @@ function buildRow(
   const base: RulerRow = {
     polity: { qid: entry.qid, name: polityEntity?.label ?? entry.row.name },
     ...(entry.region === undefined ? {} : { region: entry.region }),
-    changedHands: chosen.length > 1,
+    // A change of hands is a succession inside the unit: a holder whose span starts in the year
+    // replaced the one before, however many co-holders the office also has.
+    changedHands: chosen.some((candidate) => candidate.span.start?.year === year),
     alsoHeld: chosen.slice(1).map((candidate) => ({ qid: candidate.qid, name: candidate.name })),
     evidence: evidenceOf(entry.qid, offices, candidates),
     route,
@@ -544,7 +583,10 @@ function buildRow(
 /**
  * The holder ranking page and route 2 share. Two offices each with a covering holder is not a
  * change of hands, so the office is chosen first: a head-of-state office outranks any other,
- * then the lower QID. Within the office the holder is chosen as route 1 always has.
+ * then the lower QID. Within the office the holder ranks in two tiers: a span that starts in
+ * the year is a succession and outranks one that began earlier (latest start, then latest end,
+ * then lowest QID); when neither began in the year the two co-hold, and the longer tenure wins
+ * (then the earlier start, then the lowest QID).
  */
 function pickOfficeCandidates(
   candidates: readonly CandidateHolder[],
@@ -660,18 +702,36 @@ function containsYear(span: DateSpan, year: Year): boolean {
   return span.end === undefined || year <= span.end.year;
 }
 
-/** The holder still reigning at the year's end wins; the latest start breaks a same-end tie. */
 /**
- * One total order (a set of pairwise preferences was cyclic for three holders): the holder whose
- * span starts latest (the most recent to take the office by the year) first, then the latest
- * end with an open end latest of all, then the lowest QID.
+ * One total order (a set of pairwise preferences was cyclic for three holders). A holder whose
+ * span starts in the year outranks one that began earlier: the year is showing a change of
+ * hands, and against the predecessor the later start is the newer holder. Among such holders
+ * the latest start wins, then the latest end, then the lowest QID. When neither began in the
+ * year the two are co-holders, and the longer tenure wins (an unknown end runs to the year,
+ * an unknown start begins at it), then the earlier start, then the lowest QID. Ranking a
+ * co-holder by latest start alone would hand the office to a junior co-holder.
  */
-function compareCandidates(a: CandidateHolder, b: CandidateHolder, _year: Year): number {
+function compareCandidates(a: CandidateHolder, b: CandidateHolder, year: Year): number {
+  const aStartsInYear = a.span.start?.year === year;
+  const bStartsInYear = b.span.start?.year === year;
+  if (aStartsInYear !== bStartsInYear) return aStartsInYear ? -1 : 1;
+  if (aStartsInYear) {
+    return (
+      compareStarts(a.span.start, b.span.start) ||
+      compareEnds(a.span.end, b.span.end) ||
+      qidNumber(a.qid) - qidNumber(b.qid)
+    );
+  }
   return (
-    compareStarts(a.span.start, b.span.start) ||
-    compareEnds(a.span.end, b.span.end) ||
+    tenure(b.span, year) - tenure(a.span, year) ||
+    compareStarts(b.span.start, a.span.start) ||
     qidNumber(a.qid) - qidNumber(b.qid)
   );
+}
+
+/** A span's length up to the year: a missing end runs to the year, a missing start begins at it. */
+function tenure(span: DateSpan, year: Year): number {
+  return (span.end?.year ?? year) - (span.start?.year ?? year);
 }
 
 function compareEnds(a: HistoricalDate | undefined, b: HistoricalDate | undefined): number {
@@ -694,19 +754,28 @@ function evidenceOf(
   return [...new Set<string>([polity, ...offices, ...candidates.map((entry) => entry.qid)])];
 }
 
-/** One alive polity with the QID and region the row needs; the input rows' optional QID is narrowed here. */
+/** One alive polity with the region the row needs; the QID is absent when its item was refused. */
 interface AlivePolity {
-  row: CliopatriaRow & { wikidata: Qid };
-  qid: Qid;
+  row: CliopatriaRow;
+  qid: Qid | undefined;
   region: Region | undefined;
 }
+
+/** An alive polity whose Wikidata item is known; only these can be looked up or ruled. */
+type IdentifiedPolity = AlivePolity & { qid: Qid };
 
 function compareAlive(a: AlivePolity, b: AlivePolity): number {
   return (
     regionOrder(a.region) - regionOrder(b.region) ||
     b.row.areaKm2 - a.row.areaKm2 ||
-    qidNumber(a.qid) - qidNumber(b.qid)
+    compareQids(a.qid, b.qid)
   );
+}
+
+/** Identified polities order by QID number; refused ones come after all of them. */
+function compareQids(a: Qid | undefined, b: Qid | undefined): number {
+  if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1;
+  return qidNumber(a) - qidNumber(b);
 }
 
 function regionOrder(region: Region | undefined): number {

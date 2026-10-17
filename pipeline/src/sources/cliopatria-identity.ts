@@ -2,7 +2,7 @@ import type { Qid, Year } from "@palimpsest/contracts";
 import type { Vault } from "../vault";
 import type { CliopatriaRow } from "./cliopatria";
 import type { HttpClient } from "./http";
-import { parseEntity, resolveDate, type WikidataEntity } from "./wikidata";
+import { parseEntity, resolveDate, type Statement, type WikidataEntity } from "./wikidata";
 import { fetchEntities } from "./wikidata-fetch";
 import { resolveTitles } from "./wikipedia-qids";
 
@@ -20,6 +20,40 @@ interface IdentityCorrection {
   to: Qid;
 }
 
+/** One drawn polity whose Wikidata item proved not to be a polity; its rows keep Cliopatria's name. */
+interface PolityRefusal {
+  name: string;
+  qid: Qid;
+  label?: string;
+}
+
+/**
+ * The P31 "instance of" classes that make an item a polity even without dates. Cliopatria can
+ * point a polity at a concept instead ("sultan" Q43292, "history of Tibet" Q521263), which a
+ * page then prints as the polity's name; these classes, or a P571/P576, prove polityhood.
+ * Labels verified against Wikidata on 2026-10-17.
+ */
+const POLITY_CLASSES = new Set<Qid>([
+  "Q3024240", // historical country
+  "Q6256", // country
+  "Q7275", // state
+  "Q48349", // empire
+  "Q417175", // kingdom
+  "Q1250464", // realm
+  "Q12759805", // sultanate
+  "Q331644", // khanate
+  "Q208500", // principality
+  "Q133442", // city-state
+  "Q3624078", // sovereign state
+  "Q15634554", // state with limited recognition
+  "Q1763527", // constituent country
+  "Q107390", // federated state
+  "Q3241965", // tributary state
+  "Q1371288", // vassal state
+  "Q1642488", // chiefdom
+  "Q170156", // confederation
+]);
+
 const DECODER = new TextDecoder();
 
 /**
@@ -34,7 +68,7 @@ const DECODER = new TextDecoder();
 export async function reconcilePolityQids(
   deps: IdentityDeps,
   rows: readonly CliopatriaRow[],
-): Promise<{ rows: CliopatriaRow[]; corrections: IdentityCorrection[] }> {
+): Promise<{ rows: CliopatriaRow[]; corrections: IdentityCorrection[]; refused: PolityRefusal[] }> {
   const drawn = drawnSpans(rows);
   const titles = [...new Set([...drawn.values()].map((entry) => entry.title))];
   const resolved = await resolveTitles({ http: deps.http }, "en", titles);
@@ -61,7 +95,71 @@ export async function reconcilePolityQids(
     const to = replace.get(pairKey(row.wikidata, row.wikipedia));
     return to === undefined ? row : { ...row, wikidata: to };
   });
-  return { rows: corrected, corrections };
+  const checked = await checkPolities(deps, corrected, entities);
+  return { rows: checked.rows, corrections, refused: checked.refused };
+}
+
+/**
+ * After the title reconciliation, an item can still be the wrong kind of thing: Cliopatria
+ * links some polities to concepts, persons or articles. Every distinct QID a drawn row has left
+ * is checked once; a row whose item shows no inception, no dissolution and no polity class
+ * loses its QID, so the page falls back to Cliopatria's own name.
+ */
+async function checkPolities(
+  deps: IdentityDeps,
+  rows: readonly CliopatriaRow[],
+  known: Map<Qid, WikidataEntity>,
+): Promise<{ rows: CliopatriaRow[]; refused: PolityRefusal[] }> {
+  const names = new Map<Qid, string>();
+  for (const row of rows) {
+    if (row.wikidata !== undefined && !names.has(row.wikidata)) names.set(row.wikidata, row.name);
+  }
+  const qids = [...names.keys()];
+  const unread = qids.filter((qid) => !known.has(qid));
+  const entities = new Map([...known, ...(await readEntities(deps, unread))]);
+  const refused: PolityRefusal[] = [];
+  const dropped = new Set<Qid>();
+  for (const qid of qids) {
+    const entity = entities.get(qid);
+    // An item the vault never held cannot be judged; keeping it is the honest gap.
+    if (entity === undefined || isPolity(entity)) continue;
+    dropped.add(qid);
+    refused.push({
+      name: names.get(qid) ?? qid,
+      qid,
+      ...(entity.label === undefined ? {} : { label: entity.label }),
+    });
+  }
+  const checked = rows.map((row) =>
+    row.wikidata !== undefined && dropped.has(row.wikidata) ? stripWikidata(row) : row,
+  );
+  return { rows: checked, refused };
+}
+
+/**
+ * A dissolution counts as much as an inception; either dates the item to the years it is drawn.
+ * Deprecated statements never count, for P31 as in `qualifiesAsHeadOffice` and for P571/P576 too:
+ * a curator deprecating a claim withdraws it from the item's story.
+ */
+function isPolity(entity: WikidataEntity): boolean {
+  if (hasCurrentClaim(entity.claims.P571) || hasCurrentClaim(entity.claims.P576)) return true;
+  return (entity.claims.P31 ?? []).some(
+    (statement) =>
+      statement.rank !== "deprecated" &&
+      statement.value.kind === "item" &&
+      POLITY_CLASSES.has(statement.value.qid),
+  );
+}
+
+/** Whether any statement survives at a rank other than deprecated. */
+function hasCurrentClaim(statements: Statement[] | undefined): boolean {
+  return (statements ?? []).some((statement) => statement.rank !== "deprecated");
+}
+
+/** Drop the QID rather than set it undefined, so the row matches CliopatriaRow under exactOptional. */
+function stripWikidata(row: CliopatriaRow): CliopatriaRow {
+  const { wikidata: _refused, ...rest } = row;
+  return rest;
 }
 
 interface DrawnSpan {

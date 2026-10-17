@@ -134,6 +134,15 @@ panel, not a link list**: about 1½ screens, ~300 words:
 Inline names open a **peek card** (portrait, dates, two-line blurb, "open") instead of
 navigating, so the reader follows a thread without losing their place; "open" navigates.
 
+**Every year and every seated place has one** (owner, 2026-10-17): where no full dossier exists
+yet, the sidebar is a **sketch**, a dossier at sketch depth (same artifact family, I4), mostly
+data and one gated prose cell: the place right now (period name, holder, reign bar), a 120–180
+word gated lede, "around this time" by dimension (war and violence, faith, science, art and
+literature, trade, catastrophe and plague, deaths) from dated Wikidata items with their own
+one-line descriptions, who else was alive (with ages), and doors (the dossier or "dossier
+coming", the same place in other eras, elsewhere at this moment, neighbouring years, keep
+digging). A year without a dossier renders its sketch at `/year/<n>`.
+
 ### 4.1c Opening a dossier
 The full dossier is its own prerendered page; the sidebar header morphs into the page header
 (View Transitions API, progressive enhancement). A small locator map sits at the top; back
@@ -196,6 +205,15 @@ media, doors. Prerendered.
 ### 4.5 Discover (after cutover)
 Surprise-me, curated walks, elsewhere-at-this-moment, who-walked-this-ground, today-in-time:
 one page of thin views over the compiled dossiers and records, never separate lanes.
+
+**Discovery mechanisms** (owner, 2026-10-17: "help people continuously fall down rabbit holes").
+Each is a deterministic join over the published graph, built at compile time, never a model:
+synchronism ("meanwhile", the same moment across regions, fairness-chosen); time-distance
+surprises computed from dates at their stated precision; lifelines (who else was alive, ages);
+a place's strata across eras; how-we-know (contemporary vs later accounts, disagreement shown);
+prosopography (teacher, patron, influence paths between people); object and idea journeys
+across places; "one hop further" doors at the foot of every page (one into an under-read region
+or era); a shareable trail; surprise-me weighted toward the reader's gaps.
 
 ## 5. Architecture
 
@@ -437,6 +455,12 @@ read. *Degradation: year dossier only.*
 
 **R5 — Map rebuilt.** Tiles ported, scrubber, Rulers + Peoples lenses, sidebar as compact
 place-era dossier, search, perf budgets. *Degradation: Rulers only.*
+
+**Launch path** (owner, 2026-10-17: go live early as a beta and grow in public): dossier
+redesign + bake-off → lane depth (In view's job, regional harvest, scout checks, lifelines) →
+sketches for every year and seated place → map with the sidebar → discover, perf, domain →
+**public beta**, then campaigns add dossiers continuously. Models: free writers where they pass
+the bake-off, DeepSeek v4.1 Flash grading within the Go plan ($10/month).
 
 **R6 — Cutover.** New build published; remaining old code deleted; walks/explore rebuilt as
 thin views. *Then campaigns:* years and place-eras in fairness-balanced batches (25 → 100 →

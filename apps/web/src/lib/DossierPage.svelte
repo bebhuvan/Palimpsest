@@ -1,6 +1,6 @@
 <script lang="ts">
   import Chapter from "$lib/Chapter.svelte";
-  import Rulers from "$lib/Rulers.svelte";
+  import ReignChart from "$lib/ReignChart.svelte";
   import Disclosure from "$lib/Disclosure.svelte";
   import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
   import { REGION_LABELS, registerGroups, unitHref, unitLabel } from "$lib/display";
@@ -65,7 +65,7 @@
 
   {#each dossier.chapters as chapter}<Chapter {chapter} {blocks} />{/each}
 
-  <Rulers rulers={dossier.rulers} />
+  <ReignChart rulers={dossier.rulers} unit={dossier.unit} />
 
   {#if dossier.primaryVoice}
     <section aria-label="A primary voice">

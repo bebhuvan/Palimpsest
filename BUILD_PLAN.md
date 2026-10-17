@@ -107,10 +107,10 @@ curated walks, elsewhere at this moment, surprise me) · **Search** (`/` key, ev
 page states its place in this set; there are no orphan routes, spikes or dream pages.
 
 ### 4.1a The map
-Design lineage: **V1's app shell** (reviewed live 2026-09-28): full-bleed labelled map, quiet
-left rail (search, discover, lenses with counts), bottom scrubber with an archive-density strip
-and a large year readout, right-hand panel. It was right and is the starting point; refine it,
-don't reinvent it. What V1 got wrong and must not return: meta-prose in the panel ("a polity
+Design: drawn **from scratch** (owner, 2026-10-17: minimal, refined, soft but bright, no beige,
+no AI-template patterns), keeping the layout V1 proved: full-bleed labelled map, quiet lens
+labels, bottom scrubber with an archive-density strip and a large year readout, right-hand
+panel. What V1 got wrong and must not return: meta-prose in the panel ("a polity
 reconstructed by the Seshat source"), a pasted Wikipedia lead, outbound-arrow link lists,
 lenses showing 0, mixed-script labels (Cyrillic polity names beside English), and the year
 page's 211-card grid with "revision-pinned evidence" chrome.

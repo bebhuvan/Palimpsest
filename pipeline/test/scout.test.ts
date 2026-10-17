@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Dimension, DossierUnit, HistoricalDate, Qid, Region } from "@palimpsest/contracts";
 import {
+  BudgetExhausted,
   type ChatArgs,
   type ChatClient,
   type ChatOutcome,
@@ -79,6 +80,9 @@ function jsonReply(selection: Selection): string {
   return JSON.stringify(selection);
 }
 
+/** A scripted reply standing for a model that spent its whole budget reasoning. */
+const BUDGET_SPENT = "__budget_spent__";
+
 class ScriptedClient implements ChatClient {
   readonly calls: { system: string; user: string; maxTokens: number }[] = [];
 
@@ -88,6 +92,7 @@ class ScriptedClient implements ChatClient {
     this.calls.push({ system: args.system, user: args.user, maxTokens: args.maxTokens });
     const reply = this.replies[this.calls.length - 1];
     if (reply === undefined) throw new Error("scripted client ran out of replies");
+    if (reply === BUDGET_SPENT) throw new BudgetExhausted("scripted");
     return {
       value: args.schema.parse(JSON.parse(reply)),
       usage: { promptTokens: 1, completionTokens: 1, costUsd: null, latencyMs: 1 },
@@ -174,7 +179,10 @@ async function rejected(
   replies: string[],
   candidates: TaggedCandidate[] = STANDARD,
 ): Promise<{ client: ScriptedClient; error: ScoutRejected }> {
-  const client = new ScriptedClient(replies);
+  // Every attempt the scout makes gets the last scripted reply again, so a test names the bad
+  // reply once or twice and still sees the scout give up after its last attempt.
+  const padded = [...replies, ...Array(3).fill(replies.at(-1) ?? "")].slice(0, 3);
+  const client = new ScriptedClient(padded);
   const index: ScoutIndex = scoutIndex(candidates);
   const error = await runScout(client, YEAR, index, DIMENSIONS).catch((cause: unknown) => cause);
   if (!(error instanceof ScoutRejected)) throw new Error("expected a ScoutRejected");
@@ -198,6 +206,15 @@ describe("runScout", () => {
     expect(client.calls).toHaveLength(1);
   });
 
+  test("a reply that spent its budget reasoning is retried, not fatal", async () => {
+    const client = new ScriptedClient([BUDGET_SPENT, jsonReply(validSelection())]);
+
+    const plan = await runScout(client, YEAR, scoutIndex(STANDARD), DIMENSIONS);
+
+    expect(plan.opening).toEqual(["Q1", "Q2"]);
+    expect(client.calls[1]?.user).toContain("ran out of room");
+  });
+
   test("a plan that omits featured, curiosities and flowedIn features nothing, in one call", async () => {
     const { curiosities: _c, flowedIn: _f, ...rest } = validSelection();
     const bare = {
@@ -214,7 +231,7 @@ describe("runScout", () => {
     expect(client.calls).toHaveLength(1);
   });
 
-  test("rejects an unknown candidate id, retries once with the reason, then throws", async () => {
+  test("rejects an unknown candidate id, retries with the reason, then throws", async () => {
     const bad: Selection = {
       opening: ["c9"],
       chapters: [{ dimension: "war", threads: [{ ids: ["c9"], note: "x" }], featured: [] }],
@@ -225,7 +242,7 @@ describe("runScout", () => {
 
     const { client, error } = await rejected([jsonReply(bad), jsonReply(bad)]);
 
-    expect(client.calls).toHaveLength(2);
+    expect(client.calls).toHaveLength(3);
     expect(client.calls[0]?.user).not.toContain("rejected");
     expect(client.calls[1]?.user).toContain('unknown candidate "c9"');
     expect(error.reasons.some((reason) => reason.includes('unknown candidate "c9"'))).toBe(true);

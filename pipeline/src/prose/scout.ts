@@ -5,7 +5,7 @@ import {
   type Qid,
   type Region,
 } from "@palimpsest/contracts";
-import { type ChatClient, InvalidOutput } from "@palimpsest/llm";
+import { BudgetExhausted, type ChatClient, EmptyResponse, InvalidOutput } from "@palimpsest/llm";
 import { z } from "zod";
 import type { TaggedCandidate } from "../graph";
 
@@ -79,7 +79,7 @@ const THREAD_MAX_ITEMS = 15;
 /** An output budget, not a content cap: a dense year's register can list hundreds of ids. */
 const SCOUT_MAX_TOKENS = 16_000;
 
-const ATTEMPTS = 2;
+const ATTEMPTS = 3;
 
 /** Reader-facing region names, so the index reads as places rather than the fairness-grid ids. */
 const REGION_LABEL: Readonly<Record<Region, string>> = {
@@ -201,7 +201,12 @@ export async function runScout(
       });
       selection = outcome.value;
     } catch (error) {
-      // A reply in the wrong shape is a rejection like any other: retried once with the reason.
+      // A reply in the wrong shape, or none because the model spent its budget reasoning, is a
+      // rejection like any other: retried with the reason.
+      if (error instanceof BudgetExhausted || error instanceof EmptyResponse) {
+        reasons = ["the reply ran out of room before the plan: think less, return the JSON plan"];
+        continue;
+      }
       if (!(error instanceof InvalidOutput)) throw error;
       reasons = [`the reply was not the required JSON shape (${error.message})`];
       continue;

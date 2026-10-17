@@ -1,7 +1,9 @@
 import type { Dimension, DossierUnit, Qid } from "@palimpsest/contracts";
 import {
+  BudgetExhausted,
   type ChatClient,
   closedWorldReport,
+  EmptyResponse,
   InvalidOutput,
   mechanismReasons,
   qualityReasons,
@@ -589,6 +591,16 @@ async function attemptDraft<P>(
     });
     return { value: outcome.value, reasons: evaluate(outcome.value) };
   } catch (error) {
+    // A reasoning model can spend its whole budget thinking and return nothing; that is a
+    // failed draft like a malformed one, retried with the reason, never a dead run.
+    if (error instanceof BudgetExhausted || error instanceof EmptyResponse) {
+      return {
+        value: null,
+        reasons: [
+          "the reply ran out of room before writing anything: think less, write the paragraphs directly",
+        ],
+      };
+    }
     if (!(error instanceof InvalidOutput)) throw error;
     return {
       value: null,

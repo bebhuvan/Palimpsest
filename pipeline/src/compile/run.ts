@@ -316,6 +316,8 @@ const MODEL_NAMES: Readonly<Record<string, string>> = {
   "openrouter/stealth/space-bunny-alpha": "Space Bunny (via OpenRouter)",
   "opencode-go/space-bunny": "Space Bunny (via OpenCode Go)",
   "opencode-go/deepseek-v4-pro": "DeepSeek v4 Pro",
+  "opencode-go/beam-free": "Beam (via OpenCode Go)",
+  "opencode-go/deepseek-v4.1-flash": "DeepSeek v4.1 Flash",
 };
 
 export function modelName(model: string): string {

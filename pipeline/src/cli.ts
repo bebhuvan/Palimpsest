@@ -42,8 +42,12 @@ const ROOT = resolve(import.meta.dir, "../..");
 const USER_AGENT = "PalimpsestBuild/0.1 (r.bhuvanesh2007@gmail.com)";
 const LANGUAGES = ["en", "zh", "ar", "es"];
 const OUT = join(ROOT, "data/builds/dossiers");
-/** The one fixed auditor every run and every bake-off grades with (I13). */
-const GRADER = "opencode-go/deepseek-v4-pro";
+/**
+ * The writer and grader the 2026-10-17 bake-off chose on identical 1543 packets: Beam (free) at
+ * 2.0 fused/100 against Space Bunny's 6.4, both graded by DeepSeek v4.1 Flash (I13).
+ */
+const WRITER = "opencode-go/beam-free";
+const GRADER = "opencode-go/deepseek-v4.1-flash";
 
 async function bytes(path: string): Promise<Uint8Array> {
   return new Uint8Array(await Bun.file(join(ROOT, path)).arrayBuffer());
@@ -98,8 +102,7 @@ async function runUnit(
         parseNaturalEarthCountries(await bytes("data/downloads/ne50.geojson")),
       ),
       polities,
-      // OpenRouter withdrew the stealth Space Bunny (HTTP 404, 2026-10-11); Go serves it.
-      writer: createChatClient({ model: "opencode-go/space-bunny", env: process.env, session }),
+      writer: createChatClient({ model: WRITER, env: process.env, session }),
       grader: createChatClient({ model: GRADER, env: process.env, session }),
       languages: LANGUAGES,
       build,

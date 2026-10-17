@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DossierUnit } from "@palimpsest/contracts";
 import {
+  BudgetExhausted,
   type ChatArgs,
   type ChatClient,
   type ChatOutcome,
@@ -353,6 +354,20 @@ describe("writeDrafts chapters", () => {
     expect(drafts.chapters[0]?.residual).toEqual([]);
     expect(client.calls[1]?.user).toContain("e99");
     expect(client.calls[1]?.user).toContain("not in this packet");
+  });
+
+  test("a reply that spent its whole budget reasoning is a failed attempt, retried", async () => {
+    const handlers = cleanHandlers();
+    handlers.war = (attempt, label) => {
+      if (attempt === 1) throw new BudgetExhausted("scripted");
+      return chapter("The fleet of 1543", "Roxelana sailed with the fleet in 1543.", label);
+    };
+    const client = new ScriptedClient(keyed(handlers, note));
+    const drafts = await runWrite(fixture(), twoChapters(), client);
+
+    expect(drafts.chapters[0]?.attempts).toBe(2);
+    expect(drafts.chapters[0]?.residual).toEqual([]);
+    expect(client.calls[1]?.user).toContain("ran out of room");
   });
 
   test("retries a chapter that states a name outside its evidence", async () => {

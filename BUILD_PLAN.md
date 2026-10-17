@@ -185,9 +185,9 @@ its opening line; a discovery's plate; a treaty's parties facing each other; a d
 a reign's bar — and the design system gives each kind its mood (restrained: accent, rule and
 type, nothing cartoonish). A model may only choose which register entries a chapter features.
 The month-by-month year strip and the map of where the unit happened are derived from register
-dates and points. Components are summoned by the data present and built progressively. Design lineage: V1's
-`ExpandedYearReader` (read-only reference), rebuilt as **prerendered static HTML** with
-≤20 KB JS.
+dates and points. Components are summoned by the data present and built progressively, as
+**prerendered static HTML** with ≤20 KB JS; the visual design is drawn from scratch (owner,
+2026-10-17), not ported from V1.
 
 ### 4.4 Records (`/record/<slug>`)
 Small dossiers for people, battles, works, places: blurb, dates, relationships (incl. lineage),
@@ -453,8 +453,8 @@ per batch · cost per dossier · doors inward % · five perf numbers · knip/jsc
 One session = one slice ending green (`palimpsest-session` skill). Closing ritual: gate →
 deploy if reader-visible → one fresh-context adversarial review → ledger row ☑ → docs →
 rewrite PROGRESS (≤50 lines) → CHANGELOG (≤5 lines) / LEARNINGS (only new patterns) → commit.
-Bugs get a reproduction test before the second fix attempt. Old repo `../History Joice` (V1)
-is read-only reference; the build stays in this repo. Naming: V1 = History Joice; the deleted
+Bugs get a reproduction test before the second fix attempt. V1 (`History Joice`) was deleted
+from disk 2026-10-17 (its `main` is on GitHub); the build stays in this repo. Naming: V1 = History Joice; the deleted
 failed rewrite inside V1 is "the salvage/v2 rewrite"; the pre-reshape state of this repo is
 "pre-reshape".
 

@@ -75,11 +75,11 @@ check for reassurance.
 - Do not claim provider capabilities from memory — verify against current official docs and
   record consequential adapter decisions in the changelog.
 - Say exactly what remains unverified when runtime verification wasn't possible.
-- The old repo (`../History Joice`) is read-only reference: scrubber band math, tiles edge
-  cases, gate logic. Read it; never import from it. The build stays **in this repo** — never
-  create a second project folder. The owner archives the old repo after the P2 exit test;
-  when that happens, update the reference paths here and in BUILD_PLAN §4.
+- The old V1 repo (`History Joice`) was deleted from disk by the owner on 2026-10-17; its
+  `main` branch survives on GitHub (`bebhuvan/Palimpsest`) if an edge case ever needs checking.
+  This repo's own pre-reshape code is at git tag `pre-reshape`. The build stays **in this
+  repo**: never create a second project folder.
 - **Naming:** this repo ("V2 Palimpsest Rebuild") is the V2 of this project's lineage; V1 is
-  the old `History Joice` repo. The deleted failed rewrite that lived inside V1's repo
+  the old `History Joice` repo. The working public name is **Atlas of When** (owner, 2026-10-17). The deleted failed rewrite that lived inside V1's repo
   (`salvage/v2/`) is always called **the salvage/v2 rewrite** — never just "V2" — so no
   session confuses the living build with the dead one.

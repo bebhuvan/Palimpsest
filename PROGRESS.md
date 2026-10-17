@@ -47,5 +47,5 @@
   and reviewer with a gitignored per-worktree opencode.json (never weaken it).
 - Keys live in gitignored `.env` (`ZAI_API_KEY`, `OPENCODE_GO_KEY`, `OPENROUTER_API_KEY`);
   never echo them, never put them in commands or configs.
-- Old repo `../History Joice` (V1) is read-only reference; its 1543 expanded dossier and
-  `src/lib/components/ExpandedYearReader.svelte` are the R4 design lineage.
+- V1 (`History Joice`) deleted from disk 2026-10-17 (owner); its `main` is on GitHub. The design
+  is now drawn from scratch (owner), not ported from V1.

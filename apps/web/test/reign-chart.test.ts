@@ -15,6 +15,14 @@ function date(year: number): HistoricalDate {
   return { year, precision: "year", calendar: "gregorian" };
 }
 
+function resolveDate(
+  explicit: HistoricalDate | undefined,
+  year: number | undefined,
+): HistoricalDate | undefined {
+  if (explicit !== undefined) return explicit;
+  return year === undefined ? undefined : date(year);
+}
+
 interface RowInput {
   polity: string;
   region?: Region;
@@ -23,6 +31,8 @@ interface RowInput {
   title?: string;
   start?: number;
   end?: number;
+  startDate?: HistoricalDate;
+  endDate?: HistoricalDate;
   changedHands?: boolean;
 }
 
@@ -40,10 +50,12 @@ function row(input: RowInput): Row {
         : { name: input.ruler, record: input.rulerRecord };
   }
   if (input.title !== undefined) result.title = input.title;
-  if (input.start !== undefined || input.end !== undefined) {
+  const start = resolveDate(input.startDate, input.start);
+  const end = resolveDate(input.endDate, input.end);
+  if (start !== undefined || end !== undefined) {
     const reign: { start?: HistoricalDate; end?: HistoricalDate } = {};
-    if (input.start !== undefined) reign.start = date(input.start);
-    if (input.end !== undefined) reign.end = date(input.end);
+    if (start !== undefined) reign.start = start;
+    if (end !== undefined) reign.end = end;
     result.reign = reign;
   }
   return result;
@@ -113,11 +125,83 @@ describe("reignChart", () => {
     );
     expect(chart.axis.start).toBe(1440);
     expect(chart.axis.end).toBe(1650);
+    expect(chart.axis.ticks[0]?.label).toBe("1450");
+    expect(chart.axis.ticks[1]?.label).toBe("1475");
     const bar = chart.groups[0]?.bars[0];
     expect(bar?.from).toBe(0);
     expect(bar?.to).toBe(100);
     expect(bar?.openStart).toBe(true);
     expect(bar?.openEnd).toBe(true);
+  });
+
+  test("a reign wholly before the axis clips to zero and opens at the left edge", () => {
+    const chart = reignChart(
+      [
+        row({
+          polity: "Old polity",
+          region: "europe",
+          ruler: "Old ruler",
+          start: 1350,
+          end: 1400,
+        }),
+      ],
+      YEAR_1543,
+    );
+    expect(chart.axis.start).toBe(1440);
+    const bar = chart.groups[0]?.bars[0];
+    expect(bar?.from).toBe(0);
+    expect(bar?.to).toBe(0);
+    expect(bar?.openStart).toBe(true);
+    expect(bar?.openEnd).toBe(false);
+  });
+
+  test("labels keep the evidence's own precision, never widening a decade or a circa", () => {
+    const chart = reignChart(
+      [
+        row({
+          polity: "Polity",
+          region: "europe",
+          ruler: "Someone",
+          startDate: { year: 1530, precision: "decade", calendar: "gregorian" },
+          endDate: { year: 1550, precision: "year", calendar: "gregorian", qualifier: "circa" },
+        }),
+      ],
+      YEAR_1543,
+    );
+    const bar = chart.groups[0]?.bars[0];
+    expect(bar?.startLabel).toBe("1530s");
+    expect(bar?.endLabel).toBe("c. 1550");
+  });
+
+  test("a ruler with no reign is a bar over the focus span, open at both ends", () => {
+    const chart = reignChart(
+      [row({ polity: "Polity", region: "europe", ruler: "Someone" })],
+      YEAR_1543,
+    );
+    const bar = chart.groups[0]?.bars[0];
+    expect(bar?.from).toBe(chart.focus.from);
+    expect(bar?.to).toBe(chart.focus.to);
+    expect(bar?.openStart).toBe(true);
+    expect(bar?.openEnd).toBe(true);
+    expect(bar?.startLabel).toBe("?");
+    expect(bar?.endLabel).toBe("?");
+  });
+
+  test("bars sort by polity then reign start inside a group", () => {
+    const chart = reignChart(
+      [
+        row({ polity: "Zeta", region: "europe", ruler: "Z", start: 1600, end: 1610 }),
+        row({ polity: "Alpha", region: "europe", ruler: "Second", start: 1500, end: 1510 }),
+        row({ polity: "Alpha", region: "europe", ruler: "First", start: 1450, end: 1460 }),
+      ],
+      YEAR_1543,
+    );
+    const group: ReignGroup | undefined = chart.groups.find((entry) => entry.region === "europe");
+    expect(group?.bars.map((bar) => `${bar.polity}:${bar.startLabel}`)).toEqual([
+      "Alpha:1450",
+      "Alpha:1500",
+      "Zeta:1600",
+    ]);
   });
 
   test("rows without a ruler collect as a de-duplicated sorted unruled list", () => {

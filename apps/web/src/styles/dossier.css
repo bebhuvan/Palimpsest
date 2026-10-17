@@ -491,6 +491,10 @@ svg .now-label {
   margin: 0;
   hyphens: auto;
 }
+/* A long paragraph is set as several (presentation only); its parts keep a paragraph's space. */
+.row > .main p + p {
+  margin-top: 0.85em;
+}
 .inview .row > p.main {
   font-size: var(--t-lede);
   line-height: 1.5;

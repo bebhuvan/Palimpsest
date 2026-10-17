@@ -10,6 +10,7 @@
       "!**/.wrangler",
       "!**/.svelte-kit",
       "!**/build",
+      "!**/opencode.json",
       "!**/*.svelte",
       "!!.worktrees"
     ]

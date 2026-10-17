@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { Dossier } from "@palimpsest/contracts";
   import { setContext } from "svelte";
+  import { calendarItems, yearOnly } from "$lib/calendar";
   import Chapter from "$lib/Chapter.svelte";
   import Credit from "$lib/Credit.svelte";
   import Disclosure from "$lib/Disclosure.svelte";
   import { REGION_LABELS, registerGroups } from "$lib/display";
   import Glyph from "$lib/Glyph.svelte";
   import Masthead from "$lib/Masthead.svelte";
+  import MonthCalendar from "$lib/MonthCalendar.svelte";
   import { chapterSequence, paragraphKey, sidenotes } from "$lib/page-notes";
   import Paragraph from "$lib/Paragraph.svelte";
   import ProseRow from "$lib/ProseRow.svelte";
   import { RECORDS_ON_PAGE, recordHref } from "$lib/prose";
   import { datedLine, MARK_LABELS, markOf } from "$lib/records";
+  import RegionLedger from "$lib/RegionLedger.svelte";
   import ReignChart from "$lib/ReignChart.svelte";
   import Topbar from "$lib/Topbar.svelte";
   import WhereMap from "$lib/WhereMap.svelte";
@@ -45,6 +48,13 @@
     </p>
   {/if}
   <WhereMap {dossier} />
+  {#if dossier.unit.kind === "year"}
+    {@const items = calendarItems(dossier.register, dossier.unit.year)}
+    {#if items.length > 0}
+      <MonthCalendar {items} yearOnly={yearOnly(dossier.register, dossier.unit.year)} year={dossier.unit.year} />
+    {/if}
+  {/if}
+  <RegionLedger register={dossier.register} />
 
   <section class="section inview" id="in-view">
     <div class="grid section-head">

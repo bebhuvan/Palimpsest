@@ -85,11 +85,17 @@ async function runUnit(
 ): Promise<void> {
   const { build, session, vault, http, today, log } = buildTooling();
   try {
-    const { rows: polities, corrections } = await reconcilePolityQids(
+    const {
+      rows: polities,
+      corrections,
+      refused,
+    } = await reconcilePolityQids(
       { vault, http, today },
       parseCliopatria(await bytes("data/downloads/cliopatria-v0.2.0.zip")),
     );
-    log(`polity identities: ${corrections.length} Cliopatria QIDs replaced by their titles' items`);
+    log(
+      `polity identities: ${corrections.length} Cliopatria QIDs replaced by their titles' items; ${refused.length} refused as not polities`,
+    );
     const { dossier, report, input } = await runner({
       vault,
       http,

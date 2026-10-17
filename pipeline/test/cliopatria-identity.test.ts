@@ -31,11 +31,28 @@ function year(value: number): unknown {
   };
 }
 
-/** An item with an optional lifespan; a person or an article topic has none. */
-function item(id: string, inception?: number, dissolved?: number): unknown {
+/** A P31 "instance of" claim pointing at one class item. */
+function classClaim(qid: string): unknown {
+  return {
+    rank: "normal",
+    mainsnak: {
+      snaktype: "value",
+      datatype: "wikibase-item",
+      datavalue: {
+        type: "wikibase-entityid",
+        value: { "entity-type": "item", id: qid },
+      },
+    },
+    qualifiers: {},
+  };
+}
+
+/** An item with an optional lifespan and P31 classes; a person or an article topic has none. */
+function item(id: string, inception?: number, dissolved?: number, classes: string[] = []): unknown {
   const claims: Record<string, unknown[]> = {};
   if (inception !== undefined) claims.P571 = [year(inception)];
   if (dissolved !== undefined) claims.P576 = [year(dissolved)];
+  if (classes.length > 0) claims.P31 = classes.map(classClaim);
   return { id, lastrevid: 1, labels: { en: { value: id } }, claims };
 }
 
@@ -144,10 +161,61 @@ describe("reconcilePolityQids", () => {
     const rows = [row("Rus", "Q1108445", "Rus", 882, 1240)];
     const result = await reconcile(
       rows,
-      { Q1108445: item("Q1108445"), Q5995412: item("Q5995412", 882, 1240) },
+      {
+        Q1108445: item("Q1108445", undefined, undefined, ["Q3024240"]),
+        Q5995412: item("Q5995412", 882, 1240),
+      },
       { Rus: { qid: "Q5995412", disambiguation: true } },
     );
     expect(result.rows[0]?.wikidata).toBe("Q1108445");
     expect(result.corrections).toEqual([]);
+  });
+
+  test("refuses an item whose only P31 is a non-polity class and no dates", async () => {
+    const rows = [row("Sultan", "Q43292", "Sultan", 1540, 1560)];
+    const result = await reconcile(
+      rows,
+      { Q43292: item("Q43292", undefined, undefined, ["Q12737077"]) },
+      { Sultan: { qid: "Q43292" } },
+    );
+    // The row loses its QID so the page names the polity from Cliopatria, not the concept.
+    expect(result.rows[0]?.wikidata).toBeUndefined();
+    expect(result.refused).toEqual([{ name: "Sultan", qid: "Q43292", label: "Q43292" }]);
+  });
+
+  test("keeps an item that carries an inception", async () => {
+    const rows = [row("Kingdom", "Q101", "Kingdom", 1500, 1540)];
+    const result = await reconcile(
+      rows,
+      { Q101: item("Q101", 1500) },
+      { Kingdom: { qid: "Q101" } },
+    );
+    expect(result.rows[0]?.wikidata).toBe("Q101");
+    expect(result.refused).toEqual([]);
+  });
+
+  test("keeps an item with no dates whose P31 is a polity class", async () => {
+    const rows = [row("Realm", "Q102", "Realm", 1500, 1540)];
+    const result = await reconcile(
+      rows,
+      { Q102: item("Q102", undefined, undefined, ["Q3024240"]) },
+      { Realm: { qid: "Q102" } },
+    );
+    expect(result.rows[0]?.wikidata).toBe("Q102");
+    expect(result.refused).toEqual([]);
+  });
+
+  test("lists a refused QID once however many drawn rows carry it", async () => {
+    const rows = [
+      row("Sultanate", "Q103", "Sultanate", 1500, 1540),
+      row("Sultanate", "Q103", "Sultanate", 1540, 1560),
+    ];
+    const result = await reconcile(
+      rows,
+      { Q103: item("Q103", undefined, undefined, ["Q12737077"]) },
+      { Sultanate: { qid: "Q103" } },
+    );
+    expect(result.refused).toEqual([{ name: "Sultanate", qid: "Q103", label: "Q103" }]);
+    expect(result.rows.map((entry) => entry.wikidata)).toEqual([undefined, undefined]);
   });
 });

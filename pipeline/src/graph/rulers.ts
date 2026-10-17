@@ -77,7 +77,7 @@ export interface RulerRow {
   reign?: DateSpan;
   /** True when two holders of the same office also reigned inside the year. */
   changedHands: boolean;
-  /** The other holders of the chosen office alive in the year, ruler excluded, latest end first. */
+  /** The other holders of the chosen office alive in the year, ruler excluded, in the same ranking. */
   alsoHeld: RulerRef[];
   /** Every pinned key the row reads: the polity QID, its office QIDs and the covering holder QIDs. */
   evidence: string[];
@@ -660,18 +660,36 @@ function containsYear(span: DateSpan, year: Year): boolean {
   return span.end === undefined || year <= span.end.year;
 }
 
-/** The holder still reigning at the year's end wins; the latest start breaks a same-end tie. */
 /**
- * One total order (a set of pairwise preferences was cyclic for three holders): the holder whose
- * span starts latest (the most recent to take the office by the year) first, then the latest
- * end with an open end latest of all, then the lowest QID.
+ * One total order (a set of pairwise preferences was cyclic for three holders). A holder whose
+ * span starts in the year outranks one that began earlier: the year is showing a change of
+ * hands, and against the predecessor the later start is the newer holder. Among such holders
+ * the latest start wins, then the latest end, then the lowest QID. When neither began in the
+ * year the two are co-holders, and the longer tenure wins (an unknown end runs to the year,
+ * an unknown start begins at it), then the earlier start, then the lowest QID. Ranking a
+ * co-holder by latest start alone would hand the office to a junior co-holder.
  */
-function compareCandidates(a: CandidateHolder, b: CandidateHolder, _year: Year): number {
+function compareCandidates(a: CandidateHolder, b: CandidateHolder, year: Year): number {
+  const aStartsInYear = a.span.start?.year === year;
+  const bStartsInYear = b.span.start?.year === year;
+  if (aStartsInYear !== bStartsInYear) return aStartsInYear ? -1 : 1;
+  if (aStartsInYear) {
+    return (
+      compareStarts(a.span.start, b.span.start) ||
+      compareEnds(a.span.end, b.span.end) ||
+      qidNumber(a.qid) - qidNumber(b.qid)
+    );
+  }
   return (
-    compareStarts(a.span.start, b.span.start) ||
-    compareEnds(a.span.end, b.span.end) ||
+    tenure(b.span, year) - tenure(a.span, year) ||
+    compareStarts(b.span.start, a.span.start) ||
     qidNumber(a.qid) - qidNumber(b.qid)
   );
+}
+
+/** A span's length up to the year: a missing end runs to the year, a missing start begins at it. */
+function tenure(span: DateSpan, year: Year): number {
+  return (span.end?.year ?? year) - (span.start?.year ?? year);
 }
 
 function compareEnds(a: HistoricalDate | undefined, b: HistoricalDate | undefined): number {

@@ -76,11 +76,21 @@ describe("prerendered /year/1543", () => {
     expect(html).toContain("Suleiman the Magnificent");
   });
 
-  test("renders the register with its entries' notes", () => {
-    expect(html).toContain('id="gelawdewos"');
+  test("renders the register as an index of cards opening the register page", () => {
+    expect(html).toContain('<a class="card" href="/year/1543/register#gelawdewos">');
   });
 
-  test("renders a door as a record link", () => {
-    expect(html).toContain('<a class="door" href="#nicolaus-copernicus">');
+  test("renders a door as a link into the register page", () => {
+    expect(html).toContain('<a class="door" href="/year/1543/register#nicolaus-copernicus">');
+  });
+
+  test("the register page holds every note, ships no JavaScript and ends with the disclosure", () => {
+    const register = readFileSync(join(webRoot, "build", "year", "1543", "register.html"), "utf8");
+    expect(register).toContain('id="gelawdewos"');
+    expect(register).toContain('<a class="door" href="#nicolaus-copernicus">');
+    expect(register.includes("<script")).toBe(false);
+    expect(register.lastIndexOf("<h2")).toBe(
+      register.indexOf('<h2 class="rail">How this page was made'),
+    );
   });
 });

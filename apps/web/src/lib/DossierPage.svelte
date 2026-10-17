@@ -3,26 +3,28 @@
   import { setContext } from "svelte";
   import { calendarItems, yearOnly } from "$lib/calendar";
   import Chapter from "$lib/Chapter.svelte";
-  import Credit from "$lib/Credit.svelte";
   import Disclosure from "$lib/Disclosure.svelte";
-  import { REGION_LABELS, registerGroups } from "$lib/display";
-  import Glyph from "$lib/Glyph.svelte";
+  import { registerPath } from "$lib/display";
   import Masthead from "$lib/Masthead.svelte";
   import MonthCalendar from "$lib/MonthCalendar.svelte";
   import { chapterSequence, paragraphKey, sidenotes } from "$lib/page-notes";
   import Paragraph from "$lib/Paragraph.svelte";
   import ProseRow from "$lib/ProseRow.svelte";
-  import { RECORDS_ON_PAGE, recordHref } from "$lib/prose";
-  import { datedLine, MARK_LABELS, markOf } from "$lib/records";
+  import { DOORS, registerDoors } from "$lib/prose";
+  import { datedLine } from "$lib/records";
   import RegionLedger from "$lib/RegionLedger.svelte";
+  import RegisterCards from "$lib/RegisterCards.svelte";
   import ReignChart from "$lib/ReignChart.svelte";
   import Topbar from "$lib/Topbar.svelte";
   import WhereMap from "$lib/WhereMap.svelte";
 
   let { dossier }: { dossier: Dossier } = $props();
-  // Doors lead to register notes on this page until record pages exist; see recordHref.
-  const onPage = new Set(dossier.register.map((entry) => entry.record));
-  setContext(RECORDS_ON_PAGE, onPage);
+  // A name in the prose opens its note on the unit's register page.
+  const doors = registerDoors(
+    dossier.register.map((entry) => entry.record),
+    registerPath(dossier.unit),
+  );
+  setContext(DOORS, doors);
 
   const register = $derived(new Map(dossier.register.map((entry) => [entry.record, entry])));
   const notes = $derived(sidenotes(dossier));
@@ -92,7 +94,7 @@
         <div class="people full">
           {#each figures as figure}
             {@const entry = register.get(figure.record)}
-            {@const href = recordHref(figure.record, onPage)}
+            {@const href = doors.href(figure.record)}
             <figure class="person">
               {#if figure.image}<img src={figure.image.thumbUrl} alt={figure.image.alt} loading="lazy" />{/if}
               <h3>
@@ -135,36 +137,7 @@
     </section>
   {/if}
 
-  {#if dossier.register.length > 0}
-    <section class="section" id="register">
-      <div class="grid section-head">
-        <div class="rail">The register</div>
-        <h2 class="main">{dossier.register.length} people, places, events and works</h2>
-        <div class="side"></div>
-      </div>
-      {#each registerGroups(dossier.register) as group}
-        <div class="grid"><div class="full reg-group"><h3>{group.label}<small>{group.entries.length}</small></h3></div></div>
-        {#each group.entries as entry}
-          <div class="grid">
-            <article class="full register-entry" id={entry.record}>
-              <span class="label"
-                ><Glyph mark={markOf(entry.kind)} /> {MARK_LABELS[markOf(entry.kind)]}{#if entry.region}
-                  · {REGION_LABELS[entry.region]}{/if}{#if entry.date} · {datedLine(entry)}{/if}</span
-              >
-              <h4>{entry.heading}</h4>
-              {#each entry.notes as paragraph}<Paragraph {paragraph} />{/each}
-              {#if entry.image}
-                <figure class="register-image">
-                  <img src={entry.image.thumbUrl} alt={entry.image.alt} loading="lazy" />
-                  <figcaption><Credit image={entry.image} /></figcaption>
-                </figure>
-              {/if}
-            </article>
-          </div>
-        {/each}
-      {/each}
-    </section>
-  {/if}
+  {#if dossier.register.length > 0}<RegisterCards {dossier} />{/if}
 </div>
 
 <Disclosure disclosure={dossier.disclosure} sources={dossier.sources} />

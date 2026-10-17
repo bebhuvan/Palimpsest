@@ -239,16 +239,24 @@ export function splitParagraph(segments: Segment[]): Segment[][] {
   return [...splitParagraph(first), ...splitParagraph(second)];
 }
 
-/**
- * Where a door leads. Record pages are not built yet (they arrive with the record slice), so a
- * door jumps to the entity's register note on the same page. The compiler opens doors to every
- * candidate's record, and most candidates have no register note, so a door whose record is not
- * on the page has nowhere to go and renders as plain text. Changing this one function moves
- * every door when records ship.
- */
-export function recordHref(record: string, onPage: ReadonlySet<string>): string | undefined {
-  return onPage.has(record) ? `#${record}` : undefined;
+/** Where a page's doors lead. Components ask it; the page decides where notes live. */
+export interface Doors {
+  href(record: string): string | undefined;
 }
 
-/** The context key under which a dossier page shares the records its register holds. */
-export const RECORDS_ON_PAGE = Symbol("records-on-page");
+/**
+ * Doors into a unit's register: a name whose record has a register note opens that note on the
+ * register page (`registerPath`, or "" on the register page itself, where the note is an anchor
+ * away). The compiler opens doors to every candidate's record and most have no note, so a door
+ * with nowhere to go renders as plain text. Record pages, when they exist, change only this.
+ */
+export function registerDoors(records: Iterable<string>, registerPath: string): Doors {
+  const known = new Set(records);
+  return { href: (record) => (known.has(record) ? `${registerPath}#${record}` : undefined) };
+}
+
+/** Outside a page that sets its doors, a name opens nothing. */
+export const NO_DOORS: Doors = { href: () => undefined };
+
+/** The context key under which a page shares its doors. */
+export const DOORS = Symbol("doors");

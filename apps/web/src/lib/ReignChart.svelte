@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { Dossier, DossierUnit } from "@palimpsest/contracts";
   import { getContext } from "svelte";
-  import { RECORDS_ON_PAGE, recordHref } from "./prose";
+  import { DOORS, type Doors, NO_DOORS } from "./prose";
   import { reignChart } from "./reign-chart";
 
   let { rulers, unit }: { rulers: Dossier["rulers"]; unit: DossierUnit } = $props();
 
   const chart = $derived(reignChart(rulers, unit));
-  const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
+  const doors: Doors = getContext(DOORS) ?? NO_DOORS;
   const barCount = $derived(chart.groups.reduce((count, group) => count + group.bars.length, 0));
   // "Elsewhere" is not one of the fairness regions, so it never counts in the caption.
   const regionCount = $derived(
@@ -41,8 +41,8 @@
             {#each group.bars as bar}
               <li class="reign" class:changed={bar.changedHands}>
                 <span class="who">
-                  {#if bar.rulerRecord && recordHref(bar.rulerRecord, onPage)}
-                    <a href={recordHref(bar.rulerRecord, onPage)}>{bar.ruler}</a>
+                  {#if bar.rulerRecord && doors.href(bar.rulerRecord)}
+                    <a href={doors.href(bar.rulerRecord)}>{bar.ruler}</a>
                   {:else}
                     {bar.ruler}
                   {/if}{#if bar.title}, {bar.title}{/if}

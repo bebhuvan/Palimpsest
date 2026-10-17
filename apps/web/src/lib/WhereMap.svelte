@@ -3,13 +3,13 @@
   import { getContext } from "svelte";
   import { frame, LAND_VIEWBOX, project } from "./geo";
   import Glyph from "./Glyph.svelte";
-  import { RECORDS_ON_PAGE, recordHref } from "./prose";
+  import { DOORS, type Doors, NO_DOORS } from "./prose";
   import { MARK_LABELS, type Mark, markOf } from "./records";
 
   // Where the unit's located records were, by kind. A year shows the world; a place-era frames
   // its own points. Marks are links to the record's note; the land is a cached static file.
   let { dossier }: { dossier: Dossier } = $props();
-  const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
+  const doors: Doors = getContext(DOORS) ?? NO_DOORS;
 
   const ORDER: Record<Mark, number> = { event: 0, work: 1, person: 2, place: 3 };
   // The glyph symbols' drawn size per kind at radius 3.4, so every shape reads the same weight.
@@ -40,7 +40,7 @@
     <image href="/map/land-110m.svg" x="0" y="0" width={LAND_VIEWBOX.width} height={LAND_VIEWBOX.height} />
     {#each located as dot (dot.entry.record)}
       {@const size = SIZE[dot.mark] * scale}
-      {@const href = recordHref(dot.entry.record, onPage)}
+      {@const href = doors.href(dot.entry.record)}
       <g class="pt">
         {#if href}
           <a {href} aria-label={`${dot.entry.heading}, ${MARK_LABELS[dot.mark].toLowerCase()}`}>

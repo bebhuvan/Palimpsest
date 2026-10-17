@@ -6,9 +6,10 @@ import type { Door, Paragraph } from "@palimpsest/contracts";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
 import {
+  DOORS,
   PARAGRAPH_SPLIT_WORDS,
   paragraphSegments,
-  RECORDS_ON_PAGE,
+  registerDoors,
   type Segment,
   splitParagraph,
 } from "../src/lib/prose";
@@ -34,7 +35,7 @@ async function renderParagraph(
   // The imported module must share the context key the test passes, so both read one prose.ts.
   try {
     const component = await import(pathToFileURL(file).href);
-    const context = new Map([[RECORDS_ON_PAGE, onPage]]);
+    const context = new Map([[DOORS, registerDoors(onPage, "")]]);
     return render(component.default, { props: { paragraph }, context }).body;
   } finally {
     rmSync(file, { force: true });
@@ -296,5 +297,17 @@ describe("Paragraph rendering", () => {
       paragraph(text, "Nicholas Copernicus", "nicolaus-copernicus"),
     );
     expect(segments.map((segment) => segment.value).join("")).toBe(text);
+  });
+});
+
+describe("registerDoors", () => {
+  test("a record with a note opens it on the register page; any other opens nothing", () => {
+    const doors = registerDoors(["gelawdewos"], "/year/1543/register");
+    expect(doors.href("gelawdewos")).toBe("/year/1543/register#gelawdewos");
+    expect(doors.href("nowhere")).toBeUndefined();
+  });
+
+  test("on the register page itself a door is an anchor away", () => {
+    expect(registerDoors(["gelawdewos"], "").href("gelawdewos")).toBe("#gelawdewos");
   });
 });

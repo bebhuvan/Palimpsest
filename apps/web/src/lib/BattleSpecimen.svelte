@@ -2,7 +2,7 @@
   import type { Block } from "@palimpsest/contracts";
   import { getContext } from "svelte";
   import Glyph from "./Glyph.svelte";
-  import { RECORDS_ON_PAGE, recordHref } from "./prose";
+  import { DOORS, type Doors, NO_DOORS } from "./prose";
   import { datedLine, type RegisterEntry } from "./records";
   import {
     type BarGroup,
@@ -38,8 +38,8 @@
     return [first, second];
   });
 
-  const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
-  const href = $derived(recordHref(entry.record, onPage));
+  const doors: Doors = getContext(DOORS) ?? NO_DOORS;
+  const href = $derived(doors.href(entry.record));
 
   // Nothing counted on either side turns the block into a single typographic line, as the source's
   // own silence about numbers is worth showing.

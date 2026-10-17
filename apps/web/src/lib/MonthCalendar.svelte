@@ -2,7 +2,7 @@
   import { getContext } from "svelte";
   import Glyph from "./Glyph.svelte";
   import { axisX, dayMark, monthBar, softHyphens, whenLabel, type CalendarItem } from "./calendar";
-  import { recordHref, RECORDS_ON_PAGE } from "./prose";
+  import { DOORS, type Doors, NO_DOORS } from "./prose";
   import { markOf, type RegisterEntry } from "./records";
 
   // The year's dated records under one fine axis: marks on the days the sources give, a bar
@@ -15,7 +15,7 @@
   }: { items: readonly CalendarItem[]; yearOnly: readonly RegisterEntry[]; year: number } =
     $props();
 
-  const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
+  const doors: Doors = getContext(DOORS) ?? NO_DOORS;
 
   const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -104,7 +104,7 @@
   <p class="fig-note" style="margin-top:10px">
     <span style="color:var(--ink-2)">Dated only to the year:</span>
     {#each yearOnly as entry}
-      {@const href = recordHref(entry.record, onPage)}
+      {@const href = doors.href(entry.record)}
       <span>
         <Glyph mark={markOf(entry.kind)} />
         {#if href}

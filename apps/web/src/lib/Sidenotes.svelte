@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext } from "svelte";
   import Glyph from "./Glyph.svelte";
-  import { RECORDS_ON_PAGE, recordHref } from "./prose";
+  import { DOORS, type Doors, NO_DOORS } from "./prose";
   import { REGION_LABELS } from "./display";
   import type { Chapter } from "@palimpsest/contracts";
   import Credit from "./Credit.svelte";
@@ -12,7 +12,7 @@
   // what the paragraph first names (page-notes decides which).
   let { notes, plate }: { notes: RegisterEntry[]; plate?: Chapter["figures"][number] | undefined } =
     $props();
-  const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
+  const doors: Doors = getContext(DOORS) ?? NO_DOORS;
   const line = (entry: RegisterEntry) =>
     datedLine(entry) || (entry.region === undefined ? "" : REGION_LABELS[entry.region]);
 </script>
@@ -32,7 +32,7 @@
       </figure>
     {/if}
     {#each notes as entry}
-      {@const href = recordHref(entry.record, onPage)}
+      {@const href = doors.href(entry.record)}
       <div class="note" class:noimg={entry.image === undefined}>
         {#if entry.image}
           <img

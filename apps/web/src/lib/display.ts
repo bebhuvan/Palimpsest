@@ -1,4 +1,4 @@
-import { DIMENSIONS, type Dimension, type Dossier, type Region } from "@palimpsest/contracts";
+import type { Dimension, DossierUnit, Region } from "@palimpsest/contracts";
 
 /** BUILD_PLAN §6.2 dimensions, as reader-facing chapter kickers. */
 export const DIMENSION_LABELS = {
@@ -31,14 +31,14 @@ export const REGION_LABELS = {
   americas: "The Americas",
 } satisfies Record<Region, string>;
 
-type RegisterEntry = Dossier["register"][number];
+/** A unit's register page, where every register note lives (the dossier keeps the index). */
+export function registerPath(unit: DossierUnit): string {
+  return unit.kind === "year"
+    ? `/year/${unit.year}/register`
+    : `/place/${unit.place}/${unit.band}/register`;
+}
 
-/** The register grouped by dimension, in the taxonomy's order, entries in their given order. */
-export function registerGroups(
-  register: readonly RegisterEntry[],
-): { label: string; entries: RegisterEntry[] }[] {
-  return DIMENSIONS.map((dimension) => ({
-    label: DIMENSION_LABELS[dimension],
-    entries: register.filter((entry) => entry.dimension === dimension),
-  })).filter((group) => group.entries.length > 0);
+/** The unit's own dossier page. */
+export function unitPath(unit: DossierUnit): string {
+  return unit.kind === "year" ? `/year/${unit.year}` : `/place/${unit.place}/${unit.band}`;
 }

@@ -64,9 +64,9 @@ describe("prerendered /year/1543", () => {
   });
 
   test("renders a featured battle block from data inside its chapter", () => {
-    expect(html).toContain('<figure class="block battle">');
+    expect(html).toContain('<figure class="specimen wide">');
     expect(html).toContain("Andrea Doria");
-    expect(html.indexOf('<figure class="block battle">')).toBeLessThan(
+    expect(html.indexOf('<figure class="specimen wide">')).toBeLessThan(
       html.indexOf('<div class="rail">The register</div>'),
     );
   });

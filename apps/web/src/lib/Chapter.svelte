@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Chapter } from "@palimpsest/contracts";
+  import BattleSpecimen from "./BattleSpecimen.svelte";
   import Block from "./Block.svelte";
   import Credit from "./Credit.svelte";
   import { DIMENSION_LABELS } from "./display";
@@ -8,6 +9,8 @@
   import ProseRow from "./ProseRow.svelte";
   import { datedLine, type RegisterEntry } from "./records";
   import Sequence from "./Sequence.svelte";
+  import { bestParagraph } from "./specimen";
+  import WorkSpecimen from "./WorkSpecimen.svelte";
 
   let {
     chapter,
@@ -46,16 +49,13 @@
         !featuredIds.has(figure.record),
     ),
   );
-  // A featured specimen sits after the paragraph that names it, else after the opening one.
+  // A featured specimen sits after the paragraph that tells it (bestParagraph decides).
   const specimensAfter = $derived.by(() => {
     const placed = new Map<number, RegisterEntry[]>();
     for (const record of chapter.featured ?? []) {
       const entry = register.get(record);
       if (entry?.block === undefined) continue;
-      const at = Math.max(
-        0,
-        chapter.paragraphs.findIndex((paragraph) => paragraph.doors.some((door) => door.record === record)),
-      );
+      const at = bestParagraph(entry, chapter.paragraphs);
       placed.set(at, [...(placed.get(at) ?? []), entry]);
     }
     return placed;
@@ -89,9 +89,15 @@
       plate={paragraphIndex === 0 ? plate : undefined}
     />
     {#each specimensAfter.get(paragraphIndex) ?? [] as entry}
-      {#if entry.block}
-        <div class="grid"><div class="wide"><Block block={entry.block} heading={entry.heading} /></div></div>
-      {/if}
+      <div class="grid">
+        {#if entry.block?.kind === "battle"}
+          <BattleSpecimen {entry} />
+        {:else if entry.block?.kind === "work"}
+          <WorkSpecimen {entry} />
+        {:else if entry.block}
+          <div class="wide"><Block block={entry.block} heading={entry.heading} /></div>
+        {/if}
+      </div>
     {/each}
     {#if paragraphIndex === 0 && sequence.length > 0}<Sequence entries={sequence} />{/if}
     {#if paragraphIndex === stripAfter && strip.length > 0}

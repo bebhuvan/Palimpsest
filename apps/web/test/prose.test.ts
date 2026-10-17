@@ -150,6 +150,13 @@ describe("Paragraph splitting", () => {
     expectReassembly([segments], text);
   });
 
+  test("dotted abbreviations (U.S., e.g.) are not sentence boundaries", () => {
+    const text = `${filler(52, 200)} served the U.S. Army and Navy, e.g. Admiral Dewey ${filler(56, 400)}.`;
+    const segments = segmentsOf(text);
+    expect(splitParagraph(segments)).toEqual([segments]);
+    expectReassembly([segments], text);
+  });
+
   test("a 400-word paragraph yields at least three parts, each at least 35 words", () => {
     const text = `${sentence(100, 0)} ${sentence(100, 110)} ${sentence(100, 220)} ${sentence(100, 330)}`;
     const parts = splitParagraph(segmentsOf(text));

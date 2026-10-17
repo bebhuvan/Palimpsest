@@ -113,9 +113,13 @@ function precedingToken(concat: string, dot: number): string {
   return concat.slice(start, dot + 1);
 }
 
-/** Titles and single-capital initials ("meet Dr. Rao", "J. Smith") never end a sentence. */
+/**
+ * Titles, single-capital initials and dotted abbreviations ("meet Dr. Rao", "J. Smith", "the U.S.
+ * Army", "e.g. Goa") never end a sentence. Refusing a true sentence end after "U.S." only keeps
+ * a paragraph whole there, which is the safe way to be wrong.
+ */
 function isAbbreviation(token: string): boolean {
-  return ABBREVIATIONS.has(token) || /^[A-Z]\.$/.test(token);
+  return ABBREVIATIONS.has(token) || /^[A-Z]\.$/.test(token) || /^\S+\.\S*\.$/.test(token);
 }
 
 function skipClosers(concat: string, index: number): number {

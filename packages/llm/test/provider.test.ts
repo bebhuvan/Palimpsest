@@ -135,14 +135,20 @@ describe("route-specific parameters", () => {
     expect(open.calls[0]?.headers["x-opencode-session"]).toBeUndefined();
   });
 
-  test("reasoning effort is sent only on openrouter", async () => {
+  test("reasoning effort is sent in each route's own parameter", async () => {
     const open = serve([reply('{"name":"Ada"}')]);
     await request(openrouterClient(open.fetch), { reasoningEffort: "low" });
     expect(open.calls[0]?.body.reasoning).toEqual({ effort: "low" });
+    expect(open.calls[0]?.body.reasoning_effort).toBeUndefined();
 
     const go = serve([reply('{"name":"Ada"}')]);
     await request(opencodeClient(go.fetch), { reasoningEffort: "low" });
+    expect(go.calls[0]?.body.reasoning_effort).toBe("low");
     expect(go.calls[0]?.body.reasoning).toBeUndefined();
+
+    const unset = serve([reply('{"name":"Ada"}')]);
+    await request(opencodeClient(unset.fetch));
+    expect(unset.calls[0]?.body.reasoning_effort).toBeUndefined();
   });
 
   test("both routes ask for a JSON object", async () => {

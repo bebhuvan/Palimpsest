@@ -185,11 +185,14 @@ function buildBody<T>(
       { role: "user", content: args.user },
     ],
     response_format: { type: "json_object" },
-    // Space Bunny on OpenRouter spent a 4,000-token hidden reasoning budget and
-    // returned content:null unless this was sent; it is OpenRouter's parameter.
-    ...(route === "openrouter" && args.reasoningEffort !== undefined
-      ? { reasoning: { effort: args.reasoningEffort } }
-      : {}),
+    // Reasoning models left unbounded spend the whole token budget thinking and return no
+    // content (Space Bunny, Beam and DeepSeek v4 Pro all did on large packets). OpenRouter takes
+    // its own `reasoning` object; OpenCode Go takes the OpenAI-style field and rejects the other.
+    ...(args.reasoningEffort === undefined
+      ? {}
+      : route === "openrouter"
+        ? { reasoning: { effort: args.reasoningEffort } }
+        : { reasoning_effort: args.reasoningEffort }),
   };
 }
 

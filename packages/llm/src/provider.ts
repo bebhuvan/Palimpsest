@@ -17,6 +17,7 @@ type RouteName = keyof typeof ROUTES;
 // Mimo 2.6 Flash took 148 s on a 184 KB packet under load (LongCat 59 s on
 // 36 KB): the per-request timeout must cover the slowest measured case.
 const DEFAULT_TIMEOUT_MS = 300_000;
+const USER_AGENT = "PalimpsestBuild/0.1 (history dossiers; r.bhuvanesh2007@gmail.com)";
 // Batch runs outlive short upstream outages: Space Bunny answered "upstream error 502" through
 // four attempts spread over 3.5 s and killed a 20-minute writing job. Six attempts from 2 s
 // wait about a minute in all before giving up.
@@ -333,8 +334,11 @@ export function createChatClient(options: ChatClientOptions): ChatClient {
     "Content-Type": "application/json",
     Authorization: `Bearer ${key}`,
   };
-  if (route === "opencode-go" && options.session !== undefined)
+  // OpenCode Go asks direct clients to name themselves and keep one session id per batch.
+  if (route === "opencode-go" && options.session !== undefined) {
     headers["x-opencode-session"] = options.session;
+    headers["User-Agent"] = USER_AGENT;
+  }
 
   return {
     model: options.model,

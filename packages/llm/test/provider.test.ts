@@ -129,6 +129,7 @@ describe("route-specific parameters", () => {
     const go = serve([reply('{"name":"Ada"}')]);
     await request(opencodeClient(go.fetch));
     expect(go.calls[0]?.headers["x-opencode-session"]).toBe("batch-1");
+    expect(go.calls[0]?.headers["User-Agent"]).toMatch(/^PalimpsestBuild\//);
 
     const open = serve([reply('{"name":"Ada"}')]);
     await request(openrouterClient(open.fetch));

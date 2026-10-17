@@ -1,10 +1,4 @@
-import {
-  DIMENSIONS,
-  type Dimension,
-  type Dossier,
-  type DossierUnit,
-  type Region,
-} from "@palimpsest/contracts";
+import { DIMENSIONS, type Dimension, type Dossier, type Region } from "@palimpsest/contracts";
 
 /** BUILD_PLAN §6.2 dimensions, as reader-facing chapter kickers. */
 export const DIMENSION_LABELS = {
@@ -24,14 +18,6 @@ export const DIMENSION_LABELS = {
   "catastrophe-climate": "Catastrophe & climate",
   "movement-encounter": "Movement & encounter",
 } satisfies Record<Dimension, string>;
-
-export function unitHref(unit: DossierUnit): string {
-  return unit.kind === "year" ? `/year/${unit.year}` : `/place/${unit.place}/${unit.band}`;
-}
-
-export function unitLabel(unit: DossierUnit): string {
-  return unit.kind === "year" ? `the year ${unit.year}` : `${unit.place}, ${unit.band}`;
-}
 
 /** BUILD_PLAN §7 regions, as reader-facing labels. */
 export const REGION_LABELS = {

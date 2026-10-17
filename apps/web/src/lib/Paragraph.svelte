@@ -10,4 +10,4 @@
   const onPage: ReadonlySet<string> = getContext(RECORDS_ON_PAGE) ?? new Set();
 </script>
 
-<p>{#each segments as segment}{#if segment.kind === "door" && recordHref(segment.record, onPage)}<a href={recordHref(segment.record, onPage)}>{segment.value}</a>{:else}{segment.value}{/if}{/each}</p>
+<p>{#each segments as segment}{#if segment.kind === "door" && recordHref(segment.record, onPage)}<a class="door" href={recordHref(segment.record, onPage)}>{segment.value}</a>{:else}{segment.value}{/if}{/each}</p>

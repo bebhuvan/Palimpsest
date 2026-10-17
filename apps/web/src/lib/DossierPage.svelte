@@ -1,158 +1,160 @@
 <script lang="ts">
-  import Chapter from "$lib/Chapter.svelte";
-  import ReignChart from "$lib/ReignChart.svelte";
-  import Disclosure from "$lib/Disclosure.svelte";
-  import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
-  import { REGION_LABELS, registerGroups, unitHref, unitLabel } from "$lib/display";
-  import { RECORDS_ON_PAGE } from "$lib/prose";
-  import RecordLink from "$lib/RecordLink.svelte";
-  import { setContext } from "svelte";
-  import Credit from "$lib/Credit.svelte";
-  import Figure from "$lib/Figure.svelte";
-  import Paragraph from "$lib/Paragraph.svelte";
-  import Glyph from "$lib/Glyph.svelte";
-  import { MARK_LABELS, markOf } from "$lib/records";
   import type { Dossier } from "@palimpsest/contracts";
+  import { setContext } from "svelte";
+  import Chapter from "$lib/Chapter.svelte";
+  import Credit from "$lib/Credit.svelte";
+  import Disclosure from "$lib/Disclosure.svelte";
+  import { REGION_LABELS, registerGroups } from "$lib/display";
+  import Glyph from "$lib/Glyph.svelte";
+  import Masthead from "$lib/Masthead.svelte";
+  import { chapterSequence, paragraphKey, sidenotes } from "$lib/page-notes";
+  import Paragraph from "$lib/Paragraph.svelte";
+  import ProseRow from "$lib/ProseRow.svelte";
+  import { RECORDS_ON_PAGE, recordHref } from "$lib/prose";
+  import { datedLine, MARK_LABELS, markOf } from "$lib/records";
+  import ReignChart from "$lib/ReignChart.svelte";
+  import Topbar from "$lib/Topbar.svelte";
+  import WhereMap from "$lib/WhereMap.svelte";
 
   let { dossier }: { dossier: Dossier } = $props();
   // Doors lead to register notes on this page until record pages exist; see recordHref.
-  setContext(RECORDS_ON_PAGE, new Set(dossier.register.map((entry) => entry.record)));
-  const blocks = $derived(
-    new Map(
-      dossier.register.flatMap((entry) =>
-        entry.block === undefined ? [] : [[entry.record, { heading: entry.heading, block: entry.block }] as const],
-      ),
-    ),
+  const onPage = new Set(dossier.register.map((entry) => entry.record));
+  setContext(RECORDS_ON_PAGE, onPage);
+
+  const register = $derived(new Map(dossier.register.map((entry) => [entry.record, entry])));
+  const notes = $derived(sidenotes(dossier));
+  const yearLabel = (year: number) => (year < 0 ? `${-year} BCE` : String(year));
+  const when = $derived(dossier.unit.kind === "year" ? `in ${yearLabel(dossier.unit.year)}` : "in these years");
+  const title = $derived(
+    dossier.unit.kind === "year" ? `${yearLabel(dossier.unit.year)}: the year in the world` : dossier.title,
   );
 </script>
 
 <svelte:head>
-  <title>{dossier.title} — Palimpsest</title>
-  <meta name="description" content={dossier.title} />
+  <title>{title} · Atlas of When</title>
+  <meta name="description" content={title} />
 </svelte:head>
 
-<article class="page">
-  <header>
-    {#if dossier.unit.kind === "year"}
-      <p class="kicker">The year</p>
-      <h1>{dossier.unit.year}</h1>
-      {#if dossier.title !== String(dossier.unit.year)}<p class="title">{dossier.title}</p>{/if}
-    {:else}
-      <p class="kicker">A place across fifty years</p>
-      <h1>{dossier.title}</h1>
-    {/if}
-    {#if dossier.disclosure.audit === null}
-      <p class="preview-note">
-        A preview. Every name and number here was checked against the sources, but the sentences
-        have not yet been read one by one by a second model. Read with care.
-      </p>
-    {/if}
-  </header>
+<div class="page">
+  <Topbar />
+  <Masthead {dossier} />
+  {#if dossier.disclosure.audit === null}
+    <p class="meta">
+      A preview. Every name and number here was checked against the sources, but the sentences have
+      not yet been read one by one by a second model. Read with care.
+    </p>
+  {/if}
+  <WhereMap {dossier} />
 
-  <section aria-label="In view">
-    <h2>In view</h2>
-    {#each dossier.inView as paragraph}<Paragraph {paragraph} />{/each}
+  <section class="section inview" id="in-view">
+    <div class="grid section-head">
+      <div class="rail">In view</div>
+      <h2 class="main">
+        {dossier.unit.kind === "year" ? `The world in ${yearLabel(dossier.unit.year)}` : dossier.title}
+      </h2>
+      <div class="side"></div>
+    </div>
+    {#each dossier.inView as paragraph, index}
+      <ProseRow {paragraph} notes={notes.get(paragraphKey("inview", index))} />
+    {/each}
   </section>
 
-  {#if dossier.flowedIn.length > 0}
-    <section aria-label="What flowed in">
-      <h2>What flowed in</h2>
-      <ul class="flowed-in">
-        {#each dossier.flowedIn as entry}
-          <li><time>{formatDate(entry.date)}</time> — <Paragraph paragraph={entry.text} /></li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
-
-  {#each dossier.chapters as chapter}<Chapter {chapter} {blocks} />{/each}
+  {#each dossier.chapters as chapter, index}
+    <Chapter
+      {chapter}
+      {index}
+      {register}
+      {notes}
+      sequence={chapterSequence(chapter, dossier.register, dossier.unit)}
+    />
+  {/each}
 
   <ReignChart rulers={dossier.rulers} unit={dossier.unit} />
 
-  {#if dossier.primaryVoice}
-    <section aria-label="A primary voice">
-      <h2>A primary voice</h2>
-      <blockquote>{dossier.primaryVoice.quote}</blockquote>
-      <p class="muted">
-        <RecordLink record={dossier.primaryVoice.work} text={dossier.primaryVoice.work} />,
-        {formatDate(dossier.primaryVoice.date)}{#if dossier.primaryVoice.translatedFrom},
-          translated from {dossier.primaryVoice.translatedFrom}{/if}
-      </p>
+  {#snippet lives(id: string, rail: string, heading: string, figures: Dossier["died"])}
+    <section class="section" {id}>
+      <div class="grid section-head">
+        <div class="rail">{rail}</div>
+        <h2 class="main">{heading}</h2>
+        <div class="side"></div>
+      </div>
+      <div class="grid">
+        <div class="people full">
+          {#each figures as figure}
+            {@const entry = register.get(figure.record)}
+            {@const href = recordHref(figure.record, onPage)}
+            <figure class="person">
+              {#if figure.image}<img src={figure.image.thumbUrl} alt={figure.image.alt} loading="lazy" />{/if}
+              <h3>
+                {#if href}<a class="door" {href}>{entry?.heading ?? figure.record}</a>{:else}{entry?.heading ??
+                    figure.record}{/if}
+              </h3>
+              <div class="when">{entry === undefined ? "" : datedLine(entry)}</div>
+              <Paragraph paragraph={figure.caption} />
+            </figure>
+          {/each}
+        </div>
+      </div>
     </section>
-  {/if}
-
+  {/snippet}
   {#if dossier.born.length > 0}
-    <section aria-label="Born">
-      <h2>Born</h2>
-      <ul class="figures">
-        {#each dossier.born as figure}<li><Figure {figure} /></li>{/each}
-      </ul>
-    </section>
+    {@render lives("born", "Born", `Lives that began ${when}`, dossier.born)}
   {/if}
-
   {#if dossier.died.length > 0}
-    <section aria-label="Died">
-      <h2>Died</h2>
-      <ul class="figures">
-        {#each dossier.died as figure}<li><Figure {figure} /></li>{/each}
-      </ul>
-    </section>
-  {/if}
-
-  {#if dossier.echoes.length > 0}
-    <section aria-label="Echoes">
-      <h2>Echoes</h2>
-      <ul>
-        {#each dossier.echoes as echo}
-          <li>
-            <a href={unitHref(echo.target)}>{unitLabel(echo.target)}</a> —
-            <Paragraph paragraph={echo.note} />
-          </li>
-        {/each}
-      </ul>
-    </section>
+    {@render lives("died", "Died", `Lives that ended ${when}`, dossier.died)}
   {/if}
 
   {#if dossier.curiosities.length > 0}
-    <section aria-label="Curiosities">
-      <h2>Curiosities</h2>
-      {#each dossier.curiosities as paragraph}<Paragraph {paragraph} />{/each}
+    <section class="section" id="curiosities">
+      <div class="grid section-head">
+        <div class="rail">Curiosities</div>
+        <h2 class="main">Odd corners of the record</h2>
+        <div class="side"></div>
+      </div>
+      <div class="grid">
+        <div class="curios wide">
+          {#each dossier.curiosities as paragraph}
+            {@const first = paragraph.doors[0]?.record}
+            <figure class="curio">
+              <div class="label">{(first === undefined ? undefined : register.get(first)?.heading) ?? "Curiosity"}</div>
+              <Paragraph {paragraph} />
+            </figure>
+          {/each}
+        </div>
+      </div>
     </section>
   {/if}
 
   {#if dossier.register.length > 0}
-    <section class="register" aria-label="Register">
-      <h2>Register</h2>
+    <section class="section" id="register">
+      <div class="grid section-head">
+        <div class="rail">The register</div>
+        <h2 class="main">{dossier.register.length} people, places, events and works</h2>
+        <div class="side"></div>
+      </div>
       {#each registerGroups(dossier.register) as group}
-        <section class="register-group" aria-label={group.label}>
-          <h3>{group.label}</h3>
-          {#each group.entries as entry}
-            <article class="register-entry" id={entry.record}>
+        <div class="grid"><div class="full reg-group"><h3>{group.label}<small>{group.entries.length}</small></h3></div></div>
+        {#each group.entries as entry}
+          <div class="grid">
+            <article class="full register-entry" id={entry.record}>
+              <span class="label"
+                ><Glyph mark={markOf(entry.kind)} /> {MARK_LABELS[markOf(entry.kind)]}{#if entry.region}
+                  · {REGION_LABELS[entry.region]}{/if}{#if entry.date} · {datedLine(entry)}{/if}</span
+              >
+              <h4>{entry.heading}</h4>
+              {#each entry.notes as paragraph}<Paragraph {paragraph} />{/each}
               {#if entry.image}
                 <figure class="register-image">
-                  <img
-                    src={entry.image.thumbUrl}
-                    alt={entry.image.alt}
-                    width={entry.image.width}
-                    height={entry.image.height}
-                    loading="lazy"
-                  />
+                  <img src={entry.image.thumbUrl} alt={entry.image.alt} loading="lazy" />
                   <figcaption><Credit image={entry.image} /></figcaption>
                 </figure>
               {/if}
-              <h4><Glyph mark={markOf(entry.kind)} /> {entry.heading}</h4>
-              <p class="label">{MARK_LABELS[markOf(entry.kind)]}</p>
-              <p class="muted">
-                {#if entry.date}{formatDate(entry.date)}{/if}{#if entry.date && entry.region} · {/if}{#if entry.region}{REGION_LABELS[entry.region]}{/if}
-              </p>
-              {#each entry.notes as paragraph}<Paragraph {paragraph} />{/each}
             </article>
-          {/each}
-        </section>
+          </div>
+        {/each}
       {/each}
     </section>
   {/if}
+</div>
 
-  <Disclosure disclosure={dossier.disclosure} sources={dossier.sources} />
-
-</article>
+<Disclosure disclosure={dossier.disclosure} sources={dossier.sources} />

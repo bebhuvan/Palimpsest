@@ -51,7 +51,7 @@ describe("Paragraph rendering", () => {
         "nicolaus-copernicus",
       ),
     );
-    expect(body).toContain('<a href="#nicolaus-copernicus">Nicholas Copernicus</a>');
+    expect(body).toContain('<a class="door" href="#nicolaus-copernicus">Nicholas Copernicus</a>');
     expect(body).toContain("On 21 March, ");
     expect(body).toContain(" died.");
   });
@@ -70,7 +70,7 @@ describe("Paragraph rendering", () => {
     const body = await renderParagraph(
       paragraph(text, "Nicholas Copernicus", "nicolaus-copernicus"),
     );
-    expect(body).toContain('<a href="#nicolaus-copernicus">Nicholas Copernicus</a>');
+    expect(body).toContain('<a class="door" href="#nicolaus-copernicus">Nicholas Copernicus</a>');
     expect(body).toContain("𝔸thenian ");
   });
 

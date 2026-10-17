@@ -37,15 +37,15 @@ describe("prerendered /year/1543", () => {
 
   test("renders every section in order", () => {
     const headings = [
-      "<h1>1543</h1>",
-      "<h2>In view</h2>",
+      '<h1 class="year">1543</h1>',
+      '<div class="rail">In view</div>',
       "When Heavens and Bodies Moved",
       "Fires Across Three Continents",
-      "<h2>Born</h2>",
-      "<h2>Died</h2>",
-      "<h2>Register</h2>",
-      "<h3>Power &amp; politics</h3>",
-      "<h2>Disclosure</h2>",
+      "Lives that began in 1543",
+      "Lives that ended in 1543",
+      '<div class="rail">The register</div>',
+      "Power &amp; politics",
+      "How this page was made",
     ];
     let cursor = -1;
     for (const heading of headings) {
@@ -60,27 +60,27 @@ describe("prerendered /year/1543", () => {
     expect(html).toContain("has not yet been checked sentence by sentence by a second model");
     expect(html).not.toContain("every name and number was verified");
     expect(html).toContain("Wikipedia contributors");
-    expect(html.lastIndexOf("<h2>")).toBe(html.indexOf("<h2>Disclosure</h2>"));
+    expect(html.lastIndexOf("<h2")).toBe(html.indexOf('<h2 class="rail">How this page was made'));
   });
 
   test("renders a featured battle block from data inside its chapter", () => {
     expect(html).toContain('<figure class="block battle">');
     expect(html).toContain("Andrea Doria");
     expect(html.indexOf('<figure class="block battle">')).toBeLessThan(
-      html.indexOf("<h2>Register</h2>"),
+      html.indexOf('<div class="rail">The register</div>'),
     );
   });
 
   test("renders who held the ground", () => {
-    expect(html).toContain("<h2>Who held the ground</h2>");
+    expect(html).toContain("Who held the ground");
     expect(html).toContain("Suleiman the Magnificent");
   });
 
   test("renders the register with its entries' notes", () => {
-    expect(html).toContain('<a href="#gelawdewos">Gelawdewos</a>');
+    expect(html).toContain('id="gelawdewos"');
   });
 
   test("renders a door as a record link", () => {
-    expect(html).toContain('<a href="#nicolaus-copernicus">');
+    expect(html).toContain('<a class="door" href="#nicolaus-copernicus">');
   });
 });

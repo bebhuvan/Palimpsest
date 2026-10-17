@@ -1,56 +1,123 @@
 <script lang="ts">
-  import type { Block as BlockData, Chapter } from "@palimpsest/contracts";
+  import type { Chapter } from "@palimpsest/contracts";
   import Block from "./Block.svelte";
-  import { formatHistoricalDate as formatDate } from "@palimpsest/contracts";
+  import Credit from "./Credit.svelte";
   import { DIMENSION_LABELS } from "./display";
-  import RecordLink from "./RecordLink.svelte";
-  import Figure from "./Figure.svelte";
   import Paragraph from "./Paragraph.svelte";
+  import { paragraphKey, pullQuotes } from "./page-notes";
+  import ProseRow from "./ProseRow.svelte";
+  import { datedLine, type RegisterEntry } from "./records";
+  import Sequence from "./Sequence.svelte";
 
   let {
     chapter,
-    blocks,
-  }: { chapter: Chapter; blocks: Map<string, { heading: string; block: BlockData }> } = $props();
-  const featured = $derived(
-    (chapter.featured ?? []).flatMap((record) => {
-      const found = blocks.get(record);
-      return found === undefined ? [] : [found];
-    }),
+    index,
+    register,
+    notes,
+    sequence,
+  }: {
+    chapter: Chapter;
+    index: number;
+    register: ReadonlyMap<string, RegisterEntry>;
+    notes: ReadonlyMap<string, RegisterEntry[]>;
+    sequence: RegisterEntry[];
+  } = $props();
+
+  const featuredIds = $derived(new Set(chapter.featured ?? []));
+  const doored = $derived(
+    new Set(chapter.paragraphs.flatMap((paragraph) => paragraph.doors.map((door) => door.record))),
+  );
+  // The plate is the chapter's first picture of a thing rather than a person (a portrait belongs
+  // beside the paragraph that names its sitter); people the prose never names form the strip.
+  const plate = $derived(
+    chapter.figures.find(
+      (figure) =>
+        figure.image !== undefined &&
+        register.get(figure.record)?.kind !== "person" &&
+        !featuredIds.has(figure.record),
+    ),
+  );
+  const strip = $derived(
+    chapter.figures.filter(
+      (figure) =>
+        figure !== plate &&
+        figure.image !== undefined &&
+        !doored.has(figure.record) &&
+        !featuredIds.has(figure.record),
+    ),
+  );
+  // A featured specimen sits after the paragraph that names it, else after the opening one.
+  const specimensAfter = $derived.by(() => {
+    const placed = new Map<number, RegisterEntry[]>();
+    for (const record of chapter.featured ?? []) {
+      const entry = register.get(record);
+      if (entry?.block === undefined) continue;
+      const at = Math.max(
+        0,
+        chapter.paragraphs.findIndex((paragraph) => paragraph.doors.some((door) => door.record === record)),
+      );
+      placed.set(at, [...(placed.get(at) ?? []), entry]);
+    }
+    return placed;
+  });
+  const stripAfter = $derived(chapter.paragraphs.length > 1 ? 1 : 0);
+  const notesAt = (paragraphIndex: number) => notes.get(paragraphKey(chapter.dimension, paragraphIndex)) ?? [];
+  const quotes = $derived(
+    pullQuotes(
+      chapter.paragraphs.map((paragraph) => paragraph.text),
+      new Set([
+        ...specimensAfter.keys(),
+        ...(sequence.length > 0 ? [0] : []),
+        ...(strip.length > 0 ? [stripAfter] : []),
+      ]),
+      (paragraphIndex) => notesAt(paragraphIndex).length === 0 && !(paragraphIndex === 0 && plate),
+    ),
   );
 </script>
 
-<section aria-label={chapter.title}>
-  <p class="kicker">{DIMENSION_LABELS[chapter.dimension]}</p>
-  <h2>{chapter.title}</h2>
-  {#each chapter.paragraphs as paragraph, index}
-    <Paragraph {paragraph} />
-    <!-- Featured blocks sit after the chapter's opening paragraph, beside the prose they illustrate. -->
-    {#if index === 0}
-      <!-- Pictures come straight after the opening, before the blocks, so the chapter reads
-           prose, figures, prose rather than a wall of text and tables. -->
-      {#if chapter.figures.length > 0}
-        <ul class="figures">
-          {#each chapter.figures as figure}<li><Figure {figure} /></li>{/each}
-        </ul>
+<section class="section chapter" id={`ch-${index + 1}`}>
+  <div class="grid section-head ch-head">
+    <div class="rail">Chapter {index + 1}<b>{DIMENSION_LABELS[chapter.dimension]}</b></div>
+    <h2 class="main">{chapter.title}</h2>
+    <div class="side"></div>
+  </div>
+  {#each chapter.paragraphs as paragraph, paragraphIndex}
+    <ProseRow
+      {paragraph}
+      notes={notesAt(paragraphIndex)}
+      quote={quotes.get(paragraphIndex)}
+      plate={paragraphIndex === 0 ? plate : undefined}
+    />
+    {#each specimensAfter.get(paragraphIndex) ?? [] as entry}
+      {#if entry.block}
+        <div class="grid"><div class="wide"><Block block={entry.block} heading={entry.heading} /></div></div>
       {/if}
-      {#each featured as entry}<Block block={entry.block} heading={entry.heading} />{/each}
+    {/each}
+    {#if paragraphIndex === 0 && sequence.length > 0}<Sequence entries={sequence} />{/if}
+    {#if paragraphIndex === stripAfter && strip.length > 0}
+      <div class="grid">
+        <div class="strip wide">
+          <p class="label strip-label">In this chapter</p>
+          {#each strip as figure}
+            {#if figure.image}
+              {@const entry = register.get(figure.record)}
+              <figure>
+                <img
+                  class:person={entry?.kind === "person"}
+                  src={figure.image.thumbUrl}
+                  alt={figure.image.alt}
+                  loading="lazy"
+                />
+                <figcaption>
+                  <Paragraph paragraph={figure.caption} />
+                  <small>{entry === undefined ? "" : datedLine(entry)}</small>
+                  <small><Credit image={figure.image} /></small>
+                </figcaption>
+              </figure>
+            {/if}
+          {/each}
+        </div>
+      </div>
     {/if}
   {/each}
-  {#if chapter.timeline}
-    <ol class="timeline">
-      {#each chapter.timeline as entry}
-        <li><time>{formatDate(entry.date)}</time> — <Paragraph paragraph={entry.text} /></li>
-      {/each}
-    </ol>
-  {/if}
-  {#if chapter.tree}
-    <ul class="tree">
-      {#each chapter.tree.edges as edge}
-        <li>
-          <RecordLink record={edge.from} text={edge.from} /> →
-          <RecordLink record={edge.to} text={edge.to} />
-        </li>
-      {/each}
-    </ul>
-  {/if}
 </section>

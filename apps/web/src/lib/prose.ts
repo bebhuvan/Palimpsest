@@ -43,6 +43,9 @@ const MIN_PART_WORDS = 35;
 const SENTENCE_ENDS = ".!?";
 const CLOSERS = '"”’)]';
 const OPENERS = "\"“‘'";
+
+/** Quote and bracket characters that may sit in front of a word without being part of it. */
+const ABBREVIATION_PREFIXES = `${OPENERS}([{`;
 const ABBREVIATIONS = new Set([
   "c.",
   "ca.",
@@ -62,16 +65,16 @@ const ABBREVIATIONS = new Set([
 
 type TextSegment = Extract<Segment, { kind: "text" }>;
 
-/** Laid out for boundary checks: the whole paragraph text plus where each text segment sits in it. */
-interface Layout {
-  readonly concat: string;
-  readonly spans: { readonly start: number; readonly segment: TextSegment }[];
-}
-
 /** Where a text segment's value begins in the concatenated paragraph text. */
 interface Span {
   readonly start: number;
   readonly segment: TextSegment;
+}
+
+/** Laid out for boundary checks: the whole paragraph text plus where each text segment sits in it. */
+interface Layout {
+  readonly concat: string;
+  readonly spans: Span[];
 }
 
 /** One validated sentence boundary in the concatenated paragraph text. */
@@ -104,6 +107,9 @@ function isWhitespace(ch: string): boolean {
 function precedingToken(concat: string, dot: number): string {
   let start = dot;
   while (start > 0 && !isWhitespace(concat.charAt(start - 1))) start--;
+  // A quote or bracket before the token belongs to the surrounding prose, not the token:
+  // without this, `"St.` and `(Mr.` would read as ordinary words and split the sentence.
+  while (start < dot && ABBREVIATION_PREFIXES.includes(concat.charAt(start))) start++;
   return concat.slice(start, dot + 1);
 }
 
@@ -166,7 +172,10 @@ function hostingSpan(layout: Layout, boundary: Boundary): Span | undefined {
   }
   if (!host) return undefined;
   const end = host.start + host.segment.value.length;
-  return boundary.next < end ? host : undefined;
+  // The next sentence may open on a door: the boundary run then ends exactly at the text
+  // segment's edge and the door starts part two whole. Beyond that edge the run would fall
+  // inside a door, which a cut must never do.
+  return boundary.next <= end ? host : undefined;
 }
 
 function chooseCut(layout: Layout, total: number): Cut | undefined {
@@ -198,8 +207,10 @@ function cutAt(segments: readonly Segment[], cut: Cut): [Segment[], Segment[]] {
   for (const segment of segments) {
     if (!cutDone && segment === cut.segment) {
       cutDone = true;
-      first.push({ kind: "text", value: cut.before });
-      second.push({ kind: "text", value: cut.after });
+      // A sentence that opens on the next segment leaves the "after" side empty; a blank text
+      // segment would only add noise to the rendered paragraph.
+      if (cut.before !== "") first.push({ kind: "text", value: cut.before });
+      if (cut.after !== "") second.push({ kind: "text", value: cut.after });
     } else if (cutDone) {
       second.push(segment);
     } else {
@@ -215,10 +226,10 @@ function cutAt(segments: readonly Segment[], cut: Cut): [Segment[], Segment[]] {
  * spaces rebuilds the original text; door values and order are untouched.
  */
 export function splitParagraph(segments: Segment[]): Segment[][] {
-  const { concat } = layout(segments);
-  const total = wordCount(concat);
+  const current = layout(segments);
+  const total = wordCount(current.concat);
   if (total <= PARAGRAPH_SPLIT_WORDS) return [segments];
-  const cut = chooseCut(layout(segments), total);
+  const cut = chooseCut(current, total);
   if (!cut) return [segments];
   const [first, second] = cutAt(segments, cut);
   return [...splitParagraph(first), ...splitParagraph(second)];

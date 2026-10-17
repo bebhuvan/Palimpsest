@@ -158,6 +158,76 @@ describe("Paragraph splitting", () => {
     expectReassembly(parts, text);
   });
 
+  test("a valid middle boundary at exactly PARAGRAPH_SPLIT_WORDS renders whole", () => {
+    const wholeText = `${sentence(50, 0)} ${sentence(50, 100)}`;
+    const whole = segmentsOf(wholeText);
+    // 100 words with a clean boundary at 50: only the word ceiling keeps this one part.
+    expect(splitParagraph(whole)).toEqual([whole]);
+
+    const splitText = `${sentence(60, 0)} ${sentence(60, 100)}`;
+    const split = splitParagraph(segmentsOf(splitText));
+    expect(split).toHaveLength(2);
+    expect(words(split[0] ?? [])).toBe(60);
+    expect(words(split[1] ?? [])).toBe(60);
+    expectReassembly(split, splitText);
+  });
+
+  test("a boundary whose next sentence begins with a door cuts before the door", () => {
+    const text = `${sentence(70, 0)} Rome ${sentence(80, 200)}`;
+    const start = text.indexOf("Rome");
+    const withDoor: Paragraph = {
+      text,
+      doors: [{ start, end: start + "Rome".length, record: "rome" }],
+      origin: "curated",
+      evidence: [],
+    };
+    const parts = splitParagraph(paragraphSegments(withDoor));
+    // The cut lands in the text segment's trailing whitespace; part two opens on the door.
+    expect(parts).toHaveLength(2);
+    expect(words(parts[0] ?? [])).toBe(70);
+    expect((parts[0]?.at(-1)?.value ?? "").endsWith(".")).toBe(true);
+    expect(parts[1]?.[0]).toEqual({ kind: "door", record: "rome", value: "Rome" });
+    expectReassembly(parts, text);
+  });
+
+  test("an opening quote or bracket before an abbreviation is not a boundary", () => {
+    const cases = [
+      `${filler(50, 0)} met "St. Peter" of ${filler(57, 100)}.`,
+      `${filler(50, 0)} met (Mr. Smith) of ${filler(57, 100)}.`,
+      `${filler(50, 0)} met "J. Smith" of ${filler(57, 100)}.`,
+    ];
+    for (const text of cases) {
+      const segments = segmentsOf(text);
+      expect(splitParagraph(segments)).toEqual([segments]);
+      expectReassembly([segments], text);
+    }
+  });
+
+  test("! and ? end sentences like a full stop", () => {
+    for (const mark of ["!", "?"]) {
+      const text = `${filler(50, 0)}${mark} ${filler(61, 100)}.`;
+      const parts = splitParagraph(segmentsOf(text));
+      expect(parts).toHaveLength(2);
+      expect(words(parts[0] ?? [])).toBe(50);
+      expect((parts[0]?.at(-1)?.value ?? "").endsWith(mark)).toBe(true);
+      expectReassembly(parts, text);
+    }
+  });
+
+  test("a closing quote or bracket after the punctuation stays with the sentence", () => {
+    const quoteText = `${filler(50, 0)} asked "And?"” ${filler(60, 100)}.`;
+    const quoteParts = splitParagraph(segmentsOf(quoteText));
+    expect(quoteParts).toHaveLength(2);
+    expect((quoteParts[0]?.at(-1)?.value ?? "").endsWith("”")).toBe(true);
+    expectReassembly(quoteParts, quoteText);
+
+    const bracketText = `${filler(50, 0)} (N50 was here!) Then ${filler(60, 200)}.`;
+    const bracketParts = splitParagraph(segmentsOf(bracketText));
+    expect(bracketParts).toHaveLength(2);
+    expect((bracketParts[0]?.at(-1)?.value ?? "").endsWith(")")).toBe(true);
+    expectReassembly(bracketParts, bracketText);
+  });
+
   test("the rendered component emits multiple paragraphs and keeps doors anchored", async () => {
     const longText = `${sentence(35, 0)} ${sentence(35, 100)} ${sentence(90, 200)}`;
     const body = await renderParagraph(plainParagraph(longText));

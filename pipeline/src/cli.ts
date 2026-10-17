@@ -5,7 +5,7 @@
 //   bun pipeline/src/cli.ts resume year-1543   (audit onward, from the drafts a run saved)
 //   bun pipeline/src/cli.ts preview year-1543  (compile the saved drafts unaudited, marked so)
 //   bun pipeline/src/cli.ts flags [name...]     (sentences dropped unjudged, left to fix later)
-//   bun pipeline/src/cli.ts bakeoff <name> <writer-model>  (writers compared on one saved packet)
+//   bun pipeline/src/cli.ts bakeoff <name> <writer-model> [grader-model]  (writers compared on one saved packet)
 import { mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
@@ -165,6 +165,8 @@ if (command === "year" || command === "place") {
 } else if (command === "bakeoff") {
   const name = String(args[0]);
   const writerModel = String(args[1]);
+  // A bake-off may fix a cheaper grader for all its writers; the comparison only needs it fixed.
+  const graderModel = args[2] ?? GRADER;
   const saved = (await Bun.file(join(OUT, `${name}.drafts.json`)).json()) as {
     args: string[];
     checkpoint: DraftCheckpoint;
@@ -178,7 +180,7 @@ if (command === "year" || command === "place") {
         http,
         today,
         writer: createChatClient({ model: writerModel, env: process.env, session }),
-        grader: createChatClient({ model: GRADER, env: process.env, session }),
+        grader: createChatClient({ model: graderModel, env: process.env, session }),
         languages: LANGUAGES,
         log,
       },
@@ -188,7 +190,10 @@ if (command === "year" || command === "place") {
     const dir = join(ROOT, "data/builds/bakeoff");
     await mkdir(dir, { recursive: true });
     await Bun.write(
-      join(dir, `${name}.${writerModel.replaceAll("/", "_")}.json`),
+      join(
+        dir,
+        `${name}.${writerModel.replaceAll("/", "_")}.${graderModel.replaceAll("/", "_")}.json`,
+      ),
       JSON.stringify(result),
     );
     console.log(JSON.stringify(bakeoffRow(result)));
@@ -240,7 +245,7 @@ if (command === "year" || command === "place") {
   }
 } else {
   console.error(
-    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name> | preview <name> | flags [name...] | bakeoff <name> <writer-model>",
+    "usage: bun pipeline/src/cli.ts year <year> | place <qid> <record-id> <band> | recompile <name> | resume <name> | preview <name> | flags [name...] | bakeoff <name> <writer-model> [grader-model]",
   );
   process.exit(2);
 }

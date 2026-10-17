@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Dossier, DossierUnit, HistoricalDate, Region } from "@palimpsest/contracts";
-import {
-  type ReignBar,
-  type ReignChart,
-  type ReignGroup,
-  reignChart,
-} from "../src/lib/reign-chart";
+import { reignSection } from "../src/lib/reign-chart";
 
 type Row = Dossier["rulers"][number];
 
@@ -15,20 +10,11 @@ function date(year: number): HistoricalDate {
   return { year, precision: "year", calendar: "gregorian" };
 }
 
-function resolveDate(
-  explicit: HistoricalDate | undefined,
-  year: number | undefined,
-): HistoricalDate | undefined {
-  if (explicit !== undefined) return explicit;
-  return year === undefined ? undefined : date(year);
-}
-
 interface RowInput {
   polity: string;
   region?: Region;
   ruler?: string;
   rulerRecord?: string;
-  title?: string;
   start?: number;
   end?: number;
   startDate?: HistoricalDate;
@@ -49,9 +35,8 @@ function row(input: RowInput): Row {
         ? { name: input.ruler }
         : { name: input.ruler, record: input.rulerRecord };
   }
-  if (input.title !== undefined) result.title = input.title;
-  const start = resolveDate(input.startDate, input.start);
-  const end = resolveDate(input.endDate, input.end);
+  const start = input.startDate ?? (input.start === undefined ? undefined : date(input.start));
+  const end = input.endDate ?? (input.end === undefined ? undefined : date(input.end));
   if (start !== undefined || end !== undefined) {
     const reign: { start?: HistoricalDate; end?: HistoricalDate } = {};
     if (start !== undefined) reign.start = start;
@@ -61,174 +46,138 @@ function row(input: RowInput): Row {
   return result;
 }
 
-describe("reignChart", () => {
-  test("a 1543 year axis places a 1533–1550 reign on it", () => {
-    const chart: ReignChart = reignChart(
+describe("reignSection", () => {
+  test("axis, ticks and bar geometry match the approved design's 1543 mockup", () => {
+    const chart = reignSection(
       [
+        row({ polity: "Old dynasty", region: "europe", ruler: "Old king", start: 1490, end: 1590 }),
         row({
           polity: "Sennar Sultanate",
           region: "sub-saharan-africa",
           ruler: "Nayil of Sennar",
-          title: "Sultan of Sennar",
           start: 1533,
           end: 1550,
         }),
-      ],
-      YEAR_1543,
-    );
-    expect(chart.axis.start).toBe(1500);
-    expect(chart.axis.end).toBe(1590);
-    expect(chart.focus).toEqual({ from: 47.78, to: 48.89 });
-    expect(chart.axis.ticks[0]).toEqual({ at: 0, label: "1500" });
-    expect(chart.axis.ticks.at(-1)).toEqual({ at: 100, label: "1590" });
-    const bar: ReignBar | undefined = chart.groups[0]?.bars[0];
-    expect(bar?.from).toBe(36.67);
-    expect(bar?.to).toBe(55.56);
-    expect(bar?.startLabel).toBe("1533");
-    expect(bar?.endLabel).toBe("1550");
-    expect(bar?.openStart).toBe(false);
-    expect(bar?.openEnd).toBe(false);
-  });
-
-  test("an unknown reign end is open and labelled ?", () => {
-    const chart = reignChart(
-      [
         row({
-          polity: "Sennar Sultanate",
+          polity: "Ethiopian Empire",
           region: "sub-saharan-africa",
-          ruler: "Nayil of Sennar",
+          ruler: "Gelawdewos",
+          start: 1540,
+          end: 1559,
+        }),
+        row({
+          polity: "Kingdom of Kongo",
+          region: "sub-saharan-africa",
+          ruler: "Peter I of Kongo",
           start: 1543,
+          end: 1545,
+          changedHands: true,
         }),
       ],
       YEAR_1543,
     );
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.openStart).toBe(false);
-    expect(bar?.startLabel).toBe("1543");
-    expect(bar?.openEnd).toBe(true);
-    expect(bar?.endLabel).toBe("?");
-    expect(bar?.to).toBe(100);
+    expect(chart?.polities).toBe(4);
+    expect(chart?.ruled).toBe(4);
+    expect(chart?.keyLabel).toBe("1543");
+    expect(chart?.groups.map((group) => group.region)).toEqual(["sub-saharan-africa", "europe"]);
+    expect(chart?.groups.map((group) => group.label)).toEqual(["Sub-Saharan Africa", "Europe"]);
+
+    const group = chart?.groups[0];
+    expect(group?.count).toBe(3);
+    expect(group?.svg?.height).toBe(140);
+    expect(group?.svg?.aria).toBe("Reigns in Sub-Saharan Africa with 1543 marked");
+    expect(group?.svg?.ticks.map((tick) => [tick.label, tick.px, tick.anchor])).toEqual([
+      ["1475", 208, "start"],
+      ["1500", 274, "middle"],
+      ["1525", 340, "middle"],
+      ["1550", 407, "middle"],
+      ["1575", 473, "middle"],
+      ["1600", 539, "end"],
+    ]);
+    expect(group?.svg?.marker).toEqual({ kind: "line", px: 388.1 });
+    expect(group?.svg?.bars.map((bar) => [bar.polity, bar.y, bar.shape])).toEqual([
+      ["Sennar Sultanate", 22, { cls: "r-bar now", px: 362, width: 45 }],
+      ["Ethiopian Empire", 60, { cls: "r-bar now", px: 380, width: 50 }],
+      ["Kingdom of Kongo", 98, { cls: "r-bar now", px: 388, width: 5 }],
+    ]);
+    expect(group?.bars[2]?.label).toBe("1543–1545");
+    expect(group?.bars[2]?.changed).toBe(true);
+    expect(group?.bars[2]?.notch?.px).toBe(387);
+    const europe = chart?.groups[1];
+    expect(europe?.svg?.height).toBe(64);
   });
 
-  test("a 300-year reign is capped 60 years past the padded axis", () => {
-    const chart = reignChart(
+  test("a long dynasty cannot stretch the axis: 60 years past the unit span caps it", () => {
+    const chart = reignSection(
       [
         row({
-          polity: "Kingdom of Kongo",
-          region: "sub-saharan-africa",
-          ruler: "Afonso I",
+          polity: "Great dynasty",
+          region: "europe",
+          ruler: "Founder",
           start: 1200,
           end: 1700,
         }),
       ],
       YEAR_1543,
     );
-    expect(chart.axis.start).toBe(1440);
-    expect(chart.axis.end).toBe(1650);
-    expect(chart.axis.ticks[0]?.label).toBe("1450");
-    expect(chart.axis.ticks[1]?.label).toBe("1475");
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.from).toBe(0);
-    expect(bar?.to).toBe(100);
-    expect(bar?.openStart).toBe(true);
-    expect(bar?.openEnd).toBe(true);
+    // Python rounds reign years out to 25s; the cap holds the axis to 60 beyond 1543 (+1).
+    const svg = chart?.groups[0]?.svg;
+    expect(svg?.ticks.map((tick) => [tick.label, tick.px, tick.anchor])).toEqual([
+      ["1475", 208, "start"],
+      ["1500", 263, "middle"],
+      ["1525", 318, "middle"],
+      ["1550", 374, "middle"],
+      ["1575", 429, "middle"],
+      ["1600", 484, "middle"],
+      ["1625", 539, "end"],
+    ]);
+    expect(svg?.bars[0]?.shape).toEqual({ cls: "r-bar now", px: 208, width: 331 });
+    expect(svg?.marker).toEqual({ kind: "line", px: 358.1 });
   });
 
-  test("a reign wholly before the axis clips to zero and opens at the left edge", () => {
-    const chart = reignChart(
-      [
-        row({
-          polity: "Old polity",
-          region: "europe",
-          ruler: "Old ruler",
-          start: 1350,
-          end: 1400,
-        }),
-      ],
+  test("a measured reign stays within 25-rounded edges around itself", () => {
+    const chart = reignSection(
+      [row({ polity: "Polity", region: "europe", ruler: "Ruler", start: 1533, end: 1550 })],
       YEAR_1543,
     );
-    expect(chart.axis.start).toBe(1440);
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.from).toBe(0);
-    expect(bar?.to).toBe(0);
-    expect(bar?.openStart).toBe(true);
-    expect(bar?.openEnd).toBe(false);
+    const svg = chart?.groups[0]?.svg;
+    expect(svg?.ticks.map((tick) => [tick.label, tick.px, tick.anchor])).toEqual([
+      ["1525", 208, "start"],
+      ["1550", 539, "end"],
+    ]);
+    expect(svg?.marker).toEqual({ kind: "line", px: 446.3 });
+    expect(svg?.bars[0]?.shape).toEqual({ cls: "r-bar now", px: 314, width: 225 });
   });
 
-  test("labels keep the evidence's own precision, never widening a decade or a circa", () => {
-    const chart = reignChart(
+  test("a reign with no end draws a dotted stub and says 'from' with the honest label", () => {
+    const chart = reignSection(
+      [row({ polity: "Polity", region: "europe", ruler: "Ruler", start: 1490 })],
+      YEAR_1543,
+    );
+    const bar = chart?.groups[0]?.svg?.bars[0];
+    expect(bar?.shape).toBeUndefined();
+    expect(bar?.label).toBe("from 1490");
+    expect(bar?.open).toEqual({ x1: 274, x2: 407 });
+  });
+
+  test("labels keep a coarse date's own form and print a day or month as its year", () => {
+    const chart = reignSection(
       [
         row({
           polity: "Polity",
           region: "europe",
           ruler: "Someone",
-          startDate: { year: 1530, precision: "decade", calendar: "gregorian" },
-          endDate: { year: 1550, precision: "year", calendar: "gregorian", qualifier: "circa" },
+          startDate: { year: 1530, precision: "decade", calendar: "gregorian", qualifier: "circa" },
+          endDate: { year: 1449, precision: "month", month: 7, calendar: "julian" },
         }),
       ],
       YEAR_1543,
     );
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.startLabel).toBe("1530s");
-    expect(bar?.endLabel).toBe("c. 1550");
+    expect(chart?.groups[0]?.svg?.bars[0]?.label).toBe("c. 1530s–1449");
   });
 
-  test("a ruler with no reign is a bar over the focus span, open at both ends", () => {
-    const chart = reignChart(
-      [row({ polity: "Polity", region: "europe", ruler: "Someone" })],
-      YEAR_1543,
-    );
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.from).toBe(chart.focus.from);
-    expect(bar?.to).toBe(chart.focus.to);
-    expect(bar?.openStart).toBe(true);
-    expect(bar?.openEnd).toBe(true);
-    expect(bar?.startLabel).toBe("?");
-    expect(bar?.endLabel).toBe("?");
-  });
-
-  test("bars sort by polity then reign start inside a group", () => {
-    const chart = reignChart(
-      [
-        row({ polity: "Zeta", region: "europe", ruler: "Z", start: 1600, end: 1610 }),
-        row({ polity: "Alpha", region: "europe", ruler: "Second", start: 1500, end: 1510 }),
-        row({ polity: "Alpha", region: "europe", ruler: "First", start: 1450, end: 1460 }),
-      ],
-      YEAR_1543,
-    );
-    const group: ReignGroup | undefined = chart.groups.find((entry) => entry.region === "europe");
-    expect(group?.bars.map((bar) => `${bar.polity}:${bar.startLabel}`)).toEqual([
-      "Alpha:1450",
-      "Alpha:1500",
-      "Zeta:1600",
-    ]);
-  });
-
-  test("rows without a ruler collect as a de-duplicated sorted unruled list", () => {
-    const chart = reignChart(
-      [
-        row({ polity: "Ming dynasty", region: "east-asia" }),
-        row({ polity: "Joseon", region: "east-asia" }),
-        row({ polity: "Ming dynasty", region: "east-asia" }),
-        row({
-          polity: "Ashikaga shogunate",
-          region: "east-asia",
-          ruler: "Ashikaga Yoshiteru",
-          start: 1546,
-          end: 1565,
-        }),
-      ],
-      YEAR_1543,
-    );
-    const group: ReignGroup | undefined = chart.groups.find(
-      (entry) => entry.region === "east-asia",
-    );
-    expect(group?.unruled).toEqual(["Joseon", "Ming dynasty"]);
-    expect(group?.bars.map((b) => b.polity)).toEqual(["Ashikaga shogunate"]);
-  });
-
-  test("groups follow the regions order then an elsewhere group", () => {
-    const chart = reignChart(
+  test("rows group by region in fairness order with an Elsewhere group last", () => {
+    const chart = reignSection(
       [
         row({ polity: "Ternate", ruler: "Hairun", start: 1535, end: 1570 }),
         row({
@@ -238,31 +187,59 @@ describe("reignChart", () => {
           start: 1509,
           end: 1547,
         }),
+        row({ polity: "Joseon", region: "east-asia" }),
         row({
-          polity: "Sennar Sultanate",
-          region: "sub-saharan-africa",
-          ruler: "Nayil of Sennar",
-          start: 1533,
-          end: 1550,
+          polity: "Ming dynasty",
+          region: "east-asia",
+          ruler: "Jiajing",
+          start: 1521,
+          end: 1566,
         }),
       ],
       YEAR_1543,
     );
-    expect(chart.groups.map((entry) => entry.region)).toEqual([
-      "sub-saharan-africa",
-      "europe",
-      "elsewhere",
+    expect(chart?.groups.map((group) => [group.region, group.label])).toEqual([
+      ["east-asia", "East Asia"],
+      ["europe", "Europe"],
+      ["elsewhere", "Elsewhere"],
     ]);
-    expect(chart.groups.map((entry) => entry.label)).toEqual([
-      "Sub-Saharan Africa",
-      "Europe",
-      "Elsewhere",
-    ]);
+    expect(chart?.groups.at(-1)?.bars[0]?.polity).toBe("Ternate");
   });
 
-  test("a place-era band sets the axis from half the band's length", () => {
+  test("rows with a ruler but no reign are listed, not drawn, in input order", () => {
+    const chart = reignSection(
+      [
+        row({ polity: "Safavid dynasty", region: "west-asia-north-africa", ruler: "Shah Tahmasp" }),
+        row({ polity: "Ming dynasty", region: "east-asia" }),
+        row({ polity: "Songhai Empire", region: "sub-saharan-africa" }),
+        row({ polity: "Zayyanid dynasty", region: "west-asia-north-africa", ruler: "Idris" }),
+        row({
+          polity: "Ottoman Empire",
+          region: "west-asia-north-africa",
+          ruler: "Suleiman",
+          start: 1520,
+          end: 1566,
+        }),
+      ],
+      YEAR_1543,
+    );
+    const group = chart?.groups.find((entry) => entry.region === "west-asia-north-africa");
+    expect(group?.bars.map((bar) => bar.polity)).toEqual(["Ottoman Empire"]);
+    expect(group?.others).toEqual(["Safavid dynasty", "Zayyanid dynasty"]);
+    expect(chart?.groups.find((entry) => entry.region === "east-asia")).toEqual({
+      region: "east-asia",
+      label: "East Asia",
+      count: 1,
+      bars: [],
+      others: ["Ming dynasty"],
+    });
+    expect(chart?.polities).toBe(5);
+    expect(chart?.ruled).toBe(1);
+  });
+
+  test("a place-era unit draws its whole band from start to end+1", () => {
     const unit: DossierUnit = { kind: "place-era", place: "constantinople", band: "1451-1500" };
-    const chart = reignChart(
+    const chart = reignSection(
       [
         row({
           polity: "Byzantine Empire",
@@ -272,15 +249,73 @@ describe("reignChart", () => {
           end: 1453,
           changedHands: true,
         }),
+        row({
+          polity: "Ottoman Empire",
+          region: "west-asia-north-africa",
+          ruler: "Mehmed II",
+          start: 1451,
+          end: 1481,
+        }),
       ],
       unit,
     );
-    expect(chart.axis.start).toBe(1420);
-    expect(chart.axis.end).toBe(1530);
-    expect(chart.focus).toEqual({ from: 28.18, to: 73.64 });
-    const bar = chart.groups[0]?.bars[0];
-    expect(bar?.from).toBe(26.36);
-    expect(bar?.to).toBe(30);
-    expect(bar?.changedHands).toBe(true);
+    expect(chart?.keyLabel).toBe("1451–1500");
+    const group = (region: Region) => chart?.groups.find((each) => each.region === region);
+    const svg = group("europe")?.svg;
+    expect(svg?.height).toBe(64);
+    expect(svg?.aria).toBe("Reigns in Europe with 1451–1500 marked");
+    expect(svg?.ticks).toEqual([
+      { label: "1425", px: 208, anchor: "start" },
+      { label: "1450", px: 291, anchor: "middle" },
+      { label: "1475", px: 374, anchor: "middle" },
+      { label: "1500", px: 456, anchor: "middle" },
+      { label: "1525", px: 539, anchor: "end" },
+    ]);
+    expect(svg?.marker).toEqual({ kind: "band", px: 294.1, width: 165.5 });
+    expect(svg?.bars.map((bar) => [bar.polity, bar.shape, bar.notch?.px])).toEqual([
+      ["Byzantine Empire", { cls: "r-bar now", px: 287, width: 13 }, 286],
+    ]);
+    expect(group("west-asia-north-africa")?.bars[0]?.shape).toEqual({
+      cls: "r-bar now",
+      px: 294,
+      width: 99,
+    });
+  });
+
+  test("the 'now' class marks only reigns that span the unit", () => {
+    const chart = reignSection(
+      [
+        row({ polity: "Before", region: "europe", ruler: "Early", start: 1452, end: 1460 }),
+        row({ polity: "Overlapping", region: "europe", ruler: "Middle", start: 1533, end: 1550 }),
+        row({ polity: "On the year", region: "europe", ruler: "Now", start: 1543, end: 1545 }),
+        row({ polity: "Ended early", region: "europe", ruler: "Past", start: 1520, end: 1542 }),
+        row({ polity: "Not yet", region: "europe", ruler: "Late", start: 1544, end: 1560 }),
+      ],
+      YEAR_1543,
+    );
+    expect(chart?.groups[0]?.svg?.bars.map((bar) => [bar.polity, bar.shape])).toEqual([
+      ["Before", { cls: "r-bar", px: 208, width: 2 }],
+      ["Ended early", { cls: "r-bar", px: 357, width: 73 }],
+      ["Overlapping", { cls: "r-bar now", px: 400, width: 56 }],
+      ["On the year", { cls: "r-bar now", px: 433, width: 7 }],
+      ["Not yet", { cls: "r-bar", px: 436, width: 53 }],
+    ]);
+  });
+
+  test("a place-era band's 'now' class marks reigns that overlap the band", () => {
+    const unit: DossierUnit = { kind: "place-era", place: "constantinople", band: "1451-1500" };
+    const chart = reignSection(
+      [
+        row({ polity: "Ended before", region: "europe", ruler: "Early", start: 1440, end: 1450 }),
+        row({ polity: "Began after", region: "europe", ruler: "Late", start: 1501, end: 1520 }),
+        row({ polity: "Spans", region: "europe", ruler: "Spanning", start: 1449, end: 1453 }),
+      ],
+      unit,
+    );
+    expect(chart?.groups[0]?.svg?.bars.map((bar) => bar.shape?.cls)).toEqual([
+      "r-bar",
+      "r-bar now",
+      "r-bar",
+    ]);
   });
 });

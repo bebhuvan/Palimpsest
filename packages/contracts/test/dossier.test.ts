@@ -108,6 +108,15 @@ describe("dossiers", () => {
     expect(DossierSchema.safeParse(thin).success).toBe(false);
   });
 
+  test("a register date role needs its date", () => {
+    const entry = (dossier() as Dossier).register[0];
+    const date = { year: 1543, precision: "year", calendar: "gregorian" } as const;
+    const withRole = (extra: object) =>
+      dossier({ register: [{ ...entry, ...extra }] as Dossier["register"] });
+    expect(DossierSchema.safeParse(withRole({ date, dateRole: "died" })).success).toBe(true);
+    expect(DossierSchema.safeParse(withRole({ dateRole: "died" })).success).toBe(false);
+  });
+
   test("refuse a dimension told twice", () => {
     const chapter = {
       dimension: "science",

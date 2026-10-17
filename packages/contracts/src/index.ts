@@ -53,6 +53,9 @@ export {
 } from "./taxonomy";
 export {
   addYears,
+  DATE_ROLES,
+  type DateRole,
+  DateRoleSchema,
   type DateSpan,
   DateSpanSchema,
   formatHistoricalDate,

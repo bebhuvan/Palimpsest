@@ -1,4 +1,4 @@
-import { addYears, type Qid, QidSchema, type Year } from "@palimpsest/contracts";
+import { addYears, type DateRole, type Qid, QidSchema, type Year } from "@palimpsest/contracts";
 import { z } from "zod";
 import type { HttpClient } from "./http";
 
@@ -14,7 +14,7 @@ export const DISCOVERY_PROPERTIES = {
   P582: "ended",
   P571: "founded",
   P577: "published",
-} as const;
+} as const satisfies Record<string, DateRole>;
 
 const VIA_ORDER = Object.values(DISCOVERY_PROPERTIES);
 

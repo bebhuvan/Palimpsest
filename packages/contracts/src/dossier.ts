@@ -5,7 +5,7 @@ import { type Paragraph, ParagraphSchema, RecordIdSchema, wordCount } from "./pr
 import { CommonsImageSchema, SourcePinSchema } from "./provenance";
 import { RecordKindSchema } from "./record";
 import { BandIdSchema, DimensionSchema, RegionSchema } from "./taxonomy";
-import { HistoricalDateSchema, YearSchema } from "./time";
+import { DateRoleSchema, HistoricalDateSchema, YearSchema } from "./time";
 
 export const DossierUnitSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("year"), year: YearSchema }),
@@ -54,20 +54,27 @@ export type Chapter = z.infer<typeof ChapterSchema>;
  * notes). The heading is the record's name from data, never model output; the notes are
  * gated prose like any chapter's.
  */
-const RegisterEntrySchema = z.object({
-  record: RecordIdSchema,
-  heading: z.string().min(1).max(120),
-  kind: RecordKindSchema,
-  dimension: DimensionSchema,
-  region: RegionSchema.optional(),
-  date: HistoricalDateSchema.optional(),
-  image: CommonsImageSchema.optional(),
-  /** Where the entry happened or lived, for the dossier's map; from data, never a model. */
-  point: PointSchema.optional(),
-  /** The specimen block its kind earns (a battle's sides, a work's title page), from data. */
-  block: BlockSchema.optional(),
-  notes: z.array(ParagraphSchema).min(1),
-});
+const RegisterEntrySchema = z
+  .object({
+    record: RecordIdSchema,
+    heading: z.string().min(1).max(120),
+    kind: RecordKindSchema,
+    dimension: DimensionSchema,
+    region: RegionSchema.optional(),
+    date: HistoricalDateSchema.optional(),
+    /** What `date` marks (born, died, published…); present only with a date. */
+    dateRole: DateRoleSchema.optional(),
+    image: CommonsImageSchema.optional(),
+    /** Where the entry happened or lived, for the dossier's map; from data, never a model. */
+    point: PointSchema.optional(),
+    /** The specimen block its kind earns (a battle's sides, a work's title page), from data. */
+    block: BlockSchema.optional(),
+    notes: z.array(ParagraphSchema).min(1),
+  })
+  .refine((entry) => entry.dateRole === undefined || entry.date !== undefined, {
+    message: "a date role needs the date it describes",
+    path: ["dateRole"],
+  });
 
 const PrimaryVoiceSchema = z.object({
   quote: z.string().min(1).max(600),

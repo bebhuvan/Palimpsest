@@ -439,6 +439,38 @@ describe("compileDossier", () => {
     ]);
   });
 
+  test("a register date carries the role it was read as; a date outside the unit carries none", async () => {
+    const base = baseInput({ kind: "year", year: 1543 } as CompileInput["unit"]);
+    const register = ["Q1", "Q2"];
+    const { result } = await compile({
+      ...base,
+      candidates: [
+        candidate("Q1", {
+          label: "Died Here",
+          p31: ["Q5"],
+          dates: [dated("born", 1490), dated("died", 1543)],
+        }),
+        candidate("Q2", { label: "Born Before", p31: ["Q5"], dates: [dated("born", 1500)] }),
+      ],
+      plan: {
+        opening: [],
+        chapters: [{ dimension: "war", featured: [] }],
+        curiosities: [],
+        register,
+      },
+      drafts: {
+        ...base.drafts,
+        register: register.map((qid) => ({ qid, paragraphs: [p(`Note for ${qid}.`, ["e1"])] })),
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.dossier.register.map((entry) => [entry.dateRole, entry.date?.year])).toEqual([
+      ["died", 1543],
+      [undefined, undefined],
+    ]);
+  });
+
   test("born and died captions are assembled from the English year-article mention", async () => {
     const base = baseInput();
     const { result } = await compile({

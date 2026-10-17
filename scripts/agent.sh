@@ -5,6 +5,7 @@
 #
 #   scripts/agent.sh <ticket.md> <writer-model> <reviewer-model>
 #   e.g. scripts/agent.sh data/tickets/r2-vault.md opencode-go/deepseek-v4.1-flash opencode-go/mimo-v2.6-flash
+#   REF=data/scratch/design-v2 scripts/agent.sh …   copies reference material into data/ref/
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -43,6 +44,14 @@ cd "$worktree"
 for dir in pipeline apps/web packages/contracts packages/llm; do
   [[ -e "$dir/node_modules" || ! -d "$repo/$dir/node_modules" ]] || cp -a "$repo/$dir/node_modules" "$dir/node_modules"
 done
+
+# Reference material a ticket names (gitignored scratch such as design mockups) is copied in
+# under data/ref/, which is gitignored too, so the fenced agent can read it and never commits it.
+if [[ -n "${REF:-}" ]]; then
+  mkdir -p data/ref
+  IFS=',' read -ra refs <<< "$REF"
+  for ref in "${refs[@]}"; do cp -r "$repo/$ref" data/ref/; done
+fi
 
 # Agents are fenced to the worktree: a reviewer once copied the repo into $HOME to run its own
 # experiments. opencode.json is gitignored, so these policies never reach a commit.

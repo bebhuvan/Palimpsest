@@ -3,6 +3,7 @@ import {
   bandById,
   type Chapter,
   type CommonsImage,
+  type DateRole,
   type Dimension,
   type Disclosure,
   type Door,
@@ -568,8 +569,11 @@ function addEntryFacts(
   input: CompileInput,
 ): void {
   if (candidate.region !== undefined) entry.region = candidate.region;
-  const date = firstInUnitDate(candidate, input.unit);
-  if (date !== undefined) entry.date = date;
+  const dated = firstInUnitDate(candidate, input.unit);
+  if (dated !== undefined) {
+    entry.date = dated.date;
+    entry.dateRole = dated.role;
+  }
   const point = candidate.coordinates;
   if (point !== undefined) entry.point = { lat: point.latitude, lon: point.longitude };
   // Only a classed item (a person, a work, a battle) shows its picture: a place's or an
@@ -635,11 +639,11 @@ function recordKind(candidate: TaggedCandidate): RecordKind {
 function firstInUnitDate(
   candidate: TaggedCandidate,
   unit: DossierUnit,
-): HistoricalDate | undefined {
+): { date: HistoricalDate; role: DateRole } | undefined {
   for (const entry of candidate.dates) {
     if (!entry.date.ok) continue;
     const date = entry.date.date;
-    if (inUnit(date, unit)) return date;
+    if (inUnit(date, unit)) return { date, role: entry.via };
   }
   return undefined;
 }

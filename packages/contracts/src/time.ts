@@ -27,6 +27,22 @@ export function addYears(year: Year, delta: number): number {
   return shifted;
 }
 
+/**
+ * What a dated statement marks, named after the Wikidata property it was read from (a death is
+ * P570, a publication P577), so a page can say "died 24 May" instead of a bare date.
+ */
+export const DATE_ROLES = [
+  "born",
+  "died",
+  "happened",
+  "began",
+  "ended",
+  "founded",
+  "published",
+] as const;
+export const DateRoleSchema = z.enum(DATE_ROLES);
+export type DateRole = z.infer<typeof DateRoleSchema>;
+
 const DATE_PRECISIONS = ["millennium", "century", "decade", "year", "month", "day"] as const;
 const CALENDARS = ["gregorian", "julian"] as const;
 const DATE_QUALIFIERS = ["circa", "disputed", "before", "after"] as const;

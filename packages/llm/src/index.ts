@@ -17,6 +17,7 @@ export {
   tripwire,
 } from "./fusion";
 export { parseLexicon } from "./lexicon";
+export { type MeterTotals, meter } from "./meter";
 export {
   BudgetExhausted,
   type ChatArgs,

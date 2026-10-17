@@ -276,7 +276,11 @@ async function runDossier(
  * Every sentence graded by a different model and repaired or dropped (I8). A grader or
  * writer outage stops the run instead of shipping what fail-closed drops would leave.
  */
-async function audit(deps: RunDeps, base: Base, drafts: Drafts): Promise<AuditResult> {
+export async function audit(
+  deps: Pick<RunDeps, "grader" | "writer" | "log">,
+  base: Base,
+  drafts: Drafts,
+): Promise<AuditResult> {
   deps.log("audit and repair");
   const evidenceText = await evidenceTexts(base, drafts);
   const audited = await auditAndRepair(
@@ -368,7 +372,7 @@ async function draft(
  * The writer is told never to talk about its evidence, and still does ("the evidence says"):
  * such a sentence is removed, never shipped. Returns how many were removed.
  */
-function removeMechanismSentences(drafts: Drafts): number {
+export function removeMechanismSentences(drafts: Drafts): number {
   let removed = 0;
   const clean = (paragraphs: { text: string; evidence: string[] }[]) =>
     paragraphs

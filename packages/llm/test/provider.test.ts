@@ -231,6 +231,23 @@ describe("transport", () => {
     expect(fake.calls).toHaveLength(6);
   });
 
+  test("a rate limit without Retry-After waits minutes, not seconds, before giving up", async () => {
+    // Beam's free endpoint answered 429 for over a minute and killed a 16-minute writing run.
+    const fake = serve([fail(429, "Rate limit exceeded")]);
+    const sleeps: number[] = [];
+    const client = openrouterClient(fake.fetch, {
+      sleep: (ms) => {
+        sleeps.push(ms);
+        return Promise.resolve();
+      },
+    });
+    await expect(request(client)).rejects.toBeInstanceOf(HttpError);
+    expect(fake.calls).toHaveLength(10);
+    expect(sleeps).toEqual([
+      15_000, 30_000, 60_000, 120_000, 120_000, 120_000, 120_000, 120_000, 120_000,
+    ]);
+  });
+
   test("a 400 is not retried", async () => {
     const fake = serve([fail(400, "bad request")]);
     const client = openrouterClient(fake.fetch, { sleep: () => Promise.resolve() });

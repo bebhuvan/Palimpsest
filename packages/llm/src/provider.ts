@@ -23,6 +23,11 @@ const USER_AGENT = "PalimpsestBuild/0.1 (history dossiers; r.bhuvanesh2007@gmail
 // wait about a minute in all before giving up.
 const MAX_ATTEMPTS = 6;
 const BACKOFF_BASE_MS = 2_000;
+// A rate limit is a quota window, not a blip: Beam's free endpoint answered 429 for over a
+// minute and killed a 16-minute writing run. Rate limits wait from 15 s, doubling to the
+// two-minute cap, about fifteen minutes in all.
+const RATE_LIMITED_ATTEMPTS = 10;
+const RATE_LIMIT_BASE_MS = 15_000;
 const ERROR_BODY_LIMIT = 300;
 const REDACTED = "[redacted-key]";
 // A Retry-After beyond this is a provider outage, not a pause; waiting a day per attempt
@@ -170,7 +175,19 @@ function retryDelayMs(response: Response, attempt: number): number {
     const at = Date.parse(header);
     if (!Number.isNaN(at)) return Math.min(Math.max(0, at - Date.now()), MAX_RETRY_DELAY_MS);
   }
-  return BACKOFF_BASE_MS * 2 ** (attempt - 1);
+  const base = response.status === 429 ? RATE_LIMIT_BASE_MS : BACKOFF_BASE_MS;
+  return Math.min(base * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
+}
+
+/**
+ * How many attempts a failed reply earns: none beyond the first for a client error, the long
+ * patience for a rate limit, the short one for a transient fault. OpenRouter can answer 200
+ * with an error body when the upstream model fails (measured 2026-09-28 on a 100 KB scout
+ * prompt); that is a transient fault, like a 5xx.
+ */
+function attemptsAllowed(status: number, upstreamFailed: boolean): number {
+  if (status === 429) return RATE_LIMITED_ATTEMPTS;
+  return upstreamFailed || status >= 500 ? MAX_ATTEMPTS : 1;
 }
 
 function buildBody<T>(
@@ -352,10 +369,8 @@ export function createChatClient(options: ChatClientOptions): ChatClient {
           return readOutcome(reply, args.schema, key, modelId, startedAt);
         }
         const detail = scrub(upstream ?? reply.text, key).slice(0, ERROR_BODY_LIMIT);
-        // OpenRouter can answer 200 with an error body when the upstream model fails
-        // (measured 2026-09-28 on a 100 KB scout prompt); that is a transient fault, like a 5xx.
-        const retryable = upstream !== undefined || reply.status === 429 || reply.status >= 500;
-        if (!retryable || attempt >= MAX_ATTEMPTS) throw new HttpError(reply.status, detail);
+        if (attempt >= attemptsAllowed(reply.status, upstream !== undefined))
+          throw new HttpError(reply.status, detail);
         await sleep(reply.retryAfterMs(attempt));
       }
     },

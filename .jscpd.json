@@ -2,6 +2,6 @@
   "threshold": 0,
   "minTokens": 60,
   "reporters": ["console"],
-  "ignore": ["**/node_modules/**", "**/test/**"],
+  "ignore": ["**/node_modules/**", "**/test/**", "**/.svelte-kit/**", "**/build/**"],
   "gitignore": true
 }

@@ -1,27 +1,36 @@
 {
-  "name": "palimpsest",
+  "name": "atlas-of-when",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "workspaces": [
-    "apps/*",
     "packages/*",
-    "pipeline"
+    "pipeline",
+    "apps/*"
   ],
   "scripts": {
+    "seed": "node pipeline/src/cli.ts build",
+    "dev": "npm run --workspace=@atlas/web dev",
+    "build": "npm run seed && npm run --workspace=@atlas/web build",
     "lint": "biome check .",
-    "typecheck": "tsc -p . && bun run --filter=@palimpsest/web typecheck",
-    "test": "bun test packages pipeline apps",
-    "deps": "depcruise . --config .dependency-cruiser.cjs",
+    "typecheck": "tsc -p tsconfig.json && npm run --workspace=@atlas/web typecheck",
+    "deps": "depcruise packages pipeline apps --config .dependency-cruiser.cjs",
     "dead": "knip",
-    "dup": "jscpd packages pipeline",
-    "check": "bun run lint && bun run typecheck && bun run deps && bun run dead && bun run dup && bun run test"
+    "dup": "jscpd packages pipeline apps/web/src",
+    "guardrails": "node scripts/guardrails.mjs",
+    "test": "vitest run",
+    "check": "npm run guardrails && npm run lint && npm run typecheck && npm run deps && npm run dead && npm run dup && npm run test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
-    "@types/bun": "1.4.2",
-    "dependency-cruiser": "18.4.0",
-    "jscpd": "5.3.2",
-    "knip": "6.38.0",
-    "typescript": "5"
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "dependency-cruiser": "^18.8.0",
+    "jscpd": "^5.3.2",
+    "knip": "^6.46.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.165.0"
   }
 }

@@ -1,21 +1,27 @@
 {
-  "name": "@palimpsest/web",
+  "name": "@atlas/web",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "bun test"
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@atlas/schema": "*",
+    "maplibre-gl": "^6.19.0",
+    "pmtiles": "^4.5.0"
   },
   "devDependencies": {
-    "@palimpsest/contracts": "workspace:*",
-    "@sveltejs/adapter-static": "^3.0.0",
-    "@sveltejs/kit": "^2.20.0",
-    "@sveltejs/vite-plugin-svelte": "^5.0.0",
-    "svelte": "^5.0.0",
-    "svelte-check": "^4.7.6",
-    "vite": "^6.2.0"
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.4.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "svelte": "^5.58.0",
+    "svelte-check": "^4.7.8",
+    "vite": "^8.3.8"
   }
 }

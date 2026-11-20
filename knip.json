@@ -1,8 +1,19 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["wrangler"],
   "workspaces": {
-    "apps/web": { "project": ["src/**/*.{ts,svelte}", "test/**/*.ts"] },
-    "packages/*": { "project": ["src/**/*.ts", "test/**/*.ts"] },
-    "pipeline": { "project": ["src/**/*.ts", "test/**/*.ts"] }
+    "packages/*": {
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "pipeline": {
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/routes/**/*.{ts,svelte}", "src/app.html"],
+      "project": ["src/**/*.{ts,svelte}"],
+      "ignoreIssues": {
+        "tsconfig.json": ["unlisted"]
+      }
+    }
   }
 }

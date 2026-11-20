@@ -1,16 +1,9 @@
-// Module layering (BUILD_PLAN §5.1, invariant I17): a module may import only from modules
-// earlier in LAYERS, and only through that module's index.ts.
 const LAYERS = [
-  ["contracts", "^packages/contracts/"],
-  ["llm", "^packages/llm/"],
+  ["schema", "^packages/schema/"],
   ["vault", "^pipeline/src/vault/"],
   ["sources", "^pipeline/src/sources/"],
-  ["graph", "^pipeline/src/graph/"],
-  ["packets", "^pipeline/src/packets/"],
-  ["prose", "^pipeline/src/prose/"],
   ["compile", "^pipeline/src/compile/"],
-  ["publish", "^pipeline/src/publish/"],
-  ["cli", "^pipeline/src/cli"],
+  ["cli", "^pipeline/src/cli\\.ts$"],
 ];
 
 const upwardImports = LAYERS.flatMap(([lower, lowerPath], i) =>
@@ -26,14 +19,13 @@ module.exports = {
   forbidden: [
     ...upwardImports,
     {
-      name: "web-imports-contracts-only",
+      name: "web-imports-schema-only",
       severity: "error",
       from: { path: "^apps/web/" },
-      to: { path: "^(packages/(?!contracts/)|pipeline/)" },
+      to: { path: "^pipeline/" },
     },
     {
-      name: "no-deep-imports",
-      comment: "Cross-module imports go through the target module's index.ts.",
+      name: "no-deep-cross-module-imports",
       severity: "error",
       from: { path: "^(packages|pipeline/src)/([^/]+)/" },
       to: {

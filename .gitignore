@@ -1,4 +1,4 @@
-node_modules
+node_modules/
 dist/
 build/
 .wrangler/
@@ -9,5 +9,5 @@ data/
 .tools/
 *.log
 .DS_Store
-.worktrees/
-opencode.json
+apps/web/static/tiles/
+apps/web/static/api/

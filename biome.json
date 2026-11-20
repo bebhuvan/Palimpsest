@@ -6,13 +6,12 @@
       "!**/node_modules",
       "!**/data",
       "!**/.tools",
-      "!**/fixtures",
       "!**/.wrangler",
       "!**/.svelte-kit",
       "!**/build",
-      "!**/opencode.json",
-      "!**/*.svelte",
-      "!!.worktrees"
+      "!apps/web/static/tiles",
+      "!apps/web/static/api",
+      "!**/*.svelte"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },

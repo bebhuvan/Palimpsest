@@ -1,9 +1,9 @@
-import { Database } from "bun:sqlite";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type Source, type SourcePin, SourcePinSchema } from "@palimpsest/contracts";
+import { DatabaseSync } from "node:sqlite";
+import { type SourceKind, type SourcePin, SourcePinSchema } from "@atlas/schema";
 
 export type VaultGetResult =
   | { status: "hit"; pin: SourcePin; bytes: Uint8Array }
@@ -12,8 +12,6 @@ export type VaultGetResult =
 
 const PIN_COLUMNS = "source, key, revision, retrieved, sha256, licence";
 const SELECT_PIN = `SELECT ${PIN_COLUMNS} FROM pins WHERE source = ? AND key = ?`;
-const SELECT_PINS = `SELECT ${PIN_COLUMNS} FROM pins ORDER BY source, key`;
-const SELECT_PINS_BY_SOURCE = `SELECT ${PIN_COLUMNS} FROM pins WHERE source = ? ORDER BY source, key`;
 const UPSERT_PIN = `INSERT INTO pins (${PIN_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT(source, key) DO UPDATE SET
     revision = excluded.revision,
@@ -21,35 +19,26 @@ const UPSERT_PIN = `INSERT INTO pins (${PIN_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)
     sha256 = excluded.sha256,
     licence = excluded.licence`;
 
-/** The one digest definition every consumer of vault bytes hashes with. */
-export function digestHex(bytes: Uint8Array): string {
-  return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+function digestHex(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
-// A vanished object is a normal state for the cache, not an error; anything else is not.
 function isEnoent(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
 /**
- * Content-addressed cache of every byte the pipeline fetched, plus a SQLite index
- * pinning each source key to one digest. Objects are immutable; a new revision of a
- * key points at a new object and the old bytes stay for other keys that still need them.
+ * Content-addressed SQLite + blob store pinning source revisions by SHA-256.
  */
 export class Vault {
   private readonly objectsRoot: string;
-  private readonly db: Database;
+  private readonly db: DatabaseSync;
 
   constructor(root: string) {
     this.objectsRoot = join(root, "objects");
-    // The objects root is created eagerly so callers can count what a failed put wrote.
     mkdirSync(this.objectsRoot, { recursive: true });
-    this.db = new Database(join(root, "pins.sqlite"), { create: true });
-    // Several unit runs share one vault; a writer waits for another's short write lock rather
-    // than failing the run (a year run and two place runs collided, 2026-09-28). Set first: the
-    // WAL switch below takes a lock too, and runs launched together race for it.
+    this.db = new DatabaseSync(join(root, "pins.sqlite"));
     this.db.exec("PRAGMA busy_timeout = 30000");
-    // WAL keeps reads unblocked while a build writes pins; the index is single-file otherwise.
     this.db.exec("PRAGMA journal_mode = WAL");
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS pins (
@@ -65,18 +54,19 @@ export class Vault {
   }
 
   async put(pin: Omit<SourcePin, "sha256">, bytes: Uint8Array): Promise<SourcePin> {
-    // Validate before touching disk or the index: a refused licence must write nothing.
     const declared = SourcePinSchema.omit({ sha256: true }).parse(pin);
     const full = SourcePinSchema.parse({ ...declared, sha256: digestHex(bytes) });
     await this.storeObject(full.sha256, bytes);
-    this.upsertPin(full);
+    this.db
+      .prepare(UPSERT_PIN)
+      .run(full.source, full.key, full.revision, full.retrieved, full.sha256, full.licence);
     return full;
   }
 
-  async get(source: Source, key: string): Promise<VaultGetResult> {
-    const pin = this.readPin(source, key);
-    if (pin === null) return { status: "unpinned" };
-    // The read is the existence check: an object can vanish after any separate probe.
+  async get(source: SourceKind, key: string): Promise<VaultGetResult> {
+    const row = this.db.prepare(SELECT_PIN).get(source, key);
+    if (row === undefined) return { status: "unpinned" };
+    const pin = SourcePinSchema.parse(row);
     let bytes: Uint8Array;
     try {
       bytes = new Uint8Array(await readFile(this.objectPath(pin.sha256)));
@@ -93,48 +83,23 @@ export class Vault {
     return { status: "hit", pin, bytes };
   }
 
-  pins(source?: Source): SourcePin[] {
-    const rows =
-      source === undefined
-        ? this.db.query(SELECT_PINS).all()
-        : this.db.query(SELECT_PINS_BY_SOURCE).all(source);
-    return rows.map((row) => SourcePinSchema.parse(row));
-  }
-
   close(): void {
     this.db.close();
   }
 
-  private readPin(source: Source, key: string): SourcePin | null {
-    const row = this.db.query(SELECT_PIN).get(source, key);
-    return row === null ? null : SourcePinSchema.parse(row);
-  }
-
   private async storeObject(sha256: string, bytes: Uint8Array): Promise<void> {
     const target = this.objectPath(sha256);
-    // A correct object is never rewritten; a corrupt one is replaced so recovery is possible.
-    if (await this.objectMatches(target, sha256)) return;
+    try {
+      const existing = new Uint8Array(await readFile(target));
+      if (digestHex(existing) === sha256) return;
+    } catch (error) {
+      if (!isEnoent(error)) throw error;
+    }
     const shard = dirname(target);
     await mkdir(shard, { recursive: true });
-    // Same-directory temp then rename: readers never observe a half-written object.
     const temp = join(shard, `${sha256}.${randomUUID()}.tmp`);
     await writeFile(temp, bytes);
     await rename(temp, target);
-  }
-
-  private async objectMatches(target: string, sha256: string): Promise<boolean> {
-    try {
-      return digestHex(new Uint8Array(await readFile(target))) === sha256;
-    } catch (error) {
-      if (isEnoent(error)) return false;
-      throw error;
-    }
-  }
-
-  private upsertPin(pin: SourcePin): void {
-    this.db
-      .query(UPSERT_PIN)
-      .run(pin.source, pin.key, pin.revision, pin.retrieved, pin.sha256, pin.licence);
   }
 
   private objectPath(sha256: string): string {

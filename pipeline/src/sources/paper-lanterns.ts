@@ -566,11 +566,12 @@ function cleanLetterBodyText(raw: string): string {
 
 function sliceAtSentenceBoundary(clean: string, maxChars: number): string {
   if (clean.length <= maxChars) return clean;
-  const window = clean.slice(0, maxChars + 1);
-  const match = /^([\s\S]{120,}[.!?])(?:\s|$)/.exec(window);
-  if (match?.[1]) return match[1].trim();
+  const match = /^([\s\S]{120,}[.!?])(?:\s|$)/.exec(clean.slice(0, maxChars + 1));
+  if (match?.[1] && match[1].trim().length <= maxChars) return match[1].trim();
+  const window = clean.slice(0, maxChars);
   const space = window.lastIndexOf(" ");
-  return `${(space > 80 ? window.slice(0, space) : clean.slice(0, maxChars)).trim()}…`;
+  const cut = space > 80 ? window.slice(0, space) : clean.slice(0, Math.max(1, maxChars - 1));
+  return `${cut.trim()}…`;
 }
 
 function modernizeArchivalSpelling(text: string): string {
@@ -679,43 +680,99 @@ function computeExplicitSpan(
   return minY !== undefined && maxY !== undefined ? [minY, maxY] : undefined;
 }
 
-function buildDispatchCandidate(
+export interface IndexedLetter {
+  id: string;
+  bookId: string;
+  volumeTitle: string;
+  sender: string;
+  recipient?: string;
+  dateline: string;
+  year?: Year;
+  origin?: { name: string; coords: Coords };
+  incipit: string;
+  region: WorldRegion;
+  dossierSlug?: string;
+}
+
+interface LetterProcessResult {
+  indexed: IndexedLetter;
+  dispatch?: PostmarkDispatch;
+  dated: boolean;
+  geolocated: boolean;
+  year?: Year;
+}
+
+interface VolumeContext {
+  bookId: string;
+  volumeTitle: string;
+  authorOrEditor: string;
+  pubYear: number;
+  region: WorldRegion;
+  yearSpan: readonly [Year, Year] | undefined;
+  linkedDossierSlug: string | undefined;
+}
+
+function resolveLetterDateline(
   entry: z.infer<typeof IndexEntrySchema>,
-  bookId: string,
-  volumeTitle: string,
-  authorOrEditor: string,
-  yearSpan: readonly [Year, Year] | undefined,
-  linkedDossierSlug: string | undefined,
-): { dispatch?: PostmarkDispatch; dated: boolean; geolocated: boolean; year?: Year } {
-  const year = parseEpistolaryYear(entry.dateline, entry.header_label, yearSpan);
+  year: Year | undefined,
+  vol: VolumeContext,
+): string {
+  const raw =
+    entry.dateline?.trim() ||
+    entry.header_label?.trim() ||
+    (year !== undefined ? String(year) : `${vol.volumeTitle} (${vol.pubYear})`);
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+function processVolumeLetter(
+  entry: z.infer<typeof IndexEntrySchema>,
+  vol: VolumeContext,
+): LetterProcessResult {
+  const year = parseEpistolaryYear(entry.dateline, entry.header_label, vol.yearSpan);
   const origin = extractOriginPlace(entry.dateline, entry.header_label);
   const dest = extractDestinationPlace(entry.recipient, entry.header_label, origin);
   const dated = year !== undefined;
   const geolocated = origin !== undefined || dest !== undefined;
-  if (year === undefined || origin === undefined) {
-    return { dated, geolocated, ...(year !== undefined ? { year } : {}) };
-  }
-  const incipit = cleanLetterBodyText(entry.incipit ?? entry.header_label ?? "");
-  if (incipit.length < 15) return { dated, geolocated, year };
-  const dateline = (entry.dateline ?? entry.header_label ?? String(year))
-    .replace(/\s+/g, " ")
-    .trim();
+
+  const sender = inferSender(entry.sender, entry.header_label, vol.authorOrEditor);
   const recipient = entry.recipient?.replace(/\s+/g, " ").trim();
+  const dateline = resolveLetterDateline(entry, year, vol);
+  const rawIncipit = cleanLetterBodyText(entry.incipit ?? entry.header_label ?? "");
+  const id = `${vol.bookId}-${entry.letter_id}`;
+
+  const indexed: IndexedLetter = {
+    id,
+    bookId: vol.bookId,
+    volumeTitle: vol.volumeTitle,
+    sender,
+    ...(recipient ? { recipient } : {}),
+    dateline,
+    ...(year !== undefined ? { year } : {}),
+    ...(origin ? { origin } : {}),
+    incipit: sliceAtSentenceBoundary(rawIncipit || dateline || vol.volumeTitle, 240),
+    region: vol.region,
+    ...(vol.linkedDossierSlug ? { dossierSlug: vol.linkedDossierSlug } : {}),
+  };
+
+  if (year === undefined || origin === undefined || rawIncipit.length < 15) {
+    return { indexed, dated, geolocated, ...(year !== undefined ? { year } : {}) };
+  }
+
   const dispatch = PostmarkDispatchSchema.parse({
-    id: `${bookId}-${entry.letter_id}`,
-    bookId,
-    volumeTitle,
-    sender: inferSender(entry.sender, entry.header_label, authorOrEditor),
+    id,
+    bookId: vol.bookId,
+    volumeTitle: vol.volumeTitle,
+    sender,
     ...(recipient ? { recipient } : {}),
     dateline,
     year,
     origin,
     ...(dest ? { destination: dest } : {}),
-    incipit,
-    ...(linkedDossierSlug ? { dossierSlug: linkedDossierSlug } : {}),
-    citationId: `pl-vol-${bookId}`,
+    incipit: rawIncipit,
+    ...(vol.linkedDossierSlug ? { dossierSlug: vol.linkedDossierSlug } : {}),
+    citationId: `pl-vol-${vol.bookId}`,
   });
-  return { dispatch, dated, geolocated, year };
+  return { indexed, dispatch, dated, geolocated, year };
 }
 
 interface VolumeLetterMetrics {
@@ -725,6 +782,7 @@ interface VolumeLetterMetrics {
   maxYear?: Year;
   sampleSenders: string[];
   candidates: PostmarkDispatch[];
+  allLetters: IndexedLetter[];
 }
 
 interface MutableMetrics {
@@ -734,13 +792,15 @@ interface MutableMetrics {
   maxYear?: Year;
   senders: Set<string>;
   candidates: PostmarkDispatch[];
+  allLetters: IndexedLetter[];
 }
 
 function recordLetterResult(
   acc: MutableMetrics,
-  res: ReturnType<typeof buildDispatchCandidate>,
+  res: LetterProcessResult,
   rawSender: string | null | undefined,
 ): void {
+  acc.allLetters.push(res.indexed);
   if (res.dated) acc.datedCount += 1;
   if (res.geolocated) acc.geolocatedCount += 1;
   if (res.year !== undefined) {
@@ -757,25 +817,29 @@ function collectVolumeLetters(
   bookId: string,
   volumeTitle: string,
   authorOrEditor: string,
+  pubYear: number,
+  region: WorldRegion,
   linkedDossierSlug: string | undefined,
 ): VolumeLetterMetrics {
-  const baseSpan = computeExplicitSpan(letters);
+  const yearSpan = computeExplicitSpan(letters);
   const acc: MutableMetrics = {
     datedCount: 0,
     geolocatedCount: 0,
     senders: new Set<string>(),
     candidates: [],
+    allLetters: [],
   };
 
   for (const entry of letters) {
-    const res = buildDispatchCandidate(
-      entry,
+    const res = processVolumeLetter(entry, {
       bookId,
       volumeTitle,
       authorOrEditor,
-      baseSpan,
+      pubYear,
+      region,
+      yearSpan,
       linkedDossierSlug,
-    );
+    });
     recordLetterResult(acc, res, entry.sender);
   }
   return {
@@ -785,6 +849,7 @@ function collectVolumeLetters(
     ...(acc.maxYear !== undefined ? { maxYear: acc.maxYear } : {}),
     sampleSenders: acc.senders.size > 0 ? [...acc.senders] : [authorOrEditor],
     candidates: acc.candidates,
+    allLetters: acc.allLetters,
   };
 }
 
@@ -818,6 +883,7 @@ function loadSingleVolume(
 ): {
   summary: PaperLanternsVolumeSummary;
   dispatches: PostmarkDispatch[];
+  allLetters: IndexedLetter[];
   citation: SourceCitation;
 } {
   const volDir = join(plRoot, "library", collection, bookId);
@@ -838,6 +904,8 @@ function loadSingleVolume(
     bookId,
     manifest.title,
     authorOrEditor,
+    pubYear,
+    routing.region,
     routing.linkedDossierSlug,
   );
   const archiveUrl = archiveId ? `https://archive.org/details/${archiveId}` : undefined;
@@ -867,6 +935,7 @@ function loadSingleVolume(
   return {
     summary,
     dispatches: selectVolumeDispatches(metrics.candidates, 12),
+    allLetters: metrics.allLetters,
     citation: buildVolumeCitation(bookId, manifest.title, pubYear, pdBasis, archiveUrl),
   };
 }
@@ -874,6 +943,7 @@ function loadSingleVolume(
 export interface PaperLanternsCorpus {
   volumes: PaperLanternsVolumeSummary[];
   dispatches: PostmarkDispatch[];
+  allLetters: IndexedLetter[];
   totalLetters: number;
   sources: SourceCitation[];
 }
@@ -912,6 +982,7 @@ export function loadPaperLanternsCorpus(archivesRoot: string): PaperLanternsCorp
 
   const volumes: PaperLanternsVolumeSummary[] = [];
   const perVolDispatches: PostmarkDispatch[][] = [];
+  const allLetters: IndexedLetter[] = [];
   const sources: SourceCitation[] = [];
   let totalLetters = 0;
 
@@ -926,6 +997,7 @@ export function loadPaperLanternsCorpus(archivesRoot: string): PaperLanternsCorp
       const loaded = loadSingleVolume(plRoot, collection, bookId);
       volumes.push(loaded.summary);
       perVolDispatches.push(loaded.dispatches);
+      allLetters.push(...loaded.allLetters);
       sources.push(loaded.citation);
       totalLetters += loaded.summary.letterCount;
     }
@@ -934,6 +1006,7 @@ export function loadPaperLanternsCorpus(archivesRoot: string): PaperLanternsCorp
   return {
     volumes,
     dispatches: capDispatchesStratified(perVolDispatches, 315),
+    allLetters,
     totalLetters,
     sources,
   };

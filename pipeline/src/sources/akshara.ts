@@ -497,8 +497,22 @@ function pickSampleCaptions(tables: readonly z.infer<typeof TableEntrySchema>[])
   return [...new Set(pool)].slice(0, 4);
 }
 
+export interface IndexedAksharaTable {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  caption: string;
+  printedFolio?: string;
+  arithmeticVerified: boolean;
+  focalYear: Year;
+  region: WorldRegion;
+  coords: Coords;
+  dossierSlug?: string;
+}
+
 export interface AksharaCorpus {
   books: AksharaBookSummary[];
+  allTables: IndexedAksharaTable[];
   totalTables: number;
   sources: SourceCitation[];
 }
@@ -506,7 +520,12 @@ export interface AksharaCorpus {
 function buildAksharaBookEntry(
   libDir: string,
   entry: z.infer<typeof CatalogEntrySchema>,
-): { summary: AksharaBookSummary; citation: SourceCitation; tablesCount: number } {
+): {
+  summary: AksharaBookSummary;
+  tables: IndexedAksharaTable[];
+  citation: SourceCitation;
+  tablesCount: number;
+} {
   const pdBasis = verifyArchiveClearance({
     id: entry.book_id,
     pubYear: entry.publication_year,
@@ -550,6 +569,24 @@ function buildAksharaBookEntry(
     ...(geo.linkedDossierSlug ? { linkedDossierSlug: geo.linkedDossierSlug } : {}),
   });
 
+  const tables: IndexedAksharaTable[] = manifest
+    ? manifest.tables.map((t) => {
+        const printedFolio = t.printed_folio?.trim();
+        return {
+          id: `${entry.book_id}:${t.table_id}`,
+          bookId: entry.book_id,
+          bookTitle: entry.title,
+          caption: t.caption.trim(),
+          ...(printedFolio ? { printedFolio } : {}),
+          arithmeticVerified: t.arithmetic_verified ?? false,
+          focalYear: geo.focalYear,
+          region: geo.region,
+          coords: geo.coords,
+          ...(geo.linkedDossierSlug ? { dossierSlug: geo.linkedDossierSlug } : {}),
+        };
+      })
+    : [];
+
   const citation: SourceCitation = {
     id: `ak-book-${entry.book_id}`,
     source: "akshara",
@@ -558,7 +595,7 @@ function buildAksharaBookEntry(
     license: "CC0 1.0 Universal (Public Domain Dedication; Project Akshara)",
     pdBasis,
   };
-  return { summary, citation, tablesCount };
+  return { summary, tables, citation, tablesCount };
 }
 
 /**
@@ -571,14 +608,16 @@ export function loadAksharaCorpus(archivesRoot: string): AksharaCorpus | undefin
 
   const catalog = CatalogSchema.parse(JSON.parse(readFileSync(catalogPath, "utf8")));
   const books: AksharaBookSummary[] = [];
+  const allTables: IndexedAksharaTable[] = [];
   const sources: SourceCitation[] = [];
   let totalTables = 0;
 
   for (const entry of catalog.books) {
     const built = buildAksharaBookEntry(libDir, entry);
     books.push(built.summary);
+    allTables.push(...built.tables);
     sources.push(built.citation);
     totalTables += built.tablesCount;
   }
-  return { books, totalTables, sources };
+  return { books, allTables, totalTables, sources };
 }

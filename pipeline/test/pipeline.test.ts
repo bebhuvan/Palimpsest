@@ -1,16 +1,28 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ArchivesIndexSchema } from "@atlas/schema";
+import { DatabaseSync } from "node:sqlite";
+import {
+  ApiManifestSchema,
+  ArchivesIndexSchema,
+  coordsToCell,
+  GroundManifestSchema,
+  GroundTileSchema,
+  PolitiesIndexSchema,
+  RuntimeCapabilitiesSchema,
+  SynthesisOverlaySchema,
+} from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { runBuild } from "../src/compile/index.ts";
 import {
+  compileCliopatriaStratigraphy,
+  completeJsonObject,
   extractSitelinksFast,
   parseChandler,
-  parseCliopatria,
   parseCommonsPage,
   parseGlottolog,
+  parseProviderModel,
   parseWikidataEntity,
   parseWikipediaBundle,
   summarizeWikidataEntity,
@@ -47,18 +59,21 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     ]);
   });
 
-  it("drops parenthesized Cliopatria umbrellas, maps ToYear 0 -> -1, and fixes QIDs", () => {
-    const poly = {
-      type: "Polygon",
-      coordinates: [
-        [
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 0],
-        ],
-      ],
-    };
+  it("drops umbrellas, maps ToYear 0 -> -1, fixes QIDs, excludes holes, and merges strata", () => {
+    const outer = [
+      [0, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+      [0, 0],
+    ];
+    const hole = [
+      [1, 1],
+      [3, 1],
+      [3, 3],
+      [1, 3],
+      [1, 1],
+    ];
     const valid = zipSync({
       "cliopatria_polities_only.geojson": new TextEncoder().encode(
         JSON.stringify({
@@ -73,7 +88,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
                 ToYear: 1600,
                 Area: 50,
               },
-              geometry: poly,
+              geometry: { type: "Polygon", coordinates: [outer] },
             },
             {
               type: "Feature",
@@ -81,20 +96,61 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
                 Type: "POLITY",
                 Name: "Sumerian City-States",
                 FromYear: -3400,
-                ToYear: 0,
+                ToYear: -5,
                 Wikidata: "Q2345840",
                 Area: 100,
               },
-              geometry: poly,
+              geometry: { type: "Polygon", coordinates: [outer, hole] },
+            },
+            {
+              type: "Feature",
+              properties: {
+                Type: "POLITY",
+                Name: "Sumerian City-States",
+                FromYear: -2,
+                ToYear: 0,
+                Wikidata: "Q2345840",
+                Area: 50,
+              },
+              geometry: { type: "Polygon", coordinates: [outer] },
+            },
+            {
+              type: "Feature",
+              properties: {
+                Type: "POLITY",
+                Name: "Tiny Island",
+                FromYear: -10,
+                ToYear: 10,
+                Area: 1,
+              },
+              geometry: {
+                type: "Polygon",
+                coordinates: [
+                  [
+                    [10.1, 10.1],
+                    [10.2, 10.1],
+                    [10.2, 10.2],
+                    [10.1, 10.2],
+                    [10.1, 10.1],
+                  ],
+                ],
+              },
             },
           ],
         }),
       ),
     });
-    const rows = parseCliopatria(valid);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.to).toBe(-1);
-    expect(rows[0]?.wikidata).toBe("Q35355");
+    const strat = compileCliopatriaStratigraphy(valid);
+    expect(strat.featureCount).toBe(3);
+    expect(strat.polities).toHaveLength(2);
+    const sumer = strat.polities[0]!;
+    expect(sumer.to).toBe(-1);
+    expect(sumer.qid).toBe("Q35355");
+    expect(Math.abs(sumer.coords[0] - 2) > 1 || Math.abs(sumer.coords[1] - 2) > 1).toBe(true);
+    expect(strat.cells.get(coordsToCell([1.75, 1.75]).cellId)).toEqual([0, -2, -1]);
+    expect(strat.cells.get(coordsToCell([0.25, 0.25]).cellId)).toEqual([0, -3400, -1]);
+    expect(strat.polities[1]?.peakYear).not.toBe(0);
+    expect(strat.cells.get(coordsToCell([10.15, 10.15]).cellId)).toEqual([1, -10, 10]);
   });
 
   it("drops Glottolog bookkeeping/sign languages and resolves human family names", () => {
@@ -156,6 +212,34 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       );
       writeFileSync(join(dir, "objects", pin.sha256.slice(0, 2), pin.sha256), "tampered");
       await expect(vault.get("wikidata", "Q1")).rejects.toThrow("vault corruption");
+
+      const synthOverlay = SynthesisOverlaySchema.parse({
+        schemaVersion: 1,
+        slug: "baghdad-house-of-wisdom-830",
+        model: "zai/glm-5.3-flash",
+        synthesizedAt: "2026-11-20T12:00:00.000Z",
+        evidenceSha256: "b".repeat(64),
+        promptVersion: "v1.0",
+        historianIntro: {
+          headline: "Round City libraries linked Baghdad to Samarkand papermakers and India.",
+          paragraphs: [
+            "Baghdad translators rendered Sanskrit astronomy, Syriac medicine, and Greek geometry.",
+            "Papermakers along the Tigris lowered the cost of circulating manuscripts across Afro-Eurasia.",
+          ],
+          watchFor: [
+            "Notice multilingual collaboration across Muslim, Christian, Sabian, and Jewish scholars.",
+            "Track Hindu decimal treatises entering Arabic and later Latin counting houses.",
+          ],
+          citations: ["wpBaghdad"],
+        },
+      });
+      const synthSha = await vault.putSynthesis(synthOverlay);
+      expect(await vault.getSynthesis("baghdad-house-of-wisdom-830")).toEqual(synthOverlay);
+      expect(await vault.getSynthesis("nonexistent-slug")).toBeUndefined();
+      writeFileSync(join(dir, "objects", synthSha.slice(0, 2), synthSha), "corrupt");
+      await expect(vault.getSynthesis("baghdad-house-of-wisdom-830")).rejects.toThrow(
+        "vault corruption",
+      );
       vault.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -334,20 +418,160 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     process.env.ATLAS_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
-      expect(stats.dossiersCount).toBe(20);
-      expect(stats.entitiesCount).toBe(64);
-      expect(stats.beaconsCount).toBe(30);
-      expect(stats.trailsCount).toBe(4);
+      expect(stats.dossiersCount).toBe(32);
+      expect(stats.entitiesCount).toBe(100);
+      expect(stats.beaconsCount).toBe(44);
+      expect(stats.trailsCount).toBe(5);
       expect(stats.museumCount).toBe(32);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
       );
       expect(archivesJson.sourceMode).toBe("pinned-fallback");
       expect(existsSync(join(tempRoot, "apps/web/static/tiles/land-stub.pmtiles"))).toBe(true);
+
+      const polities = PolitiesIndexSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, "apps/web/static/api/v1/polities-index.json"), "utf8"),
+        ),
+      );
+      expect(polities.length).toBeGreaterThanOrEqual(8);
+      const groundManifest = GroundManifestSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, "apps/web/static/api/v1/ground/manifest.json"), "utf8"),
+        ),
+      );
+      expect(groundManifest.totalCells).toBeGreaterThan(0);
+      const firstTile = Object.keys(groundManifest.tiles)[0]!;
+      GroundTileSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, `apps/web/static/api/v1/ground/${firstTile}.json`), "utf8"),
+        ),
+      );
+
+      const runtime = RuntimeCapabilitiesSchema.parse(
+        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/runtime.json"), "utf8")),
+      );
+      expect(runtime.mode).toBe("static");
+      expect(runtime.d1Search).toBe(false);
+      expect(runtime.indexedDocs).toBeGreaterThan(0);
+      expect(runtime.groundCells).toBe(groundManifest.totalCells);
+      expect(existsSync(join(tempRoot, "apps/web/static/api/v1/d1"))).toBe(false);
+
+      const apiManifest = ApiManifestSchema.parse(
+        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/manifest.json"), "utf8")),
+      );
+      expect(apiManifest.endpoints.runtime).toBe("/api/v1/runtime.json");
+      expect(apiManifest.endpoints.ground).toBe("/api/v1/ground");
+
+      const d1Dir = join(tempRoot, "data/api/v1/d1");
+      const d1Manifest = JSON.parse(readFileSync(join(d1Dir, "manifest.json"), "utf8")) as {
+        files: string[];
+        indexedDocs: number;
+        groundCells: number;
+      };
+      expect(d1Manifest.files.slice(0, 2)).toEqual(["schema.sql", "seed-meta.sql"]);
+      const db = new DatabaseSync(":memory:");
+      for (const file of d1Manifest.files) {
+        const sql = readFileSync(join(d1Dir, file), "utf8");
+        expect(sql).not.toMatch(/\b(?:BEGIN TRANSACTION|COMMIT)\b/i);
+        db.exec(sql);
+      }
+      const hits = db
+        .prepare(
+          "SELECT d.id FROM search_fts f JOIN search_docs d ON d.rowid = f.rowid WHERE search_fts MATCH '\"mughal\"*'",
+        )
+        .all();
+      expect(hits.length).toBeGreaterThan(0);
+      db.close();
     } finally {
       if (prevDir === undefined) delete process.env.ATLAS_ARCHIVES_DIR;
       else process.env.ATLAS_ARCHIVES_DIR = prevDir;
       rmSync(tempRoot, { recursive: true, force: true });
     }
+  });
+
+  it("routes multi-provider LLM JSON requests, retries 429s, decodes fences, and redacts keys", async () => {
+    expect(parseProviderModel("zai/glm-5.3-flash").envVar).toBe("ZAI_API_KEY");
+    expect(parseProviderModel("opencode-go/glm-4.7").envVar).toBe("OPENCODE_GO_KEY");
+    expect(parseProviderModel("openrouter/google/gemini-2.5-flash").endpoint).toContain(
+      "openrouter",
+    );
+    expect(() => parseProviderModel("unknown/model")).toThrow("Unsupported provider route");
+
+    let calls = 0;
+    const seenPayloads: Array<Record<string, unknown>> = [];
+    const mockFetch: typeof fetch = async (_url, init) => {
+      calls += 1;
+      seenPayloads.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      if (calls === 1) {
+        return new Response("rate limited", { status: 429 });
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content:
+                  'Here is the output:\n```json\n{"headline":"Grounded in {Baghdad} \\"paper\\" stalls"}\n```',
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const zaiRes = await completeJsonObject({
+      modelSpec: "zai/glm-5.3-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-zai",
+      retryDelayMs: 0,
+      fetchImpl: mockFetch,
+    });
+    expect(calls).toBe(2);
+    expect(seenPayloads[0]?.reasoning_effort).toBe("low");
+    expect(seenPayloads[0]?.thinking).toBeUndefined();
+    expect(zaiRes.parsed).toEqual({ headline: 'Grounded in {Baghdad} "paper" stalls' });
+
+    const seenOrHeaders: Array<HeadersInit | undefined> = [];
+    const orRes = await completeJsonObject({
+      modelSpec: "openrouter/google/gemini-2.5-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-or",
+      fetchImpl: async (_url, init) => {
+        seenOrHeaders.push(init?.headers);
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.reasoning).toEqual({ effort: "low" });
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: 'Prefix {"ok": true} suffix' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect((seenOrHeaders[0] as Record<string, string>)?.["X-Title"]).toBe("Atlas of When");
+    expect(orRes.parsed).toEqual({ ok: true });
+
+    let authErr = "";
+    try {
+      await completeJsonObject({
+        modelSpec: "zai/glm-5.3-flash",
+        systemPrompt: "sys",
+        userPrompt: "usr",
+        apiKey: "super-secret-xyz",
+        retries: 2,
+        retryDelayMs: 0,
+        fetchImpl: async () =>
+          new Response("Invalid header Bearer super-secret-xyz and key super-secret-xyz", {
+            status: 401,
+          }),
+      });
+    } catch (error) {
+      authErr = error instanceof Error ? error.message : String(error);
+    }
+    expect(authErr).toContain("HTTP 401");
+    expect(authErr).toContain("[REDACTED]");
+    expect(authErr).not.toContain("super-secret-xyz");
   });
 });

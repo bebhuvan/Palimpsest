@@ -8,6 +8,7 @@ import {
   SourceCitationSchema,
   verifyCitationIds,
 } from "./provenance.ts";
+import { SynthesisMetaSchema } from "./synthesis.ts";
 import { type EraTileId, YearSchema } from "./time.ts";
 
 const PlacePinSchema = z.object({
@@ -289,6 +290,7 @@ export const DossierSchema = z
     multilingualPerspectives: z.array(MultilingualPerspectiveSchema).optional(),
     peekDoors: z.array(EntitySummarySchema).optional(),
     relatedCards: z.array(BridgeCardSchema),
+    synthesisMeta: SynthesisMetaSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((dossier, ctx) => {
@@ -497,6 +499,12 @@ export const ApiManifestSchema = z.object({
     trailPattern: z.string().min(1),
     entityPattern: z.string().min(1),
     archives: z.string().min(1),
+    politiesIndex: z.string().min(1),
+    groundManifest: z.string().min(1),
+    groundTilePattern: z.string().min(1),
+    runtime: z.string().min(1),
+    search: z.string().min(1),
+    ground: z.string().min(1),
   }),
 });
 export type ApiManifest = z.infer<typeof ApiManifestSchema>;

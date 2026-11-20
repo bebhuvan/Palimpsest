@@ -3,11 +3,13 @@ import {
   type ArchivesIndex,
   ArchivesIndexSchema,
   type Coords,
+  CoordsSchema,
   type Dossier,
   DossierSchema,
   EntitySummariesSchema,
   type EntitySummary,
   formatYear,
+  type GroundDrillResponse,
   HistoricalCitiesSchema,
   type HistoricalCity,
   type LanguagePoint,
@@ -17,6 +19,7 @@ import {
   MapLensSchema,
   type OriginTrail,
   REGION_LABELS,
+  type SearchHit,
   type StoryBeacon,
   type Year,
   YearSchema,
@@ -27,9 +30,11 @@ import { SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
+import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
+import { queryGround } from "#lib/runtime-client.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -52,6 +57,10 @@ let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
+let activeGround = $state<GroundDrillResponse | null>(null);
+let groundPin = $state<Coords | null>(null);
+let groundLoading = $state(false);
+let drillMode = $state(false);
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
   peekSlug
@@ -61,13 +70,24 @@ const peekSummary = $derived(
 );
 let nonce = 0;
 let fetchSeq = 0;
+let groundSeq = 0;
 const dossierCache = new Map<string, Dossier>();
+
+function clearGroundState() {
+  groundSeq += 1;
+  activeGround = null;
+  groundPin = null;
+  groundLoading = false;
+}
 
 const featuredDoors = $derived(
   data.index.dossiers.filter((d) =>
-    ["muziris-red-sea-60", "tenochtitlan-1519", "indian-ocean-1607", "mysore-malabar-1792"].includes(
-      d.slug,
-    ),
+    [
+      "baghdad-house-of-wisdom-830",
+      "angkor-khmer-1190",
+      "tenochtitlan-1519",
+      "mysore-malabar-1792",
+    ].includes(d.slug),
   ),
 );
 
@@ -81,6 +101,10 @@ function buildUrlQuery(): string {
   } else if (activeDossier && studioMode !== "closed") {
     params.set("dossier", activeDossier.slug);
     if (studioMode === "broadsheet") params.set("mode", "broadsheet");
+  } else if (groundPin && studioMode !== "closed") {
+    const lat = Math.round(groundPin[1] * 1000) / 1000;
+    const lon = Math.round(groundPin[0] * 1000) / 1000;
+    params.set("ground", `${lat},${lon}`);
   }
   return `/?${params.toString()}`;
 }
@@ -110,6 +134,7 @@ async function openDossier(
   focusZoom?: number,
 ): Promise<boolean> {
   const seq = ++fetchSeq;
+  clearGroundState();
   activeTrail = null;
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
@@ -128,9 +153,47 @@ async function openDossier(
   return true;
 }
 
+async function drillGround(
+  coords: Coords,
+  targetYear: Year = year,
+  historyMode: "push" | "replace" = "push",
+  zoom = 4.2,
+  fly = true,
+): Promise<void> {
+  const seq = ++groundSeq;
+  activeDossier = null;
+  activeTrail = null;
+  highlightedArcId = null;
+  if (targetYear !== year) year = targetYear;
+  groundPin = coords;
+  studioMode = "split";
+  mobileSnap = "half";
+  groundLoading = true;
+  if (fly) {
+    flyTarget = { coords, zoom, nonce: ++nonce };
+  }
+  syncUrl(historyMode);
+  try {
+    const result = await queryGround(coords, targetYear, {
+      index: data.index,
+      trails: data.trails,
+      entities,
+      cities,
+      languages: peoples,
+      archives,
+      dossiers: data.index.dossiers,
+    });
+    if (seq !== groundSeq) return;
+    activeGround = result;
+  } finally {
+    if (seq === groundSeq) groundLoading = false;
+  }
+}
+
 function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
   const found = data.trails.find((t) => t.slug === slug);
   if (!found) return;
+  clearGroundState();
   activeDossier = null;
   studioMode = "closed";
   activeTrail = found;
@@ -194,6 +257,7 @@ async function handleSelectArchiveSpot(
   targetLens: MapLens,
   dossierSlug?: string,
 ) {
+  clearGroundState();
   activeTrail = null;
   year = spotYear;
   lens = targetLens;
@@ -203,6 +267,108 @@ async function handleSelectArchiveSpot(
   }
   flyTarget = { coords, zoom: 4.6, nonce: ++nonce };
   syncUrl("push");
+}
+
+function handleSelectSearchHit(hit: SearchHit) {
+  switch (hit.kind) {
+    case "trail":
+      startTrail(hit.slug ?? hit.id.replace(/^trail:/, ""));
+      return;
+    case "dossier":
+      void openDossier(hit.dossierSlug ?? hit.slug ?? hit.id.replace(/^dossier:/, ""), hit.year);
+      return;
+    case "entity": {
+      const slug = hit.entitySlug ?? hit.slug ?? hit.id.replace(/^entity:/, "");
+      const found = entities.find((e) => e.slug === slug);
+      if (found) {
+        handleSelectEntityHit(found);
+      } else {
+        if (hit.year !== undefined) year = hit.year;
+        if (hit.coords) {
+          if (studioMode === "broadsheet") studioMode = "split";
+          flyTarget = { coords: hit.coords, zoom: 4.4, nonce: ++nonce };
+        } else if (hit.dossierSlug) {
+          void openDossier(hit.dossierSlug, hit.year);
+        }
+        peekSlug = slug;
+      }
+      return;
+    }
+    case "polity": {
+      lens = "peoples";
+      const targetYear = hit.year ?? year;
+      if (hit.coords) void drillGround(hit.coords, targetYear, "push", 4.2, true);
+      else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
+      return;
+    }
+    case "city": {
+      lens = "peoples";
+      const city = cities.find((c) => `city:${c.name}:${c.country}` === hit.id);
+      const peak = city
+        ? ([...city.samples].sort((a, b) => b[1] - a[1])[0] ?? city.samples[0])
+        : undefined;
+      const targetYear = peak?.[0] ?? hit.year ?? year;
+      const coords = city?.coords ?? hit.coords;
+      if (coords) void drillGround(coords, targetYear, "push", 5.0, true);
+      else {
+        year = targetYear;
+        syncUrl("push");
+      }
+      return;
+    }
+    case "language": {
+      lens = "peoples";
+      const targetYear = hit.year ?? year;
+      if (hit.coords) void drillGround(hit.coords, targetYear, "push", 4.6, true);
+      else {
+        year = targetYear;
+        syncUrl("push");
+      }
+      return;
+    }
+    case "letter": {
+      const targetYear = hit.year ?? year;
+      if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "voices", hit.dossierSlug);
+      else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
+      else {
+        lens = "voices";
+        year = targetYear;
+        syncUrl("push");
+      }
+      return;
+    }
+    case "volume":
+      lens = "voices";
+      if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
+      else {
+        if (hit.year !== undefined) year = hit.year;
+        syncUrl("push");
+      }
+      return;
+    case "book": {
+      const targetYear = hit.year ?? year;
+      if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
+      else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
+      else {
+        lens = "craft";
+        year = targetYear;
+        syncUrl("push");
+      }
+      return;
+    }
+    case "table":
+      lens = "craft";
+      if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
+      else if (hit.coords) void drillGround(hit.coords, hit.year ?? year, "push", 4.6, true);
+      return;
+    case "artifact": {
+      const targetYear = hit.year ?? year;
+      if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
+      else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
+      if (hit.entitySlug) peekSlug = hit.entitySlug;
+      return;
+    }
+  }
 }
 
 function applyUrlState(search: string) {
@@ -223,13 +389,35 @@ function applyUrlState(search: string) {
 
   const qDossier = params.get("dossier");
   if (qDossier) {
+    clearGroundState();
     studioMode = params.get("mode") === "broadsheet" ? "broadsheet" : "split";
     void openDossier(qDossier, parsedYear.success ? parsedYear.data : undefined, "replace");
-  } else {
-    activeDossier = null;
-    activeTrail = null;
-    studioMode = "closed";
+    return;
   }
+
+  const qGround = params.get("ground");
+  if (qGround) {
+    const parts = qGround.split(",").map((s) => Number(s.trim()));
+    const parsedCoords =
+      parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])
+        ? CoordsSchema.safeParse([parts[1], parts[0]])
+        : null;
+    if (parsedCoords?.success) {
+      void drillGround(
+        parsedCoords.data,
+        parsedYear.success ? parsedYear.data : year,
+        "replace",
+        4.2,
+        true,
+      );
+      return;
+    }
+  }
+
+  activeDossier = null;
+  activeTrail = null;
+  clearGroundState();
+  studioMode = "closed";
 }
 
 onMount(() => {
@@ -249,6 +437,9 @@ onMount(() => {
       } catch {
         archives = null;
       }
+    }
+    if (groundPin !== null && activeGround?.source !== "d1") {
+      void drillGround(groundPin, year, "replace", 4.2, false);
     }
   });
 });
@@ -274,6 +465,7 @@ onMount(() => {
   <AtlasTopBar
     index={data.index}
     {cities}
+    {peoples}
     {entities}
     trails={data.trails}
     {archives}
@@ -283,6 +475,7 @@ onMount(() => {
       lens = next;
       syncUrl("replace");
     }}
+    onSelectSearchHit={handleSelectSearchHit}
     onSelectDossier={(slug, y) => {
       void openDossier(slug, y);
     }}
@@ -297,7 +490,7 @@ onMount(() => {
 
   <main
     class="stage"
-    class:split={studioMode === "split" && activeDossier !== null}
+    class:split={studioMode === "split" && (activeDossier !== null || groundPin !== null)}
     class:broadsheet={studioMode === "broadsheet" && activeDossier !== null}
     data-mobile-snap={mobileSnap}
   >
@@ -315,6 +508,12 @@ onMount(() => {
         {trailStopIdx}
         {highlightedArcId}
         {flyTarget}
+        {groundPin}
+        {drillMode}
+        onToggleDrillMode={() => (drillMode = !drillMode)}
+        onDrillGround={(coords) => {
+          void drillGround(coords);
+        }}
         onSelectDossier={(slug, y) => {
           void openDossier(slug, y);
         }}
@@ -452,7 +651,7 @@ onMount(() => {
       {/if}
     </section>
 
-    {#if activeDossier !== null && studioMode !== "closed"}
+    {#if (activeDossier !== null && studioMode !== "closed") || (groundPin !== null && studioMode === "split")}
       <section class="studio-pane">
         {#if studioMode === "split"}
           <div class="mobile-sheet-bar">
@@ -468,25 +667,52 @@ onMount(() => {
             </button>
           </div>
         {/if}
-        <DossierStudio
-          dossier={activeDossier}
-          mode={studioMode === "broadsheet" ? "broadsheet" : "split"}
-          onToggleMode={() => {
-            studioMode = studioMode === "split" ? "broadsheet" : "split";
-            syncUrl("replace");
-          }}
-          onClose={() => {
-            studioMode = "closed";
-            highlightedArcId = null;
-            syncUrl("push");
-          }}
-          onHoverArc={(id) => (highlightedArcId = id)}
-          onFlyTo={(coords, zoom = 4.0) => (flyTarget = { coords, zoom, nonce: ++nonce })}
-          onSelectDossier={(slug, y) => {
-            void openDossier(slug, y);
-          }}
-          onPeekEntity={(slug) => (peekSlug = slug)}
-        />
+        {#if activeDossier !== null}
+          <DossierStudio
+            dossier={activeDossier}
+            mode={studioMode === "broadsheet" ? "broadsheet" : "split"}
+            onToggleMode={() => {
+              studioMode = studioMode === "split" ? "broadsheet" : "split";
+              syncUrl("replace");
+            }}
+            onClose={() => {
+              studioMode = "closed";
+              highlightedArcId = null;
+              syncUrl("push");
+            }}
+            onHoverArc={(id) => (highlightedArcId = id)}
+            onFlyTo={(coords, zoom = 4.0) => (flyTarget = { coords, zoom, nonce: ++nonce })}
+            onSelectDossier={(slug, y) => {
+              void openDossier(slug, y);
+            }}
+            onPeekEntity={(slug) => (peekSlug = slug)}
+          />
+        {:else if groundPin !== null}
+          <GroundDrillPanel
+            ground={activeGround}
+            loading={groundLoading}
+            {year}
+            onClose={() => {
+              clearGroundState();
+              studioMode = "closed";
+              syncUrl("push");
+            }}
+            onSelectYear={(nextYear) => {
+              year = nextYear;
+              if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false);
+            }}
+            onDrillCoords={(nextCoords) => {
+              void drillGround(nextCoords, year, "push", 4.2, true);
+            }}
+            onFlyTo={(coords, zoom = 4.6) => {
+              flyTarget = { coords, zoom, nonce: ++nonce };
+            }}
+            onSelectDossier={(slug, y) => {
+              void openDossier(slug, y);
+            }}
+            onPeekEntity={(slug) => (peekSlug = slug)}
+          />
+        {/if}
       </section>
     {/if}
   </main>
@@ -500,6 +726,9 @@ onMount(() => {
     onCommitYear={(next) => {
       year = next;
       syncUrl("replace");
+      if (groundPin !== null && activeDossier === null) {
+        void drillGround(groundPin, next, "replace", 4.2, false);
+      }
     }}
     onSelectBeacon={handleSelectBeacon}
   />

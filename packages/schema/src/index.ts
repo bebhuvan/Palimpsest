@@ -54,9 +54,34 @@ export {
   arcMidpointAndZoom,
   type Coords,
   CoordsSchema,
+  cellToCenterCoords,
+  cellToTileKey,
+  coordsToCell,
+  GROUND_GRID_STEP,
+  GROUND_NX,
+  GROUND_NY,
+  GROUND_TILE_DEG,
   greatCircleSegments,
+  haversineKm,
   interpolateCityPopulation,
+  neighborCellIds,
 } from "./geo.ts";
+export {
+  assembleGroundDrill,
+  type GroundDrillResponse,
+  GroundDrillResponseSchema,
+  type GroundManifest,
+  GroundManifestSchema,
+  type GroundNearbyArchive,
+  type GroundNearbyCity,
+  type GroundStratum,
+  type GroundTile,
+  GroundTileSchema,
+  PolitiesIndexSchema,
+  type PolityIndexEntry,
+  PolityIndexEntrySchema,
+  unpackGroundStrata,
+} from "./ground.ts";
 export {
   DOSSIER_FACETS,
   type DossierFacet,
@@ -83,6 +108,27 @@ export {
   type SourcePin,
   SourcePinSchema,
 } from "./provenance.ts";
+export {
+  buildStaticSearchCorpus,
+  type RuntimeCapabilities,
+  RuntimeCapabilitiesSchema,
+  rankStaticSearch,
+  SEARCH_DOC_KINDS,
+  SEARCH_KIND_LABELS,
+  type SearchDocKind,
+  SearchDocKindSchema,
+  type SearchHit,
+  SearchHitSchema,
+  type SearchResponse,
+  SearchResponseSchema,
+  type StaticSearchDoc,
+  sanitizeFtsQuery,
+} from "./search.ts";
+export {
+  type SynthesisOverlay,
+  SynthesisOverlaySchema,
+  verifySynthesisOverlay,
+} from "./synthesis.ts";
 export {
   addYears,
   type EraTileId,

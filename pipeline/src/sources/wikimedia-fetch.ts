@@ -4,9 +4,30 @@ import { parseWikidataEntity } from "./wikidata.ts";
 
 const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
 const ENCODER = new TextEncoder();
+const REQUEST_GAP_MS = 180;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryWaitMs(res: Response, attempt: number): number {
+  const retryAfter = Number(res.headers.get("retry-after"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.min(retryAfter * 1000, 30000);
+  return 1500 * 2 ** attempt;
+}
+
+async function fetchWithRetry(url: string): Promise<Response> {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    if (res.status !== 429 && res.status < 500) return res;
+    if (attempt < 3) await sleep(retryWaitMs(res, attempt));
+    else return res;
+  }
+  throw new Error(`Exhausted retries fetching ${url}`);
+}
 
 async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  const res = await fetchWithRetry(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
   return res.json();
 }
@@ -52,6 +73,7 @@ async function fetchWikipediaPage(
   const key = `${lang}:${title}`;
   if ((await vault.get("wikipedia", key)).status === "hit") return;
   const enc = encodeURIComponent(title.replace(/ /g, "_"));
+  await sleep(REQUEST_GAP_MS);
   const meta = (await fetchJson(
     `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/bare`,
   )) as {
@@ -61,9 +83,10 @@ async function fetchWikipediaPage(
     latest?: { id?: number; timestamp?: string };
     license?: { url?: string; title?: string };
   };
-  const htmlRes = await fetch(`https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`, {
-    headers: { "User-Agent": USER_AGENT },
-  });
+  await sleep(REQUEST_GAP_MS);
+  const htmlRes = await fetchWithRetry(
+    `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`,
+  );
   if (!htmlRes.ok) return;
   const html = await htmlRes.text();
   const payload = { ...meta, html };

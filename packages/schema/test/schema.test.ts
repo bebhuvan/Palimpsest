@@ -3,13 +3,26 @@ import {
   ArchivesIndexSchema,
   addYears,
   arcMidpointAndZoom,
+  assembleGroundDrill,
+  cellToCenterCoords,
+  cellToTileKey,
+  coordsToCell,
   DossierSchema,
   EntityRecordSchema,
   formatHistoricalDate,
   greatCircleSegments,
+  haversineKm,
   interpolateCityPopulation,
   MuseumArtifactSchema,
+  neighborCellIds,
+  rankStaticSearch,
+  type StaticSearchDoc,
+  type SynthesisOverlay,
+  SynthesisOverlaySchema,
+  sanitizeFtsQuery,
   segmentTextWithDoors,
+  unpackGroundStrata,
+  verifySynthesisOverlay,
   warpedSliderToYear,
   YearSchema,
   yearsBetween,
@@ -264,5 +277,180 @@ describe("historical time, spherical geo & schema invariants", () => {
         sources: [{ id: "metCc0", source: "museum-cc0", title: "Met", license: "CC0-1.0" }],
       }).success,
     ).toBe(false);
+  });
+
+  it("wraps ground cells across ±180°, unpacks stratigraphy, sanitizes FTS5 queries, and ranks facets", () => {
+    expect(haversineKm([77.2, 28.6], [77.2, 28.6])).toBe(0);
+    expect(haversineKm([0, 0], [1, 0])).toBeCloseTo(111.2, 0);
+
+    const edge = coordsToCell([-179.8, 10.2]);
+    const neighbors = neighborCellIds([-179.8, 10.2], 1);
+    expect(neighbors[0]).toBe(edge.cellId);
+    expect(neighbors).toHaveLength(9);
+    const wrappedWest = coordsToCell([179.8, 10.2]);
+    expect(neighbors).toContain(wrappedWest.cellId);
+    expect(cellToTileKey(edge.cellId)).toBe("0_3");
+    expect(cellToCenterCoords(edge.cellId)[0]).toBe(-179.75);
+
+    const polities = new Map([
+      [
+        7,
+        {
+          id: 7,
+          name: "Mughal Empire",
+          from: 1526 as const,
+          to: 1857 as const,
+          peakYear: 1690 as const,
+          coords: [77.2, 28.6] as [number, number],
+          maxAreaKm2: 4000000,
+          qid: "Q33296" as const,
+        },
+      ],
+    ]);
+    const strata = unpackGroundStrata([7, 1526, 1761], polities, 1556);
+    expect(strata[0]?.activeAtYear).toBe(true);
+    const drill = assembleGroundDrill({
+      coords: [77.2, 28.6],
+      cellCoords: [77.25, 28.75],
+      year: 1556,
+      source: "static",
+      snappedKm: 0,
+      strata,
+      cities: [],
+      languages: [],
+      postmarks: [],
+      books: [],
+      artifacts: [],
+      dossiers: [],
+    });
+    expect(drill.isOcean).toBe(false);
+    expect(drill.activeStrata).toHaveLength(1);
+
+    expect(sanitizeFtsQuery(`"Tipu's" OR (1785-1799): *`)).toBe('"Tipu"* "s"* "1785"* "1799"*');
+    expect(sanitizeFtsQuery("AND OR NOT ***")).toBe("");
+
+    const docs: StaticSearchDoc[] = [
+      {
+        id: "p:aksum",
+        kind: "polity",
+        title: "Kingdom of Aksum",
+        subtitle: "Polity · 100–940 CE",
+        year: 100,
+        yearEnd: 940,
+        body: "Red Sea gold coinage Aksum",
+        weight: 2.4,
+      },
+      {
+        id: "l:1",
+        kind: "letter",
+        title: "Tipu Sultan → Muscat",
+        subtitle: "1785",
+        year: 1785,
+        body: "Aksum reference in trade",
+        weight: 2.1,
+      },
+    ];
+    const res = rankStaticSearch(docs, { query: "Aksum", kind: "polity" });
+    expect(res.total).toBe(1);
+    expect(res.facets).toEqual({ polity: 1, letter: 1 });
+    expect(res.hits[0]?.id).toBe("p:aksum");
+  });
+
+  it("verifies grounded synthesis overlays and rejects dangling citations, bad IDs, or AI-meta leaks", () => {
+    const allowed = {
+      sourceIds: new Set(["wpBaghdad", "nomismaCc0"]),
+      arcIds: new Set(["arc-baghdad-cordoba"]),
+      entityIds: new Set(["e-khwarizmi"]),
+    };
+    const valid: SynthesisOverlay = SynthesisOverlaySchema.parse({
+      schemaVersion: 1,
+      slug: "baghdad-house-of-wisdom-830",
+      model: "zai/glm-5.3-flash",
+      synthesizedAt: "2026-11-20T12:00:00.000Z",
+      evidenceSha256: "a".repeat(64),
+      promptVersion: "v1.0",
+      historianIntro: {
+        headline: "Where Sanskrit calculation tables met Syriac physicians on the Tigris.",
+        paragraphs: [
+          "Walk through ninth-century Karkh paper stalls and translators turn Greek geometry into Arabic.",
+          "Across the round city, al-Khwarizmi sets Hindu positional numerals alongside algebraic problems.",
+        ],
+        watchFor: [
+          "Notice Hunayn ibn Ishaq comparing multiple Greek manuscripts before rendering Galen.",
+          "Paper from Samarkand replaced scarce parchment and lowered book copying costs.",
+        ],
+        citations: ["wpBaghdad", "nomismaCc0"],
+      },
+      connectionInsights: [
+        {
+          arcId: "arc-baghdad-cordoba",
+          summary: "Scholars carried al-Khwarizmi astronomical tables west to Andalusi courts.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+      entityBlurbs: [
+        {
+          entityId: "e-khwarizmi",
+          shortBlurb: "Astronomer and mathematician working inside Abbasid Baghdad.",
+          longBlurb: "Compiled treatises on algebraic balancing and Indian decimal reckoning.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+    });
+    expect(verifySynthesisOverlay(valid, allowed)).toEqual({ ok: true });
+
+    const badCitation = verifySynthesisOverlay(
+      {
+        ...valid,
+        historianIntro: { ...valid.historianIntro, citations: ["inventedSrc"] },
+      },
+      allowed,
+    );
+    expect(badCitation.ok).toBe(false);
+
+    const badArcAndEntity = verifySynthesisOverlay(
+      {
+        ...valid,
+        connectionInsights: [
+          ...valid.connectionInsights,
+          {
+            arcId: "arc-baghdad-cordoba",
+            summary: "Duplicate arc entry test.",
+            citations: ["wpBaghdad"],
+          },
+          {
+            arcId: "arc-missing",
+            summary: "Unknown arc entry should fail.",
+            citations: ["wpBaghdad"],
+          },
+        ],
+        entityBlurbs: [
+          {
+            entityId: "e-unknown",
+            shortBlurb: "Unknown entity entry fails.",
+            longBlurb: "Long blurb on an entity not present in dossier.",
+            citations: ["wpBaghdad"],
+          },
+        ],
+      },
+      allowed,
+    );
+    expect(badArcAndEntity.ok).toBe(false);
+    if (!badArcAndEntity.ok) expect(badArcAndEntity.errors.length).toBeGreaterThanOrEqual(3);
+
+    const aiLeak = verifySynthesisOverlay(
+      {
+        ...valid,
+        historianIntro: {
+          ...valid.historianIntro,
+          paragraphs: [
+            "As an AI language model, here is a summary of Abbasid Baghdad translations.",
+            "Wikipedia states that Baghdad had many libraries around 830 CE.",
+          ],
+        },
+      },
+      allowed,
+    );
+    expect(aiLeak.ok).toBe(false);
   });
 });

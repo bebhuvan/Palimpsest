@@ -6,9 +6,15 @@ import type {
   PostmarkDispatch,
   SourceCitation,
 } from "@atlas/schema";
-import { loadAksharaCorpus, readAksharaCsvTable, readAksharaTextExcerpt } from "./akshara.ts";
+import {
+  type IndexedAksharaTable,
+  loadAksharaCorpus,
+  readAksharaCsvTable,
+  readAksharaTextExcerpt,
+} from "./akshara.ts";
 import { verifyArchiveClearance } from "./clearance.ts";
 import {
+  type IndexedLetter,
   loadPaperLanternsCorpus,
   parseEpistolaryYear,
   readPaperLanternsLetter,
@@ -55,7 +61,9 @@ interface LocalArchivesCorpus {
   excerpts: ArchiveExcerptBundle;
   paperLanternsVolumes: PaperLanternsVolumeSummary[];
   postmarkDispatches: PostmarkDispatch[];
+  allLetters: IndexedLetter[];
   aksharaBooks: AksharaBookSummary[];
+  allTables: IndexedAksharaTable[];
   paperLanternsTotalLetters: number;
   aksharaTotalTables: number;
   sources: SourceCitation[];
@@ -596,7 +604,9 @@ export function loadLocalArchivesCorpus(): LocalArchivesCorpus {
       excerpts,
       paperLanternsVolumes: pl.volumes,
       postmarkDispatches: pl.dispatches,
+      allLetters: pl.allLetters,
       aksharaBooks: ak.books,
+      allTables: ak.allTables,
       paperLanternsTotalLetters: pl.totalLetters,
       aksharaTotalTables: ak.totalTables,
       sources: [...pl.sources, ...ak.sources],
@@ -604,14 +614,45 @@ export function loadLocalArchivesCorpus(): LocalArchivesCorpus {
     };
   }
 
+  const fallbackDispatches = FALLBACK_DISPATCHES.map((d) => ({
+    ...d,
+    year: parseEpistolaryYear(d.dateline) ?? d.year,
+  }));
+  const regionByBook = new Map(FALLBACK_VOLUMES.map((v) => [v.bookId, v.region]));
+  const allLetters: IndexedLetter[] = fallbackDispatches.map((d) => ({
+    id: d.id,
+    bookId: d.bookId,
+    volumeTitle: d.volumeTitle,
+    sender: d.sender,
+    ...(d.recipient ? { recipient: d.recipient } : {}),
+    dateline: d.dateline,
+    year: d.year,
+    origin: d.origin,
+    incipit: d.incipit,
+    region: regionByBook.get(d.bookId) ?? "europe",
+    ...(d.dossierSlug ? { dossierSlug: d.dossierSlug } : {}),
+  }));
+  const allTables: IndexedAksharaTable[] = FALLBACK_AKSHARA_BOOKS.flatMap((b) =>
+    b.sampleTableCaptions.map((caption, idx) => ({
+      id: `${b.bookId}:tbl-${String(idx + 1).padStart(3, "0")}`,
+      bookId: b.bookId,
+      bookTitle: b.title,
+      caption,
+      arithmeticVerified: b.verifiedTablesCount > 0,
+      focalYear: b.focalYear,
+      region: b.region,
+      coords: b.coords,
+      ...(b.linkedDossierSlug ? { dossierSlug: b.linkedDossierSlug } : {}),
+    })),
+  );
+
   return {
     excerpts,
     paperLanternsVolumes: [...FALLBACK_VOLUMES],
-    postmarkDispatches: FALLBACK_DISPATCHES.map((d) => ({
-      ...d,
-      year: parseEpistolaryYear(d.dateline) ?? d.year,
-    })),
+    postmarkDispatches: fallbackDispatches,
+    allLetters,
     aksharaBooks: [...FALLBACK_AKSHARA_BOOKS],
+    allTables,
     paperLanternsTotalLetters: FALLBACK_VOLUMES.reduce((sum, v) => sum + v.letterCount, 0),
     aksharaTotalTables: FALLBACK_AKSHARA_BOOKS.reduce((sum, b) => sum + b.tablesCount, 0),
     sources: [...FALLBACK_SOURCES],

@@ -19,9 +19,9 @@ module.exports = {
   forbidden: [
     ...upwardImports,
     {
-      name: "web-imports-schema-only",
+      name: "apps-import-schema-only",
       severity: "error",
-      from: { path: "^apps/web/" },
+      from: { path: "^apps/(web|worker)/" },
       to: { path: "^(pipeline/|packages/(?!schema/))" },
     },
     {
@@ -37,7 +37,9 @@ module.exports = {
   ],
   options: {
     includeOnly: "^(packages|pipeline|apps)/",
-    exclude: { path: "node_modules|apps/web/\\.svelte-kit|apps/web/build" },
+    exclude: {
+      path: "node_modules|apps/web/\\.svelte-kit|apps/web/build|apps/worker/worker-configuration\\.d\\.ts",
+    },
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },

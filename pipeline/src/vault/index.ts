@@ -9,7 +9,12 @@ import {
   type SourceKind,
   type SourcePin,
   SourcePinSchema,
+  type SynthesisOverlay,
+  SynthesisOverlaySchema,
 } from "@atlas/schema";
+
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder();
 
 export type VaultGetResult =
   | { status: "hit"; pin: SourcePin; bytes: Uint8Array }
@@ -73,6 +78,16 @@ export class Vault {
       )`,
     );
     this.db.exec("CREATE INDEX IF NOT EXISTS idx_sitelinks_qid ON wikidata_sitelinks(qid)");
+    this.db.exec(
+      `CREATE TABLE IF NOT EXISTS syntheses (
+        slug TEXT PRIMARY KEY,
+        model TEXT NOT NULL,
+        prompt_version TEXT NOT NULL,
+        evidence_sha256 TEXT NOT NULL,
+        synthesized_at TEXT NOT NULL,
+        sha256 TEXT NOT NULL
+      )`,
+    );
   }
 
   async put(pin: Omit<SourcePin, "sha256">, bytes: Uint8Array): Promise<SourcePin> {
@@ -153,6 +168,45 @@ export class Vault {
     if (row?.qid === undefined) return undefined;
     const parsed = QidSchema.safeParse(row.qid);
     return parsed.success ? parsed.data : undefined;
+  }
+
+  async putSynthesis(overlay: SynthesisOverlay): Promise<string> {
+    const valid = SynthesisOverlaySchema.parse(overlay);
+    const bytes = ENCODER.encode(JSON.stringify(valid));
+    const sha256 = digestHex(bytes);
+    await this.storeObject(sha256, bytes);
+    this.db
+      .prepare(
+        `INSERT INTO syntheses (slug, model, prompt_version, evidence_sha256, synthesized_at, sha256)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           model = excluded.model,
+           prompt_version = excluded.prompt_version,
+           evidence_sha256 = excluded.evidence_sha256,
+           synthesized_at = excluded.synthesized_at,
+           sha256 = excluded.sha256`,
+      )
+      .run(
+        valid.slug,
+        valid.model,
+        valid.promptVersion,
+        valid.evidenceSha256,
+        valid.synthesizedAt,
+        sha256,
+      );
+    return sha256;
+  }
+
+  async getSynthesis(slug: string): Promise<SynthesisOverlay | undefined> {
+    const row = this.db.prepare("SELECT sha256 FROM syntheses WHERE slug = ?").get(slug) as
+      | { sha256?: string }
+      | undefined;
+    if (row?.sha256 === undefined) return undefined;
+    const bytes = await this.readVerifiedObject(row.sha256, `synthesis:${slug}`);
+    if (bytes === undefined) {
+      throw new Error(`vault missing synthesis blob for ${slug}: ${row.sha256}`);
+    }
+    return SynthesisOverlaySchema.parse(JSON.parse(DECODER.decode(bytes)));
   }
 
   close(): void {

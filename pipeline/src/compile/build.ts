@@ -22,6 +22,7 @@ import {
   LanguagePointSchema,
   MAP_LENSES,
   OriginTrailsSchema,
+  RuntimeCapabilitiesSchema,
   type SourceCitation,
   WORLD_REGIONS,
 } from "@atlas/schema";
@@ -31,10 +32,15 @@ import {
   loadLocalArchivesCorpus,
   type ParsedGlottolog,
   parseChandler,
-  parseCliopatria,
   parseGlottolog,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import {
+  buildGroundAndPolities,
+  writeD1SqlBundle,
+  writeGroundStaticArtifacts,
+  writeJsonDual,
+} from "./ground-and-d1.ts";
 import {
   ANCHOR_CITIES,
   CITY_ENDED_YEARS,
@@ -212,15 +218,6 @@ function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"
   };
 }
 
-function writeJsonDual(apiDirA: string, apiDirB: string, relPath: string, payload: unknown): void {
-  const json = JSON.stringify(payload);
-  for (const base of [apiDirA, apiDirB]) {
-    const target = join(base, relPath);
-    mkdirSync(join(target, ".."), { recursive: true });
-    writeFileSync(target, json, "utf8");
-  }
-}
-
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
@@ -254,7 +251,7 @@ function emitEdgeAndSeoFiles(
   );
   writeFileSync(
     join(webStatic, "_headers"),
-    `/tiles/*\n  Cache-Control: public, max-age=31536000, immutable\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n`,
+    `/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n`,
     "utf8",
   );
 }
@@ -286,13 +283,25 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeJsonDual(apiOutData, apiOutWeb, "peoples.json", peoples);
 
   const clioZip = join(rawDir, "cliopatria-v0.2.0.zip");
-  const politiesCount = existsSync(clioZip)
-    ? parseCliopatria(new Uint8Array(readFileSync(clioZip))).length
-    : tiles.eras.reduce((sum, era) => sum + era.featureCount, 0);
-
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;
   const localCorpus = loadLocalArchivesCorpus();
+  let seedContent: Awaited<ReturnType<typeof buildSeedContent>>;
+  let validatedEntitySummaries: ReturnType<typeof EntitySummariesSchema.parse>;
+  let ground: Awaited<ReturnType<typeof buildGroundAndPolities>>;
+  try {
+    seedContent = await buildSeedContent(vault, localCorpus.excerpts);
+    validatedEntitySummaries = EntitySummariesSchema.parse(seedContent.entitySummaries);
+    ground = await buildGroundAndPolities(
+      clioZip,
+      vault,
+      seedContent.dossiers,
+      validatedEntitySummaries,
+    );
+  } finally {
+    vault?.close();
+  }
+
   const {
     dossiers,
     beacons,
@@ -300,11 +309,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     trails,
     sources,
     entities,
-    entitySummaries,
     museumArtifacts,
     museumSources,
-  } = await buildSeedContent(vault, localCorpus.excerpts);
-  vault?.close();
+  } = seedContent;
+  const politiesCount =
+    ground.featureCount > 0
+      ? ground.featureCount
+      : tiles.eras.reduce((sum, era) => sum + era.featureCount, 0);
 
   const dossierSlugs: string[] = [];
   for (const dossier of dossiers) {
@@ -319,8 +330,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     entitySlugs.push(validated.slug);
     writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
   }
-  const validatedEntitySummaries = EntitySummariesSchema.parse(entitySummaries);
   writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
+  writeGroundStaticArtifacts(apiOutData, apiOutWeb, ground.polities, ground.cells);
 
   const validatedTrails = OriginTrailsSchema.parse(trails);
   const trailSlugs = validatedTrails.map((t) => t.slug);
@@ -391,6 +402,29 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   });
   writeJsonDual(apiOutData, apiOutWeb, "atlas-index.json", index);
 
+  const { indexedDocs, groundCells } = writeD1SqlBundle(join(apiOutData, "d1"), {
+    index,
+    trails: validatedTrails,
+    entitySummaries: validatedEntitySummaries,
+    polities: ground.polities,
+    cities,
+    languages: peoples,
+    archives: archivesIndex,
+    allLetters: localCorpus.allLetters,
+    allTables: localCorpus.allTables,
+    cells: ground.cells,
+  });
+
+  const runtime = RuntimeCapabilitiesSchema.parse({
+    schemaVersion: 1,
+    mode: "static",
+    d1Search: false,
+    d1Ground: false,
+    indexedDocs,
+    groundCells,
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "runtime.json", runtime);
+
   const manifest = ApiManifestSchema.parse({
     schemaVersion: 1,
     generatedAt,
@@ -412,6 +446,12 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       trailPattern: "/api/v1/trails/{slug}.json",
       entityPattern: "/api/v1/entities/{slug}.json",
       archives: "/api/v1/archives.json",
+      politiesIndex: "/api/v1/polities-index.json",
+      groundManifest: "/api/v1/ground/manifest.json",
+      groundTilePattern: "/api/v1/ground/{tileKey}.json",
+      runtime: "/api/v1/runtime.json",
+      search: "/api/v1/search",
+      ground: "/api/v1/ground",
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
@@ -425,7 +465,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   );
 
   console.log(
-    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items`,
+    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
   );
   return index.stats;
 }

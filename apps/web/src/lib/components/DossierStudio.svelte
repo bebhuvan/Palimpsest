@@ -165,7 +165,18 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   <div class="studio-body">
     {#if activeTab === "all"}
       <section class="briefing-card">
-        <div class="section-label">The Historian's Briefing</div>
+        <div class="briefing-head">
+          <div class="section-label">The Historian's Briefing</div>
+          {#if dossier.synthesisMeta}
+            <a
+              href="#dossier-sources"
+              class="synth-badge"
+              title={`Prompt ${dossier.synthesisMeta.promptVersion} · SHA ${dossier.synthesisMeta.evidenceSha256.slice(0, 12)}`}
+            >
+              Offline Historian Synthesis · {dossier.synthesisMeta.model} · {dossier.synthesisMeta.sourceCount} cited sources
+            </a>
+          {/if}
+        </div>
         <h2 class="serif">{dossier.historianIntro.headline}</h2>
         {#each introSegmented as segments, i (i)}
           <p>
@@ -466,7 +477,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
       </section>
     {/if}
 
-    <SourcesFooter sources={dossier.sources} />
+    <div id="dossier-sources">
+      <SourcesFooter sources={dossier.sources} />
+    </div>
   </div>
 </article>
 
@@ -575,6 +588,43 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     letter-spacing: 0.08em;
     color: var(--ink-muted);
     margin-bottom: 8px;
+  }
+  .briefing-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+  }
+  .briefing-head .section-label {
+    margin-bottom: 0;
+  }
+  .synth-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    color: var(--ink-muted);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 9px;
+    max-width: 100%;
+    text-decoration: none;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+  .synth-badge:hover,
+  .synth-badge:focus-visible {
+    color: var(--accent-routes);
+    border-color: var(--accent-routes);
+    background: var(--bg-surface);
+    text-decoration: none;
+  }
+  #dossier-sources {
+    scroll-margin-top: 140px;
   }
   .briefing-card h2 {
     margin: 0 0 10px;

@@ -18,6 +18,10 @@
       "ignoreIssues": {
         "tsconfig.json": ["unlisted"]
       }
+    },
+    "apps/worker": {
+      "entry": ["src/index.ts!"],
+      "project": ["src/**/*.ts!", "test/**/*.ts"]
     }
   }
 }

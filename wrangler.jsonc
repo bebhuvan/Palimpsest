@@ -1,14 +1,28 @@
 {
   "name": "palimpsest-beta",
+  "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true,
+    "logs": {
+      "enabled": true
+    },
     "traces": {
       "enabled": true
     }
   },
   "assets": {
     "directory": "./apps/web/build",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/v1/runtime.json", "/api/v1/search", "/api/v1/ground", "/tiles/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "ATLAS_DB",
+      "database_name": "atlas-of-when-index",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
 }

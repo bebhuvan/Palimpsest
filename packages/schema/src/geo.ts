@@ -163,3 +163,70 @@ export function interpolateCityPopulation(city: CityTimelineInput, year: Year): 
   const s1 = idx >= 0 ? city.samples[idx + 1] : undefined;
   return s0 && s1 ? interpolatePair(s0, s1, year) : last[0] === year ? last[1] : null;
 }
+
+export const GROUND_GRID_STEP = 0.5;
+export const GROUND_TILE_DEG = 30;
+export const GROUND_NX = Math.round(360 / GROUND_GRID_STEP); // 720
+export const GROUND_NY = Math.round(180 / GROUND_GRID_STEP); // 360
+const CELLS_PER_TILE_AXIS = Math.round(GROUND_TILE_DEG / GROUND_GRID_STEP); // 60
+
+/** Great-circle surface distance in kilometers between two WGS84 coordinates. */
+export function haversineKm(a: Coords, b: Coords): number {
+  const dLat = (b[1] - a[1]) * DEG;
+  const dLon = (b[0] - a[0]) * DEG;
+  const lat1 = a[1] * DEG;
+  const lat2 = b[1] * DEG;
+  const sinDLat = Math.sin(dLat / 2);
+  const sinDLon = Math.sin(dLon / 2);
+  const h = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon;
+  const km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  return Math.round(km * 10) / 10;
+}
+
+/** Map WGS84 coordinates onto the global 0.5-degree stratigraphy cell index. */
+export function coordsToCell(coords: Coords): { ix: number; iy: number; cellId: number } {
+  const ix = Math.max(0, Math.min(GROUND_NX - 1, Math.floor((coords[0] + 180) / GROUND_GRID_STEP)));
+  const iy = Math.max(0, Math.min(GROUND_NY - 1, Math.floor((coords[1] + 90) / GROUND_GRID_STEP)));
+  return { ix, iy, cellId: iy * GROUND_NX + ix };
+}
+
+/** Return the center WGS84 coordinate of a 0.5-degree stratigraphy cell. */
+export function cellToCenterCoords(cellId: number): Coords {
+  const iy = Math.floor(cellId / GROUND_NX);
+  const ix = cellId % GROUND_NX;
+  return [
+    round3(-180 + (ix + 0.5) * GROUND_GRID_STEP),
+    round3(-90 + (iy + 0.5) * GROUND_GRID_STEP),
+  ];
+}
+
+/** Map a 0.5-degree stratigraphy cell ID onto its `30° × 30°` static shard key (`tx_ty`). */
+export function cellToTileKey(cellId: number): string {
+  const iy = Math.floor(cellId / GROUND_NX);
+  const ix = cellId % GROUND_NX;
+  const tx = Math.floor(ix / CELLS_PER_TILE_AXIS);
+  const ty = Math.floor(iy / CELLS_PER_TILE_AXIS);
+  return `${tx}_${ty}`;
+}
+
+/** Return the exact cell ID followed by neighboring cells ordered by grid distance (wrapping across `±180°`). */
+export function neighborCellIds(coords: Coords, radiusSteps = 1): number[] {
+  const { ix, iy, cellId } = coordsToCell(coords);
+  const offsets: { dx: number; dy: number; dist2: number }[] = [];
+  for (let dy = -radiusSteps; dy <= radiusSteps; dy += 1) {
+    for (let dx = -radiusSteps; dx <= radiusSteps; dx += 1) {
+      if (dx === 0 && dy === 0) continue;
+      offsets.push({ dx, dy, dist2: dx * dx + dy * dy });
+    }
+  }
+  offsets.sort((a, b) => a.dist2 - b.dist2);
+
+  const ids = new Set<number>([cellId]);
+  for (const { dx, dy } of offsets) {
+    const ny = iy + dy;
+    if (ny < 0 || ny >= GROUND_NY) continue;
+    const nx = (((ix + dx) % GROUND_NX) + GROUND_NX) % GROUND_NX;
+    ids.add(ny * GROUND_NX + nx);
+  }
+  return [...ids];
+}

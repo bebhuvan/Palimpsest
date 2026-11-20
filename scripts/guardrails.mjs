@@ -61,8 +61,9 @@ if (existsSync(join(ROOT, "PROGRESS.md"))) {
 
 const srcFiles = files.filter(
   (f) =>
-    /^(packages\/[^/]+\/src|pipeline\/src)\/.+\.ts$/.test(f) ||
-    /^apps\/web\/src\/.+\.(ts|svelte)$/.test(f),
+    !f.endsWith(".d.ts") &&
+    (/^(packages\/[^/]+\/src|pipeline\/src)\/.+\.ts$/.test(f) ||
+      /^apps\/[^/]+\/src\/.+\.(ts|svelte)$/.test(f)),
 );
 const testFiles = files.filter((f) =>
   /^(packages\/[^/]+|pipeline|apps\/[^/]+)\/test\/.+\.test\.ts$/.test(f),

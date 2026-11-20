@@ -26,11 +26,13 @@ import {
   arcsToGeoJson,
   beaconsToGeoJson,
   citiesToGeoJson,
+  groundPinToGeoJson,
   museumArtifactsToGeoJson,
   peoplesToGeoJson,
   postmarkArcsToGeoJson,
   postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
+import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
   index: AtlasIndex;
@@ -45,6 +47,10 @@ interface Props {
   trailStopIdx: number;
   highlightedArcId: string | null;
   flyTarget: { coords: Coords; zoom: number; nonce: number } | null;
+  groundPin: Coords | null;
+  drillMode: boolean;
+  onToggleDrillMode: () => void;
+  onDrillGround: (coords: Coords) => void;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
   onPeekEntity?: ((slug: string) => void) | undefined;
 }
@@ -52,16 +58,33 @@ interface Props {
 type InspectionCard =
   | {
       kind: "polity";
+      coords: Coords;
       name: string;
       span: string;
       wikidata: string;
       nearbyBeacons: StoryBeacon[];
     }
-  | { kind: "city"; city: HistoricalCity; currentPop: number }
-  | { kind: "language"; name: string; family: string; macroarea: string; homeland: boolean }
-  | { kind: "arc"; label: string; route: string; summary: string; kindLabel: string; dossierSlug: string }
+  | { kind: "city"; coords: Coords; city: HistoricalCity; currentPop: number }
+  | {
+      kind: "language";
+      coords: Coords;
+      name: string;
+      family: string;
+      macroarea: string;
+      homeland: boolean;
+    }
+  | {
+      kind: "arc";
+      coords: Coords;
+      label: string;
+      route: string;
+      summary: string;
+      kindLabel: string;
+      dossierSlug: string;
+    }
   | {
       kind: "artifact";
+      coords: Coords;
       name: string;
       providerLabel: string;
       artifactKind: string;
@@ -78,6 +101,7 @@ type InspectionCard =
     }
   | {
       kind: "postmark";
+      coords: Coords;
       name: string;
       dateline: string;
       year: number;
@@ -99,6 +123,10 @@ const {
   trailStopIdx,
   highlightedArcId,
   flyTarget,
+  groundPin,
+  drillMode,
+  onToggleDrillMode,
+  onDrillGround,
   onSelectDossier,
   onPeekEntity,
 }: Props = $props();
@@ -182,6 +210,9 @@ function syncDataToMap() {
   (map.getSource("beacons-src") as GeoJSONSource | undefined)?.setData(
     beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null),
   );
+  (map.getSource("ground-pin-src") as GeoJSONSource | undefined)?.setData(
+    groundPinToGeoJson(groundPin),
+  );
 
   const dispatches = archives?.postmarkDispatches ?? [];
   const museumWorks = archives?.museumArtifacts ?? [];
@@ -236,6 +267,7 @@ $effect(() => {
   activeTrail;
   trailStopIdx;
   effectiveHighlightedArcId;
+  groundPin;
   scheduleSync();
 });
 
@@ -253,6 +285,14 @@ $effect(() => {
 function toggleProjection() {
   projection = projection === "globe" ? "mercator" : "globe";
   if (map && mapReady) map.setProjection({ type: projection });
+}
+
+function handleDrillToggle() {
+  if (!drillMode) {
+    void loadGroundManifest();
+    void loadPolitiesIndex();
+  }
+  onToggleDrillMode();
 }
 
 function placeHoverTip(px: number, py: number, title: string, detail: string) {
@@ -313,6 +353,7 @@ onMount(() => {
       "postmarks-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "artifacts-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "ground-pin-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
     if (index.tiles.detailFile) {
       sources["detail-src"] = {
@@ -626,6 +667,28 @@ onMount(() => {
         },
         paint: { "text-color": "#11161f", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
       },
+      {
+        id: "ground-pin-halo",
+        type: "circle",
+        source: "ground-pin-src",
+        paint: {
+          "circle-radius": 17,
+          "circle-color": "rgba(200, 62, 43, 0.22)",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "rgba(200, 62, 43, 0.55)",
+        },
+      },
+      {
+        id: "ground-pin-core",
+        type: "circle",
+        source: "ground-pin-src",
+        paint: {
+          "circle-radius": 6.5,
+          "circle-color": "#c83e2b",
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": "#ffffff",
+        },
+      },
     );
 
     const m = new maplibregl.Map({
@@ -658,10 +721,20 @@ onMount(() => {
     ];
 
     m.on("click", (ev) => {
+      const clickedCoords = normalizeLngLat(ev.lngLat.lng, ev.lngLat.lat);
+      if (drillMode) {
+        inspectionCard = null;
+        onDrillGround(clickedCoords);
+        return;
+      }
       const hits = m.queryRenderedFeatures(ev.point, { layers: clickableLayers });
       const top = hits[0];
       if (!top) {
-        inspectionCard = null;
+        if (inspectionCard !== null) {
+          inspectionCard = null;
+        } else {
+          onDrillGround(clickedCoords);
+        }
         return;
       }
       const p = top.properties ?? {};
@@ -670,6 +743,7 @@ onMount(() => {
       } else if (top.layer.id === "artifacts-dots") {
         inspectionCard = {
           kind: "artifact",
+          coords: clickedCoords,
           name: String(p.title ?? ""),
           providerLabel: String(p.providerLabel ?? ""),
           artifactKind: String(p.kind ?? ""),
@@ -689,6 +763,7 @@ onMount(() => {
         const recipient = String(p.recipient ?? "");
         inspectionCard = {
           kind: "postmark",
+          coords: clickedCoords,
           name: recipient ? `${sender} → ${recipient}` : sender,
           dateline: String(p.dateline ?? ""),
           year: Number(p.year),
@@ -699,6 +774,7 @@ onMount(() => {
       } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
         inspectionCard = {
           kind: "arc",
+          coords: clickedCoords,
           label: String(p.label ?? ""),
           route: `${p.fromName ?? ""} → ${p.toName ?? ""}`,
           summary: String(p.summary ?? ""),
@@ -708,11 +784,17 @@ onMount(() => {
       } else if (top.layer.id === "cities-dots") {
         const match = cities.find((c) => c.name === p.name && c.country === p.country);
         if (match) {
-          inspectionCard = { kind: "city", city: match, currentPop: Number(p.pop ?? 0) };
+          inspectionCard = {
+            kind: "city",
+            coords: match.coords,
+            city: match,
+            currentPop: Number(p.pop ?? 0),
+          };
         }
       } else if (top.layer.id === "peoples-dots") {
         inspectionCard = {
           kind: "language",
+          coords: clickedCoords,
           name: String(p.name ?? ""),
           family: String(p.family ?? ""),
           macroarea: String(p.macroarea ?? ""),
@@ -724,6 +806,7 @@ onMount(() => {
         const nearbyBeacons = index.beacons.filter((b) => isYearInSpan(year, b.yearSpan, 120)).slice(0, 3);
         inspectionCard = {
           kind: "polity",
+          coords: clickedCoords,
           name: String(p.name),
           span:
             Number.isFinite(fromY) && Number.isFinite(toY) && fromY !== 0 && toY !== 0
@@ -813,6 +896,7 @@ onMount(() => {
 <div
   bind:this={wrapEl}
   class="globe-wrap"
+  class:drill-mode={drillMode}
   role="region"
   aria-label="Interactive globe stage"
   onmouseleave={() => (hoverTip = null)}
@@ -827,9 +911,20 @@ onMount(() => {
     <button type="button" class="proj-btn" onclick={toggleProjection}>
       {projection === "globe" ? "3D Globe · Switch Flat" : "2D Flat · Switch Globe"}
     </button>
+    <button
+      type="button"
+      class="proj-btn drill-btn"
+      class:active={drillMode}
+      aria-pressed={drillMode}
+      onclick={handleDrillToggle}
+      title="Click anywhere on Earth to inspect 5,400 years of history beneath that spot"
+    >
+      ◎ Drill Ground
+    </button>
   </div>
 
   {#if inspectionCard}
+    {@const drillCoords = inspectionCard.coords}
     <div class="inspect-card">
       <div class="inspect-head">
         <strong>
@@ -940,6 +1035,17 @@ onMount(() => {
           Open Connected Dossier →
         </button>
       {/if}
+
+      <button
+        type="button"
+        class="ground-door-btn inspect-drill-btn"
+        onclick={() => {
+          inspectionCard = null;
+          onDrillGround(drillCoords);
+        }}
+      >
+        ◎ Drill 5,400-yr Ground History ↓
+      </button>
     </div>
   {/if}
 
@@ -961,6 +1067,9 @@ onMount(() => {
     overflow: hidden;
     background: #e5edf4;
   }
+  .globe-wrap.drill-mode :global(.maplibregl-canvas) {
+    cursor: crosshair;
+  }
   .globe-canvas {
     width: 100%;
     height: 100%;
@@ -970,6 +1079,7 @@ onMount(() => {
     top: 12px;
     left: 14px;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     z-index: 5;
@@ -1004,6 +1114,23 @@ onMount(() => {
   .proj-btn:hover {
     background: #ffffff;
     border-color: var(--border-strong);
+  }
+  .drill-btn.active {
+    background: var(--accent-shocks);
+    border-color: var(--accent-shocks);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .inspect-drill-btn {
+    width: 100%;
+    margin-top: 6px;
+    background: #fdf2f0;
+    border-color: #f4c6bf;
+    color: var(--accent-shocks);
+  }
+  .inspect-drill-btn:hover {
+    border-color: var(--accent-shocks);
+    background: #ffffff;
   }
   .inspect-card {
     position: absolute;

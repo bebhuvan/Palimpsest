@@ -191,6 +191,21 @@ export function postmarkArcsToGeoJson(dispatches: readonly PostmarkDispatch[], y
   return { type: "FeatureCollection" as const, features };
 }
 
+export function groundPinToGeoJson(coords: Coords | null) {
+  return {
+    type: "FeatureCollection" as const,
+    features: coords
+      ? [
+          {
+            type: "Feature" as const,
+            properties: {},
+            geometry: { type: "Point" as const, coordinates: coords },
+          },
+        ]
+      : [],
+  };
+}
+
 export function museumArtifactsToGeoJson(
   artifacts: readonly MuseumArtifact[],
   year: Year,

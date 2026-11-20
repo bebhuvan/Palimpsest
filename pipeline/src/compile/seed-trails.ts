@@ -199,6 +199,7 @@ export function buildOriginTrails(): OriginTrail[] {
           headline: "Al-Khwarizmi authored the treatise naming both 'algebra' and 'algorithm'",
           detail:
             "Writing On Calculation with Hindu Numerals, Persian polymath al-Khwarizmi taught Baghdad scholars how nine Indian digits plus sifr (zero) simplified commerce and astronomy.",
+          dossierSlug: "baghdad-house-of-wisdom-830",
           arcToNext: {
             id: "trail-zero-2",
             kind: "script",
@@ -364,6 +365,128 @@ export function buildOriginTrails(): OriginTrail[] {
         "akJackFaridpur",
         "plBapuMira",
       ]),
+    },
+    {
+      schemaVersion: 1,
+      slug: "paper-and-print",
+      title: "The Page in Your Hand: Paper, Silk Roads & Print",
+      everydayItem: "Paper",
+      hook: "Trace paper from Han Luoyang workshops through Talas, Samarkand, Baghdad, and Córdoba to Mainz movable type.",
+      accentColor: "#8B5CF6",
+      lenses: ["craft", "routes", "beliefs"],
+      yearSpan: [105, 1453],
+      summary:
+        "Before movable type could transform Europe in 1453, rag-and-bark paper traveled thirteen centuries across Afro-Eurasia—from Han court artisans to Tang Silk Road oases, Abbasid bookstores, and Andalusi water mills.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Luoyang, Eastern Han China",
+          coords: [112.45, 34.62],
+          year: 105,
+          eraLabel: "Botanical Invention",
+          headline: "Cai Lun standardized bark, hemp, old rag, and fishnet pulp sheets in 105 CE",
+          detail:
+            "Improving centuries-old Han hemp paper prototypes, Luoyang court workshops produced thin, durable writing sheets far lighter than bamboo slips or silk bolts.",
+          arcToNext: {
+            id: "trail-paper-1",
+            kind: "craft",
+            lenses: ["routes", "craft"],
+            from: { name: "Luoyang", coords: [112.45, 34.62] },
+            to: { name: "Chang'an & Talas", coords: [108.94, 34.26] },
+            yearSpan: [105, 751],
+            label: "Silk Road Caravan & Sutra Diffusion",
+            summary:
+              "Buddhist scribes, bureaucrats, and Sogdian merchants carried Chinese papermaking across the Hexi Corridor toward Central Asia.",
+            citations: ["wpPaper", "wpChangan"],
+          },
+          citations: ["wpPaper"],
+        },
+        {
+          step: 2,
+          placeName: "Chang'an & Talas Valley",
+          coords: [108.94, 34.26],
+          year: 751,
+          eraLabel: "Silk Road Crossroads",
+          headline: "Tang artisans and the 751 Talas frontier carried paper craft into Transoxiana",
+          detail:
+            "By the High Tang era, Dunhuang caves and Chang'an scriptoriums ran on rag and mulberry paper—and after 751, Chinese craftsmen helped scale Samarkand's mills.",
+          dossierSlug: "changan-sogdiana-750",
+          arcToNext: {
+            id: "trail-paper-2",
+            kind: "craft",
+            lenses: ["craft", "routes"],
+            from: { name: "Chang'an & Talas", coords: [72.23, 42.53] },
+            to: { name: "Samarkand & Baghdad", coords: [44.37, 33.32] },
+            yearSpan: [751, 830],
+            label: "Samarkand Paper Mills Supply Baghdad",
+            summary:
+              "Samarkand's rag paper fueled Abbasid chanceries and Baghdad's Suq al-Warraqin booksellers' quarter.",
+            citations: ["wpPaper", "wpBaghdad"],
+          },
+          citations: ["wpPaper", "wpChangan"],
+        },
+        {
+          step: 3,
+          placeName: "Samarkand & Baghdad, Abbasid Caliphate",
+          coords: [44.37, 33.32],
+          year: 830,
+          eraLabel: "Manuscript Explosion",
+          headline: "Baghdad's House of Wisdom scaled medical, mathematical, and legal book trade",
+          detail:
+            "Cheaper than Egyptian papyrus and tougher than parchment, Abbasid paper (kaghaz) let translators like Hunayn ibn Ishaq and al-Khwarizmi circulate scientific manuals across continents.",
+          dossierSlug: "baghdad-house-of-wisdom-830",
+          arcToNext: {
+            id: "trail-paper-3",
+            kind: "script",
+            lenses: ["routes", "beliefs"],
+            from: { name: "Baghdad", coords: [44.37, 33.32] },
+            to: { name: "Córdoba & Xàtiva (Al-Andalus)", coords: [-4.78, 37.89] },
+            yearSpan: [830, 965],
+            label: "Across North Africa to Andalusi Water Mills",
+            summary:
+              "Papermaking spread through Cairo and Fez into Iberian river valleys, feeding Al-Andalus's vast palatine libraries.",
+            citations: ["wpPaper", "wpCordoba"],
+          },
+          citations: ["wpPaper", "wpBaghdad"],
+        },
+        {
+          step: 4,
+          placeName: "Xàtiva & Córdoba, Al-Andalus",
+          coords: [-4.78, 37.89],
+          year: 965,
+          eraLabel: "European Gateway",
+          headline: "Córdoba's libraries and Iberian water mills brought linen paper to Europe",
+          detail:
+            "Caliph al-Hakam II's court and royal librarian Lubna of Córdoba amassed hundreds of thousands of codices just as Xàtiva mills supplied paper northward across Iberia and Italy.",
+          dossierSlug: "cordoba-al-andalus-965",
+          arcToNext: {
+            id: "trail-paper-4",
+            kind: "script",
+            lenses: ["craft", "beliefs"],
+            from: { name: "Xàtiva & Córdoba", coords: [-0.52, 38.99] },
+            to: { name: "Mainz, Rhineland", coords: [8.27, 49.99] },
+            yearSpan: [965, 1453],
+            label: "Fabriano & Nuremberg Mills Feed Movable Type",
+            summary:
+              "Italian and German water-driven stamping mills perfected watermarked rag sheets ready for oil-ink metal presses.",
+            citations: ["wpPaper", "wpMulti"],
+          },
+          citations: ["wpPaper", "wpCordoba"],
+        },
+        {
+          step: 5,
+          placeName: "Mainz, Rhineland",
+          coords: [8.27, 49.99],
+          year: 1453,
+          eraLabel: "Mechanical Print",
+          headline: "Gutenberg's 42-line Bible united Asian-born paper with alloy movable type",
+          detail:
+            "By 1453, European paper mills fed Johannes Gutenberg's hand-cast lead-tin-antimony press—turning a thirteen-century Afro-Eurasian craft chain into print modernity.",
+          dossierSlug: "year-1453",
+          citations: ["wpPaper", "wpMulti"],
+        },
+      ],
+      sources: collectSources(["wpPaper", "wpChangan", "wpBaghdad", "wpCordoba", "wpMulti"]),
     },
   ];
 }

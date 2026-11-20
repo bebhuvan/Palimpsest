@@ -6,58 +6,59 @@ import {
   type EntitySummary,
   formatYear,
   type HistoricalCity,
+  type LanguagePoint,
   LENS_META,
   MAP_LENSES,
   type MapLens,
-  MUSEUM_PROVIDER_LABELS,
   type OriginTrail,
   REGION_LABELS,
+  type RuntimeCapabilities,
+  SEARCH_KIND_LABELS,
+  type SearchDocKind,
+  type SearchHit,
+  type SearchResponse,
   type Year,
 } from "@atlas/schema";
+import { onMount } from "svelte";
+import {
+  eraBounds,
+  getRuntimeCapabilities,
+  queryGlobalSearch,
+  type SearchEraId,
+  type StaticSearchContext,
+} from "#lib/runtime-client.ts";
+import SearchFacetBar from "./SearchFacetBar.svelte";
 
 interface Props {
   index: AtlasIndex;
   cities: HistoricalCity[];
+  peoples?: LanguagePoint[] | undefined;
   entities: EntitySummary[];
   trails: OriginTrail[];
   archives?: ArchivesIndex | null | undefined;
   lens: MapLens;
   activeSlug: string | null;
   onSelectLens: (lens: MapLens) => void;
-  onSelectDossier: (slug: string, year?: Year) => void;
-  onSelectTrail: (slug: string) => void;
-  onSelectCity: (city: HistoricalCity) => void;
-  onSelectEntity: (entity: EntitySummary) => void;
+  onSelectSearchHit?: ((hit: SearchHit) => void) | undefined;
+  onSelectDossier?: ((slug: string, year?: Year) => void) | undefined;
+  onSelectTrail?: ((slug: string) => void) | undefined;
+  onSelectCity?: ((city: HistoricalCity) => void) | undefined;
+  onSelectEntity?: ((entity: EntitySummary) => void) | undefined;
   onSelectArchiveSpot?: ((coords: Coords, year: Year, lens: MapLens, dossierSlug?: string) => void) | undefined;
   onSurpriseMe: () => void;
 }
 
-type SearchHit =
-  | { kind: "dossier"; slug: string; title: string; meta: string; year: Year }
-  | { kind: "beacon"; slug: string; title: string; meta: string; year: Year }
-  | { kind: "trail"; slug: string; title: string; meta: string }
-  | { kind: "entity"; entity: EntitySummary; slug: string; title: string; meta: string }
-  | { kind: "city"; city: HistoricalCity; title: string; meta: string; coords: Coords }
-  | {
-      kind: "artifact" | "postmark";
-      id: string;
-      title: string;
-      meta: string;
-      coords: Coords;
-      year: Year;
-      lens: MapLens;
-      dossierSlug: string | undefined;
-    };
-
 const {
   index,
   cities,
+  peoples = [],
   entities,
   trails,
   archives = null,
   lens,
   activeSlug,
   onSelectLens,
+  onSelectSearchHit,
   onSelectDossier,
   onSelectTrail,
   onSelectCity,
@@ -68,144 +69,169 @@ const {
 
 let query = $state("");
 let searchOpen = $state(false);
+let selectedKind = $state<SearchDocKind | undefined>(undefined);
+let selectedEra = $state<SearchEraId>("all");
+let activeIdx = $state(0);
+let searchLoading = $state(false);
+let searchResponse = $state<SearchResponse | null>(null);
+let caps = $state<RuntimeCapabilities | null>(null);
 let searchInput: HTMLInputElement | undefined = $state();
+let searchWrapEl: HTMLDivElement | undefined = $state();
+let listEl: HTMLUListElement | undefined = $state();
+let searchSeq = 0;
 
-const results = $derived.by((): SearchHit[] => {
-  const q = query.trim().toLowerCase();
-  const baseDossiers: SearchHit[] = index.dossiers.map((d) => ({
-    kind: "dossier",
-    slug: d.slug,
-    title: d.title,
-    meta: `${REGION_LABELS[d.region]} · ${d.eraLabel}`,
-    year: d.focalYear,
-  }));
-  const baseTrails: SearchHit[] = trails.map((t) => ({
-    kind: "trail",
-    slug: t.slug,
-    title: `Trail: ${t.everydayItem} — ${t.title}`,
-    meta: `${t.stops.length} stops · Interactive Everyday Origin Trail`,
-  }));
-  const baseBeacons: SearchHit[] = index.beacons.map((b) => ({
-    kind: "beacon",
-    slug: b.dossierSlug,
-    title: `${b.placeLabel} — ${b.title}`,
-    meta: `${formatYear(b.year)} · ${b.lenses.map((l) => LENS_META[l].shortLabel).join(", ")}`,
-    year: b.year,
-  }));
-  const baseEntities: SearchHit[] = entities.map((e) => ({
-    kind: "entity",
-    entity: e,
-    slug: e.slug,
-    title: `${e.name} — ${e.subtitle}`,
-    meta: `${e.kind} · ${e.dateLabel}${e.qid ? ` · ${e.qid}` : ""}`,
-  }));
-
-  if (q === "") return [...baseTrails, ...baseDossiers].slice(0, 8);
-
-  const cityHits: SearchHit[] = [];
-  for (const c of cities) {
-    if (c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)) {
-      const firstY = c.samples[0]?.[0];
-      const peak = [...c.samples].sort((a, b) => b[1] - a[1])[0];
-      cityHits.push({
-        kind: "city",
-        city: c,
-        title: `City: ${c.name}, ${c.country}`,
-        meta: peak
-          ? `Peak ${peak[1].toLocaleString()} in ${formatYear(peak[0])}`
-          : firstY
-            ? formatYear(firstY)
-            : "",
-        coords: c.coords,
-      });
-      if (cityHits.length >= 6) break;
-    }
-  }
-
-  const archiveHits: SearchHit[] = [];
-  for (const a of archives?.museumArtifacts ?? []) {
-    const provider = MUSEUM_PROVIDER_LABELS[a.provider];
-    const haystack = `${a.title} ${a.creatorOrCulture} ${a.origin.name} ${a.repository} ${provider} ${a.dateLabel} ${a.kind}`.toLowerCase();
-    if (haystack.includes(q)) {
-      archiveHits.push({
-        kind: "artifact",
-        id: a.id,
-        title: `Artifact: ${a.title}`,
-        meta: `${provider} · ${a.dateLabel} · ${a.origin.name}`,
-        coords: a.origin.coords,
-        year: a.focalYear,
-        lens: "craft",
-        dossierSlug: a.dossierSlug,
-      });
-      if (archiveHits.length >= 6) break;
-    }
-  }
-  for (const d of archives?.postmarkDispatches ?? []) {
-    const parties = d.recipient ? `${d.sender} → ${d.recipient}` : d.sender;
-    const haystack = `${parties} ${d.origin.name} ${d.destination?.name ?? ""} ${d.volumeTitle} ${d.dateline} ${d.incipit}`.toLowerCase();
-    if (haystack.includes(q)) {
-      archiveHits.push({
-        kind: "postmark",
-        id: d.id,
-        title: `Postmark: ${parties}`,
-        meta: `${d.dateline} · ${d.origin.name} · ${d.volumeTitle}`,
-        coords: d.origin.coords,
-        year: d.year,
-        lens: "voices",
-        dossierSlug: d.dossierSlug,
-      });
-      if (archiveHits.length >= 10) break;
-    }
-  }
-
-  return [...baseTrails, ...baseDossiers, ...baseEntities]
-    .filter((item) => item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q))
-    .concat(archiveHits)
-    .concat(
-      baseBeacons.filter(
-        (item) => item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q),
-      ),
-    )
-    .concat(cityHits)
-    .slice(0, 12);
+onMount(() => {
+  void getRuntimeCapabilities().then((c) => {
+    caps = c;
+  });
 });
 
-function handleKeydown(ev: KeyboardEvent) {
-  if (ev.key === "/" && document.activeElement?.tagName !== "INPUT") {
+function openSearchPalette() {
+  searchOpen = true;
+  queueMicrotask(() => searchInput?.focus());
+}
+
+const searchCtx = $derived<StaticSearchContext>({
+  index,
+  trails,
+  entities,
+  cities,
+  languages: peoples,
+  archives,
+});
+
+async function runSearch() {
+  const seq = ++searchSeq;
+  searchLoading = true;
+  try {
+    const res = await queryGlobalSearch(
+      { query, kind: selectedKind, ...eraBounds(selectedEra), limit: 16 },
+      searchCtx,
+    );
+    if (seq !== searchSeq) return;
+    searchResponse = res;
+    activeIdx = 0;
+  } finally {
+    if (seq === searchSeq) searchLoading = false;
+  }
+}
+
+$effect(() => {
+  if (!searchOpen) return;
+  query;
+  selectedKind;
+  selectedEra;
+  cities;
+  peoples;
+  entities;
+  archives;
+  if (caps?.d1Search) {
+    const timer = setTimeout(() => {
+      void runSearch();
+    }, 120);
+    return () => clearTimeout(timer);
+  }
+  void runSearch();
+});
+
+function isEditable(el: Element | null): boolean {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el as HTMLElement).isContentEditable;
+}
+
+function handleWindowKeydown(ev: KeyboardEvent) {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
     ev.preventDefault();
-    searchOpen = true;
-    queueMicrotask(() => searchInput?.focus());
-  } else if (ev.key === "Escape") {
+    if (searchOpen && document.activeElement === searchInput) {
+      searchOpen = false;
+    } else {
+      openSearchPalette();
+    }
+    return;
+  }
+  if (ev.key === "/" && !isEditable(document.activeElement)) {
+    ev.preventDefault();
+    openSearchPalette();
+  } else if (ev.key === "Escape" && searchOpen) {
     searchOpen = false;
   }
 }
 
-function chooseHit(item: SearchHit) {
+function handleWindowClick(ev: MouseEvent) {
+  if (!searchOpen) return;
+  if (searchWrapEl && !searchWrapEl.contains(ev.target as Node)) {
+    searchOpen = false;
+  }
+}
+
+function fallbackHitAction(hit: SearchHit) {
+  if (hit.kind === "trail" && hit.slug) {
+    onSelectTrail?.(hit.slug);
+  } else if (hit.kind === "dossier" && (hit.dossierSlug ?? hit.slug)) {
+    onSelectDossier?.(hit.dossierSlug ?? hit.slug ?? "", hit.year);
+  } else if (hit.kind === "entity") {
+    const ent = entities.find((e) => e.slug === (hit.entitySlug ?? hit.slug));
+    if (ent) onSelectEntity?.(ent);
+    else if (hit.dossierSlug) onSelectDossier?.(hit.dossierSlug, hit.year);
+  } else if (hit.kind === "city") {
+    const city = cities.find((c) => `city:${c.name}:${c.country}` === hit.id);
+    if (city) onSelectCity?.(city);
+  } else if (hit.coords && hit.year !== undefined) {
+    const targetLens: MapLens =
+      hit.kind === "letter" || hit.kind === "volume" ? "voices" : "craft";
+    onSelectArchiveSpot?.(hit.coords, hit.year, targetLens, hit.dossierSlug);
+  } else if (hit.dossierSlug) {
+    onSelectDossier?.(hit.dossierSlug, hit.year);
+  }
+}
+
+function chooseHit(hit: SearchHit) {
   searchOpen = false;
-  switch (item.kind) {
-    case "trail":
-      onSelectTrail(item.slug);
-      break;
-    case "city":
-      onSelectCity(item.city);
-      break;
-    case "entity":
-      onSelectEntity(item.entity);
-      break;
-    case "artifact":
-    case "postmark":
-      if (onSelectArchiveSpot) onSelectArchiveSpot(item.coords, item.year, item.lens, item.dossierSlug);
-      else if (item.dossierSlug) onSelectDossier(item.dossierSlug, item.year);
-      break;
-    case "dossier":
-    case "beacon":
-      onSelectDossier(item.slug, item.year);
-      break;
+  selectedKind = undefined;
+  selectedEra = "all";
+  if (onSelectSearchHit) {
+    onSelectSearchHit(hit);
+  } else {
+    fallbackHitAction(hit);
+  }
+}
+
+function scrollActiveRow() {
+  queueMicrotask(() => {
+    const row = listEl?.querySelector<HTMLElement>(`[data-hit-idx="${activeIdx}"]`);
+    row?.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function handlePopoverKeydown(ev: KeyboardEvent) {
+  const hits = searchResponse?.hits ?? [];
+  if (ev.key === "ArrowDown") {
+    ev.preventDefault();
+    if (hits.length > 0) {
+      activeIdx = (activeIdx + 1) % hits.length;
+      scrollActiveRow();
+    }
+  } else if (ev.key === "ArrowUp") {
+    ev.preventDefault();
+    if (hits.length > 0) {
+      activeIdx = (activeIdx - 1 + hits.length) % hits.length;
+      scrollActiveRow();
+    }
+  } else if (ev.key === "Enter") {
+    const picked = hits[activeIdx];
+    if (picked) {
+      ev.preventDefault();
+      chooseHit(picked);
+    }
+  } else if (ev.key === "Escape") {
+    ev.preventDefault();
+    searchOpen = false;
   }
 }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
 <header class="topbar">
   <div class="brand">
@@ -239,35 +265,89 @@ function chooseHit(item: SearchHit) {
   </nav>
 
   <div class="actions">
-    <div class="search-wrap">
-      <button type="button" class="search-trigger" onclick={() => (searchOpen = !searchOpen)}>
-        <span>Search cities, trails, stories</span>
+    <div class="search-wrap" bind:this={searchWrapEl}>
+      <button
+        type="button"
+        class="search-trigger"
+        onclick={() => {
+          if (searchOpen) searchOpen = false;
+          else openSearchPalette();
+        }}
+      >
+        <span>Search 15,000+ records</span>
         <kbd>/</kbd>
       </button>
+
       {#if searchOpen}
-        <div class="search-popover">
+        <div
+          class="search-popover"
+          role="dialog"
+          tabindex="-1"
+          aria-label="Global Faceted Search"
+          onkeydown={handlePopoverKeydown}
+        >
           <input
             bind:this={searchInput}
             bind:value={query}
             type="search"
-            placeholder="Muziris, Chili, Zero, Baghdad, 1543..."
+            placeholder="Muziris, Mughal, Tipu Sultan, Swahili, 1543..."
             class="search-input"
+            aria-label="Search polities, cities, languages, dossiers, and primary archives"
           />
-          <ul class="search-list">
-            {#each results as item (`${item.kind}-${"id" in item ? item.id : item.title}-${item.meta}`)}
-              <li>
-                <button
-                  type="button"
-                  class="search-row"
-                  class:current={"slug" in item && activeSlug === item.slug}
-                  onclick={() => chooseHit(item)}
-                >
-                  <span class="row-title">{item.title}</span>
-                  <span class="row-meta">{item.meta}</span>
-                </button>
+
+          <div class="facet-box">
+            <SearchFacetBar
+              response={searchResponse}
+              d1Search={caps?.d1Search ?? false}
+              bind:kind={selectedKind}
+              bind:era={selectedEra}
+              loading={searchLoading}
+            />
+          </div>
+
+          <ul bind:this={listEl} class="search-list" role="listbox">
+            {#if searchResponse && searchResponse.hits.length === 0}
+              <li class="empty-hits">
+                No records match this query & filter combination. Try clearing a category or era.
               </li>
-            {/each}
+            {:else if searchResponse}
+              {#each searchResponse.hits as hit, idx (hit.id)}
+                <li role="option" aria-selected={idx === activeIdx}>
+                  <button
+                    type="button"
+                    data-hit-idx={idx}
+                    class="search-row"
+                    class:active-nav={idx === activeIdx}
+                    class:current={Boolean(activeSlug && (hit.dossierSlug === activeSlug || hit.slug === activeSlug))}
+                    onclick={() => chooseHit(hit)}
+                    onmouseenter={() => (activeIdx = idx)}
+                  >
+                    <div class="row-top">
+                      <span class="kind-badge">{SEARCH_KIND_LABELS[hit.kind]}</span>
+                      <span class="row-right tabular">
+                        {#if hit.region}
+                          <span>{REGION_LABELS[hit.region]}</span>
+                        {/if}
+                        {#if hit.year !== undefined}
+                          <span>{formatYear(hit.year)}</span>
+                        {/if}
+                      </span>
+                    </div>
+                    <span class="row-title">{hit.title}</span>
+                    <span class="row-meta">{hit.subtitle}</span>
+                    {#if hit.snippet}
+                      <span class="row-snippet">{hit.snippet}</span>
+                    {/if}
+                  </button>
+                </li>
+              {/each}
+            {/if}
           </ul>
+
+          <div class="palette-foot">
+            <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> open · <kbd>Esc</kbd> close</span>
+            <span><kbd>⌘K</kbd> / <kbd>/</kbd></span>
+          </div>
         </div>
       {/if}
     </div>
@@ -278,6 +358,7 @@ function chooseHit(item: SearchHit) {
 
 <style>
   .topbar {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -366,10 +447,7 @@ function chooseHit(item: SearchHit) {
     display: flex;
     align-items: center;
     gap: 8px;
-    position: relative;
-  }
-  .search-wrap {
-    position: relative;
+    margin-left: auto;
   }
   .search-trigger {
     display: inline-flex;
@@ -382,42 +460,59 @@ function chooseHit(item: SearchHit) {
     color: var(--ink-muted);
     font-size: 12.5px;
   }
-  .search-trigger kbd {
+  .search-trigger kbd,
+  .palette-foot kbd {
     border: 1px solid var(--border-strong);
     border-radius: 4px;
     padding: 0 5px;
-    font-size: 11px;
+    font-size: 10.5px;
     background: var(--bg-surface);
   }
   .search-popover {
     position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    width: 350px;
+    top: calc(100% + 4px);
+    right: 14px;
+    width: min(520px, calc(100vw - 28px));
+    max-height: calc(100dvh - 120px);
+    display: flex;
+    flex-direction: column;
     background: var(--bg-surface);
     border: 1px solid var(--border-strong);
-    border-radius: 10px;
+    border-radius: 11px;
     box-shadow: var(--shadow-lg);
-    padding: 8px;
+    padding: 10px;
     z-index: 40;
   }
   .search-input {
     width: 100%;
-    padding: 7px 10px;
+    padding: 8px 10px;
     border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 13px;
+    border-radius: 7px;
+    font-size: 13.5px;
     outline: none;
   }
   .search-input:focus {
     border-color: var(--accent-peoples);
   }
+  .facet-box {
+    margin-top: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
   .search-list {
     list-style: none;
     margin: 6px 0 0;
     padding: 0;
-    max-height: 300px;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 330px;
     overflow-y: auto;
+  }
+  .empty-hits {
+    padding: 14px 8px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    text-align: center;
   }
   .search-row {
     width: 100%;
@@ -425,14 +520,36 @@ function chooseHit(item: SearchHit) {
     border: none;
     background: transparent;
     padding: 7px 8px;
-    border-radius: 6px;
+    border-radius: 7px;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
   }
-  .search-row:hover,
-  .search-row.current {
+  .search-row.active-nav,
+  .search-row:hover {
     background: var(--bg-subtle);
+  }
+  .search-row.current {
+    box-shadow: inset 3px 0 0 var(--accent-shocks);
+  }
+  .row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kind-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-peoples);
+  }
+  .row-right {
+    display: flex;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--ink-muted);
   }
   .row-title {
     font-size: 13px;
@@ -441,6 +558,26 @@ function chooseHit(item: SearchHit) {
   }
   .row-meta {
     font-size: 11.5px;
+    color: var(--ink-secondary);
+  }
+  .row-snippet {
+    font-size: 11px;
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .palette-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-size: 10.5px;
     color: var(--ink-muted);
   }
   .surprise-btn {

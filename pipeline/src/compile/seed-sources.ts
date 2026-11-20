@@ -26,6 +26,28 @@ function museumCitation(id: string, title: string, url: string): SourceCitation 
   return { id, source: "museum-cc0", title, url, license: "CC0-1.0", pdBasis: "cc0" };
 }
 
+function wpCitation(id: string, title: string, url: string): SourceCitation {
+  return {
+    id,
+    source: "wikipedia",
+    title: `Wikipedia — ${title}`,
+    url,
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  };
+}
+
+function wsCitation(id: string, title: string, url: string): SourceCitation {
+  return {
+    id,
+    source: "wikisource",
+    title,
+    url,
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  };
+}
+
 async function mediaFromVault(
   vault: Vault | null,
   fileTitle: string,
@@ -393,6 +415,86 @@ export const COMMON_SOURCES = {
     "nomismaCc0",
     "Nomisma.org — Open Numismatic Linked Data (Mints & Coinage)",
     "https://nomisma.org/",
+  ),
+  wpUrIndus: wpCitation(
+    "wpUrIndus",
+    "Ur III, Dilmun & Indus Valley Civilization",
+    "https://en.wikipedia.org/wiki/Ur",
+  ),
+  wpAlexandriaMaurya: wpCitation(
+    "wpAlexandriaMaurya",
+    "Ptolemaic Alexandria & the Maurya Empire",
+    "https://en.wikipedia.org/wiki/Ashoka",
+  ),
+  wpChangan: wpCitation(
+    "wpChangan",
+    "Tang Chang'an, Dunhuang & Battle of Talas",
+    "https://en.wikipedia.org/wiki/Chang%27an",
+  ),
+  wpBaghdad: wpCitation(
+    "wpBaghdad",
+    "Abbasid Baghdad & the House of Wisdom",
+    "https://en.wikipedia.org/wiki/House_of_Wisdom",
+  ),
+  wpCordoba: wpCitation(
+    "wpCordoba",
+    "Caliphate of Córdoba & Andalusi Scholarship",
+    "https://en.wikipedia.org/wiki/Caliphate_of_C%C3%B3rdoba",
+  ),
+  wpSrivijayaChola: wpCitation(
+    "wpSrivijayaChola",
+    "Srivijaya, Nagapattinam & Chola Maritime Expeditions",
+    "https://en.wikipedia.org/wiki/Chola_invasion_of_Srivijaya",
+  ),
+  wpCahokia: wpCitation(
+    "wpCahokia",
+    "Cahokia Mounds, Mississippian Networks & Chaco Canyon",
+    "https://en.wikipedia.org/wiki/Cahokia",
+  ),
+  wpAngkor: wpCitation(
+    "wpAngkor",
+    "Angkor Thom, Baray Hydraulics & Jayavarman VII",
+    "https://en.wikipedia.org/wiki/Angkor_Thom",
+  ),
+  wpKarakorum: wpCitation(
+    "wpKarakorum",
+    "Karakorum & the Mongol Yam Relay",
+    "https://en.wikipedia.org/wiki/Karakorum",
+  ),
+  wpKilwaZimbabwe: wpCitation(
+    "wpKilwaZimbabwe",
+    "Kilwa Kisiwani & Great Zimbabwe",
+    "https://en.wikipedia.org/wiki/Kilwa_Sultanate",
+  ),
+  wpBenin: wpCitation(
+    "wpBenin",
+    "Kingdom of Benin, Queen Idia & Edo Brassworks",
+    "https://en.wikipedia.org/wiki/Kingdom_of_Benin",
+  ),
+  wpIsfahan: wpCitation(
+    "wpIsfahan",
+    "Safavid Isfahan & New Julfa Silk Networks",
+    "https://en.wikipedia.org/wiki/New_Julfa",
+  ),
+  wpPaper: wpCitation(
+    "wpPaper",
+    "History of Paper & Eurasian Print Diffusion",
+    "https://en.wikipedia.org/wiki/History_of_paper",
+  ),
+  wsAshoka: wsCitation(
+    "wsAshoka",
+    "Ashoka — Edicts of Asoka (Kandahar & Rock Edicts; tr. Vincent Smith 1909)",
+    "https://en.wikisource.org/wiki/Asoka,_the_Buddhist_Emperor_of_India/Chapter_4",
+  ),
+  wsRubruck: wsCitation(
+    "wsRubruck",
+    "William of Rubruck — Journey to the Eastern Parts of the World (tr. W. W. Rockhill 1900)",
+    "https://en.wikisource.org/wiki/The_journey_of_William_of_Rubruck_to_the_eastern_parts_of_the_world,_1253-55",
+  ),
+  wsZhouDaguan: wsCitation(
+    "wsZhouDaguan",
+    "Zhou Daguan — The Customs of Cambodia (1297, tr. Paul Pelliot 1902)",
+    "https://archive.org/details/b29004967",
   ),
 } satisfies Record<string, SourceCitation>;
 

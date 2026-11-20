@@ -2,15 +2,33 @@
 import {
   formatYear,
   formatYearSpan,
+  HistoricalCitiesSchema,
+  type HistoricalCity,
+  type LanguagePoint,
+  LanguagePointsSchema,
   LENS_META,
   MAP_LENSES,
   REGION_LABELS,
+  type RuntimeCapabilities,
+  SEARCH_KIND_LABELS,
+  type SearchDocKind,
+  type SearchResponse,
   WORLD_REGIONS,
 } from "@atlas/schema";
+import { onMount } from "svelte";
 import { SITE_URL } from "#lib/api.ts";
 import ArchivesGateway from "#lib/components/ArchivesGateway.svelte";
 import MiniNav from "#lib/components/MiniNav.svelte";
+import SearchFacetBar from "#lib/components/SearchFacetBar.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import {
+  eraBounds,
+  getRuntimeCapabilities,
+  loadPolitiesIndex,
+  queryGlobalSearch,
+  type SearchEraId,
+  searchHitHref,
+} from "#lib/runtime-client.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -19,11 +37,96 @@ interface Props {
 
 const { data }: Props = $props();
 
+let mounted = $state(false);
+let query = $state("");
+let selectedKind = $state<SearchDocKind | undefined>(undefined);
+let selectedEra = $state<SearchEraId>("all");
+let cities = $state<HistoricalCity[]>([]);
+let peoples = $state<LanguagePoint[]>([]);
+let geoLoaded = $state(false);
+let caps = $state<RuntimeCapabilities | null>(null);
+let searchResponse = $state<SearchResponse | null>(null);
+let searchLoading = $state(false);
+let searchSeq = 0;
+
+function ensureGeoDatasetsLoaded() {
+  if (typeof window === "undefined" || geoLoaded) return;
+  geoLoaded = true;
+  void loadPolitiesIndex();
+  void Promise.all([
+    fetch("/api/v1/cities.json").catch(() => null),
+    fetch("/api/v1/peoples.json").catch(() => null),
+  ]).then(async ([cRes, pRes]) => {
+    if (cRes?.ok) {
+      try {
+        cities = HistoricalCitiesSchema.parse(await cRes.json());
+      } catch {
+        cities = [];
+      }
+    }
+    if (pRes?.ok) {
+      try {
+        peoples = LanguagePointsSchema.parse(await pRes.json());
+      } catch {
+        peoples = [];
+      }
+    }
+  });
+}
+
+async function runAlmanacSearch() {
+  const seq = ++searchSeq;
+  searchLoading = true;
+  try {
+    const res = await queryGlobalSearch(
+      { query, kind: selectedKind, ...eraBounds(selectedEra), limit: 24 },
+      {
+        index: data.index,
+        trails: data.trails,
+        entities: data.entities,
+        cities,
+        languages: peoples,
+        archives: data.archives,
+      },
+    );
+    if (seq !== searchSeq) return;
+    searchResponse = res;
+  } finally {
+    if (seq === searchSeq) searchLoading = false;
+  }
+}
+
+onMount(() => {
+  mounted = true;
+  void getRuntimeCapabilities().then((c) => {
+    caps = c;
+  });
+  ensureGeoDatasetsLoaded();
+});
+
+$effect(() => {
+  if (!mounted || typeof window === "undefined") return;
+  query;
+  selectedKind;
+  selectedEra;
+  cities;
+  peoples;
+  if (caps?.d1Search) {
+    const timer = setTimeout(() => {
+      void runAlmanacSearch();
+    }, 120);
+    return () => clearTimeout(timer);
+  }
+  void runAlmanacSearch();
+});
+
 const dossiersByRegion = $derived.by(() => {
   return WORLD_REGIONS.map((region) => ({
     region,
     label: REGION_LABELS[region],
-    items: data.index.dossiers.filter((d) => d.region === region),
+    items: data.index.dossiers
+      .filter((d) => d.region === region)
+      .sort((a, b) => a.focalYear - b.focalYear),
   })).filter((group) => group.items.length > 0);
 });
 
@@ -77,6 +180,64 @@ const jsonLd = $derived({
         {data.index.stats.museumCount.toLocaleString()} CC0 museum & mint works
       </p>
     </div>
+
+    <section class="almanac-search" aria-label="Global Almanac Search">
+      <div class="almanac-head">
+        <div>
+          <div class="kicker">Unified Search Index</div>
+          <h2 class="serif sec-title">Global Almanac Search</h2>
+        </div>
+      </div>
+
+      <div class="almanac-input-row">
+        <input
+          type="search"
+          bind:value={query}
+          onfocus={ensureGeoDatasetsLoaded}
+          placeholder={`Search ${data.index.stats.politiesCount.toLocaleString()} polities, ${data.index.stats.citiesCount.toLocaleString()} cities, ${data.index.stats.languagesCount.toLocaleString()} languages, ${data.index.stats.dossiersCount} dossiers, letters, artifacts...`}
+          class="almanac-input"
+          aria-label="Search the entire historical atlas"
+        />
+        {#if query}
+          <button type="button" class="clear-search-btn" onclick={() => (query = "")}>Clear</button>
+        {/if}
+      </div>
+
+      <SearchFacetBar
+        response={searchResponse}
+        d1Search={caps?.d1Search ?? false}
+        bind:kind={selectedKind}
+        bind:era={selectedEra}
+        loading={searchLoading}
+      />
+
+      {#if searchResponse}
+        {#if searchResponse.hits.length === 0}
+          <p class="almanac-empty">
+            No matching historical records for this query and filter selection.
+          </p>
+        {:else}
+          <div class="almanac-grid">
+            {#each searchResponse.hits as hit (hit.id)}
+              <a href={searchHitHref(hit)} class="almanac-card">
+                <div class="almanac-meta tabular">
+                  <span class="hit-kind">{SEARCH_KIND_LABELS[hit.kind]}</span>
+                  <span>
+                    {#if hit.region}{REGION_LABELS[hit.region]} · {/if}
+                    {#if hit.year !== undefined}{formatYear(hit.year)}{/if}
+                  </span>
+                </div>
+                <strong class="serif almanac-title">{hit.title}</strong>
+                <span class="almanac-sub">{hit.subtitle}</span>
+                {#if hit.snippet}
+                  <span class="almanac-snippet">{hit.snippet}</span>
+                {/if}
+              </a>
+            {/each}
+          </div>
+        {/if}
+      {/if}
+    </section>
 
     <ArchivesGateway archives={data.archives} />
 
@@ -180,6 +341,11 @@ const jsonLd = $derived({
         <a href="/api/v1/trails.json">/api/v1/trails.json</a>
         <a href="/api/v1/cities.json">/api/v1/cities.json</a>
         <a href="/api/v1/peoples.json">/api/v1/peoples.json</a>
+        <a href="/api/v1/polities-index.json">/api/v1/polities-index.json</a>
+        <a href="/api/v1/ground/manifest.json">/api/v1/ground/manifest.json</a>
+        <a href="/api/v1/runtime.json">/api/v1/runtime.json</a>
+        <code class="api-endpoint" title="D1 FTS5 faceted search Worker endpoint">/api/v1/search</code>
+        <code class="api-endpoint" title="D1 coordinate stratigraphy drill Worker endpoint">/api/v1/ground</code>
         <a href="/sitemap.xml">/sitemap.xml</a>
       </div>
     </section>
@@ -316,12 +482,111 @@ const jsonLd = $derived({
     gap: 8px;
     flex-wrap: wrap;
   }
-  .api-links a {
+  .api-links a,
+  .api-endpoint {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     padding: 4px 8px;
     border-radius: 6px;
     background: var(--bg-canvas);
     border: 1px solid var(--border);
+  }
+  .api-endpoint {
+    color: var(--accent-routes);
+  }
+  .almanac-search {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .almanac-head .sec-title {
+    margin: 2px 0 0;
+  }
+  .almanac-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .almanac-input {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-canvas);
+    font-size: 14px;
+    outline: none;
+  }
+  .almanac-input:focus {
+    border-color: var(--accent-peoples);
+    background: #ffffff;
+  }
+  .clear-search-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-canvas);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .almanac-empty {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+  .almanac-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 9px;
+    margin-top: 2px;
+  }
+  .almanac-card {
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .almanac-card:hover {
+    border-color: var(--accent-peoples);
+    background: #ffffff;
+    text-decoration: none;
+  }
+  .almanac-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .hit-kind {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-peoples);
+  }
+  .almanac-title {
+    font-size: 15.5px;
+    line-height: 1.25;
+  }
+  .almanac-sub {
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+  .almanac-snippet {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 </style>

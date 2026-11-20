@@ -11,6 +11,7 @@
       "!**/build",
       "!apps/web/static/tiles",
       "!apps/web/static/api",
+      "!apps/worker/worker-configuration.d.ts",
       "!**/*.svelte"
     ]
   },

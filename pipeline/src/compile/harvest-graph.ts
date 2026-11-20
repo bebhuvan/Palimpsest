@@ -14,7 +14,14 @@ import {
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import { DOSSIER_MULTILINGUAL_KEYS, ENTITY_SEEDS, type EntitySeedSpec } from "./harvest-specs.ts";
+import { S4_DOSSIER_MULTILINGUAL_KEYS, S4_ENTITY_SEEDS } from "./s4-specs.ts";
 import { COMMON_SOURCES, makeMediaHelper } from "./seed-sources.ts";
+
+const ALL_ENTITY_SEEDS: readonly EntitySeedSpec[] = [...ENTITY_SEEDS, ...S4_ENTITY_SEEDS];
+const ALL_DOSSIER_MULTILINGUAL_KEYS = {
+  ...DOSSIER_MULTILINGUAL_KEYS,
+  ...S4_DOSSIER_MULTILINGUAL_KEYS,
+};
 
 const MULTILINGUAL_SITES = [
   ["zhwiki", "中文"],
@@ -37,7 +44,7 @@ function makeWikiCitation(lang: string, title: string, rev: number, url: string)
 }
 
 function toSummary(record: EntityRecord): EntitySummary {
-  const seed = ENTITY_SEEDS.find((s) => s.slug === record.slug);
+  const seed = ALL_ENTITY_SEEDS.find((s) => s.slug === record.slug);
   return {
     slug: record.slug,
     ...(record.qid !== undefined ? { qid: record.qid } : {}),
@@ -60,7 +67,7 @@ async function resolveMultilingualForDossier(
   vault: Vault | null,
   slug: string,
 ): Promise<{ perspectives: MultilingualPerspective[]; extraSources: SourceCitation[] }> {
-  const refs = DOSSIER_MULTILINGUAL_KEYS[slug];
+  const refs = ALL_DOSSIER_MULTILINGUAL_KEYS[slug];
   if (!vault || !refs) return { perspectives: [], extraSources: [] };
   const perspectives: MultilingualPerspective[] = [];
   const extraSources: SourceCitation[] = [];
@@ -219,7 +226,7 @@ async function resolveOneEntity(
 function attachRelatedEntities(records: EntityRecord[]): void {
   const bySlug = new Map(records.map((r) => [r.slug, r]));
   for (const record of records) {
-    const seed = ENTITY_SEEDS.find((s) => s.slug === record.slug);
+    const seed = ALL_ENTITY_SEEDS.find((s) => s.slug === record.slug);
     if (!seed) continue;
     record.relatedEntities = seed.relatedSlugs.flatMap((slug) => {
       const target = bySlug.get(slug);
@@ -275,7 +282,7 @@ function wireDossierEntityLinks(dossiers: Dossier[], summaries: readonly EntityS
   for (const dossier of dossiers) {
     const doorSet = new Map<string, EntitySummary>();
     for (const summary of summaries) {
-      const linked = ENTITY_SEEDS.find((e) => e.slug === summary.slug)?.dossierLinks.some(
+      const linked = ALL_ENTITY_SEEDS.find((e) => e.slug === summary.slug)?.dossierLinks.some(
         (l) => l.slug === dossier.slug,
       );
       if (linked) doorSet.set(summary.slug, summary);
@@ -308,7 +315,7 @@ export async function harvestGraphIntoDossiers(
   }
 
   const entities = await Promise.all(
-    ENTITY_SEEDS.map((spec) => resolveOneEntity(vault, mediaFn, spec, dossierBySlug)),
+    ALL_ENTITY_SEEDS.map((spec) => resolveOneEntity(vault, mediaFn, spec, dossierBySlug)),
   );
   attachRelatedEntities(entities);
   const entitySummaries = entities.map(toSummary);

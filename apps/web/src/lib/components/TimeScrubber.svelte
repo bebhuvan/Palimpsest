@@ -88,7 +88,7 @@ function togglePlay() {
       <span class="lens-question">{LENS_META[lens].question}</span>
     </div>
 
-    <div class="step-controls" role="group" aria-label="Time steps">
+    <div class="step-controls tabular" role="group" aria-label="Time steps">
       <button type="button" onclick={() => { playing = false; onCommitYear(addYears(year, -50)); }}>−50y</button>
       <button type="button" onclick={() => { playing = false; onCommitYear(addYears(year, -10)); }}>−10y</button>
       <button type="button" onclick={() => { playing = false; onCommitYear(addYears(year, 10)); }}>+10y</button>
@@ -99,7 +99,7 @@ function togglePlay() {
   <div class="range-wrap">
     <svg class="sparkline" viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden="true">
       {#each sparkBins as bin (bin.x)}
-        <rect x={bin.x + 1} y={16 - bin.h} width="7" height={bin.h} rx="1.5" fill="#cbd5e1" />
+        <rect x={bin.x + 1} y={16 - bin.h} width="7" height={bin.h} rx="1.5" fill="#d6cebe" />
       {/each}
     </svg>
     <input
@@ -150,11 +150,12 @@ function togglePlay() {
   .scrubber-dock {
     background: var(--bg-surface);
     border-top: 1px solid var(--border);
-    padding: 7px 16px 9px;
+    padding: 8px 18px 10px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     z-index: 20;
+    box-shadow: 0 -2px 10px rgba(21, 25, 34, 0.035);
   }
   .year-readout-row {
     display: flex;
@@ -166,17 +167,21 @@ function togglePlay() {
   .year-left {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 11px;
     flex-wrap: wrap;
   }
   .play-btn {
-    padding: 3px 10px;
+    padding: 3px 11px;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
     background: var(--bg-canvas);
     font-size: 11.5px;
     font-weight: 600;
     align-self: center;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .play-btn:hover {
+    border-color: var(--ink);
   }
   .play-btn.playing {
     background: var(--accent-shocks);
@@ -184,13 +189,15 @@ function togglePlay() {
     color: #ffffff;
   }
   .year-big {
-    font-size: 23px;
-    font-weight: 700;
+    font-size: 24px;
+    font-weight: 600;
     color: var(--ink);
+    line-height: 1;
   }
   .lens-question {
     font-size: 12.5px;
     color: var(--ink-muted);
+    font-style: italic;
   }
   .step-controls {
     display: flex;
@@ -198,14 +205,17 @@ function togglePlay() {
   }
   .step-controls button {
     padding: 3px 8px;
-    font-size: 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
     border: 1px solid var(--border);
     border-radius: 5px;
     background: var(--bg-canvas);
+    color: var(--ink-secondary);
   }
   .step-controls button:hover {
     border-color: var(--border-strong);
     background: var(--bg-subtle);
+    color: var(--ink);
   }
   .range-wrap {
     position: relative;
@@ -217,7 +227,7 @@ function togglePlay() {
     height: 14px;
     display: block;
     margin-bottom: -4px;
-    opacity: 0.75;
+    opacity: 0.82;
   }
   .range-wrap input[type="range"] {
     width: 100%;
@@ -229,6 +239,7 @@ function togglePlay() {
   .tick-row {
     position: relative;
     height: 14px;
+    font-family: var(--font-mono);
     font-size: 10px;
     color: var(--ink-muted);
   }
@@ -251,33 +262,42 @@ function togglePlay() {
     padding-top: 2px;
   }
   .strip-label {
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
     color: var(--ink-muted);
     white-space: nowrap;
   }
   .beacon-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 9px;
+    gap: 6px;
+    padding: 3px 10px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--bg-canvas);
     font-size: 12px;
     white-space: nowrap;
+    transition: border-color 0.14s ease, background 0.14s ease;
   }
   .beacon-chip:hover {
     border-color: var(--accent-peoples);
+    background: var(--bg-surface);
   }
   .beacon-chip.selected {
-    background: #fdf2f0;
+    background: var(--wash-shocks);
     border-color: var(--accent-shocks);
     color: var(--accent-shocks);
     font-weight: 600;
   }
   .chip-year {
+    font-family: var(--font-mono);
+    font-size: 11px;
     font-weight: 600;
     color: var(--ink-secondary);
+  }
+  .beacon-chip.selected .chip-year {
+    color: var(--accent-shocks);
   }
 </style>

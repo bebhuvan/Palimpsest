@@ -4,6 +4,8 @@
 interface __BaseEnv_Env {
 	ATLAS_DB: D1Database;
 	ASSETS: Fetcher;
+	ATLAS_TILES?: R2Bucket;
+	ATLAS_DATA?: R2Bucket;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

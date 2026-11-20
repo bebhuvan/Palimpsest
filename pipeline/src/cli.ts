@@ -1,13 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { QidSchema } from "@atlas/schema";
+import { type Qid, QidSchema } from "@atlas/schema";
 import { z } from "zod";
-import { runBuild, runSynthesize } from "./compile/index.ts";
+import {
+  CORE_HARVEST_QIDS,
+  CORE_WIKISOURCE_TITLES,
+  runBuild,
+  runSynthesize,
+} from "./compile/index.ts";
 import {
   harvestCommonsFilesIntoVault,
   harvestMuseumsIntoVault,
   harvestQidsIntoVault,
+  harvestWikisourceIntoVault,
   parseWikidataEntity,
   summarizeWikidataEntity,
 } from "./sources/index.ts";
@@ -36,36 +42,73 @@ function runD1SeedLocal(): void {
   }
 }
 
-async function runHarvestCommand(args: readonly string[]): Promise<void> {
-  if (args.length === 0) {
-    console.error("Usage: node pipeline/src/cli.ts harvest <QID...> [--langs en,zh,ar,es]");
-    process.exit(1);
-  }
+function parseHarvestArgs(args: readonly string[]): { langs: string[]; qids: Qid[] } {
   let langs = ["en"];
-  const qids = [];
+  const qidSet = new Set<Qid>();
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--langs" && args[i + 1]) {
       langs = (args[i + 1] ?? "en").split(",").map((s) => s.trim());
       i += 1;
+    } else if (arg === "--core") {
+      for (const qid of CORE_HARVEST_QIDS) qidSet.add(qid);
     } else if (arg) {
-      qids.push(QidSchema.parse(arg));
+      qidSet.add(QidSchema.parse(arg));
     }
   }
+  return { langs, qids: [...qidSet] };
+}
+
+async function collectCommonsTitles(vault: Vault, qids: readonly Qid[]): Promise<string[]> {
+  const commonsTitles: string[] = [];
+  for (const qid of qids) {
+    const hit = await vault.get("wikidata", qid);
+    if (hit.status !== "hit") continue;
+    const summary = summarizeWikidataEntity(parseWikidataEntity(hit.bytes));
+    if (summary.imageFileTitle) commonsTitles.push(summary.imageFileTitle);
+  }
+  return commonsTitles;
+}
+
+async function runHarvestCommand(args: readonly string[]): Promise<void> {
+  if (args.length === 0) {
+    console.error("Usage: node pipeline/src/cli.ts harvest <QID...|--core> [--langs en,zh,ar,es]");
+    process.exit(1);
+  }
+  const { langs, qids } = parseHarvestArgs(args);
   const vault = new Vault(join(process.cwd(), "data/vault"));
   try {
     const count = await harvestQidsIntoVault(vault, qids, langs);
-    const commonsTitles: string[] = [];
-    for (const qid of qids) {
-      const hit = await vault.get("wikidata", qid);
-      if (hit.status !== "hit") continue;
-      const summary = summarizeWikidataEntity(parseWikidataEntity(hit.bytes));
-      if (summary.imageFileTitle) commonsTitles.push(summary.imageFileTitle);
-    }
+    const commonsTitles = await collectCommonsTitles(vault, qids);
     const commonsPinned = await harvestCommonsFilesIntoVault(vault, commonsTitles);
     console.log(
       `Harvested & pinned ${count} Wikipedia bundles and ${commonsPinned} Commons thumbnails across ${qids.length} QIDs.`,
     );
+  } finally {
+    vault.close();
+  }
+}
+
+async function runHarvestWikisourceCommand(args: readonly string[]): Promise<void> {
+  if (args.length === 0) {
+    console.error("Usage: node pipeline/src/cli.ts harvest-wikisource <title...|--core>");
+    process.exit(1);
+  }
+  const titles = new Set<string>();
+  for (const arg of args) {
+    if (arg === "--core") {
+      for (const t of CORE_WIKISOURCE_TITLES) titles.add(t);
+    } else if (arg) {
+      titles.add(arg);
+    }
+  }
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    const result = await harvestWikisourceIntoVault(vault, [...titles]);
+    console.log(
+      `Harvested Wikisource: pinned=${result.pinned}, skipped=${result.skipped}, failed=${result.failed.length}`,
+    );
+    if (result.failed.length > 0) console.error(result.failed.join("\n"));
   } finally {
     vault.close();
   }
@@ -149,6 +192,8 @@ if (command === "build") {
   await runBuild();
 } else if (command === "harvest") {
   await runHarvestCommand(process.argv.slice(3));
+} else if (command === "harvest-wikisource") {
+  await runHarvestWikisourceCommand(process.argv.slice(3));
 } else if (command === "harvest-museums") {
   const vault = new Vault(join(process.cwd(), "data/vault"));
   try {
@@ -166,7 +211,7 @@ if (command === "build") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, harvest, harvest-museums, synthesize, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, harvest, harvest-wikisource, harvest-museums, synthesize, d1-seed-local`,
   );
   process.exit(1);
 }

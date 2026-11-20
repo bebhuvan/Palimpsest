@@ -14,6 +14,7 @@ const SourceKindSchema = z.enum([
   "paper-lanterns",
   "akshara",
   "wikisource",
+  "wikiquote",
   "museum-cc0",
 ]);
 export type SourceKind = z.infer<typeof SourceKindSchema>;
@@ -28,7 +29,7 @@ export const PdBasisSchema = z.enum([
 ]);
 export type PdBasis = z.infer<typeof PdBasisSchema>;
 
-export const MuseumProviderSchema = z.enum(["met", "aic", "cma", "nomisma"]);
+export const MuseumProviderSchema = z.enum(["met", "aic", "cma", "nomisma", "smithsonian"]);
 export type MuseumProvider = z.infer<typeof MuseumProviderSchema>;
 
 export const MUSEUM_PROVIDER_LABELS: Record<MuseumProvider, string> = {
@@ -36,6 +37,7 @@ export const MUSEUM_PROVIDER_LABELS: Record<MuseumProvider, string> = {
   aic: "Art Institute of Chicago",
   cma: "Cleveland Museum of Art",
   nomisma: "Nomisma.org",
+  smithsonian: "Smithsonian Open Access",
 };
 
 export function verifyCitationIds(

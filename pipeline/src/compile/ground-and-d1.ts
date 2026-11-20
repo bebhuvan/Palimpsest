@@ -40,6 +40,7 @@ import {
   parseWikidataEntity,
   parseWikipediaBundle,
   summarizeWikidataEntity,
+  trimCleanSentences,
   type WikidataSummary,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
@@ -260,21 +261,10 @@ function buildFallbackStratigraphy(): CliopatriaStratigraphy {
   return { featureCount: 0, polities: [...FALLBACK_POLITIES], cells };
 }
 
-function trimSummarySentences(raw: string | undefined, maxChars = 220): string | undefined {
+function trimOptionalSummary(raw: string | undefined, maxChars = 220): string | undefined {
   const clean = raw?.replace(/\s+/g, " ").trim();
   if (!clean) return undefined;
-  if (clean.length <= maxChars) return clean;
-  const sentences = clean.match(/[^.!?]+[.!?]+(?=\s|$)/g);
-  if (sentences?.[0]) {
-    const first = sentences[0].trim();
-    const second = sentences[1]?.trim();
-    if (second && first.length + 1 + second.length <= maxChars) return `${first} ${second}`;
-    if (first.length <= maxChars) return first;
-  }
-  const slice = clean.slice(0, maxChars);
-  const space = slice.lastIndexOf(" ");
-  const cut = space > 60 ? slice.slice(0, space) : slice.slice(0, maxChars - 1);
-  return `${cut.trim()}…`;
+  return trimCleanSentences(clean, maxChars);
 }
 
 function pickNativeLabel(
@@ -348,7 +338,7 @@ async function readVaultPolityEnrichment(
   if (wpHit.status !== "hit") return { wd };
   const wp = parseWikipediaBundle(wpHit.bytes, "en");
   const lead = wp.leadParagraphs[0]?.text ?? wp.leadParagraphs[1]?.text ?? wp.shortDescription;
-  const wpSummary = trimSummarySentences(lead, 220);
+  const wpSummary = trimOptionalSummary(lead, 220);
   return wpSummary ? { wd, wpSummary } : { wd };
 }
 
@@ -371,8 +361,8 @@ async function enrichSinglePolity(
   const nativeLabel = pickNativeLabel(wd, seed.name, entity?.nativeLabel);
   const summary =
     wpSummary ??
-    trimSummarySentences(wd?.description, 220) ??
-    trimSummarySentences(entity?.shortBlurb, 220);
+    trimOptionalSummary(wd?.description, 220) ??
+    trimOptionalSummary(entity?.shortBlurb, 220);
 
   return PolityIndexEntrySchema.parse({
     id: seed.id,
@@ -415,7 +405,7 @@ export async function buildGroundAndPolities(
   return { featureCount: strat.featureCount, polities, cells: strat.cells };
 }
 
-function clearDirectoryFiles(dir: string, ext: string): void {
+export function clearDirectoryFiles(dir: string, ext: string): void {
   mkdirSync(dir, { recursive: true });
   for (const file of readdirSync(dir)) {
     if (file.endsWith(ext)) unlinkSync(join(dir, file));
@@ -567,6 +557,10 @@ function toTableSearchDoc(t: IndexedAksharaTable): StaticSearchDoc {
   };
 }
 
+function isNavigableSearchDoc(doc: StaticSearchDoc): boolean {
+  return Boolean(doc.slug || doc.dossierSlug || doc.entitySlug || doc.coords);
+}
+
 function buildAllSearchDocs(input: D1BundleInput): StaticSearchDoc[] {
   const byId = new Map<string, StaticSearchDoc>();
   const baseDocs = buildStaticSearchCorpus({
@@ -594,7 +588,7 @@ function buildAllSearchDocs(input: D1BundleInput): StaticSearchDoc[] {
     const id = `table:${t.id}`;
     if (!byId.has(id)) byId.set(id, toTableSearchDoc(t));
   }
-  return [...byId.values()];
+  return [...byId.values()].filter(isNavigableSearchDoc);
 }
 
 function buildMetaSql(input: D1BundleInput): { sql: string; indexedDocs: number } {

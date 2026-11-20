@@ -1,11 +1,13 @@
 import { RuntimeCapabilitiesSchema } from "@atlas/schema";
 import { handleGroundRequest } from "./ground.ts";
-import { CORS_HEADERS, errorResponse, jsonResponse } from "./http.ts";
+import { CORS_HEADERS, errorResponse, extractSafeR2Key, jsonResponse } from "./http.ts";
 import { handleSearchRequest } from "./search.ts";
 import { handleTileRequest } from "./tiles.ts";
 
+const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
+
 async function runApiRoute(
-  event: "search_error" | "ground_error" | "tile_error",
+  event: "search_error" | "ground_error" | "tile_error" | "data_error",
   handler: () => Promise<Response>,
 ): Promise<Response> {
   try {
@@ -15,6 +17,77 @@ async function runApiRoute(
     console.error(JSON.stringify({ event, message }));
     return errorResponse(500, "Internal worker error");
   }
+}
+
+function buildR2DataHeaders(obj: R2Object): Headers {
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  for (const [k, v] of Object.entries(CORS_HEADERS)) {
+    headers.set(k, v);
+  }
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json; charset=utf-8");
+  }
+  if (!headers.has("Cache-Control")) {
+    headers.set("Cache-Control", DATA_CACHE_CONTROL);
+  }
+  headers.set("Content-Length", String(obj.size));
+  const etag = obj.httpEtag || obj.etag;
+  if (etag) headers.set("ETag", etag);
+  return headers;
+}
+
+async function serveDataFromR2(
+  request: Request,
+  pathname: string,
+  bucket: R2Bucket,
+): Promise<Response | null> {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const key = extractSafeR2Key(pathname, "/api/v1/");
+  if (!key) return errorResponse(400, "Invalid API data path");
+
+  if (request.method === "HEAD") {
+    const head = await bucket.head(key);
+    return head ? new Response(null, { status: 200, headers: buildR2DataHeaders(head) }) : null;
+  }
+
+  const obj = await bucket.get(key);
+  return obj ? new Response(obj.body, { status: 200, headers: buildR2DataHeaders(obj) }) : null;
+}
+
+async function serveApiFallback(request: Request, pathname: string, env: Env): Promise<Response> {
+  if (env.ATLAS_DATA) {
+    const r2Res = await serveDataFromR2(request, pathname, env.ATLAS_DATA);
+    if (r2Res) return r2Res;
+  }
+  return env.ASSETS.fetch(request);
+}
+
+async function handleRuntimeRequest(
+  request: Request,
+  pathname: string,
+  env: Env,
+): Promise<Response> {
+  try {
+    const row = await env.ATLAS_DB.prepare(
+      "SELECT (SELECT COUNT(*) FROM search_docs) AS docs, (SELECT COUNT(*) FROM ground_cells) AS cells",
+    ).first<{ docs: number; cells: number }>();
+    if (row && Number(row.docs) > 0 && Number(row.cells) > 0) {
+      return jsonResponse(
+        RuntimeCapabilitiesSchema.parse({
+          schemaVersion: 1,
+          mode: "worker-d1",
+          d1Search: true,
+          d1Ground: true,
+          indexedDocs: Number(row.docs),
+          groundCells: Number(row.cells),
+        }),
+      );
+    }
+  } catch {
+    // Unseeded or unmigrated D1 seamlessly serves static/R2 runtime.json
+  }
+  return serveApiFallback(request, pathname, env);
 }
 
 export default {
@@ -29,30 +102,13 @@ export default {
     }
 
     if (url.pathname.startsWith("/tiles/")) {
-      return runApiRoute("tile_error", () => handleTileRequest(request, env.ASSETS));
+      return runApiRoute("tile_error", () =>
+        handleTileRequest(request, env.ASSETS, env.ATLAS_TILES),
+      );
     }
 
     if (url.pathname === "/api/v1/runtime.json") {
-      try {
-        const row = await env.ATLAS_DB.prepare(
-          "SELECT (SELECT COUNT(*) FROM search_docs) AS docs, (SELECT COUNT(*) FROM ground_cells) AS cells",
-        ).first<{ docs: number; cells: number }>();
-        if (row && Number(row.docs) > 0 && Number(row.cells) > 0) {
-          return jsonResponse(
-            RuntimeCapabilitiesSchema.parse({
-              schemaVersion: 1,
-              mode: "worker-d1",
-              d1Search: true,
-              d1Ground: true,
-              indexedDocs: Number(row.docs),
-              groundCells: Number(row.cells),
-            }),
-          );
-        }
-      } catch {
-        // Unseeded or unmigrated D1 seamlessly serves static runtime.json
-      }
-      return env.ASSETS.fetch(request);
+      return handleRuntimeRequest(request, url.pathname, env);
     }
 
     if (url.pathname === "/api/v1/search") {
@@ -61,6 +117,10 @@ export default {
 
     if (url.pathname === "/api/v1/ground") {
       return runApiRoute("ground_error", () => handleGroundRequest(url, env.ATLAS_DB));
+    }
+
+    if (url.pathname.startsWith("/api/v1/")) {
+      return runApiRoute("data_error", () => serveApiFallback(request, url.pathname, env));
     }
 
     return env.ASSETS.fetch(request);

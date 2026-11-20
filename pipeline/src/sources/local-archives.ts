@@ -523,7 +523,7 @@ function readLiveFields(paperLib: string, aksharaLib: string) {
     periplusMuziris60: readAksharaTextExcerpt(
       aksharaLib,
       "collections/indian-economic-history/periplus-erythraean-sea/markdown/periplus-erythraean-sea.md",
-      "54. Tyndis is of the Kingdom of Cerobothra",
+      "Tyndis is of the Kingdom of Cerobothra",
       560,
     ),
     fosterSurat1664: readAksharaTextExcerpt(

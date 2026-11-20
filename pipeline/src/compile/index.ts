@@ -1,2 +1,3 @@
 export { runBuild } from "./build.ts";
+export { CORE_HARVEST_QIDS, CORE_WIKISOURCE_TITLES } from "./core-catalog.ts";
 export { runSynthesize } from "./run-synthesize.ts";

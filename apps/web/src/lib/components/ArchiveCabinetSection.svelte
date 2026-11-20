@@ -24,6 +24,19 @@ const {
 }: Props = $props();
 
 let expanded = $state<Record<string, boolean>>({});
+let failedImages = $state<Record<string, boolean>>({});
+
+function markImageFailed(id: string) {
+  if (!failedImages[id]) {
+    failedImages = { ...failedImages, [id]: true };
+  }
+}
+
+function guardImage(img: HTMLImageElement, id: string) {
+  if (img.complete && img.naturalWidth === 0) {
+    markImageFailed(id);
+  }
+}
 
 function toggleReadMore(id: string) {
   expanded = { ...expanded, [id]: !expanded[id] };
@@ -45,9 +58,11 @@ function openThread(ev: MouseEvent, slug: string) {
 </script>
 
 <section class="cabinet-section" aria-label="CC0 Museum and Numismatic Cabinet">
-  <div class="cabinet-kicker">
-    Artifacts Returned Home — CC0 Museum & Numismatic Cabinet
+  <div class="cabinet-head">
+    <div class="cabinet-kicker">Museum & Numismatic Cabinet · Open Access Works</div>
+    <span class="cabinet-count tabular">{museumEntities.length} objects</span>
   </div>
+
   <div class="cabinet-grid">
     {#each museumEntities as entity (entity.id)}
       {#if entity.museumMeta}
@@ -55,39 +70,50 @@ function openThread(ev: MouseEvent, slug: string) {
         {@const isOpen = Boolean(expanded[entity.id])}
         {@const isNumismatic = meta.provider === "nomisma"}
         <article class="cabinet-card">
-          <div class="cabinet-frame" class:numismatic={isNumismatic}>
-            {#if entity.media}
-              <img
-                src={entity.media.url}
-                alt={entity.media.alt}
-                width={entity.media.width}
-                height={entity.media.height}
-                loading="lazy"
-              />
-            {:else}
-              <div class="emblem-plaque" aria-hidden="true">
-                <svg viewBox="0 0 80 80" width="54" height="54" class="emblem-seal">
-                  <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" stroke-width="1.6" />
-                  <circle
-                    cx="40"
-                    cy="40"
-                    r="27"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1"
-                    stroke-dasharray="3 2.5"
-                  />
-                  <path
-                    d="M40 19 L45 35 L61 40 L45 45 L40 61 L35 45 L19 40 L35 35 Z"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.4"
-                  />
-                </svg>
-                <span class="emblem-label">{MUSEUM_PROVIDER_LABELS[meta.provider]}</span>
-                <span class="emblem-acc tabular">{meta.accessionOrId}</span>
-              </div>
-            {/if}
+          <div class="cabinet-mat" class:numismatic={isNumismatic}>
+            <div class="cabinet-frame">
+              {#if entity.media && !failedImages[entity.id]}
+                <img
+                  src={entity.media.url}
+                  alt={entity.media.alt}
+                  width={entity.media.width}
+                  height={entity.media.height}
+                  loading="lazy"
+                  use:guardImage={entity.id}
+                  onerror={() => markImageFailed(entity.id)}
+                />
+              {:else}
+                <div class="emblem-plaque" aria-hidden="true">
+                  <svg viewBox="0 0 80 80" width="52" height="52" class="emblem-seal">
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="34"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="27"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1"
+                      stroke-dasharray="3 2.5"
+                    />
+                    <path
+                      d="M40 19 L45 35 L61 40 L45 45 L40 61 L35 45 L19 40 L35 35 Z"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.3"
+                    />
+                  </svg>
+                  <span class="emblem-label">{MUSEUM_PROVIDER_LABELS[meta.provider]}</span>
+                  <span class="emblem-acc tabular">{meta.accessionOrId}</span>
+                </div>
+              {/if}
+            </div>
             <span class="provider-chip" class:coin={isNumismatic}>
               {MUSEUM_PROVIDER_LABELS[meta.provider]}
             </span>
@@ -96,10 +122,23 @@ function openThread(ev: MouseEvent, slug: string) {
           <div class="cabinet-body">
             <div class="cabinet-eyebrow tabular">
               <span>{FACET_LABELS[entity.facet]} · {entity.dateLabel}</span>
-              <span class="accession-tag">ID {meta.accessionOrId}</span>
+              <span class="accession-tag">{meta.accessionOrId}</span>
             </div>
 
-            <h3 class="serif cabinet-title">{entity.name}</h3>
+            <h3 class="serif cabinet-title">
+              {#if entity.entitySlug}
+                {@const titleSlug = entity.entitySlug}
+                <a
+                  href={`/entity/${titleSlug}`}
+                  class="title-link"
+                  onclick={(ev) => openPeek(ev, titleSlug)}
+                >
+                  {entity.name}
+                </a>
+              {:else}
+                {entity.name}
+              {/if}
+            </h3>
             <div class="cabinet-sub">{entity.subtitle}</div>
 
             <div class="cabinet-provenance">
@@ -113,7 +152,7 @@ function openThread(ev: MouseEvent, slug: string) {
 
             <div class="cabinet-controls">
               <button type="button" class="ctrl-btn" onclick={() => toggleReadMore(entity.id)}>
-                {isOpen ? "Show less" : "Read deeper"}
+                {isOpen ? "Show less" : "Curator note"}
               </button>
               {#if entity.coords && !standalone && onFlyTo}
                 {@const originCoords = entity.coords}
@@ -122,7 +161,7 @@ function openThread(ev: MouseEvent, slug: string) {
                   class="ctrl-btn"
                   onclick={() => onFlyTo(originCoords, 5.2)}
                 >
-                  Locate Origin on Globe
+                  Locate origin
                 </button>
               {/if}
               {#if entity.entitySlug}
@@ -132,7 +171,7 @@ function openThread(ev: MouseEvent, slug: string) {
                   class="ctrl-link"
                   onclick={(ev) => openPeek(ev, eSlug)}
                 >
-                  Peek Record ✦
+                  Peek ✦
                 </a>
               {/if}
               {#if entity.linkedDossierSlug}
@@ -142,7 +181,7 @@ function openThread(ev: MouseEvent, slug: string) {
                   class="ctrl-link"
                   onclick={(ev) => openThread(ev, dSlug)}
                 >
-                  Follow thread →
+                  Thread →
                 </a>
               {/if}
               <a
@@ -151,13 +190,13 @@ function openThread(ev: MouseEvent, slug: string) {
                 rel="noopener noreferrer"
                 class="museum-ext"
               >
-                Museum Record ↗
+                Catalog ↗
               </a>
             </div>
 
-            {#if entity.media}
+            {#if entity.media && !failedImages[entity.id]}
               <div class="cabinet-credit">
-                Archive image: {entity.media.credit} ({entity.media.license})
+                {entity.media.credit} · {entity.media.license}
               </div>
             {/if}
           </div>
@@ -171,44 +210,70 @@ function openThread(ev: MouseEvent, slug: string) {
   .cabinet-section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
+  }
+  .cabinet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .cabinet-kicker {
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     color: var(--accent-beliefs);
+  }
+  .cabinet-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-muted);
   }
   .cabinet-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: 14px;
+    gap: 16px;
   }
   .cabinet-card {
-    border: 1px solid #dfd3bd;
-    border-radius: 11px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
     overflow: hidden;
-    background: #fffdf9;
+    background: var(--bg-surface);
     display: flex;
     flex-direction: column;
     box-shadow: var(--shadow-sm);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .cabinet-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
+  .cabinet-mat {
+    position: relative;
+    padding: 12px;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border);
+  }
+  .cabinet-mat.numismatic {
+    background: var(--wash-beliefs);
   }
   .cabinet-frame {
-    position: relative;
     aspect-ratio: 4 / 3;
-    background: linear-gradient(145deg, #f3ede2 0%, #e8eef5 100%);
-    border-bottom: 1px solid #e6dcc8;
+    border-radius: 6px;
     overflow: hidden;
-  }
-  .cabinet-frame.numismatic {
-    background: linear-gradient(145deg, #f9f3e3 0%, #efe4cc 100%);
+    background: var(--bg-canvas);
+    border: 1px solid rgba(21, 25, 34, 0.08);
   }
   .cabinet-frame img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: transform 0.28s ease;
+  }
+  .cabinet-card:hover .cabinet-frame img {
+    transform: scale(1.025);
   }
   .emblem-plaque {
     height: 100%;
@@ -217,9 +282,9 @@ function openThread(ev: MouseEvent, slug: string) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
     padding: 12px;
-    color: #7c5823;
+    color: var(--accent-beliefs);
     text-align: center;
   }
   .emblem-seal {
@@ -231,29 +296,31 @@ function openThread(ev: MouseEvent, slug: string) {
     letter-spacing: 0.03em;
   }
   .emblem-acc {
+    font-family: var(--font-mono);
     font-size: 10.5px;
     opacity: 0.8;
   }
   .provider-chip {
     position: absolute;
-    top: 9px;
-    left: 9px;
-    padding: 2px 8px;
+    top: 18px;
+    left: 18px;
+    padding: 2px 9px;
     border-radius: 999px;
-    background: rgba(15, 23, 36, 0.84);
-    color: #ffffff;
+    background: rgba(21, 25, 34, 0.86);
+    color: #faf8f4;
     font-size: 10.5px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.02em;
+    backdrop-filter: blur(4px);
   }
   .provider-chip.coin {
-    background: rgba(146, 64, 14, 0.9);
+    background: rgba(161, 92, 7, 0.92);
   }
   .cabinet-body {
-    padding: 12px 14px 14px;
+    padding: 14px 16px 15px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     flex: 1;
   }
   .cabinet-eyebrow {
@@ -266,46 +333,52 @@ function openThread(ev: MouseEvent, slug: string) {
     color: var(--ink-muted);
   }
   .accession-tag {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px;
-    background: #f4efe4;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    background: var(--bg-subtle);
     padding: 1px 6px;
     border-radius: 4px;
     color: var(--ink-secondary);
   }
   .cabinet-title {
     margin: 0;
-    font-size: 17.5px;
-    line-height: 1.22;
+    font-size: 18px;
+    line-height: 1.24;
+  }
+  .title-link {
+    color: var(--ink);
+  }
+  .title-link:hover {
+    color: var(--accent-peoples);
   }
   .cabinet-sub {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--ink-secondary);
     font-weight: 500;
   }
   .cabinet-provenance {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     font-size: 11.5px;
     color: var(--ink-secondary);
-    padding: 6px 8px;
-    border-radius: 6px;
-    background: #f8f4eb;
-    border: 1px solid #ece3d2;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
   }
   .cabinet-blurb {
     margin: 2px 0 0;
-    font-size: 12.8px;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.54;
     color: var(--ink-secondary);
   }
   .cabinet-controls {
     margin-top: auto;
-    padding-top: 6px;
+    padding-top: 8px;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 11px;
+    gap: 8px 12px;
     align-items: center;
   }
   .ctrl-btn,
@@ -328,7 +401,7 @@ function openThread(ev: MouseEvent, slug: string) {
   .cabinet-credit {
     font-size: 10.5px;
     color: var(--ink-muted);
-    border-top: 1px solid #efe7d8;
-    padding-top: 5px;
+    border-top: 1px solid var(--bg-subtle);
+    padding-top: 6px;
   }
 </style>

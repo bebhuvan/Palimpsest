@@ -100,7 +100,7 @@ export function buildOriginTrails(): OriginTrail[] {
           headline: "Wild highland Coffea arabica forests crossed the Red Sea into Aden & Zabid",
           detail:
             "Communities in Ethiopia's southwestern forests harvested and chewed roasted beans centuries before European merchants ever tasted coffee.",
-          dossierSlug: "year-1543",
+          dossierSlug: "cairo-mamluk-1450",
           arcToNext: {
             id: "trail-coffee-1",
             kind: "crop",
@@ -176,6 +176,7 @@ export function buildOriginTrails(): OriginTrail[] {
           headline: "Brahmagupta wrote explicit arithmetic rules for zero (śūnya) in 628 CE",
           detail:
             "Inside the Brāhmasphuṭasiddhānta, Indian astronomers formalized zero as an operational number alongside negative debts and fortunes.",
+          dossierSlug: "nalanda-gupta-420",
           arcToNext: {
             id: "trail-zero-1",
             kind: "script",
@@ -217,13 +218,13 @@ export function buildOriginTrails(): OriginTrail[] {
         {
           step: 3,
           placeName: "Nuremberg & Cambridge, Europe",
-          coords: [0.12, 52.21],
+          coords: [11.08, 49.45],
           year: 1543,
           eraLabel: "Scientific Print",
           headline: "Copernicus and Newton calculated orbits with Hindu–Arabic decimal notation",
           detail:
             "Without Indian zero, Baghdad translation, and North African port bookkeeping, the tabular computations of 1543 and Newton's 1692 gravity calculations could never have been printed.",
-          dossierSlug: "cambridge-1692",
+          dossierSlug: "year-1543",
           citations: ["wpZero", "wp1543", "plNewton"],
         },
       ],
@@ -387,6 +388,7 @@ export function buildOriginTrails(): OriginTrail[] {
           headline: "Cai Lun standardized bark, hemp, old rag, and fishnet pulp sheets in 105 CE",
           detail:
             "Improving centuries-old Han hemp paper prototypes, Luoyang court workshops produced thin, durable writing sheets far lighter than bamboo slips or silk bolts.",
+          dossierSlug: "rome-kushan-han-150",
           arcToNext: {
             id: "trail-paper-1",
             kind: "craft",
@@ -487,6 +489,244 @@ export function buildOriginTrails(): OriginTrail[] {
         },
       ],
       sources: collectSources(["wpPaper", "wpChangan", "wpBaghdad", "wpCordoba", "wpMulti"]),
+    },
+    {
+      schemaVersion: 1,
+      slug: "spices-and-compass",
+      title: "The Compass & Spice Jar: Nutmeg, Cloves & Open-Ocean Navigation",
+      everydayItem: "Nutmeg & Compass",
+      hook: "Follow Maluku cloves, Sumatran pepper, and magnetic needles across Chola fleets, Venetian galleys, Ryukyu junks, and Red-Seal ships.",
+      accentColor: "#D97706",
+      lenses: ["routes", "craft", "peoples"],
+      yearSpan: [1025, 1615],
+      summary:
+        "Before European armed companies chased Maluku nutmeg, Asian and Mediterranean mariners had spent six centuries linking Sumatra, Alexandria, Okinawa, Java, and Kyushu through monsoon wind calendars and magnetic compass needles.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Palembang & Nagapattinam, Bay of Bengal",
+          coords: [104.745, -2.976],
+          year: 1025,
+          eraLabel: "Monsoon Thalassocracy",
+          headline:
+            "Srivijaya and Imperial Chola fleets contested the Malacca Strait gateway for spices and Song porcelain",
+          detail:
+            "Maluku cloves, Sumatran camphor, and South Indian cottons flowed through Srivijayan river ports and Tamil merchant guilds long before Atlantic ships entered Asian waters.",
+          dossierSlug: "srivijaya-chola-1025",
+          arcToNext: {
+            id: "trail-spice-1",
+            kind: "trade",
+            lenses: ["routes", "craft"],
+            from: { name: "Palembang & Malacca", coords: [104.745, -2.976] },
+            to: { name: "Alexandria & Venice", coords: [12.33, 45.44] },
+            yearSpan: [1025, 1295],
+            label: "Indian Ocean Spice Relay to Venetian Galleys",
+            summary:
+              "Arab, Gujarati, and Karimi freighters carried pepper and cloves up the Red Sea to Alexandria's Venetian muda convoys.",
+            citations: ["wpSpiceTrade", "wpSrivijayaChola"],
+          },
+          citations: ["wpSpiceTrade", "wpSrivijayaChola"],
+        },
+        {
+          step: 2,
+          placeName: "Venice & Alexandria, Mediterranean Sea",
+          coords: [12.33, 45.44],
+          year: 1295,
+          eraLabel: "Portolan & Ducat",
+          headline:
+            "Magnetic compasses and portolan charts guided Venetian convoys clearing Mamluk spice customs",
+          detail:
+            "As Marco Polo returned from Sumatra and Malabar in 1295, Venetian gold ducats paid for Asian pepper while compass-drawn Mediterranean charts extended winter sailing seasons.",
+          dossierSlug: "venice-alexandria-1295",
+          arcToNext: {
+            id: "trail-spice-2",
+            kind: "trade",
+            lenses: ["routes", "peoples"],
+            from: { name: "Malacca & South China Sea", coords: [102.25, 2.19] },
+            to: { name: "Naha & Shuri (Ryukyu)", coords: [127.68, 26.21] },
+            yearSpan: [1295, 1453],
+            label: "East Asian Compass Junks to Ryukyu",
+            summary:
+              "Okinawan navigators carried Southeast Asian pepper and red sappanwood northward to Ming Fuzhou, Joseon Korea, and Kyoto.",
+            citations: ["wpSpiceTrade", "wdSpine"],
+          },
+          citations: ["wpSpiceTrade", "wdSpine"],
+        },
+        {
+          step: 3,
+          placeName: "Shuri & Naha, Ryukyu Kingdom",
+          coords: [127.68, 26.21],
+          year: 1453,
+          eraLabel: "Bridge of Nations",
+          headline:
+            "Ryukyu's licensed junks linked Malacca spice anchorages directly to Ming porcelain kilns",
+          detail:
+            "Guided by Chinese-style needle-compass rutters, Ryukyuan vessels turned a coral island kingdom into East Asia's maritime broker for pepper, sulfur, and celadon.",
+          dossierSlug: "ryukyu-ming-1453",
+          arcToNext: {
+            id: "trail-spice-3",
+            kind: "trade",
+            lenses: ["routes"],
+            from: { name: "Naha & Malacca", coords: [127.68, 26.21] },
+            to: { name: "Bantam (West Java)", coords: [106.15, -6.04] },
+            yearSpan: [1453, 1607],
+            label: "Banda Nutmeg & Bantam Pepper Hub",
+            summary:
+              "Javanese prahus, Chinese junks, and Gujarati vessels converged at Bantam alongside rival English and Dutch factors.",
+            citations: ["wpSpiceTrade", "plEic1"],
+          },
+          citations: ["wpSpiceTrade", "wdSpine"],
+        },
+        {
+          step: 4,
+          placeName: "Bantam & Banda Sea, Java",
+          coords: [106.15, -6.04],
+          year: 1607,
+          eraLabel: "Global Spice Scramble",
+          headline:
+            "Gabriel Towerson's 1607 dispatch tracked Banda mace, Chinese silk, and Gujarati cloth in one harbor",
+          detail:
+            "Nutmeg and cloves grew almost nowhere on Earth except tiny Maluku islands — turning Bantam into the crowded clearinghouse of Asian and European navigation.",
+          dossierSlug: "indian-ocean-1607",
+          arcToNext: {
+            id: "trail-spice-4",
+            kind: "trade",
+            lenses: ["routes", "voices"],
+            from: { name: "Bantam & Ayutthaya", coords: [106.15, -6.04] },
+            to: { name: "Hirado & Sakai (Japan)", coords: [129.55, 33.37] },
+            yearSpan: [1607, 1615],
+            label: "Red-Seal Shuinsen Monsoon Shuttle",
+            summary:
+              "Japanese, Siamese, and European pilots sailed compass bearings between Java, Ayutthaya, and Kyushu silver ports.",
+            citations: ["plEic4", "plEic5"],
+          },
+          citations: ["plEic1", "wpSpiceTrade"],
+        },
+        {
+          step: 5,
+          placeName: "Hirado & Ayutthaya, East–Southeast Asia",
+          coords: [129.55, 33.37],
+          year: 1615,
+          eraLabel: "Red-Seal Oceanic Web",
+          headline:
+            "Tokugawa Red-Seal junks carried Japanese silver south to Siam and returned laden with silk and spices",
+          detail:
+            "Richard Cocks's 1617 Hirado letters record how monsoon winds, compass navigation, and Asian silver markets bound Kyushu directly to Bangkok's Chao Phraya riverfront.",
+          dossierSlug: "hirado-ayutthaya-1615",
+          citations: ["plEic4", "plEic5", "wpSpiceTrade"],
+        },
+      ],
+      sources: collectSources([
+        "wpSpiceTrade",
+        "wpSrivijayaChola",
+        "wdSpine",
+        "plEic1",
+        "plEic4",
+        "plEic5",
+      ]),
+    },
+    {
+      schemaVersion: 1,
+      slug: "quarantine-and-medicine",
+      title: "Quarantine & Hospitals: How Humanity Learned to Track Plagues",
+      everydayItem: "Quarantine & Public Health",
+      hook: "Trace clinical epidemiology from Procopius's 542 Constantinople account and Baghdad's bimaristans to Granada's contagion theory and 1918 relief.",
+      accentColor: "#0E7490",
+      lenses: ["shocks", "voices", "craft"],
+      yearSpan: [541, 1918],
+      summary:
+        "Modern public health was forged through centuries of hard-won observation across epidemics — pairing Byzantine clinical chronicles, Abbasid teaching hospitals, Andalusi contagion treatises, Venetian forty-day port quarantines, and twentieth-century epidemiology.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Pelusium & Constantinople, Eastern Mediterranean",
+          coords: [28.98, 41.01],
+          year: 541,
+          eraLabel: "First Pandemic Witness",
+          headline:
+            "Procopius traced Yersinia pestis moving along Egyptian grain ships from Pelusium to Constantinople",
+          detail:
+            "By recording exact coastal arrival paths and bubonic symptoms in 542 CE, Procopius left one of antiquity's earliest epidemiological accounts linking maritime grain trade to contagion.",
+          dossierSlug: "justinian-plague-541",
+          arcToNext: {
+            id: "trail-med-1",
+            kind: "script",
+            lenses: ["craft", "beliefs"],
+            from: { name: "Constantinople & Alexandria", coords: [28.98, 41.01] },
+            to: { name: "Baghdad (Bimaristans)", coords: [44.366, 33.315] },
+            yearSpan: [541, 830],
+            label: "Greek–Syriac–Arabic Clinical Translation",
+            summary:
+              "Physicians collated Hippocratic and Galenic manuscripts alongside Indian medicine to build urban teaching hospitals.",
+            citations: ["wpQuarantine", "wpBaghdad"],
+          },
+          citations: ["wpQuarantine", "wdSpine"],
+        },
+        {
+          step: 2,
+          placeName: "Baghdad, Abbasid Caliphate",
+          coords: [44.366, 33.315],
+          year: 830,
+          eraLabel: "Teaching Hospitals",
+          headline:
+            "Hunayn ibn Ishaq's medical teams and Abbasid bimaristans turned clinical care into a public institution",
+          detail:
+            "Equipped with pharmacies, separate fever wards, and licensed physicians, Abbasid bimaristans established empirical medical curricula copied from Cairo to Córdoba.",
+          dossierSlug: "baghdad-house-of-wisdom-830",
+          arcToNext: {
+            id: "trail-med-2",
+            kind: "script",
+            lenses: ["voices", "shocks"],
+            from: { name: "Baghdad & Cairo", coords: [44.366, 33.315] },
+            to: { name: "Granada & Florence", coords: [11.25, 43.77] },
+            yearSpan: [830, 1348],
+            label: "Contagion Theory & Forty-Day Quarantena",
+            summary:
+              "When the 1348 Black Death struck Mediterranean ports, Granada's Ibn al-Khatib proved human-to-human transmission while Adriatic ports instituted forty-day ship isolation.",
+            citations: ["wpQuarantine", "wpBaghdad"],
+          },
+          citations: ["wpQuarantine", "wpBaghdad"],
+        },
+        {
+          step: 3,
+          placeName: "Caffa, Granada & Florence, Mediterranean Basin",
+          coords: [11.25, 43.77],
+          year: 1348,
+          eraLabel: "Birth of Quarantine",
+          headline:
+            "Ibn al-Khatib defended empirical contagion while Boccaccio chronicled Florence's civic quarantine",
+          detail:
+            "Observing households, clothing, and arriving ships during 1348, Ibn al-Khatib overturned fatalistic dogma — paving the way for Venice and Ragusa's forty-day quarantena harbor laws.",
+          dossierSlug: "black-death-1348",
+          arcToNext: {
+            id: "trail-med-3",
+            kind: "plague",
+            lenses: ["shocks", "routes"],
+            from: { name: "Mediterranean & Atlantic Ports", coords: [11.25, 43.77] },
+            to: { name: "Bombay, Brest & Freetown", coords: [72.88, 19.08] },
+            yearSpan: [1348, 1918],
+            label: "Steamship Pandemics & Global Public Health",
+            summary:
+              "By 1918 wartime troopships crossed oceans faster than incubation periods, compelling permanent international health reporting.",
+            citations: ["wpQuarantine", "wdSpine"],
+          },
+          citations: ["wpQuarantine", "wdSpine"],
+        },
+        {
+          step: 4,
+          placeName: "Bombay, Freetown & Brest, Global Steam Lanes",
+          coords: [72.88, 19.08],
+          year: 1918,
+          eraLabel: "Global Epidemiology",
+          headline:
+            "The 1918 H1N1 influenza galvanized citizen relief brigades and modern public-health ministries",
+          detail:
+            "Across Bombay's Seva Sadan volunteers, Cape Town wards, and European cities, mask ordinances, hospital triage, and mortality registries forged twentieth-century international epidemiology.",
+          dossierSlug: "world-1918-influenza",
+          citations: ["wpQuarantine", "wdSpine"],
+        },
+      ],
+      sources: collectSources(["wpQuarantine", "wpBaghdad", "wdSpine"]),
     },
   ];
 }

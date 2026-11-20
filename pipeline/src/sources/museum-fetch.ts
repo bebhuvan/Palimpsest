@@ -12,7 +12,7 @@ import {
 
 const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
 const ENCODER = new TextEncoder();
-const REQUEST_GAP_MS = 120;
+const REQUEST_GAP_MS = 220;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -27,6 +27,7 @@ function museumEndpoint(spec: MuseumArtifactSpec): string | undefined {
     case "nomisma":
       return `https://nomisma.org/id/${encodeURIComponent(spec.objectId)}.jsonld`;
     case "aic":
+    case "smithsonian":
       return undefined;
   }
 }

@@ -15,6 +15,7 @@ import {
   resolvePinnedMuseumArtifacts,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import { buildCoreCatalogDossiers } from "./auto-dossiers.ts";
 import { buildHarvestDossiersEarly } from "./harvest-dossiers-early.ts";
 import { buildHarvestDossiersLater } from "./harvest-dossiers-later.ts";
 import { harvestGraphIntoDossiers } from "./harvest-graph.ts";
@@ -1441,13 +1442,15 @@ export async function buildSeedContent(
     iximche: imgIximche,
   });
 
-  const [earlyDossiers, laterDossiers, s3Dossiers, s4Ancient, s4Medieval] = await Promise.all([
-    buildHarvestDossiersEarly(m),
-    buildHarvestDossiersLater(m),
-    buildS3Dossiers(m, archives, museumById),
-    buildS4DossiersAncient(m, museumById),
-    buildS4DossiersMedieval(m, museumById),
-  ]);
+  const [earlyDossiers, laterDossiers, s3Dossiers, s4Ancient, s4Medieval, coreCompiled] =
+    await Promise.all([
+      buildHarvestDossiersEarly(m),
+      buildHarvestDossiersLater(m),
+      buildS3Dossiers(m, archives, museumById),
+      buildS4DossiersAncient(m, museumById),
+      buildS4DossiersMedieval(m, museumById),
+      buildCoreCatalogDossiers(vault, m),
+    ]);
 
   const dossiers: Dossier[] = [
     indianOceanDossier,
@@ -1463,9 +1466,13 @@ export async function buildSeedContent(
     ...s3Dossiers,
     ...s4Ancient,
     ...s4Medieval,
+    ...coreCompiled.dossiers,
   ];
-  applyS3Enrichments(dossiers, archives, museumById);
-  const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers);
+  await applyS3Enrichments(dossiers, archives, museumById, vault);
+  const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers, {
+    entitySeeds: coreCompiled.entitySeeds,
+    multilingualKeys: coreCompiled.multilingualKeys,
+  });
   attachBridgeCards(dossiers);
   if (options.applySynthesis !== false) {
     await applyVaultSyntheses(vault, dossiers);
@@ -1473,7 +1480,7 @@ export async function buildSeedContent(
 
   return {
     dossiers,
-    beacons: [...buildSeedBeacons(), ...HARVEST_BEACONS, ...S4_BEACONS],
+    beacons: [...buildSeedBeacons(), ...HARVEST_BEACONS, ...S4_BEACONS, ...coreCompiled.beacons],
     globalArcs: tagGlobalArcsWithSlug(dossiers),
     trails: buildOriginTrails(),
     sources: collectAllSources(dossiers, entities),

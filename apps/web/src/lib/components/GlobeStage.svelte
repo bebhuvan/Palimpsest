@@ -173,6 +173,23 @@ function eraTileFor(y: Year) {
   return index.tiles.eras.find((e) => e.id === id) ?? index.tiles.eras[0];
 }
 
+function buildPolityFilter(targetYear: Year) {
+  return [
+    "all",
+    ["<=", ["get", "fromYear"], targetYear],
+    [">=", ["get", "toYear"], targetYear],
+    ["!=", ["index-of", "(", ["get", "name"]], 0],
+  ] as never;
+}
+
+function buildDetailFilter(targetYear: Year) {
+  return [
+    "all",
+    ["<=", ["get", "fromYear"], targetYear],
+    [">=", ["get", "toYear"], targetYear],
+  ] as never;
+}
+
 function syncDataToMap() {
   if (!map || !mapReady) return;
   const activeEra = eraTileFor(year);
@@ -184,18 +201,12 @@ function syncDataToMap() {
     }
   }
 
-  const polityFilter = [
-    "all",
-    ["<=", ["get", "fromYear"], year],
-    [">=", ["get", "toYear"], year],
-    ["!=", ["index-of", "(", ["get", "name"]], 0],
-  ] as never;
+  const polityFilter = buildPolityFilter(year);
   if (map.getLayer("polities-fill")) map.setFilter("polities-fill", polityFilter);
   if (map.getLayer("polities-line")) map.setFilter("polities-line", polityFilter);
 
   if (map.getLayer("detail-lines")) {
-    const detailFilter = ["all", ["<=", ["get", "fromYear"], year], [">=", ["get", "toYear"], year]] as never;
-    map.setFilter("detail-lines", detailFilter);
+    map.setFilter("detail-lines", buildDetailFilter(year));
     map.setLayoutProperty("detail-lines", "visibility", LENS_META[lens].showDetail ? "visible" : "none");
   }
 
@@ -364,6 +375,10 @@ onMount(() => {
       };
     }
 
+    const initialPolityFilter = buildPolityFilter(year);
+    const initialLensCfg = LENS_META[lens];
+    const initialCityVis = initialLensCfg.showCities ? "visible" : "none";
+
     const layers: object[] = [
       { id: "ocean", type: "background", paint: { "background-color": "#e5edf4" } },
       {
@@ -378,6 +393,7 @@ onMount(() => {
         type: "fill",
         source: "polities-src",
         "source-layer": "polities",
+        filter: initialPolityFilter,
         paint: {
           "fill-color": [
             "match",
@@ -392,7 +408,7 @@ onMount(() => {
             "#cbbad2",
             "#c3d1dc",
           ],
-          "fill-opacity": 0.3,
+          "fill-opacity": initialLensCfg.polityOpacity,
         },
       },
       {
@@ -400,6 +416,7 @@ onMount(() => {
         type: "line",
         source: "polities-src",
         "source-layer": "polities",
+        filter: initialPolityFilter,
         paint: { "line-color": "#64748b", "line-width": 0.85, "line-opacity": 0.65 },
       },
     ];
@@ -411,6 +428,8 @@ onMount(() => {
         source: "detail-src",
         "source-layer": "detail",
         minzoom: 8,
+        filter: buildDetailFilter(year),
+        layout: { visibility: initialLensCfg.showDetail ? "visible" : "none" },
         paint: { "line-color": "#94a3b8", "line-width": 0.9, "line-opacity": 0.55 },
       });
     }
@@ -421,6 +440,7 @@ onMount(() => {
         type: "circle",
         source: "peoples-src",
         minzoom: 1.5,
+        layout: { visibility: initialLensCfg.showPeoples ? "visible" : "none" },
         paint: {
           "circle-radius": [
             "interpolate",
@@ -455,6 +475,7 @@ onMount(() => {
         id: "cities-dots",
         type: "circle",
         source: "cities-src",
+        layout: { visibility: initialCityVis },
         paint: {
           "circle-radius": ["get", "radius"],
           "circle-color": "#1e293b",
@@ -469,6 +490,7 @@ onMount(() => {
         source: "cities-src",
         minzoom: 3.4,
         layout: {
+          visibility: initialCityVis,
           "text-field": ["get", "name"],
           "text-size": 10.5,
           "text-offset": [0, 1.15],
@@ -696,18 +718,22 @@ onMount(() => {
       center: activeDossier?.coords ?? [45, 22],
       zoom: activeDossier?.zoom ?? 2.05,
       attributionControl: { compact: true },
-      style: { version: 8, sources, layers } as never,
+      style: { version: 8, projection: { type: projection }, sources, layers } as never,
     });
 
     instance = m;
     map = m;
 
-    m.on("load", () => {
-      if (!active) return;
+    let initialized = false;
+    const initMapOnce = () => {
+      if (!active || initialized) return;
+      initialized = true;
       m.setProjection({ type: projection });
       mapReady = true;
       syncDataToMap();
-    });
+    };
+    m.on("style.load", initMapOnce);
+    m.on("load", initMapOnce);
 
     const clickableLayers = [
       "beacons-core",

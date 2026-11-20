@@ -1,9 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["opencode"],
   "ignoreDependencies": ["wrangler"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/guardrails.mjs!"],
+      "entry": ["scripts/guardrails.mjs!", "scripts/audit-corpus.mjs!"],
       "project": ["scripts/**/*.mjs!"]
     },
     "packages/*": {

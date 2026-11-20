@@ -435,17 +435,17 @@ async function buildAlexandriaMauryaDossier(
       {
         id: "v-ashoka-edict13",
         archive: "wikisource",
-        title: "Major Rock Edict XIII · Conquest by Piety Across Six Hundred Leagues",
+        title: "Pillar Edict I · Intense Love of the Law of Piety (Dhamma)",
         author: "Emperor Ashoka (tr. Vincent A. Smith, 1909)",
-        dateline: "c. 256 BCE · Mauryan Empire (Girnar, Shahbazgarhi & Kalsi)",
-        year: -256,
+        dateline: "c. 243 BCE · Mauryan Empire (Delhi-Topra & Lauriya Pillars)",
+        year: -243,
         origin: { name: "Pataliputra", coords: [85.141, 25.61] },
         destination: { name: "Alexandria & Antioch", coords: [29.918, 31.2] },
         arcId: "arc-pataliputra-alexandria-250bce",
         excerpt:
-          "In Major Rock Edict XIII, Emperor Ashoka expresses remorse for the slaughter of Kalinga and declares that conquest through the Law of Piety has reached six hundred leagues outward to where the Greek king Antiochos dwells, and beyond him to the realms of Ptolemy, Antigonos, Magas, and Alexander.",
+          "Both this World and the next are difficult to secure save by intense love of the Law of Piety, intense self-examination, intense obedience, intense dread, intense effort. However, owing to my instructions, this yearning for the Law of Piety, this love of the Law from day to day, have grown and will grow.",
         editorialContext:
-          "Faithful summary of Rock Edict XIII from Vincent A. Smith's 1909 public-domain translation (Wikisource), linking Mauryan Pataliputra directly to Ptolemy II's Alexandria.",
+          "Verbatim text of Pillar Edict I from Vincent A. Smith's 1909 public-domain translation (Asoka — the Buddhist Emperor of India, Chapter 5, Wikisource), capturing Ashoka's Dhamma governance across South Asia and his Hellenistic frontier.",
         citationId: "wsAshoka",
       },
     ],

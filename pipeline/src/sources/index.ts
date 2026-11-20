@@ -32,4 +32,10 @@ export {
   type WikidataSummary,
 } from "./wikidata.ts";
 export { harvestQidsIntoVault } from "./wikimedia-fetch.ts";
-export { parseWikipediaBundle } from "./wikipedia.ts";
+export {
+  type ParsedWikipediaArticle,
+  parseWikipediaBundle,
+  trimCleanSentences,
+  type WikipediaSection,
+} from "./wikipedia.ts";
+export { harvestWikisourceIntoVault, parseWikisourceBundle } from "./wikisource.ts";

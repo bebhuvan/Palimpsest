@@ -1,5 +1,6 @@
 import type { BridgeCard, ConnectionArc, Dossier, MediaAsset, StoryBeacon } from "@atlas/schema";
 import type { ArchiveExcerptBundle } from "../sources/index.ts";
+import { CORE_BRIDGE_WHY } from "./core-catalog.ts";
 import { S2_BRIDGE_WHY } from "./harvest-specs.ts";
 import { S4_BRIDGE_WHY } from "./s4-specs.ts";
 import { collectSources, optMedia } from "./seed-sources.ts";
@@ -660,6 +661,7 @@ export function attachBridgeCards(dossiers: Dossier[]): void {
     const reasons = {
       ...(S2_BRIDGE_WHY[dossier.slug] ?? {}),
       ...(S4_BRIDGE_WHY[dossier.slug] ?? {}),
+      ...(CORE_BRIDGE_WHY[dossier.slug] ?? {}),
     };
     const cards: BridgeCard[] = [];
     for (const [targetSlug, whyRelated] of Object.entries(reasons)) {

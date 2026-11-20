@@ -1,33 +1,276 @@
-import type {
-  Dossier,
-  EntityRecord,
-  EntitySummary,
-  MultilingualPerspective,
-  Qid,
-  SourceCitation,
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+  type Coords,
+  type Dossier,
+  type DossierFacet,
+  type EntityCard,
+  type EntityRecord,
+  type EntityRecordKind,
+  type EntitySummary,
+  FACET_LABELS,
+  formatYear,
+  formatYearSpan,
+  HISTORY_END,
+  HISTORY_START,
+  haversineKm,
+  type MediaAsset,
+  type MultilingualPerspective,
+  type Qid,
+  QidSchema,
+  REGION_LABELS,
+  type SourceCitation,
+  WORLD_REGIONS,
+  type WorldRegion,
+  type Year,
 } from "@atlas/schema";
 import {
+  type ParsedWikipediaArticle,
   parseWikidataEntity,
   parseWikipediaBundle,
+  parseWikisourceBundle,
   summarizeWikidataEntity,
+  trimCleanSentences,
   type WikidataSummary,
+  type WikipediaSection,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
-import { DOSSIER_MULTILINGUAL_KEYS, ENTITY_SEEDS, type EntitySeedSpec } from "./harvest-specs.ts";
+import {
+  DOSSIER_MULTILINGUAL_KEYS,
+  ENTITY_SEEDS,
+  type EntitySeedSpec,
+  type MultilingualSourceRef,
+} from "./harvest-specs.ts";
 import { S4_DOSSIER_MULTILINGUAL_KEYS, S4_ENTITY_SEEDS } from "./s4-specs.ts";
 import { COMMON_SOURCES, makeMediaHelper } from "./seed-sources.ts";
 
-const ALL_ENTITY_SEEDS: readonly EntitySeedSpec[] = [...ENTITY_SEEDS, ...S4_ENTITY_SEEDS];
-const ALL_DOSSIER_MULTILINGUAL_KEYS = {
+interface GraphSeedSpec extends EntitySeedSpec {
+  fallbackMedia?: MediaAsset | undefined;
+}
+
+interface QidMeta {
+  label?: string | undefined;
+  enwiki?: string | undefined;
+}
+
+interface EntityGraphLookup {
+  slugByQid: Map<Qid, string>;
+  slugByTitleLower: Map<string, string>;
+}
+
+const BASE_ENTITY_SEEDS: readonly EntitySeedSpec[] = [...ENTITY_SEEDS, ...S4_ENTITY_SEEDS];
+const BASE_DOSSIER_MULTILINGUAL_KEYS: Record<string, readonly MultilingualSourceRef[]> = {
   ...DOSSIER_MULTILINGUAL_KEYS,
   ...S4_DOSSIER_MULTILINGUAL_KEYS,
 };
+
+const TARGET_TOTAL_ENTITIES = 580;
+const MIN_MULTILINGUAL_CHARS = 40;
+const MAX_ENTITY_SECTIONS = 5;
+const MAX_SECTION_LINKS = 12;
+const MAX_RELATED_ENTITIES = 8;
+const MAX_INTRO_SCAN_DOORS = 28;
 
 const MULTILINGUAL_SITES = [
   ["zhwiki", "中文"],
   ["arwiki", "العربية"],
   ["eswiki", "Español"],
 ] as const;
+
+const BARE_YEAR_RE = /^\d{1,4}(?:\s*(?:年|BC|BCE|AD|CE|a\.\s*C\.|d\.\s*C\.))?\.?$/i;
+const JUNK_TITLE_RE =
+  /^(?:\d{1,4}(?:\s*(?:BC|BCE|AD|CE))?|\d{2,4}s(?:\s+in\b.*)?|\d{3,4}\s+in\b.*|\d+(?:st|nd|rd|th)[-\s](?:century|millennium)\b.*|(?:List|Timeline|History|Index|Outline|Glossary|Category|Template|Portal)\s+of\b.*)$|\(disambiguation\)/i;
+const JUNK_DESC_RE =
+  /\b(?:disambiguation page|wikimedia list|calendar year|common year|leap year|decade|century)\b/i;
+const MODERN_STATE_DESC_RE = /\b(?:sovereign state|u\.s\. state|country in|federal republic)\b/i;
+const TITLE_PREFIX_RE =
+  /^(?:Emperor|Empress|Sultan|King|Queen|Imam|Caliph|Pope|Saint|Lord|Sir)\s+/i;
+const THIRD_PERSON_QUOTE_RE = /^In (?:his|her|their|Major)\b/i;
+const TRANSLATOR_INTRO_RE = /was not at .* is certain/i;
+const CLEAN_QUOTE_END_RE = /[.!?…"”'\]]$/;
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+
+const DEEP_FACT_FIELDS: ReadonlyArray<[keyof WikidataSummary, string]> = [
+  ["capitalQids", "Capital"],
+  ["languageQids", "Official Language"],
+  ["religionQids", "Religion / Tradition"],
+  ["replacesQids", "Preceded by"],
+  ["replacedByQids", "Succeeded by"],
+];
+
+const FACET_HEADING_RULES: ReadonlyArray<[DossierFacet, RegExp]> = [
+  [
+    "rulers",
+    /\b(?:reign|dynast|succession|ruler|monarch|government|politic|administrat|emperor|king|caliph|sultan|state|empire|court)\b/i,
+  ],
+  [
+    "conflict",
+    /\b(?:war|battle|siege|military|conquest|campaign|rebellion|revolt|conflict|invasion|army|navy|fall|collapse)\b/i,
+  ],
+  [
+    "exchange",
+    /\b(?:trade|econom|commerc|maritime|currenc|coinage|merchant|route|silk|spice|tax|financ|market|diplomac|foreign)\b/i,
+  ],
+  [
+    "beliefs",
+    /\b(?:relig|faith|belief|philosoph|theolog|teaching|script|language|literatur|buddhis|islam|christian|hindu|temple|church|mosque|pilgrim)\b/i,
+  ],
+  [
+    "craft",
+    /\b(?:art|architect|scien|astron|math|tech|inven|medic|craft|music|poet|work|writing|book|print|engineer|legacy|cultur|scholar|educat)\b/i,
+  ],
+  [
+    "earth",
+    /\b(?:geograph|climat|plague|diseas|famine|earthquak|volcan|flood|environ|epidemic|water|irrigat|canal)\b/i,
+  ],
+  ["voices", /\b(?:source|chronicl|account|letter|memoir|inscript|edict|historiograph|primary)\b/i],
+  [
+    "daily-life",
+    /\b(?:societ|daily|life|food|agricult|city|urban|populat|women|famil|law|custom|clothing|early life|background|biograph)\b/i,
+  ],
+];
+
+const REGION_TEXT_RULES: ReadonlyArray<[WorldRegion, RegExp]> = [
+  [
+    "south-asia",
+    /\b(?:india|indian|mughal|delhi|bengal|chola|maurya|vijayanagara|deccan|gujarat|maratha|sikh|punjab|kashmir|sanskrit|tamil|telugu|hindi|mysore|pakistan|sri lanka|nepal)\b/i,
+  ],
+  [
+    "east-asia",
+    /\b(?:china|chinese|ming|qing|tang|song|han|zhou|japan|japanese|tokugawa|edo|meiji|korea|korean|joseon|ryukyu|beijing|kyoto|tokyo)\b/i,
+  ],
+  [
+    "southeast-asia-oceania",
+    /\b(?:khmer|angkor|java|javanese|sumatra|malay|malacca|srivijaya|siam|thai|ayutthaya|vietnam|burma|myanmar|indonesia|philippines|polynesia|maori|hawaii|oceania|australia)\b/i,
+  ],
+  [
+    "west-asia-north-africa",
+    /\b(?:ottoman|arab|abbasid|umayyad|fatimid|mamluk|persia|persian|iran|safavid|achaemenid|babylon|sumer|egypt|cairo|baghdad|damascus|syria|morocco|andalus|byzantine|constantinople|istanbul|anatolia|turkey|yemen|oman|levant|mesopotamia)\b/i,
+  ],
+  [
+    "africa",
+    /\b(?:africa|african|ethiopia|aksum|mali|songhai|timbuktu|kongo|benin|swahili|kilwa|zimbabwe|ghana|nigeria|kenya|zulu|nubia|kush|senegal|yoruba)\b/i,
+  ],
+  [
+    "central-asia-steppe",
+    /\b(?:mongol|timurid|samarkand|bukhara|fergana|sogdia|steppe|turkic|uyghur|tibetan|tibet|dalai lama|kazakh|uzbek|kushan|bactria|khwarazm|karakorum|chagatai)\b/i,
+  ],
+  [
+    "americas",
+    /\b(?:aztec|mexica|inca|maya|mexico|peru|andes|cusco|tenochtitlan|cahokia|haiti|brazil|colombia|american|united states|canada|caribbean|mesoamerica|zapotec|olmec|tiwanaku)\b/i,
+  ],
+];
+
+function slugify(raw: string): string {
+  const cleaned = raw
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
+  return cleaned || "entity";
+}
+
+function makeUniqueSlug(name: string, usedSlugs: Set<string>): string {
+  const base = slugify(name);
+  if (!usedSlugs.has(base)) {
+    usedSlugs.add(base);
+    return base;
+  }
+  for (let n = 2; n < 1000; n += 1) {
+    const candidate = `${base}-${n}`;
+    if (!usedSlugs.has(candidate)) {
+      usedSlugs.add(candidate);
+      return candidate;
+    }
+  }
+  const fallback = `${base}-${usedSlugs.size + 1}`;
+  usedSlugs.add(fallback);
+  return fallback;
+}
+
+function toValidYear(raw: number | undefined): Year | undefined {
+  if (raw === undefined || !Number.isInteger(raw)) return undefined;
+  const adjusted = raw === 0 ? 1 : raw;
+  if (adjusted < HISTORY_START || adjusted > HISTORY_END) return undefined;
+  return adjusted as Year;
+}
+
+const COORD_REGION_BOXES: ReadonlyArray<[WorldRegion, (lon: number, lat: number) => boolean]> = [
+  ["southeast-asia-oceania", (lon, lat) => lon < -125 && lat < 25],
+  ["americas", (lon) => lon < -28],
+  ["west-asia-north-africa", (lon, lat) => lon >= -18 && lon <= 36 && lat >= 18 && lat < 36],
+  ["west-asia-north-africa", (lon, lat) => lon >= 26 && lon <= 63 && lat >= 12 && lat <= 42],
+  ["africa", (lon, lat) => lon >= -20 && lon <= 52 && lat >= -36 && lat < 18],
+  ["south-asia", (lon, lat) => lon >= 63 && lon <= 93 && lat >= 5 && lat <= 37],
+  ["central-asia-steppe", (lon, lat) => lon >= 45 && lon <= 105 && lat > 37 && lat <= 58],
+  ["east-asia", (lon, lat) => lon > 93 && lon <= 150 && lat >= 21 && lat <= 54],
+  ["southeast-asia-oceania", (lon, lat) => (lon > 93 && lat < 21) || lon > 150],
+];
+
+function classifyRegionFromCoords(coords: Coords): WorldRegion {
+  const [lon, lat] = coords;
+  for (const [region, match] of COORD_REGION_BOXES) {
+    if (match(lon, lat)) return region;
+  }
+  return "europe";
+}
+
+function inferRegionFromText(text: string): WorldRegion | undefined {
+  for (const [region, re] of REGION_TEXT_RULES) {
+    if (re.test(text)) return region;
+  }
+  return undefined;
+}
+
+function refineEntityKind(wd: WikidataSummary, title: string): EntityRecordKind {
+  if (wd.kind !== "artifact") return wd.kind;
+  const text = `${title} ${wd.description ?? ""}`;
+  if (
+    /\b(?:empire|kingdom|sultanate|caliphate|dynasty|republic|duchy|principality|khanate|shogunate|confederacy|sovereign state|country|dominion|commonwealth|state in)\b/i.test(
+      text,
+    )
+  ) {
+    return "polity";
+  }
+  if (
+    /\b(?:battle|war|siege|rebellion|uprising|revolt|treaty|expedition|eruption|earthquake|flood|famine|plague|pandemic|council|voyage|conquest|massacre|revolution|crisis|panic|congress|conference)\b/i.test(
+      text,
+    )
+  ) {
+    return "event";
+  }
+  if (
+    /\b(?:book|treatise|poem|epic|manuscript|chronicle|scroll|sutra|novel|play|painting|fresco|codex|atlas|dictionary|encyclopedia|constitution|charter|declaration|edict|inscription|opera|symphony)\b/i.test(
+      text,
+    )
+  ) {
+    return "work";
+  }
+  if (
+    /\b(?:city|town|village|river|sea|strait|mountain|valley|peninsula|island|region|province|capital|port|monastery|temple|mosque|palace|castle|fortress|observatory|university|library|ruins|archaeological site|cathedral|church|citadel|shrine|monument|canal)\b/i.test(
+      text,
+    )
+  ) {
+    return "place";
+  }
+  return "artifact";
+}
+
+function classifySectionFacet(heading: string): DossierFacet | undefined {
+  for (const [facet, re] of FACET_HEADING_RULES) {
+    if (re.test(heading)) return facet;
+  }
+  return undefined;
+}
+
+function isSubstantiveMultilingualSummary(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.length >= MIN_MULTILINGUAL_CHARS && !BARE_YEAR_RE.test(trimmed);
+}
 
 function makeWikiCitation(lang: string, title: string, rev: number, url: string): SourceCitation {
   return {
@@ -43,8 +286,25 @@ function makeWikiCitation(lang: string, title: string, rev: number, url: string)
   };
 }
 
-function toSummary(record: EntityRecord): EntitySummary {
-  const seed = ALL_ENTITY_SEEDS.find((s) => s.slug === record.slug);
+function enWikiUrl(title: string): string {
+  return `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+}
+
+function deriveSafeAliases(name: string, existing?: readonly string[]): string[] | undefined {
+  const set = new Set<string>(existing ?? []);
+  const noParen = name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+  if (noParen.length >= 4 && noParen !== name) set.add(noParen);
+  const noPrefix = noParen.replace(TITLE_PREFIX_RE, "").trim();
+  if (noPrefix.length >= 5 && noPrefix !== name) set.add(noPrefix);
+  return set.size > 0 ? [...set] : undefined;
+}
+
+function toSummary(
+  record: EntityRecord,
+  seedBySlug: ReadonlyMap<string, GraphSeedSpec>,
+): EntitySummary {
+  const seed = seedBySlug.get(record.slug);
+  const aliases = deriveSafeAliases(record.name, seed?.aliases);
   return {
     slug: record.slug,
     ...(record.qid !== undefined ? { qid: record.qid } : {}),
@@ -59,15 +319,16 @@ function toSummary(record: EntityRecord): EntitySummary {
     shortBlurb: record.shortBlurb,
     ...(record.media?.url !== undefined ? { thumbUrl: record.media.url } : {}),
     primaryDossierSlug: record.dossierLinks[0]?.slug ?? "year-1543",
-    ...(seed?.aliases !== undefined ? { aliases: [...seed.aliases] } : {}),
+    ...(aliases !== undefined ? { aliases } : {}),
   };
 }
 
 async function resolveMultilingualForDossier(
   vault: Vault | null,
   slug: string,
+  allKeys: Readonly<Record<string, readonly MultilingualSourceRef[]>>,
 ): Promise<{ perspectives: MultilingualPerspective[]; extraSources: SourceCitation[] }> {
-  const refs = ALL_DOSSIER_MULTILINGUAL_KEYS[slug];
+  const refs = allKeys[slug];
   if (!vault || !refs) return { perspectives: [], extraSources: [] };
   const perspectives: MultilingualPerspective[] = [];
   const extraSources: SourceCitation[] = [];
@@ -76,6 +337,7 @@ async function resolveMultilingualForDossier(
     const hit = await vault.get("wikipedia", ref.wpKey);
     if (hit.status !== "hit") continue;
     const parsed = parseWikipediaBundle(hit.bytes, ref.lang);
+    if (!isSubstantiveMultilingualSummary(parsed.leadSummary)) continue;
     const cit = makeWikiCitation(ref.lang, parsed.title, parsed.revision, parsed.url);
     extraSources.push(cit);
     perspectives.push({
@@ -90,19 +352,24 @@ async function resolveMultilingualForDossier(
   return { perspectives, extraSources };
 }
 
-async function extractEnWikiLead(
+async function extractEnWikiArticle(
   vault: Vault,
-  title: string | undefined,
-): Promise<{ url?: string; paragraphs: string[]; citation?: SourceCitation }> {
-  if (!title) return { paragraphs: [] };
-  const enHit = await vault.get("wikipedia", `en:${title}`);
-  if (enHit.status !== "hit") return { paragraphs: [] };
-  const wp = parseWikipediaBundle(enHit.bytes, "en");
-  return {
-    url: wp.url,
-    paragraphs: wp.leadParagraphs.slice(0, 2).map((p) => p.text),
-    citation: makeWikiCitation("en", wp.title, wp.revision, wp.url),
-  };
+  primaryTitle: string | undefined,
+  fallbackTitle: string | undefined,
+): Promise<{ article?: ParsedWikipediaArticle; citation?: SourceCitation }> {
+  const titles = [primaryTitle, fallbackTitle].filter(
+    (t, idx, arr): t is string => Boolean(t) && arr.indexOf(t) === idx,
+  );
+  for (const title of titles) {
+    const enHit = await vault.get("wikipedia", `en:${title}`);
+    if (enHit.status !== "hit") continue;
+    const article = parseWikipediaBundle(enHit.bytes, "en");
+    return {
+      article,
+      citation: makeWikiCitation("en", article.title, article.revision, article.url),
+    };
+  }
+  return {};
 }
 
 async function extractMultilingualLeads(
@@ -118,6 +385,7 @@ async function extractMultilingualLeads(
     const mHit = await vault.get("wikipedia", `${lang}:${title}`);
     if (mHit.status !== "hit") continue;
     const mWp = parseWikipediaBundle(mHit.bytes, lang);
+    if (!isSubstantiveMultilingualSummary(mWp.leadSummary)) continue;
     const cit = makeWikiCitation(lang, mWp.title, mWp.revision, mWp.url);
     sources.push(cit);
     perspectives.push({
@@ -132,63 +400,805 @@ async function extractMultilingualLeads(
   return { perspectives, sources };
 }
 
-async function hydrateFromWikidata(vault: Vault | null, qid: Qid | undefined) {
+async function hydrateFromWikidata(
+  vault: Vault | null,
+  qid: Qid | undefined,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<WikidataSummary | undefined> {
   if (!vault || !qid) return undefined;
+  const cached = wdCache.get(qid);
+  if (cached !== undefined) return cached ?? undefined;
   const wdHit = await vault.get("wikidata", qid);
-  return wdHit.status === "hit"
-    ? summarizeWikidataEntity(parseWikidataEntity(wdHit.bytes))
-    : undefined;
+  const summary =
+    wdHit.status === "hit" ? summarizeWikidataEntity(parseWikidataEntity(wdHit.bytes)) : null;
+  wdCache.set(qid, summary);
+  return summary ?? undefined;
 }
 
-function pickNativeLabel(spec: EntitySeedSpec, wd: WikidataSummary | undefined) {
+async function resolveQidMeta(
+  vault: Vault,
+  qid: Qid,
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<QidMeta> {
+  const cached = metaCache.get(qid);
+  if (cached) return cached;
+  const wd = await hydrateFromWikidata(vault, qid, wdCache);
+  const meta: QidMeta = {
+    ...(wd?.label ? { label: wd.label } : {}),
+    ...(wd?.sitelinks.enwiki ? { enwiki: wd.sitelinks.enwiki } : {}),
+  };
+  metaCache.set(qid, meta);
+  return meta;
+}
+
+function pickNativeLabel(spec: GraphSeedSpec, wd: WikidataSummary | undefined) {
   return (
     spec.nativeLabel ??
     wd?.nativeLabels.zh ??
     wd?.nativeLabels.ar ??
     wd?.nativeLabels.hi ??
-    wd?.nativeLabels.ta
+    wd?.nativeLabels.ta ??
+    wd?.nativeLabels.ja ??
+    wd?.nativeLabels.fa
   );
 }
 
 async function resolveEntityMedia(
   mediaFn: ReturnType<typeof makeMediaHelper>,
-  spec: EntitySeedSpec,
+  spec: GraphSeedSpec,
   wd: WikidataSummary | undefined,
-) {
+): Promise<MediaAsset | undefined> {
   const primary = wd?.imageFileTitle
     ? await mediaFn(wd.imageFileTitle, `${spec.name} historical portrait or site`)
     : undefined;
   if (primary) return primary;
-  return spec.fallbackCommonsFile
-    ? await mediaFn(spec.fallbackCommonsFile, `${spec.name} historical visual archive`)
-    : undefined;
+  if (spec.fallbackCommonsFile) {
+    const fb = await mediaFn(spec.fallbackCommonsFile, `${spec.name} historical visual archive`);
+    if (fb) return fb;
+  }
+  return spec.fallbackMedia;
+}
+
+async function resolveQidLabelList(
+  vault: Vault,
+  qids: readonly Qid[],
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<string[]> {
+  const names: string[] = [];
+  for (const qid of qids.slice(0, 2)) {
+    const meta = await resolveQidMeta(vault, qid, metaCache, wdCache);
+    if (meta.label) names.push(meta.label);
+  }
+  return names;
+}
+
+async function buildDeepFacts(
+  vault: Vault | null,
+  wd: WikidataSummary | undefined,
+  baseFacts: readonly { label: string; value: string }[],
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<{ label: string; value: string }[]> {
+  const out = [...baseFacts];
+  if (!vault || !wd) return out;
+  const seenLabels = new Set(out.map((f) => f.label.toLowerCase()));
+  for (const [field, label] of DEEP_FACT_FIELDS) {
+    if (out.length >= 8 || seenLabels.has(label.toLowerCase())) continue;
+    const qids = wd[field];
+    if (!Array.isArray(qids) || qids.length === 0) continue;
+    const names = await resolveQidLabelList(vault, qids as readonly Qid[], metaCache, wdCache);
+    if (names.length > 0) {
+      out.push({ label, value: names.join(", ") });
+      seenLabels.add(label.toLowerCase());
+    }
+  }
+  if (wd.wikisourceTitle && out.length < 8 && !seenLabels.has("wikisource")) {
+    out.push({ label: "Wikisource", value: wd.wikisourceTitle });
+  }
+  return out;
+}
+
+function collectRelationSpecs(wd: WikidataSummary): ReadonlyArray<[string, readonly Qid[]]> {
+  const parents = [...(wd.fatherQids ?? []), ...(wd.motherQids ?? [])];
+  const creators = [...(wd.creatorQids ?? []), ...(wd.authorQids ?? [])];
+  const groups: Array<[string, readonly Qid[] | undefined]> = [
+    ["Capital", wd.capitalQids],
+    ["Official Language", wd.languageQids],
+    ["Religion / Tradition", wd.religionQids],
+    ["Currency", wd.currencyQids],
+    ["Preceded by", wd.replacesQids],
+    ["Succeeded by", wd.replacedByQids],
+    ["Parents", parents],
+    ["Children", wd.childQids],
+    ["Teacher / Mentor", wd.studentOfQids],
+    ["Notable Students", wd.notableStudentQids],
+    ["Influenced by", wd.influencedByQids],
+    ["Notable Works", wd.notableWorkQids],
+    ["Conflicts", wd.conflictQids],
+    ["Creator / Author", creators],
+    ["Movement", wd.movementQids],
+    ["Location", wd.locationQids],
+    ["Polity / Country", wd.countryQids],
+  ];
+  return groups.filter((entry): entry is [string, readonly Qid[]] => Boolean(entry[1]?.length));
+}
+
+async function buildRelationGroupItems(
+  vault: Vault,
+  rawQids: readonly Qid[],
+  selfSlug: string,
+  lookup: EntityGraphLookup,
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<NonNullable<EntityRecord["relations"]>[number]["items"]> {
+  const items: NonNullable<EntityRecord["relations"]>[number]["items"] = [];
+  const seen = new Set<Qid>();
+  for (const qid of rawQids) {
+    if (seen.has(qid) || items.length >= 4) continue;
+    seen.add(qid);
+    const meta = await resolveQidMeta(vault, qid, metaCache, wdCache);
+    if (!meta.label) continue;
+    const targetSlug = lookup.slugByQid.get(qid);
+    const slug = targetSlug && targetSlug !== selfSlug ? targetSlug : undefined;
+    items.push({
+      name: meta.label,
+      qid,
+      ...(slug ? { slug } : {}),
+      ...(!slug && meta.enwiki ? { wikipediaUrl: enWikiUrl(meta.enwiki) } : {}),
+    });
+  }
+  return items;
+}
+
+async function buildEntityRelations(
+  vault: Vault | null,
+  wd: WikidataSummary | undefined,
+  selfSlug: string,
+  lookup: EntityGraphLookup,
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<EntityRecord["relations"]> {
+  if (!vault || !wd) return undefined;
+  const groups: NonNullable<EntityRecord["relations"]> = [];
+  for (const [label, rawQids] of collectRelationSpecs(wd)) {
+    const items = await buildRelationGroupItems(
+      vault,
+      rawQids,
+      selfSlug,
+      lookup,
+      metaCache,
+      wdCache,
+    );
+    if (items.length > 0) groups.push({ label, items });
+  }
+  return groups.length > 0 ? groups : undefined;
+}
+
+function resolveSectionLinkSlug(
+  targetTitle: string,
+  vault: Vault | null,
+  lookup: EntityGraphLookup,
+): string | undefined {
+  const direct = lookup.slugByTitleLower.get(targetTitle.toLowerCase());
+  if (direct || !vault) return direct;
+  const qid = vault.qidForSitelink("enwiki", targetTitle);
+  return qid ? lookup.slugByQid.get(qid) : undefined;
+}
+
+function buildSectionLinks(
+  section: WikipediaSection,
+  selfSlug: string,
+  vault: Vault | null,
+  lookup: EntityGraphLookup,
+): NonNullable<NonNullable<EntityRecord["sections"]>[number]["links"]> | undefined {
+  const internal: NonNullable<NonNullable<EntityRecord["sections"]>[number]["links"]> = [];
+  const external: NonNullable<NonNullable<EntityRecord["sections"]>[number]["links"]> = [];
+  const seen = new Set<string>();
+
+  for (const link of (section.paragraphLinks ?? []).flat()) {
+    const key = link.targetTitle.toLowerCase();
+    const label = link.text.trim();
+    if (seen.has(key) || label.length < 2) continue;
+    seen.add(key);
+    const targetSlug = resolveSectionLinkSlug(link.targetTitle, vault, lookup);
+    if (targetSlug === selfSlug) continue;
+    if (targetSlug) {
+      internal.push({ text: label, targetSlug });
+    } else {
+      external.push({ text: label, wikipediaUrl: enWikiUrl(link.targetTitle) });
+    }
+  }
+  const merged = [...internal, ...external].slice(0, MAX_SECTION_LINKS);
+  return merged.length > 0 ? merged : undefined;
+}
+
+function buildEntitySections(
+  article: ParsedWikipediaArticle | undefined,
+  selfSlug: string,
+  vault: Vault | null,
+  lookup: EntityGraphLookup,
+): EntityRecord["sections"] {
+  if (!article || article.sections.length === 0) return undefined;
+  const sections: NonNullable<EntityRecord["sections"]> = [];
+  for (const sec of article.sections) {
+    if (sections.length >= MAX_ENTITY_SECTIONS) break;
+    const paragraphs = sec.paragraphs.filter((p) => p.trim().length >= 30).slice(0, 3);
+    if (paragraphs.length === 0) continue;
+    const facet = classifySectionFacet(sec.heading);
+    const links = buildSectionLinks(sec, selfSlug, vault, lookup);
+    sections.push({
+      heading: sec.heading,
+      ...(facet ? { facet } : {}),
+      paragraphs,
+      ...(links ? { links } : {}),
+    });
+  }
+  return sections.length > 0 ? sections : undefined;
+}
+
+async function resolveEntityPrimaryQuote(
+  vault: Vault | null,
+  wd: WikidataSummary | undefined,
+): Promise<EntityRecord["primaryQuote"]> {
+  if (!vault || !wd?.wikisourceTitle) return undefined;
+  const hit = await vault.get("wikisource", wd.wikisourceTitle);
+  if (hit.status !== "hit") return undefined;
+  const parsed = parseWikisourceBundle(hit.bytes);
+  const text = parsed.excerpt.trim();
+  if (
+    text.length < 20 ||
+    THIRD_PERSON_QUOTE_RE.test(text) ||
+    TRANSLATOR_INTRO_RE.test(text) ||
+    !CLEAN_QUOTE_END_RE.test(text)
+  ) {
+    return undefined;
+  }
+  return {
+    text,
+    sourceTitle: parsed.title,
+    sourceUrl: parsed.url,
+    archive: "wikisource",
+  };
+}
+
+function buildEntityCardFacts(card: EntityCard): { label: string; value: string }[] {
+  if (card.museumMeta) {
+    return [
+      { label: "Repository", value: card.museumMeta.repository },
+      ...(card.museumMeta.medium ? [{ label: "Medium", value: card.museumMeta.medium }] : []),
+      { label: "Accession", value: card.museumMeta.accessionOrId },
+    ];
+  }
+  return [
+    { label: "Era", value: card.dateLabel },
+    { label: "Theme", value: FACET_LABELS[card.facet] },
+  ];
+}
+
+function registerSeedAliases(
+  seed: GraphSeedSpec,
+  byQid: Map<Qid, GraphSeedSpec>,
+  byNameLower: Map<string, GraphSeedSpec>,
+): void {
+  if (seed.qid && !byQid.has(seed.qid)) byQid.set(seed.qid, seed);
+  byNameLower.set(seed.name.toLowerCase(), seed);
+  if (seed.wpTitle) byNameLower.set(seed.wpTitle.toLowerCase(), seed);
+  for (const alias of seed.aliases ?? []) byNameLower.set(alias.toLowerCase(), seed);
+}
+
+function addDossierLinkIfMissing(seed: GraphSeedSpec, slug: string, roleInStory: string): void {
+  if (seed.dossierLinks.some((l) => l.slug === slug)) return;
+  seed.dossierLinks = [...seed.dossierLinks, { slug, roleInStory }];
+}
+
+interface SeedRegistry {
+  seeds: GraphSeedSpec[];
+  usedSlugs: Set<string>;
+  bySlug: Map<string, GraphSeedSpec>;
+  byQid: Map<Qid, GraphSeedSpec>;
+  byNameLower: Map<string, GraphSeedSpec>;
+}
+
+function registerSeed(reg: SeedRegistry, seed: GraphSeedSpec): void {
+  reg.seeds.push(seed);
+  reg.bySlug.set(seed.slug, seed);
+  registerSeedAliases(seed, reg.byQid, reg.byNameLower);
+}
+
+function createCardSeed(
+  dossier: Dossier,
+  card: EntityCard,
+  qid: Qid | undefined,
+  usedSlugs: Set<string>,
+): GraphSeedSpec {
+  const slug = makeUniqueSlug(card.name, usedSlugs);
+  const region = card.coords ? classifyRegionFromCoords(card.coords) : card.region;
+  return {
+    slug,
+    ...(qid ? { qid } : {}),
+    wpTitle: card.name,
+    kind: card.kind,
+    name: card.name,
+    subtitle: card.subtitle,
+    dateLabel: card.dateLabel,
+    focalYear: dossier.focalYear,
+    region,
+    ...(card.coords ? { coords: card.coords } : {}),
+    shortBlurb: card.shortBlurb,
+    fallbackParagraphs: [card.longBlurb],
+    ...(card.media ? { fallbackMedia: card.media } : {}),
+    facts: buildEntityCardFacts(card),
+    dossierLinks: [{ slug: dossier.slug, roleInStory: card.shortBlurb }],
+    relatedSlugs: [],
+  };
+}
+
+function promoteOneEntityCard(
+  dossier: Dossier,
+  card: EntityCard,
+  vault: Vault | null,
+  reg: SeedRegistry,
+): void {
+  const qid = card.qid ?? (vault ? vault.qidForSitelink("enwiki", card.name) : undefined);
+  const existing =
+    (card.entitySlug ? reg.bySlug.get(card.entitySlug) : undefined) ??
+    (qid ? reg.byQid.get(qid) : undefined) ??
+    reg.byNameLower.get(card.name.toLowerCase());
+  if (existing) {
+    addDossierLinkIfMissing(existing, dossier.slug, card.shortBlurb);
+    return;
+  }
+  registerSeed(reg, createCardSeed(dossier, card, qid, reg.usedSlugs));
+}
+
+function promoteUnlinkedEntityCards(
+  dossiers: readonly Dossier[],
+  vault: Vault | null,
+  reg: SeedRegistry,
+): void {
+  for (const dossier of dossiers) {
+    for (const card of dossier.entities) {
+      promoteOneEntityCard(dossier, card, vault, reg);
+    }
+  }
+}
+
+interface PersonNodeSeedInput {
+  name: string;
+  role: string;
+  dateLabel: string;
+  focalYear: Year;
+  region: WorldRegion;
+  qid?: Qid | undefined;
+  blurb: string;
+  portrait?: MediaAsset | undefined;
+}
+
+function createPersonSeed(
+  dossier: Dossier,
+  node: PersonNodeSeedInput,
+  qid: Qid,
+  wd: WikidataSummary,
+  usedSlugs: Set<string>,
+): GraphSeedSpec {
+  const slug = makeUniqueSlug(wd.label ?? node.name, usedSlugs);
+  const region = wd.coords ? classifyRegionFromCoords(wd.coords) : node.region;
+  const roleInStory = `${node.role} — ${node.blurb.slice(0, 120)}`;
+  return {
+    slug,
+    qid,
+    ...(wd.sitelinks.enwiki ? { wpTitle: wd.sitelinks.enwiki } : {}),
+    kind: wd.kind,
+    name: node.name,
+    subtitle: node.role,
+    dateLabel: node.dateLabel,
+    focalYear: node.focalYear,
+    region,
+    ...(wd.coords ? { coords: wd.coords } : {}),
+    shortBlurb: node.blurb,
+    fallbackParagraphs: [node.blurb],
+    ...(node.portrait ? { fallbackMedia: node.portrait } : {}),
+    facts: [{ label: "Role", value: node.role }],
+    dossierLinks: [{ slug: dossier.slug, roleInStory }],
+    relatedSlugs: [],
+  };
+}
+
+async function promoteOnePersonNode(
+  dossier: Dossier,
+  node: PersonNodeSeedInput,
+  vault: Vault,
+  reg: SeedRegistry,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<void> {
+  const roleInStory = `${node.role} — ${node.blurb.slice(0, 120)}`;
+  const matched =
+    (node.qid ? reg.byQid.get(node.qid) : undefined) ??
+    reg.byNameLower.get(node.name.toLowerCase());
+  if (matched) {
+    addDossierLinkIfMissing(matched, dossier.slug, roleInStory);
+    return;
+  }
+  const qid = node.qid ?? vault.qidForSitelink("enwiki", node.name);
+  if (!qid || reg.byQid.has(qid)) return;
+  const wd = await hydrateFromWikidata(vault, qid, wdCache);
+  if (!wd) return;
+  registerSeed(reg, createPersonSeed(dossier, node, qid, wd, reg.usedSlugs));
+}
+
+async function promotePersonNodesFromVault(
+  dossiers: readonly Dossier[],
+  vault: Vault,
+  reg: SeedRegistry,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<void> {
+  for (const dossier of dossiers) {
+    for (const r of dossier.dynastyTree) {
+      await promoteOnePersonNode(
+        dossier,
+        {
+          name: r.name,
+          role: r.role,
+          dateLabel: r.reignLabel,
+          focalYear: toValidYear(r.startYear) ?? dossier.focalYear,
+          region: dossier.region,
+          qid: r.qid,
+          blurb: r.blurb,
+          portrait: r.portrait,
+        },
+        vault,
+        reg,
+        wdCache,
+      );
+    }
+    for (const c of dossier.contemporaries) {
+      await promoteOnePersonNode(
+        dossier,
+        {
+          name: c.name,
+          role: c.role,
+          dateLabel: formatYearSpan(c.birthYear, c.deathYear),
+          focalYear: toValidYear(Math.round((c.birthYear + c.deathYear) / 2)) ?? dossier.focalYear,
+          region: c.region,
+          qid: c.qid,
+          blurb: c.blurb,
+          portrait: c.portrait,
+        },
+        vault,
+        reg,
+        wdCache,
+      );
+    }
+  }
+}
+
+interface VaultCandidate {
+  qid: Qid;
+  title: string;
+  wd: WikidataSummary;
+  kind: EntityRecordKind;
+  focalYear: Year;
+  region: WorldRegion;
+  score: number;
+}
+
+function findVaultSqlitePath(): string | undefined {
+  const candidate = join(process.cwd(), "data/vault/pins.sqlite");
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+function queryVaultEnWikiPairs(): Array<{ qid: Qid; title: string }> {
+  const dbPath = findVaultSqlitePath();
+  if (!dbPath) return [];
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT s.qid AS qid, s.title AS title
+         FROM pins p
+         JOIN wikidata_sitelinks s ON s.site = 'enwiki' AND 'en:' || s.title = p.key
+         JOIN pins wd ON wd.source = 'wikidata' AND wd.key = s.qid
+         WHERE p.source = 'wikipedia'`,
+      )
+      .all() as Array<{ qid: string; title: string }>;
+    const out: Array<{ qid: Qid; title: string }> = [];
+    for (const row of rows) {
+      const parsed = QidSchema.safeParse(row.qid);
+      if (parsed.success) out.push({ qid: parsed.data, title: row.title });
+    }
+    return out;
+  } finally {
+    db.close();
+  }
+}
+
+function collectSeedReferencedQids(
+  seeds: readonly GraphSeedSpec[],
+  wdCache: ReadonlyMap<Qid, WikidataSummary | null>,
+): Set<Qid> {
+  const refs = new Set<Qid>();
+  for (const seed of seeds) {
+    if (!seed.qid) continue;
+    const wd = wdCache.get(seed.qid);
+    if (!wd) continue;
+    for (const [, qids] of collectRelationSpecs(wd)) {
+      for (const q of qids) refs.add(q);
+    }
+  }
+  return refs;
+}
+
+function deriveVaultDateLabel(wd: WikidataSummary, focalYear: Year): string {
+  const start = toValidYear(wd.birthOrStart?.year);
+  const end = toValidYear(wd.deathOrEnd?.year);
+  if (start !== undefined && end !== undefined && start !== end) {
+    return formatYearSpan(start, end);
+  }
+  if (start !== undefined) return `from ${formatYear(start)}`;
+  return formatYear(focalYear);
+}
+
+function findBestDossierLink(
+  dossiers: readonly Dossier[],
+  name: string,
+  region: WorldRegion,
+  focalYear: Year,
+  coords: Coords | undefined,
+  kind: EntityRecordKind,
+  dateLabel: string,
+): { slug: string; roleInStory: string } {
+  const lower = name.toLowerCase();
+  const direct = dossiers.find(
+    (d) =>
+      d.title.toLowerCase().includes(lower) ||
+      d.subtitle.toLowerCase().includes(lower) ||
+      d.entities.some((e) => e.name.toLowerCase() === lower),
+  );
+  if (direct) {
+    return {
+      slug: direct.slug,
+      roleInStory: `Key ${kind} (${dateLabel}) connected to ${direct.title}`,
+    };
+  }
+
+  let best = dossiers[0];
+  let bestPenalty = Number.POSITIVE_INFINITY;
+  for (const d of dossiers) {
+    const regionPenalty = d.region === region ? 0 : 1200;
+    const inSpan = focalYear >= d.yearSpan[0] && focalYear <= d.yearSpan[1];
+    const timePenalty = inSpan ? 0 : Math.abs(focalYear - d.focalYear);
+    const geoPenalty = coords ? Math.min(800, haversineKm(coords, d.coords) / 10) : 0;
+    const total = regionPenalty + timePenalty + geoPenalty;
+    if (total < bestPenalty) {
+      bestPenalty = total;
+      best = d;
+    }
+  }
+  const chosen = best;
+  if (!chosen) return { slug: "year-1543", roleInStory: `Historical ${kind} (${dateLabel})` };
+  const inSpan = focalYear >= chosen.yearSpan[0] && focalYear <= chosen.yearSpan[1];
+  const roleInStory = inSpan
+    ? `Contemporaneous ${kind} (${dateLabel}) in ${REGION_LABELS[region]}`
+    : `Historical ${kind} (${dateLabel}) linked to ${chosen.eraLabel}`;
+  return { slug: chosen.slug, roleInStory };
+}
+
+function pickBalancedCandidates(
+  candidates: readonly VaultCandidate[],
+  limit: number,
+): VaultCandidate[] {
+  const byRegion = new Map<WorldRegion, VaultCandidate[]>();
+  for (const r of WORLD_REGIONS) byRegion.set(r, []);
+  for (const c of candidates) byRegion.get(c.region)?.push(c);
+  for (const list of byRegion.values()) list.sort((a, b) => b.score - a.score);
+
+  const selected: VaultCandidate[] = [];
+  const cursors = new Map<WorldRegion, number>(WORLD_REGIONS.map((r) => [r, 0]));
+  let progressed = true;
+  while (selected.length < limit && progressed) {
+    progressed = false;
+    for (const region of WORLD_REGIONS) {
+      if (selected.length >= limit) break;
+      const list = byRegion.get(region) ?? [];
+      const idx = cursors.get(region) ?? 0;
+      const next = list[idx];
+      if (!next) continue;
+      cursors.set(region, idx + 1);
+      selected.push(next);
+      progressed = true;
+    }
+  }
+  return selected;
+}
+
+async function scoreVaultCandidate(
+  vault: Vault,
+  row: { qid: Qid; title: string },
+  referencedQids: ReadonlySet<Qid>,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<VaultCandidate | undefined> {
+  if (JUNK_TITLE_RE.test(row.title)) return undefined;
+  const wd = await hydrateFromWikidata(vault, row.qid, wdCache);
+  if (!wd || (wd.description && JUNK_DESC_RE.test(wd.description))) return undefined;
+  const focalYear = toValidYear(
+    wd.pointInTime?.year ?? wd.birthOrStart?.year ?? wd.deathOrEnd?.year,
+  );
+  if (focalYear === undefined) return undefined;
+  const kind = refineEntityKind(wd, row.title);
+  const region =
+    (wd.coords ? classifyRegionFromCoords(wd.coords) : undefined) ??
+    inferRegionFromText(`${row.title} ${wd.description ?? ""}`) ??
+    "europe";
+
+  let score = wd.sitelinkCount;
+  if (kind === "polity") score += 180;
+  if (referencedQids.has(row.qid)) score += 120;
+  if (wd.coords) score += 40;
+  if (wd.imageFileTitle) score += 30;
+  if (focalYear > 1945 && wd.description && MODERN_STATE_DESC_RE.test(wd.description)) {
+    score -= 140;
+  }
+  return { qid: row.qid, title: row.title, wd, kind, focalYear, region, score };
+}
+
+function formatVaultSubtitle(
+  wd: WikidataSummary,
+  kind: EntityRecordKind,
+  region: WorldRegion,
+): string {
+  const desc = wd.description?.trim();
+  if (desc && desc.length >= 6) {
+    return `${desc.slice(0, 1).toUpperCase()}${desc.slice(1)}`;
+  }
+  return `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)} · ${REGION_LABELS[region]}`;
+}
+
+async function materializeVaultCandidate(
+  vault: Vault,
+  c: VaultCandidate,
+  dossiers: readonly Dossier[],
+  usedSlugs: Set<string>,
+): Promise<GraphSeedSpec | undefined> {
+  const wpHit = await vault.get("wikipedia", `en:${c.title}`);
+  if (wpHit.status !== "hit") return undefined;
+  const wp = parseWikipediaBundle(wpHit.bytes, "en");
+  const leadText = wp.leadParagraphs.map((p) => p.text).join(" ");
+  if (leadText.length < 150 || wp.leadSummary.length < 40) return undefined;
+
+  const name = c.wd.label?.trim() || c.title;
+  const slug = makeUniqueSlug(name, usedSlugs);
+  const dateLabel = deriveVaultDateLabel(c.wd, c.focalYear);
+  const shortBlurb = trimCleanSentences(wp.leadSummary, 200);
+  const subtitle = formatVaultSubtitle(c.wd, c.kind, c.region);
+  const link = findBestDossierLink(
+    dossiers,
+    name,
+    c.region,
+    c.focalYear,
+    c.wd.coords,
+    c.kind,
+    dateLabel,
+  );
+  return {
+    slug,
+    qid: c.qid,
+    wpTitle: c.title,
+    kind: c.kind,
+    name,
+    subtitle,
+    dateLabel,
+    focalYear: c.focalYear,
+    region: c.region,
+    ...(c.wd.coords ? { coords: c.wd.coords } : {}),
+    shortBlurb,
+    fallbackParagraphs: wp.leadParagraphs.slice(0, 2).map((p) => p.text),
+    facts: [{ label: "Period", value: dateLabel }],
+    dossierLinks: [link],
+    relatedSlugs: [],
+  };
+}
+
+async function promoteTopVaultEntities(
+  vault: Vault,
+  dossiers: readonly Dossier[],
+  reg: SeedRegistry,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<void> {
+  const budget = Math.max(0, TARGET_TOTAL_ENTITIES - reg.seeds.length);
+  if (budget === 0) return;
+
+  for (const seed of reg.seeds) {
+    if (seed.qid) await hydrateFromWikidata(vault, seed.qid, wdCache);
+  }
+  const referencedQids = collectSeedReferencedQids(reg.seeds, wdCache);
+  const candidates: VaultCandidate[] = [];
+
+  for (const row of queryVaultEnWikiPairs()) {
+    if (reg.byQid.has(row.qid) || reg.byNameLower.has(row.title.toLowerCase())) continue;
+    const scored = await scoreVaultCandidate(vault, row, referencedQids, wdCache);
+    if (scored) candidates.push(scored);
+  }
+
+  const ordered = pickBalancedCandidates(candidates, Math.min(candidates.length, budget + 80));
+  let added = 0;
+  for (const c of ordered) {
+    if (added >= budget) break;
+    const created = await materializeVaultCandidate(vault, c, dossiers, reg.usedSlugs);
+    if (!created) continue;
+    registerSeed(reg, created);
+    added += 1;
+  }
+}
+
+function indexSeedLookup(
+  spec: GraphSeedSpec,
+  qid: Qid | undefined,
+  enwiki: string | undefined,
+  lookup: EntityGraphLookup,
+): void {
+  if (qid) {
+    if (!spec.qid) spec.qid = qid;
+    if (!lookup.slugByQid.has(qid)) lookup.slugByQid.set(qid, spec.slug);
+  }
+  if (enwiki) lookup.slugByTitleLower.set(enwiki.toLowerCase(), spec.slug);
+  if (spec.wpTitle) lookup.slugByTitleLower.set(spec.wpTitle.toLowerCase(), spec.slug);
+  lookup.slugByTitleLower.set(spec.name.toLowerCase(), spec.slug);
+  for (const alias of spec.aliases ?? []) {
+    lookup.slugByTitleLower.set(alias.toLowerCase(), spec.slug);
+  }
+}
+
+async function buildEntityGraphLookup(
+  seeds: readonly GraphSeedSpec[],
+  vault: Vault | null,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<EntityGraphLookup> {
+  const lookup: EntityGraphLookup = {
+    slugByQid: new Map<Qid, string>(),
+    slugByTitleLower: new Map<string, string>(),
+  };
+  for (const spec of seeds) {
+    const qid =
+      spec.qid ??
+      (vault && spec.wpTitle ? vault.qidForSitelink("enwiki", spec.wpTitle) : undefined);
+    const wd = await hydrateFromWikidata(vault, qid, wdCache);
+    indexSeedLookup(spec, qid, wd?.sitelinks.enwiki, lookup);
+  }
+  return lookup;
 }
 
 async function resolveOneEntity(
   vault: Vault | null,
   mediaFn: ReturnType<typeof makeMediaHelper>,
-  spec: EntitySeedSpec,
+  spec: GraphSeedSpec,
   dossierBySlug: Map<string, Dossier>,
+  lookup: EntityGraphLookup,
+  metaCache: Map<Qid, QidMeta>,
+  wdCache: Map<Qid, WikidataSummary | null>,
 ): Promise<EntityRecord> {
   const sources: SourceCitation[] = [COMMON_SOURCES.wdSpine];
-  const qid =
-    spec.qid ?? (vault && spec.wpTitle ? vault.qidForSitelink("enwiki", spec.wpTitle) : undefined);
-  const wd = await hydrateFromWikidata(vault, qid);
+  const qid = spec.qid;
+  const wd = await hydrateFromWikidata(vault, qid, wdCache);
   const nativeLabel = pickNativeLabel(spec, wd);
   const coords = spec.coords ?? wd?.coords;
 
-  const enLead = vault
-    ? await extractEnWikiLead(vault, spec.wpTitle ?? wd?.sitelinks.enwiki)
-    : { paragraphs: [] };
-  if (enLead.citation) sources.push(enLead.citation);
+  const enWiki = vault ? await extractEnWikiArticle(vault, wd?.sitelinks.enwiki, spec.wpTitle) : {};
+  if (enWiki.citation) sources.push(enWiki.citation);
 
   const multi =
     vault && wd ? await extractMultilingualLeads(vault, wd) : { perspectives: [], sources: [] };
   sources.push(...multi.sources);
 
   const media = await resolveEntityMedia(mediaFn, spec, wd);
-  const paragraphs =
-    enLead.paragraphs.length > 0 ? enLead.paragraphs : [...spec.fallbackParagraphs];
+  const leadParas = enWiki.article?.leadParagraphs.slice(0, 2).map((p) => p.text) ?? [];
+  const paragraphs = leadParas.length > 0 ? leadParas : [...spec.fallbackParagraphs];
+  const sections = buildEntitySections(enWiki.article, spec.slug, vault, lookup);
+  const relations = await buildEntityRelations(vault, wd, spec.slug, lookup, metaCache, wdCache);
+  const primaryQuote = await resolveEntityPrimaryQuote(vault, wd);
+  const facts = await buildDeepFacts(vault, wd, spec.facts, metaCache, wdCache);
+
   const dossierLinks = spec.dossierLinks.map((link) => {
     const d = dossierBySlug.get(link.slug);
     return {
@@ -214,26 +1224,69 @@ async function resolveOneEntity(
     shortBlurb: spec.shortBlurb,
     ...(media !== undefined ? { media } : {}),
     paragraphs,
-    facts: [...spec.facts],
+    ...(sections !== undefined ? { sections } : {}),
+    ...(relations !== undefined ? { relations } : {}),
+    ...(primaryQuote !== undefined ? { primaryQuote } : {}),
+    facts,
     multilingual: multi.perspectives,
     dossierLinks,
     relatedEntities: [],
-    ...(enLead.url !== undefined ? { wikipediaUrl: enLead.url } : {}),
+    ...(enWiki.article?.url !== undefined ? { wikipediaUrl: enWiki.article.url } : {}),
     sources,
   };
 }
 
-function attachRelatedEntities(records: EntityRecord[]): void {
+function collectDiscoveredRelatedSlugs(
+  record: EntityRecord,
+  seed: GraphSeedSpec | undefined,
+  peersByDossier: ReadonlyMap<string, readonly string[]>,
+): string[] {
+  const relSlugs = (record.relations ?? []).flatMap((g) =>
+    g.items.flatMap((item) => (item.slug ? [item.slug] : [])),
+  );
+  const secSlugs = (record.sections ?? []).flatMap((s) =>
+    (s.links ?? []).flatMap((link) => (link.targetSlug ? [link.targetSlug] : [])),
+  );
+  const primaryDossier = record.dossierLinks[0]?.slug;
+  const peerSlugs = primaryDossier ? (peersByDossier.get(primaryDossier) ?? []) : [];
+  return [...(seed?.relatedSlugs ?? []), ...relSlugs, ...secSlugs, ...peerSlugs];
+}
+
+function attachRelatedEntities(
+  records: EntityRecord[],
+  seedBySlug: ReadonlyMap<string, GraphSeedSpec>,
+): void {
   const bySlug = new Map(records.map((r) => [r.slug, r]));
+  const peersByDossier = new Map<string, string[]>();
+  for (const r of records) {
+    for (const link of r.dossierLinks) {
+      const list = peersByDossier.get(link.slug) ?? [];
+      list.push(r.slug);
+      peersByDossier.set(link.slug, list);
+    }
+  }
+
   for (const record of records) {
-    const seed = ALL_ENTITY_SEEDS.find((s) => s.slug === record.slug);
-    if (!seed) continue;
-    record.relatedEntities = seed.relatedSlugs.flatMap((slug) => {
+    const seen = new Set<string>([record.slug]);
+    const related: EntityRecord["relatedEntities"] = [];
+    const candidates = collectDiscoveredRelatedSlugs(
+      record,
+      seedBySlug.get(record.slug),
+      peersByDossier,
+    );
+    for (const slug of candidates) {
+      if (related.length >= MAX_RELATED_ENTITIES || seen.has(slug)) continue;
       const target = bySlug.get(slug);
-      return target
-        ? [{ slug: target.slug, name: target.name, subtitle: target.subtitle, kind: target.kind }]
-        : [];
-    });
+      if (!target) continue;
+      seen.add(slug);
+      related.push({
+        slug: target.slug,
+        name: target.name,
+        subtitle: target.subtitle,
+        kind: target.kind,
+      });
+    }
+    record.relatedEntities = related;
   }
 }
 
@@ -244,6 +1297,7 @@ interface LinkableNode {
 }
 
 function buildEntityMatchers(summaries: readonly EntitySummary[]) {
+  const bySlug = new Map(summaries.map((s) => [s.slug, s]));
   const byNameLower = new Map<string, EntitySummary>();
   for (const s of summaries) {
     byNameLower.set(s.name.toLowerCase(), s);
@@ -252,6 +1306,10 @@ function buildEntityMatchers(summaries: readonly EntitySummary[]) {
   const byQid = new Map(summaries.filter((s) => s.qid).map((s) => [s.qid, s]));
 
   return (node: LinkableNode): EntitySummary | undefined => {
+    if (node.entitySlug) {
+      const sHit = bySlug.get(node.entitySlug);
+      if (sHit) return sHit;
+    }
     if (node.qid) {
       const qHit = byQid.get(node.qid);
       if (qHit) return qHit;
@@ -259,7 +1317,7 @@ function buildEntityMatchers(summaries: readonly EntitySummary[]) {
     const lower = node.name.toLowerCase();
     const direct = byNameLower.get(lower);
     if (direct) return direct;
-    return summaries.find((s) => lower.includes(s.name.toLowerCase()));
+    return summaries.find((s) => s.name.length >= 4 && lower.includes(s.name.toLowerCase()));
   };
 }
 
@@ -277,32 +1335,113 @@ function linkNodeList(
   }
 }
 
-function wireDossierEntityLinks(dossiers: Dossier[], summaries: readonly EntitySummary[]): void {
+function hasBoundaryMatch(text: string, term: string): boolean {
+  if (term.length < 5) return false;
+  let pos = 0;
+  while (pos < text.length) {
+    const idx = text.indexOf(term, pos);
+    if (idx < 0) return false;
+    const before = text[idx - 1];
+    const after = text[idx + term.length];
+    const leftOk = before === undefined || !WORD_CHAR_RE.test(before);
+    const rightOk = after === undefined || !WORD_CHAR_RE.test(after);
+    if (leftOk && rightOk) return true;
+    pos = idx + 1;
+  }
+  return false;
+}
+
+function addIntroMatchedDoors(
+  dossier: Dossier,
+  summaries: readonly EntitySummary[],
+  doorSet: Map<string, EntitySummary>,
+): void {
+  const introText = [
+    dossier.historianIntro.headline,
+    ...dossier.historianIntro.paragraphs,
+    ...dossier.historianIntro.watchFor,
+  ].join("\n");
+  for (const summary of summaries) {
+    if (doorSet.size >= MAX_INTRO_SCAN_DOORS) break;
+    if (doorSet.has(summary.slug)) continue;
+    const terms = [summary.name, ...(summary.aliases ?? [])];
+    if (terms.some((term) => hasBoundaryMatch(introText, term))) {
+      doorSet.set(summary.slug, summary);
+    }
+  }
+}
+
+export function syncIntroPeekDoors(dossiers: Dossier[], summaries: readonly EntitySummary[]): void {
+  for (const dossier of dossiers) {
+    const doorSet = new Map<string, EntitySummary>(
+      (dossier.peekDoors ?? []).map((d) => [d.slug, d]),
+    );
+    addIntroMatchedDoors(dossier, summaries, doorSet);
+    dossier.peekDoors = [...doorSet.values()];
+  }
+}
+
+function wireDossierEntityLinks(
+  dossiers: Dossier[],
+  summaries: readonly EntitySummary[],
+  seedBySlug: ReadonlyMap<string, GraphSeedSpec>,
+): void {
   const match = buildEntityMatchers(summaries);
   for (const dossier of dossiers) {
     const doorSet = new Map<string, EntitySummary>();
     for (const summary of summaries) {
-      const linked = ALL_ENTITY_SEEDS.find((e) => e.slug === summary.slug)?.dossierLinks.some(
-        (l) => l.slug === dossier.slug,
-      );
+      const linked = seedBySlug
+        .get(summary.slug)
+        ?.dossierLinks.some((l) => l.slug === dossier.slug);
       if (linked) doorSet.set(summary.slug, summary);
     }
     linkNodeList(dossier.dynastyTree, match, doorSet);
     linkNodeList(dossier.contemporaries, match, doorSet);
     linkNodeList(dossier.entities, match, doorSet);
+    addIntroMatchedDoors(dossier, summaries, doorSet);
     dossier.peekDoors = [...doorSet.values()];
   }
+}
+
+function buildInitialSeeds(extraSeeds?: readonly EntitySeedSpec[]): SeedRegistry {
+  const reg: SeedRegistry = {
+    seeds: [],
+    usedSlugs: new Set<string>(),
+    bySlug: new Map<string, GraphSeedSpec>(),
+    byQid: new Map<Qid, GraphSeedSpec>(),
+    byNameLower: new Map<string, GraphSeedSpec>(),
+  };
+
+  for (const raw of [...BASE_ENTITY_SEEDS, ...(extraSeeds ?? [])]) {
+    if (reg.usedSlugs.has(raw.slug)) continue;
+    const copy: GraphSeedSpec = { ...raw, dossierLinks: [...raw.dossierLinks] };
+    reg.usedSlugs.add(copy.slug);
+    registerSeed(reg, copy);
+  }
+  return reg;
 }
 
 export async function harvestGraphIntoDossiers(
   vault: Vault | null,
   dossiers: Dossier[],
+  extra?: {
+    entitySeeds?: readonly EntitySeedSpec[];
+    multilingualKeys?: Readonly<Record<string, readonly MultilingualSourceRef[]>>;
+  },
 ): Promise<{ entities: EntityRecord[]; entitySummaries: EntitySummary[] }> {
   const dossierBySlug = new Map(dossiers.map((d) => [d.slug, d]));
   const mediaFn = makeMediaHelper(vault);
+  const allMultilingualKeys: Record<string, readonly MultilingualSourceRef[]> = {
+    ...BASE_DOSSIER_MULTILINGUAL_KEYS,
+    ...(extra?.multilingualKeys ?? {}),
+  };
 
   for (const dossier of dossiers) {
-    const { perspectives, extraSources } = await resolveMultilingualForDossier(vault, dossier.slug);
+    const { perspectives, extraSources } = await resolveMultilingualForDossier(
+      vault,
+      dossier.slug,
+      allMultilingualKeys,
+    );
     if (perspectives.length === 0) continue;
     dossier.multilingualPerspectives = perspectives;
     const haveIds = new Set(dossier.sources.map((s) => s.id));
@@ -314,11 +1453,25 @@ export async function harvestGraphIntoDossiers(
     }
   }
 
-  const entities = await Promise.all(
-    ALL_ENTITY_SEEDS.map((spec) => resolveOneEntity(vault, mediaFn, spec, dossierBySlug)),
-  );
-  attachRelatedEntities(entities);
-  const entitySummaries = entities.map(toSummary);
-  wireDossierEntityLinks(dossiers, entitySummaries);
+  const wdCache = new Map<Qid, WikidataSummary | null>();
+  const metaCache = new Map<Qid, QidMeta>();
+  const reg = buildInitialSeeds(extra?.entitySeeds);
+
+  promoteUnlinkedEntityCards(dossiers, vault, reg);
+  if (vault) {
+    await promotePersonNodesFromVault(dossiers, vault, reg, wdCache);
+    await promoteTopVaultEntities(vault, dossiers, reg, wdCache);
+  }
+
+  const lookup = await buildEntityGraphLookup(reg.seeds, vault, wdCache);
+  const entities: EntityRecord[] = [];
+  for (const spec of reg.seeds) {
+    entities.push(
+      await resolveOneEntity(vault, mediaFn, spec, dossierBySlug, lookup, metaCache, wdCache),
+    );
+  }
+  attachRelatedEntities(entities, reg.bySlug);
+  const entitySummaries = entities.map((r) => toSummary(r, reg.bySlug));
+  wireDossierEntityLinks(dossiers, entitySummaries, reg.bySlug);
   return { entities, entitySummaries };
 }

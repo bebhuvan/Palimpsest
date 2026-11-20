@@ -4,9 +4,9 @@ import { parseWikidataEntity } from "./wikidata.ts";
 
 const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
 const ENCODER = new TextEncoder();
-const REQUEST_GAP_MS = 180;
+const WIKIMEDIA_REQUEST_GAP_MS = 220;
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -26,10 +26,15 @@ async function fetchWithRetry(url: string): Promise<Response> {
   throw new Error(`Exhausted retries fetching ${url}`);
 }
 
-async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetchWithRetry(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-  return res.json();
+export async function fetchWikimediaJson(url: string): Promise<unknown> {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const res = await fetchWithRetry(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+    const text = await res.text();
+    if (text.trimStart().startsWith("{")) return JSON.parse(text);
+    if (attempt < 3) await sleep(2000 * 2 ** attempt);
+  }
+  throw new Error(`Non-JSON response fetching ${url}`);
 }
 
 async function fetchWikimediaEntityBatch(
@@ -44,7 +49,7 @@ async function fetchWikimediaEntityBatch(
   for (let i = 0; i < missing.length; i += 50) {
     const batch = missing.slice(i, i + 50);
     const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${batch.join("|")}&format=json`;
-    const data = (await fetchJson(url)) as {
+    const data = (await fetchWikimediaJson(url)) as {
       entities?: Record<string, { id?: string; lastrevid?: number }>;
     };
     for (const qid of batch) {
@@ -73,8 +78,8 @@ async function fetchWikipediaPage(
   const key = `${lang}:${title}`;
   if ((await vault.get("wikipedia", key)).status === "hit") return;
   const enc = encodeURIComponent(title.replace(/ /g, "_"));
-  await sleep(REQUEST_GAP_MS);
-  const meta = (await fetchJson(
+  await sleep(WIKIMEDIA_REQUEST_GAP_MS);
+  const meta = (await fetchWikimediaJson(
     `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/bare`,
   )) as {
     id?: number;
@@ -83,7 +88,7 @@ async function fetchWikipediaPage(
     latest?: { id?: number; timestamp?: string };
     license?: { url?: string; title?: string };
   };
-  await sleep(REQUEST_GAP_MS);
+  await sleep(WIKIMEDIA_REQUEST_GAP_MS);
   const htmlRes = await fetchWithRetry(
     `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`,
   );

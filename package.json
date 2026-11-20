@@ -14,6 +14,7 @@
     "seed": "node pipeline/src/cli.ts build",
     "d1:seed:local": "node pipeline/src/cli.ts d1-seed-local",
     "harvest": "node pipeline/src/cli.ts harvest",
+    "harvest:wikisource": "node pipeline/src/cli.ts harvest-wikisource",
     "harvest:museums": "node pipeline/src/cli.ts harvest-museums",
     "synthesize": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize",
     "dev": "npm run --workspace=@atlas/web dev",
@@ -24,6 +25,7 @@
     "dead": "knip && knip --production",
     "dup": "jscpd packages pipeline apps/web/src apps/worker/src",
     "guardrails": "node scripts/guardrails.mjs",
+    "audit:corpus": "node scripts/audit-corpus.mjs",
     "test": "vitest run",
     "check": "npm run guardrails && npm run lint && npm run typecheck && npm run deps && npm run dead && npm run dup && npm run test"
   },

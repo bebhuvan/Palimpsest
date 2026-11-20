@@ -25,4 +25,10 @@
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ]
+  // Optional R2 bindings for multi-GB scale (uncomment when buckets are provisioned;
+  // also add "/api/v1/*" to assets.run_worker_first if serving compiled JSONs from ATLAS_DATA):
+  // "r2_buckets": [
+  //   { "binding": "ATLAS_TILES", "bucket_name": "atlas-of-when-tiles" },
+  //   { "binding": "ATLAS_DATA", "bucket_name": "atlas-of-when-data" }
+  // ]
 }

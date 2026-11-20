@@ -2,10 +2,16 @@ import type {
   ArchivalTable,
   ArchiveVoice,
   ConnectionArc,
+  Coords,
   Dossier,
   DossierFacet,
   MuseumArtifact,
+  MuseumArtifactKind,
+  SourceCitation,
+  Year,
 } from "@atlas/schema";
+import { parseWikisourceBundle } from "../sources/index.ts";
+import type { Vault } from "../vault/index.ts";
 import { addUniqueSources, attachMuseumArtifact, type S3ArchivesBundle } from "./s3-dossiers.ts";
 
 type MuseumEnrichmentRow = readonly [
@@ -17,29 +23,39 @@ type MuseumEnrichmentRow = readonly [
   extraCitations?: readonly string[],
 ];
 
+interface VaultVoiceEnrichment {
+  readonly slug: string;
+  readonly voiceId: string;
+  readonly title: string;
+  readonly author: string;
+  readonly dateline: string;
+  readonly year: Year;
+  readonly origin: readonly [string, Coords];
+  readonly destination?: readonly [string, Coords];
+  readonly wikisourceTitle: string;
+  readonly wikisourceKeyword?: string;
+  readonly fallbackExcerpt: string;
+  readonly editorialContext: string;
+}
+
+const MUSEUM_KIND_FACET: Record<MuseumArtifactKind, DossierFacet> = {
+  mint: "exchange",
+  hoard: "exchange",
+  arms: "conflict",
+  manuscript: "beliefs",
+  textile: "daily-life",
+  ceramics: "craft",
+  sculpture: "craft",
+  artwork: "craft",
+};
+
 const MUSEUM_ENRICHMENTS: readonly MuseumEnrichmentRow[] = [
-  [
-    "muziris-red-sea-60",
-    "met-249215",
-    "exchange",
-    "Roman gold coins mounted as prestige jewelry, mirroring the imperial aurei pouring eastward toward Malabar.",
-    "This 3rd-century Roman gold necklace set with coin pendants illustrates how Roman imperial bullion served simultaneously as currency, adornment, and long-distance Indian Ocean trade capital.",
-    ["wpMuziris"],
-  ],
   [
     "muziris-red-sea-60",
     "met-248132",
     "craft",
     "Julio-Claudian Pentelic marble sculpture (14–68 CE), contemporary with the Alexandrian ships docking at Muziris.",
     "Carved during the exact decades described in the Periplus of the Erythraean Sea, this Metropolitan Museum Roman work anchors Mediterranean urban demand for Indian pepper and aromatics.",
-    ["wpMuziris"],
-  ],
-  [
-    "muziris-red-sea-60",
-    "cma-1930.331",
-    "beliefs",
-    "11th-century Tamil Nadu Chola bronze Nataraja, preserving South India's enduring lost-wax bronze and maritime guild tradition.",
-    "Although cast centuries later during the Chola maritime zenith, this Cleveland Museum of Art bronze testifies to the uninterrupted Tamil metallurgical and temple-port heritage linking Kerala and Coromandel coasts.",
     ["wpMuziris"],
   ],
   [
@@ -116,14 +132,6 @@ const MUSEUM_ENRICHMENTS: readonly MuseumEnrichmentRow[] = [
   ],
   [
     "samarkand-herat-1445",
-    "cma-1996.298",
-    "craft",
-    "Samanid slip-painted earthenware jar from 10th-century Samarkand inscribed with an Arabic aphorism.",
-    "Demonstrates Samarkand's centuries-deep tradition of ceramic workshops and calligraphic literacy predating Ulugh Beg's observatory.",
-    ["wdSpine"],
-  ],
-  [
-    "samarkand-herat-1445",
     "nomisma-baghdad",
     "exchange",
     "Mint of Baghdad linking Abbasid, Ilkhanid, and Timurid silver circulation across West and Central Asia.",
@@ -160,14 +168,6 @@ const MUSEUM_ENRICHMENTS: readonly MuseumEnrichmentRow[] = [
     "craft",
     "Silk and gold-thread lampas textile woven across 13th–14th-century Central and East Asian workshops.",
     "Highlights the high-value silk-and-metal-thread textiles traded across Ming, Ryukyu, and Southeast Asian ports before European arrival.",
-    ["wdSpine"],
-  ],
-  [
-    "ryukyu-ming-1453",
-    "cma-1980.82",
-    "craft",
-    "Ryukyu Namban ware stoneware sake bottle connecting Okinawan kilns to Southeast Asian ceramic glazes.",
-    "Preserves Ryukyu's hybrid ceramic tradition shaped by centuries of licensed shipping between Naha, Fuzhou, Siam, and Luzon.",
     ["wdSpine"],
   ],
   [
@@ -244,6 +244,149 @@ const MUSEUM_ENRICHMENTS: readonly MuseumEnrichmentRow[] = [
   ],
 ];
 
+const VAULT_VOICE_ENRICHMENTS: readonly VaultVoiceEnrichment[] = [
+  {
+    slug: "baghdad-house-of-wisdom-830",
+    voiceId: "v-alkhwarizmi-820",
+    title: "Al-Khwarizmi — Author's Preface to the Compendious Book on Algebra (c. 820 CE)",
+    author: "Muhammad ibn Musa al-Khwarizmi (tr. Frederic Rosen, 1831)",
+    dateline: "Baghdad · c. 820 CE",
+    year: 820,
+    origin: ["Baghdad", [44.366, 33.315]],
+    wikisourceTitle:
+      "The Compendious Book on Calculation by Completion and Balancing/The author’s preface",
+    wikisourceKeyword: "Mamun",
+    fallbackExcerpt:
+      "That fondness for science, by which God has distinguished the Imam al Mamun, the Commander of the Faithful, that affability and condescension which he shows to the learned, has encouraged me to compose a short work on calculating by completion and balancing.",
+    editorialContext:
+      "Public-domain 1831 translation of al-Khwarizmi's dedication to Caliph al-Ma'mun in Abbasid Baghdad, preserved on Wikisource.",
+  },
+  {
+    slug: "cordoba-al-andalus-965",
+    voiceId: "v-maimonides-cordoba",
+    title:
+      "Moses Maimonides — The Guide for the Perplexed, Part I (Andalusi Philosophical Lineage)",
+    author: "Moses Maimonides (tr. Michael Friedländer, 1904)",
+    dateline: "Córdoba–Cairo Intellectual Tradition · c. 1190 CE",
+    year: 1190,
+    origin: ["Córdoba", [-4.779, 37.888]],
+    destination: ["Cairo (Fustat)", [31.26, 30.03]],
+    wikisourceTitle: "The Guide for the Perplexed (Friedlander)/Part I",
+    fallbackExcerpt:
+      "Some have been of opinion that by the Hebrew zelem, the shape and figure of a thing is to be understood, and this explanation led men to believe in the corporeality of the Divine Being.",
+    editorialContext:
+      "Public-domain 1904 translation of Córdoba-born polymath Maimonides on Wikisource, extending Al-Andalus's Judeo-Arabic rationalist library tradition.",
+  },
+  {
+    slug: "kilwa-zimbabwe-1331",
+    voiceId: "v-periplus-rhapta",
+    title: "Periplus of the Erythraean Sea (§16) · Sewn Boats & the East African Coast of Azania",
+    author: "Anonymous Alexandrian Mariner (tr. Wilfrid H. Schoff, 1912)",
+    dateline: "East African Coast (Azania / Rhapta) · c. 1st c. CE",
+    year: 60,
+    origin: ["Azania / Swahili Coast", [39.512, -8.961]],
+    destination: ["Red Sea & Arabia", [43.25, 13.32]],
+    wikisourceTitle: "Periplus of the Erythraean Sea",
+    wikisourceKeyword: "Rhapta",
+    fallbackExcerpt:
+      "Two days' sail beyond, there lies the very last market-town of the continent of Azania, which is called Rhapta; which has its name from the sewed boats already mentioned.",
+    editorialContext:
+      "Public-domain 1912 Schoff translation on Wikisource documenting East Africa's ancient sewn-plank coastal vessels long before Kilwa's 14th-century stone zenith.",
+  },
+  {
+    slug: "constantinople-1425",
+    voiceId: "v-alexiad-byzantium",
+    title: "Anna Komnene — The Alexiad, Book I (Imperial Byzantine Chronicle)",
+    author: "Anna Komnene (tr. Elizabeth A. S. Dawes, 1928)",
+    dateline: "Constantinople · c. 1148 CE",
+    year: 1148,
+    origin: ["Constantinople", [28.98, 41.01]],
+    wikisourceTitle: "The Alexiad/Book I",
+    wikisourceKeyword: "Alexius",
+    fallbackExcerpt:
+      "The Emperor Alexius, who was also my father, had been of great service to the Roman Empire even before he reached the throne, for he started campaigning as early as during the reign of Romanus Diogenes.",
+    editorialContext:
+      "Public-domain translation of Byzantine princess-historian Anna Komnene on Wikisource, anchoring Constantinople's literary and imperial memory preserved into the Palaiologan era.",
+  },
+  {
+    slug: "year-1453",
+    voiceId: "v-machiavelli-sforza",
+    title: "Niccolò Machiavelli — The Prince, Chapter I (On New Principalities & Francesco Sforza)",
+    author: "Niccolò Machiavelli (tr. W. K. Marriott, 1908)",
+    dateline: "Florence (reflecting Milan's 1450–1453 era) · 1513 CE",
+    year: 1513,
+    origin: ["Florence / Milan", [11.25, 43.77]],
+    wikisourceTitle: "The Prince (Marriott)/Chapter 1",
+    fallbackExcerpt:
+      "The new are either entirely new, as was Milan to Francesco Sforza, or they are, as it were, members annexed to the hereditary state of the prince who has acquired them, as was the kingdom of Naples to that of the King of Spain.",
+    editorialContext:
+      "Public-domain 1908 translation on Wikisource referencing Francesco Sforza's 1450–1454 rise in Milan amid the same mid-15th-century geopolitical realignment as 1453.",
+  },
+  {
+    slug: "benin-west-africa-1515",
+    voiceId: "v-equiano-benin",
+    title: "Olaudah Equiano — Interesting Narrative, Chapter 1 (On the Kingdom of Benin)",
+    author: "Olaudah Equiano",
+    dateline: "London (recollecting West Africa) · 1789 CE",
+    year: 1789,
+    origin: ["Benin / Guinea Coast", [5.626, 6.335]],
+    destination: ["London", [-0.13, 51.51]],
+    wikisourceTitle:
+      "The Interesting Narrative of the Life of Olaudah Equiano, or Gustavus Vassa, the African/Chapter 1",
+    wikisourceKeyword: "Benin",
+    fallbackExcerpt:
+      "That part of Africa known by the name of Guinea, to which the trade for slaves is carried on, extends along the coast above 3400 miles, from Senegal to Angola, and includes a variety of kingdoms. Of these the most considerable is the kingdom of Benin.",
+    editorialContext:
+      "Public-domain 1789 autobiography preserved on Wikisource attesting to the enduring fame, wealth, and sovereignty of the Kingdom of Benin across West Africa.",
+  },
+  {
+    slug: "cusco-andes-1532",
+    voiceId: "v-lascasas-indies",
+    title: "Bartolomé de las Casas — A Short Account of the Destruction of the Indies, Chapter 1",
+    author: "Bartolomé de las Casas (tr. 1656)",
+    dateline: "Seville (testifying on 1492–1541 Americas) · 1542 CE",
+    year: 1542,
+    origin: ["Seville / Americas", [-5.98, 37.39]],
+    destination: ["Cusco & Andes", [-71.97, -13.52]],
+    wikisourceTitle: "A Short Account of the Destruction of the Indies/Chapter 1",
+    fallbackExcerpt:
+      "America was discovered and found out Ann. Dom. 1492, and the Year insuing inhabited by the Spaniards, and afterward a multitude of them travelled thither from Spain for the space of Nine and Forty Years.",
+    editorialContext:
+      "Public-domain English translation on Wikisource of Dominican eyewitness Bartolomé de las Casas's 1542 indictment of the Spanish conquests across Mesoamerica and the Andes.",
+  },
+  {
+    slug: "year-1543",
+    voiceId: "v-galileo-sidereal",
+    title:
+      "Galileo Galilei — The Sidereal Messenger (Telescopic Proof of Copernicus's 1543 Cosmos)",
+    author: "Galileo Galilei (tr. Edward Stafford Carlos, 1880)",
+    dateline: "Padua / Venice · 1610 CE",
+    year: 1610,
+    origin: ["Padua / Venice", [11.88, 45.41]],
+    wikisourceTitle: "The Sidereal Messenger of Galileo Galilei/The Sidereal Messenger",
+    wikisourceKeyword: "telescope",
+    fallbackExcerpt:
+      "Then to have got rid of disputes about the Galaxy or Milky Way, and to have made its nature clear to the very senses, not to say to the understanding, seems by no means a matter which ought to be considered of slight importance.",
+    editorialContext:
+      "Public-domain 1880 translation on Wikisource showing how Galileo's telescope vindicated the heliocentric revolution Copernicus printed in 1543.",
+  },
+  {
+    slug: "cambridge-1692",
+    voiceId: "v-locke-toleration-1689",
+    title: "John Locke — A Letter Concerning Toleration (1689)",
+    author: "John Locke (tr. William Popple, 1689)",
+    dateline: "London / Amsterdam · 1689 CE",
+    year: 1689,
+    origin: ["London", [-0.13, 51.51]],
+    destination: ["Cambridge", [0.12, 52.21]],
+    wikisourceTitle: "A Letter Concerning Toleration",
+    fallbackExcerpt:
+      "Since you are pleased to inquire what are my thoughts about the mutual toleration of Christians in their different professions of religion, I must needs answer you freely that I esteem that toleration to be the chief characteristic mark of the true Church.",
+    editorialContext:
+      "Public-domain 1689 translation on Wikisource from Newton's own intellectual correspondent John Locke, illuminating the philosophical climate of late-17th-century England.",
+  },
+];
+
 function pushArcIfMissing(dossier: Dossier, arc: ConnectionArc): void {
   if (dossier.connections.some((c) => c.id === arc.id)) return;
   addUniqueSources(dossier, arc.citations);
@@ -270,6 +413,90 @@ function attachNurJahanPortrait(dossier: Dossier, artifact: MuseumArtifact | und
   for (const person of dossier.contemporaries) {
     if (person.id === "c-nurjahan-07" && !person.portrait) person.portrait = artifact.media;
   }
+}
+
+function attachAllMuseums(
+  bySlug: ReadonlyMap<string, Dossier>,
+  museumById: ReadonlyMap<string, MuseumArtifact>,
+): void {
+  const overrides = new Map(
+    MUSEUM_ENRICHMENTS.map((row) => [`${row[0]}::${row[1]}`, row] as const),
+  );
+
+  for (const [slug, museumId, facet, shortBlurb, longBlurb, extraCitations] of MUSEUM_ENRICHMENTS) {
+    const dossier = bySlug.get(slug);
+    if (!dossier) continue;
+    const artifact = attachMuseumArtifact(
+      dossier,
+      museumById,
+      museumId,
+      facet,
+      shortBlurb,
+      longBlurb,
+      extraCitations,
+    );
+    if (slug === "indian-ocean-1607" && museumId === "cma-2013.325") {
+      attachNurJahanPortrait(dossier, artifact);
+    }
+  }
+
+  for (const artifact of museumById.values()) {
+    if (!artifact.dossierSlug) continue;
+    if (overrides.has(`${artifact.dossierSlug}::${artifact.id}`)) continue;
+    const dossier = bySlug.get(artifact.dossierSlug);
+    if (!dossier) continue;
+    const facet = MUSEUM_KIND_FACET[artifact.kind];
+    const longBlurb = `${artifact.description} Cataloged by ${artifact.repository} (${artifact.creatorOrCulture}, ${artifact.dateLabel}; ${artifact.medium}).`;
+    attachMuseumArtifact(dossier, museumById, artifact.id, facet, artifact.description, longBlurb);
+  }
+}
+
+async function attachVaultVoice(
+  dossier: Dossier,
+  spec: VaultVoiceEnrichment,
+  vault: Vault | null,
+): Promise<void> {
+  if (dossier.voices.some((v) => v.id === spec.voiceId)) return;
+  const citId = `ws-${spec.voiceId}`;
+  let excerpt = spec.fallbackExcerpt;
+  let url = `https://en.wikisource.org/wiki/${encodeURIComponent(spec.wikisourceTitle.replace(/ /g, "_"))}`;
+  let titleSuffix = spec.wikisourceTitle;
+
+  if (vault) {
+    const hit = await vault.get("wikisource", spec.wikisourceTitle);
+    if (hit.status === "hit") {
+      const parsed = parseWikisourceBundle(hit.bytes, spec.wikisourceKeyword);
+      if (parsed.excerpt.length >= 20) excerpt = parsed.excerpt;
+      url = parsed.url;
+      titleSuffix = `${parsed.title} (rev ${parsed.revision})`;
+    }
+  }
+
+  const citation: SourceCitation = {
+    id: citId,
+    source: "wikisource",
+    title: `Wikisource — ${titleSuffix}`,
+    url,
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  };
+  if (!dossier.sources.some((s) => s.id === citId)) dossier.sources.push(citation);
+
+  dossier.voices.push({
+    id: spec.voiceId,
+    archive: "wikisource",
+    title: spec.title,
+    author: spec.author,
+    dateline: spec.dateline,
+    year: spec.year,
+    origin: { name: spec.origin[0], coords: spec.origin[1] },
+    ...(spec.destination !== undefined
+      ? { destination: { name: spec.destination[0], coords: spec.destination[1] } }
+      : {}),
+    excerpt,
+    editorialContext: spec.editorialContext,
+    citationId: citId,
+  });
 }
 
 function enrichMuziris(dossier: Dossier, archives: S3ArchivesBundle): void {
@@ -377,29 +604,15 @@ function enrichYear1857(dossier: Dossier, archives: S3ArchivesBundle): void {
   });
 }
 
-export function applyS3Enrichments(
+export async function applyS3Enrichments(
   dossiers: Dossier[],
   archives: S3ArchivesBundle,
   museumById: ReadonlyMap<string, MuseumArtifact>,
-): void {
+  vault: Vault | null = null,
+): Promise<void> {
   const bySlug = new Map(dossiers.map((d) => [d.slug, d]));
 
-  for (const [slug, museumId, facet, shortBlurb, longBlurb, extraCitations] of MUSEUM_ENRICHMENTS) {
-    const dossier = bySlug.get(slug);
-    if (!dossier) continue;
-    const artifact = attachMuseumArtifact(
-      dossier,
-      museumById,
-      museumId,
-      facet,
-      shortBlurb,
-      longBlurb,
-      extraCitations,
-    );
-    if (slug === "indian-ocean-1607" && museumId === "cma-2013.325") {
-      attachNurJahanPortrait(dossier, artifact);
-    }
-  }
+  attachAllMuseums(bySlug, museumById);
 
   const muziris = bySlug.get("muziris-red-sea-60");
   if (muziris) enrichMuziris(muziris, archives);
@@ -409,4 +622,9 @@ export function applyS3Enrichments(
 
   const year1857 = bySlug.get("year-1857");
   if (year1857) enrichYear1857(year1857, archives);
+
+  for (const voiceSpec of VAULT_VOICE_ENRICHMENTS) {
+    const dossier = bySlug.get(voiceSpec.slug);
+    if (dossier) await attachVaultVoice(dossier, voiceSpec, vault);
+  }
 }

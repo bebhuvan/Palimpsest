@@ -174,6 +174,7 @@ export const COMMON_SOURCES = {
     id: "chandler",
     source: "chandler",
     title: "Reba / Chandler Historical Urban Population Estimates (3700 BCE–1975 CE)",
+    url: "https://doi.org/10.1038/sdata.2016.34",
     license: "CC-BY-4.0",
     pdBasis: "cc-by",
   },
@@ -181,6 +182,7 @@ export const COMMON_SOURCES = {
     id: "modelski",
     source: "modelski",
     title: "Modelski & Archaeological Ancient Urban Population Estimates",
+    url: "https://doi.org/10.1038/sdata.2016.34",
     license: "CC0-1.0",
     pdBasis: "cc0",
   },
@@ -196,6 +198,7 @@ export const COMMON_SOURCES = {
     id: "plEic1",
     source: "paper-lanterns",
     title: "Paper Lanterns — Letters Received by the East India Company, Vol. I (1602–1613)",
+    url: "https://archive.org/details/lettersreceivedb01east",
     license: "Public domain (US pre-1930 print; diplomatic digitization)",
     pdBasis: verifyArchiveClearance({ id: "plEic1", pubYear: 1896, pdBasis: "pd-us" }),
   },
@@ -203,6 +206,7 @@ export const COMMON_SOURCES = {
     id: "plNewton",
     source: "paper-lanterns",
     title: "Paper Lanterns — Four Letters from Sir Isaac Newton to Doctor Bentley (1756)",
+    url: "https://en.wikisource.org/wiki/Four_Letters_from_Sir_Isaac_Newton_to_Doctor_Bentley",
     license: "Public domain worldwide (author d. 1727)",
     pdBasis: verifyArchiveClearance({
       id: "plNewton",
@@ -215,6 +219,7 @@ export const COMMON_SOURCES = {
     id: "plCortes",
     source: "paper-lanterns",
     title: "Paper Lanterns — Letters of Cortes: Five Letters of Relation (1908 MacNutt ed.)",
+    url: "https://archive.org/details/lettersofcortesf01cort",
     license: "Public domain (US 1908 print; diplomatic digitization)",
     pdBasis: verifyArchiveClearance({ id: "plCortes", pubYear: 1908, pdBasis: "pd-us" }),
   },
@@ -222,6 +227,7 @@ export const COMMON_SOURCES = {
     id: "akMughal",
     source: "akshara",
     title: "Project Akshara — Jadunath Sarkar, The Mughal Administration (1920)",
+    url: "https://archive.org/details/mughaladministra00sark",
     license: "Public domain in India (author d. 1958)",
     pdBasis: verifyArchiveClearance({
       id: "akMughal",
@@ -234,6 +240,7 @@ export const COMMON_SOURCES = {
     id: "akPeriplus",
     source: "akshara",
     title: "Project Akshara — The Periplus of the Erythraean Sea (tr. Wilfred H. Schoff, 1912)",
+    url: "https://en.wikisource.org/wiki/Periplus_of_the_Erythraean_Sea",
     license: "Public domain worldwide (translator d. 1932; 1912 US print)",
     pdBasis: verifyArchiveClearance({
       id: "akPeriplus",
@@ -336,6 +343,7 @@ export const COMMON_SOURCES = {
     "Paper Lanterns — Letters of Swami Vivekananda (1944)",
     "Public domain worldwide (author d. 1902)",
     { pubYear: 1944, authorDeathYear: 1902, pdBasis: "pd-worldwide" },
+    "https://en.wikisource.org/wiki/The_Complete_Works_of_Swami_Vivekananda/Volume_6/Epistles_-_Second_Series",
   ),
   plToruDutt: archiveCitation(
     "plToruDutt",
@@ -481,10 +489,20 @@ export const COMMON_SOURCES = {
     "History of Paper & Eurasian Print Diffusion",
     "https://en.wikipedia.org/wiki/History_of_paper",
   ),
+  wpSpiceTrade: wpCitation(
+    "wpSpiceTrade",
+    "Spice Trade & Maritime Compass Navigation",
+    "https://en.wikipedia.org/wiki/Spice_trade",
+  ),
+  wpQuarantine: wpCitation(
+    "wpQuarantine",
+    "History of Quarantine, Public Hospitals & Epidemiology",
+    "https://en.wikipedia.org/wiki/Quarantine",
+  ),
   wsAshoka: wsCitation(
     "wsAshoka",
-    "Ashoka — Edicts of Asoka (Kandahar & Rock Edicts; tr. Vincent Smith 1909)",
-    "https://en.wikisource.org/wiki/Asoka,_the_Buddhist_Emperor_of_India/Chapter_4",
+    "Ashoka — Edicts of Asoka (Pillar & Rock Edicts; tr. Vincent Smith 1909)",
+    "https://en.wikisource.org/wiki/Asoka_-_the_Buddhist_Emperor_of_India/Chapter_5",
   ),
   wsRubruck: wsCitation(
     "wsRubruck",

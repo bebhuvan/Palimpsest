@@ -359,24 +359,7 @@ async function buildAngkorDossier(m: MediaFn): Promise<Dossier> {
         citations: ["wdSpine"],
       },
     ],
-    voices: [
-      {
-        id: "v-zhou-daguan-1297",
-        archive: "wikisource",
-        title: "The Customs of Cambodia (Zhenla Fengtu Ji) · Angkor's Towers & Daily Markets",
-        author: "Zhou Daguan (tr. Paul Pelliot, 1902)",
-        dateline: "1296–1297 CE · Angkor Thom (Yasodharapura)",
-        year: 1297,
-        origin: { name: "Angkor Thom", coords: [103.867, 13.412] },
-        destination: { name: "Wenzhou / Ningbo, China", coords: [120.69, 28.0] },
-        arcId: "arc-angkor-dadu-1297",
-        excerpt:
-          "In his 1296–1297 embassy memoir, Yuan envoy Zhou Daguan describes Angkor's moated stone bridges, the central Golden Tower of the Bayon, and daily morning markets laid out on woven mats where Khmer women conducted almost all trade.",
-        editorialContext:
-          "Summary of Zhou Daguan's Zhenla Fengtu Ji (tr. Paul Pelliot 1902, Internet Archive), the only surviving extended eyewitness narrative of medieval Angkor.",
-        citationId: "wsZhouDaguan",
-      },
-    ],
+    voices: [],
     entities: [
       {
         id: "e-bayon-angkor-thom",
@@ -628,24 +611,7 @@ async function buildKarakorumDossier(m: MediaFn): Promise<Dossier> {
         citations: ["wdSpine"],
       },
     ],
-    voices: [
-      {
-        id: "v-rubruck-1254",
-        archive: "wikisource",
-        title: "Journey to the Eastern Parts of the World · Master William's Silver Tree",
-        author: "William of Rubruck (tr. W. W. Rockhill, 1900)",
-        dateline: "1254 CE · Palace of Möngke Khan, Karakorum",
-        year: 1254,
-        origin: { name: "Karakorum", coords: [102.842, 47.197] },
-        destination: { name: "Paris / Acre", coords: [2.35, 48.85] },
-        arcId: "arc-karakorum-constantinople-yam",
-        excerpt:
-          "At the entrance of Möngke Khan's palace in Karakorum, Master Guillaume Boucher of Paris constructed a great silver tree whose four base lions poured white mare's milk while gilded serpents at the crown dispensed grape wine, rice drink, and honey mead.",
-        editorialContext:
-          "Summary of William of Rubruck's 1254 Itinerarium (tr. W. W. Rockhill, 1900, Wikisource), witnessing European, Persian, and East Asian craft side by side in Mongolia.",
-        citationId: "wsRubruck",
-      },
-    ],
+    voices: [],
     entities: [
       {
         id: "e-silver-tree-karakorum",

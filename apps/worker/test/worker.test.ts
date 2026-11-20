@@ -72,21 +72,149 @@ function createD1Shim(sqlite: DatabaseSync): D1Database {
   };
 }
 
-function createEnv(sqlite: DatabaseSync): { env: Env; assetCalls: string[] } {
+interface TileStreamStats {
+  pulledChunks: number;
+  cancelled: boolean;
+}
+
+interface EnvOptions {
+  tilesBucket?: R2Bucket;
+  dataBucket?: R2Bucket;
+  assetRange206?: boolean;
+  omitAssetContentLength?: boolean;
+  tileStats?: TileStreamStats;
+}
+
+function createChunkedStream(
+  bytes: Uint8Array,
+  chunkSize: number,
+  stats?: TileStreamStats,
+): ReadableStream<Uint8Array> {
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.byteLength) {
+        controller.close();
+        return;
+      }
+      if (stats) stats.pulledChunks += 1;
+      const next = bytes.subarray(offset, offset + chunkSize);
+      offset += chunkSize;
+      controller.enqueue(next);
+    },
+    cancel() {
+      if (stats) stats.cancelled = true;
+    },
+  });
+}
+
+function sliceR2Bytes(bytes: Uint8Array, range?: R2Range): Uint8Array {
+  if (!range) return bytes;
+  if ("suffix" in range) {
+    return bytes.subarray(Math.max(0, bytes.byteLength - range.suffix));
+  }
+  if (range.offset !== undefined) {
+    const end = range.length !== undefined ? range.offset + range.length : bytes.byteLength;
+    return bytes.subarray(range.offset, end);
+  }
+  return bytes;
+}
+
+function createR2Shim(
+  objects: Record<string, { bytes: Uint8Array; contentType?: string; etag?: string }>,
+): {
+  bucket: R2Bucket;
+  headCalls: string[];
+  getCalls: { key: string; range?: R2Range }[];
+} {
+  const headCalls: string[] = [];
+  const getCalls: { key: string; range?: R2Range }[] = [];
+
+  const toMeta = (
+    key: string,
+    entry: { bytes: Uint8Array; contentType?: string; etag?: string },
+  ): R2Object =>
+    ({
+      key,
+      version: "v1",
+      size: entry.bytes.byteLength,
+      etag: entry.etag ?? `etag-${key}`,
+      httpEtag: `"${entry.etag ?? `etag-${key}`}"`,
+      checksums: {},
+      uploaded: new Date(0),
+      storageClass: "Standard",
+      httpMetadata: entry.contentType ? { contentType: entry.contentType } : {},
+      writeHttpMetadata(headers: Headers) {
+        if (entry.contentType) headers.set("Content-Type", entry.contentType);
+      },
+    }) as unknown as R2Object;
+
+  const bucket = {
+    head: async (key: string) => {
+      headCalls.push(key);
+      const entry = objects[key];
+      return entry ? toMeta(key, entry) : null;
+    },
+    get: async (key: string, options?: R2GetOptions) => {
+      const range = options?.range && !("get" in options.range) ? options.range : undefined;
+      getCalls.push({ key, ...(range ? { range } : {}) });
+      const entry = objects[key];
+      if (!entry) return null;
+      const slice = sliceR2Bytes(entry.bytes, range);
+      const meta = toMeta(key, entry);
+      return {
+        ...meta,
+        writeHttpMetadata: meta.writeHttpMetadata,
+        body: createChunkedStream(slice, Math.max(1, slice.byteLength)),
+        bodyUsed: false,
+      } as unknown as R2ObjectBody;
+    },
+  } as unknown as R2Bucket;
+
+  return { bucket, headCalls, getCalls };
+}
+
+function createMockTileResponse(req: Request | null, opts: EnvOptions): Response {
+  const bytes = Uint8Array.from({ length: 32 }, (_, idx) => idx);
+  if (opts.assetRange206 && req?.headers.get("Range") === "bytes=0-7") {
+    return new Response(createChunkedStream(bytes.subarray(0, 8), 8, opts.tileStats), {
+      status: 206,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Length": "8",
+        "Content-Range": "bytes 0-7/32",
+        ETag: '"tile-32"',
+      },
+    });
+  }
+  return new Response(
+    req?.method === "HEAD" ? null : createChunkedStream(bytes, 8, opts.tileStats),
+    {
+      status: 200,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        ...(opts.omitAssetContentLength ? {} : { "Content-Length": String(bytes.byteLength) }),
+        ETag: '"tile-32"',
+      },
+    },
+  );
+}
+
+function createEnv(
+  sqlite: DatabaseSync,
+  opts: EnvOptions = {},
+): { env: Env; assetCalls: string[] } {
   const assetCalls: string[] = [];
   const env: Env = {
     ATLAS_DB: createD1Shim(sqlite),
+    ...(opts.tilesBucket ? { ATLAS_TILES: opts.tilesBucket } : {}),
+    ...(opts.dataBucket ? { ATLAS_DATA: opts.dataBucket } : {}),
     ASSETS: {
       fetch: async (input: RequestInfo | URL) => {
+        const req = input instanceof Request ? input : null;
         const u = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         assetCalls.push(u);
-        if (u.endsWith(".pmtiles")) {
-          const bytes = Uint8Array.from({ length: 32 }, (_, idx) => idx);
-          return new Response(bytes, {
-            status: 200,
-            headers: { "Content-Type": "application/octet-stream", ETag: '"tile-32"' },
-          });
-        }
+        if (u.endsWith(".pmtiles")) return createMockTileResponse(req, opts);
         return new Response(
           JSON.stringify({
             schemaVersion: 1,
@@ -409,6 +537,14 @@ describe("Atlas Edge Worker API", () => {
     });
     errSpy.mockRestore();
 
+    const rankedRes = await worker.fetch(
+      new Request("https://atlas.example/api/v1/search?q=Tipu"),
+      env,
+      ctx,
+    );
+    const ranked = SearchResponseSchema.parse(await rankedRes.json());
+    expect(ranked.hits.map((h) => h.id)).toEqual(["letter:tipu-1", "polity:2"]);
+
     const rangeRes = await worker.fetch(
       new Request("https://atlas.example/tiles/land.pmtiles", {
         headers: { Range: "bytes=0-15" },
@@ -432,5 +568,206 @@ describe("Atlas Edge Worker API", () => {
     );
     expect(badRangeRes.status).toBe(416);
     expect(badRangeRes.headers.get("Content-Range")).toBe("bytes */32");
+  });
+
+  it("streams ASSETS fallback ranges chunk-by-chunk without buffering and cancels early", async () => {
+    const db = new DatabaseSync(":memory:");
+    const stats: TileStreamStats = { pulledChunks: 0, cancelled: false };
+    const { env } = createEnv(db, { tileStats: stats });
+
+    const sliceRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=0-15" },
+      }),
+      env,
+      ctx,
+    );
+    expect(sliceRes.status).toBe(206);
+    expect(new Uint8Array(await sliceRes.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: 16 }, (_, idx) => idx),
+    );
+    expect(stats.pulledChunks).toBeLessThan(4);
+    expect(stats.cancelled).toBe(true);
+
+    const crossRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=10-25" },
+      }),
+      env,
+      ctx,
+    );
+    expect(crossRes.status).toBe(206);
+    expect(crossRes.headers.get("Content-Range")).toBe("bytes 10-25/32");
+    expect(new Uint8Array(await crossRes.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: 16 }, (_, idx) => idx + 10),
+    );
+
+    const badStats: TileStreamStats = { pulledChunks: 0, cancelled: false };
+    const badEnv = createEnv(db, { tileStats: badStats }).env;
+    const badRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=100-200" },
+      }),
+      badEnv,
+      ctx,
+    );
+    expect(badRes.status).toBe(416);
+    expect(badStats.pulledChunks).toBeLessThanOrEqual(1);
+    expect(badStats.cancelled).toBe(true);
+
+    const passthrough = createEnv(db, { assetRange206: true }).env;
+    const passRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=0-7" },
+      }),
+      passthrough,
+      ctx,
+    );
+    expect(passRes.status).toBe(206);
+    expect(passRes.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(passRes.headers.get("Cache-Control")).toContain("immutable");
+    expect(new Uint8Array(await passRes.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: 8 }, (_, idx) => idx),
+    );
+  });
+
+  it("serves R2 native zero-copy tiles (206/416/HEAD) and optional ATLAS_DATA /api/v1/* fallback", async () => {
+    const db = new DatabaseSync(":memory:");
+    const tileBytes = Uint8Array.from({ length: 32 }, (_, idx) => idx + 100);
+    const r2Tiles = createR2Shim({ "land.pmtiles": { bytes: tileBytes, etag: "r2-tile-32" } });
+    const r2Data = createR2Shim({
+      "dossiers/delhi-1556.json": {
+        bytes: new TextEncoder().encode(JSON.stringify({ slug: "delhi-1556", source: "r2" })),
+        contentType: "application/json; charset=utf-8",
+        etag: "r2-delhi",
+      },
+    });
+    const { env, assetCalls } = createEnv(db, {
+      tilesBucket: r2Tiles.bucket,
+      dataBucket: r2Data.bucket,
+    });
+
+    const r2Range = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=4-19" },
+      }),
+      env,
+      ctx,
+    );
+    expect(r2Range.status).toBe(206);
+    expect(r2Range.headers.get("Content-Range")).toBe("bytes 4-19/32");
+    expect(r2Range.headers.get("Content-Length")).toBe("16");
+    expect(r2Range.headers.get("ETag")).toBe('"r2-tile-32"');
+    expect(r2Range.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(new Uint8Array(await r2Range.arrayBuffer())).toEqual(tileBytes.subarray(4, 20));
+    expect(r2Tiles.getCalls).toEqual([{ key: "land.pmtiles", range: { offset: 4, length: 16 } }]);
+    expect(assetCalls).toHaveLength(0);
+
+    const suffixRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=-8" },
+      }),
+      env,
+      ctx,
+    );
+    expect(suffixRes.status).toBe(206);
+    expect(suffixRes.headers.get("Content-Range")).toBe("bytes 24-31/32");
+    expect(new Uint8Array(await suffixRes.arrayBuffer())).toEqual(tileBytes.subarray(24, 32));
+
+    const r2Bad = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=99-120" },
+      }),
+      env,
+      ctx,
+    );
+    expect(r2Bad.status).toBe(416);
+    expect(r2Bad.headers.get("Content-Range")).toBe("bytes */32");
+
+    const r2Head = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        method: "HEAD",
+        headers: { Range: "bytes=0-3" },
+      }),
+      env,
+      ctx,
+    );
+    expect(r2Head.status).toBe(206);
+    expect(r2Head.headers.get("Content-Length")).toBe("4");
+    expect(await r2Head.text()).toBe("");
+    expect(r2Tiles.headCalls).toContain("land.pmtiles");
+
+    const dataHit = await worker.fetch(
+      new Request("https://atlas.example/api/v1/dossiers/delhi-1556.json"),
+      env,
+      ctx,
+    );
+    expect(dataHit.status).toBe(200);
+    expect(dataHit.headers.get("ETag")).toBe('"r2-delhi"');
+    expect(await dataHit.json()).toEqual({ slug: "delhi-1556", source: "r2" });
+    expect(assetCalls).toHaveLength(0);
+
+    const dataMiss = await worker.fetch(
+      new Request("https://atlas.example/api/v1/missing.json"),
+      env,
+      ctx,
+    );
+    expect(dataMiss.status).toBe(200);
+    expect(assetCalls).toEqual(["https://atlas.example/api/v1/missing.json"]);
+  });
+
+  it("handles ASSETS 200 without Content-Length (wrangler dev --local) for GET, HEAD, suffix, and 416", async () => {
+    const db = new DatabaseSync(":memory:");
+    const { env } = createEnv(db, { omitAssetContentLength: true });
+
+    const getRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=0-15" },
+      }),
+      env,
+      ctx,
+    );
+    expect(getRes.status).toBe(206);
+    expect(getRes.headers.get("Content-Range")).toBe("bytes 0-15/32");
+    expect(getRes.headers.get("Content-Length")).toBe("16");
+    expect(new Uint8Array(await getRes.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: 16 }, (_, idx) => idx),
+    );
+
+    const headRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        method: "HEAD",
+        headers: { Range: "bytes=0-15" },
+      }),
+      env,
+      ctx,
+    );
+    expect(headRes.status).toBe(206);
+    expect(headRes.headers.get("Content-Range")).toBe("bytes 0-15/32");
+    expect(headRes.headers.get("Content-Length")).toBe("16");
+    expect(await headRes.text()).toBe("");
+
+    const suffixRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=-6" },
+      }),
+      env,
+      ctx,
+    );
+    expect(suffixRes.status).toBe(206);
+    expect(suffixRes.headers.get("Content-Range")).toBe("bytes 26-31/32");
+    expect(new Uint8Array(await suffixRes.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: 6 }, (_, idx) => idx + 26),
+    );
+
+    const badRes = await worker.fetch(
+      new Request("https://atlas.example/tiles/land.pmtiles", {
+        headers: { Range: "bytes=100-200" },
+      }),
+      env,
+      ctx,
+    );
+    expect(badRes.status).toBe(416);
+    expect(badRes.headers.get("Content-Range")).toBe("bytes */32");
   });
 });

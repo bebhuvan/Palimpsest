@@ -6,6 +6,7 @@ import {
   ApiManifestSchema,
   ArchivesIndexSchema,
   coordsToCell,
+  DossierSchema,
   GroundManifestSchema,
   GroundTileSchema,
   PolitiesIndexSchema,
@@ -14,6 +15,7 @@ import {
 } from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
 import {
   compileCliopatriaStratigraphy,
@@ -25,7 +27,9 @@ import {
   parseProviderModel,
   parseWikidataEntity,
   parseWikipediaBundle,
+  parseWikisourceBundle,
   summarizeWikidataEntity,
+  trimCleanSentences,
   verifyArchiveClearance,
 } from "../src/sources/index.ts";
 import {
@@ -418,11 +422,11 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     process.env.ATLAS_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
-      expect(stats.dossiersCount).toBe(32);
-      expect(stats.entitiesCount).toBe(100);
-      expect(stats.beaconsCount).toBe(44);
-      expect(stats.trailsCount).toBe(5);
-      expect(stats.museumCount).toBe(32);
+      expect(stats.dossiersCount).toBe(58);
+      expect(stats.entitiesCount).toBe(295);
+      expect(stats.beaconsCount).toBe(70);
+      expect(stats.trailsCount).toBe(7);
+      expect(stats.museumCount).toBe(102);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
       );
@@ -573,5 +577,348 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(authErr).toContain("HTTP 401");
     expect(authErr).toContain("[REDACTED]");
     expect(authErr).not.toContain("super-secret-xyz");
+  });
+
+  it("executes opencode-go models via opencode NDJSON CLI, strips Parsoid data-mw HTML, parses Wikisource, and extracts relational Wikidata QIDs", async () => {
+    let seenArgs: readonly string[] = [];
+    const cliRes = await completeJsonObject({
+      modelSpec: "opencode-go/deepseek-v4.1-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      cliRunner: async (args) => {
+        seenArgs = args;
+        return [
+          JSON.stringify({ type: "step_start" }),
+          JSON.stringify({ type: "text", part: { text: '```json\n{"headline":"Cyrus"}\n```' } }),
+          JSON.stringify({ type: "step_finish" }),
+        ].join("\n");
+      },
+    });
+    expect(seenArgs).toEqual([
+      "run",
+      "--format",
+      "json",
+      "--archived",
+      "-m",
+      "opencode-go/deepseek-v4.1-flash",
+    ]);
+    expect(cliRes.modelSpec).toBe("opencode-go/deepseek-v4.1-flash");
+    expect(cliRes.parsed).toEqual({ headline: "Cyrus" });
+
+    const parsoidBundle = new TextEncoder().encode(
+      JSON.stringify({
+        title: "House_of_Wisdom",
+        revision: 42,
+        html: [
+          '<section data-mw-section-id="0">',
+          '<p>The <span data-mw=\'{"attribs":[[{"html":"<span>reigned</span>"}]]}\'>830 CE</span> Abbasid academy in Baghdad translated Greek, Sanskrit, and Syriac science into Arabic.</p>',
+          "</section>",
+          '<section data-mw-section-id="1"><h2>History</h2>',
+          "<p>Under al-Ma'mun, Banu Musa and Hunayn ibn Ishaq directed systematic translation teams working across astronomical, medical, and mathematical manuscripts.</p>",
+          "</section>",
+          '<section data-mw-section-id="2"><h2>Notes and references</h2>',
+          "<p>Footnotes and archival citations that must not be extracted into deep synthesis body sections.</p>",
+          "</section>",
+        ].join(""),
+      }),
+    );
+    const wp = parseWikipediaBundle(parsoidBundle, "en");
+    expect(wp.leadSummary).toContain("830 CE");
+    expect(wp.leadSummary).not.toContain("</span>");
+    expect(wp.leadSummary).not.toContain('"}]}}');
+    expect(wp.sections.map((s) => s.heading)).toEqual(["History"]);
+
+    const wsBundle = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Cyrus_cylinder",
+        revid: 77,
+        html: [
+          '<div class="ws-noexport">Header template boilerplate that should be excluded completely.</div>',
+          "<p>This introductory editorial note mentions excavations in ancient Babylon in 1879 without naming the Persian ruler.</p>",
+          "<p>I am Cyrus, king of the world, great king, mighty king, king of Babylon, king of Sumer and Akkad, who entered Babylon in peace.</p>",
+        ].join(""),
+      }),
+    );
+    const ws = parseWikisourceBundle(wsBundle, "Sumer and Akkad");
+    expect(ws.paragraphs).toHaveLength(2);
+    expect(ws.excerpt).toContain("Cyrus, king of the world");
+    expect(ws.excerpt).not.toContain("Header template");
+
+    const itemRefClaim = (qid: string) => [
+      {
+        rank: "normal",
+        mainsnak: {
+          snaktype: "value",
+          datatype: "wikibase-item",
+          datavalue: { type: "wikibase-entityid", value: { "entity-type": "item", id: qid } },
+        },
+      },
+    ];
+    const relSummary = summarizeWikidataEntity(
+      parseWikidataEntity(
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q12548",
+            lastrevid: 500,
+            labels: { en: { value: "Abbasid Caliphate" } },
+            sitelinks: { enwikisource: { title: "Cyrus cylinder" } },
+            claims: {
+              P36: itemRefClaim("Q1530"),
+              P1365: itemRefClaim("Q12536"),
+              P1366: itemRefClaim("Q12544"),
+            },
+          }),
+        ),
+      ),
+    );
+    expect(relSummary.capitalQids).toEqual(["Q1530"]);
+    expect(relSummary.replacesQids).toEqual(["Q12536"]);
+    expect(relSummary.replacedByQids).toEqual(["Q12544"]);
+    expect(relSummary.wikisourceTitle).toBe("Cyrus cylinder");
+  });
+
+  it("strips IPA/Wikiquote noise preserving body section offsets, protects abbreviations, rejects WS prefaces, and auto-promotes rich entities", async () => {
+    const noisyWp = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Baghdad",
+        latest: { id: 88 },
+        html: [
+          '<section data-mw-section-id="0">',
+          '<div class="quotebox"><blockquote>"City of Peace" (more on Wikiquote)</blockquote></div>',
+          '<p><span class="ext-phonos">ⓘ</span> Baghdad (<span class="IPA">/ˈbæɡdæd/</span>; Arabic: <span class="IPA">/baɣˈdaːd/</span>) served as the Abbasid capital on the Tigris.</p>',
+          "</section>",
+          '<section data-mw-section-id="1"><h2>Golden Age</h2>',
+          '<p>Scholars from <span class="IPA">/xʊrɑːˈsɑːn/</span> <a rel="mw:WikiLink" href="./Samarkand">Samarkand</a> and <a rel="mw:WikiLink" href="./Cairo">Cairo</a> gathered in its libraries.</p>',
+          "</section>",
+        ].join(""),
+      }),
+    );
+    const parsedWp = parseWikipediaBundle(noisyWp, "en");
+    expect(parsedWp.leadSummary).not.toContain("ⓘ");
+    expect(parsedWp.leadSummary).not.toContain("Wikiquote");
+    expect(parsedWp.leadSummary).not.toContain("/ˈbæɡdæd/");
+    const sec0 = parsedWp.sections[0]!;
+    const p0 = sec0.paragraphs[0]!;
+    const links0 = sec0.paragraphLinks?.[0] ?? [];
+    expect(links0.map((l) => p0.slice(l.start, l.end))).toEqual(["Samarkand", "Cairo"]);
+
+    const abbrevSample =
+      "Cyrus (c. 600 B.C. – 530 B.C.) entered Babylon near St. Andrew gate. His cylinder proclaimed tolerance.";
+    expect(trimCleanSentences(abbrevSample, 76)).toBe(
+      "Cyrus (c. 600 B.C. – 530 B.C.) entered Babylon near St. Andrew gate.",
+    );
+    expect(
+      trimCleanSentences("A long clause with trade, commerce, and tribute across rivers", 30),
+    ).toBe("A long clause with trade…");
+
+    const prefaceWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Decameron_Day1",
+        revid: 91,
+        html: [
+          "<p>This translation was made by J. M. Rigg from the critical Italian edition of 1903.</p>",
+          "<p>In Florence, c. 1348, the mortality spared neither street nor palace, and magistrates posted watchmen at every gate. Citizens recorded the toll.</p>",
+        ].join(""),
+      }),
+    );
+    const parsedWs = parseWikisourceBundle(prefaceWs);
+    expect(parsedWs.excerpt).toContain("In Florence, c. 1348");
+    expect(parsedWs.excerpt).not.toContain("J. M. Rigg");
+    expect(parsedWs.excerpt).toMatch(/[.!?]$/);
+
+    const dir = mkdtempSync(join(tmpdir(), "atlas-promote-"));
+    try {
+      const vault = new Vault(dir);
+      const qidBytes = new TextEncoder().encode(
+        JSON.stringify({
+          id: "Q999001",
+          lastrevid: 101,
+          labels: { en: { value: "Al-Jahiz" }, ar: { value: "الجاحظ" } },
+          descriptions: { en: { value: "9th-century Arab prose writer" } },
+          sitelinks: {
+            enwiki: { title: "Al-Jahiz" },
+            zhwiki: { title: "Al-Jahiz Zh" },
+            arwiki: { title: "الجاحظ" },
+          },
+          claims: {
+            P31: [
+              {
+                rank: "normal",
+                mainsnak: {
+                  snaktype: "value",
+                  datatype: "wikibase-item",
+                  datavalue: {
+                    type: "wikibase-entityid",
+                    value: { "entity-type": "item", id: "Q5" },
+                  },
+                },
+              },
+            ],
+            P276: [
+              {
+                rank: "normal",
+                mainsnak: {
+                  snaktype: "value",
+                  datatype: "wikibase-item",
+                  datavalue: {
+                    type: "wikibase-entityid",
+                    value: { "entity-type": "item", id: "Q1530" },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      );
+      await vault.put(
+        {
+          source: "wikidata",
+          key: "Q999001",
+          revision: "101",
+          retrieved: "2026-11-20",
+          licence: "CC0",
+        },
+        qidBytes,
+      );
+      await vault.put(
+        {
+          source: "wikidata",
+          key: "Q1530",
+          revision: "102",
+          retrieved: "2026-11-20",
+          licence: "CC0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q1530",
+            lastrevid: 102,
+            labels: { en: { value: "Baghdad" } },
+            sitelinks: { enwiki: { title: "Baghdad" } },
+            claims: {},
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikipedia",
+          key: "en:Al-Jahiz",
+          revision: "1",
+          retrieved: "2026-11-20",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Al-Jahiz",
+            latest: { id: 1 },
+            html: [
+              '<section data-mw-section-id="0"><p>Al-Jahiz was an Abbasid prose stylist in Basra and Baghdad who wrote natural history.</p></section>',
+              '<section data-mw-section-id="1"><h2>Legacy</h2><p>In <a rel="mw:WikiLink" href="./Baghdad">Baghdad</a> he composed the Book of Animals examining adaptation and environment across species.</p></section>',
+            ].join(""),
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikipedia",
+          key: "zh:Al-Jahiz Zh",
+          revision: "1",
+          retrieved: "2026-11-20",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Al-Jahiz Zh",
+            latest: { id: 1 },
+            html: '<section data-mw-section-id="0"><p>868年</p></section>',
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikipedia",
+          key: "ar:الجاحظ",
+          revision: "1",
+          retrieved: "2026-11-20",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "الجاحظ",
+            latest: { id: 1 },
+            html: '<section data-mw-section-id="0"><p>أبو عثمان عمرو بن بحر الجاحظ من كبار أئمة الأدب في العصر العباسي في البصرة وبغداد.</p></section>',
+          }),
+        ),
+      );
+      await vault.ensureSitelinkIndex(extractSitelinksFast);
+
+      const sampleDossier = DossierSchema.parse({
+        schemaVersion: 1,
+        slug: "test-baghdad-830",
+        kind: "place",
+        title: "Test Baghdad",
+        subtitle: "Translation movement",
+        eraLabel: "830 CE",
+        focalYear: 830,
+        yearSpan: [813, 861],
+        region: "west-asia-north-africa",
+        coords: [44.366, 33.315],
+        zoom: 5,
+        historianIntro: {
+          headline: "Abbasid translators synthesized Greek and Sanskrit texts in Baghdad.",
+          paragraphs: [
+            "Scholars including Al-Jahiz debated natural history and translation methods in 9th-century Baghdad.",
+            "Papermakers along the Tigris lowered the cost of copying scholarly manuscripts.",
+          ],
+          watchFor: [
+            "Notice cross-tradition manuscripts circulating along the Tigris.",
+            "Track Arabic translations bridging Greek and Sanskrit works.",
+          ],
+          citations: ["s1"],
+        },
+        connections: [],
+        dynastyTree: [],
+        contemporaries: [],
+        voices: [],
+        entities: [
+          {
+            id: "al-jahiz-card",
+            facet: "craft",
+            name: "Al-Jahiz",
+            qid: "Q999001",
+            kind: "person",
+            subtitle: "Abbasid prose master",
+            dateLabel: "c. 776 – 868 CE",
+            region: "west-asia-north-africa",
+            shortBlurb: "Abbasid prose master and naturalist.",
+            longBlurb:
+              "Al-Jahiz composed works on zoology, rhetoric, and human geography in Basra and Baghdad.",
+            citations: ["s1"],
+          },
+        ],
+        relatedCards: [],
+        sources: [
+          {
+            id: "s1",
+            source: "wikipedia",
+            title: "Baghdad",
+            url: "https://en.wikipedia.org/wiki/Baghdad",
+            license: "CC-BY-SA-4.0",
+            retrieved: "2026-11-20",
+          },
+        ],
+      });
+
+      const { entities } = await harvestGraphIntoDossiers(vault, [sampleDossier]);
+      const promoted = entities.find((e) => e.slug === "al-jahiz");
+      expect(promoted).toBeDefined();
+      expect(promoted?.sections?.length).toBeGreaterThanOrEqual(1);
+      expect(promoted?.sections?.[0]?.facet).toBe("craft");
+      expect(promoted?.relations?.some((r) => r.label === "Location")).toBe(true);
+      expect(promoted?.multilingual.map((m) => m.langLabel)).toEqual(["العربية"]);
+      expect(promoted?.multilingual.every((m) => m.summary.length >= 40)).toBe(true);
+      vault.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

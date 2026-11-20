@@ -1,3 +1,6 @@
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+
 export const DEFAULT_SYNTHESIS_MODEL = "zai/glm-5.3-flash";
 
 type ProviderRoute = "zai" | "opencode-go" | "openrouter";
@@ -20,6 +23,9 @@ export interface JsonCompletionOptions {
   timeoutMs?: number | undefined;
   apiKey?: string | undefined;
   fetchImpl?: typeof fetch | undefined;
+  cliRunner?:
+    | ((args: readonly string[], stdin: string, timeoutMs: number) => Promise<string>)
+    | undefined;
 }
 
 const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> = {
@@ -277,6 +283,110 @@ async function fetchCompletionWithRetry(
   throw new Error(`Exhausted LLM retries for ${route.route}/${route.model}`);
 }
 
+function parseNdjsonTextPart(line: string): string | undefined {
+  const trimmed = line.trim();
+  if (!trimmed) return undefined;
+  try {
+    const event = JSON.parse(trimmed) as { type?: unknown; part?: { text?: unknown } };
+    return event.type === "text" && typeof event.part?.text === "string"
+      ? event.part.text
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function extractOpencodeNdjsonText(stdout: string, modelSpec: string): string {
+  const parts: string[] = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const chunk = parseNdjsonTextPart(line);
+    if (chunk !== undefined) parts.push(chunk);
+  }
+  const combined = parts.join("");
+  if (combined.trim().length > 0) return combined;
+  throw new Error(`Missing completion text in opencode JSON output for ${modelSpec}`);
+}
+
+function runOpencodeCli(
+  args: readonly string[],
+  stdin: string,
+  timeoutMs: number,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("opencode", [...args], {
+      cwd: tmpdir(),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, timeoutMs);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(new Error(`opencode CLI failed to launch: ${err.message}`));
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        reject(new Error(`opencode CLI timed out after ${timeoutMs}ms`));
+        return;
+      }
+      if (code !== 0) {
+        reject(
+          new Error(
+            `opencode CLI exited ${String(code)}: ${(stderr || stdout).trim().slice(0, 600)}`,
+          ),
+        );
+        return;
+      }
+      resolve(stdout);
+    });
+    child.stdin.end(stdin);
+  });
+}
+
+async function completeViaOpencodeCli(
+  route: ResolvedModelRoute,
+  opts: JsonCompletionOptions,
+): Promise<{ modelSpec: string; parsed: unknown }> {
+  const modelSpec = `${route.route}/${route.model}`;
+  const retries = Math.max(0, opts.retries ?? 2);
+  const retryDelayMs = Math.max(0, opts.retryDelayMs ?? 1200);
+  const timeoutMs = opts.timeoutMs ?? 90_000;
+  const runner = opts.cliRunner ?? runOpencodeCli;
+  const prompt = [
+    opts.systemPrompt,
+    "",
+    "IMPORTANT: Do NOT call any tools, read files, or run commands. Reply ONLY with a single raw JSON object.",
+    "",
+    opts.userPrompt,
+  ].join("\n");
+  const args = ["run", "--format", "json", "--archived", "-m", modelSpec];
+
+  let lastErr: Error = new Error(`Exhausted opencode retries for ${modelSpec}`);
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const stdout = await runner(args, prompt, timeoutMs);
+      const text = extractOpencodeNdjsonText(stdout, modelSpec);
+      return { modelSpec, parsed: extractJsonObject(text) };
+    } catch (error) {
+      lastErr = error instanceof Error ? error : new Error(String(error));
+      if (attempt < retries) await sleep(retryDelayMs * 2 ** attempt);
+    }
+  }
+  throw lastErr;
+}
+
 /**
  * Execute an OpenAI-compatible JSON completion request against Z.AI, OpenCode Go, or OpenRouter.
  */
@@ -284,6 +394,9 @@ export async function completeJsonObject(
   opts: JsonCompletionOptions,
 ): Promise<{ modelSpec: string; parsed: unknown }> {
   const route = parseProviderModel(opts.modelSpec ?? DEFAULT_SYNTHESIS_MODEL);
+  if (route.route === "opencode-go" && !opts.fetchImpl) {
+    return completeViaOpencodeCli(route, opts);
+  }
   const modelSpec = `${route.route}/${route.model}`;
   const apiKey = (opts.apiKey ?? process.env[route.envVar])?.trim() ?? "";
   if (!apiKey) {

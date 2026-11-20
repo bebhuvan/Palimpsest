@@ -318,7 +318,7 @@ function formatCompactPop(pop: number): string {
             >
               {#each TICK_YEARS as tick (tick)}
                 {@const tx = yearToWarpedSlider(tick)}
-                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="#e2e8f0" stroke-width="1" />
+                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="#e5dfd3" stroke-width="1" />
               {/each}
 
               {#each timelineLayout.bars as bar (`${bar.stratum.polityId}-${bar.stratum.from}-${bar.stratum.to}`)}
@@ -330,8 +330,8 @@ function formatCompactPop(pop: number): string {
                   width={bar.w}
                   height={LANE_H}
                   rx="2.5"
-                  fill={isActive ? "#26547c" : "#b8c7d8"}
-                  stroke={isActive ? "#11161f" : "#ffffff"}
+                  fill={isActive ? "#1e4b7a" : "#c7beb0"}
+                  stroke={isActive ? "#151922" : "#ffffff"}
                   stroke-width={isActive ? "1.4" : "0.6"}
                   class="strata-bar"
                   role="button"
@@ -359,10 +359,10 @@ function formatCompactPop(pop: number): string {
                 y1={0}
                 x2={markerX}
                 y2={timelineLayout.height}
-                stroke="#c83e2b"
+                stroke="#b83324"
                 stroke-width="2.4"
               />
-              <polygon points={`${markerX - 5},0 ${markerX + 5},0 ${markerX},6`} fill="#c83e2b" />
+              <polygon points={`${markerX - 5},0 ${markerX + 5},0 ${markerX},6`} fill="#b83324" />
             </svg>
 
             <div class="strata-axis tabular" aria-hidden="true">
@@ -539,15 +539,15 @@ function formatCompactPop(pop: number): string {
                   <span class="dist-pill tabular">{city.distanceKm} km</span>
                 </div>
                 <svg class="city-spark" viewBox="0 0 96 28" aria-hidden="true">
-                  <path d={curve.area} fill="rgba(38, 84, 124, 0.14)" />
+                  <path d={curve.area} fill="rgba(30, 75, 122, 0.14)" />
                   <polyline
                     points={curve.line}
                     fill="none"
-                    stroke="#26547c"
+                    stroke="#1e4b7a"
                     stroke-width="1.6"
                     stroke-linejoin="round"
                   />
-                  <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="#c83e2b" />
+                  <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="#b83324" />
                 </svg>
                 <div class="city-stats tabular">
                   <span>
@@ -755,13 +755,14 @@ function formatCompactPop(pop: number): string {
     line-height: 1.15;
   }
   .year-chip {
-    font-size: 13px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--accent-shocks);
-    background: #fdf2f0;
-    border: 1px solid #f4c6bf;
+    background: var(--wash-shocks);
+    border: 1px solid rgba(184, 51, 36, 0.24);
     border-radius: 999px;
-    padding: 2px 9px;
+    padding: 2px 10px;
     white-space: nowrap;
   }
   .mast-actions {
@@ -1025,7 +1026,7 @@ function formatCompactPop(pop: number): string {
     background: #ffffff;
   }
   .stack-row.active {
-    background: #eef4fa;
+    background: var(--wash-peoples);
     border-color: var(--accent-peoples);
   }
   .stack-main {
@@ -1142,19 +1143,19 @@ function formatCompactPop(pop: number): string {
     color: var(--ink-secondary);
   }
   .homeland-badge {
-    background: #e6f4f0;
+    background: var(--wash-routes);
     color: var(--accent-routes);
   }
   .arch-badge.tone-violet {
-    background: #f3e8ff;
+    background: var(--wash-voices);
     color: var(--accent-voices);
   }
   .arch-badge.tone-blue {
-    background: #eff6ff;
+    background: var(--wash-craft);
     color: var(--accent-craft);
   }
   .arch-badge.tone-gold {
-    background: #fef3c7;
+    background: var(--wash-beliefs);
     color: var(--accent-beliefs);
   }
   .archive-list,

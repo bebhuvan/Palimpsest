@@ -138,10 +138,55 @@ const MultilingualPerspectiveSchema = z.object({
   langLabel: z.string().min(1),
   nativeTitle: z.string().min(1),
   summary: z.string().min(1),
+  englishContrast: z.string().min(16).optional(),
   url: z.string().url().optional(),
   citationId: z.string().min(1),
 });
 export type MultilingualPerspective = z.infer<typeof MultilingualPerspectiveSchema>;
+
+const EntitySectionLinkSchema = z.object({
+  text: z.string().min(1),
+  targetSlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  wikipediaUrl: z.string().url().optional(),
+});
+
+const EntitySectionSchema = z.object({
+  heading: z.string().min(1),
+  facet: DossierFacetSchema.optional(),
+  paragraphs: z.array(z.string().min(1)).min(1),
+  links: z.array(EntitySectionLinkSchema).optional(),
+});
+
+const EntityRelationItemSchema = z.object({
+  name: z.string().min(1),
+  qid: QidSchema.optional(),
+  slug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  wikipediaUrl: z.string().url().optional(),
+});
+
+const EntityRelationGroupSchema = z.object({
+  label: z.string().min(1),
+  items: z.array(EntityRelationItemSchema).min(1),
+});
+
+const EntityQuoteSchema = z.object({
+  text: z.string().min(20),
+  sourceTitle: z.string().min(1),
+  sourceUrl: z.string().url(),
+  archive: z.enum(["wikisource", "wikiquote", "paper-lanterns", "akshara"]),
+});
+
+const FacetBriefingSchema = z.object({
+  headline: z.string().min(8),
+  summary: z.string().min(32),
+  citations: z.array(z.string().min(1)).min(1),
+});
 
 const EntityCardSchema = z.object({
   id: z.string().min(1),
@@ -203,6 +248,10 @@ export const EntityRecordSchema = z
     ...entityHead,
     media: MediaAssetSchema.optional(),
     paragraphs: z.array(z.string().min(1)).min(1),
+    sections: z.array(EntitySectionSchema).optional(),
+    relations: z.array(EntityRelationGroupSchema).optional(),
+    primaryQuote: EntityQuoteSchema.optional(),
+    gallery: z.array(MediaAssetSchema).optional(),
     facts: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })),
     multilingual: z.array(MultilingualPerspectiveSchema),
     dossierLinks: z
@@ -271,6 +320,19 @@ const dossierHead = {
   zoom: z.number().min(1).max(12),
 } as const;
 
+function verifyOptionalFacetBriefings(
+  sourceIds: Set<string>,
+  facetBriefings: Partial<Record<string, { citations: readonly string[] }>> | undefined,
+  ctx: z.RefinementCtx,
+): void {
+  if (!facetBriefings) return;
+  for (const [facet, briefing] of Object.entries(facetBriefings)) {
+    if (briefing) {
+      verifyCitationIds(sourceIds, briefing.citations, ["facetBriefings", facet, "citations"], ctx);
+    }
+  }
+}
+
 export const DossierSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -281,6 +343,9 @@ export const DossierSchema = z
       watchFor: z.array(z.string().min(1)).min(2),
       citations: z.array(z.string().min(1)).min(1),
     }),
+    lineageKind: z.enum(["dynasty", "intellectual", "institutional"]).optional(),
+    historiographicalNote: z.string().min(20).optional(),
+    facetBriefings: z.partialRecord(DossierFacetSchema, FacetBriefingSchema).optional(),
     connections: z.array(ConnectionArcSchema),
     dynastyTree: z.array(DynastyNodeSchema),
     contemporaries: z.array(ContemporarySchema),
@@ -303,6 +368,7 @@ export const DossierSchema = z
     }
     const sourceIds = new Set(dossier.sources.map((s) => s.id));
     verifyCitationIds(sourceIds, dossier.historianIntro.citations, ["historianIntro"], ctx);
+    verifyOptionalFacetBriefings(sourceIds, dossier.facetBriefings, ctx);
     for (const [i, arc] of dossier.connections.entries()) {
       verifyCitationIds(sourceIds, arc.citations, ["connections", i, "citations"], ctx);
     }

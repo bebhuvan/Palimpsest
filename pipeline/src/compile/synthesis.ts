@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
   type Dossier,
+  type DossierFacet,
+  type Qid,
   type SynthesisOverlay,
   SynthesisOverlaySchema,
   verifySynthesisOverlay,
@@ -9,25 +11,36 @@ import {
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
   parseProviderModel,
+  parseWikidataEntity,
+  parseWikipediaBundle,
+  summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 
-export const PROMPT_VERSION = "v1.0";
+export const PROMPT_VERSION = "v3.0";
 
 const SYSTEM_PROMPT = [
   "You are a cosmopolitan comparative historian writing grounded exhibition briefings for Atlas of When.",
   "Write with concrete material, sensory, and geographic detail. Trace connections across borders and challenge isolated civilizational silos.",
-  'Never include AI meta-commentary (e.g., "as an AI", "as a language model", "Wikipedia states", or "according to the provided JSON").',
-  "Naturally mention names from peekDoorNames verbatim where appropriate so inline entity doors link cleanly.",
+  "Weave specific mechanisms, institutions, primary texts, museum works, and cross-regional encounters from deepWikiSections, wikidataFacts, museumWorks, voices, and archival sources when present—never inventing unsourced facts.",
+  'Never include AI or encyclopedia meta-commentary (e.g., "as an AI", "as a language model", "Wikipedia states", "Wikipedia says", "Wikipedia notes", "Wikipedia article", or "according to the provided JSON/evidence"). In comparative notes, say "Chinese historiography emphasizes...", "Arabic accounts highlight...", "Spanish framing stresses...".',
+  "Naturally weave at least 2–3 exact names from peekDoorNames verbatim into historianIntro paragraphs so inline entity doors link cleanly.",
   "Every citation ID in every citations array MUST be an exact id string present in allowedSources.",
   "Return strictly ONE JSON object (no markdown fences or commentary) matching this shape:",
   "{",
   '  "historianIntro": {',
   '    "headline": string (>= 12 chars),',
   '    "paragraphs": string[] (2-3 crisp paragraphs, each >= 40 chars),',
-  '    "watchFor": string[] (2-4 sharp insights, each >= 16 chars),',
+  '    "watchFor": string[] (3-4 sharp insights, each >= 16 chars),',
   '    "citations": string[] (>= 1 exact id from allowedSources)',
   "  },",
+  '  "historiographicalNote": string (>= 20 chars; 1-2 crisp sentences contrasting perspectives across regions/traditions; REQUIRED whenever multilingual has >= 2 entries),',
+  '  "multilingualContrasts": [',
+  '    { "lang": string (exact lang code from multilingual), "englishContrast": string (>= 16 chars; 1-2 crisp English sentences explaining what that language edition emphasizes or adds, grounded strictly in its provided summary—never inventing unseen claims) }',
+  "  ],",
+  '  "facetBriefings": [',
+  '    { "facet": string (exact facet from populatedFacets; cover 2-4 populated facets, no duplicates), "headline": string (>= 8 chars), "summary": string (>= 32 chars; crisp curatorial angle for that tab), "citations": string[] (>= 1 exact id from allowedSources) }',
+  "  ],",
   '  "connectionInsights": [',
   '    { "arcId": string (exact id from connections), "summary": string (>= 20 chars), "citations": string[] (>= 1 exact id from allowedSources) }',
   "  ],",
@@ -35,11 +48,185 @@ const SYSTEM_PROMPT = [
   '    { "entityId": string (exact id from entities), "shortBlurb": string (>= 16 chars), "longBlurb": string (>= 32 chars), "citations": string[] (>= 1 exact id from allowedSources) }',
   "  ]",
   "}",
-  "Use ONLY exact arcIds from connections (no duplicates; may cover all or a subset) and ONLY exact entityIds from entities (no duplicates; may cover all or a subset).",
+  "If multilingual is non-empty, include exactly ONE multilingualContrasts item per lang in multilingual (using only exact lang codes from multilingual); if multilingual is empty, omit multilingualContrasts or return [].",
+  "Use ONLY exact arcIds from connections (no duplicates) and ONLY exact entityIds from entities (no duplicates).",
   "Do NOT include schemaVersion, slug, model, synthesizedAt, evidenceSha256, or promptVersion.",
 ].join("\n");
 
-function buildEvidencePack(dossier: Dossier) {
+interface DeepSectionDigest {
+  topic: string;
+  heading: string;
+  excerpt: string;
+}
+
+interface DeepWikidataFact {
+  topic: string;
+  relation: string;
+  value: string;
+}
+
+async function resolveQidLabel(
+  vault: Vault,
+  qid: Qid,
+  cache: Map<Qid, string>,
+): Promise<string | undefined> {
+  const cached = cache.get(qid);
+  if (cached !== undefined) return cached || undefined;
+  const hit = await vault.get("wikidata", qid);
+  if (hit.status !== "hit") {
+    cache.set(qid, "");
+    return undefined;
+  }
+  const label = summarizeWikidataEntity(parseWikidataEntity(hit.bytes)).label ?? "";
+  cache.set(qid, label);
+  return label || undefined;
+}
+
+async function collectWikiSectionsForTitle(
+  vault: Vault,
+  title: string,
+  out: DeepSectionDigest[],
+  budget: { chars: number },
+): Promise<void> {
+  if (out.length >= 5 || budget.chars <= 0) return;
+  const wpHit = await vault.get("wikipedia", `en:${title}`);
+  if (wpHit.status !== "hit") return;
+  const wp = parseWikipediaBundle(wpHit.bytes, "en");
+  for (const sec of wp.sections.slice(0, 2)) {
+    if (out.length >= 5 || budget.chars <= 0) break;
+    const raw = sec.paragraphs[0] ?? "";
+    const excerpt = raw.slice(0, Math.min(420, budget.chars)).trim();
+    if (excerpt.length < 40) continue;
+    out.push({ topic: wp.title, heading: sec.heading, excerpt });
+    budget.chars -= excerpt.length;
+  }
+}
+
+async function collectWikidataFactsForQid(
+  vault: Vault,
+  qid: Qid,
+  factsOut: DeepWikidataFact[],
+  wikiTitlesOut: string[],
+  labelCache: Map<Qid, string>,
+): Promise<void> {
+  const wdHit = await vault.get("wikidata", qid);
+  if (wdHit.status !== "hit") return;
+  const wd = summarizeWikidataEntity(parseWikidataEntity(wdHit.bytes));
+  if (wd.sitelinks.enwiki) wikiTitlesOut.push(wd.sitelinks.enwiki);
+  const topic = wd.label ?? qid;
+  if (wd.label) labelCache.set(qid, wd.label);
+  if (wd.wikisourceTitle && factsOut.length < 12) {
+    factsOut.push({ topic, relation: "wikisource", value: wd.wikisourceTitle });
+  }
+  const rels: ReadonlyArray<[string, readonly Qid[] | undefined]> = [
+    ["capital", wd.capitalQids],
+    ["language", wd.languageQids],
+    ["religion", wd.religionQids],
+    ["precededBy", wd.replacesQids],
+    ["succeededBy", wd.replacedByQids],
+    ["teacher", wd.studentOfQids],
+    ["notableStudent", wd.notableStudentQids],
+    ["influencedBy", wd.influencedByQids],
+    ["notableWork", wd.notableWorkQids],
+    ["conflict", wd.conflictQids],
+    ["movement", wd.movementQids],
+  ];
+  for (const [relation, qids] of rels) {
+    if (!qids?.[0] || factsOut.length >= 12) continue;
+    const label = await resolveQidLabel(vault, qids[0], labelCache);
+    if (label) factsOut.push({ topic, relation, value: label });
+  }
+}
+
+function collectDossierQids(dossier: Dossier): Qid[] {
+  const qids = new Set<Qid>();
+  for (const item of [...dossier.entities, ...(dossier.peekDoors ?? []), ...dossier.dynastyTree]) {
+    if (item.qid) qids.add(item.qid);
+  }
+  return [...qids];
+}
+
+function collectDossierWikiTitles(dossier: Dossier): string[] {
+  const wikiTitles: string[] = [];
+  for (const src of dossier.sources) {
+    if (src.source !== "wikipedia" || !src.url) continue;
+    const m = /en\.wikipedia\.org\/wiki\/([^?#]+)/.exec(src.url);
+    if (m?.[1]) wikiTitles.push(decodeURIComponent(m[1]).replace(/_/g, " "));
+  }
+  return wikiTitles;
+}
+
+function collectPopulatedFacets(dossier: Dossier): DossierFacet[] {
+  const facets = new Set<DossierFacet>();
+  if (dossier.dynastyTree.length >= 2) facets.add("rulers");
+  if (dossier.voices.length > 0) facets.add("voices");
+  for (const card of dossier.entities) facets.add(card.facet);
+  return [...facets];
+}
+
+function collectPriorityDoorNames(dossier: Dossier): string[] {
+  const names = new Set<string>();
+  const primary = [
+    ...dossier.entities.map((e) => e.name),
+    ...dossier.dynastyTree.map((r) => r.name),
+    ...dossier.contemporaries.map((c) => c.name),
+  ];
+  const doorNames = new Set((dossier.peekDoors ?? []).map((d) => d.name));
+  for (const name of primary) {
+    if (doorNames.has(name)) names.add(name);
+  }
+  for (const door of dossier.peekDoors ?? []) {
+    if (names.size >= 20) break;
+    names.add(door.name);
+  }
+  return [...names];
+}
+
+async function collectDeepContext(
+  vault: Vault,
+  dossier: Dossier,
+): Promise<{ deepWikiSections: DeepSectionDigest[]; wikidataFacts: DeepWikidataFact[] }> {
+  const qids = collectDossierQids(dossier);
+  const wikiTitles = collectDossierWikiTitles(dossier);
+  const labelCache = new Map<Qid, string>();
+
+  const wikidataFacts: DeepWikidataFact[] = [];
+  for (const qid of qids.slice(0, 6)) {
+    await collectWikidataFactsForQid(vault, qid, wikidataFacts, wikiTitles, labelCache);
+  }
+
+  const deepWikiSections: DeepSectionDigest[] = [];
+  const budget = { chars: 2600 };
+  for (const title of [...new Set(wikiTitles)]) {
+    if (deepWikiSections.length >= 5 || budget.chars <= 0) break;
+    await collectWikiSectionsForTitle(vault, title, deepWikiSections, budget);
+  }
+
+  return { deepWikiSections, wikidataFacts };
+}
+
+async function buildEvidencePack(dossier: Dossier, vault: Vault) {
+  const { deepWikiSections, wikidataFacts } = await collectDeepContext(vault, dossier);
+  const multilingual = (dossier.multilingualPerspectives ?? [])
+    .filter((m) => m.summary.trim().length >= 40)
+    .map((m) => ({
+      lang: m.lang,
+      langLabel: m.langLabel,
+      nativeTitle: m.nativeTitle,
+      summary: m.summary.slice(0, 320),
+      citationId: m.citationId,
+    }));
+  const museumWorks = dossier.entities
+    .filter((e) => e.museumMeta !== undefined)
+    .map((e) => ({
+      id: e.id,
+      name: e.name,
+      dateLabel: e.dateLabel,
+      repository: e.museumMeta?.repository ?? "",
+      medium: e.museumMeta?.medium ?? "",
+      shortBlurb: e.shortBlurb,
+      citations: e.citations,
+    }));
   const pack = {
     slug: dossier.slug,
     title: dossier.title,
@@ -49,6 +236,7 @@ function buildEvidencePack(dossier: Dossier) {
     yearSpan: dossier.yearSpan,
     region: dossier.region,
     kind: dossier.kind,
+    populatedFacets: collectPopulatedFacets(dossier),
     allowedSources: dossier.sources.map((s) => ({
       id: s.id,
       source: s.source,
@@ -74,6 +262,7 @@ function buildEvidencePack(dossier: Dossier) {
       longBlurb: e.longBlurb,
       citations: e.citations,
     })),
+    museumWorks,
     voices: dossier.voices.map((v) => ({
       author: v.author,
       dateline: v.dateline,
@@ -87,13 +276,10 @@ function buildEvidencePack(dossier: Dossier) {
       place: c.place,
       region: c.region,
     })),
-    multilingual: (dossier.multilingualPerspectives ?? []).map((m) => ({
-      lang: m.lang,
-      nativeTitle: m.nativeTitle,
-      summary: m.summary.slice(0, 260),
-      citationId: m.citationId,
-    })),
-    peekDoorNames: [...new Set((dossier.peekDoors ?? []).map((d) => d.name))],
+    multilingual,
+    deepWikiSections,
+    wikidataFacts,
+    peekDoorNames: collectPriorityDoorNames(dossier),
   };
 
   const evidenceSha256 = createHash("sha256")
@@ -103,7 +289,7 @@ function buildEvidencePack(dossier: Dossier) {
   return { pack, evidenceSha256 };
 }
 
-type EvidencePack = ReturnType<typeof buildEvidencePack>["pack"];
+type EvidencePack = Awaited<ReturnType<typeof buildEvidencePack>>["pack"];
 
 function buildAllowedSets(dossier: Dossier): {
   sourceIds: ReadonlySet<string>;
@@ -125,7 +311,36 @@ function collectUniqueSources(overlay: SynthesisOverlay): number {
   for (const ent of overlay.entityBlurbs) {
     for (const id of ent.citations) ids.add(id);
   }
+  for (const briefing of overlay.facetBriefings ?? []) {
+    for (const id of briefing.citations) ids.add(id);
+  }
   return ids.size;
+}
+
+function applyFacetBriefings(dossier: Dossier, overlay: SynthesisOverlay): void {
+  const briefings = overlay.facetBriefings;
+  if (!briefings || briefings.length === 0) return;
+  const record: Partial<
+    Record<DossierFacet, { headline: string; summary: string; citations: string[] }>
+  > = {};
+  for (const b of briefings) {
+    record[b.facet] = {
+      headline: b.headline,
+      summary: b.summary,
+      citations: [...b.citations],
+    };
+  }
+  dossier.facetBriefings = record;
+}
+
+function applyMultilingualContrasts(dossier: Dossier, overlay: SynthesisOverlay): void {
+  const contrasts = overlay.multilingualContrasts;
+  if (!contrasts || contrasts.length === 0 || !dossier.multilingualPerspectives) return;
+  const byLang = new Map(contrasts.map((c) => [c.lang, c.englishContrast]));
+  for (const item of dossier.multilingualPerspectives) {
+    const contrast = byLang.get(item.lang);
+    if (contrast) item.englishContrast = contrast;
+  }
 }
 
 function applyOverlayToDossier(dossier: Dossier, overlay: SynthesisOverlay): void {
@@ -135,6 +350,12 @@ function applyOverlayToDossier(dossier: Dossier, overlay: SynthesisOverlay): voi
     watchFor: [...overlay.historianIntro.watchFor],
     citations: [...overlay.historianIntro.citations],
   };
+
+  if (overlay.historiographicalNote !== undefined) {
+    dossier.historiographicalNote = overlay.historiographicalNote;
+  }
+  applyFacetBriefings(dossier, overlay);
+  applyMultilingualContrasts(dossier, overlay);
 
   const insightsByArc = new Map(overlay.connectionInsights.map((c) => [c.arcId, c]));
   for (const arc of dossier.connections) {
@@ -242,6 +463,23 @@ function buildRepairPrompt(
   ].join("\n\n");
 }
 
+function checkDossierSpecificOverlay(overlay: SynthesisOverlay, dossier: Dossier): string[] {
+  const errors: string[] = [];
+  const allowedLangs = new Set(
+    (dossier.multilingualPerspectives ?? [])
+      .filter((m) => m.summary.trim().length >= 40)
+      .map((m) => m.lang),
+  );
+  for (const c of overlay.multilingualContrasts ?? []) {
+    if (!allowedLangs.has(c.lang)) {
+      errors.push(
+        `Unknown multilingualContrast lang "${c.lang}" (allowed: ${[...allowedLangs].join(", ") || "none"})`,
+      );
+    }
+  }
+  return errors;
+}
+
 function validateParsedOverlay(
   parsed: unknown,
   dossier: Dossier,
@@ -273,8 +511,10 @@ function validateParsedOverlay(
   }
 
   const semanticVerdict = verifySynthesisOverlay(parsedSchema.data, buildAllowedSets(dossier));
-  if (!semanticVerdict.ok) {
-    return { ok: false, errors: semanticVerdict.errors };
+  const extraErrors = checkDossierSpecificOverlay(parsedSchema.data, dossier);
+  const allErrors = [...(semanticVerdict.ok ? [] : semanticVerdict.errors), ...extraErrors];
+  if (allErrors.length > 0) {
+    return { ok: false, errors: allErrors };
   }
   return { ok: true, overlay: parsedSchema.data };
 }
@@ -361,7 +601,7 @@ export async function synthesizeDossiers(
   const skippedSlugs: string[] = [];
 
   for (const dossier of targets) {
-    const { pack, evidenceSha256 } = buildEvidencePack(dossier);
+    const { pack, evidenceSha256 } = await buildEvidencePack(dossier, vault);
     const existing = await vault.getSynthesis(dossier.slug);
     const cacheHit =
       !opts?.force &&

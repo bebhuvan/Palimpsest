@@ -37,10 +37,12 @@ import {
 import { Vault } from "../vault/index.ts";
 import {
   buildGroundAndPolities,
+  clearDirectoryFiles,
   writeD1SqlBundle,
   writeGroundStaticArtifacts,
   writeJsonDual,
 } from "./ground-and-d1.ts";
+import { syncIntroPeekDoors } from "./harvest-graph.ts";
 import {
   ANCHOR_CITIES,
   CITY_ENDED_YEARS,
@@ -265,12 +267,10 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const apiOutWeb = join(webStatic, "api/v1");
 
   mkdirSync(tilesOutWeb, { recursive: true });
-  mkdirSync(join(apiOutData, "dossiers"), { recursive: true });
-  mkdirSync(join(apiOutWeb, "dossiers"), { recursive: true });
-  mkdirSync(join(apiOutData, "trails"), { recursive: true });
-  mkdirSync(join(apiOutWeb, "trails"), { recursive: true });
-  mkdirSync(join(apiOutData, "entities"), { recursive: true });
-  mkdirSync(join(apiOutWeb, "entities"), { recursive: true });
+  for (const sub of ["dossiers", "trails", "entities"]) {
+    clearDirectoryFiles(join(apiOutData, sub), ".json");
+    clearDirectoryFiles(join(apiOutWeb, sub), ".json");
+  }
 
   const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb);
   const cities = buildCities(join(rawDir, "chandlerV2.csv"));
@@ -292,6 +292,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   try {
     seedContent = await buildSeedContent(vault, localCorpus.excerpts);
     validatedEntitySummaries = EntitySummariesSchema.parse(seedContent.entitySummaries);
+    syncIntroPeekDoors(seedContent.dossiers, validatedEntitySummaries);
     ground = await buildGroundAndPolities(
       clioZip,
       vault,

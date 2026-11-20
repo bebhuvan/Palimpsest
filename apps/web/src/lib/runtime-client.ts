@@ -36,7 +36,7 @@ import {
 } from "@atlas/schema";
 
 export interface StaticSearchContext {
-  index: AtlasIndex;
+  index: Pick<AtlasIndex, "dossiers">;
   trails: OriginTrail[];
   entities: EntitySummary[];
   cities: HistoricalCity[];
@@ -129,7 +129,7 @@ let groundManifestPromise: Promise<GroundManifest> | null = null;
 const groundTileCache = new Map<string, Promise<GroundTile>>();
 
 interface CorpusCache {
-  index: AtlasIndex;
+  index: Pick<AtlasIndex, "dossiers">;
   trails: OriginTrail[];
   entities: EntitySummary[];
   polities: PolityIndexEntry[];
@@ -354,7 +354,7 @@ function getStaticSearchCorpus(
     return corpusCache.docs;
   }
   const docs = buildStaticSearchCorpus({
-    index: ctx.index,
+    index: ctx.index as AtlasIndex,
     trails: ctx.trails,
     entities: ctx.entities,
     polities,

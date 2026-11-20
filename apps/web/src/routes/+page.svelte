@@ -6,6 +6,7 @@ import {
   CoordsSchema,
   type Dossier,
   DossierSchema,
+  type DossierSummary,
   EntitySummariesSchema,
   type EntitySummary,
   formatYear,
@@ -21,6 +22,7 @@ import {
   REGION_LABELS,
   type SearchHit,
   type StoryBeacon,
+  type WorldRegion,
   type Year,
   YearSchema,
 } from "@atlas/schema";
@@ -43,6 +45,22 @@ interface Props {
 
 const { data }: Props = $props();
 
+const LANDMARK_SLUGS = new Set([
+  "baghdad-house-of-wisdom-830",
+  "angkor-khmer-1190",
+  "tenochtitlan-1519",
+  "year-1543",
+  "year-1857",
+  "year-1919",
+  "constantinople-1453",
+  "rome-augustus-14",
+  "florence-1492",
+  "alexandria-ptolemaic",
+  "mughal-delhi-1650",
+  "ming-nanjing-1405",
+  "tokugawa-edo-1700",
+]);
+
 let year = $state<Year>(1543);
 let lens = $state<MapLens>("routes");
 let activeDossier = $state<Dossier | null>(null);
@@ -51,6 +69,7 @@ let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "broadsheet" | "closed">("closed");
 let mobileSnap = $state<"peek" | "half" | "full">("half");
 let dockCollapsed = $state(false);
+let threadRotation = $state(0);
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 let cities = $state<HistoricalCity[]>([]);
@@ -71,7 +90,26 @@ const peekSummary = $derived(
 let nonce = 0;
 let fetchSeq = 0;
 let groundSeq = 0;
+let archivesPromise: Promise<ArchivesIndex | null> | null = null;
 const dossierCache = new Map<string, Dossier>();
+
+function ensureArchivesLoaded(): Promise<ArchivesIndex | null> {
+  if (archives) return Promise.resolve(archives);
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (archivesPromise) return archivesPromise;
+  archivesPromise = fetch("/api/v1/archives.json")
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const parsed = ArchivesIndexSchema.parse(await res.json());
+      archives = parsed;
+      return parsed;
+    })
+    .catch(() => {
+      archivesPromise = null;
+      return null;
+    });
+  return archivesPromise;
+}
 
 function clearGroundState() {
   groundSeq += 1;
@@ -80,16 +118,48 @@ function clearGroundState() {
   groundLoading = false;
 }
 
-const featuredDoors = $derived(
-  data.index.dossiers.filter((d) =>
-    [
-      "baghdad-house-of-wisdom-830",
-      "angkor-khmer-1190",
-      "tenochtitlan-1519",
-      "mysore-malabar-1792",
-    ].includes(d.slug),
-  ),
-);
+interface CuratedThread {
+  dossier: DossierSummary;
+  badge: "Landmark" | "Hidden Gem";
+}
+
+function pickFromPool(
+  pool: readonly DossierSummary[],
+  count: number,
+  offset: number,
+  usedSlugs: Set<string>,
+  usedRegions: Set<WorldRegion>,
+): DossierSummary[] {
+  if (pool.length === 0) return [];
+  const chosen: DossierSummary[] = [];
+  for (let pass = 0; pass < 2 && chosen.length < count; pass += 1) {
+    for (let i = 0; i < pool.length && chosen.length < count; i += 1) {
+      const candidate = pool[(offset + i) % pool.length];
+      if (!candidate || usedSlugs.has(candidate.slug)) continue;
+      if (pass === 0 && usedRegions.has(candidate.region)) continue;
+      usedSlugs.add(candidate.slug);
+      usedRegions.add(candidate.region);
+      chosen.push(candidate);
+    }
+  }
+  return chosen;
+}
+
+const curatedThreads = $derived.by((): CuratedThread[] => {
+  const all = data.index.dossiers;
+  const landmarks = all.filter((d) => LANDMARK_SLUGS.has(d.slug) || d.kind === "year");
+  const gems = all.filter((d) => !LANDMARK_SLUGS.has(d.slug) && d.kind !== "year");
+  const primaryPool = landmarks.length > 0 ? landmarks : all;
+  const gemPool = gems.length > 0 ? gems : all;
+  const usedSlugs = new Set<string>();
+  const usedRegions = new Set<WorldRegion>();
+  const pickedLandmarks = pickFromPool(primaryPool, 2, threadRotation * 2, usedSlugs, usedRegions);
+  const pickedGems = pickFromPool(gemPool, 2, threadRotation * 2, usedSlugs, usedRegions);
+  return [
+    ...pickedLandmarks.map((dossier): CuratedThread => ({ dossier, badge: "Landmark" })),
+    ...pickedGems.map((dossier): CuratedThread => ({ dossier, badge: "Hidden Gem" })),
+  ];
+});
 
 function buildUrlQuery(): string {
   const params = new URLSearchParams();
@@ -114,6 +184,14 @@ function syncUrl(mode: "push" | "replace" = "replace") {
   const target = buildUrlQuery();
   if (mode === "push") pushState(target, {});
   else replaceState(target, {});
+}
+
+function selectLens(next: MapLens) {
+  lens = next;
+  if (next === "voices" || next === "craft") {
+    void ensureArchivesLoaded();
+  }
+  syncUrl("replace");
 }
 
 async function loadDossier(slug: string): Promise<Dossier | null> {
@@ -174,13 +252,15 @@ async function drillGround(
   }
   syncUrl(historyMode);
   try {
+    const loadedArchives = archives ?? (await ensureArchivesLoaded());
+    if (seq !== groundSeq) return;
     const result = await queryGround(coords, targetYear, {
       index: data.index,
       trails: data.trails,
       entities,
       cities,
       languages: peoples,
-      archives,
+      archives: loadedArchives,
       dossiers: data.index.dossiers,
     });
     if (seq !== groundSeq) return;
@@ -203,6 +283,7 @@ function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" =
   if (stop) {
     year = stop.year;
     lens = found.lenses[0] ?? "routes";
+    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
     flyTarget = { coords: stop.coords, zoom: 3.1, nonce: ++nonce };
   }
   syncUrl(historyMode);
@@ -222,6 +303,7 @@ function jumpTrailStep(nextIdx: number) {
 
 function handleSelectBeacon(beacon: StoryBeacon) {
   lens = beacon.lenses[0] ?? lens;
+  if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
   void openDossier(beacon.dossierSlug, beacon.year);
 }
 
@@ -261,6 +343,7 @@ async function handleSelectArchiveSpot(
   activeTrail = null;
   year = spotYear;
   lens = targetLens;
+  if (targetLens === "voices" || targetLens === "craft") void ensureArchivesLoaded();
   if (studioMode === "broadsheet") studioMode = "split";
   if (dossierSlug && (await openDossier(dossierSlug, spotYear, "push", coords, 4.6))) {
     return;
@@ -327,6 +410,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "letter": {
+      void ensureArchivesLoaded();
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "voices", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -338,6 +422,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "volume":
+      void ensureArchivesLoaded();
       lens = "voices";
       if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
       else {
@@ -346,6 +431,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       }
       return;
     case "book": {
+      void ensureArchivesLoaded();
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -357,11 +443,13 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "table":
+      void ensureArchivesLoaded();
       lens = "craft";
       if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
       else if (hit.coords) void drillGround(hit.coords, hit.year ?? year, "push", 4.6, true);
       return;
     case "artifact": {
+      void ensureArchivesLoaded();
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -378,7 +466,10 @@ function applyUrlState(search: string) {
   if (parsedYear.success) year = parsedYear.data;
 
   const parsedLens = MapLensSchema.safeParse(params.get("lens"));
-  if (parsedLens.success) lens = parsedLens.data;
+  if (parsedLens.success) {
+    lens = parsedLens.data;
+    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
+  }
 
   const qTrail = params.get("trail");
   if (qTrail) {
@@ -426,18 +517,10 @@ onMount(() => {
     fetch("/api/v1/cities.json"),
     fetch("/api/v1/peoples.json"),
     fetch("/api/v1/entities-index.json"),
-    fetch("/api/v1/archives.json").catch(() => null),
-  ]).then(async ([cRes, pRes, eRes, aRes]) => {
+  ]).then(async ([cRes, pRes, eRes]) => {
     if (cRes.ok) cities = HistoricalCitiesSchema.parse(await cRes.json());
     if (pRes.ok) peoples = LanguagePointsSchema.parse(await pRes.json());
     if (eRes.ok) entities = EntitySummariesSchema.parse(await eRes.json());
-    if (aRes?.ok) {
-      try {
-        archives = ArchivesIndexSchema.parse(await aRes.json());
-      } catch {
-        archives = null;
-      }
-    }
     if (groundPin !== null && activeGround?.source !== "d1") {
       void drillGround(groundPin, year, "replace", 4.2, false);
     }
@@ -471,10 +554,7 @@ onMount(() => {
     {archives}
     {lens}
     activeSlug={activeDossier?.slug ?? null}
-    onSelectLens={(next) => {
-      lens = next;
-      syncUrl("replace");
-    }}
+    onSelectLens={selectLens}
     onSelectSearchHit={handleSelectSearchHit}
     onSelectDossier={(slug, y) => {
       void openDossier(slug, y);
@@ -494,7 +574,10 @@ onMount(() => {
     class:broadsheet={studioMode === "broadsheet" && activeDossier !== null}
     data-mobile-snap={mobileSnap}
   >
-    <section class="map-pane" class:hidden-pane={studioMode === "broadsheet" && activeDossier !== null}>
+    <section
+      class="map-pane"
+      class:hidden-pane={studioMode === "broadsheet" && activeDossier !== null}
+    >
       <GlobeStage
         index={data.index}
         {cities}
@@ -539,7 +622,7 @@ onMount(() => {
 
           {#if !dockCollapsed}
             <p class="dock-sub">
-              Pull an everyday origin trail, scrub any century, or click a beacon on the globe.
+              Pull an everyday origin trail, scrub any century, or inspect a beacon on the globe.
             </p>
 
             <div class="dock-group-label">Where did your morning come from?</div>
@@ -557,20 +640,36 @@ onMount(() => {
               {/each}
             </div>
 
-            <div class="dock-group-label">{featuredDoors.length} Threads to Pull</div>
+            <div class="dock-group-row">
+              <div class="dock-group-label">Landmarks & Hidden Gems</div>
+              <button
+                type="button"
+                class="refresh-threads-btn"
+                onclick={() => (threadRotation += 1)}
+              >
+                Refresh Threads ↻
+              </button>
+            </div>
             <div class="thread-list">
-              {#each featuredDoors as door (door.slug)}
+              {#each curatedThreads as item (item.dossier.slug)}
                 <a
-                  href={`/dossier/${door.slug}`}
+                  href={`/dossier/${item.dossier.slug}`}
                   class="thread-card"
                   onclick={(ev) => {
                     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
                     ev.preventDefault();
-                    void openDossier(door.slug, door.focalYear);
+                    void openDossier(item.dossier.slug, item.dossier.focalYear);
                   }}
                 >
-                  <span class="thread-meta">{REGION_LABELS[door.region]} · {formatYear(door.focalYear)}</span>
-                  <strong class="thread-name">{door.title}</strong>
+                  <div class="thread-top">
+                    <span class="thread-meta tabular">
+                      {REGION_LABELS[item.dossier.region]} · {formatYear(item.dossier.focalYear)}
+                    </span>
+                    <span class="thread-tag" class:gem={item.badge === "Hidden Gem"}>
+                      {item.badge}
+                    </span>
+                  </div>
+                  <strong class="serif thread-name">{item.dossier.title}</strong>
                 </a>
               {/each}
             </div>
@@ -656,13 +755,25 @@ onMount(() => {
         {#if studioMode === "split"}
           <div class="mobile-sheet-bar">
             <span>Sheet size:</span>
-            <button type="button" class:active={mobileSnap === "peek"} onclick={() => (mobileSnap = "peek")}>
+            <button
+              type="button"
+              class:active={mobileSnap === "peek"}
+              onclick={() => (mobileSnap = "peek")}
+            >
               Peek
             </button>
-            <button type="button" class:active={mobileSnap === "half"} onclick={() => (mobileSnap = "half")}>
+            <button
+              type="button"
+              class:active={mobileSnap === "half"}
+              onclick={() => (mobileSnap = "half")}
+            >
               Half
             </button>
-            <button type="button" class:active={mobileSnap === "full"} onclick={() => (mobileSnap = "full")}>
+            <button
+              type="button"
+              class:active={mobileSnap === "full"}
+              onclick={() => (mobileSnap = "full")}
+            >
               Full
             </button>
           </div>
@@ -784,22 +895,22 @@ onMount(() => {
   .gear1-dock,
   .trail-runner {
     position: absolute;
-    top: 14px;
-    right: 14px;
-    width: min(350px, calc(100vw - 28px));
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
+    top: 16px;
+    right: 16px;
+    width: min(364px, calc(100vw - 32px));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    padding: 13px 14px;
+    border-radius: 13px;
+    padding: 15px 16px;
     box-shadow: var(--shadow-lg);
     z-index: 9;
-    max-height: calc(100% - 28px);
+    max-height: calc(100% - 32px);
     overflow-y: auto;
   }
   .gear1-dock.collapsed {
     width: auto;
-    padding: 8px 12px;
+    padding: 9px 13px;
   }
   .dock-head,
   .runner-head {
@@ -809,38 +920,69 @@ onMount(() => {
     gap: 8px;
   }
   .dock-kicker {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--accent-routes);
   }
   .dock-title {
-    margin: 2px 0 0;
-    font-size: 20px;
-    line-height: 1.2;
+    margin: 3px 0 0;
+    font-size: 21px;
+    line-height: 1.18;
+    font-weight: 600;
   }
   .dock-toggle,
   .close-runner {
     border: 1px solid var(--border);
     background: var(--bg-canvas);
     border-radius: 6px;
-    padding: 2px 8px;
+    padding: 2px 9px;
     font-size: 12px;
     font-weight: 600;
-  }
-  .dock-sub {
-    margin: 6px 0 10px;
-    font-size: 12.5px;
     color: var(--ink-secondary);
   }
+  .dock-toggle:hover,
+  .close-runner:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+  .dock-sub {
+    margin: 6px 0 11px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-secondary);
+  }
+  .dock-group-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 11px 0 6px;
+  }
+  .dock-group-row .dock-group-label {
+    margin: 0;
+  }
   .dock-group-label {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--ink-muted);
-    margin: 8px 0 5px;
+    margin: 10px 0 6px;
+  }
+  .refresh-threads-btn {
+    border: 1px solid var(--border);
+    background: var(--bg-canvas);
+    color: var(--accent-peoples);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .refresh-threads-btn:hover {
+    border-color: var(--accent-peoples);
+    background: var(--wash-peoples);
   }
   .trail-chips {
     display: flex;
@@ -854,64 +996,90 @@ onMount(() => {
     padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
-    background: #ffffff;
+    background: var(--bg-surface);
     font-size: 12px;
     font-weight: 600;
+    color: var(--ink);
   }
   .trail-pill:hover {
     border-color: var(--trail-accent);
+    background: var(--bg-canvas);
   }
   .trail-dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--trail-accent);
   }
   .thread-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
   }
   .thread-card {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 8px 10px;
-    border-radius: 8px;
+    gap: 3px;
+    padding: 9px 11px;
+    border-radius: 9px;
     border: 1px solid var(--border);
     background: var(--bg-canvas);
     color: var(--ink);
+    transition: border-color 0.14s ease, background 0.14s ease;
   }
   .thread-card:hover {
     border-color: var(--accent-peoples);
-    background: #ffffff;
+    background: var(--bg-surface);
     text-decoration: none;
   }
+  .thread-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
   .thread-meta {
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
     color: var(--ink-muted);
   }
+  .thread-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--wash-peoples);
+    color: var(--accent-peoples);
+  }
+  .thread-tag.gem {
+    background: var(--wash-beliefs);
+    color: var(--accent-beliefs);
+  }
   .thread-name {
-    font-size: 13px;
-    line-height: 1.25;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.24;
   }
   .dock-all-link {
     display: inline-block;
-    margin-top: 9px;
+    margin-top: 10px;
     font-size: 12px;
     font-weight: 600;
+    color: var(--accent-peoples);
   }
   .runner-badge {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--trail-accent);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.07em;
   }
   .step-dots {
     display: flex;
     gap: 5px;
-    margin: 7px 0;
+    margin: 8px 0;
   }
   .step-btn {
     width: 24px;
@@ -928,18 +1096,20 @@ onMount(() => {
     color: #ffffff;
   }
   .stop-meta {
-    font-size: 11.5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
     color: var(--ink-muted);
     font-weight: 600;
   }
   .stop-title {
-    margin: 3px 0 5px;
-    font-size: 17px;
-    line-height: 1.25;
+    margin: 4px 0 6px;
+    font-size: 18px;
+    line-height: 1.24;
   }
   .stop-detail {
-    margin: 0 0 10px;
-    font-size: 12.5px;
+    margin: 0 0 11px;
+    font-size: 12.8px;
+    line-height: 1.54;
     color: var(--ink-secondary);
   }
   .runner-actions {
@@ -952,7 +1122,7 @@ onMount(() => {
   .nav-step,
   .open-stop-dossier,
   .trail-permalink {
-    padding: 4px 8px;
+    padding: 4px 9px;
     border-radius: 6px;
     font-size: 11.5px;
     font-weight: 600;
@@ -996,7 +1166,7 @@ onMount(() => {
     }
     .mobile-sheet-bar button {
       border: 1px solid var(--border);
-      background: #ffffff;
+      background: var(--bg-surface);
       border-radius: 999px;
       padding: 1px 8px;
       font-size: 11px;

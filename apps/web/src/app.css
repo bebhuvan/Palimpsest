@@ -1,26 +1,43 @@
 :root {
-  --bg-canvas: #f7f8fa;
+  /* Archival Parchment & Warm Ink Palette */
+  --bg-canvas: #faf8f4;
   --bg-surface: #ffffff;
-  --bg-subtle: #eef2f6;
-  --bg-ink-soft: #f1f4f9;
-  --ink: #11161f;
-  --ink-secondary: #435066;
-  --ink-muted: #68768c;
-  --border: #dce2eb;
-  --border-strong: #c3ccd9;
+  --bg-subtle: #f2eee6;
+  --bg-ink-soft: #f6f2ea;
 
-  --accent-peoples: #26547c;
-  --accent-routes: #147d64;
-  --accent-beliefs: #b45309;
-  --accent-shocks: #c83e2b;
-  --accent-craft: #0f62fe;
-  --accent-voices: #7c3aed;
+  --ink: #151922;
+  --ink-secondary: #3e4656;
+  --ink-muted: #5b6475;
 
-  --font-serif: "Newsreader", "Source Serif 4", "Iowan Old Style", Georgia, serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --shadow-sm: 0 1px 3px rgba(17, 22, 31, 0.06);
-  --shadow-md: 0 8px 24px rgba(17, 22, 31, 0.08);
-  --shadow-lg: 0 16px 40px rgba(17, 22, 31, 0.14);
+  --border: #e5dfd3;
+  --border-strong: #cfc6b6;
+
+  /* 6 Semantic Jewel-Toned Lens Accents */
+  --accent-peoples: #1e4b7a;
+  --accent-routes: #0f6e58;
+  --accent-beliefs: #a15c07;
+  --accent-shocks: #b83324;
+  --accent-craft: #1d4ed8;
+  --accent-voices: #6d28d9;
+
+  /* Restrained Archival Washes */
+  --wash-peoples: #eef3f8;
+  --wash-routes: #ecf5f2;
+  --wash-beliefs: #fbf4e6;
+  --wash-shocks: #fbf0ee;
+  --wash-craft: #eff4fd;
+  --wash-voices: #f5f1fc;
+
+  /* Typography */
+  --font-serif:
+    "Newsreader", "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Museum Elevation & Radii */
+  --shadow-sm: 0 1px 2px rgba(21, 25, 34, 0.045), 0 1px 1px rgba(21, 25, 34, 0.025);
+  --shadow-md: 0 6px 22px rgba(21, 25, 34, 0.07), 0 1px 3px rgba(21, 25, 34, 0.04);
+  --shadow-lg: 0 18px 44px rgba(21, 25, 34, 0.13), 0 2px 8px rgba(21, 25, 34, 0.05);
 }
 
 *,
@@ -37,16 +54,31 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.58;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(30, 75, 122, 0.16);
+  color: var(--ink);
 }
 
 h1,
 h2,
 h3,
+h4,
 .serif {
   font-family: var(--font-serif);
-  letter-spacing: -0.015em;
+  font-optical-sizing: auto;
+  letter-spacing: -0.014em;
+  color: var(--ink);
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
 }
 
 button {
@@ -58,17 +90,66 @@ button {
 a {
   color: var(--accent-peoples);
   text-decoration: none;
+  text-underline-offset: 3px;
 }
 
 a:hover {
   text-decoration: underline;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent-peoples);
+  outline-offset: 2px;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
+.prose-measure {
+  max-width: 65ch;
+}
+
+.inline-door {
+  color: var(--ink);
+  text-decoration: underline dotted var(--accent-peoples);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.inline-door:hover {
+  color: var(--accent-shocks);
+  background: var(--wash-shocks);
+  border-radius: 3px;
+}
+
+/* Refined Archival Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
   font-size: 11px;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(250, 248, 244, 0.88);
+  color: var(--ink-muted);
 }

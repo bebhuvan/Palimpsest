@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DossierFacetSchema } from "./lenses.ts";
 
 export const SynthesisMetaSchema = z.object({
   model: z.string().min(1),
@@ -21,6 +22,25 @@ export const SynthesisOverlaySchema = z.object({
     watchFor: z.array(z.string().min(16)).min(2).max(5),
     citations: z.array(z.string().min(1)).min(1),
   }),
+  historiographicalNote: z.string().min(20).optional(),
+  multilingualContrasts: z
+    .array(
+      z.object({
+        lang: z.string().min(2).max(8),
+        englishContrast: z.string().min(16),
+      }),
+    )
+    .optional(),
+  facetBriefings: z
+    .array(
+      z.object({
+        facet: DossierFacetSchema,
+        headline: z.string().min(8),
+        summary: z.string().min(32),
+        citations: z.array(z.string().min(1)).min(1),
+      }),
+    )
+    .optional(),
   connectionInsights: z
     .array(
       z.object({
@@ -90,6 +110,35 @@ function checkUniqueTargets<T extends { citations: readonly string[] }>(
   }
 }
 
+function checkOptionalOverlayFields(
+  overlay: SynthesisOverlay,
+  allowedSources: ReadonlySet<string>,
+  errors: string[],
+): void {
+  if (overlay.historiographicalNote !== undefined) {
+    checkProse([overlay.historiographicalNote], "historiographicalNote", errors);
+  }
+
+  const seenLangs = new Set<string>();
+  for (const item of overlay.multilingualContrasts ?? []) {
+    if (seenLangs.has(item.lang)) {
+      errors.push(`Duplicate multilingualContrast lang "${item.lang}"`);
+    }
+    seenLangs.add(item.lang);
+    checkProse([item.englishContrast], `multilingualContrast "${item.lang}"`, errors);
+  }
+
+  const seenFacets = new Set<string>();
+  for (const briefing of overlay.facetBriefings ?? []) {
+    if (seenFacets.has(briefing.facet)) {
+      errors.push(`Duplicate facetBriefing "${briefing.facet}"`);
+    }
+    seenFacets.add(briefing.facet);
+    checkCitations(briefing.citations, allowedSources, `facetBriefing "${briefing.facet}"`, errors);
+    checkProse([briefing.headline, briefing.summary], `facetBriefing "${briefing.facet}"`, errors);
+  }
+}
+
 export function verifySynthesisOverlay(
   overlay: SynthesisOverlay,
   allowed: {
@@ -110,6 +159,8 @@ export function verifySynthesisOverlay(
     "historianIntro",
     errors,
   );
+
+  checkOptionalOverlayFields(overlay, allowed.sourceIds, errors);
 
   checkUniqueTargets(
     overlay.connectionInsights,

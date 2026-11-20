@@ -126,6 +126,37 @@ describe("historical time, spherical geo & schema invariants", () => {
         historianIntro: { ...base.historianIntro, citations: ["missing-src"] },
       }).success,
     ).toBe(false);
+    expect(
+      DossierSchema.safeParse({
+        ...base,
+        contemporaries: [],
+        lineageKind: "intellectual",
+        historiographicalNote:
+          "Regional chronicles weigh court rituals differently from travelers.",
+        facetBriefings: {
+          craft: {
+            headline: "Stone guilds and water tanks",
+            summary:
+              "Temple masons and hydraulic engineers expanded canals across the granite plateau.",
+            citations: ["real-src"],
+          },
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      DossierSchema.safeParse({
+        ...base,
+        contemporaries: [],
+        facetBriefings: {
+          craft: {
+            headline: "Stone guilds and water tanks",
+            summary:
+              "Temple masons and hydraulic engineers expanded canals across the granite plateau.",
+            citations: ["dangling-src"],
+          },
+        },
+      }).success,
+    ).toBe(false);
   });
 
   it("matches whole-word prose doors once by longest alias and fails closed on dangling entity citations", () => {
@@ -188,6 +219,59 @@ describe("historical time, spherical geo & schema invariants", () => {
         sources: [{ id: "wdSpine", source: "wikidata", title: "Wikidata", license: "CC0-1.0" }],
       }).success,
     ).toBe(false);
+
+    expect(
+      EntityRecordSchema.safeParse({
+        schemaVersion: 1,
+        slug: "rama-raya",
+        kind: "person",
+        name: "Aliya Rama Raya",
+        subtitle: "Regent",
+        dateLabel: "1484–1565",
+        focalYear: 1543,
+        region: "south-asia",
+        shortBlurb: "Regent.",
+        paragraphs: ["Historical overview."],
+        sections: [
+          {
+            heading: "Diplomacy",
+            facet: "exchange",
+            paragraphs: ["Balanced Deccan sultanates through shifting alliances."],
+            links: [{ text: "Vijayanagara", targetSlug: "vijayanagara" }],
+          },
+        ],
+        relations: [{ label: "Polity", items: [{ name: "Vijayanagara Empire", qid: "Q167639" }] }],
+        primaryQuote: {
+          text: "The kingdom stands on the strength of its irrigation tanks and cavalry.",
+          sourceTitle: "Chronicles of Fernão Nunes",
+          sourceUrl: "https://en.wikisource.org/wiki/A_Forgotten_Empire",
+          archive: "wikisource",
+        },
+        facts: [],
+        multilingual: [
+          {
+            lang: "es",
+            langLabel: "Español",
+            nativeTitle: "Rama Raya",
+            summary: "Regente del imperio Vijayanagara durante el siglo XVI.",
+            englishContrast: "Spanish accounts emphasize Portuguese horse trade ties in Goa.",
+            citationId: "wqCite",
+          },
+        ],
+        dossierLinks: [
+          {
+            slug: "vijayanagara-1520",
+            title: "Vijayanagara",
+            eraLabel: "1520",
+            roleInStory: "Lead",
+          },
+        ],
+        relatedEntities: [],
+        sources: [
+          { id: "wqCite", source: "wikiquote", title: "Wikiquote", license: "CC-BY-SA-4.0" },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it("rejects reversed museum artifact yearSpan and dangling archive citationIds", () => {
@@ -452,5 +536,52 @@ describe("historical time, spherical geo & schema invariants", () => {
       allowed,
     );
     expect(aiLeak.ok).toBe(false);
+
+    const richValid = SynthesisOverlaySchema.parse({
+      ...valid,
+      historiographicalNote:
+        "Arabic chronicles emphasize patronage while Syriac notes monasteries.",
+      multilingualContrasts: [
+        {
+          lang: "ar",
+          englishContrast: "Arabic accounts foreground House of Wisdom translation craft.",
+        },
+      ],
+      facetBriefings: [
+        {
+          facet: "craft",
+          headline: "Paper mills and astronomical tables",
+          summary:
+            "Samarkand papermakers lowered copying costs for mathematical manuals in Baghdad.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+    });
+    expect(verifySynthesisOverlay(richValid, allowed)).toEqual({ ok: true });
+
+    const badOptional = verifySynthesisOverlay(
+      {
+        ...richValid,
+        historiographicalNote: "According to the provided JSON, scholars worked in Baghdad.",
+        multilingualContrasts: [
+          {
+            lang: "ar",
+            englishContrast: "Wikipedia states Arabic scholarship thrived in Baghdad.",
+          },
+        ],
+        facetBriefings: [
+          ...(richValid.facetBriefings ?? []),
+          {
+            facet: "craft",
+            headline: "Duplicate craft briefing",
+            summary: "Duplicate facet with an unknown citation must fail verification.",
+            citations: ["missingSrc"],
+          },
+        ],
+      },
+      allowed,
+    );
+    expect(badOptional.ok).toBe(false);
+    if (!badOptional.ok) expect(badOptional.errors.length).toBeGreaterThanOrEqual(4);
   });
 });

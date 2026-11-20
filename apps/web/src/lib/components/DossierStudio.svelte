@@ -10,6 +10,7 @@ import {
   FACET_LABELS,
   REGION_LABELS,
   segmentTextWithDoors,
+  type SourceCitation,
   type Year,
 } from "@atlas/schema";
 import ArchiveCabinetSection from "./ArchiveCabinetSection.svelte";
@@ -17,11 +18,25 @@ import DynastyTreeSvg from "./DynastyTreeSvg.svelte";
 import SameSkyLifeline from "./SameSkyLifeline.svelte";
 import SourcesFooter from "./SourcesFooter.svelte";
 
-const ARCHIVE_LABELS: Record<Dossier["voices"][number]["archive"], string> = {
-  "paper-lanterns": "Paper Lanterns",
-  akshara: "Project Akshara",
-  "museum-cc0": "CC0 Museum Archive",
-  wikisource: "Wikisource",
+const VOICE_PROVENANCE: Record<
+  Dossier["voices"][number]["archive"],
+  { pill: string; tone: "verbatim" | "archive" }
+> = {
+  wikisource: { pill: "Primary Verbatim · Wikisource", tone: "verbatim" },
+  "paper-lanterns": { pill: "Primary Verbatim · Paper Lanterns", tone: "verbatim" },
+  akshara: { pill: "Digitized Archive · Project Akshara", tone: "archive" },
+  "museum-cc0": { pill: "Open Access · CC0 Museum Archive", tone: "archive" },
+};
+
+const FACET_ACCENTS: Record<DossierFacet, { color: string; wash: string }> = {
+  rulers: { color: "var(--accent-peoples)", wash: "var(--wash-peoples)" },
+  "daily-life": { color: "var(--accent-routes)", wash: "var(--wash-routes)" },
+  exchange: { color: "var(--accent-routes)", wash: "var(--wash-routes)" },
+  beliefs: { color: "var(--accent-beliefs)", wash: "var(--wash-beliefs)" },
+  conflict: { color: "var(--accent-shocks)", wash: "var(--wash-shocks)" },
+  earth: { color: "var(--accent-shocks)", wash: "var(--wash-shocks)" },
+  craft: { color: "var(--accent-craft)", wash: "var(--wash-craft)" },
+  voices: { color: "var(--accent-voices)", wash: "var(--wash-voices)" },
 };
 
 interface Props {
@@ -57,14 +72,33 @@ $effect(() => {
   activeTab = "all";
 });
 
+const sourcesById = $derived(new Map(dossier.sources.map((s) => [s.id, s])));
+
 const populatedFacets = $derived.by(() => {
   const facets: DossierFacet[] = [];
   for (const facet of DOSSIER_FACETS) {
-    if (facet === "rulers" && dossier.dynastyTree.length > 0) facets.push(facet);
-    else if (facet === "voices" && dossier.voices.length > 0) facets.push(facet);
-    else if (dossier.entities.some((e) => e.facet === facet)) facets.push(facet);
+    const hasBriefing = Boolean(dossier.facetBriefings?.[facet]);
+    if (facet === "rulers" && (dossier.dynastyTree.length >= 2 || hasBriefing)) {
+      facets.push(facet);
+    } else if (facet === "voices" && (dossier.voices.length > 0 || hasBriefing)) {
+      facets.push(facet);
+    } else if (hasBriefing || dossier.entities.some((e) => e.facet === facet)) {
+      facets.push(facet);
+    }
   }
   return facets;
+});
+
+const activeFacetBriefing = $derived.by(() => {
+  if (activeTab === "all") return null;
+  const b = dossier.facetBriefings?.[activeTab];
+  if (!b) return null;
+  return {
+    facet: activeTab,
+    label: FACET_LABELS[activeTab],
+    accent: FACET_ACCENTS[activeTab],
+    briefing: b,
+  };
 });
 
 const visibleEntities = $derived.by(() => {
@@ -74,6 +108,10 @@ const visibleEntities = $derived.by(() => {
 
 const museumCards = $derived(visibleEntities.filter((e) => e.museumMeta !== undefined));
 const standardCards = $derived(visibleEntities.filter((e) => e.museumMeta === undefined));
+
+function resolveVoiceSource(citationId: string): SourceCitation | undefined {
+  return sourcesById.get(citationId);
+}
 
 function toggleEntity(id: string) {
   expandedEntities = { ...expandedEntities, [id]: !expandedEntities[id] };
@@ -131,7 +169,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
           {/if}
           <a href={`/dossier/${dossier.slug}`} class="btn-ghost" title="Standalone permalink">Permalink</a>
           {#if onClose}
-            <button type="button" class="btn-ghost" onclick={onClose} aria-label="Close studio">×</button>
+            <button type="button" class="btn-ghost close-x" onclick={onClose} aria-label="Close studio">
+              ×
+            </button>
           {/if}
         {/if}
       </div>
@@ -140,9 +180,11 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     <h1 class="serif title">{dossier.title}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
 
-    <div class="facet-bar" role="tablist" aria-label="Dossier facets">
+    <div class="facet-bar" role="tablist" aria-label="Dossier thematic lenses">
       <button
         type="button"
+        role="tab"
+        aria-selected={activeTab === "all"}
         class="facet-tab"
         class:active={activeTab === "all"}
         onclick={() => (activeTab = "all")}
@@ -150,12 +192,22 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
         Overview
       </button>
       {#each populatedFacets as facet (facet)}
+        {@const hasBrief = Boolean(dossier.facetBriefings?.[facet])}
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === facet}
           class="facet-tab"
           class:active={activeTab === facet}
           onclick={() => (activeTab = facet)}
         >
+          {#if hasBrief}
+            <span
+              class="facet-dot"
+              style:background={FACET_ACCENTS[facet].color}
+              aria-hidden="true"
+            ></span>
+          {/if}
           {FACET_LABELS[facet]}
         </button>
       {/each}
@@ -173,31 +225,33 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
               class="synth-badge"
               title={`Prompt ${dossier.synthesisMeta.promptVersion} · SHA ${dossier.synthesisMeta.evidenceSha256.slice(0, 12)}`}
             >
-              Offline Historian Synthesis · {dossier.synthesisMeta.model} · {dossier.synthesisMeta.sourceCount} cited sources
+              Curated Synthesis · {dossier.synthesisMeta.sourceCount} cited sources
             </a>
           {/if}
         </div>
-        <h2 class="serif">{dossier.historianIntro.headline}</h2>
-        {#each introSegmented as segments, i (i)}
-          <p>
-            {#each segments as seg, j (j)}
-              {#if seg.kind === "door"}
-                {@const doorSlug = seg.slug}
-                {@const doorMeta = dossier.peekDoors?.find((d) => d.slug === doorSlug)}
-                <a
-                  href={`/entity/${doorSlug}`}
-                  class="inline-door"
-                  title={doorMeta ? `${doorMeta.name} — ${doorMeta.subtitle}` : seg.text}
-                  onclick={(ev) => handleEntityPeek(ev, doorSlug)}
-                >
+        <h2 class="serif briefing-headline">{dossier.historianIntro.headline}</h2>
+        <div class="prose-measure">
+          {#each introSegmented as segments, i (i)}
+            <p class="briefing-para">
+              {#each segments as seg, j (j)}
+                {#if seg.kind === "door"}
+                  {@const doorSlug = seg.slug}
+                  {@const doorMeta = dossier.peekDoors?.find((d) => d.slug === doorSlug)}
+                  <a
+                    href={`/entity/${doorSlug}`}
+                    class="inline-door"
+                    title={doorMeta ? `${doorMeta.name} — ${doorMeta.subtitle}` : seg.text}
+                    onclick={(ev) => handleEntityPeek(ev, doorSlug)}
+                  >
+                    {seg.text}
+                  </a>
+                {:else}
                   {seg.text}
-                </a>
-              {:else}
-                {seg.text}
-              {/if}
-            {/each}
-          </p>
-        {/each}
+                {/if}
+              {/each}
+            </p>
+          {/each}
+        </div>
         <div class="watch-box">
           <div class="watch-title">What to Watch Out For</div>
           <ul>
@@ -206,6 +260,23 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
             {/each}
           </ul>
         </div>
+      </section>
+    {/if}
+
+    {#if activeFacetBriefing}
+      <section
+        class="facet-briefing"
+        style:--facet-color={activeFacetBriefing.accent.color}
+        style:--facet-wash={activeFacetBriefing.accent.wash}
+      >
+        <div class="facet-briefing-head">
+          <span class="facet-briefing-kicker">Thematic Lens · {activeFacetBriefing.label}</span>
+          <a href="#dossier-sources" class="facet-cite-pill tabular">
+            {activeFacetBriefing.briefing.citations.length} cited
+          </a>
+        </div>
+        <h2 class="serif facet-briefing-title">{activeFacetBriefing.briefing.headline}</h2>
+        <p class="facet-briefing-summary prose-measure">{activeFacetBriefing.briefing.summary}</p>
       </section>
     {/if}
 
@@ -241,22 +312,32 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
         <div class="voice-stack">
           {#each dossier.voices as voice (voice.id)}
             {@const showModern = Boolean(modernSpelling[voice.id]) && Boolean(voice.modernizedExcerpt)}
-            <div class="voice-card">
+            {@const prov = VOICE_PROVENANCE[voice.archive]}
+            {@const voiceSrc = resolveVoiceSource(voice.citationId)}
+            <article class="voice-plaque">
               <div class="voice-head">
-                <span class="archive-pill">{ARCHIVE_LABELS[voice.archive]}</span>
-                <span class="voice-date">{voice.dateline}</span>
+                <span class="provenance-pill" class:verbatim={prov.tone === "verbatim"}>
+                  {prov.pill}
+                </span>
+                <span class="voice-date tabular">{voice.dateline}</span>
               </div>
+
               <h3 class="serif voice-title">{voice.title}</h3>
+
               <div class="voice-parties">
                 <strong>{voice.author}</strong>
                 {#if voice.recipient}
-                  <span> → {voice.recipient}</span>
+                  <span class="party-arrow">→</span>
+                  <span>{voice.recipient}</span>
                 {/if}
+                <span class="party-origin">· {voice.origin.name}</span>
               </div>
+
               <blockquote class="diplomatic-quote">
                 “{showModern ? voice.modernizedExcerpt : voice.excerpt}”
               </blockquote>
-              <p class="voice-context">{voice.editorialContext}</p>
+
+              <p class="voice-context prose-measure">{voice.editorialContext}</p>
 
               <div class="voice-actions">
                 {#if voice.modernizedExcerpt}
@@ -279,8 +360,18 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
                     Trace Postmark Arc ({voice.origin.name} → {voice.destination.name}) ✦
                   </button>
                 {/if}
+                {#if voiceSrc?.url}
+                  <a
+                    href={voiceSrc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="voice-src-link"
+                  >
+                    Original Source ↗
+                  </a>
+                {/if}
               </div>
-            </div>
+            </article>
           {/each}
         </div>
       </section>
@@ -339,10 +430,13 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
       </section>
     {/if}
 
-    {#if (activeTab === "all" || activeTab === "rulers") && dossier.dynastyTree.length > 0}
+    {#if (activeTab === "all" || activeTab === "rulers") && dossier.dynastyTree.length >= 2}
       <section class="section">
-        <div class="section-label">Crowns & Succession Spine</div>
-        <DynastyTreeSvg nodes={dossier.dynastyTree} {onPeekEntity} />
+        <DynastyTreeSvg
+          nodes={dossier.dynastyTree}
+          lineageKind={dossier.lineageKind}
+          {onPeekEntity}
+        />
       </section>
     {/if}
 
@@ -358,7 +452,11 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
 
     {#if standardCards.length > 0}
       <section class="section">
-        <div class="section-label">People, Daily Life, Works & Artifacts</div>
+        <div class="section-label">
+          {activeTab === "all"
+            ? "People, Daily Life, Works & Artifacts"
+            : `${FACET_LABELS[activeTab]} · Key Records`}
+        </div>
         <div class="entity-grid">
           {#each standardCards as entity (entity.id)}
             {@const isExpanded = Boolean(expandedEntities[entity.id])}
@@ -377,8 +475,23 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
                   </figure>
                 {/if}
                 <div>
-                  <div class="entity-kicker">{FACET_LABELS[entity.facet]} · {entity.dateLabel}</div>
-                  <h3 class="serif entity-name">{entity.name}</h3>
+                  <div class="entity-kicker tabular">
+                    {FACET_LABELS[entity.facet]} · {entity.dateLabel}
+                  </div>
+                  <h3 class="serif entity-name">
+                    {#if entity.entitySlug}
+                      {@const titleSlug = entity.entitySlug}
+                      <a
+                        href={`/entity/${titleSlug}`}
+                        class="entity-name-link"
+                        onclick={(ev) => handleEntityPeek(ev, titleSlug)}
+                      >
+                        {entity.name}
+                      </a>
+                    {:else}
+                      {entity.name}
+                    {/if}
+                  </h3>
                   <div class="entity-sub">{entity.subtitle}</div>
                 </div>
               </div>
@@ -391,7 +504,11 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
                 </button>
                 {#if entity.coords && !standalone}
                   {@const targetCoords = entity.coords}
-                  <button type="button" class="link-btn" onclick={() => onFlyTo?.(targetCoords, 5.0)}>
+                  <button
+                    type="button"
+                    class="link-btn"
+                    onclick={() => onFlyTo?.(targetCoords, 5.0)}
+                  >
                     Locate on globe
                   </button>
                 {/if}
@@ -437,21 +554,39 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
 
     {#if activeTab === "all" && (dossier.multilingualPerspectives?.length ?? 0) > 0}
       <section class="section">
-        <div class="section-label">Global Wikipedia Perspectives · Multiple Traditions</div>
+        <div class="section-label">Global Perspectives · Cross-Cultural Memory</div>
+        {#if dossier.historiographicalNote}
+          <div class="hist-note prose-measure">
+            <span class="hist-note-tag">Historiographical Contrast</span>
+            <p>{dossier.historiographicalNote}</p>
+          </div>
+        {/if}
         <div class="persp-grid">
           {#each dossier.multilingualPerspectives ?? [] as ed (ed.lang)}
             <article class="persp-card">
               <div class="persp-head">
-                <span class="persp-lang">{ed.langLabel}</span>
-                {#if ed.url}
-                  <a href={ed.url} rel="noopener noreferrer" target="_blank" class="persp-ext">
-                    {ed.nativeTitle} ↗
-                  </a>
-                {:else}
-                  <strong>{ed.nativeTitle}</strong>
-                {/if}
+                <span class="persp-lang">{ed.langLabel} ({ed.lang})</span>
+                <strong class="serif persp-native">{ed.nativeTitle}</strong>
               </div>
-              <p class="persp-summary">{ed.summary}</p>
+              {#if ed.englishContrast}
+                <p class="persp-contrast">{ed.englishContrast}</p>
+                <details class="persp-native-details">
+                  <summary>Original {ed.langLabel} excerpt</summary>
+                  <p class="persp-summary">{ed.summary}</p>
+                </details>
+              {:else}
+                <p class="persp-summary">{ed.summary}</p>
+              {/if}
+              {#if ed.url}
+                <a
+                  href={ed.url}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  class="persp-ext-link"
+                >
+                  Read on Wikipedia ({ed.lang}) ↗
+                </a>
+              {/if}
             </article>
           {/each}
         </div>
@@ -491,18 +626,19 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     border-left: 1px solid var(--border);
   }
   .studio.broadsheet {
-    max-width: 1080px;
+    max-width: 1060px;
     margin: 0 auto;
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
   }
   .masthead {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(8px);
-    padding: 16px 20px 10px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    padding: 18px 24px 12px;
     border-bottom: 1px solid var(--border);
   }
   .meta-row {
@@ -513,10 +649,10 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     flex-wrap: wrap;
   }
   .kicker {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.09em;
     color: var(--accent-shocks);
   }
   .header-actions {
@@ -526,7 +662,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .btn-outline,
   .btn-ghost {
-    padding: 4px 9px;
+    padding: 4px 10px;
     border-radius: 6px;
     font-size: 12px;
     font-weight: 500;
@@ -536,6 +672,10 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     background: var(--bg-canvas);
     color: var(--ink);
   }
+  .btn-outline:hover {
+    border-color: var(--ink);
+    text-decoration: none;
+  }
   .btn-ghost {
     border: 1px solid transparent;
     background: transparent;
@@ -544,16 +684,24 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .btn-ghost:hover {
     background: var(--bg-subtle);
     color: var(--ink);
+    text-decoration: none;
+  }
+  .close-x {
+    font-size: 17px;
+    line-height: 1;
+    padding: 2px 8px;
   }
   .title {
-    margin: 6px 0 4px;
-    font-size: clamp(24px, 2.5vw, 32px);
-    line-height: 1.15;
+    margin: 7px 0 4px;
+    font-size: clamp(25px, 2.7vw, 35px);
+    line-height: 1.13;
+    font-weight: 600;
   }
   .subtitle {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
     color: var(--ink-secondary);
-    font-size: 14px;
+    font-size: 14.5px;
+    max-width: 68ch;
   }
   .facet-bar {
     display: flex;
@@ -562,32 +710,50 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     padding-bottom: 2px;
   }
   .facet-tab {
-    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--bg-canvas);
     font-size: 12px;
     font-weight: 500;
+    color: var(--ink-secondary);
     white-space: nowrap;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .facet-tab:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
   }
   .facet-tab.active {
     background: var(--ink);
-    color: #ffffff;
+    color: #faf8f4;
     border-color: var(--ink);
   }
+  .facet-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .facet-tab.active .facet-dot {
+    background: #faf8f4 !important;
+  }
   .studio-body {
-    padding: 18px 20px 32px;
+    padding: 22px 24px 40px;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 28px;
   }
   .section-label {
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     color: var(--ink-muted);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
   .briefing-head {
     display: flex;
@@ -611,7 +777,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     background: var(--bg-subtle);
     border: 1px solid var(--border);
     border-radius: 999px;
-    padding: 2px 9px;
+    padding: 2px 10px;
     max-width: 100%;
     text-decoration: none;
     transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
@@ -626,59 +792,111 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   #dossier-sources {
     scroll-margin-top: 140px;
   }
-  .briefing-card h2 {
-    margin: 0 0 10px;
-    font-size: 21px;
-    line-height: 1.28;
+  .briefing-headline {
+    margin: 0 0 12px;
+    font-size: 22px;
+    line-height: 1.26;
+    font-weight: 600;
   }
-  .briefing-card p {
-    margin: 0 0 10px;
+  .briefing-para {
+    margin: 0 0 12px;
+    font-size: 15.2px;
+    line-height: 1.66;
     color: var(--ink-secondary);
   }
   .watch-box {
-    margin-top: 12px;
-    padding: 12px 14px;
-    border-radius: 9px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 10px;
     background: var(--bg-ink-soft);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--accent-peoples);
   }
   .watch-title {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
     color: var(--accent-peoples);
-    margin-bottom: 6px;
+    margin-bottom: 7px;
   }
   .watch-box ul {
     margin: 0;
     padding-left: 18px;
     font-size: 13.5px;
+    line-height: 1.56;
     color: var(--ink);
   }
   .watch-box li + li {
-    margin-top: 4px;
+    margin-top: 5px;
+  }
+  /* Thematic Facet Briefing */
+  .facet-briefing {
+    padding: 16px 20px;
+    border-radius: 11px;
+    background: var(--facet-wash);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--facet-color);
+  }
+  .facet-briefing-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .facet-briefing-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--facet-color);
+  }
+  .facet-cite-pill {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    padding: 1px 8px;
+    border-radius: 999px;
+  }
+  .facet-briefing-title {
+    margin: 0 0 8px;
+    font-size: 20px;
+    line-height: 1.25;
+  }
+  .facet-briefing-summary {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.62;
+    color: var(--ink-secondary);
   }
   .arc-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 11px;
   }
   .arc-card {
     text-align: left;
     border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 10px 12px;
+    border-radius: 10px;
+    padding: 12px 14px;
     background: var(--bg-canvas);
-    transition: border-color 0.14s ease, transform 0.14s ease;
+    transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
   }
   .arc-card:hover {
     border-color: var(--accent-routes);
+    background: var(--bg-surface);
     transform: translateY(-1px);
   }
   .arc-top {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
   }
   .arc-kind {
     font-size: 10px;
@@ -698,23 +916,27 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .arc-title {
     font-size: 13.5px;
     font-weight: 600;
+    color: var(--ink);
   }
   .arc-summary {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: 12.2px;
+    line-height: 1.48;
     color: var(--ink-secondary);
   }
+  /* Museum Primary Voice Plaque */
   .voice-stack {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
-  .voice-card {
-    border: 1px solid #dfd8f8;
-    border-left: 4px solid var(--accent-voices);
-    border-radius: 10px;
-    padding: 13px 15px;
-    background: #faf8ff;
+  .voice-plaque {
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--accent-voices);
+    border-radius: 11px;
+    padding: 16px 18px;
+    background: var(--wash-voices);
+    box-shadow: var(--shadow-sm);
   }
   .voice-head {
     display: flex;
@@ -722,53 +944,74 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 5px;
+    margin-bottom: 7px;
   }
-  .archive-pill {
-    font-size: 11px;
+  .provenance-pill {
+    font-size: 10.5px;
     font-weight: 700;
-    color: var(--accent-voices);
-    background: #ede9fe;
-    padding: 2px 8px;
+    letter-spacing: 0.03em;
+    color: var(--accent-peoples);
+    background: var(--wash-peoples);
+    border: 1px solid rgba(30, 75, 122, 0.2);
+    padding: 2px 9px;
     border-radius: 999px;
   }
+  .provenance-pill.verbatim {
+    color: var(--accent-voices);
+    background: #ece5fb;
+    border-color: rgba(109, 40, 217, 0.22);
+  }
   .voice-date {
-    font-size: 11.5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
     color: var(--ink-muted);
   }
   .voice-title {
     margin: 0 0 4px;
-    font-size: 17px;
+    font-size: 18px;
+    line-height: 1.24;
   }
   .voice-parties {
     font-size: 12.5px;
     color: var(--ink-secondary);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .party-arrow {
+    color: var(--accent-voices);
+    margin: 0 4px;
+  }
+  .party-origin {
+    color: var(--ink-muted);
+    margin-left: 4px;
   }
   .diplomatic-quote {
-    margin: 0 0 8px;
-    padding: 9px 12px;
-    background: #ffffff;
-    border-radius: 7px;
+    margin: 0 0 10px;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border-radius: 8px;
     border: 1px solid var(--border);
+    border-left: 3px solid var(--border-strong);
     font-family: var(--font-serif);
-    font-size: 14.5px;
-    line-height: 1.5;
+    font-size: 15.5px;
+    font-style: italic;
+    line-height: 1.58;
     color: var(--ink);
   }
   .voice-context {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 12.8px;
+    line-height: 1.54;
     color: var(--ink-secondary);
   }
   .voice-actions {
-    margin-top: 9px;
+    margin-top: 11px;
     display: flex;
-    gap: 8px;
+    gap: 8px 10px;
     flex-wrap: wrap;
+    align-items: center;
   }
   .trace-btn {
-    padding: 5px 10px;
+    padding: 5px 11px;
     border-radius: 6px;
     border: 1px solid var(--accent-voices);
     background: var(--accent-voices);
@@ -777,18 +1020,24 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 600;
   }
   .spell-btn {
-    padding: 5px 10px;
+    padding: 5px 11px;
     border-radius: 6px;
     border: 1px solid var(--border-strong);
-    background: #ffffff;
+    background: var(--bg-surface);
     color: var(--accent-voices);
     font-size: 12px;
     font-weight: 600;
   }
+  .voice-src-link {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-peoples);
+  }
   .table-box {
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
+    border-radius: 11px;
+    padding: 14px 16px;
     background: var(--bg-canvas);
   }
   .table-head-row {
@@ -801,7 +1050,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .table-title {
     margin: 0 0 2px;
-    font-size: 16.5px;
+    font-size: 17px;
   }
   .table-sub {
     margin: 0;
@@ -817,9 +1066,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .verified-pill {
     font-size: 11px;
     font-weight: 700;
-    color: #166534;
-    background: #dcfce7;
-    border: 1px solid #bbf7d0;
+    color: var(--accent-routes);
+    background: var(--wash-routes);
+    border: 1px solid rgba(15, 110, 88, 0.25);
     padding: 2px 8px;
     border-radius: 999px;
   }
@@ -854,21 +1103,26 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .entity-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 14px;
   }
   .entity-card {
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
+    border-radius: 11px;
+    padding: 14px 16px;
     background: var(--bg-surface);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 9px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.14s ease;
+  }
+  .entity-card:hover {
+    border-color: var(--border-strong);
   }
   .entity-top {
     display: flex;
-    gap: 11px;
+    gap: 12px;
     align-items: center;
   }
   .entity-figure {
@@ -881,6 +1135,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     border-radius: 8px;
     object-fit: cover;
     border: 1px solid var(--border);
+    background: var(--bg-subtle);
   }
   .entity-figure img.round {
     border-radius: 50%;
@@ -891,21 +1146,30 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .entity-name {
     margin: 2px 0;
-    font-size: 17px;
-    line-height: 1.2;
+    font-size: 17.5px;
+    line-height: 1.22;
+  }
+  .entity-name-link {
+    color: var(--ink);
+  }
+  .entity-name-link:hover {
+    color: var(--accent-peoples);
   }
   .entity-sub {
-    font-size: 12px;
+    font-size: 12.2px;
     color: var(--ink-secondary);
   }
   .entity-blurb {
     margin: 0;
-    font-size: 13px;
+    font-size: 13.2px;
+    line-height: 1.54;
     color: var(--ink-secondary);
   }
   .entity-actions {
+    margin-top: auto;
+    padding-top: 4px;
     display: flex;
-    gap: 10px;
+    gap: 10px 12px;
     flex-wrap: wrap;
     align-items: center;
   }
@@ -924,26 +1188,121 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .media-credit {
     font-size: 10.5px;
     color: var(--ink-muted);
+    border-top: 1px solid var(--bg-subtle);
+    padding-top: 5px;
+  }
+  /* Cross-Cultural Perspectives */
+  .hist-note {
+    margin-bottom: 12px;
+    padding: 13px 16px;
+    border-radius: 10px;
+    background: var(--bg-ink-soft);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-beliefs);
+  }
+  .hist-note-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--accent-beliefs);
+    margin-bottom: 4px;
+  }
+  .hist-note p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.58;
+    color: var(--ink);
+  }
+  .persp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+  }
+  .persp-card {
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .persp-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .persp-lang {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-peoples);
+  }
+  .persp-native {
+    font-size: 16px;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  .persp-contrast {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink);
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+  }
+  .persp-native-details {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .persp-native-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    padding: 2px 0;
+  }
+  .persp-native-details .persp-summary {
+    margin-top: 5px;
+  }
+  .persp-summary {
+    margin: 0;
+    font-size: 12.2px;
+    line-height: 1.52;
+    color: var(--ink-secondary);
+  }
+  .persp-ext-link {
+    margin-top: auto;
+    padding-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-peoples);
   }
   .bridge-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 11px;
   }
   .bridge-card {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 11px 13px;
+    gap: 4px;
+    padding: 13px 15px;
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 10px;
     background: var(--bg-canvas);
     color: var(--ink);
     text-decoration: none;
+    transition: border-color 0.14s ease, background 0.14s ease;
   }
   .bridge-card:hover {
     border-color: var(--accent-peoples);
-    background: #ffffff;
+    background: var(--bg-surface);
     text-decoration: none;
   }
   .bridge-meta {
@@ -952,60 +1311,14 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     color: var(--ink-muted);
   }
   .bridge-title {
-    font-size: 15.5px;
-    font-weight: 700;
+    font-size: 16.5px;
+    font-weight: 600;
     line-height: 1.25;
   }
   .bridge-why {
     margin: 3px 0 0;
-    font-size: 12px;
-    color: var(--ink-secondary);
-  }
-  .inline-door {
-    color: var(--ink);
-    text-decoration: underline dotted var(--accent-peoples);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 3px;
-    font-weight: 500;
-  }
-  .inline-door:hover {
-    color: var(--accent-shocks);
-    background: #fdf2f0;
-    border-radius: 3px;
-  }
-  .persp-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 10px;
-  }
-  .persp-card {
-    padding: 11px 13px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--bg-canvas);
-  }
-  .persp-head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 5px;
-  }
-  .persp-lang {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--accent-peoples);
-  }
-  .persp-ext {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .persp-summary {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
+    font-size: 12.5px;
+    line-height: 1.48;
     color: var(--ink-secondary);
   }
 </style>

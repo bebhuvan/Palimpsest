@@ -274,7 +274,11 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        <span>Search 15,000+ records</span>
+        <span>
+          {caps && caps.indexedDocs > 0
+            ? `Search ${caps.indexedDocs.toLocaleString()} records`
+            : "Search Atlas"}
+        </span>
         <kbd>/</kbd>
       </button>
 

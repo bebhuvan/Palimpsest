@@ -1,0 +1,499 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+const API_DIR = join(ROOT, "data/api/v1");
+const STRICT = process.argv.includes("--strict");
+
+const WORLD_REGIONS = [
+  "south-asia",
+  "east-asia",
+  "southeast-asia-oceania",
+  "west-asia-north-africa",
+  "africa",
+  "central-asia-steppe",
+  "europe",
+  "americas",
+];
+
+const DOSSIER_FACETS = [
+  "rulers",
+  "daily-life",
+  "exchange",
+  "beliefs",
+  "conflict",
+  "earth",
+  "craft",
+  "voices",
+];
+
+const THIRD_PERSON_VOICE_RE = /^In (?:his|her|their|Major)\b/i;
+const TRANSLATOR_INTRO_RE = /was not at .* is certain/i;
+const VALID_VOICE_END_RE = /[.!?…"”'\]]$/;
+const BROKEN_IPA_LEAD_RE = /^(?:[a-z\u0250-\u02af][^[\]\n]{0,60}\]|[\])])/u;
+const BROKEN_CIRCA_END_RE = /\b(?:around\s+c\.|ca\.|c\.)\s*$/;
+const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
+const WIKIQUOTE_BOX_RE = /\(more on wikiquote\)/i;
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+const EXPLORE_MAX_BYTES = 250 * 1024;
+const MUSEUM_GAP_MAX_YEARS = 150;
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function loadJsonDir(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".json"))
+    .sort()
+    .map((file) => readJson(join(dir, file)));
+}
+
+function checkTextHygiene(text, location, defects) {
+  if (typeof text !== "string") return;
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return;
+  if (trimmed.includes("ⓘ")) defects.push(`[hygiene] ⓘ symbol in ${location}`);
+  if (BROKEN_IPA_LEAD_RE.test(trimmed)) {
+    defects.push(
+      `[hygiene] broken leading IPA/bracket fragment in ${location}: "${trimmed.slice(0, 48)}"`,
+    );
+  }
+  if (WIKIQUOTE_BOX_RE.test(trimmed)) {
+    defects.push(`[hygiene] "(more on Wikiquote)" leak in ${location}`);
+  }
+  if (CITATION_TAG_RE.test(trimmed)) {
+    defects.push(`[hygiene] Wikipedia citation tag leak in ${location}`);
+  }
+  if (BROKEN_CIRCA_END_RE.test(trimmed)) {
+    defects.push(`[hygiene] broken circa split in ${location}: "${trimmed.slice(-40)}"`);
+  }
+}
+
+function checkMultilingualList(items, owner, defects, stats) {
+  for (const item of items ?? []) {
+    stats.multilingualTotal += 1;
+    if (typeof item.englishContrast === "string" && item.englishContrast.trim().length >= 16) {
+      stats.multilingualWithContrast += 1;
+    }
+    const loc = `${owner}.multilingual[${item.lang}]`;
+    checkTextHygiene(item.summary, loc, defects);
+    checkTextHygiene(item.englishContrast, `${loc}.englishContrast`, defects);
+    if (typeof item.summary !== "string" || item.summary.trim().length < 40) {
+      defects.push(
+        `[multilingual] stub summary (<40 chars) in ${loc}: "${String(item.summary ?? "").trim()}"`,
+      );
+    }
+  }
+}
+
+function checkVoices(dossier, defects, stats) {
+  if (dossier.voices.length > 0) stats.dossiersWithVoices += 1;
+  stats.totalVoices += dossier.voices.length;
+  for (const voice of dossier.voices) {
+    const loc = `dossier:${dossier.slug}.voice[${voice.id}]`;
+    const excerpt = String(voice.excerpt ?? "").trim();
+    checkTextHygiene(excerpt, loc, defects);
+    checkTextHygiene(voice.editorialContext, `${loc}.editorialContext`, defects);
+    if (THIRD_PERSON_VOICE_RE.test(excerpt) || TRANSLATOR_INTRO_RE.test(excerpt)) {
+      defects.push(`[voice] paraphrase/translator intro in ${loc}: "${excerpt.slice(0, 64)}"`);
+    }
+    if (!VALID_VOICE_END_RE.test(excerpt)) {
+      defects.push(`[voice] mid-clause ending in ${loc}: "...${excerpt.slice(-40)}"`);
+    }
+  }
+}
+
+function hasBoundaryMatch(text, term) {
+  if (term.length < 4) return false;
+  let pos = 0;
+  while (pos < text.length) {
+    const idx = text.indexOf(term, pos);
+    if (idx < 0) return false;
+    const before = text[idx - 1];
+    const after = text[idx + term.length];
+    const leftOk = before === undefined || !WORD_CHAR_RE.test(before);
+    const rightOk = after === undefined || !WORD_CHAR_RE.test(after);
+    if (leftOk && rightOk) return true;
+    pos = idx + 1;
+  }
+  return false;
+}
+
+function hasPeekDoorHitInIntro(dossier) {
+  const doors = dossier.peekDoors ?? [];
+  if (doors.length === 0) return false;
+  const corpus = [
+    dossier.historianIntro.headline,
+    ...dossier.historianIntro.paragraphs,
+    ...dossier.historianIntro.watchFor,
+  ].join("\n");
+  for (const door of doors) {
+    const terms = [door.name, ...(door.aliases ?? [])];
+    if (terms.some((term) => hasBoundaryMatch(corpus, term))) return true;
+  }
+  return false;
+}
+
+function checkDossierTextFields(dossier, defects) {
+  const prefix = `dossier:${dossier.slug}`;
+  checkTextHygiene(dossier.historianIntro.headline, `${prefix}.historianIntro.headline`, defects);
+  for (const [i, p] of dossier.historianIntro.paragraphs.entries()) {
+    checkTextHygiene(p, `${prefix}.historianIntro.paragraphs[${i}]`, defects);
+  }
+  for (const [i, w] of dossier.historianIntro.watchFor.entries()) {
+    checkTextHygiene(w, `${prefix}.historianIntro.watchFor[${i}]`, defects);
+  }
+  checkTextHygiene(dossier.historiographicalNote, `${prefix}.historiographicalNote`, defects);
+  for (const [facet, briefing] of Object.entries(dossier.facetBriefings ?? {})) {
+    if (!briefing) continue;
+    checkTextHygiene(briefing.headline, `${prefix}.facetBriefings.${facet}.headline`, defects);
+    checkTextHygiene(briefing.summary, `${prefix}.facetBriefings.${facet}.summary`, defects);
+  }
+  for (const arc of dossier.connections) {
+    checkTextHygiene(arc.summary, `${prefix}.connection[${arc.id}]`, defects);
+  }
+  for (const node of dossier.dynastyTree) {
+    checkTextHygiene(node.blurb, `${prefix}.dynastyTree[${node.id}]`, defects);
+  }
+  for (const person of dossier.contemporaries) {
+    checkTextHygiene(person.blurb, `${prefix}.contemporary[${person.id}]`, defects);
+  }
+  for (const card of dossier.entities) {
+    checkTextHygiene(card.shortBlurb, `${prefix}.entity[${card.id}].shortBlurb`, defects);
+    checkTextHygiene(card.longBlurb, `${prefix}.entity[${card.id}].longBlurb`, defects);
+  }
+}
+
+function checkDossierEntityCards(dossier, entitySlugs, activeFacets, defects, stats) {
+  const prefix = `dossier:${dossier.slug}`;
+  for (const card of dossier.entities) {
+    activeFacets.add(card.facet);
+    stats.entityCardsTotal += 1;
+    if (!card.entitySlug) continue;
+    stats.entityCardsLinked += 1;
+    if (!entitySlugs.has(card.entitySlug)) {
+      defects.push(
+        `[graph] broken entitySlug "${card.entitySlug}" on ${prefix}.entity[${card.id}]`,
+      );
+    }
+  }
+}
+
+function checkDossierGraphAndFacets(dossier, dossierSlugs, entitySlugs, defects, stats) {
+  const prefix = `dossier:${dossier.slug}`;
+  if (dossier.dynastyTree.length === 1) {
+    defects.push(`[graph] 1-node dynastyTree stub in ${prefix}`);
+  }
+  for (const card of dossier.relatedCards) {
+    if (!dossierSlugs.has(card.slug)) {
+      defects.push(`[graph] broken relatedCard "${card.slug}" in ${prefix}`);
+    }
+  }
+  for (const door of dossier.peekDoors ?? []) {
+    if (!entitySlugs.has(door.slug)) {
+      defects.push(`[graph] broken peekDoor "${door.slug}" in ${prefix}`);
+    }
+  }
+  if (hasPeekDoorHitInIntro(dossier)) stats.dossiersWithIntroDoor += 1;
+
+  const activeFacets = new Set();
+  if (dossier.dynastyTree.length >= 2) activeFacets.add("rulers");
+  if (dossier.voices.length > 0) activeFacets.add("voices");
+  checkDossierEntityCards(dossier, entitySlugs, activeFacets, defects, stats);
+  for (const facet of activeFacets) {
+    stats.facets[facet] = (stats.facets[facet] ?? 0) + 1;
+  }
+}
+
+function checkTemporalGap(yearSpan, artifact) {
+  if (artifact.provider === "nomisma" && Array.isArray(artifact.yearSpan)) {
+    const [aStart, aEnd] = artifact.yearSpan;
+    if (aEnd < yearSpan[0]) return yearSpan[0] - aEnd;
+    if (aStart > yearSpan[1]) return aStart - yearSpan[1];
+    return 0;
+  }
+  const focalYear = artifact.focalYear;
+  if (focalYear < yearSpan[0]) return yearSpan[0] - focalYear;
+  if (focalYear > yearSpan[1]) return focalYear - yearSpan[1];
+  return 0;
+}
+
+function verifyMuseumPair(dossier, artifact, via, seen, dossiersWithMuseum, defects) {
+  const pairKey = `${dossier.slug}::${artifact.id}`;
+  if (seen.has(pairKey)) return;
+  seen.add(pairKey);
+  dossiersWithMuseum.add(dossier.slug);
+  const gap = checkTemporalGap(dossier.yearSpan, artifact);
+  if (gap > MUSEUM_GAP_MAX_YEARS) {
+    defects.push(
+      `[temporal] museum "${artifact.title}" (${artifact.id}, ${artifact.focalYear}) is ${gap}y outside ${dossier.slug} (${dossier.yearSpan[0]}..${dossier.yearSpan[1]}) via ${via}`,
+    );
+  }
+}
+
+function checkDossierMuseumCards(dossiersBySlug, artifactsById, seen, dossiersWithMuseum, defects) {
+  for (const dossier of dossiersBySlug.values()) {
+    for (const card of dossier.entities) {
+      if (!card.museumMeta) continue;
+      dossiersWithMuseum.add(dossier.slug);
+      const id = `${card.museumMeta.provider}-${card.museumMeta.accessionOrId}`;
+      const artifact = artifactsById.get(id) ?? artifactsById.get(card.id.replace(/^e-/, ""));
+      if (artifact) {
+        verifyMuseumPair(
+          dossier,
+          artifact,
+          `dossier.entity[${card.id}]`,
+          seen,
+          dossiersWithMuseum,
+          defects,
+        );
+      }
+    }
+  }
+}
+
+function checkMuseumCoherence(dossiersBySlug, archives, defects, stats) {
+  const artifacts = archives?.museumArtifacts ?? [];
+  stats.totalMuseums = artifacts.length;
+  const artifactsById = new Map(artifacts.map((a) => [a.id, a]));
+  const dossiersWithMuseum = new Set();
+  const seen = new Set();
+
+  for (const artifact of artifacts) {
+    if (!artifact.dossierSlug) continue;
+    const dossier = dossiersBySlug.get(artifact.dossierSlug);
+    if (!dossier) {
+      defects.push(
+        `[graph] museum "${artifact.id}" links missing dossier "${artifact.dossierSlug}"`,
+      );
+      continue;
+    }
+    verifyMuseumPair(dossier, artifact, "archives.dossierSlug", seen, dossiersWithMuseum, defects);
+  }
+
+  checkDossierMuseumCards(dossiersBySlug, artifactsById, seen, dossiersWithMuseum, defects);
+  stats.dossiersWithMuseums = dossiersWithMuseum.size;
+}
+
+function countEntityWords(entity) {
+  const chunks = [
+    entity.shortBlurb,
+    ...entity.paragraphs,
+    ...(entity.sections ?? []).flatMap((s) => s.paragraphs),
+  ];
+  return chunks.join(" ").trim().split(/\s+/).filter(Boolean).length;
+}
+
+function checkEntitySections(entity, entitySlugs, defects, stats) {
+  const sections = entity.sections ?? [];
+  if (sections.length === 0) return;
+  stats.entitiesWithSections += 1;
+  const prefix = `entity:${entity.slug}`;
+  for (const [i, section] of sections.entries()) {
+    for (const [j, para] of section.paragraphs.entries()) {
+      checkTextHygiene(para, `${prefix}.sections[${i}].paragraphs[${j}]`, defects);
+    }
+    for (const link of section.links ?? []) {
+      if (link.targetSlug && !entitySlugs.has(link.targetSlug)) {
+        defects.push(`[graph] broken section link "${link.targetSlug}" in ${prefix}`);
+      }
+    }
+  }
+}
+
+function checkEntityRelations(entity, entitySlugs, defects, stats) {
+  const relations = entity.relations ?? [];
+  if (relations.length === 0) return;
+  stats.entitiesWithRelations += 1;
+  const prefix = `entity:${entity.slug}`;
+  for (const group of relations) {
+    for (const item of group.items) {
+      if (item.slug && !entitySlugs.has(item.slug)) {
+        defects.push(`[graph] broken relation slug "${item.slug}" in ${prefix}`);
+      }
+    }
+  }
+}
+
+function checkEntities(entities, entitySlugs, defects, stats) {
+  for (const entity of entities) {
+    const prefix = `entity:${entity.slug}`;
+    stats.entityWordCounts.push(countEntityWords(entity));
+    checkTextHygiene(entity.shortBlurb, `${prefix}.shortBlurb`, defects);
+    for (const [i, para] of entity.paragraphs.entries()) {
+      checkTextHygiene(para, `${prefix}.paragraphs[${i}]`, defects);
+    }
+    if (entity.primaryQuote) {
+      checkTextHygiene(entity.primaryQuote.text, `${prefix}.primaryQuote`, defects);
+    }
+    for (const rel of entity.relatedEntities) {
+      if (!entitySlugs.has(rel.slug)) {
+        defects.push(`[graph] broken relatedEntity "${rel.slug}" in ${prefix}`);
+      }
+    }
+    checkEntitySections(entity, entitySlugs, defects, stats);
+    checkEntityRelations(entity, entitySlugs, defects, stats);
+    checkMultilingualList(entity.multilingual, prefix, defects, stats);
+  }
+}
+
+function checkPolitiesIndex(entitySlugs, dossierSlugs, defects) {
+  const politiesPath = join(API_DIR, "polities-index.json");
+  if (!existsSync(politiesPath)) return;
+  for (const polity of readJson(politiesPath)) {
+    checkTextHygiene(polity.summary, `polity:${polity.name}`, defects);
+    if (polity.dossierSlug && !dossierSlugs.has(polity.dossierSlug)) {
+      defects.push(`[graph] polity "${polity.name}" links missing dossier "${polity.dossierSlug}"`);
+    }
+    if (polity.entitySlug && !entitySlugs.has(polity.entitySlug)) {
+      defects.push(`[graph] polity "${polity.name}" links missing entity "${polity.entitySlug}"`);
+    }
+  }
+}
+
+function checkRuntimeAndBuild(defects, stats) {
+  const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
+  if (existsSync(tilesWorkerPath)) {
+    const src = readFileSync(tilesWorkerPath, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "");
+    if (/\.arrayBuffer\s*\(/.test(src)) {
+      defects.push("[worker] apps/worker/src/tiles.ts calls .arrayBuffer() (Worker RAM bomb)");
+    }
+  }
+
+  const exploreHtmlPath = join(ROOT, "apps/web/build/explore.html");
+  if (existsSync(exploreHtmlPath)) {
+    const bytes = statSync(exploreHtmlPath).size;
+    stats.exploreHtmlBytes = bytes;
+    if (bytes > EXPLORE_MAX_BYTES) {
+      defects.push(
+        `[perf] apps/web/build/explore.html is ${(bytes / 1024).toFixed(1)} KB (limit <= ${(EXPLORE_MAX_BYTES / 1024).toFixed(0)} KB)`,
+      );
+    }
+  }
+}
+
+function median(values) {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+function pct(part, total) {
+  return total === 0 ? "0.0%" : `${((part / total) * 100).toFixed(1)}%`;
+}
+
+function printScorecard(dossiersCount, entitiesCount, stats) {
+  console.log("=== Atlas of When — Corpus Truth & Performance Scorecard ===");
+  console.log(
+    `Dossiers: ${dossiersCount} · Entities: ${entitiesCount} · Museum objects: ${stats.totalMuseums}`,
+  );
+  console.log(
+    `Regions (${WORLD_REGIONS.length}): ${WORLD_REGIONS.map((r) => `${r}=${stats.regions[r]}`).join(", ")}`,
+  );
+  console.log(
+    `Facets (${DOSSIER_FACETS.length}): ${DOSSIER_FACETS.map((f) => `${f}=${stats.facets[f]}`).join(", ")}`,
+  );
+  console.log(
+    `Voices: ${stats.dossiersWithVoices}/${dossiersCount} dossiers (${pct(stats.dossiersWithVoices, dossiersCount)}) · ${stats.totalVoices} total`,
+  );
+  console.log(
+    `Museums: ${stats.dossiersWithMuseums}/${dossiersCount} dossiers (${pct(stats.dossiersWithMuseums, dossiersCount)})`,
+  );
+  console.log(
+    `Doors: ${stats.entityCardsLinked}/${stats.entityCardsTotal} EntityCards linked (${pct(stats.entityCardsLinked, stats.entityCardsTotal)}) · ${stats.dossiersWithIntroDoor}/${dossiersCount} dossiers with intro peekDoor hit (${pct(stats.dossiersWithIntroDoor, dossiersCount)})`,
+  );
+  console.log(
+    `Entity depth: median=${median(stats.entityWordCounts)} words · sections=${stats.entitiesWithSections}/${entitiesCount} (${pct(stats.entitiesWithSections, entitiesCount)}) · relations=${stats.entitiesWithRelations}/${entitiesCount} (${pct(stats.entitiesWithRelations, entitiesCount)})`,
+  );
+  console.log(
+    `Comparative synthesis: englishContrast=${stats.multilingualWithContrast}/${stats.multilingualTotal} (${pct(stats.multilingualWithContrast, stats.multilingualTotal)}) · historiographicalNote=${stats.dossiersWithHistNote}/${dossiersCount} · facetBriefings=${stats.dossiersWithFacetBriefings}/${dossiersCount}`,
+  );
+  if (stats.exploreHtmlBytes !== null) {
+    console.log(
+      `Performance: apps/web/build/explore.html = ${(stats.exploreHtmlBytes / 1024).toFixed(1)} KB (limit <= ${(EXPLORE_MAX_BYTES / 1024).toFixed(0)} KB)`,
+    );
+  }
+}
+
+function createStats() {
+  return {
+    regions: Object.fromEntries(WORLD_REGIONS.map((r) => [r, 0])),
+    facets: Object.fromEntries(DOSSIER_FACETS.map((f) => [f, 0])),
+    dossiersWithVoices: 0,
+    totalVoices: 0,
+    dossiersWithMuseums: 0,
+    totalMuseums: 0,
+    dossiersWithIntroDoor: 0,
+    dossiersWithHistNote: 0,
+    dossiersWithFacetBriefings: 0,
+    entityCardsTotal: 0,
+    entityCardsLinked: 0,
+    entityWordCounts: [],
+    entitiesWithSections: 0,
+    entitiesWithRelations: 0,
+    multilingualTotal: 0,
+    multilingualWithContrast: 0,
+    exploreHtmlBytes: null,
+  };
+}
+
+function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
+  for (const dossier of dossiers) {
+    stats.regions[dossier.region] = (stats.regions[dossier.region] ?? 0) + 1;
+    if (dossier.historiographicalNote) stats.dossiersWithHistNote += 1;
+    if (Object.keys(dossier.facetBriefings ?? {}).length > 0) stats.dossiersWithFacetBriefings += 1;
+    checkDossierTextFields(dossier, defects);
+    checkVoices(dossier, defects, stats);
+    checkMultilingualList(
+      dossier.multilingualPerspectives,
+      `dossier:${dossier.slug}`,
+      defects,
+      stats,
+    );
+    checkDossierGraphAndFacets(dossier, dossierSlugs, entitySlugs, defects, stats);
+  }
+}
+
+function runAudit() {
+  if (!existsSync(API_DIR)) {
+    console.error(
+      `Audit aborted: missing compiled artifacts at ${API_DIR}. Run "npm run seed" first.`,
+    );
+    process.exit(1);
+  }
+
+  const dossiers = loadJsonDir(join(API_DIR, "dossiers"));
+  const entities = loadJsonDir(join(API_DIR, "entities"));
+  const archivesPath = join(API_DIR, "archives.json");
+  const archives = existsSync(archivesPath) ? readJson(archivesPath) : null;
+
+  const dossiersBySlug = new Map(dossiers.map((d) => [d.slug, d]));
+  const dossierSlugs = new Set(dossiersBySlug.keys());
+  const entitySlugs = new Set(entities.map((e) => e.slug));
+  const defects = [];
+  const stats = createStats();
+
+  auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
+  checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
+  checkEntities(entities, entitySlugs, defects, stats);
+  checkPolitiesIndex(entitySlugs, dossierSlugs, defects);
+  checkRuntimeAndBuild(defects, stats);
+  printScorecard(dossiers.length, entities.length, stats);
+
+  if (defects.length > 0) {
+    const shown = STRICT ? defects : defects.slice(0, 80);
+    console.error(`\nHARD TRUTH DEFECTS (${defects.length}):`);
+    for (const msg of shown) console.error(`  - ${msg}`);
+    if (!STRICT && defects.length > 80) console.error(`  ... and ${defects.length - 80} more`);
+    process.exit(1);
+  }
+
+  console.log(`\nAudit PASS (${STRICT ? "strict" : "default"}): 0 hard truth defects.`);
+}
+
+runAudit();

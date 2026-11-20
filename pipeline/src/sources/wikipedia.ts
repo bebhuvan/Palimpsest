@@ -1,4 +1,14 @@
-import { z } from "zod";
+import {
+  collectTagElements,
+  decodeHtmlEntities,
+  findFirstMatchingElement,
+  findNextOpenTag,
+  stripBalancedTag,
+  stripHtmlTags,
+  trimCleanSentences,
+} from "./html-clean.ts";
+
+export { trimCleanSentences };
 
 interface WikipediaLinkSpan {
   text: string;
@@ -12,7 +22,13 @@ interface WikipediaParagraph {
   links: WikipediaLinkSpan[];
 }
 
-interface ParsedWikipediaArticle {
+export interface WikipediaSection {
+  heading: string;
+  paragraphs: string[];
+  paragraphLinks?: WikipediaLinkSpan[][];
+}
+
+export interface ParsedWikipediaArticle {
   lang: string;
   title: string;
   revision: number;
@@ -20,91 +36,115 @@ interface ParsedWikipediaArticle {
   shortDescription?: string;
   leadSummary: string;
   leadParagraphs: WikipediaParagraph[];
+  sections: WikipediaSection[];
 }
 
 const DECODER = new TextDecoder();
-const BundleSchema = z.looseObject({
-  title: z.string().min(1),
-  latest: z.object({ id: z.number().int().positive() }),
-  html: z.string().min(1),
-});
-
 const SKIP_NS_PREFIXES = ["File:", "Special:", "Category:", "Help:", "Wikipedia:", "Template:"];
-const ENTITY_MAP: Record<string, string> = {
-  "&amp;": "&",
-  "&quot;": '"',
-  "&#039;": "'",
-  "&#39;": "'",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&nbsp;": " ",
-};
+const REF_SUP_RE =
+  /\bclass="[^"]*\b(?:mw-ref|reference|noprint|Inline-Template|Template-Fact|mw-ext-cite-error)\b/i;
+const CITE_NEEDED_RE =
+  /citation[ _]needed|cita[ _]requerida|better[ _]source|clarification[ _]needed|page[ _]needed|failed[ _]verification/i;
+const NOISE_DIV_RE =
+  /\bclass="[^"]*\b(?:quotebox|pullquote|sisterproject|hatnote|navbox|infobox|ambox|mbox|metadata|sidebar|thumb|gallery|shortdescription|noprint|mw-editsection)\b/i;
+const NOISE_SPAN_RE =
+  /\bclass="[^"]*\b(?:IPA|IPA-label|ext-phonos|haudio|noexcerpt|noprint|mw-editsection)\b/i;
+const RESPELL_LINK_RE = /\bhref="[^"]*(?:Help:Pronunciation_respelling_key|Help:IPA)\b/i;
+const RESPELL_ITALIC_RE = /\btitle="English pronunciation respelling"/i;
+const QUOTEBOX_BQ_RE = /\bclass="[^"]*\b(?:quotebox|pullquote)\b/i;
+const SECTION_ID_RE = /\bdata-mw-section-id="(\d+)"/i;
+const BOILERPLATE_HEADING_RE =
+  /^(references|notes|notes and references|see also|external links|further reading|bibliography|sources|citations|footnotes|gallery|works cited|annotations|explanatory notes|citations and references)\b/i;
+const QUOTEBOX_RESIDUE_RE = /^"[^"]+"\s*\(more on Wikiquote\)/i;
+const IMAGE_CAPTION_NOISE_RE = /^(?:thumb|upright|alt=|\d+px\|)/i;
 
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&(amp|quot|#0?39|lt|gt|nbsp);/g, (m) => ENTITY_MAP[m] ?? m)
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
-}
-
-function stripBalancedTag(html: string, tagName: string): string {
-  const openRe = new RegExp(`<${tagName}\\b[^>]*>`, "gi");
-  const closeRe = new RegExp(`</${tagName}>`, "gi");
-  let out = "";
-  let cursor = 0;
-
-  while (cursor < html.length) {
-    openRe.lastIndex = cursor;
-    const open = openRe.exec(html);
-    if (!open) {
-      out += html.slice(cursor);
-      break;
-    }
-    out += html.slice(cursor, open.index);
-    let depth = 1;
-    let scan = open.index + open[0].length;
-    while (depth > 0 && scan < html.length) {
-      openRe.lastIndex = scan;
-      closeRe.lastIndex = scan;
-      const nextOpen = openRe.exec(html);
-      const nextClose = closeRe.exec(html);
-      if (!nextClose) {
-        scan = html.length;
-        break;
-      }
-      if (nextOpen && nextOpen.index < nextClose.index) {
-        depth += 1;
-        scan = nextOpen.index + nextOpen[0].length;
-      } else {
-        depth -= 1;
-        scan = nextClose.index + nextClose[0].length;
-      }
-    }
-    cursor = scan;
-  }
-  return out;
-}
-
-function cleanLeadSection(html: string): string {
-  const sec0Match = /<section[^>]*data-mw-section-id="0"[^>]*>([\s\S]*?)<\/section>/i.exec(html);
-  const raw = sec0Match?.[1] ?? html;
-  let cleaned = stripBalancedTag(raw, "style");
-  cleaned = stripBalancedTag(cleaned, "script");
-  cleaned = stripBalancedTag(cleaned, "table");
-  cleaned = cleaned.replace(
-    /<sup\b[^>]*class="[^"]*\b(?:mw-ref|reference)\b[^"]*"[^>]*>[\s\S]*?<\/sup>/gi,
+const CLEANUP_RULES: ReadonlyArray<[RegExp, string]> = [
+  [/ⓘ/g, ""],
+  [
+    /\[\s*(?:citation needed|cita requerida|better source needed|clarification needed|who\?|when\?|by whom\?|page needed|failed verification|needs update|dead link)\s*\]/gi,
     "",
-  );
+  ],
+  [/\(\s*(?:listen|pronunciation:?|IPA:?|AFI:?)\s*\)/gi, ""],
+  [/\(\s*\/[^/()\n]{1,120}\/\s*\)/g, ""],
+  [/\[\s*[^[\]\n]*[ːˈˌəɛɪɔʊʌæɑɒʃʒθðŋɲɾʁχħʕʔ][^[\]\n]*\]\s*/g, ""],
+  [/\b(?:[A-Za-zÀ-ÿ]+\s+)?pronunciation:\s*(?=[,;)\s]|$)/gi, ""],
+  [/\bpronounced\s*(?=[,;)\s]|$)/gi, ""],
+  [/[,;:]\s*(?:AFI|IPA):?\s*(?=[);])/g, ""],
+  [/\(\s*[;,:\s]+/g, "("],
+  [/（\s*[；，：\s]+/g, "（"],
+  [/[;,:\s]+\s*\)/g, ")"],
+  [/[；，：\s]+\s*）/g, "）"],
+  [/\(\s*\)/g, ""],
+  [/（\s*）/g, ""],
+  [/,\s*;/g, ";"],
+  [/;\s*,/g, ";"],
+  [/\s+([.,;:!?])/g, "$1"],
+  [/\s{2,}/g, " "],
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseBundleMeta(bytes: Uint8Array): { title: string; revision: number; html: string } {
+  const parsed: unknown = JSON.parse(DECODER.decode(bytes));
+  if (!isRecord(parsed) || typeof parsed.title !== "string" || parsed.title === "") {
+    throw new Error("Invalid Wikipedia bundle: missing title");
+  }
+  const latest = isRecord(parsed.latest) ? parsed.latest : undefined;
+  const revision = latest && typeof latest.id === "number" ? latest.id : 1;
+  if (typeof parsed.html !== "string" || parsed.html === "") {
+    throw new Error(`Invalid Wikipedia bundle for "${parsed.title}": missing html`);
+  }
+  return { title: parsed.title, revision, html: parsed.html };
+}
+
+function cleanSectionMarkup(html: string, isLead = false): string {
+  let cleaned = html.includes("<style") ? stripBalancedTag(html, "style") : html;
+  if (cleaned.includes("<script")) cleaned = stripBalancedTag(cleaned, "script");
+  if (cleaned.includes("<table")) cleaned = stripBalancedTag(cleaned, "table");
+  if (cleaned.includes("<figure")) cleaned = stripBalancedTag(cleaned, "figure");
+  if (cleaned.includes("<div")) {
+    cleaned = stripBalancedTag(cleaned, "div", (attrs) => NOISE_DIV_RE.test(attrs));
+  }
+  if (cleaned.includes("<blockquote")) {
+    cleaned = stripBalancedTag(
+      cleaned,
+      "blockquote",
+      (attrs) => isLead || QUOTEBOX_BQ_RE.test(attrs),
+    );
+  }
+  if (cleaned.includes("<sup")) {
+    cleaned = stripBalancedTag(
+      cleaned,
+      "sup",
+      (attrs) => REF_SUP_RE.test(attrs) || CITE_NEEDED_RE.test(attrs),
+    );
+  }
+  if (/(?:IPA|phonos|haudio|noexcerpt|noprint|mw-editsection)/.test(cleaned)) {
+    cleaned = stripBalancedTag(cleaned, "span", (attrs) => NOISE_SPAN_RE.test(attrs));
+  }
+  if (cleaned.includes("Help:Pronunciation_respelling_key") || cleaned.includes("Help:IPA")) {
+    cleaned = stripBalancedTag(cleaned, "a", (attrs) => RESPELL_LINK_RE.test(attrs));
+  }
+  if (cleaned.includes("English pronunciation respelling")) {
+    cleaned = stripBalancedTag(cleaned, "i", (attrs) => RESPELL_ITALIC_RE.test(attrs));
+  }
   return cleaned;
 }
 
-function extractShortDescription(html: string): string | undefined {
-  const match = /<div\b[^>]*class="[^"]*\bshortdescription\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
-    html,
+function cleanLeadSection(html: string): string {
+  const sec0 = findFirstMatchingElement(html, "section", (attrs) =>
+    /\bdata-mw-section-id="0"/i.test(attrs),
   );
-  if (!match?.[1]) return undefined;
-  const plain = decodeEntities(match[1].replace(/<[^>]+>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim();
+  return cleanSectionMarkup(sec0?.body ?? html, true);
+}
+
+function extractShortDescription(html: string): string | undefined {
+  const head = html.slice(0, 24000);
+  const div = findFirstMatchingElement(head, "div", (attrs) => /\bshortdescription\b/i.test(attrs));
+  if (!div) return undefined;
+  const plain = decodeHtmlEntities(stripHtmlTags(div.body)).replace(/\s+/g, " ").trim();
   return plain.length >= 4 && plain !== "none" ? plain : undefined;
 }
 
@@ -137,7 +177,7 @@ function appendNormalized(
 }
 
 function appendTextChunk(cur: string, rawHtmlChunk: string): string {
-  const plain = decodeEntities(rawHtmlChunk.replace(/<[^>]+>/g, ""));
+  const plain = decodeHtmlEntities(stripHtmlTags(rawHtmlChunk));
   if (plain.trim() === "") return cur;
   let next = cur;
   if (next.length > 0 && /^\s/.test(plain) && !next.endsWith(" ")) next += " ";
@@ -151,7 +191,7 @@ function appendAnchorChunk(
   anchorBody: string,
   links: WikipediaLinkSpan[],
 ): string {
-  const plain = decodeEntities(anchorBody.replace(/<[^>]+>/g, ""));
+  const plain = decodeHtmlEntities(stripHtmlTags(anchorBody));
   if (plain.trim() === "") return cur;
   let next = cur;
   if (next.length > 0 && !next.endsWith(" ") && /^\s/.test(plain)) next += " ";
@@ -168,65 +208,185 @@ function appendAnchorChunk(
   return /\s$/.test(plain) ? `${next} ` : next;
 }
 
-function parseParagraphHtml(innerHtml: string): WikipediaParagraph | undefined {
-  const anchorRe = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+function shiftLink(
+  link: WikipediaLinkSpan,
+  mStart: number,
+  mEnd: number,
+  repLen: number,
+  delta: number,
+): void {
+  const origStart = link.start - delta;
+  const origEnd = link.end - delta;
+  if (origStart >= mEnd) {
+    const shift = repLen - (mEnd - mStart);
+    link.start += shift;
+    link.end += shift;
+  } else if (origStart >= mStart && origEnd <= mEnd) {
+    link.start = -1;
+    link.end = -1;
+  } else if (origEnd > mStart && origStart < mEnd) {
+    if (origStart < mStart) {
+      link.end = Math.min(link.end, mStart + delta + repLen);
+    } else {
+      link.start = mStart + delta + repLen;
+      link.end += repLen - (mEnd - mStart);
+    }
+  }
+}
+
+function replacePreservingLinks(
+  input: string,
+  links: WikipediaLinkSpan[],
+  pattern: RegExp,
+  replacement: string,
+): { text: string; links: WikipediaLinkSpan[] } {
+  let out = "";
+  let cursor = 0;
+  let delta = 0;
+  const nextLinks = links.map((l) => ({ ...l }));
+
+  for (const match of input.matchAll(pattern)) {
+    const mStart = match.index;
+    const mEnd = mStart + match[0].length;
+    const rep = replacement === "$1" ? (match[1] ?? "") : replacement;
+    out += input.slice(cursor, mStart) + rep;
+    cursor = mEnd;
+    for (const link of nextLinks) shiftLink(link, mStart, mEnd, rep.length, delta);
+    delta += rep.length - (mEnd - mStart);
+  }
+  out += input.slice(cursor);
+  const valid = nextLinks.filter((l) => l.start >= 0 && l.end > l.start);
+  for (const l of valid) l.text = out.slice(l.start, l.end);
+  return { text: out, links: valid };
+}
+
+function parseParagraphHtml(innerHtml: string, minLength = 45): WikipediaParagraph | undefined {
+  const anchors = collectTagElements(innerHtml, "a");
   let text = "";
-  const links: WikipediaLinkSpan[] = [];
+  let links: WikipediaLinkSpan[] = [];
   let cursor = 0;
 
-  while (cursor < innerHtml.length) {
-    anchorRe.lastIndex = cursor;
-    const match = anchorRe.exec(innerHtml);
-    text = appendTextChunk(
-      text,
-      match ? innerHtml.slice(cursor, match.index) : innerHtml.slice(cursor),
-    );
-    if (!match) break;
-    text = appendAnchorChunk(text, match[1] ?? "", match[2] ?? "", links);
-    cursor = match.index + match[0].length;
+  for (const anchor of anchors) {
+    text = appendTextChunk(text, innerHtml.slice(cursor, anchor.start));
+    text = appendAnchorChunk(text, anchor.attrs, anchor.body, links);
+    cursor = anchor.end;
   }
+  text = appendTextChunk(text, innerHtml.slice(cursor));
 
-  const final = text
-    .replace(/\(\s*[;,]?\s*\)/g, "")
-    .replace(/\s+([.,;:!?])/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-  return final.length >= 45 ? { text: final, links } : undefined;
+  for (const [pattern, replacement] of CLEANUP_RULES) {
+    pattern.lastIndex = 0;
+    if (!pattern.test(text)) continue;
+    pattern.lastIndex = 0;
+    const next = replacePreservingLinks(text, links, pattern, replacement);
+    text = next.text;
+    links = next.links;
+  }
+  const trimmed = replacePreservingLinks(text, links, /^\s+|\s+$/g, "");
+  const final = trimmed.text;
+  if (
+    final.length < minLength ||
+    QUOTEBOX_RESIDUE_RE.test(final) ||
+    IMAGE_CAPTION_NOISE_RE.test(final)
+  ) {
+    return undefined;
+  }
+  return { text: final, links: trimmed.links };
+}
+
+function extractParagraphsFromMarkup(
+  markup: string,
+  limit: number,
+  minLength: number,
+): WikipediaParagraph[] {
+  const paragraphs: WikipediaParagraph[] = [];
+  for (const el of collectTagElements(markup, "p")) {
+    if (/mw-empty-elt/i.test(el.attrs) || /display\s*:\s*none/i.test(el.attrs)) continue;
+    const parsed = parseParagraphHtml(el.body, minLength);
+    if (parsed) paragraphs.push(parsed);
+    if (paragraphs.length >= limit) break;
+  }
+  return paragraphs;
+}
+
+function extractHeading(slice: string): { isH2: boolean; text: string } | undefined {
+  const h2 = collectTagElements(slice, "h2")[0];
+  const h3 = collectTagElements(slice, "h3")[0];
+  const chosen =
+    h2 && (!h3 || h2.start < h3.start)
+      ? { el: h2, isH2: true }
+      : h3
+        ? { el: h3, isH2: false }
+        : undefined;
+  if (!chosen) return undefined;
+  const text = decodeHtmlEntities(stripHtmlTags(chosen.el.body)).replace(/\s+/g, " ").trim();
+  return text.length >= 2 ? { isH2: chosen.isH2, text } : undefined;
+}
+
+function findSectionSliceEnd(html: string, cursor: number, closeSectionRe: RegExp): number {
+  const nextOpen = findNextOpenTag(html, "section", cursor);
+  closeSectionRe.lastIndex = cursor;
+  const closeMatch = closeSectionRe.exec(html);
+  return Math.min(
+    nextOpen ? nextOpen.openStart : html.length,
+    closeMatch ? closeMatch.index : html.length,
+  );
+}
+
+function parseBodySectionId(attrs: string): number {
+  const secId = Number(SECTION_ID_RE.exec(attrs)?.[1] ?? "-1");
+  return Number.isInteger(secId) ? secId : -1;
+}
+
+function extractBodySections(html: string): WikipediaSection[] {
+  const sections: WikipediaSection[] = [];
+  const closeSectionRe = /<\/section>/gi;
+  let cursor = 0;
+  let inBoilerplateH2 = false;
+
+  while (cursor < html.length && sections.length < 8) {
+    const open = findNextOpenTag(html, "section", cursor);
+    if (!open) break;
+    cursor = open.openEnd + 1;
+    if (parseBodySectionId(open.attrs) < 1) continue;
+
+    const slice = html.slice(cursor, findSectionSliceEnd(html, cursor, closeSectionRe));
+    const heading = extractHeading(slice);
+    if (!heading) continue;
+    if (heading.isH2) inBoilerplateH2 = BOILERPLATE_HEADING_RE.test(heading.text);
+    if (inBoilerplateH2 || BOILERPLATE_HEADING_RE.test(heading.text)) continue;
+
+    const parsedParagraphs = extractParagraphsFromMarkup(cleanSectionMarkup(slice), 3, 40);
+    if (parsedParagraphs.length > 0) {
+      sections.push({
+        heading: heading.text,
+        paragraphs: parsedParagraphs.map((p) => p.text),
+        paragraphLinks: parsedParagraphs.map((p) => p.links),
+      });
+    }
+  }
+  return sections;
 }
 
 function summarizeLead(paragraphs: readonly WikipediaParagraph[], fallbackTitle: string): string {
   const first = paragraphs[0]?.text ?? fallbackTitle;
-  if (first.length <= 280) return first;
-  const slice = first.slice(0, 281);
-  const stop = slice.lastIndexOf(". ");
-  if (stop >= 100) return slice.slice(0, stop + 1);
-  const space = slice.lastIndexOf(" ");
-  return `${(space > 80 ? slice.slice(0, space) : slice.slice(0, 275)).trim()}…`;
+  return trimCleanSentences(first, 280);
 }
 
 export function parseWikipediaBundle(bytes: Uint8Array, lang: string): ParsedWikipediaArticle {
-  const bundle = BundleSchema.parse(JSON.parse(DECODER.decode(bytes)));
+  const bundle = parseBundleMeta(bytes);
   const title = bundle.title.replace(/_/g, " ");
   const shortDescription = extractShortDescription(bundle.html);
-  const leadHtml = cleanLeadSection(bundle.html);
-
-  const paragraphs: WikipediaParagraph[] = [];
-  const pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
-  for (const m of leadHtml.matchAll(pRe)) {
-    const attrs = m[1] ?? "";
-    if (/mw-empty-elt/i.test(attrs) || /display\s*:\s*none/i.test(attrs)) continue;
-    const parsed = parseParagraphHtml(m[2] ?? "");
-    if (parsed) paragraphs.push(parsed);
-    if (paragraphs.length >= 3) break;
-  }
+  const leadParagraphs = extractParagraphsFromMarkup(cleanLeadSection(bundle.html), 3, 45);
+  const sections = extractBodySections(bundle.html);
 
   return {
     lang,
     title,
-    revision: bundle.latest.id,
-    url: `https://${lang}.wikipedia.org/w/index.php?title=${encodeURIComponent(bundle.title.replace(/ /g, "_"))}&oldid=${bundle.latest.id}`,
+    revision: bundle.revision,
+    url: `https://${lang}.wikipedia.org/w/index.php?title=${encodeURIComponent(bundle.title.replace(/ /g, "_"))}&oldid=${bundle.revision}`,
     ...(shortDescription !== undefined ? { shortDescription } : {}),
-    leadSummary: summarizeLead(paragraphs, title),
-    leadParagraphs: paragraphs,
+    leadSummary: summarizeLead(leadParagraphs, title),
+    leadParagraphs,
+    sections,
   };
 }

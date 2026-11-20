@@ -92,7 +92,9 @@ function buildWhereClause(
   filters: ParsedSearchParams,
   includeKind: boolean,
 ): { whereSql: string; bindings: (string | number)[] } {
-  const conditions: string[] = [];
+  const conditions: string[] = [
+    "(d.slug IS NOT NULL OR d.dossier_slug IS NOT NULL OR d.entity_slug IS NOT NULL OR (d.lon IS NOT NULL AND d.lat IS NOT NULL))",
+  ];
   const bindings: (string | number)[] = [];
   if (ftsQuery.length > 0) {
     conditions.push("search_fts MATCH ?");
@@ -177,7 +179,7 @@ export async function handleSearchRequest(url: URL, db: D1Database): Promise<Res
     ftsQuery.length > 0 ? "snippet(search_fts, 2, '', '', '…', 18) AS snippet" : "NULL AS snippet";
   const orderClause =
     ftsQuery.length > 0
-      ? "ORDER BY bm25(search_fts, 8.0, 3.0, 1.0) / d.weight ASC, d.title ASC"
+      ? "ORDER BY (bm25(search_fts, 8.0, 3.0, 1.0) * d.weight) ASC, d.weight DESC, d.title ASC"
       : "ORDER BY d.weight DESC, d.title ASC";
 
   const facetStmt = db

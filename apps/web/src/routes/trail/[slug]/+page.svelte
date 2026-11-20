@@ -57,20 +57,20 @@ const jsonLd = $derived({
   />
 
   <main class="trail-main">
-    <div class="hero">
-      <div class="eyebrow" style:--accent={data.trail.accentColor}>
+    <header class="hero" style:--accent={data.trail.accentColor}>
+      <div class="eyebrow tabular">
         Everyday Origin Trail · {data.trail.everydayItem} · {formatYearSpan(data.trail.yearSpan[0], data.trail.yearSpan[1])}
       </div>
       <h1 class="serif title">{data.trail.title}</h1>
-      <p class="lead">{data.trail.summary}</p>
+      <p class="lead prose-measure">{data.trail.summary}</p>
       <div class="lens-tags">
         {#each data.trail.lenses as lensId (lensId)}
           <span class="lens-tag">{LENS_META[lensId].label}</span>
         {/each}
       </div>
-    </div>
+    </header>
 
-    <ol class="stop-list">
+    <ol class="stop-list" style:--accent={data.trail.accentColor}>
       {#each data.trail.stops as stop (stop.step)}
         <li class="stop-card">
           <div class="stop-top">
@@ -80,7 +80,7 @@ const jsonLd = $derived({
             </span>
           </div>
           <h2 class="serif stop-title">{stop.headline}</h2>
-          <p class="stop-detail">{stop.detail}</p>
+          <p class="stop-detail prose-measure">{stop.detail}</p>
 
           {#if stop.arcToNext}
             <div class="arc-hop">
@@ -121,23 +121,31 @@ const jsonLd = $derived({
     background: var(--bg-surface);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
-    padding: 26px 24px 40px;
+    padding: 32px 30px 54px;
+    box-shadow: var(--shadow-sm);
+  }
+  .hero {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
   }
   .eyebrow {
-    font-size: 11.5px;
-    font-weight: 700;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--accent);
   }
   .title {
-    margin: 6px 0 8px;
-    font-size: clamp(26px, 3vw, 36px);
-    line-height: 1.15;
+    margin: 7px 0 10px;
+    font-size: clamp(28px, 3.2vw, 40px);
+    line-height: 1.12;
+    font-weight: 600;
   }
   .lead {
-    margin: 0 0 12px;
-    font-size: 16px;
+    margin: 0 0 14px;
+    font-size: 16.5px;
+    line-height: 1.62;
     color: var(--ink-secondary);
   }
   .lens-tags {
@@ -147,7 +155,7 @@ const jsonLd = $derived({
   }
   .lens-tag {
     font-size: 11.5px;
-    padding: 2px 9px;
+    padding: 2px 10px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--bg-canvas);
@@ -155,49 +163,66 @@ const jsonLd = $derived({
   }
   .stop-list {
     list-style: none;
-    margin: 24px 0;
-    padding: 0;
+    margin: 26px 0 32px;
+    padding: 0 0 0 18px;
+    border-left: 2px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
   }
   .stop-card {
+    position: relative;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 15px 18px;
+    border-radius: 11px;
+    padding: 18px 20px;
     background: var(--bg-canvas);
+  }
+  .stop-card::before {
+    content: "";
+    position: absolute;
+    left: -25px;
+    top: 22px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg-surface);
   }
   .stop-top {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 6px;
+    margin-bottom: 7px;
   }
   .step-num {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     color: #ffffff;
-    padding: 2px 8px;
+    padding: 2px 9px;
     border-radius: 999px;
+    letter-spacing: 0.03em;
   }
   .stop-when {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
     color: var(--ink-muted);
   }
   .stop-title {
-    margin: 0 0 6px;
-    font-size: 20px;
-    line-height: 1.25;
+    margin: 0 0 7px;
+    font-size: 21px;
+    line-height: 1.24;
   }
   .stop-detail {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
+    font-size: 14.8px;
+    line-height: 1.62;
     color: var(--ink-secondary);
   }
   .arc-hop {
-    padding: 8px 11px;
-    border-radius: 7px;
+    padding: 9px 12px;
+    border-radius: 8px;
     background: var(--bg-surface);
     border: 1px solid var(--border);
     font-size: 12.5px;
@@ -205,11 +230,11 @@ const jsonLd = $derived({
     flex-wrap: wrap;
     gap: 6px;
     align-items: baseline;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .hop-kind {
     color: #ffffff;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
     padding: 1px 6px;
@@ -217,7 +242,7 @@ const jsonLd = $derived({
   }
   .stop-links {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     flex-wrap: wrap;
     font-size: 12.5px;
     font-weight: 600;

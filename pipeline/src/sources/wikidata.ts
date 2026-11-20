@@ -49,6 +49,29 @@ export interface WikidataSummary {
   deathOrEnd?: HistoricalDate;
   pointInTime?: HistoricalDate;
   sitelinks: Record<string, string>;
+  sitelinkCount: number;
+  capitalQids?: Qid[];
+  languageQids?: Qid[];
+  currencyQids?: Qid[];
+  religionQids?: Qid[];
+  replacesQids?: Qid[];
+  replacedByQids?: Qid[];
+  notableWorkQids?: Qid[];
+  conflictQids?: Qid[];
+  fatherQids?: Qid[];
+  motherQids?: Qid[];
+  childQids?: Qid[];
+  studentOfQids?: Qid[];
+  notableStudentQids?: Qid[];
+  influencedByQids?: Qid[];
+  occupationQids?: Qid[];
+  creatorQids?: Qid[];
+  authorQids?: Qid[];
+  movementQids?: Qid[];
+  locationQids?: Qid[];
+  countryQids?: Qid[];
+  wikisourceTitle?: string;
+  wikiquoteTitle?: string;
 }
 
 const DECODER = new TextDecoder();
@@ -293,24 +316,100 @@ function firstDateClaim(
   return undefined;
 }
 
-export function summarizeWikidataEntity(entity: WikidataEntity): WikidataSummary {
+function extractItemQids(entity: WikidataEntity, pid: string, limit = 4): Qid[] {
+  const stmts = entity.claims[pid] ?? [];
+  const ordered = [
+    ...stmts.filter((s) => s.rank === "preferred"),
+    ...stmts.filter((s) => s.rank !== "preferred"),
+  ];
+  const seen = new Set<Qid>();
+  for (const s of ordered) {
+    if (s.value.kind !== "item") continue;
+    seen.add(s.value.qid);
+    if (seen.size >= limit) break;
+  }
+  return [...seen];
+}
+
+type RelationalClaimKey =
+  | "capitalQids"
+  | "languageQids"
+  | "currencyQids"
+  | "religionQids"
+  | "replacesQids"
+  | "replacedByQids"
+  | "notableWorkQids"
+  | "conflictQids"
+  | "fatherQids"
+  | "motherQids"
+  | "childQids"
+  | "studentOfQids"
+  | "notableStudentQids"
+  | "influencedByQids"
+  | "occupationQids"
+  | "creatorQids"
+  | "authorQids"
+  | "movementQids"
+  | "locationQids"
+  | "countryQids";
+
+const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string]> = [
+  ["capitalQids", "P36"],
+  ["languageQids", "P37"],
+  ["currencyQids", "P38"],
+  ["religionQids", "P140"],
+  ["replacesQids", "P1365"],
+  ["replacedByQids", "P1366"],
+  ["notableWorkQids", "P800"],
+  ["conflictQids", "P607"],
+  ["fatherQids", "P22"],
+  ["motherQids", "P25"],
+  ["childQids", "P40"],
+  ["studentOfQids", "P1066"],
+  ["notableStudentQids", "P802"],
+  ["influencedByQids", "P737"],
+  ["occupationQids", "P106"],
+  ["creatorQids", "P170"],
+  ["authorQids", "P50"],
+  ["movementQids", "P135"],
+  ["locationQids", "P276"],
+  ["countryQids", "P17"],
+];
+
+function extractRelationalClaims(entity: WikidataEntity): Partial<WikidataSummary> {
+  const out: Partial<Record<RelationalClaimKey, Qid[]>> = {};
+  for (const [field, pid] of RELATIONAL_CLAIMS) {
+    const qids = extractItemQids(entity, pid);
+    if (qids.length > 0) out[field] = qids;
+  }
+  const wikisourceTitle = entity.sitelinks.enwikisource;
+  const wikiquoteTitle = entity.sitelinks.enwikiquote;
+  return {
+    ...out,
+    ...(wikisourceTitle ? { wikisourceTitle } : {}),
+    ...(wikiquoteTitle ? { wikiquoteTitle } : {}),
+  };
+}
+
+function extractCoords(entity: WikidataEntity): Coords | undefined {
   const coordStmt = preferredFirst(entity.claims.P625);
-  const coords: Coords | undefined =
-    coordStmt?.value.kind === "coordinate" &&
-    Math.abs(coordStmt.value.longitude) <= 180 &&
-    Math.abs(coordStmt.value.latitude) <= 90
-      ? [
-          Math.round(coordStmt.value.longitude * 1000) / 1000,
-          Math.round(coordStmt.value.latitude * 1000) / 1000,
-        ]
-      : undefined;
+  if (coordStmt?.value.kind !== "coordinate") return undefined;
+  const { longitude, latitude } = coordStmt.value;
+  if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return undefined;
+  return [Math.round(longitude * 1000) / 1000, Math.round(latitude * 1000) / 1000];
+}
+
+function extractImageTitle(entity: WikidataEntity): string | undefined {
   const imgStmt = preferredFirst(entity.claims.P18);
-  const imageFileTitle =
-    imgStmt?.value.kind === "string"
-      ? imgStmt.value.value.startsWith("File:")
-        ? imgStmt.value.value
-        : `File:${imgStmt.value.value}`
-      : undefined;
+  if (imgStmt?.value.kind !== "string") return undefined;
+  return imgStmt.value.value.startsWith("File:")
+    ? imgStmt.value.value
+    : `File:${imgStmt.value.value}`;
+}
+
+export function summarizeWikidataEntity(entity: WikidataEntity): WikidataSummary {
+  const coords = extractCoords(entity);
+  const imageFileTitle = extractImageTitle(entity);
   const birthOrStart = firstDateClaim(entity, ["P569", "P571", "P580"]);
   const deathOrEnd = firstDateClaim(entity, ["P570", "P576", "P582"]);
   const pointInTime = firstDateClaim(entity, ["P585", "P577"]);
@@ -327,5 +426,7 @@ export function summarizeWikidataEntity(entity: WikidataEntity): WikidataSummary
     ...(deathOrEnd !== undefined ? { deathOrEnd } : {}),
     ...(pointInTime !== undefined ? { pointInTime } : {}),
     sitelinks: entity.sitelinks,
+    sitelinkCount: Object.keys(entity.sitelinks).length,
+    ...extractRelationalClaims(entity),
   };
 }

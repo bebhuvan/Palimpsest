@@ -313,10 +313,13 @@ onMount(() => {
         minzoom: 1.5,
         paint: {
           "circle-radius": [
-            "case",
-            ["==", ["get", "homeland"], 1],
-            ["interpolate", ["linear"], ["zoom"], 1.5, 4.2, 6, 7],
-            ["interpolate", ["linear"], ["zoom"], 1.5, 2.0, 6, 3.8],
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            1.5,
+            ["case", ["==", ["get", "homeland"], 1], 4.2, 2.0],
+            6,
+            ["case", ["==", ["get", "homeland"], 1], 7, 3.8],
           ],
           "circle-color": [
             "match",

@@ -2,6 +2,7 @@
 import {
   type AtlasIndex,
   type Coords,
+  type EntitySummary,
   formatYear,
   type HistoricalCity,
   LENS_META,
@@ -15,6 +16,7 @@ import {
 interface Props {
   index: AtlasIndex;
   cities: HistoricalCity[];
+  entities: EntitySummary[];
   trails: OriginTrail[];
   lens: MapLens;
   activeSlug: string | null;
@@ -22,6 +24,7 @@ interface Props {
   onSelectDossier: (slug: string, year?: Year) => void;
   onSelectTrail: (slug: string) => void;
   onSelectCity: (city: HistoricalCity) => void;
+  onSelectEntity: (entity: EntitySummary) => void;
   onSurpriseMe: () => void;
 }
 
@@ -29,11 +32,13 @@ type SearchHit =
   | { kind: "dossier"; slug: string; title: string; meta: string; year: Year }
   | { kind: "beacon"; slug: string; title: string; meta: string; year: Year }
   | { kind: "trail"; slug: string; title: string; meta: string }
+  | { kind: "entity"; entity: EntitySummary; slug: string; title: string; meta: string }
   | { kind: "city"; city: HistoricalCity; title: string; meta: string; coords: Coords };
 
 const {
   index,
   cities,
+  entities,
   trails,
   lens,
   activeSlug,
@@ -41,6 +46,7 @@ const {
   onSelectDossier,
   onSelectTrail,
   onSelectCity,
+  onSelectEntity,
   onSurpriseMe,
 }: Props = $props();
 
@@ -70,6 +76,13 @@ const results = $derived.by((): SearchHit[] => {
     meta: `${formatYear(b.year)} · ${b.lenses.map((l) => LENS_META[l].shortLabel).join(", ")}`,
     year: b.year,
   }));
+  const baseEntities: SearchHit[] = entities.map((e) => ({
+    kind: "entity",
+    entity: e,
+    slug: e.slug,
+    title: `${e.name} — ${e.subtitle}`,
+    meta: `${e.kind} · ${e.dateLabel}${e.qid ? ` · ${e.qid}` : ""}`,
+  }));
 
   if (q === "") return [...baseTrails, ...baseDossiers].slice(0, 8);
 
@@ -93,7 +106,7 @@ const results = $derived.by((): SearchHit[] => {
     }
   }
 
-  return [...baseTrails, ...baseDossiers, ...baseBeacons]
+  return [...baseTrails, ...baseDossiers, ...baseEntities, ...baseBeacons]
     .filter((item) => item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q))
     .concat(cityHits)
     .slice(0, 12);
@@ -113,6 +126,7 @@ function chooseHit(item: SearchHit) {
   searchOpen = false;
   if (item.kind === "trail") onSelectTrail(item.slug);
   else if (item.kind === "city") onSelectCity(item.city);
+  else if (item.kind === "entity") onSelectEntity(item.entity);
   else onSelectDossier(item.slug, item.year);
 }
 </script>

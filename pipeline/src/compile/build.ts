@@ -13,6 +13,8 @@ import {
   AtlasIndexSchema,
   DOSSIER_FACETS,
   DossierSchema,
+  EntityRecordSchema,
+  EntitySummariesSchema,
   type HistoricalCity,
   HistoricalCitySchema,
   type LanguagePoint,
@@ -223,12 +225,14 @@ function emitEdgeAndSeoFiles(
   lastMod: string,
   dossierSlugs: readonly string[],
   trailSlugs: readonly string[],
+  entitySlugs: readonly string[],
 ): void {
   const urls = [
     `${siteUrl}/`,
     `${siteUrl}/explore`,
     ...dossierSlugs.map((slug) => `${siteUrl}/dossier/${slug}`),
     ...trailSlugs.map((slug) => `${siteUrl}/trail/${slug}`),
+    ...entitySlugs.map((slug) => `${siteUrl}/entity/${slug}`),
   ];
   const entries = urls
     .map(
@@ -266,6 +270,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   mkdirSync(join(apiOutWeb, "dossiers"), { recursive: true });
   mkdirSync(join(apiOutData, "trails"), { recursive: true });
   mkdirSync(join(apiOutWeb, "trails"), { recursive: true });
+  mkdirSync(join(apiOutData, "entities"), { recursive: true });
+  mkdirSync(join(apiOutWeb, "entities"), { recursive: true });
 
   const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb);
   const cities = buildCities(join(rawDir, "chandlerV2.csv"));
@@ -285,10 +291,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;
   const archives = loadPrimaryArchiveExcerpts();
-  const { dossiers, beacons, globalArcs, trails, sources } = await buildSeedContent(
-    vault,
-    archives,
-  );
+  const { dossiers, beacons, globalArcs, trails, sources, entities, entitySummaries } =
+    await buildSeedContent(vault, archives);
   vault?.close();
 
   const dossierSlugs: string[] = [];
@@ -297,6 +301,15 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     dossierSlugs.push(validated.slug);
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
+
+  const entitySlugs: string[] = [];
+  for (const entity of entities) {
+    const validated = EntityRecordSchema.parse(entity);
+    entitySlugs.push(validated.slug);
+    writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
+  }
+  const validatedEntitySummaries = EntitySummariesSchema.parse(entitySummaries);
+  writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
 
   const validatedTrails = OriginTrailsSchema.parse(trails);
   const trailSlugs = validatedTrails.map((t) => t.slug);
@@ -314,6 +327,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     dossiersCount: dossiers.length,
     beaconsCount: beacons.length,
     trailsCount: validatedTrails.length,
+    entitiesCount: entitySlugs.length,
   };
 
   const index = AtlasIndexSchema.parse({
@@ -348,20 +362,30 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     regions: [...WORLD_REGIONS],
     dossierSlugs,
     trailSlugs,
+    entitySlugs,
     endpoints: {
       index: "/api/v1/atlas-index.json",
       trails: "/api/v1/trails.json",
       cities: "/api/v1/cities.json",
       peoples: "/api/v1/peoples.json",
+      entitiesIndex: "/api/v1/entities-index.json",
       dossierPattern: "/api/v1/dossiers/{slug}.json",
       trailPattern: "/api/v1/trails/{slug}.json",
+      entityPattern: "/api/v1/entities/{slug}.json",
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
-  emitEdgeAndSeoFiles(webStatic, siteUrl, generatedAt.slice(0, 10), dossierSlugs, trailSlugs);
+  emitEdgeAndSeoFiles(
+    webStatic,
+    siteUrl,
+    generatedAt.slice(0, 10),
+    dossierSlugs,
+    trailSlugs,
+    entitySlugs,
+  );
 
   console.log(
-    `Build OK (${archives.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${beacons.length} beacons · ${validatedTrails.length} trails`,
+    `Build OK (${archives.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails`,
   );
   return index.stats;
 }

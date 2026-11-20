@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CoordsSchema } from "./geo.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
-import { MediaAssetSchema, SourceCitationSchema } from "./provenance.ts";
+import { MediaAssetSchema, QidSchema, SourceCitationSchema } from "./provenance.ts";
 import { type EraTileId, YearSchema } from "./time.ts";
 
 const PlacePinSchema = z.object({
@@ -65,6 +65,17 @@ const StoryBeaconSchema = z.object({
 });
 export type StoryBeacon = z.infer<typeof StoryBeaconSchema>;
 
+const personCommonFields = {
+  blurb: z.string().min(1),
+  portrait: MediaAssetSchema.optional(),
+  entitySlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  qid: QidSchema.optional(),
+  citations: z.array(z.string().min(1)).min(1),
+} as const;
+
 const DynastyNodeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -78,9 +89,7 @@ const DynastyNodeSchema = z.object({
     .optional()
     .default("parent"),
   highlight: z.boolean().optional(),
-  blurb: z.string().min(1),
-  portrait: MediaAssetSchema.optional(),
-  citations: z.array(z.string().min(1)).min(1),
+  ...personCommonFields,
 });
 export type DynastyNode = z.infer<typeof DynastyNodeSchema>;
 
@@ -92,9 +101,7 @@ const ContemporarySchema = z.object({
   region: WorldRegionSchema,
   birthYear: YearSchema,
   deathYear: YearSchema,
-  blurb: z.string().min(1),
-  portrait: MediaAssetSchema.optional(),
-  citations: z.array(z.string().min(1)).min(1),
+  ...personCommonFields,
 });
 export type Contemporary = z.infer<typeof ContemporarySchema>;
 
@@ -116,6 +123,19 @@ const ArchiveVoiceSchema = z.object({
 });
 export type ArchiveVoice = z.infer<typeof ArchiveVoiceSchema>;
 
+const EntityRecordKindSchema = z.enum(["person", "event", "work", "artifact", "place", "polity"]);
+export type EntityRecordKind = z.infer<typeof EntityRecordKindSchema>;
+
+const MultilingualPerspectiveSchema = z.object({
+  lang: z.string().min(2).max(8),
+  langLabel: z.string().min(1),
+  nativeTitle: z.string().min(1),
+  summary: z.string().min(1),
+  url: z.string().url().optional(),
+  citationId: z.string().min(1),
+});
+export type MultilingualPerspective = z.infer<typeof MultilingualPerspectiveSchema>;
+
 const EntityCardSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["person", "event", "work", "artifact"]),
@@ -129,9 +149,74 @@ const EntityCardSchema = z.object({
   coords: CoordsSchema.optional(),
   media: MediaAssetSchema.optional(),
   linkedDossierSlug: z.string().min(1).optional(),
+  entitySlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  qid: QidSchema.optional(),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type EntityCard = z.infer<typeof EntityCardSchema>;
+
+const entityHead = {
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  qid: QidSchema.optional(),
+  kind: EntityRecordKindSchema,
+  name: z.string().min(1),
+  nativeLabel: z.string().optional(),
+  subtitle: z.string().min(1),
+  dateLabel: z.string().min(1),
+  focalYear: YearSchema,
+  region: WorldRegionSchema,
+  coords: CoordsSchema.optional(),
+  shortBlurb: z.string().min(1),
+} as const;
+
+const EntitySummarySchema = z.object({
+  ...entityHead,
+  thumbUrl: z.string().url().optional(),
+  primaryDossierSlug: z.string().min(1),
+  aliases: z.array(z.string().min(1)).optional(),
+});
+export const EntitySummariesSchema = z.array(EntitySummarySchema);
+export type EntitySummary = z.infer<typeof EntitySummarySchema>;
+
+export const EntityRecordSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    ...entityHead,
+    media: MediaAssetSchema.optional(),
+    paragraphs: z.array(z.string().min(1)).min(1),
+    facts: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })),
+    multilingual: z.array(MultilingualPerspectiveSchema),
+    dossierLinks: z
+      .array(
+        z.object({
+          slug: z.string().min(1),
+          title: z.string().min(1),
+          eraLabel: z.string().min(1),
+          roleInStory: z.string().min(1),
+        }),
+      )
+      .min(1),
+    relatedEntities: z.array(
+      z.object({
+        slug: z.string().min(1),
+        name: z.string().min(1),
+        subtitle: z.string().min(1),
+        kind: EntityRecordKindSchema,
+      }),
+    ),
+    wikipediaUrl: z.string().url().optional(),
+    sources: z.array(SourceCitationSchema).min(1),
+  })
+  .superRefine((entity, ctx) => {
+    const sourceIds = new Set(entity.sources.map((s) => s.id));
+    for (const [i, item] of entity.multilingual.entries()) {
+      verifyCitationIds(sourceIds, [item.citationId], ["multilingual", i, "citationId"], ctx);
+    }
+  });
+export type EntityRecord = z.infer<typeof EntityRecordSchema>;
 
 const ArchivalTableSchema = z.object({
   title: z.string().min(1),
@@ -198,6 +283,8 @@ export const DossierSchema = z
     voices: z.array(ArchiveVoiceSchema),
     entities: z.array(EntityCardSchema),
     archivalTable: ArchivalTableSchema.optional(),
+    multilingualPerspectives: z.array(MultilingualPerspectiveSchema).optional(),
+    peekDoors: z.array(EntitySummarySchema).optional(),
     relatedCards: z.array(BridgeCardSchema),
     sources: z.array(SourceCitationSchema).min(1),
   })
@@ -235,6 +322,14 @@ export const DossierSchema = z
     }
     if (dossier.archivalTable) {
       verifyCitationIds(sourceIds, [dossier.archivalTable.citationId], ["archivalTable"], ctx);
+    }
+    for (const [i, item] of (dossier.multilingualPerspectives ?? []).entries()) {
+      verifyCitationIds(
+        sourceIds,
+        [item.citationId],
+        ["multilingualPerspectives", i, "citationId"],
+        ctx,
+      );
     }
   });
 export type Dossier = z.infer<typeof DossierSchema>;
@@ -344,6 +439,7 @@ const AtlasStatsSchema = z.object({
   dossiersCount: z.number().int().nonnegative(),
   beaconsCount: z.number().int().nonnegative(),
   trailsCount: z.number().int().nonnegative(),
+  entitiesCount: z.number().int().nonnegative(),
 });
 
 export const AtlasIndexSchema = z
@@ -383,13 +479,16 @@ export const ApiManifestSchema = z.object({
   regions: z.array(WorldRegionSchema),
   dossierSlugs: z.array(z.string().min(1)),
   trailSlugs: z.array(z.string().min(1)),
+  entitySlugs: z.array(z.string().min(1)),
   endpoints: z.object({
     index: z.string().min(1),
     trails: z.string().min(1),
     cities: z.string().min(1),
     peoples: z.string().min(1),
+    entitiesIndex: z.string().min(1),
     dossierPattern: z.string().min(1),
     trailPattern: z.string().min(1),
+    entityPattern: z.string().min(1),
   }),
 });
 export type ApiManifest = z.infer<typeof ApiManifestSchema>;

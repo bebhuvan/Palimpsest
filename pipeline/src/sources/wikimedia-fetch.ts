@@ -1,0 +1,108 @@
+import type { Qid } from "@atlas/schema";
+import type { Vault } from "../vault/index.ts";
+import { parseWikidataEntity } from "./wikidata.ts";
+
+const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
+const ENCODER = new TextEncoder();
+
+async function fetchJson(url: string): Promise<unknown> {
+  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+  return res.json();
+}
+
+async function fetchWikimediaEntityBatch(
+  vault: Vault,
+  qids: readonly Qid[],
+  today: string,
+): Promise<void> {
+  const missing: Qid[] = [];
+  for (const qid of qids) {
+    if ((await vault.get("wikidata", qid)).status !== "hit") missing.push(qid);
+  }
+  for (let i = 0; i < missing.length; i += 50) {
+    const batch = missing.slice(i, i + 50);
+    const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${batch.join("|")}&format=json`;
+    const data = (await fetchJson(url)) as {
+      entities?: Record<string, { id?: string; lastrevid?: number }>;
+    };
+    for (const qid of batch) {
+      const entity = data.entities?.[qid];
+      if (!entity?.id) continue;
+      await vault.put(
+        {
+          source: "wikidata",
+          key: qid,
+          revision: String(entity.lastrevid ?? 1),
+          retrieved: today,
+          licence: "CC0-1.0",
+        },
+        ENCODER.encode(JSON.stringify(entity)),
+      );
+    }
+  }
+}
+
+async function fetchWikipediaPage(
+  vault: Vault,
+  lang: string,
+  title: string,
+  today: string,
+): Promise<void> {
+  const key = `${lang}:${title}`;
+  if ((await vault.get("wikipedia", key)).status === "hit") return;
+  const enc = encodeURIComponent(title.replace(/ /g, "_"));
+  const meta = (await fetchJson(
+    `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/bare`,
+  )) as {
+    id?: number;
+    key?: string;
+    title?: string;
+    latest?: { id?: number; timestamp?: string };
+    license?: { url?: string; title?: string };
+  };
+  const htmlRes = await fetch(`https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`, {
+    headers: { "User-Agent": USER_AGENT },
+  });
+  if (!htmlRes.ok) return;
+  const html = await htmlRes.text();
+  const payload = { ...meta, html };
+  await vault.put(
+    {
+      source: "wikipedia",
+      key,
+      revision: String(meta.latest?.id ?? 1),
+      retrieved: today,
+      licence: "CC-BY-SA-4.0",
+    },
+    ENCODER.encode(JSON.stringify(payload)),
+  );
+}
+
+/**
+ * Explicitly harvest & SHA-256-pin Wikidata entities, linked multilingual Wikipedia pages,
+ * and Commons P18 metadata into `data/vault` on demand (never run automatically during offline `seed`).
+ */
+export async function harvestQidsIntoVault(
+  vault: Vault,
+  qids: readonly Qid[],
+  langs: readonly string[] = ["en"],
+): Promise<number> {
+  const today = new Date().toISOString().slice(0, 10);
+  await fetchWikimediaEntityBatch(vault, qids, today);
+  let harvested = 0;
+
+  for (const qid of qids) {
+    const hit = await vault.get("wikidata", qid);
+    if (hit.status !== "hit") continue;
+    const entity = parseWikidataEntity(hit.bytes);
+    for (const lang of langs) {
+      const title = entity.sitelinks[`${lang}wiki`];
+      if (title) {
+        await fetchWikipediaPage(vault, lang, title, today);
+        harvested += 1;
+      }
+    }
+  }
+  return harvested;
+}

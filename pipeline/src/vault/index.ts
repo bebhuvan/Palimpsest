@@ -3,7 +3,13 @@ import { mkdirSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type SourceKind, type SourcePin, SourcePinSchema } from "@atlas/schema";
+import {
+  type Qid,
+  QidSchema,
+  type SourceKind,
+  type SourcePin,
+  SourcePinSchema,
+} from "@atlas/schema";
 
 export type VaultGetResult =
   | { status: "hit"; pin: SourcePin; bytes: Uint8Array }
@@ -28,7 +34,8 @@ function isEnoent(error: unknown): boolean {
 }
 
 /**
- * Content-addressed SQLite + blob store pinning source revisions by SHA-256.
+ * Content-addressed SQLite + blob store pinning source revisions by SHA-256,
+ * plus an incremental O(1) sitelink index (`site, title -> qid`).
  */
 export class Vault {
   private readonly objectsRoot: string;
@@ -51,6 +58,21 @@ export class Vault {
         PRIMARY KEY (source, key)
       )`,
     );
+    this.db.exec(
+      `CREATE TABLE IF NOT EXISTS wikidata_indexed (
+        qid TEXT PRIMARY KEY,
+        sha256 TEXT NOT NULL
+      )`,
+    );
+    this.db.exec(
+      `CREATE TABLE IF NOT EXISTS wikidata_sitelinks (
+        site TEXT NOT NULL,
+        title TEXT NOT NULL,
+        qid TEXT NOT NULL,
+        PRIMARY KEY (site, title)
+      )`,
+    );
+    this.db.exec("CREATE INDEX IF NOT EXISTS idx_sitelinks_qid ON wikidata_sitelinks(qid)");
   }
 
   async put(pin: Omit<SourcePin, "sha256">, bytes: Uint8Array): Promise<SourcePin> {
@@ -83,8 +105,71 @@ export class Vault {
     return { status: "hit", pin, bytes };
   }
 
+  /** Incrementally index pinned Wikidata sitelinks into SQLite (`0` work on repeat offline runs). */
+  async ensureSitelinkIndex(
+    extract: (bytes: Uint8Array) => Record<string, string>,
+  ): Promise<number> {
+    const stale = this.db
+      .prepare(
+        `SELECT p.key AS qid, p.sha256 AS sha256
+         FROM pins p
+         LEFT JOIN wikidata_indexed w ON p.key = w.qid
+         WHERE p.source = 'wikidata' AND (w.sha256 IS NULL OR w.sha256 != p.sha256)`,
+      )
+      .all() as { qid: string; sha256: string }[];
+    if (stale.length === 0) return 0;
+
+    const delSitelinks = this.db.prepare("DELETE FROM wikidata_sitelinks WHERE qid = ?");
+    const insSitelink = this.db.prepare(
+      "INSERT OR REPLACE INTO wikidata_sitelinks (site, title, qid) VALUES (?, ?, ?)",
+    );
+    const insIndexed = this.db.prepare(
+      "INSERT OR REPLACE INTO wikidata_indexed (qid, sha256) VALUES (?, ?)",
+    );
+
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const row of stale) {
+        const bytes = await this.readVerifiedObject(row.sha256, row.qid);
+        if (bytes === undefined) continue;
+        delSitelinks.run(row.qid);
+        for (const [site, title] of Object.entries(extract(bytes))) {
+          insSitelink.run(site, title, row.qid);
+        }
+        insIndexed.run(row.qid, row.sha256);
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    return stale.length;
+  }
+
+  qidForSitelink(site: string, title: string): Qid | undefined {
+    const row = this.db
+      .prepare("SELECT qid FROM wikidata_sitelinks WHERE site = ? AND title = ?")
+      .get(site, title) as { qid?: string } | undefined;
+    if (row?.qid === undefined) return undefined;
+    const parsed = QidSchema.safeParse(row.qid);
+    return parsed.success ? parsed.data : undefined;
+  }
+
   close(): void {
     this.db.close();
+  }
+
+  private async readVerifiedObject(sha256: string, label: string): Promise<Uint8Array | undefined> {
+    try {
+      const bytes = new Uint8Array(await readFile(this.objectPath(sha256)));
+      if (digestHex(bytes) !== sha256) {
+        throw new Error(`vault corruption while indexing ${label}`);
+      }
+      return bytes;
+    } catch (error) {
+      if (isEnoent(error)) return undefined;
+      throw error;
+    }
   }
 
   private async storeObject(sha256: string, bytes: Uint8Array): Promise<void> {

@@ -12,3 +12,11 @@ export {
   loadPrimaryArchiveExcerpts,
   verifyArchiveClearance,
 } from "./local-archives.ts";
+export {
+  extractSitelinksFast,
+  parseWikidataEntity,
+  summarizeWikidataEntity,
+  type WikidataSummary,
+} from "./wikidata.ts";
+export { harvestQidsIntoVault } from "./wikimedia-fetch.ts";
+export { parseWikipediaBundle } from "./wikipedia.ts";

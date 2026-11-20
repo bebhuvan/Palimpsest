@@ -9,6 +9,7 @@ import {
   type DossierFacet,
   FACET_LABELS,
   REGION_LABELS,
+  segmentTextWithDoors,
   type Year,
 } from "@atlas/schema";
 import DynastyTreeSvg from "./DynastyTreeSvg.svelte";
@@ -24,6 +25,7 @@ interface Props {
   onHoverArc?: (arcId: string | null) => void;
   onFlyTo?: (coords: Coords, zoom?: number) => void;
   onSelectDossier?: (slug: string, year?: Year) => void;
+  onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
 const {
@@ -35,6 +37,7 @@ const {
   onHoverArc,
   onFlyTo,
   onSelectDossier,
+  onPeekEntity,
 }: Props = $props();
 
 let activeTab = $state<"all" | DossierFacet>("all");
@@ -73,6 +76,20 @@ function flyForArc(arc: ConnectionArc) {
   const { coords, zoom } = arcMidpointAndZoom(arc.from.coords, arc.to.coords);
   onHoverArc?.(arc.id);
   onFlyTo?.(coords, zoom);
+}
+
+const introSegmented = $derived.by(() => {
+  const alreadyLinked = new Set<string>();
+  const doors = dossier.peekDoors ?? [];
+  return dossier.historianIntro.paragraphs.map((para) =>
+    segmentTextWithDoors(para, doors, alreadyLinked),
+  );
+});
+
+function handleEntityPeek(ev: MouseEvent, entitySlug: string) {
+  if (!onPeekEntity || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+  ev.preventDefault();
+  onPeekEntity(entitySlug);
 }
 
 function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
@@ -139,8 +156,25 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
       <section class="briefing-card">
         <div class="section-label">The Historian's Briefing</div>
         <h2 class="serif">{dossier.historianIntro.headline}</h2>
-        {#each dossier.historianIntro.paragraphs as para, i (i)}
-          <p>{para}</p>
+        {#each introSegmented as segments, i (i)}
+          <p>
+            {#each segments as seg, j (j)}
+              {#if seg.kind === "door"}
+                {@const doorSlug = seg.slug}
+                {@const doorMeta = dossier.peekDoors?.find((d) => d.slug === doorSlug)}
+                <a
+                  href={`/entity/${doorSlug}`}
+                  class="inline-door"
+                  title={doorMeta ? `${doorMeta.name} — ${doorMeta.subtitle}` : seg.text}
+                  onclick={(ev) => handleEntityPeek(ev, doorSlug)}
+                >
+                  {seg.text}
+                </a>
+              {:else}
+                {seg.text}
+              {/if}
+            {/each}
+          </p>
         {/each}
         <div class="watch-box">
           <div class="watch-title">What to Watch Out For</div>
@@ -271,7 +305,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     {#if (activeTab === "all" || activeTab === "rulers") && dossier.dynastyTree.length > 0}
       <section class="section">
         <div class="section-label">Crowns & Succession Spine</div>
-        <DynastyTreeSvg nodes={dossier.dynastyTree} />
+        <DynastyTreeSvg nodes={dossier.dynastyTree} {onPeekEntity} />
       </section>
     {/if}
 
@@ -314,6 +348,16 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
                     Locate on globe
                   </button>
                 {/if}
+                {#if entity.entitySlug}
+                  {@const entitySlug = entity.entitySlug}
+                  <a
+                    href={`/entity/${entitySlug}`}
+                    class="link-btn"
+                    onclick={(ev) => handleEntityPeek(ev, entitySlug)}
+                  >
+                    Peek Record ✦
+                  </a>
+                {/if}
                 {#if entity.linkedDossierSlug}
                   {@const targetSlug = entity.linkedDossierSlug}
                   <a
@@ -336,7 +380,34 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
 
     {#if activeTab === "all" && dossier.contemporaries.length > 0}
       <section class="section">
-        <SameSkyLifeline contemporaries={dossier.contemporaries} focalYear={dossier.focalYear} />
+        <SameSkyLifeline
+          contemporaries={dossier.contemporaries}
+          focalYear={dossier.focalYear}
+          {onPeekEntity}
+        />
+      </section>
+    {/if}
+
+    {#if activeTab === "all" && (dossier.multilingualPerspectives?.length ?? 0) > 0}
+      <section class="section">
+        <div class="section-label">Global Wikipedia Perspectives · Multiple Traditions</div>
+        <div class="persp-grid">
+          {#each dossier.multilingualPerspectives ?? [] as ed (ed.lang)}
+            <article class="persp-card">
+              <div class="persp-head">
+                <span class="persp-lang">{ed.langLabel}</span>
+                {#if ed.url}
+                  <a href={ed.url} rel="noopener noreferrer" target="_blank" class="persp-ext">
+                    {ed.nativeTitle} ↗
+                  </a>
+                {:else}
+                  <strong>{ed.nativeTitle}</strong>
+                {/if}
+              </div>
+              <p class="persp-summary">{ed.summary}</p>
+            </article>
+          {/each}
+        </div>
       </section>
     {/if}
 
@@ -770,6 +841,53 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .bridge-why {
     margin: 3px 0 0;
     font-size: 12px;
+    color: var(--ink-secondary);
+  }
+  .inline-door {
+    color: var(--ink);
+    text-decoration: underline dotted var(--accent-peoples);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    font-weight: 500;
+  }
+  .inline-door:hover {
+    color: var(--accent-shocks);
+    background: #fdf2f0;
+    border-radius: 3px;
+  }
+  .persp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .persp-card {
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg-canvas);
+  }
+  .persp-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 5px;
+  }
+  .persp-lang {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent-peoples);
+  }
+  .persp-ext {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .persp-summary {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--ink-secondary);
   }
 </style>

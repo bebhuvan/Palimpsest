@@ -14,7 +14,8 @@ Atlas of When is a time-scrubbed 3D historical globe and serendipity workbench. 
 - **Runtime:** Node `>=26` (`node --version` → v26+) + `npm`. Do NOT use `bun` or `pnpm`.
 - **Node 26 native TypeScript:** Relative TS imports in `packages/schema` and `pipeline` use `.ts` extensions (`"allowImportingTsExtensions": true`). SQLite uses built-in `node:sqlite` (`DatabaseSync`).
 - **Key commands:**
-  - `npm run seed` — compile PMTiles + real Chandler/Glottolog/archive API JSONs into `apps/web/static/`
+  - `npm run seed` — compile PMTiles + real Chandler/Glottolog/Wikidata/Wikipedia/archive API JSONs into `apps/web/static/`
+  - `npm run harvest -- <QID...> --langs en,zh,ar,es` — fetch & pin new Wikidata + multilingual Wikipedia bundles into `data/vault/`
   - `npm run dev` — local SvelteKit + Vite dev server
   - `npm run check` — full gate: `guardrails` + `lint` + `typecheck` + `deps` + `dead` + `dup` + `test`
   - `npm run build` — run seed pipeline + static production SvelteKit build

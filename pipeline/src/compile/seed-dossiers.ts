@@ -2,12 +2,19 @@ import type {
   AtlasIndex,
   ConnectionArc,
   Dossier,
+  EntityRecord,
+  EntitySummary,
   MapLens,
   OriginTrail,
+  SourceCitation,
   StoryBeacon,
 } from "@atlas/schema";
-import type { ArchiveExcerptBundle } from "../sources/index.ts";
+import { type ArchiveExcerptBundle, extractSitelinksFast } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import { buildHarvestDossiersEarly } from "./harvest-dossiers-early.ts";
+import { buildHarvestDossiersLater } from "./harvest-dossiers-later.ts";
+import { harvestGraphIntoDossiers } from "./harvest-graph.ts";
+import { HARVEST_BEACONS } from "./harvest-specs.ts";
 import {
   attachBridgeCards,
   buildMuzirisDossier,
@@ -18,6 +25,20 @@ import {
 import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "./seed-sources.ts";
 import { buildOriginTrails } from "./seed-trails.ts";
 
+function collectAllSources(
+  dossiers: readonly Dossier[],
+  entities: readonly EntityRecord[],
+): SourceCitation[] {
+  const byId = new Map<string, SourceCitation>(Object.values(COMMON_SOURCES).map((s) => [s.id, s]));
+  for (const d of dossiers) {
+    for (const s of d.sources) byId.set(s.id, s);
+  }
+  for (const e of entities) {
+    for (const s of e.sources) byId.set(s.id, s);
+  }
+  return [...byId.values()];
+}
+
 export async function buildSeedContent(
   vault: Vault | null,
   archives: ArchiveExcerptBundle,
@@ -27,7 +48,10 @@ export async function buildSeedContent(
   globalArcs: ConnectionArc[];
   trails: OriginTrail[];
   sources: AtlasIndex["sources"];
+  entities: EntityRecord[];
+  entitySummaries: EntitySummary[];
 }> {
+  if (vault) await vault.ensureSitelinkIndex(extractSitelinksFast);
   const m = makeMediaHelper(vault);
 
   const [
@@ -1399,6 +1423,11 @@ export async function buildSeedContent(
     iximche: imgIximche,
   });
 
+  const [earlyDossiers, laterDossiers] = await Promise.all([
+    buildHarvestDossiersEarly(m),
+    buildHarvestDossiersLater(m),
+  ]);
+
   const dossiers: Dossier[] = [
     indianOceanDossier,
     vijayanagaraDossier,
@@ -1408,15 +1437,20 @@ export async function buildSeedContent(
     cambridgeNewtonDossier,
     muzirisDossier,
     tenochtitlanDossier,
+    ...earlyDossiers,
+    ...laterDossiers,
   ];
+  const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers);
   attachBridgeCards(dossiers);
 
   return {
     dossiers,
-    beacons: buildSeedBeacons(),
+    beacons: [...buildSeedBeacons(), ...HARVEST_BEACONS],
     globalArcs: tagGlobalArcsWithSlug(dossiers),
     trails: buildOriginTrails(),
-    sources: Object.values(COMMON_SOURCES),
+    sources: collectAllSources(dossiers, entities),
+    entities,
+    entitySummaries,
   };
 }
 

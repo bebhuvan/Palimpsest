@@ -1,5 +1,6 @@
 import type { BridgeCard, ConnectionArc, Dossier, MediaAsset, StoryBeacon } from "@atlas/schema";
 import type { ArchiveExcerptBundle } from "../sources/index.ts";
+import { S2_BRIDGE_WHY } from "./harvest-specs.ts";
 import { collectSources, optMedia } from "./seed-sources.ts";
 
 export interface ExtraMedia {
@@ -652,77 +653,10 @@ export function buildSeedBeacons(): StoryBeacon[] {
   ];
 }
 
-const BRIDGE_WHY: Record<string, Record<string, string>> = {
-  "indian-ocean-1607": {
-    "vijayanagara-1520":
-      "Gujarat cloth, Hormuz horses & Deccan ports forged the pre-EIC Indian Ocean network",
-    "muziris-red-sea-60":
-      "Follow this exact spice corridor 1,550 years earlier when Roman gold bought Malabar pepper",
-    "cambridge-1692":
-      "Aurangzeb's late-17th c. Mughal court overlapped Newton's letters inside Paper Lanterns",
-  },
-  "vijayanagara-1520": {
-    "tenochtitlan-1519":
-      "Same decade on opposite oceans: twin granite and lake-island metropolises at peak scale",
-    "indian-ocean-1607":
-      "Track what happened to Indian Ocean spice ports two generations after Talikota (1565)",
-    "year-1543":
-      "Mid-century court succession unfolded alongside the 1543 Ethiopian and Japanese gunpowder shifts",
-  },
-  "year-1543": {
-    "tenochtitlan-1519":
-      "Castilian conquest and Columbian crops still reverberated into 1543 Nuremberg and Edo",
-    "vijayanagara-1520":
-      "Rama Raya's faction consolidated at Hampi in 1542–43 just as Goa musketeers sailed to Ethiopia",
-    "constantinople-1425":
-      "Greek astronomical manuscripts carried west before 1453 laid foundations for Copernicus's 1543 print",
-  },
-  "constantinople-1425": {
-    "year-1543":
-      "Trace the rescued Greek texts from Constantinople into Nuremberg & Basel printing presses",
-    "timbuktu-1325":
-      "A century after Mansa Musa, Eurasian–African gold and manuscript cities traded across seas",
-    "muziris-red-sea-60":
-      "Earlier Roman-Byzantine East Mediterranean routes connected Alexandria straight to India",
-  },
-  "timbuktu-1325": {
-    "constantinople-1425":
-      "Mamluk Egypt and Mediterranean mints ran on West African gold reaching Cairo",
-    "muziris-red-sea-60":
-      "Compare medieval trans-Saharan caravans with ancient Red Sea monsoon shipping",
-    "indian-ocean-1607":
-      "See how later Afro-Indian statesmen like Malik Ambar reshaped Deccan history across oceans",
-  },
-  "cambridge-1692": {
-    "year-1543":
-      "Walk back 149 years from Newton's gravity letters to Copernicus's heliocentric revolution",
-    "indian-ocean-1607":
-      "Compare London's EIC postmark dispatches (1607) with Royal Society mail in the same century",
-    "muziris-red-sea-60":
-      "How did Indian arithmetic (Zero) make Newton's infinite-space physics possible?",
-  },
-  "muziris-red-sea-60": {
-    "indian-ocean-1607":
-      "Fast-forward 1,550 years to Bantam and Surat using the exact same July monsoon winds",
-    "vijayanagara-1520":
-      "Fourteen centuries later, South Indian kingdoms still wired inland empires into Indian Ocean trade",
-    "tenochtitlan-1519":
-      "Compare Muziris's Black Pepper globalization with Mesoamerica's Chili & Cacao exchange",
-  },
-  "tenochtitlan-1519": {
-    "vijayanagara-1520":
-      "Simultaneous urban wonders: compare 1519 Lake Texcoco causeways with 1520 Hampi canals",
-    "indian-ocean-1607":
-      "Silver extracted from Spanish America financed the very Bantam spice cargos of 1607",
-    "year-1543":
-      "Within twenty-four years of 1519, American crops and bullion were reshaping Eurasia",
-  },
-};
-
 export function attachBridgeCards(dossiers: Dossier[]): void {
   const bySlug = new Map(dossiers.map((d) => [d.slug, d]));
   for (const dossier of dossiers) {
-    const reasons = BRIDGE_WHY[dossier.slug] ?? {};
+    const reasons = S2_BRIDGE_WHY[dossier.slug] ?? {};
     const cards: BridgeCard[] = [];
     for (const [targetSlug, whyRelated] of Object.entries(reasons)) {
       const target = bySlug.get(targetSlug);

@@ -3,6 +3,8 @@ import {
   type Coords,
   type Dossier,
   DossierSchema,
+  EntitySummariesSchema,
+  type EntitySummary,
   formatYear,
   HistoricalCitiesSchema,
   type HistoricalCity,
@@ -23,6 +25,7 @@ import { SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
+import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
 import type { PageData } from "./$types";
@@ -45,6 +48,14 @@ let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
+let entities = $state<EntitySummary[]>([]);
+let peekSlug = $state<string | null>(null);
+const peekSummary = $derived(
+  peekSlug
+    ? (entities.find((e) => e.slug === peekSlug) ??
+        activeDossier?.peekDoors?.find((e) => e.slug === peekSlug))
+    : undefined,
+);
 let nonce = 0;
 let fetchSeq = 0;
 const dossierCache = new Map<string, Dossier>();
@@ -150,6 +161,13 @@ function handleSurpriseMe() {
   if (pick) handleSelectBeacon(pick);
 }
 
+function handleSelectEntityHit(entity: EntitySummary) {
+  year = entity.focalYear;
+  if (entity.coords) flyTarget = { coords: entity.coords, zoom: 4.4, nonce: ++nonce };
+  else void openDossier(entity.primaryDossierSlug, entity.focalYear);
+  peekSlug = entity.slug;
+}
+
 function applyUrlState(search: string) {
   const params = new URLSearchParams(search);
   const qYear = Number(params.get("year"));
@@ -179,12 +197,15 @@ function applyUrlState(search: string) {
 
 onMount(() => {
   applyUrlState(window.location.search);
-  void Promise.all([fetch("/api/v1/cities.json"), fetch("/api/v1/peoples.json")]).then(
-    async ([cRes, pRes]) => {
-      if (cRes.ok) cities = HistoricalCitiesSchema.parse(await cRes.json());
-      if (pRes.ok) peoples = LanguagePointsSchema.parse(await pRes.json());
-    },
-  );
+  void Promise.all([
+    fetch("/api/v1/cities.json"),
+    fetch("/api/v1/peoples.json"),
+    fetch("/api/v1/entities-index.json"),
+  ]).then(async ([cRes, pRes, eRes]) => {
+    if (cRes.ok) cities = HistoricalCitiesSchema.parse(await cRes.json());
+    if (pRes.ok) peoples = LanguagePointsSchema.parse(await pRes.json());
+    if (eRes.ok) entities = EntitySummariesSchema.parse(await eRes.json());
+  });
 });
 </script>
 
@@ -208,6 +229,7 @@ onMount(() => {
   <AtlasTopBar
     index={data.index}
     {cities}
+    {entities}
     trails={data.trails}
     {lens}
     activeSlug={activeDossier?.slug ?? null}
@@ -220,6 +242,7 @@ onMount(() => {
     }}
     onSelectTrail={(slug) => startTrail(slug)}
     onSelectCity={handleSelectCity}
+    onSelectEntity={handleSelectEntityHit}
     onSurpriseMe={handleSurpriseMe}
   />
 
@@ -411,6 +434,7 @@ onMount(() => {
           onSelectDossier={(slug, y) => {
             void openDossier(slug, y);
           }}
+          onPeekEntity={(slug) => (peekSlug = slug)}
         />
       </section>
     {/if}
@@ -428,6 +452,22 @@ onMount(() => {
     }}
     onSelectBeacon={handleSelectBeacon}
   />
+
+  {#if peekSlug !== null}
+    <PeekCardPopover
+      slug={peekSlug}
+      initialSummary={peekSummary}
+      onClose={() => (peekSlug = null)}
+      onSelectEntity={(next) => (peekSlug = next)}
+      onSelectDossier={(slug, y) => {
+        void openDossier(slug, y);
+      }}
+      onFlyTo={(coords, zoom = 4.6) => {
+        if (studioMode === "broadsheet") studioMode = "split";
+        flyTarget = { coords, zoom, nonce: ++nonce };
+      }}
+    />
+  {/if}
 </div>
 
 <style>

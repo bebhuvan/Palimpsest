@@ -3,6 +3,7 @@ import { REGION_LABELS } from "@atlas/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import MiniNav from "#lib/components/MiniNav.svelte";
+import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import type { PageData } from "./$types";
 
@@ -11,6 +12,11 @@ interface Props {
 }
 
 const { data }: Props = $props();
+
+let peekSlug = $state<string | null>(null);
+const peekSummary = $derived(
+  peekSlug ? data.dossier.peekDoors?.find((e) => e.slug === peekSlug) : undefined,
+);
 
 const heroMedia = $derived(data.dossier.entities.find((e) => e.media !== undefined)?.media);
 const jsonLd = $derived({
@@ -58,7 +64,22 @@ const jsonLd = $derived({
     rightText={`${REGION_LABELS[data.dossier.region]} · ${data.dossier.eraLabel}`}
   />
 
-  <DossierStudio dossier={data.dossier} mode="broadsheet" standalone={true} />
+  <DossierStudio
+    dossier={data.dossier}
+    mode="broadsheet"
+    standalone={true}
+    onPeekEntity={(slug) => (peekSlug = slug)}
+  />
+
+  {#if peekSlug !== null}
+    <PeekCardPopover
+      slug={peekSlug}
+      initialSummary={peekSummary}
+      standalone={true}
+      onClose={() => (peekSlug = null)}
+      onSelectEntity={(next) => (peekSlug = next)}
+    />
+  {/if}
 </div>
 
 <style>

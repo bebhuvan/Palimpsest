@@ -10,7 +10,8 @@ async function mediaFromVault(
   alt: string,
 ): Promise<MediaAsset | undefined> {
   if (vault === null) return undefined;
-  const hit = await vault.get("commons", fileTitle);
+  const key = fileTitle.startsWith("File:") ? fileTitle : `File:${fileTitle}`;
+  const hit = await vault.get("commons", key);
   if (hit.status !== "hit") return undefined;
   const parsed = parseCommonsPage(JSON.parse(DECODER.decode(hit.bytes)));
   return parsed.ok ? { ...parsed.media, alt } : undefined;
@@ -97,6 +98,15 @@ export const COMMON_SOURCES = {
     source: "wikipedia",
     title: "Wikipedia — History of 0, Brāhmasphuṭasiddhānta & Hindu–Arabic Numerals",
     url: "https://en.wikipedia.org/wiki/0",
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  },
+  wpMulti: {
+    id: "wpMulti",
+    source: "wikipedia",
+    title:
+      "Multilingual Wikipedia Editions (en · zh · ar · es · hi · ta · ja · sw) Revision-Pinned Graph",
+    url: "https://www.wikipedia.org/",
     license: "CC-BY-SA-4.0",
     pdBasis: "cc-by-sa",
   },

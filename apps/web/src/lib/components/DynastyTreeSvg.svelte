@@ -3,9 +3,10 @@ import type { DynastyNode } from "@atlas/schema";
 
 interface Props {
   nodes: DynastyNode[];
+  onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
-const { nodes }: Props = $props();
+const { nodes, onPeekEntity }: Props = $props();
 
 const EDGE_LABELS: Record<DynastyNode["edgeKind"], string> = {
   parent: "direct lineage",
@@ -174,6 +175,22 @@ const selectedNode = $derived(
         </div>
         <div class="node-role">{selectedNode.role}</div>
         <p class="node-blurb">{selectedNode.blurb}</p>
+        {#if selectedNode.entitySlug}
+          {@const entitySlug = selectedNode.entitySlug}
+          <a
+            href={`/entity/${entitySlug}`}
+            class="node-peek-link"
+            onclick={(ev) => {
+              if (!onPeekEntity || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) {
+                return;
+              }
+              ev.preventDefault();
+              onPeekEntity(entitySlug);
+            }}
+          >
+            Peek Historical Record ✦
+          </a>
+        {/if}
       </div>
     </div>
   {/if}
@@ -238,5 +255,12 @@ const selectedNode = $derived(
     margin: 4px 0 0;
     font-size: 13px;
     color: var(--ink-secondary);
+  }
+  .node-peek-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-peoples);
   }
 </style>

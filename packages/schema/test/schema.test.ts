@@ -3,9 +3,11 @@ import {
   addYears,
   arcMidpointAndZoom,
   DossierSchema,
+  EntityRecordSchema,
   formatHistoricalDate,
   greatCircleSegments,
   interpolateCityPopulation,
+  segmentTextWithDoors,
   warpedSliderToYear,
   YearSchema,
   yearsBetween,
@@ -107,6 +109,68 @@ describe("historical time, spherical geo & schema invariants", () => {
         ...base,
         contemporaries: [],
         historianIntro: { ...base.historianIntro, citations: ["missing-src"] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("matches whole-word prose doors once by longest alias and fails closed on dangling entity citations", () => {
+    const doors = [
+      {
+        slug: "rama-raya",
+        kind: "person" as const,
+        name: "Aliya Rama Raya",
+        subtitle: "Vijayanagara Regent",
+        dateLabel: "1484–1565",
+        focalYear: 1543,
+        region: "south-asia" as const,
+        shortBlurb: "Statesman.",
+        primaryDossierSlug: "vijayanagara-1520",
+        aliases: ["Rama", "Rama Raya"],
+      },
+    ];
+    const linked = new Set<string>();
+    const p1 = segmentTextWithDoors(
+      "A wide panorama never hides Rama Raya in Hampi.",
+      doors,
+      linked,
+    );
+    const matches = p1.filter((s) => s.kind === "door");
+    expect(matches).toEqual([{ kind: "door", text: "Rama Raya", slug: "rama-raya" }]);
+    const p2 = segmentTextWithDoors("Later Rama returned.", doors, linked);
+    expect(p2).toEqual([{ kind: "text", text: "Later Rama returned." }]);
+
+    expect(
+      EntityRecordSchema.safeParse({
+        schemaVersion: 1,
+        slug: "rama-raya",
+        kind: "person",
+        name: "Aliya Rama Raya",
+        subtitle: "Regent",
+        dateLabel: "1484–1565",
+        focalYear: 1543,
+        region: "south-asia",
+        shortBlurb: "Regent.",
+        paragraphs: ["Historical overview."],
+        facts: [],
+        multilingual: [
+          {
+            lang: "es",
+            langLabel: "Español",
+            nativeTitle: "Rama Raya",
+            summary: "Regente.",
+            citationId: "missing-wp",
+          },
+        ],
+        dossierLinks: [
+          {
+            slug: "vijayanagara-1520",
+            title: "Vijayanagara",
+            eraLabel: "1520",
+            roleInStory: "Lead",
+          },
+        ],
+        relatedEntities: [],
+        sources: [{ id: "wdSpine", source: "wikidata", title: "Wikidata", license: "CC0-1.0" }],
       }).success,
     ).toBe(false);
   });

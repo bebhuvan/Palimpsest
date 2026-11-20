@@ -69,6 +69,7 @@ const jsonLd = $derived({
         {data.index.stats.citiesCount.toLocaleString()} Chandler/Modelski cities ·
         {data.index.stats.languagesCount.toLocaleString()} Glottolog languages & family homelands ·
         {data.index.stats.dossiersCount} flagship dossiers ·
+        {data.index.stats.entitiesCount} historical entity records ·
         {data.index.stats.trailsCount} origin trails
       </p>
     </div>
@@ -119,6 +120,32 @@ const jsonLd = $derived({
     </section>
 
     <section class="block">
+      <h2 class="serif sec-title">
+        Historical People, Polities, Works & Events ({data.entities.length})
+      </h2>
+      <div class="card-grid">
+        {#each data.entities as entity (entity.slug)}
+          <div class="dir-card">
+            <div class="card-meta tabular">
+              {entity.kind.toUpperCase()} · {REGION_LABELS[entity.region]} · {entity.dateLabel}
+              {#if entity.qid}· {entity.qid}{/if}
+            </div>
+            <h3 class="serif card-title">
+              <a href={`/entity/${entity.slug}`}>{entity.name}</a>
+            </h3>
+            <p class="card-desc">{entity.shortBlurb}</p>
+            <div class="card-links">
+              <a href={`/entity/${entity.slug}`}>Read Entity Record →</a>
+              <a href={`/?dossier=${entity.primaryDossierSlug}&year=${entity.focalYear}`}>
+                Locate in Dossier ↗
+              </a>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <section class="block">
       <h2 class="serif sec-title">6 Human-First Spatial Lenses</h2>
       <div class="lens-grid">
         {#each MAP_LENSES as lensId (lensId)}
@@ -142,6 +169,7 @@ const jsonLd = $derived({
       <div class="api-links">
         <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>
         <a href="/api/v1/atlas-index.json">/api/v1/atlas-index.json</a>
+        <a href="/api/v1/entities-index.json">/api/v1/entities-index.json</a>
         <a href="/api/v1/trails.json">/api/v1/trails.json</a>
         <a href="/api/v1/cities.json">/api/v1/cities.json</a>
         <a href="/api/v1/peoples.json">/api/v1/peoples.json</a>

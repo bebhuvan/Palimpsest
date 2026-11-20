@@ -4,9 +4,10 @@ import { type Contemporary, formatYear, REGION_LABELS, type Year, yearsBetween }
 interface Props {
   contemporaries: Contemporary[];
   focalYear: Year;
+  onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
-const { contemporaries, focalYear }: Props = $props();
+const { contemporaries, focalYear, onPeekEntity }: Props = $props();
 
 const chart = $derived.by(() => {
   if (contemporaries.length === 0) return null;
@@ -44,7 +45,26 @@ const chart = $derived.by(() => {
               />
             {/if}
             <div>
-              <div class="who-name">{person.name}</div>
+              <div class="who-name">
+                {#if person.entitySlug}
+                  {@const entitySlug = person.entitySlug}
+                  <a
+                    href={`/entity/${entitySlug}`}
+                    class="who-door"
+                    onclick={(ev) => {
+                      if (!onPeekEntity || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) {
+                        return;
+                      }
+                      ev.preventDefault();
+                      onPeekEntity(entitySlug);
+                    }}
+                  >
+                    {person.name}
+                  </a>
+                {:else}
+                  {person.name}
+                {/if}
+              </div>
               <div class="who-place">{person.place} · {REGION_LABELS[person.region]}</div>
             </div>
           </div>
@@ -119,6 +139,14 @@ const chart = $derived.by(() => {
     font-size: 12.5px;
     font-weight: 600;
     line-height: 1.2;
+  }
+  .who-door {
+    color: var(--ink);
+    text-decoration: underline dotted var(--accent-peoples);
+    text-underline-offset: 3px;
+  }
+  .who-door:hover {
+    color: var(--accent-peoples);
   }
   .who-place {
     font-size: 11px;

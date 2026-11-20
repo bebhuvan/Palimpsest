@@ -1,0 +1,292 @@
+<script lang="ts">
+import {
+  formatYear,
+  formatYearSpan,
+  LENS_META,
+  MAP_LENSES,
+  REGION_LABELS,
+  WORLD_REGIONS,
+} from "@atlas/schema";
+import { SITE_URL } from "#lib/api.ts";
+import MiniNav from "#lib/components/MiniNav.svelte";
+import SeoHead from "#lib/components/SeoHead.svelte";
+import type { PageData } from "./$types";
+
+interface Props {
+  data: PageData;
+}
+
+const { data }: Props = $props();
+
+const dossiersByRegion = $derived.by(() => {
+  return WORLD_REGIONS.map((region) => ({
+    region,
+    label: REGION_LABELS[region],
+    items: data.index.dossiers.filter((d) => d.region === region),
+  })).filter((group) => group.items.length > 0);
+});
+
+const jsonLd = $derived({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      name: "Directory of Dossiers, Regions & Origin Trails — Atlas of When",
+      description:
+        "Browse all curated historical dossiers, everyday commodity/knowledge origin trails, spatial lenses, and open JSON API endpoints.",
+      url: `${SITE_URL}/explore`,
+    },
+    {
+      "@type": "ItemList",
+      name: "Flagship Historical Dossiers",
+      itemListElement: data.index.dossiers.map((d, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${SITE_URL}/dossier/${d.slug}`,
+        name: d.title,
+      })),
+    },
+  ],
+});
+</script>
+
+<SeoHead
+  title="Directory of Dossiers, Regions & Origin Trails — Atlas of When"
+  description={`Explore ${data.index.stats.dossiersCount} historical dossiers, ${data.index.stats.trailsCount} everyday origin trails, ${data.index.stats.citiesCount.toLocaleString()} city timelines, and ${data.index.stats.politiesCount.toLocaleString()} polities.`}
+  canonicalPath="/explore"
+  {jsonLd}
+/>
+
+<div class="explore-shell">
+  <MiniNav globeHref="/" showDirectory={false} ctaHref="/" ctaLabel="← Back to 3D Globe" />
+
+  <main class="explore-main">
+    <div class="hero">
+      <div class="kicker">Almanac & Index</div>
+      <h1 class="serif title">Browse World Dossiers & Everyday Origin Trails</h1>
+      <p class="sub tabular">
+        {data.index.stats.politiesCount.toLocaleString()} historical polities ·
+        {data.index.stats.citiesCount.toLocaleString()} Chandler/Modelski cities ·
+        {data.index.stats.languagesCount.toLocaleString()} Glottolog languages & family homelands ·
+        {data.index.stats.dossiersCount} flagship dossiers ·
+        {data.index.stats.trailsCount} origin trails
+      </p>
+    </div>
+
+    <section class="block">
+      <h2 class="serif sec-title">Everyday Origin Trails</h2>
+      <div class="card-grid">
+        {#each data.index.trails as trail (trail.slug)}
+          <div class="dir-card" style:--accent={trail.accentColor}>
+            <div class="card-meta tabular">
+              {trail.everydayItem} · {trail.stopCount} stops · {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}
+            </div>
+            <h3 class="serif card-title">
+              <a href={`/trail/${trail.slug}`}>{trail.title}</a>
+            </h3>
+            <p class="card-desc">{trail.hook}</p>
+            <div class="card-links">
+              <a href={`/trail/${trail.slug}`}>Read Trail Article →</a>
+              <a href={`/?trail=${trail.slug}&step=1`}>Trace on 3D Globe ↗</a>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    <section class="block">
+      <h2 class="serif sec-title">Historical Dossiers by Region</h2>
+      {#each dossiersByRegion as group (group.region)}
+        <h3 class="region-heading">{group.label}</h3>
+        <div class="card-grid">
+          {#each group.items as d (d.slug)}
+            <div class="dir-card">
+              <div class="card-meta tabular">
+                {d.eraLabel} · Focal {formatYear(d.focalYear)} · {d.counts.entities} cards · {d.counts.voices} primary voices
+              </div>
+              <h4 class="serif card-title">
+                <a href={`/dossier/${d.slug}`}>{d.title}</a>
+              </h4>
+              <p class="card-desc">{d.subtitle}</p>
+              <div class="card-links">
+                <a href={`/dossier/${d.slug}`}>Read Broadsheet →</a>
+                <a href={`/?dossier=${d.slug}&year=${d.focalYear}`}>Open in Split Studio ↗</a>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/each}
+    </section>
+
+    <section class="block">
+      <h2 class="serif sec-title">6 Human-First Spatial Lenses</h2>
+      <div class="lens-grid">
+        {#each MAP_LENSES as lensId (lensId)}
+          {@const meta = LENS_META[lensId]}
+          <a href={`/?lens=${lensId}`} class="lens-card" style:--lens-color={meta.color}>
+            <div class="lens-head">
+              <span class="dot"></span>
+              <strong>{meta.label}</strong>
+            </div>
+            <p>{meta.question}</p>
+          </a>
+        {/each}
+      </div>
+    </section>
+
+    <section class="block api-box">
+      <h2 class="serif sec-title">Headless Static Edge API v1 (Web & Mobile)</h2>
+      <p class="card-desc">
+        Every route consumes strict Zod-verified JSON and HTTP-Range PMTiles directly from Cloudflare static edge:
+      </p>
+      <div class="api-links">
+        <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>
+        <a href="/api/v1/atlas-index.json">/api/v1/atlas-index.json</a>
+        <a href="/api/v1/trails.json">/api/v1/trails.json</a>
+        <a href="/api/v1/cities.json">/api/v1/cities.json</a>
+        <a href="/api/v1/peoples.json">/api/v1/peoples.json</a>
+        <a href="/sitemap.xml">/sitemap.xml</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<style>
+  .explore-shell {
+    min-height: 100dvh;
+    background: var(--bg-canvas);
+  }
+  .explore-main {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 26px 22px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .kicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-peoples);
+  }
+  .title {
+    margin: 4px 0 6px;
+    font-size: clamp(28px, 3vw, 38px);
+    line-height: 1.15;
+  }
+  .sub {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-muted);
+  }
+  .sec-title {
+    margin: 0 0 12px;
+    font-size: 22px;
+  }
+  .region-heading {
+    margin: 16px 0 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+  }
+  .dir-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .card-meta {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 17.5px;
+    line-height: 1.25;
+  }
+  .card-title a {
+    color: var(--ink);
+  }
+  .card-desc {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+  .card-links {
+    margin-top: auto;
+    padding-top: 6px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .lens-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .lens-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--lens-color);
+    border-radius: 9px;
+    padding: 11px 13px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .lens-card:hover {
+    border-color: var(--lens-color);
+    text-decoration: none;
+  }
+  .lens-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 4px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--lens-color);
+  }
+  .lens-card p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+  .api-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .api-links {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .api-links a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+  }
+</style>

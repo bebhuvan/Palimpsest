@@ -26,8 +26,6 @@ const chart = $derived.by(() => {
     </div>
 
     <div class="bars">
-      <div class="focal-line" style:left={`calc(180px + (100% - 190px) * ${chart.focalPct / 100})`}></div>
-
       {#each contemporaries as person (person.id)}
         {@const left = chart.pct(person.birthYear)}
         {@const width = Math.max(4, chart.pct(person.deathYear) - left)}
@@ -36,17 +34,23 @@ const chart = $derived.by(() => {
         <div class="life-row">
           <div class="who">
             {#if person.portrait}
-              <img src={person.portrait.url} alt={person.portrait.alt} class="mini-face" loading="lazy" />
+              <img
+                src={person.portrait.url}
+                alt={person.portrait.alt}
+                width={person.portrait.width}
+                height={person.portrait.height}
+                class="mini-face"
+                loading="lazy"
+              />
             {/if}
             <div>
               <div class="who-name">{person.name}</div>
-              <div class="who-place">
-                {person.place} · {REGION_LABELS[person.region]}
-              </div>
+              <div class="who-place">{person.place} · {REGION_LABELS[person.region]}</div>
             </div>
           </div>
 
           <div class="track">
+            <div class="focal-line" style:left={`${chart.focalPct}%`}></div>
             <div class="bar" style:left={`${left}%`} style:width={`${width}%`}>
               <span class="bar-label tabular">
                 {aliveAtFocal ? `age ${age}` : `${formatYear(person.birthYear)}–${formatYear(person.deathYear)}`}
@@ -77,7 +81,7 @@ const chart = $derived.by(() => {
   .badge {
     font-size: 11.5px;
     font-weight: 700;
-    color: var(--accent-conflict);
+    color: var(--accent-shocks);
     background: #fdf2f0;
     padding: 2px 8px;
     border-radius: 999px;
@@ -87,18 +91,9 @@ const chart = $derived.by(() => {
     color: var(--ink-muted);
   }
   .bars {
-    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;
-  }
-  .focal-line {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1.5px;
-    background: rgba(200, 62, 43, 0.45);
-    pointer-events: none;
   }
   .life-row {
     display: grid;
@@ -135,6 +130,16 @@ const chart = $derived.by(() => {
     background: var(--bg-canvas);
     border-radius: 5px;
     border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .focal-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: rgba(200, 62, 43, 0.55);
+    pointer-events: none;
+    z-index: 2;
   }
   .bar {
     position: absolute;
@@ -142,7 +147,7 @@ const chart = $derived.by(() => {
     bottom: 2px;
     border-radius: 4px;
     background: rgba(38, 84, 124, 0.16);
-    border: 1px solid var(--accent-realms);
+    border: 1px solid var(--accent-peoples);
     display: flex;
     align-items: center;
     padding: 0 6px;

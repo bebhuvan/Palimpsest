@@ -1,15 +1,16 @@
 # PROGRESS — Atlas of When (V3)
 
-- **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 state archived at git tag `v2-reshape-archive`.
-- **Current State:** **Slice 1 (`S1`) complete and verified green (2026-11-20).**
+- **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
+- **Current State:** **Slice `S1.5` complete & verified green (2026-11-20).**
 - **Live Seed Metrics (`npm run seed` in `live-local-archives` mode):**
-  - `13,380` Cliopatria historical polities (`-3400` to `2024`, across 4 era `.pmtiles` + land base)
-  - `1,597` Chandler/Modelski historical city timelines (`cities.json`)
-  - `1,306` globally balanced Glottolog 5.3 languages incl. dated ancient tongues (`peoples.json`)
-  - `6` verified flagship dossiers (`indian-ocean-1607`, `vijayanagara-1520`, `year-1543`, `constantinople-1425`, `timbuktu-1325`, `cambridge-1692`) + `10` Story Beacons, wired with verbatim _Paper Lanterns_ EIC/Newton letters, _Akshara_ Mughal Administration excerpts, and vault-verified Wikimedia Commons media
-- **Verified Gates & Runtime (`2026-11-20`):**
-  - `npm run check`: `5/5` docs, `5,321` src LOC / `161` test LOC (`3.0% <= 35%`), `biome` clean, `tsc` + `svelte-check` (`0` errors), `depcruise` (`0` violations across 36 modules), `knip` clean, `jscpd` (`0` clones), `vitest` (`7/7` boundary tests passing)
-  - `npm run build`: prerendered static SvelteKit 3 + Svelte 5 + MapLibre GL v6 + PMTiles v4 build (`59` static assets)
-  - `npx wrangler deploy --dry-run`: green (`palimpsest-beta`)
-  - Headless Chromium smoke check: `/` (3D Globe canvas, 5 lenses, Towerson 1607 letter, Dynasty SVG, Same Sky lifeline) & `/dossier/year-1543` returned HTTP 200 with zero page errors or 404s
-- **Next Slice (`S2`):** Build Wikidata + Multilingual Wikipedia graph harvester into `pipeline/src/sources/` to scale multi-place dossiers, dynamic network graphs, and inline peek cards across all regions.
+  - `12,043` non-umbrella Cliopatria polities (`3400 BCE–2024 CE`, 4 era `.pmtiles` + land + `z8–14` OHM detail)
+  - `1,599` cleansed Chandler/Modelski cities (Memphis outlier fixed, ancient anchors + destruction caps)
+  - `1,929` cleaned Glottolog 5.3 tongues & family homelands (0 `book1242`/sign-language noise)
+  - `8` flagship dossiers (added `muziris-red-sea-60` _Akshara Periplus_ + `tenochtitlan-1519` _Paper Lanterns_ Cortés, fixed bios/women figures)
+  - `12` Story Beacons · `3` Everyday Origin Trails (_Chili Pepper_, _Coffee & Sugar_, _Zero_) · **6 spatial lenses / 8 facets**
+- **Verified Speed, SEO, Mobile API & Quality Gates (`2026-11-20`):**
+  - `npm run check`: `5/5` docs, `src=9,295` / `test=252` LOC (`2.7% <= 35%`), `biome`, `tsc`+`svelte-check` (`0`), `depcruise` (`49` modules, `0` violations), `knip` + `knip --production` (`0`), `jscpd` (`0` clones), `vitest` (`7/7` passing)
+  - `npm run build` + `wrangler deploy --dry-run`: `87` static files; `/explore`, 8 `/dossier/*`, 3 `/trail/*` (`0` MapLibre/index bloat), `sitemap.xml`, `_headers`, `/api/v1/manifest.json`
+  - Clean CI checkout test (`runBuild` with no `data/`): passed with 148B PMTiles stubs + fallback anchors
+  - Chromium E2E: `/` boots Gear-1 canvas, lens switch, _Chili Pepper_ trail runner, Newton `Modern Spelling`, canonical & JSON-LD all pass (`0` console/HTTP errors)
+- **Next Slice (`S2`):** Build Wikidata + Multilingual Wikipedia graph harvester into `pipeline/src/sources/` to scale multi-place dossiers and inline peek cards across all regions.

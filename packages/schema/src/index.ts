@@ -1,11 +1,14 @@
 export {
+  type ApiManifest,
+  ApiManifestSchema,
+  ARC_KIND_META,
   type ArchiveVoice,
   type ArcKind,
   type AtlasIndex,
   AtlasIndexSchema,
+  type BridgeCard,
   type ConnectionArc,
   type Contemporary,
-  type Coords,
   type Dossier,
   DossierSchema,
   type DossierSummary,
@@ -17,8 +20,19 @@ export {
   type LanguagePoint,
   LanguagePointSchema,
   LanguagePointsSchema,
+  type OriginTrail,
+  OriginTrailSchema,
+  type OriginTrailSummary,
+  OriginTrailsSchema,
   type StoryBeacon,
 } from "./atlas.ts";
+export {
+  arcMidpointAndZoom,
+  type Coords,
+  CoordsSchema,
+  greatCircleSegments,
+  interpolateCityPopulation,
+} from "./geo.ts";
 export {
   DOSSIER_FACETS,
   type DossierFacet,
@@ -33,6 +47,7 @@ export {
 } from "./lenses.ts";
 export {
   type MediaAsset,
+  type PdBasis,
   type Qid,
   QidSchema,
   type SourceCitation,
@@ -51,7 +66,11 @@ export {
   HISTORY_START,
   type HistoricalDate,
   HistoricalDateSchema,
+  isYearInSpan,
+  SLIDER_MAX,
+  warpedSliderToYear,
   type Year,
   YearSchema,
   yearsBetween,
+  yearToWarpedSlider,
 } from "./time.ts";

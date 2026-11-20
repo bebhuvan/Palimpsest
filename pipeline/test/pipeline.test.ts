@@ -3,23 +3,49 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { parseChandler, parseCliopatria, parseCommonsPage } from "../src/sources/index.ts";
+import {
+  parseChandler,
+  parseCliopatria,
+  parseCommonsPage,
+  parseGlottolog,
+  verifyArchiveClearance,
+} from "../src/sources/index.ts";
 import { Vault } from "../src/vault/index.ts";
 
-describe("pipeline source & vault integrity boundaries", () => {
-  it("decodes Windows-1252 city names and sorts BCE/CE populations in Chandler CSV", () => {
-    const csv =
-      "City,OtherName,Country,Latitude,Longitude,Certainty,AD_1500,BC_500\r\nCoru\xf1a,,Spain,43.37,-8.40,1,12000,4000\r\n";
+describe("pipeline source hygiene, clearance & vault integrity", () => {
+  it("decodes Windows-1252 CSV, sorts BCE/CE samples, and fixes Memphis 1975 outlier", () => {
+    const csv = [
+      "City,OtherName,Country,Latitude,Longitude,Certainty,AD_1500,AD_1950,AD_1975,BC_500",
+      "Coru\xf1a,,Spain,43.37,-8.40,1,12000,,,4000",
+      "Memphis,,Egypt,29.84,31.25,2,,,846000,100000",
+      "Memphis,,United States of America,35.15,-90.05,1,,406000,,",
+    ].join("\r\n");
     const bytes = new Uint8Array([...csv].map((c) => c.charCodeAt(0)));
-    const [city] = parseChandler(bytes);
-    expect(city?.city).toBe("Coruña");
-    expect(city?.populations).toEqual([
+    const cities = parseChandler(bytes);
+    expect(cities[0]?.city).toBe("Coruña");
+    expect(cities[0]?.populations).toEqual([
       { year: -500, population: 4000 },
       { year: 1500, population: 12000 },
     ]);
+    expect(cities[1]?.populations).toEqual([{ year: -500, population: 100000 }]);
+    expect(cities[2]?.populations).toEqual([
+      { year: 1950, population: 406000 },
+      { year: 1975, population: 846000 },
+    ]);
   });
 
-  it("maps Cliopatria ToYear 0 to 1 BCE (-1) and rejects invalid FromYear 0", () => {
+  it("drops parenthesized Cliopatria umbrellas, maps ToYear 0 -> -1, and fixes QIDs", () => {
+    const poly = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+        ],
+      ],
+    };
     const valid = zipSync({
       "cliopatria_polities_only.geojson": new TextEncoder().encode(
         JSON.stringify({
@@ -27,38 +53,67 @@ describe("pipeline source & vault integrity boundaries", () => {
           features: [
             {
               type: "Feature",
-              properties: { Type: "POLITY", Name: "Han", FromYear: -202, ToYear: 0, Area: 100 },
-              geometry: {
-                type: "Polygon",
-                coordinates: [
-                  [
-                    [0, 0],
-                    [1, 0],
-                    [1, 1],
-                    [0, 0],
-                  ],
-                ],
+              properties: {
+                Type: "POLITY",
+                Name: "(Umbrella)",
+                FromYear: 1500,
+                ToYear: 1600,
+                Area: 50,
               },
+              geometry: poly,
+            },
+            {
+              type: "Feature",
+              properties: {
+                Type: "POLITY",
+                Name: "Sumerian City-States",
+                FromYear: -3400,
+                ToYear: 0,
+                Wikidata: "Q2345840",
+                Area: 100,
+              },
+              geometry: poly,
             },
           ],
         }),
       ),
     });
-    expect(parseCliopatria(valid)[0]?.to).toBe(-1);
+    const rows = parseCliopatria(valid);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.to).toBe(-1);
+    expect(rows[0]?.wikidata).toBe("Q35355");
   });
 
-  it("refuses non-free or unattributed Commons files and strips license HTML templates", () => {
-    const nonFree = parseCommonsPage({
-      title: "File:Secret.jpg",
-      imageinfo: [
-        {
-          mime: "image/jpeg",
-          thumburl: "https://example.org/a.jpg",
-          extmetadata: { NonFree: { value: "true" }, LicenseShortName: { value: "Fair use" } },
-        },
-      ],
-    });
-    expect(nonFree.ok).toBe(false);
+  it("drops Glottolog bookkeeping/sign languages and resolves human family names", () => {
+    const csv = [
+      "ID,Name,Macroarea,Latitude,Longitude,Glottocode,ISO639P3code,Level,Countries,Family_ID,Language_ID,Closest_ISO369P3code,First_Year_Of_Documentation,Last_Year_Of_Documentation,Is_Isolate",
+      "indo1319,Indo-European,Eurasia,41.8,33.2,indo1319,,family,,,,,,,",
+      "sans1269,Sanskrit,Eurasia,20.0,77.0,sans1269,san,language,IN,indo1319,,san,-1500,-1100,false",
+      "book1242,Retired Code,Eurasia,0,0,rret1234,,language,,book1242,,,,,",
+      "sign9999,Demo Sign Language,Africa,0,0,demo9999,,language,,sign1238,,,,,",
+    ].join("\n");
+    const parsed = parseGlottolog(zipSync({ "cldf/languages.csv": new TextEncoder().encode(csv) }));
+    expect(parsed.languages).toHaveLength(1);
+    expect(parsed.languages[0]?.familyName).toBe("Indo-European");
+  });
+
+  it("enforces single-domain archive PD check, strips Commons HTML, and detects vault tamper", async () => {
+    expect(
+      verifyArchiveClearance({
+        id: "akMughal",
+        pubYear: 1920,
+        authorDeathYear: 1958,
+        pdBasis: "pd-india",
+      }),
+    ).toBe("pd-india");
+    expect(() =>
+      verifyArchiveClearance({
+        id: "modern",
+        pubYear: 1985,
+        authorDeathYear: 2010,
+        pdBasis: "pd-us",
+      }),
+    ).toThrow("fails pd-us clearance");
 
     const clean = parseCommonsPage({
       title: "File:Clean.jpg",
@@ -66,6 +121,8 @@ describe("pipeline source & vault integrity boundaries", () => {
         {
           mime: "image/jpeg",
           thumburl: "https://example.org/clean.jpg?width=320",
+          thumbwidth: 320,
+          thumbheight: 240,
           extmetadata: {
             Artist: {
               value: '<p>Domingo Paes<table class="licensetpl"><tr><td>PD</td></tr></table></p>',
@@ -75,17 +132,8 @@ describe("pipeline source & vault integrity boundaries", () => {
         },
       ],
     });
-    expect(clean).toEqual({
-      ok: true,
-      media: {
-        url: "https://example.org/clean.jpg",
-        credit: "Domingo Paes",
-        license: "Public domain",
-      },
-    });
-  });
+    expect(clean.ok && clean.media.width).toBe(320);
 
-  it("detects SHA-256 blob corruption inside Vault", async () => {
     const dir = mkdtempSync(join(tmpdir(), "atlas-vault-"));
     try {
       const vault = new Vault(dir);

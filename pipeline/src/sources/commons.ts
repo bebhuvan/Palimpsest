@@ -14,6 +14,10 @@ const PageSchema = z.looseObject({
     .array(
       z.looseObject({
         thumburl: z.string().optional(),
+        width: z.number().optional(),
+        height: z.number().optional(),
+        thumbwidth: z.number().optional(),
+        thumbheight: z.number().optional(),
         mime: z.string().optional(),
         user: z.string().optional(),
         extmetadata: z
@@ -69,17 +73,57 @@ function resolveCredit(
   return named === "" ? UNNAMED_AUTHOR : shortCredit(named);
 }
 
-export function parseCommonsPage(raw: unknown): ParsedCommonsPage {
-  const page = PageSchema.parse(raw);
+function positiveInt(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined;
+}
+
+function rejectReason(page: z.infer<typeof PageSchema>): string | undefined {
   const info = page.imageinfo?.[0];
-  if (page.missing === true) return { ok: false, reason: `${page.title} does not exist` };
-  if (info === undefined) return { ok: false, reason: `${page.title} has no image info` };
+  if (page.missing === true) return `${page.title} does not exist`;
+  if (info === undefined) return `${page.title} has no image info`;
   if (info.mime === undefined || !info.mime.startsWith("image/")) {
-    return { ok: false, reason: `${page.title} is not an image` };
+    return `${page.title} is not an image`;
   }
   if (info.extmetadata?.NonFree?.value.trim().toLowerCase() === "true") {
-    return { ok: false, reason: `${page.title} is marked non-free` };
+    return `${page.title} is marked non-free`;
   }
+  if (info.thumburl === undefined) return `${page.title} has no thumbnail`;
+  return undefined;
+}
+
+function buildMediaAsset(
+  thumburl: string,
+  credit: string,
+  license: string,
+  info: {
+    width?: number | undefined;
+    height?: number | undefined;
+    thumbwidth?: number | undefined;
+    thumbheight?: number | undefined;
+    extmetadata?: { LicenseUrl?: { value: string } | undefined } | undefined;
+  },
+): Omit<MediaAsset, "alt"> {
+  const licenseUrl = plainText(info.extmetadata?.LicenseUrl?.value ?? "");
+  const width = positiveInt(info.thumbwidth ?? info.width);
+  const height = positiveInt(info.thumbheight ?? info.height);
+  return {
+    url: thumburl.split("?")[0] ?? thumburl,
+    credit,
+    license,
+    ...(/^https?:\/\//.test(licenseUrl) ? { sourceUrl: licenseUrl } : {}),
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+  };
+}
+
+export function parseCommonsPage(raw: unknown): ParsedCommonsPage {
+  const page = PageSchema.parse(raw);
+  const failure = rejectReason(page);
+  if (failure !== undefined) return { ok: false, reason: failure };
+  const info = page.imageinfo?.[0];
+  const thumburl = info?.thumburl;
+  if (!info || !thumburl) return { ok: false, reason: `${page.title} has no image info` };
+
   const meta = info.extmetadata ?? {};
   const license = plainText(meta.LicenseShortName?.value ?? "");
   if (license === "") return { ok: false, reason: `${page.title} names no licence` };
@@ -91,15 +135,5 @@ export function parseCommonsPage(raw: unknown): ParsedCommonsPage {
   if (credit === undefined) {
     return { ok: false, reason: `${page.title} is ${license} but names no author` };
   }
-  if (info.thumburl === undefined) return { ok: false, reason: `${page.title} has no thumbnail` };
-  const licenseUrl = plainText(meta.LicenseUrl?.value ?? "");
-  return {
-    ok: true,
-    media: {
-      url: info.thumburl.split("?")[0] ?? info.thumburl,
-      credit,
-      license,
-      ...(/^https?:\/\//.test(licenseUrl) ? { sourceUrl: licenseUrl } : {}),
-    },
-  };
+  return { ok: true, media: buildMediaAsset(thumburl, credit, license, info) };
 }

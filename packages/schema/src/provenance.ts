@@ -9,6 +9,7 @@ const SourceKindSchema = z.enum([
   "commons",
   "cliopatria",
   "chandler",
+  "modelski",
   "glottolog",
   "paper-lanterns",
   "akshara",
@@ -16,6 +17,9 @@ const SourceKindSchema = z.enum([
   "museum-cc0",
 ]);
 export type SourceKind = z.infer<typeof SourceKindSchema>;
+
+const PdBasisSchema = z.enum(["pd-worldwide", "pd-us", "pd-india", "cc0", "cc-by", "cc-by-sa"]);
+export type PdBasis = z.infer<typeof PdBasisSchema>;
 
 export const SourcePinSchema = z.object({
   source: SourceKindSchema,
@@ -33,6 +37,7 @@ export const SourceCitationSchema = z.object({
   title: z.string().min(1),
   url: z.string().url().optional(),
   license: z.string().min(1),
+  pdBasis: PdBasisSchema.optional(),
   note: z.string().optional(),
 });
 export type SourceCitation = z.infer<typeof SourceCitationSchema>;
@@ -43,5 +48,7 @@ export const MediaAssetSchema = z.object({
   credit: z.string().min(1),
   license: z.string().min(1),
   sourceUrl: z.string().url().optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
 });
 export type MediaAsset = z.infer<typeof MediaAssetSchema>;

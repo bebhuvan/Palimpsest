@@ -52,12 +52,21 @@ for (const file of files) {
   }
 }
 
+if (existsSync(join(ROOT, "PROGRESS.md"))) {
+  const progressLines = readFileSync(join(ROOT, "PROGRESS.md"), "utf8").split("\n").length;
+  if (progressLines > 35) {
+    failures.push(`PROGRESS.md too long (${progressLines} lines; ceiling is 35).`);
+  }
+}
+
 const srcFiles = files.filter(
   (f) =>
     /^(packages\/[^/]+\/src|pipeline\/src)\/.+\.ts$/.test(f) ||
     /^apps\/web\/src\/.+\.(ts|svelte)$/.test(f),
 );
-const testFiles = files.filter((f) => /^(packages\/[^/]+|pipeline)\/test\/.+\.test\.ts$/.test(f));
+const testFiles = files.filter((f) =>
+  /^(packages\/[^/]+|pipeline|apps\/[^/]+)\/test\/.+\.test\.ts$/.test(f),
+);
 
 const srcLoc = srcFiles.reduce((sum, f) => sum + nonEmptyLoc(f), 0);
 const testLoc = testFiles.reduce((sum, f) => sum + nonEmptyLoc(f), 0);

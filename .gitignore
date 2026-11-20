@@ -11,3 +11,6 @@ data/
 .DS_Store
 apps/web/static/tiles/
 apps/web/static/api/
+apps/web/static/sitemap.xml
+apps/web/static/robots.txt
+apps/web/static/_headers

@@ -2,15 +2,19 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreDependencies": ["wrangler"],
   "workspaces": {
+    ".": {
+      "entry": ["scripts/guardrails.mjs!"],
+      "project": ["scripts/**/*.mjs!"]
+    },
     "packages/*": {
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "project": ["src/**/*.ts!", "test/**/*.ts"]
     },
     "pipeline": {
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "project": ["src/**/*.ts!", "test/**/*.ts"]
     },
     "apps/web": {
-      "entry": ["src/routes/**/*.{ts,svelte}", "src/app.html"],
-      "project": ["src/**/*.{ts,svelte}"],
+      "entry": ["src/routes/**/*.{ts,svelte}!", "src/app.html!"],
+      "project": ["src/**/*.{ts,svelte}!"],
       "ignoreIssues": {
         "tsconfig.json": ["unlisted"]
       }

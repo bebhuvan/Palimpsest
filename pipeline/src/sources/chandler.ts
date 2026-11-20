@@ -38,6 +38,26 @@ function yearColumns(header: string[]): { index: number; year: Year }[] {
   return columns;
 }
 
+/** Fix well-known upstream Chandler/Reba row merge bug attaching Memphis, TN 1975 pop to Egypt. */
+function sanitizeMemphisOutlier(cities: ChandlerCity[]): ChandlerCity[] {
+  const memphisUs = cities.find(
+    (c) => c.city === "Memphis" && c.country === "United States of America",
+  );
+  for (const city of cities) {
+    if (city.city === "Memphis" && city.country === "Egypt") {
+      const idx = city.populations.findIndex((p) => p.year === 1975 && p.population === 846000);
+      if (idx >= 0) {
+        city.populations.splice(idx, 1);
+        if (memphisUs && !memphisUs.populations.some((p) => p.year === 1975)) {
+          memphisUs.populations.push({ year: 1975, population: 846000 });
+          memphisUs.populations.sort((a, b) => a.year - b.year);
+        }
+      }
+    }
+  }
+  return cities;
+}
+
 export function parseChandler(csvBytes: Uint8Array): ChandlerCity[] {
   const rows = parseCsv(WINDOWS_1252.decode(csvBytes));
   const header = rows[0];
@@ -69,5 +89,5 @@ export function parseChandler(csvBytes: Uint8Array): ChandlerCity[] {
       populations,
     });
   }
-  return cities;
+  return sanitizeMemphisOutlier(cities);
 }

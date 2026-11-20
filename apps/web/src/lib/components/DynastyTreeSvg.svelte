@@ -7,6 +7,14 @@ interface Props {
 
 const { nodes }: Props = $props();
 
+const EDGE_LABELS: Record<DynastyNode["edgeKind"], string> = {
+  parent: "direct lineage",
+  sibling: "sibling / collateral",
+  consort: "royal consort",
+  predecessor: "succession",
+  usurper: "dynastic seizure",
+};
+
 const layout = $derived.by(() => {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const depthOf = new Map<string, number>();
@@ -39,7 +47,7 @@ const layout = $derived.by(() => {
 
   const maxDepth = Math.max(0, ...depthOf.values());
   const maxRows = Math.max(1, ...[...byCol.values()].map((list) => list.length));
-  const colW = 190;
+  const colW = 186;
   const rowH = 82;
   const padX = 16;
   const padY = 16;
@@ -48,15 +56,11 @@ const layout = $derived.by(() => {
   for (const [col, list] of byCol.entries()) {
     list.forEach((node, idx) => {
       const yOffset = ((maxRows - list.length) * rowH) / 2;
-      placed.set(node.id, {
-        node,
-        x: padX + col * colW,
-        y: padY + yOffset + idx * rowH,
-      });
+      placed.set(node.id, { node, x: padX + col * colW, y: padY + yOffset + idx * rowH });
     });
   }
 
-  const edges: { key: string; d: string; highlight: boolean }[] = [];
+  const edges: { key: string; d: string; highlight: boolean; edgeKind: DynastyNode["edgeKind"] }[] = [];
   for (const node of nodes) {
     const child = placed.get(node.id);
     if (!child) continue;
@@ -72,6 +76,7 @@ const layout = $derived.by(() => {
         key: `${pid}->${node.id}`,
         d: `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`,
         highlight: Boolean(node.highlight),
+        edgeKind: node.edgeKind,
       });
     }
   }
@@ -97,8 +102,19 @@ const selectedNode = $derived(
         <path
           d={edge.d}
           fill="none"
-          stroke={edge.highlight ? "#c83e2b" : "#94a3b8"}
+          stroke={edge.edgeKind === "consort"
+            ? "#b45309"
+            : edge.edgeKind === "usurper" || edge.highlight
+              ? "#c83e2b"
+              : "#94a3b8"}
           stroke-width={edge.highlight ? 2.2 : 1.6}
+          stroke-dasharray={edge.edgeKind === "usurper"
+            ? "5 3"
+            : edge.edgeKind === "consort"
+              ? "3 2"
+              : edge.edgeKind === "sibling"
+                ? "2 3"
+                : undefined}
         />
       {/each}
 
@@ -142,6 +158,8 @@ const selectedNode = $derived(
         <img
           src={selectedNode.portrait.url}
           alt={selectedNode.portrait.alt}
+          width={selectedNode.portrait.width}
+          height={selectedNode.portrait.height}
           class="node-portrait"
           loading="lazy"
         />
@@ -150,6 +168,9 @@ const selectedNode = $derived(
         <div class="node-head">
           <strong>{selectedNode.name}</strong>
           <span class="node-span">{selectedNode.reignLabel}</span>
+          {#if selectedNode.parentIds.length > 0}
+            <span class="edge-badge">{EDGE_LABELS[selectedNode.edgeKind]}</span>
+          {/if}
         </div>
         <div class="node-role">{selectedNode.role}</div>
         <p class="node-blurb">{selectedNode.blurb}</p>
@@ -199,8 +220,15 @@ const selectedNode = $derived(
   }
   .node-span {
     font-size: 12px;
-    color: var(--accent-conflict);
+    color: var(--accent-shocks);
     font-weight: 600;
+  }
+  .edge-badge {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
   }
   .node-role {
     font-size: 12px;

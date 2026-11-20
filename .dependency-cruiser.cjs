@@ -22,7 +22,7 @@ module.exports = {
       name: "web-imports-schema-only",
       severity: "error",
       from: { path: "^apps/web/" },
-      to: { path: "^pipeline/" },
+      to: { path: "^(pipeline/|packages/(?!schema/))" },
     },
     {
       name: "no-deep-cross-module-imports",

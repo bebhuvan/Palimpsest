@@ -4,7 +4,7 @@ Atlas of When is a time-scrubbed 3D historical globe and serendipity workbench. 
 
 ## Authority & Scope
 
-- `docs-vision.md` — why we are building this (cosmopolitan antidote to revisionism, 5 lenses, primary archives).
+- `docs-vision.md` — why we are building this (cosmopolitan antidote to revisionism, 6 human-first lenses, everyday origin trails, primary archives).
 - `BUILD_PLAN.md` — V3 master spec, module boundaries, guardrails, and Session Ledger (§7). **The ledger is the source of truth for what is done.**
 - `PROGRESS.md` — current slice state, verified numbers, and next steps (≤35 lines).
 - Build only the next unchecked slice in `BUILD_PLAN.md` §7. Never reintroduce V2 prose courtrooms, multi-agent worktree harnesses, or speculative abstractions. Old V2 code is preserved at git tag `v2-reshape-archive`.

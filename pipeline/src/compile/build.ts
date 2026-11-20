@@ -8,24 +8,42 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import {
+  ApiManifestSchema,
   type AtlasIndex,
   AtlasIndexSchema,
+  DOSSIER_FACETS,
   DossierSchema,
   type HistoricalCity,
   HistoricalCitySchema,
   type LanguagePoint,
   LanguagePointSchema,
+  MAP_LENSES,
+  OriginTrailsSchema,
+  WORLD_REGIONS,
 } from "@atlas/schema";
 import { z } from "zod";
 import {
   type GlottologLanguage,
   loadPrimaryArchiveExcerpts,
+  type ParsedGlottolog,
   parseChandler,
   parseCliopatria,
   parseGlottolog,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import {
+  ANCHOR_CITIES,
+  CITY_ENDED_YEARS,
+  extractTopFamilyHomelands,
+  FALLBACK_LANGUAGES,
+  PRIORITY_ISO_CODES,
+  resolveLanguageSpan,
+  writePmtilesStub,
+} from "./seed-data-tables.ts";
 import { buildSeedContent, summarizeDossier } from "./seed-dossiers.ts";
+
+const DEFAULT_SITE_URL = "https://palimpsest-beta.workers.dev";
+const DEFAULT_BUILD_TIME = "2026-11-20T00:00:00.000Z";
 
 const TileManifestSchema = z.object({
   eras: z.array(
@@ -38,27 +56,53 @@ const TileManifestSchema = z.object({
     }),
   ),
   base: z.object({ file: z.string().min(1) }),
+  detail: z.object({ file: z.string().min(1) }).optional(),
 });
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function buildBalancedLanguages(raw: GlottologLanguage[]): LanguagePoint[] {
-  const withCoords = raw.filter(
+function toLanguagePoint(lang: GlottologLanguage & { lat: number; lon: number }): LanguagePoint {
+  const span = resolveLanguageSpan(lang);
+  return LanguagePointSchema.parse({
+    id: lang.glottocode,
+    name: lang.name,
+    family:
+      lang.familyName ??
+      lang.familyId ??
+      (lang.macroarea ? `${lang.macroarea} isolate` : "Isolate"),
+    macroarea: lang.macroarea ?? "Unknown",
+    coords: [round3(lang.lon), round3(lang.lat)],
+    activeFrom: span.from,
+    activeTo: span.to,
+  });
+}
+
+function buildBalancedLanguages(parsed: ParsedGlottolog): LanguagePoint[] {
+  const withCoords = parsed.languages.filter(
     (l): l is GlottologLanguage & { lat: number; lon: number } =>
       l.lat !== undefined && l.lon !== undefined,
   );
-  const extinct = withCoords.filter((l) => l.lastDocumented !== undefined);
-  const living = withCoords.filter((l) => l.lastDocumented === undefined);
-
   const selected = new Map<string, GlottologLanguage & { lat: number; lon: number }>();
-  for (const lang of extinct.slice(0, 350)) {
-    selected.set(lang.glottocode, lang);
+
+  for (const lang of withCoords) {
+    if (
+      lang.firstDocumented !== undefined ||
+      lang.lastDocumented !== undefined ||
+      (lang.iso639p3 !== undefined && PRIORITY_ISO_CODES.has(lang.iso639p3))
+    ) {
+      selected.set(lang.glottocode, lang);
+    }
   }
 
+  const orderedLiving = [
+    ...withCoords.filter((l) => l.familyName !== undefined),
+    ...withCoords.filter((l) => l.familyName === undefined),
+  ];
   const macroQuotas = new Map<string, number>();
-  for (const lang of living) {
+  for (const lang of orderedLiving) {
+    if (selected.has(lang.glottocode)) continue;
     const area = lang.macroarea ?? "Other";
     const count = macroQuotas.get(area) ?? 0;
     if (count >= 160) continue;
@@ -66,31 +110,56 @@ function buildBalancedLanguages(raw: GlottologLanguage[]): LanguagePoint[] {
     selected.set(lang.glottocode, lang);
   }
 
-  return [...selected.values()].map((lang) =>
-    LanguagePointSchema.parse({
-      id: lang.glottocode,
-      name: lang.name,
-      family: lang.familyId ?? (lang.macroarea ? `${lang.macroarea} isolate` : "Isolate"),
-      macroarea: lang.macroarea ?? "Unknown",
-      coords: [round3(lang.lon), round3(lang.lat)],
-      ...(lang.lastDocumented !== undefined ? { extinctYear: lang.lastDocumented } : {}),
+  return [
+    ...extractTopFamilyHomelands(parsed.families),
+    ...[...selected.values()].map(toLanguagePoint),
+  ];
+}
+
+function mergeAnchorCity(byKey: Map<string, HistoricalCity>, anchor: HistoricalCity): void {
+  const key = `${anchor.name}|${anchor.country}`;
+  const existing = byKey.get(key);
+  if (!existing) {
+    byKey.set(key, HistoricalCitySchema.parse(anchor));
+    return;
+  }
+  const merged = new Map(existing.samples);
+  for (const [y, pop] of anchor.samples) {
+    if (!merged.has(y)) merged.set(y, pop);
+  }
+  const sorted = [...merged.entries()].sort((a, b) => a[0] - b[0]);
+  const endedYear = anchor.endedYear ?? existing.endedYear;
+  byKey.set(
+    key,
+    HistoricalCitySchema.parse({
+      ...existing,
+      samples: sorted,
+      ...(endedYear !== undefined ? { endedYear } : {}),
     }),
   );
 }
 
 function buildCities(csvPath: string): HistoricalCity[] {
-  if (!existsSync(csvPath)) return [];
-  const parsed = parseChandler(new Uint8Array(readFileSync(csvPath)));
-  return parsed
-    .filter((c) => c.populations.length > 0 && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180)
-    .map((c) =>
-      HistoricalCitySchema.parse({
-        name: c.city,
-        country: c.country,
-        coords: [round3(c.lon), round3(c.lat)],
-        samples: c.populations.map((p) => [p.year, p.population] as const),
-      }),
-    );
+  const byKey = new Map<string, HistoricalCity>();
+  if (existsSync(csvPath)) {
+    for (const c of parseChandler(new Uint8Array(readFileSync(csvPath)))) {
+      if (c.populations.length === 0 || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180) continue;
+      const key = `${c.city}|${c.country}`;
+      const endedYear = CITY_ENDED_YEARS.get(key);
+      byKey.set(
+        key,
+        HistoricalCitySchema.parse({
+          name: c.city,
+          country: c.country,
+          coords: [round3(c.lon), round3(c.lat)],
+          samples: c.populations.map((p) => [p.year, p.population] as const),
+          ...(endedYear !== undefined ? { endedYear } : {}),
+        }),
+      );
+    }
+  }
+  for (const anchor of ANCHOR_CITIES) mergeAnchorCity(byKey, anchor);
+  return [...byKey.values()];
 }
 
 function copyTileIfChanged(src: string, dest: string): void {
@@ -103,6 +172,42 @@ function copyTileIfChanged(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
 
+function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"] {
+  const manifestPath = join(tilesSrc, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    const stubSpecs = [
+      { id: "ancient" as const, startYear: -3400 as const, endYear: 499 as const },
+      { id: "medieval" as const, startYear: 500 as const, endYear: 1499 as const },
+      { id: "early-modern" as const, startYear: 1500 as const, endYear: 1799 as const },
+      { id: "modern" as const, startYear: 1800 as const, endYear: 2024 as const },
+    ];
+    writePmtilesStub(join(tilesOutWeb, "land-stub.pmtiles"), "land", 0, 7);
+    writePmtilesStub(join(tilesOutWeb, "detail-stub.pmtiles"), "detail", 8, 14);
+    const eras = stubSpecs.map((spec) => {
+      const file = `${spec.id}-stub.pmtiles`;
+      writePmtilesStub(join(tilesOutWeb, file), "polities", 0, 7);
+      return { ...spec, file: `tiles/${file}`, featureCount: 0 };
+    });
+    return { landFile: "tiles/land-stub.pmtiles", detailFile: "tiles/detail-stub.pmtiles", eras };
+  }
+
+  const manifest = TileManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
+  const landFile = basename(manifest.base.file);
+  copyTileIfChanged(join(tilesSrc, landFile), join(tilesOutWeb, landFile));
+  const detailFile = manifest.detail ? basename(manifest.detail.file) : undefined;
+  if (detailFile) copyTileIfChanged(join(tilesSrc, detailFile), join(tilesOutWeb, detailFile));
+  const eras = manifest.eras.map((era) => {
+    const file = basename(era.file);
+    copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
+    return { ...era, file: `tiles/${file}` };
+  });
+  return {
+    landFile: `tiles/${landFile}`,
+    ...(detailFile ? { detailFile: `tiles/${detailFile}` } : {}),
+    eras,
+  };
+}
+
 function writeJsonDual(apiDirA: string, apiDirB: string, relPath: string, payload: unknown): void {
   const json = JSON.stringify(payload);
   for (const base of [apiDirA, apiDirB]) {
@@ -112,10 +217,45 @@ function writeJsonDual(apiDirA: string, apiDirB: string, relPath: string, payloa
   }
 }
 
+function emitEdgeAndSeoFiles(
+  webStatic: string,
+  siteUrl: string,
+  lastMod: string,
+  dossierSlugs: readonly string[],
+  trailSlugs: readonly string[],
+): void {
+  const urls = [
+    `${siteUrl}/`,
+    `${siteUrl}/explore`,
+    ...dossierSlugs.map((slug) => `${siteUrl}/dossier/${slug}`),
+    ...trailSlugs.map((slug) => `${siteUrl}/trail/${slug}`),
+  ];
+  const entries = urls
+    .map(
+      (loc) =>
+        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n  </url>`,
+    )
+    .join("\n");
+  writeFileSync(
+    join(webStatic, "sitemap.xml"),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`,
+    "utf8",
+  );
+  writeFileSync(
+    join(webStatic, "robots.txt"),
+    `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+    "utf8",
+  );
+  writeFileSync(
+    join(webStatic, "_headers"),
+    `/tiles/*\n  Cache-Control: public, max-age=31536000, immutable\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n`,
+    "utf8",
+  );
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
-  const tilesSrc = join(dataDir, "tiles");
   const apiOutData = join(dataDir, "api/v1");
   const webStatic = join(rootDir, "apps/web/static");
   const tilesOutWeb = join(webStatic, "tiles");
@@ -124,61 +264,104 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   mkdirSync(tilesOutWeb, { recursive: true });
   mkdirSync(join(apiOutData, "dossiers"), { recursive: true });
   mkdirSync(join(apiOutWeb, "dossiers"), { recursive: true });
+  mkdirSync(join(apiOutData, "trails"), { recursive: true });
+  mkdirSync(join(apiOutWeb, "trails"), { recursive: true });
 
-  const manifest = TileManifestSchema.parse(
-    JSON.parse(readFileSync(join(tilesSrc, "manifest.json"), "utf8")),
-  );
-  const landFile = basename(manifest.base.file);
-  copyTileIfChanged(join(tilesSrc, landFile), join(tilesOutWeb, landFile));
-  const eras = manifest.eras.map((era) => {
-    const file = basename(era.file);
-    copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
-    return { ...era, file: `tiles/${file}` };
-  });
-
+  const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb);
   const cities = buildCities(join(rawDir, "chandlerV2.csv"));
   writeJsonDual(apiOutData, apiOutWeb, "cities.json", cities);
 
   const glottoZip = join(rawDir, "glottolog-cldf-v5.3.zip");
   const peoples = existsSync(glottoZip)
     ? buildBalancedLanguages(parseGlottolog(new Uint8Array(readFileSync(glottoZip))))
-    : [];
+    : [...FALLBACK_LANGUAGES];
   writeJsonDual(apiOutData, apiOutWeb, "peoples.json", peoples);
 
   const clioZip = join(rawDir, "cliopatria-v0.2.0.zip");
   const politiesCount = existsSync(clioZip)
     ? parseCliopatria(new Uint8Array(readFileSync(clioZip))).length
-    : eras.reduce((sum, era) => sum + era.featureCount, 0);
+    : tiles.eras.reduce((sum, era) => sum + era.featureCount, 0);
 
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;
   const archives = loadPrimaryArchiveExcerpts();
-  const { dossiers, beacons, globalArcs } = await buildSeedContent(vault, archives);
+  const { dossiers, beacons, globalArcs, trails, sources } = await buildSeedContent(
+    vault,
+    archives,
+  );
   vault?.close();
 
+  const dossierSlugs: string[] = [];
   for (const dossier of dossiers) {
     const validated = DossierSchema.parse(dossier);
+    dossierSlugs.push(validated.slug);
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
+  const validatedTrails = OriginTrailsSchema.parse(trails);
+  const trailSlugs = validatedTrails.map((t) => t.slug);
+  for (const trail of validatedTrails) {
+    writeJsonDual(apiOutData, apiOutWeb, `trails/${trail.slug}.json`, trail);
+  }
+  writeJsonDual(apiOutData, apiOutWeb, "trails.json", validatedTrails);
+
+  const generatedAt = process.env.ATLAS_BUILD_TIME ?? DEFAULT_BUILD_TIME;
+  const siteUrl = process.env.ATLAS_SITE_URL ?? DEFAULT_SITE_URL;
+  const stats: AtlasIndex["stats"] = {
+    politiesCount,
+    citiesCount: cities.length,
+    languagesCount: peoples.length,
+    dossiersCount: dossiers.length,
+    beaconsCount: beacons.length,
+    trailsCount: validatedTrails.length,
+  };
+
   const index = AtlasIndexSchema.parse({
-    generatedAt: new Date().toISOString(),
-    stats: {
-      politiesCount,
-      citiesCount: cities.length,
-      languagesCount: peoples.length,
-      dossiersCount: dossiers.length,
-      beaconsCount: beacons.length,
-    },
-    tiles: { landFile: `tiles/${landFile}`, eras },
+    schemaVersion: 1,
+    generatedAt,
+    stats,
+    tiles,
     beacons,
     globalArcs,
+    trails: validatedTrails.map((t) => ({
+      slug: t.slug,
+      title: t.title,
+      everydayItem: t.everydayItem,
+      hook: t.hook,
+      accentColor: t.accentColor,
+      lenses: t.lenses,
+      yearSpan: t.yearSpan,
+      stopCount: t.stops.length,
+    })),
     dossiers: dossiers.map(summarizeDossier),
+    sources,
   });
   writeJsonDual(apiOutData, apiOutWeb, "atlas-index.json", index);
 
+  const manifest = ApiManifestSchema.parse({
+    schemaVersion: 1,
+    generatedAt,
+    siteUrl,
+    stats,
+    lenses: [...MAP_LENSES],
+    facets: [...DOSSIER_FACETS],
+    regions: [...WORLD_REGIONS],
+    dossierSlugs,
+    trailSlugs,
+    endpoints: {
+      index: "/api/v1/atlas-index.json",
+      trails: "/api/v1/trails.json",
+      cities: "/api/v1/cities.json",
+      peoples: "/api/v1/peoples.json",
+      dossierPattern: "/api/v1/dossiers/{slug}.json",
+      trailPattern: "/api/v1/trails/{slug}.json",
+    },
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
+  emitEdgeAndSeoFiles(webStatic, siteUrl, generatedAt.slice(0, 10), dossierSlugs, trailSlugs);
+
   console.log(
-    `Build OK (${archives.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${beacons.length} beacons`,
+    `Build OK (${archives.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${beacons.length} beacons · ${validatedTrails.length} trails`,
   );
   return index.stats;
 }

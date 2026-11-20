@@ -1,109 +1,22 @@
 import type {
   AtlasIndex,
   ConnectionArc,
-  Contemporary,
   Dossier,
-  MediaAsset,
-  SourceCitation,
+  MapLens,
+  OriginTrail,
   StoryBeacon,
 } from "@atlas/schema";
-import { type ArchiveExcerptBundle, parseCommonsPage } from "../sources/index.ts";
+import type { ArchiveExcerptBundle } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
-
-const DECODER = new TextDecoder();
-
-async function mediaFromVault(
-  vault: Vault | null,
-  fileTitle: string,
-  alt: string,
-): Promise<MediaAsset | undefined> {
-  if (vault === null) return undefined;
-  const hit = await vault.get("commons", fileTitle);
-  if (hit.status !== "hit") return undefined;
-  const parsed = parseCommonsPage(JSON.parse(DECODER.decode(hit.bytes)));
-  return parsed.ok ? { ...parsed.media, alt } : undefined;
-}
-
-function optMedia<K extends "portrait" | "media">(
-  key: K,
-  asset: MediaAsset | undefined,
-): Partial<Record<K, MediaAsset>> {
-  return asset ? ({ [key]: asset } as Partial<Record<K, MediaAsset>>) : {};
-}
-
-function makeMediaHelper(vault: Vault | null) {
-  return (file: string, alt: string) => mediaFromVault(vault, file, alt);
-}
-
-const COMMON_SOURCES = {
-  wp1543: {
-    id: "wp1543",
-    source: "wikipedia",
-    title: "Wikipedia — 1543, Copernicus, Vesalius, Wayna Daga & Tanegashima",
-    url: "https://en.wikipedia.org/wiki/1543",
-    license: "CC-BY-SA-4.0",
-  },
-  wpVijayanagara: {
-    id: "wpVijayanagara",
-    source: "wikipedia",
-    title: "Wikipedia — Vijayanagara Empire & Krishnadevaraya",
-    url: "https://en.wikipedia.org/wiki/Vijayanagara_Empire",
-    license: "CC-BY-SA-4.0",
-  },
-  wpConstantinople: {
-    id: "wpConstantinople",
-    source: "wikipedia",
-    title: "Wikipedia — Palaiologos Dynasty, Battle of Ankara & Sieges of Constantinople",
-    url: "https://en.wikipedia.org/wiki/Siege_of_Constantinople_(1422)",
-    license: "CC-BY-SA-4.0",
-  },
-  wpTimbuktu: {
-    id: "wpTimbuktu",
-    source: "wikipedia",
-    title: "Wikipedia — Mali Empire, Mansa Musa, Sankore & Ibn Battuta",
-    url: "https://en.wikipedia.org/wiki/Mali_Empire",
-    license: "CC-BY-SA-4.0",
-  },
-  wdSpine: {
-    id: "wdSpine",
-    source: "wikidata",
-    title: "Wikidata Historical Entities & Lineage Spine",
-    url: "https://www.wikidata.org/",
-    license: "CC0-1.0",
-  },
-  cliopatria: {
-    id: "cliopatria",
-    source: "cliopatria",
-    title: "Cliopatria Historical Polity Borders v0.2.0 (Seshat Databank)",
-    url: "https://github.com/Seshat-Global-History-Databank/cliopatria",
-    license: "CC-BY-4.0",
-  },
-  plEic1: {
-    id: "plEic1",
-    source: "paper-lanterns",
-    title: "Paper Lanterns — Letters Received by the East India Company, Vol. I (1602–1613)",
-    license: "Public domain (19th-c. print edition; diplomatic digitization)",
-  },
-  plNewton: {
-    id: "plNewton",
-    source: "paper-lanterns",
-    title: "Paper Lanterns — Four Letters from Sir Isaac Newton to Doctor Bentley (1756)",
-    license: "Public domain (1756 print; diplomatic digitization)",
-  },
-  akMughal: {
-    id: "akMughal",
-    source: "akshara",
-    title: "Project Akshara — Jadunath Sarkar, The Mughal Administration (1920)",
-    license: "Public domain in India (diplomatic digitization)",
-  },
-  wsPaes: {
-    id: "wsPaes",
-    source: "wikisource",
-    title: "Domingo Paes — Narrative of Vijayanagara (c. 1520, tr. Robert Sewell)",
-    url: "https://en.wikisource.org/wiki/A_Forgotten_Empire:_Vijayanagar",
-    license: "CC-BY-SA-4.0",
-  },
-} satisfies Record<string, SourceCitation>;
+import {
+  attachBridgeCards,
+  buildMuzirisDossier,
+  buildSeedBeacons,
+  buildTenochtitlanDossier,
+  tagGlobalArcsWithSlug,
+} from "./seed-dossiers-extra.ts";
+import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "./seed-sources.ts";
+import { buildOriginTrails } from "./seed-trails.ts";
 
 export async function buildSeedContent(
   vault: Vault | null,
@@ -112,6 +25,8 @@ export async function buildSeedContent(
   dossiers: Dossier[];
   beacons: StoryBeacon[];
   globalArcs: ConnectionArc[];
+  trails: OriginTrail[];
+  sources: AtlasIndex["sources"];
 }> {
   const m = makeMediaHelper(vault);
 
@@ -120,13 +35,14 @@ export async function buildSeedContent(
     imgBabur,
     imgHampi,
     imgAmukta,
-    imgKrishnadeva,
+    imgChinnadevi,
     imgRamaRaya,
     imgVesalius,
     imgFabrica,
     imgCopernicus,
     imgTanegashima,
     imgGelawdewos,
+    imgCatherineParr,
     imgManuel,
     imgConstantine,
     imgTimur,
@@ -138,6 +54,11 @@ export async function buildSeedContent(
     imgGalileo,
     imgElizabeth,
     imgSuleiman,
+    imgPapyrus,
+    imgCortes,
+    imgValleMexico,
+    imgIximche,
+    imgGoldDinar,
   ] = await Promise.all([
     m(
       "File:Battle of Panipat (20 April 1526). Baburnama of 1598.jpg",
@@ -145,10 +66,10 @@ export async function buildSeedContent(
     ),
     m("File:Humayun and Babur (Late Shah Jahan Album) Babur detail.jpg", "Emperor Babur miniature"),
     m("File:Hampi, Tungabhadra River, India.jpg", "Hampi ruins beside the Tungabhadra River"),
-    m("File:Amuktamalyada by Krishnadevaraya.jpg", "Amuktamalyada manuscript/statue"),
+    m("File:Amuktamalyada by Krishnadevaraya.jpg", "Amuktamalyada manuscript and relief"),
     m(
       "File:Chinnadevi, Krishnadevaraya, Tirumaladevi statues at Chandragiri Museum.jpg",
-      "Krishnadevaraya bronze",
+      "Chinnadevi, Krishnadevaraya, and Tirumaladevi bronze statues",
     ),
     m("File:Rama Raya of Vijayanagara.jpg", "Rama Raya portrait"),
     m("File:Vesalius Fabrica portrait.jpg", "Andreas Vesalius woodcut portrait, 1543"),
@@ -157,8 +78,9 @@ export async function buildSeedContent(
       "File:De Revolvtionibvs Orbium coelestium 1543 (121406887) (cropped).jpg",
       "De revolutionibus orbium coelestium, 1543",
     ),
-    m("File:Tanegashima ISS048.jpg", "Tanegashima Island from orbit"),
+    m("File:Hokusai 1817 First Guns in Japan.jpg", "First firearms in Japan, Hokusai woodcut"),
     m("File:GelawdewosEthiopia.jpg", "Emperor Gelawdewos of Ethiopia"),
+    m("File:Catherine Parr from NPG.jpg", "Queen Catherine Parr portrait"),
     m("File:Manuel II Paleologus.jpg", "Emperor Manuel II Palaiologos"),
     m(
       "File:Konstantinos XI Palaiologos fresco (less edited).jpg",
@@ -182,71 +104,18 @@ export async function buildSeedContent(
       "File:Suleiman I. Semailname (Millet Library, Ali Emîrî Collection, History, MS no. 1216).jpg",
       "Sultan Suleiman I portrait",
     ),
+    m(
+      "File:Ann Arbor, University of Michigan Ms P.Mich.inv. 1570 (Papyrus 37) recto Matt 26, 19-37.jpg",
+      "Ancient Greek papyrus manuscript fragment",
+    ),
+    m("File:Retrato de Hernán Cortés.jpg", "Hernán Cortés portrait"),
+    m("File:Valle de México José Maria Velazco 3.jpg", "Valley of Mexico landscape painting"),
+    m("File:Iximché.JPG", "Mesoamerican stone temple ruins at Iximché"),
+    m("File:Gold dinar of Jaqmaq.jpg", "Historical gold trade coin"),
   ]);
 
-  const akbarContemporary: Contemporary = {
-    id: "c-akbar",
-    name: "Jalaluddin Muhammad Akbar",
-    role: "Mughal Emperor",
-    place: "Agra / Fatehpur Sikri",
-    region: "south-asia",
-    birthYear: 1542,
-    deathYear: 1605,
-    blurb:
-      "Forged an empire blending Timurid court norms, Persianate administration, and Rajput alliances.",
-    ...optMedia("portrait", imgBabur),
-  };
-
-  const sharedContemporaries1607: Contemporary[] = [
-    akbarContemporary,
-    {
-      id: "c-ambar",
-      name: "Malik Ambar",
-      role: "Peshwa of Ahmadnagar",
-      place: "Deccan Plateau",
-      region: "south-asia",
-      birthYear: 1548,
-      deathYear: 1626,
-      blurb:
-        "Born in Ethiopia, enslaved across the Red Sea and Baghdad, rose to rule Ahmadnagar and outfight Mughal armies.",
-    },
-    {
-      id: "c-ieyasu",
-      name: "Tokugawa Ieyasu",
-      role: "Shogun of Japan",
-      place: "Edo",
-      region: "east-asia",
-      birthYear: 1543,
-      deathYear: 1616,
-      blurb:
-        "Unified Japan after Sekigahara while regulating Dutch, Portuguese, and English monsoon factors.",
-    },
-    {
-      id: "c-galileo",
-      name: "Galileo Galilei",
-      role: "Astronomer & Mathematician",
-      place: "Padua / Florence",
-      region: "europe",
-      birthYear: 1564,
-      deathYear: 1642,
-      blurb:
-        "Turned an improved spyglass toward Jupiter's moons in 1610 while EIC factors tracked spices at Bantam.",
-      ...optMedia("portrait", imgGalileo),
-    },
-    {
-      id: "c-shakespeare",
-      name: "William Shakespeare",
-      role: "Playwright",
-      place: "London",
-      region: "europe",
-      birthYear: 1564,
-      deathYear: 1616,
-      blurb:
-        "Staged plays in London's Globe the same decade EIC ships docked at Deptford carrying Banda mace.",
-    },
-  ];
-
   const indianOceanDossier: Dossier = {
+    schemaVersion: 1,
     slug: "indian-ocean-1607",
     kind: "place",
     title: "The Monsoon Web: Aceh, Bantam & Mughal Ports",
@@ -262,13 +131,13 @@ export async function buildSeedContent(
         "Before Europeans ruled the land, they begged at Asian anchorages for spice, silk, and permission.",
       paragraphs: [
         "Walk the quays of Bantam in Java or Kutaraja in Aceh in December 1607 and Europe looks tiny, late, and desperate. Chinese junks out of Zhangzhou, Gujarati ships from Surat, Javanese prahus, Siamese envoys bound for Amsterdam, and rival English and Dutch factors all jostled in the same monsoon harbor.",
-        "This world shatters the myth of isolated civilizational boxes. Within one single 1607 dispatch preserved in Paper Lanterns, an English factor in Bantam tracks Spanish silvers from Manila, Banda nutmegs, Chinese raw silk, Gujarati textiles, and a Dutch ship raiding Mocha rice vessels off Calicut.",
-        "Meanwhile on the South Asian mainland, Jadunath Sarkar's Mughal Administration shows how imperial rule itself was a cosmopolitan hybrid: Abbasid and Fatimid administrative precedents imported from Persia and Egypt governing village panchayats and Rajput revenue customs.",
+        "This world shatters the myth of isolated civilizational boxes. Within one 1607 dispatch preserved in Paper Lanterns, an English factor in Bantam tracks Spanish silvers from Manila, Banda nutmegs, Chinese raw silk, Gujarati textiles, and Dutch raiding off Calicut — while Empress Nur Jahan's Gujarati port ships traded Red Sea pilgrims and indigo at the Mughal coast.",
+        "Meanwhile on the South Asian mainland, Jadunath Sarkar's Mughal Administration in Project Akshara shows how imperial rule itself was a cosmopolitan hybrid: Abbasid and Fatimid administrative precedents imported from Persia and Egypt governing village panchayats and Rajput revenue customs.",
       ],
       watchFor: [
         "Notice power asymmetry in 1603: Aceh's Sultan Alauddin Ri'ayat Shah grants English merchants trade privileges explicitly as an equal sovereign treaty with Queen Elizabeth.",
         "Silver from Spanish America (via Manila and Seville) financed almost all European buying in the Indian Ocean because woolens barely sold in tropical markets.",
-        "Local alliances decided European survival — Gujarati cloth bought Banda mace; European factors were useless without Indian textile credit.",
+        "Local alliances decided European survival — Gujarati cloth bought Banda mace; European factors were helpless without Indian textile credit.",
       ],
       citations: ["plEic1", "akMughal", "cliopatria"],
     },
@@ -276,7 +145,7 @@ export async function buildSeedContent(
       {
         id: "arc-bantam-london-1607",
         kind: "letter",
-        lens: "voices",
+        lenses: ["voices", "routes"],
         from: { name: "Bantam (West Java)", coords: [106.15, -6.04] },
         to: { name: "London (East India House)", coords: [-0.09, 51.51] },
         yearSpan: [1607, 1608],
@@ -287,8 +156,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-aceh-london-1603",
-        kind: "letter",
-        lens: "voices",
+        kind: "diplomacy",
+        lenses: ["voices", "peoples"],
         from: { name: "Aceh (Sumatra)", coords: [95.32, 5.55] },
         to: { name: "London", coords: [-0.09, 51.51] },
         yearSpan: [1602, 1604],
@@ -300,7 +169,7 @@ export async function buildSeedContent(
       {
         id: "arc-banda-bantam",
         kind: "trade",
-        lens: "exchange",
+        lenses: ["routes"],
         from: { name: "Banda Islands (Maluku)", coords: [129.9, -4.52] },
         to: { name: "Bantam", coords: [106.15, -6.04] },
         yearSpan: [1600, 1620],
@@ -312,7 +181,7 @@ export async function buildSeedContent(
       {
         id: "arc-surat-bantam",
         kind: "trade",
-        lens: "exchange",
+        lenses: ["routes", "craft"],
         from: { name: "Surat / Cambay (Gujarat)", coords: [72.83, 21.17] },
         to: { name: "Bantam", coords: [106.15, -6.04] },
         yearSpan: [1600, 1620],
@@ -323,8 +192,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-siam-amsterdam",
-        kind: "lineage",
-        lens: "exchange",
+        kind: "diplomacy",
+        lenses: ["routes", "peoples"],
         from: { name: "Ayutthaya (Siam)", coords: [100.57, 14.35] },
         to: { name: "Amsterdam", coords: [4.9, 52.37] },
         yearSpan: [1607, 1609],
@@ -336,13 +205,13 @@ export async function buildSeedContent(
       {
         id: "arc-mocha-calicut",
         kind: "conflict",
-        lens: "conflict",
+        lenses: ["shocks"],
         from: { name: "Mocha (Red Sea)", coords: [43.25, 13.32] },
         to: { name: "Calicut (Malabar)", coords: [75.78, 11.25] },
         yearSpan: [1607, 1615],
         label: "Dutch–Portuguese Privateering Corridor",
         summary:
-          "Dutch ships seized Mocha rice ships and clashed with Portuguese carracks off Calicut and Cape Comorin.",
+          "Dutch ships seized Mocha rice vessels and clashed with Portuguese carracks off Calicut and Cape Comorin.",
         citations: ["plEic1"],
       },
     ],
@@ -355,9 +224,11 @@ export async function buildSeedContent(
         startYear: 1526,
         endYear: 1530,
         parentIds: [],
+        edgeKind: "parent",
         blurb:
           "Descendant of Timur and Genghis Khan who introduced matchlocks and field cannon at Panipat (1526).",
         ...optMedia("portrait", imgBabur),
+        citations: ["akMughal"],
       },
       {
         id: "d-humayun",
@@ -367,8 +238,10 @@ export async function buildSeedContent(
         startYear: 1530,
         endYear: 1556,
         parentIds: ["d-babur"],
+        edgeKind: "parent",
         blurb:
           "Driven into Safavid Persia by Sher Shah Suri; returned with Persian court scholars and painters.",
+        citations: ["akMughal"],
       },
       {
         id: "d-akbar",
@@ -378,8 +251,10 @@ export async function buildSeedContent(
         startYear: 1556,
         endYear: 1605,
         parentIds: ["d-humayun"],
+        edgeKind: "parent",
         blurb:
           "Consolidated imperial tax revenue (Todar Mal's zabt) and brought Surat's monsoon port into Mughal hands.",
+        citations: ["akMughal"],
       },
       {
         id: "d-jahangir",
@@ -389,12 +264,89 @@ export async function buildSeedContent(
         startYear: 1605,
         endYear: 1627,
         parentIds: ["d-akbar"],
+        edgeKind: "parent",
         highlight: true,
         blurb:
           "Reigning when English embassies petitioned his court at Agra while Dutch and Portuguese competed off Gujarat.",
+        citations: ["akMughal"],
+      },
+      {
+        id: "d-nurjahan",
+        name: "Nur Jahan (Mihr un-Nissa)",
+        role: "Mughal Empress & Maritime Patron",
+        reignLabel: "1611–1627 CE",
+        startYear: 1611,
+        endYear: 1627,
+        parentIds: ["d-jahangir"],
+        edgeKind: "consort",
+        blurb:
+          "Co-ruled alongside Jahangir, minted imperial coinage in her name, and owned oceanic trading vessels out of Surat.",
+        citations: ["wdSpine"],
       },
     ],
-    contemporaries: sharedContemporaries1607,
+    contemporaries: [
+      {
+        id: "c-nurjahan-07",
+        name: "Nur Jahan",
+        role: "Mughal Noble & Empress",
+        place: "Agra / Lahore",
+        region: "south-asia",
+        birthYear: 1577,
+        deathYear: 1645,
+        blurb:
+          "Controlled Mughal port licenses at Surat and negotiated indigo/spice charters directly with East India Company agents.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-ambar",
+        name: "Malik Ambar",
+        role: "Peshwa of Ahmadnagar",
+        place: "Deccan Plateau",
+        region: "south-asia",
+        birthYear: 1548,
+        deathYear: 1626,
+        blurb:
+          "Born in Ethiopia, enslaved across the Red Sea and Baghdad, rose to rule Ahmadnagar and outfight Mughal armies.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-ieyasu",
+        name: "Tokugawa Ieyasu",
+        role: "Shogun of Japan",
+        place: "Edo",
+        region: "east-asia",
+        birthYear: 1543,
+        deathYear: 1616,
+        blurb:
+          "Unified Japan after Sekigahara while regulating Dutch, Portuguese, and English monsoon factors.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-galileo",
+        name: "Galileo Galilei",
+        role: "Astronomer & Mathematician",
+        place: "Padua / Florence",
+        region: "europe",
+        birthYear: 1564,
+        deathYear: 1642,
+        blurb:
+          "Turned an improved spyglass toward Jupiter's moons in 1610 while EIC factors tracked spices at Bantam.",
+        ...optMedia("portrait", imgGalileo),
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-shakespeare",
+        name: "William Shakespeare",
+        role: "Playwright",
+        place: "London",
+        region: "europe",
+        birthYear: 1564,
+        deathYear: 1616,
+        blurb:
+          "Staged plays in London's Globe the same decade EIC ships docked at Deptford carrying Banda mace.",
+        citations: ["wdSpine"],
+      },
+    ],
     voices: [
       {
         id: "v-towerson-1607",
@@ -406,6 +358,7 @@ export async function buildSeedContent(
         year: 1607,
         origin: { name: "Bantam, Java", coords: [106.15, -6.04] },
         destination: { name: "London", coords: [-0.09, 51.51] },
+        arcId: "arc-bantam-london-1607",
         excerpt: archives.towersonBantam1607,
         editorialContext:
           "Digitized verbatim in Paper Lanterns from EIC Letters Received Vol. I. Notice how Bantam links Banda mace, Ternate cloves, Chinese raw silk, and Siamese ambassadors in one living harbor.",
@@ -421,6 +374,7 @@ export async function buildSeedContent(
         year: 1603,
         origin: { name: "Aceh, Sumatra", coords: [95.32, 5.55] },
         destination: { name: "London", coords: [-0.09, 51.51] },
+        arcId: "arc-aceh-london-1603",
         excerpt: archives.acehCharter1603,
         editorialContext:
           "A diplomatic treaty granting English merchants religious tolerance and customs freedom on equal sovereign terms — overturning later colonial myths of effortless conquest.",
@@ -474,16 +428,12 @@ export async function buildSeedContent(
         citations: ["plEic1"],
       },
     ],
-    relatedSlugs: ["vijayanagara-1520", "year-1543", "cambridge-1692"],
-    sources: [
-      COMMON_SOURCES.plEic1,
-      COMMON_SOURCES.akMughal,
-      COMMON_SOURCES.cliopatria,
-      COMMON_SOURCES.wdSpine,
-    ],
+    relatedCards: [],
+    sources: collectSources(["plEic1", "akMughal", "cliopatria", "wdSpine"]),
   };
 
   const vijayanagaraDossier: Dossier = {
+    schemaVersion: 1,
     slug: "vijayanagara-1520",
     kind: "place",
     title: "Vijayanagara at Its Zenith",
@@ -503,7 +453,7 @@ export async function buildSeedContent(
         "Yet its military strength rested on an ocean-spanning dependency: South India lacked prime cavalry horse-breeding pastures, so Vijayanagara allied with Portuguese Goa to secure Arab and Persian warhorses shipped through Hormuz ahead of its northern Deccan Sultanate rivals.",
       ],
       watchFor: [
-        "Notice the cultural cross-pollination: Krishnadevaraya patronized Kannada, Tamil, Sanskrit, and Telugu — authoring the Telugu classic Amuktamalyada himself.",
+        "Notice cultural cross-pollination: Krishnadevaraya honored Tirumaladevi and Chinnadevi at Tirupati and patronized Kannada, Tamil, Sanskrit, and Telugu — authoring the Telugu classic Amuktamalyada himself.",
         "After 1542, factional succession pushed real power to regent Rama Raya, whose shifting alliances culminated in the 1565 cataclysm at Talikota.",
       ],
       citations: ["wpVijayanagara", "wsPaes", "cliopatria"],
@@ -512,7 +462,7 @@ export async function buildSeedContent(
       {
         id: "arc-hormuz-goa-hampi",
         kind: "trade",
-        lens: "exchange",
+        lenses: ["routes"],
         from: { name: "Hormuz (Persian Gulf)", coords: [56.45, 27.06] },
         to: { name: "Goa → Vijayanagara", coords: [76.46, 15.335] },
         yearSpan: [1510, 1550],
@@ -524,7 +474,7 @@ export async function buildSeedContent(
       {
         id: "arc-raichur-conflict",
         kind: "conflict",
-        lens: "conflict",
+        lenses: ["shocks"],
         from: { name: "Vijayanagara", coords: [76.46, 15.335] },
         to: { name: "Raichur Doab (Bijapur frontier)", coords: [77.35, 16.2] },
         yearSpan: [1520, 1521],
@@ -535,8 +485,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-hampi-lisbon",
-        kind: "idea",
-        lens: "voices",
+        kind: "diplomacy",
+        lenses: ["voices", "beliefs"],
         from: { name: "Vijayanagara", coords: [76.46, 15.335] },
         to: { name: "Lisbon", coords: [-9.14, 38.72] },
         yearSpan: [1520, 1537],
@@ -555,18 +505,22 @@ export async function buildSeedContent(
         startYear: 1336,
         endYear: 1377,
         parentIds: [],
+        edgeKind: "parent",
         blurb: "Founded the kingdom on the Tungabhadra frontier in 1336.",
+        citations: ["wpVijayanagara"],
       },
       {
         id: "v-narasimha",
         name: "Saluva Narasimha",
-        role: "Saluva Usurper",
+        role: "Saluva Dynasty Founder",
         reignLabel: "1485–1491 CE",
         startYear: 1485,
         endYear: 1491,
         parentIds: ["v-harihara"],
+        edgeKind: "usurper",
         blurb:
-          "Rescued imperial stability and began systematically monopolizing coastal horse imports.",
+          "Replaced Sangama kings and began systematically monopolizing coastal horse imports.",
+        citations: ["wpVijayanagara"],
       },
       {
         id: "v-krishna",
@@ -576,10 +530,26 @@ export async function buildSeedContent(
         startYear: 1509,
         endYear: 1529,
         parentIds: ["v-narasimha"],
+        edgeKind: "predecessor",
         highlight: true,
         blurb:
           "Empire's apogee: defeated Bijapur at Raichur (1520), campaigned to Odisha, and authored Amuktamalyada.",
-        ...optMedia("portrait", imgKrishnadeva),
+        ...optMedia("portrait", imgChinnadevi),
+        citations: ["wpVijayanagara"],
+      },
+      {
+        id: "v-tirumaladevi",
+        name: "Tirumaladevi & Chinnadevi",
+        role: "Chief Queens & Temple Patrons",
+        reignLabel: "1509–1529 CE",
+        startYear: 1509,
+        endYear: 1529,
+        parentIds: ["v-krishna"],
+        edgeKind: "consort",
+        blurb:
+          "Prominent Vijayanagara queens commemorated in bronze beside Krishnadevaraya at Tirumala; major patrons of South Indian temples and irrigation tanks.",
+        ...optMedia("portrait", imgChinnadevi),
+        citations: ["wpVijayanagara"],
       },
       {
         id: "v-achyuta",
@@ -589,8 +559,10 @@ export async function buildSeedContent(
         startYear: 1529,
         endYear: 1542,
         parentIds: ["v-krishna"],
+        edgeKind: "sibling",
         blurb:
           "Half-brother of Krishnadevaraya who navigated rising court factions and Gajapati pressures.",
+        citations: ["wpVijayanagara"],
       },
       {
         id: "v-ramaraya",
@@ -600,13 +572,26 @@ export async function buildSeedContent(
         startYear: 1542,
         endYear: 1565,
         parentIds: ["v-krishna"],
+        edgeKind: "predecessor",
         blurb:
           "Son-in-law of Krishnadevaraya who wielded real power while Sadasiva Raya sat on the throne.",
         ...optMedia("portrait", imgRamaRaya),
+        citations: ["wpVijayanagara"],
       },
     ],
     contemporaries: [
-      akbarContemporary,
+      {
+        id: "c-mirabai-1520",
+        name: "Mirabai",
+        role: "Rajput Bhakti Poet & Mystic",
+        place: "Mewar → Dwarka",
+        region: "south-asia",
+        birthYear: 1498,
+        deathYear: 1547,
+        blurb:
+          "Composed devotional padas sung across North & West India while Purandara Dasa shaped Carnatic music in Vijayanagara.",
+        citations: ["wdSpine"],
+      },
       {
         id: "c-babur-1520",
         name: "Babur",
@@ -618,6 +603,7 @@ export async function buildSeedContent(
         blurb:
           "Praised Krishnadevaraya in the Baburnama as the wealthiest and most powerful king in Hindustan.",
         ...optMedia("portrait", imgBabur),
+        citations: ["wpVijayanagara", "wdSpine"],
       },
       {
         id: "c-suleiman-1520",
@@ -630,6 +616,7 @@ export async function buildSeedContent(
         blurb:
           "Ascended the Ottoman throne in 1520, the exact year Krishnadevaraya crushed Bijapur at Raichur.",
         ...optMedia("portrait", imgSuleiman),
+        citations: ["wdSpine"],
       },
       {
         id: "c-copernicus-1520",
@@ -642,6 +629,7 @@ export async function buildSeedContent(
         blurb:
           "Quietly refining heliocentric planetary calculations while stone masons carved Vittala's musical pillars.",
         ...optMedia("portrait", imgCopernicus),
+        citations: ["wdSpine"],
       },
     ],
     voices: [
@@ -653,7 +641,8 @@ export async function buildSeedContent(
         dateline: "c. 1520 · Vijayanagara (tr. Robert Sewell)",
         year: 1520,
         origin: { name: "Vijayanagara (Hampi)", coords: [76.46, 15.335] },
-        destination: { name: "Goa / Lisbon", coords: [73.83, 15.49] },
+        destination: { name: "Lisbon", coords: [-9.14, 38.72] },
+        arcId: "arc-hampi-lisbon",
         excerpt:
           "The size of this city I do not write here, because it cannot all be seen from any one spot... What I saw seemed to me as large as Rome, and very beautiful to the sight; there are many groves of trees within it, and many conduits of water which flow into the midst of it.",
         editorialContext:
@@ -665,7 +654,7 @@ export async function buildSeedContent(
       {
         id: "e-hampi-city",
         kind: "artifact",
-        facet: "culture",
+        facet: "daily-life",
         name: "The Imperial Capital at Hampi",
         subtitle: "Aqueducts, bazaars, and granite temple complexes",
         dateLabel: "1500–1550 CE",
@@ -681,7 +670,7 @@ export async function buildSeedContent(
       {
         id: "e-amuktamalyada",
         kind: "work",
-        facet: "culture",
+        facet: "craft",
         name: "Āmuktamālyada",
         subtitle: "Krishnadevaraya's Telugu epic on statecraft and devotion",
         dateLabel: "c. 1517–1525 CE",
@@ -694,16 +683,12 @@ export async function buildSeedContent(
         citations: ["wpVijayanagara"],
       },
     ],
-    relatedSlugs: ["indian-ocean-1607", "year-1543"],
-    sources: [
-      COMMON_SOURCES.wpVijayanagara,
-      COMMON_SOURCES.wsPaes,
-      COMMON_SOURCES.cliopatria,
-      COMMON_SOURCES.wdSpine,
-    ],
+    relatedCards: [],
+    sources: collectSources(["wpVijayanagara", "wsPaes", "cliopatria", "wdSpine"]),
   };
 
   const year1543Dossier: Dossier = {
+    schemaVersion: 1,
     slug: "year-1543",
     kind: "year",
     title: "1543 CE: Revolutions in Sky, Body & Gunpowder",
@@ -721,19 +706,19 @@ export async function buildSeedContent(
       paragraphs: [
         "Within months of each other in 1543, two printed books shattered thousand-year-old consensus: in Nuremberg, Nicolaus Copernicus held the newly printed pages of De revolutionibus displacing Earth from the center of the cosmos; in Basel, 28-year-old Andreas Vesalius published De humani corporis fabrica, overturning Galenic anatomy through direct dissection.",
         "Yet 1543 was equally transformative far beyond European print shops. Off southern Kyushu, a Chinese junk carrying shipwrecked Portuguese traders landed at Tanegashima — introducing matchlock firearms that Japanese smiths rapidly mastered and adapted into tanegashima teppō, reshaping East Asian warfare within a decade.",
-        "In East Africa, Emperor Gelawdewos joined surviving Portuguese musketeers near Lake Tana to defeat Imam Ahmad ibn Ibrahim al-Ghazi at the Battle of Wayna Daga, while in North India Sher Shah Suri reformed highways, postal relay stations, and standardized the silver rupiya — the coin ancestor of the modern rupee.",
+        "In East Africa, Empress Seble Wongel and Emperor Gelawdewos joined surviving Portuguese musketeers near Lake Tana to defeat Adal armies at Wayna Daga, while in North India Sher Shah Suri reformed highways, postal relays, and the standardized silver rupiya.",
       ],
       watchFor: [
-        "Global simultaneity: matchlocks reached Japan aboard a Chinese merchant captain's junk (Wang Zhi's circle), proving maritime smuggling linked East and West.",
-        "Copernicus's book initially provoked quiet mathematical adoption rather than instant persecution; Vesalius's anatomical woodcuts changed medicine almost immediately.",
+        "Global simultaneity: matchlocks reached Japan aboard Chinese captain Wang Zhi's junk, proving East Asian maritime smuggling linked empires.",
+        "Notice Queen Catherine Parr in England (married 1543) becoming the first woman to publish prose under her own name in English, alongside Solomonic strategist Empress Seble Wongel in Ethiopia.",
       ],
       citations: ["wp1543", "wdSpine", "cliopatria"],
     },
     connections: [
       {
         id: "arc-tanegashima-1543",
-        kind: "idea",
-        lens: "makers",
+        kind: "craft",
+        lenses: ["craft", "routes"],
         from: { name: "Malacca / Macao Trade Lane", coords: [113.54, 22.19] },
         to: { name: "Tanegashima, Japan", coords: [130.98, 30.6] },
         yearSpan: [1543, 1543],
@@ -745,7 +730,7 @@ export async function buildSeedContent(
       {
         id: "arc-wayna-daga-1543",
         kind: "conflict",
-        lens: "conflict",
+        lenses: ["shocks"],
         from: { name: "Portuguese Goa", coords: [73.83, 15.49] },
         to: { name: "Lake Tana, Ethiopia", coords: [37.5, 11.8] },
         yearSpan: [1541, 1543],
@@ -756,8 +741,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-copernicus-vesalius",
-        kind: "idea",
-        lens: "makers",
+        kind: "craft",
+        lenses: ["craft", "beliefs"],
         from: { name: "Nuremberg / Frombork", coords: [11.08, 49.45] },
         to: { name: "Basel / Padua", coords: [7.59, 47.56] },
         yearSpan: [1543, 1543],
@@ -770,15 +755,18 @@ export async function buildSeedContent(
     dynastyTree: [
       {
         id: "y-gelawdewos",
-        name: "Gelawdewos",
-        role: "Emperor of Ethiopia (Solomonic)",
+        name: "Gelawdewos & Empress Seble Wongel",
+        role: "Solomonic Ethiopia",
         reignLabel: "1540–1559 CE",
         startYear: 1540,
         endYear: 1559,
         parentIds: [],
+        edgeKind: "parent",
         highlight: true,
-        blurb: "Rebuilt Solomonic Ethiopia after the 1543 victory at Wayna Daga.",
+        blurb:
+          "Saved the Ethiopian highlands at Wayna Daga (1543) through joint diplomatic coalitions.",
         ...optMedia("portrait", imgGelawdewos),
+        citations: ["wp1543"],
       },
       {
         id: "y-shershah",
@@ -788,9 +776,11 @@ export async function buildSeedContent(
         startYear: 1540,
         endYear: 1545,
         parentIds: [],
+        edgeKind: "parent",
         highlight: true,
         blurb:
           "Standardized the 178-grain silver rupiya and rebuilt the Grand Trunk Road from Bengal to Punjab.",
+        citations: ["wdSpine"],
       },
     ],
     contemporaries: [
@@ -805,6 +795,7 @@ export async function buildSeedContent(
         blurb:
           "Died May 24, 1543, reportedly touching the first printed copy of De revolutionibus on his deathbed.",
         ...optMedia("portrait", imgCopernicus),
+        citations: ["wp1543"],
       },
       {
         id: "c-vesalius-43",
@@ -817,6 +808,20 @@ export async function buildSeedContent(
         blurb:
           "Only 28 when he published the Fabrica in Basel, transforming medicine into observational science.",
         ...optMedia("portrait", imgVesalius),
+        citations: ["wp1543"],
+      },
+      {
+        id: "c-parr-43",
+        name: "Queen Catherine Parr",
+        role: "English Author & Queen Consort",
+        place: "London",
+        region: "europe",
+        birthYear: 1512,
+        deathYear: 1548,
+        blurb:
+          "Married Henry VIII in July 1543 and soon published Prayers or Meditations under her own name in London.",
+        ...optMedia("portrait", imgCatherineParr),
+        citations: ["wdSpine"],
       },
       {
         id: "c-akbar-infant",
@@ -828,6 +833,7 @@ export async function buildSeedContent(
         deathYear: 1605,
         blurb:
           "Born in exile in Sindh in 1542 while Humayun retreated before Sher Shah Suri toward Safavid Iran.",
+        citations: ["wdSpine"],
       },
       {
         id: "c-tokugawa-infant",
@@ -838,6 +844,7 @@ export async function buildSeedContent(
         birthYear: 1543,
         deathYear: 1616,
         blurb: "Born in January 1543 — the very year firearms landed on Tanegashima.",
+        citations: ["wp1543"],
       },
     ],
     voices: [],
@@ -845,7 +852,7 @@ export async function buildSeedContent(
       {
         id: "e-de-rev",
         kind: "work",
-        facet: "science",
+        facet: "craft",
         name: "De revolutionibus orbium coelestium",
         subtitle: "Nicolaus Copernicus · Nuremberg, 1543",
         dateLabel: "Spring 1543",
@@ -854,14 +861,14 @@ export async function buildSeedContent(
         shortBlurb:
           "Mathematical model placing the Sun rather than Earth at the center of planetary orbits.",
         longBlurb:
-          "Printed by Johannes Petreius in Nuremberg with a cautious anonymous preface by Andreas Osiander, igniting a century-long shift in physics.",
+          "Printed by Johannes Petreius in Nuremberg with an anonymous preface by Andreas Osiander, igniting a century-long shift in physics.",
         ...optMedia("media", imgCopernicus),
         citations: ["wp1543"],
       },
       {
         id: "e-fabrica",
         kind: "work",
-        facet: "science",
+        facet: "craft",
         name: "De humani corporis fabrica",
         subtitle: "Andreas Vesalius · Basel, 1543",
         dateLabel: "June 1543",
@@ -886,7 +893,7 @@ export async function buildSeedContent(
         shortBlurb:
           "Japanese swordsmiths reverse-engineered two Portuguese arquebuses within months.",
         longBlurb:
-          "Within two generations, Japan was producing more firearms per year than many European kingdoms — illustrating explosive technological diffusion.",
+          "Within two generations, Japan was producing more firearms per year than many European kingdoms — illustrating rapid technological diffusion.",
         ...optMedia("media", imgTanegashima),
         citations: ["wp1543"],
       },
@@ -895,23 +902,24 @@ export async function buildSeedContent(
         kind: "event",
         facet: "conflict",
         name: "Battle of Wayna Daga",
-        subtitle: "Ethiopia & Portuguese survivors vs. Adal Sultanate",
+        subtitle: "Empress Seble Wongel's Ethiopia & Portuguese survivors vs. Adal",
         dateLabel: "21 February 1543",
         region: "africa",
         coords: [37.5, 11.8],
         shortBlurb:
           "Joint Ethiopian–Portuguese force turned the tide of the Ethiopian–Adal War near Lake Tana.",
         longBlurb:
-          "Both sides wielded Ottoman and Portuguese gunpowder weapons; Imam Ahmad ibn Ibrahim fell in battle, preserving Solomonic highland rule.",
+          "Empress Mother Seble Wongel personally sheltered surviving musketeers and coordinated Gelawdewos's counteroffensive.",
         ...optMedia("media", imgGelawdewos),
         citations: ["wp1543"],
       },
     ],
-    relatedSlugs: ["vijayanagara-1520", "indian-ocean-1607", "constantinople-1425"],
-    sources: [COMMON_SOURCES.wp1543, COMMON_SOURCES.wdSpine, COMMON_SOURCES.cliopatria],
+    relatedCards: [],
+    sources: collectSources(["wp1543", "wdSpine", "cliopatria"]),
   };
 
   const constantinopleDossier: Dossier = {
+    schemaVersion: 1,
     slug: "constantinople-1425",
     kind: "place",
     title: "Constantinople: Fifty Years at the Gate",
@@ -930,8 +938,8 @@ export async function buildSeedContent(
         "Yet even inside a hollowed-out imperial city, Constantinople pulsed as a crossroads: Genoese merchants held Galata across the Golden Horn, Ottoman cannon first battered the Theodosian Walls in 1422, and Greek humanists like Manuel Chrysoloras carried ancient manuscripts across the Adriatic to ignite the Italian Renaissance.",
       ],
       watchFor: [
-        "The Battle of Ankara (1402) shows how events on the Central Asian steppe directly altered the fate of Eastern Europe and Renaissance Italy.",
-        "Notice how Italian Greek chairs in Florence were staffed by Byzantine diplomats seeking Western aid against the Ottomans.",
+        "The Battle of Ankara (1402) shows how events on the Central Asian steppe directly altered Eastern Europe and Renaissance Italy.",
+        "Italian Greek chairs in Florence were staffed by Byzantine diplomats seeking Western aid against the Ottomans.",
       ],
       citations: ["wpConstantinople", "cliopatria", "wdSpine"],
     },
@@ -939,7 +947,7 @@ export async function buildSeedContent(
       {
         id: "arc-ankara-const",
         kind: "conflict",
-        lens: "conflict",
+        lenses: ["shocks"],
         from: { name: "Samarkand (Timurid Empire)", coords: [66.96, 39.65] },
         to: { name: "Ankara / Anatolia", coords: [32.86, 39.93] },
         yearSpan: [1402, 1402],
@@ -950,8 +958,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-const-florence",
-        kind: "idea",
-        lens: "makers",
+        kind: "script",
+        lenses: ["beliefs", "craft"],
         from: { name: "Constantinople", coords: [28.98, 41.01] },
         to: { name: "Florence & Venice", coords: [11.25, 43.77] },
         yearSpan: [1400, 1450],
@@ -970,10 +978,12 @@ export async function buildSeedContent(
         startYear: 1391,
         endYear: 1425,
         parentIds: [],
+        edgeKind: "parent",
         highlight: true,
         blurb:
           "Traveled to Paris and London seeking aid; leveraged Timur's 1402 victory via the Treaty of Gallipoli.",
         ...optMedia("portrait", imgManuel),
+        citations: ["wpConstantinople"],
       },
       {
         id: "p-john8",
@@ -983,8 +993,10 @@ export async function buildSeedContent(
         startYear: 1425,
         endYear: 1448,
         parentIds: ["p-manuel2"],
+        edgeKind: "parent",
         blurb:
           "Endured Murad II's 1422 cannon siege and sailed to Italy for the Council of Florence (1439).",
+        citations: ["wpConstantinople"],
       },
       {
         id: "p-const11",
@@ -994,11 +1006,25 @@ export async function buildSeedContent(
         startYear: 1449,
         endYear: 1453,
         parentIds: ["p-manuel2"],
-        blurb: "Fell defending the St. Romanus Gate on 29 May 1453.",
+        edgeKind: "parent",
+        blurb: "Brother of John VIII who fell defending the St. Romanus Gate on 29 May 1453.",
         ...optMedia("portrait", imgConstantine),
+        citations: ["wpConstantinople"],
       },
     ],
     contemporaries: [
+      {
+        id: "c-pizan-const",
+        name: "Christine de Pizan",
+        role: "Author & Poet",
+        place: "Venice → Paris",
+        region: "europe",
+        birthYear: 1364,
+        deathYear: 1430,
+        blurb:
+          "Venetian-born French writer who earned her living by her pen and wrote Book of the City of Ladies (1405).",
+        citations: ["wdSpine"],
+      },
       {
         id: "c-timur-const",
         name: "Timur (Tamerlane)",
@@ -1010,6 +1036,7 @@ export async function buildSeedContent(
         blurb:
           "Sacked Delhi (1398), Damascus, and defeated Bayezid at Ankara (1402) before dying marching toward Ming China.",
         ...optMedia("portrait", imgTimur),
+        citations: ["wpConstantinople"],
       },
       {
         id: "c-gutenberg-const",
@@ -1021,6 +1048,19 @@ export async function buildSeedContent(
         deathYear: 1468,
         blurb:
           "Developed movable metal type in the 1440s — ensuring refugee Greek manuscripts printed across Europe.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-sejong-const",
+        name: "Sejong the Great",
+        role: "King of Joseon",
+        place: "Hanseong (Seoul)",
+        region: "east-asia",
+        birthYear: 1397,
+        deathYear: 1450,
+        blurb:
+          "Promulgated the Hangul alphabet in 1443–1446 so ordinary Koreans could read without Classical Chinese.",
+        citations: ["wdSpine"],
       },
     ],
     voices: [],
@@ -1044,7 +1084,7 @@ export async function buildSeedContent(
       {
         id: "e-chrysoloras",
         kind: "person",
-        facet: "culture",
+        facet: "beliefs",
         name: "Manuel Chrysoloras",
         subtitle: "Byzantine Envoy & First Greek Professor in Florence",
         dateLabel: "c. 1350–1415 CE",
@@ -1058,11 +1098,12 @@ export async function buildSeedContent(
         citations: ["wpConstantinople"],
       },
     ],
-    relatedSlugs: ["year-1543", "timbuktu-1325"],
-    sources: [COMMON_SOURCES.wpConstantinople, COMMON_SOURCES.cliopatria, COMMON_SOURCES.wdSpine],
+    relatedCards: [],
+    sources: collectSources(["wpConstantinople", "cliopatria", "wdSpine"]),
   };
 
   const timbuktuDossier: Dossier = {
+    schemaVersion: 1,
     slug: "timbuktu-1325",
     kind: "place",
     title: "Timbuktu & the Mali Golden Age",
@@ -1077,11 +1118,11 @@ export async function buildSeedContent(
       headline:
         "Fourteenth-century Europe put an African king on its premier world map because West African gold fueled Mediterranean mints.",
       paragraphs: [
-        "When Mansa Musa rode across the Sahara toward Cairo and Mecca in 1324 with thousands of retainers and tons of alluvial gold, he spent so lavishly in Cairo that the value of gold bullion fell across Egypt and the Mediterranean for over a decade.",
+        "When Mansa Musa rode across the Sahara toward Cairo and Mecca in 1324 with thousands of retainers and tons of alluvial gold, he spent so lavishly in Cairo that gold bullion fell in value across Egypt and the Mediterranean for over a decade.",
         "Upon his return, Timbuktu bloomed at the bend of the Niger River where camel caravans from Taghaza salt mines met river canoes laden with Bambuk and Bure gold. Scholars, jurists, and architects — including Andalusian poet-architect Abu Ishaq al-Sahili — built mosques and madrasas whose manuscript collections still number in the hundreds of thousands.",
       ],
       watchFor: [
-        "Notice the Catalan Atlas (1375): European cartographers in Mallorca placed Mansa Musa at the center of world wealth because trans-Saharan gold underwrote European and Mamluk coinage.",
+        "The Catalan Atlas (1375): European cartographers in Mallorca placed Mansa Musa at the center of world wealth because trans-Saharan gold underwrote European and Mamluk coinage.",
         "Ibn Battuta's 1352–1353 visit leaves one of the sharpest pre-colonial eyewitness portraits of justice, safety on trade roads, and literacy in West Africa.",
       ],
       citations: ["wpTimbuktu", "cliopatria"],
@@ -1090,7 +1131,7 @@ export async function buildSeedContent(
       {
         id: "arc-mali-cairo-mecca",
         kind: "trade",
-        lens: "exchange",
+        lenses: ["routes", "beliefs"],
         from: { name: "Niani / Timbuktu (Mali)", coords: [-3.01, 16.77] },
         to: { name: "Cairo & Mecca", coords: [31.24, 30.04] },
         yearSpan: [1324, 1325],
@@ -1101,8 +1142,8 @@ export async function buildSeedContent(
       },
       {
         id: "arc-fez-timbuktu",
-        kind: "idea",
-        lens: "voices",
+        kind: "pilgrimage",
+        lenses: ["voices", "beliefs"],
         from: { name: "Fez / Tangier (Morocco)", coords: [-5.81, 35.76] },
         to: { name: "Timbuktu", coords: [-3.01, 16.77] },
         yearSpan: [1352, 1353],
@@ -1121,8 +1162,10 @@ export async function buildSeedContent(
         startYear: 1235,
         endYear: 1255,
         parentIds: [],
+        edgeKind: "parent",
         blurb:
           "United Mandinka clans after the Battle of Kirina and forged the Kouroukan Fouga charter.",
+        citations: ["wpTimbuktu"],
       },
       {
         id: "m-abubakr2",
@@ -1132,8 +1175,10 @@ export async function buildSeedContent(
         startYear: 1307,
         endYear: 1312,
         parentIds: ["m-sundiata"],
+        edgeKind: "predecessor",
         blurb:
           "Said by Mansa Musa in Cairo to have abdicated to personally lead an Atlantic ocean expedition.",
+        citations: ["wpTimbuktu"],
       },
       {
         id: "m-musa",
@@ -1143,10 +1188,12 @@ export async function buildSeedContent(
         startYear: 1312,
         endYear: 1337,
         parentIds: ["m-abubakr2"],
+        edgeKind: "predecessor",
         highlight: true,
         blurb:
           "Expanded Mali to Gao and Timbuktu; built the Djinguereber Mosque and anchored Timbuktu's scholarship.",
         ...optMedia("portrait", imgMusa),
+        citations: ["wpTimbuktu"],
       },
       {
         id: "m-suleyman",
@@ -1156,7 +1203,9 @@ export async function buildSeedContent(
         startYear: 1341,
         endYear: 1360,
         parentIds: ["m-musa"],
+        edgeKind: "sibling",
         blurb: "Brother of Mansa Musa whose orderly administration impressed Ibn Battuta in 1352.",
+        citations: ["wpTimbuktu"],
       },
     ],
     contemporaries: [
@@ -1171,6 +1220,7 @@ export async function buildSeedContent(
         blurb:
           "Served in Delhi's court under Muhammad bin Tughluq before crossing the Sahara to Timbuktu in 1352.",
         ...optMedia("portrait", imgBattuta),
+        citations: ["wpTimbuktu"],
       },
       {
         id: "c-tirin-tughluq",
@@ -1182,6 +1232,19 @@ export async function buildSeedContent(
         deathYear: 1351,
         blurb:
           "Ruled most of the Indian subcontinent while Timbuktu flourished — employing Ibn Battuta as Qazi of Delhi.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-lalded-1325",
+        name: "Lal Ded (Lalleshwari)",
+        role: "Kashmiri Mystic Poet",
+        place: "Pampore, Kashmir",
+        region: "south-asia",
+        birthYear: 1320,
+        deathYear: 1392,
+        blurb:
+          "Revolutionized Kashmiri poetry with her mystical vakhs blending Shaiva and Sufi insight.",
+        citations: ["wdSpine"],
       },
     ],
     voices: [],
@@ -1189,7 +1252,7 @@ export async function buildSeedContent(
       {
         id: "e-sankore",
         kind: "artifact",
-        facet: "science",
+        facet: "beliefs",
         name: "Sankore Madrasah & Timbuktu Manuscripts",
         subtitle: "Centers of astronomy, jurisprudence, poetry, and history",
         dateLabel: "1325–1500 CE",
@@ -1202,11 +1265,12 @@ export async function buildSeedContent(
         citations: ["wpTimbuktu"],
       },
     ],
-    relatedSlugs: ["constantinople-1425", "indian-ocean-1607"],
-    sources: [COMMON_SOURCES.wpTimbuktu, COMMON_SOURCES.cliopatria],
+    relatedCards: [],
+    sources: collectSources(["wpTimbuktu", "cliopatria", "wdSpine"]),
   };
 
   const cambridgeNewtonDossier: Dossier = {
+    schemaVersion: 1,
     slug: "cambridge-1692",
     kind: "place",
     title: "Cambridge → Westminster: Newton's Correspondence",
@@ -1227,7 +1291,7 @@ export async function buildSeedContent(
       ],
       watchFor: [
         "Note the Old Style (Julian) English calendar on the dateline: Britain did not switch to Gregorian until 1752.",
-        "Compare the physical mail radius here (~80 km in days) against Gabriel Towerson's nine-month Bantam–London monsoon voyage from the same Paper Lanterns corpus.",
+        "Toggle 'Modern Spelling' on Newton's letter to compare authentic 1692 long-s typography (Treatiſe, Syſtem) with modern reading.",
       ],
       citations: ["plNewton", "wdSpine"],
     },
@@ -1235,7 +1299,7 @@ export async function buildSeedContent(
       {
         id: "arc-cambridge-london-1692",
         kind: "letter",
-        lens: "voices",
+        lenses: ["voices", "craft"],
         from: { name: "Trinity College, Cambridge", coords: [0.117, 52.207] },
         to: { name: "Park Street, Westminster", coords: [-0.13, 51.5] },
         yearSpan: [1692, 1693],
@@ -1256,7 +1320,32 @@ export async function buildSeedContent(
         birthYear: 1618,
         deathYear: 1707,
         blurb:
-          "Campaigning in South India and authoring his Persian Ruqaat-i-Alamgiri letters (also digitized in Paper Lanterns) while Newton wrote Bentley.",
+          "Authoring Persian Ruqaat-i-Alamgiri letters (also preserved in Paper Lanterns) while Newton wrote Bentley.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-merian-1692",
+        name: "Maria Sibylla Merian",
+        role: "Naturalist & Scientific Illustrator",
+        place: "Amsterdam → Suriname",
+        region: "europe",
+        birthYear: 1647,
+        deathYear: 1717,
+        blurb:
+          "Pioneering metamorphic insect observation in Amsterdam before sailing at 52 to document tropical entomology in Suriname.",
+        citations: ["wdSpine"],
+      },
+      {
+        id: "c-basho-1692",
+        name: "Matsuo Bashō",
+        role: "Japanese Haikai Poet",
+        place: "Edo, Japan",
+        region: "east-asia",
+        birthYear: 1644,
+        deathYear: 1694,
+        blurb:
+          "Revising The Narrow Road to the Deep North in Edo while Newton wrote about stars in Cambridge.",
+        citations: ["wdSpine"],
       },
     ],
     voices: [
@@ -1270,7 +1359,9 @@ export async function buildSeedContent(
         year: 1692,
         origin: { name: "Cambridge", coords: [0.117, 52.207] },
         destination: { name: "Westminster, London", coords: [-0.13, 51.5] },
+        arcId: "arc-cambridge-london-1692",
         excerpt: archives.newtonBentley1692,
+        modernizedExcerpt: archives.newtonBentley1692Modern,
         editorialContext:
           "Preserved verbatim with historic long-s orthography from Paper Lanterns' Scientific & Philosophical Letters collection.",
         citationId: "plNewton",
@@ -1280,7 +1371,7 @@ export async function buildSeedContent(
       {
         id: "e-elizabeth-precedent",
         kind: "person",
-        facet: "science",
+        facet: "craft",
         name: "Elizabethan-to-Newtonian Royal Society Lineage",
         subtitle: "From maritime chartering to natural philosophy",
         dateLabel: "1600–1692 CE",
@@ -1294,164 +1385,60 @@ export async function buildSeedContent(
         citations: ["plNewton", "plEic1"],
       },
     ],
-    relatedSlugs: ["year-1543", "indian-ocean-1607"],
-    sources: [COMMON_SOURCES.plNewton, COMMON_SOURCES.plEic1, COMMON_SOURCES.wdSpine],
+    relatedCards: [],
+    sources: collectSources(["plNewton", "plEic1", "wdSpine"]),
   };
 
-  const dossiers = [
+  const muzirisDossier = buildMuzirisDossier(archives, {
+    papyrus: imgPapyrus,
+    goldDinar: imgGoldDinar,
+  });
+  const tenochtitlanDossier = buildTenochtitlanDossier(archives, {
+    cortes: imgCortes,
+    valleMexico: imgValleMexico,
+    iximche: imgIximche,
+  });
+
+  const dossiers: Dossier[] = [
     indianOceanDossier,
     vijayanagaraDossier,
     year1543Dossier,
     constantinopleDossier,
     timbuktuDossier,
     cambridgeNewtonDossier,
+    muzirisDossier,
+    tenochtitlanDossier,
   ];
+  attachBridgeCards(dossiers);
 
-  const beacons: StoryBeacon[] = [
-    {
-      id: "b-bantam-1607",
-      title: "Monsoon Letters & Spice Factors at Bantam",
-      placeLabel: "Bantam, Java",
-      hook: "Read Gabriel Towerson's 1607 EIC dispatch tracking Banda mace, Chinese silk, and Siamese envoys.",
-      year: 1607,
-      yearSpan: [1600, 1620],
-      lens: "voices",
-      region: "southeast-asia-oceania",
-      coords: [106.15, -6.04],
-      dossierSlug: "indian-ocean-1607",
-      citations: ["plEic1"],
-    },
-    {
-      id: "b-aceh-1603",
-      title: "King of Aceh's Charter to Elizabeth I",
-      placeLabel: "Aceh, Sumatra",
-      hook: "Equal sovereign treaty granting English sailors customs-free trade in Sumatra.",
-      year: 1603,
-      yearSpan: [1600, 1620],
-      lens: "voices",
-      region: "southeast-asia-oceania",
-      coords: [95.32, 5.55],
-      dossierSlug: "indian-ocean-1607",
-      citations: ["plEic1"],
-    },
-    {
-      id: "b-mughal-surat",
-      title: "Mughal Hybrid Statecraft & Surat Trade",
-      placeLabel: "Surat / Agra",
-      hook: "Jadunath Sarkar's Akshara monograph reveals how Persian, Egyptian, and Indian rules fused.",
-      year: 1607,
-      yearSpan: [1556, 1707],
-      lens: "realms",
-      region: "south-asia",
-      coords: [72.83, 21.17],
-      dossierSlug: "indian-ocean-1607",
-      citations: ["akMughal"],
-    },
-    {
-      id: "b-hampi-1520",
-      title: "Vijayanagara: Granite Metropolis & Warhorses",
-      placeLabel: "Hampi, Karnataka",
-      hook: "Krishnadevaraya's capital bought Persian Gulf horses via Goa while writing Telugu epics.",
-      year: 1520,
-      yearSpan: [1500, 1550],
-      lens: "realms",
-      region: "south-asia",
-      coords: [76.46, 15.335],
-      dossierSlug: "vijayanagara-1520",
-      citations: ["wpVijayanagara"],
-    },
-    {
-      id: "b-copernicus-1543",
-      title: "Copernicus & Vesalius Print in 1543",
-      placeLabel: "Nuremberg / Basel",
-      hook: "Twin 1543 books dethroned Earth from the cosmos and rewrote human anatomy.",
-      year: 1543,
-      yearSpan: [1540, 1546],
-      lens: "makers",
-      region: "europe",
-      coords: [11.08, 49.45],
-      dossierSlug: "year-1543",
-      citations: ["wp1543"],
-    },
-    {
-      id: "b-tanegashima-1543",
-      title: "Gunpowder Lands on Tanegashima",
-      placeLabel: "Tanegashima, Japan",
-      hook: "A Chinese junk blown off course brought Portuguese matchlocks into Japanese smithies.",
-      year: 1543,
-      yearSpan: [1543, 1560],
-      lens: "exchange",
-      region: "east-asia",
-      coords: [130.98, 30.6],
-      dossierSlug: "year-1543",
-      citations: ["wp1543"],
-    },
-    {
-      id: "b-wayna-daga-1543",
-      title: "Clash at Wayna Daga Near Lake Tana",
-      placeLabel: "Lake Tana, Ethiopia",
-      hook: "Ethiopian and Portuguese gunners collided with Adal forces in 1543.",
-      year: 1543,
-      yearSpan: [1541, 1544],
-      lens: "conflict",
-      region: "africa",
-      coords: [37.5, 11.8],
-      dossierSlug: "year-1543",
-      citations: ["wp1543"],
-    },
-    {
-      id: "b-constantinople-1425",
-      title: "Constantinople Between Timur & Cannon",
-      placeLabel: "Constantinople",
-      hook: "Timur's 1402 victory at Ankara bought Byzantium 50 years while Greek texts sailed west.",
-      year: 1425,
-      yearSpan: [1401, 1450],
-      lens: "conflict",
-      region: "west-asia-north-africa",
-      coords: [28.98, 41.01],
-      dossierSlug: "constantinople-1425",
-      citations: ["wpConstantinople"],
-    },
-    {
-      id: "b-timbuktu-1325",
-      title: "Timbuktu & Mansa Musa's Gold Wave",
-      placeLabel: "Timbuktu, Mali",
-      hook: "Trans-Saharan salt, gold, and Sankore manuscripts made West Africa unmissable on world maps.",
-      year: 1325,
-      yearSpan: [1300, 1350],
-      lens: "exchange",
-      region: "africa",
-      coords: [-3.01, 16.77],
-      dossierSlug: "timbuktu-1325",
-      citations: ["wpTimbuktu"],
-    },
-    {
-      id: "b-cambridge-1692",
-      title: "Newton Writes Bentley on Infinite Gravity",
-      placeLabel: "Cambridge, England",
-      hook: "Read Isaac Newton's December 1692 letter verbatim from Paper Lanterns.",
-      year: 1692,
-      yearSpan: [1687, 1700],
-      lens: "voices",
-      region: "europe",
-      coords: [0.12, 52.21],
-      dossierSlug: "cambridge-1692",
-      citations: ["plNewton"],
-    },
-  ];
-
-  const globalArcs = dossiers.flatMap((d) => d.connections);
-  return { dossiers, beacons, globalArcs };
+  return {
+    dossiers,
+    beacons: buildSeedBeacons(),
+    globalArcs: tagGlobalArcsWithSlug(dossiers),
+    trails: buildOriginTrails(),
+    sources: Object.values(COMMON_SOURCES),
+  };
 }
 
+const FACET_TO_LENS: Record<Dossier["entities"][number]["facet"], MapLens> = {
+  rulers: "peoples",
+  "daily-life": "routes",
+  exchange: "routes",
+  beliefs: "beliefs",
+  conflict: "shocks",
+  earth: "shocks",
+  craft: "craft",
+  voices: "voices",
+};
+
 export function summarizeDossier(dossier: Dossier): AtlasIndex["dossiers"][number] {
-  const lenses = Array.from(
-    new Set([
-      "realms" as const,
-      ...dossier.connections.map((c) => c.lens),
-      ...(dossier.voices.length > 0 ? (["voices"] as const) : []),
-    ]),
-  );
+  const lensSet = new Set<MapLens>();
+  if (dossier.dynastyTree.length > 0 || dossier.kind === "place") lensSet.add("peoples");
+  for (const conn of dossier.connections) {
+    for (const l of conn.lenses) lensSet.add(l);
+  }
+  if (dossier.voices.length > 0) lensSet.add("voices");
+  for (const entity of dossier.entities) lensSet.add(FACET_TO_LENS[entity.facet]);
   return {
     slug: dossier.slug,
     kind: dossier.kind,
@@ -1463,7 +1450,7 @@ export function summarizeDossier(dossier: Dossier): AtlasIndex["dossiers"][numbe
     region: dossier.region,
     coords: dossier.coords,
     zoom: dossier.zoom,
-    lenses,
+    lenses: [...lensSet],
     counts: {
       connections: dossier.connections.length,
       dynastyNodes: dossier.dynastyTree.length,

@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 /** Historical year numbering: 1 BCE is -1, 1 CE is 1, with no year zero. */
-export const HISTORY_START = -3500;
-export const HISTORY_END = 2025;
+export const HISTORY_START = -3400;
+export const HISTORY_END = 2024;
+export const SLIDER_MAX = 1000;
 
 export const YearSchema = z
   .number()
@@ -20,17 +21,58 @@ export function eraTileIdForYear(year: Year): EraTileId {
   return "modern";
 }
 
-/** Elapsed years from `from` to `to`, accounting for the absent year zero. */
+/** Elapsed historical years from `from` to `to`, accounting for the absent year zero. */
 export function yearsBetween(from: Year, to: Year): number {
   const span = to - from;
-  return from < 0 && to > 0 ? span - 1 : span;
+  if (from < 0 && to > 0) return span - 1;
+  if (from > 0 && to < 0) return span + 1;
+  return span;
 }
 
 export function addYears(year: Year, delta: number): Year {
+  if (delta === 0) return year;
   let shifted = year + delta;
   if (year < 0 && shifted >= 0) shifted += 1;
   else if (year > 0 && shifted <= 0) shifted -= 1;
   return YearSchema.parse(Math.max(HISTORY_START, Math.min(HISTORY_END, shifted)));
+}
+
+export function isYearInSpan(year: Year, span: readonly [Year, Year], padYears = 0): boolean {
+  return year >= span[0] - padYears && year <= span[1] + padYears;
+}
+
+const SLIDER_KNOTS: readonly (readonly [Year, number])[] = [
+  [-3400, 0],
+  [-500, 260],
+  [500, 440],
+  [1400, 640],
+  [1800, 840],
+  [2024, SLIDER_MAX],
+] as const;
+
+/** Map a historical year into `[0, SLIDER_MAX]` with higher precision in denser recent centuries. */
+export function yearToWarpedSlider(year: Year): number {
+  for (let i = 0; i < SLIDER_KNOTS.length - 1; i += 1) {
+    const a = SLIDER_KNOTS[i];
+    const b = SLIDER_KNOTS[i + 1];
+    if (!a || !b || year > b[0]) continue;
+    const t = yearsBetween(a[0], year) / yearsBetween(a[0], b[0]);
+    return a[1] + t * (b[1] - a[1]);
+  }
+  return SLIDER_MAX;
+}
+
+/** Invert a `[0, SLIDER_MAX]` warped slider position back into a valid historical `Year`. */
+export function warpedSliderToYear(pos: number): Year {
+  const clamped = Math.max(0, Math.min(SLIDER_MAX, pos));
+  for (let i = 0; i < SLIDER_KNOTS.length - 1; i += 1) {
+    const a = SLIDER_KNOTS[i];
+    const b = SLIDER_KNOTS[i + 1];
+    if (!a || !b || clamped > b[1]) continue;
+    const t = (clamped - a[1]) / (b[1] - a[1]);
+    return addYears(a[0], Math.round(yearsBetween(a[0], b[0]) * t));
+  }
+  return HISTORY_END;
 }
 
 const DATE_PRECISIONS = ["millennium", "century", "decade", "year", "month", "day"] as const;
@@ -115,7 +157,7 @@ function formatAtPrecision(date: HistoricalDate): string {
     case "century":
       return `${ordinal(Math.ceil(magnitude / 100))} century${era}`;
     case "decade":
-      return `${Math.floor(magnitude / 10) * 10}s${era}`;
+      return magnitude < 10 ? `1–9${era || " CE"}` : `${Math.floor(magnitude / 10) * 10}s${era}`;
     case "year":
       return formatYear(date.year);
     case "month":

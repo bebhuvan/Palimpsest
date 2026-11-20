@@ -8,13 +8,18 @@ import {
   formatYear,
   formatYearSpan,
   type HistoricalCity,
+  isYearInSpan,
   LENS_META,
   type LanguagePoint,
   type MapLens,
+  type OriginTrail,
+  type StoryBeacon,
   type Year,
 } from "@atlas/schema";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { onMount } from "svelte";
+import { resolveTilePmtilesUrl } from "#lib/api.ts";
 import {
   arcEndpointsToGeoJson,
   arcsToGeoJson,
@@ -29,11 +34,26 @@ interface Props {
   peoples: LanguagePoint[];
   year: Year;
   lens: MapLens;
+  visible?: boolean;
   activeDossier: Dossier | null;
+  activeTrail: OriginTrail | null;
+  trailStopIdx: number;
   highlightedArcId: string | null;
   flyTarget: { coords: Coords; zoom: number; nonce: number } | null;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
 }
+
+type InspectionCard =
+  | {
+      kind: "polity";
+      name: string;
+      span: string;
+      wikidata: string;
+      nearbyBeacons: StoryBeacon[];
+    }
+  | { kind: "city"; city: HistoricalCity; currentPop: number }
+  | { kind: "language"; name: string; family: string; macroarea: string; homeland: boolean }
+  | { kind: "arc"; label: string; route: string; summary: string; kindLabel: string; dossierSlug: string };
 
 const {
   index,
@@ -41,23 +61,50 @@ const {
   peoples,
   year,
   lens,
+  visible = true,
   activeDossier,
+  activeTrail,
+  trailStopIdx,
   highlightedArcId,
   flyTarget,
   onSelectDossier,
 }: Props = $props();
 
 let containerEl: HTMLDivElement | undefined = $state();
+let wrapEl: HTMLDivElement | undefined = $state();
 let map: MapLibreMap | null = $state(null);
 let mapReady = $state(false);
 let projection = $state<"globe" | "mercator">("globe");
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
-let clickedPolity = $state<{ name: string; span: string; wikidata: string } | null>(null);
+let inspectionCard = $state<InspectionCard | null>(null);
+let rafSyncId = 0;
 
 const visibleArcs = $derived.by((): ConnectionArc[] => {
-  if (activeDossier !== null) return activeDossier.connections;
-  return index.globalArcs.filter((a) => lens === "realms" || a.lens === lens);
+  if (activeTrail !== null) {
+    return activeTrail.stops.flatMap((stop) => (stop.arcToNext ? [stop.arcToNext] : []));
+  }
+  const merged = new Map<string, ConnectionArc>();
+  for (const arc of activeDossier?.connections ?? []) merged.set(arc.id, arc);
+  for (const arc of index.globalArcs) {
+    if (isYearInSpan(year, arc.yearSpan, 60)) merged.set(arc.id, arc);
+  }
+  const dossierIds = new Set((activeDossier?.connections ?? []).map((c) => c.id));
+  return [...merged.values()].filter((arc) =>
+    lens === "peoples" ? dossierIds.has(arc.id) : arc.lenses.includes(lens),
+  );
+});
+
+const effectiveHighlightedArcId = $derived.by(() => {
+  if (highlightedArcId) return highlightedArcId;
+  if (activeTrail) {
+    return (
+      activeTrail.stops[trailStopIdx]?.arcToNext?.id ??
+      activeTrail.stops[Math.max(0, trailStopIdx - 1)]?.arcToNext?.id ??
+      null
+    );
+  }
+  return null;
 });
 
 function eraTileFor(y: Year) {
@@ -70,52 +117,57 @@ function syncDataToMap() {
   const activeEra = eraTileFor(year);
   if (activeEra && loadedEraId !== activeEra.id) {
     const src = map.getSource("polities-src") as { setUrl?: (u: string) => void } | undefined;
-    const url = `pmtiles://${window.location.origin}/${activeEra.file}`;
     if (src?.setUrl) {
-      src.setUrl(url);
+      src.setUrl(resolveTilePmtilesUrl(activeEra.file, window.location.origin));
       loadedEraId = activeEra.id;
     }
   }
 
-  const polityFilter: ["all", ["<=", ["get", string], number], [">=", ["get", string], number]] = [
+  const polityFilter = [
     "all",
     ["<=", ["get", "fromYear"], year],
     [">=", ["get", "toYear"], year],
-  ];
+    ["!=", ["index-of", "(", ["get", "name"]], 0],
+  ] as never;
   if (map.getLayer("polities-fill")) map.setFilter("polities-fill", polityFilter);
   if (map.getLayer("polities-line")) map.setFilter("polities-line", polityFilter);
 
-  const citySrc = map.getSource("cities-src") as GeoJSONSource | undefined;
-  citySrc?.setData(citiesToGeoJson(cities, year));
+  if (map.getLayer("detail-lines")) {
+    const detailFilter = ["all", ["<=", ["get", "fromYear"], year], [">=", ["get", "toYear"], year]] as never;
+    map.setFilter("detail-lines", detailFilter);
+    map.setLayoutProperty("detail-lines", "visibility", LENS_META[lens].showDetail ? "visible" : "none");
+  }
 
-  const peoplesSrc = map.getSource("peoples-src") as GeoJSONSource | undefined;
-  peoplesSrc?.setData(peoplesToGeoJson(peoples, year));
+  (map.getSource("cities-src") as GeoJSONSource | undefined)?.setData(citiesToGeoJson(cities, year));
+  (map.getSource("peoples-src") as GeoJSONSource | undefined)?.setData(peoplesToGeoJson(peoples, year));
+  (map.getSource("arcs-src") as GeoJSONSource | undefined)?.setData(
+    arcsToGeoJson(visibleArcs, effectiveHighlightedArcId),
+  );
+  (map.getSource("arc-endpoints-src") as GeoJSONSource | undefined)?.setData(
+    arcEndpointsToGeoJson(visibleArcs),
+  );
+  (map.getSource("beacons-src") as GeoJSONSource | undefined)?.setData(
+    beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null),
+  );
 
-  const arcsSrc = map.getSource("arcs-src") as GeoJSONSource | undefined;
-  arcsSrc?.setData(arcsToGeoJson(visibleArcs, highlightedArcId));
-
-  const endpointsSrc = map.getSource("arc-endpoints-src") as GeoJSONSource | undefined;
-  endpointsSrc?.setData(arcEndpointsToGeoJson(visibleArcs));
-
-  const beaconsSrc = map.getSource("beacons-src") as GeoJSONSource | undefined;
-  beaconsSrc?.setData(beaconsToGeoJson(index.beacons, year, activeDossier?.slug ?? null));
-
-  const showPeoples = lens === "realms" ? "visible" : "none";
+  const lensCfg = LENS_META[lens];
   if (map.getLayer("peoples-dots")) {
-    map.setLayoutProperty("peoples-dots", "visibility", showPeoples);
+    map.setLayoutProperty("peoples-dots", "visibility", lensCfg.showPeoples ? "visible" : "none");
   }
-  const showCities = lens === "realms" || lens === "exchange" ? "visible" : "none";
-  if (map.getLayer("cities-dots")) {
-    map.setLayoutProperty("cities-dots", "visibility", showCities);
-  }
-  if (map.getLayer("cities-labels")) {
-    map.setLayoutProperty("cities-labels", "visibility", showCities);
-  }
-
-  const polityOpacity = lens === "realms" ? 0.34 : 0.14;
+  const cityVis = lensCfg.showCities ? "visible" : "none";
+  if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
+  if (map.getLayer("cities-labels")) map.setLayoutProperty("cities-labels", "visibility", cityVis);
   if (map.getLayer("polities-fill")) {
-    map.setPaintProperty("polities-fill", "fill-opacity", polityOpacity);
+    map.setPaintProperty("polities-fill", "fill-opacity", lensCfg.polityOpacity);
   }
+}
+
+function scheduleSync() {
+  if (!map || !mapReady || rafSyncId !== 0) return;
+  rafSyncId = requestAnimationFrame(() => {
+    rafSyncId = 0;
+    syncDataToMap();
+  });
 }
 
 $effect(() => {
@@ -124,20 +176,34 @@ $effect(() => {
   cities;
   peoples;
   activeDossier;
-  highlightedArcId;
-  syncDataToMap();
+  activeTrail;
+  trailStopIdx;
+  effectiveHighlightedArcId;
+  scheduleSync();
 });
 
 $effect(() => {
   if (!map || !mapReady || !flyTarget) return;
-  map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 950, essential: true });
+  map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 900, essential: true });
+});
+
+$effect(() => {
+  if (visible && map && mapReady) {
+    queueMicrotask(() => map?.resize());
+  }
 });
 
 function toggleProjection() {
   projection = projection === "globe" ? "mercator" : "globe";
-  if (map && mapReady) {
-    map.setProjection({ type: projection });
-  }
+  if (map && mapReady) map.setProjection({ type: projection });
+}
+
+function placeHoverTip(px: number, py: number, title: string, detail: string) {
+  const maxW = wrapEl?.clientWidth ?? 960;
+  const maxH = wrapEl?.clientHeight ?? 640;
+  const x = Math.max(12, Math.min(px + 14, maxW - 275));
+  const y = Math.max(12, Math.min(py + 14, maxH - 86));
+  hoverTip = { x, y, title, detail };
 }
 
 onMount(() => {
@@ -166,214 +232,236 @@ onMount(() => {
     loadedEraId = startEra?.id ?? null;
     const origin = window.location.origin;
 
+    const sources: Record<string, object> = {
+      "land-src": { type: "vector", maxzoom: 7, url: resolveTilePmtilesUrl(index.tiles.landFile, origin) },
+      "polities-src": {
+        type: "vector",
+        maxzoom: 7,
+        url: resolveTilePmtilesUrl(startEra?.file ?? index.tiles.eras[0]?.file ?? "", origin),
+      },
+      "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "arc-endpoints-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+    };
+    if (index.tiles.detailFile) {
+      sources["detail-src"] = {
+        type: "vector",
+        minzoom: 8,
+        maxzoom: 14,
+        url: resolveTilePmtilesUrl(index.tiles.detailFile, origin),
+      };
+    }
+
+    const layers: object[] = [
+      { id: "ocean", type: "background", paint: { "background-color": "#e5edf4" } },
+      {
+        id: "land-base",
+        type: "fill",
+        source: "land-src",
+        "source-layer": "land",
+        paint: { "fill-color": "#f4f5f7" },
+      },
+      {
+        id: "polities-fill",
+        type: "fill",
+        source: "polities-src",
+        "source-layer": "polities",
+        paint: {
+          "fill-color": [
+            "match",
+            ["%", ["length", ["get", "name"]], 5],
+            0,
+            "#b8c8d8",
+            1,
+            "#c5d3c8",
+            2,
+            "#d8cbb8",
+            3,
+            "#cbbad2",
+            "#c3d1dc",
+          ],
+          "fill-opacity": 0.3,
+        },
+      },
+      {
+        id: "polities-line",
+        type: "line",
+        source: "polities-src",
+        "source-layer": "polities",
+        paint: { "line-color": "#64748b", "line-width": 0.85, "line-opacity": 0.65 },
+      },
+    ];
+
+    if (index.tiles.detailFile) {
+      layers.push({
+        id: "detail-lines",
+        type: "line",
+        source: "detail-src",
+        "source-layer": "detail",
+        minzoom: 8,
+        paint: { "line-color": "#94a3b8", "line-width": 0.9, "line-opacity": 0.55 },
+      });
+    }
+
+    layers.push(
+      {
+        id: "peoples-dots",
+        type: "circle",
+        source: "peoples-src",
+        minzoom: 1.5,
+        paint: {
+          "circle-radius": [
+            "case",
+            ["==", ["get", "homeland"], 1],
+            ["interpolate", ["linear"], ["zoom"], 1.5, 4.2, 6, 7],
+            ["interpolate", ["linear"], ["zoom"], 1.5, 2.0, 6, 3.8],
+          ],
+          "circle-color": [
+            "match",
+            ["get", "macroarea"],
+            "Africa",
+            "#147d64",
+            "Eurasia",
+            "#26547c",
+            "Papunesia",
+            "#b45309",
+            "South America",
+            "#c83e2b",
+            "North America",
+            "#7c3aed",
+            "#475569",
+          ],
+          "circle-opacity": ["case", ["==", ["get", "homeland"], 1], 0.72, 0.45],
+          "circle-stroke-width": ["case", ["==", ["get", "homeland"], 1], 1.5, 0],
+          "circle-stroke-color": "#ffffff",
+        },
+      },
+      {
+        id: "cities-dots",
+        type: "circle",
+        source: "cities-src",
+        paint: {
+          "circle-radius": ["get", "radius"],
+          "circle-color": "#1e293b",
+          "circle-stroke-width": 1.2,
+          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.85,
+        },
+      },
+      {
+        id: "cities-labels",
+        type: "symbol",
+        source: "cities-src",
+        minzoom: 3.4,
+        layout: {
+          "text-field": ["get", "name"],
+          "text-size": 10.5,
+          "text-offset": [0, 1.15],
+          "text-optional": true,
+        },
+        paint: { "text-color": "#1e293b", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
+      },
+      {
+        id: "arcs-halo",
+        type: "line",
+        source: "arcs-src",
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 6.5, 3.6],
+          "line-opacity": 0.78,
+        },
+      },
+      {
+        id: "arcs-solid",
+        type: "line",
+        source: "arcs-src",
+        filter: ["==", ["get", "dashed"], 0],
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3.8, 2.2],
+          "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 1, 0.86],
+        },
+      },
+      {
+        id: "arcs-dashed",
+        type: "line",
+        source: "arcs-src",
+        filter: ["==", ["get", "dashed"], 1],
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3.8, 2.2],
+          "line-dasharray": [2.2, 1.8],
+          "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 1, 0.86],
+        },
+      },
+      {
+        id: "arc-endpoints",
+        type: "circle",
+        source: "arc-endpoints-src",
+        paint: {
+          "circle-radius": 4,
+          "circle-color": "#ffffff",
+          "circle-stroke-width": 2,
+          "circle-stroke-color": ["get", "color"],
+        },
+      },
+      {
+        id: "beacons-halo",
+        type: "circle",
+        source: "beacons-src",
+        paint: {
+          "circle-radius": ["case", ["==", ["get", "active"], 1], 15, ["==", ["get", "inSpan"], 1], 11.5, 7],
+          "circle-color": [
+            "case",
+            ["==", ["get", "active"], 1],
+            "rgba(200, 62, 43, 0.25)",
+            ["==", ["get", "lensMatch"], 1],
+            "rgba(20, 125, 100, 0.2)",
+            "rgba(38, 84, 124, 0.14)",
+          ],
+        },
+      },
+      {
+        id: "beacons-core",
+        type: "circle",
+        source: "beacons-src",
+        paint: {
+          "circle-radius": ["case", ["==", ["get", "active"], 1], 8, ["==", ["get", "inSpan"], 1], 6, 4.2],
+          "circle-color": [
+            "case",
+            ["==", ["get", "active"], 1],
+            "#c83e2b",
+            ["==", ["get", "inSpan"], 1],
+            "#26547c",
+            "#64748b",
+          ],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      },
+      {
+        id: "beacons-labels",
+        type: "symbol",
+        source: "beacons-src",
+        filter: ["any", ["==", ["get", "inSpan"], 1], ["==", ["get", "active"], 1]],
+        layout: {
+          "text-field": ["get", "placeLabel"],
+          "text-size": 11.5,
+          "text-offset": [0, 1.35],
+          "text-allow-overlap": false,
+        },
+        paint: { "text-color": "#11161f", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+      },
+    );
+
     const m = new maplibregl.Map({
       container: containerEl,
-      center: activeDossier?.coords ?? [68, 22],
-      zoom: activeDossier?.zoom ?? 2.35,
+      center: activeDossier?.coords ?? [45, 22],
+      zoom: activeDossier?.zoom ?? 2.05,
       attributionControl: { compact: true },
-      style: {
-        version: 8,
-        sources: {
-          "land-src": {
-            type: "vector",
-            url: `pmtiles://${origin}/${index.tiles.landFile}`,
-          },
-          "polities-src": {
-            type: "vector",
-            url: `pmtiles://${origin}/${startEra?.file ?? index.tiles.eras[0]?.file ?? ""}`,
-          },
-          "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-          "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-          "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-          "arc-endpoints-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-          "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-        },
-        layers: [
-          { id: "ocean", type: "background", paint: { "background-color": "#e5edf4" } },
-          {
-            id: "land-base",
-            type: "fill",
-            source: "land-src",
-            "source-layer": "land",
-            paint: { "fill-color": "#f4f5f7" },
-          },
-          {
-            id: "polities-fill",
-            type: "fill",
-            source: "polities-src",
-            "source-layer": "polities",
-            paint: {
-              "fill-color": [
-                "match",
-                ["%", ["length", ["get", "name"]], 5],
-                0,
-                "#b8c8d8",
-                1,
-                "#c5d3c8",
-                2,
-                "#d8cbb8",
-                3,
-                "#cbbad2",
-                "#c3d1dc",
-              ],
-              "fill-opacity": 0.34,
-            },
-          },
-          {
-            id: "polities-line",
-            type: "line",
-            source: "polities-src",
-            "source-layer": "polities",
-            paint: { "line-color": "#64748b", "line-width": 0.85, "line-opacity": 0.65 },
-          },
-          {
-            id: "peoples-dots",
-            type: "circle",
-            source: "peoples-src",
-            minzoom: 2,
-            paint: {
-              "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 1.8, 6, 3.6],
-              "circle-color": [
-                "match",
-                ["get", "macroarea"],
-                "Africa",
-                "#1b7a6e",
-                "Eurasia",
-                "#26547c",
-                "Papunesia",
-                "#b87d1e",
-                "South America",
-                "#c83e2b",
-                "North America",
-                "#7c3aed",
-                "#475569",
-              ],
-              "circle-opacity": 0.42,
-            },
-          },
-          {
-            id: "cities-dots",
-            type: "circle",
-            source: "cities-src",
-            paint: {
-              "circle-radius": ["get", "radius"],
-              "circle-color": "#1e293b",
-              "circle-stroke-width": 1.2,
-              "circle-stroke-color": "#ffffff",
-              "circle-opacity": 0.82,
-            },
-          },
-          {
-            id: "cities-labels",
-            type: "symbol",
-            source: "cities-src",
-            minzoom: 3.4,
-            layout: {
-              "text-field": ["get", "name"],
-              "text-size": 10.5,
-              "text-offset": [0, 1.15],
-              "text-optional": true,
-            },
-            paint: {
-              "text-color": "#1e293b",
-              "text-halo-color": "#ffffff",
-              "text-halo-width": 1.2,
-            },
-          },
-          {
-            id: "arcs-halo",
-            type: "line",
-            source: "arcs-src",
-            paint: {
-              "line-color": "#ffffff",
-              "line-width": ["case", ["==", ["get", "highlighted"], 1], 6, 3.5],
-              "line-opacity": 0.72,
-            },
-          },
-          {
-            id: "arcs-core",
-            type: "line",
-            source: "arcs-src",
-            paint: {
-              "line-color": [
-                "match",
-                ["get", "kind"],
-                "trade",
-                "#1b7a6e",
-                "letter",
-                "#7c3aed",
-                "conflict",
-                "#c83e2b",
-                "idea",
-                "#b87d1e",
-                "#26547c",
-              ],
-              "line-width": ["case", ["==", ["get", "highlighted"], 1], 3.8, 2.0],
-              "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 1, 0.85],
-            },
-          },
-          {
-            id: "arc-endpoints",
-            type: "circle",
-            source: "arc-endpoints-src",
-            paint: {
-              "circle-radius": 4,
-              "circle-color": "#ffffff",
-              "circle-stroke-width": 2,
-              "circle-stroke-color": "#11161f",
-            },
-          },
-          {
-            id: "beacons-halo",
-            type: "circle",
-            source: "beacons-src",
-            paint: {
-              "circle-radius": ["case", ["==", ["get", "active"], 1], 14, ["==", ["get", "inSpan"], 1], 11, 7],
-              "circle-color": [
-                "case",
-                ["==", ["get", "active"], 1],
-                "rgba(200, 62, 43, 0.25)",
-                "rgba(38, 84, 124, 0.18)",
-              ],
-            },
-          },
-          {
-            id: "beacons-core",
-            type: "circle",
-            source: "beacons-src",
-            paint: {
-              "circle-radius": ["case", ["==", ["get", "active"], 1], 7.5, ["==", ["get", "inSpan"], 1], 6, 4.2],
-              "circle-color": [
-                "case",
-                ["==", ["get", "active"], 1],
-                "#c83e2b",
-                ["==", ["get", "inSpan"], 1],
-                "#26547c",
-                "#64748b",
-              ],
-              "circle-stroke-width": 2,
-              "circle-stroke-color": "#ffffff",
-            },
-          },
-          {
-            id: "beacons-labels",
-            type: "symbol",
-            source: "beacons-src",
-            filter: ["any", ["==", ["get", "inSpan"], 1], ["==", ["get", "active"], 1]],
-            layout: {
-              "text-field": ["get", "placeLabel"],
-              "text-size": 11.5,
-              "text-offset": [0, 1.35],
-              "text-allow-overlap": false,
-            },
-            paint: {
-              "text-color": "#11161f",
-              "text-halo-color": "#ffffff",
-              "text-halo-width": 1.6,
-            },
-          },
-        ],
-      },
+      style: { version: 8, sources, layers } as never,
     });
 
     instance = m;
@@ -386,84 +474,106 @@ onMount(() => {
       syncDataToMap();
     });
 
-    m.on("click", "beacons-core", (ev) => {
-      const feature = ev.features?.[0];
-      const slug = feature?.properties?.dossierSlug;
-      const beaconYear = Number(feature?.properties?.year);
-      if (typeof slug === "string" && slug !== "") {
-        clickedPolity = null;
-        onSelectDossier(slug, Number.isFinite(beaconYear) ? (beaconYear as Year) : undefined);
+    const clickableLayers = [
+      "beacons-core",
+      "arcs-solid",
+      "arcs-dashed",
+      "cities-dots",
+      "peoples-dots",
+      "polities-fill",
+    ];
+
+    m.on("click", (ev) => {
+      const hits = m.queryRenderedFeatures(ev.point, { layers: clickableLayers });
+      const top = hits[0];
+      if (!top) {
+        inspectionCard = null;
+        return;
+      }
+      const p = top.properties ?? {};
+      if (top.layer.id === "beacons-core" && typeof p.dossierSlug === "string") {
+        inspectionCard = null;
+        onSelectDossier(p.dossierSlug, Number.isFinite(Number(p.year)) ? (Number(p.year) as Year) : undefined);
+      } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
+        inspectionCard = {
+          kind: "arc",
+          label: String(p.label ?? ""),
+          route: `${p.fromName ?? ""} → ${p.toName ?? ""}`,
+          summary: String(p.summary ?? ""),
+          kindLabel: String(p.kindLabel ?? ""),
+          dossierSlug: String(p.dossierSlug ?? ""),
+        };
+      } else if (top.layer.id === "cities-dots") {
+        const match = cities.find((c) => c.name === p.name && c.country === p.country);
+        if (match) {
+          inspectionCard = { kind: "city", city: match, currentPop: Number(p.pop ?? 0) };
+        }
+      } else if (top.layer.id === "peoples-dots") {
+        inspectionCard = {
+          kind: "language",
+          name: String(p.name ?? ""),
+          family: String(p.family ?? ""),
+          macroarea: String(p.macroarea ?? ""),
+          homeland: Number(p.homeland ?? 0) === 1,
+        };
+      } else if (top.layer.id === "polities-fill" && p.name) {
+        const fromY = Number(p.fromYear);
+        const toY = Number(p.toYear);
+        const nearbyBeacons = index.beacons.filter((b) => isYearInSpan(year, b.yearSpan, 120)).slice(0, 3);
+        inspectionCard = {
+          kind: "polity",
+          name: String(p.name),
+          span:
+            Number.isFinite(fromY) && Number.isFinite(toY) && fromY !== 0 && toY !== 0
+              ? formatYearSpan(fromY as Year, toY as Year)
+              : "",
+          wikidata: p.wikidata ? String(p.wikidata) : "",
+          nearbyBeacons,
+        };
       }
     });
 
-    m.on("click", "polities-fill", (ev) => {
-      const beaconHits = m.queryRenderedFeatures(ev.point, { layers: ["beacons-core"] });
-      if (beaconHits.length > 0) return;
-      const props = ev.features?.[0]?.properties;
-      if (!props?.name) return;
-      const fromY = Number(props.fromYear);
-      const toY = Number(props.toYear);
-      clickedPolity = {
-        name: String(props.name),
-        span:
-          Number.isFinite(fromY) && Number.isFinite(toY) && fromY !== 0 && toY !== 0
-            ? formatYearSpan(fromY as Year, toY as Year)
-            : "",
-        wikidata: props.wikidata ? String(props.wikidata) : "",
-      };
-    });
-
-    const interactiveLayers = ["beacons-core", "cities-dots", "peoples-dots", "arcs-core", "polities-fill"];
-    for (const layerId of interactiveLayers) {
+    for (const layerId of clickableLayers) {
       m.on("mouseenter", layerId, () => {
         m.getCanvas().style.cursor = "pointer";
       });
       m.on("mouseleave", layerId, () => {
         m.getCanvas().style.cursor = "";
-        hoverTip = null;
       });
     }
 
     m.on("mousemove", (ev) => {
-      const hits = m.queryRenderedFeatures(ev.point, {
-        layers: ["beacons-core", "arcs-core", "cities-dots", "peoples-dots", "polities-fill"],
-      });
-      const top = hits[0];
+      const top = m.queryRenderedFeatures(ev.point, { layers: clickableLayers })[0];
       if (!top) {
         hoverTip = null;
         return;
       }
       const p = top.properties ?? {};
       if (top.layer.id === "beacons-core") {
-        hoverTip = { x: ev.point.x, y: ev.point.y, title: String(p.title ?? ""), detail: String(p.hook ?? "") };
-      } else if (top.layer.id === "arcs-core") {
-        hoverTip = {
-          x: ev.point.x,
-          y: ev.point.y,
-          title: String(p.label ?? ""),
-          detail: `${p.fromName ?? ""} → ${p.toName ?? ""}`,
-        };
+        placeHoverTip(ev.point.x, ev.point.y, String(p.title ?? ""), String(p.hook ?? ""));
+      } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
+        placeHoverTip(
+          ev.point.x,
+          ev.point.y,
+          String(p.label ?? ""),
+          `${p.kindLabel ?? ""} · ${p.fromName ?? ""} → ${p.toName ?? ""}`,
+        );
       } else if (top.layer.id === "cities-dots") {
-        hoverTip = {
-          x: ev.point.x,
-          y: ev.point.y,
-          title: `${p.name ?? ""} (${formatYear(year)})`,
-          detail: `Est. pop. ${Number(p.pop ?? 0).toLocaleString()} · ${p.country ?? ""}`,
-        };
+        placeHoverTip(
+          ev.point.x,
+          ev.point.y,
+          `${p.name ?? ""} (${formatYear(year)})`,
+          `Est. pop. ${Number(p.pop ?? 0).toLocaleString()} · ${p.country ?? ""}`,
+        );
       } else if (top.layer.id === "peoples-dots") {
-        hoverTip = {
-          x: ev.point.x,
-          y: ev.point.y,
-          title: String(p.name ?? ""),
-          detail: `Language (${p.macroarea ?? ""}) · Family ${p.family ?? ""}`,
-        };
+        placeHoverTip(
+          ev.point.x,
+          ev.point.y,
+          String(p.name ?? ""),
+          `Family: ${p.family ?? ""} · ${p.macroarea ?? ""}`,
+        );
       } else if (top.layer.id === "polities-fill") {
-        hoverTip = {
-          x: ev.point.x,
-          y: ev.point.y,
-          title: String(p.name ?? ""),
-          detail: `Active at ${formatYear(year)} · Cliopatria`,
-        };
+        placeHoverTip(ev.point.x, ev.point.y, String(p.name ?? ""), `Polity at ${formatYear(year)} · Click to inspect`);
       }
     });
 
@@ -473,6 +583,7 @@ onMount(() => {
 
   return () => {
     active = false;
+    if (rafSyncId !== 0) cancelAnimationFrame(rafSyncId);
     observer?.disconnect();
     instance?.remove();
     map = null;
@@ -481,7 +592,13 @@ onMount(() => {
 });
 </script>
 
-<div class="globe-wrap">
+<div
+  bind:this={wrapEl}
+  class="globe-wrap"
+  role="region"
+  aria-label="Interactive globe stage"
+  onmouseleave={() => (hoverTip = null)}
+>
   <div bind:this={containerEl} class="globe-canvas" aria-label="Interactive historical globe"></div>
 
   <div class="canvas-hud">
@@ -494,31 +611,79 @@ onMount(() => {
     </button>
   </div>
 
-  {#if clickedPolity}
-    <div class="polity-card">
-      <div class="polity-head">
-        <strong>{clickedPolity.name}</strong>
-        <button type="button" class="close-mini" onclick={() => (clickedPolity = null)} aria-label="Close">×</button>
+  {#if inspectionCard}
+    <div class="inspect-card">
+      <div class="inspect-head">
+        <strong>
+          {inspectionCard.kind === "arc"
+            ? inspectionCard.label
+            : inspectionCard.kind === "city"
+              ? `${inspectionCard.city.name}, ${inspectionCard.city.country}`
+              : inspectionCard.name}
+        </strong>
+        <button type="button" class="close-mini" onclick={() => (inspectionCard = null)} aria-label="Close">×</button>
       </div>
-      {#if clickedPolity.span}
-        <p class="polity-meta">{clickedPolity.span} · Cliopatria boundary</p>
+
+      {#if inspectionCard.kind === "polity"}
+        {#if inspectionCard.span}
+          <p class="inspect-meta">{inspectionCard.span} · Cliopatria boundary</p>
+        {/if}
+        {#if inspectionCard.wikidata}
+          <a class="inspect-link" href={`https://www.wikidata.org/wiki/${inspectionCard.wikidata}`} target="_blank" rel="noreferrer">
+            Wikidata {inspectionCard.wikidata} ↗
+          </a>
+        {/if}
+        {#if inspectionCard.nearbyBeacons.length > 0}
+          <div class="ground-doors">
+            <div class="doors-label">Active stories in {formatYear(year)}:</div>
+            {#each inspectionCard.nearbyBeacons as b (b.id)}
+              <button
+                type="button"
+                class="ground-door-btn"
+                onclick={() => {
+                  inspectionCard = null;
+                  onSelectDossier(b.dossierSlug, b.year);
+                }}
+              >
+                {b.placeLabel} ({formatYear(b.year)}) →
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {:else if inspectionCard.kind === "city"}
+        <p class="inspect-meta tabular">Est. pop. in {formatYear(year)}: <strong>{inspectionCard.currentPop.toLocaleString()}</strong></p>
+        <div class="samples-strip tabular">
+          {#each inspectionCard.city.samples.slice(-5) as [sy, sp] (sy)}
+            <span>{formatYear(sy)}: {sp >= 1000 ? `${Math.round(sp / 1000)}k` : sp}</span>
+          {/each}
+        </div>
+      {:else if inspectionCard.kind === "language"}
+        <p class="inspect-meta">
+          {inspectionCard.homeland ? "Linguistic Family Homeland" : "Glottolog 5.3 Language"} · {inspectionCard.macroarea}
+        </p>
+        <p class="inspect-summary">Family: <strong>{inspectionCard.family}</strong></p>
+      {:else if inspectionCard.kind === "arc"}
+        <p class="inspect-meta">{inspectionCard.kindLabel} · {inspectionCard.route}</p>
+        <p class="inspect-summary">{inspectionCard.summary}</p>
+        {#if inspectionCard.dossierSlug}
+          <button
+            type="button"
+            class="ground-door-btn"
+            onclick={() => {
+              const targetSlug = inspectionCard?.kind === "arc" ? inspectionCard.dossierSlug : "";
+              inspectionCard = null;
+              if (targetSlug) onSelectDossier(targetSlug, year);
+            }}
+          >
+            Open Connected Dossier →
+          </button>
+        {/if}
       {/if}
-      {#if clickedPolity.wikidata}
-        <a
-          class="polity-link"
-          href={`https://www.wikidata.org/wiki/${clickedPolity.wikidata}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Wikidata {clickedPolity.wikidata} ↗
-        </a>
-      {/if}
-      <p class="polity-note">Click any crimson Story Beacon to open a full multi-lens dossier.</p>
     </div>
   {/if}
 
   {#if hoverTip}
-    <div class="hover-tip" style:left={`${hoverTip.x + 14}px`} style:top={`${hoverTip.y + 14}px`}>
+    <div class="hover-tip" style:left={`${hoverTip.x}px`} style:top={`${hoverTip.y}px`}>
       <div class="tip-title">{hoverTip.title}</div>
       {#if hoverTip.detail}
         <div class="tip-detail">{hoverTip.detail}</div>
@@ -554,7 +719,7 @@ onMount(() => {
     gap: 7px;
     padding: 5px 11px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     border: 1px solid var(--border);
     font-size: 12px;
     font-weight: 600;
@@ -570,7 +735,7 @@ onMount(() => {
     padding: 5px 11px;
     border-radius: 999px;
     border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     font-size: 12px;
     font-weight: 500;
     box-shadow: var(--shadow-sm);
@@ -579,23 +744,23 @@ onMount(() => {
     background: #ffffff;
     border-color: var(--border-strong);
   }
-  .polity-card {
+  .inspect-card {
     position: absolute;
     bottom: 16px;
     left: 14px;
-    z-index: 6;
-    max-width: 280px;
+    z-index: 8;
+    max-width: 300px;
     background: rgba(255, 255, 255, 0.96);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     border-radius: 10px;
     padding: 11px 13px;
     box-shadow: var(--shadow-md);
     font-size: 12.5px;
   }
-  .polity-head {
+  .inspect-head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
   }
   .close-mini {
@@ -605,14 +770,58 @@ onMount(() => {
     line-height: 1;
     color: var(--ink-muted);
   }
-  .polity-meta {
+  .inspect-meta {
     margin: 4px 0;
     color: var(--ink-secondary);
   }
-  .polity-note {
-    margin: 6px 0 0;
+  .inspect-summary {
+    margin: 4px 0 6px;
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .inspect-link {
+    display: inline-block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .ground-doors {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .doors-label {
+    font-size: 11px;
+    font-weight: 600;
     color: var(--ink-muted);
+  }
+  .ground-door-btn {
+    text-align: left;
+    border: 1px solid var(--border);
+    background: var(--bg-canvas);
+    border-radius: 6px;
+    padding: 4px 8px;
     font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent-peoples);
+  }
+  .ground-door-btn:hover {
+    border-color: var(--accent-peoples);
+    background: #ffffff;
+  }
+  .samples-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 4px;
+  }
+  .samples-strip span {
+    background: var(--bg-subtle);
+    padding: 1px 6px;
+    border-radius: 4px;
   }
   .hover-tip {
     position: absolute;

@@ -48,40 +48,44 @@ The rabbit holes are the mechanism, not the goal. Behind them:
 
 ## 3. The core product loop (the 3-Gear Living Spatial Workbench)
 
-1. **Gear 1 — Land on the 3D Globe & Time Scrubber.** An interactive MapLibre 3D Globe (smoothly
-   toggleable to 2D Flat) with a continuous scrubber from 3500 BCE to today, 5 spatial lens
-   switches, instant search, and glowing **Story Beacons** across every region so the map never
-   feels silent.
-2. **Gear 2 — Split-Screen Lens Studio.** Click any beacon, arc, or polity and the screen splits:
-   a rich editorial dossier (~48% width) opens _beside_ the live globe — and as you read, hover
-   trade partners, trace dynasty trees, or inspect letters, the globe choreographs **curved
+1. **Gear 1 — Land on the 3D Globe & Discovery Dock.** An interactive MapLibre 3D Globe (smoothly
+   toggleable to 2D Flat) spanning 3400 BCE to 2024 CE on a piecewise-warped timeline scrubber with
+   story-density sparkline & timelapse playback, **6 human-first spatial lenses**, universal search,
+   **Everyday Origin Trails** (_Chili Pepper_, _Coffee_, _Zero_), and glowing **Story Beacons** across
+   every region.
+2. **Gear 2 — Split-Screen Lens Studio.** Click any beacon, arc, city, trail stop, or polity and
+   the screen splits: a rich editorial dossier opens _beside_ the live globe — and as you read, hover
+   trade partners, trace dynasty trees, or inspect primary letters, the globe choreographs **curved
    great-circle connection arcs** across the planet in real time.
-3. **Gear 3 — Full-Screen Illustrated Broadsheet (`/dossier/<slug>`).** One click expands any
-   dossier to a full-bleed magazine/almanac view for deep reading and sharing, with a one-click
-   return to the exact globe coordinate and year.
+3. **Gear 3 — Full-Screen Illustrated Broadsheet & Almanac (`/dossier/<slug>`, `/trail/<slug>`, `/explore`).**
+   Dedicated zero-WebGL prerendered static HTML pages with canonical URLs and structured Schema.org
+   metadata for deep reading, SEO, and sharing — with a one-click jump back onto the 3D globe.
 4. **Wander.** Follow _No Pure People_ connection arcs, _Postmark Arcs_ from primary letters,
-   _Same Sky_ contemporaries, and _Surprise Me_ — designed serendipity at every click.
+   _Same Sky_ contemporaries, _Everyday Origin Trails_, Bridge Cards, and _Surprise Me_ — designed
+   serendipity at every click.
 
 The loop never dead-ends. Outbound links (Wikipedia, Wikisource, World History Encyclopedia,
 Wikimedia Commons, Met/Cleveland/AIC museums) are honored and cited — _after_ internal doors and
 visual connections, never as the default exit.
 
-## 4. The 5 spatial lenses: questions the globe can answer
+## 4. The 6 human-first spatial lenses: questions the globe can answer
 
-History is not one story. A map is good at _where_, _how far_, _what spread_, _what clashed_, and
-_what people built and wrote_. Each of the 5 map lenses transforms what the globe draws:
+History is not one story. A map is good at _where_, _who lived & ruled there_, _what everyday things moved_,
+_what faiths & scripts traveled_, _what shocks reshaped societies_, and _what people made and wrote_.
+Each of the 6 map lenses transforms what the globe physically draws:
 
-| Lens                      | The question                                                | Visual grammar                                                             |
-| ------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| **Realms & Peoples**      | Who held this ground, and who lived here beyond states?     | Polity borders (Cliopatria), Glottolog languages, Chandler city circles    |
-| **Web of Exchange**       | How was this place braided into the wider world?            | Maritime & overland trade arcs, scripts, migrations, coin hoards           |
-| **Conflict & Shockwaves** | What wars, plagues, and disasters tore or reshaped regions? | War arcs, battle/siege markers, epidemics, famines, earthquakes            |
-| **Makers, Science & Art** | Where was humanity building, painting, and discovering?     | Ideas, monuments, scientific works, repatriated CC0 museum artifacts       |
-| **Voices & Archives**     | What did real people alive right then see, feel, and write? | _Postmark Arcs_ from _Paper Lanterns_ letters, _Akshara_ texts, Wikisource |
+| Lens                      | The question                                                          | Visual grammar                                                                                |
+| ------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Crowns & Peoples**      | Who ruled this ground, and what languages & cities thrived here?      | Polity borders (Cliopatria), Glottolog languages & family homelands, Chandler/Modelski cities |
+| **Trade, Crops & Routes** | How did spices, silver, crops, and caravans braid the world?          | Great-circle trade, crop diffusion & diplomatic arcs, coastal monsoon ports & city circles    |
+| **Faiths & Scripts**      | How did scripts, faiths, pilgrimages, and translations cross borders? | Pilgrimage & script transmission arcs paired with language family homelands                   |
+| **Wars, Plagues & Earth** | What wars, sieges, plagues, and climate shocks reshaped societies?    | Dashed war & pandemic vectors alongside active polities & urban destruction histories         |
+| **Craft, Science & Art**  | What were makers, astronomers, poets, and builders creating?          | Centers of print, astronomy, medicine, architecture & metallurgy linked across regions        |
+| **Eyewitnesses**          | What did real women and men alive right then write, see, and feel?    | _Postmark Arcs_ from primary letters (_Paper Lanterns_), _Akshara_ texts, and Wikisource      |
 
-Inside any Place or Year Dossier, granular **facets** (_Rulers & Dynasties_, _Exchange_,
-_Conflict & Crises_, _Science & Discovery_, _Culture & Art_, _Primary Voices_) are summoned
-**dynamically only when real evidence exists** — never empty tabs.
+Inside any Place or Year Dossier, up to 8 granular **facets** (_Crowns & Dynasties_, _Food & Daily Life_,
+_Trade & Exchange_, _Faiths & Scripts_, _Wars & Sieges_, _Plagues & Earth_, _Craft, Science & Art_,
+_Primary Voices_) are summoned **dynamically only when real evidence exists** — never empty tabs.
 
 **A fair world.** No region or era is silent because English Wikipedia is. Peoples without states,
 monsoon ports, African empires, and non-Western scholarship get first-class seats; gaps are shown

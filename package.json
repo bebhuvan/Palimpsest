@@ -17,7 +17,7 @@
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json && npm run --workspace=@atlas/web typecheck",
     "deps": "depcruise packages pipeline apps --config .dependency-cruiser.cjs",
-    "dead": "knip",
+    "dead": "knip && knip --production",
     "dup": "jscpd packages pipeline apps/web/src",
     "guardrails": "node scripts/guardrails.mjs",
     "test": "vitest run",

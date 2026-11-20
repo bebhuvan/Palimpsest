@@ -1,5 +1,7 @@
 <script lang="ts">
 import {
+  ARC_KIND_META,
+  arcMidpointAndZoom,
   type ConnectionArc,
   type Coords,
   DOSSIER_FACETS,
@@ -11,6 +13,7 @@ import {
 } from "@atlas/schema";
 import DynastyTreeSvg from "./DynastyTreeSvg.svelte";
 import SameSkyLifeline from "./SameSkyLifeline.svelte";
+import SourcesFooter from "./SourcesFooter.svelte";
 
 interface Props {
   dossier: Dossier;
@@ -36,6 +39,7 @@ const {
 
 let activeTab = $state<"all" | DossierFacet>("all");
 let expandedEntities = $state<Record<string, boolean>>({});
+let modernSpelling = $state<Record<string, boolean>>({});
 
 $effect(() => {
   dossier.slug;
@@ -61,11 +65,22 @@ function toggleEntity(id: string) {
   expandedEntities = { ...expandedEntities, [id]: !expandedEntities[id] };
 }
 
+function toggleModern(id: string) {
+  modernSpelling = { ...modernSpelling, [id]: !modernSpelling[id] };
+}
+
 function flyForArc(arc: ConnectionArc) {
-  const midLon = (arc.from.coords[0] + arc.to.coords[0]) / 2;
-  const midLat = (arc.from.coords[1] + arc.to.coords[1]) / 2;
+  const { coords, zoom } = arcMidpointAndZoom(arc.from.coords, arc.to.coords);
   onHoverArc?.(arc.id);
-  onFlyTo?.([midLon, midLat], 2.4);
+  onFlyTo?.(coords, zoom);
+}
+
+function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
+  if (standalone || !onSelectDossier || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) {
+    return;
+  }
+  ev.preventDefault();
+  onSelectDossier(slug, year);
 }
 </script>
 
@@ -86,13 +101,9 @@ function flyForArc(arc: ConnectionArc) {
               {mode === "split" ? "Expand Broadsheet" : "Back to Split Globe"}
             </button>
           {/if}
-          <a href={`/dossier/${dossier.slug}`} class="btn-ghost" title="Standalone permalink">
-            Permalink
-          </a>
+          <a href={`/dossier/${dossier.slug}`} class="btn-ghost" title="Standalone permalink">Permalink</a>
           {#if onClose}
-            <button type="button" class="btn-ghost" onclick={onClose} aria-label="Close studio">
-              ×
-            </button>
+            <button type="button" class="btn-ghost" onclick={onClose} aria-label="Close studio">×</button>
           {/if}
         {/if}
       </div>
@@ -155,7 +166,9 @@ function flyForArc(arc: ConnectionArc) {
               onclick={() => flyForArc(arc)}
             >
               <div class="arc-top">
-                <span class={`arc-kind kind-${arc.kind}`}>{arc.kind}</span>
+                <span class="arc-kind" style:background={ARC_KIND_META[arc.kind].color}>
+                  {ARC_KIND_META[arc.kind].label}
+                </span>
                 <span class="arc-route">{arc.from.name} → {arc.to.name}</span>
               </div>
               <div class="arc-title">{arc.label}</div>
@@ -168,12 +181,19 @@ function flyForArc(arc: ConnectionArc) {
 
     {#if (activeTab === "all" || activeTab === "voices") && dossier.voices.length > 0}
       <section class="section">
-        <div class="section-label">Voices & Archives · Primary Witnesses</div>
+        <div class="section-label">Eyewitnesses & Archives · Primary Voices</div>
         <div class="voice-stack">
           {#each dossier.voices as voice (voice.id)}
+            {@const showModern = Boolean(modernSpelling[voice.id]) && Boolean(voice.modernizedExcerpt)}
             <div class="voice-card">
               <div class="voice-head">
-                <span class="archive-pill">{voice.archive === "paper-lanterns" ? "Paper Lanterns" : voice.archive === "akshara" ? "Project Akshara" : "Wikisource"}</span>
+                <span class="archive-pill">
+                  {voice.archive === "paper-lanterns"
+                    ? "Paper Lanterns"
+                    : voice.archive === "akshara"
+                      ? "Project Akshara"
+                      : "Wikisource"}
+                </span>
                 <span class="voice-date">{voice.dateline}</span>
               </div>
               <h3 class="serif voice-title">{voice.title}</h3>
@@ -183,37 +203,81 @@ function flyForArc(arc: ConnectionArc) {
                   <span> → {voice.recipient}</span>
                 {/if}
               </div>
-              <blockquote class="diplomatic-quote">“{voice.excerpt}”</blockquote>
+              <blockquote class="diplomatic-quote">
+                “{showModern ? voice.modernizedExcerpt : voice.excerpt}”
+              </blockquote>
               <p class="voice-context">{voice.editorialContext}</p>
-              {#if voice.destination && !standalone}
-                <button
-                  type="button"
-                  class="trace-btn"
-                  onclick={() => {
-                    const match = dossier.connections.find((c) => c.kind === "letter");
-                    if (match) flyForArc(match);
-                    else onFlyTo?.(voice.origin.coords, 3.2);
-                  }}
-                >
-                  Trace Postmark Arc ({voice.origin.name} → {voice.destination.name}) ✦
-                </button>
-              {/if}
+
+              <div class="voice-actions">
+                {#if voice.modernizedExcerpt}
+                  <button type="button" class="spell-btn" onclick={() => toggleModern(voice.id)}>
+                    {showModern ? "Original Print (long-ſ)" : "Modern Spelling"}
+                  </button>
+                {/if}
+                {#if voice.destination && !standalone}
+                  <button
+                    type="button"
+                    class="trace-btn"
+                    onclick={() => {
+                      const match =
+                        dossier.connections.find((c) => c.id === voice.arcId) ??
+                        dossier.connections.find((c) => c.kind === "letter");
+                      if (match) flyForArc(match);
+                      else onFlyTo?.(voice.origin.coords, 3.2);
+                    }}
+                  >
+                    Trace Postmark Arc ({voice.origin.name} → {voice.destination.name}) ✦
+                  </button>
+                {/if}
+              </div>
             </div>
           {/each}
         </div>
       </section>
     {/if}
 
+    {#if activeTab === "all" && dossier.archivalTable}
+      <section class="section">
+        <div class="section-label">Archival Ledger</div>
+        <div class="table-box">
+          <h3 class="serif table-title">{dossier.archivalTable.title}</h3>
+          {#if dossier.archivalTable.subtitle}
+            <p class="table-sub">{dossier.archivalTable.subtitle}</p>
+          {/if}
+          <div class="table-scroll">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  {#each dossier.archivalTable.columns as col, i (i)}
+                    <th>{col}</th>
+                  {/each}
+                </tr>
+              </thead>
+              <tbody>
+                {#each dossier.archivalTable.rows as row, rIdx (rIdx)}
+                  <tr>
+                    {#each row as cell, cIdx (cIdx)}
+                      <td>{cell}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    {/if}
+
     {#if (activeTab === "all" || activeTab === "rulers") && dossier.dynastyTree.length > 0}
       <section class="section">
-        <div class="section-label">Dynasty & Succession Spine</div>
+        <div class="section-label">Crowns & Succession Spine</div>
         <DynastyTreeSvg nodes={dossier.dynastyTree} />
       </section>
     {/if}
 
     {#if visibleEntities.length > 0}
       <section class="section">
-        <div class="section-label">People, Works, Battles & Artifacts</div>
+        <div class="section-label">People, Daily Life, Works & Artifacts</div>
         <div class="entity-grid">
           {#each visibleEntities as entity (entity.id)}
             {@const isExpanded = Boolean(expandedEntities[entity.id])}
@@ -224,6 +288,8 @@ function flyForArc(arc: ConnectionArc) {
                     <img
                       src={entity.media.url}
                       alt={entity.media.alt}
+                      width={entity.media.width}
+                      height={entity.media.height}
                       class:round={entity.kind === "person"}
                       loading="lazy"
                     />
@@ -236,9 +302,7 @@ function flyForArc(arc: ConnectionArc) {
                 </div>
               </div>
 
-              <p class="entity-blurb">
-                {isExpanded ? entity.longBlurb : entity.shortBlurb}
-              </p>
+              <p class="entity-blurb">{isExpanded ? entity.longBlurb : entity.shortBlurb}</p>
 
               <div class="entity-actions">
                 <button type="button" class="link-btn" onclick={() => toggleEntity(entity.id)}>
@@ -252,19 +316,13 @@ function flyForArc(arc: ConnectionArc) {
                 {/if}
                 {#if entity.linkedDossierSlug}
                   {@const targetSlug = entity.linkedDossierSlug}
-                  {#if standalone}
-                    <a href={`/dossier/${targetSlug}`} class="door-link">
-                      Follow thread →
-                    </a>
-                  {:else}
-                    <button
-                      type="button"
-                      class="door-link"
-                      onclick={() => onSelectDossier?.(targetSlug)}
-                    >
-                      Follow thread →
-                    </button>
-                  {/if}
+                  <a
+                    href={`/dossier/${targetSlug}`}
+                    class="door-link"
+                    onclick={(ev) => handleInternalNav(ev, targetSlug)}
+                  >
+                    Follow thread →
+                  </a>
                 {/if}
               </div>
               {#if entity.media}
@@ -282,36 +340,26 @@ function flyForArc(arc: ConnectionArc) {
       </section>
     {/if}
 
-    {#if dossier.relatedSlugs.length > 0}
+    {#if dossier.relatedCards.length > 0}
       <section class="section">
         <div class="section-label">Continue the Thread</div>
-        <div class="related-row">
-          {#each dossier.relatedSlugs as slug (slug)}
-            {#if standalone}
-              <a href={`/dossier/${slug}`} class="related-pill">{slug} →</a>
-            {:else}
-              <button type="button" class="related-pill" onclick={() => onSelectDossier?.(slug)}>
-                {slug} →
-              </button>
-            {/if}
+        <div class="bridge-grid">
+          {#each dossier.relatedCards as card (card.slug)}
+            <a
+              href={`/dossier/${card.slug}`}
+              class="bridge-card"
+              onclick={(ev) => handleInternalNav(ev, card.slug, card.focalYear)}
+            >
+              <div class="bridge-meta">{REGION_LABELS[card.region]} · {card.eraLabel}</div>
+              <div class="serif bridge-title">{card.title}</div>
+              <p class="bridge-why">{card.whyRelated}</p>
+            </a>
           {/each}
         </div>
       </section>
     {/if}
 
-    <footer class="provenance-footer">
-      <div class="section-label">Evidence & Citations</div>
-      <ul class="source-list">
-        {#each dossier.sources as src (src.id)}
-          <li>
-            <strong>[{src.source}]</strong> {src.title} — <em>{src.license}</em>
-            {#if src.url}
-              <a href={src.url} target="_blank" rel="noreferrer">source ↗</a>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </footer>
+    <SourcesFooter sources={dossier.sources} />
   </div>
 </article>
 
@@ -323,7 +371,6 @@ function flyForArc(arc: ConnectionArc) {
     border-left: 1px solid var(--border);
   }
   .studio.broadsheet {
-    border-left: none;
     max-width: 1080px;
     margin: 0 auto;
     border-left: 1px solid var(--border);
@@ -350,7 +397,7 @@ function flyForArc(arc: ConnectionArc) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--accent-conflict);
+    color: var(--accent-shocks);
   }
   .header-actions {
     display: flex;
@@ -436,12 +483,12 @@ function flyForArc(arc: ConnectionArc) {
     padding: 12px 14px;
     border-radius: 9px;
     background: var(--bg-ink-soft);
-    border-left: 3px solid var(--accent-realms);
+    border-left: 3px solid var(--accent-peoples);
   }
   .watch-title {
     font-size: 12px;
     font-weight: 700;
-    color: var(--accent-realms);
+    color: var(--accent-peoples);
     margin-bottom: 6px;
   }
   .watch-box ul {
@@ -467,7 +514,7 @@ function flyForArc(arc: ConnectionArc) {
     transition: border-color 0.14s ease, transform 0.14s ease;
   }
   .arc-card:hover {
-    border-color: var(--accent-exchange);
+    border-color: var(--accent-routes);
     transform: translateY(-1px);
   }
   .arc-top {
@@ -483,19 +530,6 @@ function flyForArc(arc: ConnectionArc) {
     padding: 1px 6px;
     border-radius: 4px;
     color: #ffffff;
-    background: var(--accent-realms);
-  }
-  .kind-trade {
-    background: var(--accent-exchange);
-  }
-  .kind-letter {
-    background: var(--accent-voices);
-  }
-  .kind-conflict {
-    background: var(--accent-conflict);
-  }
-  .kind-idea {
-    background: var(--accent-makers);
   }
   .arc-route {
     font-size: 11px;
@@ -570,14 +604,63 @@ function flyForArc(arc: ConnectionArc) {
     font-size: 12.5px;
     color: var(--ink-secondary);
   }
-  .trace-btn {
+  .voice-actions {
     margin-top: 9px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .trace-btn {
     padding: 5px 10px;
     border-radius: 6px;
     border: 1px solid var(--accent-voices);
     background: var(--accent-voices);
     color: #ffffff;
     font-size: 12px;
+    font-weight: 600;
+  }
+  .spell-btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
+    color: var(--accent-voices);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .table-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: var(--bg-canvas);
+  }
+  .table-title {
+    margin: 0 0 2px;
+    font-size: 16.5px;
+  }
+  .table-sub {
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .table-scroll {
+    overflow-x: auto;
+  }
+  .ledger-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    background: var(--bg-surface);
+  }
+  .ledger-table th,
+  .ledger-table td {
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .ledger-table th {
+    background: var(--bg-subtle);
     font-weight: 600;
   }
   .entity-grid {
@@ -644,39 +727,49 @@ function flyForArc(arc: ConnectionArc) {
     padding: 0;
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-realms);
+    color: var(--accent-peoples);
   }
   .door-link {
-    color: var(--accent-conflict);
+    color: var(--accent-shocks);
   }
   .media-credit {
     font-size: 10.5px;
     color: var(--ink-muted);
   }
-  .related-row {
+  .bridge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 10px;
+  }
+  .bridge-card {
     display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .related-pill {
-    padding: 5px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
+    flex-direction: column;
+    gap: 3px;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
     background: var(--bg-canvas);
-    font-size: 12.5px;
-    font-weight: 500;
+    color: var(--ink);
+    text-decoration: none;
   }
-  .provenance-footer {
-    border-top: 1px solid var(--border);
-    padding-top: 14px;
+  .bridge-card:hover {
+    border-color: var(--accent-peoples);
+    background: #ffffff;
+    text-decoration: none;
   }
-  .source-list {
-    margin: 0;
-    padding-left: 16px;
-    font-size: 12px;
+  .bridge-meta {
+    font-size: 11px;
+    font-weight: 600;
     color: var(--ink-muted);
   }
-  .source-list li + li {
-    margin-top: 4px;
+  .bridge-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .bridge-why {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--ink-secondary);
   }
 </style>

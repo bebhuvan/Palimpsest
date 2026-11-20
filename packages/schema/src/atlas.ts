@@ -1,24 +1,45 @@
 import { z } from "zod";
+import { CoordsSchema } from "./geo.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import { MediaAssetSchema, SourceCitationSchema } from "./provenance.ts";
 import { type EraTileId, YearSchema } from "./time.ts";
-
-/** `[longitude, latitude]` in WGS84 degrees. */
-const CoordsSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-export type Coords = z.infer<typeof CoordsSchema>;
 
 const PlacePinSchema = z.object({
   name: z.string().min(1),
   coords: CoordsSchema,
 });
 
-const ArcKindSchema = z.enum(["trade", "letter", "conflict", "lineage", "idea"]);
+const ArcKindSchema = z.enum([
+  "trade",
+  "crop",
+  "migration",
+  "pilgrimage",
+  "script",
+  "diplomacy",
+  "letter",
+  "conflict",
+  "plague",
+  "craft",
+]);
 export type ArcKind = z.infer<typeof ArcKindSchema>;
+
+export const ARC_KIND_META: Record<ArcKind, { label: string; color: string; dashed: boolean }> = {
+  trade: { label: "Trade", color: "#147D64", dashed: false },
+  crop: { label: "Crop Exchange", color: "#15803D", dashed: false },
+  migration: { label: "Migration", color: "#26547C", dashed: false },
+  pilgrimage: { label: "Pilgrimage", color: "#B45309", dashed: false },
+  script: { label: "Script & Text", color: "#D97706", dashed: false },
+  diplomacy: { label: "Diplomacy", color: "#0E7490", dashed: false },
+  letter: { label: "Postmark", color: "#7C3AED", dashed: false },
+  conflict: { label: "Conflict", color: "#C83E2B", dashed: true },
+  plague: { label: "Shock / Plague", color: "#991B1B", dashed: true },
+  craft: { label: "Craft & Science", color: "#0F62FE", dashed: false },
+};
 
 const ConnectionArcSchema = z.object({
   id: z.string().min(1),
   kind: ArcKindSchema,
-  lens: MapLensSchema,
+  lenses: z.array(MapLensSchema).min(1),
   from: PlacePinSchema,
   to: PlacePinSchema,
   yearSpan: z.tuple([YearSchema, YearSchema]),
@@ -36,7 +57,7 @@ const StoryBeaconSchema = z.object({
   hook: z.string().min(1),
   year: YearSchema,
   yearSpan: z.tuple([YearSchema, YearSchema]),
-  lens: MapLensSchema,
+  lenses: z.array(MapLensSchema).min(1),
   region: WorldRegionSchema,
   coords: CoordsSchema,
   dossierSlug: z.string().min(1),
@@ -52,9 +73,14 @@ const DynastyNodeSchema = z.object({
   startYear: YearSchema,
   endYear: YearSchema,
   parentIds: z.array(z.string().min(1)),
+  edgeKind: z
+    .enum(["parent", "sibling", "consort", "predecessor", "usurper"])
+    .optional()
+    .default("parent"),
   highlight: z.boolean().optional(),
   blurb: z.string().min(1),
   portrait: MediaAssetSchema.optional(),
+  citations: z.array(z.string().min(1)).min(1),
 });
 export type DynastyNode = z.infer<typeof DynastyNodeSchema>;
 
@@ -68,6 +94,7 @@ const ContemporarySchema = z.object({
   deathYear: YearSchema,
   blurb: z.string().min(1),
   portrait: MediaAssetSchema.optional(),
+  citations: z.array(z.string().min(1)).min(1),
 });
 export type Contemporary = z.infer<typeof ContemporarySchema>;
 
@@ -82,6 +109,8 @@ const ArchiveVoiceSchema = z.object({
   origin: PlacePinSchema,
   destination: PlacePinSchema.optional(),
   excerpt: z.string().min(20),
+  modernizedExcerpt: z.string().min(20).optional(),
+  arcId: z.string().min(1).optional(),
   editorialContext: z.string().min(1),
   citationId: z.string().min(1),
 });
@@ -104,6 +133,25 @@ const EntityCardSchema = z.object({
 });
 export type EntityCard = z.infer<typeof EntityCardSchema>;
 
+const ArchivalTableSchema = z.object({
+  title: z.string().min(1),
+  subtitle: z.string().optional(),
+  columns: z.array(z.string().min(1)).min(2),
+  rows: z.array(z.array(z.string())).min(1),
+  citationId: z.string().min(1),
+});
+
+const BridgeCardSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  subtitle: z.string().min(1),
+  eraLabel: z.string().min(1),
+  focalYear: YearSchema,
+  region: WorldRegionSchema,
+  whyRelated: z.string().min(1),
+});
+export type BridgeCard = z.infer<typeof BridgeCardSchema>;
+
 const dossierHead = {
   slug: z.string().regex(/^[a-z0-9-]+$/),
   kind: z.enum(["place", "year"]),
@@ -117,8 +165,26 @@ const dossierHead = {
   zoom: z.number().min(1).max(12),
 } as const;
 
+function verifyCitationIds(
+  sourceIds: Set<string>,
+  ids: readonly string[],
+  path: (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  for (const id of ids) {
+    if (!sourceIds.has(id)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: `Dangling citation "${id}" not present in sources`,
+      });
+    }
+  }
+}
+
 export const DossierSchema = z
   .object({
+    schemaVersion: z.literal(1),
     ...dossierHead,
     historianIntro: z.object({
       headline: z.string().min(1),
@@ -131,7 +197,8 @@ export const DossierSchema = z
     contemporaries: z.array(ContemporarySchema),
     voices: z.array(ArchiveVoiceSchema),
     entities: z.array(EntityCardSchema),
-    relatedSlugs: z.array(z.string().min(1)),
+    archivalTable: ArchivalTableSchema.optional(),
+    relatedCards: z.array(BridgeCardSchema),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((dossier, ctx) => {
@@ -143,26 +210,31 @@ export const DossierSchema = z
       });
     }
     const sourceIds = new Set(dossier.sources.map((s) => s.id));
-    const checkCitations = (ids: string[], path: (string | number)[]) => {
-      for (const id of ids) {
-        if (!sourceIds.has(id)) {
-          ctx.addIssue({
-            code: "custom",
-            path,
-            message: `Dangling citation "${id}" not present in dossier sources`,
-          });
-        }
-      }
-    };
-    checkCitations(dossier.historianIntro.citations, ["historianIntro", "citations"]);
+    verifyCitationIds(sourceIds, dossier.historianIntro.citations, ["historianIntro"], ctx);
     for (const [i, arc] of dossier.connections.entries()) {
-      checkCitations(arc.citations, ["connections", i, "citations"]);
+      verifyCitationIds(sourceIds, arc.citations, ["connections", i, "citations"], ctx);
+    }
+    for (const [i, node] of dossier.dynastyTree.entries()) {
+      verifyCitationIds(sourceIds, node.citations, ["dynastyTree", i, "citations"], ctx);
+    }
+    for (const [i, person] of dossier.contemporaries.entries()) {
+      verifyCitationIds(sourceIds, person.citations, ["contemporaries", i, "citations"], ctx);
+      if (person.birthYear > dossier.yearSpan[1] || person.deathYear < dossier.yearSpan[0]) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["contemporaries", i],
+          message: `${person.name} (${person.birthYear}..${person.deathYear}) does not overlap ${dossier.yearSpan[0]}..${dossier.yearSpan[1]}`,
+        });
+      }
     }
     for (const [i, voice] of dossier.voices.entries()) {
-      checkCitations([voice.citationId], ["voices", i, "citationId"]);
+      verifyCitationIds(sourceIds, [voice.citationId], ["voices", i, "citationId"], ctx);
     }
     for (const [i, entity] of dossier.entities.entries()) {
-      checkCitations(entity.citations, ["entities", i, "citations"]);
+      verifyCitationIds(sourceIds, entity.citations, ["entities", i, "citations"], ctx);
+    }
+    if (dossier.archivalTable) {
+      verifyCitationIds(sourceIds, [dossier.archivalTable.citationId], ["archivalTable"], ctx);
     }
   });
 export type Dossier = z.infer<typeof DossierSchema>;
@@ -179,11 +251,64 @@ const DossierSummarySchema = z.object({
 });
 export type DossierSummary = z.infer<typeof DossierSummarySchema>;
 
+const TrailStopSchema = z.object({
+  step: z.number().int().positive(),
+  placeName: z.string().min(1),
+  coords: CoordsSchema,
+  year: YearSchema,
+  eraLabel: z.string().min(1),
+  headline: z.string().min(1),
+  detail: z.string().min(1),
+  dossierSlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  arcToNext: ConnectionArcSchema.optional(),
+  citations: z.array(z.string().min(1)).min(1),
+});
+
+const trailHead = {
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  everydayItem: z.string().min(1),
+  hook: z.string().min(1),
+  accentColor: z.string().min(1),
+  lenses: z.array(MapLensSchema).min(1),
+  yearSpan: z.tuple([YearSchema, YearSchema]),
+} as const;
+
+const OriginTrailSummarySchema = z.object({
+  ...trailHead,
+  stopCount: z.number().int().min(3),
+});
+export type OriginTrailSummary = z.infer<typeof OriginTrailSummarySchema>;
+
+export const OriginTrailSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    ...trailHead,
+    summary: z.string().min(1),
+    stops: z.array(TrailStopSchema).min(3),
+    sources: z.array(SourceCitationSchema).min(1),
+  })
+  .superRefine((trail, ctx) => {
+    const sourceIds = new Set(trail.sources.map((s) => s.id));
+    for (const [i, stop] of trail.stops.entries()) {
+      verifyCitationIds(sourceIds, stop.citations, ["stops", i, "citations"], ctx);
+      if (stop.arcToNext) {
+        verifyCitationIds(sourceIds, stop.arcToNext.citations, ["stops", i, "arcToNext"], ctx);
+      }
+    }
+  });
+export type OriginTrail = z.infer<typeof OriginTrailSchema>;
+export const OriginTrailsSchema = z.array(OriginTrailSchema);
+
 export const HistoricalCitySchema = z.object({
   name: z.string().min(1),
   country: z.string(),
   coords: CoordsSchema,
   samples: z.array(z.tuple([YearSchema, z.number().positive()])).min(1),
+  endedYear: YearSchema.optional(),
 });
 export const HistoricalCitiesSchema = z.array(HistoricalCitySchema);
 export type HistoricalCity = z.infer<typeof HistoricalCitySchema>;
@@ -194,7 +319,9 @@ export const LanguagePointSchema = z.object({
   family: z.string().min(1),
   macroarea: z.string().min(1),
   coords: CoordsSchema,
-  extinctYear: YearSchema.optional(),
+  activeFrom: YearSchema.optional(),
+  activeTo: YearSchema.optional(),
+  isFamilyHomeland: z.boolean().optional(),
 });
 export const LanguagePointsSchema = z.array(LanguagePointSchema);
 export type LanguagePoint = z.infer<typeof LanguagePointSchema>;
@@ -210,21 +337,59 @@ const EraTileEntrySchema = z.object({
   featureCount: z.number().int().nonnegative(),
 });
 
-export const AtlasIndexSchema = z.object({
-  generatedAt: z.string().min(1),
-  stats: z.object({
-    politiesCount: z.number().int().nonnegative(),
-    citiesCount: z.number().int().nonnegative(),
-    languagesCount: z.number().int().nonnegative(),
-    dossiersCount: z.number().int().nonnegative(),
-    beaconsCount: z.number().int().nonnegative(),
-  }),
-  tiles: z.object({
-    landFile: z.string().min(1),
-    eras: z.array(EraTileEntrySchema).min(1),
-  }),
-  beacons: z.array(StoryBeaconSchema).min(1),
-  globalArcs: z.array(ConnectionArcSchema),
-  dossiers: z.array(DossierSummarySchema).min(1),
+const AtlasStatsSchema = z.object({
+  politiesCount: z.number().int().nonnegative(),
+  citiesCount: z.number().int().nonnegative(),
+  languagesCount: z.number().int().nonnegative(),
+  dossiersCount: z.number().int().nonnegative(),
+  beaconsCount: z.number().int().nonnegative(),
+  trailsCount: z.number().int().nonnegative(),
 });
+
+export const AtlasIndexSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    generatedAt: z.string().min(1),
+    stats: AtlasStatsSchema,
+    tiles: z.object({
+      landFile: z.string().min(1),
+      detailFile: z.string().min(1).optional(),
+      eras: z.array(EraTileEntrySchema).min(1),
+    }),
+    beacons: z.array(StoryBeaconSchema).min(1),
+    globalArcs: z.array(ConnectionArcSchema),
+    trails: z.array(OriginTrailSummarySchema).min(1),
+    dossiers: z.array(DossierSummarySchema).min(1),
+    sources: z.array(SourceCitationSchema).min(1),
+  })
+  .superRefine((index, ctx) => {
+    const sourceIds = new Set(index.sources.map((s) => s.id));
+    for (const [i, beacon] of index.beacons.entries()) {
+      verifyCitationIds(sourceIds, beacon.citations, ["beacons", i, "citations"], ctx);
+    }
+    for (const [i, arc] of index.globalArcs.entries()) {
+      verifyCitationIds(sourceIds, arc.citations, ["globalArcs", i, "citations"], ctx);
+    }
+  });
 export type AtlasIndex = z.infer<typeof AtlasIndexSchema>;
+
+export const ApiManifestSchema = z.object({
+  schemaVersion: z.literal(1),
+  generatedAt: z.string().min(1),
+  siteUrl: z.string().url(),
+  stats: AtlasStatsSchema,
+  lenses: z.array(MapLensSchema),
+  facets: z.array(DossierFacetSchema),
+  regions: z.array(WorldRegionSchema),
+  dossierSlugs: z.array(z.string().min(1)),
+  trailSlugs: z.array(z.string().min(1)),
+  endpoints: z.object({
+    index: z.string().min(1),
+    trails: z.string().min(1),
+    cities: z.string().min(1),
+    peoples: z.string().min(1),
+    dossierPattern: z.string().min(1),
+    trailPattern: z.string().min(1),
+  }),
+});
+export type ApiManifest = z.infer<typeof ApiManifestSchema>;

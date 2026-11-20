@@ -1,62 +1,104 @@
 import { z } from "zod";
 
-export const MAP_LENSES = ["realms", "exchange", "conflict", "makers", "voices"] as const;
+export const MAP_LENSES = ["peoples", "routes", "beliefs", "shocks", "craft", "voices"] as const;
 export const MapLensSchema = z.enum(MAP_LENSES);
 export type MapLens = z.infer<typeof MapLensSchema>;
 
-export const LENS_META: Record<
-  MapLens,
-  { label: string; shortLabel: string; question: string; color: string }
-> = {
-  realms: {
-    label: "Realms & Peoples",
-    shortLabel: "Realms",
-    question: "Who held this ground, and who lived here beyond states?",
+export interface LensConfig {
+  label: string;
+  shortLabel: string;
+  question: string;
+  color: string;
+  polityOpacity: number;
+  showCities: boolean;
+  showPeoples: boolean;
+  showDetail: boolean;
+}
+
+export const LENS_META: Record<MapLens, LensConfig> = {
+  peoples: {
+    label: "Crowns & Peoples",
+    shortLabel: "Peoples",
+    question: "Who ruled this ground, and what languages & cities thrived here?",
     color: "#26547C",
+    polityOpacity: 0.36,
+    showCities: true,
+    showPeoples: true,
+    showDetail: true,
   },
-  exchange: {
-    label: "Web of Exchange",
-    shortLabel: "Exchange",
-    question: "How was this place braided into the wider world?",
-    color: "#1B7A6E",
+  routes: {
+    label: "Trade, Crops & Routes",
+    shortLabel: "Routes",
+    question: "How did spices, silver, crops, and caravans braid the world together?",
+    color: "#147D64",
+    polityOpacity: 0.14,
+    showCities: true,
+    showPeoples: false,
+    showDetail: true,
   },
-  conflict: {
-    label: "Conflict & Shockwaves",
-    shortLabel: "Conflict",
-    question: "What wars, plagues, and disasters reshaped regions?",
+  beliefs: {
+    label: "Faiths & Scripts",
+    shortLabel: "Beliefs",
+    question: "How did scripts, faiths, pilgrimages, and translations cross borders?",
+    color: "#B45309",
+    polityOpacity: 0.16,
+    showCities: false,
+    showPeoples: true,
+    showDetail: false,
+  },
+  shocks: {
+    label: "Wars, Plagues & Earth",
+    shortLabel: "Shocks",
+    question: "What wars, sieges, plagues, and climate shocks reshaped societies?",
     color: "#C83E2B",
+    polityOpacity: 0.24,
+    showCities: true,
+    showPeoples: false,
+    showDetail: true,
   },
-  makers: {
-    label: "Makers, Science & Art",
-    shortLabel: "Makers",
-    question: "What was humanity building, painting, and discovering?",
-    color: "#B87D1E",
+  craft: {
+    label: "Craft, Science & Art",
+    shortLabel: "Craft",
+    question: "What were makers, astronomers, poets, and builders creating?",
+    color: "#0F62FE",
+    polityOpacity: 0.12,
+    showCities: true,
+    showPeoples: false,
+    showDetail: true,
   },
   voices: {
-    label: "Voices & Archives",
+    label: "Eyewitnesses",
     shortLabel: "Voices",
-    question: "What did real people alive right then see, feel, and write?",
+    question: "What did real women and men alive right then write, see, and feel?",
     color: "#7C3AED",
+    polityOpacity: 0.14,
+    showCities: false,
+    showPeoples: false,
+    showDetail: true,
   },
 };
 
 export const DOSSIER_FACETS = [
   "rulers",
+  "daily-life",
   "exchange",
+  "beliefs",
   "conflict",
-  "science",
-  "culture",
+  "earth",
+  "craft",
   "voices",
 ] as const;
 export const DossierFacetSchema = z.enum(DOSSIER_FACETS);
 export type DossierFacet = z.infer<typeof DossierFacetSchema>;
 
 export const FACET_LABELS: Record<DossierFacet, string> = {
-  rulers: "Rulers & Dynasties",
+  rulers: "Crowns & Dynasties",
+  "daily-life": "Food & Daily Life",
   exchange: "Trade & Exchange",
-  conflict: "Wars & Crises",
-  science: "Science & Discovery",
-  culture: "Literature & Art",
+  beliefs: "Faiths & Scripts",
+  conflict: "Wars & Sieges",
+  earth: "Plagues & Earth",
+  craft: "Craft, Science & Art",
   voices: "Primary Voices",
 };
 

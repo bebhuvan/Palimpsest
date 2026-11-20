@@ -12,6 +12,13 @@ export interface CliopatriaRow {
 
 const MEMBER = "cliopatria_polities_only.geojson";
 
+/** Known upstream Cliopatria non-polity or swapped Wikidata links corrected at parse time. */
+const CLIOPATRIA_QID_FIXES = new Map<string, Qid>([
+  ["Sumerian City-States", "Q35355"],
+  ["Byzantine Empire", "Q12544"],
+  ["Roman Empire", "Q2277"],
+]);
+
 const PositionSchema = z.tuple([z.number(), z.number()]);
 const RingSchema = z.array(PositionSchema).min(4);
 const GeometrySchema = z.discriminatedUnion("type", [
@@ -64,6 +71,28 @@ function yearsFrom(properties: Record<string, unknown>): { from: Year; to: Year 
   return { from: YearSchema.parse(from), to: YearSchema.parse(to === 0 ? -1 : to) };
 }
 
+function resolvePolityQid(name: string, rawQid: string | undefined): Qid | undefined {
+  const fixed = CLIOPATRIA_QID_FIXES.get(name);
+  if (fixed !== undefined) return fixed;
+  return rawQid !== undefined ? QidSchema.parse(rawQid) : undefined;
+}
+
+function parsePolityFeature(raw: unknown): CliopatriaRow | undefined {
+  if (RawFeatureSchema.parse(raw).properties.Type !== "POLITY") return undefined;
+  const feature = FeatureSchema.parse(raw);
+  const name = stringField(feature.properties, ["Name"]);
+  if (name === undefined) throw new Error("Cliopatria POLITY feature has no Name");
+  // Skip Cliopatria parenthesized macro-containers that overlap constituent states.
+  if (name.startsWith("(") && name.endsWith(")")) return undefined;
+  const areaKm2 = numberField(feature.properties, ["AreaKm2", "Area"]);
+  if (areaKm2 === undefined) throw new Error(`Cliopatria polity ${name} has no Area`);
+  const geom = GeometrySchema.safeParse(feature.geometry);
+  if (!geom.success) throw new Error(`Cliopatria polity ${name} invalid geometry`);
+  const { from, to } = yearsFrom(feature.properties);
+  const wikidata = resolvePolityQid(name, stringField(feature.properties, ["Wikidata"]));
+  return { name, from, to, areaKm2, ...(wikidata !== undefined ? { wikidata } : {}) };
+}
+
 export function parseCliopatria(zipBytes: Uint8Array): CliopatriaRow[] {
   const files = unzipSync(zipBytes);
   const member = Object.keys(files).find(
@@ -75,23 +104,8 @@ export function parseCliopatria(zipBytes: Uint8Array): CliopatriaRow[] {
   const collection = CollectionSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
   const rows: CliopatriaRow[] = [];
   for (const raw of collection.features) {
-    if (RawFeatureSchema.parse(raw).properties.Type !== "POLITY") continue;
-    const feature = FeatureSchema.parse(raw);
-    const name = stringField(feature.properties, ["Name"]);
-    if (name === undefined) throw new Error("Cliopatria POLITY feature has no Name");
-    const areaKm2 = numberField(feature.properties, ["AreaKm2", "Area"]);
-    if (areaKm2 === undefined) throw new Error(`Cliopatria polity ${name} has no Area`);
-    const geom = GeometrySchema.safeParse(feature.geometry);
-    if (!geom.success) throw new Error(`Cliopatria polity ${name} invalid geometry`);
-    const { from, to } = yearsFrom(feature.properties);
-    const wikidata = stringField(feature.properties, ["Wikidata"]);
-    rows.push({
-      name,
-      from,
-      to,
-      areaKm2,
-      ...(wikidata !== undefined ? { wikidata: QidSchema.parse(wikidata) } : {}),
-    });
+    const row = parsePolityFeature(raw);
+    if (row) rows.push(row);
   }
   return rows;
 }

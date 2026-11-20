@@ -228,5 +228,142 @@ export function buildOriginTrails(): OriginTrail[] {
       ],
       sources: collectSources(["wpZero", "wp1543", "plNewton"]),
     },
+    {
+      schemaVersion: 1,
+      slug: "cotton-and-indigo",
+      title: "Your Cotton Shirt: Gujarat Calicoes, Bengal Muslins & Global Trade",
+      everydayItem: "Cotton Shirt",
+      hook: "Follow South Asian cotton from ancient Malabar harbors to Gujarat calicoes, Mysore weavers, and Gandhi's 1924 charkha postcard.",
+      accentColor: "#B45309",
+      lenses: ["routes", "craft", "voices"],
+      yearSpan: [60, 1924],
+      summary:
+        "Words like calico (from Calicut), chintz, and muslin mark centuries when Indian weavers clothed Southeast Asia, the Middle East, Europe, and Africa — before colonial tariffs reversed the flow and khadi spinning became an emblem of swadeshi self-rule.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Muziris & Barygaza, Western India",
+          coords: [76.21, 10.16],
+          year: 60,
+          eraLabel: "Ancient Monsoon Cloth",
+          headline:
+            "Indian muslins and calicoes sailed across the Arabian Sea alongside Cottonara pepper",
+          detail:
+            "The 1st-century Periplus of the Erythraean Sea records patterned Indian cotton garments and raw cloth moving from western Indian ports through Red Sea gateways toward Rome and Axum.",
+          dossierSlug: "muziris-red-sea-60",
+          arcToNext: {
+            id: "trail-cotton-1",
+            kind: "trade",
+            lenses: ["routes", "craft"],
+            from: { name: "Muziris & Gujarat", coords: [76.21, 10.16] },
+            to: { name: "Bantam (West Java)", coords: [106.15, -6.04] },
+            yearSpan: [60, 1607],
+            label: "Indian Cloth Buys Southeast Asian Spices",
+            summary:
+              "For centuries across the Malay Archipelago, printed Indian cottons served as the prized exchange currency for nutmeg, cloves, and pepper.",
+            citations: ["akPeriplus", "plEic1"],
+          },
+          citations: ["akPeriplus", "wpMuziris"],
+        },
+        {
+          step: 2,
+          placeName: "Surat & Bantam, Monsoon Textile-for-Spice Web",
+          coords: [106.15, -6.04],
+          year: 1607,
+          eraLabel: "Cloth as Spice Currency",
+          headline:
+            "European factors quickly learned they could not buy Maluku spices without Gujarati cloth",
+          detail:
+            "Both EIC correspondence and W. H. Moreland's 1607 export conspectus confirm that painted Gujarat calicoes and Coromandel chintzes anchored Indian Ocean commerce long before European woolens found buyers.",
+          dossierSlug: "indian-ocean-1607",
+          arcToNext: {
+            id: "trail-cotton-2",
+            kind: "trade",
+            lenses: ["routes", "craft"],
+            from: { name: "Bantam (Java)", coords: [106.15, -6.04] },
+            to: { name: "Surat (Gujarat)", coords: [72.83, 21.17] },
+            yearSpan: [1607, 1665],
+            label: "Surat Calico & Indigo Boom",
+            summary:
+              "Tens of thousands of Gujarat cloth bales cleared Surat customs annually toward Bantam, Mocha, and London.",
+            citations: ["akMoreland1623", "akFoster1661"],
+          },
+          citations: ["plEic1", "akMoreland1623"],
+        },
+        {
+          step: 3,
+          placeName: "Surat & Coromandel Loom Guilds, India",
+          coords: [72.83, 21.17],
+          year: 1665,
+          eraLabel: "Calico Revolution",
+          headline:
+            "Bales of Gujarati calico and indigo drove global fashion — and European protectionism",
+          detail:
+            "William Foster's English Factories in India and Moreland's 1644 bale ledgers capture Surat weavers and dyers supplying Europe's 'calico craze' even amidst Maratha–Mughal frontier clashes.",
+          dossierSlug: "deccan-surat-1665",
+          arcToNext: {
+            id: "trail-cotton-3",
+            kind: "trade",
+            lenses: ["routes", "craft"],
+            from: { name: "Surat", coords: [72.83, 21.17] },
+            to: { name: "Seringapatam & Mysore", coords: [76.68, 12.42] },
+            yearSpan: [1665, 1792],
+            label: "Deccan & Southern Loom Craft",
+            summary:
+              "Silk-and-cotton weaving workshops across Mysore and South India endured through late 18th-century wars.",
+            citations: ["akMoreland1623", "akBuchanan1"],
+          },
+          citations: ["akFoster1661", "akMoreland1623"],
+        },
+        {
+          step: 4,
+          placeName: "Seringapatam & Mysore Weaving Districts",
+          coords: [76.68, 12.42],
+          year: 1792,
+          eraLabel: "Artisan Looms & Tariffs",
+          headline:
+            "Buchanan's 1800 survey recorded household looms right as industrial tariffs hit",
+          detail:
+            "As Romesh Chunder Dutt documented in Project Akshara, parliamentary duties on Indian handloom imports coincided with mechanized Lancashire cotton inverting India's ancient textile surplus.",
+          dossierSlug: "mysore-malabar-1792",
+          arcToNext: {
+            id: "trail-cotton-4",
+            kind: "trade",
+            lenses: ["routes", "voices"],
+            from: { name: "Mysore", coords: [76.68, 12.42] },
+            to: { name: "Faridpur & Santiniketan, Bengal", coords: [88.36, 22.57] },
+            yearSpan: [1792, 1913],
+            label: "From Deindustrialized Looms to Swadeshi Khadi",
+            summary:
+              "Bengal's peasant districts and anticolonial thinkers reclaimed hand-spun cotton as economic sovereignty.",
+            citations: ["akDuttEarly", "akJackFaridpur"],
+          },
+          citations: ["akBuchanan1", "akDuttEarly"],
+        },
+        {
+          step: 5,
+          placeName: "Faridpur & Santiniketan, Bengal",
+          coords: [88.36, 22.57],
+          year: 1913,
+          eraLabel: "Swadeshi Spinning Wheel",
+          headline: "Gandhi's 1924 postcard thanked London supporter Mirabehn for charkha funds",
+          detail:
+            "Across the era of Tagore's 1913 Santiniketan letters and Jack's 1916 Faridpur household census, hand-spun khadi turned everyday cotton shirts into a global symbol of swadeshi autonomy.",
+          dossierSlug: "bengal-cosmopolis-1913",
+          citations: ["akJackFaridpur", "plBapuMira"],
+        },
+      ],
+      sources: collectSources([
+        "akPeriplus",
+        "wpMuziris",
+        "plEic1",
+        "akMoreland1623",
+        "akFoster1661",
+        "akBuchanan1",
+        "akDuttEarly",
+        "akJackFaridpur",
+        "plBapuMira",
+      ]),
+    },
   ];
 }

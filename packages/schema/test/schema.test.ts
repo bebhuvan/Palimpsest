@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ArchivesIndexSchema,
   addYears,
   arcMidpointAndZoom,
   DossierSchema,
@@ -7,6 +8,7 @@ import {
   formatHistoricalDate,
   greatCircleSegments,
   interpolateCityPopulation,
+  MuseumArtifactSchema,
   segmentTextWithDoors,
   warpedSliderToYear,
   YearSchema,
@@ -171,6 +173,95 @@ describe("historical time, spherical geo & schema invariants", () => {
         ],
         relatedEntities: [],
         sources: [{ id: "wdSpine", source: "wikidata", title: "Wikidata", license: "CC0-1.0" }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects reversed museum artifact yearSpan and dangling archive citationIds", () => {
+    const baseArtifact = {
+      id: "met-24490",
+      provider: "met" as const,
+      objectId: "24490",
+      kind: "arms" as const,
+      title: "Flintlock Blunderbuss",
+      creatorOrCulture: "Mysore",
+      dateLabel: "1793–94",
+      yearSpan: [1793, 1794] as [number, number],
+      focalYear: 1793,
+      origin: { name: "Seringapatam", coords: [76.68, 12.42] as [number, number] },
+      region: "south-asia" as const,
+      medium: "Steel and silver",
+      repository: "The Metropolitan Museum of Art",
+      museumUrl: "https://www.metmuseum.org/art/collection/search/24490",
+      description: "Tiger-striped Mysorean firearm.",
+      citationId: "metCc0",
+    };
+    expect(
+      MuseumArtifactSchema.safeParse({ ...baseArtifact, yearSpan: [1800, 1790] }).success,
+    ).toBe(false);
+
+    expect(
+      ArchivesIndexSchema.safeParse({
+        schemaVersion: 1,
+        generatedAt: "2026-11-20T00:00:00.000Z",
+        sourceMode: "pinned-fallback",
+        totals: {
+          paperLanternsVolumes: 1,
+          paperLanternsLetters: 1,
+          postmarkDispatches: 1,
+          aksharaBooks: 1,
+          aksharaTables: 1,
+          museumArtifacts: 1,
+        },
+        paperLanternsVolumes: [
+          {
+            bookId: "tipu-sultan-select-letters-1811",
+            collection: "indian-epistolary-heritage",
+            title: "Select Letters of Tippoo Sultan",
+            authorOrEditor: "Tipu Sultan",
+            publicationYear: 1811,
+            letterCount: 1,
+            datedLetterCount: 1,
+            geolocatedLetterCount: 1,
+            region: "south-asia",
+            rubricScore: 100,
+            pdBasis: "pd-worldwide",
+            sampleSenders: ["Tipu Sultan"],
+          },
+        ],
+        postmarkDispatches: [
+          {
+            id: "tipu-1",
+            bookId: "tipu-sultan-select-letters-1811",
+            volumeTitle: "Select Letters of Tippoo Sultan",
+            sender: "Tipu Sultan",
+            dateline: "17th February 1785",
+            year: 1785,
+            origin: { name: "Seringapatam", coords: [76.68, 12.42] },
+            incipit: "Propose to the merchants of Muscat to bring horses.",
+            citationId: "missing-pl-src",
+          },
+        ],
+        aksharaBooks: [
+          {
+            bookId: "from-akbar-to-aurangzeb",
+            collection: "indian-economic-history",
+            title: "From Akbar to Aurangzeb",
+            authors: ["W. H. Moreland"],
+            publicationYear: 1923,
+            pages: 394,
+            tablesCount: 27,
+            verifiedTablesCount: 11,
+            rubricScore: 96,
+            focalYear: 1623,
+            region: "south-asia",
+            coords: [78.008, 27.177],
+            pdBasis: "cc0",
+            sampleTableCaptions: ["Conspectus of Indian Export Trade"],
+          },
+        ],
+        museumArtifacts: [baseArtifact],
+        sources: [{ id: "metCc0", source: "museum-cc0", title: "Met", license: "CC0-1.0" }],
       }).success,
     ).toBe(false);
   });

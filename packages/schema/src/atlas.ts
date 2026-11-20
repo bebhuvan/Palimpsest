@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { CoordsSchema } from "./geo.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
-import { MediaAssetSchema, QidSchema, SourceCitationSchema } from "./provenance.ts";
+import {
+  MediaAssetSchema,
+  MuseumProviderSchema,
+  QidSchema,
+  SourceCitationSchema,
+  verifyCitationIds,
+} from "./provenance.ts";
 import { type EraTileId, YearSchema } from "./time.ts";
 
 const PlacePinSchema = z.object({
@@ -154,6 +160,15 @@ const EntityCardSchema = z.object({
     .regex(/^[a-z0-9-]+$/)
     .optional(),
   qid: QidSchema.optional(),
+  museumMeta: z
+    .object({
+      provider: MuseumProviderSchema,
+      accessionOrId: z.string().min(1),
+      repository: z.string().min(1),
+      objectUrl: z.string().url(),
+      medium: z.string().min(1).optional(),
+    })
+    .optional(),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type EntityCard = z.infer<typeof EntityCardSchema>;
@@ -223,8 +238,13 @@ const ArchivalTableSchema = z.object({
   subtitle: z.string().optional(),
   columns: z.array(z.string().min(1)).min(2),
   rows: z.array(z.array(z.string())).min(1),
+  sourceBookId: z.string().min(1).optional(),
+  printedFolio: z.string().min(1).optional(),
+  arithmeticVerified: z.boolean().optional(),
+  totalBookTables: z.number().int().positive().optional(),
   citationId: z.string().min(1),
 });
+export type ArchivalTable = z.infer<typeof ArchivalTableSchema>;
 
 const BridgeCardSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/),
@@ -249,23 +269,6 @@ const dossierHead = {
   coords: CoordsSchema,
   zoom: z.number().min(1).max(12),
 } as const;
-
-function verifyCitationIds(
-  sourceIds: Set<string>,
-  ids: readonly string[],
-  path: (string | number)[],
-  ctx: z.RefinementCtx,
-): void {
-  for (const id of ids) {
-    if (!sourceIds.has(id)) {
-      ctx.addIssue({
-        code: "custom",
-        path,
-        message: `Dangling citation "${id}" not present in sources`,
-      });
-    }
-  }
-}
 
 export const DossierSchema = z
   .object({
@@ -440,6 +443,10 @@ const AtlasStatsSchema = z.object({
   beaconsCount: z.number().int().nonnegative(),
   trailsCount: z.number().int().nonnegative(),
   entitiesCount: z.number().int().nonnegative(),
+  lettersCount: z.number().int().nonnegative(),
+  aksharaBooksCount: z.number().int().nonnegative(),
+  aksharaTablesCount: z.number().int().nonnegative(),
+  museumCount: z.number().int().nonnegative(),
 });
 
 export const AtlasIndexSchema = z
@@ -489,6 +496,7 @@ export const ApiManifestSchema = z.object({
     dossierPattern: z.string().min(1),
     trailPattern: z.string().min(1),
     entityPattern: z.string().min(1),
+    archives: z.string().min(1),
   }),
 });
 export type ApiManifest = z.infer<typeof ApiManifestSchema>;

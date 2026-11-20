@@ -1,15 +1,13 @@
 # PROGRESS — Atlas of When (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State:** **Slice `S2` complete & verified green (2026-11-20).**
+- **Current State:** **Slice `S3` complete & verified green (2026-11-20).**
 - **Live Seed Metrics (`npm run seed` in `live-local-archives` mode):**
-  - `44,173` SQLite-indexed Wikidata items (`O(1)` sitelink index) + `2,902` revision-pinned multilingual Wikipedia Parsoid bundles
-  - `12,043` non-umbrella Cliopatria polities · `1,599` cities · `1,929` Glottolog tongues & family homelands
-  - `16` flagship dossiers covering all `8` `WORLD_REGIONS` (incl. `ryukyu-ming-1453`, `samarkand-herat-1445`, `cairo-mamluk-1450`, `year-1453`, `kongo-atlantic-1526`, `panipat-mohacs-1526`, `cusco-andes-1532`, `year-1857`)
-  - `50` hydrated entity records (`43` with Vault Commons media) · `22` Story Beacons · `3` Everyday Origin Trails · live `npm run harvest` CLI
+  - **Primary Archives:** `39` _Paper Lanterns_ volumes (`5,048` letters, `315` stratified Postmark dispatches) · `43` _Akshara_ CC0 books (`1,002` extracted CSV tables, `374` arithmetic-verified)
+  - **CC0 Museums & Wikimedia Vault:** `32` pinned Met (`12`), Cleveland (`12`), & Nomisma (`8`) items (`24` CC0 images) + pure AIC IIIF parser (`api.artic.edu` Cloudflare-403 skipped) · `44,186` Wikidata QIDs · `2,956` WP bundles · `395` Commons P18 pins
+  - **Spatial & Editorial Graph:** `12,043` non-umbrella Cliopatria polities · `1,599` cities · `1,929` Glottolog tongues · `20` dossiers (incl. `hirado-ayutthaya-1615`, `deccan-surat-1665`, `mysore-malabar-1792`, `bengal-cosmopolis-1913`) · `64` entities (`57` with Vault Commons media) · `30` beacons · `4` trails (incl. `cotton-and-indigo`)
 - **Verified Speed, SEO, Mobile API & Quality Gates (`2026-11-20`):**
-  - `npm run check`: `5/5` docs (`PROGRESS.md <= 35` lines), `src=15,502` / `test=423` LOC (`2.7% <= 35%`), `biome`, `tsc` + `svelte-check` (`0`), `depcruise` (`60` modules, `0` violations), `knip` + `knip --production` (`0`), `jscpd` (`0` clones across `97` files), `vitest` (`9/9` passing)
-  - `npm run build` + `wrangler deploy --dry-run`: `208` Wrangler assets / `193` build files incl. `/explore`, `16` `/dossier/*`, `3` `/trail/*`, `50` zero-WebGL `/entity/*` SEO pages (`ali-qushji.html` verified canonical + `Person` JSON-LD), `/api/v1/entities-index.json`, `sitemap.xml`
-  - Clean CI checkout test (`runBuild` with no `data/`): passed with `16` dossiers, `50` fallback entities, `22` beacons & `6` PMTiles stubs (`185–189 B`)
-  - Chromium E2E (`vite preview`): `/` canvas (`0` console/HTTP errors after MapLibre `peoples-dots` zoom fix + inline favicon), search `"Ali Qushji"` -> `PeekCardPopover` -> chain-peek `Nicolaus Copernicus`, `year-1857` multilingual panels (`3`) + `.inline-door` (`8`) click, `/entity/ali-qushji`, `/explore`
-- **Next Slice (`S3`):** Ingest full _Paper Lanterns_ (`5,048` letters), _Akshara_ (`43` books), & CC0 Museum APIs (Met, AIC, Cleveland, Nomisma).
+  - `npm run check`: `5/5` docs (`PROGRESS.md <= 35` lines), `src=23,162` / `test=598` LOC (`2.6% <= 35%`), `biome` (`71` files, `0`), `tsc` + `svelte-check` (`0`), `depcruise` (`70` modules, `0` violations), `knip` + `knip --production` (`0`), `jscpd` (`0` clones across `113` files), `vitest` (`11/11` passing incl. clean-checkout `runBuild`)
+  - `npm run build` + `wrangler deploy --dry-run`: `248` Wrangler assets incl. `/`, `/explore` (3-tab `ArchivesGateway`), `20` `/dossier/*`, `4` `/trail/*`, `64` zero-WebGL `/entity/*` SEO pages (`mysore-malabar-1792`, `cotton-and-indigo`, `tipu-sultan` verified canonical + JSON-LD), `/api/v1/archives.json` (`361 KiB`)
+  - Chromium E2E (`vite preview` via `/usr/bin/chromium` + Playwright): `/` canvas, `Eyewitnesses` & `Craft, Science & Art` lens switches, search `"Tipu Sultan"` (`Q10088` `PeekCardPopover`) & `"Nur Jahan"`, `indian-ocean-1607` Museum Cabinet + Moreland table + Postmark arc trace, `mysore-malabar-1792`, `year-1857` (3 letters), `/trail/cotton-and-indigo`, `/entity/tipu-sultan`, & `/explore` 3-tab gateway (`0` console/page/HTTP errors)
+- **Next Slice (`S4`):** Offline Batch Historian Synthesis Engine, _Stand on My Ground_ Coordinate Drill, & Global D1/Index Search.

@@ -12,9 +12,17 @@ import {
   segmentTextWithDoors,
   type Year,
 } from "@atlas/schema";
+import ArchiveCabinetSection from "./ArchiveCabinetSection.svelte";
 import DynastyTreeSvg from "./DynastyTreeSvg.svelte";
 import SameSkyLifeline from "./SameSkyLifeline.svelte";
 import SourcesFooter from "./SourcesFooter.svelte";
+
+const ARCHIVE_LABELS: Record<Dossier["voices"][number]["archive"], string> = {
+  "paper-lanterns": "Paper Lanterns",
+  akshara: "Project Akshara",
+  "museum-cc0": "CC0 Museum Archive",
+  wikisource: "Wikisource",
+};
 
 interface Props {
   dossier: Dossier;
@@ -63,6 +71,9 @@ const visibleEntities = $derived.by(() => {
   if (activeTab === "all") return dossier.entities;
   return dossier.entities.filter((e) => e.facet === activeTab);
 });
+
+const museumCards = $derived(visibleEntities.filter((e) => e.museumMeta !== undefined));
+const standardCards = $derived(visibleEntities.filter((e) => e.museumMeta === undefined));
 
 function toggleEntity(id: string) {
   expandedEntities = { ...expandedEntities, [id]: !expandedEntities[id] };
@@ -221,13 +232,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
             {@const showModern = Boolean(modernSpelling[voice.id]) && Boolean(voice.modernizedExcerpt)}
             <div class="voice-card">
               <div class="voice-head">
-                <span class="archive-pill">
-                  {voice.archive === "paper-lanterns"
-                    ? "Paper Lanterns"
-                    : voice.archive === "akshara"
-                      ? "Project Akshara"
-                      : "Wikisource"}
-                </span>
+                <span class="archive-pill">{ARCHIVE_LABELS[voice.archive]}</span>
                 <span class="voice-date">{voice.dateline}</span>
               </div>
               <h3 class="serif voice-title">{voice.title}</h3>
@@ -271,24 +276,45 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     {/if}
 
     {#if activeTab === "all" && dossier.archivalTable}
+      {@const table = dossier.archivalTable}
       <section class="section">
         <div class="section-label">Archival Ledger</div>
         <div class="table-box">
-          <h3 class="serif table-title">{dossier.archivalTable.title}</h3>
-          {#if dossier.archivalTable.subtitle}
-            <p class="table-sub">{dossier.archivalTable.subtitle}</p>
-          {/if}
+          <div class="table-head-row">
+            <div>
+              <h3 class="serif table-title">{table.title}</h3>
+              {#if table.subtitle}
+                <p class="table-sub">{table.subtitle}</p>
+              {/if}
+            </div>
+            {#if table.arithmeticVerified === true || table.printedFolio || table.sourceBookId || table.totalBookTables !== undefined}
+              <div class="table-badges tabular">
+                {#if table.arithmeticVerified === true}
+                  <span class="verified-pill">✓ Arithmetic Verified</span>
+                {/if}
+                {#if table.printedFolio}
+                  <span class="table-meta-pill">{table.printedFolio}</span>
+                {/if}
+                {#if table.sourceBookId}
+                  <span class="table-meta-pill">Book {table.sourceBookId}</span>
+                {/if}
+                {#if table.totalBookTables !== undefined}
+                  <span class="table-meta-pill">{table.totalBookTables} tables in volume</span>
+                {/if}
+              </div>
+            {/if}
+          </div>
           <div class="table-scroll">
             <table class="ledger-table">
               <thead>
                 <tr>
-                  {#each dossier.archivalTable.columns as col, i (i)}
+                  {#each table.columns as col, i (i)}
                     <th>{col}</th>
                   {/each}
                 </tr>
               </thead>
               <tbody>
-                {#each dossier.archivalTable.rows as row, rIdx (rIdx)}
+                {#each table.rows as row, rIdx (rIdx)}
                   <tr>
                     {#each row as cell, cIdx (cIdx)}
                       <td>{cell}</td>
@@ -309,11 +335,21 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
       </section>
     {/if}
 
-    {#if visibleEntities.length > 0}
+    {#if museumCards.length > 0}
+      <ArchiveCabinetSection
+        museumEntities={museumCards}
+        {standalone}
+        {onFlyTo}
+        {onPeekEntity}
+        {onSelectDossier}
+      />
+    {/if}
+
+    {#if standardCards.length > 0}
       <section class="section">
         <div class="section-label">People, Daily Life, Works & Artifacts</div>
         <div class="entity-grid">
-          {#each visibleEntities as entity (entity.id)}
+          {#each standardCards as entity (entity.id)}
             {@const isExpanded = Boolean(expandedEntities[entity.id])}
             <div class="entity-card">
               <div class="entity-top">
@@ -705,14 +741,46 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     padding: 12px 14px;
     background: var(--bg-canvas);
   }
+  .table-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
   .table-title {
     margin: 0 0 2px;
     font-size: 16.5px;
   }
   .table-sub {
-    margin: 0 0 10px;
+    margin: 0;
     font-size: 12px;
     color: var(--ink-muted);
+  }
+  .table-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .verified-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: #166534;
+    background: #dcfce7;
+    border: 1px solid #bbf7d0;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .table-meta-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 999px;
   }
   .table-scroll {
     overflow-x: auto;

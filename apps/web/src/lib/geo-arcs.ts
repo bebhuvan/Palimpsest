@@ -8,15 +8,27 @@ import {
   isYearInSpan,
   type LanguagePoint,
   type MapLens,
+  MUSEUM_PROVIDER_LABELS,
+  type MuseumArtifact,
+  type PostmarkDispatch,
   type StoryBeacon,
   type Year,
 } from "@atlas/schema";
+
+function greatCircleGeometry(from: Coords, to: Coords) {
+  const segments = greatCircleSegments(from, to);
+  return segments.length <= 1
+    ? {
+        type: "LineString" as const,
+        coordinates: segments[0] ?? [from, to],
+      }
+    : { type: "MultiLineString" as const, coordinates: segments };
+}
 
 export function arcsToGeoJson(arcs: ConnectionArc[], highlightedId: string | null) {
   return {
     type: "FeatureCollection" as const,
     features: arcs.map((arc) => {
-      const segments = greatCircleSegments(arc.from.coords, arc.to.coords);
       const meta = ARC_KIND_META[arc.kind];
       return {
         type: "Feature" as const,
@@ -33,13 +45,7 @@ export function arcsToGeoJson(arcs: ConnectionArc[], highlightedId: string | nul
           dossierSlug: arc.dossierSlug ?? "",
           highlighted: arc.id === highlightedId ? 1 : 0,
         },
-        geometry:
-          segments.length <= 1
-            ? {
-                type: "LineString" as const,
-                coordinates: segments[0] ?? [arc.from.coords, arc.to.coords],
-              }
-            : { type: "MultiLineString" as const, coordinates: segments },
+        geometry: greatCircleGeometry(arc.from.coords, arc.to.coords),
       };
     }),
   };
@@ -139,5 +145,87 @@ export function beaconsToGeoJson(
         geometry: { type: "Point" as const, coordinates: b.coords },
       };
     }),
+  };
+}
+
+export function postmarksToGeoJson(dispatches: readonly PostmarkDispatch[], year: Year) {
+  return {
+    type: "FeatureCollection" as const,
+    features: dispatches
+      .filter((d) => isYearInSpan(year, [d.year, d.year], 45))
+      .map((d) => ({
+        type: "Feature" as const,
+        properties: {
+          id: d.id,
+          sender: d.sender,
+          recipient: d.recipient ?? "",
+          dateline: d.dateline,
+          year: d.year,
+          originName: d.origin.name,
+          destName: d.destination?.name ?? "",
+          incipit: d.incipit,
+          volumeTitle: d.volumeTitle,
+          dossierSlug: d.dossierSlug ?? "",
+        },
+        geometry: { type: "Point" as const, coordinates: d.origin.coords },
+      })),
+  };
+}
+
+export function postmarkArcsToGeoJson(dispatches: readonly PostmarkDispatch[], year: Year) {
+  const features = [];
+  for (const d of dispatches) {
+    if (!isYearInSpan(year, [d.year, d.year], 45) || !d.destination) continue;
+    features.push({
+      type: "Feature" as const,
+      properties: {
+        color: "#7C3AED",
+        id: d.id,
+        sender: d.sender,
+        originName: d.origin.name,
+        destName: d.destination.name,
+      },
+      geometry: greatCircleGeometry(d.origin.coords, d.destination.coords),
+    });
+  }
+  return { type: "FeatureCollection" as const, features };
+}
+
+export function museumArtifactsToGeoJson(
+  artifacts: readonly MuseumArtifact[],
+  year: Year,
+  lens: MapLens,
+) {
+  if (lens !== "craft" && lens !== "routes") {
+    return { type: "FeatureCollection" as const, features: [] };
+  }
+  return {
+    type: "FeatureCollection" as const,
+    features: artifacts
+      .filter(
+        (a) =>
+          (lens === "craft" || a.kind === "mint" || a.kind === "hoard") &&
+          isYearInSpan(year, a.yearSpan, 95),
+      )
+      .map((a) => ({
+        type: "Feature" as const,
+        properties: {
+          id: a.id,
+          providerLabel: MUSEUM_PROVIDER_LABELS[a.provider],
+          kind: a.kind,
+          title: a.title,
+          creatorOrCulture: a.creatorOrCulture,
+          dateLabel: a.dateLabel,
+          year: a.focalYear,
+          originName: a.origin.name,
+          repository: a.repository,
+          museumUrl: a.museumUrl,
+          thumbUrl: a.media?.url ?? "",
+          description: a.description,
+          dossierSlug: a.dossierSlug ?? "",
+          entitySlug: a.entitySlug ?? "",
+        },
+        geometry: { type: "Point" as const, coordinates: a.origin.coords },
+      })),
   };
 }

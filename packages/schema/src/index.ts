@@ -1,7 +1,24 @@
 export {
+  type AksharaBookSummary,
+  AksharaBookSummarySchema,
+  type ArchivesIndex,
+  ArchivesIndexSchema,
+  type MuseumArtifact,
+  type MuseumArtifactKind,
+  MuseumArtifactKindSchema,
+  MuseumArtifactSchema,
+  type PaperLanternsCollection,
+  PaperLanternsCollectionSchema,
+  type PaperLanternsVolumeSummary,
+  PaperLanternsVolumeSummarySchema,
+  type PostmarkDispatch,
+  PostmarkDispatchSchema,
+} from "./archives.ts";
+export {
   type ApiManifest,
   ApiManifestSchema,
   ARC_KIND_META,
+  type ArchivalTable,
   type ArchiveVoice,
   type ArcKind,
   type AtlasIndex,
@@ -54,7 +71,11 @@ export {
 } from "./lenses.ts";
 export {
   type MediaAsset,
+  MUSEUM_PROVIDER_LABELS,
+  type MuseumProvider,
+  MuseumProviderSchema,
   type PdBasis,
+  PdBasisSchema,
   type Qid,
   QidSchema,
   type SourceCitation,

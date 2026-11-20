@@ -9,9 +9,11 @@ export {
 } from "./glottolog.ts";
 export {
   type ArchiveExcerptBundle,
-  loadPrimaryArchiveExcerpts,
+  loadLocalArchivesCorpus,
   verifyArchiveClearance,
 } from "./local-archives.ts";
+export { harvestCommonsFilesIntoVault, harvestMuseumsIntoVault } from "./museum-fetch.ts";
+export { resolvePinnedMuseumArtifacts } from "./museums.ts";
 export {
   extractSitelinksFast,
   parseWikidataEntity,

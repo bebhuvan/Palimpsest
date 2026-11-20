@@ -9,6 +9,7 @@ import {
 import { basename, join } from "node:path";
 import {
   ApiManifestSchema,
+  ArchivesIndexSchema,
   type AtlasIndex,
   AtlasIndexSchema,
   DOSSIER_FACETS,
@@ -21,12 +22,13 @@ import {
   LanguagePointSchema,
   MAP_LENSES,
   OriginTrailsSchema,
+  type SourceCitation,
   WORLD_REGIONS,
 } from "@atlas/schema";
 import { z } from "zod";
 import {
   type GlottologLanguage,
-  loadPrimaryArchiveExcerpts,
+  loadLocalArchivesCorpus,
   type ParsedGlottolog,
   parseChandler,
   parseCliopatria,
@@ -290,9 +292,18 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
 
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;
-  const archives = loadPrimaryArchiveExcerpts();
-  const { dossiers, beacons, globalArcs, trails, sources, entities, entitySummaries } =
-    await buildSeedContent(vault, archives);
+  const localCorpus = loadLocalArchivesCorpus();
+  const {
+    dossiers,
+    beacons,
+    globalArcs,
+    trails,
+    sources,
+    entities,
+    entitySummaries,
+    museumArtifacts,
+    museumSources,
+  } = await buildSeedContent(vault, localCorpus.excerpts);
   vault?.close();
 
   const dossierSlugs: string[] = [];
@@ -320,6 +331,30 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
 
   const generatedAt = process.env.ATLAS_BUILD_TIME ?? DEFAULT_BUILD_TIME;
   const siteUrl = process.env.ATLAS_SITE_URL ?? DEFAULT_SITE_URL;
+  const archiveSources = new Map<string, SourceCitation>();
+  for (const src of [...localCorpus.sources, ...museumSources, ...sources]) {
+    archiveSources.set(src.id, src);
+  }
+  const archivesIndex = ArchivesIndexSchema.parse({
+    schemaVersion: 1,
+    generatedAt,
+    sourceMode: localCorpus.sourceMode,
+    totals: {
+      paperLanternsVolumes: localCorpus.paperLanternsVolumes.length,
+      paperLanternsLetters: localCorpus.paperLanternsTotalLetters,
+      postmarkDispatches: localCorpus.postmarkDispatches.length,
+      aksharaBooks: localCorpus.aksharaBooks.length,
+      aksharaTables: localCorpus.aksharaTotalTables,
+      museumArtifacts: museumArtifacts.length,
+    },
+    paperLanternsVolumes: localCorpus.paperLanternsVolumes,
+    postmarkDispatches: localCorpus.postmarkDispatches,
+    aksharaBooks: localCorpus.aksharaBooks,
+    museumArtifacts,
+    sources: [...archiveSources.values()],
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
+
   const stats: AtlasIndex["stats"] = {
     politiesCount,
     citiesCount: cities.length,
@@ -328,6 +363,10 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     beaconsCount: beacons.length,
     trailsCount: validatedTrails.length,
     entitiesCount: entitySlugs.length,
+    lettersCount: localCorpus.paperLanternsTotalLetters,
+    aksharaBooksCount: localCorpus.aksharaBooks.length,
+    aksharaTablesCount: localCorpus.aksharaTotalTables,
+    museumCount: museumArtifacts.length,
   };
 
   const index = AtlasIndexSchema.parse({
@@ -372,6 +411,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       dossierPattern: "/api/v1/dossiers/{slug}.json",
       trailPattern: "/api/v1/trails/{slug}.json",
       entityPattern: "/api/v1/entities/{slug}.json",
+      archives: "/api/v1/archives.json",
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
@@ -385,7 +425,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   );
 
   console.log(
-    `Build OK (${archives.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails`,
+    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items`,
   );
   return index.stats;
 }

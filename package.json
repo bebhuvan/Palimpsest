@@ -13,6 +13,7 @@
   "scripts": {
     "seed": "node pipeline/src/cli.ts build",
     "harvest": "node pipeline/src/cli.ts harvest",
+    "harvest:museums": "node pipeline/src/cli.ts harvest-museums",
     "dev": "npm run --workspace=@atlas/web dev",
     "build": "npm run seed && npm run --workspace=@atlas/web build",
     "lint": "biome check .",

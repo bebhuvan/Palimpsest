@@ -8,6 +8,7 @@ import {
   WORLD_REGIONS,
 } from "@atlas/schema";
 import { SITE_URL } from "#lib/api.ts";
+import ArchivesGateway from "#lib/components/ArchivesGateway.svelte";
 import MiniNav from "#lib/components/MiniNav.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import type { PageData } from "./$types";
@@ -70,9 +71,14 @@ const jsonLd = $derived({
         {data.index.stats.languagesCount.toLocaleString()} Glottolog languages & family homelands ·
         {data.index.stats.dossiersCount} flagship dossiers ·
         {data.index.stats.entitiesCount} historical entity records ·
-        {data.index.stats.trailsCount} origin trails
+        {data.index.stats.trailsCount} origin trails ·
+        {data.index.stats.lettersCount.toLocaleString()} digitized letters ·
+        {data.index.stats.aksharaBooksCount.toLocaleString()} Akshara books ({data.index.stats.aksharaTablesCount.toLocaleString()} tables) ·
+        {data.index.stats.museumCount.toLocaleString()} CC0 museum & mint works
       </p>
     </div>
+
+    <ArchivesGateway archives={data.archives} />
 
     <section class="block">
       <h2 class="serif sec-title">Everyday Origin Trails</h2>
@@ -169,6 +175,7 @@ const jsonLd = $derived({
       <div class="api-links">
         <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>
         <a href="/api/v1/atlas-index.json">/api/v1/atlas-index.json</a>
+        <a href="/api/v1/archives.json">/api/v1/archives.json</a>
         <a href="/api/v1/entities-index.json">/api/v1/entities-index.json</a>
         <a href="/api/v1/trails.json">/api/v1/trails.json</a>
         <a href="/api/v1/cities.json">/api/v1/cities.json</a>

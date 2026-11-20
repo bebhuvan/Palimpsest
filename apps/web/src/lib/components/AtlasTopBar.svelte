@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+  type ArchivesIndex,
   type AtlasIndex,
   type Coords,
   type EntitySummary,
@@ -8,6 +9,7 @@ import {
   LENS_META,
   MAP_LENSES,
   type MapLens,
+  MUSEUM_PROVIDER_LABELS,
   type OriginTrail,
   REGION_LABELS,
   type Year,
@@ -18,6 +20,7 @@ interface Props {
   cities: HistoricalCity[];
   entities: EntitySummary[];
   trails: OriginTrail[];
+  archives?: ArchivesIndex | null | undefined;
   lens: MapLens;
   activeSlug: string | null;
   onSelectLens: (lens: MapLens) => void;
@@ -25,6 +28,7 @@ interface Props {
   onSelectTrail: (slug: string) => void;
   onSelectCity: (city: HistoricalCity) => void;
   onSelectEntity: (entity: EntitySummary) => void;
+  onSelectArchiveSpot?: ((coords: Coords, year: Year, lens: MapLens, dossierSlug?: string) => void) | undefined;
   onSurpriseMe: () => void;
 }
 
@@ -33,13 +37,24 @@ type SearchHit =
   | { kind: "beacon"; slug: string; title: string; meta: string; year: Year }
   | { kind: "trail"; slug: string; title: string; meta: string }
   | { kind: "entity"; entity: EntitySummary; slug: string; title: string; meta: string }
-  | { kind: "city"; city: HistoricalCity; title: string; meta: string; coords: Coords };
+  | { kind: "city"; city: HistoricalCity; title: string; meta: string; coords: Coords }
+  | {
+      kind: "artifact" | "postmark";
+      id: string;
+      title: string;
+      meta: string;
+      coords: Coords;
+      year: Year;
+      lens: MapLens;
+      dossierSlug: string | undefined;
+    };
 
 const {
   index,
   cities,
   entities,
   trails,
+  archives = null,
   lens,
   activeSlug,
   onSelectLens,
@@ -47,6 +62,7 @@ const {
   onSelectTrail,
   onSelectCity,
   onSelectEntity,
+  onSelectArchiveSpot,
   onSurpriseMe,
 }: Props = $props();
 
@@ -106,8 +122,50 @@ const results = $derived.by((): SearchHit[] => {
     }
   }
 
-  return [...baseTrails, ...baseDossiers, ...baseEntities, ...baseBeacons]
+  const archiveHits: SearchHit[] = [];
+  for (const a of archives?.museumArtifacts ?? []) {
+    const provider = MUSEUM_PROVIDER_LABELS[a.provider];
+    const haystack = `${a.title} ${a.creatorOrCulture} ${a.origin.name} ${a.repository} ${provider} ${a.dateLabel} ${a.kind}`.toLowerCase();
+    if (haystack.includes(q)) {
+      archiveHits.push({
+        kind: "artifact",
+        id: a.id,
+        title: `Artifact: ${a.title}`,
+        meta: `${provider} · ${a.dateLabel} · ${a.origin.name}`,
+        coords: a.origin.coords,
+        year: a.focalYear,
+        lens: "craft",
+        dossierSlug: a.dossierSlug,
+      });
+      if (archiveHits.length >= 6) break;
+    }
+  }
+  for (const d of archives?.postmarkDispatches ?? []) {
+    const parties = d.recipient ? `${d.sender} → ${d.recipient}` : d.sender;
+    const haystack = `${parties} ${d.origin.name} ${d.destination?.name ?? ""} ${d.volumeTitle} ${d.dateline} ${d.incipit}`.toLowerCase();
+    if (haystack.includes(q)) {
+      archiveHits.push({
+        kind: "postmark",
+        id: d.id,
+        title: `Postmark: ${parties}`,
+        meta: `${d.dateline} · ${d.origin.name} · ${d.volumeTitle}`,
+        coords: d.origin.coords,
+        year: d.year,
+        lens: "voices",
+        dossierSlug: d.dossierSlug,
+      });
+      if (archiveHits.length >= 10) break;
+    }
+  }
+
+  return [...baseTrails, ...baseDossiers, ...baseEntities]
     .filter((item) => item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q))
+    .concat(archiveHits)
+    .concat(
+      baseBeacons.filter(
+        (item) => item.title.toLowerCase().includes(q) || item.meta.toLowerCase().includes(q),
+      ),
+    )
     .concat(cityHits)
     .slice(0, 12);
 });
@@ -124,10 +182,26 @@ function handleKeydown(ev: KeyboardEvent) {
 
 function chooseHit(item: SearchHit) {
   searchOpen = false;
-  if (item.kind === "trail") onSelectTrail(item.slug);
-  else if (item.kind === "city") onSelectCity(item.city);
-  else if (item.kind === "entity") onSelectEntity(item.entity);
-  else onSelectDossier(item.slug, item.year);
+  switch (item.kind) {
+    case "trail":
+      onSelectTrail(item.slug);
+      break;
+    case "city":
+      onSelectCity(item.city);
+      break;
+    case "entity":
+      onSelectEntity(item.entity);
+      break;
+    case "artifact":
+    case "postmark":
+      if (onSelectArchiveSpot) onSelectArchiveSpot(item.coords, item.year, item.lens, item.dossierSlug);
+      else if (item.dossierSlug) onSelectDossier(item.dossierSlug, item.year);
+      break;
+    case "dossier":
+    case "beacon":
+      onSelectDossier(item.slug, item.year);
+      break;
+  }
 }
 </script>
 
@@ -180,7 +254,7 @@ function chooseHit(item: SearchHit) {
             class="search-input"
           />
           <ul class="search-list">
-            {#each results as item (`${item.kind}-${item.title}-${item.meta}`)}
+            {#each results as item (`${item.kind}-${"id" in item ? item.id : item.title}-${item.meta}`)}
               <li>
                 <button
                   type="button"

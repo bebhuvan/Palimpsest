@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+  type ArchivesIndex,
   type AtlasIndex,
   type ConnectionArc,
   type Coords,
@@ -25,13 +26,17 @@ import {
   arcsToGeoJson,
   beaconsToGeoJson,
   citiesToGeoJson,
+  museumArtifactsToGeoJson,
   peoplesToGeoJson,
+  postmarkArcsToGeoJson,
+  postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
 
 interface Props {
   index: AtlasIndex;
   cities: HistoricalCity[];
   peoples: LanguagePoint[];
+  archives?: ArchivesIndex | null | undefined;
   year: Year;
   lens: MapLens;
   visible?: boolean;
@@ -41,6 +46,7 @@ interface Props {
   highlightedArcId: string | null;
   flyTarget: { coords: Coords; zoom: number; nonce: number } | null;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
+  onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
 type InspectionCard =
@@ -53,12 +59,38 @@ type InspectionCard =
     }
   | { kind: "city"; city: HistoricalCity; currentPop: number }
   | { kind: "language"; name: string; family: string; macroarea: string; homeland: boolean }
-  | { kind: "arc"; label: string; route: string; summary: string; kindLabel: string; dossierSlug: string };
+  | { kind: "arc"; label: string; route: string; summary: string; kindLabel: string; dossierSlug: string }
+  | {
+      kind: "artifact";
+      name: string;
+      providerLabel: string;
+      artifactKind: string;
+      creatorOrCulture: string;
+      dateLabel: string;
+      year: number;
+      originName: string;
+      repository: string;
+      museumUrl: string;
+      thumbUrl: string;
+      description: string;
+      dossierSlug: string;
+      entitySlug: string;
+    }
+  | {
+      kind: "postmark";
+      name: string;
+      dateline: string;
+      year: number;
+      volumeTitle: string;
+      incipit: string;
+      dossierSlug: string;
+    };
 
 const {
   index,
   cities,
   peoples,
+  archives = null,
   year,
   lens,
   visible = true,
@@ -68,6 +100,7 @@ const {
   highlightedArcId,
   flyTarget,
   onSelectDossier,
+  onPeekEntity,
 }: Props = $props();
 
 let containerEl: HTMLDivElement | undefined = $state();
@@ -150,6 +183,18 @@ function syncDataToMap() {
     beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null),
   );
 
+  const dispatches = archives?.postmarkDispatches ?? [];
+  const museumWorks = archives?.museumArtifacts ?? [];
+  (map.getSource("postmark-arcs-src") as GeoJSONSource | undefined)?.setData(
+    postmarkArcsToGeoJson(dispatches, year),
+  );
+  (map.getSource("postmarks-src") as GeoJSONSource | undefined)?.setData(
+    postmarksToGeoJson(dispatches, year),
+  );
+  (map.getSource("artifacts-src") as GeoJSONSource | undefined)?.setData(
+    museumArtifactsToGeoJson(museumWorks, year, lens),
+  );
+
   const lensCfg = LENS_META[lens];
   if (map.getLayer("peoples-dots")) {
     map.setLayoutProperty("peoples-dots", "visibility", lensCfg.showPeoples ? "visible" : "none");
@@ -159,6 +204,17 @@ function syncDataToMap() {
   if (map.getLayer("cities-labels")) map.setLayoutProperty("cities-labels", "visibility", cityVis);
   if (map.getLayer("polities-fill")) {
     map.setPaintProperty("polities-fill", "fill-opacity", lensCfg.polityOpacity);
+  }
+
+  const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
+  for (const layerId of ["postmark-arcs-line", "postmarks-dots", "postmarks-labels"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", postmarkVis);
+  }
+
+  const artifactVis =
+    (lens === "craft" || lens === "routes") && activeTrail === null ? "visible" : "none";
+  for (const layerId of ["artifacts-halo", "artifacts-dots", "artifacts-labels"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
   }
 }
 
@@ -175,6 +231,7 @@ $effect(() => {
   lens;
   cities;
   peoples;
+  archives;
   activeDossier;
   activeTrail;
   trailStopIdx;
@@ -204,6 +261,15 @@ function placeHoverTip(px: number, py: number, title: string, detail: string) {
   const x = Math.max(12, Math.min(px + 14, maxW - 275));
   const y = Math.max(12, Math.min(py + 14, maxH - 86));
   hoverTip = { x, y, title, detail };
+}
+
+function openConnectedDossier(slug: string, cardYear?: number) {
+  inspectionCard = null;
+  const targetYear =
+    cardYear !== undefined && Number.isFinite(cardYear) && cardYear !== 0
+      ? (cardYear as Year)
+      : year;
+  onSelectDossier(slug, targetYear);
 }
 
 onMount(() => {
@@ -243,6 +309,9 @@ onMount(() => {
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arc-endpoints-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "postmark-arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "postmarks-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "artifacts-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
     if (index.tiles.detailFile) {
@@ -411,6 +480,106 @@ onMount(() => {
         },
       },
       {
+        id: "postmark-arcs-line",
+        type: "line",
+        source: "postmark-arcs-src",
+        layout: { visibility: "none" },
+        paint: {
+          "line-color": "#7c3aed",
+          "line-width": 1.6,
+          "line-opacity": 0.52,
+          "line-dasharray": [3, 2],
+        },
+      },
+      {
+        id: "postmarks-dots",
+        type: "circle",
+        source: "postmarks-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 7],
+          "circle-color": "#7c3aed",
+          "circle-stroke-width": 1.8,
+          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.92,
+        },
+      },
+      {
+        id: "postmarks-labels",
+        type: "symbol",
+        source: "postmarks-src",
+        minzoom: 3.0,
+        layout: {
+          visibility: "none",
+          "text-field": ["get", "sender"],
+          "text-size": 10.5,
+          "text-offset": [0, 1.25],
+          "text-optional": true,
+        },
+        paint: {
+          "text-color": "#5b21b6",
+          "text-halo-color": "#ffffff",
+          "text-halo-width": 1.4,
+        },
+      },
+      {
+        id: "artifacts-halo",
+        type: "circle",
+        source: "artifacts-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8, 6, 11.5],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "mint",
+            "rgba(180, 83, 9, 0.22)",
+            "hoard",
+            "rgba(180, 83, 9, 0.22)",
+            "rgba(15, 98, 254, 0.2)",
+          ],
+        },
+      },
+      {
+        id: "artifacts-dots",
+        type: "circle",
+        source: "artifacts-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.8, 6, 7.2],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "mint",
+            "#b45309",
+            "hoard",
+            "#b45309",
+            "#0f62fe",
+          ],
+          "circle-stroke-width": 1.8,
+          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.94,
+        },
+      },
+      {
+        id: "artifacts-labels",
+        type: "symbol",
+        source: "artifacts-src",
+        minzoom: 3.2,
+        layout: {
+          visibility: "none",
+          "text-field": ["get", "title"],
+          "text-size": 10.5,
+          "text-offset": [0, 1.3],
+          "text-optional": true,
+        },
+        paint: {
+          "text-color": "#11161f",
+          "text-halo-color": "#ffffff",
+          "text-halo-width": 1.4,
+        },
+      },
+      {
         id: "beacons-halo",
         type: "circle",
         source: "beacons-src",
@@ -479,6 +648,8 @@ onMount(() => {
 
     const clickableLayers = [
       "beacons-core",
+      "artifacts-dots",
+      "postmarks-dots",
       "arcs-solid",
       "arcs-dashed",
       "cities-dots",
@@ -495,8 +666,36 @@ onMount(() => {
       }
       const p = top.properties ?? {};
       if (top.layer.id === "beacons-core" && typeof p.dossierSlug === "string") {
-        inspectionCard = null;
-        onSelectDossier(p.dossierSlug, Number.isFinite(Number(p.year)) ? (Number(p.year) as Year) : undefined);
+        openConnectedDossier(p.dossierSlug, Number(p.year));
+      } else if (top.layer.id === "artifacts-dots") {
+        inspectionCard = {
+          kind: "artifact",
+          name: String(p.title ?? ""),
+          providerLabel: String(p.providerLabel ?? ""),
+          artifactKind: String(p.kind ?? ""),
+          creatorOrCulture: String(p.creatorOrCulture ?? ""),
+          dateLabel: String(p.dateLabel ?? ""),
+          year: Number(p.year),
+          originName: String(p.originName ?? ""),
+          repository: String(p.repository ?? ""),
+          museumUrl: String(p.museumUrl ?? ""),
+          thumbUrl: String(p.thumbUrl ?? ""),
+          description: String(p.description ?? ""),
+          dossierSlug: String(p.dossierSlug ?? ""),
+          entitySlug: String(p.entitySlug ?? ""),
+        };
+      } else if (top.layer.id === "postmarks-dots") {
+        const sender = String(p.sender ?? "");
+        const recipient = String(p.recipient ?? "");
+        inspectionCard = {
+          kind: "postmark",
+          name: recipient ? `${sender} → ${recipient}` : sender,
+          dateline: String(p.dateline ?? ""),
+          year: Number(p.year),
+          volumeTitle: String(p.volumeTitle ?? ""),
+          incipit: String(p.incipit ?? ""),
+          dossierSlug: String(p.dossierSlug ?? ""),
+        };
       } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
         inspectionCard = {
           kind: "arc",
@@ -554,6 +753,22 @@ onMount(() => {
       const p = top.properties ?? {};
       if (top.layer.id === "beacons-core") {
         placeHoverTip(ev.point.x, ev.point.y, String(p.title ?? ""), String(p.hook ?? ""));
+      } else if (top.layer.id === "artifacts-dots") {
+        placeHoverTip(
+          ev.point.x,
+          ev.point.y,
+          String(p.title ?? ""),
+          `${p.providerLabel ?? ""} · ${p.dateLabel ?? ""} · ${p.originName ?? ""}`,
+        );
+      } else if (top.layer.id === "postmarks-dots") {
+        const sender = String(p.sender ?? "");
+        const recipient = String(p.recipient ?? "");
+        placeHoverTip(
+          ev.point.x,
+          ev.point.y,
+          recipient ? `${sender} → ${recipient}` : sender,
+          `${p.dateline ?? ""} · ${p.originName ?? ""}`,
+        );
       } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
         placeHoverTip(
           ev.point.x,
@@ -668,19 +883,62 @@ onMount(() => {
       {:else if inspectionCard.kind === "arc"}
         <p class="inspect-meta">{inspectionCard.kindLabel} · {inspectionCard.route}</p>
         <p class="inspect-summary">{inspectionCard.summary}</p>
-        {#if inspectionCard.dossierSlug}
-          <button
-            type="button"
-            class="ground-door-btn"
-            onclick={() => {
-              const targetSlug = inspectionCard?.kind === "arc" ? inspectionCard.dossierSlug : "";
-              inspectionCard = null;
-              if (targetSlug) onSelectDossier(targetSlug, year);
-            }}
-          >
-            Open Connected Dossier →
-          </button>
+      {:else if inspectionCard.kind === "artifact"}
+        <div class="inspect-badge-row">
+          <span class="inspect-pill" class:mint={inspectionCard.artifactKind === "mint" || inspectionCard.artifactKind === "hoard"}>
+            {inspectionCard.providerLabel}
+          </span>
+          <span class="inspect-repo">{inspectionCard.repository}</span>
+        </div>
+        {#if inspectionCard.thumbUrl}
+          <img
+            src={inspectionCard.thumbUrl}
+            alt={inspectionCard.name}
+            class="inspect-thumb"
+            loading="lazy"
+          />
         {/if}
+        <p class="inspect-meta">
+          {inspectionCard.creatorOrCulture} · {inspectionCard.dateLabel} · {inspectionCard.originName}
+        </p>
+        <p class="inspect-summary">{inspectionCard.description}</p>
+        {#if inspectionCard.museumUrl || (inspectionCard.entitySlug && onPeekEntity)}
+          <div class="inspect-actions">
+            {#if inspectionCard.museumUrl}
+              <a class="inspect-link" href={inspectionCard.museumUrl} target="_blank" rel="noreferrer">
+                Museum Record ↗
+              </a>
+            {/if}
+            {#if inspectionCard.entitySlug && onPeekEntity}
+              {@const entitySlug = inspectionCard.entitySlug}
+              <button
+                type="button"
+                class="ground-door-btn"
+                onclick={() => {
+                  inspectionCard = null;
+                  onPeekEntity(entitySlug);
+                }}
+              >
+                Peek Record ✦
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {:else if inspectionCard.kind === "postmark"}
+        <p class="inspect-meta">{inspectionCard.dateline} · {inspectionCard.volumeTitle}</p>
+        <blockquote class="inspect-quote">“{inspectionCard.incipit}”</blockquote>
+      {/if}
+
+      {#if "dossierSlug" in inspectionCard && inspectionCard.dossierSlug}
+        {@const targetSlug = inspectionCard.dossierSlug}
+        {@const targetYear = "year" in inspectionCard ? inspectionCard.year : undefined}
+        <button
+          type="button"
+          class="ground-door-btn inspect-dossier-btn"
+          onclick={() => openConnectedDossier(targetSlug, targetYear)}
+        >
+          Open Connected Dossier →
+        </button>
       {/if}
     </div>
   {/if}
@@ -752,13 +1010,65 @@ onMount(() => {
     bottom: 16px;
     left: 14px;
     z-index: 8;
-    max-width: 300px;
+    max-width: 320px;
+    max-height: min(62vh, 460px);
+    overflow-y: auto;
     background: rgba(255, 255, 255, 0.96);
     border: 1px solid var(--border-strong);
     border-radius: 10px;
     padding: 11px 13px;
     box-shadow: var(--shadow-md);
     font-size: 12.5px;
+  }
+  .inspect-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 5px 0;
+  }
+  .inspect-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: var(--accent-craft);
+  }
+  .inspect-pill.mint {
+    background: #fef3c7;
+    color: var(--accent-beliefs);
+  }
+  .inspect-repo {
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+  .inspect-thumb {
+    width: 100%;
+    max-height: 140px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    margin: 4px 0 6px;
+    display: block;
+  }
+  .inspect-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .inspect-quote {
+    margin: 6px 0 8px;
+    padding: 7px 10px;
+    border-left: 3px solid var(--accent-voices);
+    background: #faf8ff;
+    border-radius: 0 6px 6px 0;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink);
   }
   .inspect-head {
     display: flex;
@@ -808,6 +1118,10 @@ onMount(() => {
     font-size: 11.5px;
     font-weight: 600;
     color: var(--accent-peoples);
+  }
+  .inspect-dossier-btn {
+    width: 100%;
+    margin-top: 6px;
   }
   .ground-door-btn:hover {
     border-color: var(--accent-peoples);

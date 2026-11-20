@@ -1,8 +1,30 @@
-import type { MediaAsset, SourceCitation } from "@atlas/schema";
+import type { MediaAsset, PdBasis, SourceCitation } from "@atlas/schema";
 import { parseCommonsPage, verifyArchiveClearance } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 
 const DECODER = new TextDecoder();
+
+function archiveCitation(
+  id: string,
+  source: "paper-lanterns" | "akshara",
+  title: string,
+  license: string,
+  clearance: { pubYear: number; authorDeathYear?: number; pdBasis: PdBasis },
+  url?: string,
+): SourceCitation {
+  return {
+    id,
+    source,
+    title,
+    ...(url ? { url } : {}),
+    license,
+    pdBasis: verifyArchiveClearance({ id, ...clearance }),
+  };
+}
+
+function museumCitation(id: string, title: string, url: string): SourceCitation {
+  return { id, source: "museum-cc0", title, url, license: "CC0-1.0", pdBasis: "cc0" };
+}
 
 async function mediaFromVault(
   vault: Vault | null,
@@ -206,6 +228,172 @@ export const COMMON_SOURCES = {
     license: "CC-BY-SA-4.0",
     pdBasis: "cc-by-sa",
   },
+  plFiftyFamous: archiveCitation(
+    "plFiftyFamous",
+    "paper-lanterns",
+    "Paper Lanterns — Curtis Gentry (ed.), Fifty Famous Letters of History (1930)",
+    "Public domain (US 1930 print; diplomatic digitization)",
+    { pubYear: 1930, pdBasis: "pd-us" },
+    "https://archive.org/details/fiftyfamouslette0000curt",
+  ),
+  plEic4: archiveCitation(
+    "plEic4",
+    "paper-lanterns",
+    "Paper Lanterns — Letters Received by the East India Company, Vol. IV (1616, ed. William Foster 1900)",
+    "Public domain worldwide (1900 print)",
+    { pubYear: 1900, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/lettersreceivedb04east",
+  ),
+  plEic5: archiveCitation(
+    "plEic5",
+    "paper-lanterns",
+    "Paper Lanterns — Letters Received by the East India Company, Vol. V (1617, ed. William Foster 1901)",
+    "Public domain (US 1901 print; diplomatic digitization)",
+    { pubYear: 1901, pdBasis: "pd-us" },
+    "https://archive.org/details/in.ernet.dli.2015.529466",
+  ),
+  plAurangzeb: archiveCitation(
+    "plAurangzeb",
+    "paper-lanterns",
+    "Paper Lanterns — Aurangzeb, Ruka'at-i-Alamgiri (tr. Jamshedji Hormasji Bilimoriya, 1908)",
+    "Public domain (US 1908 print; diplomatic digitization)",
+    { pubYear: 1908, pdBasis: "pd-us" },
+    "https://archive.org/details/rukaatialamgirio00aurarich",
+  ),
+  plTipu: archiveCitation(
+    "plTipu",
+    "paper-lanterns",
+    "Paper Lanterns — Select Letters of Tippoo Sultan to Various Public Functionaries (tr. William Kirkpatrick, 1811)",
+    "Public domain worldwide (1811 print)",
+    { pubYear: 1811, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/selectlettersoft00tipu",
+  ),
+  plMill: archiveCitation(
+    "plMill",
+    "paper-lanterns",
+    "Paper Lanterns — The Letters of John Stuart Mill, Vol. I (ed. Hugh S. R. Elliot, 1910)",
+    "Public domain (US 1910 print; diplomatic digitization)",
+    { pubYear: 1910, pdBasis: "pd-us" },
+    "https://archive.org/details/lettersofjsmill01milluoft",
+  ),
+  plFaraday: archiveCitation(
+    "plFaraday",
+    "paper-lanterns",
+    "Paper Lanterns — The Letters of Faraday and Schoenbein, 1836–1862 (ed. Kahlbaum & Darbishire, 1899)",
+    "Public domain worldwide (1899 print)",
+    { pubYear: 1899, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/lettersoffaraday00fararich",
+  ),
+  plHumboldt: archiveCitation(
+    "plHumboldt",
+    "paper-lanterns",
+    "Paper Lanterns — Letters of Alexander von Humboldt to Varnhagen von Ense, 1827–1858 (tr. Friedrich Kapp, 1860)",
+    "Public domain worldwide (1860 print)",
+    { pubYear: 1860, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/alexandlettersof00humbrich",
+  ),
+  plTagoreFriend: archiveCitation(
+    "plTagoreFriend",
+    "paper-lanterns",
+    "Paper Lanterns — Rabindranath Tagore, Letters to a Friend (ed. C. F. Andrews, 1928)",
+    "Public domain (US 1928 print; diplomatic digitization)",
+    { pubYear: 1928, pdBasis: "pd-us" },
+    "https://archive.org/details/letterstofriend00tago",
+  ),
+  plBapuMira: archiveCitation(
+    "plBapuMira",
+    "paper-lanterns",
+    "Paper Lanterns — M. K. Gandhi, Bapu's Letters to Mira [1924–1948] (1949)",
+    "Public domain worldwide (author d. 1948)",
+    { pubYear: 1949, authorDeathYear: 1948, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/bapusletterstomi00gand",
+  ),
+  plVivekananda: archiveCitation(
+    "plVivekananda",
+    "paper-lanterns",
+    "Paper Lanterns — Letters of Swami Vivekananda (1944)",
+    "Public domain worldwide (author d. 1902)",
+    { pubYear: 1944, authorDeathYear: 1902, pdBasis: "pd-worldwide" },
+  ),
+  plToruDutt: archiveCitation(
+    "plToruDutt",
+    "paper-lanterns",
+    "Paper Lanterns — Harihar Das (ed.), Life and Letters of Toru Dutt (1921)",
+    "Public domain (US 1921 print; diplomatic digitization)",
+    { pubYear: 1921, pdBasis: "pd-us" },
+    "https://archive.org/details/lifelettersoftor00duttuoft",
+  ),
+  akMoreland1623: archiveCitation(
+    "akMoreland1623",
+    "akshara",
+    "Project Akshara — W. H. Moreland, From Akbar to Aurangzeb (1923)",
+    "Public domain worldwide (author d. 1938; 1923 print)",
+    { pubYear: 1923, authorDeathYear: 1938, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/bwb_KV-449-199",
+  ),
+  akEicFirstBook: archiveCitation(
+    "akEicFirstBook",
+    "akshara",
+    "Project Akshara — Birdwood & Foster, EIC First Letter Book (1600–1619, pub. 1893)",
+    "Public domain worldwide (1893 print)",
+    { pubYear: 1893, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/registerofletter00eastuoft",
+  ),
+  akFoster1661: archiveCitation(
+    "akFoster1661",
+    "akshara",
+    "Project Akshara — William Foster, The English Factories in India, 1661–1664 (1923)",
+    "Public domain (US 1923 print; diplomatic digitization)",
+    { pubYear: 1923, pdBasis: "pd-us" },
+    "https://archive.org/details/englishfactories11fost",
+  ),
+  akBuchanan1: archiveCitation(
+    "akBuchanan1",
+    "akshara",
+    "Project Akshara — Francis Buchanan, A Journey from Madras through Mysore, Canara, and Malabar, Vol. I (1807)",
+    "Public domain worldwide (1807 print; author d. 1829)",
+    { pubYear: 1807, authorDeathYear: 1829, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/journeyfrommadra01hami_2",
+  ),
+  akJackFaridpur: archiveCitation(
+    "akJackFaridpur",
+    "akshara",
+    "Project Akshara — J. C. Jack, The Economic Life of a Bengal District (1916)",
+    "Public domain (US 1916 print; diplomatic digitization)",
+    { pubYear: 1916, pdBasis: "pd-us" },
+    "https://archive.org/details/economiclifeofbe00jackuoft",
+  ),
+  akNaoroji: archiveCitation(
+    "akNaoroji",
+    "akshara",
+    "Project Akshara — Dadabhai Naoroji, Poverty and Un-British Rule in India (1901)",
+    "Public domain worldwide (author d. 1917)",
+    { pubYear: 1901, authorDeathYear: 1917, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/povertyunbritish00naoruoft",
+  ),
+  akDuttEarly: archiveCitation(
+    "akDuttEarly",
+    "akshara",
+    "Project Akshara — Romesh Chunder Dutt, The Economic History of India Under Early British Rule (1906)",
+    "Public domain worldwide (author d. 1909)",
+    { pubYear: 1906, authorDeathYear: 1909, pdBasis: "pd-worldwide" },
+    "https://archive.org/details/ed2economichisto00dutt",
+  ),
+  metCc0: museumCitation(
+    "metCc0",
+    "The Metropolitan Museum of Art — Open Access CC0 Collection",
+    "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+  ),
+  cmaCc0: museumCitation(
+    "cmaCc0",
+    "Cleveland Museum of Art — Open Access CC0 Collection",
+    "https://www.clevelandart.org/open-access-overview",
+  ),
+  nomismaCc0: museumCitation(
+    "nomismaCc0",
+    "Nomisma.org — Open Numismatic Linked Data (Mints & Coinage)",
+    "https://nomisma.org/",
+  ),
 } satisfies Record<string, SourceCitation>;
 
 export function collectSources(ids: readonly (keyof typeof COMMON_SOURCES)[]): SourceCitation[] {

@@ -9,12 +9,18 @@ import type {
   SourceCitation,
   StoryBeacon,
 } from "@atlas/schema";
-import { type ArchiveExcerptBundle, extractSitelinksFast } from "../sources/index.ts";
+import {
+  type ArchiveExcerptBundle,
+  extractSitelinksFast,
+  resolvePinnedMuseumArtifacts,
+} from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import { buildHarvestDossiersEarly } from "./harvest-dossiers-early.ts";
 import { buildHarvestDossiersLater } from "./harvest-dossiers-later.ts";
 import { harvestGraphIntoDossiers } from "./harvest-graph.ts";
 import { HARVEST_BEACONS } from "./harvest-specs.ts";
+import { buildS3Dossiers } from "./s3-dossiers.ts";
+import { applyS3Enrichments } from "./s3-enrichments.ts";
 import {
   attachBridgeCards,
   buildMuzirisDossier,
@@ -50,9 +56,16 @@ export async function buildSeedContent(
   sources: AtlasIndex["sources"];
   entities: EntityRecord[];
   entitySummaries: EntitySummary[];
+  museumArtifacts: Awaited<ReturnType<typeof resolvePinnedMuseumArtifacts>>["artifacts"];
+  museumSources: SourceCitation[];
 }> {
   if (vault) await vault.ensureSitelinkIndex(extractSitelinksFast);
   const m = makeMediaHelper(vault);
+  const {
+    artifacts: museumArtifacts,
+    byId: museumById,
+    sources: museumSources,
+  } = await resolvePinnedMuseumArtifacts(vault);
 
   const [
     imgPanipat,
@@ -1423,9 +1436,10 @@ export async function buildSeedContent(
     iximche: imgIximche,
   });
 
-  const [earlyDossiers, laterDossiers] = await Promise.all([
+  const [earlyDossiers, laterDossiers, s3Dossiers] = await Promise.all([
     buildHarvestDossiersEarly(m),
     buildHarvestDossiersLater(m),
+    buildS3Dossiers(m, archives, museumById),
   ]);
 
   const dossiers: Dossier[] = [
@@ -1439,7 +1453,9 @@ export async function buildSeedContent(
     tenochtitlanDossier,
     ...earlyDossiers,
     ...laterDossiers,
+    ...s3Dossiers,
   ];
+  applyS3Enrichments(dossiers, archives, museumById);
   const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers);
   attachBridgeCards(dossiers);
 
@@ -1451,6 +1467,8 @@ export async function buildSeedContent(
     sources: collectAllSources(dossiers, entities),
     entities,
     entitySummaries,
+    museumArtifacts,
+    museumSources,
   };
 }
 

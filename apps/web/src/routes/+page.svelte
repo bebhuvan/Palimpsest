@@ -1,5 +1,7 @@
 <script lang="ts">
 import {
+  type ArchivesIndex,
+  ArchivesIndexSchema,
   type Coords,
   type Dossier,
   DossierSchema,
@@ -49,6 +51,7 @@ let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(n
 let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
 let entities = $state<EntitySummary[]>([]);
+let archives = $state<ArchivesIndex | null>(null);
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
   peekSlug
@@ -62,7 +65,9 @@ const dossierCache = new Map<string, Dossier>();
 
 const featuredDoors = $derived(
   data.index.dossiers.filter((d) =>
-    ["muziris-red-sea-60", "tenochtitlan-1519", "indian-ocean-1607"].includes(d.slug),
+    ["muziris-red-sea-60", "tenochtitlan-1519", "indian-ocean-1607", "mysore-malabar-1792"].includes(
+      d.slug,
+    ),
   ),
 );
 
@@ -97,19 +102,30 @@ async function loadDossier(slug: string): Promise<Dossier | null> {
   return parsed;
 }
 
-async function openDossier(slug: string, jumpYear?: Year, historyMode: "push" | "replace" = "push") {
+async function openDossier(
+  slug: string,
+  jumpYear?: Year,
+  historyMode: "push" | "replace" = "push",
+  focusCoords?: Coords,
+  focusZoom?: number,
+): Promise<boolean> {
   const seq = ++fetchSeq;
   activeTrail = null;
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
-  if (!loaded || seq !== fetchSeq) return;
+  if (!loaded || seq !== fetchSeq) return false;
   activeDossier = loaded;
   if (jumpYear === undefined) year = loaded.focalYear;
   if (studioMode === "closed") studioMode = "split";
   mobileSnap = "half";
   highlightedArcId = null;
-  flyTarget = { coords: loaded.coords, zoom: loaded.zoom, nonce: ++nonce };
+  flyTarget = {
+    coords: focusCoords ?? loaded.coords,
+    zoom: focusZoom ?? loaded.zoom,
+    nonce: ++nonce,
+  };
   syncUrl(historyMode);
+  return true;
 }
 
 function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
@@ -163,9 +179,30 @@ function handleSurpriseMe() {
 
 function handleSelectEntityHit(entity: EntitySummary) {
   year = entity.focalYear;
-  if (entity.coords) flyTarget = { coords: entity.coords, zoom: 4.4, nonce: ++nonce };
-  else void openDossier(entity.primaryDossierSlug, entity.focalYear);
+  if (entity.coords) {
+    if (studioMode === "broadsheet") studioMode = "split";
+    flyTarget = { coords: entity.coords, zoom: 4.4, nonce: ++nonce };
+  } else {
+    void openDossier(entity.primaryDossierSlug, entity.focalYear);
+  }
   peekSlug = entity.slug;
+}
+
+async function handleSelectArchiveSpot(
+  coords: Coords,
+  spotYear: Year,
+  targetLens: MapLens,
+  dossierSlug?: string,
+) {
+  activeTrail = null;
+  year = spotYear;
+  lens = targetLens;
+  if (studioMode === "broadsheet") studioMode = "split";
+  if (dossierSlug && (await openDossier(dossierSlug, spotYear, "push", coords, 4.6))) {
+    return;
+  }
+  flyTarget = { coords, zoom: 4.6, nonce: ++nonce };
+  syncUrl("push");
 }
 
 function applyUrlState(search: string) {
@@ -201,10 +238,18 @@ onMount(() => {
     fetch("/api/v1/cities.json"),
     fetch("/api/v1/peoples.json"),
     fetch("/api/v1/entities-index.json"),
-  ]).then(async ([cRes, pRes, eRes]) => {
+    fetch("/api/v1/archives.json").catch(() => null),
+  ]).then(async ([cRes, pRes, eRes, aRes]) => {
     if (cRes.ok) cities = HistoricalCitiesSchema.parse(await cRes.json());
     if (pRes.ok) peoples = LanguagePointsSchema.parse(await pRes.json());
     if (eRes.ok) entities = EntitySummariesSchema.parse(await eRes.json());
+    if (aRes?.ok) {
+      try {
+        archives = ArchivesIndexSchema.parse(await aRes.json());
+      } catch {
+        archives = null;
+      }
+    }
   });
 });
 </script>
@@ -231,6 +276,7 @@ onMount(() => {
     {cities}
     {entities}
     trails={data.trails}
+    {archives}
     {lens}
     activeSlug={activeDossier?.slug ?? null}
     onSelectLens={(next) => {
@@ -243,6 +289,9 @@ onMount(() => {
     onSelectTrail={(slug) => startTrail(slug)}
     onSelectCity={handleSelectCity}
     onSelectEntity={handleSelectEntityHit}
+    onSelectArchiveSpot={(coords, spotYear, targetLens, dossierSlug) => {
+      void handleSelectArchiveSpot(coords, spotYear, targetLens, dossierSlug);
+    }}
     onSurpriseMe={handleSurpriseMe}
   />
 
@@ -257,6 +306,7 @@ onMount(() => {
         index={data.index}
         {cities}
         {peoples}
+        {archives}
         {year}
         {lens}
         visible={studioMode !== "broadsheet" || activeDossier === null}
@@ -268,6 +318,7 @@ onMount(() => {
         onSelectDossier={(slug, y) => {
           void openDossier(slug, y);
         }}
+        onPeekEntity={(slug) => (peekSlug = slug)}
       />
 
       {#if studioMode === "closed" && activeTrail === null}
@@ -307,7 +358,7 @@ onMount(() => {
               {/each}
             </div>
 
-            <div class="dock-group-label">3 Threads to Pull</div>
+            <div class="dock-group-label">{featuredDoors.length} Threads to Pull</div>
             <div class="thread-list">
               {#each featuredDoors as door (door.slug)}
                 <a

@@ -55,6 +55,26 @@ export const DOSSIER_MULTILINGUAL_KEYS: Record<string, readonly MultilingualSour
     { lang: "es", label: "Español (Spanish)", wpKey: "es:Afonso I del Congo" },
   ],
   "timbuktu-1325": [{ lang: "es", label: "Español (Spanish)", wpKey: "es:Abu Isaq Es Saheli" }],
+  "hirado-ayutthaya-1615": [
+    { lang: "zh", label: "中文 (Chinese)", wpKey: "zh:德川家康" },
+    { lang: "ar", label: "العربية (Arabic)", wpKey: "ar:توكوغاوا إيه-ياسو" },
+    { lang: "es", label: "Español (Spanish)", wpKey: "es:Tokugawa Ieyasu" },
+  ],
+  "deccan-surat-1665": [
+    { lang: "zh", label: "中文 (Chinese)", wpKey: "zh:奥朗则布" },
+    { lang: "ar", label: "العربية (Arabic)", wpKey: "ar:أورنكزيب عالمكير" },
+    { lang: "es", label: "Español (Spanish)", wpKey: "es:Aurangzeb" },
+  ],
+  "mysore-malabar-1792": [
+    { lang: "zh", label: "中文 (Chinese)", wpKey: "zh:蒂普苏丹" },
+    { lang: "ar", label: "العربية (Arabic)", wpKey: "ar:السلطان تيبو" },
+    { lang: "es", label: "Español (Spanish)", wpKey: "es:Sultán Fateh Ali Tipu" },
+  ],
+  "bengal-cosmopolis-1913": [
+    { lang: "zh", label: "中文 (Chinese)", wpKey: "zh:罗宾德拉纳特·泰戈尔" },
+    { lang: "ar", label: "العربية (Arabic)", wpKey: "ar:روبندرونات طاغور" },
+    { lang: "es", label: "Español (Spanish)", wpKey: "es:Rabindranath Tagore" },
+  ],
 };
 
 export const HARVEST_BEACONS: readonly StoryBeacon[] = [
@@ -187,6 +207,110 @@ export const HARVEST_BEACONS: readonly StoryBeacon[] = [
     coords: [77.21, 28.65],
     dossierSlug: "year-1857",
     citations: ["wdSpine", "wpMulti"],
+  },
+  {
+    id: "b-hirado-1616",
+    title: "Hirado & Sakai: EIC Factors & Red-Seal Junks",
+    placeLabel: "Hirado, Nagasaki Prefecture",
+    hook: "Read Richard Cocks and William Eaton tracking monsoon voyages and post-Osaka trade in 1616.",
+    year: 1616,
+    yearSpan: [1613, 1618],
+    lenses: ["voices", "routes"],
+    region: "east-asia",
+    coords: [129.55, 33.37],
+    dossierSlug: "hirado-ayutthaya-1615",
+    citations: ["plEic4", "plEic5"],
+  },
+  {
+    id: "b-ayutthaya-1615",
+    title: "Ayutthaya: King Songtham's Cosmopolitan Port",
+    placeLabel: "Ayutthaya, Thailand",
+    hook: "Japanese Red-Seal traders, Siamese royal junks, and English factors shared the Chao Phraya anchorages.",
+    year: 1615,
+    yearSpan: [1613, 1618],
+    lenses: ["routes", "peoples"],
+    region: "southeast-asia-oceania",
+    coords: [100.57, 14.35],
+    dossierSlug: "hirado-ayutthaya-1615",
+    citations: ["plEic5", "wdSpine"],
+  },
+  {
+    id: "b-surat-1664",
+    title: "Surat Port: Shivaji, Aurangzeb & Red Sea Bullion",
+    placeLabel: "Surat, Gujarat",
+    hook: "Gujarati textiles, Red Sea silver, and Maratha hill-fort strategy met at India's richest port.",
+    year: 1664,
+    yearSpan: [1658, 1707],
+    lenses: ["routes", "shocks", "voices"],
+    region: "south-asia",
+    coords: [72.83, 21.17],
+    dossierSlug: "deccan-surat-1665",
+    citations: ["akFoster1661", "plAurangzeb"],
+  },
+  {
+    id: "b-bijapur-1665",
+    title: "Bijapur & Golconda: Deccan Ateliers & Frontiers",
+    placeLabel: "Bijapur, Karnataka",
+    hook: "Kamal Muhammad's royal portrait captures Adil Shahi Bijapur before Aurangzeb's Deccan wars.",
+    year: 1665,
+    yearSpan: [1658, 1687],
+    lenses: ["craft", "peoples"],
+    region: "south-asia",
+    coords: [75.71, 16.83],
+    dossierSlug: "deccan-surat-1665",
+    citations: ["metCc0", "wdSpine"],
+  },
+  {
+    id: "b-seringapatam-1792",
+    title: "Seringapatam: Tipu Sultan's Rockets & Chanceries",
+    placeLabel: "Srirangapatna, Karnataka",
+    hook: "Mauludi-dated flintlocks, iron-cased war rockets, and Persian orders linking Mysore to Istanbul and Paris.",
+    year: 1792,
+    yearSpan: [1782, 1807],
+    lenses: ["craft", "voices", "shocks"],
+    region: "south-asia",
+    coords: [76.68, 12.42],
+    dossierSlug: "mysore-malabar-1792",
+    citations: ["plTipu", "akBuchanan1", "metCc0"],
+  },
+  {
+    id: "b-faridpur-1916",
+    title: "Faridpur Delta: Rice, Jute & Peasant Budgets",
+    placeLabel: "Faridpur, Bengal",
+    hook: "J. C. Jack's 1916 household survey reveals how delta weavers and farmers sustained Bengal's export economy.",
+    year: 1916,
+    yearSpan: [1888, 1928],
+    lenses: ["routes", "craft"],
+    region: "south-asia",
+    coords: [89.84, 23.6],
+    dossierSlug: "bengal-cosmopolis-1913",
+    citations: ["akJackFaridpur"],
+  },
+  {
+    id: "b-santiniketan-1913",
+    title: "Santiniketan & Calcutta: Anticolonial Letters",
+    placeLabel: "Santiniketan / Kolkata",
+    hook: "Tagore's 1913 London dispatch, Vivekananda's Chicago voyage, and Gandhi's spinning-wheel postcard.",
+    year: 1913,
+    yearSpan: [1888, 1928],
+    lenses: ["voices", "beliefs"],
+    region: "south-asia",
+    coords: [88.36, 22.57],
+    dossierSlug: "bengal-cosmopolis-1913",
+    citations: ["plTagoreFriend", "plBapuMira"],
+  },
+  {
+    id: "b-london-1857",
+    title: "London 1857: Mill at East India House & Faraday",
+    placeLabel: "London, England",
+    hook: "Read J. S. Mill writing from East India House and Faraday from the Royal Institution during 1857.",
+    year: 1857,
+    yearSpan: [1856, 1858],
+    lenses: ["voices", "craft"],
+    region: "europe",
+    coords: [-0.14, 51.51],
+    dossierSlug: "year-1857",
+    citations: ["plFaraday", "plMill"],
   },
 ];
 
@@ -1689,6 +1813,411 @@ export const ENTITY_SEEDS: readonly EntitySeedSpec[] = [
     ],
     relatedSlugs: ["andreas-vesalius", "suleiman-magnificent"],
   },
+  {
+    slug: "tipu-sultan",
+    qid: "Q10088",
+    wpTitle: "Tipu Sultan",
+    kind: "person",
+    name: "Tipu Sultan",
+    nativeLabel: "টিপু সুলতান",
+    subtitle: "Sultan of Mysore · Strategist & Rocket Pioneer",
+    dateLabel: "1751–1799 CE (reigned 1782–1799)",
+    focalYear: 1792,
+    region: "south-asia",
+    coords: [76.68, 12.42],
+    shortBlurb:
+      "Modernized Mysore's iron-cased war rockets, gilded Seringapatam arms, and diplomatic correspondence with Istanbul and Versailles.",
+    fallbackParagraphs: [
+      "Ruler of Mysore from 1782 to 1799 whose state workshops built precision flintlocks and iron rockets while his Persian chancery ran overseas factories in Muscat.",
+    ],
+    fallbackCommonsFile: "File:TipuSultan1790.jpg",
+    aliases: ["Tipu Sultan"],
+    facts: [
+      { label: "Capital", value: "Seringapatam (Srirangapatna)" },
+      { label: "Calendar", value: "Mauludi Solar-Lunar Era" },
+    ],
+    dossierLinks: [
+      { slug: "mysore-malabar-1792", roleInStory: "Central sovereign of the 1792 Mysore dossier" },
+    ],
+    relatedSlugs: ["aurangzeb", "shivaji"],
+  },
+  {
+    slug: "aurangzeb",
+    qid: "Q485547",
+    wpTitle: "Aurangzeb",
+    kind: "person",
+    name: "Aurangzeb (Alamgir)",
+    subtitle: "Sixth Mughal Emperor",
+    dateLabel: "1618–1707 CE (reigned 1658–1707)",
+    focalYear: 1665,
+    region: "south-asia",
+    coords: [75.34, 19.88],
+    shortBlurb:
+      "Directed five decades of Mughal imperial and Deccan campaigns while dictating the Persian letters collected in Ruka'at-i-Alamgiri.",
+    fallbackParagraphs: [
+      "Expanded the Mughal Empire across the Deccan while authoring terse Persian dispatches to sons and commanders from Aurangabad and field camps.",
+    ],
+    fallbackCommonsFile: "File:Aurangzeb (r. 1658-1707).jpg (Cropped).jpg",
+    aliases: ["Aurangzeb", "Aurangzeb (Alamgir)"],
+    facts: [
+      { label: "Reign", value: "1658–1707 CE" },
+      { label: "Correspondence", value: "Ruka'at-i-Alamgiri" },
+    ],
+    dossierLinks: [
+      {
+        slug: "deccan-surat-1665",
+        roleInStory: "Imperial correspondent across the Deccan frontier",
+      },
+      { slug: "cambridge-1692", roleInStory: "Global contemporary of Isaac Newton in 1692" },
+    ],
+    relatedSlugs: ["shivaji", "mughal-empire", "babur"],
+  },
+  {
+    slug: "shivaji",
+    qid: "Q239505",
+    wpTitle: "Shivaji",
+    kind: "person",
+    name: "Chhatrapati Shivaji Bhonsle",
+    subtitle: "Founder of the Maratha State",
+    dateLabel: "1630–1680 CE (crowned 1674)",
+    focalYear: 1665,
+    region: "south-asia",
+    coords: [73.68, 18.25],
+    shortBlurb:
+      "Forged a hill-fort and coastal naval polity in western India, striking Surat in 1664 before negotiating Purandar in 1665.",
+    fallbackParagraphs: [
+      "Built the Maratha Swarajya across Sahyadri mountain strongholds and Konkan sea forts, challenging Mughal overland and maritime dominance.",
+    ],
+    fallbackCommonsFile: "File:Shivaji British Museum.jpg",
+    aliases: ["Shivaji", "Chhatrapati Shivaji"],
+    facts: [
+      { label: "Coronation", value: "Raigad (1674 CE)" },
+      { label: "1664 Campaign", value: "Expedition to Surat" },
+    ],
+    dossierLinks: [
+      {
+        slug: "deccan-surat-1665",
+        roleInStory: "Architect of Maratha resistance and Surat expeditions",
+      },
+    ],
+    relatedSlugs: ["aurangzeb", "tipu-sultan"],
+  },
+  {
+    slug: "nur-jahan",
+    qid: "Q541530",
+    wpTitle: "Nur Jahan",
+    kind: "person",
+    name: "Nur Jahan (Mihr un-Nissa)",
+    subtitle: "Mughal Empress & Oceanic Patron",
+    dateLabel: "1577–1645 CE",
+    focalYear: 1615,
+    region: "south-asia",
+    coords: [78.02, 27.18],
+    shortBlurb:
+      "Co-governed alongside Emperor Jahangir, struck coins in her own name, and traded indigo and textiles out of Surat.",
+    fallbackParagraphs: [
+      "Mughal Empress who exercised sovereign authority through imperial firmans while owning sea-going vessels linking Gujarat to Mocha and Red Sea markets.",
+    ],
+    fallbackCommonsFile:
+      "File:Idealized Portrait of the Mughal Empress Nur Jahan (1577-1645)? LACMA M.81.271.7.jpg",
+    aliases: ["Nur Jahan", "Nur Jahan (Mihr un-Nissa)"],
+    facts: [
+      { label: "Port Commerce", value: "Surat–Mocha Indigo & Pilgrim Ships" },
+      { label: "Reign Influence", value: "1611–1627 CE" },
+    ],
+    dossierLinks: [
+      { slug: "indian-ocean-1607", roleInStory: "Mughal empress anchoring Surat's oceanic trade" },
+    ],
+    relatedSlugs: ["mughal-empire", "aurangzeb"],
+  },
+  {
+    slug: "william-adams",
+    qid: "Q313866",
+    wpTitle: "William Adams (samurai)",
+    kind: "person",
+    name: "William Adams (Miura Anjin)",
+    nativeLabel: "ウィリアム・アダムス",
+    subtitle: "English Pilot & Tokugawa Hatamoto Retainer",
+    dateLabel: "1564–1620 CE",
+    focalYear: 1615,
+    region: "east-asia",
+    coords: [129.55, 33.37],
+    shortBlurb:
+      "First Englishman in Japan; advised Tokugawa Ieyasu in Edo and piloted Red-Seal ventures from Hirado to Ayutthaya and Okinawa.",
+    fallbackParagraphs: [
+      "Arriving aboard the Dutch ship Liefde in 1600, Adams built ocean vessels for Tokugawa Ieyasu and brokered early Anglo-Japanese and Siamese shipping at Hirado.",
+    ],
+    fallbackCommonsFile: "File:William-Adams-before-Shogun-Tokugawa-Ieyasu.png",
+    aliases: ["William Adams", "Miura Anjin"],
+    facts: [
+      { label: "Title", value: "Hatamoto (Miura Anjin)" },
+      { label: "Ports", value: "Hirado · Uraga · Ayutthaya" },
+    ],
+    dossierLinks: [
+      { slug: "hirado-ayutthaya-1615", roleInStory: "Pilot and broker linking Hirado and Siam" },
+    ],
+    relatedSlugs: ["ryukyu-kingdom"],
+  },
+  {
+    slug: "rabindranath-tagore",
+    qid: "Q7241",
+    wpTitle: "Rabindranath Tagore",
+    kind: "person",
+    name: "Rabindranath Tagore",
+    nativeLabel: "রবীন্দ্রনাথ ঠাকুর",
+    subtitle: "Bengali Poet, Polymath & Nobel Laureate (1913)",
+    dateLabel: "1861–1941 CE",
+    focalYear: 1913,
+    region: "south-asia",
+    coords: [87.68, 23.68],
+    shortBlurb:
+      "Wrote from London to C. F. Andrews in August 1913 longing for Santiniketan months before winning the Nobel Prize.",
+    fallbackParagraphs: [
+      "Poet, composer, painter, and educator who founded Visva-Bharati at Santiniketan and championed cosmopolitan human fellowship against imperial nationalism.",
+    ],
+    fallbackCommonsFile: "File:Rabindranath Tagore in 1909.jpg",
+    aliases: ["Tagore", "Rabindranath Tagore"],
+    facts: [
+      { label: "Institution", value: "Santiniketan (Visva-Bharati)" },
+      { label: "Nobel Prize", value: "Literature, 1913 (Gitanjali)" },
+    ],
+    dossierLinks: [
+      {
+        slug: "bengal-cosmopolis-1913",
+        roleInStory: "Central voice of the 1913 Bengal cosmopolis",
+      },
+    ],
+    relatedSlugs: ["swami-vivekananda", "toru-dutt", "dadabhai-naoroji"],
+  },
+  {
+    slug: "swami-vivekananda",
+    qid: "Q47478",
+    wpTitle: "Swami Vivekananda",
+    kind: "person",
+    name: "Swami Vivekananda",
+    nativeLabel: "স্বামী বিবেকানন্দ",
+    subtitle: "Philosopher & Global Correspondent",
+    dateLabel: "1863–1902 CE",
+    focalYear: 1893,
+    region: "south-asia",
+    coords: [88.36, 22.57],
+    shortBlurb:
+      "Traveled from Calcutta through Yokohama to the 1893 Chicago Parliament of Religions, leaving over three hundred letters.",
+    fallbackParagraphs: [
+      "Reformed modern Vedanta civic thought while writing voluminous letters across India, Japan, Europe, and North America urging education and self-respect.",
+    ],
+    fallbackCommonsFile: "File:Swami Vivekananda-1893-09-signed.jpg",
+    aliases: ["Vivekananda", "Swami Vivekananda"],
+    facts: [
+      { label: "1893 Milestone", value: "World's Parliament of Religions, Chicago" },
+      { label: "Archive", value: "Letters of Swami Vivekananda (Paper Lanterns)" },
+    ],
+    dossierLinks: [
+      {
+        slug: "bengal-cosmopolis-1913",
+        roleInStory: "Global precursor linking Calcutta and Chicago",
+      },
+    ],
+    relatedSlugs: ["rabindranath-tagore", "dadabhai-naoroji"],
+  },
+  {
+    slug: "dadabhai-naoroji",
+    qid: "Q10240",
+    wpTitle: "Dadabhai Naoroji",
+    kind: "person",
+    name: "Dadabhai Naoroji",
+    nativeLabel: "দাদাভাই নওরোজি",
+    subtitle: "Economist, Drain Theorist & British MP",
+    dateLabel: "1825–1917 CE",
+    focalYear: 1901,
+    region: "south-asia",
+    coords: [72.83, 18.96],
+    shortBlurb:
+      "Formulated the Drain Theory in Poverty and Un-British Rule in India (1901) using official colonial trade ledgers.",
+    fallbackParagraphs: [
+      "Mathematician, cotton merchant, and first Asian Member of the UK Parliament whose statistical critique transformed Indian economic nationalism.",
+    ],
+    fallbackCommonsFile: "File:Dadabhai Naoroji, 1892.jpg",
+    aliases: ["Naoroji", "Dadabhai Naoroji"],
+    facts: [
+      { label: "Masterwork", value: "Poverty and Un-British Rule in India (1901)" },
+      { label: "Parliament", value: "MP for Central Finsbury (1892–1895)" },
+    ],
+    dossierLinks: [
+      { slug: "bengal-cosmopolis-1913", roleInStory: "Economic analyst behind Swadeshi critique" },
+    ],
+    relatedSlugs: ["rabindranath-tagore", "swami-vivekananda"],
+  },
+  {
+    slug: "toru-dutt",
+    qid: "Q7827414",
+    wpTitle: "Toru Dutt",
+    kind: "person",
+    name: "Toru Dutt",
+    nativeLabel: "তরু দত্ত",
+    subtitle: "Bengali Poet & Multilingual Correspondent",
+    dateLabel: "1856–1877 CE",
+    focalYear: 1876,
+    region: "south-asia",
+    coords: [88.36, 22.57],
+    shortBlurb:
+      "Composed poetry and vivid letters across Bengali, Sanskrit, French, and English between Calcutta, France, and Cambridge.",
+    fallbackParagraphs: [
+      "Before her early death at twenty-one, Toru Dutt authored French and English verse alongside sharp literary correspondence preserved in Paper Lanterns.",
+    ],
+    fallbackCommonsFile: "File:Toru Dutt portrait.jpg",
+    aliases: ["Toru Dutt"],
+    facts: [
+      { label: "Languages", value: "Bengali · English · French · Sanskrit" },
+      { label: "Archive", value: "Life and Letters of Toru Dutt (1921)" },
+    ],
+    dossierLinks: [
+      {
+        slug: "bengal-cosmopolis-1913",
+        roleInStory: "Foundational multilingual Bengali correspondent",
+      },
+    ],
+    relatedSlugs: ["rabindranath-tagore", "swami-vivekananda"],
+  },
+  {
+    slug: "michael-faraday",
+    qid: "Q8750",
+    wpTitle: "Michael Faraday",
+    kind: "person",
+    name: "Michael Faraday",
+    subtitle: "Experimental Physicist & Chemist",
+    dateLabel: "1791–1867 CE",
+    focalYear: 1857,
+    region: "europe",
+    coords: [-0.14, 51.51],
+    shortBlurb:
+      "Bookbinder's apprentice turned Royal Institution pioneer whose 1857 Basel correspondence links London science and Europe.",
+    fallbackParagraphs: [
+      "Discovered electromagnetic induction and electrochemistry while maintaining decades of warm scientific correspondence with Basel chemist Christian Schoenbein.",
+    ],
+    fallbackCommonsFile: "File:M Faraday Th Phillips oil 1842.jpg",
+    aliases: ["Faraday", "Michael Faraday"],
+    facts: [
+      { label: "Laboratory", value: "Royal Institution, London" },
+      { label: "1857 Letter", value: "23 January 1857 to Schoenbein" },
+    ],
+    dossierLinks: [
+      { slug: "year-1857", roleInStory: "London scientific voice inside the 1857 global year" },
+    ],
+    relatedSlugs: ["alexander-von-humboldt", "john-stuart-mill"],
+  },
+  {
+    slug: "alexander-von-humboldt",
+    qid: "Q6694",
+    wpTitle: "Alexander von Humboldt",
+    kind: "person",
+    name: "Alexander von Humboldt",
+    subtitle: "Naturalist, Geographer & Kosmos Author",
+    dateLabel: "1769–1859 CE",
+    focalYear: 1857,
+    region: "europe",
+    coords: [13.4, 52.52],
+    shortBlurb:
+      "Mapped planetary isotherms from the Andes to Siberia and wrote sharp Berlin letters to Varnhagen von Ense in February 1857.",
+    fallbackParagraphs: [
+      "Pioneered Earth-systems science and comparative geography while remaining an outspoken abolitionist and networker of global scientists until age 89.",
+    ],
+    fallbackCommonsFile: "File:Stieler, Joseph Karl - Alexander von Humboldt - 1843.jpg",
+    aliases: ["Humboldt", "Alexander von Humboldt"],
+    facts: [
+      { label: "Masterwork", value: "Kosmos (1845–1862)" },
+      { label: "1857 Letter", value: "7 February 1857, Berlin" },
+    ],
+    dossierLinks: [
+      { slug: "year-1857", roleInStory: "Berlin scientific correspondent in February 1857" },
+    ],
+    relatedSlugs: ["michael-faraday", "john-stuart-mill"],
+  },
+  {
+    slug: "john-stuart-mill",
+    qid: "Q50020",
+    wpTitle: "John Stuart Mill",
+    kind: "person",
+    name: "John Stuart Mill",
+    subtitle: "Philosopher & East India House Examiner",
+    dateLabel: "1806–1873 CE",
+    focalYear: 1857,
+    region: "europe",
+    coords: [-0.08, 51.51],
+    shortBlurb:
+      "Drafted East India Company dispatches in London during June 1857 while writing in French to historian Pasquale Villari.",
+    fallbackParagraphs: [
+      "Philosopher of On Liberty who worked thirty-five years inside East India House's Examiner's Office until the Company's dissolution after 1857.",
+    ],
+    fallbackCommonsFile: "File:John Stuart Mill by London Stereoscopic Company, c1870.jpg",
+    aliases: ["J. S. Mill", "John Stuart Mill"],
+    facts: [
+      { label: "Office", value: "East India House, Leadenhall Street" },
+      { label: "1857 Letter", value: "30 June 1857 to Pasquale Villari" },
+    ],
+    dossierLinks: [{ slug: "year-1857", roleInStory: "East India House voice during summer 1857" }],
+    relatedSlugs: ["indian-rebellion-1857", "michael-faraday"],
+  },
+  {
+    slug: "pliny-the-younger",
+    qid: "Q168707",
+    wpTitle: "Pliny the Younger",
+    kind: "person",
+    name: "Pliny the Younger",
+    subtitle: "Roman Magistrate & Eyewitness of Vesuvius (79 CE)",
+    dateLabel: "61–c. 113 CE",
+    focalYear: 79,
+    region: "europe",
+    coords: [14.08, 40.79],
+    shortBlurb:
+      "Nephew of Pliny the Elder whose letters to Tacitus preserved an eyewitness account of Mount Vesuvius's 79 CE eruption.",
+    fallbackParagraphs: [
+      "While his uncle Pliny the Elder recorded Roman gold sailing to Muziris, Pliny the Younger survived Vesuvius at Misenum and chronicled the disaster in famous letters.",
+    ],
+    fallbackCommonsFile: "File:Plinio il Giovane.jpg",
+    aliases: ["Pliny the Younger"],
+    facts: [
+      { label: "Witness Event", value: "Eruption of Vesuvius (79 CE)" },
+      { label: "Recipient", value: "Historian Cornelius Tacitus" },
+    ],
+    dossierLinks: [
+      {
+        slug: "muziris-red-sea-60",
+        roleInStory: "Eyewitness voice linking 1st-century Rome and Misenum",
+      },
+    ],
+    relatedSlugs: ["periplus-erythraean-sea"],
+  },
+  {
+    slug: "periplus-erythraean-sea",
+    qid: "Q664162",
+    wpTitle: "Periplus of the Erythraean Sea",
+    kind: "work",
+    name: "Periplus of the Erythraean Sea",
+    subtitle: "1st-Century Alexandrian Monsoon Navigation & Trade Manual",
+    dateLabel: "c. 40–70 CE",
+    focalYear: 60,
+    region: "west-asia-north-africa",
+    coords: [29.92, 31.2],
+    shortBlurb:
+      "Anonymous Greek merchant guide cataloging Red Sea harbors, East African ivory, and Kerala pepper exports at Muziris.",
+    fallbackParagraphs: [
+      "Digitized in Project Akshara via Wilfrid Schoff's 1912 translation, the Periplus maps ports from Myos Hormos and Berenike across the Indian Ocean to the Ganges delta.",
+    ],
+    fallbackCommonsFile: "File:Periplus Erythraen Sea.png",
+    aliases: ["Periplus of the Erythraean Sea", "Periplus"],
+    facts: [
+      { label: "Language", value: "Koine Greek (Alexandria)" },
+      { label: "Key Port", value: "Muziris (§§54–56)" },
+    ],
+    dossierLinks: [
+      {
+        slug: "muziris-red-sea-60",
+        roleInStory: "Primary navigation manual for the Muziris dossier",
+      },
+    ],
+    relatedSlugs: ["pliny-the-younger"],
+  },
 ];
 
 export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
@@ -1701,6 +2230,10 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "Timurid ancestors of Jahangir & Nur Jahan built Samarkand and sent 1440s envoys into Indian ports",
     "cambridge-1692":
       "Aurangzeb's late-17th c. Mughal court overlapped Newton's letters inside Paper Lanterns",
+    "hirado-ayutthaya-1615":
+      "Follow EIC factors sailing out of Bantam north to Hirado, Sakai, and Ayutthaya just eight years later",
+    "deccan-surat-1665":
+      "Follow Surat's oceanic textile and silver network half a century later under Aurangzeb and Shivaji",
   },
   "vijayanagara-1520": {
     "samarkand-herat-1445":
@@ -1709,6 +2242,8 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "Simultaneous 1520 urban wonders: twin granite and lake-island metropolises at peak scale",
     "panipat-mohacs-1526":
       "Babur fought Panipat six years after Raichur while praising Krishnadevaraya in the Baburnama",
+    "mysore-malabar-1792":
+      "270 years south along the Kaveri–Malabar axis, Tipu Sultan's Mysore reshaped South Indian arms and pepper trade",
   },
   "year-1543": {
     "year-1453":
@@ -1740,6 +2275,8 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "From Samarkand's trigonometric star tables (1437) to 1543 Nuremberg and 1692 Cambridge physics",
     "year-1857":
       "Skip forward 165 years from Newton's correspondence to telegraph-era science and sound recording",
+    "deccan-surat-1665":
+      "While Newton probed gravity in Cambridge, Aurangzeb dictated Ruka'at-i-Alamgiri letters from the Deccan",
   },
   "muziris-red-sea-60": {
     "indian-ocean-1607":
@@ -1748,6 +2285,8 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "Red Sea spice galleys continued carrying Malabar pepper toward Cairo right until 1498",
     "vijayanagara-1520":
       "Fourteen centuries later, South Indian kingdoms still wired inland empires into Indian Ocean commerce",
+    "mysore-malabar-1792":
+      "Track Malabar black pepper seventeen centuries later when Mysore contested Tellicherry spice routes",
   },
   "tenochtitlan-1519": {
     "cusco-andes-1532":
@@ -1764,6 +2303,8 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "East Asia's 15th-c. Ryukyu spice-and-ceramic web laid routes used by 1607 Bantam junks",
     "samarkand-herat-1445":
       "Overland Silk Road embassies leaving Samarkand met maritime tribute missions arriving in Ming Beijing",
+    "hirado-ayutthaya-1615":
+      "Follow licensed East Asian sea brokers from 15th-c. Naha to Tokugawa Hirado and Ayutthaya",
   },
   "samarkand-herat-1445": {
     "vijayanagara-1520":
@@ -1787,6 +2328,8 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "Compare Old World wagon gunpowder transformations with 1532 Andean mountain resistance",
     "indian-ocean-1607":
       "Trace how the Mughal polity born at Panipat evolved into 17th-century coastal power",
+    "deccan-surat-1665":
+      "Trace Babur's dynasty 140 years on as Aurangzeb fought Maratha forts and defended Surat",
   },
   "cusco-andes-1532": {
     "tenochtitlan-1519":
@@ -1818,5 +2361,45 @@ export const S2_BRIDGE_WHY: Record<string, Record<string, string>> = {
       "The Mughal dynasty launched at Panipat in 1526 reached its tragic end at Delhi in September 1857",
     "cambridge-1692":
       "From 1692 postal dispatches to 1857 submarine cables synchronizing financial panic worldwide",
+    "bengal-cosmopolis-1913":
+      "Move two generations forward from 1857 to Tagore, Gandhi, Naoroji, and Faridpur's delta economy",
+  },
+  "hirado-ayutthaya-1615": {
+    "indian-ocean-1607":
+      "Step eight years past Towerson's Bantam dispatch as ships beat north toward Siam, Sakai, and Hirado",
+    "ryukyu-ming-1453":
+      "Trace East Asian licensed sea diplomacy from 15th-c. Naha to Tokugawa Red-Seal junks",
+    "deccan-surat-1665":
+      "Compare Tokugawa maritime control in Kyushu with Mughal port regulation at Surat",
+  },
+  "deccan-surat-1665": {
+    "indian-ocean-1607":
+      "Revisit Surat fifty-eight years after 1607 as Shivaji's raids and Aurangzeb's camps remade western India",
+    "mysore-malabar-1792":
+      "Follow 17th-century Deccan statecraft south to Tipu Sultan's Seringapatam chanceries a century later",
+    "cambridge-1692":
+      "Aurangzeb's late-17th-century Deccan letters overlap Isaac Newton's 1692 Cambridge correspondence",
+    "panipat-mohacs-1526":
+      "See the Timurid-Mughal polity forged at Panipat now tested along Sahyadri hill forts and Bijapur",
+  },
+  "mysore-malabar-1792": {
+    "deccan-surat-1665":
+      "Step forward a century from Shivaji's western forts to Tipu Sultan's rockets and Mauludi chanceries",
+    "vijayanagara-1520":
+      "Follow Karnataka's political geography along the Tungabhadra–Kaveri corridor after Vijayanagara",
+    "bengal-cosmopolis-1913":
+      "Trace South Asia from Mysore's 1792–1799 defense against Company rule to Bengal's anticolonial republic of letters",
+    "muziris-red-sea-60":
+      "Malabar pepper remained the strategic magnet linking inland South India to Red Sea ports from 60 CE to 1792",
+  },
+  "bengal-cosmopolis-1913": {
+    "year-1857":
+      "Two generations after the 1857 uprising ended Company rule, Bengal's poets and economists forged Swadeshi alternatives",
+    "mysore-malabar-1792":
+      "Compare Tipu Sultan's anti-Company state factories with 20th-century khadi spinning and economic critique",
+    "indian-ocean-1607":
+      "Contrast 1607 Indian calicoes powering Asian trade with 1916 Faridpur peasant budgets and Drain Theory",
+    "deccan-surat-1665":
+      "Compare 17th-century Surat textile corridors with Bengal's jute delta and anticolonial correspondence",
   },
 };

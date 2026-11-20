@@ -1,8 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ArchivesIndexSchema } from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { runBuild } from "../src/compile/index.ts";
 import {
   extractSitelinksFast,
   parseChandler,
@@ -14,6 +16,13 @@ import {
   summarizeWikidataEntity,
   verifyArchiveClearance,
 } from "../src/sources/index.ts";
+import {
+  parseAicArtwork,
+  parseCmaArtwork,
+  parseMetObject,
+  parseNomismaJsonLd,
+} from "../src/sources/museums.ts";
+import { parseEpistolaryYear } from "../src/sources/paper-lanterns.ts";
 import { Vault } from "../src/vault/index.ts";
 
 describe("pipeline source hygiene, clearance & vault integrity", () => {
@@ -258,6 +267,87 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       vault.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("resolves epistolary dual/2-digit dates, enforces CC0 museum clearance, and builds clean-checkout archives", async () => {
+    expect(parseEpistolaryYear("Laus Deo the 25th February, 1614 [1615].")).toBe(1615);
+    expect(parseEpistolaryYear("Putn, 2d of Byázy, Year Uzl. (17th February 1785.)")).toBe(1785);
+    expect(parseEpistolaryYear("On the train, 31-12-’24", undefined, [1924, 1948])).toBe(1924);
+
+    expect(
+      parseMetObject({
+        objectID: 1,
+        isPublicDomain: false,
+        primaryImageSmall: "https://images.metmuseum.org/test.jpg",
+        title: "Restricted",
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseCmaArtwork({
+        accession_number: "1.1",
+        share_license_status: "Copyrighted",
+        title: "Restricted",
+        images: { web: { url: "https://openaccess-cdn.clevelandart.org/test.jpg" } },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseAicArtwork({ id: 129884, is_public_domain: false, image_id: "abc", title: "No" }).ok,
+    ).toBe(false);
+    const aicOk = parseAicArtwork({
+      id: 129884,
+      is_public_domain: true,
+      image_id: "img-uuid",
+      title: "Great Wave",
+      date_display: "1830",
+      date_start: 1830,
+      date_end: 1833,
+    });
+    expect(aicOk.ok && aicOk.media.url).toBe(
+      "https://www.artic.edu/iiif/2/img-uuid/full/843,/0/default.jpg",
+    );
+
+    const nom = parseNomismaJsonLd(
+      {
+        "@graph": [
+          {
+            "@id": "http://nomisma.org/id/rome#this",
+            "@type": "geo:SpatialThing",
+            "geo:lat": { "@value": "41.9" },
+            "geo:long": { "@value": "12.5" },
+          },
+          {
+            "@id": "nm:rome",
+            "@type": ["nmo:Mint", "skos:Concept"],
+            "skos:prefLabel": [{ "@language": "en", "@value": "Rome" }],
+            "skos:closeMatch": [{ "@id": "http://www.wikidata.org/entity/Q220" }],
+          },
+        ],
+      },
+      "rome",
+    );
+    expect(nom.ok && nom.coords).toEqual([12.5, 41.9]);
+    expect(nom.ok && nom.qid).toBe("Q220");
+
+    const tempRoot = mkdtempSync(join(tmpdir(), "atlas-s3-ci-"));
+    const prevDir = process.env.ATLAS_ARCHIVES_DIR;
+    process.env.ATLAS_ARCHIVES_DIR = tempRoot;
+    try {
+      const stats = await runBuild(tempRoot);
+      expect(stats.dossiersCount).toBe(20);
+      expect(stats.entitiesCount).toBe(64);
+      expect(stats.beaconsCount).toBe(30);
+      expect(stats.trailsCount).toBe(4);
+      expect(stats.museumCount).toBe(32);
+      const archivesJson = ArchivesIndexSchema.parse(
+        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
+      );
+      expect(archivesJson.sourceMode).toBe("pinned-fallback");
+      expect(existsSync(join(tempRoot, "apps/web/static/tiles/land-stub.pmtiles"))).toBe(true);
+    } finally {
+      if (prevDir === undefined) delete process.env.ATLAS_ARCHIVES_DIR;
+      else process.env.ATLAS_ARCHIVES_DIR = prevDir;
+      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

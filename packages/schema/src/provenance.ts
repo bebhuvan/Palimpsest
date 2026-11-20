@@ -18,8 +18,42 @@ const SourceKindSchema = z.enum([
 ]);
 export type SourceKind = z.infer<typeof SourceKindSchema>;
 
-const PdBasisSchema = z.enum(["pd-worldwide", "pd-us", "pd-india", "cc0", "cc-by", "cc-by-sa"]);
+export const PdBasisSchema = z.enum([
+  "pd-worldwide",
+  "pd-us",
+  "pd-india",
+  "cc0",
+  "cc-by",
+  "cc-by-sa",
+]);
 export type PdBasis = z.infer<typeof PdBasisSchema>;
+
+export const MuseumProviderSchema = z.enum(["met", "aic", "cma", "nomisma"]);
+export type MuseumProvider = z.infer<typeof MuseumProviderSchema>;
+
+export const MUSEUM_PROVIDER_LABELS: Record<MuseumProvider, string> = {
+  met: "The Met",
+  aic: "Art Institute of Chicago",
+  cma: "Cleveland Museum of Art",
+  nomisma: "Nomisma.org",
+};
+
+export function verifyCitationIds(
+  sourceIds: Set<string>,
+  ids: readonly string[],
+  path: (string | number)[],
+  ctx: z.RefinementCtx,
+): void {
+  for (const id of ids) {
+    if (!sourceIds.has(id)) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: `Dangling citation "${id}" not present in sources`,
+      });
+    }
+  }
+}
 
 export const SourcePinSchema = z.object({
   source: SourceKindSchema,

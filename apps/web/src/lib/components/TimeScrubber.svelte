@@ -37,9 +37,10 @@ const ERAS = [
 
 const MIN_YEAR = -3400;
 const MAX_YEAR = 2024;
-const OVER_Y = 26;
-const FINE_Y = 104;
-const LABEL_ROWS = [86, 64] as const;
+const H = 152;
+const OVER_Y = 30;
+const FINE_Y = 116;
+const LABEL_ROWS = [97, 76] as const;
 
 const frac = (y: number) => yearToWarpedSlider(y as Year) / SLIDER_MAX;
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
@@ -79,7 +80,7 @@ const eraLabels = $derived.by(() => {
 
 const overview = $derived({
   eras: eraLabels,
-  ticks: [-3000, -2000, -1000, 1, 500, 1000, 1500, 2000].map((y) => frac(y) * width),
+  ticks: [-3000, -2000, -1000, 1, 500, 1000, 1250, 1500, 1750, 2000].map((y) => frac(y) * width),
   windowLo: frac(Math.max(MIN_YEAR, fine.lo)) * width,
   windowHi: frac(Math.min(MAX_YEAR, fine.hi)) * width,
   here: frac(year) * width,
@@ -89,8 +90,8 @@ const overview = $derived({
 /** The engraved fan: two curves opening from the window above to the ends of the magnified scale. */
 const fan = $derived.by(() => {
   const { windowLo: a, windowHi: b } = overview;
-  const top = OVER_Y + 3;
-  const bottom = FINE_Y - 30;
+  const top = OVER_Y + 7;
+  const bottom = FINE_Y - 34;
   const mid = (top + bottom) / 2;
   const left = `M${a} ${top}C${a} ${mid} 0 ${mid} 0 ${bottom}`;
   const right = `M${b} ${top}C${b} ${mid} ${width} ${mid} ${width} ${bottom}`;
@@ -213,32 +214,38 @@ function togglePlay() {
   <div class="instrument" bind:clientWidth={width}>
     <svg
       class:dragging
-      height="132"
-      viewBox={`0 0 ${width} 132`}
+      height={H}
+      viewBox={`0 0 ${width} ${H}`}
       role="presentation"
       onpointerdown={onPointerDown}
       onpointermove={onPointerMove}
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- The whole of history -->
+      <!-- The whole of history: a fine ruler, its eras, and a tick for each story on the lens -->
       {#each overview.eras as e (e.id)}
-        {#if e.edge > 0}<line x1={e.edge} x2={e.edge} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />{/if}
+        {#if e.edge > 0}<line x1={e.edge} x2={e.edge} y1={OVER_Y - 7} y2={OVER_Y + 7} class="era-edge" />{/if}
         {#if e.show}
-          <text x={e.x} y={OVER_Y - 10} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
+          <text x={e.x} y={OVER_Y - 13} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
             {e.label}
           </text>
         {/if}
       {/each}
-      <line x1="0" x2={width} y1={OVER_Y} y2={OVER_Y} class="over-line" />
-      {#each overview.dots as d (d.id)}
-        <circle cx={d.x} cy={OVER_Y} r={d.on ? 1.6 : 1.2} class="over-dot" class:on={d.on} />
+      {#each overview.ticks as t (t)}
+        <line x1={t} x2={t} y1={OVER_Y} y2={OVER_Y + 3} class="over-tick" />
       {/each}
+      {#each overview.dots as d (d.id)}
+        <line x1={d.x} x2={d.x} y1={OVER_Y - 5} y2={OVER_Y} class="over-story" />
+      {/each}
+      <line x1="0" x2={width} y1={OVER_Y} y2={OVER_Y} class="over-line" />
 
-      <!-- The engraved fan from the window to the magnified scale -->
+      <!-- Caliper jaws on the stretch being read, and the quiet fan that magnifies it -->
       <path d={fan.left} class="fan-line" />
       <path d={fan.right} class="fan-line" />
-      <line x1={overview.windowLo} x2={overview.windowHi} y1={OVER_Y} y2={OVER_Y} class="window" />
+      <path
+        d={`M${overview.windowLo} ${OVER_Y + 7}V${OVER_Y}H${overview.windowHi}V${OVER_Y + 7}`}
+        class="window"
+      />
 
       <!-- The magnified scale -->
       <line x1="0" x2={width} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
@@ -247,9 +254,9 @@ function togglePlay() {
         {#if t.major}<text x={t.x} y={FINE_Y + 24} text-anchor="middle" class="tick-label">{fmt(t.y)}</text>{/if}
       {/each}
       <!-- The needle stays put; the years slide beneath it -->
-      <line x1={width / 2} x2={width / 2} y1={FINE_Y - 20} y2={FINE_Y + 10} class="needle" />
-      <path d={`M${width / 2 - 4.5} ${FINE_Y - 25}h9l-4.5 6z`} class="needle-head" />
-      {#each marks.labels as l (l.b.id)}
+      <line x1={width / 2} x2={width / 2} y1={FINE_Y - 22} y2={FINE_Y + 10} class="needle" />
+      <path d={`M${width / 2} ${FINE_Y - 30}l4.5 4.5-4.5 4.5-4.5-4.5z`} class="needle-head" />
+      {#each marks.labels as l, li (l.b.id)}
         {@const mx = fx(l.b.year)}
         {@const ly = LABEL_ROWS[l.row] ?? LABEL_ROWS[0]}
         <line x1={mx} x2={mx} y1={ly + 5} y2={FINE_Y - 6} class="leader" />
@@ -258,6 +265,7 @@ function togglePlay() {
           y={ly}
           text-anchor={l.left ? "end" : "start"}
           class="story-label"
+          class:near={li === 0}
           class:hot={hoverSlug === l.b.dossierSlug || l.b.dossierSlug === activeSlug}
           role="link"
           tabindex="-1"
@@ -310,14 +318,20 @@ function togglePlay() {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 40px;
-    padding: 12px 36px 10px 32px;
+    gap: 36px;
+    padding: 14px 36px 8px 32px;
     border-top: 1px solid var(--line-strong);
     background: var(--paper);
   }
   .readout {
     flex: none;
-    width: 176px;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 200px;
+    padding-right: 28px;
+    border-right: 1px solid var(--line);
   }
   .year {
     font-family: var(--serif);
@@ -383,28 +397,35 @@ function togglePlay() {
   .era-name.current {
     fill: var(--ink);
   }
-  .era-edge,
   .over-line {
-    stroke: var(--ink-2);
+    stroke: var(--ink);
+    stroke-width: 0.9;
+  }
+  .era-edge {
+    stroke: var(--ink);
     stroke-width: 0.75;
+    opacity: 0.5;
   }
-  .over-dot {
-    fill: var(--ink);
-    opacity: 0.22;
+  .over-tick {
+    stroke: var(--ink);
+    stroke-width: 0.75;
+    opacity: 0.45;
   }
-  .over-dot.on {
-    opacity: 0.6;
+  .over-story {
+    stroke: var(--ink-2);
+    stroke-width: 1;
+    opacity: 0.55;
   }
   .window {
+    fill: none;
     stroke: var(--rubric);
-    stroke-width: 3;
-    stroke-linecap: round;
+    stroke-width: 1.75;
   }
   .fan-line {
     fill: none;
-    stroke: var(--rubric);
-    stroke-width: 0.75;
-    opacity: 0.45;
+    stroke: var(--ink);
+    stroke-width: 0.6;
+    opacity: 0.3;
   }
   .fine-line {
     stroke: var(--ink);
@@ -437,13 +458,16 @@ function togglePlay() {
     font-style: italic;
     font-size: 15px;
     font-weight: 400;
-    fill: var(--ink);
+    fill: var(--ink-2);
     paint-order: stroke;
     stroke: var(--paper);
     stroke-width: 5px;
     stroke-linejoin: round;
     cursor: pointer;
     transition: fill 160ms ease;
+  }
+  .story-label.near {
+    fill: var(--ink);
   }
   .story-label.hot {
     fill: var(--rubric);
@@ -483,7 +507,7 @@ function togglePlay() {
     pointer-events: none;
   }
   .instrument:has(input:focus-visible) .window {
-    stroke-width: 5;
+    stroke-width: 3;
   }
   @media (max-width: 860px) {
     .scrubber {
@@ -494,9 +518,11 @@ function togglePlay() {
     }
     .readout {
       width: auto;
-      display: flex;
+      flex-direction: row;
       align-items: baseline;
       gap: 12px;
+      padding-right: 0;
+      border-right: 0;
     }
     .year {
       font-size: 36px;

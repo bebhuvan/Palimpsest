@@ -18,6 +18,7 @@ import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
+import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
@@ -157,6 +158,23 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(strat.cells.get(coordsToCell([0.25, 0.25]).cellId)).toEqual([0, -3400, -1]);
     expect(strat.polities[1]?.peakYear).not.toBe(0);
     expect(strat.cells.get(coordsToCell([10.15, 10.15]).cellId)).toEqual([1, -10, 10]);
+  });
+
+  it("gives touching, coexisting polities different tones but lets successors share one", () => {
+    const at = (lon: number, lat: number) => coordsToCell([lon, lat]).cellId;
+    const polities = ["A", "B", "C", "D"].map((name, id) => ({ id, name }));
+    const cells = new Map<number, number[]>([
+      [at(0.25, 0.25), [0, 100, 200, 3, 300, 400]],
+      [at(0.75, 0.25), [1, 150, 250]],
+      [at(179.75, 0.25), [2, 100, 200]],
+      [at(-179.75, 0.25), [0, 100, 200]],
+    ]);
+    const toneOf = new Map(
+      compilePolityTones(polities, cells).tones.flatMap((names, t) => names.map((n) => [n, t])),
+    );
+    expect(toneOf.get("A")).not.toBe(toneOf.get("B"));
+    expect(toneOf.get("A")).not.toBe(toneOf.get("C"));
+    expect(toneOf.get("D")).toBe(0);
   });
 
   it("drops Glottolog bookkeeping/sign languages and resolves human family names", () => {

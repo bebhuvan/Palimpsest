@@ -77,9 +77,12 @@ export {
   type GroundStratum,
   type GroundTile,
   GroundTileSchema,
+  POLITY_TONE_COUNT,
   PolitiesIndexSchema,
   type PolityIndexEntry,
   PolityIndexEntrySchema,
+  type PolityTones,
+  PolityTonesSchema,
   unpackGroundStrata,
 } from "./ground.ts";
 export type { CausalStep, DeepInsight, MythCheck } from "./insights.ts";

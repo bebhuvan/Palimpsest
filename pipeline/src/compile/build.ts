@@ -22,6 +22,7 @@ import {
   LanguagePointSchema,
   MAP_LENSES,
   OriginTrailsSchema,
+  PolityTonesSchema,
   RuntimeCapabilitiesSchema,
   type SourceCitation,
   WORLD_REGIONS,
@@ -43,6 +44,7 @@ import {
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { syncIntroPeekDoors } from "./harvest-graph.ts";
+import { compilePolityTones } from "./polity-tones.ts";
 import {
   ANCHOR_CITIES,
   CITY_ENDED_YEARS,
@@ -343,6 +345,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   }
   writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
   writeGroundStaticArtifacts(apiOutData, apiOutWeb, ground.polities, ground.cells);
+  const polityTones = PolityTonesSchema.parse(compilePolityTones(ground.polities, ground.cells));
+  writeJsonDual(apiOutData, apiOutWeb, "polity-tones.json", polityTones);
 
   const validatedTrails = OriginTrailsSchema.parse(trails);
   const trailSlugs = validatedTrails.map((t) => t.slug);

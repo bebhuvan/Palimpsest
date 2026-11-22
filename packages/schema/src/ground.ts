@@ -35,6 +35,14 @@ export const PolityIndexEntrySchema = z.object({
 export const PolitiesIndexSchema = z.array(PolityIndexEntrySchema);
 export type PolityIndexEntry = z.infer<typeof PolityIndexEntrySchema>;
 
+/** Eight map tones; neighbouring polities never share one (greedy-coloured in the pipeline). */
+export const POLITY_TONE_COUNT = 8;
+export const PolityTonesSchema = z.object({
+  schemaVersion: z.literal(1),
+  tones: z.array(z.array(z.string().min(1))).length(POLITY_TONE_COUNT),
+});
+export type PolityTones = z.infer<typeof PolityTonesSchema>;
+
 export const GroundTileSchema = z.object({
   schemaVersion: z.literal(1),
   tileKey: z.string().regex(/^\d+_\d+$/),

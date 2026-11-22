@@ -99,6 +99,7 @@ const line = $derived.by(() => {
     start,
     end,
     ticks,
+    focal: dossier.focalYear >= start && dossier.focalYear <= end ? ((dossier.focalYear - start) / width) * 100 : null,
     rows: nodes.map((n) => ({
       node: n,
       spans: reignSpans(n).map(([a, b]) => ({
@@ -137,6 +138,46 @@ const toc = $derived(
 );
 
 const numeral = (id: string) => roman(toc.findIndex((t) => t.id === id) + 1);
+
+/** The section being read, so the contents list can mark it. */
+let readingId = $state<string | null>(null);
+let tracedArc = $state<string | null>(null);
+
+/** Contemporaries drawn as lives on one shared axis, with the story's year running through them. */
+const lives = $derived.by(() => {
+  const people = dossier.contemporaries;
+  if (people.length === 0) return null;
+  const start = Math.min(...people.map((p) => p.birthYear), dossier.focalYear);
+  const end = Math.max(...people.map((p) => p.deathYear), dossier.focalYear);
+  const width = Math.max(1, end - start);
+  return {
+    ticks: Array.from({ length: 5 }, (_, i) => Math.round(start + (width * i) / 4)),
+    focal: ((dossier.focalYear - start) / width) * 100,
+    rows: people.map((p) => ({
+      p,
+      age: ageIn(dossier.focalYear, p.birthYear),
+      left: ((p.birthYear - start) / width) * 100,
+      w: Math.max(0.8, ((p.deathYear - p.birthYear) / width) * 100),
+    })),
+  };
+});
+
+$effect(() => {
+  const ids = toc.map((t) => t.id);
+  const seen = new Map<string, boolean>();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+      readingId = ids.find((id) => seen.get(id)) ?? readingId;
+    },
+    { rootMargin: "-15% 0px -70% 0px" },
+  );
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el);
+  }
+  return () => observer.disconnect();
+});
 
 const counts = $derived(
   [
@@ -250,7 +291,11 @@ async function copyText(kind: "cite" | "share") {
     <div class="gz-label">On this page</div>
     <ol>
       {#each toc as t (t.id)}
-        <li><a href={`#${t.id}`}>{t.label}</a></li>
+        <li>
+          <a href={`#${t.id}`} aria-current={readingId === t.id ? "location" : undefined}>
+            <span class="toc-n">{numeral(t.id)}</span>{t.label}
+          </a>
+        </li>
       {/each}
     </ol>
   </nav>
@@ -373,9 +418,16 @@ async function copyText(kind: "cite" | "share") {
           No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
           {dossier.connections.length === 1 ? "thread ties" : "threads tie"} this place to the rest of the world.
         </p>
+        <div class="conn-layout">
         <ul class="conn-list">
           {#each dossier.connections as arc (arc.id)}
-            <li>
+            <li
+              onmouseenter={() => (tracedArc = arc.id)}
+              onmouseleave={() => (tracedArc = null)}
+              onfocusin={() => (tracedArc = arc.id)}
+              onfocusout={() => (tracedArc = null)}
+              class:traced={tracedArc === arc.id}
+            >
               <div class="conn-when">
                 <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
                 <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
@@ -392,6 +444,17 @@ async function copyText(kind: "cite" | "share") {
             </li>
           {/each}
         </ul>
+        <figure class="conn-map">
+          <MiniGlobe
+            center={dossier.coords}
+            fit
+            arcs={dossier.connections}
+            highlight={tracedArc}
+            label={`The ${dossier.connections.length} connections of ${dossier.title}, drawn on a globe`}
+          />
+          <figcaption>Point at a thread to trace it.</figcaption>
+        </figure>
+        </div>
         <a href={globeHref} class="text-link more">See them on the globe →</a>
       </section>
     {/if}
@@ -414,16 +477,25 @@ async function copyText(kind: "cite" | "share") {
               {/if}
               <div class="reign-track">
                 {#each row.spans as s, k (k)}
-                  <span class:consort={row.node.edgeKind === "consort"} style:left={`${s.left}%`} style:width={`${s.w}%`}></span>
+                  <span class="bar" class:consort={row.node.edgeKind === "consort"} style:left={`${s.left}%`} style:width={`${s.w}%`}></span>
                 {/each}
+                {#if line.focal !== null}<span class="focal" style:left={`${line.focal}%`}></span>{/if}
               </div>
               <span class="reign-label tabular">{row.node.reignLabel}</span>
             </div>
           {/each}
           <div class="reign axis-row" aria-hidden="true">
             <span></span>
-            <div class="reign-axis tabular">
-              {#each line.ticks as t (t)}<span>{t < 0 ? `${-t} BCE` : t}</span>{/each}
+            <div class="reign-axis">
+              {#each line.ticks as t, i (t)}
+                {@const at = (i / (line.ticks.length - 1)) * 100}
+                {#if line.focal === null || Math.abs(at - line.focal) > 11}
+                  <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
+                {/if}
+              {/each}
+              {#if line.focal !== null}
+                <span class="focal-year" style:left={`${line.focal}%`}>{formatYear(dossier.focalYear)}</span>
+              {/if}
             </div>
             <span></span>
           </div>
@@ -492,7 +564,7 @@ async function copyText(kind: "cite" | "share") {
         <span class="gz-numeral">{numeral("table")}</span>
         <h2>{table.title}</h2>
         <p class="table-meta">
-          {[table.subtitle, table.printedFolio, tableSource?.title].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
+          {[table.subtitle && tableSource?.title.includes(table.subtitle) ? null : table.subtitle, tableSource?.title, table.printedFolio].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
         </p>
         <div class="table-scroll">
           <table>
@@ -517,24 +589,42 @@ async function copyText(kind: "cite" | "share") {
         <span class="gz-numeral">{numeral("sky")}</span>
         <h2>Same sky, {formatYear(dossier.focalYear)}</h2>
         <p class="intro">Who else was alive that year, and how old they were.</p>
-        <div class="lives">
-          {#each dossier.contemporaries as p (p.id)}
-            {@const age = ageIn(dossier.focalYear, p.birthYear)}
-            {#snippet life()}
-              <span class="age tabular">{age >= 0 ? age : "–"}</span>
-              <span>
-                <span class="life-name">{p.name} <span class="life-place">· {p.place}</span></span>
-                <span class="life-blurb">{p.role}</span>
-              </span>
-            {/snippet}
-            {#if p.entitySlug}
-              {@const slug = p.entitySlug}
-              <a href={`/entity/${slug}`} class="life" onclick={(ev) => peek(ev, slug)}>{@render life()}</a>
-            {:else}
-              <div class="life">{@render life()}</div>
-            {/if}
-          {/each}
-        </div>
+        {#if lives}
+          <div class="reigns lives">
+            {#each lives.rows as row (row.p.id)}
+              <div class="reign">
+                {#snippet who()}
+                  <span class="name"><span class="age">{row.age >= 0 ? row.age : "–"}</span>{row.p.name}</span>
+                  <span class="role">{row.p.role} · {row.p.place}</span>
+                {/snippet}
+                {#if row.p.entitySlug}
+                  {@const slug = row.p.entitySlug}
+                  <a href={`/entity/${slug}`} class="reign-name" onclick={(ev) => peek(ev, slug)}>{@render who()}</a>
+                {:else}
+                  <span class="reign-name">{@render who()}</span>
+                {/if}
+                <div class="reign-track">
+                  <span class="bar" style:left={`${row.left}%`} style:width={`${row.w}%`}></span>
+                  <span class="focal" style:left={`${lives.focal}%`}></span>
+                </div>
+                <span class="reign-label">{formatYearSpan(row.p.birthYear, row.p.deathYear)}</span>
+              </div>
+            {/each}
+            <div class="reign axis-row" aria-hidden="true">
+              <span></span>
+              <div class="reign-axis">
+                {#each lives.ticks as t, i (t)}
+                  {@const at = (i / (lives.ticks.length - 1)) * 100}
+                  {#if Math.abs(at - lives.focal) > 11}
+                    <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
+                  {/if}
+                {/each}
+                <span class="focal-year" style:left={`${lives.focal}%`}>{formatYear(dossier.focalYear)}</span>
+              </div>
+              <span></span>
+            </div>
+          </div>
+        {/if}
       </section>
     {/if}
 
@@ -777,16 +867,46 @@ async function copyText(kind: "cite" | "share") {
   }
   .toc ol {
     list-style: none;
-    margin: 12px 0 0;
+    margin: 16px 0 0;
     padding: 0;
-    display: grid;
-    gap: 8px;
+    border-left: 1px solid var(--line-strong);
   }
   .toc a {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: baseline;
+    padding: 5px 0 5px 0;
     color: var(--ink-2);
+    transition: color 180ms ease;
+  }
+  .toc a::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 7px;
+    bottom: 7px;
+    width: 2px;
+    background: var(--rubric);
+    transform: scaleY(0);
+    transition: transform 220ms ease;
   }
   .toc a:hover {
     color: var(--ink);
+  }
+  .toc a[aria-current="location"] {
+    color: var(--ink);
+    font-style: italic;
+  }
+  .toc a[aria-current="location"]::before {
+    transform: scaleY(1);
+  }
+  .toc-n {
+    justify-self: center;
+    font-size: 12.5px;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    color: var(--rubric);
   }
   .body {
     flex: 999 1 560px;
@@ -1011,20 +1131,44 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     padding: 0;
   }
+  .conn-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 0 36px;
+    align-items: start;
+  }
+  .conn-map {
+    position: sticky;
+    top: 32px;
+    margin: 0;
+    padding-top: 18px;
+  }
+  .conn-map figcaption {
+    margin-top: 8px;
+    text-align: center;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
+  }
   .conn-list li {
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr);
-    gap: 4px 28px;
-    padding: 24px 0;
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 22px 0;
     border-top: 1px solid var(--line);
   }
+  .conn-list li.traced .conn-label {
+    color: var(--rubric);
+  }
+
   .conn-list li:first-child {
     border-top-color: var(--ink);
   }
   .conn-when {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    align-items: baseline;
+    gap: 14px;
   }
   .conn-date {
     font-family: var(--serif);
@@ -1103,14 +1247,17 @@ async function copyText(kind: "cite" | "share") {
   }
   .reigns {
     display: grid;
-    gap: 4px;
+    gap: 0;
+    margin-top: 8px;
+    border-top: 1px solid var(--ink);
   }
   .reign {
     display: grid;
-    grid-template-columns: 160px minmax(0, 1fr) 180px;
+    grid-template-columns: 210px minmax(0, 1fr) 150px;
     gap: 18px;
     align-items: center;
-    min-height: 54px;
+    min-height: 58px;
+    border-bottom: 1px solid var(--line);
   }
   .reign-name {
     display: flex;
@@ -1119,43 +1266,99 @@ async function copyText(kind: "cite" | "share") {
   }
   .reign-name .name {
     font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 500;
+    font-size: 18px;
+    font-weight: 420;
+    line-height: 1.25;
   }
   a.reign-name:hover .name {
     color: var(--rubric);
   }
+  .lives .age {
+    display: inline-block;
+    min-width: 1.9em;
+    margin-right: 8px;
+    font-size: 24px;
+    font-weight: 330;
+    color: var(--rubric);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .lives .reign {
+    grid-template-columns: 240px minmax(0, 1fr) 140px;
+  }
   .reign-name .role {
-    font-size: 12.5px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--muted);
   }
   .reign-track {
     position: relative;
-    height: 9px;
-    border-bottom: 1px solid var(--line-strong);
+    align-self: stretch;
   }
-  .reign-track span {
+  .reign-track .bar {
     position: absolute;
-    top: 2px;
-    height: 7px;
+    top: calc(50% - 2.5px);
+    height: 5px;
     background: var(--ink);
   }
-  .reign-track span.consort {
+  .reign-track .bar.consort {
     background: var(--lens-voices);
   }
+  .reign:hover .reign-track .bar {
+    background: var(--rubric);
+  }
+  .reign-track .focal {
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    width: 1px;
+    background: var(--rubric);
+  }
   .reign-label {
-    font-size: 13.5px;
-    color: var(--muted);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-2);
     text-align: right;
+    font-variant-numeric: oldstyle-nums;
   }
   .axis-row {
-    min-height: 0;
+    min-height: 34px;
+    border-bottom: 0;
+    align-items: start;
   }
   .reign-axis {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    color: var(--muted);
+    position: relative;
+    height: 30px;
+    border-top: 1px solid var(--ink);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-2);
+    font-variant-numeric: oldstyle-nums;
+  }
+  .reign-axis span {
+    position: absolute;
+    top: 6px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .reign-axis span:first-child {
+    transform: none;
+  }
+  .reign-axis span:nth-last-child(1):not(.focal-year),
+  .reign-axis span:nth-last-child(2):has(+ .focal-year) {
+    transform: translateX(-100%);
+  }
+  .reign-axis .focal-year {
+    top: 6px;
+    padding: 0 4px;
+    font-style: normal;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--rubric);
+    background: var(--paper);
   }
   .letter blockquote::before {
     content: "“";
@@ -1262,9 +1465,11 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.6;
   }
   .table-meta {
-    margin: 0 0 18px;
-    font-size: 14.5px;
-    color: var(--muted);
+    margin: 0 0 22px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
   }
   .table-scroll {
     overflow-x: auto;
@@ -1273,67 +1478,39 @@ async function copyText(kind: "cite" | "share") {
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-size: 16.5px;
     line-height: 1.5;
+    font-variant-numeric: oldstyle-nums proportional-nums;
   }
   th {
-    padding: 12px 16px;
+    padding: 12px 18px 10px 0;
     text-align: left;
-    font-size: 13px;
+    font-family: var(--sans);
+    font-size: 11.5px;
     font-weight: 600;
-    color: var(--ink-2);
-    border-bottom: 1px solid var(--line-strong);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink);
+    border-bottom: 1px solid var(--ink);
   }
   td {
-    padding: 12px 16px;
+    padding: 13px 18px 13px 0;
     border-top: 1px solid var(--line);
     vertical-align: top;
+    color: var(--ink-2);
   }
   td:first-child {
-    font-weight: 600;
+    font-style: italic;
+    color: var(--ink);
+  }
+  tbody tr:hover td {
+    color: var(--ink);
   }
   .quiet {
     margin: 10px 0 0;
     font-size: 13.5px;
     color: var(--muted);
-  }
-  .lives {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 20px 32px;
-  }
-  .life {
-    display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 14px;
-    align-items: center;
-    color: var(--ink);
-  }
-  .age {
-    font-family: var(--serif);
-    font-size: 34px;
-    line-height: 1;
-    font-variant-numeric: lining-nums;
-  }
-  .life-name {
-    display: block;
-    font-size: 16px;
-    font-weight: 600;
-  }
-  a.life:hover .life-name {
-    color: var(--rubric);
-  }
-  .life-place {
-    font-weight: 400;
-    color: var(--muted);
-  }
-  .life-blurb {
-    font-family: var(--serif);
-    display: block;
-    margin-top: 2px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--ink-2);
   }
   .things {
     display: grid;
@@ -1467,8 +1644,14 @@ async function copyText(kind: "cite" | "share") {
       font-size: 20px;
       margin-bottom: 26px;
     }
-    .conn-list li {
+    .conn-layout {
       grid-template-columns: 1fr;
+    }
+    .conn-map {
+      position: static;
+      order: -1;
+      max-width: 300px;
+      margin: 0 auto 8px;
     }
     .hero-globe {
       order: -1;

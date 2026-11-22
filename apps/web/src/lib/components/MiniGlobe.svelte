@@ -32,9 +32,11 @@ interface Props {
   fit?: boolean;
   /** Letter the place names; off draws dots only. */
   lettered?: boolean;
+  /** One arc to draw in vermilion while the others step back, e.g. the row being read. */
+  highlight?: string | null;
 }
 
-const { center, arcs = [], pins = [], label, fit = false, lettered = true }: Props = $props();
+const { center, arcs = [], pins = [], label, fit = false, lettered = true, highlight = null }: Props = $props();
 const R = 240;
 const RAD = Math.PI / 180;
 let land = $state<[number, number][][]>([]);
@@ -246,7 +248,14 @@ const labels = $derived.by(() => {
   <circle cx={R} cy={R} r={R} class="limb" />
   {#each drawn as arc, i (arc.id)}
     <g style:--delay={`${i * 160}ms`}>
-      <path d={arc.d} pathLength="1" class="line" class:dashed={arc.dashed} />
+      <path
+        d={arc.d}
+        pathLength="1"
+        class="line"
+        class:dashed={arc.dashed}
+        class:hl={highlight === arc.id}
+        class:dim={highlight !== null && highlight !== arc.id}
+      />
       {#if !arc.dashed && arc.d}
         <circle r="2.4" class="glint">
           <animateMotion dur={`${5 + (i % 3)}s`} begin={`${1.2 + i * 0.4}s`} repeatCount="indefinite" path={arc.d} />
@@ -314,8 +323,19 @@ const labels = $derived.by(() => {
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
     opacity: 0.85;
+    transition:
+      opacity 200ms ease,
+      stroke 200ms ease;
     animation: draw 1400ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
     animation-delay: var(--delay);
+  }
+  .line.hl {
+    stroke: var(--rubric);
+    stroke-width: 2.6;
+    opacity: 1;
+  }
+  .line.dim {
+    opacity: 0.25;
   }
   .line.dashed {
     stroke-dasharray: 0.01 0.012;

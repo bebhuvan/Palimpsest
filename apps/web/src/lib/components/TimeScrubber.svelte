@@ -240,11 +240,11 @@ function togglePlay() {
 <style>
   .scrubber {
     flex: none;
-    height: 136px;
+    height: 140px;
     display: flex;
     align-items: stretch;
     gap: 40px;
-    padding: 14px 36px 10px 32px;
+    padding: 16px 36px 12px 32px;
     border-top: 1px solid var(--line-strong);
     background: var(--paper);
   }
@@ -254,12 +254,13 @@ function togglePlay() {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    min-height: 0;
   }
   .year {
     font-family: var(--serif);
-    font-size: 64px;
+    font-size: 54px;
     font-weight: 330;
-    line-height: 0.9;
+    line-height: 1;
     letter-spacing: -0.035em;
     font-variant-numeric: lining-nums tabular-nums;
   }

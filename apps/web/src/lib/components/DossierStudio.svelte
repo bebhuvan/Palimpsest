@@ -1,5 +1,7 @@
 <script lang="ts">
+import { onBroken } from "#lib/image-fallback.ts";
 import Icon from "./Icon.svelte";
+import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import {
   arcMidpointAndZoom,
@@ -132,7 +134,7 @@ function peek(ev: MouseEvent, slug: string) {
       {@const media = plate.media}
       {@const id = plate.id}
       <figure class="plate">
-        <img src={media.url} alt={media.alt} onerror={() => (plateFailed = { ...plateFailed, [id]: true })} />
+        <img src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
         <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
       </figure>
     {/if}
@@ -177,6 +179,7 @@ function peek(ev: MouseEvent, slug: string) {
       {/if}
     {:else if tab === "conn"}
       <p class="tab-intro">No pure people. Each thread is drawn on the globe; choose one to follow it.</p>
+      {#if dossier.synthesisMeta}<ModelNote />{/if}
       <div class="conns">
         {#each dossier.connections as arc (arc.id)}
           {@const lensOf = arc.lenses[0] ?? "routes"}

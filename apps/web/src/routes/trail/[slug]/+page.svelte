@@ -1,6 +1,5 @@
 <script lang="ts">
 import { formatYear, formatYearSpan } from "@atlas/schema";
-import { onMount } from "svelte";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
@@ -26,8 +25,9 @@ $effect(() => {
   step = 0;
 });
 
-/** The globe follows whichever stop is being read. */
-onMount(() => {
+/** The globe follows whichever stop is being read; re-observed when another trail opens. */
+$effect(() => {
+  trail.slug;
   if (!storyEl) return;
   const io = new IntersectionObserver(
     (entries) => {
@@ -108,7 +108,7 @@ const jsonLd = $derived({
           <div class="era">{s.eraLabel}</div>
           <h2>{s.headline}</h2>
           <p class="detail">
-            {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources">{n}</a>{/each}</sup>
+            {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources" aria-label={`Source ${n}`}>{n}</a>{/each}</sup>
           </p>
           {#if s.dossierSlug}
             <a href={`/dossier/${s.dossierSlug}`} class="gz-action">

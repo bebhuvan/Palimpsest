@@ -16,6 +16,7 @@ import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
+import ModelNote from "#lib/components/ModelNote.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
@@ -366,7 +367,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
                 <div class="gz-meta">{m.langLabel}</div>
                 <div class="lang-title" lang={m.lang}>{m.nativeTitle}</div>
                 <p class="lang-summary" lang={m.lang}>{m.summary}</p>
-                {#if m.englishContrast}<p class="contrast">{m.englishContrast}</p>{/if}
+                {#if m.englishContrast}<p class="contrast">{m.englishContrast}</p><ModelNote />{/if}
                 {#if m.url}<a href={m.url} target="_blank" rel="noopener noreferrer" class="gz-quiet-link gz-meta">{m.langLabel} Wikipedia</a>{/if}
               </div>
             {/each}

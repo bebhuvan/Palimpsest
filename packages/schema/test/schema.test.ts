@@ -28,8 +28,15 @@ import {
   yearsBetween,
   yearToWarpedSlider,
 } from "../src/index.ts";
+import { HttpUrlSchema } from "../src/provenance.ts";
 
 describe("historical time, spherical geo & schema invariants", () => {
+  it("accepts only http(s) links, so a harvested javascript: URL fails closed", () => {
+    expect(HttpUrlSchema.safeParse("javascript:alert(1)").success).toBe(false);
+    expect(HttpUrlSchema.safeParse("data:text/html,x").success).toBe(false);
+    expect(HttpUrlSchema.safeParse("https://commons.wikimedia.org/x").success).toBe(true);
+  });
+
   it("skips year zero, formats single-digit decades, and roundtrips warped scrubber", () => {
     expect(YearSchema.safeParse(0).success).toBe(false);
     expect(yearsBetween(-1, 1)).toBe(1);

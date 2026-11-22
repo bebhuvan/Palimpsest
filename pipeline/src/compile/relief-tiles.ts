@@ -9,6 +9,7 @@ const SOURCE_MEMBER = "SR_50M.tif";
 /**
  * For an output row of a square Web Mercator image, the matching row (fractional) in an
  * equirectangular source of `srcHeight` rows spanning 90°N to 90°S.
+ * @internal exported for tests
  */
 export function mercatorSourceRow(outY: number, outSize: number, srcHeight: number): number {
   const n = Math.PI * (1 - (2 * (outY + 0.5)) / outSize);
@@ -20,6 +21,7 @@ export function mercatorSourceRow(outY: number, outSize: number, srcHeight: numb
  * Shading only: slopes darker than flat ground become ink with alpha, lighter slopes become white
  * with alpha, and flat ground and sea become fully transparent, so the relief lies over the map's
  * colours instead of greying them.
+ * @internal exported for tests
  */
 export function shadePixel(v: number, flat: number): [number, number, number, number] {
   if (v < flat) return [22, 29, 51, Math.round(Math.min(1, (flat - v) / flat) * 0.85 * 255)];

@@ -3,6 +3,7 @@ import { CoordsSchema } from "./geo.ts";
 import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import {
+  HttpUrlSchema,
   MediaAssetSchema,
   MuseumProviderSchema,
   QidSchema,
@@ -148,7 +149,7 @@ const MultilingualPerspectiveSchema = z.object({
   nativeTitle: z.string().min(1),
   summary: z.string().min(1),
   englishContrast: z.string().min(16).optional(),
-  url: z.string().url().optional(),
+  url: HttpUrlSchema.optional(),
   citationId: z.string().min(1),
 });
 export type MultilingualPerspective = z.infer<typeof MultilingualPerspectiveSchema>;
@@ -159,7 +160,7 @@ const EntitySectionLinkSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]+$/)
     .optional(),
-  wikipediaUrl: z.string().url().optional(),
+  wikipediaUrl: HttpUrlSchema.optional(),
 });
 
 const EntitySectionSchema = z.object({
@@ -176,7 +177,7 @@ const EntityRelationItemSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]+$/)
     .optional(),
-  wikipediaUrl: z.string().url().optional(),
+  wikipediaUrl: HttpUrlSchema.optional(),
 });
 
 const EntityRelationGroupSchema = z.object({
@@ -187,7 +188,7 @@ const EntityRelationGroupSchema = z.object({
 const EntityQuoteSchema = z.object({
   text: z.string().min(20),
   sourceTitle: z.string().min(1),
-  sourceUrl: z.string().url(),
+  sourceUrl: HttpUrlSchema,
   archive: z.enum(["wikisource", "wikiquote", "paper-lanterns", "akshara"]),
 });
 
@@ -220,7 +221,7 @@ const EntityCardSchema = z.object({
       provider: MuseumProviderSchema,
       accessionOrId: z.string().min(1),
       repository: z.string().min(1),
-      objectUrl: z.string().url(),
+      objectUrl: HttpUrlSchema,
       medium: z.string().min(1).optional(),
     })
     .optional(),
@@ -244,7 +245,7 @@ const entityHead = {
 
 const EntitySummarySchema = z.object({
   ...entityHead,
-  thumbUrl: z.string().url().optional(),
+  thumbUrl: HttpUrlSchema.optional(),
   primaryDossierSlug: z.string().min(1),
   aliases: z.array(z.string().min(1)).optional(),
 });
@@ -281,7 +282,7 @@ export const EntityRecordSchema = z
         kind: EntityRecordKindSchema,
       }),
     ),
-    wikipediaUrl: z.string().url().optional(),
+    wikipediaUrl: HttpUrlSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((entity, ctx) => {
@@ -562,7 +563,7 @@ export type AtlasIndex = z.infer<typeof AtlasIndexSchema>;
 export const ApiManifestSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string().min(1),
-  siteUrl: z.string().url(),
+  siteUrl: HttpUrlSchema,
   stats: AtlasStatsSchema,
   lenses: z.array(MapLensSchema),
   facets: z.array(DossierFacetSchema),

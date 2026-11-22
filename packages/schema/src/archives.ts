@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CoordsSchema } from "./geo.ts";
 import { WorldRegionSchema } from "./lenses.ts";
 import {
+  HttpUrlSchema,
   MediaAssetSchema,
   MuseumProviderSchema,
   PdBasisSchema,
@@ -36,7 +37,7 @@ export const PaperLanternsVolumeSummarySchema = z.object({
   region: WorldRegionSchema,
   rubricScore: z.number().min(0).max(100),
   pdBasis: PdBasisSchema,
-  archiveUrl: z.string().url().optional(),
+  archiveUrl: HttpUrlSchema.optional(),
   sampleSenders: z.array(z.string().min(1)),
   linkedDossierSlug: z.string().min(1).optional(),
 });
@@ -73,7 +74,7 @@ export const AksharaBookSummarySchema = z.object({
   region: WorldRegionSchema,
   coords: CoordsSchema,
   pdBasis: PdBasisSchema,
-  archiveUrl: z.string().url().optional(),
+  archiveUrl: HttpUrlSchema.optional(),
   sampleTableCaptions: z.array(z.string().min(1)),
   linkedDossierSlug: z.string().min(1).optional(),
 });
@@ -106,7 +107,7 @@ export const MuseumArtifactSchema = z
     region: WorldRegionSchema,
     medium: z.string().min(1),
     repository: z.string().min(1),
-    museumUrl: z.string().url(),
+    museumUrl: HttpUrlSchema,
     media: MediaAssetSchema.optional(),
     description: z.string().min(1),
     dossierSlug: z.string().min(1).optional(),

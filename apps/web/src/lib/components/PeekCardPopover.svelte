@@ -1,4 +1,10 @@
 <script lang="ts">
+import { onBroken } from "#lib/image-fallback.ts";
+
+/** A modal dialog takes focus when it opens, so screen readers announce it. */
+function focusOnOpen(node: HTMLElement) {
+  node.focus();
+}
 import Icon from "./Icon.svelte";
 import RelationName from "./RelationName.svelte";
 import {
@@ -197,7 +203,7 @@ const relationGroups = $derived.by(() => {
         <span class="gz-kicker" style:--deep={kindMeta.color}>{kindMeta.label}</span>
         <span class="gz-aside">{[activeRegion ? REGION_LABELS[activeRegion] : "", activeDate].filter(Boolean).join(", ")}</span>
       </p>
-      <button type="button" class="gz-medal" onclick={onClose} aria-label="Close">
+      <button type="button" class="gz-medal" onclick={onClose} aria-label="Close" use:focusOnOpen>
         <Icon name="close" size={16} />
       </button>
     </header>
@@ -224,7 +230,7 @@ const relationGroups = $derived.by(() => {
             src={url}
             alt={thumb.alt}
             class="thumb"
-            onerror={() => {
+            use:onBroken={() => {
               failedThumbs = { ...failedThumbs, [url]: true };
             }}
           />

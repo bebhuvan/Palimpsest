@@ -18,6 +18,7 @@ import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
+import { compileLandOutline } from "../src/compile/land-outline.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { mercatorSourceRow, shadePixel } from "../src/compile/relief-tiles.ts";
 import {
@@ -186,6 +187,44 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(shadePixel(206, 206)[3]).toBe(0);
     expect(shadePixel(100, 206).slice(0, 3)).toEqual([22, 29, 51]);
     expect(shadePixel(240, 206).slice(0, 3)).toEqual([255, 255, 255]);
+  });
+
+  it("thins land outlines and drops slivers and holes", () => {
+    const ring = Array.from({ length: 40 }, (_, i) => [i * 0.25, i % 2 === 0 ? 0 : 0.05]);
+    const out = compileLandOutline({
+      features: [
+        {
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              ring,
+              [
+                [1, 1],
+                [2, 1],
+                [2, 2],
+                [1, 1],
+              ],
+            ],
+          },
+        },
+        {
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [0, 0],
+                [0.1, 0],
+                [0.1, 0.1],
+                [0, 0],
+              ],
+            ],
+          },
+        },
+        { geometry: null },
+      ],
+    });
+    expect(out.rings).toHaveLength(1);
+    expect(out.rings[0]?.length).toBeLessThan(ring.length);
   });
 
   it("drops Glottolog bookkeeping/sign languages and resolves human family names", () => {

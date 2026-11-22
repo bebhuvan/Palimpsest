@@ -12,7 +12,7 @@ import {
   WORLD_REGIONS,
   type WorldRegion,
 } from "@atlas/schema";
-import { onMount } from "svelte";
+import { afterNavigate, goto } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -89,11 +89,8 @@ function readUrl() {
 
 function submit(ev: SubmitEvent) {
   ev.preventDefault();
-  const url = new URL(window.location.href);
-  if (draft.trim()) url.searchParams.set("q", draft.trim());
-  else url.searchParams.delete("q");
-  history.pushState({}, "", url);
-  readUrl();
+  const q = draft.trim();
+  void goto(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
 }
 
 async function ensureCorpus() {
@@ -131,12 +128,8 @@ async function runSearch(q: string) {
   }
 }
 
-onMount(() => {
-  readUrl();
-  const onPop = () => readUrl();
-  window.addEventListener("popstate", onPop);
-  return () => window.removeEventListener("popstate", onPop);
-});
+// Runs on first load and on every client navigation (header search, back/forward, links).
+afterNavigate(() => readUrl());
 
 $effect(() => {
   era;

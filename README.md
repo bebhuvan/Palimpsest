@@ -25,4 +25,11 @@ npm run build        # Compile seed data + prerender static SvelteKit site
 npx wrangler deploy --dry-run
 ```
 
+### Map land and terrain (optional raw files)
+
+Two public-domain Natural Earth files in `data/raw/` add land to the small globes and shaded terrain to the map. Without them the site still builds; the globes draw no land and the map has no relief.
+
+- `data/raw/ne50.geojson`: Natural Earth 1:50m admin-0 countries as GeoJSON. `npm run seed` turns it into `land.json`.
+- `data/raw/SR_50M.zip`: Natural Earth 1:50m shaded relief, from `https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip`. Then run `node pipeline/src/cli.ts relief` once (needs the `vips` command-line tool), and `npm run seed` copies the tiles (27 MB) into the site.
+
 See [`docs-vision.md`](file:./docs-vision.md) for the mission and [`BUILD_PLAN.md`](file:./BUILD_PLAN.md) for the full V3 technical spec and slice roadmap.

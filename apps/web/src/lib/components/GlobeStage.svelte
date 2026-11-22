@@ -37,6 +37,7 @@ import {
 import { LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { SEAS } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
+import ModelNote from "./ModelNote.svelte";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
@@ -1195,6 +1196,7 @@ onMount(() => {
       {:else if inspectionCard.kind === "arc"}
         <p class="inspect-meta">{inspectionCard.kindLabel} · {inspectionCard.route}</p>
         <p class="inspect-summary">{inspectionCard.summary}</p>
+        <ModelNote certainty="may" />
       {:else if inspectionCard.kind === "artifact"}
         <div class="inspect-badge-row">
           <span class="inspect-pill" class:mint={inspectionCard.artifactKind === "mint" || inspectionCard.artifactKind === "hoard"}>

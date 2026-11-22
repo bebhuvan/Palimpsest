@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** Links rendered on the site: http or https only, so a harvested `javascript:` URL fails closed. */
+export const HttpUrlSchema = z
+  .string()
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), "only http(s) URLs are allowed");
+
 export const QidSchema = z.string().regex(/^Q[1-9]\d*$/, "invalid Wikidata QID");
 export type Qid = z.infer<typeof QidSchema>;
 
@@ -71,7 +77,7 @@ export const SourceCitationSchema = z.object({
   id: z.string().min(1),
   source: SourceKindSchema,
   title: z.string().min(1),
-  url: z.string().url().optional(),
+  url: HttpUrlSchema.optional(),
   license: z.string().min(1),
   pdBasis: PdBasisSchema.optional(),
   note: z.string().optional(),
@@ -79,11 +85,11 @@ export const SourceCitationSchema = z.object({
 export type SourceCitation = z.infer<typeof SourceCitationSchema>;
 
 export const MediaAssetSchema = z.object({
-  url: z.string().url(),
+  url: HttpUrlSchema,
   alt: z.string().min(1),
   credit: z.string().min(1),
   license: z.string().min(1),
-  sourceUrl: z.string().url().optional(),
+  sourceUrl: HttpUrlSchema.optional(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
 });

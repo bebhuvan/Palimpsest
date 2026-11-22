@@ -226,6 +226,7 @@ function togglePlay() {
         <button
           type="button"
           class="pearl"
+          tabindex="-1"
           class:on={p.on}
           class:active={p.active}
           style:left={`${p.left}%`}
@@ -408,6 +409,11 @@ function togglePlay() {
     background: var(--pigment);
     box-shadow: 0 0 0 2px var(--paper);
     opacity: 1;
+  }
+  @media (hover: none) {
+    .pearl {
+      pointer-events: none;
+    }
   }
   .pearl:hover {
     transform: scale(1.5);

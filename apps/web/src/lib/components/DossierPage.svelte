@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onBroken } from "#lib/image-fallback.ts";
 import {
   type Dossier,
   type DossierFacet,
@@ -22,6 +23,7 @@ import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
+import ModelNote from "./ModelNote.svelte";
 import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import SourceList from "./SourceList.svelte";
@@ -218,11 +220,11 @@ async function copyText(kind: "cite" | "share") {
   <section class="wall" class:under-globe={dossier.connections.length > 0} aria-label="Pictures from this dossier">
     {#each wall as w (w.e.id)}
       {@const href = w.e.entitySlug ? `/entity/${w.e.entitySlug}` : null}
-      <figure style:--ratio={w.ratio}>
+      <figure style:--ratio={w.ratio} use:onBroken={() => (brokenImages = { ...brokenImages, [w.e.id]: true })}>
         {#if href}
-          <a {href}><img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" onerror={() => (brokenImages = { ...brokenImages, [w.e.id]: true })} /></a>
+          <a {href}><img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" /></a>
         {:else}
-          <img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" onerror={() => (brokenImages = { ...brokenImages, [w.e.id]: true })} />
+          <img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" />
         {/if}
         <figcaption>
           <span class="wall-name">{w.e.name}</span>
@@ -272,6 +274,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="unfolded" class="block">
         <span class="gz-numeral">{numeral("unfolded")}</span>
         <h2>How it unfolded</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <p class="intro">
           {sentenceCase(NUMBER_WORD[dossier.causalChain.length] ?? String(dossier.causalChain.length))} steps, each read through a discipline.
         </p>
@@ -307,6 +310,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="lenses" class="block">
         <span class="gz-numeral">{numeral("lenses")}</span>
         <h2>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <div class="facet-grid">
           {#each facets as [facet, brief] (facet)}
             <div>
@@ -323,6 +327,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="currents" class="block">
         <span class="gz-numeral">{numeral("currents")}</span>
         <h2>Deeper currents</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <p class="intro">What a specialist in each field would point to.</p>
         {#each dossier.deepInsights as ins, i (i)}
           <article class="insight">
@@ -339,6 +344,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="myths" class="block">
         <span class="gz-numeral">{numeral("myths")}</span>
         <h2>What is often said, and what the record shows</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         {#each dossier.mythVsEvidence as m, i (i)}
           <div class="myth">
             <div>
@@ -358,6 +364,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="connections" class="block">
         <span class="gz-numeral">{numeral("connections")}</span>
         <h2>Connected geographies</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <p class="intro">
           No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
           {dossier.connections.length === 1 ? "thread ties" : "threads tie"} this place to the rest of the world.
@@ -463,6 +470,7 @@ async function copyText(kind: "cite" | "share") {
       <section id="silences" class="block">
         <span class="gz-numeral">{numeral("silences")}</span>
         <h2>Who the record leaves out</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <p class="silence">{dossier.archivalSilences}</p>
       </section>
     {/if}
@@ -550,6 +558,7 @@ async function copyText(kind: "cite" | "share") {
     {#if dossier.historiographicalNote}
       <section class="block note">
         <h2>A note on the sources</h2>
+        {#if dossier.synthesisMeta}<ModelNote />{/if}
         <p>{dossier.historiographicalNote}</p>
       </section>
     {/if}

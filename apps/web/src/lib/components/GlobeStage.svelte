@@ -142,6 +142,8 @@ let mapReady = $state(false);
 /** True when the map could not start, most often because the browser has no WebGL2. */
 let mapFailed = $state(false);
 let projection = $state<"globe" | "mercator">("globe");
+/** On a phone the map tools fold behind one mark, so they never sit on the stories. */
+let toolsOpen = $state(false);
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
 let inspectionCard = $state<InspectionCard | null>(null);
@@ -570,7 +572,9 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        paint: { "fill-color": MAP.tones[0] },
+        // Hand-coloured, as in an old atlas: the land stays nearly white and the colour is laid on
+        // along the inside of each frontier by the ribbon below, not poured over the whole state.
+        paint: { "fill-color": MAP.tones[0], "fill-opacity": 0.26 },
       },
       {
         id: "polities-ribbon",
@@ -581,10 +585,10 @@ onMount(() => {
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.toneEdges[0],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 7, 7, 11],
-          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.5, 4, 3.5, 7, 5.5],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 5, 7, 8],
-          "line-opacity": 0.6,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 4, 5.5, 7, 9],
+          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.3, 4, 2.75, 7, 4.5],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 1.2, 4, 2.6, 7, 4],
+          "line-opacity": 0.95,
         },
       },
       {
@@ -718,11 +722,10 @@ onMount(() => {
         source: "cities-src",
         layout: { visibility: initialCityVis },
         paint: {
-          "circle-radius": ["get", "radius"],
-          "circle-color": "#3A4664",
-          "circle-stroke-width": 1,
-          "circle-stroke-color": "#FFFFFF",
-          "circle-opacity": 0.55,
+          // Towns are small engraved points in ink, so they never compete with the story diamonds.
+          "circle-radius": ["*", ["get", "radius"], 0.62],
+          "circle-color": MAP.hair,
+          "circle-opacity": 0.7,
         },
       },
       {
@@ -1110,7 +1113,18 @@ onMount(() => {
     {/each}
   </div>
 
-  <div class="map-controls" hidden={mapFailed}>
+  <button
+    type="button"
+    class="gz-medal tools-toggle"
+    hidden={mapFailed}
+    aria-expanded={toolsOpen}
+    aria-controls="map-tools"
+    aria-label={toolsOpen ? "Hide map tools" : "Show map tools"}
+    onclick={() => (toolsOpen = !toolsOpen)}
+  >
+    <Icon name={toolsOpen ? "close" : "globe"} />
+  </button>
+  <div class="map-controls" id="map-tools" class:open={toolsOpen} hidden={mapFailed}>
     <div class="group" role="group" aria-label="Map view">
       <button type="button" class="gz-medal" aria-pressed={projection === "globe"} aria-label="Globe" title="Globe" onclick={() => setProjection("globe")}>
         <Icon name="globe" />
@@ -1370,7 +1384,8 @@ onMount(() => {
     font-size: 14px;
     letter-spacing: 0.32em;
   }
-  .map-controls[hidden] {
+  .map-controls[hidden],
+  .tools-toggle {
     display: none;
   }
   .map-controls {
@@ -1589,10 +1604,26 @@ onMount(() => {
     margin-top: 2px;
   }
   @media (max-width: 760px) {
+    .tools-toggle:not([hidden]) {
+      --medal-size: 44px;
+      position: absolute;
+      top: 56px;
+      right: 8px;
+      z-index: 6;
+      display: inline-flex;
+      background: var(--paper);
+      border-radius: 50%;
+    }
     .map-controls {
-      top: 60px;
-      right: 10px;
+      top: 104px;
+      right: 8px;
       gap: 10px;
+      padding: 8px 4px;
+      background: var(--paper);
+      border-top: 2px solid var(--ink);
+    }
+    .map-controls:not(.open) {
+      display: none;
     }
     .map-controls .group:nth-child(2) {
       display: none;
@@ -1602,8 +1633,10 @@ onMount(() => {
     }
     .map-credit {
       left: 16px;
-      bottom: 10px;
-      font-size: 13px;
+      right: 16px;
+      bottom: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
     }
     .inspect-card {
       left: 12px;

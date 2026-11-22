@@ -15,8 +15,9 @@ export const LENS_COLOR: Record<MapLens, string> = {
 };
 
 export const MAP = {
-  ocean: "#F3F6FA",
-  land: "#ECEEF1",
+  ocean: "#EEF3F9",
+  /** Near-white land, so the frontier colouring reads as laid on by hand. */
+  land: "#FAFBFC",
   tones: ["#C5D1EE", "#C4E1D5", "#F1D9C4", "#D8D1EE", "#EDD0D8", "#C7DFEC", "#ECE2BE", "#D3E2C3"],
   /** The same tones laid on heavier, for the hand-coloured ribbon inside each frontier. */
   toneEdges: [

@@ -831,8 +831,7 @@ onMount(() => {
     line-height: 1.55;
     color: var(--reading);
   }
-  .trail-list,
-  .thread-list {
+  .trail-list {
     list-style: none;
     margin: 0 0 28px;
     padding: 0;

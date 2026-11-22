@@ -228,7 +228,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     pins={[{ name: entity.name.replace(/\s*\(.*\)$/, ""), coords }]}
     label={`Globe marking where ${entity.name} is placed`}
   />
-  <figcaption class="gz-meta">Placed at {coords[1].toFixed(1)}°, {coords[0].toFixed(1)}°</figcaption>
 {/snippet}
 
 {#snippet rich(segs: RichSegment[])}
@@ -264,7 +263,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
   <section class="hero" class:no-media={!entity.media && !mapFirst}>
     {#if mapFirst && entity.coords}
-      <figure class="portrait globe-first">{@render placed(entity.coords)}</figure>
+      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
     {:else if entity.media}
       <figure class="portrait">
         <img decoding="async" fetchpriority="high" src={entity.media.url} alt={entity.media.alt} />
@@ -427,7 +426,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           </figcaption>
         </figure>
       {:else if entity.coords && !mapFirst}
-        <figure class="locator">{@render placed(entity.coords)}</figure>
+        <figure class="locator">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
@@ -911,9 +910,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     .blurb {
       font-size: 20px;
     font-weight: 400;
-    }
-    .facts {
-      grid-template-columns: 1fr 1fr;
     }
     .layout {
       flex-direction: column;

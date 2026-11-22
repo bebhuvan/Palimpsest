@@ -139,6 +139,8 @@ let containerEl: HTMLDivElement | undefined = $state();
 let wrapEl: HTMLDivElement | undefined = $state();
 let map: MapLibreMap | null = $state(null);
 let mapReady = $state(false);
+/** True when the map could not start, most often because the browser has no WebGL2. */
+let mapFailed = $state(false);
 let projection = $state<"globe" | "mercator">("globe");
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
@@ -1070,7 +1072,10 @@ onMount(() => {
 
     observer = new ResizeObserver(() => m.resize());
     observer.observe(containerEl);
-  })();
+  })().catch((err: unknown) => {
+    console.error("The map could not start", err);
+    if (active) mapFailed = true;
+  });
 
   return () => {
     active = false;
@@ -1093,6 +1098,14 @@ onMount(() => {
 >
   <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
 
+  {#if mapFailed}
+    <div class="map-failed" role="status">
+      <Icon name="globe" size={40} />
+      <p class="lead">The map can’t be drawn in this browser.</p>
+      <p>It needs WebGL2, a graphics feature that is switched off or not supported here. Try another browser, or turn on hardware acceleration in this one. The lenses, the timeline and every story still work.</p>
+    </div>
+  {/if}
+
   <div class="labels" aria-hidden="true">
     {#each seaLabels as sl (`${sl.name}-${sl.x}`)}
       <span class="sea-label" class:ocean={sl.ocean} style:left={`${sl.x}px`} style:top={`${sl.y}px`}>{sl.name}</span>
@@ -1104,7 +1117,7 @@ onMount(() => {
     {/each}
   </div>
 
-  <div class="map-controls">
+  <div class="map-controls" hidden={mapFailed}>
     <div class="group" role="group" aria-label="Map view">
       <button type="button" class="gz-medal" aria-pressed={projection === "globe"} aria-label="Globe" title="Globe" onclick={() => setProjection("globe")}>
         <Icon name="globe" />
@@ -1293,6 +1306,31 @@ onMount(() => {
     width: 100%;
     height: 100%;
   }
+  .map-failed {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .map-failed p {
+    max-width: 30em;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .map-failed .lead {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 20px;
+    color: var(--ink);
+  }
   .labels {
     position: absolute;
     inset: 0;
@@ -1335,6 +1373,9 @@ onMount(() => {
   .sea-label.ocean {
     font-size: 14px;
     letter-spacing: 0.32em;
+  }
+  .map-controls[hidden] {
+    display: none;
   }
   .map-controls {
     position: absolute;

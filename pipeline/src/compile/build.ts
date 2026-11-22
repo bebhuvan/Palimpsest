@@ -1,5 +1,6 @@
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -188,6 +189,13 @@ function copyTileIfChanged(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
 
+/** Mirror the relief tile tree (written by `node pipeline/src/cli.ts relief`) into the site. */
+function copyReliefTiles(src: string, dest: string): boolean {
+  if (!existsSync(src)) return false;
+  cpSync(src, dest, { recursive: true, force: true, preserveTimestamps: true });
+  return true;
+}
+
 function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"] {
   const manifestPath = join(tilesSrc, "manifest.json");
   if (!existsSync(manifestPath)) {
@@ -217,9 +225,11 @@ function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"
     copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
     return { ...era, file: `tiles/${file}` };
   });
+  const hasRelief = copyReliefTiles(join(tilesSrc, "relief"), join(tilesOutWeb, "relief"));
   return {
     landFile: `tiles/${landFile}`,
     ...(detailFile ? { detailFile: `tiles/${detailFile}` } : {}),
+    ...(hasRelief ? { reliefTemplate: "tiles/relief/{z}/{y}/{x}.webp" } : {}),
     eras,
   };
 }

@@ -538,6 +538,8 @@ export const AtlasIndexSchema = z
     tiles: z.object({
       landFile: z.string().min(1),
       detailFile: z.string().min(1).optional(),
+      /** Shaded-relief raster tiles as a {z}/{y}/{x} template, when the relief step has run. */
+      reliefTemplate: z.string().min(1).optional(),
       eras: z.array(EraTileEntrySchema).min(1),
     }),
     beacons: z.array(StoryBeaconSchema).min(1),

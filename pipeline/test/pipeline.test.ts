@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
+import { mercatorSourceRow, shadePixel } from "../src/compile/relief-tiles.ts";
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
@@ -175,6 +176,16 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(toneOf.get("A")).not.toBe(toneOf.get("B"));
     expect(toneOf.get("A")).not.toBe(toneOf.get("C"));
     expect(toneOf.get("D")).toBe(0);
+  });
+
+  it("reprojects relief rows to Web Mercator and keeps flat ground transparent", () => {
+    expect(mercatorSourceRow(511.5, 1024, 512)).toBeCloseTo(255.5, 1);
+    const topLat = 90 - ((mercatorSourceRow(0, 1024, 512) + 0.5) / 512) * 180;
+    expect(topLat).toBeGreaterThan(84.9);
+    expect(topLat).toBeLessThan(85.06);
+    expect(shadePixel(206, 206)[3]).toBe(0);
+    expect(shadePixel(100, 206).slice(0, 3)).toEqual([22, 29, 51]);
+    expect(shadePixel(240, 206).slice(0, 3)).toEqual([255, 255, 255]);
   });
 
   it("drops Glottolog bookkeeping/sign languages and resolves human family names", () => {

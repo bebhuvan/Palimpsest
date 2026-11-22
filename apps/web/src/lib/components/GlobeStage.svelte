@@ -501,6 +501,15 @@ onMount(() => {
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "ground-pin-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
+    if (index.tiles.reliefTemplate) {
+      sources["relief-src"] = {
+        type: "raster",
+        // Plain concatenation: new URL() would percent-encode the {z}/{y}/{x} placeholders.
+        tiles: [`${origin}/${index.tiles.reliefTemplate.replace(/^\//, "")}`],
+        tileSize: 256,
+        maxzoom: 5,
+      };
+    }
     if (index.tiles.detailFile) {
       sources["detail-src"] = {
         type: "vector",
@@ -588,6 +597,19 @@ onMount(() => {
           "line-opacity": 0.55,
         },
       },
+      ...(index.tiles.reliefTemplate
+        ? [
+            {
+              id: "relief",
+              type: "raster",
+              source: "relief-src",
+              paint: {
+                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.75, 5, 0.6, 8, 0.45],
+                "raster-fade-duration": 200,
+              },
+            },
+          ]
+        : []),
       {
         id: "polities-line",
         type: "line",
@@ -841,7 +863,7 @@ onMount(() => {
       container: containerEl,
       center: activeDossier?.coords ?? [45, 22],
       zoom: activeDossier?.zoom ?? 2.05,
-      attributionControl: { compact: true },
+      attributionControl: false,
       style: { version: 8, projection: { type: projection }, sources, layers } as never,
     });
 
@@ -1115,7 +1137,7 @@ onMount(() => {
       <span class="focus-swatch" aria-hidden="true"></span>
       <span>In focus: <strong>{focusName}</strong> · </span>
     {/if}
-    <span>Borders: Cliopatria v0.2.0, CC BY 4.0</span>
+    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""}</span>
   </p>
 
   {#if inspectionCard}

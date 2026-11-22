@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Qid, QidSchema } from "@atlas/schema";
 import { z } from "zod";
 import {
+  buildReliefTiles,
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
   runBuild,
@@ -287,13 +288,19 @@ if (command === "build") {
   } finally {
     vault.close();
   }
+} else if (command === "relief") {
+  const levels = buildReliefTiles(
+    join(process.cwd(), "data/raw/SR_50M.zip"),
+    join(process.cwd(), "data/tiles/relief"),
+  );
+  console.log(`Relief tiles written to data/tiles/relief (${levels} zoom levels)`);
 } else if (command === "synthesize") {
   await runSynthesize(parseSynthesizeArgs(process.argv.slice(3)));
 } else if (command === "d1-seed-local") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, harvest, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, d1-seed-local`,
   );
   process.exit(1);
 }

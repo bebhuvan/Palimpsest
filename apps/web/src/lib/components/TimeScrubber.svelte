@@ -60,7 +60,7 @@ const blocks = $derived(
   ERAS.flatMap((e) => {
     const step = BLOCK_YEARS[e.id];
     const out: { x: number; w: number }[] = [];
-    for (let y0 = e.from; y0 <= e.to; ) {
+    for (let y0: number = e.from; y0 <= e.to; ) {
       const y1 = Math.min(e.to + 1, Math.floor(y0 / step) * step + step);
       out.push({ x: pct(y0) * 10, w: (pct(y1) - pct(y0)) * 10 });
       y0 = y1;

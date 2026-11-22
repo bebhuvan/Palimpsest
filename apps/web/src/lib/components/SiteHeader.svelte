@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -11,6 +12,31 @@ interface Props {
 
 const { actions, current, query = "" }: Props = $props();
 let menuOpen = $state(false);
+
+const THEME_KEY = "atlas-theme";
+let dark = $state(false);
+
+onMount(() => {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(THEME_KEY);
+  } catch {
+    // Storage blocked (private window); the system setting still applies.
+  }
+  if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+});
+
+function toggleTheme() {
+  dark = !dark;
+  const next = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // Storage blocked; the choice lasts for this page only.
+  }
+}
 
 const NAV = [
   { id: "explore", label: "Explore", href: "/explore" },
@@ -53,6 +79,18 @@ const NAV = [
       </form>
       <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={20} /></a>
     {/if}
+    <button
+      type="button"
+      class="theme-btn"
+      aria-label={dark ? "Use light pages" : "Use dark pages"}
+      title={dark ? "Light" : "Dark"}
+      onclick={toggleTheme}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"></path>
+      </svg>
+    </button>
     <button
       type="button"
       class="menu-btn"
@@ -214,6 +252,23 @@ const NAV = [
   }
   .search-link {
     display: none;
+  }
+  .theme-btn {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    transition:
+      color 180ms ease,
+      transform 300ms ease;
+  }
+  .theme-btn:hover {
+    color: var(--ink);
+    transform: rotate(180deg);
   }
   .menu-btn {
     display: none;

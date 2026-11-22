@@ -1319,19 +1319,19 @@ onMount(() => {
     font-weight: 500;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #242c47;
+    color: var(--ink);
     white-space: nowrap;
     text-shadow:
-      0 0 3px #ffffff,
-      0 0 3px #ffffff,
-      0 0 5px #ffffff;
+      0 0 3px var(--paper),
+      0 0 3px var(--paper),
+      0 0 5px var(--paper);
   }
   .polity-label.major {
     font-size: 12.5px;
     letter-spacing: 0.22em;
   }
   .polity-label.focus {
-    color: var(--lapis-deep);
+    color: var(--rubric);
   }
   .sea-label {
     position: absolute;
@@ -1340,7 +1340,7 @@ onMount(() => {
     font-style: italic;
     font-size: 12.5px;
     letter-spacing: 0.08em;
-    color: #4a5c8f;
+    color: color-mix(in srgb, var(--lapis) 80%, var(--ink));
     white-space: nowrap;
     text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
   }

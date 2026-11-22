@@ -1,4 +1,6 @@
 <script lang="ts">
+import Icon from "./Icon.svelte";
+import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import {
   arcMidpointAndZoom,
   type ConnectionArc,
@@ -11,7 +13,7 @@ import {
   type Year,
 } from "@atlas/schema";
 import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
-import { bridgeView } from "#lib/glaze.ts";
+import { bridgeView, REGION_TONE } from "#lib/glaze.ts";
 import DoorText from "./DoorText.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -99,7 +101,7 @@ function peek(ev: MouseEvent, slug: string) {
 }
 </script>
 
-<article class="studio" aria-label={dossier.title}>
+<article class="studio" aria-label={dossier.title} style:--deep={REGION_TONE[dossier.region].deep} style:--wash={REGION_TONE[dossier.region].wash}>
   <header class="head">
     <div class="head-row">
       <nav aria-label="Breadcrumb" class="crumbs">
@@ -108,11 +110,11 @@ function peek(ev: MouseEvent, slug: string) {
         <span class="tabular">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
       </nav>
       <div class="head-actions">
-        <a href={`/dossier/${dossier.slug}`} class="gz-icon-btn" aria-label="Open the full dossier page">
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8 2h4v4M12 2L7 7M6 3H2.5v8.5H11V8" fill="none" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page">
+          <Icon name="expand" size={16} />
         </a>
-        <button type="button" class="gz-icon-btn" aria-label="Close dossier" onclick={onClose}>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round"></path></svg>
+        <button type="button" class="gz-medal" aria-label="Close dossier" onclick={onClose}>
+          <Icon name="close" size={16} />
         </button>
       </div>
     </div>
@@ -127,11 +129,9 @@ function peek(ev: MouseEvent, slug: string) {
 
   <div class="body">
     {#if tab === "brief"}
-      <p class="provenance">
-        {dossier.synthesisMeta ? "Historian's briefing, drafted from" : "Historian's briefing, from"}
-        {dossier.sources.length} cited sources ·
-        <a href={`/dossier/${dossier.slug}#sources`} class="gz-quiet-link">see the evidence</a>
-      </p>
+      <div class="provenance">
+        <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href={`/dossier/${dossier.slug}#sources`} />
+      </div>
       <p class="lede">{dossier.historianIntro.headline}</p>
       <p class="reading">
         <DoorText segments={firstPara} onPeek={onPeekEntity} />
@@ -281,10 +281,7 @@ function peek(ev: MouseEvent, slug: string) {
     padding: 24px 36px 44px;
   }
   .provenance {
-    margin: 0 0 16px;
-    font-size: 13.5px;
-    line-height: 1.5;
-    color: var(--muted);
+    margin: 0 0 28px;
   }
   .lede {
     margin: 0 0 18px;

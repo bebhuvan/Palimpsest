@@ -1,4 +1,5 @@
 <script lang="ts">
+import Icon from "./Icon.svelte";
 import RelationName from "./RelationName.svelte";
 import {
   type Coords,
@@ -197,8 +198,8 @@ const relationGroups = $derived.by(() => {
         {#if activeRegion}<span>{REGION_LABELS[activeRegion]}</span>{/if}
         {#if activeDate}<span class="tabular">{activeDate}</span>{/if}
       </div>
-      <button type="button" class="gz-icon-btn" onclick={onClose} aria-label="Close">
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round"></path></svg>
+      <button type="button" class="gz-medal" onclick={onClose} aria-label="Close">
+        <Icon name="close" size={16} />
       </button>
     </header>
 

@@ -249,22 +249,6 @@ a:hover {
   background: #f1f2f5;
 }
 
-.gz-icon-btn {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gz-icon-btn:hover {
-  background: var(--paper-2);
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
@@ -274,4 +258,64 @@ a:hover {
   font-size: 11px;
   background: rgba(255, 255, 255, 0.9);
   color: var(--muted);
+}
+
+/*
+ * The medallion: the site's one control shape. A hairline coin that holds an engraved icon.
+ * Pressed or "on", it fills with --medal-fill (ink by default; a lens colour for lenses).
+ */
+.gz-medal {
+  --medal-size: 34px;
+  flex: none;
+  width: var(--medal-size);
+  height: var(--medal-size);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-2);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+button.gz-medal:hover,
+a.gz-medal:hover,
+:hover > .gz-medal {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.gz-medal[aria-pressed="true"],
+.gz-medal.on {
+  border-color: var(--medal-fill, var(--ink));
+  background: var(--medal-fill, var(--ink));
+  color: #ffffff;
+}
+
+/* An action: medallion + words, the one way the site offers to do something. */
+.gz-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.gz-action:hover {
+  color: var(--ink);
+}
+
+.gz-action.primary .gz-medal {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #ffffff;
 }

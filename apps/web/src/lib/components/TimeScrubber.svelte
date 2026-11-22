@@ -1,4 +1,5 @@
 <script lang="ts">
+import Icon from "./Icon.svelte";
 import {
   type ConnectionArc,
   eraTileIdForYear,
@@ -29,6 +30,13 @@ const ERA_LABEL = {
 } as const;
 const BIN_COUNT = 96;
 const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1500, 2024];
+const ERAS = [
+  { id: "ancient", from: -3400, to: 499, wash: "#E5E0F5" },
+  { id: "medieval", from: 500, to: 1499, wash: "#DAEBF3" },
+  { id: "early-modern", from: 1500, to: 1799, wash: "#F9DCD3" },
+  { id: "modern", from: 1800, to: 2024, wash: "#E1ECD6" },
+] as const;
+const pct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
 
 let playing = $state(false);
 const sliderPos = $derived(yearToWarpedSlider(year));
@@ -77,19 +85,44 @@ function togglePlay() {
 <footer class="scrubber">
   <div class="readout">
     <div class="year tabular">{Math.abs(year)}</div>
-    <div class="era">{year < 0 ? "BCE" : "CE"} · {ERA_LABEL[eraTileIdForYear(year)]}</div>
+    <div class="era">{year < 0 ? "BCE" : "CE"}, {ERA_LABEL[eraTileIdForYear(year)].toLowerCase()} world</div>
   </div>
+
+  <button
+    type="button"
+    class="gz-medal play"
+    style:--medal-fill="var(--cobalt)"
+    aria-pressed={playing}
+    onclick={togglePlay}
+    aria-label={playing ? "Pause timelapse" : "Play timelapse"}
+  >
+    <Icon name={playing ? "pause" : "play"} size={18} />
+  </button>
 
   <div class="ruler">
     <svg class="profile" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-      <path d={profile.area} fill="#EEF1F8" />
-      <path d={profile.line} fill="none" stroke="#B9C5E4" stroke-width="1" vector-effect="non-scaling-stroke" />
+      <path d={profile.area} fill="rgba(36, 67, 201, 0.08)" />
+      <path d={profile.line} fill="none" stroke="rgba(36, 67, 201, 0.45)" stroke-width="1" vector-effect="non-scaling-stroke" />
     </svg>
-    <div class="baseline" aria-hidden="true"></div>
+    <div class="bands" aria-hidden="true">
+      {#each ERAS as e (e.id)}
+        <span
+          class="band"
+          class:current={eraTileIdForYear(year) === e.id}
+          style:left={`${pct(e.from)}%`}
+          style:width={`${pct(e.to) - pct(e.from)}%`}
+          style:--band={e.wash}
+        >
+          <em>{ERA_LABEL[e.id]}</em>
+        </span>
+      {/each}
+    </div>
     {#each TICK_YEARS as tick (tick)}
-      <span class="tick" style:left={`${(yearToWarpedSlider(tick) / SLIDER_MAX) * 100}%`} aria-hidden="true"></span>
+      <span class="tick" style:left={`${pct(tick)}%`} aria-hidden="true"></span>
     {/each}
-    <div class="now" style:left={`${handlePct}%`} aria-hidden="true"><span></span></div>
+    <div class="now" style:left={`${handlePct}%`} aria-hidden="true">
+      <span class="flag tabular">{formatYear(year)}</span>
+    </div>
     <input
       type="range"
       min={0}
@@ -109,77 +142,93 @@ function togglePlay() {
     />
     <div class="ticks tabular" aria-hidden="true">
       {#each TICK_YEARS as tick (tick)}
-        <span style:left={`${(yearToWarpedSlider(tick) / SLIDER_MAX) * 100}%`}>
-          {tick < 0 ? `${-tick} BCE` : tick < 1000 ? `${tick} CE` : tick}
-        </span>
+        <span style:left={`${pct(tick)}%`}>{tick < 0 ? `${-tick} BCE` : tick < 1000 ? `${tick} CE` : tick}</span>
       {/each}
     </div>
   </div>
-
-  <button type="button" class="play" onclick={togglePlay} aria-label={playing ? "Pause timelapse" : "Play timelapse"}>
-    {#if playing}
-      <svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M1 1h2.2v9H1zM5.8 1H8v9H5.8z" fill="currentColor"></path></svg>
-      Pause
-    {:else}
-      <svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M1 1l7 4.5L1 10z" fill="currentColor"></path></svg>
-      Play
-    {/if}
-  </button>
 </footer>
 
 <style>
   .scrubber {
     flex: none;
-    height: 112px;
+    height: 124px;
     display: flex;
     align-items: center;
-    gap: 40px;
+    gap: 28px;
     padding: 0 32px;
     border-top: 1px solid var(--line);
     background: var(--paper);
   }
   .readout {
     flex: none;
-    width: 168px;
+    width: 170px;
   }
   .year {
     font-family: var(--serif);
-    font-size: 52px;
+    font-size: 54px;
     line-height: 0.95;
     letter-spacing: -0.02em;
     font-variant-numeric: lining-nums;
   }
   .era {
     margin-top: 8px;
-    font-size: 13px;
-    color: var(--muted);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
+  .play {
+    --medal-size: 46px;
+    color: var(--cobalt);
+    border-color: rgba(36, 67, 201, 0.4);
   }
   .ruler {
     flex: 1;
     min-width: 0;
     position: relative;
-    height: 72px;
+    height: 88px;
   }
   .profile {
     position: absolute;
     left: 0;
     right: 0;
-    top: 6px;
+    top: 12px;
     width: 100%;
-    height: 40px;
+    height: 30px;
   }
-  .baseline {
+  .bands {
     position: absolute;
     left: 0;
     right: 0;
-    top: 46px;
-    height: 1px;
-    background: var(--ink-2);
-    opacity: 0.35;
+    top: 42px;
+    height: 18px;
+  }
+  .band {
+    position: absolute;
+    top: 0;
+    height: 18px;
+    background: var(--band);
+    opacity: 0.55;
+    border-right: 1px solid #ffffff;
+    overflow: hidden;
+    transition: opacity 200ms ease;
+  }
+  .band.current {
+    opacity: 1;
+  }
+  .band em {
+    position: absolute;
+    left: 8px;
+    top: 0;
+    font-family: var(--serif);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-2);
+    white-space: nowrap;
   }
   .tick {
     position: absolute;
-    top: 46px;
+    top: 60px;
     width: 1px;
     height: 6px;
     background: var(--ink-2);
@@ -187,32 +236,32 @@ function togglePlay() {
   }
   .now {
     position: absolute;
-    top: 0;
+    top: 6px;
     width: 1px;
-    height: 52px;
+    height: 58px;
     background: var(--cobalt);
     pointer-events: none;
   }
-  .now span {
+  .flag {
     position: absolute;
-    left: -4px;
-    top: 42px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--cobalt);
-    box-shadow: 0 0 0 3px #ffffff;
+    left: 6px;
+    top: -6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--cobalt);
+    white-space: nowrap;
+    text-shadow: 0 0 3px #ffffff;
   }
   input[type="range"] {
     position: absolute;
-    inset: 0 0 12px;
+    inset: 0 0 18px;
     width: 100%;
     height: auto;
     margin: 0;
     opacity: 0;
     cursor: ew-resize;
   }
-  .ruler:has(input:focus-visible) .now span {
+  .ruler:has(input:focus-visible) .now {
     outline: 2px solid var(--cobalt);
     outline-offset: 3px;
   }
@@ -220,7 +269,7 @@ function togglePlay() {
     position: absolute;
     left: 0;
     right: 0;
-    top: 56px;
+    top: 68px;
     font-size: 11.5px;
     color: var(--muted);
   }
@@ -235,29 +284,16 @@ function togglePlay() {
   .ticks span:last-child {
     transform: translateX(-100%);
   }
-  .play {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--cobalt);
-    font-size: 14.5px;
-    font-weight: 500;
-  }
   @media (max-width: 860px) {
     .scrubber {
       height: auto;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 6px 14px;
       padding: 10px 16px 4px;
     }
     .readout {
       width: auto;
+      flex: 1;
       display: flex;
       align-items: baseline;
       gap: 12px;
@@ -269,29 +305,20 @@ function togglePlay() {
       margin-top: 0;
     }
     .play {
-      display: none;
+      --medal-size: 40px;
     }
     .ruler {
       flex: none;
-      height: 60px;
+      width: 100%;
+      height: 70px;
     }
-    .profile {
-      top: 2px;
-      height: 32px;
-    }
-    .baseline,
-    .tick {
-      top: 34px;
-    }
-    .now {
-      height: 40px;
-    }
-    .now span {
-      top: 30px;
-    }
-    .ticks {
-      top: 44px;
+    .band em {
       font-size: 11px;
+      left: 4px;
+    }
+    .ticks span:nth-child(2),
+    .ticks span:nth-child(3) {
+      display: none;
     }
   }
 </style>

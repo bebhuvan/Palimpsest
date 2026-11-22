@@ -19,7 +19,9 @@ import {
 } from "#lib/dossier-view.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
 import DoorText from "./DoorText.svelte";
+import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
+import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -131,9 +133,9 @@ const toc = $derived(
 
 const counts = $derived(
   [
-    [dossier.sources.length, "cited sources"],
-    [dossier.voices.length, "primary voices"],
-    [dossier.connections.length, "connections"],
+    [dossier.sources.length, dossier.sources.length === 1 ? "cited source" : "cited sources"],
+    [dossier.voices.length, dossier.voices.length === 1 ? "primary voice" : "primary voices"],
+    [dossier.connections.length, dossier.connections.length === 1 ? "connection" : "connections"],
   ].filter(([n]) => (n as number) > 0) as [number, string][],
 );
 
@@ -169,26 +171,26 @@ async function copyText(kind: "cite" | "share") {
 <div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
 <div class="hero-band">
 <section class="hero">
-  <div>
-    <div class="hero-meta">
+  <div class="hero-text">
+    <p class="kicker">
       <span class="kind">{dossierKindLabel(dossier)}</span>
-      <span>{dossier.eraLabel}</span>
-      <span>{REGION_LABELS[dossier.region]}</span>
-    </div>
+      <span class="era">{dossier.eraLabel}, {REGION_LABELS[dossier.region]}</span>
+    </p>
     <h1>{dossier.title}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
     <div class="hero-actions">
-      <a href={globeHref} class="gz-btn primary">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"></circle><path d="M1.5 8h13M8 1.5c-2 2-3 4.2-3 6.5s1 4.5 3 6.5" fill="none" stroke="currentColor" stroke-width="1.1"></path></svg>
-        Open on the globe
+      <a href={globeHref} class="gz-action primary">
+        <span class="gz-medal"><Icon name="globe" /></span>Open on the globe
       </a>
-      <button type="button" class="text-link" onclick={() => copyText("cite")}>{copied === "cite" ? "Citation copied" : "Cite"}</button>
-      <button type="button" class="text-link" onclick={() => copyText("share")}>{copied === "share" ? "Link copied" : "Share"}</button>
+      <button type="button" class="gz-action" onclick={() => copyText("cite")}>
+        <span class="gz-medal"><Icon name="cite" /></span><span class="label">{copied === "cite" ? "Citation copied" : "Cite"}</span>
+      </button>
+      <button type="button" class="gz-action" onclick={() => copyText("share")}>
+        <span class="gz-medal"><Icon name="share" /></span><span class="label">{copied === "share" ? "Link copied" : "Share"}</span>
+      </button>
     </div>
     <p class="hero-counts">
-      {#each counts as [n, label], i (label)}
-        <span><strong>{n}</strong> {label}</span>{i < counts.length - 1 ? " · " : ""}
-      {/each}
+      Built from {#each counts as [n, label], i (label)}<span class="n tabular">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
     </p>
   </div>
   {#if dossier.connections.length > 0}
@@ -209,7 +211,7 @@ async function copyText(kind: "cite" | "share") {
 </div>
 
 {#if wall.length >= 3}
-  <section class="wall" aria-label="Pictures from this dossier">
+  <section class="wall" class:under-globe={dossier.connections.length > 0} aria-label="Pictures from this dossier">
     {#each wall as w (w.e.id)}
       {@const href = w.e.entitySlug ? `/entity/${w.e.entitySlug}` : null}
       <figure style:--ratio={w.ratio}>
@@ -245,14 +247,9 @@ async function copyText(kind: "cite" | "share") {
 
   <article class="body">
     <section id="briefing">
-      <p class="provenance">
-        Historian's briefing ·
-        {#if dossier.synthesisMeta}
-          drafted by a language model from the {dossier.sources.length} sources below; every citation points to one of them
-        {:else}
-          written from the {dossier.sources.length} sources below
-        {/if}
-      </p>
+      <div class="provenance">
+        <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href="#sources" />
+      </div>
       <h2 class="lede">{dossier.historianIntro.headline}</h2>
       <div class="reading">
         {#each introSegments as segs, i (i)}
@@ -574,77 +571,89 @@ async function copyText(kind: "cite" | "share") {
   .hero {
     max-width: 1240px;
     margin: 0 auto;
-    padding: 56px 32px 48px;
+    padding: 64px 32px 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-    gap: 48px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 40px;
+    align-items: end;
   }
-  .hero-meta {
+  .hero-text {
+    padding-bottom: 64px;
+  }
+  .kicker {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
-    font-size: 13.5px;
-    color: var(--muted);
+    align-items: baseline;
+    gap: 4px 14px;
+    margin: 0;
   }
-  .hero-meta {
-    color: var(--ink-2);
-  }
-  .hero-meta .kind {
-    color: var(--deep);
+  .kind {
+    font-size: 13px;
     font-weight: 600;
+    color: var(--deep);
+  }
+  .era {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
   }
   h1 {
-    font-size: clamp(32px, 4.4vw, 58px);
-    line-height: 1.1;
-    letter-spacing: -0.018em;
-    margin: 18px 0 16px;
+    margin: 18px 0 18px;
+    font-size: clamp(36px, 4.8vw, 66px);
+    line-height: 1.04;
+    letter-spacing: -0.022em;
   }
   .hero-sub {
-    margin: 0 0 26px;
-    max-width: 34em;
-    font-size: 20px;
-    line-height: 1.55;
-    color: var(--ink-2);
+    margin: 0 0 32px;
+    max-width: 30em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 21px;
+    line-height: 1.5;
+    color: var(--reading);
   }
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
+    gap: 8px 26px;
   }
-  .text-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
+  .hero-actions .gz-medal {
     background: transparent;
-    color: var(--cobalt);
-    font-size: 15px;
-    font-weight: 500;
+    border-color: rgba(15, 26, 58, 0.22);
+  }
+  .hero-actions .primary .gz-medal {
+    background: var(--cobalt);
   }
   .hero-counts {
-    margin: 22px 0 0;
-    font-size: 14.5px;
-    color: var(--muted);
+    margin: 26px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15.5px;
+    color: var(--ink-2);
   }
-  .hero-counts strong {
-    font-weight: 600;
+  .hero-counts .n {
+    font-style: normal;
+    font-weight: 500;
     color: var(--ink);
   }
   .hero-globe {
     position: relative;
-    margin: 0;
-    max-width: 520px;
-    justify-self: center;
+    margin: 0 0 -72px;
     width: 100%;
+    max-width: 580px;
+    justify-self: end;
+    z-index: 1;
   }
   .hero-globe figcaption {
-    margin-top: 6px;
-    font-size: 12.5px;
-    color: var(--muted);
-    text-align: center;
+    position: absolute;
+    top: 12px;
+    right: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--ink-2);
   }
   .chip-nav {
     display: none;
@@ -653,9 +662,13 @@ async function copyText(kind: "cite" | "share") {
     max-width: 1240px;
     margin: 0 auto;
     padding: 40px 32px 8px;
+    position: relative;
     display: flex;
     gap: 16px;
     align-items: flex-start;
+  }
+  .wall.under-globe {
+    padding-top: 112px;
   }
   .wall figure {
     flex: var(--ratio) 1 0;
@@ -742,10 +755,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   .provenance {
-    margin: 0 0 16px;
-    font-size: 13.5px;
-    line-height: 1.5;
-    color: var(--muted);
+    margin: 0 0 28px;
   }
   .lede {
     margin: 0 0 24px;
@@ -1274,7 +1284,24 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   @media (max-width: 900px) {
-    .wall {
+    .hero-actions {
+      gap: 8px 14px;
+    }
+    .hero-actions .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .hero-globe figcaption {
+      position: static;
+      margin-top: 4px;
+      text-align: center;
+    }
+    .wall,
+    .wall.under-globe {
       overflow-x: auto;
       padding: 24px 20px 4px;
       gap: 12px;
@@ -1288,21 +1315,27 @@ async function copyText(kind: "cite" | "share") {
       padding: 40px 0 44px;
     }
     .hero {
-      padding: 20px 20px 28px;
-      gap: 24px;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 20px 20px 0;
+      gap: 0;
+    }
+    .hero-text {
+      padding-bottom: 32px;
     }
     h1 {
       font-size: 32px;
-      line-height: 1.15;
-      margin: 12px 0 10px;
+      line-height: 1.12;
+      margin: 12px 0 12px;
     }
     .hero-sub {
-      font-size: 17px;
-      margin-bottom: 18px;
+      font-size: 18px;
+      margin-bottom: 22px;
     }
     .hero-globe {
       order: -1;
-      max-width: 320px;
+      max-width: 300px;
+      margin: 0 auto 8px;
+      justify-self: center;
     }
     .chip-nav {
       position: sticky;

@@ -26,6 +26,7 @@ import {
   type StaticSearchContext,
 } from "#lib/runtime-client.ts";
 import SearchFacetBar from "./SearchFacetBar.svelte";
+import Icon from "./Icon.svelte";
 import SiteHeader from "./SiteHeader.svelte";
 
 interface Props {
@@ -241,7 +242,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        <span class="gz-medal"><Icon name="search" size={16} /></span>
         <span class="trigger-text">Search people, places, letters, years</span>
         <kbd>/</kbd>
       </button>
@@ -255,7 +256,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           onkeydown={handlePopoverKeydown}
         >
           <label class="search-line">
-            <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#2443C9" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#2443C9" stroke-width="1.5" stroke-linecap="round"></path></svg>
+            <Icon name="search" size={18} />
             <span class="visually-hidden">Search the atlas</span>
             <input
               bind:this={searchInput}
@@ -264,8 +265,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
               placeholder="Muziris, Mughal, Tipu Sultan, 1543"
               class="search-input"
             />
-            <button type="button" class="close-search" aria-label="Close search" onclick={() => (searchOpen = false)}>
-              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+            <button type="button" class="gz-medal" aria-label="Close search" onclick={() => (searchOpen = false)}>
+              <Icon name="close" size={14} />
             </button>
           </label>
 
@@ -318,9 +319,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       {/if}
     </div>
 
-    <button type="button" class="surprise-btn" onclick={onSurpriseMe}>
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v3M7 10v3M1 7h3M10 7h3M2.8 2.8l1.6 1.6M9.6 9.6l1.6 1.6M2.8 11.2l1.6-1.6M9.6 4.4l1.6-1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
-      <span>Surprise me</span>
+    <button type="button" class="gz-action surprise" onclick={onSurpriseMe}>
+      <span class="gz-medal"><Icon name="wander" size={17} /></span><span class="label">Surprise me</span>
     </button>
   {/snippet}
 </SiteHeader>
@@ -328,22 +328,21 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 <style>
   .search-wrap {
     position: relative;
-    flex: 1 1 320px;
-    max-width: 420px;
+    flex: 0 1 380px;
   }
   .search-trigger {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding: 0 2px;
+    gap: 12px;
+    height: 44px;
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--line-strong);
-    border-radius: 0;
     background: none;
     color: var(--muted);
-    font-size: 15px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
     text-align: left;
   }
   .trigger-text {
@@ -393,16 +392,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     outline: 0;
     background: transparent;
     font-size: 15px;
-  }
-  .close-search {
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: var(--r-control);
-    background: var(--field);
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .facet-box {
     flex: none;
@@ -474,19 +463,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .palette-foot a {
     font-weight: 500;
   }
-  .surprise-btn {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    padding: 0 6px;
-    border: 0;
-    background: transparent;
-    color: var(--cobalt);
-    font-size: 14.5px;
-    font-weight: 500;
-  }
   @media (max-width: 860px) {
     .search-wrap {
       position: static;
@@ -495,7 +471,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     .search-trigger {
       width: 44px;
       height: 44px;
-      border-bottom: 0;
       padding: 0;
       justify-content: center;
       background: transparent;
@@ -521,12 +496,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       font-family: var(--serif);
       font-size: 19px;
     }
-    .surprise-btn span {
+    .surprise .label {
       display: none;
-    }
-    .surprise-btn {
-      width: 44px;
-      justify-content: center;
     }
   }
 </style>

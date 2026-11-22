@@ -35,6 +35,7 @@ import {
   postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
 import { LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
+import Icon from "./Icon.svelte";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
@@ -966,33 +967,32 @@ onMount(() => {
   </div>
 
   <div class="map-controls">
-    <div class="gz-segment" role="group" aria-label="Map view">
-      <button type="button" aria-pressed={projection === "globe"} onclick={() => setProjection("globe")}>Globe</button>
-      <button type="button" aria-pressed={projection === "mercator"} onclick={() => setProjection("mercator")}>Flat</button>
-    </div>
-    <div class="zoom-group">
-      <button type="button" aria-label="Zoom in" onclick={() => map?.zoomIn()}>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+    <div class="group" role="group" aria-label="Map view">
+      <button type="button" class="gz-medal" aria-pressed={projection === "globe"} aria-label="Globe" title="Globe" onclick={() => setProjection("globe")}>
+        <Icon name="globe" />
       </button>
-      <span class="sep"></span>
-      <button type="button" aria-label="Zoom out" onclick={() => map?.zoomOut()}>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      <button type="button" class="gz-medal" aria-pressed={projection === "mercator"} aria-label="Flat map" title="Flat map" onclick={() => setProjection("mercator")}>
+        <Icon name="flat" />
       </button>
     </div>
-    <button type="button" class="ctrl" aria-label="Reset view to north" onclick={() => map?.resetNorthPitch()}>
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l3 6.5H5z" fill="#2443C9"></path><path d="M8 14.5l-3-6.5h6z" fill="#C3CBDD"></path></svg>
-    </button>
-    <button
-      type="button"
-      class="ctrl"
-      class:on={drillMode}
-      aria-pressed={drillMode}
-      aria-label="Look beneath a spot: click the map to see every state that held it"
-      title="Look beneath a spot"
-      onclick={handleDrillToggle}
-    >
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"></circle><circle cx="9" cy="9" r="2" fill="currentColor"></circle></svg>
-    </button>
+    <div class="group">
+      <button type="button" class="gz-medal" aria-label="Zoom in" title="Zoom in" onclick={() => map?.zoomIn()}><Icon name="plus" /></button>
+      <button type="button" class="gz-medal" aria-label="Zoom out" title="Zoom out" onclick={() => map?.zoomOut()}><Icon name="minus" /></button>
+    </div>
+    <div class="group">
+      <button type="button" class="gz-medal" aria-label="Turn north up" title="North up" onclick={() => map?.resetNorthPitch()}><Icon name="north" /></button>
+      <button
+        type="button"
+        class="gz-medal"
+        style:--medal-fill="var(--cobalt)"
+        aria-pressed={drillMode}
+        aria-label="Look beneath a spot: click the map to see every state that held it"
+        title="Look beneath a spot"
+        onclick={handleDrillToggle}
+      >
+        <Icon name="beneath" />
+      </button>
+    </div>
   </div>
 
   <p class="map-credit">
@@ -1183,45 +1183,27 @@ onMount(() => {
   }
   .map-controls {
     position: absolute;
-    top: 20px;
-    right: 20px;
+    top: 22px;
+    right: 22px;
     z-index: 5;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    padding: 4px 4px 4px 28px;
-    background: radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 255, 255, 0) 75%);
+    gap: 14px;
   }
-  .map-controls .gz-segment {
-    margin-bottom: 6px;
-  }
-  .zoom-group {
+  .group {
     display: flex;
     flex-direction: column;
+    gap: 6px;
   }
-  .zoom-group .sep {
-    display: none;
+  .map-controls .gz-medal {
+    --medal-size: 38px;
+    border-color: rgba(15, 26, 58, 0.14);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 1px 2px rgba(15, 26, 58, 0.06);
   }
-  .zoom-group button,
-  .ctrl {
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--ink-2);
-  }
-  .zoom-group button:hover,
-  .ctrl:hover {
-    background: rgba(15, 26, 58, 0.05);
-  }
-  .ctrl.on {
-    color: var(--cobalt);
-    background: rgba(36, 67, 201, 0.1);
+  .map-controls .gz-medal[aria-pressed="true"] {
+    border-color: var(--medal-fill, var(--ink));
+    background: var(--medal-fill, var(--ink));
   }
   .map-credit {
     position: absolute;
@@ -1405,18 +1387,15 @@ onMount(() => {
   }
   @media (max-width: 760px) {
     .map-controls {
-      top: 48px;
-      right: 8px;
-      padding: 0;
-      background: none;
+      top: 60px;
+      right: 10px;
+      gap: 10px;
     }
-    .map-controls :global(.gz-segment button) {
-      text-shadow:
-        0 0 3px #ffffff,
-        0 0 6px #ffffff;
-    }
-    .zoom-group {
+    .map-controls .group:nth-child(2) {
       display: none;
+    }
+    .map-controls .gz-medal {
+      --medal-size: 36px;
     }
     .map-credit {
       left: 16px;

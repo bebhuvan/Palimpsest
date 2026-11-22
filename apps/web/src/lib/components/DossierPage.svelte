@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onBroken } from "#lib/image-fallback.ts";
 import {
+  ARC_KIND_META,
   type Dossier,
   type DossierFacet,
   FACET_LABELS,
@@ -180,10 +181,15 @@ async function copyText(kind: "cite" | "share") {
   <div class="hero-text">
     <p class="kicker">
       <span class="kind">{dossierKindLabel(dossier)}</span>
-      <span class="era">{dossier.eraLabel}, {REGION_LABELS[dossier.region]}</span>
+      <span class="region">{REGION_LABELS[dossier.region]}</span>
+      <span class="era">{dossier.eraLabel}</span>
     </p>
     <h1>{dossier.title}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
+    <div class="colophon">
+    <p class="hero-counts">
+      Built from {#each counts as [n, label], i (label)}<span class="n">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
+    </p>
     <div class="hero-actions">
       <a href={globeHref} class="gz-action primary">
         <span class="gz-medal"><Icon name="globe" /></span>Open on the globe
@@ -195,9 +201,7 @@ async function copyText(kind: "cite" | "share") {
         <span class="gz-medal"><Icon name="share" /></span><span class="label">{copied === "share" ? "Link copied" : "Share"}</span>
       </button>
     </div>
-    <p class="hero-counts">
-      Built from {#each counts as [n, label], i (label)}<span class="n tabular">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
-    </p>
+    </div>
   </div>
   {#if dossier.connections.length > 0}
     <figure class="hero-globe">
@@ -372,13 +376,19 @@ async function copyText(kind: "cite" | "share") {
         <ul class="conn-list">
           {#each dossier.connections as arc (arc.id)}
             <li>
-              <div class="conn-top">
-                <span class="gz-label">{ARC_KIND_LABEL[arc.kind]}</span>
-                <span class="conn-date tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
+              <div class="conn-when">
+                <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
+                <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
               </div>
-              <span class="conn-label">{arc.label}</span>
-              <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
-              <span class="conn-route">{arc.from.name} to {arc.to.name}</span>
+              <div class="conn-what">
+                <span class="conn-label">{arc.label}</span>
+                <span class="conn-route">
+                  <span>{arc.from.name}</span>
+                  <span class="conn-sea" class:dashed={ARC_KIND_META[arc.kind].dashed} aria-hidden="true"></span>
+                  <span>{arc.to.name}</span>
+                </span>
+                <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
+              </div>
             </li>
           {/each}
         </ul>
@@ -593,8 +603,7 @@ async function copyText(kind: "cite" | "share") {
 
 <style>
   .hero-band {
-    --soft: color-mix(in srgb, var(--wash) 52%, var(--paper));
-    background: linear-gradient(180deg, var(--soft) 0%, var(--soft) 62%, var(--paper) 100%);
+    background: var(--paper);
   }
   .hero {
     max-width: 1240px;
@@ -615,60 +624,75 @@ async function copyText(kind: "cite" | "share") {
     gap: 4px 14px;
     margin: 0;
   }
-  .kind {
-    font-family: var(--serif);
+  .kind,
+  .region,
+  .era {
+    font-family: var(--sans);
     font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.18em;
+    font-weight: 600;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
+  }
+  .kind {
+    color: var(--rubric);
+  }
+  .region {
     color: var(--deep);
   }
   .era {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 16px;
-    color: var(--ink-2);
+    color: var(--muted);
+  }
+  .region::before,
+  .era::before {
+    content: "·";
+    margin-right: 14px;
+    color: var(--muted);
   }
   h1 {
-    margin: 18px 0 18px;
-    font-size: clamp(36px, 4.8vw, 68px);
-    font-weight: 440;
-    line-height: 1.03;
-    letter-spacing: -0.024em;
+    margin: 22px 0 22px;
+    font-size: clamp(40px, 5.6vw, 88px);
+    font-weight: 370;
+    line-height: 0.98;
+    letter-spacing: -0.034em;
   }
   .hero-sub {
-    margin: 0 0 32px;
-    max-width: 30em;
+    margin: 0 0 40px;
+    max-width: 32em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 21px;
-    line-height: 1.5;
-    color: var(--reading);
+    font-size: 25px;
+    font-weight: 370;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .colophon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 32px;
+    padding: 14px 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
   }
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 26px;
-  }
-  .hero-actions .gz-medal {
-    background: transparent;
-    border-color: rgba(15, 26, 58, 0.22);
-  }
-  .hero-actions .primary .gz-medal {
-    background: var(--lapis);
+    gap: 4px 26px;
   }
   .hero-counts {
-    margin: 26px 0 0;
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
+    font-size: 17px;
     color: var(--ink-2);
   }
   .hero-counts .n {
     font-style: normal;
-    font-weight: 500;
+    font-weight: 450;
     color: var(--ink);
+    font-variant-numeric: oldstyle-nums;
   }
   .hero-globe {
     position: relative;
@@ -684,7 +708,7 @@ async function copyText(kind: "cite" | "share") {
     right: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13.5px;
+    font-size: 15px;
     color: var(--ink-2);
   }
   .chip-nav {
@@ -712,7 +736,7 @@ async function copyText(kind: "cite" | "share") {
     width: 100%;
     aspect-ratio: var(--ratio);
     object-fit: cover;
-    background: #f1f2f5;
+    background: var(--field);
   }
   .wall a:hover img {
     opacity: 0.92;
@@ -724,7 +748,8 @@ async function copyText(kind: "cite" | "share") {
   }
   .wall-name {
     font-family: var(--serif);
-    font-size: 15px;
+    font-style: italic;
+    font-size: 16px;
     line-height: 1.35;
   }
   .wall-credit {
@@ -746,8 +771,9 @@ async function copyText(kind: "cite" | "share") {
     position: sticky;
     top: 24px;
     padding-top: 24px;
-    font-size: 14px;
-    line-height: 1.5;
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.4;
   }
   .toc ol {
     list-style: none;
@@ -781,40 +807,48 @@ async function copyText(kind: "cite" | "share") {
     margin-top: 36px;
   }
   .block h2 {
-    margin: 0 0 8px;
-    font-size: 28px;
-    line-height: 1.25;
+    margin: 0 0 10px;
+    font-size: 36px;
+    font-weight: 380;
+    line-height: 1.12;
+    letter-spacing: -0.024em;
   }
   .intro {
-    margin: 0 0 24px;
+    margin: 0 0 28px;
     max-width: 36em;
-    font-size: 16px;
-    line-height: 1.6;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 19px;
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .provenance {
     margin: 0 0 28px;
   }
   .lede {
-    margin: 0 0 24px;
-    font-size: 30px;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+    margin: 0 0 32px;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.016em;
   }
   .reading p:first-child::first-letter {
     float: left;
-    margin: 0.06em 0.1em 0 0;
-    font-size: 4.4em;
-    line-height: 0.82;
-    font-weight: 500;
-    color: var(--deep);
+    margin: 0.07em 0.1em 0 0;
+    font-size: 5em;
+    line-height: 0.78;
+    font-weight: 400;
+    color: var(--rubric);
   }
   .reading p {
-    margin: 0 0 22px;
+    margin: 0 0 1.1em;
     font-family: var(--serif);
-    font-size: 18.5px;
-    line-height: 1.8;
-    color: #1e2945;
+    font-size: 20px;
+    line-height: 1.68;
+    color: var(--reading);
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    hanging-punctuation: first;
+    text-wrap: pretty;
   }
   .cite {
     margin-left: 2px;
@@ -824,15 +858,16 @@ async function copyText(kind: "cite" | "share") {
     line-height: 0;
   }
   .cite a {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .watch-title {
-    margin: 36px 0 16px;
+    margin: 40px 0 16px;
     font-family: var(--sans);
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--muted);
-    letter-spacing: 0;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
   .chain {
     list-style: none;
@@ -851,8 +886,10 @@ async function copyText(kind: "cite" | "share") {
   }
   .step-num {
     font-family: var(--serif);
-    font-size: 30px;
-    line-height: 1;
+    font-size: 40px;
+    font-weight: 300;
+    line-height: 0.9;
+    color: var(--rubric);
     font-variant-numeric: lining-nums;
   }
   .rail-line {
@@ -866,8 +903,9 @@ async function copyText(kind: "cite" | "share") {
   }
   .step-body h3 {
     margin: 6px 0 16px;
-    font-size: 21px;
-    line-height: 1.35;
+    font-size: 24px;
+    font-weight: 420;
+    line-height: 1.3;
   }
   .beats {
     font-family: var(--serif);
@@ -935,7 +973,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-size: 16px;
     line-height: 1.75;
-    color: #1e2945;
+    color: var(--reading);
   }
   .myth {
     display: grid;
@@ -947,8 +985,11 @@ async function copyText(kind: "cite" | "share") {
   .myth .gz-label {
     margin-bottom: 8px;
   }
+  .myth .gz-label {
+    color: var(--rubric);
+  }
   .gz-label.shows {
-    color: var(--lapis);
+    color: var(--ink);
   }
   .myth-claim {
     margin: 0;
@@ -963,7 +1004,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-size: 15.5px;
     line-height: 1.7;
-    color: #1e2945;
+    color: var(--reading);
   }
   .conn-list {
     list-style: none;
@@ -971,39 +1012,90 @@ async function copyText(kind: "cite" | "share") {
     padding: 0;
   }
   .conn-list li {
-    display: flex;
-    flex-direction: column;
-    padding: 18px 0;
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 4px 28px;
+    padding: 24px 0;
     border-top: 1px solid var(--line);
   }
-  .conn-top {
+  .conn-list li:first-child {
+    border-top-color: var(--ink);
+  }
+  .conn-when {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 16px;
+    flex-direction: column;
+    gap: 6px;
   }
   .conn-date {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 330;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    font-variant-numeric: oldstyle-nums;
+  }
+  .conn-kind {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--muted);
   }
-  .conn-route {
-    margin-top: 8px;
-    font-size: 13.5px;
-    color: var(--muted);
+  .conn-what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   .conn-label {
-    margin-top: 6px;
     font-family: var(--serif);
-    font-size: 19px;
-    font-weight: 500;
-    line-height: 1.4;
+    font-size: 22px;
+    font-weight: 420;
+    line-height: 1.3;
+    letter-spacing: -0.008em;
+  }
+  .conn-route {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin: 8px 0 10px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
+  }
+  .conn-sea {
+    position: relative;
+    width: 56px;
+    height: 10px;
+  }
+  .conn-sea::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    right: 7px;
+    top: 50%;
+    border-top: 1px solid var(--ink-2);
+  }
+  .conn-sea.dashed::before {
+    border-top-style: dashed;
+  }
+  .conn-sea::after {
+    content: "";
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    width: 7px;
+    height: 7px;
+    background: var(--rubric);
+    transform: rotate(45deg);
   }
   .conn-summary {
     font-family: var(--serif);
-    margin-top: 4px;
     max-width: 40em;
-    font-size: 15.5px;
-    line-height: 1.65;
+    font-size: 17px;
+    line-height: 1.6;
     color: var(--ink-2);
   }
   .more {
@@ -1031,7 +1123,7 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 500;
   }
   a.reign-name:hover .name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .reign-name .role {
     font-size: 12.5px;
@@ -1039,19 +1131,17 @@ async function copyText(kind: "cite" | "share") {
   }
   .reign-track {
     position: relative;
-    height: 10px;
-    border-radius: 5px;
-    background: #f1f2f5;
+    height: 9px;
+    border-bottom: 1px solid var(--line-strong);
   }
   .reign-track span {
     position: absolute;
-    top: 0;
-    height: 10px;
-    border-radius: 5px;
-    background: #c5d1ee;
+    top: 2px;
+    height: 7px;
+    background: var(--ink);
   }
   .reign-track span.consort {
-    background: #edd0d8;
+    background: var(--lens-voices);
   }
   .reign-label {
     font-size: 13.5px;
@@ -1067,19 +1157,16 @@ async function copyText(kind: "cite" | "share") {
     font-size: 12.5px;
     color: var(--muted);
   }
-  #voices {
-    padding: 56px 0 64px;
-    background: color-mix(in srgb, var(--wash) 42%, var(--paper));
-    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--wash) 42%, var(--paper));
-    clip-path: inset(0 -100vmax);
-  }
   .letter blockquote::before {
     content: "“";
-    display: block;
-    height: 0.62em;
-    font-size: 4.2em;
+    position: absolute;
+    left: -0.62em;
+    top: -0.1em;
+    font-size: 2.6em;
+    font-style: normal;
+    font-weight: 300;
     line-height: 1;
-    color: var(--deep);
+    color: var(--rubric);
   }
   .letter {
     margin: 0;
@@ -1098,10 +1185,15 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   .letter blockquote {
+    position: relative;
     margin: 0;
     font-family: var(--serif);
-    font-size: 23px;
-    line-height: 1.6;
+    font-style: italic;
+    font-size: 27px;
+    font-weight: 350;
+    line-height: 1.45;
+    letter-spacing: -0.008em;
+    text-wrap: pretty;
   }
   .letter-context {
     font-family: var(--serif);
@@ -1162,10 +1254,12 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     max-width: 34em;
     padding-left: 26px;
-    border-left: 2px solid #d9deea;
+    border-left: 2px solid var(--rubric);
     font-family: var(--serif);
-    font-size: 21px;
-    line-height: 1.65;
+    font-style: italic;
+    font-size: 22px;
+    font-weight: 370;
+    line-height: 1.6;
   }
   .table-meta {
     margin: 0 0 18px;
@@ -1227,7 +1321,7 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 600;
   }
   a.life:hover .life-name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .life-place {
     font-weight: 400;
@@ -1256,7 +1350,7 @@ async function copyText(kind: "cite" | "share") {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    background: #eef0f4;
+    background: var(--field);
   }
   .thing-kind {
     margin-top: 10px;
@@ -1271,7 +1365,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.35;
   }
   a.thing:hover .thing-name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .thing-credit {
     margin-top: 4px;
@@ -1299,7 +1393,8 @@ async function copyText(kind: "cite" | "share") {
   }
   .keep-inner h2 {
     margin: 0 0 24px;
-    font-size: 28px;
+    font-size: 36px;
+    font-weight: 380;
   }
   .keep-grid {
     display: grid;
@@ -1320,9 +1415,13 @@ async function copyText(kind: "cite" | "share") {
   .keep-title {
     margin: 10px 0 6px;
     font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-size: 21px;
+    font-weight: 420;
+    line-height: 1.3;
+    transition: color 180ms ease;
+  }
+  .keep-card:hover .keep-title {
+    color: var(--rubric);
   }
   .keep-note {
     font-family: var(--serif);
@@ -1333,15 +1432,7 @@ async function copyText(kind: "cite" | "share") {
   }
   @media (max-width: 900px) {
     .hero-actions {
-      gap: 8px 14px;
-    }
-    .hero-actions .label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
+      gap: 4px 20px;
     }
     .hero-globe figcaption {
       position: static;
@@ -1359,9 +1450,6 @@ async function copyText(kind: "cite" | "share") {
       flex: none;
       width: calc(200px * var(--ratio));
     }
-    #voices {
-      padding: 40px 0 44px;
-    }
     .hero {
       grid-template-columns: minmax(0, 1fr);
       padding: 20px 20px 0;
@@ -1371,13 +1459,16 @@ async function copyText(kind: "cite" | "share") {
       padding-bottom: 32px;
     }
     h1 {
-      font-size: 32px;
-      line-height: 1.12;
-      margin: 12px 0 12px;
+      font-size: 38px;
+      line-height: 1.04;
+      margin: 14px 0 14px;
     }
     .hero-sub {
-      font-size: 18px;
-      margin-bottom: 22px;
+      font-size: 20px;
+      margin-bottom: 26px;
+    }
+    .conn-list li {
+      grid-template-columns: 1fr;
     }
     .hero-globe {
       order: -1;
@@ -1393,7 +1484,7 @@ async function copyText(kind: "cite" | "share") {
       gap: 22px;
       overflow-x: auto;
       padding: 2px 20px;
-      background: rgba(255, 255, 255, 0.97);
+      background: var(--paper);
       border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
       scrollbar-width: none;
@@ -1425,14 +1516,14 @@ async function copyText(kind: "cite" | "share") {
       margin-top: 52px;
     }
     .block h2 {
-      font-size: 23px;
+      font-size: 28px;
     }
     .lede {
-      font-size: 23px;
-      line-height: 1.35;
+      font-size: 26px;
+      line-height: 1.28;
     }
     .reading p {
-      font-size: 17px;
+      font-size: 18px;
     }
     .beats {
       grid-template-columns: 1fr;
@@ -1467,11 +1558,8 @@ async function copyText(kind: "cite" | "share") {
     .reign-axis {
       grid-area: track;
     }
-    .letter {
-      padding: 20px 18px 16px;
-    }
     .letter blockquote {
-      font-size: 18px;
+      font-size: 21px;
     }
     .silence {
       font-size: 19px;

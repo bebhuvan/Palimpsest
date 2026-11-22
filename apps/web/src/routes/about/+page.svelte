@@ -166,7 +166,7 @@ const PILLARS = [
       </div>
       <div>
         <h3>Type</h3>
-        <p>Literata and Figtree, both under the SIL Open Font License, served from this site.</p>
+        <p>Newsreader and Figtree, both under the SIL Open Font License, served from this site.</p>
       </div>
     </div>
   </section>

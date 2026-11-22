@@ -152,14 +152,21 @@ const jaws = $derived.by(() => {
   return { lo, hi };
 });
 
-/** The fan: two engraved curves opening from the jaws and landing on the ends of the scale. */
+/** Height of the ink brackets that close the magnified scale, echoing the jaws above. */
+const BRACKET = 9;
+/**
+ * The fan: two engraved curves opening from the jaws and flowing, without a break, into the
+ * brackets at the ends of the magnified scale, so jaws, fan and scale read as one loupe.
+ */
 const fan = $derived.by(() => {
   const top = OVER_Y + 6;
-  const mid = (top + FINE_Y) / 2;
+  const end = FINE_Y - BRACKET;
+  const mid = (top + end) / 2;
   const r = width - PAD;
   return {
-    left: `M${jaws.lo} ${top}C${jaws.lo} ${mid} ${PAD} ${mid} ${PAD} ${FINE_Y}`,
-    right: `M${jaws.hi} ${top}C${jaws.hi} ${mid} ${r} ${mid} ${r} ${FINE_Y}`,
+    left: `M${jaws.lo} ${top}C${jaws.lo} ${mid} ${PAD} ${mid} ${PAD} ${end}`,
+    right: `M${jaws.hi} ${top}C${jaws.hi} ${mid} ${r} ${mid} ${r} ${end}`,
+    brackets: `M${PAD} ${end}V${FINE_Y + 4}M${r} ${end}V${FINE_Y + 4}`,
   };
 });
 
@@ -335,6 +342,14 @@ function togglePlay() {
     >
       <!-- The whole of history: the ridge of polities engraved over a fine rule, in full ink between the jaws -->
       <defs>
+        <!-- The magnified years fade toward the brackets, as if seen through glass -->
+        <linearGradient id="tl-glass" gradientUnits="userSpaceOnUse" x1={PAD} x2={width - PAD} y1="0" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.1" />
+          <stop offset={Math.min(0.45, 56 / inner)} stop-color="#fff" />
+          <stop offset={Math.max(0.55, 1 - 56 / inner)} stop-color="#fff" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0.1" />
+        </linearGradient>
+        <mask id="tl-fade" maskUnits="userSpaceOnUse"><rect x="0" y="0" width={width} height={H} fill="url(#tl-glass)" /></mask>
         <clipPath id="tl-jaws"><rect x={jaws.lo} y="0" width={jaws.hi - jaws.lo} height={OVER_Y - 1} /></clipPath>
       </defs>
       {#if overRidge}
@@ -352,6 +367,8 @@ function togglePlay() {
         {/if}
       {/each}
       <line x1={width - PAD} x2={width - PAD} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />
+      <text x={PAD} y={OVER_Y + 18} class="extent">{fmt(MIN_YEAR)}</text>
+      <text x={width - PAD} y={OVER_Y + 18} text-anchor="end" class="extent">{fmt(MAX_YEAR)}</text>
 
       <!-- Caliper jaws on the stretch being read, and the fan that opens it out below -->
       <path d={fan.left} class="fan-line" />
@@ -360,6 +377,8 @@ function togglePlay() {
       <line x1={jaws.lo} x2={jaws.hi} y1={OVER_Y} y2={OVER_Y} class="jaw-bar" />
 
       <!-- The magnified scale -->
+      <path d={fan.brackets} class="bracket" />
+      <g mask="url(#tl-fade)">
       <line x1={PAD} x2={width - PAD} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
       {#each ticks as t (t.y)}
         <line x1={t.x} x2={t.x} y1={FINE_Y} y2={FINE_Y + (t.major ? 8 : 4)} class="tick" class:major={t.major} />
@@ -367,11 +386,13 @@ function togglePlay() {
           <text x={t.x} y={FINE_Y + 25} text-anchor="middle" class="tick-label">{fmt(t.y)}</text>
         {/if}
       {/each}
+      </g>
 
       <!-- Names, with hairline leaders down to their marks -->
       {#each marks.labels as l (l.b.id)}
         {@const ly = LABEL_ROWS[l.row] ?? LABEL_ROWS[0]}
         <line x1={l.x} x2={l.x} y1={ly - 4} y2={FINE_Y - 6} class="leader" />
+        <rect x={l.lo - 4} y={ly - 13} width={l.hi - l.lo + 8} height="17" class="label-ground" />
         <text
           x={l.left ? l.x - 6 : l.x + 6}
           y={ly}
@@ -412,6 +433,7 @@ function togglePlay() {
       <path d={`M${width / 2} ${needleTop - 10}l5 5-5 5-5-5z`} class="needle-head" />
       <text x={width / 2} y={FINE_Y + 25} text-anchor="middle" class="tick-label needle-year">{reading}</text>
 
+      <g mask="url(#tl-fade)">
       {#each marks.inView as m (m.b.id)}
         <g
           class="mark"
@@ -426,13 +448,10 @@ function togglePlay() {
         >
           <title>{formatYear(m.b.year)}: {m.b.title}</title>
           <rect x={m.x - 8} y={FINE_Y - 14} width="16" height="28" class="hit" />
-          {#if m.on || m.active}
-            <path d={`M${m.x} ${FINE_Y - 5.5}l5.5 5.5-5.5 5.5-5.5-5.5z`} />
-          {:else}
-            <path d={`M${m.x} ${FINE_Y - 3.5}l3.5 3.5-3.5 3.5-3.5-3.5z`} />
-          {/if}
+          <path d={`M${m.x} ${FINE_Y - 4.5}l4.5 4.5-4.5 4.5-4.5-4.5z`} />
         </g>
       {/each}
+      </g>
     </svg>
     <input
       type="range"
@@ -585,6 +604,21 @@ function togglePlay() {
     stroke-width: 0.75;
     opacity: 0.32;
   }
+  .bracket {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.25;
+    stroke-linecap: square;
+  }
+  .extent {
+    font-family: var(--serif);
+    font-size: 13px;
+    fill: var(--muted);
+    font-variant-numeric: oldstyle-nums;
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 5px;
+  }
   .fine-line {
     stroke: var(--ink);
     stroke-width: 1;
@@ -612,6 +646,10 @@ function togglePlay() {
     stroke: var(--ink);
     stroke-width: 0.6;
     opacity: 0.3;
+  }
+  /* A patch of paper under each name, so no fan line ever strikes through it. */
+  .label-ground {
+    fill: var(--paper);
   }
   .story-label {
     font-family: var(--serif);

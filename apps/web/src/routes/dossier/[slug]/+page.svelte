@@ -1,10 +1,11 @@
 <script lang="ts">
 import { REGION_LABELS } from "@atlas/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
-import DossierStudio from "#lib/components/DossierStudio.svelte";
-import MiniNav from "#lib/components/MiniNav.svelte";
+import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import SiteFooter from "#lib/components/SiteFooter.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -41,7 +42,7 @@ const jsonLd = $derived({
     },
     breadcrumbLd([
       { name: "Atlas of When", path: "/" },
-      { name: "Directory", path: "/explore" },
+      { name: "Explore", path: "/explore" },
       { name: data.dossier.title, path: `/dossier/${data.dossier.slug}` },
     ]),
   ],
@@ -58,33 +59,18 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<div class="broadsheet-shell">
-  <MiniNav
-    globeHref={`/?dossier=${data.dossier.slug}&year=${data.dossier.focalYear}`}
-    rightText={`${REGION_LABELS[data.dossier.region]} · ${data.dossier.eraLabel}`}
-  />
+<SiteHeader current="dossiers" />
+<main>
+  <DossierPage dossier={data.dossier} onPeekEntity={(slug) => (peekSlug = slug)} />
+</main>
+<SiteFooter />
 
-  <DossierStudio
-    dossier={data.dossier}
-    mode="broadsheet"
+{#if peekSlug !== null}
+  <PeekCardPopover
+    slug={peekSlug}
+    initialSummary={peekSummary}
     standalone={true}
-    onPeekEntity={(slug) => (peekSlug = slug)}
+    onClose={() => (peekSlug = null)}
+    onSelectEntity={(next) => (peekSlug = next)}
   />
-
-  {#if peekSlug !== null}
-    <PeekCardPopover
-      slug={peekSlug}
-      initialSummary={peekSummary}
-      standalone={true}
-      onClose={() => (peekSlug = null)}
-      onSelectEntity={(next) => (peekSlug = next)}
-    />
-  {/if}
-</div>
-
-<style>
-  .broadsheet-shell {
-    min-height: 100dvh;
-    background: var(--paper);
-  }
-</style>
+{/if}

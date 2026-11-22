@@ -4,7 +4,7 @@ import { LandOutlineSchema } from "@atlas/schema";
 let landPromise: Promise<[number, number][][]> | null = null;
 
 /** One fetch per page load; a failure is logged and the globe draws without land. */
-function loadLand(): Promise<[number, number][][]> {
+export function loadLand(): Promise<[number, number][][]> {
   landPromise ??= fetch("/api/v1/land.json")
     .then(async (res) => {
       if (!res.ok) throw new Error(`land.json ${res.status}`);
@@ -27,6 +27,8 @@ interface Props {
   arcs?: readonly ConnectionArc[];
   /** Places to mark without an arc, such as a record's home. */
   pins?: readonly { name: string; coords: Coords }[];
+  /** A journey: consecutive places joined by arcs, as on an origin trail. */
+  route?: readonly { name: string; coords: Coords }[];
   label: string;
   /** Turn the globe so every place in the story faces the reader, not just `center`. */
   fit?: boolean;
@@ -36,7 +38,22 @@ interface Props {
   highlight?: string | null;
 }
 
-const { center, arcs = [], pins = [], label, fit = false, lettered = true, highlight = null }: Props = $props();
+const {
+  center,
+  arcs = [],
+  pins = [],
+  route = [],
+  label,
+  fit = false,
+  lettered = true,
+  highlight = null,
+}: Props = $props();
+
+/** Every leg drawn: the story's connections, then the journey's steps. */
+const legs = $derived([
+  ...arcs.map((a) => ({ id: a.id, from: a.from, to: a.to, dashed: a.kind === "conflict" || a.kind === "plague" })),
+  ...route.slice(1).map((to, i) => ({ id: `leg-${i}`, from: route[i] ?? to, to, dashed: false })),
+]);
 const R = 240;
 const RAD = Math.PI / 180;
 let land = $state<[number, number][][]>([]);
@@ -72,7 +89,7 @@ const landPath = $derived(
 /** Spherical mean of every place, used when it keeps them all on the near side. */
 const view = $derived.by((): Coords => {
   if (!fit) return center;
-  const pts = [center, ...arcs.flatMap((a) => [a.from.coords, a.to.coords]), ...pins.map((p) => p.coords)];
+  const pts = [center, ...legs.flatMap((a) => [a.from.coords, a.to.coords]), ...pins.map((p) => p.coords)];
   const sum = pts.map(toVec).reduce((acc, v) => [acc[0] + v[0], acc[1] + v[1], acc[2] + v[2]], [0, 0, 0]);
   const n = Math.hypot(...sum);
   if (n < 1e-6) return center;
@@ -186,17 +203,13 @@ function liftedArc(from: Coords, to: Coords): string {
 }
 
 const drawn = $derived(
-  arcs.map((arc) => ({
-    id: arc.id,
-    d: liftedArc(arc.from.coords, arc.to.coords),
-    dashed: arc.kind === "conflict" || arc.kind === "plague",
-  })),
+  legs.map((leg) => ({ id: leg.id, d: liftedArc(leg.from.coords, leg.to.coords), dashed: leg.dashed })),
 );
 
 /** Every visible place gets a dot; the one at the centre of the story is drawn larger. */
 const places = $derived.by(() => {
   const seen = new Map<string, { key: string; name: string; xy: [number, number]; focal: boolean }>();
-  const all = [...arcs.flatMap((arc) => [arc.from, arc.to]), ...pins];
+  const all = [...legs.flatMap((leg) => [leg.from, leg.to]), ...pins];
   for (const pin of all) {
     const key = `${pin.coords[0].toFixed(2)},${pin.coords[1].toFixed(2)}`;
     const xy = project(pin.coords);
@@ -230,7 +243,7 @@ const labels = $derived.by(() => {
 });
 </script>
 
-<svg viewBox="-20 -20 520 520" role="img" aria-label={label}>
+<svg class="engraved" viewBox="-20 -20 520 520" role="img" aria-label={label}>
   <!-- Neatline: two engraved rings, like the frame of a printed globe plate. -->
   <circle cx={R} cy={R} r={R + 9} class="neat" />
   <circle cx={R} cy={R} r={R + 13} class="neat thin" />
@@ -277,43 +290,13 @@ const labels = $derived.by(() => {
 </svg>
 
 <style>
-  .neat,
   .limb {
     fill: none;
     stroke: var(--ink);
     stroke-width: 1.2;
   }
-  .neat.thin {
-    stroke-width: 0.6;
-  }
-  .sea {
-    fill: var(--map-ocean);
-  }
-  .graticule {
-    fill: none;
-    stroke: var(--lapis);
-    stroke-opacity: 0.12;
-    stroke-width: 0.8;
-  }
-  .ripple {
-    fill: none;
-    stroke: var(--lapis);
-    stroke-opacity: 0.16;
-    stroke-linejoin: round;
-  }
-  .ripple-gap {
-    fill: none;
-    stroke: var(--map-ocean);
-    stroke-linejoin: round;
-  }
   .coast {
-    fill: none;
-    stroke: var(--ink);
     stroke-width: 2.2;
-    stroke-linejoin: round;
-  }
-  .land {
-    fill: var(--paper);
   }
   .line {
     fill: none;

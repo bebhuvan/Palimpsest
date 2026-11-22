@@ -14,6 +14,7 @@ import {
 } from "@atlas/schema";
 import { afterNavigate, goto } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
+import AtlasPlate from "#lib/components/AtlasPlate.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
@@ -357,6 +358,15 @@ const jsonLd = $derived({
       <div class="trail-grid">
         {#each data.trails as t (t.slug)}
           <a href={`/trail/${t.slug}`} class="trail-card">
+            <span class="trail-globe">
+              <MiniGlobe
+                center={t.stops[0]?.coords ?? [0, 20]}
+                fit
+                lettered={false}
+                route={t.stops.map((st) => ({ name: st.placeName, coords: st.coords }))}
+                label={`The route of ${t.title}`}
+              />
+            </span>
             <span class="trail-item">{t.everydayItem}</span>
             <span class="trail-title">{t.title}</span>
             <span class="gz-aside trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stops.length)} stops</span>
@@ -369,6 +379,7 @@ const jsonLd = $derived({
       <span class="gz-numeral">{roman(2)}<span>Dossiers</span></span>
       <h2>Dossiers by region</h2>
       <p class="dir-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
+      <div class="plate-wrap"><AtlasPlate dossiers={data.dossiers} /></div>
       {#each dossiersByRegion as g (g.r)}
         <div class="region" style:--deep={REGION_TONE[g.r].deep}>
           <h3 class="gz-kicker region-name">{REGION_LABELS[g.r]}</h3>
@@ -760,15 +771,29 @@ const jsonLd = $derived({
   }
   .trail-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+    gap: 0 32px;
   }
   .trail-card {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 20px;
+    align-content: start;
     color: var(--ink);
-    padding: 18px 0 0;
+    padding: 18px 0 22px;
     border-top: 1px solid var(--ink);
+  }
+  .trail-globe {
+    grid-row: 1 / span 3;
+    display: block;
+    transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .trail-card:hover .trail-globe {
+    transform: rotate(-8deg);
+  }
+  .plate-wrap {
+    margin: 8px 0 44px;
   }
   .trail-card:hover {
     color: var(--ink);
@@ -778,7 +803,7 @@ const jsonLd = $derived({
   }
   .trail-item {
     font-family: var(--serif);
-    font-size: 30px;
+    font-size: 27px;
     font-weight: 380;
     transition: color 180ms ease;
     letter-spacing: -0.01em;

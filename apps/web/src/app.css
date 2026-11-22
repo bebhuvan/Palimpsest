@@ -427,3 +427,48 @@ a.gz-medal:hover,
   font-weight: 380;
   letter-spacing: -0.03em;
 }
+
+/* Engraved map plates (mini globes, the world chart): neatline, sea, water-lined coasts, white land. */
+.engraved .neat {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.engraved .neat.thin {
+  stroke-width: 0.6;
+}
+
+.engraved .sea {
+  fill: var(--map-ocean);
+}
+
+.engraved .graticule {
+  fill: none;
+  stroke: var(--lapis);
+  stroke-opacity: 0.12;
+  stroke-width: 0.75;
+}
+
+.engraved .ripple {
+  fill: none;
+  stroke: var(--lapis);
+  stroke-opacity: 0.15;
+  stroke-linejoin: round;
+}
+
+.engraved .ripple-gap {
+  fill: none;
+  stroke: var(--map-ocean);
+  stroke-linejoin: round;
+}
+
+.engraved .coast {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linejoin: round;
+}
+
+.engraved .land {
+  fill: var(--paper);
+}

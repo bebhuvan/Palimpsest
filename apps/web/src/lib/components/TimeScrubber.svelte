@@ -48,9 +48,9 @@ const NEEDLE_TOP = 78;
 const LABEL_ROWS = [118, 97] as const;
 /** Tallest the ridge of polities rises above each rule. */
 const RIDGE_H = 26;
-const FINE_RIDGE_H = 34;
-/** Average advance of a 15px Newsreader italic character, for fitting names without measuring. */
+/** Average advance of a Newsreader italic character (15px, 13.5px on phones), for fitting names without measuring. */
 const CHAR_W = 7;
+const CHAR_W_NARROW = 6.3;
 
 const frac = (y: number) => yearToWarpedSlider(y as Year) / SLIDER_MAX;
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
@@ -62,8 +62,8 @@ let hoverSlug = $state<string | null>(null);
 let dragFrom = { x: 0, year: 0, moved: false };
 
 /*
- * The shape of history: how many polities the map holds in each year, drawn as a ridge on both
- * rules. Start and end years are kept sorted, so a year's count is two binary searches.
+ * The shape of history: how many polities the map holds in each year, engraved as one fine line
+ * above the whole-of-history rule. Start and end years are kept sorted, so a year's count is two binary searches.
  */
 let starts = $state.raw<number[]>([]);
 let ends = $state.raw<number[]>([]);
@@ -101,11 +101,12 @@ const overRidge = $derived.by(() => {
   const n = Math.max(60, Math.round(inner / 3));
   const counts = Array.from({ length: n }, (_, i) => alive(warpedSliderToYear((i / (n - 1)) * SLIDER_MAX)));
   const peak = Math.max(...counts);
-  let d = `M${PAD} ${OVER_Y}`;
-  counts.forEach((c, i) => {
-    d += `L${(PAD + (i / (n - 1)) * inner).toFixed(1)} ${(OVER_Y - (c / Math.max(1, peak)) * RIDGE_H).toFixed(1)}`;
-  });
-  return `${d}L${width - PAD} ${OVER_Y}Z`;
+  return counts
+    .map(
+      (c, i) =>
+        `${i === 0 ? "M" : "L"}${(PAD + (i / (n - 1)) * inner).toFixed(1)} ${(OVER_Y - 1 - (c / Math.max(1, peak)) * RIDGE_H).toFixed(1)}`,
+    )
+    .join("");
 });
 
 const currentEra = $derived(eraTileIdForYear(year));
@@ -120,42 +121,9 @@ const fine = $derived.by(() => {
   const span = year < -1000 ? 1200 : year < 500 ? 600 : year < 1450 ? 300 : year < 1800 ? 160 : 90;
   const minor = span >= 1200 ? 50 : span >= 600 ? 25 : span >= 300 ? 10 : span >= 160 ? 5 : 2;
   const major = span >= 1200 ? 200 : span >= 600 ? 100 : span >= 300 ? 50 : span >= 160 ? 25 : 10;
-  // Round years are set upright, the rest in italic, as on an engraved rule.
-  const round = major >= 100 ? 1000 : 100;
-  return { span, minor, major, round, lo: year - span / 2, hi: year + span / 2 };
+  return { span, minor, major, lo: year - span / 2, hi: year + span / 2 };
 });
 const fx = (y: number) => PAD + ((y - fine.lo) / fine.span) * inner;
-
-/**
- * The same ridge magnified under the needle, sliding with the years. Its relief is scaled to the
- * stretch in view (never less than a third of its highest count), so the rise and fall of states
- * within a century reads as landscape rather than a flat slab.
- */
-const fineRidge = $derived.by(() => {
-  if (starts.length === 0) return "";
-  const n = 140;
-  const pts: { x: number; c: number }[] = [];
-  for (let i = 0; i < n; i += 1) {
-    const y = fine.lo + (i / (n - 1)) * fine.span;
-    if (y >= MIN_YEAR && y <= MAX_YEAR) pts.push({ x: fx(y), c: alive(Math.round(y)) });
-  }
-  if (pts.length < 2) return "";
-  const smooth = pts.map((_, i) => {
-    const near = pts.slice(Math.max(0, i - 3), i + 4);
-    return near.reduce((a, p) => a + p.c, 0) / near.length;
-  });
-  const hi = Math.max(...smooth);
-  const range = Math.max(hi - Math.min(...smooth), hi / 3, 1);
-  const floor = hi - range;
-  const first = pts[0];
-  const last = pts.at(-1);
-  if (!first || !last) return "";
-  let d = `M${first.x.toFixed(1)} ${FINE_Y}`;
-  pts.forEach((p, i) => {
-    d += `L${p.x.toFixed(1)} ${(FINE_Y - (((smooth[i] ?? floor) - floor) / range) * FINE_RIDGE_H).toFixed(1)}`;
-  });
-  return `${d}L${last.x.toFixed(1)} ${FINE_Y}Z`;
-});
 
 /** Era names only where they fit; the current era is always named and its neighbours give way. */
 const eras = $derived.by(() => {
@@ -200,14 +168,18 @@ const reading = $derived(fmt(year));
 const ticks = $derived.by(() => {
   const c = width / 2;
   const clear = reading.length * 3.8 + 22;
-  const out: { x: number; y: number; major: boolean; round: boolean; named: boolean }[] = [];
+  const out: { x: number; y: number; major: boolean; named: boolean }[] = [];
+  // Right edge of the last year written, so neighbouring years never run together.
+  let lastHi = Number.NEGATIVE_INFINITY;
   for (let y = Math.ceil(fine.lo / fine.minor) * fine.minor; y <= fine.hi; y += fine.minor) {
     if (y < MIN_YEAR || y > MAX_YEAR) continue;
     const x = fx(y);
     const half = fmt(y).length * 3.8;
     const major = y % fine.major === 0;
-    const named = major && Math.abs(x - c) >= clear + half && x - half >= 0 && x + half <= width;
-    out.push({ x, y, major, round: y % fine.round === 0, named });
+    const named =
+      major && Math.abs(x - c) >= clear + half && x - half >= 0 && x + half <= width && x - half >= lastHi + 14;
+    if (named) lastHi = x + half;
+    out.push({ x, y, major, named });
   }
   return out;
 });
@@ -219,7 +191,7 @@ const ticks = $derived.by(() => {
 const marks = $derived.by(() => {
   const c = width / 2;
   const narrow = width < 520;
-  const maxChars = narrow ? 30 : 46;
+  const cw = narrow ? CHAR_W_NARROW : CHAR_W;
   const maxLabels = narrow ? 2 : 5;
   const inView = beacons
     .filter((b) => b.year >= fine.lo && b.year <= fine.hi)
@@ -232,21 +204,22 @@ const marks = $derived.by(() => {
   for (const m of byNearness) {
     if (placed.length >= maxLabels) break;
     // Room on each side of the mark, in characters.
-    const roomLeft = Math.floor((m.x - 6 - PAD) / CHAR_W);
-    const roomRight = Math.floor((width - PAD - m.x - 6) / CHAR_W);
-    const want = Math.min(maxChars, m.b.title.length);
-    // A name stays on its own side of the needle, shortened if need be; it crosses only when its
-    // own side has no room for even a short name.
+    const roomLeft = Math.floor((m.x - 6 - PAD) / cw);
+    const roomRight = Math.floor((width - PAD - m.x - 6) / cw);
+    const want = m.b.title.length;
+    // A name stays on its own side of the needle; it crosses only when its own side has no room.
     let left = m.x < c - 4;
     if (left && roomLeft < 12 && roomRight > roomLeft) left = false;
     else if (!left && roomRight < 12 && roomLeft > roomRight) left = true;
-    else if (!left && roomRight < want && m.x - 6 - want * CHAR_W > c + 8) left = true;
-    const room = Math.min(maxChars, left ? roomLeft : roomRight);
-    if (room < 10) continue;
-    const text = clip(m.b.title, room);
-    const w = text.length * CHAR_W;
+    else if (!left && roomRight < want && m.x - 6 - want * cw > c + 8) left = true;
+    // A name is shown whole or not at all: a clipped title reads as broken type.
+    if ((left ? roomLeft : roomRight) < want) continue;
+    const text = m.b.title;
+    const w = text.length * cw;
     const lo = left ? m.x - 6 - w : m.x + 6;
     const hi = lo + w;
+    // Type never runs through the needle.
+    if (lo < c + 4 && hi > c - 4 && Math.abs(m.x - c) > 4) continue;
     for (let row = 0; row < LABEL_ROWS.length; row += 1) {
       const clash = placed.some((p) => p.row === row && lo < p.hi + 12 && hi > p.lo - 12);
       if (!clash) {
@@ -256,16 +229,12 @@ const marks = $derived.by(() => {
     }
   }
   const reading = placed.find((p) => Math.abs(p.x - c) < width * 0.04)?.b.id ?? null;
-  return { inView, labels: placed, reading };
+  // A phone has no room beside the needle, so it names the one nearest story above it instead.
+  const nearest = narrow ? (byNearness[0]?.b ?? null) : null;
+  const caption = nearest && nearest.title.length * cw <= width - PAD * 2 ? nearest : null;
+  return { inView, labels: narrow ? [] : placed, reading, caption };
 });
-
-/** Shorten a long title at a word, never mid-word, and never leave a dangling "&" or "on". */
-function clip(title: string, max: number): string {
-  if (title.length <= max) return title;
-  const words = title.slice(0, max).split(" ").slice(0, -1);
-  while (words.length > 1 && /^(&|and|of|on|in|the|to|a|at|for)$/i.test(words.at(-1) ?? "")) words.pop();
-  return `${words.join(" ").replace(/[,:;]$/, "")}…`;
-}
+const needleTop = $derived(marks.caption ? LABEL_ROWS[0] : NEEDLE_TOP);
 
 function yearFromOverview(clientX: number, rect: DOMRect): Year {
   const f = Math.max(0, Math.min(1, (clientX - rect.left - PAD) / inner));
@@ -364,9 +333,9 @@ function togglePlay() {
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- The whole of history: the ridge of polities on a fine rule, heavier through the era being read -->
+      <!-- The whole of history: the ridge of polities engraved over a fine rule, in full ink between the jaws -->
       <defs>
-        <clipPath id="tl-jaws"><rect x={jaws.lo} y="0" width={jaws.hi - jaws.lo} height={OVER_Y} /></clipPath>
+        <clipPath id="tl-jaws"><rect x={jaws.lo} y="0" width={jaws.hi - jaws.lo} height={OVER_Y - 1} /></clipPath>
       </defs>
       {#if overRidge}
         <path d={overRidge} class="ridge" />
@@ -391,12 +360,11 @@ function togglePlay() {
       <line x1={jaws.lo} x2={jaws.hi} y1={OVER_Y} y2={OVER_Y} class="jaw-bar" />
 
       <!-- The magnified scale -->
-      {#if fineRidge}<path d={fineRidge} class="ridge fine" />{/if}
       <line x1={PAD} x2={width - PAD} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
       {#each ticks as t (t.y)}
         <line x1={t.x} x2={t.x} y1={FINE_Y} y2={FINE_Y + (t.major ? 8 : 4)} class="tick" class:major={t.major} />
         {#if t.named}
-          <text x={t.x} y={FINE_Y + 25} text-anchor="middle" class="tick-label" class:round={t.round}>{fmt(t.y)}</text>
+          <text x={t.x} y={FINE_Y + 25} text-anchor="middle" class="tick-label">{fmt(t.y)}</text>
         {/if}
       {/each}
 
@@ -423,9 +391,25 @@ function togglePlay() {
         </text>
       {/each}
 
+      {#if marks.caption}
+        {@const cap = marks.caption}
+        <text
+          x={width / 2}
+          y={LABEL_ROWS[1]}
+          text-anchor="middle"
+          class="story-label reading"
+          class:hot={cap.dossierSlug === activeSlug}
+          role="link"
+          tabindex="-1"
+          onpointerdown={(e) => e.stopPropagation()}
+          onclick={() => onSelectBeacon(cap)}
+          onkeydown={(e) => e.key === "Enter" && onSelectBeacon(cap)}>{cap.title}</text
+        >
+      {/if}
+
       <!-- The needle stays put; the years slide beneath it -->
-      <line x1={width / 2} x2={width / 2} y1={NEEDLE_TOP} y2={FINE_Y + 11} class="needle" />
-      <path d={`M${width / 2} ${NEEDLE_TOP - 10}l5 5-5 5-5-5z`} class="needle-head" />
+      <line x1={width / 2} x2={width / 2} y1={needleTop} y2={FINE_Y + 11} class="needle" />
+      <path d={`M${width / 2} ${needleTop - 10}l5 5-5 5-5-5z`} class="needle-head" />
       <text x={width / 2} y={FINE_Y + 25} text-anchor="middle" class="tick-label needle-year">{reading}</text>
 
       {#each marks.inView as m (m.b.id)}
@@ -559,22 +543,17 @@ function togglePlay() {
   .era-name.current {
     fill: var(--ink);
   }
-  /* The ridge is engraved: a firm horizon over the palest tint of ink. */
+  /* The ridge is engraved, never filled: one hairline horizon, inked fully where it is being read. */
   .ridge {
-    fill: var(--ink);
-    fill-opacity: 0.06;
+    fill: none;
     stroke: var(--ink);
-    stroke-opacity: 0.55;
-    stroke-width: 1;
+    stroke-opacity: 0.38;
+    stroke-width: 0.85;
     stroke-linejoin: round;
   }
   .ridge.read {
-    fill-opacity: 0.16;
     stroke-opacity: 1;
-  }
-  .ridge.fine {
-    fill-opacity: 0.045;
-    stroke-opacity: 0.4;
+    stroke-width: 1.4;
   }
   .over-line {
     stroke: var(--ink);
@@ -621,17 +600,11 @@ function togglePlay() {
   }
   .tick-label {
     font-family: var(--serif);
-    font-style: italic;
     font-size: 14px;
     fill: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
   }
-  .tick-label.round {
-    font-style: normal;
-    fill: var(--ink);
-  }
   .tick-label.needle-year {
-    font-style: normal;
     font-weight: 500;
     fill: var(--rubric);
   }
@@ -667,18 +640,21 @@ function togglePlay() {
   }
   .mark path {
     fill: var(--paper);
-    stroke: var(--muted);
+    stroke: var(--ink);
+    stroke-opacity: 0.45;
     stroke-width: 1;
     transition: fill 160ms ease;
   }
   .mark.on path {
     fill: var(--mark);
     stroke: var(--paper);
+    stroke-opacity: 1;
   }
   .mark.active path,
   .mark.hot path {
     fill: var(--rubric);
     stroke: var(--paper);
+    stroke-opacity: 1;
   }
   .needle {
     stroke: var(--rubric);
@@ -729,6 +705,9 @@ function togglePlay() {
       justify-content: center;
       min-width: 44px;
       margin: 0 0 0 auto;
+    }
+    .story-label {
+      font-size: 13.5px;
     }
     .play-word,
     .era-name,

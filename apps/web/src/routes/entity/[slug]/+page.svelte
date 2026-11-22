@@ -216,9 +216,20 @@ const marks = $derived(
   ].filter((m): m is string => m !== null),
 );
 const mark = (id: string) => roman(marks.indexOf(id) + 1);
+/** A polity's own record opens on our engraved globe; its borrowed picture becomes a plate beside the text. */
+const mapFirst = $derived(entity.kind === "polity" && entity.coords !== undefined);
 const wikiSource = $derived(entity.sources.find((s) => s.source === "wikipedia"));
 const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 </script>
+
+{#snippet placed(coords: [number, number])}
+  <MiniGlobe
+    center={coords}
+    pins={[{ name: entity.name.replace(/\s*\(.*\)$/, ""), coords }]}
+    label={`Globe marking where ${entity.name} is placed`}
+  />
+  <figcaption class="gz-meta">Placed at {coords[1].toFixed(1)}°, {coords[0].toFixed(1)}°</figcaption>
+{/snippet}
 
 {#snippet rich(segs: RichSegment[])}
   {#each segs as seg, j (j)}
@@ -251,8 +262,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     <span class="here">{entity.name}</span>
   </nav>
 
-  <section class="hero" class:no-media={!entity.media}>
-    {#if entity.media}
+  <section class="hero" class:no-media={!entity.media && !mapFirst}>
+    {#if mapFirst && entity.coords}
+      <figure class="portrait globe-first">{@render placed(entity.coords)}</figure>
+    {:else if entity.media}
       <figure class="portrait">
         <img decoding="async" fetchpriority="high" src={entity.media.url} alt={entity.media.alt} />
         <figcaption class="gz-aside">{entity.media.credit}, {entity.media.license}</figcaption>
@@ -268,17 +281,21 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       <p class="subtitle">{entity.subtitle}</p>
       <p class="blurb">{entity.shortBlurb}</p>
       {#if entity.facts.length > 0 || entity.qid}
-        <dl class="facts">
+        <!-- A register entry: the facts run on as one line, as in a printed gazetteer, not a grid of boxes. -->
+        <p class="register">
           {#each entity.facts as f (f.label)}
-            <div><dt>{sentenceCase(f.label)}</dt><dd>{f.value}</dd></div>
+            <span class="reg"><span class="reg-l">{sentenceCase(f.label)}</span>{f.value}</span>
           {/each}
           {#if entity.qid}
-            <div>
-              <dt>Identifier</dt>
-              <dd><a href={`https://www.wikidata.org/wiki/${entity.qid}`} target="_blank" rel="noopener noreferrer">Wikidata {entity.qid}</a></dd>
-            </div>
+            <span class="reg"
+              ><span class="reg-l">Wikidata</span><a
+                href={`https://www.wikidata.org/wiki/${entity.qid}`}
+                target="_blank"
+                rel="noopener noreferrer">{entity.qid}</a
+              ></span
+            >
           {/if}
-        </dl>
+        </p>
       {/if}
       <div class="actions">
         <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-action primary">
@@ -401,15 +418,16 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     </article>
 
     <aside class="side">
-      {#if entity.coords}
-        <figure class="locator">
-          <MiniGlobe
-            center={entity.coords}
-            pins={[{ name: entity.name.replace(/\s*\(.*\)$/, ""), coords: entity.coords }]}
-            label={`Globe marking where ${entity.name} is placed`}
-          />
-          <figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption>
+      {#if mapFirst && entity.media}
+        <figure class="locator plate">
+          <img decoding="async" src={entity.media.url} alt={entity.media.alt} loading="lazy" />
+          <figcaption>
+            <span class="plate-n">Plate I</span>
+            <span class="gz-meta">{entity.media.credit}, {entity.media.license}</span>
+          </figcaption>
         </figure>
+      {:else if entity.coords && !mapFirst}
+        <figure class="locator">{@render placed(entity.coords)}</figure>
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
@@ -541,29 +559,48 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     line-height: 1.55;
     font-variant-numeric: oldstyle-nums;
   }
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 18px 28px;
+  .register {
     margin: 0 0 28px;
-    padding: 18px 0 20px;
+    padding: 14px 0 16px;
     border-top: 1px solid var(--ink);
     border-bottom: 1px solid var(--line);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.75;
+    font-variant-numeric: oldstyle-nums;
   }
-  .facts dt {
+  .reg + .reg::before {
+    content: "·";
+    margin: 0 12px;
+    color: var(--rubric);
+  }
+  .reg-l {
+    margin-right: 8px;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .plate img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .plate figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .plate-n {
     font-family: var(--sans);
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--ink);
-  }
-  .facts dd {
-    margin: 6px 0 0;
-    font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 400;
-    font-variant-numeric: oldstyle-nums;
+    color: var(--rubric);
   }
   .actions {
     display: flex;

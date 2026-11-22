@@ -195,6 +195,7 @@ async function copyText(kind: "cite" | "share") {
     <figure class="hero-globe">
       <MiniGlobe
         center={dossier.coords}
+        fit
         arcs={dossier.connections}
         label={`Globe centred on ${dossier.title} with its ${dossier.connections.length} connections drawn as arcs`}
       />

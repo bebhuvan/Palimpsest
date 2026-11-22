@@ -19,7 +19,7 @@ function loadLand(): Promise<[number, number][][]> {
 </script>
 
 <script lang="ts">
-import { type ConnectionArc, type Coords, greatCircleSegments } from "@atlas/schema";
+import type { ConnectionArc, Coords } from "@atlas/schema";
 import { onMount } from "svelte";
 
 interface Props {
@@ -28,9 +28,11 @@ interface Props {
   /** Places to mark without an arc, such as a record's home. */
   pins?: readonly { name: string; coords: Coords }[];
   label: string;
+  /** Turn the globe so every place in the story faces the reader, not just `center`. */
+  fit?: boolean;
 }
 
-const { center, arcs = [], pins = [], label }: Props = $props();
+const { center, arcs = [], pins = [], label, fit = false }: Props = $props();
 const R = 240;
 const RAD = Math.PI / 180;
 let land = $state<[number, number][][]>([]);
@@ -63,10 +65,25 @@ const landPath = $derived(
     .join(""),
 );
 
-/** Orthographic projection centred on the dossier; `visible` is false on the far side. */
+/** Spherical mean of every place, used when it keeps them all on the near side. */
+const view = $derived.by((): Coords => {
+  if (!fit) return center;
+  const pts = [center, ...arcs.flatMap((a) => [a.from.coords, a.to.coords]), ...pins.map((p) => p.coords)];
+  const sum = pts.map(toVec).reduce((acc, v) => [acc[0] + v[0], acc[1] + v[1], acc[2] + v[2]], [0, 0, 0]);
+  const n = Math.hypot(...sum);
+  if (n < 1e-6) return center;
+  const mean: [number, number, number] = [sum[0] / n, sum[1] / n, sum[2] / n];
+  const allNear = pts.every((pt) => {
+    const v = toVec(pt);
+    return v[0] * mean[0] + v[1] * mean[1] + v[2] * mean[2] > Math.cos(80 * RAD);
+  });
+  return allNear ? [Math.atan2(mean[1], mean[0]) / RAD, Math.asin(mean[2]) / RAD] : center;
+});
+
+/** Orthographic projection centred on `view`; `visible` is false on the far side. */
 function orth([lon, lat]: Coords): { x: number; y: number; visible: boolean } {
-  const l0 = center[0] * RAD;
-  const p0 = center[1] * RAD;
+  const l0 = view[0] * RAD;
+  const p0 = view[1] * RAD;
   const l = lon * RAD;
   const p = lat * RAD;
   const cosC = Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l - l0);
@@ -106,37 +123,105 @@ const graticule = $derived.by(() => {
   return lines.filter(Boolean);
 });
 
+const ARC_STEPS = 72;
+
+function toVec([lon, lat]: Coords): [number, number, number] {
+  const l = lon * RAD;
+  const p = lat * RAD;
+  return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+}
+
+/**
+ * A route drawn the way good flight maps draw them: the great circle, lifted off the surface for
+ * long journeys (so it clears the horizon), then bowed on screen away from the globe's centre, so
+ * every route reads as a graceful arc rather than a ruled line.
+ */
+function liftedArc(from: Coords, to: Coords): string {
+  const a = toVec(from);
+  const b = toVec(to);
+  const omega = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  if (omega < 1e-6) return "";
+  const peak = 0.03 + 0.2 * (omega / Math.PI);
+  const pts: { x: number; y: number; t: number; on: boolean }[] = [];
+  for (let i = 0; i <= ARC_STEPS; i += 1) {
+    const t = i / ARC_STEPS;
+    const k1 = Math.sin((1 - t) * omega) / Math.sin(omega);
+    const k2 = Math.sin(t * omega) / Math.sin(omega);
+    const v = [k1 * a[0] + k2 * b[0], k1 * a[1] + k2 * b[1], k1 * a[2] + k2 * b[2]];
+    const lon = Math.atan2(v[1] as number, v[0] as number) / RAD;
+    const lat = Math.asin(Math.max(-1, Math.min(1, v[2] as number))) / RAD;
+    const o = orth([lon, lat]);
+    const r = 1 + peak * Math.sin(Math.PI * t);
+    pts.push({ x: R + o.x * r * R, y: R - o.y * r * R, t, on: o.visible || Math.hypot(o.x, o.y) * r > 1 });
+  }
+  const first = pts[0] as (typeof pts)[number];
+  const last = pts[pts.length - 1] as (typeof pts)[number];
+  const cx = last.x - first.x;
+  const cy = last.y - first.y;
+  const len = Math.hypot(cx, cy) || 1;
+  let nx = -cy / len;
+  let ny = cx / len;
+  const mid = pts[Math.floor(pts.length / 2)] as (typeof pts)[number];
+  if (nx * (mid.x - R) + ny * (mid.y - R) < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const bow = Math.min(60, 0.16 * len);
+  let d = "";
+  let pen = false;
+  for (const p of pts) {
+    if (!p.on) {
+      pen = false;
+      continue;
+    }
+    const k = bow * Math.sin(Math.PI * p.t);
+    d += `${pen ? "L" : "M"}${(p.x + nx * k).toFixed(1)} ${(p.y + ny * k).toFixed(1)}`;
+    pen = true;
+  }
+  return d;
+}
+
 const drawn = $derived(
   arcs.map((arc) => ({
     id: arc.id,
-    d: greatCircleSegments(arc.from.coords, arc.to.coords)
-      .map((seg) => pathOf(seg))
-      .join(""),
+    d: liftedArc(arc.from.coords, arc.to.coords),
     dashed: arc.kind === "conflict" || arc.kind === "plague",
   })),
 );
 
-/** Arc ends get dots; names come from pins when given, so one place is never labelled twice. */
-const dots = $derived(
-  arcs.flatMap((arc) => [arc.from.coords, arc.to.coords]).flatMap((c) => {
-    const xy = project(c);
-    return xy ? [xy] : [];
-  }),
-);
-
-const ends = $derived.by(() => {
-  const seen = new Map<string, { name: string; xy: [number, number] }>();
-  for (const arc of pins.length > 0 ? [] : arcs) {
-    for (const pin of [arc.from, arc.to]) {
-      const xy = project(pin.coords);
-      if (xy) seen.set(pin.name, { name: pin.name, xy });
-    }
-  }
-  for (const pin of pins) {
+/** Every visible place gets a dot; the one at the centre of the story is drawn larger. */
+const places = $derived.by(() => {
+  const seen = new Map<string, { name: string; xy: [number, number]; focal: boolean }>();
+  const all = [...arcs.flatMap((arc) => [arc.from, arc.to]), ...pins];
+  for (const pin of all) {
+    const key = `${pin.coords[0].toFixed(2)},${pin.coords[1].toFixed(2)}`;
     const xy = project(pin.coords);
-    if (xy) seen.set(pin.name, { name: pin.name, xy });
+    if (!xy || seen.has(key)) continue;
+    const c = project(center);
+    const focal = c !== null && Math.hypot(xy[0] - c[0], xy[1] - c[1]) < 6;
+    seen.set(key, { name: pin.name.replace(/\s*\(.*\)$/, ""), xy, focal });
   }
   return [...seen.values()];
+});
+
+/** Labels give way: one that would overlap an earlier label is left out. */
+const labels = $derived.by(() => {
+  const named = pins.length > 0 ? pins.map((p) => p.name.replace(/\s*\(.*\)$/, "")) : null;
+  const kept: { name: string; x: number; y: number; anchor: "start" | "end"; w: number }[] = [];
+  const order = [...places].sort((p, q) => Number(q.focal) - Number(p.focal));
+  for (const p of order) {
+    if (named && !named.includes(p.name)) continue;
+    const anchor = p.xy[0] > R ? "end" : "start";
+    const w = p.name.length * 7.4;
+    const x = p.xy[0] + (anchor === "end" ? -9 : 9);
+    const y = p.xy[1] - 9;
+    const left = anchor === "end" ? x - w : x;
+    if (kept.some((k) => Math.abs(k.y - y) < 15 && left < (k.anchor === "end" ? k.x : k.x + k.w) && left + w > (k.anchor === "end" ? k.x - k.w : k.x))) {
+      continue;
+    }
+    kept.push({ name: p.name, x, y, anchor, w });
+  }
+  return kept;
 });
 </script>
 
@@ -154,46 +239,52 @@ const ends = $derived.by(() => {
     <path {d} fill="none" stroke="#E4E9F3" stroke-width="0.8" />
   {/each}
   {#each drawn as arc, i (arc.id)}
-    <g class="arc" style:--delay={`${i * 140}ms`}>
-      <path d={arc.d} pathLength="1" class="casing" />
+    <g style:--delay={`${i * 160}ms`}>
       <path d={arc.d} pathLength="1" class="line" class:dashed={arc.dashed} />
+      {#if !arc.dashed && arc.d}
+        <circle r="2.4" class="glint">
+          <animateMotion dur={`${5 + (i % 3)}s`} begin={`${1.2 + i * 0.4}s`} repeatCount="indefinite" path={arc.d} />
+        </circle>
+      {/if}
     </g>
   {/each}
-  {#each [...dots, ...ends.map((e) => e.xy)] as xy, i (i)}
-    <circle cx={xy[0]} cy={xy[1]} r="4" fill="#FFFFFF" stroke="#2443C9" stroke-width="2" />
+  {#each places as p (p.name)}
+    <circle cx={p.xy[0]} cy={p.xy[1]} r={p.focal ? 5 : 3.2} class="place-dot" class:focal={p.focal} />
   {/each}
-  {#each ends as end (end.name)}
-    <text
-      x={end.xy[0] + (end.xy[0] > R ? -8 : 8)}
-      y={end.xy[1] - 8}
-      text-anchor={end.xy[0] > R ? "end" : "start"}
-      class="place">{end.name.replace(/\s*\(.*\)$/, "")}</text
-    >
+  {#each labels as l (l.name)}
+    <text x={l.x} y={l.y} text-anchor={l.anchor} class="place">{l.name}</text>
   {/each}
 </svg>
 
 <style>
-  .casing,
   .line {
     fill: none;
+    stroke: #2443c9;
+    stroke-width: 1.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
-    animation: draw 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+    opacity: 0.85;
+    animation: draw 1400ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
     animation-delay: var(--delay);
   }
-  .casing {
-    stroke: #ffffff;
-    stroke-width: 6;
-    opacity: 0.92;
-  }
-  .line {
-    stroke: #2443c9;
-    stroke-width: 2.2;
-  }
   .line.dashed {
-    stroke-dasharray: 0.012 0.014;
+    stroke-dasharray: 0.01 0.012;
     animation: none;
+  }
+  .glint {
+    fill: #2443c9;
+    filter: drop-shadow(0 0 3px rgba(36, 67, 201, 0.55));
+  }
+  .place-dot {
+    fill: #2443c9;
+    stroke: #ffffff;
+    stroke-width: 1.5;
+  }
+  .place-dot.focal {
+    fill: #ffffff;
+    stroke: #2443c9;
+    stroke-width: 2.5;
   }
   @keyframes draw {
     from {
@@ -201,9 +292,11 @@ const ends = $derived.by(() => {
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .casing,
     .line {
       animation: none;
+    }
+    .glint {
+      display: none;
     }
   }
   .place {

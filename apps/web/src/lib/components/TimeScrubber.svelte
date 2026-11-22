@@ -37,10 +37,13 @@ const ERAS = [
 
 const MIN_YEAR = -3400;
 const MAX_YEAR = 2024;
-const H = 152;
+const H = 156;
+/** Inset of both rulers, so the fan lands on the ends of the magnified scale. */
+const PAD = 12;
 const OVER_Y = 30;
-const FINE_Y = 116;
-const LABEL_ROWS = [97, 76] as const;
+const FINE_Y = 118;
+const NEEDLE_TOP = 58;
+const LABEL_ROWS = [98, 77] as const;
 
 const frac = (y: number) => yearToWarpedSlider(y as Year) / SLIDER_MAX;
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
@@ -49,26 +52,31 @@ let width = $state(800);
 let playing = $state(false);
 let dragging = $state<null | "fine" | "over">(null);
 let hoverSlug = $state<string | null>(null);
-let dragFrom = { x: 0, year: 0 };
+let dragFrom = { x: 0, year: 0, moved: false };
 
 const currentEra = $derived(eraTileIdForYear(year));
+const eraLabel = $derived(ERAS.find((e) => e.id === currentEra)?.label ?? "");
 const sliderPos = $derived(yearToWarpedSlider(year));
+const inner = $derived(Math.max(1, width - PAD * 2));
+const ox = (f: number) => PAD + f * inner;
 
 /** Years shown on the magnified scale, and the tick rhythm that keeps it legible. */
 const fine = $derived.by(() => {
   const span = year < -1000 ? 1200 : year < 500 ? 600 : year < 1450 ? 300 : year < 1800 ? 160 : 90;
   const minor = span >= 1200 ? 50 : span >= 600 ? 25 : span >= 300 ? 10 : span >= 160 ? 5 : 2;
   const major = span >= 1200 ? 200 : span >= 600 ? 100 : span >= 300 ? 50 : span >= 160 ? 25 : 10;
-  return { span, minor, major, lo: year - span / 2, hi: year + span / 2 };
+  // Round years are set upright, the rest in italic, as on an engraved rule.
+  const round = major >= 100 ? 1000 : 100;
+  return { span, minor, major, round, lo: year - span / 2, hi: year + span / 2 };
 });
-const fx = (y: number) => ((y - fine.lo) / fine.span) * width;
+const fx = (y: number) => PAD + ((y - fine.lo) / fine.span) * inner;
 
 /** Era names only where they fit; the current era is always named and its neighbours give way. */
-const eraLabels = $derived.by(() => {
+const eras = $derived.by(() => {
   const all = ERAS.map((e) => {
-    const lo = frac(e.from) * width;
-    const hi = frac(e.to) * width;
-    return { ...e, x: (lo + hi) / 2, edge: lo, half: e.label.length * 4.4 + 8 };
+    const lo = ox(frac(e.from));
+    const hi = ox(frac(e.to));
+    return { ...e, lo, hi, x: (lo + hi) / 2, half: e.label.length * 4.4 + 10 };
   });
   const current = all.find((e) => e.id === currentEra);
   return all.map((e) => {
@@ -78,79 +86,108 @@ const eraLabels = $derived.by(() => {
   });
 });
 
-const overview = $derived({
-  eras: eraLabels,
-  ticks: [-3000, -2000, -1000, 1, 500, 1000, 1250, 1500, 1750, 2000].map((y) => frac(y) * width),
-  windowLo: frac(Math.max(MIN_YEAR, fine.lo)) * width,
-  windowHi: frac(Math.min(MAX_YEAR, fine.hi)) * width,
-  here: frac(year) * width,
-  dots: beacons.filter((b) => b.lenses.includes(lens)).map((b) => ({ id: b.id, x: frac(b.year) * width, on: true })),
+/** Caliper jaws on the stretch being read: never narrower than a fingertip's worth of rule. */
+const jaws = $derived.by(() => {
+  let lo = ox(frac(Math.max(MIN_YEAR, fine.lo)));
+  let hi = ox(frac(Math.min(MAX_YEAR, fine.hi)));
+  if (hi - lo < 10) {
+    const mid = (lo + hi) / 2;
+    lo = mid - 5;
+    hi = mid + 5;
+  }
+  return { lo, hi };
 });
 
-/** The engraved fan: two curves opening from the window above to the ends of the magnified scale. */
+/** The fan: two engraved curves opening from the jaws and landing on the ends of the scale. */
 const fan = $derived.by(() => {
-  const { windowLo: a, windowHi: b } = overview;
-  const top = OVER_Y + 7;
-  const bottom = FINE_Y - 34;
-  const mid = (top + bottom) / 2;
-  const left = `M${a} ${top}C${a} ${mid} 0 ${mid} 0 ${bottom}`;
-  const right = `M${b} ${top}C${b} ${mid} ${width} ${mid} ${width} ${bottom}`;
-  return { left, right };
+  const top = OVER_Y + 6;
+  const mid = (top + FINE_Y) / 2;
+  const r = width - PAD;
+  return {
+    left: `M${jaws.lo} ${top}C${jaws.lo} ${mid} ${PAD} ${mid} ${PAD} ${FINE_Y}`,
+    right: `M${jaws.hi} ${top}C${jaws.hi} ${mid} ${r} ${mid} ${r} ${FINE_Y}`,
+  };
 });
 
+/** The year under the needle is written on the scale itself; tick years give way to it and to the ends. */
+const reading = $derived(fmt(year));
 const ticks = $derived.by(() => {
-  const out: { x: number; y: number; major: boolean }[] = [];
+  const c = width / 2;
+  const clear = reading.length * 3.8 + 22;
+  const out: { x: number; y: number; major: boolean; round: boolean; named: boolean }[] = [];
   for (let y = Math.ceil(fine.lo / fine.minor) * fine.minor; y <= fine.hi; y += fine.minor) {
     if (y < MIN_YEAR || y > MAX_YEAR) continue;
-    out.push({ x: fx(y), y, major: y % fine.major === 0 });
+    const x = fx(y);
+    const half = fmt(y).length * 3.8;
+    const major = y % fine.major === 0;
+    const named = major && Math.abs(x - c) >= clear + half && x - half >= 0 && x + half <= width;
+    out.push({ x, y, major, round: y % fine.round === 0, named });
   }
   return out;
 });
 
-/** Stories on the magnified scale; the nearest few are named, staggered on two rows, never touching. */
+/**
+ * Stories on the magnified scale. The nearest few are named, reading outward from the needle like
+ * a book opened at the year: names left of it end at their mark, names right of it start there.
+ */
 const marks = $derived.by(() => {
+  const c = width / 2;
+  const narrow = width < 520;
+  const maxChars = narrow ? 30 : 46;
+  const maxLabels = narrow ? 2 : 5;
   const inView = beacons
     .filter((b) => b.year >= fine.lo && b.year <= fine.hi)
     .map((b) => ({ b, x: fx(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }));
-  const placed: { b: StoryBeacon; x: number; row: number; w: number; left: boolean }[] = [];
-  const maxChars = width < 520 ? 26 : 38;
-  const maxLabels = width < 520 ? 3 : 5;
+  const placed: { b: StoryBeacon; x: number; row: number; lo: number; hi: number; left: boolean; text: string }[] =
+    [];
   const byNearness = [...inView].sort(
-    (p, q) => Number(q.active) - Number(p.active) || Math.abs(p.x - width / 2) - Math.abs(q.x - width / 2),
+    (p, q) => Number(q.active) - Number(p.active) || Math.abs(p.x - c) - Math.abs(q.x - c),
   );
   for (const m of byNearness) {
     if (placed.length >= maxLabels) break;
-    const w = Math.min(maxChars, m.b.title.length) * 7.4 + 16;
-    const left = m.x > width - w && m.x - w >= 0;
-    const start = left ? m.x - w : m.x;
+    const text = clip(m.b.title, maxChars);
+    const w = text.length * 7.1 + 4;
+    let left = m.x < c - 4;
+    if (left && m.x - 6 - w < PAD) left = false;
+    else if (!left && m.x + 6 + w > width - PAD && m.x - 6 - w >= PAD) left = true;
+    const lo = left ? m.x - 6 - w : m.x + 6;
+    const hi = lo + w;
     for (let row = 0; row < LABEL_ROWS.length; row += 1) {
-      const clash = placed.some((p) => p.row === row && start < p.x + p.w && start + w > p.x);
+      const clash = placed.some((p) => p.row === row && lo < p.hi + 12 && hi > p.lo - 12);
       if (!clash) {
-        placed.push({ b: m.b, x: start, row, w, left });
+        placed.push({ b: m.b, x: m.x, row, lo, hi, left, text });
         break;
       }
     }
   }
-  return { inView, labels: placed, maxChars };
+  const reading = placed.find((p) => Math.abs(p.x - c) < width * 0.04)?.b.id ?? null;
+  return { inView, labels: placed, reading };
 });
 
+/** Shorten a long title at a word, never mid-word, and never leave a dangling "&" or "on". */
+function clip(title: string, max: number): string {
+  if (title.length <= max) return title;
+  const words = title.slice(0, max).split(" ").slice(0, -1);
+  while (words.length > 1 && /^(&|and|of|on|in|the|to|a|at|for)$/i.test(words.at(-1) ?? "")) words.pop();
+  return `${words.join(" ").replace(/[,:;]$/, "")}…`;
+}
+
 function yearFromOverview(clientX: number, rect: DOMRect): Year {
-  const f = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const f = Math.max(0, Math.min(1, (clientX - rect.left - PAD) / inner));
   return warpedSliderToYear(f * SLIDER_MAX);
 }
 
 function onPointerDown(ev: PointerEvent) {
   const target = ev.currentTarget as SVGSVGElement;
   const rect = target.getBoundingClientRect();
-  const y = ev.clientY - rect.top;
   playing = false;
   target.setPointerCapture(ev.pointerId);
-  if (y < (OVER_Y + FINE_Y) / 2 - 20) {
+  if (ev.clientY - rect.top < NEEDLE_TOP - 6) {
     dragging = "over";
     onInputYear(yearFromOverview(ev.clientX, rect));
   } else {
     dragging = "fine";
-    dragFrom = { x: ev.clientX, year };
+    dragFrom = { x: ev.clientX, year, moved: false };
   }
 }
 
@@ -161,12 +198,19 @@ function onPointerMove(ev: PointerEvent) {
     onInputYear(yearFromOverview(ev.clientX, rect));
     return;
   }
-  const moved = ((dragFrom.x - ev.clientX) / rect.width) * fine.span;
+  if (Math.abs(ev.clientX - dragFrom.x) > 3) dragFrom.moved = true;
+  const moved = ((dragFrom.x - ev.clientX) / inner) * fine.span;
   onInputYear(Math.round(Math.max(MIN_YEAR, Math.min(MAX_YEAR, dragFrom.year + moved))) as Year);
 }
 
-function onPointerUp() {
+function onPointerUp(ev: PointerEvent) {
   if (!dragging) return;
+  // A tap on the magnified scale brings that year under the needle.
+  if (dragging === "fine" && !dragFrom.moved && ev.type === "pointerup") {
+    const rect = (ev.currentTarget as SVGSVGElement).getBoundingClientRect();
+    const at = fine.lo + ((ev.clientX - rect.left - PAD) / inner) * fine.span;
+    onInputYear(Math.round(Math.max(MIN_YEAR, Math.min(MAX_YEAR, at))) as Year);
+  }
   dragging = null;
   onCommitYear(year);
 }
@@ -198,20 +242,22 @@ function togglePlay() {
 
 <footer class="scrubber">
   <div class="readout">
-    <div class="year">{Math.abs(year)}</div>
-    <div class="era">{year < 0 ? "BCE" : "CE"}, {ERAS.find((e) => e.id === currentEra)?.label.toLowerCase()}</div>
+    <p class="year"><span class="num">{Math.abs(year)}</span><span class="sign">{year < 0 ? "BCE" : "CE"}</span></p>
+    <p class="era">{eraLabel}</p>
     <button
       type="button"
-      class="play"
+      class="gz-action play"
       aria-pressed={playing}
       onclick={togglePlay}
       aria-label={playing ? "Pause timelapse" : "Play timelapse"}
     >
-      <Icon name={playing ? "pause" : "play"} size={15} /><span>{playing ? "Pause" : "Play through time"}</span>
+      <span class="gz-medal"><Icon name={playing ? "pause" : "play"} size={16} /></span><span class="play-word"
+        >{playing ? "Pause" : "Play through time"}</span
+      >
     </button>
   </div>
 
-  <div class="instrument" bind:clientWidth={width}>
+  <div class="instrument" bind:clientWidth={width} style:--mark={`var(--lens-${lens})`}>
     <svg
       class:dragging
       height={H}
@@ -222,50 +268,44 @@ function togglePlay() {
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- The whole of history: a fine ruler, its eras, and a tick for each story on the lens -->
-      {#each overview.eras as e (e.id)}
-        {#if e.edge > 0}<line x1={e.edge} x2={e.edge} y1={OVER_Y - 7} y2={OVER_Y + 7} class="era-edge" />{/if}
+      <!-- The whole of history: a fine rule, heavier through the era being read -->
+      <line x1={PAD} x2={width - PAD} y1={OVER_Y} y2={OVER_Y} class="over-line" />
+      {#each eras as e (e.id)}
+        <line x1={e.lo} x2={e.lo} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />
+        {#if e.id === currentEra}<line x1={e.lo} x2={e.hi} y1={OVER_Y} y2={OVER_Y} class="era-span" />{/if}
         {#if e.show}
-          <text x={e.x} y={OVER_Y - 13} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
+          <text x={e.x} y={OVER_Y - 12} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
             {e.label}
           </text>
         {/if}
       {/each}
-      {#each overview.ticks as t (t)}
-        <line x1={t} x2={t} y1={OVER_Y} y2={OVER_Y + 3} class="over-tick" />
-      {/each}
-      {#each overview.dots as d (d.id)}
-        <line x1={d.x} x2={d.x} y1={OVER_Y - 5} y2={OVER_Y} class="over-story" />
-      {/each}
-      <line x1="0" x2={width} y1={OVER_Y} y2={OVER_Y} class="over-line" />
+      <line x1={width - PAD} x2={width - PAD} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />
 
-      <!-- Caliper jaws on the stretch being read, and the quiet fan that magnifies it -->
+      <!-- Caliper jaws on the stretch being read, and the fan that opens it out below -->
       <path d={fan.left} class="fan-line" />
       <path d={fan.right} class="fan-line" />
-      <path
-        d={`M${overview.windowLo} ${OVER_Y + 7}V${OVER_Y}H${overview.windowHi}V${OVER_Y + 7}`}
-        class="window"
-      />
+      <path d={`M${jaws.lo} ${OVER_Y - 6}V${OVER_Y + 6}M${jaws.hi} ${OVER_Y - 6}V${OVER_Y + 6}`} class="jaw" />
+      <line x1={jaws.lo} x2={jaws.hi} y1={OVER_Y} y2={OVER_Y} class="jaw-bar" />
 
       <!-- The magnified scale -->
-      <line x1="0" x2={width} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
+      <line x1={PAD} x2={width - PAD} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
       {#each ticks as t (t.y)}
         <line x1={t.x} x2={t.x} y1={FINE_Y} y2={FINE_Y + (t.major ? 8 : 4)} class="tick" class:major={t.major} />
-        {#if t.major}<text x={t.x} y={FINE_Y + 24} text-anchor="middle" class="tick-label">{fmt(t.y)}</text>{/if}
+        {#if t.named}
+          <text x={t.x} y={FINE_Y + 25} text-anchor="middle" class="tick-label" class:round={t.round}>{fmt(t.y)}</text>
+        {/if}
       {/each}
-      <!-- The needle stays put; the years slide beneath it -->
-      <line x1={width / 2} x2={width / 2} y1={FINE_Y - 22} y2={FINE_Y + 10} class="needle" />
-      <path d={`M${width / 2} ${FINE_Y - 30}l4.5 4.5-4.5 4.5-4.5-4.5z`} class="needle-head" />
-      {#each marks.labels as l, li (l.b.id)}
-        {@const mx = fx(l.b.year)}
+
+      <!-- Names, with hairline leaders down to their marks -->
+      {#each marks.labels as l (l.b.id)}
         {@const ly = LABEL_ROWS[l.row] ?? LABEL_ROWS[0]}
-        <line x1={mx} x2={mx} y1={ly + 5} y2={FINE_Y - 6} class="leader" />
+        <line x1={l.x} x2={l.x} y1={ly - 4} y2={FINE_Y - 6} class="leader" />
         <text
-          x={l.left ? mx - 6 : mx + 6}
+          x={l.left ? l.x - 6 : l.x + 6}
           y={ly}
           text-anchor={l.left ? "end" : "start"}
           class="story-label"
-          class:near={li === 0}
+          class:reading={marks.reading === l.b.id}
           class:hot={hoverSlug === l.b.dossierSlug || l.b.dossierSlug === activeSlug}
           role="link"
           tabindex="-1"
@@ -275,12 +315,17 @@ function togglePlay() {
           onpointerenter={() => (hoverSlug = l.b.dossierSlug)}
           onpointerleave={() => (hoverSlug = null)}
         >
-          {l.b.title.length > marks.maxChars ? `${l.b.title.slice(0, marks.maxChars - 1).trimEnd()}…` : l.b.title}
+          {l.text}
         </text>
       {/each}
+
+      <!-- The needle stays put; the years slide beneath it -->
+      <line x1={width / 2} x2={width / 2} y1={NEEDLE_TOP} y2={FINE_Y + 11} class="needle" />
+      <path d={`M${width / 2} ${NEEDLE_TOP - 10}l5 5-5 5-5-5z`} class="needle-head" />
+      <text x={width / 2} y={FINE_Y + 25} text-anchor="middle" class="tick-label needle-year">{reading}</text>
+
       {#each marks.inView as m (m.b.id)}
-        <path
-          d={`M${m.x} ${FINE_Y - 5}l5 5-5 5-5-5z`}
+        <g
           class="mark"
           class:on={m.on}
           class:active={m.active}
@@ -292,9 +337,14 @@ function togglePlay() {
           onpointerleave={() => (hoverSlug = null)}
         >
           <title>{formatYear(m.b.year)}: {m.b.title}</title>
-        </path>
+          <rect x={m.x - 8} y={FINE_Y - 14} width="16" height="28" class="hit" />
+          {#if m.on || m.active}
+            <path d={`M${m.x} ${FINE_Y - 5.5}l5.5 5.5-5.5 5.5-5.5-5.5z`} />
+          {:else}
+            <path d={`M${m.x} ${FINE_Y - 3.5}l3.5 3.5-3.5 3.5-3.5-3.5z`} />
+          {/if}
+        </g>
       {/each}
-
     </svg>
     <input
       type="range"
@@ -317,57 +367,57 @@ function togglePlay() {
   .scrubber {
     flex: none;
     display: flex;
-    align-items: center;
-    gap: 36px;
-    padding: 14px 36px 8px 32px;
+    gap: 28px;
+    padding: 12px 24px 6px 32px;
     border-top: 1px solid var(--line-strong);
     background: var(--paper);
   }
   .readout {
     flex: none;
-    align-self: stretch;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    width: 200px;
-    padding-right: 28px;
+    justify-content: flex-end;
+    width: 196px;
+    padding: 0 24px 4px 0;
     border-right: 1px solid var(--line);
   }
+  .readout p {
+    margin: 0;
+  }
   .year {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     font-family: var(--serif);
+    line-height: 1;
+  }
+  .num {
     font-size: 56px;
     font-weight: 330;
-    line-height: 1;
     letter-spacing: -0.035em;
     font-variant-numeric: lining-nums tabular-nums;
   }
-  .era {
-    margin-top: 6px;
+  .sign {
+    font-style: italic;
+    font-size: 20px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .readout .era {
+    margin-top: 8px;
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
-    font-weight: 400;
+    line-height: 1.3;
     color: var(--ink-2);
   }
   .play {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin-top: 12px;
-    min-height: 26px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink);
+    margin-top: 6px;
+    align-self: flex-start;
   }
-  .play :global(.icon) {
+  .play .gz-medal,
+  .play[aria-pressed="true"] .gz-medal {
     color: var(--rubric);
-  }
-  .play:hover span {
-    text-decoration: underline;
-    text-underline-offset: 4px;
   }
   .instrument {
     position: relative;
@@ -381,6 +431,7 @@ function togglePlay() {
     cursor: grab;
     touch-action: none;
     user-select: none;
+    -webkit-user-select: none;
   }
   svg.dragging {
     cursor: grabbing;
@@ -399,33 +450,33 @@ function togglePlay() {
   }
   .over-line {
     stroke: var(--ink);
-    stroke-width: 0.9;
+    stroke-width: 0.75;
+    opacity: 0.45;
+  }
+  .era-span {
+    stroke: var(--ink);
+    stroke-width: 1.5;
   }
   .era-edge {
     stroke: var(--ink);
     stroke-width: 0.75;
-    opacity: 0.5;
-  }
-  .over-tick {
-    stroke: var(--ink);
-    stroke-width: 0.75;
-    opacity: 0.45;
-  }
-  .over-story {
-    stroke: var(--ink-2);
-    stroke-width: 1;
     opacity: 0.55;
   }
-  .window {
+  .jaw {
     fill: none;
     stroke: var(--rubric);
     stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+  .jaw-bar {
+    stroke: var(--rubric);
+    stroke-width: 2.5;
   }
   .fan-line {
     fill: none;
     stroke: var(--ink);
-    stroke-width: 0.6;
-    opacity: 0.3;
+    stroke-width: 0.75;
+    opacity: 0.32;
   }
   .fine-line {
     stroke: var(--ink);
@@ -434,7 +485,7 @@ function togglePlay() {
   .tick {
     stroke: var(--ink);
     stroke-width: 0.75;
-    opacity: 0.55;
+    opacity: 0.5;
   }
   .tick.major {
     stroke-width: 1;
@@ -444,47 +495,60 @@ function togglePlay() {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
-    font-weight: 400;
     fill: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
+  }
+  .tick-label.round {
+    font-style: normal;
+    fill: var(--ink);
+  }
+  .tick-label.needle-year {
+    font-style: normal;
+    font-weight: 500;
+    fill: var(--rubric);
   }
   .leader {
     stroke: var(--ink);
     stroke-width: 0.6;
-    opacity: 0.35;
+    opacity: 0.3;
   }
   .story-label {
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
-    font-weight: 400;
     fill: var(--ink-2);
     paint-order: stroke;
     stroke: var(--paper);
-    stroke-width: 5px;
+    stroke-width: 6px;
     stroke-linejoin: round;
     cursor: pointer;
     transition: fill 160ms ease;
   }
-  .story-label.near {
+  .story-label.reading {
+    font-style: normal;
     fill: var(--ink);
   }
   .story-label.hot {
     fill: var(--rubric);
   }
   .mark {
-    fill: var(--paper);
-    stroke: var(--ink);
-    stroke-width: 1;
     cursor: pointer;
+  }
+  .mark .hit {
+    fill: transparent;
+  }
+  .mark path {
+    fill: var(--paper);
+    stroke: var(--muted);
+    stroke-width: 1;
     transition: fill 160ms ease;
   }
-  .mark.on {
-    fill: var(--lens-routes);
+  .mark.on path {
+    fill: var(--mark);
     stroke: var(--paper);
   }
-  .mark.active,
-  .mark.hot {
+  .mark.active path,
+  .mark.hot path {
     fill: var(--rubric);
     stroke: var(--paper);
   }
@@ -506,37 +570,39 @@ function togglePlay() {
     opacity: 0;
     pointer-events: none;
   }
-  .instrument:has(input:focus-visible) .window {
-    stroke-width: 3;
+  .instrument:has(input:focus-visible) .jaw-bar {
+    stroke-width: 4;
   }
   @media (max-width: 860px) {
     .scrubber {
       flex-direction: column;
-      align-items: stretch;
-      gap: 4px;
-      padding: 10px 16px 4px;
+      gap: 0;
+      padding: 6px 12px 2px 16px;
     }
     .readout {
       width: auto;
       flex-direction: row;
       align-items: baseline;
       gap: 12px;
-      padding-right: 0;
+      padding: 0;
       border-right: 0;
     }
-    .year {
+    .num {
       font-size: 36px;
-    font-weight: 330;
     }
-    .era {
+    .sign {
+      font-size: 17px;
+    }
+    .readout .era {
       margin-top: 0;
     }
     .play {
+      align-self: center;
+      justify-content: center;
+      min-width: 44px;
       margin: 0 0 0 auto;
     }
-    .play span {
-      display: none;
-    }
+    .play-word,
     .era-name {
       display: none;
     }

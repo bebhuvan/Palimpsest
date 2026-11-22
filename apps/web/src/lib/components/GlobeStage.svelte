@@ -243,6 +243,20 @@ function buildDetailFilter(targetYear: Year) {
   ] as never;
 }
 
+/**
+ * Each setData makes MapLibre re-parse and re-tile the source in its worker, so while the reader
+ * scrubs, a source is only re-sent when its features actually changed.
+ */
+const lastSourceData = new Map<string, string>();
+function setSourceData(id: string, data: object) {
+  const src = map?.getSource(id) as GeoJSONSource | undefined;
+  if (!src) return;
+  const json = JSON.stringify(data);
+  if (lastSourceData.get(id) === json) return;
+  lastSourceData.set(id, json);
+  src.setData(data as Parameters<GeoJSONSource["setData"]>[0]);
+}
+
 function syncDataToMap() {
   if (!map || !mapReady) return;
   const activeEra = eraTileFor(year);
@@ -268,32 +282,18 @@ function syncDataToMap() {
     map.setLayoutProperty("detail-lines", "visibility", LENS_META[lens].showDetail ? "visible" : "none");
   }
 
-  (map.getSource("cities-src") as GeoJSONSource | undefined)?.setData(citiesToGeoJson(cities, year));
-  (map.getSource("peoples-src") as GeoJSONSource | undefined)?.setData(peoplesToGeoJson(peoples, year));
-  (map.getSource("arcs-src") as GeoJSONSource | undefined)?.setData(
-    arcsToGeoJson(visibleArcs, effectiveHighlightedArcId),
-  );
-  (map.getSource("arc-endpoints-src") as GeoJSONSource | undefined)?.setData(
-    arcEndpointsToGeoJson(visibleArcs),
-  );
-  (map.getSource("beacons-src") as GeoJSONSource | undefined)?.setData(
-    beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null),
-  );
-  (map.getSource("ground-pin-src") as GeoJSONSource | undefined)?.setData(
-    groundPinToGeoJson(groundPin),
-  );
+  setSourceData("cities-src", citiesToGeoJson(cities, year));
+  setSourceData("peoples-src", peoplesToGeoJson(peoples, year));
+  setSourceData("arcs-src", arcsToGeoJson(visibleArcs, effectiveHighlightedArcId));
+  setSourceData("arc-endpoints-src", arcEndpointsToGeoJson(visibleArcs));
+  setSourceData("beacons-src", beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null));
+  setSourceData("ground-pin-src", groundPinToGeoJson(groundPin));
 
   const dispatches = archives?.postmarkDispatches ?? [];
   const museumWorks = archives?.museumArtifacts ?? [];
-  (map.getSource("postmark-arcs-src") as GeoJSONSource | undefined)?.setData(
-    postmarkArcsToGeoJson(dispatches, year),
-  );
-  (map.getSource("postmarks-src") as GeoJSONSource | undefined)?.setData(
-    postmarksToGeoJson(dispatches, year),
-  );
-  (map.getSource("artifacts-src") as GeoJSONSource | undefined)?.setData(
-    museumArtifactsToGeoJson(museumWorks, year, lens),
-  );
+  setSourceData("postmark-arcs-src", postmarkArcsToGeoJson(dispatches, year));
+  setSourceData("postmarks-src", postmarksToGeoJson(dispatches, year));
+  setSourceData("artifacts-src", museumArtifactsToGeoJson(museumWorks, year, lens));
 
   const lensCfg = LENS_META[lens];
   if (map.getLayer("peoples-dots")) {
@@ -315,6 +315,21 @@ function syncDataToMap() {
   for (const layerId of ["artifacts-halo", "artifacts-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
   }
+}
+
+/**
+ * On a desktop the lens key sits over the map's left side. The opening globe is sized and pushed
+ * right so it clears the key (and the controls on the right) instead of sliding underneath them.
+ * Measured: at zoom 2.05 the globe's radius is about 275px.
+ */
+const KEY_WIDTH = 290;
+const CONTROLS_WIDTH = 56;
+function frameGlobe(m: MapLibreMap) {
+  if (projection !== "globe" || window.matchMedia("(max-width: 860px)").matches) return;
+  const { clientWidth: w, clientHeight: h } = m.getContainer();
+  const r = Math.max(150, Math.min(275, (w - KEY_WIDTH - CONTROLS_WIDTH) / 2, h * 0.46));
+  const cx = Math.min(Math.max(w / 2, KEY_WIDTH + r - 24), w - CONTROLS_WIDTH - r + 8);
+  m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: Math.max(0, 2 * cx - w), right: 0, top: 0, bottom: 0 } });
 }
 
 function scheduleSync() {
@@ -846,6 +861,7 @@ onMount(() => {
       initialized = true;
       m.setProjection({ type: projection });
       mapReady = true;
+      if (!activeDossier) frameGlobe(m);
       syncDataToMap();
       loadPolityTones(m).catch((err: unknown) => {
         console.error("Polity tones unavailable; map falls back to one tone", err);
@@ -1040,7 +1056,14 @@ onMount(() => {
       }
     });
 
-    observer = new ResizeObserver(() => m.resize());
+    let readerMoved = false;
+    m.on("movestart", (e) => {
+      if (e.originalEvent) readerMoved = true;
+    });
+    observer = new ResizeObserver(() => {
+      m.resize();
+      if (!readerMoved && !activeDossier) frameGlobe(m);
+    });
     observer.observe(containerEl);
   })().catch((err: unknown) => {
     console.error("The map could not start", err);

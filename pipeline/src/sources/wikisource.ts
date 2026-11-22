@@ -2,14 +2,13 @@ import type { Vault } from "../vault/index.ts";
 import {
   collectTagElements,
   decodeHtmlEntities,
-  stripBalancedTag,
   stripHtmlTags,
+  stripWikimediaBoilerplate,
   trimCleanSentences,
 } from "./html-clean.ts";
-import { fetchWikimediaJson, sleep } from "./wikimedia-fetch.ts";
+import { harvestWikimediaParsePages } from "./wikimedia-fetch.ts";
 
-const WS_REQUEST_GAP_MS = 1200;
-const ENCODER = new TextEncoder();
+const WS_REQUEST_GAP_MS = 1800;
 const DECODER = new TextDecoder();
 
 const WS_NOEXPORT_DIV_RE =
@@ -33,14 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function cleanWikisourceHtml(html: string): string {
-  let out = stripBalancedTag(html, "style");
-  out = stripBalancedTag(out, "script");
-  out = stripBalancedTag(out, "table");
-  out = stripBalancedTag(out, "figure");
-  out = stripBalancedTag(out, "sup");
-  out = stripBalancedTag(out, "div", (attrs) => WS_NOEXPORT_DIV_RE.test(attrs));
-  out = stripBalancedTag(out, "span", (attrs) => WS_NOISE_SPAN_RE.test(attrs));
-  return out;
+  return stripWikimediaBoilerplate(html, WS_NOEXPORT_DIV_RE, WS_NOISE_SPAN_RE);
 }
 
 function clipExcerpt(text: string, maxChars = 520): string {
@@ -102,53 +94,6 @@ export function parseWikisourceBundle(bytes: Uint8Array, keyword?: string): Pars
   };
 }
 
-interface ParseApiResponse {
-  error?: { code?: string; info?: string };
-  parse?: { title?: string; revid?: number; text?: { "*"?: string } };
-}
-
-async function harvestOneWikisourceTitle(
-  vault: Vault,
-  title: string,
-  today: string,
-): Promise<"pinned" | "skipped" | string> {
-  const existing = await vault.get("wikisource", title);
-  if (existing.status === "hit") return "skipped";
-
-  await sleep(WS_REQUEST_GAP_MS);
-  const enc = encodeURIComponent(title.replace(/ /g, "_"));
-  const apiUrl = `https://en.wikisource.org/w/api.php?action=parse&page=${enc}&prop=text|revid|displaytitle&redirects=1&format=json`;
-  try {
-    const data = (await fetchWikimediaJson(apiUrl)) as ParseApiResponse;
-    const html = data.parse?.text?.["*"];
-    const resolvedTitle = data.parse?.title ?? title;
-    const revid = data.parse?.revid ?? 1;
-    if (data.error || typeof html !== "string" || html.trim() === "") {
-      return `${title}: ${data.error?.info ?? "empty parse output"}`;
-    }
-    const pageUrl = `https://en.wikisource.org/w/index.php?title=${encodeURIComponent(resolvedTitle.replace(/ /g, "_"))}&oldid=${revid}`;
-    const bytes = ENCODER.encode(
-      JSON.stringify({ title: resolvedTitle, revid, url: pageUrl, html }),
-    );
-    if (parseWikisourceBundle(bytes).paragraphs.length === 0) {
-      return `${title}: no prose paragraphs found`;
-    }
-    await vault.put(
-      {
-        source: "wikisource",
-        key: title,
-        revision: String(revid),
-        retrieved: today,
-        licence: "CC-BY-SA-4.0",
-      },
-      bytes,
-    );
-    return "pinned";
-  } catch (error) {
-    return `${title}: ${error instanceof Error ? error.message : String(error)}`;
-  }
-}
-
 /**
  * Fetch and SHA-256-pin English Wikisource texts into `data/vault` by exact page title.
  */
@@ -156,23 +101,13 @@ export async function harvestWikisourceIntoVault(
   vault: Vault,
   titles: readonly string[],
 ): Promise<{ pinned: number; skipped: number; failed: string[] }> {
-  const dateStamp = new Date().toISOString().slice(0, 10);
-  const summary: { pinned: number; skipped: number; failed: string[] } = {
-    pinned: 0,
-    skipped: 0,
-    failed: [],
-  };
-
-  for (const title of titles) {
-    const status = await harvestOneWikisourceTitle(vault, title, dateStamp);
-    if (status === "pinned") {
-      summary.pinned += 1;
-    } else if (status === "skipped") {
-      summary.skipped += 1;
-    } else {
-      summary.failed.push(status);
-    }
-  }
-
-  return summary;
+  return harvestWikimediaParsePages(vault, titles, {
+    source: "wikisource",
+    host: "en.wikisource.org",
+    gapMs: WS_REQUEST_GAP_MS,
+    validate: (bytes) =>
+      parseWikisourceBundle(bytes).paragraphs.length === 0
+        ? "no prose paragraphs found"
+        : undefined,
+  });
 }

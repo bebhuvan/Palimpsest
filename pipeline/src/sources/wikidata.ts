@@ -70,6 +70,15 @@ export interface WikidataSummary {
   movementQids?: Qid[];
   locationQids?: Qid[];
   countryQids?: Qid[];
+  genderQids?: Qid[];
+  fieldOfWorkQids?: Qid[];
+  discovererQids?: Qid[];
+  materialQids?: Qid[];
+  productQids?: Qid[];
+  causeQids?: Qid[];
+  effectQids?: Qid[];
+  namedAfterQids?: Qid[];
+  spokenLanguageQids?: Qid[];
   wikisourceTitle?: string;
   wikiquoteTitle?: string;
 }
@@ -186,7 +195,24 @@ export function parseWikidataEntity(bytes: Uint8Array): WikidataEntity {
     sitelinks[site] = link.title;
   }
   const nativeLabels: Record<string, string> = {};
-  for (const lang of ["zh", "ar", "es", "hi", "ta", "ja", "sw", "fa", "bn", "mul"]) {
+  for (const lang of [
+    "zh",
+    "ar",
+    "es",
+    "hi",
+    "ta",
+    "ja",
+    "sw",
+    "fa",
+    "bn",
+    "fr",
+    "pt",
+    "tr",
+    "ru",
+    "ko",
+    "id",
+    "mul",
+  ]) {
     const val = parsed.labels?.[lang]?.value;
     if (val) nativeLabels[lang] = val;
   }
@@ -351,7 +377,16 @@ type RelationalClaimKey =
   | "authorQids"
   | "movementQids"
   | "locationQids"
-  | "countryQids";
+  | "countryQids"
+  | "genderQids"
+  | "fieldOfWorkQids"
+  | "discovererQids"
+  | "materialQids"
+  | "productQids"
+  | "causeQids"
+  | "effectQids"
+  | "namedAfterQids"
+  | "spokenLanguageQids";
 
 const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string]> = [
   ["capitalQids", "P36"],
@@ -374,6 +409,15 @@ const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string]> = [
   ["movementQids", "P135"],
   ["locationQids", "P276"],
   ["countryQids", "P17"],
+  ["genderQids", "P21"],
+  ["fieldOfWorkQids", "P101"],
+  ["discovererQids", "P61"],
+  ["materialQids", "P186"],
+  ["productQids", "P1056"],
+  ["causeQids", "P828"],
+  ["effectQids", "P1542"],
+  ["namedAfterQids", "P138"],
+  ["spokenLanguageQids", "P1412"],
 ];
 
 function extractRelationalClaims(entity: WikidataEntity): Partial<WikidataSummary> {

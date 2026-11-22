@@ -82,10 +82,13 @@ export {
   PolityIndexEntrySchema,
   unpackGroundStrata,
 } from "./ground.ts";
+export type { CausalStep, DeepInsight, MythCheck } from "./insights.ts";
 export {
   DOSSIER_FACETS,
   type DossierFacet,
   FACET_LABELS,
+  INSIGHT_DISCIPLINES,
+  type InsightDiscipline,
   LENS_META,
   MAP_LENSES,
   type MapLens,

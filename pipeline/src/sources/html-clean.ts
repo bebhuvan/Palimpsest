@@ -184,6 +184,21 @@ export function stripBalancedTag(
   return out;
 }
 
+/** Strip common non-prose Wikimedia wrapper tags (`style`, `script`, `table`, `figure`, `sup`, filtered `div`/`span`). */
+export function stripWikimediaBoilerplate(
+  html: string,
+  noiseDivRe: RegExp,
+  noiseSpanRe: RegExp,
+): string {
+  let out = stripBalancedTag(html, "style");
+  out = stripBalancedTag(out, "script");
+  out = stripBalancedTag(out, "table");
+  out = stripBalancedTag(out, "figure");
+  out = stripBalancedTag(out, "sup");
+  out = stripBalancedTag(out, "div", (attrs) => noiseDivRe.test(attrs));
+  return stripBalancedTag(out, "span", (attrs) => noiseSpanRe.test(attrs));
+}
+
 const ABBREV_TOKEN_RE =
   /^(?:c|ca|cf|e\.g|i\.e|etc|vs|al|ed|rev|vol|no|nos|pp|fig|ch|sec|pt|st|dr|mr|mrs|ms|prof|jr|sr|mt|ft|gen|col|lt|capt|maj|sgt|b\.c|b\.c\.e|a\.d|c\.e|fl|lit|est|approx|jan|feb|mar|apr|aug|sept|sep|oct|nov|dec|[a-z])$/i;
 

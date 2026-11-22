@@ -10,9 +10,11 @@ import {
   runSynthesize,
 } from "./compile/index.ts";
 import {
+  extractSitelinksFast,
   harvestCommonsFilesIntoVault,
   harvestMuseumsIntoVault,
   harvestQidsIntoVault,
+  harvestWikiquoteIntoVault,
   harvestWikisourceIntoVault,
   parseWikidataEntity,
   summarizeWikidataEntity,
@@ -114,8 +116,68 @@ async function runHarvestWikisourceCommand(args: readonly string[]): Promise<voi
   }
 }
 
+const BARE_YEAR_WIKIQUOTE_RE = /^\d{1,4}(?:\s*(?:BC|BCE|AD|CE))?$/i;
+
+function loadEntityKinds(): Map<string, string> {
+  const idxPath = join(process.cwd(), "data/api/v1/entities-index.json");
+  const entityKinds = new Map<string, string>();
+  if (!existsSync(idxPath)) return entityKinds;
+  const entries = JSON.parse(readFileSync(idxPath, "utf8")) as Array<{
+    qid?: string;
+    kind?: string;
+  }>;
+  for (const entry of entries) {
+    if (entry.qid) entityKinds.set(entry.qid, entry.kind ?? "");
+  }
+  return entityKinds;
+}
+
+async function collectTopWikiquoteTitles(vault: Vault, limit = 80): Promise<string[]> {
+  await vault.ensureSitelinkIndex(extractSitelinksFast);
+  const entityKinds = loadEntityKinds();
+  const scored: Array<{ title: string; priority: number }> = [];
+  for (const row of vault.listSitelinks("enwikiquote")) {
+    if (BARE_YEAR_WIKIQUOTE_RE.test(row.title.trim())) continue;
+    const kind = entityKinds.get(row.qid);
+    if (entityKinds.size > 0 && kind === undefined) continue;
+    const wdHit = await vault.get("wikidata", row.qid);
+    const isWoman =
+      wdHit.status === "hit" &&
+      summarizeWikidataEntity(parseWikidataEntity(wdHit.bytes)).genderQids?.includes("Q6581072");
+    const kindScore = kind === "person" || kind === "work" ? 2 : 0;
+    scored.push({ title: row.title, priority: kindScore + (isWoman ? 3 : 0) });
+  }
+  scored.sort((a, b) => b.priority - a.priority || a.title.localeCompare(b.title));
+  return [...new Set(scored.map((s) => s.title))].slice(0, limit);
+}
+
+async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void> {
+  if (args.length === 0) {
+    console.error("Usage: node pipeline/src/cli.ts harvest-wikiquote <title...|--top>");
+    process.exit(1);
+  }
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    const titles = new Set<string>();
+    for (const arg of args) {
+      if (arg === "--top") {
+        for (const t of await collectTopWikiquoteTitles(vault)) titles.add(t);
+      } else if (arg) {
+        titles.add(arg);
+      }
+    }
+    const result = await harvestWikiquoteIntoVault(vault, [...titles]);
+    console.log(
+      `Harvested Wikiquote: pinned=${result.pinned}, skipped=${result.skipped}, failed=${result.failed.length}`,
+    );
+    if (result.failed.length > 0) console.error(result.failed.slice(0, 15).join("\n"));
+  } finally {
+    vault.close();
+  }
+}
+
 const SYNTHESIZE_USAGE =
-  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
+  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>] [--critique-model <spec>|--no-critique] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
 
 function requireFlagValue(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
@@ -149,42 +211,60 @@ function parseConcurrencyFlag(raw: string): number {
   return n;
 }
 
-function parseSynthesizeArgs(args: readonly string[]): {
+interface SynthesizeCliOpts {
   modelSpec?: string;
+  critiqueModelSpec?: string;
+  noCritique?: boolean;
   slugs?: readonly string[];
   concurrency?: number;
   force?: boolean;
   dryRun?: boolean;
-} {
-  const opts: {
-    modelSpec?: string;
-    slugs?: readonly string[];
-    concurrency?: number;
-    force?: boolean;
-    dryRun?: boolean;
-  } = {};
+}
 
+function applySynthesizeOption(
+  arg: string,
+  args: readonly string[],
+  index: number,
+  opts: SynthesizeCliOpts,
+): number {
+  if (arg === "--model") {
+    opts.modelSpec = requireFlagValue(args, index, "--model");
+    return 1;
+  }
+  if (arg === "--critique-model") {
+    opts.critiqueModelSpec = requireFlagValue(args, index, "--critique-model");
+    return 1;
+  }
+  if (arg === "--no-critique") {
+    opts.noCritique = true;
+    return 0;
+  }
+  if (arg === "--slugs") {
+    opts.slugs = parseSlugsFlag(requireFlagValue(args, index, "--slugs"));
+    return 1;
+  }
+  if (arg === "--concurrency") {
+    opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, index, "--concurrency"));
+    return 1;
+  }
+  if (arg === "--force") {
+    opts.force = true;
+    return 0;
+  }
+  if (arg === "--dry-run") {
+    opts.dryRun = true;
+    return 0;
+  }
+  console.error(`Unknown synthesize option "${arg}".\n${SYNTHESIZE_USAGE}`);
+  process.exit(1);
+}
+
+function parseSynthesizeArgs(args: readonly string[]): SynthesizeCliOpts {
+  const opts: SynthesizeCliOpts = {};
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === "--model") {
-      opts.modelSpec = requireFlagValue(args, i, "--model");
-      i += 1;
-    } else if (arg === "--slugs") {
-      opts.slugs = parseSlugsFlag(requireFlagValue(args, i, "--slugs"));
-      i += 1;
-    } else if (arg === "--concurrency") {
-      opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, i, "--concurrency"));
-      i += 1;
-    } else if (arg === "--force") {
-      opts.force = true;
-    } else if (arg === "--dry-run") {
-      opts.dryRun = true;
-    } else {
-      console.error(`Unknown synthesize option "${arg}".\n${SYNTHESIZE_USAGE}`);
-      process.exit(1);
-    }
+    if (arg) i += applySynthesizeOption(arg, args, i, opts);
   }
-
   return opts;
 }
 
@@ -194,6 +274,8 @@ if (command === "build") {
   await runHarvestCommand(process.argv.slice(3));
 } else if (command === "harvest-wikisource") {
   await runHarvestWikisourceCommand(process.argv.slice(3));
+} else if (command === "harvest-wikiquote") {
+  await runHarvestWikiquoteCommand(process.argv.slice(3));
 } else if (command === "harvest-museums") {
   const vault = new Vault(join(process.cwd(), "data/vault"));
   try {
@@ -211,7 +293,7 @@ if (command === "build") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, harvest, harvest-wikisource, harvest-museums, synthesize, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, harvest, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, d1-seed-local`,
   );
   process.exit(1);
 }

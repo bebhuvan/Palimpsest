@@ -770,4 +770,110 @@ describe("Atlas Edge Worker API", () => {
     expect(badRes.status).toBe(416);
     expect(badRes.headers.get("Content-Range")).toBe("bytes */32");
   });
+
+  it("scopes dossiers_geo to ±22° bbox when populated and falls back to nearest on open ocean", async () => {
+    const db = seedFixtureDb();
+    const insertDossier = db.prepare(
+      "INSERT INTO dossiers_geo (slug, title, subtitle, era_label, focal_year, region, lon, lat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    );
+    insertDossier.run(
+      "lahore-1585",
+      "Lahore 1585",
+      "Mughal Capital",
+      "Early Modern",
+      1585,
+      "south-asia",
+      74.34,
+      31.55,
+    );
+    insertDossier.run(
+      "jaipur-1727",
+      "Jaipur 1727",
+      "Astronomical Grid",
+      "Early Modern",
+      1727,
+      "south-asia",
+      75.78,
+      26.91,
+    );
+    insertDossier.run(
+      "lucknow-1775",
+      "Lucknow 1775",
+      "Awadh Court",
+      "Early Modern",
+      1775,
+      "south-asia",
+      80.95,
+      26.85,
+    );
+    insertDossier.run(
+      "tokyo-1603",
+      "Edo 1603",
+      "Tokugawa Shogunate",
+      "Early Modern",
+      1603,
+      "east-asia",
+      139.69,
+      35.68,
+    );
+    const { env } = createEnv(db);
+
+    const localRes = await worker.fetch(
+      new Request("https://atlas.example/api/v1/ground?lat=28.61&lon=77.21&year=1556"),
+      env,
+      ctx,
+    );
+    expect(localRes.status).toBe(200);
+    const localBody = GroundDrillResponseSchema.parse(await localRes.json());
+    const localSlugs = localBody.nearbyDossiers.map((d) => d.slug);
+    expect(localSlugs).toHaveLength(4);
+    expect(localSlugs).not.toContain("tokyo-1603");
+
+    const oceanRes = await worker.fetch(
+      new Request("https://atlas.example/api/v1/ground?lat=0&lon=-140&year=1556"),
+      env,
+      ctx,
+    );
+    expect(oceanRes.status).toBe(200);
+    const oceanBody = GroundDrillResponseSchema.parse(await oceanRes.json());
+    expect(oceanBody.isOcean).toBe(true);
+    expect(oceanBody.nearbyDossiers.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("caches R2 /api/v1/* GET responses via caches.default when available", async () => {
+    const payload = new TextEncoder().encode(JSON.stringify({ slug: "delhi-1556", cached: true }));
+    const r2Data = createR2Shim({
+      "dossiers/delhi-1556.json": { bytes: payload, etag: "r2-edge" },
+    });
+    const { env } = createEnv(seedFixtureDb(), { dataBucket: r2Data.bucket });
+    const cacheStore = new Map<string, Response>();
+    const waitUntilPromises: Promise<unknown>[] = [];
+    const testCtx = {
+      waitUntil: (p: Promise<unknown>) => {
+        waitUntilPromises.push(p);
+      },
+    } as unknown as ExecutionContext;
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (req: Request) => cacheStore.get(req.url)?.clone(),
+        put: async (req: Request, res: Response) => {
+          cacheStore.set(req.url, res);
+        },
+      },
+    });
+    try {
+      const req = new Request("https://atlas.example/api/v1/dossiers/delhi-1556.json");
+      const first = await worker.fetch(req, env, testCtx);
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ slug: "delhi-1556", cached: true });
+      await Promise.all(waitUntilPromises);
+
+      const second = await worker.fetch(req, env, testCtx);
+      expect(second.status).toBe(200);
+      expect(await second.json()).toEqual({ slug: "delhi-1556", cached: true });
+      expect(r2Data.getCalls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

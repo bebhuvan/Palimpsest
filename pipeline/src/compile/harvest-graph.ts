@@ -1,6 +1,3 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import {
   type Coords,
   type Dossier,
@@ -18,7 +15,6 @@ import {
   type MediaAsset,
   type MultilingualPerspective,
   type Qid,
-  QidSchema,
   REGION_LABELS,
   type SourceCitation,
   WORLD_REGIONS,
@@ -29,6 +25,7 @@ import {
   type ParsedWikipediaArticle,
   parseWikidataEntity,
   parseWikipediaBundle,
+  parseWikiquoteBundle,
   parseWikisourceBundle,
   summarizeWikidataEntity,
   trimCleanSentences,
@@ -76,6 +73,16 @@ const MULTILINGUAL_SITES = [
   ["zhwiki", "中文"],
   ["arwiki", "العربية"],
   ["eswiki", "Español"],
+  ["fawiki", "فارسی"],
+  ["jawiki", "日本語"],
+  ["trwiki", "Türkçe"],
+  ["ptwiki", "Português"],
+  ["frwiki", "Français"],
+  ["hiwiki", "हिन्दी"],
+  ["tawiki", "தமிழ்"],
+  ["ruwiki", "Русский"],
+  ["swwiki", "Kiswahili"],
+  ["idwiki", "Bahasa Indonesia"],
 ] as const;
 
 const BARE_YEAR_RE = /^\d{1,4}(?:\s*(?:年|BC|BCE|AD|CE|a\.\s*C\.|d\.\s*C\.))?\.?$/i;
@@ -95,6 +102,10 @@ const DEEP_FACT_FIELDS: ReadonlyArray<[keyof WikidataSummary, string]> = [
   ["capitalQids", "Capital"],
   ["languageQids", "Official Language"],
   ["religionQids", "Religion / Tradition"],
+  ["fieldOfWorkQids", "Field of Work"],
+  ["materialQids", "Material"],
+  ["discovererQids", "Discoverer / Inventor"],
+  ["productQids", "Product"],
   ["replacesQids", "Preceded by"],
   ["replacedByQids", "Succeeded by"],
 ];
@@ -334,6 +345,7 @@ async function resolveMultilingualForDossier(
   const extraSources: SourceCitation[] = [];
 
   for (const ref of refs) {
+    if (perspectives.length >= 4) break;
     const hit = await vault.get("wikipedia", ref.wpKey);
     if (hit.status !== "hit") continue;
     const parsed = parseWikipediaBundle(hit.bytes, ref.lang);
@@ -379,6 +391,7 @@ async function extractMultilingualLeads(
   const perspectives: MultilingualPerspective[] = [];
   const sources: SourceCitation[] = [];
   for (const [site, label] of MULTILINGUAL_SITES) {
+    if (perspectives.length >= 4) break;
     const title = wd.sitelinks[site];
     if (!title) continue;
     const lang = site.slice(0, 2);
@@ -519,6 +532,14 @@ function collectRelationSpecs(wd: WikidataSummary): ReadonlyArray<[string, reado
     ["Conflicts", wd.conflictQids],
     ["Creator / Author", creators],
     ["Movement", wd.movementQids],
+    ["Field of Work", wd.fieldOfWorkQids],
+    ["Material", wd.materialQids],
+    ["Discoverer / Inventor", wd.discovererQids],
+    ["Product", wd.productQids],
+    ["Cause", wd.causeQids],
+    ["Effect", wd.effectQids],
+    ["Named After", wd.namedAfterQids],
+    ["Languages", wd.spokenLanguageQids],
     ["Location", wd.locationQids],
     ["Polity / Country", wd.countryQids],
   ];
@@ -638,29 +659,71 @@ function buildEntitySections(
   return sections.length > 0 ? sections : undefined;
 }
 
+function isCleanPrimaryQuoteText(text: string): boolean {
+  return (
+    text.length >= 20 &&
+    !THIRD_PERSON_QUOTE_RE.test(text) &&
+    !TRANSLATOR_INTRO_RE.test(text) &&
+    CLEAN_QUOTE_END_RE.test(text)
+  );
+}
+
 async function resolveEntityPrimaryQuote(
   vault: Vault | null,
   wd: WikidataSummary | undefined,
-): Promise<EntityRecord["primaryQuote"]> {
-  if (!vault || !wd?.wikisourceTitle) return undefined;
-  const hit = await vault.get("wikisource", wd.wikisourceTitle);
-  if (hit.status !== "hit") return undefined;
-  const parsed = parseWikisourceBundle(hit.bytes);
-  const text = parsed.excerpt.trim();
-  if (
-    text.length < 20 ||
-    THIRD_PERSON_QUOTE_RE.test(text) ||
-    TRANSLATOR_INTRO_RE.test(text) ||
-    !CLEAN_QUOTE_END_RE.test(text)
-  ) {
-    return undefined;
+): Promise<{ quote?: EntityRecord["primaryQuote"]; citation?: SourceCitation }> {
+  if (!vault || !wd) return {};
+  if (wd.wikisourceTitle) {
+    const hit = await vault.get("wikisource", wd.wikisourceTitle);
+    if (hit.status === "hit") {
+      const parsed = parseWikisourceBundle(hit.bytes);
+      const text = parsed.excerpt.trim();
+      if (isCleanPrimaryQuoteText(text)) {
+        return {
+          quote: {
+            text,
+            sourceTitle: parsed.title,
+            sourceUrl: parsed.url,
+            archive: "wikisource",
+          },
+          citation: {
+            id: `ws-${wd.qid}`,
+            source: "wikisource",
+            title: `Wikisource — ${parsed.title} (rev ${parsed.revision})`,
+            url: parsed.url,
+            license: "CC-BY-SA-4.0",
+            pdBasis: "cc-by-sa",
+          },
+        };
+      }
+    }
   }
-  return {
-    text,
-    sourceTitle: parsed.title,
-    sourceUrl: parsed.url,
-    archive: "wikisource",
-  };
+  if (wd.wikiquoteTitle) {
+    const hit = await vault.get("wikiquote", wd.wikiquoteTitle);
+    if (hit.status === "hit") {
+      const parsed = parseWikiquoteBundle(hit.bytes);
+      const text = parsed.excerpt.trim();
+      if (isCleanPrimaryQuoteText(text)) {
+        return {
+          quote: {
+            text,
+            sourceTitle: parsed.title,
+            sourceUrl: parsed.url,
+            archive: "wikiquote",
+          },
+          citation: {
+            id: `wq-${wd.qid}`,
+            source: "wikiquote",
+            title: `Wikiquote — ${parsed.title} (rev ${parsed.revision})`,
+            url: parsed.url,
+            license: "CC-BY-SA-4.0",
+            pdBasis: "cc-by-sa",
+          },
+        };
+      }
+    }
+  }
+  return {};
 }
 
 function buildEntityCardFacts(card: EntityCard): { label: string; value: string }[] {
@@ -884,36 +947,6 @@ interface VaultCandidate {
   score: number;
 }
 
-function findVaultSqlitePath(): string | undefined {
-  const candidate = join(process.cwd(), "data/vault/pins.sqlite");
-  return existsSync(candidate) ? candidate : undefined;
-}
-
-function queryVaultEnWikiPairs(): Array<{ qid: Qid; title: string }> {
-  const dbPath = findVaultSqlitePath();
-  if (!dbPath) return [];
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  try {
-    const rows = db
-      .prepare(
-        `SELECT DISTINCT s.qid AS qid, s.title AS title
-         FROM pins p
-         JOIN wikidata_sitelinks s ON s.site = 'enwiki' AND 'en:' || s.title = p.key
-         JOIN pins wd ON wd.source = 'wikidata' AND wd.key = s.qid
-         WHERE p.source = 'wikipedia'`,
-      )
-      .all() as Array<{ qid: string; title: string }>;
-    const out: Array<{ qid: Qid; title: string }> = [];
-    for (const row of rows) {
-      const parsed = QidSchema.safeParse(row.qid);
-      if (parsed.success) out.push({ qid: parsed.data, title: row.title });
-    }
-    return out;
-  } finally {
-    db.close();
-  }
-}
-
 function collectSeedReferencedQids(
   seeds: readonly GraphSeedSpec[],
   wdCache: ReadonlyMap<Qid, WikidataSummary | null>,
@@ -1115,7 +1148,7 @@ async function promoteTopVaultEntities(
   const referencedQids = collectSeedReferencedQids(reg.seeds, wdCache);
   const candidates: VaultCandidate[] = [];
 
-  for (const row of queryVaultEnWikiPairs()) {
+  for (const row of vault.listPinnedEnWikiPairs()) {
     if (reg.byQid.has(row.qid) || reg.byNameLower.has(row.title.toLowerCase())) continue;
     const scored = await scoreVaultCandidate(vault, row, referencedQids, wdCache);
     if (scored) candidates.push(scored);
@@ -1169,6 +1202,35 @@ async function buildEntityGraphLookup(
   return lookup;
 }
 
+function assembleDossierLinks(
+  spec: GraphSeedSpec,
+  dossierBySlug: ReadonlyMap<string, Dossier>,
+): EntityRecord["dossierLinks"] {
+  return spec.dossierLinks.map((link) => {
+    const d = dossierBySlug.get(link.slug);
+    return {
+      slug: link.slug,
+      title: d?.title ?? link.slug,
+      eraLabel: d?.eraLabel ?? String(spec.focalYear),
+      roleInStory: link.roleInStory,
+    };
+  });
+}
+
+async function loadEntityWikiSources(
+  vault: Vault | null,
+  spec: GraphSeedSpec,
+  wd: WikidataSummary | undefined,
+): Promise<{
+  enWiki: Awaited<ReturnType<typeof extractEnWikiArticle>>;
+  multi: Awaited<ReturnType<typeof extractMultilingualLeads>>;
+}> {
+  if (!vault) return { enWiki: {}, multi: { perspectives: [], sources: [] } };
+  const enWiki = await extractEnWikiArticle(vault, wd?.sitelinks.enwiki, spec.wpTitle);
+  const multi = wd ? await extractMultilingualLeads(vault, wd) : { perspectives: [], sources: [] };
+  return { enWiki, multi };
+}
+
 async function resolveOneEntity(
   vault: Vault | null,
   mediaFn: ReturnType<typeof makeMediaHelper>,
@@ -1184,11 +1246,8 @@ async function resolveOneEntity(
   const nativeLabel = pickNativeLabel(spec, wd);
   const coords = spec.coords ?? wd?.coords;
 
-  const enWiki = vault ? await extractEnWikiArticle(vault, wd?.sitelinks.enwiki, spec.wpTitle) : {};
+  const { enWiki, multi } = await loadEntityWikiSources(vault, spec, wd);
   if (enWiki.citation) sources.push(enWiki.citation);
-
-  const multi =
-    vault && wd ? await extractMultilingualLeads(vault, wd) : { perspectives: [], sources: [] };
   sources.push(...multi.sources);
 
   const media = await resolveEntityMedia(mediaFn, spec, wd);
@@ -1196,18 +1255,10 @@ async function resolveOneEntity(
   const paragraphs = leadParas.length > 0 ? leadParas : [...spec.fallbackParagraphs];
   const sections = buildEntitySections(enWiki.article, spec.slug, vault, lookup);
   const relations = await buildEntityRelations(vault, wd, spec.slug, lookup, metaCache, wdCache);
-  const primaryQuote = await resolveEntityPrimaryQuote(vault, wd);
+  const quoteRes = await resolveEntityPrimaryQuote(vault, wd);
+  if (quoteRes.citation) sources.push(quoteRes.citation);
   const facts = await buildDeepFacts(vault, wd, spec.facts, metaCache, wdCache);
-
-  const dossierLinks = spec.dossierLinks.map((link) => {
-    const d = dossierBySlug.get(link.slug);
-    return {
-      slug: link.slug,
-      title: d?.title ?? link.slug,
-      eraLabel: d?.eraLabel ?? String(spec.focalYear),
-      roleInStory: link.roleInStory,
-    };
-  });
+  const dossierLinks = assembleDossierLinks(spec, dossierBySlug);
 
   return {
     schemaVersion: 1,
@@ -1226,7 +1277,7 @@ async function resolveOneEntity(
     paragraphs,
     ...(sections !== undefined ? { sections } : {}),
     ...(relations !== undefined ? { relations } : {}),
-    ...(primaryQuote !== undefined ? { primaryQuote } : {}),
+    ...(quoteRes.quote !== undefined ? { primaryQuote: quoteRes.quote } : {}),
     facts,
     multilingual: multi.perspectives,
     dossierLinks,
@@ -1287,6 +1338,52 @@ function attachRelatedEntities(
       });
     }
     record.relatedEntities = related;
+  }
+}
+
+function pushGalleryCandidate(
+  gallery: MediaAsset[],
+  seenUrls: Set<string>,
+  asset: MediaAsset | undefined,
+): void {
+  if (!asset || gallery.length >= 3 || seenUrls.has(asset.url)) return;
+  seenUrls.add(asset.url);
+  gallery.push(asset);
+}
+
+function collectGalleryForRecord(
+  record: EntityRecord,
+  mediaBySlug: ReadonlyMap<string, MediaAsset>,
+  dossierMedia: ReadonlyMap<string, readonly MediaAsset[]>,
+): MediaAsset[] {
+  const seenUrls = new Set<string>(record.media ? [record.media.url] : []);
+  const gallery: MediaAsset[] = [];
+  for (const rel of record.relatedEntities) {
+    pushGalleryCandidate(gallery, seenUrls, mediaBySlug.get(rel.slug));
+  }
+  for (const link of record.dossierLinks) {
+    for (const asset of dossierMedia.get(link.slug) ?? []) {
+      pushGalleryCandidate(gallery, seenUrls, asset);
+    }
+  }
+  return gallery;
+}
+
+function attachEntityGalleries(records: EntityRecord[], dossiers: readonly Dossier[]): void {
+  const mediaBySlug = new Map(
+    records.flatMap((r) => (r.media ? [[r.slug, r.media] as const] : [])),
+  );
+  const dossierMedia = new Map<string, MediaAsset[]>();
+  for (const d of dossiers) {
+    const sorted = [...d.entities].sort(
+      (a, b) => Number(Boolean(b.museumMeta)) - Number(Boolean(a.museumMeta)),
+    );
+    const list = sorted.flatMap((c) => (c.media ? [c.media] : []));
+    if (list.length > 0) dossierMedia.set(d.slug, list);
+  }
+  for (const record of records) {
+    const gallery = collectGalleryForRecord(record, mediaBySlug, dossierMedia);
+    if (gallery.length > 0) record.gallery = gallery;
   }
 }
 
@@ -1471,6 +1568,7 @@ export async function harvestGraphIntoDossiers(
     );
   }
   attachRelatedEntities(entities, reg.bySlug);
+  attachEntityGalleries(entities, dossiers);
   const entitySummaries = entities.map((r) => toSummary(r, reg.bySlug));
   wireDossierEntityLinks(dossiers, entitySummaries, reg.bySlug);
   return { entities, entitySummaries };

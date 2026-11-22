@@ -34,6 +34,7 @@ import {
 } from "./seed-dossiers-extra.ts";
 import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "./seed-sources.ts";
 import { buildOriginTrails } from "./seed-trails.ts";
+import { enrichSerendipityBridges, wireArcDossierDoors } from "./serendipity-graph.ts";
 import { applyVaultSyntheses } from "./synthesis.ts";
 
 function collectAllSources(
@@ -1474,6 +1475,8 @@ export async function buildSeedContent(
     multilingualKeys: coreCompiled.multilingualKeys,
   });
   attachBridgeCards(dossiers);
+  wireArcDossierDoors(dossiers);
+  await enrichSerendipityBridges(dossiers, vault);
   if (options.applySynthesis !== false) {
     await applyVaultSyntheses(vault, dossiers);
   }

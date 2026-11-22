@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   ApiManifestSchema,
   ArchivesIndexSchema,
+  AtlasIndexSchema,
   coordsToCell,
   DossierSchema,
   GroundManifestSchema,
@@ -27,6 +28,7 @@ import {
   parseProviderModel,
   parseWikidataEntity,
   parseWikipediaBundle,
+  parseWikiquoteBundle,
   parseWikisourceBundle,
   summarizeWikidataEntity,
   trimCleanSentences,
@@ -425,12 +427,17 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(stats.dossiersCount).toBe(58);
       expect(stats.entitiesCount).toBe(295);
       expect(stats.beaconsCount).toBe(70);
-      expect(stats.trailsCount).toBe(7);
+      expect(stats.trailsCount).toBe(9);
       expect(stats.museumCount).toBe(102);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
       );
       expect(archivesJson.sourceMode).toBe("pinned-fallback");
+      expect(archivesJson.sources.length).toBeLessThan(100);
+      const atlasIndexJson = AtlasIndexSchema.parse(
+        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/atlas-index.json"), "utf8")),
+      );
+      expect(atlasIndexJson.sources.length).toBeLessThan(300);
       expect(existsSync(join(tempRoot, "apps/web/static/tiles/land-stub.pmtiles"))).toBe(true);
 
       const polities = PolitiesIndexSchema.parse(
@@ -920,5 +927,78 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("extracts >8 wiki sections, extended wikidata attributes, and clean wikiquote excerpts", () => {
+    const sectionsHtml = Array.from(
+      { length: 12 },
+      (_, i) =>
+        `<section data-mw-section-id="${i + 1}"><h2>Topic ${i + 1}</h2><p>Historical section ${i + 1} describing metallurgy, astronomical calendars, and archival exchange across port cities.</p></section>`,
+    ).join("");
+    const wp = parseWikipediaBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Sample_City",
+          latest: { id: 99 },
+          html: `<section data-mw-section-id="0"><p>Sample City linked maritime workshops across continents.</p></section>${sectionsHtml}`,
+        }),
+      ),
+      "en",
+    );
+    expect(wp.sections.length).toBeGreaterThan(8);
+
+    const claim = (qid: string) => [
+      {
+        rank: "normal",
+        mainsnak: {
+          snaktype: "value",
+          datatype: "wikibase-item",
+          datavalue: { type: "wikibase-entityid", value: { "entity-type": "item", id: qid } },
+        },
+      },
+    ];
+    const wd = summarizeWikidataEntity(
+      parseWikidataEntity(
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q999002",
+            lastrevid: 12,
+            labels: {
+              en: { value: "Hypatia" },
+              fr: { value: "Hypatie" },
+              ko: { value: "히파티아" },
+            },
+            claims: {
+              P21: claim("Q6581072"),
+              P101: claim("Q333"),
+              P186: claim("Q11427"),
+            },
+          }),
+        ),
+      ),
+    );
+    expect(wd.genderQids).toEqual(["Q6581072"]);
+    expect(wd.fieldOfWorkQids).toEqual(["Q333"]);
+    expect(wd.materialQids).toEqual(["Q11427"]);
+    expect(wd.nativeLabels).toEqual({ fr: "Hypatie", ko: "히파티아" });
+
+    const wq = parseWikiquoteBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Hypatia",
+          revid: 42,
+          html: [
+            "<h2>Quotes</h2>",
+            "<ul><li>Reserve your right to think, for even to think wrongly is better than not to think at all.<ul><li>Attributed in later biographical traditions and philosophical commentary.</li></ul></li>",
+            "<li>Quoted in Synesius Letters XI without verification.</li></ul>",
+            "<h2>Quotes about Hypatia</h2>",
+            "<ul><li>Third-party commentary about Hypatia that must be skipped entirely by the parser.</li></ul>",
+          ].join(""),
+        }),
+      ),
+    );
+    expect(wq.quotes).toEqual([
+      "Reserve your right to think, for even to think wrongly is better than not to think at all.",
+    ]);
   });
 });

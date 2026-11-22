@@ -32,6 +32,16 @@ const MULTI_LANG_SITES: readonly [string, string, string][] = [
   ["zhwiki", "zh", "中文 (Chinese)"],
   ["arwiki", "ar", "العربية (Arabic)"],
   ["eswiki", "es", "Español (Spanish)"],
+  ["fawiki", "fa", "فارسی (Persian)"],
+  ["jawiki", "ja", "日本語 (Japanese)"],
+  ["trwiki", "tr", "Türkçe (Turkish)"],
+  ["ptwiki", "pt", "Português (Portuguese)"],
+  ["frwiki", "fr", "Français (French)"],
+  ["hiwiki", "hi", "हिन्दी (Hindi)"],
+  ["tawiki", "ta", "தமிழ் (Tamil)"],
+  ["ruwiki", "ru", "Русский (Russian)"],
+  ["swwiki", "sw", "Kiswahili (Swahili)"],
+  ["idwiki", "id", "Bahasa Indonesia"],
 ];
 
 async function resolveWikidataSummary(

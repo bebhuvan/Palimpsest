@@ -211,6 +211,7 @@ const SCHEMA_SQL = [
   "CREATE TABLE archives_geo (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL, year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, dossier_slug TEXT, entity_slug TEXT);",
   "CREATE INDEX idx_archives_geo_lat_lon ON archives_geo(lat, lon);",
   "CREATE TABLE dossiers_geo (slug TEXT PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL, era_label TEXT NOT NULL, focal_year INTEGER NOT NULL, region TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL);",
+  "CREATE INDEX idx_dossiers_geo_lat_lon ON dossiers_geo(lat, lon);",
   "CREATE TABLE search_docs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL, body TEXT NOT NULL, slug TEXT, dossier_slug TEXT, entity_slug TEXT, region TEXT, year_start INTEGER, year_end INTEGER, lon REAL, lat REAL, qid TEXT, weight REAL NOT NULL);",
   "CREATE INDEX idx_search_docs_kind ON search_docs(kind);",
   "CREATE INDEX idx_search_docs_region ON search_docs(region);",

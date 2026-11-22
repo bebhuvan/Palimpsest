@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CoordsSchema } from "./geo.ts";
+import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import {
   MediaAssetSchema,
@@ -27,6 +28,10 @@ const ArcKindSchema = z.enum([
   "conflict",
   "plague",
   "craft",
+  "etymology",
+  "finance",
+  "science",
+  "ecology",
 ]);
 export type ArcKind = z.infer<typeof ArcKindSchema>;
 
@@ -41,6 +46,10 @@ export const ARC_KIND_META: Record<ArcKind, { label: string; color: string; dash
   conflict: { label: "Conflict", color: "#C83E2B", dashed: true },
   plague: { label: "Shock / Plague", color: "#991B1B", dashed: true },
   craft: { label: "Craft & Science", color: "#0F62FE", dashed: false },
+  etymology: { label: "Word & Script Drift", color: "#9333EA", dashed: false },
+  finance: { label: "Credit & Coin", color: "#0D9488", dashed: false },
+  science: { label: "Sky, Math & Medicine", color: "#2563EB", dashed: false },
+  ecology: { label: "Climate & Ecology", color: "#65A30D", dashed: true },
 };
 
 const ConnectionArcSchema = z.object({
@@ -304,6 +313,8 @@ const BridgeCardSchema = z.object({
   focalYear: YearSchema,
   region: WorldRegionSchema,
   whyRelated: z.string().min(1),
+  bridgeKind: z.enum(["direct", "same-sky", "unexpected-rhyme"]).optional(),
+  sharedSignal: z.string().min(3).max(90).optional(),
 });
 export type BridgeCard = z.infer<typeof BridgeCardSchema>;
 
@@ -346,6 +357,7 @@ export const DossierSchema = z
     lineageKind: z.enum(["dynasty", "intellectual", "institutional"]).optional(),
     historiographicalNote: z.string().min(20).optional(),
     facetBriefings: z.partialRecord(DossierFacetSchema, FacetBriefingSchema).optional(),
+    ...INSIGHT_OVERLAY_SHAPE,
     connections: z.array(ConnectionArcSchema),
     dynastyTree: z.array(DynastyNodeSchema),
     contemporaries: z.array(ContemporarySchema),
@@ -369,6 +381,7 @@ export const DossierSchema = z
     const sourceIds = new Set(dossier.sources.map((s) => s.id));
     verifyCitationIds(sourceIds, dossier.historianIntro.citations, ["historianIntro"], ctx);
     verifyOptionalFacetBriefings(sourceIds, dossier.facetBriefings, ctx);
+    verifyInsightCitations(sourceIds, dossier, ctx);
     for (const [i, arc] of dossier.connections.entries()) {
       verifyCitationIds(sourceIds, arc.citations, ["connections", i, "citations"], ctx);
     }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INSIGHT_OVERLAY_SHAPE } from "./insights.ts";
 import { DossierFacetSchema } from "./lenses.ts";
 
 export const SynthesisMetaSchema = z.object({
@@ -41,6 +42,7 @@ export const SynthesisOverlaySchema = z.object({
       }),
     )
     .optional(),
+  ...INSIGHT_OVERLAY_SHAPE,
   connectionInsights: z
     .array(
       z.object({
@@ -66,6 +68,8 @@ export type SynthesisOverlay = z.infer<typeof SynthesisOverlaySchema>;
 
 const AI_META_RE =
   /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context))\b/i;
+const GLUED_NON_LATIN_RE =
+  /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
 
 function checkCitations(
   ids: readonly string[],
@@ -85,6 +89,10 @@ function checkProse(texts: readonly string[], label: string, errors: string[]): 
     const match = AI_META_RE.exec(text);
     if (match) {
       errors.push(`${label} contains forbidden meta-phrase "${match[0]}"`);
+    }
+    const glued = GLUED_NON_LATIN_RE.exec(text);
+    if (glued) {
+      errors.push(`${label} contains glued non-Latin characters "${glued[0]}"`);
     }
   }
 }
@@ -139,6 +147,39 @@ function checkOptionalOverlayFields(
   }
 }
 
+function checkInsightOverlayFields(
+  overlay: SynthesisOverlay,
+  allowedSources: ReadonlySet<string>,
+  errors: string[],
+): void {
+  if (overlay.archivalSilences !== undefined) {
+    checkProse([overlay.archivalSilences], "archivalSilences", errors);
+  }
+
+  for (const step of overlay.causalChain ?? []) {
+    const label = `causalChain[${step.step}]`;
+    checkCitations(step.citations, allowedSources, label, errors);
+    checkProse([step.title, step.detail], label, errors);
+  }
+
+  const seenDisciplines = new Set<string>();
+  for (const item of overlay.deepInsights ?? []) {
+    if (seenDisciplines.has(item.discipline)) {
+      errors.push(`Duplicate deepInsight discipline "${item.discipline}"`);
+    }
+    seenDisciplines.add(item.discipline);
+    const label = `deepInsight "${item.discipline}"`;
+    checkCitations(item.citations, allowedSources, label, errors);
+    checkProse([item.headline, item.mechanism, item.insight], label, errors);
+  }
+
+  for (const [i, item] of (overlay.mythVsEvidence ?? []).entries()) {
+    const label = `mythVsEvidence[${i}]`;
+    checkCitations(item.citations, allowedSources, label, errors);
+    checkProse([item.myth, item.evidence], label, errors);
+  }
+}
+
 export function verifySynthesisOverlay(
   overlay: SynthesisOverlay,
   allowed: {
@@ -161,6 +202,7 @@ export function verifySynthesisOverlay(
   );
 
   checkOptionalOverlayFields(overlay, allowed.sourceIds, errors);
+  checkInsightOverlayFields(overlay, allowed.sourceIds, errors);
 
   checkUniqueTargets(
     overlay.connectionInsights,

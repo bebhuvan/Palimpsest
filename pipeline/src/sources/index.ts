@@ -38,4 +38,5 @@ export {
   trimCleanSentences,
   type WikipediaSection,
 } from "./wikipedia.ts";
+export { harvestWikiquoteIntoVault, parseWikiquoteBundle } from "./wikiquote.ts";
 export { harvestWikisourceIntoVault, parseWikisourceBundle } from "./wikisource.ts";

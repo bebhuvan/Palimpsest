@@ -220,6 +220,16 @@ function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"
   };
 }
 
+function pruneSources(
+  allSources: readonly SourceCitation[],
+  referencedIds: ReadonlySet<string>,
+): SourceCitation[] {
+  const kept = allSources.filter((src) => referencedIds.has(src.id));
+  if (kept.length > 0) return kept;
+  const fallback = allSources[0];
+  return fallback ? [fallback] : [];
+}
+
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
@@ -347,6 +357,10 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   for (const src of [...localCorpus.sources, ...museumSources, ...sources]) {
     archiveSources.set(src.id, src);
   }
+  const archivesReferencedIds = new Set<string>([
+    ...localCorpus.postmarkDispatches.map((d) => d.citationId),
+    ...museumArtifacts.map((a) => a.citationId),
+  ]);
   const archivesIndex = ArchivesIndexSchema.parse({
     schemaVersion: 1,
     generatedAt,
@@ -363,7 +377,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     postmarkDispatches: localCorpus.postmarkDispatches,
     aksharaBooks: localCorpus.aksharaBooks,
     museumArtifacts,
-    sources: [...archiveSources.values()],
+    sources: pruneSources([...archiveSources.values()], archivesReferencedIds),
   });
   writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
 
@@ -381,6 +395,10 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     museumCount: museumArtifacts.length,
   };
 
+  const indexReferencedIds = new Set<string>([
+    ...beacons.flatMap((b) => b.citations),
+    ...globalArcs.flatMap((a) => a.citations),
+  ]);
   const index = AtlasIndexSchema.parse({
     schemaVersion: 1,
     generatedAt,
@@ -399,7 +417,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       stopCount: t.stops.length,
     })),
     dossiers: dossiers.map(summarizeDossier),
-    sources,
+    sources: pruneSources(sources, indexReferencedIds),
   });
   writeJsonDual(apiOutData, apiOutWeb, "atlas-index.json", index);
 

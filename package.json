@@ -15,6 +15,7 @@
     "d1:seed:local": "node pipeline/src/cli.ts d1-seed-local",
     "harvest": "node pipeline/src/cli.ts harvest",
     "harvest:wikisource": "node pipeline/src/cli.ts harvest-wikisource",
+    "harvest:wikiquote": "node pipeline/src/cli.ts harvest-wikiquote",
     "harvest:museums": "node pipeline/src/cli.ts harvest-museums",
     "synthesize": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize",
     "dev": "npm run --workspace=@atlas/web dev",

@@ -125,3 +125,16 @@ export const REGION_LABELS: Record<WorldRegion, string> = {
   europe: "Europe",
   americas: "Americas",
 };
+
+export const INSIGHT_DISCIPLINES = [
+  "archaeology",
+  "sky-time",
+  "matter-tech",
+  "ecology-body",
+  "mind-cognition",
+  "economy-law",
+  "language-script",
+  "voices-below",
+] as const;
+export const InsightDisciplineSchema = z.enum(INSIGHT_DISCIPLINES);
+export type InsightDiscipline = z.infer<typeof InsightDisciplineSchema>;

@@ -8,6 +8,8 @@ export async function runSynthesize(
   opts: {
     rootDir?: string | undefined;
     modelSpec?: string | undefined;
+    critiqueModelSpec?: string | undefined;
+    noCritique?: boolean | undefined;
     slugs?: readonly string[] | undefined;
     concurrency?: number | undefined;
     force?: boolean | undefined;
@@ -23,6 +25,10 @@ export async function runSynthesize(
     });
     const result = await synthesizeDossiers(vault, seedContent.dossiers, {
       ...(opts.modelSpec !== undefined ? { modelSpec: opts.modelSpec } : {}),
+      ...(opts.critiqueModelSpec !== undefined
+        ? { critiqueModelSpec: opts.critiqueModelSpec }
+        : {}),
+      ...(opts.noCritique !== undefined ? { noCritique: opts.noCritique } : {}),
       ...(opts.slugs !== undefined ? { slugs: opts.slugs } : {}),
       ...(opts.concurrency !== undefined ? { concurrency: opts.concurrency } : {}),
       ...(opts.force !== undefined ? { force: opts.force } : {}),

@@ -4633,6 +4633,18 @@ const EXTRA_WIKISOURCE_TITLES: readonly string[] = [
   "A Short Account of the Destruction of the Indies/Chapter 1",
   "The Sidereal Messenger of Galileo Galilei/The Sidereal Messenger",
   "A Letter Concerning Toleration",
+  "Sultana's Dream",
+  "Hawaii's Story by Hawaii's Queen/Chapter 1",
+  "A Vindication of the Rights of Woman/Chapter I",
+  "Notes on Nursing: What It Is, and What It Is Not/Chapter I",
+  "The Bengali Book of English Verse/The Gift of India (Sarojini Naidu)",
+  "Scientific Memoirs/3/Sketch of the Analytical Engine invented by Charles Babbage, Esq./Notes by the Translator",
+  "Incidents in the Life of a Slave Girl/Chapter I",
+  "Ain't I a Woman?",
+  "Poems on Various Subjects, Religious and Moral/An Hymn to Humanity",
+  "A Daughter of the Samurai/Chapter 1",
+  "Ancient Ballads and Legends of Hindustan/Savitri",
+  "The Acts and Monuments of John Foxe/Volume 3/Hildegard's Prophecy respecting Friars and Monks",
 ];
 
 export const CORE_WIKISOURCE_TITLES: readonly string[] = [

@@ -36,7 +36,16 @@ const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
 const WIKIQUOTE_BOX_RE = /\(more on wikiquote\)/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const EXPLORE_MAX_BYTES = 250 * 1024;
+const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
+const ARCHIVES_MAX_BYTES = 320 * 1024;
+const DOSSIER_MAX_BYTES = 65 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
+const GLUED_NON_LATIN_RE =
+  /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
+const WOMEN_ENTITY_RE =
+  /\b(?:she |her |queen |empress |princess |woman |female |poetess |abbess |sultana |begum |rani |lady |consort )\b/i;
+const WOMEN_VOICE_RE =
+  /\b(?:sappho|ban zhao|anna komnene|hildegard|christine de pizan|montagu|gouges|wheatley|ramabai|rokeya|sakhawat|lili|merian|shelley|lovelace|toru dutt|wollstonecraft|sugimoto|nightingale|sarojini naidu|sojourner truth|harriet jacobs|begum|queen|empress|lady)\b/i;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -71,6 +80,15 @@ function checkTextHygiene(text, location, defects) {
   }
 }
 
+function checkEnglishSynthesisProse(text, location, defects) {
+  checkTextHygiene(text, location, defects);
+  if (typeof text !== "string") return;
+  const glued = GLUED_NON_LATIN_RE.exec(text);
+  if (glued) {
+    defects.push(`[hygiene] glued non-Latin text "${glued[0]}" in ${location}`);
+  }
+}
+
 function checkMultilingualList(items, owner, defects, stats) {
   for (const item of items ?? []) {
     stats.multilingualTotal += 1;
@@ -79,7 +97,7 @@ function checkMultilingualList(items, owner, defects, stats) {
     }
     const loc = `${owner}.multilingual[${item.lang}]`;
     checkTextHygiene(item.summary, loc, defects);
-    checkTextHygiene(item.englishContrast, `${loc}.englishContrast`, defects);
+    checkEnglishSynthesisProse(item.englishContrast, `${loc}.englishContrast`, defects);
     if (typeof item.summary !== "string" || item.summary.trim().length < 40) {
       defects.push(
         `[multilingual] stub summary (<40 chars) in ${loc}: "${String(item.summary ?? "").trim()}"`,
@@ -92,6 +110,9 @@ function checkVoices(dossier, defects, stats) {
   if (dossier.voices.length > 0) stats.dossiersWithVoices += 1;
   stats.totalVoices += dossier.voices.length;
   for (const voice of dossier.voices) {
+    if (WOMEN_VOICE_RE.test(`${voice.author} ${voice.title} ${voice.editorialContext}`)) {
+      stats.womenVoices += 1;
+    }
     const loc = `dossier:${dossier.slug}.voice[${voice.id}]`;
     const excerpt = String(voice.excerpt ?? "").trim();
     checkTextHygiene(excerpt, loc, defects);
@@ -136,22 +157,88 @@ function hasPeekDoorHitInIntro(dossier) {
   return false;
 }
 
-function checkDossierTextFields(dossier, defects) {
+function checkDossierInsightFields(dossier, prefix, defects, stats) {
+  if (Array.isArray(dossier.causalChain) && dossier.causalChain.length > 0) {
+    stats.dossiersWithCausalChain += 1;
+    for (const step of dossier.causalChain) {
+      checkEnglishSynthesisProse(step.title, `${prefix}.causalChain[${step.step}].title`, defects);
+      checkEnglishSynthesisProse(
+        step.detail,
+        `${prefix}.causalChain[${step.step}].detail`,
+        defects,
+      );
+    }
+  }
+  if (Array.isArray(dossier.deepInsights) && dossier.deepInsights.length > 0) {
+    stats.dossiersWithDeepInsights += 1;
+    for (const item of dossier.deepInsights) {
+      stats.insightDisciplines[item.discipline] =
+        (stats.insightDisciplines[item.discipline] ?? 0) + 1;
+      checkEnglishSynthesisProse(
+        item.headline,
+        `${prefix}.deepInsights[${item.discipline}].headline`,
+        defects,
+      );
+      checkEnglishSynthesisProse(
+        item.mechanism,
+        `${prefix}.deepInsights[${item.discipline}].mechanism`,
+        defects,
+      );
+      checkEnglishSynthesisProse(
+        item.insight,
+        `${prefix}.deepInsights[${item.discipline}].insight`,
+        defects,
+      );
+    }
+  }
+  if (Array.isArray(dossier.mythVsEvidence) && dossier.mythVsEvidence.length > 0) {
+    stats.dossiersWithMythCheck += 1;
+    for (const [i, item] of dossier.mythVsEvidence.entries()) {
+      checkEnglishSynthesisProse(item.myth, `${prefix}.mythVsEvidence[${i}].myth`, defects);
+      checkEnglishSynthesisProse(item.evidence, `${prefix}.mythVsEvidence[${i}].evidence`, defects);
+    }
+  }
+  if (typeof dossier.archivalSilences === "string") {
+    stats.dossiersWithSilences += 1;
+    checkEnglishSynthesisProse(dossier.archivalSilences, `${prefix}.archivalSilences`, defects);
+  }
+}
+
+function checkDossierTextFields(dossier, defects, stats) {
   const prefix = `dossier:${dossier.slug}`;
-  checkTextHygiene(dossier.historianIntro.headline, `${prefix}.historianIntro.headline`, defects);
+  checkEnglishSynthesisProse(
+    dossier.historianIntro.headline,
+    `${prefix}.historianIntro.headline`,
+    defects,
+  );
   for (const [i, p] of dossier.historianIntro.paragraphs.entries()) {
-    checkTextHygiene(p, `${prefix}.historianIntro.paragraphs[${i}]`, defects);
+    checkEnglishSynthesisProse(p, `${prefix}.historianIntro.paragraphs[${i}]`, defects);
   }
   for (const [i, w] of dossier.historianIntro.watchFor.entries()) {
-    checkTextHygiene(w, `${prefix}.historianIntro.watchFor[${i}]`, defects);
+    checkEnglishSynthesisProse(w, `${prefix}.historianIntro.watchFor[${i}]`, defects);
   }
-  checkTextHygiene(dossier.historiographicalNote, `${prefix}.historiographicalNote`, defects);
+  checkEnglishSynthesisProse(
+    dossier.historiographicalNote,
+    `${prefix}.historiographicalNote`,
+    defects,
+  );
   for (const [facet, briefing] of Object.entries(dossier.facetBriefings ?? {})) {
     if (!briefing) continue;
-    checkTextHygiene(briefing.headline, `${prefix}.facetBriefings.${facet}.headline`, defects);
-    checkTextHygiene(briefing.summary, `${prefix}.facetBriefings.${facet}.summary`, defects);
+    checkEnglishSynthesisProse(
+      briefing.headline,
+      `${prefix}.facetBriefings.${facet}.headline`,
+      defects,
+    );
+    checkEnglishSynthesisProse(
+      briefing.summary,
+      `${prefix}.facetBriefings.${facet}.summary`,
+      defects,
+    );
   }
+  checkDossierInsightFields(dossier, prefix, defects, stats);
   for (const arc of dossier.connections) {
+    stats.totalArcs += 1;
+    if (arc.dossierSlug) stats.liveArcDoors += 1;
     checkTextHygiene(arc.summary, `${prefix}.connection[${arc.id}]`, defects);
   }
   for (const node of dossier.dynastyTree) {
@@ -187,6 +274,8 @@ function checkDossierGraphAndFacets(dossier, dossierSlugs, entitySlugs, defects,
     defects.push(`[graph] 1-node dynastyTree stub in ${prefix}`);
   }
   for (const card of dossier.relatedCards) {
+    const flavor = card.bridgeKind ?? "direct";
+    stats.bridgeKinds[flavor] = (stats.bridgeKinds[flavor] ?? 0) + 1;
     if (!dossierSlugs.has(card.slug)) {
       defects.push(`[graph] broken relatedCard "${card.slug}" in ${prefix}`);
     }
@@ -317,10 +406,21 @@ function checkEntityRelations(entity, entitySlugs, defects, stats) {
   }
 }
 
+function recordEntityTelemetry(entity, stats) {
+  stats.entityWordCounts.push(countEntityWords(entity));
+  if (entity.kind === "person") {
+    stats.personEntities += 1;
+    const sample = `${entity.subtitle} ${entity.paragraphs.slice(0, 2).join(" ")}`;
+    if (WOMEN_ENTITY_RE.test(sample)) stats.womenEntities += 1;
+  }
+  if (entity.primaryQuote) stats.entitiesWithQuote += 1;
+  if (Array.isArray(entity.gallery) && entity.gallery.length > 0) stats.entitiesWithGallery += 1;
+}
+
 function checkEntities(entities, entitySlugs, defects, stats) {
   for (const entity of entities) {
     const prefix = `entity:${entity.slug}`;
-    stats.entityWordCounts.push(countEntityWords(entity));
+    recordEntityTelemetry(entity, stats);
     checkTextHygiene(entity.shortBlurb, `${prefix}.shortBlurb`, defects);
     for (const [i, para] of entity.paragraphs.entries()) {
       checkTextHygiene(para, `${prefix}.paragraphs[${i}]`, defects);
@@ -353,6 +453,17 @@ function checkPolitiesIndex(entitySlugs, dossierSlugs, defects) {
   }
 }
 
+function checkByteBudget(path, limitBytes, label, defects) {
+  if (!existsSync(path)) return null;
+  const bytes = statSync(path).size;
+  if (bytes > limitBytes) {
+    defects.push(
+      `[perf] ${label} is ${(bytes / 1024).toFixed(1)} KB (limit <= ${(limitBytes / 1024).toFixed(0)} KB)`,
+    );
+  }
+  return bytes;
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -364,14 +475,34 @@ function checkRuntimeAndBuild(defects, stats) {
     }
   }
 
-  const exploreHtmlPath = join(ROOT, "apps/web/build/explore.html");
-  if (existsSync(exploreHtmlPath)) {
-    const bytes = statSync(exploreHtmlPath).size;
-    stats.exploreHtmlBytes = bytes;
-    if (bytes > EXPLORE_MAX_BYTES) {
-      defects.push(
-        `[perf] apps/web/build/explore.html is ${(bytes / 1024).toFixed(1)} KB (limit <= ${(EXPLORE_MAX_BYTES / 1024).toFixed(0)} KB)`,
+  stats.atlasIndexBytes = checkByteBudget(
+    join(API_DIR, "atlas-index.json"),
+    ATLAS_INDEX_MAX_BYTES,
+    "data/api/v1/atlas-index.json",
+    defects,
+  );
+  stats.archivesIndexBytes = checkByteBudget(
+    join(API_DIR, "archives.json"),
+    ARCHIVES_MAX_BYTES,
+    "data/api/v1/archives.json",
+    defects,
+  );
+  stats.exploreHtmlBytes = checkByteBudget(
+    join(ROOT, "apps/web/build/explore.html"),
+    EXPLORE_MAX_BYTES,
+    "apps/web/build/explore.html",
+    defects,
+  );
+  const dossiersDir = join(API_DIR, "dossiers");
+  if (existsSync(dossiersDir)) {
+    for (const file of readdirSync(dossiersDir).filter((f) => f.endsWith(".json"))) {
+      const bytes = checkByteBudget(
+        join(dossiersDir, file),
+        DOSSIER_MAX_BYTES,
+        `data/api/v1/dossiers/${file}`,
+        defects,
       );
+      if (bytes !== null && bytes > stats.maxDossierBytes) stats.maxDossierBytes = bytes;
     }
   }
 }
@@ -413,11 +544,20 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
   console.log(
     `Comparative synthesis: englishContrast=${stats.multilingualWithContrast}/${stats.multilingualTotal} (${pct(stats.multilingualWithContrast, stats.multilingualTotal)}) · historiographicalNote=${stats.dossiersWithHistNote}/${dossiersCount} · facetBriefings=${stats.dossiersWithFacetBriefings}/${dossiersCount}`,
   );
-  if (stats.exploreHtmlBytes !== null) {
-    console.log(
-      `Performance: apps/web/build/explore.html = ${(stats.exploreHtmlBytes / 1024).toFixed(1)} KB (limit <= ${(EXPLORE_MAX_BYTES / 1024).toFixed(0)} KB)`,
-    );
-  }
+  const discSummary = Object.entries(stats.insightDisciplines)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+  console.log(
+    `Insights v4: causalChain=${stats.dossiersWithCausalChain}/${dossiersCount} · deepInsights=${stats.dossiersWithDeepInsights}/${dossiersCount} · mythCheck=${stats.dossiersWithMythCheck}/${dossiersCount} · silences=${stats.dossiersWithSilences}/${dossiersCount}${discSummary ? ` (${discSummary})` : ""}`,
+  );
+  console.log(
+    `Serendipity & diversity: liveArcDoors=${stats.liveArcDoors}/${stats.totalArcs} · bridges(direct=${stats.bridgeKinds.direct ?? 0}, same-sky=${stats.bridgeKinds["same-sky"] ?? 0}, rhyme=${stats.bridgeKinds["unexpected-rhyme"] ?? 0}) · entityQuotes=${stats.entitiesWithQuote}/${entitiesCount} · entityGalleries=${stats.entitiesWithGallery}/${entitiesCount} · womenPeople=${stats.womenEntities}/${stats.personEntities} · womenVoices=${stats.womenVoices}/${stats.totalVoices}`,
+  );
+  const kb = (b) => (b === null ? "n/a" : `${(b / 1024).toFixed(1)} KB`);
+  console.log(
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=320 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=250 KB)`,
+  );
 }
 
 function createStats() {
@@ -438,6 +578,22 @@ function createStats() {
     entitiesWithRelations: 0,
     multilingualTotal: 0,
     multilingualWithContrast: 0,
+    dossiersWithCausalChain: 0,
+    dossiersWithDeepInsights: 0,
+    dossiersWithMythCheck: 0,
+    dossiersWithSilences: 0,
+    insightDisciplines: {},
+    totalArcs: 0,
+    liveArcDoors: 0,
+    bridgeKinds: {},
+    personEntities: 0,
+    womenEntities: 0,
+    womenVoices: 0,
+    entitiesWithQuote: 0,
+    entitiesWithGallery: 0,
+    atlasIndexBytes: null,
+    archivesIndexBytes: null,
+    maxDossierBytes: 0,
     exploreHtmlBytes: null,
   };
 }
@@ -447,7 +603,7 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
     stats.regions[dossier.region] = (stats.regions[dossier.region] ?? 0) + 1;
     if (dossier.historiographicalNote) stats.dossiersWithHistNote += 1;
     if (Object.keys(dossier.facetBriefings ?? {}).length > 0) stats.dossiersWithFacetBriefings += 1;
-    checkDossierTextFields(dossier, defects);
+    checkDossierTextFields(dossier, defects, stats);
     checkVoices(dossier, defects, stats);
     checkMultilingualList(
       dossier.multilingualPerspectives,

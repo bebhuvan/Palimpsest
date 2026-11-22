@@ -499,6 +499,16 @@ export const COMMON_SOURCES = {
     "History of Quarantine, Public Hospitals & Epidemiology",
     "https://en.wikipedia.org/wiki/Quarantine",
   ),
+  wpLoanwords: wpCitation(
+    "wpLoanwords",
+    "Loanwords, Sanskrit/Arabic Etymology & Monsoon Trade Vocabularies",
+    "https://en.wikipedia.org/wiki/Loanword",
+  ),
+  wpHundiFinance: wpCitation(
+    "wpHundiFinance",
+    "Flying Cash (Feiqian), Suftaja, Hundi & Bills of Exchange",
+    "https://en.wikipedia.org/wiki/Hundi",
+  ),
   wsAshoka: wsCitation(
     "wsAshoka",
     "Ashoka — Edicts of Asoka (Pillar & Rock Edicts; tr. Vincent Smith 1909)",

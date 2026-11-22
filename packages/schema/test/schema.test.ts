@@ -583,5 +583,96 @@ describe("historical time, spherical geo & schema invariants", () => {
     );
     expect(badOptional.ok).toBe(false);
     if (!badOptional.ok) expect(badOptional.errors.length).toBeGreaterThanOrEqual(4);
+
+    const v4Valid = SynthesisOverlaySchema.parse({
+      ...richValid,
+      causalChain: [
+        {
+          step: 1,
+          discipline: "matter-tech",
+          title: "Samarkand rag paper",
+          detail: "Linen paper mills lowered book unit cost below parchment.",
+          citations: ["wpBaghdad"],
+        },
+        {
+          step: 2,
+          discipline: "sky-time",
+          title: "Siddhanta zij tables",
+          detail: "Sanskrit planetary tables entered Abbasid astronomical bureaus.",
+          citations: ["wpBaghdad"],
+        },
+        {
+          step: 3,
+          discipline: "economy-law",
+          title: "Waqf endowment stipends",
+          detail: "Salaried translation circles institutionalized technical vocabulary.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+      deepInsights: [
+        {
+          discipline: "language-script",
+          headline: "Syriac intermediary lexicons bridged Greek and Arabic",
+          mechanism: "Bilingual Hunayn workshops standardized medical terminology.",
+          insight:
+            "Hunayn ibn Ishaq collated multiple Syriac and Greek witnesses before drafting Arabic medical treatises.",
+          citations: ["wpBaghdad"],
+        },
+        {
+          discipline: "sky-time",
+          headline: "Meridian survey tested Ptolemaic geography",
+          mechanism: "Sinjar plain geodesy measured one degree of terrestrial arc.",
+          insight:
+            "Survey teams checked Greek earth-circumference figures by direct measurement across Mesopotamia.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+      mythVsEvidence: [
+        {
+          myth: "Baghdad simply stored Greek books passively",
+          evidence: "Astronomers actively revised Ptolemaic parameters with live observations.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+      archivalSilences:
+        "Court patron rosters survive far better than anonymous Syriac copyists and paper-mill laborers.",
+    });
+    expect(verifySynthesisOverlay(v4Valid, allowed)).toEqual({ ok: true });
+
+    const badInsights = verifySynthesisOverlay(
+      {
+        ...v4Valid,
+        causalChain: [
+          {
+            step: 1,
+            discipline: "ecology-body",
+            title: "Dangling step",
+            detail: "Unknown citation in causalChain step must be rejected.",
+            citations: ["missingSrc"],
+          },
+          ...(v4Valid.causalChain?.slice(1) ?? []),
+        ],
+        deepInsights: [
+          ...(v4Valid.deepInsights ?? []),
+          {
+            discipline: "sky-time",
+            headline: "Duplicate sky-time discipline",
+            mechanism: "Tests duplicate discipline and glued non-Latin rejection.",
+            insight: "Reporting world死亡 counts without spaces must fail prose hygiene checks.",
+            citations: ["wpBaghdad"],
+          },
+        ],
+        mythVsEvidence: [
+          {
+            myth: "Unverified myth check",
+            evidence: "Unknown source in mythVsEvidence must fail verification.",
+            citations: ["missingSrc"],
+          },
+        ],
+      },
+      allowed,
+    );
+    expect(badInsights.ok).toBe(false);
+    if (!badInsights.ok) expect(badInsights.errors.length).toBeGreaterThanOrEqual(4);
   });
 });

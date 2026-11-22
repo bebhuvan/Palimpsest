@@ -343,7 +343,7 @@ function extractBodySections(html: string): WikipediaSection[] {
   let cursor = 0;
   let inBoilerplateH2 = false;
 
-  while (cursor < html.length && sections.length < 8) {
+  while (cursor < html.length && sections.length < 24) {
     const open = findNextOpenTag(html, "section", cursor);
     if (!open) break;
     cursor = open.openEnd + 1;
@@ -376,7 +376,7 @@ export function parseWikipediaBundle(bytes: Uint8Array, lang: string): ParsedWik
   const bundle = parseBundleMeta(bytes);
   const title = bundle.title.replace(/_/g, " ");
   const shortDescription = extractShortDescription(bundle.html);
-  const leadParagraphs = extractParagraphsFromMarkup(cleanLeadSection(bundle.html), 3, 45);
+  const leadParagraphs = extractParagraphsFromMarkup(cleanLeadSection(bundle.html), 4, 45);
   const sections = extractBodySections(bundle.html);
 
   return {

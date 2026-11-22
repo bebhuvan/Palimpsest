@@ -728,5 +728,211 @@ export function buildOriginTrails(): OriginTrail[] {
       ],
       sources: collectSources(["wpQuarantine", "wpBaghdad", "wdSpine"]),
     },
+    {
+      schemaVersion: 1,
+      slug: "words-on-the-wind",
+      title: "Words on the Wind: Sugar, Algebra, Monsoon & Calico",
+      everydayItem: "Everyday Words",
+      hook: "Four everyday words — sugar, algebra, monsoon, calico — carrying centuries of Indian Ocean, Persian, and Arabic contact on your tongue.",
+      accentColor: "#9333EA",
+      lenses: ["beliefs", "routes", "craft"],
+      yearSpan: [420, 1650],
+      summary:
+        "Even when textbooks erase cultural exchange, dictionaries preserve the receipts. Follow how Sanskrit śarkarā became Arabic sukkar and English sugar, al-jabr traveled from Baghdad's algebraists, mawsim named monsoon winds, and Kerala's Kozhikode gave English the word calico.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Nalanda & Magadha, India",
+          coords: [85.44, 25.13],
+          year: 420,
+          eraLabel: "Cane Crystals (Śarkarā)",
+          headline:
+            "Sanskrit śarkarā (gravel/crystallized sugar) named a new refining chemistry in South Asia",
+          detail:
+            "Gupta-era agronomy and Sanskrit medical manuals refined cane juice into transportable crystals called śarkarā — borrowed into Middle Persian as shakar before crossing the Iranian plateau.",
+          dossierSlug: "nalanda-gupta-420",
+          arcToNext: {
+            id: "trail-etym-1",
+            kind: "etymology",
+            lenses: ["beliefs", "routes"],
+            from: { name: "Magadha & North India", coords: [85.44, 25.13] },
+            to: { name: "Baghdad", coords: [44.366, 33.315] },
+            yearSpan: [420, 830],
+            label: "Śarkarā → Shakar → Sukkar",
+            summary:
+              "Cane-refining chemistry and decimal numerals traveled west together, giving Arabic sukkar and algebraic treatise vocabulary.",
+            citations: ["wpLoanwords", "wpBaghdad"],
+          },
+          citations: ["wpLoanwords"],
+        },
+        {
+          step: 2,
+          placeName: "Baghdad, Abbasid Caliphate",
+          coords: [44.366, 33.315],
+          year: 830,
+          eraLabel: "Algebra (Al-Jabr)",
+          headline:
+            "Al-Khwarizmi's treatise coined al-jabr (algebra) while his name became the root of algorithm",
+          detail:
+            "In ninth-century Baghdad, mathematical balancing (al-jabr), sugar refinement (sukkar), and promissory terminology (ṣakk → cheque) fused Indian, Persian, and Greek traditions into portable technical vocabulary.",
+          dossierSlug: "baghdad-house-of-wisdom-830",
+          arcToNext: {
+            id: "trail-etym-2",
+            kind: "etymology",
+            lenses: ["routes", "beliefs"],
+            from: { name: "Baghdad & Red Sea", coords: [44.366, 33.315] },
+            to: { name: "Malabar Coast (Kerala)", coords: [75.78, 11.25] },
+            yearSpan: [830, 1450],
+            label: "Mawsim (Season) → Monsoon",
+            summary:
+              "Arabian Sea navigators named the reversing seasonal trade winds mawsim — passing through Portuguese monção into English monsoon.",
+            citations: ["wpLoanwords", "wpMuziris"],
+          },
+          citations: ["wpLoanwords", "wpBaghdad"],
+        },
+        {
+          step: 3,
+          placeName: "Muziris & Kozhikode (Malabar), India",
+          coords: [76.21, 10.16],
+          year: 1450,
+          eraLabel: "Wind & Weave (Calico)",
+          headline:
+            "Kozhikode's woven cottons gave European markets 'calico' while mawsim became 'monsoon'",
+          detail:
+            "Malabar anchorages linked Arabic navigation terms, Tamil merchant guilds, and cotton looms — stamping South Indian port names directly onto global cloth lexicons.",
+          dossierSlug: "muziris-red-sea-60",
+          arcToNext: {
+            id: "trail-etym-3",
+            kind: "etymology",
+            lenses: ["routes", "craft"],
+            from: { name: "Malabar & Gujarat", coords: [76.21, 10.16] },
+            to: { name: "Bantam & Global Ports", coords: [106.15, -6.04] },
+            yearSpan: [1450, 1650],
+            label: "Calico, Chintz & Indigo Across Ports",
+            summary:
+              "Multilingual customs factors at Bantam, Surat, and London naturalized Sanskrit, Hindi, Malay, and Arabic nouns into everyday European speech.",
+            citations: ["wpLoanwords", "akMoreland1623"],
+          },
+          citations: ["wpLoanwords", "wpMuziris"],
+        },
+        {
+          step: 4,
+          placeName: "Bantam & Surat Maritime Entrepôts",
+          coords: [106.15, -6.04],
+          year: 1607,
+          eraLabel: "Lexical Palimpsest",
+          headline:
+            "Early modern trade ledgers fossilized multicultural harbors inside ordinary household English",
+          detail:
+            "Every time a speaker buys sugar, checks a monsoon forecast, writes an algorithm, or folds calico cloth, they speak a compressed map of Afro-Eurasian contact.",
+          dossierSlug: "indian-ocean-1607",
+          citations: ["wpLoanwords", "akMoreland1623"],
+        },
+      ],
+      sources: collectSources(["wpLoanwords", "wpBaghdad", "wpMuziris", "akMoreland1623"]),
+    },
+    {
+      schemaVersion: 1,
+      slug: "promissory-note-credit",
+      title: "Paper Trust: Flying Cash, Suftaja, Hundi & Bills of Exchange",
+      everydayItem: "Promissory Note",
+      hook: "How merchants wired fortunes across Tang China, Cairo, Venice, and Surat centuries before electronic banking.",
+      accentColor: "#0D9488",
+      lenses: ["routes", "craft"],
+      yearSpan: [750, 1665],
+      summary:
+        "Carrying silver coins across deserts and pirate-patrolled seas was slow and fatal. Across Eurasia, merchant networks solved the physics of distance through paper trust: Tang China's flying cash (feiqian), Islamic suftaja and Geniza credit, Italian bills of exchange, and South Asian hundi networks.",
+      stops: [
+        {
+          step: 1,
+          placeName: "Tang Chang'an, China",
+          coords: [108.94, 34.26],
+          year: 750,
+          eraLabel: "Feiqian ('Flying Cash')",
+          headline:
+            "Tea merchants deposited strings of bronze cash in Chang'an and cashed split receipts in distant provinces",
+          detail:
+            "Tang merchants pioneered feiqian — two-part paper drafts allowing long-distance traders to avoid hauling heavy copper coinage over mountain roads, laying the institutional groundwork for Song jiaozi banknotes.",
+          dossierSlug: "changan-sogdiana-750",
+          arcToNext: {
+            id: "trail-fin-1",
+            kind: "finance",
+            lenses: ["routes", "craft"],
+            from: { name: "Chang'an", coords: [108.94, 34.26] },
+            to: { name: "Venice & Mediterranean Ports", coords: [12.33, 45.44] },
+            yearSpan: [750, 1295],
+            label: "Paper Credit & Maritime Commenda",
+            summary:
+              "Overland and maritime merchants built interlocking trust mechanisms — from Tang flying cash to Mediterranean commenda partnerships and double-entry ledgers.",
+            citations: ["wpHundiFinance", "wpChangan"],
+          },
+          citations: ["wpHundiFinance", "wpChangan"],
+        },
+        {
+          step: 2,
+          placeName: "Venice & Alexandria",
+          coords: [12.33, 45.44],
+          year: 1295,
+          eraLabel: "Commenda & Lettera di Cambio",
+          headline:
+            "Venetian equity contracts and bills of exchange separated shipping risk from capital settlement",
+          detail:
+            "Working opposite Mamluk customs houses in Alexandria, Italian bankers converted currency exchange delays into disguised interest-bearing bills of exchange (lettera di cambio) enforceable across city-states.",
+          dossierSlug: "venice-alexandria-1295",
+          arcToNext: {
+            id: "trail-fin-2",
+            kind: "finance",
+            lenses: ["routes"],
+            from: { name: "Venice", coords: [12.33, 45.44] },
+            to: { name: "Mamluk Cairo", coords: [31.26, 30.05] },
+            yearSpan: [1295, 1450],
+            label: "Ducats, Ashrafi Dinars & Suftaja Clearing",
+            summary:
+              "Karimi merchants in Cairo and Venetian galleys at Alexandria settled pepper cargoes through reciprocal mint standards and written credit orders.",
+            citations: ["wpHundiFinance"],
+          },
+          citations: ["wpHundiFinance"],
+        },
+        {
+          step: 3,
+          placeName: "Cairo, Mamluk Sultanate",
+          coords: [31.26, 30.05],
+          year: 1450,
+          eraLabel: "Suftaja & Hawala Networks",
+          headline:
+            "Written credit drafts (suftaja) and Geniza trust networks cleared Red Sea spice deals without moving bullion",
+          detail:
+            "Backed by Cairo's scholarly courts, merchant syndicates, and centuries of Geniza commercial law, written payment orders let caravans bridge Fustat, Aden, and Damascus on reputation alone.",
+          dossierSlug: "cairo-mamluk-1450",
+          arcToNext: {
+            id: "trail-fin-3",
+            kind: "finance",
+            lenses: ["routes"],
+            from: { name: "Cairo & Red Sea", coords: [31.26, 30.05] },
+            to: { name: "Surat, Gujarat", coords: [72.83, 21.17] },
+            yearSpan: [1450, 1665],
+            label: "Red Sea Drafts Meet Gujarati Hundi Bankers",
+            summary:
+              "Pilgrim-trade remittances and Mughal port commerce plugged Indian shroffs (sarrafs) directly into Persian Gulf and Red Sea settlement.",
+            citations: ["wpHundiFinance", "akMoreland1623"],
+          },
+          citations: ["wpHundiFinance"],
+        },
+        {
+          step: 4,
+          placeName: "Surat & Deccan Frontier, Mughal India",
+          coords: [72.83, 21.17],
+          year: 1665,
+          eraLabel: "The Hundi Clearinghouse",
+          headline:
+            "Surat banking houses discounted hundis across continents faster and cheaper than armed bullion convoys",
+          detail:
+            "Project Akshara and East India Company dispatches show European factors borrowing silver from Gujarati sarrafs in Surat via hundis drawn on Agra, Golconda, and Bandar Abbas — proving credit traveled on social trust long before modern banks.",
+          dossierSlug: "deccan-surat-1665",
+          citations: ["wpHundiFinance", "akMoreland1623"],
+        },
+      ],
+      sources: collectSources(["wpHundiFinance", "wpChangan", "akMoreland1623"]),
+    },
   ];
 }

@@ -170,6 +170,35 @@ export class Vault {
     return parsed.success ? parsed.data : undefined;
   }
 
+  listSitelinks(site: string): Array<{ qid: Qid; title: string }> {
+    const rows = this.db
+      .prepare("SELECT qid, title FROM wikidata_sitelinks WHERE site = ? ORDER BY title ASC")
+      .all(site) as Array<{ qid: string; title: string }>;
+    return this.parseQidTitleRows(rows);
+  }
+
+  listPinnedEnWikiPairs(): Array<{ qid: Qid; title: string }> {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT s.qid AS qid, s.title AS title
+         FROM pins p
+         JOIN wikidata_sitelinks s ON s.site = 'enwiki' AND 'en:' || s.title = p.key
+         JOIN pins wd ON wd.source = 'wikidata' AND wd.key = s.qid
+         WHERE p.source = 'wikipedia'`,
+      )
+      .all() as Array<{ qid: string; title: string }>;
+    return this.parseQidTitleRows(rows);
+  }
+
+  private parseQidTitleRows(
+    rows: readonly { qid: string; title: string }[],
+  ): Array<{ qid: Qid; title: string }> {
+    return rows.flatMap((row) => {
+      const parsed = QidSchema.safeParse(row.qid);
+      return parsed.success ? [{ qid: parsed.data, title: row.title }] : [];
+    });
+  }
+
   async putSynthesis(overlay: SynthesisOverlay): Promise<string> {
     const valid = SynthesisOverlaySchema.parse(overlay);
     const bytes = ENCODER.encode(JSON.stringify(valid));

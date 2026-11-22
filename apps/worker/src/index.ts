@@ -37,10 +37,16 @@ function buildR2DataHeaders(obj: R2Object): Headers {
   return headers;
 }
 
+function getEdgeCache(): Cache | undefined {
+  if (typeof caches === "undefined") return undefined;
+  return (caches as CacheStorage & { default?: Cache }).default;
+}
+
 async function serveDataFromR2(
   request: Request,
   pathname: string,
   bucket: R2Bucket,
+  ctx?: ExecutionContext,
 ): Promise<Response | null> {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const key = extractSafeR2Key(pathname, "/api/v1/");
@@ -51,13 +57,29 @@ async function serveDataFromR2(
     return head ? new Response(null, { status: 200, headers: buildR2DataHeaders(head) }) : null;
   }
 
+  const edgeCache = getEdgeCache();
+  const cached = edgeCache ? await edgeCache.match(request) : undefined;
+  if (cached) return cached;
+
   const obj = await bucket.get(key);
-  return obj ? new Response(obj.body, { status: 200, headers: buildR2DataHeaders(obj) }) : null;
+  if (!obj) return null;
+  const response = new Response(obj.body, { status: 200, headers: buildR2DataHeaders(obj) });
+  if (edgeCache) {
+    const putPromise = edgeCache.put(request, response.clone());
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
+  return response;
 }
 
-async function serveApiFallback(request: Request, pathname: string, env: Env): Promise<Response> {
+async function serveApiFallback(
+  request: Request,
+  pathname: string,
+  env: Env,
+  ctx?: ExecutionContext,
+): Promise<Response> {
   if (env.ATLAS_DATA) {
-    const r2Res = await serveDataFromR2(request, pathname, env.ATLAS_DATA);
+    const r2Res = await serveDataFromR2(request, pathname, env.ATLAS_DATA, ctx);
     if (r2Res) return r2Res;
   }
   return env.ASSETS.fetch(request);
@@ -67,6 +89,7 @@ async function handleRuntimeRequest(
   request: Request,
   pathname: string,
   env: Env,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
   try {
     const row = await env.ATLAS_DB.prepare(
@@ -87,11 +110,11 @@ async function handleRuntimeRequest(
   } catch {
     // Unseeded or unmigrated D1 seamlessly serves static/R2 runtime.json
   }
-  return serveApiFallback(request, pathname, env);
+  return serveApiFallback(request, pathname, env, ctx);
 }
 
 export default {
-  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (
@@ -108,7 +131,7 @@ export default {
     }
 
     if (url.pathname === "/api/v1/runtime.json") {
-      return handleRuntimeRequest(request, url.pathname, env);
+      return handleRuntimeRequest(request, url.pathname, env, ctx);
     }
 
     if (url.pathname === "/api/v1/search") {
@@ -120,7 +143,7 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/v1/")) {
-      return runApiRoute("data_error", () => serveApiFallback(request, url.pathname, env));
+      return runApiRoute("data_error", () => serveApiFallback(request, url.pathname, env, ctx));
     }
 
     return env.ASSETS.fetch(request);

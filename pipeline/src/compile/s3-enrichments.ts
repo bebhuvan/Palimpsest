@@ -385,6 +385,193 @@ const VAULT_VOICE_ENRICHMENTS: readonly VaultVoiceEnrichment[] = [
     editorialContext:
       "Public-domain 1689 translation on Wikisource from Newton's own intellectual correspondent John Locke, illuminating the philosophical climate of late-17th-century England.",
   },
+  {
+    slug: "venice-alexandria-1295",
+    voiceId: "v-hildegard-visions",
+    title: "Hildegard of Bingen — Medieval Visionary Critique of Clerical Wealth",
+    author: "Hildegard of Bingen (tr. John Foxe, 1563)",
+    dateline: "Rupertsberg (Bingen) · c. 1146 CE",
+    year: 1146,
+    origin: ["Bingen (Rhineland)", [7.9, 49.97]],
+    destination: ["Venice & Italy", [12.33, 45.44]],
+    wikisourceTitle:
+      "The Acts and Monuments of John Foxe/Volume 3/Hildegard's Prophecy respecting Friars and Monks",
+    wikisourceKeyword: "church",
+    fallbackExcerpt:
+      "Also, they shall instantly preach without devotion or example of the martyrs, and shall traduce the secular princes, taking away the sacraments of the church from the true pastors, receiving alms of the poor, diseased, and miserable, and also associating themselves with the common people, having familiarity with women, instructing them how they shall deceive their husbands and friends by their flattery and deceitful words, and rob their husbands to give it unto them: for they will take all these stolen and…",
+    editorialContext:
+      "Public-domain translation preserved on Wikisource of abbess, naturalist, and composer Hildegard of Bingen, illustrating critical female theological authority in medieval Europe.",
+  },
+  {
+    slug: "haiti-atlantic-1791",
+    voiceId: "v-wollstonecraft-1792",
+    title: "Mary Wollstonecraft — A Vindication of the Rights of Woman, Chapter I (1792)",
+    author: "Mary Wollstonecraft",
+    dateline: "London · 1792 CE",
+    year: 1792,
+    origin: ["London", [-0.13, 51.51]],
+    destination: ["Paris & Port-au-Prince", [-72.34, 18.54]],
+    wikisourceTitle: "A Vindication of the Rights of Woman/Chapter I",
+    wikisourceKeyword: "reason",
+    fallbackExcerpt:
+      "In the present state of society it appears necessary to go back to first principles in search of the most simple truths, and to dispute with some prevailing prejudice every inch of ground. To clear my way, I must be allowed to ask some plain questions, and the answers will probably appear as unequivocal as the axioms on which reasoning is built; though, when entangled with various motives of action, they are formally contradicted, either by the words or conduct of men.",
+    editorialContext:
+      "Published in 1792 as Haitian insurgents overturned slavery in Saint-Domingue, Wollstonecraft challenged revolutionary Paris and London to apply universal reason to women's rights.",
+  },
+  {
+    slug: "haiti-atlantic-1791",
+    voiceId: "v-wheatley-1773",
+    title: "Phillis Wheatley — An Hymn to Humanity (1773)",
+    author: "Phillis Wheatley",
+    dateline: "Boston / London · 1773 CE",
+    year: 1773,
+    origin: ["West Africa → Boston", [-71.06, 42.36]],
+    destination: ["Saint-Domingue / Atlantic", [-72.34, 18.54]],
+    wikisourceTitle: "Poems on Various Subjects, Religious and Moral/An Hymn to Humanity",
+    fallbackExcerpt:
+      "Forsakes his azure-paved hall A prince of heav'nly birth! Divine Humanity behold.",
+    editorialContext:
+      "Kidnapped from West Africa as a child and enslaved in Boston, Phillis Wheatley became the first African American woman to publish a book of poetry (1773) across the Atlantic world.",
+  },
+  {
+    slug: "year-1857",
+    voiceId: "v-sojourner-truth-1851",
+    title: "Sojourner Truth — 'Ain't I a Woman?' (Akron Women's Rights Convention, 1851)",
+    author: "Sojourner Truth (recorded 1851/1863)",
+    dateline: "Akron, Ohio · 1851 CE",
+    year: 1851,
+    origin: ["Akron, Ohio", [-81.52, 41.08]],
+    wikisourceTitle: "Ain't I a Woman?",
+    wikisourceKeyword: "ploughed",
+    fallbackExcerpt:
+      "That man over there says that women need to be helped into carriages, and lifted over ditches, and to have the best place everywhere. Nobody ever helps me into carriages, or over mud-puddles, or gives me any best place! And ain't I a woman? Look at me! Look at my arm! I have ploughed and planted, and gathered into barns, and no man could head me! And ain't I a woman? I could work as much and eat as much as a man—when I could get it—and bear the lash as well! And ain't I a woman?",
+    editorialContext:
+      "Public-domain Wikisource text of formerly enslaved abolitionist Sojourner Truth dismantling Victorian racial and gender stereotypes in the decade leading up to 1857.",
+  },
+  {
+    slug: "year-1857",
+    voiceId: "v-harriet-jacobs-1861",
+    title: "Harriet Jacobs — Incidents in the Life of a Slave Girl, Chapter I",
+    author: "Harriet Jacobs (Linda Brent)",
+    dateline: "Edenton, North Carolina / New York · 1861 CE",
+    year: 1861,
+    origin: ["Edenton, North Carolina", [-76.61, 36.06]],
+    wikisourceTitle: "Incidents in the Life of a Slave Girl/Chapter I",
+    wikisourceKeyword: "father",
+    fallbackExcerpt:
+      "I was born a slave; but I never knew it till six years of happy childhood had passed away. My father was a carpenter, and considered so intelligent and skilful in his trade, that, when buildings out of the common line were to be erected, he was sent for from long distances, to be head workman. On condition of paying his mistress two hundred dollars a year, and supporting himself, he was allowed to work at his trade, and manage his own affairs.",
+    editorialContext:
+      "Firsthand testimony of enslaved artisan labor, family resilience, and resistance in the antebellum Atlantic South, contemporary with the 1857 Dred Scott crisis and global upheavals.",
+  },
+  {
+    slug: "meiji-tokyo-1871",
+    voiceId: "v-sugimoto-samurai-household",
+    title: "Etsu Inagaki Sugimoto — A Daughter of the Samurai, Chapter 1",
+    author: "Etsu Inagaki Sugimoto",
+    dateline: "Nagaoka (Echigo) / Tokyo · reflecting 1870s–1880s Meiji transition",
+    year: 1875,
+    origin: ["Nagaoka, Japan", [138.85, 37.45]],
+    destination: ["Tokyo", [139.77, 35.68]],
+    wikisourceTitle: "A Daughter of the Samurai/Chapter 1",
+    wikisourceKeyword: "Samurai",
+    fallbackExcerpt:
+      "My home was in the old castle town of Nagaoka. Our household consisted of my father and mother, my honored grandmother, my brother, my sister, and myself. Then there was Jiya, my father’s head servant, and my nurse, Ishi, besides Kin and Toshi. Several other old servants came and went on occasions. I had married sisters, all in distant homes except the eldest, who lived about half a day’s jinrikisha ride from Nagaoka.",
+    editorialContext:
+      "Memoir of growing up inside a former Nagaoka samurai household just as the 1871 Meiji abolition of domains and the Iwakura Mission remade Japanese family and economic life.",
+  },
+  {
+    slug: "polynesia-wayfinding-900",
+    voiceId: "v-liliuokalani-hawaii",
+    title: "Queen Liliʻuokalani — Hawaii's Story by Hawaii's Queen, Chapter 1 (1898)",
+    author: "Queen Liliʻuokalani",
+    dateline: "Honolulu, Hawaiʻi · 1898 CE",
+    year: 1898,
+    origin: ["Honolulu, Oʻahu", [-157.86, 21.31]],
+    destination: ["Society Islands", [-149.57, -17.53]],
+    wikisourceTitle: "Hawaii's Story by Hawaii's Queen/Chapter 1",
+    fallbackExcerpt:
+      "The extinct crater or mountain which forms the background to the city of Honolulu is known as the Punch-Bowl; at its base is situated the Queen’s Hospital, so named because of the great interest taken in its erection by Emma, the queen of Kamehameha IV. Funds for the cause were solicited by the reigning sovereigns in person, and the hospital building was completed in 1860. Very near to its site, on Sept. 2, 1838, I was born.",
+    editorialContext:
+      "Written by Hawaiʻi's last reigning sovereign in 1898, anchoring modern Polynesian political memory in the same Oceanic archipelago settled by double-hulled star voyagers centuries earlier.",
+  },
+  {
+    slug: "bengal-cosmopolis-1913",
+    voiceId: "v-rokeya-sultanas-dream",
+    title: "Rokeya Sakhawat Hossain — Sultana's Dream (1905)",
+    author: "Rokeya Sakhawat Hossain",
+    dateline: "Bhagalpur / Calcutta · 1905 CE",
+    year: 1905,
+    origin: ["Calcutta / Bengal", [88.36, 22.57]],
+    destination: ["Santiniketan", [87.68, 23.68]],
+    wikisourceTitle: "Sultana's Dream",
+    fallbackExcerpt:
+      "One evening I was lounging in an easy chair in my bedroom and thinking lazily of the condition of Indian womanhood. I am not sure whether I dozed off or not. But, as far as I remember, I was wide awake. I saw the moonlit sky sparkling with thousands of diamond-like stars, very distinctly.",
+    editorialContext:
+      "Published in Madras in 1905 by Bengali Muslim feminist pioneer Begum Rokeya, envisioning solar-powered, women-led science and peaceful urban gardens in the era of Santiniketan.",
+  },
+  {
+    slug: "bengal-cosmopolis-1913",
+    voiceId: "v-toru-dutt-savitri",
+    title: "Toru Dutt — Ancient Ballads and Legends of Hindustan: Savitri (1882)",
+    author: "Toru Dutt",
+    dateline: "Calcutta / Cambridge · 1877–1882 CE",
+    year: 1882,
+    origin: ["Calcutta", [88.36, 22.57]],
+    wikisourceTitle: "Ancient Ballads and Legends of Hindustan/Savitri",
+    wikisourceKeyword: "Savitri",
+    fallbackExcerpt:
+      "Savitri was the only child Of Madra's wise and mighty king; Stern warriors, when they saw her, smiled, As mountains smile to see the spring. Fair as a lotus when the moon Kisses its opening petals red, After sweet showers in sultry June! With happier heart, and lighter tread, Chance strangers, having met her, past, And often would they turn the head A lingering second look to cast, And bless the vision ere it fled. What was her own peculiar charm?",
+    editorialContext:
+      "Transcribed from Sanskrit into English verse by bilingual Bengali poet Toru Dutt (whose Paper Lanterns letters also illuminate Cambridge and Calcutta intellectual ties).",
+  },
+  {
+    slug: "world-1918-influenza",
+    voiceId: "v-nightingale-ventilation",
+    title: "Florence Nightingale — Notes on Nursing: Ventilation & Warming (1859)",
+    author: "Florence Nightingale",
+    dateline: "London · 1859 CE (clinical foundation for 1918 open-air wards)",
+    year: 1859,
+    origin: ["London", [-0.13, 51.51]],
+    wikisourceTitle: "Notes on Nursing: What It Is, and What It Is Not/Chapter I",
+    wikisourceKeyword: "ventilation",
+    fallbackExcerpt:
+      "The extraordinary confusion between cold and ventilation, even in the minds of well educated people, illustrates this. To make a room cold is by no means necessarily to ventilate it. Nor is it at all necessary, in order to ventilate a room, to chill it. Yet, if a nurse finds a room close, she will let out the fire, thereby making it closer, or she will open the door into a cold room, without a fire, or an open window in it, by way of improving the ventilation.",
+    editorialContext:
+      "Nightingale's empirical sanitation statistics and fresh-air hospital protocols directly shaped the open-air tent wards deployed during the 1918 influenza pandemic.",
+  },
+  {
+    slug: "world-1918-influenza",
+    voiceId: "v-sarojini-naidu-1915",
+    title: "Sarojini Naidu — The Gift of India (1915)",
+    author: "Sarojini Naidu",
+    dateline: "Hyderabad / Bombay · 1915 CE",
+    year: 1915,
+    origin: ["Bombay / Hyderabad", [78.49, 17.39]],
+    destination: ["Flanders & Egypt", [31.24, 30.04]],
+    wikisourceTitle: "The Bengali Book of English Verse/The Gift of India (Sarojini Naidu)",
+    wikisourceKeyword: "womb",
+    fallbackExcerpt:
+      "Is there aught you need that my hands withhold, Rich gifts of raiment or grain or gold? Lo! I have flung to the East and West, Priceless treasures torn from my breast, And yielded the sons of my stricken womb To the drum-beats of duty, the sabres of doom.",
+    editorialContext:
+      "Captures the global mobilization of over a million Indian soldiers across Europe, Mesopotamia, and East Africa — the exact wartime troopship networks that spread the 1918 pandemic.",
+  },
+  {
+    slug: "silicon-internet-1991",
+    voiceId: "v-ada-lovelace-1843",
+    title: "Ada Lovelace — Notes on the Analytical Engine (Note A, 1843)",
+    author: "Ada Lovelace",
+    dateline: "London · 1843 CE",
+    year: 1843,
+    origin: ["London", [-0.13, 51.51]],
+    destination: ["Geneva / CERN", [6.05, 46.23]],
+    wikisourceTitle:
+      "Scientific Memoirs/3/Sketch of the Analytical Engine invented by Charles Babbage, Esq./Notes by the Translator",
+    wikisourceKeyword: "Analytical Engine",
+    fallbackExcerpt:
+      "In studying the action of the Analytical Engine, we find that the peculiar and independent nature of the considerations which in all mathematical analysis belong to operations, as distinguished from the objects operated upon and from the results of the operations performed upon those objects, is very strikingly defined and separated.",
+    editorialContext:
+      "Ada Lovelace's 1843 algorithmic treatise separated general symbolic software operations from physical hardware — the conceptual root behind 1991 web and silicon systems.",
+  },
 ];
 
 function pushArcIfMissing(dossier: Dossier, arc: ConnectionArc): void {

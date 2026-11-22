@@ -353,6 +353,16 @@ export async function handleGroundRequest(url: URL, db: D1Database): Promise<Res
     ...lonFilter.params,
   ];
 
+  const dossierLatDelta = 22;
+  const dossierLonDelta = Math.min(180, 22 / Math.max(0.18, Math.cos((lat * Math.PI) / 180)));
+  const dossierLonFilter = lonFilterClause(lon, dossierLonDelta);
+  const dossierWhere = `WHERE lat >= ? AND lat <= ? AND ${dossierLonFilter.sql}`;
+  const dossierParams = [
+    Math.max(-90, lat - dossierLatDelta),
+    Math.min(90, lat + dossierLatDelta),
+    ...dossierLonFilter.params,
+  ];
+
   const batchStmts = [
     db
       .prepare(
@@ -369,9 +379,11 @@ export async function handleGroundRequest(url: URL, db: D1Database): Promise<Res
         `SELECT id, kind, title, subtitle, year, lon, lat, dossier_slug, entity_slug FROM archives_geo ${bboxWhere}`,
       )
       .bind(...bboxParams),
-    db.prepare(
-      "SELECT slug, title, subtitle, era_label, focal_year, region, lon, lat FROM dossiers_geo",
-    ),
+    db
+      .prepare(
+        `SELECT slug, title, subtitle, era_label, focal_year, region, lon, lat FROM dossiers_geo ${dossierWhere}`,
+      )
+      .bind(...dossierParams),
     ...buildPolityChunks(db, polityIds),
   ];
 
@@ -379,7 +391,17 @@ export async function handleGroundRequest(url: URL, db: D1Database): Promise<Res
   const cityRows = (batchRes[0]?.results ?? []) as CityGeoRow[];
   const langRows = (batchRes[1]?.results ?? []) as LanguageGeoRow[];
   const archiveRows = (batchRes[2]?.results ?? []) as ArchiveGeoRow[];
-  const dossierRows = (batchRes[3]?.results ?? []) as DossierGeoRow[];
+  let dossierRows = (batchRes[3]?.results ?? []) as DossierGeoRow[];
+
+  if (dossierRows.length < 4) {
+    const fallbackRes = await db
+      .prepare(
+        "SELECT slug, title, subtitle, era_label, focal_year, region, lon, lat FROM dossiers_geo ORDER BY ((lat - ?) * (lat - ?) + (lon - ?) * (lon - ?)) ASC LIMIT 12",
+      )
+      .bind(lat, lat, lon, lon)
+      .all<DossierGeoRow>();
+    dossierRows = fallbackRes.results;
+  }
 
   const politiesById = new Map<number, PolityIndexEntry>();
   for (const res of batchRes.slice(4)) {

@@ -2,11 +2,78 @@ import type { Qid } from "@atlas/schema";
 import type { Vault } from "../vault/index.ts";
 import { parseWikidataEntity } from "./wikidata.ts";
 
-const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
+const USER_AGENT =
+  "AtlasOfWhen/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
 const ENCODER = new TextEncoder();
 const WIKIMEDIA_REQUEST_GAP_MS = 220;
 
-export function sleep(ms: number): Promise<void> {
+interface ParseApiResponse {
+  error?: { code?: string; info?: string };
+  parse?: { title?: string; revid?: number; text?: { "*"?: string } };
+}
+
+interface ParseHarvestOpts {
+  source: "wikisource" | "wikiquote";
+  host: string;
+  gapMs: number;
+  validate: (bytes: Uint8Array) => string | undefined;
+}
+
+async function harvestSingleParsePage(
+  vault: Vault,
+  title: string,
+  today: string,
+  opts: ParseHarvestOpts,
+): Promise<"pinned" | "skipped" | string> {
+  if ((await vault.get(opts.source, title)).status === "hit") return "skipped";
+  await sleep(opts.gapMs);
+  const enc = encodeURIComponent(title.replace(/ /g, "_"));
+  const apiUrl = `https://${opts.host}/w/api.php?action=parse&page=${enc}&prop=text|revid|displaytitle&redirects=1&format=json`;
+  try {
+    const data = (await fetchWikimediaJson(apiUrl)) as ParseApiResponse;
+    const html = data.parse?.text?.["*"];
+    const resolvedTitle = data.parse?.title ?? title;
+    const revid = data.parse?.revid ?? 1;
+    if (data.error || typeof html !== "string" || html.trim() === "") {
+      return `${title}: ${data.error?.info ?? "empty parse output"}`;
+    }
+    const url = `https://${opts.host}/w/index.php?title=${encodeURIComponent(resolvedTitle.replace(/ /g, "_"))}&oldid=${revid}`;
+    const bytes = ENCODER.encode(JSON.stringify({ title: resolvedTitle, revid, url, html }));
+    const invalidReason = opts.validate(bytes);
+    if (invalidReason) return `${title}: ${invalidReason}`;
+    await vault.put(
+      {
+        source: opts.source,
+        key: title,
+        revision: String(revid),
+        retrieved: today,
+        licence: "CC-BY-SA-4.0",
+      },
+      bytes,
+    );
+    return "pinned";
+  } catch (error) {
+    return `${title}: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+export async function harvestWikimediaParsePages(
+  vault: Vault,
+  titles: readonly string[],
+  opts: ParseHarvestOpts,
+): Promise<{ pinned: number; skipped: number; failed: string[] }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const summary = { pinned: 0, skipped: 0, failed: [] as string[] };
+  for (const title of titles) {
+    const status = await harvestSingleParsePage(vault, title, today, opts);
+    if (status === "pinned") summary.pinned += 1;
+    else if (status === "skipped") summary.skipped += 1;
+    else summary.failed.push(status);
+  }
+  return summary;
+}
+
+function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -26,7 +93,7 @@ async function fetchWithRetry(url: string): Promise<Response> {
   throw new Error(`Exhausted retries fetching ${url}`);
 }
 
-export async function fetchWikimediaJson(url: string): Promise<unknown> {
+async function fetchWikimediaJson(url: string): Promise<unknown> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const res = await fetchWithRetry(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);

@@ -584,7 +584,8 @@ async function copyText(kind: "cite" | "share") {
 
 <style>
   .hero-band {
-    background: var(--wash);
+    --soft: color-mix(in srgb, var(--wash) 52%, var(--paper));
+    background: linear-gradient(180deg, var(--soft) 0%, var(--soft) 62%, var(--paper) 100%);
   }
   .hero {
     max-width: 1240px;
@@ -1085,8 +1086,8 @@ async function copyText(kind: "cite" | "share") {
   }
   #voices {
     padding: 56px 0 64px;
-    background: var(--wash);
-    box-shadow: 0 0 0 100vmax var(--wash);
+    background: color-mix(in srgb, var(--wash) 42%, var(--paper));
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--wash) 42%, var(--paper));
     clip-path: inset(0 -100vmax);
   }
   .letter blockquote::before {

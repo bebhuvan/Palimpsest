@@ -442,8 +442,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .hero {
     padding: 40px 0 48px;
-    background: var(--wash);
-    box-shadow: 0 0 0 100vmax var(--wash);
+    background: color-mix(in srgb, var(--wash) 50%, var(--paper));
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--wash) 50%, var(--paper));
     clip-path: inset(0 -100vmax);
     display: grid;
     grid-template-columns: minmax(0, 360px) minmax(0, 1fr);

@@ -29,13 +29,19 @@ const ERA_LABEL = {
   modern: "Modern",
 } as const;
 const BIN_COUNT = 96;
-const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1500, 2024];
 const ERAS = [
-  { id: "ancient", from: -3400, to: 499, wash: "#EADFEC" },
-  { id: "medieval", from: 500, to: 1499, wash: "#DEE5F2" },
-  { id: "early-modern", from: 1500, to: 1799, wash: "#F5DED6" },
-  { id: "modern", from: 1800, to: 2024, wash: "#DCEBE2" },
+  { id: "ancient", from: -3400, to: 499 },
+  { id: "medieval", from: 500, to: 1499 },
+  { id: "early-modern", from: 1500, to: 1799 },
+  { id: "modern", from: 1800, to: 2024 },
 ] as const;
+const BOUNDARIES: readonly { year: Year; label: string }[] = [
+  { year: -3400, label: "3400 BCE" },
+  { year: 500, label: "500" },
+  { year: 1500, label: "1500" },
+  { year: 1800, label: "1800" },
+  { year: 2024, label: "2024" },
+];
 const pct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
 
 let playing = $state(false);
@@ -43,7 +49,8 @@ const sliderPos = $derived(yearToWarpedSlider(year));
 const handlePct = $derived((sliderPos / SLIDER_MAX) * 100);
 
 /** Stories and connections per slice of time: where the atlas is rich and where it is thin. */
-const profile = $derived.by(() => {
+/** Hatching: one fine stroke per slice of time, taller where the atlas holds more stories. */
+const hatch = $derived.by(() => {
   const counts = Array.from({ length: BIN_COUNT }, (_, i) => {
     const mid = warpedSliderToYear(((i + 0.5) / BIN_COUNT) * SLIDER_MAX);
     return (
@@ -52,9 +59,12 @@ const profile = $derived.by(() => {
     );
   });
   const max = Math.max(1, ...counts);
-  const pts = counts.map((c, i) => [(i + 0.5) * (1000 / BIN_COUNT), 40 - (c / max) * 34] as const);
-  const line = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
-  return { line, area: `M0 40L${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}L1000 40Z` };
+  return counts.map((c, i) => ({
+    i,
+    x: (i + 0.5) / BIN_COUNT,
+    h: 3 + Math.sqrt(c / max) * 25,
+    near: Math.abs(((i + 0.5) / BIN_COUNT) * 100 - handlePct) < 2.2,
+  }));
 });
 
 $effect(() => {
@@ -100,29 +110,36 @@ function togglePlay() {
   </button>
 
   <div class="ruler">
-    <svg class="profile" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-      <path d={profile.area} fill="rgba(34, 65, 140, 0.08)" />
-      <path d={profile.line} fill="none" stroke="rgba(34, 65, 140, 0.45)" stroke-width="1" vector-effect="non-scaling-stroke" />
+    <svg class="hatch" viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true">
+      {#each hatch as h (h.i)}
+        <line x1={h.x * 1000} x2={h.x * 1000} y1={28} y2={28 - h.h} class:near={h.near} vector-effect="non-scaling-stroke" />
+      {/each}
     </svg>
-    <div class="bands" aria-hidden="true">
-      {#each ERAS as e (e.id)}
+    <div class="scale" aria-hidden="true">
+      {#each ERAS as e, i (e.id)}
         <span
-          class="band"
+          class="seg"
+          class:filled={i % 2 === 0}
           class:current={eraTileIdForYear(year) === e.id}
           style:left={`${pct(e.from)}%`}
           style:width={`${pct(e.to) - pct(e.from)}%`}
-          style:--band={e.wash}
-        >
-          <em>{ERA_LABEL[e.id]}</em>
-        </span>
+        ></span>
       {/each}
     </div>
-    {#each TICK_YEARS as tick (tick)}
-      <span class="tick" style:left={`${pct(tick)}%`} aria-hidden="true"></span>
-    {/each}
-    <div class="now" style:left={`${handlePct}%`} aria-hidden="true">
-      <span class="flag tabular">{formatYear(year)}</span>
+    <div class="eras" aria-hidden="true">
+      {#each ERAS as e (e.id)}
+        <span
+          class:current={eraTileIdForYear(year) === e.id}
+          style:left={`${(pct(e.from) + pct(e.to)) / 2}%`}>{ERA_LABEL[e.id]}</span
+        >
+      {/each}
     </div>
+    <div class="years" aria-hidden="true">
+      {#each BOUNDARIES as b (b.year)}
+        <span style:left={`${pct(b.year)}%`}>{b.label}</span>
+      {/each}
+    </div>
+    <div class="needle" style:left={`${handlePct}%`} aria-hidden="true"><span></span></div>
     <input
       type="range"
       min={0}
@@ -140,11 +157,6 @@ function togglePlay() {
         onCommitYear(warpedSliderToYear(Number(e.currentTarget.value)));
       }}
     />
-    <div class="ticks tabular" aria-hidden="true">
-      {#each TICK_YEARS as tick (tick)}
-        <span style:left={`${pct(tick)}%`}>{tick < 0 ? `${-tick} BCE` : tick < 1000 ? `${tick} CE` : tick}</span>
-      {/each}
-    </div>
   </div>
 </footer>
 
@@ -186,103 +198,112 @@ function togglePlay() {
     flex: 1;
     min-width: 0;
     position: relative;
-    height: 88px;
+    height: 84px;
   }
-  .profile {
+  .hatch {
     position: absolute;
     left: 0;
     right: 0;
-    top: 12px;
+    top: 6px;
     width: 100%;
-    height: 30px;
+    height: 28px;
   }
-  .bands {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 42px;
-    height: 18px;
+  .hatch line {
+    stroke: var(--ink-2);
+    stroke-width: 1;
+    opacity: 0.38;
   }
-  .band {
-    position: absolute;
-    top: 0;
-    height: 18px;
-    background: var(--band);
-    opacity: 0.55;
-    border-right: 1px solid #ffffff;
-    overflow: hidden;
-    transition: opacity 200ms ease;
-  }
-  .band.current {
+  .hatch line.near {
+    stroke: var(--lapis);
     opacity: 1;
   }
-  .band em {
+  .scale {
     position: absolute;
-    left: 8px;
+    left: 0;
+    right: 0;
+    top: 36px;
+    height: 4px;
+    border: 1px solid var(--ink-2);
+    box-sizing: content-box;
+  }
+  .seg {
+    position: absolute;
     top: 0;
-    font-family: var(--serif);
-    font-size: 12.5px;
-    line-height: 18px;
-    color: var(--ink-2);
-    white-space: nowrap;
+    bottom: 0;
   }
-  .tick {
-    position: absolute;
-    top: 60px;
-    width: 1px;
-    height: 6px;
+  .seg.filled {
     background: var(--ink-2);
-    opacity: 0.45;
+    opacity: 0.85;
   }
-  .now {
+  .seg.current:not(.filled) {
+    background: rgba(34, 65, 140, 0.18);
+  }
+  .seg.current.filled {
+    background: var(--lapis);
+    opacity: 1;
+  }
+  .eras span {
     position: absolute;
-    top: 6px;
+    top: 50px;
+    transform: translateX(-50%);
+    font-family: var(--serif);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .eras span.current {
+    color: var(--ink);
+  }
+  .years span {
+    position: absolute;
+    top: 66px;
+    transform: translateX(-50%);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12px;
+    font-variant-numeric: oldstyle-nums;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .years span:first-child {
+    transform: none;
+  }
+  .years span:last-child {
+    transform: translateX(-100%);
+  }
+  .needle {
+    position: absolute;
+    top: 0;
     width: 1px;
-    height: 58px;
+    height: 44px;
     background: var(--lapis);
     pointer-events: none;
   }
-  .flag {
+  .needle span {
     position: absolute;
-    left: 6px;
-    top: -6px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--lapis);
-    white-space: nowrap;
-    text-shadow: 0 0 3px #ffffff;
+    left: -5px;
+    top: 44px;
+    width: 0;
+    height: 0;
+    border-left: 5.5px solid transparent;
+    border-right: 5.5px solid transparent;
+    border-bottom: 7px solid var(--lapis);
   }
   input[type="range"] {
     position: absolute;
-    inset: 0 0 18px;
+    inset: 0 0 30px;
     width: 100%;
     height: auto;
     margin: 0;
     opacity: 0;
     cursor: ew-resize;
   }
-  .ruler:has(input:focus-visible) .now {
+  .ruler:has(input:focus-visible) .needle {
     outline: 2px solid var(--lapis);
     outline-offset: 3px;
-  }
-  .ticks {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 68px;
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-  .ticks span {
-    position: absolute;
-    transform: translateX(-50%);
-    white-space: nowrap;
-  }
-  .ticks span:first-child {
-    transform: none;
-  }
-  .ticks span:last-child {
-    transform: translateX(-100%);
   }
   @media (max-width: 860px) {
     .scrubber {
@@ -310,14 +331,15 @@ function togglePlay() {
     .ruler {
       flex: none;
       width: 100%;
-      height: 70px;
+      height: 66px;
     }
-    .band em {
-      font-size: 11px;
-      left: 4px;
+    .eras span {
+      font-size: 10px;
     }
-    .ticks span:nth-child(2),
-    .ticks span:nth-child(3) {
+    .eras span:not(.current) {
+      display: none;
+    }
+    .years {
       display: none;
     }
   }

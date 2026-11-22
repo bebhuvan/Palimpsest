@@ -596,10 +596,11 @@ const stop = (e: Event) => e.stopPropagation();
     font-size: 15.5px;
     fill: var(--ink-2);
   }
+  /* Play sits in the open corner above the limb's left end, clear of its numerals. */
   .play {
     position: absolute;
     left: 0;
-    bottom: 6px;
+    top: 8px;
   }
   .play .gz-medal,
   .play[aria-pressed="true"] .gz-medal {
@@ -634,7 +635,6 @@ const stop = (e: Event) => e.stopPropagation();
     }
     .play {
       top: 0;
-      bottom: auto;
       min-width: 44px;
       min-height: 44px;
       justify-content: center;

@@ -776,8 +776,11 @@ onMount(() => {
 
   <TimeScrubber
     {year}
+    {lens}
     beacons={data.index.beacons}
     arcs={data.index.globalArcs}
+    activeSlug={activeDossier?.slug ?? null}
+    onSelectBeacon={handleSelectBeacon}
     onInputYear={(next) => (year = next)}
     onCommitYear={(next) => {
       year = next;

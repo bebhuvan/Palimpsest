@@ -1,17 +1,18 @@
 <script lang="ts">
 import {
-  type DossierFacet,
   type EntityRecord,
   type EntityRecordKind,
   type EntitySummary,
-  FACET_LABELS,
+  formatYear,
   REGION_LABELS,
   segmentTextWithDoors,
 } from "@atlas/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
-import MiniNav from "#lib/components/MiniNav.svelte";
+import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
-import SourcesFooter from "#lib/components/SourcesFooter.svelte";
+import SiteFooter from "#lib/components/SiteFooter.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
+import { sentenceCase } from "#lib/dossier-view.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -29,26 +30,22 @@ const SCHEMA_TYPE: Record<EntityRecordKind, string> = {
   polity: "Country",
 };
 
-const QUOTE_ARCHIVE_LABELS: Record<
-  NonNullable<EntityRecord["primaryQuote"]>["archive"],
-  string
-> = {
-  wikisource: "Primary Verbatim · Wikisource",
-  wikiquote: "Attributed Quote · Wikiquote",
-  "paper-lanterns": "Primary Verbatim · Paper Lanterns",
-  akshara: "Digitized Archive · Project Akshara",
+const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["archive"], string> = {
+  wikisource: "Wikisource",
+  wikiquote: "Wikiquote, attributed",
+  "paper-lanterns": "Paper Lanterns",
+  akshara: "Project Akshara",
 };
 
-const FACET_COLORS: Record<DossierFacet, string> = {
-  rulers: "var(--cobalt)",
-  "daily-life": "var(--lens-routes)",
-  exchange: "var(--lens-routes)",
-  beliefs: "var(--lens-beliefs)",
-  conflict: "var(--lens-shocks)",
-  earth: "var(--lens-shocks)",
-  craft: "var(--lens-craft)",
-  voices: "var(--lens-voices)",
+const KIND_META: Record<EntityRecordKind, { label: string; plural: string; color: string }> = {
+  person: { label: "Person", plural: "People", color: "var(--kind-person)" },
+  event: { label: "Event", plural: "Events", color: "var(--kind-event)" },
+  work: { label: "Work", plural: "Works", color: "var(--kind-object)" },
+  artifact: { label: "Object", plural: "Objects", color: "var(--kind-object)" },
+  place: { label: "Place", plural: "Places", color: "var(--kind-polity)" },
+  polity: { label: "Polity", plural: "Polities", color: "var(--kind-polity)" },
 };
+const NUMBER_WORD = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 type SectionLink = NonNullable<
   NonNullable<EntityRecord["sections"]>[number]["links"]
@@ -117,6 +114,12 @@ function segmentParagraph(
   return out.length > 0 ? out : [{ kind: "text", text }];
 }
 
+/** "Birth and early life (1577–1594)" reads as name + span. */
+function splitHeading(heading: string): { name: string; span: string } {
+  const m = heading.match(/^(.*?)\s*\(([^)]*\d[^)]*)\)\s*$/);
+  return m ? { name: (m[1] ?? heading).trim(), span: (m[2] ?? "").trim() } : { name: heading, span: "" };
+}
+
 function sectionAnchorId(heading: string, idx: number): string {
   const slug = heading
     .toLowerCase()
@@ -159,6 +162,7 @@ const richSections = $derived.by(() => {
     const used = new Set<string>();
     return {
       ...sec,
+      ...splitHeading(sec.heading),
       anchorId: sectionAnchorId(sec.heading, idx),
       richParagraphs: sec.paragraphs.map((p) =>
         segmentParagraph(p, sec.links, relatedAsDoors, used),
@@ -186,810 +190,630 @@ const jsonLd = $derived({
     },
     breadcrumbLd([
       { name: "Atlas of When", path: "/" },
-      { name: "Directory", path: "/explore" },
+      { name: "Explore", path: "/explore" },
       { name: data.entity.name, path: `/entity/${data.entity.slug}` },
     ]),
   ],
 });
+
+const entity = $derived(data.entity);
+const chapterWord = $derived(
+  entity.kind === "person" ? "A life in" : entity.kind === "polity" ? "A history in" : "In",
+);
+const chapterCount = $derived(richSections.length);
+const wikiSource = $derived(entity.sources.find((s) => s.source === "wikipedia"));
+const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 </script>
 
+{#snippet rich(segs: RichSegment[])}
+  {#each segs as seg, j (j)}
+    {#if seg.kind === "door"}
+      <a href={`/entity/${seg.slug}`} class="inline-door">{seg.text}</a>
+    {:else if seg.kind === "wiki"}
+      <a href={seg.url} class="inline-door" target="_blank" rel="noopener noreferrer">{seg.text}</a>
+    {:else}
+      {seg.text}
+    {/if}
+  {/each}
+{/snippet}
+
 <SeoHead
-  title={`${data.entity.name} — Atlas of When`}
-  description={data.entity.shortBlurb}
-  canonicalPath={`/entity/${data.entity.slug}`}
+  title={`${entity.name} — Atlas of When`}
+  description={entity.shortBlurb}
+  canonicalPath={`/entity/${entity.slug}`}
   ogType="article"
-  imageUrl={data.entity.media?.url}
-  imageAlt={data.entity.media?.alt}
+  imageUrl={entity.media?.url}
+  imageAlt={entity.media?.alt}
   {jsonLd}
 />
 
-<div class="record-shell">
-  <MiniNav
-    globeHref={`/?dossier=${primaryDossier.slug}&year=${data.entity.focalYear}`}
-    rightText={`${REGION_LABELS[data.entity.region]} · ${data.entity.dateLabel}`}
-  />
+<SiteHeader current="explore" />
 
-  <main class="record-main">
-    <header class="record-hero">
-      <div class="hero-copy">
-        <div class="pill-strip">
-          <span class="pill-kind">{data.entity.kind}</span>
-          <span class="pill-region">{REGION_LABELS[data.entity.region]}</span>
-          {#if data.entity.qid}
-            <a
-              href={`https://www.wikidata.org/wiki/${data.entity.qid}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="pill-qid tabular"
-            >
-              {data.entity.qid} ↗
-            </a>
-          {/if}
-          {#if data.entity.nativeLabel}
-            <span class="pill-native">{data.entity.nativeLabel}</span>
-          {/if}
-        </div>
-        <h1 class="serif record-title">{data.entity.name}</h1>
-        <p class="record-sub">{data.entity.subtitle}</p>
-        <p class="record-dates tabular">{data.entity.dateLabel}</p>
+<main class="record">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/explore">Records</a><span aria-hidden="true">/</span>
+    <a href={`/explore?q=${encodeURIComponent(entity.name)}`}>{KIND_META[entity.kind].plural}</a><span aria-hidden="true">/</span>
+    <span class="here">{entity.name}</span>
+  </nav>
 
-        <div class="hero-actions">
-          <a
-            href={`/?dossier=${primaryDossier.slug}&year=${data.entity.focalYear}`}
-            class="hero-btn primary"
-          >
-            Inspect on 3D Globe ↗
-          </a>
-          {#if data.entity.wikipediaUrl}
-            <a
-              href={data.entity.wikipediaUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-              class="hero-btn"
-            >
-              Read on Wikipedia ↗
-            </a>
+  <section class="hero" class:no-media={!entity.media}>
+    {#if entity.media}
+      <figure class="portrait">
+        <img src={entity.media.url} alt={entity.media.alt} />
+        <figcaption>{entity.media.credit} · {entity.media.license}</figcaption>
+      </figure>
+    {/if}
+    <div class="hero-text">
+      <div class="meta">
+        <span class="kind" style:color={KIND_META[entity.kind].color}>{KIND_META[entity.kind].label}</span>
+        <span>{REGION_LABELS[entity.region]}</span>
+        <span class="tabular">{entity.dateLabel}</span>
+      </div>
+      <h1>{entity.name}</h1>
+      <p class="subtitle">{entity.subtitle}</p>
+      <p class="blurb">{entity.shortBlurb}</p>
+      {#if entity.facts.length > 0 || entity.qid}
+        <dl class="facts">
+          {#each entity.facts as f (f.label)}
+            <div><dt>{sentenceCase(f.label)}</dt><dd>{f.value}</dd></div>
+          {/each}
+          {#if entity.qid}
+            <div>
+              <dt>Identifier</dt>
+              <dd><a href={`https://www.wikidata.org/wiki/${entity.qid}`} target="_blank" rel="noopener noreferrer">Wikidata {entity.qid}</a></dd>
+            </div>
           {/if}
-        </div>
+        </dl>
+      {/if}
+      <div class="actions">
+        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-btn primary">
+          See this world in {formatYear(entity.focalYear)}
+        </a>
+        <a href={`/dossier/${primaryDossier.slug}`} class="text-link">Read the dossier →</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <article class="body">
+      <div class="reading lead">
+        {#each leadSegmented as segs, i (i)}<p>{@render rich(segs)}</p>{/each}
       </div>
 
-      {#if data.entity.media}
-        <figure class="record-portrait">
-          <div class="portrait-mat">
-            <img
-              src={data.entity.media.url}
-              alt={data.entity.media.alt}
-              width={data.entity.media.width}
-              height={data.entity.media.height}
-              class:round={data.entity.kind === "person"}
-            />
-          </div>
-          <figcaption>{data.entity.media.credit} ({data.entity.media.license})</figcaption>
+      {#if entity.primaryQuote}
+        {@const q = entity.primaryQuote}
+        <figure class="quote">
+          <blockquote>“{q.text}”</blockquote>
+          <figcaption>
+            {QUOTE_ARCHIVE_LABELS[q.archive]} ·
+            <a href={q.sourceUrl} target="_blank" rel="noopener noreferrer" class="gz-quiet-link">{q.sourceTitle}</a>
+          </figcaption>
         </figure>
       {/if}
-    </header>
 
-    {#if richSections.length >= 2}
-      <nav class="jump-strip" aria-label="Jump to section">
-        <span class="jump-label">Sections:</span>
-        {#each richSections as sec (sec.anchorId)}
-          <a href={`#${sec.anchorId}`} class="jump-pill">{sec.heading}</a>
-        {/each}
-        {#if (data.entity.relations?.length ?? 0) > 0}
-          <a href="#entity-relations" class="jump-pill">Knowledge Graph</a>
-        {/if}
-        {#if data.entity.primaryQuote}
-          <a href="#entity-quote" class="jump-pill">Primary Quote</a>
-        {/if}
-        {#if (data.entity.gallery?.length ?? 0) > 0}
-          <a href="#entity-gallery" class="jump-pill">Visual Gallery</a>
-        {/if}
-      </nav>
-    {/if}
-
-    {#if data.entity.facts.length > 0}
-      <dl class="fact-dl">
-        {#each data.entity.facts as fact (fact.label)}
-          <div class="fact-item">
-            <dt>{fact.label}</dt>
-            <dd>{fact.value}</dd>
-          </div>
-        {/each}
-      </dl>
-    {/if}
-
-    {#if data.entity.primaryQuote}
-      {@const pq = data.entity.primaryQuote}
-      <section id="entity-quote" class="quote-plaque" aria-label="Primary source quotation">
-        <div class="quote-head">
-          <span class="quote-badge">{QUOTE_ARCHIVE_LABELS[pq.archive]}</span>
-          <a
-            href={pq.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="quote-src-link"
-          >
-            {pq.sourceTitle} ↗
-          </a>
-        </div>
-        <blockquote class="serif quote-body">“{pq.text}”</blockquote>
-      </section>
-    {/if}
-
-    <section class="prose-block">
-      <div class="block-kicker">Archival Overview</div>
-      <h2 class="serif sec-h2">Historical Context</h2>
-      <div class="prose-measure">
-        {#each leadSegmented as segments, i (i)}
-          <p>
-            {#each segments as seg, j (j)}
-              {#if seg.kind === "door"}
-                <a href={`/entity/${seg.slug}`} class="inline-door">{seg.text}</a>
-              {:else}
-                {seg.text}
-              {/if}
+      {#if chapterCount > 1}
+        <nav class="chapters" aria-label="Chapters">
+          <h2>{chapterWord} {NUMBER_WORD[chapterCount] ?? chapterCount} {chapterWord === "In" ? "parts" : "chapters"}</h2>
+          <ol>
+            {#each richSections as sec, i (sec.anchorId)}
+              <li>
+                <a href={`#${sec.anchorId}`}>
+                  <span class="ch-span tabular">{sec.span || `Part ${i + 1}`}</span>
+                  <span class="ch-name">{sec.name}</span>
+                </a>
+              </li>
             {/each}
-          </p>
-        {/each}
-      </div>
-    </section>
+          </ol>
+        </nav>
+      {/if}
 
-    {#if (data.entity.relations?.length ?? 0) > 0}
-      <section id="entity-relations" class="bio-section">
-        <div class="block-kicker">Structured Wikidata Knowledge Graph</div>
-        <h2 class="serif sec-h2">Relationships & Lineage</h2>
-        <div class="relations-grid">
-          {#each data.entity.relations ?? [] as group (group.label)}
-            <div class="relation-card">
-              <div class="relation-label">{group.label}</div>
-              <div class="relation-items">
-                {#each group.items as item (`${group.label}:${item.name}`)}
-                  {#if item.slug}
-                    <a href={`/entity/${item.slug}`} class="rel-pill internal">
-                      <span>{item.name}</span>
-                      <span class="door-glyph" aria-hidden="true">✦</span>
-                    </a>
-                  {:else if item.wikipediaUrl}
-                    <a
-                      href={item.wikipediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="rel-pill external"
-                    >
-                      <span>{item.name}</span>
-                      <span class="ext-glyph" aria-hidden="true">↗</span>
-                    </a>
-                  {:else}
-                    <span class="rel-pill">{item.name}</span>
-                  {/if}
-                {/each}
-              </div>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
-
-    {#if richSections.length > 0}
-      <div class="thematic-stack">
-        {#each richSections as sec (sec.anchorId)}
-          <section
-            id={sec.anchorId}
-            class="thematic-card"
-            style:--sec-accent={sec.facet ? FACET_COLORS[sec.facet] : "var(--cobalt)"}
-          >
-            <div class="thematic-head">
-              {#if sec.facet}
-                <span class="thematic-facet">{FACET_LABELS[sec.facet]}</span>
-              {/if}
-              <h2 class="serif thematic-title">{sec.heading}</h2>
-            </div>
-            <div class="prose-measure">
-              {#each sec.richParagraphs as segments, pIdx (pIdx)}
-                <p>
-                  {#each segments as seg, sIdx (sIdx)}
-                    {#if seg.kind === "door"}
-                      <a href={`/entity/${seg.slug}`} class="inline-door">{seg.text}</a>
-                    {:else if seg.kind === "wiki"}
-                      <a
-                        href={seg.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-wiki"
-                      >
-                        {seg.text}<span class="wiki-arrow" aria-hidden="true">↗</span>
-                      </a>
-                    {:else}
-                      {seg.text}
-                    {/if}
-                  {/each}
-                </p>
-              {/each}
-            </div>
-          </section>
-        {/each}
-      </div>
-    {/if}
-
-    {#if (data.entity.gallery?.length ?? 0) > 0}
-      <section id="entity-gallery" class="bio-section">
-        <div class="block-kicker">Open-License Visual Plates</div>
-        <h2 class="serif sec-h2">Archival Gallery</h2>
-        <div class="gallery-grid">
-          {#each data.entity.gallery ?? [] as asset, idx (`${asset.url}-${idx}`)}
-            <figure class="gallery-plate">
-              <div class="gallery-frame">
-                <img
-                  src={asset.url}
-                  alt={asset.alt}
-                  width={asset.width}
-                  height={asset.height}
-                  loading="lazy"
-                />
-              </div>
-              <figcaption>
-                <div class="plate-alt">{asset.alt}</div>
-                <div class="plate-credit">{asset.credit} · {asset.license}</div>
-              </figcaption>
-            </figure>
-          {/each}
-        </div>
-      </section>
-    {/if}
-
-    {#if data.entity.multilingual.length > 0}
-      <section class="bio-section">
-        <div class="block-kicker">Cross-Cultural Editions</div>
-        <h2 class="serif sec-h2">Global Wikipedia Perspectives</h2>
-        <div class="bio-grid">
-          {#each data.entity.multilingual as ed (ed.lang)}
-            <article class="bio-card">
-              <div class="bio-meta">{ed.langLabel} ({ed.lang})</div>
-              <h3 class="serif bio-card-title">{ed.nativeTitle}</h3>
-              {#if ed.englishContrast}
-                <p class="contrast-box">{ed.englishContrast}</p>
-                <details class="native-details">
-                  <summary>Original {ed.langLabel} excerpt</summary>
-                  <p>{ed.summary}</p>
-                </details>
-              {:else}
-                <p>{ed.summary}</p>
-              {/if}
-              {#if ed.url}
-                <div class="bio-links">
-                  <a href={ed.url} rel="noopener noreferrer" target="_blank">
-                    Read on Wikipedia ({ed.lang}) ↗
-                  </a>
-                </div>
-              {/if}
-            </article>
-          {/each}
-        </div>
-      </section>
-    {/if}
-
-    <section class="bio-section">
-      <div class="block-kicker">Curated Context</div>
-      <h2 class="serif sec-h2">Appears in Flagship Dossiers</h2>
-      <div class="bio-grid">
-        {#each data.entity.dossierLinks as link (link.slug)}
-          <div class="bio-card">
-            <div class="bio-meta">{link.eraLabel}</div>
-            <h3 class="serif bio-card-title">
-              <a href={`/dossier/${link.slug}`}>{link.title}</a>
-            </h3>
-            <p>{link.roleInStory}</p>
-            <div class="bio-links">
-              <a href={`/dossier/${link.slug}`}>Read Broadsheet →</a>
-              <a href={`/?dossier=${link.slug}&year=${data.entity.focalYear}`}>Open 3D Globe ↗</a>
-            </div>
+      {#each richSections as sec (sec.anchorId)}
+        <section id={sec.anchorId} class="chapter">
+          <h2>{sec.name}{sec.span ? `, ${sec.span}` : ""}</h2>
+          <div class="reading">
+            {#each sec.richParagraphs as segs, i (i)}<p>{@render rich(segs)}</p>{/each}
           </div>
-        {/each}
-      </div>
-    </section>
+        </section>
+      {/each}
 
-    {#if data.entity.relatedEntities.length > 0}
-      <section class="bio-section">
-        <div class="block-kicker">Continue the Thread</div>
-        <h2 class="serif sec-h2">Connected Figures, Polities & Works</h2>
-        <div class="bio-grid">
-          {#each data.entity.relatedEntities as rel (rel.slug)}
-            <a href={`/entity/${rel.slug}`} class="bio-card rel-link">
-              <div class="bio-meta">{rel.kind}</div>
-              <div class="serif bio-card-title">{rel.name} ✦</div>
-              <p>{rel.subtitle}</p>
-            </a>
+      {#if wikiSource}
+        <p class="licence-line">
+          Text adapted and shortened from the English Wikipedia article
+          {#if entity.wikipediaUrl}<a href={entity.wikipediaUrl} target="_blank" rel="noopener noreferrer" class="gz-quiet-link">“{entity.name}”</a>{:else}“{entity.name}”{/if},
+          {wikiSource.license}. This adaptation is shared under the same licence.
+        </p>
+      {/if}
+
+      {#if entity.gallery && entity.gallery.length > 0}
+        <section class="block">
+          <h2>Pictures</h2>
+          <div class="gallery">
+            {#each entity.gallery as g (g.url)}
+              <figure>
+                <img src={g.url} alt={g.alt} loading="lazy" />
+                <figcaption>{g.credit} · {g.license}</figcaption>
+              </figure>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if entity.multilingual.length > 0}
+        <section class="block">
+          <h2>How others write the name</h2>
+          <p class="intro">The same subject, told in other Wikipedias.</p>
+          <div class="langs">
+            {#each entity.multilingual as m (m.lang)}
+              <div class="lang" dir="auto">
+                <div class="gz-meta">{m.langLabel}</div>
+                <div class="lang-title" lang={m.lang}>{m.nativeTitle}</div>
+                <p class="lang-summary" lang={m.lang}>{m.summary}</p>
+                {#if m.englishContrast}<p class="contrast">{m.englishContrast}</p>{/if}
+                {#if m.url}<a href={m.url} target="_blank" rel="noopener noreferrer" class="gz-quiet-link gz-meta">{m.langLabel} Wikipedia</a>{/if}
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if entity.relations && entity.relations.length > 0}
+        <section class="block">
+          <h2>Connections in the record</h2>
+          <dl class="relations">
+            {#each entity.relations as group (group.label)}
+              <div>
+                <dt>{sentenceCase(group.label)}</dt>
+                <dd>
+                  {#each group.items as item, i (item.name)}
+                    {#if item.slug}<a href={`/entity/${item.slug}`} class="inline-door">{item.name}</a>{:else if item.wikipediaUrl}<a href={item.wikipediaUrl} target="_blank" rel="noopener noreferrer" class="inline-door">{item.name}</a>{:else}{item.name}{/if}{i < group.items.length - 1 ? ", " : ""}
+                  {/each}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        </section>
+      {/if}
+
+      <section class="block sources">
+        <h2>Sources</h2>
+        <ol>
+          {#each [...(wikiSource ? [wikiSource] : []), ...otherSources] as src (src.id)}
+            <li>
+              {#if src.url}<a href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>{:else}{src.title}{/if}.
+              <span class="gz-meta">{src.license}.</span>
+            </li>
           {/each}
-        </div>
+        </ol>
       </section>
-    {/if}
+    </article>
 
-    <SourcesFooter sources={data.entity.sources} />
-  </main>
-</div>
+    <aside class="side">
+      {#if entity.coords}
+        <figure class="locator">
+          <MiniGlobe
+            center={entity.coords}
+            pins={[{ name: entity.name.replace(/\s*\(.*\)$/, ""), coords: entity.coords }]}
+            label={`Globe marking where ${entity.name} is placed`}
+          />
+          <figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption>
+        </figure>
+      {/if}
+      {#each entity.dossierLinks as d (d.slug)}
+        <a href={`/dossier/${d.slug}`} class="appears">
+          <span class="gz-meta">Appears in · {d.eraLabel}</span>
+          <span class="appears-title">{d.title}</span>
+          <span class="appears-role">{d.roleInStory}</span>
+        </a>
+      {/each}
+      {#if entity.relatedEntities.length > 0}
+        <section class="doors">
+          <h2 class="gz-label">Doors onward</h2>
+          <ul>
+            {#each entity.relatedEntities as r (r.slug)}
+              <li>
+                <a href={`/entity/${r.slug}`}>
+                  <span class="door-name">{r.name}</span>
+                  <span class="door-kind">{KIND_META[r.kind].label}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+    </aside>
+  </div>
+</main>
+
+<SiteFooter />
 
 <style>
-  .record-shell {
-    min-height: 100dvh;
-    background: var(--paper);
-  }
-  .record-main {
-    max-width: 960px;
+  .record {
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 28px 22px 60px;
-    display: flex;
-    flex-direction: column;
-    gap: 26px;
+    padding: 24px 32px 72px;
   }
-  .record-hero {
-    display: flex;
-    justify-content: space-between;
-    gap: 24px;
-    align-items: center;
-    flex-wrap: wrap;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 26px 28px;
-    box-shadow: var(--shadow-float);
-  }
-  .hero-copy {
-    flex: 1 1 340px;
-  }
-  .pill-strip {
-    display: flex;
-    gap: 7px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .pill-kind,
-  .pill-region,
-  .pill-qid,
-  .pill-native {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 2px 9px;
-    border-radius: 999px;
-  }
-  .pill-kind {
-    background: var(--select);
-    color: var(--lens-shocks);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  .pill-region {
-    background: var(--select);
-    color: var(--lens-routes);
-  }
-  .pill-qid {
-    font-family: var(--mono);
-    background: var(--paper-2);
-    color: var(--ink-2);
-  }
-  .pill-native {
-    background: var(--select);
-    color: var(--cobalt);
-  }
-  .record-title {
-    margin: 0 0 6px;
-    font-size: clamp(30px, 3.4vw, 44px);
-    line-height: 1.1;
-    font-weight: 600;
-  }
-  .record-sub {
-    margin: 0 0 6px;
-    font-size: 16.5px;
-    color: var(--ink-2);
-    max-width: 60ch;
-  }
-  .record-dates {
-    margin: 0 0 16px;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--lens-shocks);
-  }
-  .hero-actions {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .hero-btn {
-    display: inline-flex;
-    align-items: center;
-    padding: 7px 14px;
-    border-radius: 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .hero-btn:hover {
-    border-color: var(--ink);
-    text-decoration: none;
-  }
-  .hero-btn.primary {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #faf8f4;
-  }
-  .hero-btn.primary:hover {
-    background: var(--cobalt);
-    border-color: var(--cobalt);
-  }
-  .record-portrait {
-    margin: 0;
-    max-width: 196px;
-    text-align: center;
-  }
-  .portrait-mat {
-    padding: 8px;
-    background: var(--paper-2);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    display: inline-block;
-  }
-  .record-portrait img {
-    width: 156px;
-    height: 156px;
-    object-fit: cover;
-    border-radius: 9px;
-    display: block;
-    background: var(--paper);
-  }
-  .record-portrait img.round {
-    border-radius: 50%;
-  }
-  .record-portrait figcaption {
-    margin-top: 7px;
-    font-size: 11px;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-  .jump-strip {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  .jump-label {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    margin-right: 4px;
-  }
-  .jump-pill {
-    font-size: 12px;
-    font-weight: 500;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    color: var(--ink-2);
-  }
-  .jump-pill:hover {
-    border-color: var(--cobalt);
-    color: var(--cobalt);
-    text-decoration: none;
-  }
-  .fact-dl {
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
-  }
-  .fact-item {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 11px 14px;
-  }
-  .fact-item dt {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--muted);
-  }
-  .fact-item dd {
-    margin: 4px 0 0;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  /* Primary Quote Plaque */
-  .quote-plaque {
-    background: var(--select);
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--lens-voices);
-    border-radius: 12px;
-    padding: 18px 22px;
-    box-shadow: var(--shadow-float);
-  }
-  .quote-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .quote-badge {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--lens-voices);
-    background: #ece5fb;
-    padding: 2px 10px;
-    border-radius: 999px;
-  }
-  .quote-src-link {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--cobalt);
-  }
-  .quote-body {
-    margin: 0;
-    font-size: 18.5px;
-    font-style: italic;
-    line-height: 1.56;
-    color: var(--ink);
-    max-width: 65ch;
-  }
-  .block-kicker {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .prose-block {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 22px 26px;
-    box-shadow: var(--shadow-float);
-  }
-  .sec-h2 {
-    margin: 0 0 12px;
-    font-size: 23px;
-    line-height: 1.2;
-  }
-  .prose-block p,
-  .thematic-card p {
-    margin: 0 0 13px;
-    font-size: 15.5px;
-    line-height: 1.68;
-    color: var(--ink-2);
-  }
-  .prose-block p:last-child,
-  .thematic-card p:last-child {
-    margin-bottom: 0;
-  }
-  /* Knowledge Graph Relations */
-  .relations-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 12px;
-  }
-  .relation-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 13px 15px;
-  }
-  .relation-label {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--muted);
-    margin-bottom: 8px;
-  }
-  .relation-items {
+  .crumbs {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-  .rel-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 500;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .rel-pill.internal {
-    border-color: rgba(30, 75, 122, 0.35);
-    background: var(--select);
-    color: var(--cobalt);
-    font-weight: 600;
-  }
-  .rel-pill.internal:hover {
-    border-color: var(--cobalt);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .rel-pill.external:hover {
-    border-color: var(--line-strong);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .door-glyph {
-    font-size: 10px;
-  }
-  .ext-glyph {
-    font-size: 10.5px;
+    font-size: 13.5px;
     color: var(--muted);
   }
-  /* Deep Thematic Sections */
-  .thematic-stack {
+  .crumbs a {
+    color: var(--muted);
+  }
+  .crumbs .here {
+    color: var(--ink);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: 56px;
+    align-items: start;
+    margin-top: 36px;
+  }
+  .hero.no-media {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 820px;
+  }
+  .portrait {
+    margin: 0;
+  }
+  .portrait img {
+    display: block;
+    width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    border-radius: var(--r-card);
+    background: #eef0f4;
+  }
+  .portrait figcaption {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .kind {
+    font-weight: 600;
+  }
+  h1 {
+    margin: 14px 0 6px;
+    font-size: clamp(36px, 4.4vw, 58px);
+    line-height: 1.08;
+    letter-spacing: -0.018em;
+  }
+  .subtitle {
+    margin: 0 0 18px;
+    font-size: 16px;
+    color: var(--ink-2);
+  }
+  .blurb {
+    margin: 0 0 26px;
+    max-width: 32em;
+    font-family: var(--serif);
+    font-size: 22px;
+    line-height: 1.5;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 18px 28px;
+    margin: 0 0 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .facts dt {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .facts dd {
+    margin: 4px 0 0;
+    font-size: 16px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .text-link {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 64px;
+    margin-top: 56px;
+    padding-top: 40px;
+    border-top: 1px solid var(--line);
+  }
+  .body {
+    flex: 999 1 560px;
+    min-width: 0;
+    max-width: 720px;
+  }
+  .reading p {
+    margin: 0 0 20px;
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.8;
+    color: #1e2945;
+  }
+  .quote {
+    margin: 32px 0;
+    padding-left: 24px;
+    border-left: 2px solid #d9deea;
+  }
+  .quote blockquote {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.6;
+  }
+  .quote figcaption {
+    margin-top: 10px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .chapters {
+    margin: 48px 0 8px;
+  }
+  .chapters h2 {
+    margin: 0 0 18px;
+    font-size: 22px;
+  }
+  .chapters ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    border-top: 2px solid var(--line-strong);
+  }
+  .chapters a {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    padding: 12px 16px 0 0;
+    color: var(--ink);
   }
-  .thematic-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-left: 3.5px solid var(--sec-accent);
-    border-radius: 12px;
-    padding: 20px 24px;
-    box-shadow: var(--shadow-float);
+  .chapters a:hover .ch-name {
+    color: var(--cobalt);
+  }
+  .ch-span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ch-name {
+    margin-top: 6px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .chapter {
+    margin-top: 44px;
     scroll-margin-top: 24px;
   }
-  .thematic-head {
-    margin-bottom: 10px;
+  .chapter h2 {
+    margin: 0 0 14px;
+    font-size: 26px;
   }
-  .thematic-facet {
-    display: inline-block;
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--sec-accent);
-    margin-bottom: 3px;
-  }
-  .thematic-title {
-    margin: 0;
-    font-size: 21px;
-    line-height: 1.24;
-  }
-  .inline-wiki {
-    color: var(--cobalt);
-    text-decoration: underline solid rgba(30, 75, 122, 0.3);
-    text-underline-offset: 3px;
-  }
-  .inline-wiki:hover {
-    text-decoration-color: var(--cobalt);
-  }
-  .wiki-arrow {
-    font-size: 10px;
-    margin-left: 1px;
-    opacity: 0.7;
-  }
-  /* Visual Gallery */
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 14px;
-  }
-  .gallery-plate {
-    margin: 0;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    overflow: hidden;
-    box-shadow: var(--shadow-float);
-  }
-  .gallery-frame {
-    aspect-ratio: 4 / 3;
-    background: var(--paper-2);
-    padding: 8px;
-    border-bottom: 1px solid var(--line);
-  }
-  .gallery-frame img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 5px;
-    display: block;
-  }
-  .gallery-plate figcaption {
-    padding: 10px 12px;
-  }
-  .plate-alt {
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink);
-    line-height: 1.4;
-  }
-  .plate-credit {
-    margin-top: 4px;
-    font-size: 11px;
+  .licence-line {
+    margin: 32px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 13.5px;
+    line-height: 1.55;
     color: var(--muted);
   }
-  .bio-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: 13px;
+  .block {
+    margin-top: 64px;
   }
-  .bio-card {
+  .block h2 {
+    margin: 0 0 6px;
+    font-size: 26px;
+  }
+  .intro {
+    margin: 0 0 18px;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .gallery figure {
+    margin: 0;
+  }
+  .gallery img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 12px;
+    background: #eef0f4;
+  }
+  .gallery figcaption {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .langs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 28px;
+  }
+  .lang {
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .lang-title {
+    margin: 8px 0 6px;
+    font-family: var(--serif);
+    font-size: 22px;
+  }
+  .lang-summary {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .contrast {
+    margin: 0 0 8px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .relations {
+    display: grid;
+    gap: 14px;
+    margin: 16px 0 0;
+  }
+  .relations dt {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .relations dd {
+    margin: 4px 0 0;
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+  .sources ol {
+    margin: 16px 0 0;
+    padding-left: 22px;
+    display: grid;
+    gap: 10px;
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .sources a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: #c9cfdb;
+  }
+  .side {
+    flex: 0 1 340px;
+    position: sticky;
+    top: 24px;
+    display: grid;
+    gap: 20px;
+  }
+  .locator {
+    margin: 0;
+  }
+  .locator figcaption {
+    margin-top: 8px;
+    text-align: center;
+  }
+  .appears {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 15px 17px;
-    background: var(--paper);
+    padding: 18px 20px;
     border: 1px solid var(--line);
-    border-radius: 11px;
-    color: var(--ink);
-    text-decoration: none;
-    box-shadow: var(--shadow-float);
-  }
-  .rel-link:hover {
-    border-color: var(--cobalt);
-    text-decoration: none;
-  }
-  .bio-meta {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .bio-card-title {
-    margin: 0;
-    font-size: 17.5px;
-    line-height: 1.25;
-  }
-  .bio-card-title a {
+    border-radius: var(--r-card);
     color: var(--ink);
   }
-  .bio-card p {
+  .appears:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .appears-title {
+    margin: 8px 0 6px;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .appears-role {
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .doors h2 {
+    margin: 0 0 6px;
+    font-family: var(--sans);
+    letter-spacing: 0;
+  }
+  .doors ul {
+    list-style: none;
     margin: 0;
-    font-size: 13px;
-    line-height: 1.52;
-    color: var(--ink-2);
+    padding: 0;
   }
-  .contrast-box {
-    padding: 8px 10px;
-    border-radius: 7px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    color: var(--ink) !important;
-  }
-  .native-details {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .native-details summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--ink-2);
-    padding: 2px 0;
-  }
-  .native-details p {
-    margin-top: 5px;
-  }
-  .bio-links {
-    margin-top: auto;
-    padding-top: 7px;
+  .doors a {
     display: flex;
-    gap: 14px;
-    font-size: 12px;
-    font-weight: 600;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .door-name {
+    font-family: var(--serif);
+    font-size: 16px;
+  }
+  .doors a:hover .door-name {
+    color: var(--cobalt);
+  }
+  .door-kind {
+    flex: none;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  @media (max-width: 900px) {
+    .record {
+      padding: 16px 20px 56px;
+    }
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .portrait img {
+      max-height: 360px;
+    }
+    h1 {
+      font-size: 34px;
+    }
+    .blurb {
+      font-size: 19px;
+    }
+    .facts {
+      grid-template-columns: 1fr 1fr;
+    }
+    .layout {
+      flex-direction: column;
+      gap: 40px;
+      margin-top: 36px;
+      padding-top: 28px;
+    }
+    .side {
+      position: static;
+      width: 100%;
+    }
+    .locator {
+      max-width: 280px;
+      margin: 0 auto;
+    }
+    .reading p {
+      font-size: 17px;
+    }
+    .chapter h2,
+    .block h2 {
+      font-size: 23px;
+    }
   }
 </style>

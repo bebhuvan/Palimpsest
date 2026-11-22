@@ -3,11 +3,13 @@ import { type ConnectionArc, type Coords, greatCircleSegments } from "@atlas/sch
 
 interface Props {
   center: Coords;
-  arcs: readonly ConnectionArc[];
+  arcs?: readonly ConnectionArc[];
+  /** Places to mark without an arc, such as a record's home. */
+  pins?: readonly { name: string; coords: Coords }[];
   label: string;
 }
 
-const { center, arcs, label }: Props = $props();
+const { center, arcs = [], pins = [], label }: Props = $props();
 const R = 240;
 const RAD = Math.PI / 180;
 
@@ -67,6 +69,10 @@ const ends = $derived.by(() => {
       const xy = project(pin.coords);
       if (xy) seen.set(pin.name, { name: pin.name, xy });
     }
+  }
+  for (const pin of pins) {
+    const xy = project(pin.coords);
+    if (xy) seen.set(pin.name, { name: pin.name, xy });
   }
   return [...seen.values()];
 });

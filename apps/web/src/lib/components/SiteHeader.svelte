@@ -240,8 +240,8 @@ const NAV = [
   .theme-btn {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 0;
     background: none;

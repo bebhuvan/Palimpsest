@@ -1054,7 +1054,7 @@ onMount(() => {
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 26px;
+      height: 44px;
       border: 0;
       background: var(--paper);
     }

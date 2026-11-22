@@ -45,7 +45,7 @@ const FINE_Y = 118;
 const NEEDLE_TOP = 58;
 const LABEL_ROWS = [98, 77] as const;
 /** Average advance of a 15px Newsreader italic character, for fitting names without measuring. */
-const CHAR_W = 7.4;
+const CHAR_W = 7;
 
 const frac = (y: number) => yearToWarpedSlider(y as Year) / SLIDER_MAX;
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));

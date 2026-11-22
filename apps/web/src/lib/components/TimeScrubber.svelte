@@ -30,13 +30,22 @@ const ERAS = [
   { id: "early-modern", label: "Early modern", from: 1500, to: 1799 },
   { id: "modern", label: "Modern", from: 1800, to: 2024 },
 ] as const;
-const BOUNDARIES: readonly { year: Year; label: string }[] = [
-  { year: 500, label: "500" },
-  { year: 1500, label: "1500" },
-  { year: 1800, label: "1800" },
-];
 const pct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
 const pigment = (b: StoryBeacon) => LENS_COLOR[b.lenses.includes(lens) ? lens : (b.lenses[0] ?? lens)];
+
+/** Scale-bar blocks: an even rhythm on screen, so each era is cut into its own unit of years. */
+const BLOCK_YEARS: Record<(typeof ERAS)[number]["id"], number> = {
+  ancient: 500,
+  medieval: 100,
+  "early-modern": 50,
+  modern: 25,
+};
+const TICKS: readonly Year[] = [-3000, -2000, -1000, 1, 500, 1000, 1250, 1500, 1600, 1700, 1800, 1900, 2000];
+const tickLabel = (y: Year) => (y < 0 ? `${-y} BCE` : y === 1 ? "1 CE" : String(y));
+
+/** The ridge sits on a 52 px band above the scale bar; one SVG unit is one pixel vertically. */
+const BASE = 52;
+const RIDGE = 40;
 
 let playing = $state(false);
 let scrubbing = $state(false);
@@ -47,55 +56,87 @@ const sliderPos = $derived(yearToWarpedSlider(year));
 const handlePct = $derived((sliderPos / SLIDER_MAX) * 100);
 const currentEra = $derived(eraTileIdForYear(year));
 
-/** Stories threaded on the line: pearls for the current lens, seeds for the rest. */
-const pearls = $derived(
-  beacons
-    .map((b) => ({ b, left: pct(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }))
-    .sort((a, c) => Number(a.on) - Number(c.on)),
+const blocks = $derived(
+  ERAS.flatMap((e) => {
+    const step = BLOCK_YEARS[e.id];
+    const out: { x: number; w: number }[] = [];
+    for (let y0 = e.from; y0 <= e.to; ) {
+      const y1 = Math.min(e.to + 1, Math.floor(y0 / step) * step + step);
+      out.push({ x: pct(y0) * 10, w: (pct(y1) - pct(y0)) * 10 });
+      y0 = y1;
+    }
+    return out;
+  }),
 );
 
-/**
- * A landscape of history: mountain ranges rising from the thread where the atlas holds many
- * stories. The back range counts every story (pale, soft); the front range counts the current
- * lens (crisp ridge). Smoothed with a Catmull-Rom spline.
- */
-function ridge(weightOf: (on: boolean) => number, sigma: number, height: number) {
-  const SAMPLES = 140;
+const ticks = $derived.by(() => {
+  const out: { y: Year; left: number }[] = [];
+  for (const y of TICKS) {
+    const left = pct(y);
+    const prev = out.at(-1);
+    if (!prev || left - prev.left > 4.2) out.push({ y, left });
+  }
+  return out;
+});
+
+/** Density of every story in the atlas, as heights along the line (0 to 1). */
+const density = $derived.by(() => {
+  const SAMPLES = 250;
+  const marks = beacons.map((b) => pct(b.year));
   const dens = Array.from({ length: SAMPLES + 1 }, (_, i) => {
     const x = (i / SAMPLES) * 100;
     let d = 0;
-    for (const p of pearls) d += weightOf(p.on) * Math.exp(-(((x - p.left) / sigma) ** 2));
+    for (const m of marks) d += Math.exp(-(((x - m) / 1.3) ** 2));
     return d;
   });
   const max = Math.max(1e-6, ...dens);
-  const pts = dens.map((d, i) => [(i / SAMPLES) * 1000, 40 - height * (d / max) ** 0.85] as const);
-  let line = `M0 ${(pts[0] as readonly [number, number])[1].toFixed(2)}`;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[Math.max(0, i - 1)] as readonly [number, number];
-    const p1 = pts[i] as readonly [number, number];
-    const p2 = pts[i + 1] as readonly [number, number];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)] as readonly [number, number];
-    line += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(1)} ${p2[1].toFixed(2)}`;
-  }
-  return { line, area: `${line}L1000 40L0 40Z` };
-}
-
-const ranges = $derived({
-  back: ridge(() => 1, 3.4, 30),
-  front: ridge((on) => (on ? 1 : 0.08), 1.8, 36),
+  return dens.map((d) => (d / max) ** 0.8);
 });
 
-/** The loupe: the year under the pointer and the nearest story to it. */
-const loupe = $derived.by(() => {
-  if (hoverPct === null) return null;
+const ridgeY = (left: number) => {
+  const i = Math.round((left / 100) * (density.length - 1));
+  return BASE - 3 - RIDGE * (density[Math.max(0, Math.min(density.length - 1, i))] ?? 0);
+};
+
+/** The landscape engraved the way old maps drew hills: one ridge line and vertical hachures. */
+const landscape = $derived.by(() => {
+  const n = density.length - 1;
+  let line = "";
+  let hachure = "";
+  density.forEach((_, i) => {
+    const x = (i / n) * 1000;
+    const y = ridgeY((i / n) * 100);
+    line += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    if (BASE - 1 - y > 1.5) hachure += `M${x.toFixed(1)} ${BASE - 1}V${y.toFixed(1)}`;
+  });
+  return { line, hachure };
+});
+
+/** Stories as small diamonds standing on the ridge: lens pigment when on the lens, open otherwise. */
+const pearls = $derived(
+  beacons
+    .map((b) => {
+      const left = pct(b.year);
+      return { b, left, top: ridgeY(left) - 6, on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug };
+    })
+    .sort((a, c) => Number(a.on) - Number(c.on)),
+);
+
+function nearestStory(at: number, reach: number): StoryBeacon | null {
   let best: { b: StoryBeacon; d: number; on: boolean } | null = null;
   for (const p of pearls) {
-    const d = Math.abs(p.left - hoverPct);
-    if (d < 1.4 && (!best || (p.on && !best.on) || (p.on === best.on && d < best.d))) {
-      best = { b: p.b, d, on: p.on };
-    }
+    const d = Math.abs(p.left - at);
+    if (d < reach && (!best || (p.on && !best.on) || (p.on === best.on && d < best.d))) best = { b: p.b, d, on: p.on };
   }
-  return { pct: hoverPct, year: warpedSliderToYear((hoverPct / 100) * SLIDER_MAX), story: best?.b ?? null };
+  return best?.b ?? null;
+}
+
+/** What the needle names: the story under the pointer while hovering, otherwise the one nearest now. */
+const caption = $derived.by(() => {
+  if (hoverPct !== null) {
+    return { pct: hoverPct, year: warpedSliderToYear((hoverPct / 100) * SLIDER_MAX), story: nearestStory(hoverPct, 1.4), ghost: true };
+  }
+  return { pct: handlePct, year, story: nearestStory(handlePct, 2.2), ghost: false };
 });
 
 function trackPointer(ev: PointerEvent) {
@@ -133,18 +174,16 @@ function togglePlay() {
   <div class="readout">
     <div class="year">{Math.abs(year)}</div>
     <div class="era">{year < 0 ? "BCE" : "CE"}, {ERAS.find((e) => e.id === currentEra)?.label.toLowerCase()}</div>
+    <button
+      type="button"
+      class="play"
+      aria-pressed={playing}
+      onclick={togglePlay}
+      aria-label={playing ? "Pause timelapse" : "Play timelapse"}
+    >
+      <Icon name={playing ? "pause" : "play"} size={16} /><span>{playing ? "Pause" : "Play through time"}</span>
+    </button>
   </div>
-
-  <button
-    type="button"
-    class="gz-medal play"
-    style:--medal-fill="var(--lapis)"
-    aria-pressed={playing}
-    onclick={togglePlay}
-    aria-label={playing ? "Pause timelapse" : "Play timelapse"}
-  >
-    <Icon name={playing ? "pause" : "play"} size={18} />
-  </button>
 
   <div
     class="ruler"
@@ -154,52 +193,25 @@ function togglePlay() {
     onpointermove={trackPointer}
     onpointerleave={() => (hoverPct = null)}
   >
+    <svg class="land" viewBox={`0 0 1000 ${BASE + 8}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={landscape.hachure} class="hachure" vector-effect="non-scaling-stroke" />
+      <path d={landscape.line} class="ridge" vector-effect="non-scaling-stroke" />
+      {#each blocks as k, i (i)}
+        <rect x={k.x} y={BASE} width={k.w} height="7" class:ink={i % 2 === 0} />
+      {/each}
+      <rect x="0" y={BASE} width="1000" height="7" class="bar-frame" vector-effect="non-scaling-stroke" />
+    </svg>
+
+    <div class="ticks" aria-hidden="true">
+      {#each ticks as t (t.y)}
+        <span style:left={`${t.left}%`}>{tickLabel(t.y)}</span>
+      {/each}
+    </div>
     <div class="eras" aria-hidden="true">
       {#each ERAS as e (e.id)}
         <span class:current={currentEra === e.id} style:left={`${(pct(e.from) + pct(e.to)) / 2}%`}>{e.label}</span>
       {/each}
     </div>
-
-    <svg class="land" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <clipPath id="land-past"><rect x="0" y="0" width={handlePct * 10} height="40" /></clipPath>
-        <clipPath id="land-future"><rect x={handlePct * 10} y="0" width={1000 - handlePct * 10} height="40" /></clipPath>
-        <linearGradient id="land-fade-future" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3B4560" stop-opacity="0.2" />
-          <stop offset="1" stop-color="#3B4560" stop-opacity="0.03" />
-        </linearGradient>
-        <linearGradient id="land-fade-past" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#22418C" stop-opacity="0.3" />
-          <stop offset="1" stop-color="#22418C" stop-opacity="0.05" />
-        </linearGradient>
-      </defs>
-      {#each [["future", "land-future"], ["past", "land-past"]] as [when, clip] (when)}
-        <g clip-path={`url(#${clip})`} class={when}>
-          <path d={ranges.back.area} class="back" />
-          <path d={ranges.back.line} class="back-ridge" vector-effect="non-scaling-stroke" />
-          <path d={ranges.front.area} fill={`url(#land-fade-${when})`} />
-          <path d={ranges.front.line} class="front-ridge" vector-effect="non-scaling-stroke" />
-        </g>
-      {/each}
-    </svg>
-    <div class="thread" aria-hidden="true"></div>
-
-    {#each BOUNDARIES as b (b.year)}
-      <span class="diamond" style:left={`${pct(b.year)}%`} aria-hidden="true"></span>
-      <span class="boundary" style:left={`${pct(b.year)}%`} aria-hidden="true">{b.label}</span>
-    {/each}
-    <span class="end start" aria-hidden="true">3400 BCE</span>
-    <span class="end finish" aria-hidden="true">2024</span>
-
-    {#if loupe}
-      <div class="ghost" style:left={`${loupe.pct}%`} aria-hidden="true"></div>
-      <div class="loupe" class:right={loupe.pct > 70} class:left={loupe.pct < 18} style:left={`${loupe.pct}%`} aria-hidden="true">
-        <span class="loupe-year">{formatYear(loupe.year)}</span>
-        {#if loupe.story}
-          <span class="loupe-story" style:--pigment={pigment(loupe.story)}>{loupe.story.title}</span>
-        {/if}
-      </div>
-    {/if}
 
     <input
       type="range"
@@ -230,6 +242,7 @@ function togglePlay() {
           class:on={p.on}
           class:active={p.active}
           style:left={`${p.left}%`}
+          style:top={`calc(var(--cap) + ${p.top}px)`}
           style:--pigment={pigment(p.b)}
           aria-label={`${formatYear(p.b.year)}: ${p.b.title}`}
           onclick={() => {
@@ -240,144 +253,141 @@ function togglePlay() {
       {/each}
     </div>
 
-    <div class="ring" style:left={`${handlePct}%`} aria-hidden="true"></div>
+    <div class="needle" class:ghost={caption.ghost} style:left={`${caption.pct}%`} aria-hidden="true"></div>
+    {#if !caption.ghost}<div class="needle-foot" style:left={`${handlePct}%`} aria-hidden="true"></div>{/if}
+    {#if caption.ghost || caption.story}
+      <div class="caption" class:flip={caption.pct > 62} class:ghost={caption.ghost} style:left={`${caption.pct}%`} aria-hidden="true">
+        {#if caption.ghost}<span class="cap-year">{formatYear(caption.year)}</span>{/if}
+        {#if caption.story}<span class="cap-story">{caption.story.title}</span>{/if}
+      </div>
+    {/if}
   </div>
 </footer>
 
 <style>
   .scrubber {
     flex: none;
-    height: 124px;
+    height: 148px;
     display: flex;
-    align-items: center;
-    gap: 28px;
-    padding: 0 36px 0 32px;
-    border-top: 1px solid var(--line);
+    align-items: stretch;
+    gap: 40px;
+    padding: 14px 36px 10px 32px;
+    border-top: 1px solid var(--line-strong);
     background: var(--paper);
   }
   .readout {
     flex: none;
-    width: 172px;
+    width: 190px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .year {
     font-family: var(--serif);
-    font-size: 54px;
-    line-height: 0.95;
-    letter-spacing: -0.02em;
-    font-variant-numeric: oldstyle-nums;
+    font-size: 64px;
+    font-weight: 330;
+    line-height: 0.9;
+    letter-spacing: -0.035em;
+    font-variant-numeric: lining-nums tabular-nums;
   }
   .era {
     margin-top: 8px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: 17px;
     color: var(--ink-2);
   }
   .play {
-    --medal-size: 46px;
-    color: var(--lapis);
-    border-color: rgba(34, 65, 140, 0.4);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    margin-top: 10px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .play :global(.icon) {
+    color: var(--rubric);
+  }
+  .play:hover span {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .ruler {
-    --line-y: 50px;
+    --cap: 26px;
     flex: 1;
     min-width: 0;
     position: relative;
-    height: 92px;
-  }
-  .eras span {
-    position: absolute;
-    top: calc(var(--line-y) + 24px);
-    transform: translateX(-50%);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 14px;
-    white-space: nowrap;
-    color: var(--muted);
-    transition: color 200ms ease;
-  }
-  .eras span.current {
-    color: var(--ink);
   }
   .land {
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(var(--line-y) - 40px);
+    top: var(--cap);
     width: 100%;
-    height: 40px;
-    pointer-events: none;
+    height: 60px;
     overflow: visible;
-  }
-  .land .future {
-    color: var(--ink-2);
-  }
-  .land .past {
-    color: var(--lapis);
-  }
-  .back {
-    fill: currentColor;
-    opacity: 0.06;
-  }
-  .back-ridge {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 0.7;
-    opacity: 0.25;
-  }
-  .front-ridge {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.1;
-    opacity: 0.8;
-  }
-  .future .front-ridge {
-    opacity: 0.45;
-  }
-  .thread {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: var(--line-y);
-    height: 1px;
-    background: var(--ink-2);
-    opacity: 0.45;
     pointer-events: none;
   }
-  .scrubbing .ring {
-    transition: none;
+  .hachure {
+    stroke: var(--ink);
+    stroke-width: 0.75;
+    opacity: 0.32;
   }
-  .diamond {
-    position: absolute;
-    top: calc(var(--line-y) - 3.5px);
-    width: 7px;
-    height: 7px;
-    margin-left: -3.5px;
-    background: var(--paper);
-    border: 1px solid var(--ink-2);
-    transform: rotate(45deg);
-    pointer-events: none;
+  .ridge {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
   }
-  .boundary,
-  .end {
+  .land rect {
+    fill: var(--paper);
+  }
+  .land rect.ink {
+    fill: var(--ink);
+  }
+  .land .bar-frame {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+  .ticks span,
+  .eras span {
     position: absolute;
-    top: calc(var(--line-y) + 8px);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 12.5px;
-    font-variant-numeric: oldstyle-nums;
-    color: var(--muted);
+    transform: translateX(-50%);
     white-space: nowrap;
     pointer-events: none;
   }
-  .boundary {
-    transform: translateX(-50%);
+  .ticks span {
+    top: calc(var(--cap) + 64px);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
   }
-  .end.start {
-    left: 0;
+  .ticks span::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -5px;
+    height: 4px;
+    border-left: 1px solid var(--ink);
   }
-  .end.finish {
-    right: 0;
+  .eras span {
+    top: calc(var(--cap) + 80px);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--muted);
+    transition: color 200ms ease;
+  }
+  .eras span.current {
+    color: var(--ink);
   }
   .pearls {
     position: absolute;
@@ -387,132 +397,145 @@ function togglePlay() {
   }
   .pearl {
     position: absolute;
-    top: calc(var(--line-y) - 2.5px);
-    width: 5px;
-    height: 5px;
-    margin-left: -2.5px;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
     padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--ink-2);
-    opacity: 0.28;
+    border: 1px solid var(--ink-2);
+    background: var(--paper);
+    transform: rotate(45deg);
     pointer-events: auto;
-    transition:
-      transform 180ms ease,
-      opacity 180ms ease;
+    transition: transform 180ms ease;
   }
   .pearl.on {
-    top: calc(var(--line-y) - 4.5px);
-    width: 9px;
-    height: 9px;
-    margin-left: -4.5px;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-color: var(--paper);
     background: var(--pigment);
-    box-shadow: 0 0 0 2px var(--paper);
-    opacity: 1;
+  }
+  .pearl.active {
+    background: var(--rubric);
+    border-color: var(--paper);
+  }
+  .pearl:hover {
+    transform: rotate(45deg) scale(1.5);
   }
   @media (hover: none) {
     .pearl {
       pointer-events: none;
     }
   }
-  .pearl:hover {
-    transform: scale(1.5);
-    opacity: 1;
-  }
-  .pearl.active {
-    transform: scale(1.35);
-    box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink);
-  }
-  .ring {
+  .needle {
     position: absolute;
-    top: calc(var(--line-y) - 11px);
-    width: 22px;
-    height: 22px;
-    margin-left: -11px;
-    border: 1.5px solid var(--lapis);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.35);
-    box-shadow: 0 0 0 4px rgba(34, 65, 140, 0.08);
+    top: 4px;
+    height: calc(var(--cap) + 60px);
+    width: 1.5px;
+    margin-left: -0.75px;
+    background: var(--rubric);
     pointer-events: none;
     z-index: 4;
-    transition: left 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: left 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .ghost {
-    position: absolute;
-    top: calc(var(--line-y) - 14px);
+  .needle.ghost {
     width: 1px;
-    height: 28px;
     background: var(--ink-2);
-    opacity: 0.3;
-    pointer-events: none;
+    opacity: 0.5;
+    transition: none;
   }
-  .loupe {
+  .scrubbing .needle,
+  .scrubbing .needle-foot,
+  .scrubbing .caption {
+    transition: none;
+  }
+  .needle-foot {
     position: absolute;
-    bottom: calc(100% + 2px);
-    transform: translateX(-50%);
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    max-width: 300px;
-    padding: 7px 14px 8px;
-    background: var(--paper);
-    border: 1px solid var(--line-strong);
-    border-radius: 4px;
-    box-shadow: var(--shadow-float);
+    top: calc(var(--cap) + 52px - 2.5px);
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--rubric);
+    border: 1.5px solid var(--paper);
+    transform: rotate(45deg);
     pointer-events: none;
+    z-index: 4;
+    transition: left 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .caption {
+    position: absolute;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-left: 22px;
     white-space: nowrap;
+    pointer-events: none;
+    transition: left 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .loupe.right {
-    transform: translateX(-88%);
+  .caption::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 16px;
+    border-top: 1.5px solid var(--rubric);
   }
-  .loupe.left {
-    transform: translateX(-12%);
+  .caption.ghost::before {
+    border-top: 1px solid var(--ink-2);
   }
-  .loupe-year {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-variant-numeric: oldstyle-nums;
+  .caption.flip {
+    padding: 0 22px 0 0;
+    transform: translateX(-100%);
+    flex-direction: row-reverse;
   }
-  .loupe-story {
-    max-width: 272px;
-    margin-top: 3px;
-    padding-top: 3px;
+  .caption.flip::before {
+    left: auto;
+    right: 0;
+  }
+  .caption.ghost {
+    transition: none;
+  }
+  .cap-year {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cap-story {
+    max-width: 420px;
     overflow: hidden;
     text-overflow: ellipsis;
-    border-top: 1.5px solid var(--pigment);
     font-family: var(--serif);
-    font-size: 13px;
-    color: var(--ink-2);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink);
   }
   input[type="range"] {
     position: absolute;
     z-index: 2;
     left: 0;
     right: 0;
-    top: calc(var(--line-y) - 18px);
+    top: var(--cap);
     width: 100%;
-    height: 36px;
+    height: 72px;
     margin: 0;
     opacity: 0;
     cursor: ew-resize;
   }
-  .ruler:has(input:focus-visible) .ring {
-    outline: 2px solid var(--lapis);
+  .ruler:has(input:focus-visible) .needle-foot {
+    outline: 2px solid var(--rubric);
     outline-offset: 3px;
   }
   @media (max-width: 860px) {
     .scrubber {
       height: auto;
-      flex-wrap: wrap;
-      gap: 4px 14px;
-      padding: 10px 16px 2px;
+      flex-direction: column;
+      gap: 0;
+      padding: 10px 16px 6px;
     }
     .readout {
       width: auto;
-      flex: 1;
-      display: flex;
+      flex-direction: row;
       align-items: baseline;
       gap: 12px;
     }
@@ -523,19 +546,21 @@ function togglePlay() {
       margin-top: 0;
     }
     .play {
-      --medal-size: 40px;
+      margin: 0 0 0 auto;
+    }
+    .play span {
+      display: none;
     }
     .ruler {
-      --line-y: 36px;
-      flex: none;
-      width: 100%;
-      height: 46px;
+      --cap: 22px;
+      height: 92px;
     }
     .eras,
-    .boundary,
-    .end,
-    .loupe {
+    .ticks span:nth-child(even) {
       display: none;
+    }
+    .cap-story {
+      max-width: 220px;
     }
   }
 </style>

@@ -55,41 +55,34 @@ const pearls = $derived(
 );
 
 /**
- * The river of time: a stream around the thread that swells where the atlas holds many stories
- * (current-lens stories weigh most) and narrows where it holds few. Smoothed with a Catmull-Rom
- * spline so it flows rather than zig-zags.
+ * A landscape of history: mountain ranges rising from the thread where the atlas holds many
+ * stories. The back range counts every story (pale, soft); the front range counts the current
+ * lens (crisp ridge). Smoothed with a Catmull-Rom spline.
  */
-const river = $derived.by(() => {
-  const SAMPLES = 120;
-  const SIGMA = 1.9;
+function ridge(weightOf: (on: boolean) => number, sigma: number, height: number) {
+  const SAMPLES = 140;
   const dens = Array.from({ length: SAMPLES + 1 }, (_, i) => {
     const x = (i / SAMPLES) * 100;
     let d = 0;
-    for (const p of pearls) d += (p.on ? 1 : 0.3) * Math.exp(-(((x - p.left) / SIGMA) ** 2));
+    for (const p of pearls) d += weightOf(p.on) * Math.exp(-(((x - p.left) / sigma) ** 2));
     return d;
   });
   const max = Math.max(1e-6, ...dens);
-  const pts = dens.map((d, i) => [(i / SAMPLES) * 1000, 0.8 + 16.5 * (d / max) ** 0.9] as const);
-  const spline = (sign: 1 | -1, list: readonly (readonly [number, number])[]) => {
-    const y = (h: number) => 20 - sign * h;
-    let path = "";
-    for (let i = 0; i < list.length - 1; i += 1) {
-      const p0 = list[Math.max(0, i - 1)] as readonly [number, number];
-      const p1 = list[i] as readonly [number, number];
-      const p2 = list[i + 1] as readonly [number, number];
-      const p3 = list[Math.min(list.length - 1, i + 2)] as readonly [number, number];
-      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, y(p1[1] + (p2[1] - p0[1]) / 6)];
-      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, y(p2[1] - (p3[1] - p1[1]) / 6)];
-      path += `C${c1[0]?.toFixed(1)} ${c1[1]?.toFixed(2)} ${c2[0]?.toFixed(1)} ${c2[1]?.toFixed(2)} ${p2[0].toFixed(1)} ${y(p2[1]).toFixed(2)}`;
-    }
-    return path;
-  };
-  const first = pts[0] as readonly [number, number];
-  const top = `M${first[0]} ${(20 - first[1]).toFixed(2)}${spline(1, pts)}`;
-  const reversed = [...pts].reverse();
-  const last = reversed[0] as readonly [number, number];
-  const bottom = `M${last[0]} ${(20 + last[1]).toFixed(2)}${spline(-1, reversed)}`;
-  return { top, bottom, area: `${top}L${last[0]} ${(20 + last[1]).toFixed(2)}${spline(-1, reversed)}Z` };
+  const pts = dens.map((d, i) => [(i / SAMPLES) * 1000, 40 - height * (d / max) ** 0.85] as const);
+  let line = `M0 ${(pts[0] as readonly [number, number])[1].toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[Math.max(0, i - 1)] as readonly [number, number];
+    const p1 = pts[i] as readonly [number, number];
+    const p2 = pts[i + 1] as readonly [number, number];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)] as readonly [number, number];
+    line += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(1)} ${p2[1].toFixed(2)}`;
+  }
+  return { line, area: `${line}L1000 40L0 40Z` };
+}
+
+const ranges = $derived({
+  back: ridge(() => 1, 3.4, 30),
+  front: ridge((on) => (on ? 1 : 0.08), 1.8, 36),
 });
 
 /** The loupe: the year under the pointer and the nearest story to it. */
@@ -167,21 +160,27 @@ function togglePlay() {
       {/each}
     </div>
 
-    <svg class="river" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="land" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <clipPath id="river-past"><rect x="0" y="0" width={handlePct * 10} height="40" /></clipPath>
-        <clipPath id="river-future"><rect x={handlePct * 10} y="0" width={1000 - handlePct * 10} height="40" /></clipPath>
+        <clipPath id="land-past"><rect x="0" y="0" width={handlePct * 10} height="40" /></clipPath>
+        <clipPath id="land-future"><rect x={handlePct * 10} y="0" width={1000 - handlePct * 10} height="40" /></clipPath>
+        <linearGradient id="land-fade-future" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3B4560" stop-opacity="0.2" />
+          <stop offset="1" stop-color="#3B4560" stop-opacity="0.03" />
+        </linearGradient>
+        <linearGradient id="land-fade-past" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#22418C" stop-opacity="0.3" />
+          <stop offset="1" stop-color="#22418C" stop-opacity="0.05" />
+        </linearGradient>
       </defs>
-      <g clip-path="url(#river-future)">
-        <path d={river.area} class="water" />
-        <path d={river.top} class="bank" vector-effect="non-scaling-stroke" />
-        <path d={river.bottom} class="bank" vector-effect="non-scaling-stroke" />
-      </g>
-      <g clip-path="url(#river-past)" class="past">
-        <path d={river.area} class="water" />
-        <path d={river.top} class="bank" vector-effect="non-scaling-stroke" />
-        <path d={river.bottom} class="bank" vector-effect="non-scaling-stroke" />
-      </g>
+      {#each [["future", "land-future"], ["past", "land-past"]] as [when, clip] (when)}
+        <g clip-path={`url(#${clip})`} class={when}>
+          <path d={ranges.back.area} class="back" />
+          <path d={ranges.back.line} class="back-ridge" vector-effect="non-scaling-stroke" />
+          <path d={ranges.front.area} fill={`url(#land-fade-${when})`} />
+          <path d={ranges.front.line} class="front-ridge" vector-effect="non-scaling-stroke" />
+        </g>
+      {/each}
     </svg>
     <div class="thread" aria-hidden="true"></div>
 
@@ -279,7 +278,7 @@ function togglePlay() {
     border-color: rgba(34, 65, 140, 0.4);
   }
   .ruler {
-    --line-y: 46px;
+    --line-y: 50px;
     flex: 1;
     min-width: 0;
     position: relative;
@@ -287,7 +286,7 @@ function togglePlay() {
   }
   .eras span {
     position: absolute;
-    top: 2px;
+    top: calc(var(--line-y) + 24px);
     transform: translateX(-50%);
     font-family: var(--serif);
     font-style: italic;
@@ -299,33 +298,40 @@ function togglePlay() {
   .eras span.current {
     color: var(--ink);
   }
-  .river {
+  .land {
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(var(--line-y) - 20px);
+    top: calc(var(--line-y) - 40px);
     width: 100%;
     height: 40px;
     pointer-events: none;
     overflow: visible;
   }
-  .water {
-    fill: var(--ink-2);
-    opacity: 0.07;
+  .land .future {
+    color: var(--ink-2);
   }
-  .bank {
+  .land .past {
+    color: var(--lapis);
+  }
+  .back {
+    fill: currentColor;
+    opacity: 0.06;
+  }
+  .back-ridge {
     fill: none;
-    stroke: var(--ink-2);
-    stroke-width: 0.8;
-    opacity: 0.4;
+    stroke: currentColor;
+    stroke-width: 0.7;
+    opacity: 0.25;
   }
-  .past .water {
-    fill: var(--lapis);
-    opacity: 0.16;
+  .front-ridge {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.1;
+    opacity: 0.8;
   }
-  .past .bank {
-    stroke: var(--lapis);
-    opacity: 0.7;
+  .future .front-ridge {
+    opacity: 0.45;
   }
   .thread {
     position: absolute;
@@ -334,7 +340,7 @@ function togglePlay() {
     top: var(--line-y);
     height: 1px;
     background: var(--ink-2);
-    opacity: 0.22;
+    opacity: 0.45;
     pointer-events: none;
   }
   .scrubbing .ring {
@@ -354,7 +360,7 @@ function togglePlay() {
   .boundary,
   .end {
     position: absolute;
-    top: calc(var(--line-y) + 20px);
+    top: calc(var(--line-y) + 8px);
     font-family: var(--serif);
     font-style: italic;
     font-size: 12.5px;
@@ -514,10 +520,10 @@ function togglePlay() {
       --medal-size: 40px;
     }
     .ruler {
-      --line-y: 22px;
+      --line-y: 36px;
       flex: none;
       width: 100%;
-      height: 48px;
+      height: 46px;
     }
     .eras,
     .boundary,

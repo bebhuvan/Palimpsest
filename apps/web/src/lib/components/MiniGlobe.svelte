@@ -238,7 +238,7 @@ const labels = $derived.by(() => {
     <path d={landPath} fill="none" stroke="#22418C" stroke-opacity="0.22" stroke-width={w} stroke-linejoin="round" />
     <path d={landPath} fill="none" stroke="url(#mini-sea)" stroke-width={w - 1.1} stroke-linejoin="round" />
   {/each}
-  <path d={landPath} fill="#E3E7EF" stroke="#56607C" stroke-width="0.6" stroke-opacity="0.7" />
+  <path d={landPath} fill="#E3E7EF" />
   {#each graticule as d, i (i)}
     <path {d} fill="none" stroke="#E4E9F3" stroke-width="0.8" />
   {/each}
@@ -304,9 +304,9 @@ const labels = $derived.by(() => {
     }
   }
   .place {
-    font-family: var(--sans);
-    font-size: 12.5px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 13.5px;
+    font-weight: 500;
     fill: #26345f;
     paint-order: stroke;
     stroke: #ffffff;

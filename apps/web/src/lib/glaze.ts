@@ -4,14 +4,14 @@
  */
 import type { ArcKind, BridgeCard, InsightDiscipline, MapLens, WorldRegion } from "@atlas/schema";
 
-/** Lens pigments: medallion fills, beacon fills, legend strokes. */
+/** Lens pigments (saffron, lapis, Tyrian, madder, malachite, rose): beacons, legend, chosen lens. */
 export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#B4872A",
-  routes: "#4E6FAE",
-  beliefs: "#7A3E86",
-  shocks: "#C24A2C",
-  craft: "#2D8460",
-  voices: "#A8325A",
+  peoples: "#B97C0C",
+  routes: "#2453B3",
+  beliefs: "#7A3FA0",
+  shocks: "#A12F2F",
+  craft: "#1C8559",
+  voices: "#BF3A6B",
 };
 
 export const MAP = {
@@ -34,9 +34,46 @@ export const MAP = {
   edge: "#FFFFFF",
   hair: "#1C2A55",
   coast: "#56607C",
-  arc: "#22418C",
+  arc: "#2453B3",
   label: "#26345F",
+  /** Vermilion: the open story, the present moment. */
+  rubric: "#CF3F28",
+  muted: "#B9BFCB",
 } as const;
+
+/** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
+export const DIAMOND = "atlas-diamond";
+
+/** Beacon fill: vermilion for the open story, the lens pigment for matches, a quiet grey otherwise. */
+export function beaconColor(lens: MapLens): unknown {
+  return [
+    "case",
+    ["==", ["get", "active"], 1],
+    MAP.rubric,
+    ["==", ["get", "lensMatch"], 1],
+    LENS_COLOR[lens],
+    MAP.muted,
+  ];
+}
+
+/**
+ * A 32 px diamond as a signed distance field in MapLibre's encoding (edge at alpha 192, 8 px of
+ * falloff each side), so one image serves every colour and halo width.
+ */
+export function diamondSdf(): { width: number; height: number; data: Uint8Array } {
+  const size = 32;
+  const half = size / 2;
+  const reach = 10;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const outside = (Math.abs(x + 0.5 - half) + Math.abs(y + 0.5 - half) - reach) / Math.SQRT2;
+      const alpha = Math.max(0, Math.min(255, Math.round(255 * (0.75 - outside / 8))));
+      data[(y * size + x) * 4 + 3] = alpha;
+    }
+  }
+  return { width: size, height: size, data };
+}
 
 export const DISCIPLINE_LABEL: Record<InsightDiscipline, string> = {
   archaeology: "Archaeology",

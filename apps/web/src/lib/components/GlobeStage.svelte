@@ -34,7 +34,7 @@ import {
   postmarkArcsToGeoJson,
   postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
-import { LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
+import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { SEAS } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
@@ -302,12 +302,7 @@ function syncDataToMap() {
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
   if (map.getLayer("beacons-core")) {
-    map.setPaintProperty("beacons-core", "circle-color", [
-      "case",
-      ["==", ["get", "lensMatch"], 1],
-      LENS_COLOR[lens],
-      "#C9CED9",
-    ]);
+    map.setPaintProperty("beacons-core", "icon-color", beaconColor(lens) as never);
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
@@ -762,14 +757,10 @@ onMount(() => {
       },
       {
         id: "arc-endpoints",
-        type: "circle",
+        type: "symbol",
         source: "arc-endpoints-src",
-        paint: {
-          "circle-radius": 3.5,
-          "circle-color": "#FFFFFF",
-          "circle-stroke-width": 2,
-          "circle-stroke-color": MAP.arc,
-        },
+        layout: { "icon-image": DIAMOND, "icon-size": 0.48, "icon-allow-overlap": true, "icon-ignore-placement": true },
+        paint: { "icon-color": MAP.edge, "icon-halo-color": MAP.arc, "icon-halo-width": 1.6 },
       },
       {
         id: "postmarks-dots",
@@ -812,42 +803,22 @@ onMount(() => {
         },
       },
       {
-        id: "beacons-halo",
-        type: "circle",
-        source: "beacons-src",
-        filter: ["==", ["get", "active"], 1],
-        paint: { "circle-radius": 15, "circle-color": "rgba(34, 65, 140, 0.14)" },
-      },
-      {
         id: "beacons-core",
-        type: "circle",
+        type: "symbol",
         source: "beacons-src",
-        paint: {
-          "circle-radius": ["case", ["==", ["get", "inSpan"], 1], 6, 4.5],
-          "circle-color": ["case", ["==", ["get", "lensMatch"], 1], LENS_COLOR[lens], "#C9CED9"],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.5],
-          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.5],
+        layout: {
+          "icon-image": DIAMOND,
+          "icon-size": ["case", ["==", ["get", "active"], 1], 0.95, ["==", ["get", "inSpan"], 1], 0.72, 0.56],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "symbol-sort-key": ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]],
         },
-      },
-      {
-        id: "beacons-ring",
-        type: "circle",
-        source: "beacons-src",
         paint: {
-          "circle-radius": ["case", ["==", ["get", "inSpan"], 1], 9.5, 7.5],
-          "circle-color": "rgba(0, 0, 0, 0)",
-          "circle-stroke-width": 1,
-          "circle-stroke-color": MAP.arc,
-          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 0.75, 0.2],
+          "icon-color": beaconColor(lens),
+          "icon-halo-color": MAP.edge,
+          "icon-halo-width": 1.6,
+          "icon-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.6],
         },
-      },
-      {
-        id: "ground-pin-halo",
-        type: "circle",
-        source: "ground-pin-src",
-        paint: { "circle-radius": 16, "circle-color": "rgba(34, 65, 140, 0.14)" },
       },
       {
         id: "ground-pin-core",
@@ -897,6 +868,9 @@ onMount(() => {
     m.on("idle", () => {
       refreshFocus();
       refreshLabels();
+    });
+    m.on("styleimagemissing", (e: { id: string }) => {
+      if (e.id === DIAMOND && !m.hasImage(DIAMOND)) m.addImage(DIAMOND, diamondSdf(), { sdf: true });
     });
     m.on("style.load", initMapOnce);
     m.on("load", initMapOnce);
@@ -1135,7 +1109,7 @@ onMount(() => {
       <button
         type="button"
         class="gz-medal"
-        style:--medal-fill="var(--lapis)"
+        style:--medal-fill="var(--rubric)"
         aria-pressed={drillMode}
         aria-label="Look beneath a spot: click the map to see every state that held it"
         title="Look beneath a spot"
@@ -1297,7 +1271,7 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f6f8fc 60%, #e9eef7 100%);
+    background: var(--paper);
   }
   .globe-wrap.drill-mode :global(.maplibregl-canvas) {
     cursor: crosshair;
@@ -1389,17 +1363,27 @@ onMount(() => {
   .group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 2px;
   }
   .map-controls .gz-medal {
-    --medal-size: 38px;
-    border-color: rgba(15, 26, 58, 0.14);
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 1px 2px rgba(15, 26, 58, 0.06);
+    --medal-size: 36px;
+    position: relative;
+  }
+  .map-controls .group + .group {
+    padding-top: 12px;
+    border-top: 1px solid var(--line-strong);
   }
   .map-controls .gz-medal[aria-pressed="true"] {
-    border-color: var(--medal-fill, var(--ink));
-    background: var(--medal-fill, var(--ink));
+    color: var(--medal-fill, var(--rubric));
+  }
+  .map-controls .gz-medal[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 9px;
+    bottom: 9px;
+    width: 1.5px;
+    background: currentColor;
   }
   .map-credit {
     position: absolute;
@@ -1414,7 +1398,7 @@ onMount(() => {
     max-width: calc(100% - 48px);
     font-size: 13px;
     color: var(--muted);
-    text-shadow: 0 0 4px #ffffff;
+    text-shadow: 0 0 4px var(--paper);
   }
   .map-credit strong {
     color: var(--ink);
@@ -1501,8 +1485,7 @@ onMount(() => {
     max-height: 180px;
     object-fit: contain;
     margin-top: 10px;
-    border-radius: 10px;
-    background: #eef0f4;
+    background: var(--field);
   }
   .inspect-actions {
     display: flex;

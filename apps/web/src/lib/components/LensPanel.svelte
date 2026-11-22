@@ -26,7 +26,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
           style:--medal-fill={LENS_COLOR[id]}
           onclick={() => onSelectLens(id)}
         >
-          <span class="gz-medal" class:on={lens === id}><Icon name={id} size={23} /></span>
+          <span class="gz-medal" class:on={lens === id}><Icon name={id} size={22} /></span>
           <span class="name">{LENS_META[id].label}</span>
           <span class="count tabular">{counts[id]}</span>
         </button>
@@ -34,16 +34,17 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     {/each}
   </ul>
   <dl class="legend">
-    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#22418C" stroke-width="1.4"></path></svg></dt><dd>Route, letter, embassy</dd></div>
-    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#22418C" stroke-width="1.4" stroke-dasharray="3 3"></path></svg></dt><dd>War, plague, raid</dd></div>
-    <div><dt><svg width="26" height="10" aria-hidden="true"><circle cx="13" cy="5" r="4" fill="#FFFFFF" stroke="#22418C" stroke-width="1.6"></circle></svg></dt><dd>A story to open</dd></div>
+    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="var(--lapis)" stroke-width="1.5"></path></svg></dt><dd>Route, letter, embassy</dd></div>
+    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="var(--lapis)" stroke-width="1.5" stroke-dasharray="3 3"></path></svg></dt><dd>War, plague, raid</dd></div>
+    <div><dt><svg width="26" height="12" aria-hidden="true"><path d="M13 1.5 17.5 6 13 10.5 8.5 6z" fill="var(--lapis)" stroke="var(--paper)" stroke-width="1"></path></svg></dt><dd>A story to open</dd></div>
+    <div><dt><svg width="26" height="12" aria-hidden="true"><path d="M13 1.5 17.5 6 13 10.5 8.5 6z" fill="var(--rubric)" stroke="var(--paper)" stroke-width="1"></path></svg></dt><dd>The story you have open</dd></div>
   </dl>
 </section>
 
 <nav class="lens-tabs" aria-label="Lenses">
   {#each MAP_LENSES as id (id)}
     <button type="button" aria-pressed={lens === id} style:--medal-fill={LENS_COLOR[id]} onclick={() => onSelectLens(id)}>
-      <span class="gz-medal" class:on={lens === id}><Icon name={id} size={16} /></span>
+      <span class="gz-medal" class:on={lens === id}><Icon name={id} size={19} /></span>
       {LENS_META[id].shortLabel}
     </button>
   {/each}
@@ -56,15 +57,20 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     top: 0;
     z-index: 6;
     padding: 28px 56px 32px 28px;
-    background: radial-gradient(ellipse 120% 100% at 0% 0%, #ffffff 50%, rgba(255, 255, 255, 0.8) 64%, rgba(255, 255, 255, 0) 88%);
+    background: radial-gradient(
+      ellipse 120% 100% at 0% 0%,
+      var(--paper) 52%,
+      color-mix(in srgb, var(--paper) 82%, transparent) 66%,
+      transparent 88%
+    );
     padding-bottom: 72px;
     padding-right: 96px;
   }
   h2 {
     margin: 0 0 12px;
-    font-family: var(--serif);
+    font-family: var(--sans);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
@@ -84,8 +90,9 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     padding: 0;
   }
   li button {
+    position: relative;
     display: grid;
-    grid-template-columns: 46px minmax(0, 1fr) 28px;
+    grid-template-columns: 40px minmax(0, 1fr) 28px;
     align-items: center;
     width: 248px;
     min-height: 44px;
@@ -94,22 +101,36 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     background: none;
     text-align: left;
     color: var(--ink-2);
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-size: 17px;
+    transition: color 180ms ease;
   }
   li button:hover {
     color: var(--ink);
   }
   li button[aria-pressed="true"] {
     color: var(--ink);
-    font-weight: 600;
+    font-style: italic;
+  }
+  li button[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 12px;
+    bottom: 12px;
+    width: 2px;
+    background: var(--medal-fill);
   }
   li .gz-medal {
-    --medal-size: 38px;
+    --medal-size: 30px;
+    justify-self: start;
+    color: var(--muted);
   }
   .count {
     justify-self: end;
+    font-family: var(--sans);
     font-size: 12.5px;
-    font-weight: 400;
+    font-style: normal;
     color: var(--muted);
   }
   .legend {
@@ -145,7 +166,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       gap: 18px;
       overflow-x: auto;
       padding: 0 16px;
-      background: linear-gradient(rgba(255, 255, 255, 0.96) 70%, rgba(255, 255, 255, 0));
+      background: linear-gradient(var(--paper) 70%, transparent);
       scrollbar-width: none;
     }
     .lens-tabs::-webkit-scrollbar {
@@ -167,10 +188,18 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       gap: 8px;
     }
     .lens-tabs .gz-medal {
-      --medal-size: 30px;
+      --medal-size: 22px;
+      color: var(--muted);
+    }
+    .lens-tabs button {
+      font-family: var(--serif);
+      font-size: 16.5px;
+      font-weight: 400;
     }
     .lens-tabs button[aria-pressed="true"] {
       color: var(--ink);
+      font-style: italic;
+      box-shadow: inset 0 -2px 0 var(--medal-fill);
     }
   }
 </style>

@@ -102,9 +102,9 @@ const jsonLd = $derived({
     <div class="story" bind:this={storyEl}>
       {#each trail.stops as s, i (s.step)}
         <section class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
-          <span class="gz-numeral">{roman(i + 1)}<span>Stop {countWord(i + 1)}</span></span>
+          <span class="waypoint" aria-hidden="true"></span>
           <div class="year">{formatYear(s.year)}</div>
-          <div class="place">{s.placeName}</div>
+          <div class="place"><span class="stop-n">{roman(i + 1)}</span>{s.placeName}</div>
           <div class="era">{s.eraLabel}</div>
           <h2>{s.headline}</h2>
           <p class="detail">
@@ -237,13 +237,46 @@ const jsonLd = $derived({
     align-items: start;
     margin-top: 80px;
   }
-  .stop {
-    padding: 8px 0;
-    transition: opacity 240ms ease;
-    opacity: 0.45;
+  /* The story is one journey: a single route line runs down the text, a waypoint at every stop.
+     Every stop stays in full ink; only the year being read turns vermilion. */
+  .story {
+    position: relative;
+    padding-left: 44px;
   }
-  .stop.current {
-    opacity: 1;
+  .story::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 34px;
+    bottom: 40px;
+    width: 1px;
+    background: var(--ink);
+    opacity: 0.5;
+  }
+  .stop {
+    position: relative;
+    padding: 8px 0;
+  }
+  .waypoint {
+    position: absolute;
+    left: -44px;
+    top: 34px;
+    width: 13px;
+    height: 13px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    transform: rotate(45deg);
+    transition:
+      background 220ms ease,
+      border-color 220ms ease;
+  }
+  .stop.current .waypoint {
+    background: var(--rubric);
+    border-color: var(--rubric);
+  }
+  .stop-n {
+    margin-right: 12px;
+    color: var(--rubric);
   }
   .year {
     font-family: var(--serif);
@@ -305,7 +338,7 @@ const jsonLd = $derived({
     gap: 2px;
     margin: 28px 0 28px 12px;
     padding: 18px 0 18px 28px;
-    border-left: 1px dashed var(--ink-2);
+    border-left: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;

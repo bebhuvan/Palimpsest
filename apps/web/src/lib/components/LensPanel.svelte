@@ -26,7 +26,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
           style:--medal-fill={LENS_COLOR[id]}
           onclick={() => onSelectLens(id)}
         >
-          <span class="gz-medal" class:on={lens === id}><Icon name={id} /></span>
+          <span class="gz-medal" class:on={lens === id}><Icon name={id} size={23} /></span>
           <span class="name">{LENS_META[id].label}</span>
           <span class="count tabular">{counts[id]}</span>
         </button>
@@ -94,6 +94,9 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   li button[aria-pressed="true"] {
     color: var(--ink);
     font-weight: 600;
+  }
+  li .gz-medal {
+    --medal-size: 38px;
   }
   .count {
     justify-self: end;

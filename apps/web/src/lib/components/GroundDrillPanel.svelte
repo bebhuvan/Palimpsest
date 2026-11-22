@@ -52,7 +52,7 @@ const QUICK_JUMPS: readonly { label: string; coords: Coords }[] = [
   { label: "Kyoto", coords: [135.77, 35.01] },
 ];
 
-const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1400, 1800, 2024];
+const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1400, 2024];
 
 const ARCHIVE_KIND_META: Record<
   GroundDrillResponse["nearbyArchives"][number]["kind"],

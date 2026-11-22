@@ -19,19 +19,36 @@ const { sources }: Props = $props();
 
 <style>
   .sources {
-    margin: 16px 0 0;
-    padding-left: 22px;
+    margin: 18px 0 0;
+    padding-left: 26px;
     display: grid;
-    gap: 10px;
-    font-size: 14px;
-    line-height: 1.55;
+    gap: 12px;
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: oldstyle-nums;
+  }
+  .sources ::marker {
+    color: var(--rubric);
+    font-size: 15px;
   }
   a {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+    transition:
+      color 180ms ease,
+      text-decoration-color 180ms ease;
+  }
+  a:hover {
+    color: var(--rubric);
+    text-decoration-color: currentColor;
   }
   .licence {
+    font-style: italic;
+    font-size: 15px;
     color: var(--muted);
   }
 </style>

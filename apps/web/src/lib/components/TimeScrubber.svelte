@@ -62,13 +62,28 @@ const fine = $derived.by(() => {
 });
 const fx = (y: number) => ((y - fine.lo) / fine.span) * width;
 
+/** Era names only where they fit; the current era is always named and its neighbours give way. */
+const eraLabels = $derived.by(() => {
+  const all = ERAS.map((e) => {
+    const lo = frac(e.from) * width;
+    const hi = frac(e.to) * width;
+    return { ...e, x: (lo + hi) / 2, edge: lo, half: e.label.length * 4.4 + 8 };
+  });
+  const current = all.find((e) => e.id === currentEra);
+  return all.map((e) => {
+    const clashesCurrent = current && e !== current && Math.abs(e.x - current.x) < e.half + current.half;
+    const fits = all.every((o) => o === e || Math.abs(o.x - e.x) >= o.half + e.half);
+    return { ...e, show: e === current || (fits && !clashesCurrent) };
+  });
+});
+
 const overview = $derived({
-  eras: ERAS.map((e) => ({ ...e, x: ((frac(e.from) + frac(e.to)) / 2) * width, edge: frac(e.from) * width })),
+  eras: eraLabels,
   ticks: [-3000, -2000, -1000, 1, 500, 1000, 1500, 2000].map((y) => frac(y) * width),
   windowLo: frac(Math.max(MIN_YEAR, fine.lo)) * width,
   windowHi: frac(Math.min(MAX_YEAR, fine.hi)) * width,
   here: frac(year) * width,
-  dots: beacons.map((b) => ({ id: b.id, x: frac(b.year) * width, on: b.lenses.includes(lens) })),
+  dots: beacons.filter((b) => b.lenses.includes(lens)).map((b) => ({ id: b.id, x: frac(b.year) * width, on: true })),
 });
 
 /** The engraved fan: two curves opening from the window above to the ends of the magnified scale. */
@@ -96,23 +111,26 @@ const marks = $derived.by(() => {
   const inView = beacons
     .filter((b) => b.year >= fine.lo && b.year <= fine.hi)
     .map((b) => ({ b, x: fx(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }));
-  const placed: { b: StoryBeacon; x: number; row: number; w: number }[] = [];
+  const placed: { b: StoryBeacon; x: number; row: number; w: number; left: boolean }[] = [];
+  const maxChars = width < 520 ? 26 : 38;
+  const maxLabels = width < 520 ? 3 : 5;
   const byNearness = [...inView].sort(
     (p, q) => Number(q.active) - Number(p.active) || Math.abs(p.x - width / 2) - Math.abs(q.x - width / 2),
   );
   for (const m of byNearness) {
-    if (placed.length >= 5) break;
-    const w = Math.min(280, m.b.title.length * 7.4) + 16;
-    const start = m.x > width - w ? m.x - w : m.x;
+    if (placed.length >= maxLabels) break;
+    const w = Math.min(maxChars, m.b.title.length) * 7.4 + 16;
+    const left = m.x > width - w && m.x - w >= 0;
+    const start = left ? m.x - w : m.x;
     for (let row = 0; row < LABEL_ROWS.length; row += 1) {
       const clash = placed.some((p) => p.row === row && start < p.x + p.w && start + w > p.x);
       if (!clash) {
-        placed.push({ b: m.b, x: start, row, w });
+        placed.push({ b: m.b, x: start, row, w, left });
         break;
       }
     }
   }
-  return { inView, labels: placed };
+  return { inView, labels: placed, maxChars };
 });
 
 function yearFromOverview(clientX: number, rect: DOMRect): Year {
@@ -206,9 +224,11 @@ function togglePlay() {
       <!-- The whole of history -->
       {#each overview.eras as e (e.id)}
         {#if e.edge > 0}<line x1={e.edge} x2={e.edge} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />{/if}
-        <text x={e.x} y={OVER_Y - 10} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
-          {e.label}
-        </text>
+        {#if e.show}
+          <text x={e.x} y={OVER_Y - 10} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
+            {e.label}
+          </text>
+        {/if}
       {/each}
       <line x1="0" x2={width} y1={OVER_Y} y2={OVER_Y} class="over-line" />
       {#each overview.dots as d (d.id)}
@@ -226,14 +246,17 @@ function togglePlay() {
         <line x1={t.x} x2={t.x} y1={FINE_Y} y2={FINE_Y + (t.major ? 8 : 4)} class="tick" class:major={t.major} />
         {#if t.major}<text x={t.x} y={FINE_Y + 24} text-anchor="middle" class="tick-label">{fmt(t.y)}</text>{/if}
       {/each}
+      <!-- The needle stays put; the years slide beneath it -->
+      <line x1={width / 2} x2={width / 2} y1={FINE_Y - 20} y2={FINE_Y + 10} class="needle" />
+      <path d={`M${width / 2 - 4.5} ${FINE_Y - 25}h9l-4.5 6z`} class="needle-head" />
       {#each marks.labels as l (l.b.id)}
         {@const mx = fx(l.b.year)}
         {@const ly = LABEL_ROWS[l.row] ?? LABEL_ROWS[0]}
         <line x1={mx} x2={mx} y1={ly + 5} y2={FINE_Y - 6} class="leader" />
         <text
-          x={mx > l.x ? mx - 6 : mx + 6}
+          x={l.left ? mx - 6 : mx + 6}
           y={ly}
-          text-anchor={mx > l.x ? "end" : "start"}
+          text-anchor={l.left ? "end" : "start"}
           class="story-label"
           class:hot={hoverSlug === l.b.dossierSlug || l.b.dossierSlug === activeSlug}
           role="link"
@@ -244,7 +267,7 @@ function togglePlay() {
           onpointerenter={() => (hoverSlug = l.b.dossierSlug)}
           onpointerleave={() => (hoverSlug = null)}
         >
-          {l.b.title.length > 38 ? `${l.b.title.slice(0, 37).trimEnd()}…` : l.b.title}
+          {l.b.title.length > marks.maxChars ? `${l.b.title.slice(0, marks.maxChars - 1).trimEnd()}…` : l.b.title}
         </text>
       {/each}
       {#each marks.inView as m (m.b.id)}
@@ -264,9 +287,6 @@ function togglePlay() {
         </path>
       {/each}
 
-      <!-- The needle stays put; the years slide beneath it -->
-      <line x1={width / 2} x2={width / 2} y1={FINE_Y - 20} y2={FINE_Y + 10} class="needle" />
-      <path d={`M${width / 2 - 4.5} ${FINE_Y - 25}h9l-4.5 6z`} class="needle-head" />
     </svg>
     <input
       type="range"

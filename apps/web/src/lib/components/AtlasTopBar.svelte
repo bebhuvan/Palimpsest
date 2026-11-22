@@ -468,6 +468,26 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .palette-foot a {
     font-weight: 500;
   }
+  .surprise {
+    white-space: nowrap;
+  }
+  /* Mid widths: search and surprise keep their marks, lose their words, so the links never collide. */
+  @media (max-width: 1320px) {
+    .search-wrap {
+      flex: 0 0 auto;
+    }
+    .search-trigger {
+      width: 40px;
+      justify-content: center;
+      border-bottom-color: transparent;
+      color: var(--ink);
+    }
+    .trigger-text,
+    kbd,
+    .surprise .label {
+      display: none;
+    }
+  }
   @media (max-width: 860px) {
     .search-wrap {
       position: static;

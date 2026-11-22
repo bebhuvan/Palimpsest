@@ -822,14 +822,10 @@ onMount(() => {
       },
       {
         id: "ground-pin-core",
-        type: "circle",
+        type: "symbol",
         source: "ground-pin-src",
-        paint: {
-          "circle-radius": 6,
-          "circle-color": MAP.arc,
-          "circle-stroke-width": 2.5,
-          "circle-stroke-color": "#FFFFFF",
-        },
+        layout: { "icon-image": DIAMOND, "icon-size": 1, "icon-allow-overlap": true, "icon-ignore-placement": true },
+        paint: { "icon-color": MAP.rubric, "icon-halo-color": MAP.edge, "icon-halo-width": 1.8 },
       },
     );
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
+import AstrolabeMark from "./AstrolabeMark.svelte";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -48,17 +49,7 @@ const NAV = [
 
 <header class="site-header">
   <a href="/" class="brand" aria-label="Atlas of When, home">
-    <!-- The astrolabe: the instrument that joined sky, place and hour, shared from Alexandria to
-         Baghdad to Toledo. Limb, offset ecliptic, and the vermilion rule. -->
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="4.1" r="1.75" class="ink thin" />
-      <circle cx="16" cy="17.6" r="11.4" class="ink" />
-      <circle cx="16" cy="17.6" r="9.4" class="ink hair" />
-      <circle cx="16" cy="15.3" r="6.1" class="ink thin" />
-      <path d="M16 6.2v1.6M16 27.4v1.6M4.6 17.6h1.6M25.8 17.6h1.6" class="ink thin" />
-      <path d="M7.4 24.6 24.6 10.6" class="rule" />
-      <circle cx="16" cy="17.6" r="1.6" class="hub" />
-    </svg>
+    <span class="mark"><AstrolabeMark /></span>
     <span class="brand-name">Atlas<em>of</em>When</span>
   </a>
 
@@ -133,31 +124,9 @@ const NAV = [
   }
   .mark {
     flex: none;
+    display: block;
     width: 36px;
     height: 36px;
-    overflow: visible;
-  }
-  .mark .ink {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 1.6;
-    vector-effect: non-scaling-stroke;
-  }
-  .mark .thin {
-    stroke-width: 1.2;
-  }
-  .mark .hair {
-    stroke-width: 0.8;
-    opacity: 0.6;
-  }
-  .mark .rule {
-    stroke: var(--rubric);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
-  }
-  .mark .hub {
-    fill: var(--rubric);
   }
   .brand-name {
     font-family: var(--serif);
@@ -220,6 +189,18 @@ const NAV = [
     justify-content: flex-end;
     gap: 24px;
     min-width: 0;
+    white-space: nowrap;
+  }
+  @media (max-width: 1100px) {
+    .site-header {
+      gap: 28px;
+    }
+    .primary {
+      gap: 20px;
+    }
+    .actions {
+      gap: 14px;
+    }
   }
   .search-field {
     flex: 0 1 380px;

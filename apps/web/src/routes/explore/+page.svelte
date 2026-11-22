@@ -17,7 +17,6 @@ import { SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
-import Ornament from "#lib/components/Ornament.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -412,14 +411,6 @@ const jsonLd = $derived({
       {/each}
     </section>
 
-    <div class="dir-ornament"><Ornament /></div>
-    <section class="dir-block open-data">
-      <span class="gz-numeral">{roman(3)}<span>Open data</span></span>
-      <p class="gz-intro">
-        Everything on this site is also published as static JSON. Start from
-        <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>.
-      </p>
-    </section>
   {/if}
 </main>
 
@@ -720,12 +711,6 @@ const jsonLd = $derived({
   .trail-span {
     margin-top: 10px;
     font-size: 14px;
-  }
-  .dir-ornament {
-    margin-top: 88px;
-  }
-  .dir-ornament + .dir-block {
-    margin-top: 36px;
   }
   .side-globe {
     max-width: 300px;

@@ -30,8 +30,8 @@ const missing = $derived(status === 404);
       <p>Something failed while loading it. Try again, or start from the globe.</p>
     {/if}
     <div class="links">
-      <a href="/" class="gz-action primary"><span class="gz-medal"><Icon name="globe" /></span>Go to the globe</a>
-      <a href="/explore" class="gz-action"><span class="gz-medal"><Icon name="search" /></span>Explore everything</a>
+      <a href="/" class="gz-action primary"><span class="gz-medal"><Icon name="globe" /></span><span>Go to the globe</span></a>
+      <a href="/explore" class="gz-action"><span class="gz-medal"><Icon name="search" /></span><span>Explore everything</span></a>
     </div>
     <div class="nf-ornament"><Ornament /></div>
   </div>
@@ -39,19 +39,28 @@ const missing = $derived(status === 404);
 
 <style>
   .not-found {
-    max-width: 560px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 96px 20px;
+    padding: 112px 24px 96px;
+  }
+  .gz-kicker {
+    color: var(--rubric);
   }
   h1 {
-    margin: 10px 0 0;
-    font-size: 40px;
-    line-height: 1.1;
+    margin: 18px 0 0;
+    font-size: clamp(40px, 6vw, 72px);
+    font-weight: 370;
+    line-height: 1;
+    letter-spacing: -0.034em;
   }
   .gz-empty p:not(.gz-kicker) {
+    max-width: 30em;
+    margin: 22px 0 28px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 18px;
+    font-size: 23px;
+    line-height: 1.4;
+    color: var(--ink-2);
   }
   .nf-ornament {
     margin-top: 40px;

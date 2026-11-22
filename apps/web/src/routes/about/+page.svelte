@@ -180,20 +180,32 @@ const PILLARS = [
     margin: 0 auto;
     padding: 72px 32px 80px;
   }
+  .hero .gz-kicker {
+    color: var(--rubric);
+  }
   h1 {
-    margin: 18px 0 24px;
+    margin: 20px 0 26px;
     max-width: 14em;
-    font-size: clamp(38px, 5vw, 68px);
-    line-height: 1.08;
-    letter-spacing: -0.02em;
+    font-size: clamp(40px, 5.6vw, 88px);
+    font-weight: 370;
+    line-height: 0.98;
+    letter-spacing: -0.034em;
   }
   .lede {
     margin: 0;
     max-width: 32em;
     font-family: var(--serif);
     font-size: 21px;
-    line-height: 1.65;
+    line-height: 1.6;
     color: var(--reading);
+    font-variant-numeric: oldstyle-nums;
+  }
+  .lede::first-letter {
+    float: left;
+    margin: 0.07em 0.1em 0 0;
+    font-size: 4.6em;
+    line-height: 0.78;
+    color: var(--rubric);
   }
   .block {
     margin-top: 96px;
@@ -201,17 +213,19 @@ const PILLARS = [
   .block h2 {
     margin: 0 0 12px;
     max-width: 22em;
-    font-size: 34px;
-    line-height: 1.2;
+    font-size: 40px;
+    font-weight: 380;
+    line-height: 1.1;
+    letter-spacing: -0.026em;
   }
   .intro {
     margin: 0 0 44px;
     max-width: 40em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 19px;
-    line-height: 1.65;
-    color: var(--reading);
+    font-size: 21px;
+    line-height: 1.5;
+    color: var(--ink-2);
   }
   .pillars {
     list-style: none;
@@ -221,21 +235,27 @@ const PILLARS = [
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 36px 48px;
   }
+  .pillars li {
+    padding-top: 14px;
+    border-top: 1px solid var(--ink);
+  }
   .num {
     font-family: var(--serif);
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 500;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.06em;
     color: var(--rubric);
   }
   .pillars h3 {
-    margin: 8px 0;
-    font-size: 21px;
+    margin: 8px 0 10px;
+    font-size: 24px;
+    font-weight: 420;
+    line-height: 1.25;
   }
   .pillars p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 17.5px;
     line-height: 1.65;
     color: var(--ink-2);
   }
@@ -246,20 +266,20 @@ const PILLARS = [
   }
   .lens {
     padding-top: 16px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--ink);
   }
   .lens-name {
     display: flex;
     align-items: center;
-    gap: 14px;
-    font-family: var(--serif);
+    gap: 10px;
+    font-family: var(--sans);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
   .lens-name .gz-medal {
-    --medal-size: 38px;
+    --medal-size: 28px;
   }
   .about-ornament {
     margin-top: 96px;
@@ -272,8 +292,10 @@ const PILLARS = [
   .lens p {
     margin: 12px 0 0;
     font-family: var(--serif);
-    font-size: 18px;
-    line-height: 1.5;
+    font-style: italic;
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--ink-2);
   }
   .counts {
     margin: 8px 0 0;
@@ -284,7 +306,7 @@ const PILLARS = [
     color: var(--reading);
   }
   .counts strong {
-    font-weight: 500;
+    font-weight: 380;
     font-size: 1.35em;
     color: var(--ink);
     font-variant-numeric: lining-nums;
@@ -299,25 +321,29 @@ const PILLARS = [
   }
   .sources {
     padding-top: 40px;
-    border-top: 1px solid var(--line);
     scroll-margin-top: 24px;
   }
   .sources h2 {
-    font-size: 26px;
-    margin-bottom: 18px;
+    font-size: 36px;
+    margin-bottom: 22px;
   }
   .source-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: 28px 40px;
   }
+  .source-grid > div {
+    padding-top: 12px;
+    border-top: 1px solid var(--ink);
+  }
   .source-grid h3 {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-family: var(--sans);
-    font-size: 14px;
+    font-size: 11.5px;
     font-weight: 600;
-    color: var(--muted);
-    letter-spacing: 0;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
   .source-grid p {
     margin: 0;
@@ -336,7 +362,7 @@ const PILLARS = [
       margin-top: 64px;
     }
     .block h2 {
-      font-size: 27px;
+      font-size: 30px;
     }
     .intro {
       font-size: 16.5px;

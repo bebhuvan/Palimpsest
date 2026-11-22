@@ -244,7 +244,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
 <SiteHeader current="explore" />
 
-<main class="record" style:--wash={REGION_TONE[entity.region].wash} style:--deep={REGION_TONE[entity.region].deep}>
+<main class="record" style:--deep={REGION_TONE[entity.region].deep}>
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="/explore">Records</a><span aria-hidden="true">/</span>
     <a href={`/explore?q=${encodeURIComponent(entity.name)}`}>{KIND_META[entity.kind].plural}</a><span aria-hidden="true">/</span>
@@ -260,8 +260,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     {/if}
     <div class="hero-text">
       <p class="meta">
-        <span class="gz-kicker">{KIND_META[entity.kind].label}</span>
-        <span class="gz-aside">{REGION_LABELS[entity.region]}, {entity.dateLabel}</span>
+        <span class="gz-kicker kind">{KIND_META[entity.kind].label}</span>
+        <span class="gz-kicker region">{REGION_LABELS[entity.region]}</span>
+        <span class="gz-kicker date">{entity.dateLabel}</span>
       </p>
       <h1 class="gz-display">{entity.name}</h1>
       <p class="subtitle">{entity.subtitle}</p>
@@ -281,10 +282,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
       <div class="actions">
         <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-action primary">
-          <span class="gz-medal"><Icon name="globe" /></span>See this world in {formatYear(entity.focalYear)}
+          <span class="gz-medal"><Icon name="globe" /></span><span>See this world in {formatYear(entity.focalYear)}</span>
         </a>
         <a href={`/dossier/${primaryDossier.slug}`} class="gz-action">
-          <span class="gz-medal"><Icon name="arrow" /></span>Read the dossier
+          <span class="gz-medal"><Icon name="arrow" /></span><span>Read the dossier</span>
         </a>
       </div>
     </div>
@@ -450,24 +451,24 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    font-family: var(--serif);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
   }
   .crumbs a {
     color: var(--muted);
   }
+  .crumbs a:hover {
+    color: var(--rubric);
+  }
   .crumbs .here {
     color: var(--ink);
   }
   .hero {
     padding: 40px 0 48px;
-    background: color-mix(in srgb, var(--wash) 50%, var(--paper));
-    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--wash) 50%, var(--paper));
-    clip-path: inset(0 -100vmax);
     display: grid;
     grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
     gap: 56px;
@@ -488,8 +489,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     object-fit: contain;
   }
   .portrait figcaption {
-    margin-top: 10px;
-    font-size: 13px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ink);
+    font-size: 14px;
     line-height: 1.5;
     color: var(--muted);
   }
@@ -500,46 +503,65 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     gap: 4px 14px;
     margin: 0;
   }
+  .meta .kind {
+    color: var(--rubric);
+  }
+  .meta .date {
+    color: var(--muted);
+  }
+  .meta .region::before,
+  .meta .date::before {
+    content: "·";
+    margin-right: 14px;
+    color: var(--muted);
+  }
   h1 {
-    margin: 14px 0 8px;
-    font-size: clamp(36px, 4.4vw, 58px);
-    line-height: 1.08;
-    letter-spacing: -0.018em;
+    margin: 20px 0 14px;
+    font-size: clamp(40px, 5.6vw, 88px);
+    font-weight: 370;
+    line-height: 0.98;
+    letter-spacing: -0.034em;
   }
   .subtitle {
-    margin: 0 0 20px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 19px;
-    color: var(--reading);
-  }
-  .blurb {
-    margin: 0 0 26px;
+    margin: 0 0 24px;
     max-width: 32em;
     font-family: var(--serif);
-    font-size: 22px;
-    line-height: 1.5;
+    font-style: italic;
+    font-size: 25px;
+    font-weight: 370;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .blurb {
+    margin: 0 0 30px;
+    max-width: 32em;
+    font-family: var(--serif);
+    font-size: 21px;
+    line-height: 1.55;
+    font-variant-numeric: oldstyle-nums;
   }
   .facts {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 18px 28px;
     margin: 0 0 28px;
-    padding-top: 20px;
-    border-top: 1px solid var(--line);
+    padding: 18px 0 20px;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
   }
   .facts dt {
-    font-family: var(--serif);
-    font-size: 11px;
-    font-weight: 500;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--muted);
+    color: var(--ink);
   }
   .facts dd {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 18px;
+    font-variant-numeric: oldstyle-nums;
   }
   .actions {
     display: flex;
@@ -561,22 +583,31 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     max-width: 720px;
   }
   .reading p {
-    margin: 0 0 20px;
-    font-family: var(--serif);
-    font-size: 18px;
-    line-height: 1.8;
-    color: #1e2945;
+    margin: 0 0 1.1em;
+    font: 400 20px / 1.68 var(--serif);
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    color: var(--reading);
+    text-wrap: pretty;
+  }
+  .reading.lead p:first-child::first-letter {
+    float: left;
+    margin: 0.07em 0.1em 0 0;
+    font: 400 5em / 0.78 var(--serif);
+    color: var(--rubric);
   }
   .quote {
-    margin: 32px 0;
-    padding-left: 24px;
-    border-left: 2px solid #d9deea;
+    margin: 40px 0;
+    padding-left: 26px;
+    border-left: 2px solid var(--rubric);
   }
   .quote blockquote {
     margin: 0;
     font-family: var(--serif);
-    font-size: 20px;
-    line-height: 1.6;
+    font-style: italic;
+    font-size: 25px;
+    font-weight: 360;
+    line-height: 1.45;
+    text-wrap: pretty;
   }
   .quote figcaption {
     margin-top: 10px;
@@ -588,7 +619,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .chapters h2 {
     margin: 0 0 18px;
-    font-size: 22px;
+    font-size: 28px;
+    font-weight: 380;
   }
   .chapters ol {
     list-style: none;
@@ -596,7 +628,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    border-top: 2px solid var(--line-strong);
+    border-top: 1px solid var(--ink);
   }
   .chapters a {
     display: flex;
@@ -605,7 +637,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .chapters a:hover .ch-name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .ch-span {
     font-family: var(--serif);
@@ -617,8 +649,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .ch-name {
     margin-top: 6px;
     font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 500;
+    font-size: 18px;
+    font-weight: 420;
     line-height: 1.35;
   }
   .chapter {
@@ -626,8 +658,11 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     scroll-margin-top: 24px;
   }
   .chapter h2 {
-    margin: 0 0 14px;
-    font-size: 26px;
+    margin: 0 0 16px;
+    font-size: 32px;
+    font-weight: 380;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
   .licence-line {
     margin: 32px 0 0;
@@ -643,13 +678,18 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin-top: 64px;
   }
   .block h2 {
-    margin: 0 0 6px;
-    font-size: 26px;
+    margin: 0 0 10px;
+    font-size: 36px;
+    font-weight: 380;
+    line-height: 1.12;
+    letter-spacing: -0.024em;
   }
   .intro {
-    margin: 0 0 18px;
-    font-size: 15.5px;
-    line-height: 1.6;
+    margin: 0 0 24px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 19px;
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .gallery {
@@ -666,7 +706,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    background: #eef0f4;
+    background: var(--field);
   }
   .gallery figcaption {
     margin-top: 6px;
@@ -708,12 +748,12 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 16px 0 0;
   }
   .relations dt {
-    font-family: var(--serif);
-    font-size: 11px;
-    font-weight: 500;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--muted);
+    color: var(--ink);
   }
   .relations dd {
     margin: 4px 0 0;
@@ -740,11 +780,13 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     flex-direction: column;
     color: var(--ink);
     padding: 16px 0 0;
-    border-top: 2px solid var(--ink);
+    border-top: 1px solid var(--ink);
   }
   .appears:hover {
     color: var(--ink);
-    border-color: var(--line-strong);
+  }
+  .appears:hover .appears-title {
+    color: var(--rubric);
   }
   .appears-era {
     margin-top: 4px;
@@ -756,9 +798,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .appears-title {
     margin: 8px 0 6px;
     font-family: var(--serif);
-    font-size: 19px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-size: 21px;
+    font-weight: 420;
+    line-height: 1.3;
+    transition: color 180ms ease;
   }
   .appears-role {
     font-family: var(--serif);
@@ -790,7 +833,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font-size: 16px;
   }
   .doors a:hover .door-name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .door-kind {
     flex: none;
@@ -810,7 +853,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       max-height: 360px;
     }
     h1 {
-      font-size: 34px;
+      font-size: 40px;
+    }
+    .subtitle {
+      font-size: 20px;
     }
     .blurb {
       font-size: 19px;
@@ -833,11 +879,11 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       margin: 0 auto;
     }
     .reading p {
-      font-size: 17px;
+      font-size: 18px;
     }
     .chapter h2,
     .block h2 {
-      font-size: 23px;
+      font-size: 28px;
     }
   }
 </style>

@@ -87,13 +87,13 @@ const jsonLd = $derived({
 
 <main class="trail">
   <header class="hero">
-    <p class="kicker"><span class="gz-kicker">Everyday origin trail</span><span class="gz-aside">{trail.everydayItem}</span></p>
+    <p class="kicker"><span class="gz-kicker">Everyday origin trail</span><span class="gz-kicker item">{trail.everydayItem}</span></p>
     <h1 class="gz-display">{trail.title}</h1>
     <p class="summary">{trail.summary}</p>
     <div class="hero-foot">
       <span class="gz-aside">{sentence(countWord(trail.stops.length))} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}</span>
       <a href={`/?trail=${trail.slug}&step=1`} class="gz-action primary">
-        <span class="gz-medal"><Icon name="globe" /></span>Follow it on the globe
+        <span class="gz-medal"><Icon name="globe" /></span><span>Follow it on the globe</span>
       </a>
     </div>
   </header>
@@ -112,7 +112,7 @@ const jsonLd = $derived({
           </p>
           {#if s.dossierSlug}
             <a href={`/dossier/${s.dossierSlug}`} class="gz-action">
-              <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the dossier for this stop
+              <span class="gz-medal"><Icon name="arrow" size={18} /></span><span>Read the dossier for this stop</span>
             </a>
           {/if}
         </section>
@@ -183,29 +183,47 @@ const jsonLd = $derived({
     gap: 4px 14px;
     margin: 0;
   }
+  .kicker .gz-kicker {
+    color: var(--rubric);
+  }
+  .kicker .item {
+    color: var(--muted);
+  }
+  .kicker .item::before {
+    content: "·";
+    margin-right: 14px;
+  }
   h1 {
-    margin: 14px 0 20px;
-    font-size: clamp(36px, 5vw, 64px);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
+    margin: 20px 0 22px;
+    font-size: clamp(40px, 5.6vw, 88px);
+    font-weight: 370;
+    line-height: 0.98;
+    letter-spacing: -0.034em;
   }
   .summary {
     margin: 0;
-    max-width: 34em;
+    max-width: 32em;
     font-family: var(--serif);
-    font-size: 21px;
-    line-height: 1.6;
-    color: var(--reading);
+    font-style: italic;
+    font-size: 25px;
+    font-weight: 370;
+    line-height: 1.38;
+    color: var(--ink-2);
+    font-variant-numeric: oldstyle-nums;
   }
   .hero-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 8px 28px;
-    margin-top: 26px;
+    margin-top: 36px;
+    padding: 12px 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
   }
   .hero-foot .gz-aside {
-    font-size: 16px;
+    font-size: 17px;
   }
   .trail-ornament {
     max-width: 760px;
@@ -228,16 +246,20 @@ const jsonLd = $derived({
   }
   .year {
     font-family: var(--serif);
-    font-size: 64px;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    font-variant-numeric: oldstyle-nums;
+    font-size: 80px;
+    font-weight: 330;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    font-variant-numeric: lining-nums;
+  }
+  .stop.current .year {
+    color: var(--rubric);
   }
   .place {
     margin-top: 14px;
-    font-family: var(--serif);
+    font-family: var(--sans);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
@@ -245,21 +267,25 @@ const jsonLd = $derived({
   .era {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
-    color: var(--muted);
+    font-size: 17px;
+    color: var(--ink-2);
   }
   .stop h2 {
-    margin: 18px 0 12px;
-    font-size: 28px;
-    line-height: 1.25;
+    margin: 20px 0 14px;
+    font-size: 34px;
+    font-weight: 380;
+    line-height: 1.15;
+    letter-spacing: -0.022em;
   }
   .detail {
-    margin: 0 0 8px;
+    margin: 0 0 12px;
     max-width: 34em;
     font-family: var(--serif);
-    font-size: 18px;
-    line-height: 1.75;
+    font-size: 20px;
+    line-height: 1.66;
     color: var(--reading);
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    text-wrap: pretty;
   }
   sup {
     margin-left: 2px;
@@ -267,16 +293,19 @@ const jsonLd = $derived({
     font-size: 11px;
     font-weight: 600;
   }
+  sup a {
+    color: var(--rubric);
+  }
   .interlude {
     display: flex;
     flex-direction: column;
     gap: 2px;
     margin: 28px 0 28px 12px;
     padding: 18px 0 18px 28px;
-    border-left: 1px solid var(--line-strong);
+    border-left: 1px dashed var(--ink-2);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 18px;
     color: var(--ink-2);
   }
   .interlude span:last-child {
@@ -298,7 +327,9 @@ const jsonLd = $derived({
   }
   .cap-year {
     font-family: var(--serif);
-    font-size: 26px;
+    font-size: 28px;
+    font-weight: 330;
+    color: var(--rubric);
   }
   .sources {
     max-width: 760px;
@@ -307,7 +338,10 @@ const jsonLd = $derived({
   .sources h2,
   .others h2 {
     margin: 0;
-    font-size: 26px;
+    font-size: 36px;
+    font-weight: 380;
+    line-height: 1.12;
+    letter-spacing: -0.024em;
   }
   .others {
     margin-top: 80px;
@@ -330,17 +364,24 @@ const jsonLd = $derived({
     border-top: 1px solid var(--line);
     color: var(--ink);
   }
+  .others li:first-child a {
+    border-top-color: var(--ink);
+  }
   .o-item {
     font-family: var(--serif);
-    font-size: 22px;
+    font-size: 26px;
+    font-weight: 380;
     text-transform: capitalize;
+    transition: color 180ms ease;
   }
   .others a:hover .o-item {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .o-title {
     grid-column: 1;
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
     color: var(--ink-2);
   }
   .others .gz-aside {
@@ -366,7 +407,7 @@ const jsonLd = $derived({
       align-items: center;
       gap: 16px;
       padding: 8px 0;
-      background: linear-gradient(#ffffff 85%, rgba(255, 255, 255, 0));
+      background: linear-gradient(var(--paper) 85%, transparent);
     }
     .route :global(svg) {
       width: 120px;
@@ -379,16 +420,16 @@ const jsonLd = $derived({
       display: none;
     }
     .summary {
-      font-size: 18px;
+      font-size: 20px;
     }
     .year {
-      font-size: 48px;
+      font-size: 56px;
     }
     .stop h2 {
-      font-size: 23px;
+      font-size: 28px;
     }
     .detail {
-      font-size: 17px;
+      font-size: 18px;
     }
   }
 </style>

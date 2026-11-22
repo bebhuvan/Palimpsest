@@ -15,6 +15,7 @@ import {
   yearToWarpedSlider,
 } from "@atlas/schema";
 import { formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
+import Icon from "./Icon.svelte";
 
 interface Props {
   ground: GroundDrillResponse | null;
@@ -229,8 +230,8 @@ function formatCompactPop(pop: number): string {
           <span class="loading-pill">Updating…</span>
         {/if}
       </div>
-      <button type="button" class="close-btn" onclick={onClose} aria-label="Close Stand on My Ground">
-        ×
+      <button type="button" class="gz-medal close-btn" onclick={onClose} aria-label="Close Stand on My Ground">
+        <Icon name="close" size={16} />
       </button>
     </div>
 
@@ -318,7 +319,7 @@ function formatCompactPop(pop: number): string {
             >
               {#each TICK_YEARS as tick (tick)}
                 {@const tx = yearToWarpedSlider(tick)}
-                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="#eceef2" stroke-width="1" />
+                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="var(--line)" stroke-width="1" />
               {/each}
 
               {#each timelineLayout.bars as bar (`${bar.stratum.polityId}-${bar.stratum.from}-${bar.stratum.to}`)}
@@ -329,10 +330,9 @@ function formatCompactPop(pop: number): string {
                   y={bar.y}
                   width={bar.w}
                   height={LANE_H}
-                  rx="2.5"
-                  fill={isActive ? "#22418C" : "#c9cfdb"}
-                  stroke={isActive ? "#151922" : "#ffffff"}
-                  stroke-width={isActive ? "1.4" : "0.6"}
+                  fill={isActive ? "var(--ink)" : "var(--line-strong)"}
+                  stroke="var(--paper)"
+                  stroke-width="0.6"
                   class="strata-bar"
                   role="button"
                   tabindex="0"
@@ -359,10 +359,10 @@ function formatCompactPop(pop: number): string {
                 y1={0}
                 x2={markerX}
                 y2={timelineLayout.height}
-                stroke="#b83324"
-                stroke-width="2.4"
+                stroke="var(--rubric)"
+                stroke-width="1.6"
               />
-              <polygon points={`${markerX - 5},0 ${markerX + 5},0 ${markerX},6`} fill="#b83324" />
+              <polygon points={`${markerX - 5},0 ${markerX + 5},0 ${markerX},6`} fill="var(--rubric)" />
             </svg>
 
             <div class="strata-axis tabular" aria-hidden="true">
@@ -539,15 +539,15 @@ function formatCompactPop(pop: number): string {
                   <span class="dist-pill tabular">{city.distanceKm} km</span>
                 </div>
                 <svg class="city-spark" viewBox="0 0 96 28" aria-hidden="true">
-                  <path d={curve.area} fill="rgba(30, 75, 122, 0.14)" />
+                  <path d={curve.area} fill="var(--ink)" fill-opacity="0.06" />
                   <polyline
                     points={curve.line}
                     fill="none"
-                    stroke="#22418C"
-                    stroke-width="1.6"
+                    stroke="var(--ink)"
+                    stroke-width="1.25"
                     stroke-linejoin="round"
                   />
-                  <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="#b83324" />
+                  <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="var(--rubric)" />
                 </svg>
                 <div class="city-stats tabular">
                   <span>
@@ -687,10 +687,9 @@ function formatCompactPop(pop: number): string {
     position: sticky;
     top: 0;
     z-index: 4;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(8px);
-    padding: 13px 16px 11px;
-    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--ink);
   }
   .mast-top {
     display: flex;
@@ -700,125 +699,134 @@ function formatCompactPop(pop: number): string {
   }
   .mast-badges {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    align-items: baseline;
+    gap: 4px 14px;
     flex-wrap: wrap;
   }
   .badge-pill,
   .source-pill,
   .loading-pill {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink-2);
+    font-size: 12px;
+    color: var(--muted);
   }
   .badge-pill.snapped {
     color: var(--kind-event);
   }
-  .source-pill {
-    color: var(--lapis);
-  }
   .loading-pill {
-    color: var(--lens-routes);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-2);
   }
   .close-btn {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    border-radius: 6px;
-    padding: 1px 8px;
-    font-size: 16px;
-    line-height: 1.2;
-    color: var(--ink-2);
+    --medal-size: 30px;
   }
   .mast-title-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 5px;
+    margin-top: 8px;
   }
   .mast-title {
     margin: 0;
-    font-size: 22px;
-    line-height: 1.15;
+    font-size: 28px;
+    font-weight: 380;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
   .year-chip {
     font-family: var(--serif);
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--lapis);
+    font-style: italic;
+    font-size: 17px;
+    color: var(--rubric);
     white-space: nowrap;
   }
   .mast-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
+    gap: 4px 22px;
+    margin-top: 10px;
   }
   .action-btn {
-    padding: 4px 10px;
-    border-radius: 7px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    font-size: 12px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 13.5px;
     font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 5px;
+    transition: text-decoration-color 200ms ease;
   }
   .action-btn:hover:not(:disabled) {
-    background: #ffffff;
-    border-color: var(--ink);
+    text-decoration-color: currentColor;
   }
   .action-btn.primary {
-    background: var(--ink);
-    color: #ffffff;
-    border-color: var(--ink);
+    color: var(--rubric);
+    text-decoration-color: currentColor;
   }
   .action-btn:disabled {
     opacity: 0.6;
     cursor: default;
   }
   .geo-notice {
-    margin: 7px 0 0;
-    color: #92400e;
-    font-size: 12px;
+    margin: 8px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--kind-event);
   }
   .quick-jump-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 9px;
+    gap: 2px 16px;
+    margin-top: 10px;
   }
   .jump-pill {
-    font-size: 13px;
-    font-weight: 500;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--serif);
+    font-size: 15px;
     color: var(--ink-2);
+    transition: color 180ms ease;
   }
   .jump-pill:hover {
-    border-color: var(--lapis);
-    color: var(--ink);
+    color: var(--rubric);
   }
   .jump-pill.active {
-    color: var(--lapis);
-    font-weight: 600;
+    color: var(--ink);
+    font-style: italic;
     text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: var(--rubric);
+    text-underline-offset: 5px;
   }
   .panel-body {
-    padding: 14px 16px 28px;
+    padding: 18px 20px 32px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 28px;
   }
   .empty-card,
   .ocean-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 13px 15px;
-    font-size: 13px;
+    padding: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    line-height: 1.5;
     color: var(--ink-2);
   }
   .ocean-title {
-    margin: 0 0 4px;
-    font-size: 17px;
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-style: normal;
+    font-weight: 380;
     color: var(--ink);
   }
   .ocean-card p,
@@ -828,27 +836,25 @@ function formatCompactPop(pop: number): string {
   .section {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 10px;
   }
   .section-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ink);
   }
   .section-label {
     margin: 0;
   }
   .count-meta {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted);
-    font-weight: 600;
   }
   .timeline-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px 11px 8px;
+    padding: 0;
   }
   .strata-svg {
     width: 100%;
@@ -860,16 +866,18 @@ function formatCompactPop(pop: number): string {
     transition: opacity 0.12s ease;
   }
   .strata-bar:hover {
-    opacity: 0.85;
+    opacity: 0.8;
   }
   .strata-axis {
     position: relative;
-    height: 15px;
+    height: 16px;
     margin-top: 4px;
-    color: var(--muted);
+    color: var(--ink-2);
   }
   .axis-mark {
     position: absolute;
+    font-family: var(--serif);
+    font-style: italic;
     font-size: 13px;
     white-space: nowrap;
     translate: -50% 0;
@@ -881,33 +889,36 @@ function formatCompactPop(pop: number): string {
     translate: -100% 0;
   }
   .timeline-caption {
-    margin-top: 5px;
-    font-size: 13px;
+    margin-top: 6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--ink-2);
   }
   .sub-block {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    margin-top: 4px;
+    gap: 8px;
+    margin-top: 6px;
   }
   .sub-label {
     margin: 0;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--ink);
   }
   .active-strata-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
   .active-stratum-card {
-    border: 1px solid var(--line-strong);
-    border-left: 4px solid var(--lapis);
-    border-radius: 9px;
-    padding: 10px 12px;
-    background: #ffffff;
+    padding: 12px 0 12px 14px;
+    border-left: 2px solid var(--rubric);
+  }
+  .active-stratum-card + .active-stratum-card {
+    margin-top: 10px;
   }
   .stratum-head {
     display: flex;
@@ -916,58 +927,70 @@ function formatCompactPop(pop: number): string {
     gap: 8px;
   }
   .stratum-name {
-    font-size: 16.5px;
+    font-size: 19px;
+    font-weight: 400;
     line-height: 1.25;
   }
   .native-tag {
     margin-left: 6px;
-    font-size: 12px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--muted);
   }
   .span-pill {
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--ink-2);
     white-space: nowrap;
+    font-variant-numeric: oldstyle-nums;
   }
   .stratum-summary {
-    margin: 5px 0 0;
-    font-size: 12.5px;
+    margin: 6px 0 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.55;
     color: var(--ink-2);
   }
   .stratum-links {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
-    margin-top: 7px;
+    gap: 4px 18px;
+    margin-top: 8px;
   }
   .meta-link {
     font-size: 13px;
     font-weight: 600;
   }
   .chip-action {
-    padding: 3px 9px;
-    border-radius: 6px;
-    border: 1px solid var(--lapis);
-    background: var(--lapis);
-    color: #ffffff;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
     font-size: 13px;
     font-weight: 600;
+    color: var(--rubric);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 5px;
   }
   .chip-action.secondary {
-    background: var(--paper);
-    border-color: var(--line-strong);
     color: var(--ink);
+    text-decoration-color: transparent;
+    transition: text-decoration-color 200ms ease;
+  }
+  .chip-action.secondary:hover {
+    text-decoration-color: currentColor;
   }
   .empty-note {
     margin: 0;
-    font-size: 12.5px;
+    padding: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
     color: var(--muted);
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 8px 11px;
   }
   .stack-list {
     list-style: none;
@@ -975,90 +998,107 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
   }
   .stack-row {
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    padding: 6px 9px;
-    border-radius: 7px;
-    border: 1px solid var(--line);
-    background: var(--paper);
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
     cursor: pointer;
-    font-size: 12px;
+    font-size: 13px;
   }
-  .stack-row:hover {
-    border-color: var(--line-strong);
-    background: #ffffff;
+  .stack-row:hover .stack-name {
+    color: var(--rubric);
   }
-  .stack-row.active {
-    background: var(--select);
-    border-color: var(--lapis);
+  .stack-row.active .stack-name {
+    font-style: italic;
+  }
+  .stack-row.active::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    background: var(--rubric);
   }
   .stack-main {
     display: flex;
     align-items: baseline;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap;
     min-width: 0;
   }
   .stack-span {
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 14px;
     color: var(--muted);
     white-space: nowrap;
+    font-variant-numeric: oldstyle-nums;
   }
   .stack-name {
+    font-family: var(--serif);
+    font-size: 15.5px;
+    font-weight: 400;
     color: var(--ink);
+    transition: color 180ms ease;
   }
   .stack-native {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--muted);
   }
   .stack-meta {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     flex-shrink: 0;
   }
   .qid-tag {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted);
   }
   .mini-link {
-    border: 1px solid var(--line-strong);
-    background: #ffffff;
-    border-radius: 5px;
-    padding: 1px 6px;
-    font-size: 13px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 12.5px;
     font-weight: 600;
-    color: var(--lapis);
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 4px;
+  }
+  .mini-link:hover {
+    color: var(--rubric);
+    text-decoration-color: currentColor;
   }
   .city-grid,
   .lang-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-    gap: 8px;
+    gap: 0 20px;
   }
   .city-card,
   .lang-card,
   .dossier-card {
     text-align: left;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    border-radius: 9px;
-    padding: 9px 10px;
+    padding: 10px 0 12px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
-  .city-card:hover,
-  .lang-card:hover,
-  .dossier-card:hover {
-    border-color: var(--lapis);
-    background: #ffffff;
+  .city-card:hover .city-name,
+  .lang-card:hover strong,
+  .dossier-card:hover .dossier-title {
+    color: var(--rubric);
   }
   .city-top,
   .lang-top,
@@ -1070,16 +1110,20 @@ function formatCompactPop(pop: number): string {
     gap: 6px;
   }
   .city-name {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 400;
+    transition: color 180ms ease;
   }
   .city-country {
     display: block;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--muted);
   }
   .dist-pill {
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1091,55 +1135,49 @@ function formatCompactPop(pop: number): string {
     display: flex;
     justify-content: space-between;
     gap: 6px;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--ink-2);
   }
   .lang-badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 2px 12px;
   }
   .family-badge,
   .macro-badge,
   .homeland-badge,
   .arch-badge {
-    font-size: 13px;
+    font-size: 11.5px;
     font-weight: 600;
-    color: var(--ink-2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
   .homeland-badge {
-    background: var(--select);
     color: var(--lens-routes);
   }
   .arch-badge.tone-violet {
-    background: var(--select);
     color: var(--lens-voices);
   }
   .arch-badge.tone-blue {
-    background: var(--select);
     color: var(--lens-craft);
   }
   .arch-badge.tone-gold {
-    background: var(--select);
     color: var(--lens-beliefs);
   }
   .archive-list,
   .dossier-list {
     display: flex;
     flex-direction: column;
-    gap: 7px;
   }
   .archive-card {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    border-radius: 9px;
-    padding: 9px 11px;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--line);
   }
   .arch-meta,
   .dossier-meta {
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--muted);
-    font-weight: 600;
   }
   .archive-title-btn {
     border: none;
@@ -1147,22 +1185,27 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     margin: 4px 0 2px;
     text-align: left;
-    font-weight: 600;
-    font-size: 13px;
+    font-family: var(--serif);
+    font-size: 16px;
     color: var(--ink);
+    transition: color 180ms ease;
   }
   .archive-title-btn:hover {
-    color: var(--lapis);
-    text-decoration: underline;
+    color: var(--rubric);
   }
   .archive-sub,
   .dossier-sub {
     margin: 0;
-    font-size: 12px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--ink-2);
   }
   .dossier-title {
-    font-size: 15.5px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.25;
+    transition: color 180ms ease;
   }
 </style>

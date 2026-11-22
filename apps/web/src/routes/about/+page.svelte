@@ -4,6 +4,9 @@ import { SITE_URL } from "#lib/api.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
+import Icon from "#lib/components/Icon.svelte";
+import Ornament from "#lib/components/Ornament.svelte";
+import { roman } from "#lib/dossier-view.ts";
 import { LENS_COLOR } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
 
@@ -53,8 +56,8 @@ const PILLARS = [
 
 <main class="about">
   <section class="hero">
-    <div class="kicker">About the atlas</div>
-    <h1>A map is the gateway to serendipity.</h1>
+    <p class="gz-kicker">About the atlas</p>
+    <h1 class="gz-display">A map is the gateway to serendipity.</h1>
     <p class="lede">
       Land on a globe that spans all of recorded history. Drag through time, click a place, and within
       seconds you are reading: people, letters, trade routes, plagues, poems. Every name is a door. An
@@ -64,6 +67,7 @@ const PILLARS = [
   </section>
 
   <section class="block">
+    <span class="gz-numeral">{roman(1)}</span>
     <h2>There is no pure people.</h2>
     <p class="intro">
       Everywhere, history is weaponised through myths of purity and sectarian revisionism. Look at any
@@ -74,7 +78,7 @@ const PILLARS = [
     <ol class="pillars">
       {#each PILLARS as [title, body], i (title)}
         <li>
-          <div class="num">{i + 1}</div>
+          <div class="num">{roman(i + 1)}</div>
           <h3>{title}</h3>
           <p>{body}</p>
         </li>
@@ -83,12 +87,15 @@ const PILLARS = [
   </section>
 
   <section class="block">
+    <span class="gz-numeral">{roman(2)}</span>
     <h2>Six lenses, six questions</h2>
     <p class="intro">Each lens changes what the globe draws.</p>
     <div class="lenses">
       {#each MAP_LENSES as id (id)}
         <div class="lens">
-          <div class="lens-name"><span class="swatch" style:background={LENS_COLOR[id]}></span>{LENS_META[id].label}</div>
+          <div class="lens-name">
+            <span class="gz-medal on" style:--medal-fill={LENS_COLOR[id]}><Icon name={id} size={20} /></span>{LENS_META[id].label}
+          </div>
           <p>{LENS_META[id].question}</p>
         </div>
       {/each}
@@ -96,6 +103,7 @@ const PILLARS = [
   </section>
 
   <section class="block">
+    <span class="gz-numeral">{roman(3)}</span>
     <h2>What is in the atlas today</h2>
     <p class="counts">
       <strong>{n(data.stats.dossiersCount)}</strong> dossiers and <strong>{n(data.stats.trailsCount)}</strong>
@@ -111,6 +119,7 @@ const PILLARS = [
   </section>
 
   <section class="block honest">
+    <span class="gz-numeral">{roman(4)}</span>
     <h2>How it is made, honestly</h2>
     <p>
       Most of the atlas is assembled by code straight from structured evidence: borders, coordinates,
@@ -129,6 +138,7 @@ const PILLARS = [
     </p>
   </section>
 
+  <div class="about-ornament"><Ornament /></div>
   <section id="sources" class="block sources">
     <h2>Sources and licences</h2>
     <div class="source-grid">
@@ -170,11 +180,6 @@ const PILLARS = [
     margin: 0 auto;
     padding: 72px 32px 80px;
   }
-  .kicker {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--lapis);
-  }
   h1 {
     margin: 18px 0 24px;
     max-width: 14em;
@@ -202,9 +207,11 @@ const PILLARS = [
   .intro {
     margin: 0 0 44px;
     max-width: 40em;
-    font-size: 18px;
-    line-height: 1.7;
-    color: var(--ink-2);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 19px;
+    line-height: 1.65;
+    color: var(--reading);
   }
   .pillars {
     list-style: none;
@@ -216,9 +223,10 @@ const PILLARS = [
   }
   .num {
     font-family: var(--serif);
-    font-style: italic;
-    font-size: 18px;
-    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    color: var(--rubric);
   }
   .pillars h3 {
     margin: 8px 0;
@@ -226,7 +234,8 @@ const PILLARS = [
   }
   .pillars p {
     margin: 0;
-    font-size: 16px;
+    font-family: var(--serif);
+    font-size: 16.5px;
     line-height: 1.65;
     color: var(--ink-2);
   }
@@ -242,14 +251,23 @@ const PILLARS = [
   .lens-name {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 15px;
-    font-weight: 600;
+    gap: 14px;
+    font-family: var(--serif);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
-  .swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: 4px;
+  .lens-name .gz-medal {
+    --medal-size: 38px;
+  }
+  .about-ornament {
+    margin-top: 96px;
+  }
+  .about-ornament + .block {
+    margin-top: 36px;
+    padding-top: 0;
+    border-top: 0;
   }
   .lens p {
     margin: 12px 0 0;
@@ -274,7 +292,8 @@ const PILLARS = [
   .honest p {
     margin: 0 0 18px;
     max-width: 40em;
-    font-size: 17px;
+    font-family: var(--serif);
+    font-size: 18px;
     line-height: 1.75;
     color: var(--reading);
   }
@@ -302,7 +321,8 @@ const PILLARS = [
   }
   .source-grid p {
     margin: 0;
-    font-size: 15.5px;
+    font-family: var(--serif);
+    font-size: 16px;
     line-height: 1.6;
   }
   @media (max-width: 900px) {

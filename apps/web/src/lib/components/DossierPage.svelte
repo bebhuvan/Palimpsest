@@ -14,6 +14,7 @@ import {
   citationNumbers,
   dossierKindLabel,
   reignSpans,
+  roman,
   sentenceCase,
   splitCausalBeats,
 } from "#lib/dossier-view.ts";
@@ -132,8 +133,7 @@ const toc = $derived(
   ].filter((t) => t.show),
 );
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
-const numeral = (id: string) => ROMAN[toc.findIndex((t) => t.id === id)] ?? "";
+const numeral = (id: string) => roman(toc.findIndex((t) => t.id === id) + 1);
 
 const counts = $derived(
   [
@@ -251,7 +251,7 @@ async function copyText(kind: "cite" | "share") {
 
   <article class="body">
     <section id="briefing">
-      <span class="numeral">{numeral("briefing")}<span class="numeral-name">Historian's briefing</span></span>
+      <span class="gz-numeral">{numeral("briefing")}<span>Historian's briefing</span></span>
       <div class="provenance">
         <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href="#sources" />
       </div>
@@ -270,7 +270,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.causalChain?.length}
       <section id="unfolded" class="block">
-        <span class="numeral">{numeral("unfolded")}</span>
+        <span class="gz-numeral">{numeral("unfolded")}</span>
         <h2>How it unfolded</h2>
         <p class="intro">
           {sentenceCase(NUMBER_WORD[dossier.causalChain.length] ?? String(dossier.causalChain.length))} steps, each read through a discipline.
@@ -305,7 +305,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if facets.length > 0}
       <section id="lenses" class="block">
-        <span class="numeral">{numeral("lenses")}</span>
+        <span class="gz-numeral">{numeral("lenses")}</span>
         <h2>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses</h2>
         <div class="facet-grid">
           {#each facets as [facet, brief] (facet)}
@@ -321,7 +321,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.deepInsights?.length}
       <section id="currents" class="block">
-        <span class="numeral">{numeral("currents")}</span>
+        <span class="gz-numeral">{numeral("currents")}</span>
         <h2>Deeper currents</h2>
         <p class="intro">What a specialist in each field would point to.</p>
         {#each dossier.deepInsights as ins, i (i)}
@@ -337,7 +337,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.mythVsEvidence?.length}
       <section id="myths" class="block">
-        <span class="numeral">{numeral("myths")}</span>
+        <span class="gz-numeral">{numeral("myths")}</span>
         <h2>What is often said, and what the record shows</h2>
         {#each dossier.mythVsEvidence as m, i (i)}
           <div class="myth">
@@ -356,7 +356,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.connections.length > 0}
       <section id="connections" class="block">
-        <span class="numeral">{numeral("connections")}</span>
+        <span class="gz-numeral">{numeral("connections")}</span>
         <h2>Connected geographies</h2>
         <p class="intro">
           No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
@@ -381,7 +381,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if line}
       <section id="line" class="block">
-        <span class="numeral">{numeral("line")}</span>
+        <span class="gz-numeral">{numeral("line")}</span>
         <h2>{LINE_TITLE[dossier.lineageKind ?? "dynasty"]}, {formatYearSpan(line.start, line.end)}</h2>
         <p class="intro">Reigns drawn to scale.</p>
         <div class="reigns">
@@ -416,7 +416,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if voice}
       <section id="voices" class="block">
-        <span class="numeral">{numeral("voices")}</span>
+        <span class="gz-numeral">{numeral("voices")}</span>
         <h2>From the archive</h2>
         <figure class="letter">
           <div class="letter-head">
@@ -461,7 +461,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.archivalSilences}
       <section id="silences" class="block">
-        <span class="numeral">{numeral("silences")}</span>
+        <span class="gz-numeral">{numeral("silences")}</span>
         <h2>Who the record leaves out</h2>
         <p class="silence">{dossier.archivalSilences}</p>
       </section>
@@ -471,7 +471,7 @@ async function copyText(kind: "cite" | "share") {
       {@const table = dossier.archivalTable}
       {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
       <section id="table" class="block">
-        <span class="numeral">{numeral("table")}</span>
+        <span class="gz-numeral">{numeral("table")}</span>
         <h2>{table.title}</h2>
         <p class="table-meta">
           {[table.subtitle, table.printedFolio, tableSource?.title].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
@@ -496,7 +496,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.contemporaries.length > 0}
       <section id="sky" class="block">
-        <span class="numeral">{numeral("sky")}</span>
+        <span class="gz-numeral">{numeral("sky")}</span>
         <h2>Same sky, {formatYear(dossier.focalYear)}</h2>
         <p class="intro">Who else was alive that year, and how old they were.</p>
         <div class="lives">
@@ -522,7 +522,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.entities.length > 0}
       <section id="things" class="block">
-        <span class="numeral">{numeral("things")}</span>
+        <span class="gz-numeral">{numeral("things")}</span>
         <h2>People, events, objects</h2>
         <div class="things">
           {#each dossier.entities as e (e.id)}
@@ -556,7 +556,7 @@ async function copyText(kind: "cite" | "share") {
 
     <div class="sources-ornament"><Ornament /></div>
     <section id="sources" class="block">
-      <span class="numeral">{numeral("sources")}</span>
+      <span class="gz-numeral">{numeral("sources")}</span>
       <h2>Sources</h2>
       <SourceList sources={dossier.sources} />
     </section>
@@ -764,32 +764,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .block {
     margin-top: 72px;
-  }
-  .numeral {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-    font-family: var(--serif);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    color: var(--rubric);
-  }
-  .numeral::after {
-    content: "";
-    width: 32px;
-    height: 1px;
-    background: currentColor;
-    opacity: 0.6;
-    order: 1;
-  }
-  .numeral-name {
-    order: 2;
-    font-size: 11.5px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--muted);
   }
   .sources-ornament {
     margin-top: 88px;

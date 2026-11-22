@@ -14,7 +14,9 @@ import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
-import { sentenceCase } from "#lib/dossier-view.ts";
+import { roman, sentenceCase } from "#lib/dossier-view.ts";
+import Icon from "#lib/components/Icon.svelte";
+import Ornament from "#lib/components/Ornament.svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
 
@@ -204,6 +206,15 @@ const chapterWord = $derived(
   entity.kind === "person" ? "A life in" : entity.kind === "polity" ? "A history in" : "In",
 );
 const chapterCount = $derived(richSections.length);
+const marks = $derived(
+  [
+    chapterCount > 1 ? "chapters" : null,
+    entity.gallery?.length ? "pictures" : null,
+    entity.multilingual.length ? "languages" : null,
+    entity.relations?.length ? "relations" : null,
+  ].filter((m): m is string => m !== null),
+);
+const mark = (id: string) => roman(marks.indexOf(id) + 1);
 const wikiSource = $derived(entity.sources.find((s) => s.source === "wikipedia"));
 const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 </script>
@@ -243,16 +254,15 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     {#if entity.media}
       <figure class="portrait">
         <img src={entity.media.url} alt={entity.media.alt} />
-        <figcaption>{entity.media.credit} · {entity.media.license}</figcaption>
+        <figcaption class="gz-aside">{entity.media.credit}, {entity.media.license}</figcaption>
       </figure>
     {/if}
     <div class="hero-text">
-      <div class="meta">
-        <span class="kind" style:color={KIND_META[entity.kind].color}>{KIND_META[entity.kind].label}</span>
-        <span>{REGION_LABELS[entity.region]}</span>
-        <span class="tabular">{entity.dateLabel}</span>
-      </div>
-      <h1>{entity.name}</h1>
+      <p class="meta">
+        <span class="gz-kicker">{KIND_META[entity.kind].label}</span>
+        <span class="gz-aside">{REGION_LABELS[entity.region]}, {entity.dateLabel}</span>
+      </p>
+      <h1 class="gz-display">{entity.name}</h1>
       <p class="subtitle">{entity.subtitle}</p>
       <p class="blurb">{entity.shortBlurb}</p>
       {#if entity.facts.length > 0 || entity.qid}
@@ -269,10 +279,12 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
         </dl>
       {/if}
       <div class="actions">
-        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-btn primary">
-          See this world in {formatYear(entity.focalYear)}
+        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-action primary">
+          <span class="gz-medal"><Icon name="globe" /></span>See this world in {formatYear(entity.focalYear)}
         </a>
-        <a href={`/dossier/${primaryDossier.slug}`} class="text-link">Read the dossier →</a>
+        <a href={`/dossier/${primaryDossier.slug}`} class="gz-action">
+          <span class="gz-medal"><Icon name="arrow" /></span>Read the dossier
+        </a>
       </div>
     </div>
   </section>
@@ -296,12 +308,13 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
       {#if chapterCount > 1}
         <nav class="chapters" aria-label="Chapters">
+          <span class="gz-numeral">{mark("chapters")}<span>Chapters</span></span>
           <h2>{chapterWord} {NUMBER_WORD[chapterCount] ?? chapterCount} {chapterWord === "In" ? "parts" : "chapters"}</h2>
           <ol>
             {#each richSections as sec, i (sec.anchorId)}
               <li>
                 <a href={`#${sec.anchorId}`}>
-                  <span class="ch-span tabular">{sec.span || `Part ${i + 1}`}</span>
+                  <span class="ch-span">{roman(i + 1)}{sec.span ? ` · ${sec.span}` : ""}</span>
                   <span class="ch-name">{sec.name}</span>
                 </a>
               </li>
@@ -329,6 +342,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
       {#if entity.gallery && entity.gallery.length > 0}
         <section class="block">
+          <span class="gz-numeral">{mark("pictures")}<span>Pictures</span></span>
           <h2>Pictures</h2>
           <div class="gallery">
             {#each entity.gallery as g (g.url)}
@@ -343,6 +357,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
       {#if entity.multilingual.length > 0}
         <section class="block">
+          <span class="gz-numeral">{mark("languages")}<span>Other languages</span></span>
           <h2>How others write the name</h2>
           <p class="intro">The same subject, told in other Wikipedias.</p>
           <div class="langs">
@@ -361,6 +376,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
       {#if entity.relations && entity.relations.length > 0}
         <section class="block">
+          <span class="gz-numeral">{mark("relations")}<span>Relations</span></span>
           <h2>Connections in the record</h2>
           <dl class="relations">
             {#each entity.relations as group (group.label)}
@@ -376,6 +392,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
 
       <section class="block sources">
+        <div class="src-ornament"><Ornament /></div>
         <h2>Sources</h2>
         <SourceList sources={[...(wikiSource ? [wikiSource] : []), ...otherSources]} />
       </section>
@@ -394,20 +411,21 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
-          <span class="gz-meta">Appears in · {d.eraLabel}</span>
+          <span class="gz-kicker">Appears in</span>
+          <span class="gz-aside appears-era">{d.eraLabel}</span>
           <span class="appears-title">{d.title}</span>
           <span class="appears-role">{d.roleInStory}</span>
         </a>
       {/each}
       {#if entity.relatedEntities.length > 0}
         <section class="doors">
-          <h2 class="gz-label">Doors onward</h2>
+          <h2 class="gz-kicker">Doors onward</h2>
           <ul>
             {#each entity.relatedEntities as r (r.slug)}
               <li>
                 <a href={`/entity/${r.slug}`}>
                   <span class="door-name">{r.name}</span>
-                  <span class="door-kind">{KIND_META[r.kind].label}</span>
+                  <span class="door-kind gz-aside">{KIND_META[r.kind].label.toLowerCase()}</span>
                 </a>
               </li>
             {/each}
@@ -430,8 +448,12 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     padding-bottom: 8px;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    font-size: 13.5px;
+    gap: 8px;
+    font-family: var(--serif);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .crumbs a {
@@ -463,7 +485,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     width: 100%;
     max-height: 520px;
     object-fit: contain;
-    background: #eef0f4;
   }
   .portrait figcaption {
     margin-top: 10px;
@@ -474,23 +495,22 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 4px 14px;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  .kind {
-    font-weight: 600;
+    margin: 0;
   }
   h1 {
-    margin: 14px 0 6px;
+    margin: 14px 0 8px;
     font-size: clamp(36px, 4.4vw, 58px);
     line-height: 1.08;
     letter-spacing: -0.018em;
   }
   .subtitle {
-    margin: 0 0 18px;
-    font-size: 16px;
-    color: var(--ink-2);
+    margin: 0 0 20px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 19px;
+    color: var(--reading);
   }
   .blurb {
     margin: 0 0 26px;
@@ -508,22 +528,23 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     border-top: 1px solid var(--line);
   }
   .facts dt {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .facts dd {
-    margin: 4px 0 0;
-    font-size: 16px;
+    margin: 6px 0 0;
+    font-family: var(--serif);
+    font-size: 16.5px;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-  }
-  .text-link {
-    font-size: 15px;
-    font-weight: 500;
   }
   .layout {
     display: flex;
@@ -586,8 +607,11 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--lapis);
   }
   .ch-span {
-    font-size: 13px;
-    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 12.5px;
+    font-variant-numeric: oldstyle-nums;
+    letter-spacing: 0.08em;
+    color: var(--rubric);
   }
   .ch-name {
     margin-top: 6px;
@@ -608,7 +632,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 32px 0 0;
     padding-top: 16px;
     border-top: 1px solid var(--line);
-    font-size: 13.5px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
     line-height: 1.55;
     color: var(--muted);
   }
@@ -662,7 +688,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .lang-summary {
     margin: 0 0 8px;
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-size: 15px;
     line-height: 1.6;
     color: var(--ink-2);
   }
@@ -680,12 +707,17 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 16px 0 0;
   }
   .relations dt {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .relations dd {
     margin: 4px 0 0;
-    font-size: 15.5px;
+    font-family: var(--serif);
+    font-size: 16px;
     line-height: 1.6;
   }
   .side {
@@ -713,6 +745,13 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
     border-color: var(--line-strong);
   }
+  .appears-era {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .src-ornament {
+    margin: 0 0 32px;
+  }
   .appears-title {
     margin: 8px 0 6px;
     font-family: var(--serif);
@@ -721,7 +760,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     line-height: 1.35;
   }
   .appears-role {
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-size: 15px;
     line-height: 1.55;
     color: var(--ink-2);
   }

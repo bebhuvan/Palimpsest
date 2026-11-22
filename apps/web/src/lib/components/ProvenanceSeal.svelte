@@ -1,4 +1,5 @@
 <script lang="ts">
+import { countWord } from "#lib/dossier-view.ts";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -9,8 +10,7 @@ interface Props {
 }
 
 const { drafted, sources, href }: Props = $props();
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const count = $derived(WORDS[sources] ?? String(sources));
+const count = $derived(countWord(sources));
 </script>
 
 <p class="seal">

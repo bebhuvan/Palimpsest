@@ -2,7 +2,9 @@
 import { formatYear, formatYearSpan } from "@atlas/schema";
 import { onMount } from "svelte";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
-import { citationNumbers } from "#lib/dossier-view.ts";
+import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
+import Icon from "#lib/components/Icon.svelte";
+import Ornament from "#lib/components/Ornament.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
@@ -41,6 +43,7 @@ onMount(() => {
 
 const active = $derived(trail.stops[step] ?? trail.stops[0]);
 const legs = $derived(trail.stops.flatMap((s) => (s.arcToNext ? [s.arcToNext] : [])));
+const sentence = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const shortName = (name: string) => name.split(/[,(&]/)[0]?.trim() ?? name;
 
 const jsonLd = $derived({
@@ -84,20 +87,23 @@ const jsonLd = $derived({
 
 <main class="trail">
   <header class="hero">
-    <p class="kicker">An everyday origin trail · {trail.everydayItem}</p>
-    <h1>{trail.title}</h1>
+    <p class="kicker"><span class="gz-kicker">Everyday origin trail</span><span class="gz-aside">{trail.everydayItem}</span></p>
+    <h1 class="gz-display">{trail.title}</h1>
     <p class="summary">{trail.summary}</p>
-    <p class="span gz-meta tabular">
-      {trail.stops.length} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])} ·
-      <a href={`/?trail=${trail.slug}&step=1`}>Follow it on the live globe →</a>
-    </p>
+    <div class="hero-foot">
+      <span class="gz-aside">{sentence(countWord(trail.stops.length))} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}</span>
+      <a href={`/?trail=${trail.slug}&step=1`} class="gz-action primary">
+        <span class="gz-medal"><Icon name="globe" /></span>Follow it on the globe
+      </a>
+    </div>
   </header>
 
   <div class="layout">
     <div class="story" bind:this={storyEl}>
       {#each trail.stops as s, i (s.step)}
         <section class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
-          <div class="year tabular">{formatYear(s.year)}</div>
+          <span class="gz-numeral">{roman(i + 1)}<span>Stop {countWord(i + 1)}</span></span>
+          <div class="year">{formatYear(s.year)}</div>
           <div class="place">{s.placeName}</div>
           <div class="era">{s.eraLabel}</div>
           <h2>{s.headline}</h2>
@@ -105,7 +111,9 @@ const jsonLd = $derived({
             {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources">{n}</a>{/each}</sup>
           </p>
           {#if s.dossierSlug}
-            <a href={`/dossier/${s.dossierSlug}`} class="gz-btn primary">Read the dossier for this stop →</a>
+            <a href={`/dossier/${s.dossierSlug}`} class="gz-action">
+              <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the dossier for this stop
+            </a>
           {/if}
         </section>
         {#if s.arcToNext && i < trail.stops.length - 1}
@@ -133,6 +141,7 @@ const jsonLd = $derived({
     {/if}
   </div>
 
+  <div class="trail-ornament"><Ornament /></div>
   <section id="sources" class="sources">
     <h2>Sources</h2>
     <SourceList sources={trail.sources} />
@@ -147,7 +156,7 @@ const jsonLd = $derived({
             <a href={`/trail/${t.slug}`}>
               <span class="o-item">{t.everydayItem}</span>
               <span class="o-title">{t.title}</span>
-              <span class="gz-meta tabular">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}</span>
+              <span class="gz-aside">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}</span>
             </a>
           </li>
         {/each}
@@ -168,11 +177,11 @@ const jsonLd = $derived({
     max-width: 820px;
   }
   .kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
     margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 17px;
-    color: var(--muted);
   }
   h1 {
     margin: 14px 0 20px;
@@ -188,8 +197,19 @@ const jsonLd = $derived({
     line-height: 1.6;
     color: var(--reading);
   }
-  .span {
-    margin: 22px 0 0;
+  .hero-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 28px;
+    margin-top: 26px;
+  }
+  .hero-foot .gz-aside {
+    font-size: 16px;
+  }
+  .trail-ornament {
+    max-width: 760px;
+    margin-top: 96px;
   }
   .layout {
     display: grid;
@@ -211,12 +231,16 @@ const jsonLd = $derived({
     font-size: 64px;
     line-height: 1;
     letter-spacing: -0.02em;
-    font-variant-numeric: lining-nums;
+    font-variant-numeric: oldstyle-nums;
   }
   .place {
     margin-top: 14px;
-    font-size: 15px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
   .era {
     font-family: var(--serif);
@@ -278,9 +302,7 @@ const jsonLd = $derived({
   }
   .sources {
     max-width: 760px;
-    margin-top: 96px;
-    padding-top: 28px;
-    border-top: 1px solid var(--line);
+    margin-top: 36px;
   }
   .sources h2,
   .others h2 {
@@ -321,7 +343,7 @@ const jsonLd = $derived({
     font-size: 14.5px;
     color: var(--ink-2);
   }
-  .others .gz-meta {
+  .others .gz-aside {
     grid-row: 1;
     grid-column: 2;
     align-self: baseline;

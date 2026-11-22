@@ -193,11 +193,10 @@ const relationGroups = $derived.by(() => {
 
   <div class="peek-card" role="dialog" aria-modal="true" aria-label={activeTitle}>
     <header class="head">
-      <div class="meta">
-        <span class="kind" style:color={kindMeta.color}>{kindMeta.label}</span>
-        {#if activeRegion}<span>{REGION_LABELS[activeRegion]}</span>{/if}
-        {#if activeDate}<span class="tabular">{activeDate}</span>{/if}
-      </div>
+      <p class="meta">
+        <span class="gz-kicker" style:--deep={kindMeta.color}>{kindMeta.label}</span>
+        <span class="gz-aside">{[activeRegion ? REGION_LABELS[activeRegion] : "", activeDate].filter(Boolean).join(", ")}</span>
+      </p>
       <button type="button" class="gz-medal" onclick={onClose} aria-label="Close">
         <Icon name="close" size={16} />
       </button>
@@ -282,10 +281,10 @@ const relationGroups = $derived.by(() => {
     <footer class="foot">
       <a
         href={`/dossier/${primaryDossier.slug}`}
-        class="gz-btn primary"
+        class="gz-action primary"
         onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
       >
-        Open the dossier
+        <span class="gz-medal"><Icon name="arrow" size={17} /></span>Open the dossier
       </a>
       {#if !standalone && activeCoords && onFlyTo}
         {@const coords = activeCoords}
@@ -300,7 +299,7 @@ const relationGroups = $derived.by(() => {
           Show on the globe
         </button>
       {/if}
-      <a href={`/entity/${slug}`} class="link full">Full record →</a>
+      <a href={`/entity/${slug}`} class="link full">Full record</a>
     </footer>
   </div>
 </div>
@@ -343,12 +342,9 @@ const relationGroups = $derived.by(() => {
   .meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 2px 12px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .kind {
-    font-weight: 600;
+    margin: 0;
   }
   .trail {
     display: flex;
@@ -399,13 +395,17 @@ const relationGroups = $derived.by(() => {
   }
   h2 {
     margin: 0;
-    font-size: 24px;
-    line-height: 1.2;
+    font-size: 26px;
+    font-weight: 440;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
   }
   .sub {
     margin: 4px 0 0;
-    font-size: 14.5px;
-    color: var(--ink-2);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--reading);
   }
   .lead {
     margin: 16px 0 0;
@@ -424,7 +424,11 @@ const relationGroups = $derived.by(() => {
   }
   .facts dt,
   .relations dt {
-    font-size: 12.5px;
+    font-family: var(--serif);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .facts dd,
@@ -479,9 +483,6 @@ const relationGroups = $derived.by(() => {
     gap: 8px 18px;
     padding: 12px 20px 16px;
     border-top: 1px solid var(--line);
-  }
-  .foot .gz-btn {
-    min-height: 42px;
   }
   .full {
     margin-left: auto;

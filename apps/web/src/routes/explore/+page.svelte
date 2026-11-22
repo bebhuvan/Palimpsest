@@ -14,9 +14,14 @@ import {
 } from "@atlas/schema";
 import { onMount } from "svelte";
 import { SITE_URL } from "#lib/api.ts";
+import Icon from "#lib/components/Icon.svelte";
+import MiniGlobe from "#lib/components/MiniGlobe.svelte";
+import Ornament from "#lib/components/Ornament.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
+import { countWord, roman } from "#lib/dossier-view.ts";
+import { REGION_TONE } from "#lib/glaze.ts";
 import {
   eraBounds,
   queryGlobalSearch,
@@ -156,6 +161,9 @@ const shown = $derived.by(() => {
 const best = $derived(sort === "best" ? shown[0] : undefined);
 const rest = $derived(best ? shown.slice(1) : shown);
 const placed = $derived(shown.filter((r) => r.hit.coords));
+const pins = $derived(
+  placed.flatMap((r) => (r.hit.coords ? [{ name: r.hit.title, coords: r.hit.coords }] : [])).slice(0, 40),
+);
 const years = $derived(shown.flatMap((r) => (r.hit.year !== undefined ? [r.hit.year] : [])));
 const histogram = $derived.by(() => {
   if (years.length < 2) return null;
@@ -167,7 +175,10 @@ const histogram = $derived.by(() => {
     bins[i] = (bins[i] ?? 0) + 1;
   }
   const top = Math.max(...bins);
-  return { min, max, bars: bins.map((n, i) => ({ i, h: n === 0 ? 0 : Math.max(8, (n / top) * 100) })) };
+  const pts = bins.map((n, i) => [((i + 0.5) / bins.length) * 300, 56 - (n / top) * 50] as const);
+  let ridge = `M0 56L${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}L300 56`;
+  ridge = ridge.replace(/L/g, " L");
+  return { min, max, ridge };
 });
 
 /** Search subtitles start with the kind ("polity · …"); the row already says it. */
@@ -209,15 +220,14 @@ const jsonLd = $derived({
 
 <main class="explore">
   <form class="big-search" role="search" onsubmit={submit}>
-    <a href="/" class="back" aria-label="Back to the globe">
-      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6" fill="none" stroke="#0F1A3A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-    </a>
     <label class="field">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#22418C" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#22418C" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      <span class="gz-medal"><Icon name="search" size={17} /></span>
       <span class="visually-hidden">Search the atlas</span>
       <input type="search" bind:value={draft} placeholder="Search people, places, letters, years" />
     </label>
-    <button type="submit" class="gz-btn primary search-go">Search</button>
+    <button type="submit" class="gz-action primary search-go" aria-label="Search">
+      <span class="gz-medal"><Icon name="arrow" size={18} /></span><span class="go-label">Search</span>
+    </button>
   </form>
 
   {#if query}
@@ -278,10 +288,10 @@ const jsonLd = $derived({
         {/if}
         {#if best}
           <a href={searchHitHref(best.hit)} class="best">
-            <span class="best-meta">Best match · {TYPE_META[best.t].one}{dateOf(best.hit) ? ` · ${dateOf(best.hit)}` : ""}</span>
+            <span class="best-meta"><span class="gz-kicker">Best match, {TYPE_META[best.t].one}</span>{#if dateOf(best.hit)}<span class="gz-aside">{dateOf(best.hit)}</span>{/if}</span>
             <span class="best-title">{best.hit.title}</span>
             <span class="best-blurb">{blurbOf(best.hit)}</span>
-            <span class="best-link">Open →</span>
+            <span class="best-link">Open <Icon name="arrow" size={15} /></span>
           </a>
         {/if}
         <ul class="hits">
@@ -290,12 +300,13 @@ const jsonLd = $derived({
               <a href={searchHitHref(r.hit)} class="hit">
                 <span class="hit-main">
                   <span class="hit-meta">
-                    <span class="kind" style:color={TYPE_META[r.t].color}>{TYPE_META[r.t].one}</span>{dateOf(r.hit) ? ` · ${dateOf(r.hit)}` : ""}
+                    <span class="kind" style:color={TYPE_META[r.t].color}>{TYPE_META[r.t].one}</span>
+                    {#if dateOf(r.hit)}<span class="gz-aside">{dateOf(r.hit)}</span>{/if}
                   </span>
                   <span class="hit-title">{r.hit.title}</span>
                   <span class="hit-blurb">{blurbOf(r.hit)}</span>
                 </span>
-                {#if r.hit.region}<span class="hit-region">{REGION_LABELS[r.hit.region]}</span>{/if}
+                {#if r.hit.region}<span class="hit-region gz-aside">{REGION_LABELS[r.hit.region]}</span>{/if}
               </a>
             </li>
           {/each}
@@ -306,30 +317,26 @@ const jsonLd = $derived({
         <aside class="side">
           <section class="side-card">
             <div class="side-head">
-              <h2>Where these are</h2>
-              <span class="gz-meta">{placed.length} placed</span>
+              <h2 class="gz-kicker">Where these are</h2>
+              <span class="gz-aside">{countWord(placed.length)} placed</span>
             </div>
-            <svg viewBox="0 0 360 180" class="dotmap" role="img" aria-label={`${placed.length} results plotted by longitude and latitude`}>
-              <rect width="360" height="180" rx="8" fill="#F6F8FC" />
-              {#each [30, 60, 90, 120, 150] as y (y)}<line x1="0" x2="360" y1={y} y2={y} stroke="#E4E9F3" stroke-width="0.6" />{/each}
-              {#each [60, 120, 180, 240, 300] as x (x)}<line y1="0" y2="180" x1={x} x2={x} stroke="#E4E9F3" stroke-width="0.6" />{/each}
-              {#each placed as r (r.hit.id)}
-                {#if r.hit.coords}
-                  <circle cx={r.hit.coords[0] + 180} cy={90 - r.hit.coords[1]} r="3.5" fill="#FFFFFF" stroke="#22418C" stroke-width="1.8" />
-                {/if}
-              {/each}
-            </svg>
+            {#if pins[0]}
+              <div class="side-globe">
+                <MiniGlobe center={pins[0].coords} fit lettered={false} pins={pins} label={`${pins.length} results marked on a globe`} />
+              </div>
+            {/if}
             {#if shown.length - placed.length > 0}
               <p class="gz-meta side-note">{shown.length - placed.length} results have no place recorded, so they are not drawn.</p>
             {/if}
           </section>
           {#if histogram}
             <section class="side-card">
-              <h2>When</h2>
-              <div class="hist" aria-hidden="true">
-                {#each histogram.bars as b (b.i)}<span style:height={`${b.h}%`}></span>{/each}
-              </div>
-              <div class="hist-axis tabular gz-meta">
+              <h2 class="gz-kicker">When</h2>
+              <svg class="hist" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
+                <path d={`${histogram.ridge} Z`} class="hist-fill" />
+                <path d={histogram.ridge} class="hist-line" vector-effect="non-scaling-stroke" />
+              </svg>
+              <div class="hist-axis gz-aside">
                 <span>{formatYear(histogram.min)}</span><span>{formatYear(histogram.max)}</span>
               </div>
             </section>
@@ -337,45 +344,46 @@ const jsonLd = $derived({
         </aside>
       {/if}
     </div>
-    <a href="/" class="globe-pill">
-      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFFFFF" stroke-width="1.3"></circle><path d="M1.5 8h13M8 1.5c-2 2-3 4.2-3 6.5s1 4.5 3 6.5" fill="none" stroke="#FFFFFF" stroke-width="1.1"></path></svg>
-      Back to the globe
+    <a href="/" class="globe-medal gz-medal" aria-label="Back to the globe" title="Back to the globe">
+      <Icon name="globe" size={22} />
     </a>
   {:else}
     <header class="dir-head">
-      <h1>Explore the atlas</h1>
-      <p>
+      <p class="gz-kicker">The atlas, {formatYear(-3400)} to the present</p>
+      <h1 class="gz-display">Explore the atlas</h1>
+      <p class="lede">
         {data.stats.dossiersCount} dossiers, {data.stats.trailsCount} everyday origin trails and
-        {data.stats.politiesCount.toLocaleString()} polities, from {formatYear(-3400)} to the present. Every claim
-        carries its source.
+        {data.stats.politiesCount.toLocaleString("en")} polities. Every claim carries its source.
       </p>
     </header>
 
     <section id="trails" class="dir-block">
+      <span class="gz-numeral">{roman(1)}<span>Origin trails</span></span>
       <h2>Where did your morning come from?</h2>
-      <p class="dir-intro">Origin trails follow one everyday thing across centuries and continents.</p>
+      <p class="dir-intro">Each trail follows one everyday thing across centuries and continents.</p>
       <div class="trail-grid">
         {#each data.trails as t (t.slug)}
           <a href={`/trail/${t.slug}`} class="trail-card">
-            <span class="gz-meta">{t.stops.length} stops · {formatYear(t.stops[0]?.year ?? 0)} to {formatYear(t.stops[t.stops.length - 1]?.year ?? 0)}</span>
             <span class="trail-item">{t.everydayItem}</span>
             <span class="trail-title">{t.title}</span>
+            <span class="gz-aside trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stops.length)} stops</span>
           </a>
         {/each}
       </div>
     </section>
 
     <section id="dossiers" class="dir-block">
+      <span class="gz-numeral">{roman(2)}<span>Dossiers</span></span>
       <h2>Dossiers by region</h2>
       <p class="dir-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
       {#each dossiersByRegion as g (g.r)}
-        <div class="region">
-          <h3 class="gz-label">{REGION_LABELS[g.r]}</h3>
+        <div class="region" style:--deep={REGION_TONE[g.r].deep} style:--wash={REGION_TONE[g.r].wash}>
+          <h3 class="gz-kicker region-name">{REGION_LABELS[g.r]}</h3>
           <ul>
             {#each g.items as d (d.slug)}
               <li>
                 <a href={`/dossier/${d.slug}`} class="dossier-row">
-                  <span class="year tabular">{formatYear(d.focalYear)}</span>
+                  <span class="year">{formatYear(d.focalYear)}</span>
                   <span class="dossier-title">{d.title}</span>
                 </a>
               </li>
@@ -385,8 +393,9 @@ const jsonLd = $derived({
       {/each}
     </section>
 
+    <div class="dir-ornament"><Ornament /></div>
     <section class="dir-block open-data">
-      <h2>Open data</h2>
+      <span class="gz-numeral">{roman(3)}<span>Open data</span></span>
       <p class="dir-intro">
         Everything on this site is also published as static JSON. Start from
         <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>.
@@ -409,24 +418,16 @@ const jsonLd = $derived({
     gap: 10px;
     max-width: 760px;
   }
-  .back {
-    display: none;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    align-items: center;
-    justify-content: center;
-  }
   .field {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 52px;
+    gap: 14px;
+    height: 56px;
     padding: 0 2px;
     border: 0;
-    border-bottom: 1.5px solid var(--ink);
+    border-bottom: 1px solid var(--ink-2);
     border-radius: 0;
   }
   .field input {
@@ -436,7 +437,8 @@ const jsonLd = $derived({
     outline: 0;
     background: transparent;
     font-family: var(--serif);
-    font-size: 20px;
+    font-style: italic;
+    font-size: 22px;
   }
   .search-go {
     min-height: 52px;
@@ -469,14 +471,15 @@ const jsonLd = $derived({
     color: var(--ink-2);
   }
   select {
-    height: 40px;
-    font-size: 14px;
-    font-weight: 500;
+    height: 38px;
     padding: 0 18px 0 0;
     border: 0;
     border-bottom: 1px solid var(--line-strong);
     border-radius: 0;
     background: none;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
   }
   .filters {
     display: flex;
@@ -496,11 +499,14 @@ const jsonLd = $derived({
     height: 44px;
     padding: 0;
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-bottom: 1.5px solid transparent;
     background: none;
-    color: var(--ink-2);
-    font-size: 14.5px;
+    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 12px;
     font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -514,7 +520,9 @@ const jsonLd = $derived({
     border-bottom-color: var(--lapis);
   }
   .n {
-    font-size: 12.5px;
+    font-size: 12px;
+    letter-spacing: 0;
+    font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
   .selects {
@@ -543,8 +551,9 @@ const jsonLd = $derived({
     border-color: #c9d2ea;
   }
   .best-meta {
-    font-size: 13px;
-    color: var(--muted);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
   }
   .best-title {
     margin: 4px 0 6px;
@@ -554,14 +563,19 @@ const jsonLd = $derived({
     line-height: 1.25;
   }
   .best-blurb {
-    font-size: 15.5px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
     line-height: 1.55;
-    color: var(--ink-2);
+    color: var(--reading);
   }
   .best-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     margin-top: 12px;
     font-size: 14.5px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--lapis);
   }
   .hits {
@@ -586,11 +600,17 @@ const jsonLd = $derived({
     flex-direction: column;
   }
   .hit-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
     font-size: 13px;
-    color: var(--muted);
   }
   .kind {
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
   .hit-title {
     margin-top: 3px;
@@ -601,7 +621,8 @@ const jsonLd = $derived({
   }
   .hit-blurb {
     margin-top: 4px;
-    font-size: 15px;
+    font-family: var(--serif);
+    font-size: 15.5px;
     line-height: 1.55;
     color: var(--ink-2);
     display: -webkit-box;
@@ -613,8 +634,7 @@ const jsonLd = $derived({
   .hit-region {
     flex: none;
     padding-top: 2px;
-    font-size: 13px;
-    color: var(--muted);
+    font-size: 14px;
     white-space: nowrap;
   }
   .side {
@@ -630,32 +650,30 @@ const jsonLd = $derived({
   }
   .side-card h2 {
     margin: 0 0 12px;
-    font-size: 18px;
   }
   .side-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
   }
-  .dotmap {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
   .side-note {
     margin: 12px 0 0;
     line-height: 1.5;
   }
   .hist {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
+    display: block;
+    width: 100%;
     height: 56px;
   }
-  .hist span {
-    flex: 1;
-    background: #c5d1ee;
-    border-radius: 2px 2px 0 0;
+  .hist-fill {
+    fill: var(--lapis);
+    opacity: 0.12;
+  }
+  .hist-line {
+    fill: none;
+    stroke: var(--lapis);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
   }
   .hist-axis {
     display: flex;
@@ -663,23 +681,54 @@ const jsonLd = $derived({
     margin-top: 6px;
     font-size: 12px;
   }
-  .globe-pill {
+  .globe-medal {
     display: none;
   }
   .dir-head {
     margin: 40px 0 8px;
     max-width: 760px;
   }
+  .dir-head .lede {
+    margin-top: 6px;
+    max-width: 32em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 21px;
+    line-height: 1.55;
+    color: var(--reading);
+  }
+  .trail-span {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .region-name::after {
+    content: "";
+    flex: 1;
+    max-width: 120px;
+    height: 1px;
+    background: var(--deep);
+    opacity: 0.35;
+  }
+  .dir-ornament {
+    margin-top: 88px;
+  }
+  .dir-ornament + .dir-block {
+    margin-top: 36px;
+  }
+  .side-globe {
+    max-width: 300px;
+    margin: 4px auto 0;
+  }
+  .search-go .gz-medal {
+    --medal-size: 40px;
+  }
   .dir-head h1 {
-    margin: 0 0 12px;
-    font-size: clamp(32px, 4vw, 48px);
-    line-height: 1.1;
+    margin: 14px 0 12px;
+    font-size: clamp(36px, 4.6vw, 62px);
+    line-height: 1.05;
   }
   .dir-head p {
     margin: 0;
-    font-size: 18px;
-    line-height: 1.6;
-    color: var(--ink-2);
   }
   .dir-block {
     margin-top: 64px;
@@ -712,25 +761,28 @@ const jsonLd = $derived({
     border-color: var(--line-strong);
   }
   .trail-item {
-    margin-top: 8px;
     font-family: var(--serif);
-    font-size: 24px;
-    font-weight: 500;
+    font-size: 26px;
+    font-weight: 440;
+    letter-spacing: -0.01em;
     text-transform: capitalize;
   }
   .trail-title {
     margin-top: 4px;
-    font-size: 14.5px;
-    line-height: 1.5;
-    color: var(--ink-2);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    line-height: 1.45;
+    color: var(--reading);
   }
   .region {
     margin-bottom: 28px;
   }
   .region h3 {
-    margin: 0 0 4px;
-    font-family: var(--sans);
-    letter-spacing: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 6px;
   }
   .region ul {
     list-style: none;
@@ -751,9 +803,12 @@ const jsonLd = $derived({
     color: var(--ink);
   }
   .dossier-row .year {
-    font-size: 13.5px;
-    color: var(--muted);
-    padding-top: 3px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--deep);
+    padding-top: 2px;
   }
   .dossier-title {
     font-family: var(--serif);
@@ -768,10 +823,7 @@ const jsonLd = $derived({
     .explore {
       padding: 12px 16px 96px;
     }
-    .back {
-      display: flex;
-    }
-    .search-go {
+    .go-label {
       display: none;
     }
     .field {
@@ -805,25 +857,16 @@ const jsonLd = $derived({
     .hit-title {
       font-size: 17px;
     }
-    .globe-pill {
+    .globe-medal {
+      --medal-size: 52px;
       position: fixed;
-      left: 50%;
+      right: 18px;
       bottom: 20px;
-      transform: translateX(-50%);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      height: 46px;
-      padding: 0 18px;
-      border-radius: 999px;
-      background: var(--ink);
+      display: inline-grid;
+      border-color: var(--lapis);
+      background: var(--lapis);
       color: #ffffff;
-      font-size: 14.5px;
-      font-weight: 500;
-      box-shadow: 0 8px 24px rgba(15, 26, 58, 0.25);
-    }
-    .globe-pill:hover {
-      color: #ffffff;
+      box-shadow: var(--shadow-pop);
     }
     .dir-head {
       margin-top: 24px;

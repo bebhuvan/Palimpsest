@@ -81,3 +81,47 @@ export function reignSpans(node: {
 export function sentenceCase(label: string): string {
   return label.charAt(0).toLocaleUpperCase() + label.slice(1).toLowerCase();
 }
+
+const ROMAN = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+  "XIII",
+  "XIV",
+  "XV",
+];
+
+/** Section numerals, 1-based: roman(1) is "I". */
+export function roman(n: number): string {
+  return ROMAN[n - 1] ?? String(n);
+}
+
+const WORDS = [
+  "no",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+
+/** Small counts read as words in running text: "three stops". */
+export function countWord(n: number): string {
+  return WORDS[n] ?? n.toLocaleString("en");
+}

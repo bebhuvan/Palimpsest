@@ -37,7 +37,8 @@ import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
-import { REGION_TONE } from "#lib/glaze.ts";
+import { countWord, roman } from "#lib/dossier-view.ts";
+import { LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
@@ -720,28 +721,34 @@ onMount(() => {
         />
       {:else}
         <div class="start-here">
-          <p class="gz-meta">{LENS_META[lens].label} · {formatYear(year)}</p>
-          <h1>Pick a thread, or scrub to any year</h1>
+          <p class="start-kicker">
+            <span class="gz-medal on" style:--medal-fill={LENS_COLOR[lens]}><Icon name={lens} size={18} /></span>
+            <span class="gz-kicker">{LENS_META[lens].label}</span>
+            <span class="gz-aside">{formatYear(year)}</span>
+          </p>
+          <h1 class="gz-display">Pick a thread, or scrub to any year</h1>
           <p class="start-lede">
             Every beacon on the globe opens a dossier of letters, objects and sources. Or start from
             something on your table.
           </p>
 
-          <h2 class="gz-label">Where did your morning come from?</h2>
+          <span class="gz-numeral">{roman(1)}<span>Where did your morning come from?</span></span>
           <ul class="trail-list">
             {#each data.trails as trail (trail.slug)}
               <li>
                 <button type="button" class="trail-row" onclick={() => startTrail(trail.slug)}>
                   <span class="trail-item">{trail.everydayItem}</span>
-                  <span class="gz-meta">{trail.stops.length} stops</span>
+                  <span class="gz-aside">{countWord(trail.stops.length)} stops</span>
                 </button>
               </li>
             {/each}
           </ul>
 
           <div class="threads-head">
-            <h2 class="gz-label">Landmarks and hidden gems</h2>
-            <button type="button" class="text-btn" onclick={() => (threadRotation += 1)}>Show others</button>
+            <span class="gz-numeral">{roman(2)}<span>Landmarks and hidden gems</span></span>
+            <button type="button" class="gz-medal" aria-label="Show other threads" title="Show others" onclick={() => (threadRotation += 1)}>
+              <Icon name="wander" size={16} />
+            </button>
           </div>
           <ul class="thread-list">
             {#each curatedThreads as item (item.dossier.slug)}
@@ -755,9 +762,9 @@ onMount(() => {
                     void openDossier(item.dossier.slug, item.dossier.focalYear);
                   }}
                 >
-                  <span class="thread-meta tabular">
-                    <span style:color={REGION_TONE[item.dossier.region].deep}>{REGION_LABELS[item.dossier.region]}</span>
-                    <span>{formatYear(item.dossier.focalYear)}</span>
+                  <span class="thread-meta">
+                    <span class="gz-kicker" style:--deep={REGION_TONE[item.dossier.region].deep}>{REGION_LABELS[item.dossier.region]}</span>
+                    <span class="gz-aside">{formatYear(item.dossier.focalYear)}</span>
                   </span>
                   <span class="thread-name">{item.dossier.title}</span>
                 </a>
@@ -765,9 +772,8 @@ onMount(() => {
             {/each}
           </ul>
 
-          <a href="/explore" class="gz-btn browse-all">
-            Browse all {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails
-            <span class="arrow">→</span>
+          <a href="/explore" class="gz-action primary">
+            <span class="gz-medal"><Icon name="arrow" size={18} /></span>Browse all {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails
           </a>
         </div>
       {/if}
@@ -841,19 +847,27 @@ onMount(() => {
   .start-here {
     padding: 28px 36px 44px;
   }
+  .start-kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+  .start-kicker .gz-medal {
+    --medal-size: 32px;
+  }
   .start-here h1 {
     margin: 8px 0 10px;
     font-size: 30px;
     line-height: 1.2;
   }
   .start-lede {
-    margin: 0 0 28px;
-    font-size: 16px;
+    margin: 0 0 32px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17.5px;
     line-height: 1.55;
-    color: var(--ink-2);
-  }
-  .start-here h2 {
-    margin: 0 0 6px;
+    color: var(--reading);
   }
   .trail-list,
   .thread-list {
@@ -898,9 +912,7 @@ onMount(() => {
   .thread-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--muted);
+    align-items: baseline;
   }
   .thread-name {
     display: block;
@@ -909,14 +921,6 @@ onMount(() => {
     font-size: 17px;
     font-weight: 500;
     line-height: 1.35;
-  }
-  .browse-all {
-    width: 100%;
-    justify-content: space-between;
-    min-height: 52px;
-  }
-  .arrow {
-    color: var(--lapis);
   }
   .text-btn {
     display: inline-flex;

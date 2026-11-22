@@ -216,7 +216,7 @@ function formatCompactPop(pop: number): string {
   <header class="masthead">
     <div class="mast-top">
       <div class="mast-badges">
-        <span class="kicker">Stand on My Ground</span>
+        <span class="gz-kicker">Beneath this spot</span>
         {#if ground}
           <span class="badge-pill" class:snapped={ground.snappedKm > 0}>
             {ground.snappedKm > 0 ? `Coastal snap (${ground.snappedKm} km)` : "0.5° Exact Cell"}
@@ -290,7 +290,7 @@ function formatCompactPop(pop: number): string {
     {:else}
       <section class="section">
         <div class="section-head">
-          <h2 class="section-label">Stratigraphic Sovereignty Column (3400 BCE → 2024 CE)</h2>
+          <h2 class="gz-kicker section-label">Who held this ground, 3400 BCE to 2024</h2>
           <span class="count-meta tabular">{sortedStrata.length} strata</span>
         </div>
 
@@ -516,7 +516,7 @@ function formatCompactPop(pop: number): string {
       {#if ground.nearbyCities.length > 0}
         <section class="section">
           <div class="section-head">
-            <h2 class="section-label">Nearby Historical Cities (within 450 km)</h2>
+            <h2 class="gz-kicker section-label">Cities nearby, within 450 km</h2>
             <span class="count-meta tabular">{ground.nearbyCities.length} cities</span>
           </div>
           <div class="city-grid">
@@ -564,7 +564,7 @@ function formatCompactPop(pop: number): string {
       {#if ground.nearbyLanguages.length > 0}
         <section class="section">
           <div class="section-head">
-            <h2 class="section-label">Linguistic Palimpsest (Glottolog 5.3)</h2>
+            <h2 class="gz-kicker section-label">Languages spoken here</h2>
             <span class="count-meta tabular">{ground.nearbyLanguages.length} tongues</span>
           </div>
           <div class="lang-grid">
@@ -594,7 +594,7 @@ function formatCompactPop(pop: number): string {
       {#if ground.nearbyArchives.length > 0}
         <section class="section">
           <div class="section-head">
-            <h2 class="section-label">Primary Archives & Artifacts Nearby</h2>
+            <h2 class="gz-kicker section-label">Letters and objects nearby</h2>
             <span class="count-meta tabular">{ground.nearbyArchives.length} items</span>
           </div>
           <div class="archive-list">
@@ -649,7 +649,7 @@ function formatCompactPop(pop: number): string {
       {#if ground.nearbyDossiers.length > 0}
         <section class="section">
           <div class="section-head">
-            <h2 class="section-label">Nearest Curated Dossiers</h2>
+            <h2 class="gz-kicker section-label">Nearest Curated Dossiers</h2>
             <span class="count-meta tabular">{ground.nearbyDossiers.length} dossiers</span>
           </div>
           <div class="dossier-list">
@@ -703,11 +703,6 @@ function formatCompactPop(pop: number): string {
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-  }
-  .kicker {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--lapis);
   }
   .badge-pill,
   .source-pill,
@@ -843,9 +838,6 @@ function formatCompactPop(pop: number): string {
   }
   .section-label {
     margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
   }
   .count-meta {
     font-size: 13px;

@@ -30,9 +30,11 @@ interface Props {
   label: string;
   /** Turn the globe so every place in the story faces the reader, not just `center`. */
   fit?: boolean;
+  /** Letter the place names; off draws dots only. */
+  lettered?: boolean;
 }
 
-const { center, arcs = [], pins = [], label, fit = false }: Props = $props();
+const { center, arcs = [], pins = [], label, fit = false, lettered = true }: Props = $props();
 const R = 240;
 const RAD = Math.PI / 180;
 let land = $state<[number, number][][]>([]);
@@ -191,7 +193,7 @@ const drawn = $derived(
 
 /** Every visible place gets a dot; the one at the centre of the story is drawn larger. */
 const places = $derived.by(() => {
-  const seen = new Map<string, { name: string; xy: [number, number]; focal: boolean }>();
+  const seen = new Map<string, { key: string; name: string; xy: [number, number]; focal: boolean }>();
   const all = [...arcs.flatMap((arc) => [arc.from, arc.to]), ...pins];
   for (const pin of all) {
     const key = `${pin.coords[0].toFixed(2)},${pin.coords[1].toFixed(2)}`;
@@ -199,15 +201,16 @@ const places = $derived.by(() => {
     if (!xy || seen.has(key)) continue;
     const c = project(center);
     const focal = c !== null && Math.hypot(xy[0] - c[0], xy[1] - c[1]) < 6;
-    seen.set(key, { name: pin.name.replace(/\s*\(.*\)$/, ""), xy, focal });
+    seen.set(key, { key, name: pin.name.replace(/\s*\(.*\)$/, ""), xy, focal });
   }
   return [...seen.values()];
 });
 
 /** Labels give way: one that would overlap an earlier label is left out. */
 const labels = $derived.by(() => {
+  if (!lettered) return [];
   const named = pins.length > 0 ? pins.map((p) => p.name.replace(/\s*\(.*\)$/, "")) : null;
-  const kept: { name: string; x: number; y: number; anchor: "start" | "end"; w: number }[] = [];
+  const kept: { key: string; name: string; x: number; y: number; anchor: "start" | "end"; w: number }[] = [];
   const order = [...places].sort((p, q) => Number(q.focal) - Number(p.focal));
   for (const p of order) {
     if (named && !named.includes(p.name)) continue;
@@ -219,7 +222,7 @@ const labels = $derived.by(() => {
     if (kept.some((k) => Math.abs(k.y - y) < 15 && left < (k.anchor === "end" ? k.x : k.x + k.w) && left + w > (k.anchor === "end" ? k.x - k.w : k.x))) {
       continue;
     }
-    kept.push({ name: p.name, x, y, anchor, w });
+    kept.push({ key: p.key, name: p.name, x, y, anchor, w });
   }
   return kept;
 });
@@ -252,10 +255,10 @@ const labels = $derived.by(() => {
       {/if}
     </g>
   {/each}
-  {#each places as p (p.name)}
+  {#each places as p (p.key)}
     <circle cx={p.xy[0]} cy={p.xy[1]} r={p.focal ? 5 : 3.2} class="place-dot" class:focal={p.focal} />
   {/each}
-  {#each labels as l (l.name)}
+  {#each labels as l (l.key)}
     <text x={l.x} y={l.y} text-anchor={l.anchor} class="place">{l.name}</text>
   {/each}
 </svg>

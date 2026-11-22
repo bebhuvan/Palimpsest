@@ -348,3 +348,56 @@ a.gz-medal:hover,
   background: var(--lapis);
   color: #ffffff;
 }
+
+/* Kicker: the small-capital line above a title, in the page's deep colour. */
+.gz-kicker {
+  font-family: var(--serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--deep, var(--lapis));
+}
+
+/* Italic serif for eras, places, dates and asides. */
+.gz-aside {
+  font-family: var(--serif);
+  font-style: italic;
+  font-variant-numeric: oldstyle-nums;
+  color: var(--ink-2);
+}
+
+/* Section mark: rubric roman numeral, a short rule, the section's name in small capitals. */
+.gz-numeral {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: var(--rubric);
+}
+
+.gz-numeral::after {
+  content: "";
+  order: 1;
+  width: 32px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.gz-numeral > span {
+  order: 2;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gz-display {
+  font-weight: 440;
+  letter-spacing: -0.022em;
+}

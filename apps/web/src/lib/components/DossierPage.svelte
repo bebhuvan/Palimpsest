@@ -464,7 +464,7 @@ async function copyText(kind: "cite" | "share") {
             highlight={tracedArc}
             label={`The ${dossier.connections.length} connections of ${dossier.title}, drawn on a globe`}
           />
-          <figcaption>Point at a thread to trace it.</figcaption>
+          <figcaption>{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</figcaption>
         </figure>
         </div>
         <a href={globeHref} class="text-link more">See them on the globe →</a>

@@ -41,7 +41,7 @@ const { sources }: Props = $props();
 
 <style>
   .provenance-footer {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 18px;
   }
   .footer-head {
@@ -56,14 +56,14 @@ const { sources }: Props = $props();
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .source-count {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
     padding: 1px 8px;
     border-radius: 999px;
   }
@@ -81,14 +81,14 @@ const { sources }: Props = $props();
     gap: 10px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     font-size: 12px;
   }
   .source-num {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     padding-top: 2px;
   }
   .source-body {
@@ -104,13 +104,13 @@ const { sources }: Props = $props();
     gap: 6px;
   }
   .source-kind {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--accent-peoples);
-    background: var(--wash-peoples);
+    color: var(--cobalt);
+    background: var(--select);
     padding: 1px 6px;
     border-radius: 4px;
   }
@@ -124,14 +124,14 @@ const { sources }: Props = $props();
     gap: 8px 12px;
     align-items: center;
     font-size: 11.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .source-license {
     font-style: italic;
   }
   .source-link {
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     margin-left: auto;
   }
 </style>

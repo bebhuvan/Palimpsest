@@ -36,15 +36,15 @@ const { globeHref, showDirectory = true, rightText, ctaHref, ctaLabel }: Props =
     gap: 10px;
     flex-wrap: wrap;
     padding: 10px 20px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
   }
   .crumbs {
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .brand {
     font-size: 18px;
@@ -58,7 +58,7 @@ const { globeHref, showDirectory = true, rightText, ctaHref, ctaLabel }: Props =
   }
   .nav-note {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .cta-globe {
     padding: 5px 11px;

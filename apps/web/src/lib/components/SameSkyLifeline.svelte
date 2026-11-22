@@ -142,11 +142,11 @@ function handlePeek(ev: MouseEvent, slug: string) {
 
 <style>
   .lifeline-box {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    background: var(--bg-surface);
+    background: var(--paper);
     padding: 16px 18px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .lifeline-head {
     display: flex;
@@ -155,7 +155,7 @@ function handlePeek(ev: MouseEvent, slug: string) {
     gap: 10px;
     margin-bottom: 14px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     flex-wrap: wrap;
   }
   .head-left {
@@ -169,20 +169,20 @@ function handlePeek(ev: MouseEvent, slug: string) {
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--accent-shocks);
-    background: var(--wash-shocks);
+    color: var(--lens-shocks);
+    background: var(--select);
     border: 1px solid rgba(184, 51, 36, 0.22);
     padding: 2px 9px;
     border-radius: 999px;
   }
   .sub {
     font-size: 12.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .axis-span {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .bars {
     display: flex;
@@ -194,7 +194,7 @@ function handlePeek(ev: MouseEvent, slug: string) {
     flex-direction: column;
     gap: 4px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--bg-subtle);
+    border-bottom: 1px solid var(--paper-2);
   }
   .life-entry:last-child {
     padding-bottom: 0;
@@ -226,9 +226,9 @@ function handlePeek(ev: MouseEvent, slug: string) {
     height: 34px;
     border-radius: 50%;
     object-fit: cover;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--line-strong);
     flex-shrink: 0;
-    background: var(--bg-subtle);
+    background: var(--paper-2);
   }
   .mini-monogram {
     width: 34px;
@@ -241,8 +241,8 @@ function handlePeek(ev: MouseEvent, slug: string) {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--reg-color);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
   }
   .who-name {
     font-size: 13px;
@@ -251,15 +251,15 @@ function handlePeek(ev: MouseEvent, slug: string) {
   }
   .who-door {
     color: var(--ink);
-    text-decoration: underline dotted var(--accent-peoples);
+    text-decoration: underline dotted var(--cobalt);
     text-underline-offset: 3px;
   }
   .who-door:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .peek-glyph {
     font-size: 10px;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     margin-left: 3px;
     opacity: 0.8;
   }
@@ -268,7 +268,7 @@ function handlePeek(ev: MouseEvent, slug: string) {
     align-items: center;
     gap: 5px;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-top: 1px;
   }
   .region-dot {
@@ -280,9 +280,9 @@ function handlePeek(ev: MouseEvent, slug: string) {
   .track {
     position: relative;
     height: 24px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     border-radius: 6px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     overflow: hidden;
   }
   .focal-line {
@@ -299,8 +299,8 @@ function handlePeek(ev: MouseEvent, slug: string) {
     top: 2px;
     bottom: 2px;
     border-radius: 4px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-strong);
+    background: var(--paper-2);
+    border: 1px solid var(--line-strong);
     display: flex;
     align-items: center;
     padding: 0 7px;
@@ -311,7 +311,7 @@ function handlePeek(ev: MouseEvent, slug: string) {
     border-color: color-mix(in srgb, var(--reg-color) 65%, transparent);
   }
   .bar-label {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 600;
     color: var(--ink);
@@ -321,7 +321,7 @@ function handlePeek(ev: MouseEvent, slug: string) {
     margin: 2px 0 0;
     font-size: 12.5px;
     line-height: 1.5;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     max-width: 65ch;
   }
 </style>

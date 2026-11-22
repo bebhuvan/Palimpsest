@@ -113,23 +113,23 @@ const jsonLd = $derived({
 <style>
   .trail-shell {
     min-height: 100dvh;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .trail-main {
     max-width: 880px;
     margin: 0 auto;
-    background: var(--bg-surface);
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    background: var(--paper);
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
     padding: 32px 30px 54px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .hero {
     padding-bottom: 20px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .eyebrow {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -146,7 +146,7 @@ const jsonLd = $derived({
     margin: 0 0 14px;
     font-size: 16.5px;
     line-height: 1.62;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .lens-tags {
     display: flex;
@@ -157,25 +157,25 @@ const jsonLd = $derived({
     font-size: 11.5px;
     padding: 2px 10px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    color: var(--ink-secondary);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-2);
   }
   .stop-list {
     list-style: none;
     margin: 26px 0 32px;
     padding: 0 0 0 18px;
-    border-left: 2px solid var(--border);
+    border-left: 2px solid var(--line);
     display: flex;
     flex-direction: column;
     gap: 18px;
   }
   .stop-card {
     position: relative;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 18px 20px;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .stop-card::before {
     content: "";
@@ -186,7 +186,7 @@ const jsonLd = $derived({
     height: 10px;
     border-radius: 50%;
     background: var(--accent);
-    border: 2px solid var(--bg-surface);
+    border: 2px solid var(--paper);
   }
   .stop-top {
     display: flex;
@@ -204,10 +204,10 @@ const jsonLd = $derived({
     letter-spacing: 0.03em;
   }
   .stop-when {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 12px;
     font-weight: 500;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .stop-title {
     margin: 0 0 7px;
@@ -218,13 +218,13 @@ const jsonLd = $derived({
     margin: 0 0 12px;
     font-size: 14.8px;
     line-height: 1.62;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .arc-hop {
     padding: 9px 12px;
     border-radius: 8px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     font-size: 12.5px;
     display: flex;
     flex-wrap: wrap;
@@ -248,6 +248,6 @@ const jsonLd = $derived({
     font-weight: 600;
   }
   .dossier-step-link {
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
 </style>

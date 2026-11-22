@@ -1,43 +1,48 @@
+@import "@fontsource-variable/literata/opsz.css";
+@import "@fontsource-variable/literata/opsz-italic.css";
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/500.css";
+@import "@fontsource/figtree/600.css";
+
+/* Glaze: white paper, one ink, one cobalt. Colour lives on the map, not on the furniture. */
 :root {
-  /* Archival Parchment & Warm Ink Palette */
-  --bg-canvas: #faf8f4;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f2eee6;
-  --bg-ink-soft: #f6f2ea;
+  --ink: #0f1a3a;
+  --ink-2: #3a4664;
+  --muted: #5e6982;
+  --line: #eceef2;
+  --line-strong: #e3e6ec;
+  --paper: #ffffff;
+  --paper-2: #f6f7f9;
+  --field: #f4f5f8;
+  --select: #f3f5fa;
+  --cobalt: #2443c9;
+  --cobalt-deep: #1a33a0;
+  --focus-polity: #2f4fcf;
+  --reading: #26324f;
 
-  --ink: #151922;
-  --ink-secondary: #3e4656;
-  --ink-muted: #5b6475;
+  --lens-peoples: #d9668a;
+  --lens-routes: #d9853f;
+  --lens-beliefs: #8b72db;
+  --lens-shocks: #c9573f;
+  --lens-craft: #2e9e83;
+  --lens-voices: #3f76e0;
+  /* kind labels as text (>= 4.5:1) */
+  --kind-person: #b4486c;
+  --kind-event: #b0472f;
+  --kind-object: #1f7f69;
+  --kind-polity: #3a4664;
+  --same-sky: #147d64;
 
-  --border: #e5dfd3;
-  --border-strong: #cfc6b6;
+  --serif: "Literata Variable", "Literata", Georgia, serif;
+  --sans: "Figtree", system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* 6 Semantic Jewel-Toned Lens Accents */
-  --accent-peoples: #1e4b7a;
-  --accent-routes: #0f6e58;
-  --accent-beliefs: #a15c07;
-  --accent-shocks: #b83324;
-  --accent-craft: #1d4ed8;
-  --accent-voices: #6d28d9;
-
-  /* Restrained Archival Washes */
-  --wash-peoples: #eef3f8;
-  --wash-routes: #ecf5f2;
-  --wash-beliefs: #fbf4e6;
-  --wash-shocks: #fbf0ee;
-  --wash-craft: #eff4fd;
-  --wash-voices: #f5f1fc;
-
-  /* Typography */
-  --font-serif:
-    "Newsreader", "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Museum Elevation & Radii */
-  --shadow-sm: 0 1px 2px rgba(21, 25, 34, 0.045), 0 1px 1px rgba(21, 25, 34, 0.025);
-  --shadow-md: 0 6px 22px rgba(21, 25, 34, 0.07), 0 1px 3px rgba(21, 25, 34, 0.04);
-  --shadow-lg: 0 18px 44px rgba(21, 25, 34, 0.13), 0 2px 8px rgba(21, 25, 34, 0.05);
+  --r-control: 10px;
+  --r-input: 12px;
+  --r-card: 16px;
+  --r-sheet: 20px;
+  --shadow-float: 0 1px 2px rgba(15, 26, 58, 0.04), 0 12px 32px rgba(15, 26, 58, 0.06);
+  --shadow-pop: 0 2px 4px rgba(15, 26, 58, 0.05), 0 18px 40px rgba(15, 26, 58, 0.12);
 }
 
 *,
@@ -50,18 +55,18 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg-canvas);
+  background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.58;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.6;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: rgba(30, 75, 122, 0.16);
+  background: rgba(36, 67, 201, 0.14);
   color: var(--ink);
 }
 
@@ -70,35 +75,41 @@ h2,
 h3,
 h4,
 .serif {
-  font-family: var(--font-serif);
+  font-family: var(--serif);
   font-optical-sizing: auto;
-  letter-spacing: -0.014em;
+  font-weight: 500;
+  letter-spacing: -0.012em;
   color: var(--ink);
 }
 
 code,
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--mono);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  font: inherit;
-  color: inherit;
   cursor: pointer;
 }
 
 a {
-  color: var(--accent-peoples);
+  color: var(--cobalt);
   text-decoration: none;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  text-decoration: underline;
+  color: var(--cobalt-deep);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-peoples);
+  outline: 2px solid var(--cobalt);
   outline-offset: 2px;
 }
 
@@ -110,46 +121,142 @@ a:hover {
   max-width: 65ch;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A name inside reading text that opens its own record. */
 .inline-door {
-  color: var(--ink);
-  text-decoration: underline dotted var(--accent-peoples);
-  text-decoration-thickness: 1.5px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #c9cfdb;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  font-weight: 500;
 }
 
 .inline-door:hover {
-  color: var(--accent-shocks);
-  background: var(--wash-shocks);
-  border-radius: 3px;
+  color: var(--cobalt);
+  text-decoration-color: var(--cobalt);
 }
 
-/* Refined Archival Scrollbars */
+/* Shared Glaze furniture */
+.gz-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.gz-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.gz-quiet-link {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: #c9cfdb;
+  text-underline-offset: 3px;
+}
+
+.gz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-input);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.gz-btn:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+.gz-btn.primary {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #ffffff;
+}
+
+.gz-btn.primary:hover {
+  background: var(--cobalt-deep);
+}
+
+.gz-btn.dark {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.gz-segment {
+  display: flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--field);
+}
+
+.gz-segment button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.gz-segment button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15, 26, 58, 0.12);
+}
+
+.gz-empty {
+  border: 1px dashed #d5dae4;
+  border-radius: var(--r-card);
+  padding: 22px;
+  text-align: center;
+}
+
+.gz-empty h2,
+.gz-empty h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.gz-empty p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* Empty image slot: a tonal frame, never initials. */
+.gz-frame {
+  background: #eef0f4;
+  border-radius: 12px;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
-*::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-muted);
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
   font-size: 11px;
-  background: rgba(250, 248, 244, 0.88);
-  color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--muted);
 }

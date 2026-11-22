@@ -85,6 +85,6 @@ const jsonLd = $derived({
 <style>
   .broadsheet-shell {
     min-height: 100dvh;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
 </style>

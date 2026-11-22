@@ -148,8 +148,8 @@ function togglePlay() {
 
 <style>
   .scrubber-dock {
-    background: var(--bg-surface);
-    border-top: 1px solid var(--border);
+    background: var(--paper);
+    border-top: 1px solid var(--line);
     padding: 8px 18px 10px;
     display: flex;
     flex-direction: column;
@@ -173,8 +173,8 @@ function togglePlay() {
   .play-btn {
     padding: 3px 11px;
     border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 11.5px;
     font-weight: 600;
     align-self: center;
@@ -184,8 +184,8 @@ function togglePlay() {
     border-color: var(--ink);
   }
   .play-btn.playing {
-    background: var(--accent-shocks);
-    border-color: var(--accent-shocks);
+    background: var(--lens-shocks);
+    border-color: var(--lens-shocks);
     color: #ffffff;
   }
   .year-big {
@@ -196,7 +196,7 @@ function togglePlay() {
   }
   .lens-question {
     font-size: 12.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-style: italic;
   }
   .step-controls {
@@ -205,16 +205,16 @@ function togglePlay() {
   }
   .step-controls button {
     padding: 3px 8px;
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11.5px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 5px;
-    background: var(--bg-canvas);
-    color: var(--ink-secondary);
+    background: var(--paper);
+    color: var(--ink-2);
   }
   .step-controls button:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-subtle);
+    border-color: var(--line-strong);
+    background: var(--paper-2);
     color: var(--ink);
   }
   .range-wrap {
@@ -232,16 +232,16 @@ function togglePlay() {
   .range-wrap input[type="range"] {
     width: 100%;
     margin: 0;
-    accent-color: var(--accent-shocks);
+    accent-color: var(--lens-shocks);
     cursor: pointer;
     z-index: 1;
   }
   .tick-row {
     position: relative;
     height: 14px;
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .tick-row span {
     position: absolute;
@@ -266,7 +266,7 @@ function togglePlay() {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--ink-muted);
+    color: var(--muted);
     white-space: nowrap;
   }
   .beacon-chip {
@@ -275,29 +275,29 @@ function togglePlay() {
     gap: 6px;
     padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 12px;
     white-space: nowrap;
     transition: border-color 0.14s ease, background 0.14s ease;
   }
   .beacon-chip:hover {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
   }
   .beacon-chip.selected {
-    background: var(--wash-shocks);
-    border-color: var(--accent-shocks);
-    color: var(--accent-shocks);
+    background: var(--select);
+    border-color: var(--lens-shocks);
+    color: var(--lens-shocks);
     font-weight: 600;
   }
   .chip-year {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .beacon-chip.selected .chip-year {
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
 </style>

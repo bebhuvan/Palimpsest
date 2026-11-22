@@ -223,12 +223,12 @@ function openThread(ev: MouseEvent, slug: string) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--accent-beliefs);
+    color: var(--lens-beliefs);
   }
   .cabinet-count {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .cabinet-grid {
     display: grid;
@@ -236,33 +236,33 @@ function openThread(ev: MouseEvent, slug: string) {
     gap: 16px;
   }
   .cabinet-card {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
-    background: var(--bg-surface);
+    background: var(--paper);
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   .cabinet-card:hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-md);
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-pop);
   }
   .cabinet-mat {
     position: relative;
     padding: 12px;
-    background: var(--bg-subtle);
-    border-bottom: 1px solid var(--border);
+    background: var(--paper-2);
+    border-bottom: 1px solid var(--line);
   }
   .cabinet-mat.numismatic {
-    background: var(--wash-beliefs);
+    background: var(--select);
   }
   .cabinet-frame {
     aspect-ratio: 4 / 3;
     border-radius: 6px;
     overflow: hidden;
-    background: var(--bg-canvas);
+    background: var(--paper);
     border: 1px solid rgba(21, 25, 34, 0.08);
   }
   .cabinet-frame img {
@@ -284,7 +284,7 @@ function openThread(ev: MouseEvent, slug: string) {
     justify-content: center;
     gap: 5px;
     padding: 12px;
-    color: var(--accent-beliefs);
+    color: var(--lens-beliefs);
     text-align: center;
   }
   .emblem-seal {
@@ -296,7 +296,7 @@ function openThread(ev: MouseEvent, slug: string) {
     letter-spacing: 0.03em;
   }
   .emblem-acc {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
     opacity: 0.8;
   }
@@ -330,15 +330,15 @@ function openThread(ev: MouseEvent, slug: string) {
     gap: 8px;
     flex-wrap: wrap;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .accession-tag {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10px;
-    background: var(--bg-subtle);
+    background: var(--paper-2);
     padding: 1px 6px;
     border-radius: 4px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .cabinet-title {
     margin: 0;
@@ -349,11 +349,11 @@ function openThread(ev: MouseEvent, slug: string) {
     color: var(--ink);
   }
   .title-link:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .cabinet-sub {
     font-size: 12.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     font-weight: 500;
   }
   .cabinet-provenance {
@@ -361,17 +361,17 @@ function openThread(ev: MouseEvent, slug: string) {
     flex-direction: column;
     gap: 3px;
     font-size: 11.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     padding: 7px 10px;
     border-radius: 7px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
   }
   .cabinet-blurb {
     margin: 2px 0 0;
     font-size: 13px;
     line-height: 1.54;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .cabinet-controls {
     margin-top: auto;
@@ -392,16 +392,16 @@ function openThread(ev: MouseEvent, slug: string) {
   }
   .ctrl-btn,
   .ctrl-link {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .museum-ext {
     margin-left: auto;
-    color: var(--accent-beliefs);
+    color: var(--lens-beliefs);
   }
   .cabinet-credit {
     font-size: 10.5px;
-    color: var(--ink-muted);
-    border-top: 1px solid var(--bg-subtle);
+    color: var(--muted);
+    border-top: 1px solid var(--paper-2);
     padding-top: 6px;
   }
 </style>

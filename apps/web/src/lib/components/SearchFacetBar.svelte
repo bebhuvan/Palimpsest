@@ -106,20 +106,20 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     justify-content: space-between;
     gap: 8px;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .runtime-badge {
     font-weight: 700;
     padding: 1px 7px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    color: var(--accent-peoples);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--cobalt);
   }
   .runtime-badge.d1 {
     background: #e6f4f0;
     border-color: #99d5c5;
-    color: var(--accent-routes);
+    color: var(--lens-routes);
   }
   .hit-count {
     font-weight: 600;
@@ -136,15 +136,15 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     gap: 4px;
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 11px;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .filter-pill:hover,
   .era-pill:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .filter-pill.active {
@@ -155,12 +155,12 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
   .era-pill {
     font-weight: 500;
     font-size: 10.5px;
-    background: var(--bg-surface);
+    background: var(--paper);
   }
   .era-pill.active {
     background: #eef4fa;
-    border-color: var(--accent-peoples);
-    color: var(--accent-peoples);
+    border-color: var(--cobalt);
+    color: var(--cobalt);
     font-weight: 700;
   }
   .pill-count {

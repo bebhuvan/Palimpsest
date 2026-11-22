@@ -40,8 +40,8 @@
     color: #ffffff;
   }
   .dir-btn {
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
   }
 </style>

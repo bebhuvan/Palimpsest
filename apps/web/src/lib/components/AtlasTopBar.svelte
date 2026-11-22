@@ -369,8 +369,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     justify-content: space-between;
     gap: 8px 14px;
     padding: 8px 14px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
     z-index: 20;
   }
   .brand {
@@ -387,7 +387,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     text-decoration: none;
   }
   .brand-mark {
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
     font-size: 18px;
   }
   .brand-title {
@@ -397,20 +397,20 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .directory-link {
     font-size: 12px;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     padding: 2px 7px;
     border-radius: 6px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
   }
   .directory-link:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     text-decoration: none;
   }
   .corpus-pill {
     font-size: 11px;
-    color: var(--ink-muted);
-    background: var(--bg-subtle);
+    color: var(--muted);
+    background: var(--paper-2);
     padding: 3px 8px;
     border-radius: 999px;
   }
@@ -425,15 +425,15 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     gap: 6px;
     padding: 4px 9px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-surface);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 12px;
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     transition: all 0.14s ease;
   }
   .lens-btn:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .lens-btn.active {
@@ -458,19 +458,19 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     align-items: center;
     gap: 10px;
     padding: 5px 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 7px;
-    background: var(--bg-canvas);
-    color: var(--ink-muted);
+    background: var(--paper);
+    color: var(--muted);
     font-size: 12.5px;
   }
   .search-trigger kbd,
   .palette-foot kbd {
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--line-strong);
     border-radius: 4px;
     padding: 0 5px;
     font-size: 10.5px;
-    background: var(--bg-surface);
+    background: var(--paper);
   }
   .search-popover {
     position: absolute;
@@ -480,28 +480,28 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     max-height: calc(100dvh - 120px);
     display: flex;
     flex-direction: column;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
     border-radius: 11px;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-pop);
     padding: 10px;
     z-index: 40;
   }
   .search-input {
     width: 100%;
     padding: 8px 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 7px;
     font-size: 13.5px;
     outline: none;
   }
   .search-input:focus {
-    border-color: var(--accent-peoples);
+    border-color: var(--cobalt);
   }
   .facet-box {
     margin-top: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .search-list {
     list-style: none;
@@ -515,7 +515,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .empty-hits {
     padding: 14px 8px;
     font-size: 12.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     text-align: center;
   }
   .search-row {
@@ -531,10 +531,10 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   }
   .search-row.active-nav,
   .search-row:hover {
-    background: var(--bg-subtle);
+    background: var(--paper-2);
   }
   .search-row.current {
-    box-shadow: inset 3px 0 0 var(--accent-shocks);
+    box-shadow: inset 3px 0 0 var(--lens-shocks);
   }
   .row-top {
     display: flex;
@@ -547,13 +547,13 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .row-right {
     display: flex;
     gap: 6px;
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .row-title {
     font-size: 13px;
@@ -562,11 +562,11 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   }
   .row-meta {
     font-size: 11.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .row-snippet {
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -580,15 +580,15 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     gap: 8px;
     margin-top: 6px;
     padding-top: 6px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .surprise-btn {
     padding: 5px 11px;
     border-radius: 7px;
-    border: 1px solid var(--accent-shocks);
-    background: var(--accent-shocks);
+    border: 1px solid var(--lens-shocks);
+    background: var(--lens-shocks);
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;

@@ -278,8 +278,8 @@ const activeEntries = $derived(filteredByTab[activeTab]);
 
 <style>
   .gateway-shell {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 18px 20px;
     display: flex;
@@ -304,7 +304,7 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     align-items: center;
     gap: 6px;
     font-size: 12.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .mode-tag {
     font-size: 11px;
@@ -312,26 +312,26 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     padding: 2px 8px;
     border-radius: 999px;
     background: #eef4fa;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .gateway-filter {
     min-width: min(290px, 100%);
     padding: 7px 11px;
     border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 13px;
     color: var(--ink);
   }
   .gateway-filter:focus {
     outline: none;
-    border-color: var(--accent-voices);
+    border-color: var(--lens-voices);
   }
   .gateway-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 10px;
   }
   .gw-tab {
@@ -340,11 +340,11 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     gap: 7px;
     padding: 6px 12px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .gw-tab.active {
     background: var(--ink);
@@ -363,10 +363,10 @@ const activeEntries = $derived(filteredByTab[activeTab]);
   .gateway-empty {
     padding: 16px;
     border-radius: 9px;
-    background: var(--bg-canvas);
-    border: 1px dashed var(--border-strong);
+    background: var(--paper);
+    border: 1px dashed var(--line-strong);
     font-size: 13px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .gw-grid {
     display: grid;
@@ -374,10 +374,10 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     gap: 12px;
   }
   .gw-card {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 13px 14px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -386,7 +386,7 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     aspect-ratio: 16 / 10;
     border-radius: 7px;
     overflow: hidden;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     margin-bottom: 3px;
     background: #eef2f6;
   }
@@ -409,23 +409,23 @@ const activeEntries = $derived(filteredByTab[activeTab]);
   }
   .tone-blue {
     background: #eff6ff;
-    color: var(--accent-craft);
+    color: var(--lens-craft);
   }
   .tone-gold {
     background: #fef3c7;
-    color: var(--accent-beliefs);
+    color: var(--lens-beliefs);
   }
   .tone-violet {
     background: #ede9fe;
-    color: var(--accent-voices);
+    color: var(--lens-voices);
   }
   .tone-green {
     background: #dcfce7;
     color: #166534;
   }
   .tone-neutral {
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    background: var(--paper-2);
+    color: var(--ink-2);
   }
   .gw-title {
     margin: 0;
@@ -439,13 +439,13 @@ const activeEntries = $derived(filteredByTab[activeTab]);
   }
   .gw-meta {
     font-size: 11.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .gw-summary {
     margin: 2px 0 0;
     font-size: 12.5px;
     line-height: 1.48;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .gw-tags {
     display: flex;
@@ -454,9 +454,9 @@ const activeEntries = $derived(filteredByTab[activeTab]);
   }
   .gw-tags span {
     font-size: 11px;
-    color: var(--ink-muted);
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 1px 6px;
     border-radius: 5px;
   }
@@ -471,6 +471,6 @@ const activeEntries = $derived(filteredByTab[activeTab]);
     align-items: center;
   }
   .gw-primary {
-    color: var(--accent-voices);
+    color: var(--lens-voices);
   }
 </style>

@@ -87,7 +87,7 @@ export function citiesToGeoJson(cities: HistoricalCity[], year: Year) {
         name: city.name,
         country: city.country,
         pop,
-        radius: Math.max(3, Math.min(13, Math.log10(Math.max(1000, pop)) * 2.2 - 3.8)),
+        radius: Math.max(2, Math.min(7, Math.log10(Math.max(1000, pop)) * 1.4 - 3)),
       },
       geometry: { type: "Point" as const, coordinates: city.coords },
     });

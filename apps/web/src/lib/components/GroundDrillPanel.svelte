@@ -680,8 +680,8 @@ function formatCompactPop(pop: number): string {
     flex-direction: column;
     height: 100%;
     overflow-y: auto;
-    background: var(--bg-surface);
-    border-left: 1px solid var(--border);
+    background: var(--paper);
+    border-left: 1px solid var(--line);
   }
   .masthead {
     position: sticky;
@@ -690,7 +690,7 @@ function formatCompactPop(pop: number): string {
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(8px);
     padding: 13px 16px 11px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .mast-top {
     display: flex;
@@ -709,7 +709,7 @@ function formatCompactPop(pop: number): string {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
   .badge-pill,
   .source-pill,
@@ -718,9 +718,9 @@ function formatCompactPop(pop: number): string {
     font-weight: 600;
     padding: 1px 7px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    color: var(--ink-secondary);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-2);
   }
   .badge-pill.snapped {
     background: #fef3c7;
@@ -728,19 +728,19 @@ function formatCompactPop(pop: number): string {
     color: #92400e;
   }
   .source-pill {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .loading-pill {
-    color: var(--accent-routes);
+    color: var(--lens-routes);
   }
   .close-btn {
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     border-radius: 6px;
     padding: 1px 8px;
     font-size: 16px;
     line-height: 1.2;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .mast-title-row {
     display: flex;
@@ -755,11 +755,11 @@ function formatCompactPop(pop: number): string {
     line-height: 1.15;
   }
   .year-chip {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 12.5px;
     font-weight: 700;
-    color: var(--accent-shocks);
-    background: var(--wash-shocks);
+    color: var(--lens-shocks);
+    background: var(--select);
     border: 1px solid rgba(184, 51, 36, 0.24);
     border-radius: 999px;
     padding: 2px 10px;
@@ -774,8 +774,8 @@ function formatCompactPop(pop: number): string {
   .action-btn {
     padding: 4px 10px;
     border-radius: 7px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 12px;
     font-weight: 600;
   }
@@ -810,19 +810,19 @@ function formatCompactPop(pop: number): string {
   .jump-pill {
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 11.5px;
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .jump-pill:hover {
-    border-color: var(--accent-peoples);
+    border-color: var(--cobalt);
     color: var(--ink);
   }
   .jump-pill.active {
-    background: var(--accent-peoples);
-    border-color: var(--accent-peoples);
+    background: var(--cobalt);
+    border-color: var(--cobalt);
     color: #ffffff;
   }
   .panel-body {
@@ -833,12 +833,12 @@ function formatCompactPop(pop: number): string {
   }
   .empty-card,
   .ocean-card {
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 13px 15px;
     font-size: 13px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .ocean-title {
     margin: 0 0 4px;
@@ -866,16 +866,16 @@ function formatCompactPop(pop: number): string {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .count-meta {
     font-size: 11.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 600;
   }
   .timeline-card {
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 10px 11px 8px;
   }
@@ -895,7 +895,7 @@ function formatCompactPop(pop: number): string {
     position: relative;
     height: 15px;
     margin-top: 4px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .axis-mark {
     position: absolute;
@@ -912,7 +912,7 @@ function formatCompactPop(pop: number): string {
   .timeline-caption {
     margin-top: 5px;
     font-size: 11.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .sub-block {
     display: flex;
@@ -932,8 +932,8 @@ function formatCompactPop(pop: number): string {
     gap: 8px;
   }
   .active-stratum-card {
-    border: 1px solid var(--border-strong);
-    border-left: 4px solid var(--accent-peoples);
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--cobalt);
     border-radius: 9px;
     padding: 10px 12px;
     background: #ffffff;
@@ -951,21 +951,21 @@ function formatCompactPop(pop: number): string {
   .native-tag {
     margin-left: 6px;
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .span-pill {
     font-size: 11px;
     font-weight: 600;
     padding: 2px 7px;
     border-radius: 999px;
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    background: var(--paper-2);
+    color: var(--ink-2);
     white-space: nowrap;
   }
   .stratum-summary {
     margin: 5px 0 0;
     font-size: 12.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .stratum-links {
     display: flex;
@@ -981,23 +981,23 @@ function formatCompactPop(pop: number): string {
   .chip-action {
     padding: 3px 9px;
     border-radius: 6px;
-    border: 1px solid var(--accent-peoples);
-    background: var(--accent-peoples);
+    border: 1px solid var(--cobalt);
+    background: var(--cobalt);
     color: #ffffff;
     font-size: 11.5px;
     font-weight: 600;
   }
   .chip-action.secondary {
-    background: var(--bg-canvas);
-    border-color: var(--border-strong);
+    background: var(--paper);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .empty-note {
     margin: 0;
     font-size: 12.5px;
-    color: var(--ink-muted);
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 8px 11px;
   }
@@ -1016,18 +1016,18 @@ function formatCompactPop(pop: number): string {
     gap: 8px;
     padding: 6px 9px;
     border-radius: 7px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     cursor: pointer;
     font-size: 12px;
   }
   .stack-row:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     background: #ffffff;
   }
   .stack-row.active {
-    background: var(--wash-peoples);
-    border-color: var(--accent-peoples);
+    background: var(--select);
+    border-color: var(--cobalt);
   }
   .stack-main {
     display: flex;
@@ -1039,7 +1039,7 @@ function formatCompactPop(pop: number): string {
   .stack-span {
     font-size: 11px;
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--muted);
     white-space: nowrap;
   }
   .stack-name {
@@ -1047,7 +1047,7 @@ function formatCompactPop(pop: number): string {
   }
   .stack-native {
     font-size: 11.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .stack-meta {
     display: flex;
@@ -1057,16 +1057,16 @@ function formatCompactPop(pop: number): string {
   }
   .qid-tag {
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .mini-link {
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--line-strong);
     background: #ffffff;
     border-radius: 5px;
     padding: 1px 6px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .city-grid,
   .lang-grid {
@@ -1078,8 +1078,8 @@ function formatCompactPop(pop: number): string {
   .lang-card,
   .dossier-card {
     text-align: left;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     border-radius: 9px;
     padding: 9px 10px;
     display: flex;
@@ -1089,7 +1089,7 @@ function formatCompactPop(pop: number): string {
   .city-card:hover,
   .lang-card:hover,
   .dossier-card:hover {
-    border-color: var(--accent-peoples);
+    border-color: var(--cobalt);
     background: #ffffff;
   }
   .city-top,
@@ -1107,12 +1107,12 @@ function formatCompactPop(pop: number): string {
   .city-country {
     display: block;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .dist-pill {
     font-size: 10.5px;
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--muted);
     white-space: nowrap;
   }
   .city-spark {
@@ -1124,7 +1124,7 @@ function formatCompactPop(pop: number): string {
     justify-content: space-between;
     gap: 6px;
     font-size: 10.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .lang-badges {
     display: flex;
@@ -1139,24 +1139,24 @@ function formatCompactPop(pop: number): string {
     font-weight: 600;
     padding: 1px 6px;
     border-radius: 999px;
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    background: var(--paper-2);
+    color: var(--ink-2);
   }
   .homeland-badge {
-    background: var(--wash-routes);
-    color: var(--accent-routes);
+    background: var(--select);
+    color: var(--lens-routes);
   }
   .arch-badge.tone-violet {
-    background: var(--wash-voices);
-    color: var(--accent-voices);
+    background: var(--select);
+    color: var(--lens-voices);
   }
   .arch-badge.tone-blue {
-    background: var(--wash-craft);
-    color: var(--accent-craft);
+    background: var(--select);
+    color: var(--lens-craft);
   }
   .arch-badge.tone-gold {
-    background: var(--wash-beliefs);
-    color: var(--accent-beliefs);
+    background: var(--select);
+    color: var(--lens-beliefs);
   }
   .archive-list,
   .dossier-list {
@@ -1165,15 +1165,15 @@ function formatCompactPop(pop: number): string {
     gap: 7px;
   }
   .archive-card {
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     border-radius: 9px;
     padding: 9px 11px;
   }
   .arch-meta,
   .dossier-meta {
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 600;
   }
   .archive-title-btn {
@@ -1187,14 +1187,14 @@ function formatCompactPop(pop: number): string {
     color: var(--ink);
   }
   .archive-title-btn:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     text-decoration: underline;
   }
   .archive-sub,
   .dossier-sub {
     margin: 0;
     font-size: 12px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .dossier-title {
     font-size: 15.5px;

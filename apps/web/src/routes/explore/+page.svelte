@@ -666,7 +666,7 @@ const jsonLd = $derived({
 <style>
   .explore-shell {
     min-height: 100dvh;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .explore-main {
     max-width: 1060px;
@@ -681,7 +681,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .title {
     margin: 5px 0 8px;
@@ -692,7 +692,7 @@ const jsonLd = $derived({
   .sub {
     margin: 0;
     font-size: 13.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     max-width: 78ch;
   }
   .sec-title {
@@ -702,12 +702,12 @@ const jsonLd = $derived({
   }
   /* Serendipity Spotlight */
   .serendipity-box {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--accent-beliefs);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--lens-beliefs);
     border-radius: 12px;
     padding: 18px 20px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .serendipity-head {
     display: flex;
@@ -725,8 +725,8 @@ const jsonLd = $derived({
   .load-more-btn {
     padding: 6px 13px;
     border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
     font-size: 12px;
     font-weight: 600;
@@ -734,9 +734,9 @@ const jsonLd = $derived({
   .shuffle-btn:hover,
   .reset-matrix-btn:hover,
   .load-more-btn:hover {
-    border-color: var(--accent-peoples);
-    color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    color: var(--cobalt);
+    background: var(--paper);
   }
   .serendipity-grid {
     display: grid;
@@ -749,15 +749,15 @@ const jsonLd = $derived({
     gap: 4px;
     padding: 12px 14px;
     border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     color: var(--ink);
     text-decoration: none;
     transition: border-color 0.14s ease, background 0.14s ease;
   }
   .gem-card:hover {
-    border-color: var(--accent-beliefs);
-    background: var(--bg-surface);
+    border-color: var(--lens-beliefs);
+    background: var(--paper);
     text-decoration: none;
   }
   .gem-top {
@@ -766,7 +766,7 @@ const jsonLd = $derived({
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .gem-pill {
     font-size: 10px;
@@ -775,12 +775,12 @@ const jsonLd = $derived({
     letter-spacing: 0.05em;
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--wash-beliefs);
-    color: var(--accent-beliefs);
+    background: var(--select);
+    color: var(--lens-beliefs);
   }
   .gem-pill.entity-pill {
-    background: var(--wash-peoples);
-    color: var(--accent-peoples);
+    background: var(--select);
+    color: var(--cobalt);
   }
   .gem-title {
     font-size: 16.5px;
@@ -788,7 +788,7 @@ const jsonLd = $derived({
   }
   .gem-desc {
     font-size: 12.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   /* Matrix Filters */
   .matrix-header {
@@ -803,8 +803,8 @@ const jsonLd = $derived({
     margin-bottom: 0;
   }
   .matrix-bar {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 13px 16px;
     display: flex;
@@ -829,7 +829,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .pill-row {
     display: flex;
@@ -842,14 +842,14 @@ const jsonLd = $derived({
     gap: 5px;
     padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    color: var(--ink-secondary);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-2);
     font-size: 12px;
     font-weight: 500;
   }
   .filter-pill:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .filter-pill.active {
@@ -865,9 +865,9 @@ const jsonLd = $derived({
   .empty-matrix {
     padding: 18px;
     border-radius: 10px;
-    border: 1px dashed var(--border-strong);
-    background: var(--bg-surface);
-    color: var(--ink-muted);
+    border: 1px dashed var(--line-strong);
+    background: var(--paper);
+    color: var(--muted);
     font-size: 13.5px;
   }
   .entity-controls {
@@ -880,16 +880,16 @@ const jsonLd = $derived({
     flex: 1 1 260px;
     padding: 8px 12px;
     border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 13.5px;
     color: var(--ink);
   }
   .entity-select {
     padding: 8px 12px;
     border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 13px;
     color: var(--ink);
   }
@@ -902,15 +902,15 @@ const jsonLd = $derived({
     justify-content: center;
   }
   .archives-loading {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 18px 20px;
   }
   .archives-loading p {
     margin: 6px 0 0;
     font-size: 13.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .region-heading {
     margin: 18px 0 9px;
@@ -918,7 +918,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .card-grid {
     display: grid;
@@ -926,26 +926,26 @@ const jsonLd = $derived({
     gap: 13px;
   }
   .dir-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 15px 17px;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
     transition: border-color 0.14s ease;
   }
   .dir-card:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
   }
   .trail-accent-card {
     border-left: 3.5px solid var(--accent);
   }
   .card-meta {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 500;
   }
   .card-title {
@@ -957,13 +957,13 @@ const jsonLd = $derived({
     color: var(--ink);
   }
   .card-title a:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .card-desc {
     margin: 0;
     font-size: 13.2px;
     line-height: 1.52;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .card-links {
     margin-top: auto;
@@ -980,14 +980,14 @@ const jsonLd = $derived({
     gap: 11px;
   }
   .lens-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-left: 4px solid var(--lens-color);
     border-radius: 10px;
     padding: 13px 15px;
     color: var(--ink);
     text-decoration: none;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .lens-card:hover {
     border-color: var(--lens-color);
@@ -1008,11 +1008,11 @@ const jsonLd = $derived({
   .lens-card p {
     margin: 0;
     font-size: 12.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .api-box {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 18px 20px;
   }
@@ -1024,25 +1024,25 @@ const jsonLd = $derived({
   }
   .api-links a,
   .api-endpoint {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11.5px;
     padding: 4px 9px;
     border-radius: 6px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
   }
   .api-endpoint {
-    color: var(--accent-routes);
+    color: var(--lens-routes);
   }
   .almanac-search {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 18px 20px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .almanac-head .sec-title {
     margin: 2px 0 0;
@@ -1056,27 +1056,27 @@ const jsonLd = $derived({
     flex: 1;
     padding: 10px 13px;
     border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 14px;
     outline: none;
   }
   .almanac-input:focus {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
   }
   .clear-search-btn {
     padding: 9px 13px;
     border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 12.5px;
     font-weight: 600;
   }
   .almanac-empty {
     margin: 4px 0 0;
     font-size: 13px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .almanac-grid {
     display: grid;
@@ -1085,8 +1085,8 @@ const jsonLd = $derived({
     margin-top: 2px;
   }
   .almanac-card {
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 9px;
     padding: 11px 13px;
     display: flex;
@@ -1096,8 +1096,8 @@ const jsonLd = $derived({
     text-decoration: none;
   }
   .almanac-card:hover {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
     text-decoration: none;
   }
   .almanac-meta {
@@ -1105,13 +1105,13 @@ const jsonLd = $derived({
     justify-content: space-between;
     gap: 6px;
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 600;
   }
   .hit-kind {
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .almanac-title {
     font-size: 16px;
@@ -1119,11 +1119,11 @@ const jsonLd = $derived({
   }
   .almanac-sub {
     font-size: 12px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .almanac-snippet {
     font-size: 11.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;

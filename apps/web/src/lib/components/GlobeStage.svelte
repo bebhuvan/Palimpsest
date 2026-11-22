@@ -14,6 +14,8 @@ import {
   type LanguagePoint,
   type MapLens,
   type OriginTrail,
+  type PolityIndexEntry,
+  PolityTonesSchema,
   type StoryBeacon,
   type Year,
 } from "@atlas/schema";
@@ -32,6 +34,7 @@ import {
   postmarkArcsToGeoJson,
   postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
+import { LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
@@ -139,7 +142,20 @@ let projection = $state<"globe" | "mercator">("globe");
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
 let inspectionCard = $state<InspectionCard | null>(null);
+let focusName = $state<string | null>(null);
+let polityLabels = $state<PolityLabel[]>([]);
+let politiesForLabels: PolityIndexEntry[] = [];
 let rafSyncId = 0;
+
+interface PolityLabel {
+  name: string;
+  x: number;
+  y: number;
+  major: boolean;
+  focus: boolean;
+}
+
+const LABEL_LIMIT = 14;
 
 const visibleArcs = $derived.by((): ConnectionArc[] => {
   if (activeTrail !== null) {
@@ -182,6 +198,26 @@ function buildPolityFilter(targetYear: Year) {
   ] as never;
 }
 
+function buildFocusFilter(targetYear: Year, name: string | null) {
+  return ["all", buildPolityFilter(targetYear), ["==", ["get", "name"], name ?? ""]] as never;
+}
+
+/** 10° graticule, split into short segments so it bends with the globe. */
+function graticuleGeoJson() {
+  const lines: [number, number][][] = [];
+  for (let lon = -180; lon < 180; lon += 10) {
+    lines.push(Array.from({ length: 33 }, (_, i) => [lon, -80 + i * 5] as [number, number]));
+  }
+  for (let lat = -80; lat <= 80; lat += 10) {
+    lines.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as [number, number]));
+  }
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "MultiLineString" as const, coordinates: lines },
+  };
+}
+
 function buildDetailFilter(targetYear: Year) {
   return [
     "all",
@@ -202,8 +238,13 @@ function syncDataToMap() {
   }
 
   const polityFilter = buildPolityFilter(year);
-  if (map.getLayer("polities-fill")) map.setFilter("polities-fill", polityFilter);
-  if (map.getLayer("polities-line")) map.setFilter("polities-line", polityFilter);
+  for (const id of ["polities-fill", "polities-line", "polities-hair"]) {
+    if (map.getLayer(id)) map.setFilter(id, polityFilter);
+  }
+  const focusFilter = buildFocusFilter(year, focusName);
+  for (const id of ["polity-focus", "focus-edge"]) {
+    if (map.getLayer(id)) map.setFilter(id, focusFilter);
+  }
 
   if (map.getLayer("detail-lines")) {
     map.setFilter("detail-lines", buildDetailFilter(year));
@@ -243,19 +284,23 @@ function syncDataToMap() {
   }
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
-  if (map.getLayer("cities-labels")) map.setLayoutProperty("cities-labels", "visibility", cityVis);
-  if (map.getLayer("polities-fill")) {
-    map.setPaintProperty("polities-fill", "fill-opacity", lensCfg.polityOpacity);
+  if (map.getLayer("beacons-core")) {
+    map.setPaintProperty("beacons-core", "circle-color", [
+      "case",
+      ["==", ["get", "lensMatch"], 1],
+      LENS_COLOR[lens],
+      "#FFFFFF",
+    ]);
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["postmark-arcs-line", "postmarks-dots", "postmarks-labels"]) {
+  for (const layerId of ["postmark-arcs-line", "postmarks-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", postmarkVis);
   }
 
   const artifactVis =
     (lens === "craft" || lens === "routes") && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["artifacts-halo", "artifacts-dots", "artifacts-labels"]) {
+  for (const layerId of ["artifacts-halo", "artifacts-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
   }
 }
@@ -279,6 +324,7 @@ $effect(() => {
   trailStopIdx;
   effectiveHighlightedArcId;
   groundPin;
+  focusName;
   scheduleSync();
 });
 
@@ -293,9 +339,64 @@ $effect(() => {
   }
 });
 
-function toggleProjection() {
-  projection = projection === "globe" ? "mercator" : "globe";
+function setProjection(next: "globe" | "mercator") {
+  projection = next;
   if (map && mapReady) map.setProjection({ type: projection });
+}
+
+/** The polity under the open dossier's point becomes the one strong colour on the map. */
+function refreshFocus() {
+  if (!map || !mapReady) return;
+  if (!activeDossier) {
+    focusName = null;
+    return;
+  }
+  const hit = map.queryRenderedFeatures(map.project(activeDossier.coords), {
+    layers: ["polities-fill", "polity-focus"],
+  })[0];
+  const name = hit?.properties?.name;
+  focusName = typeof name === "string" ? name : null;
+}
+
+function overlaps(a: { x: number; y: number; w: number }, b: { x: number; y: number; w: number }) {
+  return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) < 18;
+}
+
+/**
+ * Polity names as HTML overlays (the style has no glyphs). A name is placed only where a hit-test
+ * confirms that polity is drawn under its interior point, so nothing floats on the far side of the globe.
+ */
+function refreshLabels() {
+  if (!map || !mapReady || politiesForLabels.length === 0) return;
+  const drawn = new Set<string>();
+  for (const f of map.queryRenderedFeatures({ layers: ["polities-fill", "polity-focus"] })) {
+    const n = f.properties?.name;
+    if (typeof n === "string") drawn.add(n);
+  }
+  const candidates = politiesForLabels
+    .filter((p) => drawn.has(p.name) && p.from <= year && p.to >= year)
+    .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
+  const placed: (PolityLabel & { w: number })[] = [];
+  for (const p of candidates) {
+    if (placed.length >= LABEL_LIMIT) break;
+    const pt = map.project(p.coords);
+    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
+    if (under?.properties?.name !== p.name) continue;
+    const major = placed.length < 4;
+    const box = { x: pt.x, y: pt.y, w: p.name.length * (major ? 9.2 : 8) + 8 };
+    if (placed.some((q) => overlaps(q, box))) continue;
+    placed.push({ ...box, name: p.name, major, focus: p.name === focusName });
+  }
+  polityLabels = placed;
+}
+
+async function loadPolityTones(m: MapLibreMap) {
+  const res = await fetch("/api/v1/polity-tones.json");
+  if (!res.ok) throw new Error(`polity-tones.json ${res.status}`);
+  const { tones } = PolityTonesSchema.parse(await res.json());
+  if (m.getLayer("polities-fill")) {
+    m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
+  }
 }
 
 function handleDrillToggle() {
@@ -356,6 +457,7 @@ onMount(() => {
         maxzoom: 7,
         url: resolveTilePmtilesUrl(startEra?.file ?? index.tiles.eras[0]?.file ?? "", origin),
       },
+      "graticule-src": { type: "geojson", data: graticuleGeoJson() },
       "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
@@ -380,13 +482,19 @@ onMount(() => {
     const initialCityVis = initialLensCfg.showCities ? "visible" : "none";
 
     const layers: object[] = [
-      { id: "ocean", type: "background", paint: { "background-color": "#e5edf4" } },
+      { id: "ocean", type: "background", paint: { "background-color": MAP.ocean } },
+      {
+        id: "graticule",
+        type: "line",
+        source: "graticule-src",
+        paint: { "line-color": "#E4E9F3", "line-width": 0.45 },
+      },
       {
         id: "land-base",
         type: "fill",
         source: "land-src",
         "source-layer": "land",
-        paint: { "fill-color": "#f4f5f7" },
+        paint: { "fill-color": MAP.land },
       },
       {
         id: "polities-fill",
@@ -394,22 +502,15 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        paint: {
-          "fill-color": [
-            "match",
-            ["%", ["length", ["get", "name"]], 5],
-            0,
-            "#b8c8d8",
-            1,
-            "#c5d3c8",
-            2,
-            "#d8cbb8",
-            3,
-            "#cbbad2",
-            "#c3d1dc",
-          ],
-          "fill-opacity": initialLensCfg.polityOpacity,
-        },
+        paint: { "fill-color": MAP.tones[0] },
+      },
+      {
+        id: "polity-focus",
+        type: "fill",
+        source: "polities-src",
+        "source-layer": "polities",
+        filter: buildFocusFilter(year, null),
+        paint: { "fill-color": MAP.focus },
       },
       {
         id: "polities-line",
@@ -417,7 +518,34 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        paint: { "line-color": "#64748b", "line-width": 0.85, "line-opacity": 0.65 },
+        layout: { "line-join": "round" },
+        paint: { "line-color": MAP.edge, "line-width": 1.1, "line-opacity": 0.9 },
+      },
+      {
+        id: "polities-hair",
+        type: "line",
+        source: "polities-src",
+        "source-layer": "polities",
+        filter: initialPolityFilter,
+        layout: { "line-join": "round" },
+        paint: { "line-color": MAP.hair, "line-width": 0.4, "line-opacity": 0.28 },
+      },
+      {
+        id: "focus-edge",
+        type: "line",
+        source: "polities-src",
+        "source-layer": "polities",
+        filter: buildFocusFilter(year, null),
+        layout: { "line-join": "round" },
+        paint: { "line-color": MAP.focusEdge, "line-width": 0.9 },
+      },
+      {
+        id: "coast",
+        type: "line",
+        source: "land-src",
+        "source-layer": "land",
+        layout: { "line-join": "round" },
+        paint: { "line-color": MAP.coast, "line-width": 0.55 },
       },
     ];
 
@@ -430,7 +558,7 @@ onMount(() => {
         minzoom: 8,
         filter: buildDetailFilter(year),
         layout: { visibility: initialLensCfg.showDetail ? "visible" : "none" },
-        paint: { "line-color": "#94a3b8", "line-width": 0.9, "line-opacity": 0.55 },
+        paint: { "line-color": MAP.hair, "line-width": 0.6, "line-opacity": 0.3 },
       });
     }
 
@@ -447,28 +575,14 @@ onMount(() => {
             ["linear"],
             ["zoom"],
             1.5,
-            ["case", ["==", ["get", "homeland"], 1], 4.2, 2.0],
+            ["case", ["==", ["get", "homeland"], 1], 4, 2],
             6,
-            ["case", ["==", ["get", "homeland"], 1], 7, 3.8],
+            ["case", ["==", ["get", "homeland"], 1], 6.5, 3.6],
           ],
-          "circle-color": [
-            "match",
-            ["get", "macroarea"],
-            "Africa",
-            "#147d64",
-            "Eurasia",
-            "#26547c",
-            "Papunesia",
-            "#b45309",
-            "South America",
-            "#c83e2b",
-            "North America",
-            "#7c3aed",
-            "#475569",
-          ],
-          "circle-opacity": ["case", ["==", ["get", "homeland"], 1], 0.72, 0.45],
+          "circle-color": LENS_COLOR.peoples,
+          "circle-opacity": ["case", ["==", ["get", "homeland"], 1], 0.85, 0.5],
           "circle-stroke-width": ["case", ["==", ["get", "homeland"], 1], 1.5, 0],
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": "#FFFFFF",
         },
       },
       {
@@ -478,34 +592,32 @@ onMount(() => {
         layout: { visibility: initialCityVis },
         paint: {
           "circle-radius": ["get", "radius"],
-          "circle-color": "#1e293b",
-          "circle-stroke-width": 1.2,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.85,
+          "circle-color": "#3A4664",
+          "circle-stroke-width": 1,
+          "circle-stroke-color": "#FFFFFF",
+          "circle-opacity": 0.55,
         },
       },
       {
-        id: "cities-labels",
-        type: "symbol",
-        source: "cities-src",
-        minzoom: 3.4,
-        layout: {
-          visibility: initialCityVis,
-          "text-field": ["get", "name"],
-          "text-size": 10.5,
-          "text-offset": [0, 1.15],
-          "text-optional": true,
+        id: "postmark-arcs-line",
+        type: "line",
+        source: "postmark-arcs-src",
+        layout: { visibility: "none", "line-cap": "round" },
+        paint: {
+          "line-color": MAP.arc,
+          "line-width": 1.4,
+          "line-opacity": 0.45,
         },
-        paint: { "text-color": "#1e293b", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
       },
       {
         id: "arcs-halo",
         type: "line",
         source: "arcs-src",
+        layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#ffffff",
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 6.5, 3.6],
-          "line-opacity": 0.78,
+          "line-color": "#FFFFFF",
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 8, 6],
+          "line-opacity": 0.92,
         },
       },
       {
@@ -513,10 +625,10 @@ onMount(() => {
         type: "line",
         source: "arcs-src",
         filter: ["==", ["get", "dashed"], 0],
+        layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": ["get", "color"],
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3.8, 2.2],
-          "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 1, 0.86],
+          "line-color": MAP.arc,
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3, 2.2],
         },
       },
       {
@@ -524,11 +636,11 @@ onMount(() => {
         type: "line",
         source: "arcs-src",
         filter: ["==", ["get", "dashed"], 1],
+        layout: { "line-join": "round" },
         paint: {
-          "line-color": ["get", "color"],
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3.8, 2.2],
-          "line-dasharray": [2.2, 1.8],
-          "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 1, 0.86],
+          "line-color": MAP.arc,
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3, 2.2],
+          "line-dasharray": [2.7, 3.2],
         },
       },
       {
@@ -536,22 +648,10 @@ onMount(() => {
         type: "circle",
         source: "arc-endpoints-src",
         paint: {
-          "circle-radius": 4,
-          "circle-color": "#ffffff",
+          "circle-radius": 3.5,
+          "circle-color": "#FFFFFF",
           "circle-stroke-width": 2,
-          "circle-stroke-color": ["get", "color"],
-        },
-      },
-      {
-        id: "postmark-arcs-line",
-        type: "line",
-        source: "postmark-arcs-src",
-        layout: { visibility: "none" },
-        paint: {
-          "line-color": "#7c3aed",
-          "line-width": 1.6,
-          "line-opacity": 0.52,
-          "line-dasharray": [3, 2],
+          "circle-stroke-color": MAP.arc,
         },
       },
       {
@@ -560,29 +660,10 @@ onMount(() => {
         source: "postmarks-src",
         layout: { visibility: "none" },
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 7],
-          "circle-color": "#7c3aed",
-          "circle-stroke-width": 1.8,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.92,
-        },
-      },
-      {
-        id: "postmarks-labels",
-        type: "symbol",
-        source: "postmarks-src",
-        minzoom: 3.0,
-        layout: {
-          visibility: "none",
-          "text-field": ["get", "sender"],
-          "text-size": 10.5,
-          "text-offset": [0, 1.25],
-          "text-optional": true,
-        },
-        paint: {
-          "text-color": "#5b21b6",
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.4,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.5],
+          "circle-color": LENS_COLOR.voices,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
         },
       },
       {
@@ -591,16 +672,8 @@ onMount(() => {
         source: "artifacts-src",
         layout: { visibility: "none" },
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8, 6, 11.5],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            "mint",
-            "rgba(180, 83, 9, 0.22)",
-            "hoard",
-            "rgba(180, 83, 9, 0.22)",
-            "rgba(15, 98, 254, 0.2)",
-          ],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8, 6, 11],
+          "circle-color": "rgba(46, 158, 131, 0.16)",
         },
       },
       {
@@ -609,106 +682,53 @@ onMount(() => {
         source: "artifacts-src",
         layout: { visibility: "none" },
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.8, 6, 7.2],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.5],
           "circle-color": [
             "match",
             ["get", "kind"],
-            "mint",
-            "#b45309",
-            "hoard",
-            "#b45309",
-            "#0f62fe",
+            ["mint", "hoard"],
+            LENS_COLOR.routes,
+            LENS_COLOR.craft,
           ],
-          "circle-stroke-width": 1.8,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.94,
-        },
-      },
-      {
-        id: "artifacts-labels",
-        type: "symbol",
-        source: "artifacts-src",
-        minzoom: 3.2,
-        layout: {
-          visibility: "none",
-          "text-field": ["get", "title"],
-          "text-size": 10.5,
-          "text-offset": [0, 1.3],
-          "text-optional": true,
-        },
-        paint: {
-          "text-color": "#11161f",
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.4,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
         },
       },
       {
         id: "beacons-halo",
         type: "circle",
         source: "beacons-src",
-        paint: {
-          "circle-radius": ["case", ["==", ["get", "active"], 1], 15, ["==", ["get", "inSpan"], 1], 11.5, 7],
-          "circle-color": [
-            "case",
-            ["==", ["get", "active"], 1],
-            "rgba(200, 62, 43, 0.25)",
-            ["==", ["get", "lensMatch"], 1],
-            "rgba(20, 125, 100, 0.2)",
-            "rgba(38, 84, 124, 0.14)",
-          ],
-        },
+        filter: ["==", ["get", "active"], 1],
+        paint: { "circle-radius": 15, "circle-color": "rgba(36, 67, 201, 0.14)" },
       },
       {
         id: "beacons-core",
         type: "circle",
         source: "beacons-src",
         paint: {
-          "circle-radius": ["case", ["==", ["get", "active"], 1], 8, ["==", ["get", "inSpan"], 1], 6, 4.2],
-          "circle-color": [
-            "case",
-            ["==", ["get", "active"], 1],
-            "#c83e2b",
-            ["==", ["get", "inSpan"], 1],
-            "#26547c",
-            "#64748b",
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
+          "circle-radius": ["case", ["==", ["get", "inSpan"], 1], 6, 4.5],
+          "circle-color": ["case", ["==", ["get", "lensMatch"], 1], LENS_COLOR[lens], "#FFFFFF"],
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": MAP.arc,
+          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.38],
+          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.38],
         },
-      },
-      {
-        id: "beacons-labels",
-        type: "symbol",
-        source: "beacons-src",
-        filter: ["any", ["==", ["get", "inSpan"], 1], ["==", ["get", "active"], 1]],
-        layout: {
-          "text-field": ["get", "placeLabel"],
-          "text-size": 11.5,
-          "text-offset": [0, 1.35],
-          "text-allow-overlap": false,
-        },
-        paint: { "text-color": "#11161f", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
       },
       {
         id: "ground-pin-halo",
         type: "circle",
         source: "ground-pin-src",
-        paint: {
-          "circle-radius": 17,
-          "circle-color": "rgba(200, 62, 43, 0.22)",
-          "circle-stroke-width": 1.5,
-          "circle-stroke-color": "rgba(200, 62, 43, 0.55)",
-        },
+        paint: { "circle-radius": 16, "circle-color": "rgba(36, 67, 201, 0.14)" },
       },
       {
         id: "ground-pin-core",
         type: "circle",
         source: "ground-pin-src",
         paint: {
-          "circle-radius": 6.5,
-          "circle-color": "#c83e2b",
+          "circle-radius": 6,
+          "circle-color": MAP.arc,
           "circle-stroke-width": 2.5,
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": "#FFFFFF",
         },
       },
     );
@@ -731,7 +751,23 @@ onMount(() => {
       m.setProjection({ type: projection });
       mapReady = true;
       syncDataToMap();
+      loadPolityTones(m).catch((err: unknown) => {
+        console.error("Polity tones unavailable; map falls back to one tone", err);
+      });
+      loadPolitiesIndex()
+        .then((list) => {
+          politiesForLabels = list;
+          refreshLabels();
+        })
+        .catch((err: unknown) => console.error("Polity labels unavailable", err));
     };
+    m.on("movestart", () => {
+      polityLabels = [];
+    });
+    m.on("idle", () => {
+      refreshFocus();
+      refreshLabels();
+    });
     m.on("style.load", initMapOnce);
     m.on("load", initMapOnce);
 
@@ -900,7 +936,7 @@ onMount(() => {
           `Family: ${p.family ?? ""} · ${p.macroarea ?? ""}`,
         );
       } else if (top.layer.id === "polities-fill") {
-        placeHoverTip(ev.point.x, ev.point.y, String(p.name ?? ""), `Polity at ${formatYear(year)} · Click to inspect`);
+        placeHoverTip(ev.point.x, ev.point.y, String(p.name ?? ""), `Polity in ${formatYear(year)}`);
       }
     });
 
@@ -924,30 +960,56 @@ onMount(() => {
   class="globe-wrap"
   class:drill-mode={drillMode}
   role="region"
-  aria-label="Interactive globe stage"
+  aria-label="Map"
   onmouseleave={() => (hoverTip = null)}
 >
-  <div bind:this={containerEl} class="globe-canvas" aria-label="Interactive historical globe"></div>
+  <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
 
-  <div class="canvas-hud">
-    <div class="lens-badge" style:--lens-color={LENS_META[lens].color}>
-      <span class="dot"></span>
-      <span>{LENS_META[lens].label}</span>
+  <div class="labels" aria-hidden="true">
+    {#each polityLabels as l (l.name)}
+      <span class="polity-label" class:major={l.major} class:focus={l.focus} style:left={`${l.x}px`} style:top={`${l.y}px`}>
+        {l.name}
+      </span>
+    {/each}
+  </div>
+
+  <div class="map-controls">
+    <div class="gz-segment" role="group" aria-label="Map view">
+      <button type="button" aria-pressed={projection === "globe"} onclick={() => setProjection("globe")}>Globe</button>
+      <button type="button" aria-pressed={projection === "mercator"} onclick={() => setProjection("mercator")}>Flat</button>
     </div>
-    <button type="button" class="proj-btn" onclick={toggleProjection}>
-      {projection === "globe" ? "3D Globe · Switch Flat" : "2D Flat · Switch Globe"}
+    <div class="zoom-group">
+      <button type="button" aria-label="Zoom in" onclick={() => map?.zoomIn()}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      </button>
+      <span class="sep"></span>
+      <button type="button" aria-label="Zoom out" onclick={() => map?.zoomOut()}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      </button>
+    </div>
+    <button type="button" class="ctrl" aria-label="Reset view to north" onclick={() => map?.resetNorthPitch()}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l3 6.5H5z" fill="#2443C9"></path><path d="M8 14.5l-3-6.5h6z" fill="#C3CBDD"></path></svg>
     </button>
     <button
       type="button"
-      class="proj-btn drill-btn"
-      class:active={drillMode}
+      class="ctrl"
+      class:on={drillMode}
       aria-pressed={drillMode}
+      aria-label="Look beneath a spot: click the map to see every state that held it"
+      title="Look beneath a spot"
       onclick={handleDrillToggle}
-      title="Click anywhere on Earth to inspect 5,400 years of history beneath that spot"
     >
-      ◎ Drill Ground
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"></circle><circle cx="9" cy="9" r="2" fill="currentColor"></circle></svg>
     </button>
   </div>
+
+  <p class="map-credit">
+    {#if focusName}
+      <span class="focus-swatch" aria-hidden="true"></span>
+      <span>In focus: <strong>{focusName}</strong> · </span>
+    {/if}
+    <span>Borders: Cliopatria v0.2.0, CC BY 4.0</span>
+  </p>
 
   {#if inspectionCard}
     {@const drillCoords = inspectionCard.coords}
@@ -965,7 +1027,7 @@ onMount(() => {
 
       {#if inspectionCard.kind === "polity"}
         {#if inspectionCard.span}
-          <p class="inspect-meta">{inspectionCard.span} · Cliopatria boundary</p>
+          <p class="inspect-meta">{inspectionCard.span} · Cliopatria border</p>
         {/if}
         {#if inspectionCard.wikidata}
           <a class="inspect-link" href={`https://www.wikidata.org/wiki/${inspectionCard.wikidata}`} target="_blank" rel="noreferrer">
@@ -998,7 +1060,7 @@ onMount(() => {
         </div>
       {:else if inspectionCard.kind === "language"}
         <p class="inspect-meta">
-          {inspectionCard.homeland ? "Linguistic Family Homeland" : "Glottolog 5.3 Language"} · {inspectionCard.macroarea}
+          {inspectionCard.homeland ? "Language family homeland" : "Glottolog 5.3 language"} · {inspectionCard.macroarea}
         </p>
         <p class="inspect-summary">Family: <strong>{inspectionCard.family}</strong></p>
       {:else if inspectionCard.kind === "arc"}
@@ -1027,7 +1089,7 @@ onMount(() => {
           <div class="inspect-actions">
             {#if inspectionCard.museumUrl}
               <a class="inspect-link" href={inspectionCard.museumUrl} target="_blank" rel="noreferrer">
-                Museum Record ↗
+                Museum record ↗
               </a>
             {/if}
             {#if inspectionCard.entitySlug && onPeekEntity}
@@ -1040,7 +1102,7 @@ onMount(() => {
                   onPeekEntity(entitySlug);
                 }}
               >
-                Peek Record ✦
+                Open record
               </button>
             {/if}
           </div>
@@ -1058,7 +1120,7 @@ onMount(() => {
           class="ground-door-btn inspect-dossier-btn"
           onclick={() => openConnectedDossier(targetSlug, targetYear)}
         >
-          Open Connected Dossier →
+          Open dossier →
         </button>
       {/if}
 
@@ -1070,7 +1132,7 @@ onMount(() => {
           onDrillGround(drillCoords);
         }}
       >
-        ◎ Drill 5,400-yr Ground History ↓
+        Look beneath this spot
       </button>
     </div>
   {/if}
@@ -1091,7 +1153,7 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #e5edf4;
+    background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f6f8fc 60%, #e9eef7 100%);
   }
   .globe-wrap.drill-mode :global(.maplibregl-canvas) {
     cursor: crosshair;
@@ -1100,218 +1162,275 @@ onMount(() => {
     width: 100%;
     height: 100%;
   }
-  .canvas-hud {
+  .labels {
     position: absolute;
-    top: 12px;
-    left: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    z-index: 5;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
   }
-  .lens-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid var(--border);
-    font-size: 12px;
+  .polity-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 10.5px;
     font-weight: 600;
-    box-shadow: var(--shadow-sm);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #26345f;
+    white-space: nowrap;
+    text-shadow:
+      0 0 3px #ffffff,
+      0 0 3px #ffffff,
+      0 0 5px #ffffff;
   }
-  .lens-badge .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--lens-color);
-  }
-  .proj-btn {
-    padding: 5px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.94);
+  .polity-label.major {
     font-size: 12px;
-    font-weight: 500;
-    box-shadow: var(--shadow-sm);
   }
-  .proj-btn:hover {
-    background: #ffffff;
-    border-color: var(--border-strong);
-  }
-  .drill-btn.active {
-    background: var(--accent-shocks);
-    border-color: var(--accent-shocks);
+  .polity-label.focus {
     color: #ffffff;
+    text-shadow: 0 1px 2px rgba(15, 26, 58, 0.35);
+  }
+  .map-controls {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .map-controls .gz-segment {
+    background: rgba(244, 245, 248, 0.94);
+  }
+  .zoom-group {
+    display: flex;
+    flex-direction: column;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 26, 58, 0.04);
+    overflow: hidden;
+  }
+  .zoom-group .sep {
+    height: 1px;
+    background: var(--line);
+  }
+  .zoom-group button,
+  .ctrl {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-2);
+  }
+  .ctrl {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .ctrl.on {
+    background: var(--cobalt);
+    border-color: var(--cobalt);
+    color: #ffffff;
+  }
+  .map-credit {
+    position: absolute;
+    left: 24px;
+    bottom: 18px;
+    z-index: 4;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    max-width: calc(100% - 48px);
+    font-size: 13px;
+    color: var(--muted);
+    text-shadow: 0 0 4px #ffffff;
+  }
+  .map-credit strong {
+    color: var(--ink);
     font-weight: 600;
   }
-  .inspect-drill-btn {
-    width: 100%;
-    margin-top: 6px;
-    background: #fdf2f0;
-    border-color: #f4c6bf;
-    color: var(--accent-shocks);
-  }
-  .inspect-drill-btn:hover {
-    border-color: var(--accent-shocks);
-    background: #ffffff;
+  .focus-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--focus-polity);
   }
   .inspect-card {
     position: absolute;
-    bottom: 16px;
-    left: 14px;
+    bottom: 52px;
+    left: 24px;
     z-index: 8;
-    max-width: 320px;
+    width: min(300px, calc(100% - 48px));
     max-height: min(62vh, 460px);
     overflow-y: auto;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid var(--border-strong);
-    border-radius: 10px;
-    padding: 11px 13px;
-    box-shadow: var(--shadow-md);
-    font-size: 12.5px;
-  }
-  .inspect-badge-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin: 5px 0;
-  }
-  .inspect-pill {
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: #eff6ff;
-    color: var(--accent-craft);
-  }
-  .inspect-pill.mint {
-    background: #fef3c7;
-    color: var(--accent-beliefs);
-  }
-  .inspect-repo {
-    font-size: 11px;
-    color: var(--ink-muted);
-  }
-  .inspect-thumb {
-    width: 100%;
-    max-height: 140px;
-    object-fit: cover;
-    border-radius: 7px;
-    border: 1px solid var(--border);
-    margin: 4px 0 6px;
-    display: block;
-  }
-  .inspect-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-top: 6px;
-  }
-  .inspect-quote {
-    margin: 6px 0 8px;
-    padding: 7px 10px;
-    border-left: 3px solid var(--accent-voices);
-    background: #faf8ff;
-    border-radius: 0 6px 6px 0;
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow-pop);
+    padding: 16px 18px 14px;
   }
   .inspect-head {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 8px;
+    gap: 10px;
+  }
+  .inspect-head strong {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.3;
   }
   .close-mini {
-    border: none;
-    background: transparent;
-    font-size: 16px;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font-size: 18px;
     line-height: 1;
-    color: var(--ink-muted);
   }
   .inspect-meta {
-    margin: 4px 0;
-    color: var(--ink-secondary);
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--muted);
   }
   .inspect-summary {
-    margin: 4px 0 6px;
-    color: var(--ink);
-    font-size: 12px;
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-2);
   }
   .inspect-link {
     display: inline-block;
-    margin-bottom: 6px;
-    font-size: 12px;
+    margin-top: 8px;
+    font-size: 14px;
     font-weight: 500;
   }
-  .ground-doors {
-    margin-top: 6px;
+  .inspect-badge-row {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .inspect-pill {
+    font-weight: 600;
+    color: var(--kind-object);
+  }
+  .inspect-pill.mint {
+    color: var(--kind-event);
+  }
+  .inspect-thumb {
+    display: block;
+    width: 100%;
+    max-height: 180px;
+    object-fit: contain;
+    margin-top: 10px;
+    border-radius: 10px;
+    background: #eef0f4;
+  }
+  .inspect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: center;
+  }
+  .inspect-quote {
+    margin: 10px 0 0;
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .ground-doors {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
   }
   .doors-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ink-muted);
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 4px;
   }
   .ground-door-btn {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--cobalt);
+    font-size: 14px;
+    font-weight: 500;
     text-align: left;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--accent-peoples);
-  }
-  .inspect-dossier-btn {
-    width: 100%;
-    margin-top: 6px;
   }
   .ground-door-btn:hover {
-    border-color: var(--accent-peoples);
-    background: #ffffff;
+    color: var(--cobalt-deep);
+  }
+  .inspect-dossier-btn {
+    margin-top: 8px;
+    font-weight: 600;
+  }
+  .inspect-drill-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
   }
   .samples-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    font-size: 11px;
-    color: var(--ink-muted);
-    margin-top: 4px;
-  }
-  .samples-strip span {
-    background: var(--bg-subtle);
-    padding: 1px 6px;
-    border-radius: 4px;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--ink-2);
   }
   .hover-tip {
     position: absolute;
-    pointer-events: none;
-    z-index: 10;
+    z-index: 9;
     max-width: 260px;
-    background: rgba(17, 22, 31, 0.92);
-    color: #ffffff;
-    border-radius: 7px;
-    padding: 7px 10px;
-    font-size: 12px;
-    box-shadow: var(--shadow-md);
+    pointer-events: none;
+    padding: 9px 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow-pop);
   }
   .tip-title {
+    font-size: 14px;
     font-weight: 600;
-    margin-bottom: 2px;
   }
   .tip-detail {
-    color: #d3dce6;
-    font-size: 11px;
-    line-height: 1.35;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  @media (max-width: 760px) {
+    .map-controls {
+      top: 12px;
+      right: 12px;
+    }
+    .zoom-group {
+      display: none;
+    }
+    .map-credit {
+      left: 16px;
+      bottom: 10px;
+      font-size: 12px;
+    }
+    .inspect-card {
+      left: 12px;
+      bottom: 36px;
+    }
   }
 </style>

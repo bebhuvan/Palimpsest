@@ -29,14 +29,14 @@ const VOICE_PROVENANCE: Record<
 };
 
 const FACET_ACCENTS: Record<DossierFacet, { color: string; wash: string }> = {
-  rulers: { color: "var(--accent-peoples)", wash: "var(--wash-peoples)" },
-  "daily-life": { color: "var(--accent-routes)", wash: "var(--wash-routes)" },
-  exchange: { color: "var(--accent-routes)", wash: "var(--wash-routes)" },
-  beliefs: { color: "var(--accent-beliefs)", wash: "var(--wash-beliefs)" },
-  conflict: { color: "var(--accent-shocks)", wash: "var(--wash-shocks)" },
-  earth: { color: "var(--accent-shocks)", wash: "var(--wash-shocks)" },
-  craft: { color: "var(--accent-craft)", wash: "var(--wash-craft)" },
-  voices: { color: "var(--accent-voices)", wash: "var(--wash-voices)" },
+  rulers: { color: "var(--cobalt)", wash: "var(--select)" },
+  "daily-life": { color: "var(--lens-routes)", wash: "var(--select)" },
+  exchange: { color: "var(--lens-routes)", wash: "var(--select)" },
+  beliefs: { color: "var(--lens-beliefs)", wash: "var(--select)" },
+  conflict: { color: "var(--lens-shocks)", wash: "var(--select)" },
+  earth: { color: "var(--lens-shocks)", wash: "var(--select)" },
+  craft: { color: "var(--lens-craft)", wash: "var(--select)" },
+  voices: { color: "var(--lens-voices)", wash: "var(--select)" },
 };
 
 interface Props {
@@ -622,15 +622,15 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .studio {
     height: 100%;
     overflow-y: auto;
-    background: var(--bg-surface);
-    border-left: 1px solid var(--border);
+    background: var(--paper);
+    border-left: 1px solid var(--line);
   }
   .studio.broadsheet {
     max-width: 1060px;
     margin: 0 auto;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    box-shadow: var(--shadow-float);
   }
   .masthead {
     position: sticky;
@@ -639,7 +639,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     padding: 18px 24px 12px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .meta-row {
     display: flex;
@@ -653,7 +653,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
   .header-actions {
     display: flex;
@@ -668,8 +668,8 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 500;
   }
   .btn-outline {
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
   }
   .btn-outline:hover {
@@ -679,10 +679,10 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .btn-ghost {
     border: 1px solid transparent;
     background: transparent;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .btn-ghost:hover {
-    background: var(--bg-subtle);
+    background: var(--paper-2);
     color: var(--ink);
     text-decoration: none;
   }
@@ -699,7 +699,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .subtitle {
     margin: 0 0 12px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     font-size: 14.5px;
     max-width: 68ch;
   }
@@ -715,16 +715,16 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     gap: 6px;
     padding: 4px 11px;
     border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     font-size: 12px;
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     white-space: nowrap;
     transition: border-color 0.14s ease, background 0.14s ease;
   }
   .facet-tab:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .facet-tab.active {
@@ -752,7 +752,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-bottom: 10px;
   }
   .briefing-head {
@@ -773,9 +773,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1.35;
-    color: var(--ink-muted);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
     border-radius: 999px;
     padding: 2px 10px;
     max-width: 100%;
@@ -784,9 +784,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .synth-badge:hover,
   .synth-badge:focus-visible {
-    color: var(--accent-routes);
-    border-color: var(--accent-routes);
-    background: var(--bg-surface);
+    color: var(--lens-routes);
+    border-color: var(--lens-routes);
+    background: var(--paper);
     text-decoration: none;
   }
   #dossier-sources {
@@ -802,22 +802,22 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 0 0 12px;
     font-size: 15.2px;
     line-height: 1.66;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .watch-box {
     margin-top: 16px;
     padding: 14px 16px;
     border-radius: 10px;
-    background: var(--bg-ink-soft);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent-peoples);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--cobalt);
   }
   .watch-title {
     font-size: 11.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     margin-bottom: 7px;
   }
   .watch-box ul {
@@ -835,7 +835,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     padding: 16px 20px;
     border-radius: 11px;
     background: var(--facet-wash);
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-left: 4px solid var(--facet-color);
   }
   .facet-briefing-head {
@@ -854,12 +854,12 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     color: var(--facet-color);
   }
   .facet-cite-pill {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 600;
-    color: var(--ink-muted);
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 1px 8px;
     border-radius: 999px;
   }
@@ -872,7 +872,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 0;
     font-size: 14.5px;
     line-height: 1.62;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .arc-grid {
     display: grid;
@@ -881,15 +881,15 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .arc-card {
     text-align: left;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 12px 14px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
   }
   .arc-card:hover {
-    border-color: var(--accent-routes);
-    background: var(--bg-surface);
+    border-color: var(--lens-routes);
+    background: var(--paper);
     transform: translateY(-1px);
   }
   .arc-top {
@@ -908,7 +908,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .arc-route {
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -922,7 +922,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 4px 0 0;
     font-size: 12.2px;
     line-height: 1.48;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   /* Museum Primary Voice Plaque */
   .voice-stack {
@@ -931,12 +931,12 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     gap: 14px;
   }
   .voice-plaque {
-    border: 1px solid var(--border);
-    border-left: 3.5px solid var(--accent-voices);
+    border: 1px solid var(--line);
+    border-left: 3.5px solid var(--lens-voices);
     border-radius: 11px;
     padding: 16px 18px;
-    background: var(--wash-voices);
-    box-shadow: var(--shadow-sm);
+    background: var(--select);
+    box-shadow: var(--shadow-float);
   }
   .voice-head {
     display: flex;
@@ -950,21 +950,21 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.03em;
-    color: var(--accent-peoples);
-    background: var(--wash-peoples);
+    color: var(--cobalt);
+    background: var(--select);
     border: 1px solid rgba(30, 75, 122, 0.2);
     padding: 2px 9px;
     border-radius: 999px;
   }
   .provenance-pill.verbatim {
-    color: var(--accent-voices);
+    color: var(--lens-voices);
     background: #ece5fb;
     border-color: rgba(109, 40, 217, 0.22);
   }
   .voice-date {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .voice-title {
     margin: 0 0 4px;
@@ -973,25 +973,25 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .voice-parties {
     font-size: 12.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     margin-bottom: 10px;
   }
   .party-arrow {
-    color: var(--accent-voices);
+    color: var(--lens-voices);
     margin: 0 4px;
   }
   .party-origin {
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-left: 4px;
   }
   .diplomatic-quote {
     margin: 0 0 10px;
     padding: 12px 16px;
-    background: var(--bg-surface);
+    background: var(--paper);
     border-radius: 8px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--border-strong);
-    font-family: var(--font-serif);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
+    font-family: var(--serif);
     font-size: 15.5px;
     font-style: italic;
     line-height: 1.58;
@@ -1001,7 +1001,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 0;
     font-size: 12.8px;
     line-height: 1.54;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .voice-actions {
     margin-top: 11px;
@@ -1013,8 +1013,8 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .trace-btn {
     padding: 5px 11px;
     border-radius: 6px;
-    border: 1px solid var(--accent-voices);
-    background: var(--accent-voices);
+    border: 1px solid var(--lens-voices);
+    background: var(--lens-voices);
     color: #ffffff;
     font-size: 12px;
     font-weight: 600;
@@ -1022,9 +1022,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .spell-btn {
     padding: 5px 11px;
     border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
-    color: var(--accent-voices);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    color: var(--lens-voices);
     font-size: 12px;
     font-weight: 600;
   }
@@ -1032,13 +1032,13 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin-left: auto;
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .table-box {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 14px 16px;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .table-head-row {
     display: flex;
@@ -1055,7 +1055,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .table-sub {
     margin: 0;
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .table-badges {
     display: flex;
@@ -1066,8 +1066,8 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .verified-pill {
     font-size: 11px;
     font-weight: 700;
-    color: var(--accent-routes);
-    background: var(--wash-routes);
+    color: var(--lens-routes);
+    background: var(--select);
     border: 1px solid rgba(15, 110, 88, 0.25);
     padding: 2px 8px;
     border-radius: 999px;
@@ -1075,9 +1075,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   .table-meta-pill {
     font-size: 11px;
     font-weight: 600;
-    color: var(--ink-secondary);
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    color: var(--ink-2);
+    background: var(--paper);
+    border: 1px solid var(--line);
     padding: 2px 8px;
     border-radius: 999px;
   }
@@ -1088,17 +1088,17 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
-    background: var(--bg-surface);
+    background: var(--paper);
   }
   .ledger-table th,
   .ledger-table td {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     padding: 7px 10px;
     text-align: left;
     vertical-align: top;
   }
   .ledger-table th {
-    background: var(--bg-subtle);
+    background: var(--paper-2);
     font-weight: 600;
   }
   .entity-grid {
@@ -1107,18 +1107,18 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     gap: 14px;
   }
   .entity-card {
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 11px;
     padding: 14px 16px;
-    background: var(--bg-surface);
+    background: var(--paper);
     display: flex;
     flex-direction: column;
     gap: 9px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
     transition: border-color 0.14s ease;
   }
   .entity-card:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
   }
   .entity-top {
     display: flex;
@@ -1134,15 +1134,15 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     height: 60px;
     border-radius: 8px;
     object-fit: cover;
-    border: 1px solid var(--border);
-    background: var(--bg-subtle);
+    border: 1px solid var(--line);
+    background: var(--paper-2);
   }
   .entity-figure img.round {
     border-radius: 50%;
   }
   .entity-kicker {
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .entity-name {
     margin: 2px 0;
@@ -1153,17 +1153,17 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     color: var(--ink);
   }
   .entity-name-link:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .entity-sub {
     font-size: 12.2px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .entity-blurb {
     margin: 0;
     font-size: 13.2px;
     line-height: 1.54;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .entity-actions {
     margin-top: auto;
@@ -1180,15 +1180,15 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     padding: 0;
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .door-link {
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
   .media-credit {
     font-size: 10.5px;
-    color: var(--ink-muted);
-    border-top: 1px solid var(--bg-subtle);
+    color: var(--muted);
+    border-top: 1px solid var(--paper-2);
     padding-top: 5px;
   }
   /* Cross-Cultural Perspectives */
@@ -1196,9 +1196,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin-bottom: 12px;
     padding: 13px 16px;
     border-radius: 10px;
-    background: var(--bg-ink-soft);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--accent-beliefs);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--lens-beliefs);
   }
   .hist-note-tag {
     display: inline-block;
@@ -1206,7 +1206,7 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: var(--accent-beliefs);
+    color: var(--lens-beliefs);
     margin-bottom: 4px;
   }
   .hist-note p {
@@ -1222,9 +1222,9 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
   }
   .persp-card {
     padding: 14px 16px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -1235,12 +1235,12 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     gap: 2px;
   }
   .persp-lang {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .persp-native {
     font-size: 16px;
@@ -1254,17 +1254,17 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     color: var(--ink);
     padding: 8px 10px;
     border-radius: 7px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
   }
   .persp-native-details {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .persp-native-details summary {
     cursor: pointer;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     padding: 2px 0;
   }
   .persp-native-details .persp-summary {
@@ -1274,14 +1274,14 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 0;
     font-size: 12.2px;
     line-height: 1.52;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .persp-ext-link {
     margin-top: auto;
     padding-top: 4px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .bridge-grid {
     display: grid;
@@ -1293,22 +1293,22 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     flex-direction: column;
     gap: 4px;
     padding: 13px 15px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     color: var(--ink);
     text-decoration: none;
     transition: border-color 0.14s ease, background 0.14s ease;
   }
   .bridge-card:hover {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
     text-decoration: none;
   }
   .bridge-meta {
     font-size: 11px;
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .bridge-title {
     font-size: 16.5px;
@@ -1319,6 +1319,6 @@ function handleInternalNav(ev: MouseEvent, slug: string, year?: Year) {
     margin: 3px 0 0;
     font-size: 12.5px;
     line-height: 1.48;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
 </style>

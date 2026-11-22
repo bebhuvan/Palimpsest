@@ -423,10 +423,10 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     max-height: min(88dvh, 760px);
     display: grid;
     grid-template-rows: auto 1fr auto;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
     border-radius: 14px;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
   .peek-head {
@@ -434,8 +434,8 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     flex-direction: column;
     gap: 8px;
     padding: 12px 18px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
   }
   .head-top {
     display: flex;
@@ -460,29 +460,29 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     border-radius: 999px;
   }
   .kind-pill {
-    background: var(--wash-shocks);
-    color: var(--accent-shocks);
+    background: var(--select);
+    color: var(--lens-shocks);
   }
   .qid-pill {
-    font-family: var(--font-mono);
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    font-family: var(--mono);
+    background: var(--paper-2);
+    color: var(--ink-2);
   }
   .region-pill {
-    background: var(--wash-peoples);
-    color: var(--accent-peoples);
+    background: var(--select);
+    color: var(--cobalt);
   }
   .close-btn {
     border: none;
     background: transparent;
     font-size: 20px;
     line-height: 1;
-    color: var(--ink-muted);
+    color: var(--muted);
     padding: 2px 6px;
     border-radius: 6px;
   }
   .close-btn:hover {
-    background: var(--bg-subtle);
+    background: var(--paper-2);
     color: var(--ink);
   }
   .trail-bar {
@@ -490,22 +490,22 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     align-items: center;
     gap: 8px;
     padding-top: 7px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     overflow-x: auto;
   }
   .back-btn {
     flex-shrink: 0;
     padding: 2px 9px;
     border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
     font-size: 11.5px;
     font-weight: 600;
   }
   .back-btn:hover {
-    border-color: var(--accent-peoples);
-    color: var(--accent-peoples);
+    border-color: var(--cobalt);
+    color: var(--cobalt);
   }
   .crumbs {
     display: flex;
@@ -515,13 +515,13 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     white-space: nowrap;
   }
   .crumb-sep {
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .crumb-btn {
     border: none;
     background: transparent;
     padding: 0;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     font-weight: 500;
   }
   .crumb-btn:hover {
@@ -548,8 +548,8 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     height: 84px;
     border-radius: 10px;
     object-fit: cover;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-subtle);
+    border: 1px solid var(--line-strong);
+    background: var(--paper-2);
     flex-shrink: 0;
   }
   .hero-thumb.round {
@@ -557,7 +557,7 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   }
   .native-label {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .hero-name {
     margin: 2px 0;
@@ -566,13 +566,13 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   }
   .hero-sub {
     font-size: 13px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .hero-date {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11.5px;
     font-weight: 600;
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
     margin-top: 3px;
   }
   .fact-pills {
@@ -583,12 +583,12 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   .fact-chip {
     font-size: 11.5px;
     padding: 3px 9px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .fact-k {
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 600;
   }
   .lead-text {
@@ -599,11 +599,11 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   }
   .loading-note {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-style: italic;
   }
   .sub-block {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 12px;
   }
   .sub-label {
@@ -611,7 +611,7 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-bottom: 8px;
   }
   .rel-graph-row {
@@ -625,31 +625,31 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     gap: 5px;
     padding: 4px 10px;
     border-radius: 7px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     color: var(--ink);
     font-size: 12px;
     text-decoration: none;
   }
   .graph-chip.internal:hover {
-    border-color: var(--accent-peoples);
-    background: var(--wash-peoples);
+    border-color: var(--cobalt);
+    background: var(--select);
     text-decoration: none;
   }
   .graph-chip.external:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-surface);
+    border-color: var(--line-strong);
+    background: var(--paper);
     text-decoration: none;
   }
   .graph-k {
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .section-preview {
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 9px;
     padding: 11px 13px;
   }
@@ -667,8 +667,8 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   .preview-facet {
     font-size: 10.5px;
     font-weight: 600;
-    color: var(--accent-routes);
-    background: var(--wash-routes);
+    color: var(--lens-routes);
+    background: var(--select);
     padding: 1px 8px;
     border-radius: 999px;
   }
@@ -676,7 +676,7 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     margin: 0 0 6px;
     font-size: 12.8px;
     line-height: 1.54;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -686,7 +686,7 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   .preview-more {
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .multi-row {
     display: grid;
@@ -695,9 +695,9 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   }
   .multi-chip {
     padding: 9px 11px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     font-size: 12px;
   }
   .multi-lang {
@@ -705,11 +705,11 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .multi-chip p {
     margin: 4px 0 0;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -727,21 +727,21 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     gap: 5px;
     padding: 4px 10px;
     border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
     font-size: 12px;
     text-decoration: none;
   }
   .rel-chip:hover {
-    border-color: var(--accent-shocks);
-    background: var(--bg-surface);
+    border-color: var(--lens-shocks);
+    background: var(--paper);
     text-decoration: none;
   }
   .rel-kind {
     font-size: 10px;
     text-transform: uppercase;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 700;
   }
   .peek-foot {
@@ -750,14 +750,14 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     gap: 8px;
     flex-wrap: wrap;
     padding: 12px 18px;
-    border-top: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border-top: 1px solid var(--line);
+    background: var(--paper);
   }
   .foot-btn {
     padding: 6px 12px;
     border-radius: 7px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
     font-size: 12.5px;
     font-weight: 600;
@@ -768,8 +768,8 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
     text-decoration: none;
   }
   .foot-btn.primary {
-    background: var(--accent-shocks);
-    border-color: var(--accent-shocks);
+    background: var(--lens-shocks);
+    border-color: var(--lens-shocks);
     color: #ffffff;
   }
   .foot-right {
@@ -781,14 +781,14 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   .foot-ext {
     font-size: 12px;
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .foot-ext:hover {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .foot-link {
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
 </style>

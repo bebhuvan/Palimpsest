@@ -309,13 +309,13 @@ function handlePeekLink(ev: MouseEvent, entitySlug: string) {
   }
   .lineage-sub {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .svg-scroll {
     overflow-x: auto;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 11px;
-    background: var(--bg-canvas);
+    background: var(--paper);
     padding: 8px;
   }
   .node-g {
@@ -332,11 +332,11 @@ function handlePeekLink(ev: MouseEvent, entitySlug: string) {
     gap: 14px;
     align-items: center;
     padding: 13px 15px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-left: 3px solid var(--lineage-accent);
     border-radius: 10px;
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-sm);
+    background: var(--paper);
+    box-shadow: var(--shadow-float);
   }
   .node-detail-copy {
     min-width: 0;
@@ -346,9 +346,9 @@ function handlePeekLink(ev: MouseEvent, entitySlug: string) {
     height: 56px;
     border-radius: 50%;
     object-fit: cover;
-    border: 1.5px solid var(--border-strong);
+    border: 1.5px solid var(--line-strong);
     flex-shrink: 0;
-    background: var(--bg-subtle);
+    background: var(--paper-2);
   }
   .node-head {
     display: flex;
@@ -361,7 +361,7 @@ function handlePeekLink(ev: MouseEvent, entitySlug: string) {
     font-weight: 600;
   }
   .node-span {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11.5px;
     color: var(--lineage-accent);
     font-weight: 600;
@@ -371,19 +371,19 @@ function handlePeekLink(ev: MouseEvent, entitySlug: string) {
     font-weight: 600;
     padding: 1px 8px;
     border-radius: 999px;
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    background: var(--paper-2);
+    color: var(--ink-2);
   }
   .node-role {
     font-size: 12.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-top: 1px;
   }
   .node-blurb {
     margin: 5px 0 0;
     font-size: 13px;
     line-height: 1.52;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     max-width: 65ch;
   }
   .node-peek-link {

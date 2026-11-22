@@ -40,14 +40,14 @@ const QUOTE_ARCHIVE_LABELS: Record<
 };
 
 const FACET_COLORS: Record<DossierFacet, string> = {
-  rulers: "var(--accent-peoples)",
-  "daily-life": "var(--accent-routes)",
-  exchange: "var(--accent-routes)",
-  beliefs: "var(--accent-beliefs)",
-  conflict: "var(--accent-shocks)",
-  earth: "var(--accent-shocks)",
-  craft: "var(--accent-craft)",
-  voices: "var(--accent-voices)",
+  rulers: "var(--cobalt)",
+  "daily-life": "var(--lens-routes)",
+  exchange: "var(--lens-routes)",
+  beliefs: "var(--lens-beliefs)",
+  conflict: "var(--lens-shocks)",
+  earth: "var(--lens-shocks)",
+  craft: "var(--lens-craft)",
+  voices: "var(--lens-voices)",
 };
 
 type SectionLink = NonNullable<
@@ -376,7 +376,7 @@ const jsonLd = $derived({
           <section
             id={sec.anchorId}
             class="thematic-card"
-            style:--sec-accent={sec.facet ? FACET_COLORS[sec.facet] : "var(--accent-peoples)"}
+            style:--sec-accent={sec.facet ? FACET_COLORS[sec.facet] : "var(--cobalt)"}
           >
             <div class="thematic-head">
               {#if sec.facet}
@@ -511,7 +511,7 @@ const jsonLd = $derived({
 <style>
   .record-shell {
     min-height: 100dvh;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .record-main {
     max-width: 960px;
@@ -527,11 +527,11 @@ const jsonLd = $derived({
     gap: 24px;
     align-items: center;
     flex-wrap: wrap;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 26px 28px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .hero-copy {
     flex: 1 1 340px;
@@ -552,23 +552,23 @@ const jsonLd = $derived({
     border-radius: 999px;
   }
   .pill-kind {
-    background: var(--wash-shocks);
-    color: var(--accent-shocks);
+    background: var(--select);
+    color: var(--lens-shocks);
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
   .pill-region {
-    background: var(--wash-routes);
-    color: var(--accent-routes);
+    background: var(--select);
+    color: var(--lens-routes);
   }
   .pill-qid {
-    font-family: var(--font-mono);
-    background: var(--bg-subtle);
-    color: var(--ink-secondary);
+    font-family: var(--mono);
+    background: var(--paper-2);
+    color: var(--ink-2);
   }
   .pill-native {
-    background: var(--wash-peoples);
-    color: var(--accent-peoples);
+    background: var(--select);
+    color: var(--cobalt);
   }
   .record-title {
     margin: 0 0 6px;
@@ -579,15 +579,15 @@ const jsonLd = $derived({
   .record-sub {
     margin: 0 0 6px;
     font-size: 16.5px;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     max-width: 60ch;
   }
   .record-dates {
     margin: 0 0 16px;
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--accent-shocks);
+    color: var(--lens-shocks);
   }
   .hero-actions {
     display: flex;
@@ -599,8 +599,8 @@ const jsonLd = $derived({
     align-items: center;
     padding: 7px 14px;
     border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     color: var(--ink);
     font-size: 13px;
     font-weight: 600;
@@ -616,8 +616,8 @@ const jsonLd = $derived({
     color: #faf8f4;
   }
   .hero-btn.primary:hover {
-    background: var(--accent-peoples);
-    border-color: var(--accent-peoples);
+    background: var(--cobalt);
+    border-color: var(--cobalt);
   }
   .record-portrait {
     margin: 0;
@@ -626,8 +626,8 @@ const jsonLd = $derived({
   }
   .portrait-mat {
     padding: 8px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
+    background: var(--paper-2);
+    border: 1px solid var(--line);
     border-radius: 14px;
     display: inline-block;
   }
@@ -637,7 +637,7 @@ const jsonLd = $derived({
     object-fit: cover;
     border-radius: 9px;
     display: block;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .record-portrait img.round {
     border-radius: 50%;
@@ -646,7 +646,7 @@ const jsonLd = $derived({
     margin-top: 7px;
     font-size: 11px;
     line-height: 1.4;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .jump-strip {
     display: flex;
@@ -654,8 +654,8 @@ const jsonLd = $derived({
     gap: 7px;
     flex-wrap: wrap;
     padding: 10px 14px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 10px;
   }
   .jump-label {
@@ -663,7 +663,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-right: 4px;
   }
   .jump-pill {
@@ -671,13 +671,13 @@ const jsonLd = $derived({
     font-weight: 500;
     padding: 3px 10px;
     border-radius: 999px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
-    color: var(--ink-secondary);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
   }
   .jump-pill:hover {
-    border-color: var(--accent-peoples);
-    color: var(--accent-peoples);
+    border-color: var(--cobalt);
+    color: var(--cobalt);
     text-decoration: none;
   }
   .fact-dl {
@@ -687,8 +687,8 @@ const jsonLd = $derived({
     gap: 10px;
   }
   .fact-item {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 11px 14px;
   }
@@ -697,7 +697,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .fact-item dd {
     margin: 4px 0 0;
@@ -707,12 +707,12 @@ const jsonLd = $derived({
   }
   /* Primary Quote Plaque */
   .quote-plaque {
-    background: var(--wash-voices);
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--accent-voices);
+    background: var(--select);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--lens-voices);
     border-radius: 12px;
     padding: 18px 22px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .quote-head {
     display: flex;
@@ -726,7 +726,7 @@ const jsonLd = $derived({
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.04em;
-    color: var(--accent-voices);
+    color: var(--lens-voices);
     background: #ece5fb;
     padding: 2px 10px;
     border-radius: 999px;
@@ -734,7 +734,7 @@ const jsonLd = $derived({
   .quote-src-link {
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .quote-body {
     margin: 0;
@@ -749,15 +749,15 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-bottom: 4px;
   }
   .prose-block {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 22px 26px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .sec-h2 {
     margin: 0 0 12px;
@@ -769,7 +769,7 @@ const jsonLd = $derived({
     margin: 0 0 13px;
     font-size: 15.5px;
     line-height: 1.68;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .prose-block p:last-child,
   .thematic-card p:last-child {
@@ -782,8 +782,8 @@ const jsonLd = $derived({
     gap: 12px;
   }
   .relation-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 13px 15px;
   }
@@ -792,7 +792,7 @@ const jsonLd = $derived({
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin-bottom: 8px;
   }
   .relation-items {
@@ -808,25 +808,25 @@ const jsonLd = $derived({
     border-radius: 999px;
     font-size: 12.5px;
     font-weight: 500;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     color: var(--ink);
     text-decoration: none;
   }
   .rel-pill.internal {
     border-color: rgba(30, 75, 122, 0.35);
-    background: var(--wash-peoples);
-    color: var(--accent-peoples);
+    background: var(--select);
+    color: var(--cobalt);
     font-weight: 600;
   }
   .rel-pill.internal:hover {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
     text-decoration: none;
   }
   .rel-pill.external:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-surface);
+    border-color: var(--line-strong);
+    background: var(--paper);
     text-decoration: none;
   }
   .door-glyph {
@@ -834,7 +834,7 @@ const jsonLd = $derived({
   }
   .ext-glyph {
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   /* Deep Thematic Sections */
   .thematic-stack {
@@ -843,12 +843,12 @@ const jsonLd = $derived({
     gap: 16px;
   }
   .thematic-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-left: 3.5px solid var(--sec-accent);
     border-radius: 12px;
     padding: 20px 24px;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
     scroll-margin-top: 24px;
   }
   .thematic-head {
@@ -869,12 +869,12 @@ const jsonLd = $derived({
     line-height: 1.24;
   }
   .inline-wiki {
-    color: var(--accent-peoples);
+    color: var(--cobalt);
     text-decoration: underline solid rgba(30, 75, 122, 0.3);
     text-underline-offset: 3px;
   }
   .inline-wiki:hover {
-    text-decoration-color: var(--accent-peoples);
+    text-decoration-color: var(--cobalt);
   }
   .wiki-arrow {
     font-size: 10px;
@@ -889,17 +889,17 @@ const jsonLd = $derived({
   }
   .gallery-plate {
     margin: 0;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 11px;
     overflow: hidden;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .gallery-frame {
     aspect-ratio: 4 / 3;
-    background: var(--bg-subtle);
+    background: var(--paper-2);
     padding: 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
   .gallery-frame img {
     width: 100%;
@@ -920,7 +920,7 @@ const jsonLd = $derived({
   .plate-credit {
     margin-top: 4px;
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .bio-grid {
     display: grid;
@@ -932,23 +932,23 @@ const jsonLd = $derived({
     flex-direction: column;
     gap: 6px;
     padding: 15px 17px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     border-radius: 11px;
     color: var(--ink);
     text-decoration: none;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-float);
   }
   .rel-link:hover {
-    border-color: var(--accent-peoples);
+    border-color: var(--cobalt);
     text-decoration: none;
   }
   .bio-meta {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .bio-card-title {
     margin: 0;
@@ -962,23 +962,23 @@ const jsonLd = $derived({
     margin: 0;
     font-size: 13px;
     line-height: 1.52;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .contrast-box {
     padding: 8px 10px;
     border-radius: 7px;
-    background: var(--bg-canvas);
-    border: 1px solid var(--border);
+    background: var(--paper);
+    border: 1px solid var(--line);
     color: var(--ink) !important;
   }
   .native-details {
     font-size: 12px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .native-details summary {
     cursor: pointer;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
     padding: 2px 0;
   }
   .native-details p {

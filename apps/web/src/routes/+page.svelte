@@ -881,7 +881,7 @@ onMount(() => {
   .stage.broadsheet {
     grid-template-columns: 1fr;
     overflow-y: auto;
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .map-pane,
   .studio-pane {
@@ -900,10 +900,10 @@ onMount(() => {
     width: min(364px, calc(100vw - 32px));
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(10px);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--line-strong);
     border-radius: 13px;
     padding: 15px 16px;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-pop);
     z-index: 9;
     max-height: calc(100% - 32px);
     overflow-y: auto;
@@ -924,7 +924,7 @@ onMount(() => {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--accent-routes);
+    color: var(--lens-routes);
   }
   .dock-title {
     margin: 3px 0 0;
@@ -934,24 +934,24 @@ onMount(() => {
   }
   .dock-toggle,
   .close-runner {
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     border-radius: 6px;
     padding: 2px 9px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .dock-toggle:hover,
   .close-runner:hover {
-    border-color: var(--border-strong);
+    border-color: var(--line-strong);
     color: var(--ink);
   }
   .dock-sub {
     margin: 6px 0 11px;
     font-size: 12.5px;
     line-height: 1.5;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .dock-group-row {
     display: flex;
@@ -968,21 +968,21 @@ onMount(() => {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--ink-muted);
+    color: var(--muted);
     margin: 10px 0 6px;
   }
   .refresh-threads-btn {
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
-    color: var(--accent-peoples);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--cobalt);
     border-radius: 999px;
     padding: 2px 9px;
     font-size: 11px;
     font-weight: 600;
   }
   .refresh-threads-btn:hover {
-    border-color: var(--accent-peoples);
-    background: var(--wash-peoples);
+    border-color: var(--cobalt);
+    background: var(--select);
   }
   .trail-chips {
     display: flex;
@@ -995,15 +995,15 @@ onMount(() => {
     gap: 6px;
     padding: 4px 10px;
     border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-surface);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 12px;
     font-weight: 600;
     color: var(--ink);
   }
   .trail-pill:hover {
     border-color: var(--trail-accent);
-    background: var(--bg-canvas);
+    background: var(--paper);
   }
   .trail-dot {
     width: 7px;
@@ -1022,14 +1022,14 @@ onMount(() => {
     gap: 3px;
     padding: 9px 11px;
     border-radius: 9px;
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
     color: var(--ink);
     transition: border-color 0.14s ease, background 0.14s ease;
   }
   .thread-card:hover {
-    border-color: var(--accent-peoples);
-    background: var(--bg-surface);
+    border-color: var(--cobalt);
+    background: var(--paper);
     text-decoration: none;
   }
   .thread-top {
@@ -1039,9 +1039,9 @@ onMount(() => {
     gap: 6px;
   }
   .thread-meta {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 10.5px;
-    color: var(--ink-muted);
+    color: var(--muted);
   }
   .thread-tag {
     font-size: 9.5px;
@@ -1050,12 +1050,12 @@ onMount(() => {
     letter-spacing: 0.05em;
     padding: 1px 6px;
     border-radius: 999px;
-    background: var(--wash-peoples);
-    color: var(--accent-peoples);
+    background: var(--select);
+    color: var(--cobalt);
   }
   .thread-tag.gem {
-    background: var(--wash-beliefs);
-    color: var(--accent-beliefs);
+    background: var(--select);
+    color: var(--lens-beliefs);
   }
   .thread-name {
     font-size: 14.5px;
@@ -1067,7 +1067,7 @@ onMount(() => {
     margin-top: 10px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--accent-peoples);
+    color: var(--cobalt);
   }
   .runner-badge {
     font-size: 10.5px;
@@ -1085,8 +1085,8 @@ onMount(() => {
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
     font-size: 11.5px;
     font-weight: 700;
   }
@@ -1096,9 +1096,9 @@ onMount(() => {
     color: #ffffff;
   }
   .stop-meta {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11px;
-    color: var(--ink-muted);
+    color: var(--muted);
     font-weight: 600;
   }
   .stop-title {
@@ -1110,7 +1110,7 @@ onMount(() => {
     margin: 0 0 11px;
     font-size: 12.8px;
     line-height: 1.54;
-    color: var(--ink-secondary);
+    color: var(--ink-2);
   }
   .runner-actions {
     display: flex;
@@ -1128,8 +1128,8 @@ onMount(() => {
     font-weight: 600;
   }
   .nav-step {
-    border: 1px solid var(--border);
-    background: var(--bg-canvas);
+    border: 1px solid var(--line);
+    background: var(--paper);
   }
   .nav-step:disabled {
     opacity: 0.45;
@@ -1159,14 +1159,14 @@ onMount(() => {
       align-items: center;
       gap: 6px;
       padding: 6px 14px;
-      background: var(--bg-subtle);
-      border-top: 1px solid var(--border);
+      background: var(--paper-2);
+      border-top: 1px solid var(--line);
       font-size: 11.5px;
-      color: var(--ink-muted);
+      color: var(--muted);
     }
     .mobile-sheet-bar button {
-      border: 1px solid var(--border);
-      background: var(--bg-surface);
+      border: 1px solid var(--line);
+      background: var(--paper);
       border-radius: 999px;
       padding: 1px 8px;
       font-size: 11px;

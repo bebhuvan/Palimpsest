@@ -20,7 +20,7 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
-import { countWord, roman } from "#lib/dossier-view.ts";
+import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import {
   eraBounds,
@@ -184,16 +184,6 @@ function dateOf(hit: SearchHit): string {
   return hit.yearEnd !== undefined && hit.yearEnd !== hit.year
     ? formatYearSpan(hit.year, hit.yearEnd)
     : formatYear(hit.year);
-}
-
-/** The date sits beside each title, so a trailing "(1665)" or "(1708 CE)" in the title is not repeated. */
-const shortTitle = (title: string) => title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
-
-/** "Place: theme" titles read as a name and an italic line; a leading "1526:" repeats the date and goes. */
-function titleParts(title: string): { place: string; theme: string | null } {
-  const t = shortTitle(title).replace(/^\d{1,4}(?:\s*(?:BCE|CE))?:\s*/, "");
-  const at = t.indexOf(": ");
-  return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
 }
 
 const dossiersByRegion = $derived(

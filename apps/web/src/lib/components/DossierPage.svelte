@@ -19,12 +19,12 @@ import {
   roman,
   sentenceCase,
   splitCausalBeats,
+  titleParts,
 } from "#lib/dossier-view.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
-import ModelNote from "./ModelNote.svelte";
 import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import SourceList from "./SourceList.svelte";
@@ -63,18 +63,24 @@ $effect(() => {
 });
 
 const tone = $derived(REGION_TONE[dossier.region]);
-/** The museum wall: up to five real images, widths in proportion to their shapes. */
-const wall = $derived(
-  dossier.entities
-    .filter((e) => e.media && !brokenImages[e.id])
-    .slice(0, 5)
-    .map((e) => ({
-      e,
-      ratio: e.media?.width && e.media?.height ? Math.min(1.8, Math.max(0.55, e.media.width / e.media.height)) : 0.8,
-    })),
-);
+const title = $derived(titleParts(dossier.title));
+const drafted = $derived(Boolean(dossier.synthesisMeta));
+/** Numbered plates: up to three real pictures, each shown once even when two records share it. */
+const plates = $derived.by(() => {
+  const seen = new Set<string>();
+  return dossier.entities
+    .filter((e) => {
+      const url = e.media?.url;
+      if (!url || brokenImages[e.id] || seen.has(url)) return false;
+      seen.add(url);
+      return true;
+    })
+    .slice(0, 3);
+});
 const globeHref = $derived(`/?dossier=${dossier.slug}&year=${dossier.focalYear}`);
 const sup = (ids: readonly string[]) => citationNumbers(ids, dossier.sources);
+/** A source as it reads in the margin: its title, without the repository prefix. */
+const marginTitle = (n: number) => dossier.sources[n - 1]?.title ?? "";
 
 const introSegments = $derived.by(() => {
   const linked = new Set<string>();
@@ -207,12 +213,25 @@ async function copyText(kind: "cite" | "share") {
 }
 </script>
 
-{#snippet cites(ids: readonly string[])}
+<!-- One quill on each section a language model drafted, in place of a repeated note. -->
+{#snippet quill()}
+  {#if drafted}<span class="quill" title="Drafted by a language model from the cited sources"
+      ><Icon name="quill" size={15} /><span class="sr">Drafted by a language model from the cited sources</span></span
+    >{/if}
+{/snippet}
+
+{#snippet cites(ids: readonly string[], margin = false)}
   {@const nums = sup(ids)}
   {#if nums.length > 0}
     <sup class="cite">
       {#each nums as n, i (n)}<a href="#sources" aria-label={`Source ${n}`}>{n}</a>{i < nums.length - 1 ? "," : ""}{/each}
     </sup>
+    {#if margin}
+      <!-- On a wide screen the sources sit in the margin beside the passage they support. -->
+      <span class="margin-note" aria-hidden="true">
+        {#each nums as n (n)}<span class="mn"><span class="mn-n">{n}</span>{marginTitle(n)}</span>{/each}
+      </span>
+    {/if}
   {/if}
 {/snippet}
 
@@ -225,7 +244,7 @@ async function copyText(kind: "cite" | "share") {
       <span class="region">{REGION_LABELS[dossier.region]}</span>
       <span class="era">{dossier.eraLabel}</span>
     </p>
-    <h1>{dossier.title}</h1>
+    <h1>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
     <div class="colophon">
     <p class="hero-counts">
@@ -261,29 +280,12 @@ async function copyText(kind: "cite" | "share") {
 
 </div>
 
-{#if wall.length >= 3}
-  <section class="wall" class:under-globe={dossier.connections.length > 0} aria-label="Pictures from this dossier">
-    {#each wall as w (w.e.id)}
-      {@const href = w.e.entitySlug ? `/entity/${w.e.entitySlug}` : null}
-      <figure style:--ratio={w.ratio} use:onBroken={() => (brokenImages = { ...brokenImages, [w.e.id]: true })}>
-        {#if href}
-          <a {href}><img decoding="async" src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" /></a>
-        {:else}
-          <img decoding="async" src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" />
-        {/if}
-        <figcaption>
-          <span class="wall-name">{w.e.name}</span>
-          <span class="wall-credit">{w.e.dateLabel} · {w.e.media?.credit}, {w.e.media?.license}</span>
-        </figcaption>
-      </figure>
+<nav class="contents-m" aria-label="On this page">
+  <ol>
+    {#each toc as t (t.id)}
+      <li><a href={`#${t.id}`}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a></li>
     {/each}
-  </section>
-{/if}
-
-<nav class="chip-nav" aria-label="On this page">
-  {#each toc as t (t.id)}
-    <a href={`#${t.id}`}>{t.label}</a>
-  {/each}
+  </ol>
 </nav>
 
 <div class="layout">
@@ -302,16 +304,36 @@ async function copyText(kind: "cite" | "share") {
 
   <article class="body">
     <section id="briefing">
-      <span class="gz-numeral">{numeral("briefing")}<span>Historian's briefing</span></span>
+      {#if plates.length > 0}
+        <aside class="plates" aria-label="Plates">
+          {#each plates as e, i (e.id)}
+            {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : null}
+            <figure use:onBroken={() => (brokenImages = { ...brokenImages, [e.id]: true })}>
+              {#if href}
+                <a {href}><img decoding="async" src={e.media?.url} alt={e.media?.alt} loading="lazy" /></a>
+              {:else}
+                <img decoding="async" src={e.media?.url} alt={e.media?.alt} loading="lazy" />
+              {/if}
+              <figcaption>
+                <span class="plate-n">Plate {roman(i + 1)}</span>
+                <span class="plate-name">{e.name}</span>
+                <span class="plate-credit">{e.dateLabel} · {e.media?.credit}, {e.media?.license}</span>
+              </figcaption>
+            </figure>
+          {/each}
+        </aside>
+      {/if}
+      <p class="sec-label"><span class="sec-n">{numeral("briefing")}</span>Historian's briefing</p>
       <div class="provenance">
-        <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href="#sources" />
+        <ProvenanceSeal {drafted} sources={dossier.sources.length} href="#sources" />
+        {#if drafted}<p class="quill-key">Every section marked <Icon name="quill" size={14} /> was drafted the same way.</p>{/if}
       </div>
       <h2 class="lede">{dossier.historianIntro.headline}</h2>
       <div class="reading">
         {#each introSegments as segs, i (i)}
           <p>
             <DoorText segments={segs} onPeek={onPeekEntity} />
-            {#if i === introSegments.length - 1}{@render cites(dossier.historianIntro.citations)}{/if}
+            {#if i === introSegments.length - 1}{@render cites(dossier.historianIntro.citations, true)}{/if}
           </p>
         {/each}
       </div>
@@ -321,9 +343,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.causalChain?.length}
       <section id="unfolded" class="block">
-        <span class="gz-numeral">{numeral("unfolded")}</span>
-        <h2>How it unfolded</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("unfolded")}</span>How it unfolded{@render quill()}</h2>
         <p class="gz-intro">
           {sentenceCase(NUMBER_WORD[dossier.causalChain.length] ?? String(dossier.causalChain.length))} steps, each read through a discipline.
         </p>
@@ -357,9 +377,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if facets.length > 0}
       <section id="lenses" class="block">
-        <span class="gz-numeral">{numeral("lenses")}</span>
-        <h2>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("lenses")}</span>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses{@render quill()}</h2>
         <div class="facet-grid">
           {#each facets as [facet, brief] (facet)}
             <div>
@@ -374,16 +392,14 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.deepInsights?.length}
       <section id="currents" class="block">
-        <span class="gz-numeral">{numeral("currents")}</span>
-        <h2>Deeper currents</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("currents")}</span>Deeper currents{@render quill()}</h2>
         <p class="gz-intro">What a specialist in each field would point to.</p>
         {#each dossier.deepInsights as ins, i (i)}
           <article class="insight">
             <div class="gz-label">{DISCIPLINE_LABEL[ins.discipline]}</div>
             <h3>{ins.headline}</h3>
             <p class="mechanism">{ins.mechanism}</p>
-            <p class="insight-body">{ins.insight}{@render cites(ins.citations)}</p>
+            <p class="insight-body">{ins.insight}{@render cites(ins.citations, true)}</p>
           </article>
         {/each}
       </section>
@@ -391,9 +407,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.mythVsEvidence?.length}
       <section id="myths" class="block">
-        <span class="gz-numeral">{numeral("myths")}</span>
-        <h2>What is often said, and what the record shows</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("myths")}</span>What is often said, and what the record shows{@render quill()}</h2>
         {#each dossier.mythVsEvidence as m, i (i)}
           <div class="myth">
             <div>
@@ -411,9 +425,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.connections.length > 0}
       <section id="connections" class="block">
-        <span class="gz-numeral">{numeral("connections")}</span>
-        <h2>Connected geographies</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("connections")}</span>Connected geographies{@render quill()}</h2>
         <p class="gz-intro">
           No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
           {dossier.connections.length === 1 ? "thread ties" : "threads tie"} this place to the rest of the world.
@@ -461,8 +473,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if line}
       <section id="line" class="block">
-        <span class="gz-numeral">{numeral("line")}</span>
-        <h2>{LINE_TITLE[dossier.lineageKind ?? "dynasty"]}, {formatYearSpan(line.start, line.end)}</h2>
+        <h2><span class="sec-n">{numeral("line")}</span>{LINE_TITLE[dossier.lineageKind ?? "dynasty"]}, {formatYearSpan(line.start, line.end)}</h2>
         <p class="gz-intro">Reigns drawn to scale.</p>
         <div class="reigns">
           {#each line.rows as row (row.node.id)}
@@ -505,8 +516,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if voice}
       <section id="voices" class="block">
-        <span class="gz-numeral">{numeral("voices")}</span>
-        <h2>From the archive</h2>
+        <h2><span class="sec-n">{numeral("voices")}</span>From the archive</h2>
         <figure class="letter">
           <div class="letter-head">
             <span>{ARCHIVE_LABEL[voice.archive]}{voiceSource ? ` · ${voiceSource.title.replace(/^[^—]*—\s*/, "")}` : ""}</span>
@@ -550,9 +560,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.archivalSilences}
       <section id="silences" class="block">
-        <span class="gz-numeral">{numeral("silences")}</span>
-        <h2>Who the record leaves out</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2><span class="sec-n">{numeral("silences")}</span>Who the record leaves out{@render quill()}</h2>
         <p class="silence">{dossier.archivalSilences}</p>
       </section>
     {/if}
@@ -561,8 +569,7 @@ async function copyText(kind: "cite" | "share") {
       {@const table = dossier.archivalTable}
       {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
       <section id="table" class="block">
-        <span class="gz-numeral">{numeral("table")}</span>
-        <h2>{table.title}</h2>
+        <h2><span class="sec-n">{numeral("table")}</span>{table.title}</h2>
         <p class="table-meta">
           {[table.subtitle && tableSource?.title.includes(table.subtitle) ? null : table.subtitle, tableSource?.title, table.printedFolio].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
         </p>
@@ -586,8 +593,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.contemporaries.length > 0}
       <section id="sky" class="block">
-        <span class="gz-numeral">{numeral("sky")}</span>
-        <h2>Same sky, {formatYear(dossier.focalYear)}</h2>
+        <h2><span class="sec-n">{numeral("sky")}</span>Same sky, {formatYear(dossier.focalYear)}</h2>
         <p class="gz-intro">Who else was alive that year, and how old they were.</p>
         {#if lives}
           <div class="reigns lives">
@@ -630,8 +636,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.entities.length > 0}
       <section id="things" class="block">
-        <span class="gz-numeral">{numeral("things")}</span>
-        <h2>People, events, objects</h2>
+        <h2><span class="sec-n">{numeral("things")}</span>People, events, objects</h2>
         <div class="things">
           {#each dossier.entities as e (e.id)}
             {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
@@ -657,16 +662,14 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.historiographicalNote}
       <section class="block note">
-        <h2>A note on the sources</h2>
-        {#if dossier.synthesisMeta}<ModelNote />{/if}
+        <h2>A note on the sources{@render quill()}</h2>
         <p>{dossier.historiographicalNote}</p>
       </section>
     {/if}
 
     <div class="sources-ornament"><Ornament /></div>
     <section id="sources" class="block">
-      <span class="gz-numeral">{numeral("sources")}</span>
-      <h2>Sources</h2>
+      <h2><span class="sec-n">{numeral("sources")}</span>Sources</h2>
       <SourceList sources={dossier.sources} />
     </section>
   </article>
@@ -792,7 +795,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .hero-globe {
     position: relative;
-    margin: 0 0 -72px;
+    margin: 0 0 24px;
     width: 100%;
     max-width: 580px;
     justify-self: end;
@@ -808,52 +811,19 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 400;
     color: var(--ink-2);
   }
-  .chip-nav {
+  .contents-m {
     display: none;
   }
-  .wall {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 40px 32px 8px;
-    position: relative;
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-  }
-  .wall.under-globe {
-    padding-top: 112px;
-  }
-  .wall figure {
-    flex: var(--ratio) 1 0;
-    min-width: 0;
-    margin: 0;
-  }
-  .wall img {
+  /* The title proper is the place; the rest of the title is its second line, set smaller. */
+  .h1-theme {
     display: block;
-    width: 100%;
-    aspect-ratio: var(--ratio);
-    object-fit: cover;
-    background: var(--field);
-  }
-  .wall a:hover img {
-    opacity: 0.92;
-  }
-  .wall figcaption {
-    display: flex;
-    flex-direction: column;
-    margin-top: 10px;
-  }
-  .wall-name {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
-    line-height: 1.35;
-  }
-  .wall-credit {
-    margin-top: 2px;
-    font-size: 13px;
-    color: var(--muted);
+    margin-top: 0.28em;
+    font-size: 0.4em;
+    font-weight: 380;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+    color: var(--ink-2);
+    text-wrap: balance;
   }
   .layout {
     max-width: 1240px;
@@ -865,7 +835,7 @@ async function copyText(kind: "cite" | "share") {
     border-top: 1px solid var(--line);
   }
   .toc {
-    flex: 0 0 200px;
+    flex: 0 0 180px;
     position: sticky;
     top: 24px;
     padding-top: 24px;
@@ -920,7 +890,7 @@ async function copyText(kind: "cite" | "share") {
   .body {
     flex: 999 1 560px;
     min-width: 0;
-    max-width: 720px;
+    max-width: 640px;
     padding-top: 24px;
   }
   section[id] {
@@ -934,6 +904,160 @@ async function copyText(kind: "cite" | "share") {
   }
   .sources-ornament + .block {
     margin-top: 36px;
+  }
+  /* Section numerals hang in the gutter, as in a printed book, instead of a rule and label above. */
+  .block h2,
+  .sec-label {
+    position: relative;
+  }
+  .sec-n {
+    position: absolute;
+    right: calc(100% + 18px);
+    top: 0.62em;
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 400;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    color: var(--rubric);
+  }
+  .sec-label .sec-n {
+    top: 0.05em;
+  }
+  .sec-label {
+    margin: 0 0 18px;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .quill {
+    display: inline-flex;
+    margin-left: 12px;
+    vertical-align: 0.1em;
+    color: var(--muted);
+  }
+  .quill-key {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0 36px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .plates figure {
+    margin: 0 0 28px;
+  }
+  .plates img {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--field);
+  }
+  .plates a:hover img {
+    opacity: 0.92;
+  }
+  .plates figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 10px;
+  }
+  .plate-n {
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--rubric);
+  }
+  .plate-name {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .plate-credit,
+  .mn {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .margin-note {
+    display: none;
+  }
+  /* A wide screen opens a margin to the right of the text: plates and source notes live there. */
+  @media (min-width: 1200px) {
+    .layout {
+      padding-right: calc(32px + 296px);
+    }
+    .plates,
+    .margin-note {
+      float: right;
+      clear: right;
+      width: 240px;
+      margin-right: -296px;
+    }
+    .margin-note {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      font-family: var(--sans);
+      font-style: normal;
+      text-align: left;
+    }
+    .mn {
+      display: block;
+      padding-left: 22px;
+      text-indent: -22px;
+      font-family: var(--sans);
+    }
+    .mn-n {
+      display: inline-block;
+      width: 22px;
+      text-indent: 0;
+      font-weight: 600;
+      color: var(--rubric);
+    }
+  }
+  @media (max-width: 1199px) {
+    .plates {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+    .plates figure {
+      margin: 0;
+    }
+  }
+  /* A phone leads with the first plate; the others sit beside each other beneath it. */
+  @media (max-width: 600px) {
+    .plates {
+      grid-template-columns: 1fr 1fr;
+    }
+    .plates figure:first-child {
+      grid-column: 1 / -1;
+    }
+    .plates figure:not(:first-child) img {
+      aspect-ratio: 1;
+      object-fit: cover;
+    }
   }
   .block h2 {
     margin: 0 0 10px;
@@ -1639,17 +1763,6 @@ async function copyText(kind: "cite" | "share") {
       margin-top: 4px;
       text-align: center;
     }
-    .wall,
-    .wall.under-globe {
-      overflow-x: auto;
-      padding: 24px 20px 4px;
-      gap: 12px;
-      scrollbar-width: none;
-    }
-    .wall figure {
-      flex: none;
-      width: calc(200px * var(--ratio));
-    }
     .hero {
       grid-template-columns: minmax(0, 1fr);
       padding: 20px 20px 0;
@@ -1684,31 +1797,39 @@ async function copyText(kind: "cite" | "share") {
       margin: 0 auto 8px;
       justify-self: center;
     }
-    .chip-nav {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      display: flex;
-      gap: 22px;
-      overflow-x: auto;
-      padding: 2px 20px;
-      background: var(--paper);
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      scrollbar-width: none;
+    /* On a phone the contents are a plain numbered list, read once, not a strip of tabs. */
+    .contents-m {
+      display: block;
+      padding: 18px 20px 6px;
+      border-top: 1px solid var(--ink);
     }
-    .chip-nav::-webkit-scrollbar {
-      display: none;
+    .contents-m ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      columns: 2;
+      column-gap: 20px;
     }
-    .chip-nav a {
-      flex: none;
-      display: flex;
-      align-items: center;
-      height: 40px;
+    .contents-m a {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr);
+      padding: 6px 0;
+      break-inside: avoid;
+      font-family: var(--serif);
+      font-size: 15px;
+      line-height: 1.3;
       color: var(--ink-2);
-      font-size: 14px;
-      font-weight: 500;
-      white-space: nowrap;
+    }
+    .contents-m .toc-n {
+      justify-self: start;
+    }
+    .sec-n {
+      position: static;
+      margin-right: 12px;
+      vertical-align: 0.35em;
+    }
+    .quill-key {
+      margin-left: 0;
     }
     .toc {
       display: none;

@@ -125,3 +125,14 @@ const WORDS = [
 export function countWord(n: number): string {
   return WORDS[n] ?? n.toLocaleString("en");
 }
+
+/** The date sits beside each title, so a trailing "(1665)" or "(1708 CE)" in the title is not repeated. */
+export const shortTitle = (title: string) =>
+  title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
+
+/** "Place: theme" titles read as a name and a second line; a leading "1526:" repeats the date and goes. */
+export function titleParts(title: string): { place: string; theme: string | null } {
+  const t = shortTitle(title).replace(/^\d{1,4}(?:\s*(?:BCE|CE))?:\s*/, "");
+  const at = t.indexOf(": ");
+  return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
+}

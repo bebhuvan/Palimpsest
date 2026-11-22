@@ -9,6 +9,8 @@ import {
   type Year,
   yearToWarpedSlider,
 } from "@atlas/schema";
+import { onMount } from "svelte";
+import { loadPolitiesIndex } from "#lib/runtime-client.ts";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -37,13 +39,16 @@ const ERAS = [
 
 const MIN_YEAR = -3400;
 const MAX_YEAR = 2024;
-const H = 156;
+const H = 176;
 /** Inset of both rulers, so the fan lands on the ends of the magnified scale. */
 const PAD = 12;
-const OVER_Y = 30;
-const FINE_Y = 118;
-const NEEDLE_TOP = 58;
-const LABEL_ROWS = [98, 77] as const;
+const OVER_Y = 48;
+const FINE_Y = 138;
+const NEEDLE_TOP = 78;
+const LABEL_ROWS = [118, 97] as const;
+/** Tallest the ridge of polities rises above each rule. */
+const RIDGE_H = 26;
+const FINE_RIDGE_H = 34;
 /** Average advance of a 15px Newsreader italic character, for fitting names without measuring. */
 const CHAR_W = 7;
 
@@ -56,7 +61,46 @@ let dragging = $state<null | "fine" | "over">(null);
 let hoverSlug = $state<string | null>(null);
 let dragFrom = { x: 0, year: 0, moved: false };
 
+/*
+ * The shape of history: how many polities the map holds in each year, drawn as a ridge on both
+ * rules. Start and end years are kept sorted, so a year's count is two binary searches.
+ */
+let starts = $state.raw<number[]>([]);
+let ends = $state.raw<number[]>([]);
+onMount(() => {
+  void loadPolitiesIndex().then((list) => {
+    starts = list.map((p) => p.from).sort((a, b) => a - b);
+    ends = list.map((p) => p.to).sort((a, b) => a - b);
+  });
+});
+function countBelow(sorted: number[], y: number, inclusive: boolean): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const v = sorted[mid] ?? 0;
+    if (v < y || (inclusive && v === y)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+const alive = (y: number) => countBelow(starts, y, true) - countBelow(ends, y, false);
+
+/** The whole of history's ridge; depends on the data and the width, never on the year. */
+const overRidge = $derived.by(() => {
+  if (starts.length === 0) return "";
+  const n = Math.max(60, Math.round(inner / 3));
+  const counts = Array.from({ length: n }, (_, i) => alive(warpedSliderToYear((i / (n - 1)) * SLIDER_MAX)));
+  const peak = Math.max(...counts);
+  let d = `M${PAD} ${OVER_Y}`;
+  counts.forEach((c, i) => {
+    d += `L${(PAD + (i / (n - 1)) * inner).toFixed(1)} ${(OVER_Y - (c / Math.max(1, peak)) * RIDGE_H).toFixed(1)}`;
+  });
+  return `${d}L${width - PAD} ${OVER_Y}Z`;
+});
+
 const currentEra = $derived(eraTileIdForYear(year));
+const polityCount = $derived(starts.length === 0 ? null : alive(year));
 const eraLabel = $derived(ERAS.find((e) => e.id === currentEra)?.label ?? "");
 const sliderPos = $derived(yearToWarpedSlider(year));
 const inner = $derived(Math.max(1, width - PAD * 2));
@@ -72,6 +116,37 @@ const fine = $derived.by(() => {
   return { span, minor, major, round, lo: year - span / 2, hi: year + span / 2 };
 });
 const fx = (y: number) => PAD + ((y - fine.lo) / fine.span) * inner;
+
+/**
+ * The same ridge magnified under the needle, sliding with the years. Its relief is scaled to the
+ * stretch in view (never less than a third of its highest count), so the rise and fall of states
+ * within a century reads as landscape rather than a flat slab.
+ */
+const fineRidge = $derived.by(() => {
+  if (starts.length === 0) return "";
+  const n = 140;
+  const pts: { x: number; c: number }[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const y = fine.lo + (i / (n - 1)) * fine.span;
+    if (y >= MIN_YEAR && y <= MAX_YEAR) pts.push({ x: fx(y), c: alive(Math.round(y)) });
+  }
+  if (pts.length < 2) return "";
+  const smooth = pts.map((_, i) => {
+    const near = pts.slice(Math.max(0, i - 3), i + 4);
+    return near.reduce((a, p) => a + p.c, 0) / near.length;
+  });
+  const hi = Math.max(...smooth);
+  const range = Math.max(hi - Math.min(...smooth), hi / 3, 1);
+  const floor = hi - range;
+  const first = pts[0];
+  const last = pts.at(-1);
+  if (!first || !last) return "";
+  let d = `M${first.x.toFixed(1)} ${FINE_Y}`;
+  pts.forEach((p, i) => {
+    d += `L${p.x.toFixed(1)} ${(FINE_Y - (((smooth[i] ?? floor) - floor) / range) * FINE_RIDGE_H).toFixed(1)}`;
+  });
+  return `${d}L${last.x.toFixed(1)} ${FINE_Y}Z`;
+});
 
 /** Era names only where they fit; the current era is always named and its neighbours give way. */
 const eras = $derived.by(() => {
@@ -147,13 +222,16 @@ const marks = $derived.by(() => {
   );
   for (const m of byNearness) {
     if (placed.length >= maxLabels) break;
-    // Room on each side of the mark, in characters; a name goes where it fits best, clipped to fit.
+    // Room on each side of the mark, in characters.
     const roomLeft = Math.floor((m.x - 6 - PAD) / CHAR_W);
     const roomRight = Math.floor((width - PAD - m.x - 6) / CHAR_W);
     const want = Math.min(maxChars, m.b.title.length);
+    // A name stays on its own side of the needle, shortened if need be; it crosses only when its
+    // own side has no room for even a short name.
     let left = m.x < c - 4;
-    if (left && roomLeft < want && roomRight > roomLeft) left = false;
-    else if (!left && roomRight < want && roomLeft > roomRight) left = true;
+    if (left && roomLeft < 12 && roomRight > roomLeft) left = false;
+    else if (!left && roomRight < 12 && roomLeft > roomRight) left = true;
+    else if (!left && roomRight < want && m.x - 6 - want * CHAR_W > c + 8) left = true;
     const room = Math.min(maxChars, left ? roomLeft : roomRight);
     if (room < 10) continue;
     const text = clip(m.b.title, room);
@@ -252,6 +330,7 @@ function togglePlay() {
   <div class="readout">
     <p class="year"><span class="num">{Math.abs(year)}</span><span class="sign">{year < 0 ? "BCE" : "CE"}</span></p>
     <p class="era">{eraLabel}</p>
+    {#if polityCount !== null}<p class="polities">{polityCount.toLocaleString("en")} polities on the map</p>{/if}
     <button
       type="button"
       class="gz-action play"
@@ -276,13 +355,20 @@ function togglePlay() {
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- The whole of history: a fine rule, heavier through the era being read -->
+      <!-- The whole of history: the ridge of polities on a fine rule, heavier through the era being read -->
+      <defs>
+        <clipPath id="tl-jaws"><rect x={jaws.lo} y="0" width={jaws.hi - jaws.lo} height={OVER_Y} /></clipPath>
+      </defs>
+      {#if overRidge}
+        <path d={overRidge} class="ridge" />
+        <path d={overRidge} class="ridge read" clip-path="url(#tl-jaws)" />
+      {/if}
       <line x1={PAD} x2={width - PAD} y1={OVER_Y} y2={OVER_Y} class="over-line" />
       {#each eras as e (e.id)}
         <line x1={e.lo} x2={e.lo} y1={OVER_Y - 4} y2={OVER_Y + 4} class="era-edge" />
         {#if e.id === currentEra}<line x1={e.lo} x2={e.hi} y1={OVER_Y} y2={OVER_Y} class="era-span" />{/if}
         {#if e.show}
-          <text x={e.x} y={OVER_Y - 12} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
+          <text x={e.x} y={OVER_Y - RIDGE_H - 12} text-anchor="middle" class="era-name" class:current={currentEra === e.id}>
             {e.label}
           </text>
         {/if}
@@ -296,6 +382,7 @@ function togglePlay() {
       <line x1={jaws.lo} x2={jaws.hi} y1={OVER_Y} y2={OVER_Y} class="jaw-bar" />
 
       <!-- The magnified scale -->
+      {#if fineRidge}<path d={fineRidge} class="ridge fine" />{/if}
       <line x1={PAD} x2={width - PAD} y1={FINE_Y} y2={FINE_Y} class="fine-line" />
       {#each ticks as t (t.y)}
         <line x1={t.x} x2={t.x} y1={FINE_Y} y2={FINE_Y + (t.major ? 8 : 4)} class="tick" class:major={t.major} />
@@ -419,6 +506,13 @@ function togglePlay() {
     line-height: 1.3;
     color: var(--ink-2);
   }
+  .readout .polities {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
   .play {
     margin-top: 6px;
     align-self: flex-start;
@@ -455,6 +549,23 @@ function togglePlay() {
   }
   .era-name.current {
     fill: var(--ink);
+  }
+  /* The ridge is engraved: a firm horizon over the palest tint of ink. */
+  .ridge {
+    fill: var(--ink);
+    fill-opacity: 0.06;
+    stroke: var(--ink);
+    stroke-opacity: 0.55;
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .ridge.read {
+    fill-opacity: 0.16;
+    stroke-opacity: 1;
+  }
+  .ridge.fine {
+    fill-opacity: 0.045;
+    stroke-opacity: 0.4;
   }
   .over-line {
     stroke: var(--ink);
@@ -611,7 +722,8 @@ function togglePlay() {
       margin: 0 0 0 auto;
     }
     .play-word,
-    .era-name {
+    .era-name,
+    .readout .polities {
       display: none;
     }
   }

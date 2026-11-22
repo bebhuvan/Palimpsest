@@ -67,11 +67,20 @@ let dragFrom = { x: 0, year: 0, moved: false };
  */
 let starts = $state.raw<number[]>([]);
 let ends = $state.raw<number[]>([]);
+// The index is shared with the globe's labels; asking for it only once the page is idle keeps it
+// out of the way of first paint.
 onMount(() => {
-  void loadPolitiesIndex().then((list) => {
-    starts = list.map((p) => p.from).sort((a, b) => a - b);
-    ends = list.map((p) => p.to).sort((a, b) => a - b);
-  });
+  const load = () =>
+    void loadPolitiesIndex().then((list) => {
+      starts = list.map((p) => p.from).sort((a, b) => a - b);
+      ends = list.map((p) => p.to).sort((a, b) => a - b);
+    });
+  if ("requestIdleCallback" in window) {
+    const id = requestIdleCallback(load, { timeout: 4000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(load, 2000);
+  return () => clearTimeout(id);
 });
 function countBelow(sorted: number[], y: number, inclusive: boolean): number {
   let lo = 0;

@@ -617,7 +617,7 @@ onMount(() => {
               <span class="gz-meta">Origin trail · {activeTrail.everydayItem}</span>
               <button
                 type="button"
-                class="icon-btn"
+                class="gz-icon-btn"
                 onclick={() => {
                   activeTrail = null;
                   syncUrl("replace");
@@ -936,16 +936,6 @@ onMount(() => {
     color: var(--muted);
     opacity: 0.6;
     cursor: default;
-  }
-  .icon-btn {
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-control);
-    background: var(--paper);
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
   .trail-runner {
     position: absolute;

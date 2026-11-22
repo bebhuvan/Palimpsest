@@ -247,7 +247,7 @@ function formatCompactPop(pop: number): string {
 
     <div class="mast-actions">
       <button type="button" class="action-btn primary" disabled={locating} onclick={handleMyLocation}>
-        {locating ? "Locating…" : "My Location ◎"}
+        {locating ? "Locating…" : "My location"}
       </button>
       <button type="button" class="action-btn" onclick={() => void handleCopyLink()}>
         {copied ? "Copied!" : "Copy Link"}
@@ -258,7 +258,7 @@ function formatCompactPop(pop: number): string {
           class="action-btn"
           onclick={() => onFlyTo(ground.coords, 4.8)}
         >
-          Center Globe ↗
+          Centre the globe
         </button>
       {/if}
     </div>
@@ -318,7 +318,7 @@ function formatCompactPop(pop: number): string {
             >
               {#each TICK_YEARS as tick (tick)}
                 {@const tx = yearToWarpedSlider(tick)}
-                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="#e5dfd3" stroke-width="1" />
+                <line x1={tx} y1={0} x2={tx} y2={timelineLayout.height} stroke="#eceef2" stroke-width="1" />
               {/each}
 
               {#each timelineLayout.bars as bar (`${bar.stratum.polityId}-${bar.stratum.from}-${bar.stratum.to}`)}
@@ -330,7 +330,7 @@ function formatCompactPop(pop: number): string {
                   width={bar.w}
                   height={LANE_H}
                   rx="2.5"
-                  fill={isActive ? "#1e4b7a" : "#c7beb0"}
+                  fill={isActive ? "#2443c9" : "#c9cfdb"}
                   stroke={isActive ? "#151922" : "#ffffff"}
                   stroke-width={isActive ? "1.4" : "0.6"}
                   class="strata-bar"
@@ -433,7 +433,7 @@ function formatCompactPop(pop: number): string {
                           class="chip-action secondary"
                           onclick={() => onPeekEntity(entitySlug)}
                         >
-                          Peek Record ✦
+                          Open record
                         </button>
                       {/if}
                     </div>
@@ -501,7 +501,7 @@ function formatCompactPop(pop: number): string {
                             onPeekEntity(entitySlug);
                           }}
                         >
-                          Peek ✦
+                          Open
                         </button>
                       {/if}
                     </div>
@@ -543,7 +543,7 @@ function formatCompactPop(pop: number): string {
                   <polyline
                     points={curve.line}
                     fill="none"
-                    stroke="#1e4b7a"
+                    stroke="#2443c9"
                     stroke-width="1.6"
                     stroke-linejoin="round"
                   />
@@ -635,7 +635,7 @@ function formatCompactPop(pop: number): string {
                         class="chip-action secondary"
                         onclick={() => onPeekEntity(entitySlug)}
                       >
-                        Peek Record ✦
+                        Open record
                       </button>
                     {/if}
                   </div>
@@ -705,27 +705,19 @@ function formatCompactPop(pop: number): string {
     flex-wrap: wrap;
   }
   .kicker {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--lens-shocks);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cobalt);
   }
   .badge-pill,
   .source-pill,
   .loading-pill {
-    font-size: 10.5px;
+    font-size: 13px;
     font-weight: 600;
-    padding: 1px 7px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
     color: var(--ink-2);
   }
   .badge-pill.snapped {
-    background: #fef3c7;
-    border-color: #f59e0b;
-    color: #92400e;
+    color: var(--kind-event);
   }
   .source-pill {
     color: var(--cobalt);
@@ -755,14 +747,10 @@ function formatCompactPop(pop: number): string {
     line-height: 1.15;
   }
   .year-chip {
-    font-family: var(--mono);
+    font-family: var(--serif);
     font-size: 12.5px;
-    font-weight: 700;
-    color: var(--lens-shocks);
-    background: var(--select);
-    border: 1px solid rgba(184, 51, 36, 0.24);
-    border-radius: 999px;
-    padding: 2px 10px;
+    font-weight: 600;
+    color: var(--cobalt);
     white-space: nowrap;
   }
   .mast-actions {
@@ -794,10 +782,6 @@ function formatCompactPop(pop: number): string {
   }
   .geo-notice {
     margin: 7px 0 0;
-    padding: 6px 9px;
-    border-radius: 7px;
-    background: #fef3c7;
-    border: 1px solid #f59e0b;
     color: #92400e;
     font-size: 12px;
   }
@@ -808,11 +792,7 @@ function formatCompactPop(pop: number): string {
     margin-top: 9px;
   }
   .jump-pill {
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--ink-2);
   }
@@ -821,9 +801,10 @@ function formatCompactPop(pop: number): string {
     color: var(--ink);
   }
   .jump-pill.active {
-    background: var(--cobalt);
-    border-color: var(--cobalt);
-    color: #ffffff;
+    color: var(--cobalt);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .panel-body {
     padding: 14px 16px 28px;
@@ -862,14 +843,12 @@ function formatCompactPop(pop: number): string {
   }
   .section-label {
     margin: 0;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--muted);
   }
   .count-meta {
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--muted);
     font-weight: 600;
   }
@@ -899,7 +878,7 @@ function formatCompactPop(pop: number): string {
   }
   .axis-mark {
     position: absolute;
-    font-size: 10px;
+    font-size: 13px;
     white-space: nowrap;
     translate: -50% 0;
   }
@@ -911,7 +890,7 @@ function formatCompactPop(pop: number): string {
   }
   .timeline-caption {
     margin-top: 5px;
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--ink-2);
   }
   .sub-block {
@@ -923,7 +902,7 @@ function formatCompactPop(pop: number): string {
   .sub-label {
     margin: 0;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
   }
   .active-strata-list {
@@ -954,11 +933,8 @@ function formatCompactPop(pop: number): string {
     color: var(--muted);
   }
   .span-pill {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: var(--paper-2);
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -975,7 +951,7 @@ function formatCompactPop(pop: number): string {
     margin-top: 7px;
   }
   .meta-link {
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
   }
   .chip-action {
@@ -984,7 +960,7 @@ function formatCompactPop(pop: number): string {
     border: 1px solid var(--cobalt);
     background: var(--cobalt);
     color: #ffffff;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
   }
   .chip-action.secondary {
@@ -1037,7 +1013,7 @@ function formatCompactPop(pop: number): string {
     min-width: 0;
   }
   .stack-span {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--muted);
     white-space: nowrap;
@@ -1046,7 +1022,7 @@ function formatCompactPop(pop: number): string {
     color: var(--ink);
   }
   .stack-native {
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .stack-meta {
@@ -1056,7 +1032,7 @@ function formatCompactPop(pop: number): string {
     flex-shrink: 0;
   }
   .qid-tag {
-    font-size: 10.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .mini-link {
@@ -1064,7 +1040,7 @@ function formatCompactPop(pop: number): string {
     background: #ffffff;
     border-radius: 5px;
     padding: 1px 6px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--cobalt);
   }
@@ -1106,11 +1082,11 @@ function formatCompactPop(pop: number): string {
   }
   .city-country {
     display: block;
-    font-size: 11px;
+    font-size: 13px;
     color: var(--muted);
   }
   .dist-pill {
-    font-size: 10.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--muted);
     white-space: nowrap;
@@ -1123,7 +1099,7 @@ function formatCompactPop(pop: number): string {
     display: flex;
     justify-content: space-between;
     gap: 6px;
-    font-size: 10.5px;
+    font-size: 13px;
     color: var(--ink-2);
   }
   .lang-badges {
@@ -1135,11 +1111,8 @@ function formatCompactPop(pop: number): string {
   .macro-badge,
   .homeland-badge,
   .arch-badge {
-    font-size: 10.5px;
+    font-size: 13px;
     font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--paper-2);
     color: var(--ink-2);
   }
   .homeland-badge {
@@ -1172,7 +1145,7 @@ function formatCompactPop(pop: number): string {
   }
   .arch-meta,
   .dossier-meta {
-    font-size: 11px;
+    font-size: 13px;
     color: var(--muted);
     font-weight: 600;
   }

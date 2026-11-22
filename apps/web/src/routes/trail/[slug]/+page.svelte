@@ -6,6 +6,7 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SourceList from "#lib/components/SourceList.svelte";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -127,14 +128,7 @@ const jsonLd = $derived({
 
   <section id="sources" class="sources">
     <h2>Sources</h2>
-    <ol>
-      {#each trail.sources as src (src.id)}
-        <li>
-          {#if src.url}<a href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>{:else}{src.title}{/if}.
-          <span class="gz-meta">{src.license}.</span>
-        </li>
-      {/each}
-    </ol>
+    <SourceList sources={trail.sources} />
   </section>
 
   {#if data.others.length > 0}
@@ -319,19 +313,6 @@ const jsonLd = $derived({
   .others h2 {
     margin: 0 0 12px;
     font-size: 26px;
-  }
-  .sources ol {
-    margin: 0;
-    padding-left: 22px;
-    display: grid;
-    gap: 8px;
-    font-size: 14.5px;
-    line-height: 1.55;
-  }
-  .sources a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: #c9cfdb;
   }
   .others {
     margin-top: 64px;

@@ -12,6 +12,8 @@ import {
 } from "@atlas/schema";
 import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
 import { bridgeView } from "#lib/glaze.ts";
+import DoorText from "./DoorText.svelte";
+import WatchList from "./WatchList.svelte";
 
 interface Props {
   dossier: Dossier;
@@ -106,10 +108,10 @@ function peek(ev: MouseEvent, slug: string) {
         <span class="tabular">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
       </nav>
       <div class="head-actions">
-        <a href={`/dossier/${dossier.slug}`} class="icon-btn" aria-label="Open the full dossier page">
+        <a href={`/dossier/${dossier.slug}`} class="gz-icon-btn" aria-label="Open the full dossier page">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8 2h4v4M12 2L7 7M6 3H2.5v8.5H11V8" fill="none" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </a>
-        <button type="button" class="icon-btn" aria-label="Close dossier" onclick={onClose}>
+        <button type="button" class="gz-icon-btn" aria-label="Close dossier" onclick={onClose}>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round"></path></svg>
         </button>
       </div>
@@ -132,21 +134,10 @@ function peek(ev: MouseEvent, slug: string) {
       </p>
       <p class="lede">{dossier.historianIntro.headline}</p>
       <p class="reading">
-        {#each firstPara as seg, j (j)}
-          {#if seg.kind === "door"}
-            {@const slug = seg.slug}
-            <a href={`/entity/${slug}`} class="inline-door" onclick={(ev) => peek(ev, slug)}>{seg.text}</a>
-          {:else}
-            {seg.text}
-          {/if}
-        {/each}
+        <DoorText segments={firstPara} onPeek={onPeekEntity} />
       </p>
       <h2 class="gz-label">What to watch for</h2>
-      <ol class="watch">
-        {#each dossier.historianIntro.watchFor as note, i (i)}
-          <li><span class="num">{i + 1}</span><span>{note}</span></li>
-        {/each}
-      </ol>
+      <div class="watch"><WatchList notes={dossier.historianIntro.watchFor} /></div>
       {#if voice}
         <figure class="letter">
           <div class="letter-head gz-meta">From the archive · {voice.title}</div>
@@ -256,16 +247,6 @@ function peek(ev: MouseEvent, slug: string) {
     display: flex;
     gap: 6px;
   }
-  .icon-btn {
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-control);
-    background: var(--paper);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
   h1 {
     margin: 16px 0 8px;
     font-size: 32px;
@@ -324,23 +305,7 @@ function peek(ev: MouseEvent, slug: string) {
     letter-spacing: 0;
   }
   .watch {
-    list-style: none;
     margin: 0 0 30px;
-    padding: 0;
-    display: grid;
-    gap: 14px;
-  }
-  .watch li {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    font-size: 15.5px;
-    line-height: 1.6;
-  }
-  .num {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 17px;
-    color: var(--muted);
   }
   .letter {
     margin: 0 0 8px;

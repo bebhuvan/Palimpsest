@@ -1,4 +1,9 @@
 <script lang="ts">
+import "@fontsource-variable/literata/opsz.css";
+import "@fontsource-variable/literata/opsz-italic.css";
+import "@fontsource/figtree/400.css";
+import "@fontsource/figtree/500.css";
+import "@fontsource/figtree/600.css";
 import "../app.css";
 import type { Snippet } from "svelte";
 

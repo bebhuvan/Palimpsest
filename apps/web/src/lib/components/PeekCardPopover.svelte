@@ -1,10 +1,10 @@
 <script lang="ts">
+import RelationName from "./RelationName.svelte";
 import {
   type Coords,
   type EntityRecord,
   EntityRecordSchema,
   type EntitySummary,
-  FACET_LABELS,
   REGION_LABELS,
   type Year,
 } from "@atlas/schema";
@@ -124,8 +124,6 @@ function handleDossierNav(ev: MouseEvent, dossierSlug: string, focalYear: Year) 
 }
 
 const activeTitle = $derived(record?.name ?? initialSummary?.name ?? slug);
-const activeNative = $derived(record?.nativeLabel ?? initialSummary?.nativeLabel);
-const activeQid = $derived(record?.qid ?? initialSummary?.qid);
 const activeKind = $derived(record?.kind ?? initialSummary?.kind ?? "person");
 const activeRegion = $derived(record?.region ?? initialSummary?.region);
 const activeDate = $derived(record?.dateLabel ?? initialSummary?.dateLabel ?? "");
@@ -165,235 +163,143 @@ const topRelations = $derived.by(() => {
   return flat;
 });
 
-const leadSection = $derived(record?.sections?.[0] ?? null);
+
+const KIND_LABEL: Record<string, { label: string; color: string }> = {
+  person: { label: "Person", color: "var(--kind-person)" },
+  event: { label: "Event", color: "var(--kind-event)" },
+  work: { label: "Work", color: "var(--kind-object)" },
+  artifact: { label: "Object", color: "var(--kind-object)" },
+  place: { label: "Place", color: "var(--kind-polity)" },
+  polity: { label: "Polity", color: "var(--kind-polity)" },
+};
+const kindMeta = $derived(KIND_LABEL[activeKind] ?? { label: activeKind, color: "var(--muted)" });
+const thumb = $derived.by(() => {
+  if (record?.media && !failedThumbs[record.media.url]) return { url: record.media.url, alt: record.media.alt };
+  const t = initialSummary?.thumbUrl;
+  return t && !failedThumbs[t] ? { url: t, alt: activeTitle } : null;
+});
+const relationGroups = $derived.by(() => {
+  const groups = new Map<string, typeof topRelations>();
+  for (const item of topRelations) groups.set(item.groupLabel, [...(groups.get(item.groupLabel) ?? []), item]);
+  return [...groups.entries()];
+});
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="peek-layer">
-  <button
-    type="button"
-    class="peek-scrim"
-    aria-label="Close entity card"
-    onclick={onClose}
-  ></button>
+  <button type="button" class="peek-scrim" aria-label="Close" onclick={onClose}></button>
 
   <div class="peek-card" role="dialog" aria-modal="true" aria-label={activeTitle}>
-    <header class="peek-head">
-      <div class="head-top">
-        <div class="badges">
-          <span class="kind-pill">{activeKind}</span>
-          {#if activeQid}
-            <span class="qid-pill tabular">{activeQid}</span>
-          {/if}
-          {#if activeRegion}
-            <span class="region-pill">{REGION_LABELS[activeRegion]}</span>
-          {/if}
-        </div>
-        <button type="button" class="close-btn" onclick={onClose} aria-label="Close card">×</button>
+    <header class="head">
+      <div class="meta">
+        <span class="kind" style:color={kindMeta.color}>{kindMeta.label}</span>
+        {#if activeRegion}<span>{REGION_LABELS[activeRegion]}</span>{/if}
+        {#if activeDate}<span class="tabular">{activeDate}</span>{/if}
       </div>
-
-      {#if history.length > 1}
-        <nav class="trail-bar" aria-label="Chain-peek history">
-          <button type="button" class="back-btn" onclick={goBack}>← Back</button>
-          <div class="crumbs">
-            {#each history as entry, idx (entry.slug)}
-              {#if idx > 0}
-                <span class="crumb-sep" aria-hidden="true">›</span>
-              {/if}
-              {#if idx === history.length - 1}
-                <span class="crumb-current">{entry.label}</span>
-              {:else}
-                <button type="button" class="crumb-btn" onclick={() => jumpHistory(idx)}>
-                  {entry.label}
-                </button>
-              {/if}
-            {/each}
-          </div>
-        </nav>
-      {/if}
+      <button type="button" class="gz-icon-btn" onclick={onClose} aria-label="Close">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round"></path></svg>
+      </button>
     </header>
 
-    <div class="peek-body">
-      <div class="hero-row">
-        {#if record?.media && !failedThumbs[record.media.url]}
-          {@const mediaUrl = record.media.url}
+    {#if history.length > 1}
+      <nav class="trail" aria-label="Records you opened">
+        <button type="button" class="link" onclick={goBack}>← Back</button>
+        {#each history as entry, idx (entry.slug)}
+          {#if idx > 0}<span class="sep" aria-hidden="true">/</span>{/if}
+          {#if idx === history.length - 1}
+            <span class="current">{entry.label}</span>
+          {:else}
+            <button type="button" class="link" onclick={() => jumpHistory(idx)}>{entry.label}</button>
+          {/if}
+        {/each}
+      </nav>
+    {/if}
+
+    <div class="body">
+      <div class="hero" class:with-thumb={thumb !== null}>
+        {#if thumb}
+          {@const url = thumb.url}
           <img
-            src={mediaUrl}
-            alt={record.media.alt}
-            width={record.media.width}
-            height={record.media.height}
-            class:round={activeKind === "person"}
-            class="hero-thumb"
+            src={url}
+            alt={thumb.alt}
+            class="thumb"
             onerror={() => {
-              failedThumbs = { ...failedThumbs, [mediaUrl]: true };
-            }}
-          />
-        {:else if initialSummary?.thumbUrl && !failedThumbs[initialSummary.thumbUrl]}
-          {@const thumbUrl = initialSummary.thumbUrl}
-          <img
-            src={thumbUrl}
-            alt={activeTitle}
-            width="84"
-            height="84"
-            class:round={activeKind === "person"}
-            class="hero-thumb"
-            onerror={() => {
-              failedThumbs = { ...failedThumbs, [thumbUrl]: true };
+              failedThumbs = { ...failedThumbs, [url]: true };
             }}
           />
         {/if}
-
-        <div class="hero-titles">
-          {#if activeNative}
-            <div class="native-label">{activeNative}</div>
-          {/if}
-          <h2 class="serif hero-name">{activeTitle}</h2>
-          {#if activeSub}
-            <div class="hero-sub">{activeSub}</div>
-          {/if}
-          {#if activeDate}
-            <div class="hero-date tabular">{activeDate}</div>
-          {/if}
+        <div>
+          <h2>{activeTitle}</h2>
+          {#if activeSub}<p class="sub">{activeSub}</p>{/if}
         </div>
       </div>
 
-      {#if record && record.facts.length > 0}
-        <div class="fact-pills">
-          {#each record.facts as f (f.label)}
-            <div class="fact-chip">
-              <span class="fact-k">{f.label}:</span>
-              <span class="fact-v">{f.value}</span>
-            </div>
-          {/each}
-        </div>
-      {/if}
-
-      <p class="lead-text">
-        {record?.paragraphs[0] ?? initialSummary?.shortBlurb ?? "Loading archival entity summary…"}
+      <p class="lead">
+        {record?.paragraphs[0] ?? initialSummary?.shortBlurb ?? ""}
+        {#if loading && !record}<span class="gz-meta">Loading the record…</span>{/if}
       </p>
 
-      {#if loading && !record}
-        <div class="loading-note">Syncing revision-pinned Wikipedia & Wikidata notes…</div>
+      {#if record && record.facts.length > 0}
+        <dl class="facts">
+          {#each record.facts.slice(0, 6) as f (f.label)}
+            <div><dt>{f.label}</dt><dd>{f.value}</dd></div>
+          {/each}
+        </dl>
       {/if}
 
-      {#if topRelations.length > 0}
-        <section class="sub-block">
-          <div class="sub-label">Knowledge Graph Relations</div>
-          <div class="rel-graph-row">
-            {#each topRelations as item (item.key)}
-              {#if item.slug}
-                {@const targetSlug = item.slug}
-                <a
-                  href={`/entity/${targetSlug}`}
-                  class="graph-chip internal"
-                  onclick={(ev) => handleChainLink(ev, targetSlug)}
-                >
-                  <span class="graph-k">{item.groupLabel}</span>
-                  <strong>{item.name} ✦</strong>
-                </a>
-              {:else if item.wikipediaUrl}
-                <a
-                  href={item.wikipediaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="graph-chip external"
-                >
-                  <span class="graph-k">{item.groupLabel}</span>
-                  <strong>{item.name} ↗</strong>
-                </a>
-              {:else}
-                <span class="graph-chip">
-                  <span class="graph-k">{item.groupLabel}</span>
-                  <strong>{item.name}</strong>
-                </span>
-              {/if}
-            {/each}
-          </div>
-        </section>
-      {/if}
-
-      {#if leadSection}
-        <section class="sub-block section-preview">
-          <div class="preview-head">
-            <span class="sub-label">{leadSection.heading}</span>
-            {#if leadSection.facet}
-              <span class="preview-facet">{FACET_LABELS[leadSection.facet]}</span>
-            {/if}
-          </div>
-          <p class="preview-text">{leadSection.paragraphs[0]}</p>
-          <a href={`/entity/${slug}`} class="preview-more">Read full thematic dossier →</a>
-        </section>
-      {/if}
-
-      {#if record && record.multilingual.length > 0}
-        <section class="sub-block">
-          <div class="sub-label">Global Wikipedia Editions</div>
-          <div class="multi-row">
-            {#each record.multilingual as edition (edition.lang)}
-              <div class="multi-chip" title={edition.summary}>
-                <span class="multi-lang">{edition.langLabel}</span>
-                <strong>{edition.nativeTitle}</strong>
-                <p>{edition.englishContrast ?? edition.summary}</p>
-              </div>
-            {/each}
-          </div>
-        </section>
+      {#if relationGroups.length > 0}
+        <dl class="relations">
+          {#each relationGroups as [label, items] (label)}
+            <div>
+              <dt>{label}</dt>
+              <dd>
+                {#each items as item, i (item.key)}<RelationName {item} onOpen={handleChainLink} />{i < items.length - 1 ? ", " : ""}{/each}
+              </dd>
+            </div>
+          {/each}
+        </dl>
       {/if}
 
       {#if record && record.relatedEntities.length > 0}
-        <section class="sub-block">
-          <div class="sub-label">Connected Threads · Chain-Peek</div>
-          <div class="related-row">
-            {#each record.relatedEntities as rel (rel.slug)}
-              <a
-                href={`/entity/${rel.slug}`}
-                class="rel-chip"
-                onclick={(ev) => handleChainLink(ev, rel.slug)}
-              >
-                <span class="rel-kind">{rel.kind}</span>
-                <strong>{rel.name}</strong>
-              </a>
+        <section class="related">
+          <h3 class="gz-label">Doors onward</h3>
+          <ul>
+            {#each record.relatedEntities.slice(0, 6) as rel (rel.slug)}
+              <li>
+                <a href={`/entity/${rel.slug}`} onclick={(ev) => handleChainLink(ev, rel.slug)}>
+                  <span class="rel-name">{rel.name}</span>
+                  <span class="rel-kind">{KIND_LABEL[rel.kind]?.label ?? rel.kind}</span>
+                </a>
+              </li>
             {/each}
-          </div>
+          </ul>
         </section>
       {/if}
     </div>
 
-    <footer class="peek-foot">
+    <footer class="foot">
+      <a
+        href={`/dossier/${primaryDossier.slug}`}
+        class="gz-btn primary"
+        onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
+      >
+        Open the dossier
+      </a>
       {#if !standalone && activeCoords && onFlyTo}
         {@const coords = activeCoords}
         <button
           type="button"
-          class="foot-btn"
+          class="link"
           onclick={() => {
             onFlyTo(coords, 4.6);
             onClose();
           }}
         >
-          Locate on Globe
+          Show on the globe
         </button>
       {/if}
-      <a
-        href={`/dossier/${primaryDossier.slug}`}
-        class="foot-btn primary"
-        onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
-      >
-        Open Dossier →
-      </a>
-      <div class="foot-right">
-        {#if record?.wikipediaUrl}
-          <a
-            href={record.wikipediaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="foot-ext"
-          >
-            Wikipedia ↗
-          </a>
-        {/if}
-        <a href={`/entity/${slug}`} class="foot-link">Full Record ↗</a>
-      </div>
+      <a href={`/entity/${slug}`} class="link full">Full record →</a>
     </footer>
   </div>
 </div>
@@ -402,393 +308,192 @@ const leadSection = $derived(record?.sections?.[0] ?? null);
   .peek-layer {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: 80;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: 24px;
   }
   .peek-scrim {
     position: absolute;
     inset: 0;
-    border: none;
-    background: rgba(21, 25, 34, 0.44);
-    backdrop-filter: blur(3px);
-    cursor: default;
+    border: 0;
+    background: rgba(15, 26, 58, 0.18);
   }
   .peek-card {
     position: relative;
-    z-index: 1;
-    width: min(590px, 100%);
-    max-height: min(88dvh, 760px);
-    display: grid;
-    grid-template-rows: auto 1fr auto;
+    width: min(520px, 100%);
+    max-height: min(86dvh, 760px);
+    display: flex;
+    flex-direction: column;
     background: var(--paper);
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
     box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
-  .peek-head {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 18px;
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
-  }
-  .head-top {
+  .head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-  }
-  .badges {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .kind-pill,
-  .qid-pill,
-  .region-pill {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 2px 8px;
-    border-radius: 999px;
-  }
-  .kind-pill {
-    background: var(--select);
-    color: var(--lens-shocks);
-  }
-  .qid-pill {
-    font-family: var(--mono);
-    background: var(--paper-2);
-    color: var(--ink-2);
-  }
-  .region-pill {
-    background: var(--select);
-    color: var(--cobalt);
-  }
-  .close-btn {
-    border: none;
-    background: transparent;
-    font-size: 20px;
-    line-height: 1;
-    color: var(--muted);
-    padding: 2px 6px;
-    border-radius: 6px;
-  }
-  .close-btn:hover {
-    background: var(--paper-2);
-    color: var(--ink);
-  }
-  .trail-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding-top: 7px;
-    border-top: 1px solid var(--line);
-    overflow-x: auto;
-  }
-  .back-btn {
-    flex-shrink: 0;
-    padding: 2px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-  .back-btn:hover {
-    border-color: var(--cobalt);
-    color: var(--cobalt);
-  }
-  .crumbs {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11.5px;
-    white-space: nowrap;
-  }
-  .crumb-sep {
-    color: var(--muted);
-  }
-  .crumb-btn {
-    border: none;
-    background: transparent;
-    padding: 0;
-    color: var(--cobalt);
-    font-weight: 500;
-  }
-  .crumb-btn:hover {
-    text-decoration: underline;
-  }
-  .crumb-current {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .peek-body {
-    padding: 18px 20px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .hero-row {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-  }
-  .hero-thumb {
-    width: 84px;
-    height: 84px;
-    border-radius: 10px;
-    object-fit: cover;
-    border: 1px solid var(--line-strong);
-    background: var(--paper-2);
-    flex-shrink: 0;
-  }
-  .hero-thumb.round {
-    border-radius: 50%;
-  }
-  .native-label {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .hero-name {
-    margin: 2px 0;
-    font-size: 24px;
-    line-height: 1.15;
-  }
-  .hero-sub {
-    font-size: 13px;
-    color: var(--ink-2);
-  }
-  .hero-date {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--lens-shocks);
-    margin-top: 3px;
-  }
-  .fact-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .fact-chip {
-    font-size: 11.5px;
-    padding: 3px 9px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-  }
-  .fact-k {
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .lead-text {
-    margin: 0;
-    font-size: 14.2px;
-    line-height: 1.64;
-    color: var(--ink);
-  }
-  .loading-note {
-    font-size: 12px;
-    color: var(--muted);
-    font-style: italic;
-  }
-  .sub-block {
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-  }
-  .sub-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    margin-bottom: 8px;
-  }
-  .rel-graph-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .graph-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: 7px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 12px;
-    text-decoration: none;
-  }
-  .graph-chip.internal:hover {
-    border-color: var(--cobalt);
-    background: var(--select);
-    text-decoration: none;
-  }
-  .graph-chip.external:hover {
-    border-color: var(--line-strong);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .graph-k {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .section-preview {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 11px 13px;
-  }
-  .preview-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 5px;
-  }
-  .preview-head .sub-label {
-    margin-bottom: 0;
-    color: var(--ink);
-  }
-  .preview-facet {
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--lens-routes);
-    background: var(--select);
-    padding: 1px 8px;
-    border-radius: 999px;
-  }
-  .preview-text {
-    margin: 0 0 6px;
-    font-size: 12.8px;
-    line-height: 1.54;
-    color: var(--ink-2);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .preview-more {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--cobalt);
-  }
-  .multi-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 8px;
-  }
-  .multi-chip {
-    padding: 9px 11px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--paper);
-    font-size: 12px;
-  }
-  .multi-lang {
-    display: block;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: var(--cobalt);
-  }
-  .multi-chip p {
-    margin: 4px 0 0;
-    color: var(--ink-2);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .related-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .rel-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 12px;
-    text-decoration: none;
-  }
-  .rel-chip:hover {
-    border-color: var(--lens-shocks);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .rel-kind {
-    font-size: 10px;
-    text-transform: uppercase;
-    color: var(--muted);
-    font-weight: 700;
-  }
-  .peek-foot {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 12px 18px;
-    border-top: 1px solid var(--line);
-    background: var(--paper);
-  }
-  .foot-btn {
-    padding: 6px 12px;
-    border-radius: 7px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 12.5px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .foot-btn:hover {
-    border-color: var(--ink);
-    text-decoration: none;
-  }
-  .foot-btn.primary {
-    background: var(--lens-shocks);
-    border-color: var(--lens-shocks);
-    color: #ffffff;
-  }
-  .foot-right {
-    margin-left: auto;
-    display: flex;
     align-items: center;
     gap: 12px;
+    padding: 16px 20px 0;
   }
-  .foot-ext {
-    font-size: 12px;
-    font-weight: 600;
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 13px;
     color: var(--muted);
   }
-  .foot-ext:hover {
+  .kind {
+    font-weight: 600;
+  }
+  .trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 20px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .current {
+    color: var(--ink);
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cobalt);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .trail .link {
+    font-size: 13px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 20px 18px;
+  }
+  .hero {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+  }
+  .hero.with-thumb {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .thumb {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: #eef0f4;
+  }
+  h2 {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.2;
+  }
+  .sub {
+    margin: 4px 0 0;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
+  .lead {
+    margin: 16px 0 0;
+    font-family: var(--serif);
+    font-size: 16.5px;
+    line-height: 1.7;
+    color: var(--reading);
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+    margin: 18px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .facts dt,
+  .relations dt {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .facts dd,
+  .relations dd {
+    margin: 2px 0 0;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  .relations {
+    display: grid;
+    gap: 10px;
+    margin: 16px 0 0;
+  }
+  .related {
+    margin-top: 18px;
+  }
+  .related h3 {
+    margin: 0 0 4px;
+    font-family: var(--sans);
+    letter-spacing: 0;
+  }
+  .related ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .related a {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .related a:hover .rel-name {
     color: var(--cobalt);
   }
-  .foot-link {
+  .rel-name {
+    font-family: var(--serif);
+    font-size: 16px;
+  }
+  .rel-kind {
+    flex: none;
     font-size: 12.5px;
-    font-weight: 600;
-    color: var(--cobalt);
+    color: var(--muted);
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .foot .gz-btn {
+    min-height: 42px;
+  }
+  .full {
+    margin-left: auto;
+  }
+  @media (max-width: 860px) {
+    .peek-layer {
+      align-items: flex-end;
+      padding: 0;
+    }
+    .peek-card {
+      width: 100%;
+      max-height: 88dvh;
+      border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    }
   }
 </style>

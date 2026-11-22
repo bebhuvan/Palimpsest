@@ -1,0 +1,36 @@
+<script lang="ts">
+interface Props {
+  notes: readonly string[];
+}
+
+const { notes }: Props = $props();
+</script>
+
+<ol class="watch">
+  {#each notes as note, i (i)}
+    <li><span class="num">{i + 1}</span><span>{note}</span></li>
+  {/each}
+</ol>
+
+<style>
+  .watch {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+  .num {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+</style>

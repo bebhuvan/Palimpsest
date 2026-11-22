@@ -9,9 +9,11 @@ import {
 } from "@atlas/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
+import RelationName from "#lib/components/RelationName.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SourceList from "#lib/components/SourceList.svelte";
 import { sentenceCase } from "#lib/dossier-view.ts";
 import type { PageData } from "./$types";
 
@@ -364,9 +366,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
               <div>
                 <dt>{sentenceCase(group.label)}</dt>
                 <dd>
-                  {#each group.items as item, i (item.name)}
-                    {#if item.slug}<a href={`/entity/${item.slug}`} class="inline-door">{item.name}</a>{:else if item.wikipediaUrl}<a href={item.wikipediaUrl} target="_blank" rel="noopener noreferrer" class="inline-door">{item.name}</a>{:else}{item.name}{/if}{i < group.items.length - 1 ? ", " : ""}
-                  {/each}
+                  {#each group.items as item, i (item.name)}<RelationName {item} />{i < group.items.length - 1 ? ", " : ""}{/each}
                 </dd>
               </div>
             {/each}
@@ -376,14 +376,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
       <section class="block sources">
         <h2>Sources</h2>
-        <ol>
-          {#each [...(wikiSource ? [wikiSource] : []), ...otherSources] as src (src.id)}
-            <li>
-              {#if src.url}<a href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>{:else}{src.title}{/if}.
-              <span class="gz-meta">{src.license}.</span>
-            </li>
-          {/each}
-        </ol>
+        <SourceList sources={[...(wikiSource ? [wikiSource] : []), ...otherSources]} />
       </section>
     </article>
 
@@ -690,19 +683,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 4px 0 0;
     font-size: 15.5px;
     line-height: 1.6;
-  }
-  .sources ol {
-    margin: 16px 0 0;
-    padding-left: 22px;
-    display: grid;
-    gap: 10px;
-    font-size: 14.5px;
-    line-height: 1.55;
-  }
-  .sources a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: #c9cfdb;
   }
   .side {
     flex: 0 1 340px;

@@ -170,6 +170,11 @@ const histogram = $derived.by(() => {
   return { min, max, bars: bins.map((n, i) => ({ i, h: n === 0 ? 0 : Math.max(8, (n / top) * 100) })) };
 });
 
+/** Search subtitles start with the kind ("polity · …"); the row already says it. */
+function blurbOf(hit: SearchHit): string {
+  return (hit.snippet ?? hit.subtitle).replace(/^(polity|event|person|work|artifact|place|city|language)\s*·\s*/i, "");
+}
+
 function dateOf(hit: SearchHit): string {
   if (hit.year === undefined) return "";
   return hit.yearEnd !== undefined && hit.yearEnd !== hit.year
@@ -275,7 +280,7 @@ const jsonLd = $derived({
           <a href={searchHitHref(best.hit)} class="best">
             <span class="best-meta">Best match · {TYPE_META[best.t].one}{dateOf(best.hit) ? ` · ${dateOf(best.hit)}` : ""}</span>
             <span class="best-title">{best.hit.title}</span>
-            <span class="best-blurb">{best.hit.snippet ?? best.hit.subtitle}</span>
+            <span class="best-blurb">{blurbOf(best.hit)}</span>
             <span class="best-link">Open →</span>
           </a>
         {/if}
@@ -288,7 +293,7 @@ const jsonLd = $derived({
                     <span class="kind" style:color={TYPE_META[r.t].color}>{TYPE_META[r.t].one}</span>{dateOf(r.hit) ? ` · ${dateOf(r.hit)}` : ""}
                   </span>
                   <span class="hit-title">{r.hit.title}</span>
-                  <span class="hit-blurb">{r.hit.snippet ?? r.hit.subtitle}</span>
+                  <span class="hit-blurb">{blurbOf(r.hit)}</span>
                 </span>
                 {#if r.hit.region}<span class="hit-region">{REGION_LABELS[r.hit.region]}</span>{/if}
               </a>
@@ -414,6 +419,7 @@ const jsonLd = $derived({
   }
   .field {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;

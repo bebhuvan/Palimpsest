@@ -18,7 +18,10 @@ import {
   splitCausalBeats,
 } from "#lib/dossier-view.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL } from "#lib/glaze.ts";
+import DoorText from "./DoorText.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
+import SourceList from "./SourceList.svelte";
+import WatchList from "./WatchList.svelte";
 
 interface Props {
   dossier: Dossier;
@@ -218,24 +221,13 @@ async function copyText(kind: "cite" | "share") {
       <div class="reading">
         {#each introSegments as segs, i (i)}
           <p>
-            {#each segs as seg, j (j)}
-              {#if seg.kind === "door"}
-                {@const slug = seg.slug}
-                <a href={`/entity/${slug}`} class="inline-door" onclick={(ev) => peek(ev, slug)}>{seg.text}</a>
-              {:else}
-                {seg.text}
-              {/if}
-            {/each}
+            <DoorText segments={segs} onPeek={onPeekEntity} />
             {#if i === introSegments.length - 1}{@render cites(dossier.historianIntro.citations)}{/if}
           </p>
         {/each}
       </div>
       <h3 class="watch-title">What to watch for</h3>
-      <ol class="watch">
-        {#each dossier.historianIntro.watchFor as note, i (i)}
-          <li><span class="num">{i + 1}</span><span>{note}</span></li>
-        {/each}
-      </ol>
+      <WatchList notes={dossier.historianIntro.watchFor} />
     </section>
 
     {#if dossier.causalChain?.length}
@@ -515,14 +507,7 @@ async function copyText(kind: "cite" | "share") {
 
     <section id="sources" class="block">
       <h2>Sources</h2>
-      <ol class="sources">
-        {#each dossier.sources as s (s.id)}
-          <li>
-            {#if s.url}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>{:else}{s.title}{/if}.
-            <span class="licence">{s.license}.</span>
-          </li>
-        {/each}
-      </ol>
+      <SourceList sources={dossier.sources} />
     </section>
   </article>
 </div>
@@ -711,26 +696,6 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 600;
     color: var(--muted);
     letter-spacing: 0;
-  }
-  .watch {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 14px;
-  }
-  .watch li {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    font-size: 15.5px;
-    line-height: 1.6;
-  }
-  .num {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 17px;
-    line-height: 1.5;
-    color: var(--muted);
   }
   .chain {
     list-style: none;
@@ -1165,22 +1130,6 @@ async function copyText(kind: "cite" | "share") {
     font-size: 16px;
     line-height: 1.75;
     color: var(--reading);
-  }
-  .sources {
-    margin: 16px 0 0;
-    padding-left: 22px;
-    display: grid;
-    gap: 10px;
-    font-size: 14.5px;
-    line-height: 1.55;
-  }
-  .sources a {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: #c9cfdb;
-  }
-  .licence {
-    color: var(--muted);
   }
   .keep-going {
     border-top: 1px solid var(--line);

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { LENS_META, MAP_LENSES } from "@atlas/schema";
+import { SITE_URL } from "#lib/api.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -45,6 +46,7 @@ const PILLARS = [
   title="About — Atlas of When"
   description="Why Atlas of When exists, what is in it, and how it is made: a time-scrubbed globe of connected world history where every claim carries its source."
   canonicalPath="/about"
+  jsonLd={{ "@context": "https://schema.org", "@type": "AboutPage", name: "About Atlas of When", url: `${SITE_URL}/about` }}
 />
 
 <SiteHeader current="about" />

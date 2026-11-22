@@ -46,7 +46,7 @@ export function ageIn(year: Year, birthYear: Year): number {
   return birthYear < 0 && year > 0 ? span - 1 : span;
 }
 
-export function yearGap(a: Year, b: Year): number {
+function yearGap(a: Year, b: Year): number {
   const gap = Math.abs(a - b);
   return a < 0 !== b < 0 ? gap - 1 : gap;
 }

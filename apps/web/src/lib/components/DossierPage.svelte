@@ -21,6 +21,7 @@ import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
+import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
@@ -130,6 +131,9 @@ const toc = $derived(
     { id: "sources", label: "Sources", show: true },
   ].filter((t) => t.show),
 );
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
+const numeral = (id: string) => ROMAN[toc.findIndex((t) => t.id === id)] ?? "";
 
 const counts = $derived(
   [
@@ -247,6 +251,7 @@ async function copyText(kind: "cite" | "share") {
 
   <article class="body">
     <section id="briefing">
+      <span class="numeral">{numeral("briefing")}<span class="numeral-name">Historian's briefing</span></span>
       <div class="provenance">
         <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href="#sources" />
       </div>
@@ -265,6 +270,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.causalChain?.length}
       <section id="unfolded" class="block">
+        <span class="numeral">{numeral("unfolded")}</span>
         <h2>How it unfolded</h2>
         <p class="intro">
           {sentenceCase(NUMBER_WORD[dossier.causalChain.length] ?? String(dossier.causalChain.length))} steps, each read through a discipline.
@@ -299,6 +305,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if facets.length > 0}
       <section id="lenses" class="block">
+        <span class="numeral">{numeral("lenses")}</span>
         <h2>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses</h2>
         <div class="facet-grid">
           {#each facets as [facet, brief] (facet)}
@@ -314,6 +321,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.deepInsights?.length}
       <section id="currents" class="block">
+        <span class="numeral">{numeral("currents")}</span>
         <h2>Deeper currents</h2>
         <p class="intro">What a specialist in each field would point to.</p>
         {#each dossier.deepInsights as ins, i (i)}
@@ -329,6 +337,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.mythVsEvidence?.length}
       <section id="myths" class="block">
+        <span class="numeral">{numeral("myths")}</span>
         <h2>What is often said, and what the record shows</h2>
         {#each dossier.mythVsEvidence as m, i (i)}
           <div class="myth">
@@ -347,6 +356,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.connections.length > 0}
       <section id="connections" class="block">
+        <span class="numeral">{numeral("connections")}</span>
         <h2>Connected geographies</h2>
         <p class="intro">
           No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
@@ -371,6 +381,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if line}
       <section id="line" class="block">
+        <span class="numeral">{numeral("line")}</span>
         <h2>{LINE_TITLE[dossier.lineageKind ?? "dynasty"]}, {formatYearSpan(line.start, line.end)}</h2>
         <p class="intro">Reigns drawn to scale.</p>
         <div class="reigns">
@@ -405,6 +416,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if voice}
       <section id="voices" class="block">
+        <span class="numeral">{numeral("voices")}</span>
         <h2>From the archive</h2>
         <figure class="letter">
           <div class="letter-head">
@@ -449,6 +461,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.archivalSilences}
       <section id="silences" class="block">
+        <span class="numeral">{numeral("silences")}</span>
         <h2>Who the record leaves out</h2>
         <p class="silence">{dossier.archivalSilences}</p>
       </section>
@@ -458,6 +471,7 @@ async function copyText(kind: "cite" | "share") {
       {@const table = dossier.archivalTable}
       {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
       <section id="table" class="block">
+        <span class="numeral">{numeral("table")}</span>
         <h2>{table.title}</h2>
         <p class="table-meta">
           {[table.subtitle, table.printedFolio, tableSource?.title].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
@@ -482,6 +496,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.contemporaries.length > 0}
       <section id="sky" class="block">
+        <span class="numeral">{numeral("sky")}</span>
         <h2>Same sky, {formatYear(dossier.focalYear)}</h2>
         <p class="intro">Who else was alive that year, and how old they were.</p>
         <div class="lives">
@@ -507,6 +522,7 @@ async function copyText(kind: "cite" | "share") {
 
     {#if dossier.entities.length > 0}
       <section id="things" class="block">
+        <span class="numeral">{numeral("things")}</span>
         <h2>People, events, objects</h2>
         <div class="things">
           {#each dossier.entities as e (e.id)}
@@ -538,7 +554,9 @@ async function copyText(kind: "cite" | "share") {
       </section>
     {/if}
 
+    <div class="sources-ornament"><Ornament /></div>
     <section id="sources" class="block">
+      <span class="numeral">{numeral("sources")}</span>
       <h2>Sources</h2>
       <SourceList sources={dossier.sources} />
     </section>
@@ -588,8 +606,11 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
   }
   .kind {
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
     color: var(--deep);
   }
   .era {
@@ -600,9 +621,10 @@ async function copyText(kind: "cite" | "share") {
   }
   h1 {
     margin: 18px 0 18px;
-    font-size: clamp(36px, 4.8vw, 66px);
-    line-height: 1.04;
-    letter-spacing: -0.022em;
+    font-size: clamp(36px, 4.8vw, 68px);
+    font-weight: 440;
+    line-height: 1.03;
+    letter-spacing: -0.024em;
   }
   .hero-sub {
     margin: 0 0 32px;
@@ -624,7 +646,7 @@ async function copyText(kind: "cite" | "share") {
     border-color: rgba(15, 26, 58, 0.22);
   }
   .hero-actions .primary .gz-medal {
-    background: var(--cobalt);
+    background: var(--lapis);
   }
   .hero-counts {
     margin: 26px 0 0;
@@ -742,6 +764,38 @@ async function copyText(kind: "cite" | "share") {
   .block {
     margin-top: 72px;
   }
+  .numeral {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    font-family: var(--serif);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    color: var(--rubric);
+  }
+  .numeral::after {
+    content: "";
+    width: 32px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.6;
+    order: 1;
+  }
+  .numeral-name {
+    order: 2;
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .sources-ornament {
+    margin-top: 88px;
+  }
+  .sources-ornament + .block {
+    margin-top: 36px;
+  }
   .block h2 {
     margin: 0 0 8px;
     font-size: 28px;
@@ -786,7 +840,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 0;
   }
   .cite a {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .watch-title {
     margin: 36px 0 16px;
@@ -832,6 +886,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.35;
   }
   .beats {
+    font-family: var(--serif);
     margin: 0;
     display: grid;
     grid-template-columns: 120px minmax(0, 1fr);
@@ -850,6 +905,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--reading);
   }
   .step-detail {
+    font-family: var(--serif);
     margin: 0;
     font-size: 15.5px;
     line-height: 1.65;
@@ -867,6 +923,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.35;
   }
   .facet-grid p {
+    font-family: var(--serif);
     margin: 0;
     font-size: 15.5px;
     line-height: 1.65;
@@ -890,6 +947,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   .insight-body {
+    font-family: var(--serif);
     margin: 0;
     font-size: 16px;
     line-height: 1.75;
@@ -906,7 +964,7 @@ async function copyText(kind: "cite" | "share") {
     margin-bottom: 8px;
   }
   .gz-label.shows {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .myth-claim {
     margin: 0;
@@ -917,6 +975,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   .myth-evidence {
+    font-family: var(--serif);
     margin: 0;
     font-size: 15.5px;
     line-height: 1.7;
@@ -956,6 +1015,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.4;
   }
   .conn-summary {
+    font-family: var(--serif);
     margin-top: 4px;
     max-width: 40em;
     font-size: 15.5px;
@@ -987,7 +1047,7 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 500;
   }
   a.reign-name:hover .name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .reign-name .role {
     font-size: 12.5px;
@@ -1060,6 +1120,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.6;
   }
   .letter-context {
+    font-family: var(--serif);
     margin: 16px 0 0;
     font-size: 14.5px;
     line-height: 1.6;
@@ -1182,13 +1243,14 @@ async function copyText(kind: "cite" | "share") {
     font-weight: 600;
   }
   a.life:hover .life-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .life-place {
     font-weight: 400;
     color: var(--muted);
   }
   .life-blurb {
+    font-family: var(--serif);
     display: block;
     margin-top: 2px;
     font-size: 14px;
@@ -1225,7 +1287,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.35;
   }
   a.thing:hover .thing-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .thing-credit {
     margin-top: 4px;
@@ -1237,6 +1299,7 @@ async function copyText(kind: "cite" | "share") {
     border-top: 1px solid var(--line);
   }
   .note p {
+    font-family: var(--serif);
     margin: 12px 0 0;
     font-size: 16px;
     line-height: 1.75;
@@ -1278,6 +1341,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.35;
   }
   .keep-note {
+    font-family: var(--serif);
     margin-top: 10px;
     font-size: 14px;
     line-height: 1.55;

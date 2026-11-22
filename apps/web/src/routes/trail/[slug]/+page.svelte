@@ -314,7 +314,7 @@ const jsonLd = $derived({
     text-transform: capitalize;
   }
   .others a:hover .o-item {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .o-title {
     grid-column: 1;

@@ -880,7 +880,7 @@ onMount(() => {
   }
   .trail-row:hover .trail-item,
   .thread-row:hover .thread-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .threads-head {
     display: flex;
@@ -914,7 +914,7 @@ onMount(() => {
     min-height: 52px;
   }
   .arrow {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .text-btn {
     display: inline-flex;
@@ -923,7 +923,7 @@ onMount(() => {
     padding: 0 4px;
     border: 0;
     background: transparent;
-    color: var(--cobalt);
+    color: var(--lapis);
     font-size: 14.5px;
     font-weight: 500;
   }

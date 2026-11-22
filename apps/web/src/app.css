@@ -1,31 +1,36 @@
 /* Glaze: white paper, one ink, one cobalt. Colour lives on the map, not on the furniture. */
+/*
+ * Ink and pigment. One ink for type and line, lapis for the single interactive colour, and the
+ * historical pigments the atlas tells stories about for the six lenses. No beige.
+ */
 :root {
-  --ink: #0f1a3a;
-  --ink-2: #3a4664;
-  --muted: #5e6982;
-  --line: #eceef2;
-  --line-strong: #e3e6ec;
-  --paper: #ffffff;
-  --paper-2: #f6f7f9;
-  --field: #f4f5f8;
-  --select: #f3f5fa;
-  --cobalt: #2443c9;
-  --cobalt-deep: #1a33a0;
-  --focus-polity: #2f4fcf;
-  --reading: #26324f;
+  --ink: #161d33;
+  --ink-2: #3b4560;
+  --muted: #646e88;
+  --line: #e9ebf0;
+  --line-strong: #dfe2e9;
+  --paper: #fcfcfd;
+  --paper-2: #f4f5f8;
+  --field: #f2f3f6;
+  --select: #f0f2f8;
+  --lapis: #22418c;
+  --lapis-deep: #172e66;
+  --focus-polity: #2e4c99;
+  --reading: #252d47;
+  --rubric: #b23b26;
 
-  --lens-peoples: #d9668a;
-  --lens-routes: #d9853f;
-  --lens-beliefs: #8b72db;
-  --lens-shocks: #c9573f;
-  --lens-craft: #2e9e83;
-  --lens-voices: #3f76e0;
+  --lens-peoples: #b4872a;
+  --lens-routes: #4e6fae;
+  --lens-beliefs: #7a3e86;
+  --lens-shocks: #c24a2c;
+  --lens-craft: #2d8460;
+  --lens-voices: #a8325a;
   /* kind labels as text (>= 4.5:1) */
-  --kind-person: #b4486c;
-  --kind-event: #b0472f;
-  --kind-object: #1f7f69;
-  --kind-polity: #3a4664;
-  --same-sky: #147d64;
+  --kind-person: #9c2f54;
+  --kind-event: #a03c22;
+  --kind-object: #22704e;
+  --kind-polity: #3b4560;
+  --same-sky: #22704e;
 
   --serif: "Literata Variable", "Literata", Georgia, serif;
   --sans: "Figtree", system-ui, sans-serif;
@@ -59,8 +64,20 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* A barely visible paper grain over everything, like a printed sheet. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.3;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.09 0 0 0 0 0.11 0 0 0 0 0.2 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 ::selection {
-  background: rgba(36, 67, 201, 0.14);
+  background: rgba(34, 65, 140, 0.14);
   color: var(--ink);
 }
 
@@ -73,6 +90,7 @@ h4,
   font-optical-sizing: auto;
   font-weight: 500;
   letter-spacing: -0.012em;
+  font-variant-numeric: oldstyle-nums proportional-nums;
   color: var(--ink);
 }
 
@@ -93,17 +111,17 @@ button {
 }
 
 a {
-  color: var(--cobalt);
+  color: var(--lapis);
   text-decoration: none;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--cobalt-deep);
+  color: var(--lapis-deep);
 }
 
 :focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 2px solid var(--lapis);
   outline-offset: 2px;
 }
 
@@ -134,19 +152,30 @@ a:hover {
 }
 
 .inline-door:hover {
-  color: var(--cobalt);
-  text-decoration-color: var(--cobalt);
+  color: var(--lapis);
+  text-decoration-color: var(--lapis);
 }
 
 /*
  * Shared furniture. The look is a printed atlas: structure comes from type, whitespace and
  * hairlines. No boxes, pills, filled buttons or shadows except on things that float.
  */
+/* Captions and labels in engraved small capitals: Literata, spaced, quiet. */
 .gz-label {
-  font-size: 12.5px;
+  font-family: var(--serif);
+  font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--muted);
+}
+
+/* A hand-ruled double line, for the few divisions that deserve weight. */
+.gz-rule {
+  height: 4px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  opacity: 0.85;
 }
 
 .gz-meta {
@@ -186,12 +215,12 @@ a:hover {
 
 .gz-btn.primary,
 .gz-btn.primary:hover {
-  color: var(--cobalt);
-  text-decoration-color: rgba(36, 67, 201, 0.35);
+  color: var(--lapis);
+  text-decoration-color: rgba(34, 65, 140, 0.35);
 }
 
 .gz-btn.primary:hover {
-  text-decoration-color: var(--cobalt);
+  text-decoration-color: var(--lapis);
 }
 
 .gz-btn:disabled {
@@ -315,7 +344,7 @@ a.gz-medal:hover,
 }
 
 .gz-action.primary .gz-medal {
-  border-color: var(--cobalt);
-  background: var(--cobalt);
+  border-color: var(--lapis);
+  background: var(--lapis);
   color: #ffffff;
 }

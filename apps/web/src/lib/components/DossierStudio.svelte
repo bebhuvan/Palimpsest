@@ -147,7 +147,7 @@ function peek(ev: MouseEvent, slug: string) {
             <span class="parties">{voice.author}{voice.recipient ? ` → ${voice.recipient}` : ""}</span>
             {#if voice.destination}
               <button type="button" class="trace" onclick={traceVoice}>
-                <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 9 Q9 -3 17 9" fill="none" stroke="#2443C9" stroke-width="1.5"></path></svg>
+                <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 9 Q9 -3 17 9" fill="none" stroke="#22418C" stroke-width="1.5"></path></svg>
                 Trace on the globe
               </button>
             {/if}
@@ -240,8 +240,12 @@ function peek(ev: MouseEvent, slug: string) {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    font-size: 13px;
-    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--deep, var(--muted));
   }
   .head-actions {
     display: flex;
@@ -253,10 +257,12 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.2;
   }
   .subtitle {
-    margin: 0 0 18px;
-    font-size: 16px;
-    line-height: 1.55;
-    color: var(--ink-2);
+    margin: 0 0 20px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--reading);
   }
   .tabs {
     display: flex;
@@ -267,15 +273,18 @@ function peek(ev: MouseEvent, slug: string) {
     padding: 0 0 12px;
     margin-bottom: -1px;
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-bottom: 1.5px solid transparent;
     background: none;
     color: var(--muted);
-    font-size: 14.5px;
+    font-family: var(--serif);
+    font-size: 12px;
     font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
   .tabs button[aria-selected="true"] {
     color: var(--ink);
-    border-bottom-color: var(--cobalt);
+    border-bottom-color: var(--lapis);
   }
   .body {
     padding: 24px 36px 44px;
@@ -345,7 +354,7 @@ function peek(ev: MouseEvent, slug: string) {
     padding: 0 4px;
     border: 0;
     background: transparent;
-    color: var(--cobalt);
+    color: var(--lapis);
     font-size: 14.5px;
     font-weight: 500;
   }
@@ -374,7 +383,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .conn[aria-pressed="true"] {
     background: none;
-    box-shadow: inset 2px 0 0 var(--cobalt);
+    box-shadow: inset 2px 0 0 var(--lapis);
   }
   .conn-label {
     display: block;
@@ -406,7 +415,7 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink);
   }
   a.life-name:hover {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .life-place {
     flex: 1;
@@ -436,7 +445,7 @@ function peek(ev: MouseEvent, slug: string) {
     width: 2px;
     height: 14px;
     border-radius: 1px;
-    background: var(--cobalt);
+    background: var(--lapis);
   }
   .life-axis {
     display: flex;
@@ -449,7 +458,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin-top: 26px;
   }
   .arrow {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .next-thread {
     display: block;
@@ -464,7 +473,7 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.35;
   }
   .next-thread:hover .next-title {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   @media (max-width: 860px) {
     .head {

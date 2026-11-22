@@ -96,7 +96,7 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
   }
   .tabs button[aria-pressed="true"] {
     color: var(--ink);
-    border-bottom-color: var(--cobalt);
+    border-bottom-color: var(--lapis);
   }
   .n {
     margin-left: 2px;

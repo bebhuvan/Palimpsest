@@ -369,7 +369,7 @@ const relationGroups = $derived.by(() => {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--cobalt);
+    color: var(--lapis);
     font-size: 14px;
     font-weight: 500;
   }
@@ -461,7 +461,7 @@ const relationGroups = $derived.by(() => {
     color: var(--ink);
   }
   .related a:hover .rel-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .rel-name {
     font-family: var(--serif);

@@ -583,7 +583,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .chapters a:hover .ch-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .ch-span {
     font-size: 13px;
@@ -749,7 +749,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font-size: 16px;
   }
   .doors a:hover .door-name {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .door-kind {
     flex: none;

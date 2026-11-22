@@ -34,14 +34,14 @@ const { data }: Props = $props();
 
 type ResultType = "dossier" | "person" | "event" | "polity" | "object" | "place" | "archive" | "trail";
 const TYPE_META: Record<ResultType, { label: string; one: string; color: string }> = {
-  dossier: { label: "Dossiers", one: "Dossier", color: "var(--cobalt)" },
+  dossier: { label: "Dossiers", one: "Dossier", color: "var(--lapis)" },
   person: { label: "People", one: "Person", color: "var(--kind-person)" },
   event: { label: "Events", one: "Event", color: "var(--kind-event)" },
   polity: { label: "Polities", one: "Polity", color: "var(--kind-polity)" },
   object: { label: "Objects", one: "Object", color: "var(--kind-object)" },
   place: { label: "Places", one: "Place", color: "var(--kind-polity)" },
   archive: { label: "Archive", one: "Archive", color: "var(--ink-2)" },
-  trail: { label: "Trails", one: "Origin trail", color: "var(--cobalt)" },
+  trail: { label: "Trails", one: "Origin trail", color: "var(--lapis)" },
 };
 const TYPE_ORDER: ResultType[] = ["dossier", "person", "event", "polity", "object", "place", "archive", "trail"];
 
@@ -213,7 +213,7 @@ const jsonLd = $derived({
       <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6" fill="none" stroke="#0F1A3A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
     </a>
     <label class="field">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#2443C9" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#2443C9" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#22418C" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#22418C" stroke-width="1.5" stroke-linecap="round"></path></svg>
       <span class="visually-hidden">Search the atlas</span>
       <input type="search" bind:value={draft} placeholder="Search people, places, letters, years" />
     </label>
@@ -315,7 +315,7 @@ const jsonLd = $derived({
               {#each [60, 120, 180, 240, 300] as x (x)}<line y1="0" y2="180" x1={x} x2={x} stroke="#E4E9F3" stroke-width="0.6" />{/each}
               {#each placed as r (r.hit.id)}
                 {#if r.hit.coords}
-                  <circle cx={r.hit.coords[0] + 180} cy={90 - r.hit.coords[1]} r="3.5" fill="#FFFFFF" stroke="#2443C9" stroke-width="1.8" />
+                  <circle cx={r.hit.coords[0] + 180} cy={90 - r.hit.coords[1]} r="3.5" fill="#FFFFFF" stroke="#22418C" stroke-width="1.8" />
                 {/if}
               {/each}
             </svg>
@@ -511,7 +511,7 @@ const jsonLd = $derived({
   }
   .types button[aria-pressed="true"] {
     color: var(--ink);
-    border-bottom-color: var(--cobalt);
+    border-bottom-color: var(--lapis);
   }
   .n {
     font-size: 12.5px;
@@ -562,7 +562,7 @@ const jsonLd = $derived({
     margin-top: 12px;
     font-size: 14.5px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .hits {
     list-style: none;
@@ -578,7 +578,7 @@ const jsonLd = $derived({
     color: var(--ink);
   }
   .hit:hover .hit-title {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .hit-main {
     min-width: 0;
@@ -762,7 +762,7 @@ const jsonLd = $derived({
     line-height: 1.35;
   }
   .dossier-row:hover .dossier-title {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   @media (max-width: 900px) {
     .explore {

@@ -31,10 +31,10 @@ const ERA_LABEL = {
 const BIN_COUNT = 96;
 const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1500, 2024];
 const ERAS = [
-  { id: "ancient", from: -3400, to: 499, wash: "#E5E0F5" },
-  { id: "medieval", from: 500, to: 1499, wash: "#DAEBF3" },
-  { id: "early-modern", from: 1500, to: 1799, wash: "#F9DCD3" },
-  { id: "modern", from: 1800, to: 2024, wash: "#E1ECD6" },
+  { id: "ancient", from: -3400, to: 499, wash: "#EADFEC" },
+  { id: "medieval", from: 500, to: 1499, wash: "#DEE5F2" },
+  { id: "early-modern", from: 1500, to: 1799, wash: "#F5DED6" },
+  { id: "modern", from: 1800, to: 2024, wash: "#DCEBE2" },
 ] as const;
 const pct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
 
@@ -91,7 +91,7 @@ function togglePlay() {
   <button
     type="button"
     class="gz-medal play"
-    style:--medal-fill="var(--cobalt)"
+    style:--medal-fill="var(--lapis)"
     aria-pressed={playing}
     onclick={togglePlay}
     aria-label={playing ? "Pause timelapse" : "Play timelapse"}
@@ -101,8 +101,8 @@ function togglePlay() {
 
   <div class="ruler">
     <svg class="profile" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-      <path d={profile.area} fill="rgba(36, 67, 201, 0.08)" />
-      <path d={profile.line} fill="none" stroke="rgba(36, 67, 201, 0.45)" stroke-width="1" vector-effect="non-scaling-stroke" />
+      <path d={profile.area} fill="rgba(34, 65, 140, 0.08)" />
+      <path d={profile.line} fill="none" stroke="rgba(34, 65, 140, 0.45)" stroke-width="1" vector-effect="non-scaling-stroke" />
     </svg>
     <div class="bands" aria-hidden="true">
       {#each ERAS as e (e.id)}
@@ -168,7 +168,7 @@ function togglePlay() {
     font-size: 54px;
     line-height: 0.95;
     letter-spacing: -0.02em;
-    font-variant-numeric: lining-nums;
+    font-variant-numeric: oldstyle-nums;
   }
   .era {
     margin-top: 8px;
@@ -179,8 +179,8 @@ function togglePlay() {
   }
   .play {
     --medal-size: 46px;
-    color: var(--cobalt);
-    border-color: rgba(36, 67, 201, 0.4);
+    color: var(--lapis);
+    border-color: rgba(34, 65, 140, 0.4);
   }
   .ruler {
     flex: 1;
@@ -221,7 +221,7 @@ function togglePlay() {
     left: 8px;
     top: 0;
     font-family: var(--serif);
-    font-size: 12px;
+    font-size: 12.5px;
     line-height: 18px;
     color: var(--ink-2);
     white-space: nowrap;
@@ -239,7 +239,7 @@ function togglePlay() {
     top: 6px;
     width: 1px;
     height: 58px;
-    background: var(--cobalt);
+    background: var(--lapis);
     pointer-events: none;
   }
   .flag {
@@ -248,7 +248,7 @@ function togglePlay() {
     top: -6px;
     font-size: 11.5px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
     white-space: nowrap;
     text-shadow: 0 0 3px #ffffff;
   }
@@ -262,7 +262,7 @@ function togglePlay() {
     cursor: ew-resize;
   }
   .ruler:has(input:focus-visible) .now {
-    outline: 2px solid var(--cobalt);
+    outline: 2px solid var(--lapis);
     outline-offset: 3px;
   }
   .ticks {

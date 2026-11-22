@@ -227,14 +227,18 @@ const labels = $derived.by(() => {
 
 <svg viewBox="-8 -8 496 496" role="img" aria-label={label}>
   <defs>
-    <radialGradient id="mini-sea" cx="45%" cy="40%" r="65%">
+    <radialGradient id="mini-sea" gradientUnits="userSpaceOnUse" cx={R * 0.9} cy={R * 0.8} r={R * 1.3}>
       <stop offset="0%" stop-color="#FFFFFF" />
       <stop offset="75%" stop-color="#F6F8FC" />
       <stop offset="100%" stop-color="#E9EEF7" />
     </radialGradient>
   </defs>
   <circle cx={R} cy={R} r={R} fill="url(#mini-sea)" stroke="#C3CDE3" stroke-width="1" />
-  <path d={landPath} fill="#DCE2EE" />
+  {#each [13, 8.6, 4.4] as w (w)}
+    <path d={landPath} fill="none" stroke="#22418C" stroke-opacity="0.22" stroke-width={w} stroke-linejoin="round" />
+    <path d={landPath} fill="none" stroke="url(#mini-sea)" stroke-width={w - 1.1} stroke-linejoin="round" />
+  {/each}
+  <path d={landPath} fill="#E3E7EF" stroke="#56607C" stroke-width="0.6" stroke-opacity="0.7" />
   {#each graticule as d, i (i)}
     <path {d} fill="none" stroke="#E4E9F3" stroke-width="0.8" />
   {/each}
@@ -259,7 +263,7 @@ const labels = $derived.by(() => {
 <style>
   .line {
     fill: none;
-    stroke: #2443c9;
+    stroke: #22418C;
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
@@ -273,17 +277,17 @@ const labels = $derived.by(() => {
     animation: none;
   }
   .glint {
-    fill: #2443c9;
-    filter: drop-shadow(0 0 3px rgba(36, 67, 201, 0.55));
+    fill: #22418C;
+    filter: drop-shadow(0 0 3px rgba(34, 65, 140, 0.55));
   }
   .place-dot {
-    fill: #2443c9;
+    fill: #22418C;
     stroke: #ffffff;
     stroke-width: 1.5;
   }
   .place-dot.focal {
     fill: #ffffff;
-    stroke: #2443c9;
+    stroke: #22418C;
     stroke-width: 2.5;
   }
   @keyframes draw {

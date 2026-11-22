@@ -4,26 +4,26 @@
  */
 import type { ArcKind, BridgeCard, InsightDiscipline, MapLens, WorldRegion } from "@atlas/schema";
 
-/** Lens swatches, beacon fills and connection dots. Never used as text colour (too light). */
+/** Lens pigments: medallion fills, beacon fills, legend strokes. */
 export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#D9668A",
-  routes: "#D9853F",
-  beliefs: "#8B72DB",
-  shocks: "#C9573F",
-  craft: "#2E9E83",
-  voices: "#3F76E0",
+  peoples: "#B4872A",
+  routes: "#4E6FAE",
+  beliefs: "#7A3E86",
+  shocks: "#C24A2C",
+  craft: "#2D8460",
+  voices: "#A8325A",
 };
 
 export const MAP = {
-  ocean: "#F6F8FC",
+  ocean: "#F3F6FA",
   land: "#ECEEF1",
   tones: ["#C5D1EE", "#C4E1D5", "#F1D9C4", "#D8D1EE", "#EDD0D8", "#C7DFEC", "#ECE2BE", "#D3E2C3"],
-  focus: "#2F4FCF",
-  focusEdge: "#1A33A0",
+  focus: "#2E4C99",
+  focusEdge: "#172E66",
   edge: "#FFFFFF",
   hair: "#1C2A55",
-  coast: "#7D89A3",
-  arc: "#2443C9",
+  coast: "#56607C",
+  arc: "#22418C",
   label: "#26345F",
 } as const;
 

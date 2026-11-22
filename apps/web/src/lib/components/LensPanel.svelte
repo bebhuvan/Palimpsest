@@ -34,9 +34,9 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     {/each}
   </ul>
   <dl class="legend">
-    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#2443C9" stroke-width="1.4"></path></svg></dt><dd>Route, letter, embassy</dd></div>
-    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#2443C9" stroke-width="1.4" stroke-dasharray="3 3"></path></svg></dt><dd>War, plague, raid</dd></div>
-    <div><dt><svg width="26" height="10" aria-hidden="true"><circle cx="13" cy="5" r="4" fill="#FFFFFF" stroke="#2443C9" stroke-width="1.6"></circle></svg></dt><dd>A story to open</dd></div>
+    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#22418C" stroke-width="1.4"></path></svg></dt><dd>Route, letter, embassy</dd></div>
+    <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="#22418C" stroke-width="1.4" stroke-dasharray="3 3"></path></svg></dt><dd>War, plague, raid</dd></div>
+    <div><dt><svg width="26" height="10" aria-hidden="true"><circle cx="13" cy="5" r="4" fill="#FFFFFF" stroke="#22418C" stroke-width="1.6"></circle></svg></dt><dd>A story to open</dd></div>
   </dl>
 </section>
 
@@ -61,13 +61,21 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     padding-right: 96px;
   }
   h2 {
-    margin: 0 0 10px;
-    font-size: 17px;
+    margin: 0 0 12px;
+    font-family: var(--serif);
+    font-size: 12px;
     font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
   h2 span {
+    margin-left: 6px;
     font-style: italic;
     font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 15px;
     color: var(--muted);
   }
   ul {

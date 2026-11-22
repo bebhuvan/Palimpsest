@@ -84,13 +84,14 @@ const NAV = [
     color: var(--ink);
   }
   .mark {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--ink);
-    color: #ffffff;
+    border: 1px solid var(--ink);
+    box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--line-strong);
+    color: var(--ink);
   }
   .brand-name {
     font-family: var(--serif);
@@ -105,9 +106,12 @@ const NAV = [
   }
   .primary {
     display: flex;
-    gap: 26px;
-    font-size: 14.5px;
+    gap: 28px;
+    font-family: var(--serif);
+    font-size: 12px;
     font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
   .primary a {
     padding: 6px 0;

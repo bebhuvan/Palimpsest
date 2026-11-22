@@ -482,6 +482,19 @@ onMount(() => {
         source: "graticule-src",
         paint: { "line-color": "#E4E9F3", "line-width": 0.45 },
       },
+      ...[1, 2, 3].map((n) => ({
+        id: `water-line-${n}`,
+        type: "line",
+        source: "land-src",
+        "source-layer": "land",
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": MAP.arc,
+          "line-width": 0.6,
+          "line-opacity": 0.3 - n * 0.07,
+          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, n * 3, 4, n * 5, 7, n * 7],
+        },
+      })),
       {
         id: "land-base",
         type: "fill",
@@ -538,7 +551,7 @@ onMount(() => {
         source: "land-src",
         "source-layer": "land",
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.coast, "line-width": 0.55 },
+        paint: { "line-color": MAP.coast, "line-width": 0.7 },
       },
     ];
 
@@ -692,7 +705,7 @@ onMount(() => {
         type: "circle",
         source: "beacons-src",
         filter: ["==", ["get", "active"], 1],
-        paint: { "circle-radius": 15, "circle-color": "rgba(36, 67, 201, 0.14)" },
+        paint: { "circle-radius": 15, "circle-color": "rgba(34, 65, 140, 0.14)" },
       },
       {
         id: "beacons-core",
@@ -711,7 +724,7 @@ onMount(() => {
         id: "ground-pin-halo",
         type: "circle",
         source: "ground-pin-src",
-        paint: { "circle-radius": 16, "circle-color": "rgba(36, 67, 201, 0.14)" },
+        paint: { "circle-radius": 16, "circle-color": "rgba(34, 65, 140, 0.14)" },
       },
       {
         id: "ground-pin-core",
@@ -984,7 +997,7 @@ onMount(() => {
       <button
         type="button"
         class="gz-medal"
-        style:--medal-fill="var(--cobalt)"
+        style:--medal-fill="var(--lapis)"
         aria-pressed={drillMode}
         aria-label="Look beneath a spot: click the map to see every state that held it"
         title="Look beneath a spot"
@@ -1163,11 +1176,12 @@ onMount(() => {
   .polity-label {
     position: absolute;
     transform: translate(-50%, -50%);
+    font-family: var(--serif);
     font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.09em;
+    font-weight: 500;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #26345f;
+    color: #242c47;
     white-space: nowrap;
     text-shadow:
       0 0 3px #ffffff,
@@ -1175,7 +1189,8 @@ onMount(() => {
       0 0 5px #ffffff;
   }
   .polity-label.major {
-    font-size: 12px;
+    font-size: 12.5px;
+    letter-spacing: 0.22em;
   }
   .polity-label.focus {
     color: #ffffff;
@@ -1338,13 +1353,13 @@ onMount(() => {
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--cobalt);
+    color: var(--lapis);
     font-size: 14px;
     font-weight: 500;
     text-align: left;
   }
   .ground-door-btn:hover {
-    color: var(--cobalt-deep);
+    color: var(--lapis-deep);
   }
   .inspect-dossier-btn {
     margin-top: 8px;

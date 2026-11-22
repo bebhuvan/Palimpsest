@@ -330,7 +330,7 @@ function formatCompactPop(pop: number): string {
                   width={bar.w}
                   height={LANE_H}
                   rx="2.5"
-                  fill={isActive ? "#2443c9" : "#c9cfdb"}
+                  fill={isActive ? "#22418C" : "#c9cfdb"}
                   stroke={isActive ? "#151922" : "#ffffff"}
                   stroke-width={isActive ? "1.4" : "0.6"}
                   class="strata-bar"
@@ -543,7 +543,7 @@ function formatCompactPop(pop: number): string {
                   <polyline
                     points={curve.line}
                     fill="none"
-                    stroke="#2443c9"
+                    stroke="#22418C"
                     stroke-width="1.6"
                     stroke-linejoin="round"
                   />
@@ -707,7 +707,7 @@ function formatCompactPop(pop: number): string {
   .kicker {
     font-size: 13px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .badge-pill,
   .source-pill,
@@ -720,7 +720,7 @@ function formatCompactPop(pop: number): string {
     color: var(--kind-event);
   }
   .source-pill {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .loading-pill {
     color: var(--lens-routes);
@@ -750,7 +750,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
     white-space: nowrap;
   }
   .mast-actions {
@@ -797,11 +797,11 @@ function formatCompactPop(pop: number): string {
     color: var(--ink-2);
   }
   .jump-pill:hover {
-    border-color: var(--cobalt);
+    border-color: var(--lapis);
     color: var(--ink);
   }
   .jump-pill.active {
-    color: var(--cobalt);
+    color: var(--lapis);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -912,7 +912,7 @@ function formatCompactPop(pop: number): string {
   }
   .active-stratum-card {
     border: 1px solid var(--line-strong);
-    border-left: 4px solid var(--cobalt);
+    border-left: 4px solid var(--lapis);
     border-radius: 9px;
     padding: 10px 12px;
     background: #ffffff;
@@ -957,8 +957,8 @@ function formatCompactPop(pop: number): string {
   .chip-action {
     padding: 3px 9px;
     border-radius: 6px;
-    border: 1px solid var(--cobalt);
-    background: var(--cobalt);
+    border: 1px solid var(--lapis);
+    background: var(--lapis);
     color: #ffffff;
     font-size: 13px;
     font-weight: 600;
@@ -1003,7 +1003,7 @@ function formatCompactPop(pop: number): string {
   }
   .stack-row.active {
     background: var(--select);
-    border-color: var(--cobalt);
+    border-color: var(--lapis);
   }
   .stack-main {
     display: flex;
@@ -1042,7 +1042,7 @@ function formatCompactPop(pop: number): string {
     padding: 1px 6px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .city-grid,
   .lang-grid {
@@ -1065,7 +1065,7 @@ function formatCompactPop(pop: number): string {
   .city-card:hover,
   .lang-card:hover,
   .dossier-card:hover {
-    border-color: var(--cobalt);
+    border-color: var(--lapis);
     background: #ffffff;
   }
   .city-top,
@@ -1160,7 +1160,7 @@ function formatCompactPop(pop: number): string {
     color: var(--ink);
   }
   .archive-title-btn:hover {
-    color: var(--cobalt);
+    color: var(--lapis);
     text-decoration: underline;
   }
   .archive-sub,

@@ -173,7 +173,7 @@ const PILLARS = [
   .kicker {
     font-size: 14px;
     font-weight: 600;
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   h1 {
     margin: 18px 0 24px;

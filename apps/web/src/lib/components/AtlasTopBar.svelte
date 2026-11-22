@@ -372,7 +372,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     border: 1px solid #c9d2ea;
     border-radius: 14px;
     box-shadow:
-      0 0 0 4px rgba(36, 67, 201, 0.08),
+      0 0 0 4px rgba(34, 65, 140, 0.08),
       0 18px 40px rgba(15, 26, 58, 0.1);
     overflow: hidden;
   }
@@ -427,7 +427,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     background: var(--paper-2);
   }
   .search-row.current .row-title {
-    color: var(--cobalt);
+    color: var(--lapis);
   }
   .row-main {
     min-width: 0;

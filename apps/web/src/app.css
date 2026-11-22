@@ -339,28 +339,25 @@ a.gz-medal:hover,
   --medal-size: 22px;
 }
 
-.gz-action > :not(.gz-medal) {
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
-  padding-bottom: 2px;
-  transition: background-size 240ms ease;
+/* The label underlines on hover (always, for the primary action); the mark never does. */
+.gz-action {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  transition: text-decoration-color 200ms ease;
 }
 
 .gz-action:hover {
   color: var(--ink);
-}
-
-.gz-action:hover > :not(.gz-medal) {
-  background-size: 100% 1.5px;
+  text-decoration-color: currentColor;
 }
 
 .gz-action.primary,
 .gz-action.primary:hover,
 .gz-action.primary .gz-medal {
   color: var(--rubric);
-}
-
-.gz-action.primary > :not(.gz-medal) {
-  background-size: 100% 1.5px;
+  text-decoration-color: currentColor;
 }
 
 /* Kicker: the small-capital line above a title, in the page's deep colour. */
@@ -370,7 +367,7 @@ a.gz-medal:hover,
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--deep, var(--lapis));
+  color: var(--deep, var(--rubric));
 }
 
 /* Italic serif for eras, places, dates and asides. */

@@ -1021,7 +1021,7 @@ onMount(() => {
       border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       box-shadow:
         0 -1px 0 var(--line),
-        0 -12px 40px rgba(15, 26, 58, 0.1);
+        0 -12px 40px color-mix(in srgb, var(--ink) 10%, transparent);
       transition: height 200ms ease;
     }
     .stage[data-sheet="half"] .side-pane {
@@ -1046,8 +1046,7 @@ onMount(() => {
     .sheet-handle span {
       width: 36px;
       height: 4px;
-      border-radius: 2px;
-      background: #d5dae4;
+      background: var(--line-strong);
     }
     .start-here {
       padding: 0 20px 28px;

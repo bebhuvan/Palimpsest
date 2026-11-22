@@ -228,23 +228,22 @@ const labels = $derived.by(() => {
 });
 </script>
 
-<svg viewBox="-8 -8 496 496" role="img" aria-label={label}>
-  <defs>
-    <radialGradient id="mini-sea" gradientUnits="userSpaceOnUse" cx={R * 0.9} cy={R * 0.8} r={R * 1.3}>
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="75%" stop-color="#F6F8FC" />
-      <stop offset="100%" stop-color="#E9EEF7" />
-    </radialGradient>
-  </defs>
-  <circle cx={R} cy={R} r={R} fill="url(#mini-sea)" stroke="#C3CDE3" stroke-width="1" />
-  {#each [13, 8.6, 4.4] as w (w)}
-    <path d={landPath} fill="none" stroke="#22418C" stroke-opacity="0.22" stroke-width={w} stroke-linejoin="round" />
-    <path d={landPath} fill="none" stroke="url(#mini-sea)" stroke-width={w - 1.1} stroke-linejoin="round" />
-  {/each}
-  <path d={landPath} fill="#E3E7EF" />
+<svg viewBox="-20 -20 520 520" role="img" aria-label={label}>
+  <!-- Neatline: two engraved rings, like the frame of a printed globe plate. -->
+  <circle cx={R} cy={R} r={R + 9} class="neat" />
+  <circle cx={R} cy={R} r={R + 13} class="neat thin" />
+  <circle cx={R} cy={R} r={R} class="sea" />
   {#each graticule as d, i (i)}
-    <path {d} fill="none" stroke="#E4E9F3" stroke-width="0.8" />
+    <path {d} class="graticule" />
   {/each}
+  <!-- Water-lining: ripples along every coast, the engravers' way of drawing the sea. -->
+  {#each [15, 10, 5.4] as w (w)}
+    <path d={landPath} class="ripple" stroke-width={w} />
+    <path d={landPath} class="ripple-gap" stroke-width={w - 1.1} />
+  {/each}
+  <path d={landPath} class="coast" />
+  <path d={landPath} class="land" />
+  <circle cx={R} cy={R} r={R} class="limb" />
   {#each drawn as arc, i (arc.id)}
     <g style:--delay={`${i * 160}ms`}>
       <path d={arc.d} pathLength="1" class="line" class:dashed={arc.dashed} />
@@ -256,7 +255,12 @@ const labels = $derived.by(() => {
     </g>
   {/each}
   {#each places as p (p.key)}
-    <circle cx={p.xy[0]} cy={p.xy[1]} r={p.focal ? 5 : 3.2} class="place-dot" class:focal={p.focal} />
+    {@const r = p.focal ? 7 : 4.6}
+    <path
+      d={`M${p.xy[0]} ${p.xy[1] - r}L${p.xy[0] + r} ${p.xy[1]}L${p.xy[0]} ${p.xy[1] + r}L${p.xy[0] - r} ${p.xy[1]}Z`}
+      class="place-dot"
+      class:focal={p.focal}
+    />
   {/each}
   {#each labels as l (l.key)}
     <text x={l.x} y={l.y} text-anchor={l.anchor} class="place">{l.name}</text>
@@ -264,9 +268,47 @@ const labels = $derived.by(() => {
 </svg>
 
 <style>
+  .neat,
+  .limb {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.2;
+  }
+  .neat.thin {
+    stroke-width: 0.6;
+  }
+  .sea {
+    fill: var(--map-ocean);
+  }
+  .graticule {
+    fill: none;
+    stroke: var(--lapis);
+    stroke-opacity: 0.12;
+    stroke-width: 0.8;
+  }
+  .ripple {
+    fill: none;
+    stroke: var(--lapis);
+    stroke-opacity: 0.16;
+    stroke-linejoin: round;
+  }
+  .ripple-gap {
+    fill: none;
+    stroke: var(--map-ocean);
+    stroke-linejoin: round;
+  }
+  .coast {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.2;
+    stroke-linejoin: round;
+  }
+  .land {
+    fill: var(--paper);
+  }
   .line {
     fill: none;
-    stroke: #22418C;
+    stroke: var(--lapis);
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
@@ -280,18 +322,17 @@ const labels = $derived.by(() => {
     animation: none;
   }
   .glint {
-    fill: #22418C;
-    filter: drop-shadow(0 0 3px rgba(34, 65, 140, 0.55));
+    fill: var(--rubric);
   }
   .place-dot {
-    fill: #22418C;
-    stroke: #ffffff;
-    stroke-width: 1.5;
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: 1.4;
   }
   .place-dot.focal {
-    fill: #ffffff;
-    stroke: #22418C;
-    stroke-width: 2.5;
+    fill: var(--rubric);
+    stroke: var(--paper);
+    stroke-width: 1.6;
   }
   @keyframes draw {
     from {
@@ -308,11 +349,12 @@ const labels = $derived.by(() => {
   }
   .place {
     font-family: var(--serif);
-    font-size: 13.5px;
-    font-weight: 500;
-    fill: #26345f;
+    font-style: italic;
+    font-size: 15px;
+    font-weight: 450;
+    fill: var(--ink);
     paint-order: stroke;
-    stroke: #ffffff;
+    stroke: var(--paper);
     stroke-width: 4px;
     stroke-linejoin: round;
   }

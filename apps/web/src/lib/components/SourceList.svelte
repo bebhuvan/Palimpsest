@@ -29,7 +29,7 @@ const { sources }: Props = $props();
   a {
     color: var(--ink);
     text-decoration: underline;
-    text-decoration-color: #c9cfdb;
+    text-decoration-color: var(--line-strong);
   }
   .licence {
     color: var(--muted);

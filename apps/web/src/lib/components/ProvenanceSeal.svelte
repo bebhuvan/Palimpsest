@@ -31,10 +31,8 @@ const count = $derived(countWord(sources));
     margin: 0;
   }
   .gz-medal {
-    --medal-size: 30px;
-    color: var(--deep, var(--ink-2));
-    border-color: currentColor;
-    background: transparent;
+    --medal-size: 24px;
+    color: var(--rubric);
   }
   .text {
     max-width: 36em;

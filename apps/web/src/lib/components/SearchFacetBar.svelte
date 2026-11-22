@@ -108,8 +108,9 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     margin-bottom: 4px;
     padding: 0 8px;
     border: 0;
-    border-radius: 8px;
-    background: var(--field);
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
     font-size: 13px;
     color: var(--ink-2);
   }

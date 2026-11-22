@@ -324,7 +324,7 @@ const relationGroups = $derived.by(() => {
     position: absolute;
     inset: 0;
     border: 0;
-    background: rgba(15, 26, 58, 0.18);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .peek-card {
     position: relative;
@@ -333,8 +333,9 @@ const relationGroups = $derived.by(() => {
     display: flex;
     flex-direction: column;
     background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    border: 1px solid var(--line-strong);
+    border-top: 2px solid var(--ink);
+    border-radius: 0;
     box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
@@ -396,15 +397,14 @@ const relationGroups = $derived.by(() => {
     width: 88px;
     height: 88px;
     object-fit: cover;
-    border-radius: 12px;
-    background: #eef0f4;
+    background: var(--field);
   }
   h2 {
     margin: 0;
-    font-size: 26px;
-    font-weight: 440;
-    line-height: 1.15;
-    letter-spacing: -0.015em;
+    font-size: 30px;
+    font-weight: 380;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
   }
   .sub {
     margin: 4px 0 0;

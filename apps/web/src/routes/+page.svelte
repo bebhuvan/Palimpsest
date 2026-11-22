@@ -25,7 +25,6 @@ import {
   REGION_LABELS,
   type SearchHit,
   type StoryBeacon,
-  type WorldRegion,
   type Year,
   YearSchema,
 } from "@atlas/schema";
@@ -37,7 +36,7 @@ import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
-import { countWord, roman } from "#lib/dossier-view.ts";
+import { countWord, titleParts } from "#lib/dossier-view.ts";
 import { LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -51,21 +50,6 @@ interface Props {
 
 const { data }: Props = $props();
 
-const LANDMARK_SLUGS = new Set([
-  "baghdad-house-of-wisdom-830",
-  "angkor-khmer-1190",
-  "tenochtitlan-1519",
-  "year-1543",
-  "year-1857",
-  "year-1919",
-  "constantinople-1453",
-  "rome-augustus-14",
-  "florence-1492",
-  "alexandria-ptolemaic",
-  "mughal-delhi-1650",
-  "ming-nanjing-1405",
-  "tokugawa-edo-1700",
-]);
 
 let year = $state<Year>(1543);
 let lens = $state<MapLens>("routes");
@@ -74,7 +58,6 @@ let activeTrail = $state<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "closed">("closed");
 let mobileSnap = $state<"peek" | "half" | "full">("peek");
-let threadRotation = $state(0);
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 let cities = $state<HistoricalCity[]>([]);
@@ -123,48 +106,19 @@ function clearGroundState() {
   groundLoading = false;
 }
 
-interface CuratedThread {
-  dossier: DossierSummary;
-  badge: "Landmark" | "Hidden Gem";
-}
-
-function pickFromPool(
-  pool: readonly DossierSummary[],
-  count: number,
-  offset: number,
-  usedSlugs: Set<string>,
-  usedRegions: Set<WorldRegion>,
-): DossierSummary[] {
-  if (pool.length === 0) return [];
-  const chosen: DossierSummary[] = [];
-  for (let pass = 0; pass < 2 && chosen.length < count; pass += 1) {
-    for (let i = 0; i < pool.length && chosen.length < count; i += 1) {
-      const candidate = pool[(offset + i) % pool.length];
-      if (!candidate || usedSlugs.has(candidate.slug)) continue;
-      if (pass === 0 && usedRegions.has(candidate.region)) continue;
-      usedSlugs.add(candidate.slug);
-      usedRegions.add(candidate.region);
-      chosen.push(candidate);
-    }
-  }
-  return chosen;
-}
-
-const curatedThreads = $derived.by((): CuratedThread[] => {
-  const all = data.index.dossiers;
-  const landmarks = all.filter((d) => LANDMARK_SLUGS.has(d.slug) || d.kind === "year");
-  const gems = all.filter((d) => !LANDMARK_SLUGS.has(d.slug) && d.kind !== "year");
-  const primaryPool = landmarks.length > 0 ? landmarks : all;
-  const gemPool = gems.length > 0 ? gems : all;
-  const usedSlugs = new Set<string>();
-  const usedRegions = new Set<WorldRegion>();
-  const pickedLandmarks = pickFromPool(primaryPool, 2, threadRotation * 2, usedSlugs, usedRegions);
-  const pickedGems = pickFromPool(gemPool, 2, threadRotation * 2, usedSlugs, usedRegions);
-  return [
-    ...pickedLandmarks.map((dossier): CuratedThread => ({ dossier, badge: "Landmark" })),
-    ...pickedGems.map((dossier): CuratedThread => ({ dossier, badge: "Hidden Gem" })),
-  ];
-});
+/**
+ * The front page of the year being read: the dossiers nearest to it, wherever they happened, so
+ * every turn of the timeline reprints the news from another century.
+ */
+const nearYear = $derived(
+  [...data.index.dossiers]
+    .sort((a, b) => Math.abs(a.focalYear - year) - Math.abs(b.focalYear - year))
+    .slice(0, 5)
+    .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
+);
+const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
+const gapLabel = (gap: number) =>
+  gap === 0 ? "this year" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "year" : "years"} ${gap > 0 ? "later" : "earlier"}`;
 
 const lensCounts = $derived.by(() => {
   const counts = Object.fromEntries(MAP_LENSES.map((l) => [l, 0])) as Record<MapLens, number>;
@@ -734,15 +688,39 @@ onMount(() => {
           <p class="start-kicker">
             <span class="gz-medal on" style:--medal-fill={LENS_COLOR[lens]}><Icon name={lens} size={18} /></span>
             <span class="gz-kicker">{LENS_META[lens].label}</span>
-            <span class="gz-aside">{formatYear(year)}</span>
           </p>
-          <h1 class="gz-display">Pick a thread, or scrub to any year</h1>
+          <h1 class="gz-display">The world in {formatYear(year)}</h1>
           <p class="start-lede">
-            Every beacon on the globe opens a dossier of letters, objects and sources. Or start from
-            something on your table.
+            The {countWord(nearYear.length)} stories nearest this year, from {countWord(nearRegions)}
+            {nearRegions === 1 ? "region" : "regions"} of the world.
           </p>
+          <ol class="headlines">
+            {#each nearYear as n, i (n.d.slug)}
+              <li class:lead={i === 0}>
+                <a
+                  href={`/dossier/${n.d.slug}`}
+                  onclick={(ev) => {
+                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+                    ev.preventDefault();
+                    void openDossier(n.d.slug, n.d.focalYear);
+                  }}
+                >
+                  <span class="h-meta">
+                    <span class="gz-kicker" style:--deep={REGION_TONE[n.d.region].deep}>{REGION_LABELS[n.d.region]}</span>
+                    <span class="h-when">{formatYear(n.d.focalYear)}, {gapLabel(n.gap)}</span>
+                  </span>
+                  <span class="h-place">{n.parts.place}</span>
+                  {#if i === 0}
+                    <span class="h-sub">{n.d.subtitle}</span>
+                  {:else if n.parts.theme}
+                    <span class="h-theme">{n.parts.theme}</span>
+                  {/if}
+                </a>
+              </li>
+            {/each}
+          </ol>
 
-          <span class="gz-numeral">{roman(1)}<span>Where did your morning come from?</span></span>
+          <h2 class="gz-label start-label">Where did your morning come from?</h2>
           <ul class="trail-list">
             {#each data.trails as trail (trail.slug)}
               <li>
@@ -750,34 +728,6 @@ onMount(() => {
                   <span class="trail-item">{trail.everydayItem}</span>
                   <span class="gz-aside">{countWord(trail.stops.length)} stops</span>
                 </button>
-              </li>
-            {/each}
-          </ul>
-
-          <div class="threads-head">
-            <span class="gz-numeral">{roman(2)}<span>Landmarks and hidden gems</span></span>
-            <button type="button" class="gz-medal" aria-label="Show other threads" title="Show others" onclick={() => (threadRotation += 1)}>
-              <Icon name="wander" size={16} />
-            </button>
-          </div>
-          <ul class="thread-list">
-            {#each curatedThreads as item (item.dossier.slug)}
-              <li>
-                <a
-                  href={`/dossier/${item.dossier.slug}`}
-                  class="thread-row"
-                  onclick={(ev) => {
-                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
-                    ev.preventDefault();
-                    void openDossier(item.dossier.slug, item.dossier.focalYear);
-                  }}
-                >
-                  <span class="thread-meta">
-                    <span class="gz-kicker" style:--deep={REGION_TONE[item.dossier.region].deep}>{REGION_LABELS[item.dossier.region]}</span>
-                    <span class="gz-aside">{formatYear(item.dossier.focalYear)}</span>
-                  </span>
-                  <span class="thread-name">{item.dossier.title}</span>
-                </a>
               </li>
             {/each}
           </ul>
@@ -907,32 +857,61 @@ onMount(() => {
     text-transform: capitalize;
   }
   .trail-row:hover .trail-item,
-  .thread-row:hover .thread-name {
-    color: var(--lapis);
+  .headlines a:hover .h-place {
+    color: var(--rubric);
   }
-  .threads-head {
+  /* The year's front page: a lead story with its standfirst, then shorter items under fine rules. */
+  .headlines {
+    list-style: none;
+    margin: 0 0 36px;
+    padding: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .headlines a {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .thread-row {
-    display: block;
-    padding: 12px 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 14px 0;
     border-bottom: 1px solid var(--line);
     color: var(--ink);
   }
-  .thread-meta {
+  .h-meta {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    gap: 12px;
   }
-  .thread-name {
-    display: block;
-    margin-top: 2px;
+  .h-when {
     font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .h-place {
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.25;
+    transition: color 160ms ease;
+  }
+  .lead .h-place {
+    font-size: 28px;
+    font-weight: 380;
+    letter-spacing: -0.015em;
+  }
+  .h-theme,
+  .h-sub {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .lead .h-sub {
     font-size: 17px;
-    font-weight: 400;
-    line-height: 1.35;
+  }
+  .start-label {
+    margin: 0 0 6px;
   }
   .text-btn {
     display: inline-flex;

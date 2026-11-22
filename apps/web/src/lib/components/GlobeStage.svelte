@@ -35,6 +35,7 @@ import {
   postmarksToGeoJson,
 } from "#lib/geo-arcs.ts";
 import { LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
+import { SEAS } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
@@ -143,6 +144,7 @@ let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | 
 let inspectionCard = $state<InspectionCard | null>(null);
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
+let seaLabels = $state<{ name: string; x: number; y: number; ocean: boolean }[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let rafSyncId = 0;
 
@@ -217,6 +219,19 @@ function graticuleGeoJson() {
   };
 }
 
+/** The equator, the tropics and the polar circles, drawn dashed as on old charts. */
+function parallelsGeoJson() {
+  const lats = [0, 23.44, -23.44, 66.56, -66.56];
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: {
+      type: "MultiLineString" as const,
+      coordinates: lats.map((lat) => Array.from({ length: 145 }, (_, i) => [-180 + i * 2.5, lat] as [number, number])),
+    },
+  };
+}
+
 function buildDetailFilter(targetYear: Year) {
   return [
     "all",
@@ -237,11 +252,11 @@ function syncDataToMap() {
   }
 
   const polityFilter = buildPolityFilter(year);
-  for (const id of ["polities-fill", "polities-line", "polities-hair"]) {
+  for (const id of ["polities-fill", "polities-ribbon", "polities-line", "polities-hair"]) {
     if (map.getLayer(id)) map.setFilter(id, polityFilter);
   }
   const focusFilter = buildFocusFilter(year, focusName);
-  for (const id of ["polity-focus", "focus-edge"]) {
+  for (const id of ["polity-focus", "focus-ribbon", "focus-edge"]) {
     if (map.getLayer(id)) map.setFilter(id, focusFilter);
   }
 
@@ -288,7 +303,7 @@ function syncDataToMap() {
       "case",
       ["==", ["get", "lensMatch"], 1],
       LENS_COLOR[lens],
-      "#FFFFFF",
+      "#C9CED9",
     ]);
   }
 
@@ -381,6 +396,29 @@ function refreshLabels() {
     placed.push({ ...box, name: p.name, major, focus: p.name === focusName });
   }
   polityLabels = placed;
+  refreshSeas(placed);
+}
+
+/** Sea names in spaced italic, only where the sea faces the reader and no polity name sits. */
+function refreshSeas(taken: readonly { x: number; y: number; w: number }[]) {
+  if (!map) return;
+  const c = map.getCenter();
+  const c0 = c.lng * (Math.PI / 180);
+  const c1 = c.lat * (Math.PI / 180);
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  const out: { name: string; x: number; y: number; ocean: boolean }[] = [];
+  for (const sea of SEAS) {
+    const l = sea.at[0] * (Math.PI / 180);
+    const p = sea.at[1] * (Math.PI / 180);
+    const cos = Math.sin(c1) * Math.sin(p) + Math.cos(c1) * Math.cos(p) * Math.cos(l - c0);
+    if (projection === "globe" && cos < Math.cos(70 * (Math.PI / 180))) continue;
+    const pt = map.project(sea.at);
+    if (pt.x < 40 || pt.y < 20 || pt.x > w - 40 || pt.y > h - 20) continue;
+    const box = { x: pt.x, y: pt.y, w: sea.name.length * (sea.ocean ? 11 : 7.5) };
+    if (taken.some((t) => overlaps(t, box)) || out.some((o) => Math.hypot(o.x - pt.x, o.y - pt.y) < 60)) continue;
+    out.push({ name: sea.name, x: pt.x, y: pt.y, ocean: Boolean(sea.ocean) });
+  }
+  seaLabels = out;
 }
 
 async function loadPolityTones(m: MapLibreMap) {
@@ -389,6 +427,7 @@ async function loadPolityTones(m: MapLibreMap) {
   const { tones } = PolityTonesSchema.parse(await res.json());
   if (m.getLayer("polities-fill")) {
     m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
+    m.setPaintProperty("polities-ribbon", "line-color", polityToneExpression(tones, MAP.toneEdges) as never);
   }
 }
 
@@ -451,6 +490,7 @@ onMount(() => {
         url: resolveTilePmtilesUrl(startEra?.file ?? index.tiles.eras[0]?.file ?? "", origin),
       },
       "graticule-src": { type: "geojson", data: graticuleGeoJson() },
+      "parallels-src": { type: "geojson", data: parallelsGeoJson() },
       "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
@@ -511,12 +551,42 @@ onMount(() => {
         paint: { "fill-color": MAP.tones[0] },
       },
       {
+        id: "polities-ribbon",
+        type: "line",
+        source: "polities-src",
+        "source-layer": "polities",
+        filter: initialPolityFilter,
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": MAP.toneEdges[0],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 7, 7, 11],
+          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.5, 4, 3.5, 7, 5.5],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 5, 7, 8],
+          "line-opacity": 0.6,
+        },
+      },
+      {
         id: "polity-focus",
         type: "fill",
         source: "polities-src",
         "source-layer": "polities",
         filter: buildFocusFilter(year, null),
-        paint: { "fill-color": MAP.focus },
+        paint: { "fill-color": MAP.focus, "fill-opacity": 0.2 },
+      },
+      {
+        id: "focus-ribbon",
+        type: "line",
+        source: "polities-src",
+        "source-layer": "polities",
+        filter: buildFocusFilter(year, null),
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": MAP.focus,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 4, 4, 9, 7, 13],
+          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 4.5, 7, 6.5],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 6, 7, 9],
+          "line-opacity": 0.55,
+        },
       },
       {
         id: "polities-line",
@@ -533,8 +603,13 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        layout: { "line-join": "round" },
-        paint: { "line-color": MAP.hair, "line-width": 0.4, "line-opacity": 0.28 },
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": MAP.hair,
+          "line-width": 1,
+          "line-opacity": 0.5,
+          "line-dasharray": [0.1, 2.2],
+        },
       },
       {
         id: "focus-edge",
@@ -543,7 +618,18 @@ onMount(() => {
         "source-layer": "polities",
         filter: buildFocusFilter(year, null),
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.focusEdge, "line-width": 0.9 },
+        paint: { "line-color": MAP.focusEdge, "line-width": 1.4 },
+      },
+      {
+        id: "parallels",
+        type: "line",
+        source: "parallels-src",
+        paint: {
+          "line-color": MAP.arc,
+          "line-width": 0.7,
+          "line-opacity": 0.35,
+          "line-dasharray": [6, 4],
+        },
       },
       {
         id: "coast",
@@ -713,11 +799,23 @@ onMount(() => {
         source: "beacons-src",
         paint: {
           "circle-radius": ["case", ["==", ["get", "inSpan"], 1], 6, 4.5],
-          "circle-color": ["case", ["==", ["get", "lensMatch"], 1], LENS_COLOR[lens], "#FFFFFF"],
-          "circle-stroke-width": 2.5,
+          "circle-color": ["case", ["==", ["get", "lensMatch"], 1], LENS_COLOR[lens], "#C9CED9"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
+          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.5],
+          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.5],
+        },
+      },
+      {
+        id: "beacons-ring",
+        type: "circle",
+        source: "beacons-src",
+        paint: {
+          "circle-radius": ["case", ["==", ["get", "inSpan"], 1], 9.5, 7.5],
+          "circle-color": "rgba(0, 0, 0, 0)",
+          "circle-stroke-width": 1,
           "circle-stroke-color": MAP.arc,
-          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.38],
-          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.38],
+          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 0.75, 0.2],
         },
       },
       {
@@ -769,6 +867,7 @@ onMount(() => {
     };
     m.on("movestart", () => {
       polityLabels = [];
+      seaLabels = [];
     });
     m.on("idle", () => {
       refreshFocus();
@@ -972,6 +1071,9 @@ onMount(() => {
   <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
 
   <div class="labels" aria-hidden="true">
+    {#each seaLabels as sl (`${sl.name}-${sl.x}`)}
+      <span class="sea-label" class:ocean={sl.ocean} style:left={`${sl.x}px`} style:top={`${sl.y}px`}>{sl.name}</span>
+    {/each}
     {#each polityLabels as l (l.name)}
       <span class="polity-label" class:major={l.major} class:focus={l.focus} style:left={`${l.x}px`} style:top={`${l.y}px`}>
         {l.name}
@@ -1193,8 +1295,22 @@ onMount(() => {
     letter-spacing: 0.22em;
   }
   .polity-label.focus {
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(15, 26, 58, 0.35);
+    color: var(--lapis-deep);
+  }
+  .sea-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12.5px;
+    letter-spacing: 0.08em;
+    color: #4a5c8f;
+    white-space: nowrap;
+    text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
+  }
+  .sea-label.ocean {
+    font-size: 14px;
+    letter-spacing: 0.32em;
   }
   .map-controls {
     position: absolute;

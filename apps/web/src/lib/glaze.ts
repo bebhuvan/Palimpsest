@@ -18,6 +18,17 @@ export const MAP = {
   ocean: "#F3F6FA",
   land: "#ECEEF1",
   tones: ["#C5D1EE", "#C4E1D5", "#F1D9C4", "#D8D1EE", "#EDD0D8", "#C7DFEC", "#ECE2BE", "#D3E2C3"],
+  /** The same tones laid on heavier, for the hand-coloured ribbon inside each frontier. */
+  toneEdges: [
+    "#8FA3D6",
+    "#86BBA4",
+    "#DDAA80",
+    "#AC9FD8",
+    "#D69AAB",
+    "#88B8D2",
+    "#CDB86F",
+    "#A3C287",
+  ],
   focus: "#2E4C99",
   focusEdge: "#172E66",
   edge: "#FFFFFF",
@@ -60,13 +71,16 @@ export const ARC_KIND_LABEL: Record<ArcKind, string> = {
  * Turn `polity-tones.json` into MapLibre `match` arms. Tone 0 is the largest list, so it becomes
  * the fallback and is never sent to the GPU as literals.
  */
-export function polityToneExpression(tones: readonly (readonly string[])[]): unknown {
+export function polityToneExpression(
+  tones: readonly (readonly string[])[],
+  palette: readonly string[] = MAP.tones,
+): unknown {
   const arms: unknown[] = [];
   tones.forEach((names, tone) => {
     if (tone === 0 || names.length === 0) return;
-    arms.push([...names], MAP.tones[tone]);
+    arms.push([...names], palette[tone]);
   });
-  return arms.length === 0 ? MAP.tones[0] : ["match", ["get", "name"], ...arms, MAP.tones[0]];
+  return arms.length === 0 ? palette[0] : ["match", ["get", "name"], ...arms, palette[0]];
 }
 
 export interface BridgeView {

@@ -707,12 +707,14 @@ async function copyText(kind: "cite" | "share") {
   .hero-text {
     padding-bottom: 64px;
   }
+  /* Each item carries its own dot in a gutter to its left; a dot that would start a line is clipped. */
   .kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 14px;
-    margin: 0;
+    row-gap: 4px;
+    margin: 0 0 0 -28px;
+    clip-path: inset(0 0 0 28px);
   }
   .kind,
   .region,
@@ -732,10 +734,13 @@ async function copyText(kind: "cite" | "share") {
   .era {
     color: var(--muted);
   }
+  .kind::before,
   .region::before,
   .era::before {
     content: "·";
-    margin-right: 14px;
+    display: inline-block;
+    width: 28px;
+    text-align: center;
     color: var(--muted);
   }
   h1 {

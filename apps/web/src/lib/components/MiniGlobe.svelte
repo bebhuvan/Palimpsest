@@ -62,9 +62,17 @@ const drawn = $derived(
   })),
 );
 
+/** Arc ends get dots; names come from pins when given, so one place is never labelled twice. */
+const dots = $derived(
+  arcs.flatMap((arc) => [arc.from.coords, arc.to.coords]).flatMap((c) => {
+    const xy = project(c);
+    return xy ? [xy] : [];
+  }),
+);
+
 const ends = $derived.by(() => {
   const seen = new Map<string, { name: string; xy: [number, number] }>();
-  for (const arc of arcs) {
+  for (const arc of pins.length > 0 ? [] : arcs) {
     for (const pin of [arc.from, arc.to]) {
       const xy = project(pin.coords);
       if (xy) seen.set(pin.name, { name: pin.name, xy });
@@ -101,8 +109,8 @@ const ends = $derived.by(() => {
       stroke-dasharray={arc.dashed ? "6 7" : undefined}
     />
   {/each}
-  {#each ends as end (end.name)}
-    <circle cx={end.xy[0]} cy={end.xy[1]} r="4" fill="#FFFFFF" stroke="#2443C9" stroke-width="2" />
+  {#each [...dots, ...ends.map((e) => e.xy)] as xy, i (i)}
+    <circle cx={xy[0]} cy={xy[1]} r="4" fill="#FFFFFF" stroke="#2443C9" stroke-width="2" />
   {/each}
   {#each ends as end (end.name)}
     <text

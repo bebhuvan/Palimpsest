@@ -18,6 +18,7 @@ import {
   EntitySummariesSchema,
   type HistoricalCity,
   HistoricalCitySchema,
+  LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
   MAP_LENSES,
@@ -44,6 +45,7 @@ import {
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { syncIntroPeekDoors } from "./harvest-graph.ts";
+import { compileLandOutline } from "./land-outline.ts";
 import { compilePolityTones } from "./polity-tones.ts";
 import {
   ANCHOR_CITIES,
@@ -348,6 +350,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeGroundStaticArtifacts(apiOutData, apiOutWeb, ground.polities, ground.cells);
   const polityTones = PolityTonesSchema.parse(compilePolityTones(ground.polities, ground.cells));
   writeJsonDual(apiOutData, apiOutWeb, "polity-tones.json", polityTones);
+  const landPath = join(rawDir, "ne50.geojson");
+  if (existsSync(landPath)) {
+    const land = LandOutlineSchema.parse(
+      compileLandOutline(JSON.parse(readFileSync(landPath, "utf8"))),
+    );
+    writeJsonDual(apiOutData, apiOutWeb, "land.json", land);
+  }
 
   const validatedTrails = OriginTrailsSchema.parse(trails);
   const trailSlugs = validatedTrails.map((t) => t.slug);

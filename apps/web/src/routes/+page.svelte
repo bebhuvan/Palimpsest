@@ -36,6 +36,7 @@ import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
+import { REGION_TONE } from "#lib/glaze.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
@@ -753,8 +754,9 @@ onMount(() => {
                     void openDossier(item.dossier.slug, item.dossier.focalYear);
                   }}
                 >
-                  <span class="gz-meta tabular">
-                    {item.badge === "Landmark" ? "Landmark" : "Hidden gem"} · {REGION_LABELS[item.dossier.region]} · {formatYear(item.dossier.focalYear)}
+                  <span class="thread-meta tabular">
+                    <span style:color={REGION_TONE[item.dossier.region].deep}>{REGION_LABELS[item.dossier.region]}</span>
+                    <span>{formatYear(item.dossier.focalYear)}</span>
                   </span>
                   <span class="thread-name">{item.dossier.title}</span>
                 </a>
@@ -889,6 +891,13 @@ onMount(() => {
     padding: 12px 0;
     border-bottom: 1px solid var(--line);
     color: var(--ink);
+  }
+  .thread-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
   }
   .thread-name {
     display: block;

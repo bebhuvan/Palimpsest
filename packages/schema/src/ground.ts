@@ -43,6 +43,14 @@ export const PolityTonesSchema = z.object({
 });
 export type PolityTones = z.infer<typeof PolityTonesSchema>;
 
+/** Thinned land silhouette for decorative mini globes (never for borders or claims). */
+export const LandOutlineSchema = z.object({
+  schemaVersion: z.literal(1),
+  source: z.string().min(1),
+  rings: z.array(z.array(z.tuple([z.number(), z.number()])).min(3)),
+});
+export type LandOutline = z.infer<typeof LandOutlineSchema>;
+
 export const GroundTileSchema = z.object({
   schemaVersion: z.literal(1),
   tileKey: z.string().regex(/^\d+_\d+$/),

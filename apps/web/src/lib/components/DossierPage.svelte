@@ -17,7 +17,7 @@ import {
   sentenceCase,
   splitCausalBeats,
 } from "#lib/dossier-view.ts";
-import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL } from "#lib/glaze.ts";
+import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
 import DoorText from "./DoorText.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import SourceList from "./SourceList.svelte";
@@ -45,6 +45,7 @@ const LINE_TITLE = {
 } as const;
 
 let voiceIdx = $state(0);
+let brokenImages = $state<Record<string, boolean>>({});
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
 
@@ -54,6 +55,17 @@ $effect(() => {
   modern = false;
 });
 
+const tone = $derived(REGION_TONE[dossier.region]);
+/** The museum wall: up to five real images, widths in proportion to their shapes. */
+const wall = $derived(
+  dossier.entities
+    .filter((e) => e.media && !brokenImages[e.id])
+    .slice(0, 5)
+    .map((e) => ({
+      e,
+      ratio: e.media?.width && e.media?.height ? Math.min(1.8, Math.max(0.55, e.media.width / e.media.height)) : 0.8,
+    })),
+);
 const globeHref = $derived(`/?dossier=${dossier.slug}&year=${dossier.focalYear}`);
 const sup = (ids: readonly string[]) => citationNumbers(ids, dossier.sources);
 
@@ -154,6 +166,8 @@ async function copyText(kind: "cite" | "share") {
   {/if}
 {/snippet}
 
+<div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
+<div class="hero-band">
 <section class="hero">
   <div>
     <div class="hero-meta">
@@ -165,7 +179,7 @@ async function copyText(kind: "cite" | "share") {
     <p class="hero-sub">{dossier.subtitle}</p>
     <div class="hero-actions">
       <a href={globeHref} class="gz-btn primary">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFFFFF" stroke-width="1.3"></circle><path d="M1.5 8h13M8 1.5c-2 2-3 4.2-3 6.5s1 4.5 3 6.5" fill="none" stroke="#FFFFFF" stroke-width="1.1"></path></svg>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"></circle><path d="M1.5 8h13M8 1.5c-2 2-3 4.2-3 6.5s1 4.5 3 6.5" fill="none" stroke="currentColor" stroke-width="1.1"></path></svg>
         Open on the globe
       </a>
       <button type="button" class="text-link" onclick={() => copyText("cite")}>{copied === "cite" ? "Citation copied" : "Cite"}</button>
@@ -190,6 +204,27 @@ async function copyText(kind: "cite" | "share") {
     </figure>
   {/if}
 </section>
+
+</div>
+
+{#if wall.length >= 3}
+  <section class="wall" aria-label="Pictures from this dossier">
+    {#each wall as w (w.e.id)}
+      {@const href = w.e.entitySlug ? `/entity/${w.e.entitySlug}` : null}
+      <figure style:--ratio={w.ratio}>
+        {#if href}
+          <a {href}><img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" onerror={() => (brokenImages = { ...brokenImages, [w.e.id]: true })} /></a>
+        {:else}
+          <img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" onerror={() => (brokenImages = { ...brokenImages, [w.e.id]: true })} />
+        {/if}
+        <figcaption>
+          <span class="wall-name">{w.e.name}</span>
+          <span class="wall-credit">{w.e.dateLabel} · {w.e.media?.credit}, {w.e.media?.license}</span>
+        </figcaption>
+      </figure>
+    {/each}
+  </section>
+{/if}
 
 <nav class="chip-nav" aria-label="On this page">
   {#each toc as t (t.id)}
@@ -519,7 +554,7 @@ async function copyText(kind: "cite" | "share") {
       <div class="keep-grid">
         {#each related as r (r.card.slug)}
           <a href={`/dossier/${r.card.slug}`} class="keep-card">
-            <span class="gz-label">{r.view.tag}</span>
+            <span class="gz-label keep-tag" style:color={REGION_TONE[r.card.region].deep}>{r.view.tag}</span>
             <span class="keep-title">{r.card.title}</span>
             <span class="gz-meta">{r.card.eraLabel}</span>
             {#if r.note}<span class="keep-note">{r.note}</span>{/if}
@@ -529,8 +564,12 @@ async function copyText(kind: "cite" | "share") {
     </div>
   </section>
 {/if}
+</div>
 
 <style>
+  .hero-band {
+    background: var(--wash);
+  }
   .hero {
     max-width: 1240px;
     margin: 0 auto;
@@ -547,8 +586,11 @@ async function copyText(kind: "cite" | "share") {
     font-size: 13.5px;
     color: var(--muted);
   }
+  .hero-meta {
+    color: var(--ink-2);
+  }
   .hero-meta .kind {
-    color: var(--cobalt);
+    color: var(--deep);
     font-weight: 600;
   }
   h1 {
@@ -605,6 +647,44 @@ async function copyText(kind: "cite" | "share") {
   }
   .chip-nav {
     display: none;
+  }
+  .wall {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 40px 32px 8px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .wall figure {
+    flex: var(--ratio) 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .wall img {
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--ratio);
+    object-fit: cover;
+    background: #f1f2f5;
+  }
+  .wall a:hover img {
+    opacity: 0.92;
+  }
+  .wall figcaption {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+  .wall-name {
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .wall-credit {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--muted);
   }
   .layout {
     max-width: 1240px;
@@ -671,6 +751,14 @@ async function copyText(kind: "cite" | "share") {
     font-size: 30px;
     line-height: 1.3;
     letter-spacing: -0.01em;
+  }
+  .reading p:first-child::first-letter {
+    float: left;
+    margin: 0.06em 0.1em 0 0;
+    font-size: 4.4em;
+    line-height: 0.82;
+    font-weight: 500;
+    color: var(--deep);
   }
   .reading p {
     margin: 0 0 22px;
@@ -924,6 +1012,20 @@ async function copyText(kind: "cite" | "share") {
     font-size: 12.5px;
     color: var(--muted);
   }
+  #voices {
+    padding: 56px 0 64px;
+    background: var(--wash);
+    box-shadow: 0 0 0 100vmax var(--wash);
+    clip-path: inset(0 -100vmax);
+  }
+  .letter blockquote::before {
+    content: "“";
+    display: block;
+    height: 0.62em;
+    font-size: 4.2em;
+    line-height: 1;
+    color: var(--deep);
+  }
   .letter {
     margin: 0;
     padding: 28px 0 0;
@@ -943,8 +1045,8 @@ async function copyText(kind: "cite" | "share") {
   .letter blockquote {
     margin: 0;
     font-family: var(--serif);
-    font-size: 20px;
-    line-height: 1.7;
+    font-size: 23px;
+    line-height: 1.6;
   }
   .letter-context {
     margin: 16px 0 0;
@@ -1131,7 +1233,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .keep-going {
     border-top: 1px solid var(--line);
-    border-top: 1px solid var(--line);
   }
   .keep-inner {
     max-width: 1240px;
@@ -1172,6 +1273,19 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   @media (max-width: 900px) {
+    .wall {
+      overflow-x: auto;
+      padding: 24px 20px 4px;
+      gap: 12px;
+      scrollbar-width: none;
+    }
+    .wall figure {
+      flex: none;
+      width: calc(200px * var(--ratio));
+    }
+    #voices {
+      padding: 40px 0 44px;
+    }
     .hero {
       padding: 20px 20px 28px;
       gap: 24px;
@@ -1184,10 +1298,6 @@ async function copyText(kind: "cite" | "share") {
     .hero-sub {
       font-size: 17px;
       margin-bottom: 18px;
-    }
-    .hero-actions .primary {
-      width: 100%;
-      min-height: 50px;
     }
     .hero-globe {
       order: -1;

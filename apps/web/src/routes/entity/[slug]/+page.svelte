@@ -15,6 +15,7 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { sentenceCase } from "#lib/dossier-view.ts";
+import { REGION_TONE } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -231,7 +232,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
 <SiteHeader current="explore" />
 
-<main class="record">
+<main class="record" style:--wash={REGION_TONE[entity.region].wash} style:--deep={REGION_TONE[entity.region].deep}>
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="/explore">Records</a><span aria-hidden="true">/</span>
     <a href={`/explore?q=${encodeURIComponent(entity.name)}`}>{KIND_META[entity.kind].plural}</a><span aria-hidden="true">/</span>
@@ -426,6 +427,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     padding: 24px 32px 72px;
   }
   .crumbs {
+    padding-bottom: 8px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -439,6 +441,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .hero {
+    padding: 40px 0 48px;
+    background: var(--wash);
+    box-shadow: 0 0 0 100vmax var(--wash);
+    clip-path: inset(0 -100vmax);
     display: grid;
     grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
     gap: 56px;

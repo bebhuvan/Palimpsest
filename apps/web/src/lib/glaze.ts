@@ -2,7 +2,7 @@
  * Glaze design constants that code (not CSS) needs: MapLibre paint values, lens swatches and the
  * reader-facing labels the boards specify. CSS custom properties in app.css hold the same colours.
  */
-import type { ArcKind, BridgeCard, InsightDiscipline, MapLens } from "@atlas/schema";
+import type { ArcKind, BridgeCard, InsightDiscipline, MapLens, WorldRegion } from "@atlas/schema";
 
 /** Lens swatches, beacon fills and connection dots. Never used as text colour (too light). */
 export const LENS_COLOR: Record<MapLens, string> = {
@@ -91,3 +91,18 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
   }
   return { tag: "Same thread" };
 }
+
+/**
+ * Each world region takes one of the map tones as its page atmosphere: a pale wash for colour
+ * fields and a deep companion for type accents (>= 4.5:1 on the wash).
+ */
+export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
+  europe: { wash: "#DCE4F5", deep: "#2E4A9E" },
+  americas: { wash: "#F4EAB0", deep: "#665600" },
+  "south-asia": { wash: "#F9DCD3", deep: "#953A22" },
+  "central-asia-steppe": { wash: "#E5E0F5", deep: "#56459A" },
+  "east-asia": { wash: "#F4E0E6", deep: "#8E3554" },
+  "southeast-asia-oceania": { wash: "#DAEBF3", deep: "#1F5F7E" },
+  "west-asia-north-africa": { wash: "#D3EBEA", deep: "#1C605B" },
+  africa: { wash: "#E1ECD6", deep: "#3E6A26" },
+};

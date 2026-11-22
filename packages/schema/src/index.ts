@@ -77,6 +77,8 @@ export {
   type GroundStratum,
   type GroundTile,
   GroundTileSchema,
+  type LandOutline,
+  LandOutlineSchema,
   POLITY_TONE_COUNT,
   PolitiesIndexSchema,
   type PolityIndexEntry,

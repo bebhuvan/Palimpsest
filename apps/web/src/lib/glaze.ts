@@ -145,15 +145,16 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
 
 /**
  * Each world region takes one of the map tones as its page atmosphere: a pale wash for colour
- * fields and a deep companion for type accents (>= 4.5:1 on the wash).
+ * fields and a deep companion for type accents (>= 4.5:1 on the wash). The deep tone is only ever
+ * used as a CSS colour, so it carries its own lighter night value for the dark paper.
  */
 export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: { wash: "#DCE4F5", deep: "#2E4A9E" },
-  americas: { wash: "#F4EAB0", deep: "#665600" },
-  "south-asia": { wash: "#F9DCD3", deep: "#953A22" },
-  "central-asia-steppe": { wash: "#E5E0F5", deep: "#56459A" },
-  "east-asia": { wash: "#F4E0E6", deep: "#8E3554" },
-  "southeast-asia-oceania": { wash: "#DAEBF3", deep: "#1F5F7E" },
-  "west-asia-north-africa": { wash: "#D3EBEA", deep: "#1C605B" },
-  africa: { wash: "#E1ECD6", deep: "#3E6A26" },
+  europe: { wash: "#DCE4F5", deep: "light-dark(#2E4A9E, #8FA8F0)" },
+  americas: { wash: "#F4EAB0", deep: "light-dark(#665600, #D9C25A)" },
+  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#953A22, #F08F72)" },
+  "central-asia-steppe": { wash: "#E5E0F5", deep: "light-dark(#56459A, #A99AF0)" },
+  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#8E3554, #EE8FB0)" },
+  "southeast-asia-oceania": { wash: "#DAEBF3", deep: "light-dark(#1F5F7E, #6FBEDF)" },
+  "west-asia-north-africa": { wash: "#D3EBEA", deep: "light-dark(#1C605B, #63C7BE)" },
+  africa: { wash: "#E1ECD6", deep: "light-dark(#3E6A26, #93C873)" },
 };

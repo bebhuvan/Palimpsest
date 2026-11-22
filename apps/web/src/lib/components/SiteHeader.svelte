@@ -178,8 +178,11 @@ const NAV = [
   .primary {
     display: flex;
     gap: 30px;
-    font-family: var(--serif);
-    font-size: 17px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
   .primary a {
     position: relative;
@@ -204,7 +207,6 @@ const NAV = [
   }
   .primary a[aria-current="page"] {
     color: var(--ink);
-    font-style: italic;
   }
   .primary a[aria-current="page"]::after,
   .primary a:hover::after {
@@ -317,7 +319,7 @@ const NAV = [
       display: flex;
       align-items: center;
       min-height: 48px;
-      font-size: 19px;
+      font-size: 13px;
       border-bottom: 1px solid var(--line);
     }
     .primary a::after {

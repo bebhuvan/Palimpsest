@@ -190,6 +190,13 @@ function dateOf(hit: SearchHit): string {
 /** The date sits beside each title, so a trailing "(1665)" or "(1708 CE)" in the title is not repeated. */
 const shortTitle = (title: string) => title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
 
+/** "Place: theme" titles read as a name and an italic line; a leading "1526:" repeats the date and goes. */
+function titleParts(title: string): { place: string; theme: string | null } {
+  const t = shortTitle(title).replace(/^\d{1,4}(?:\s*(?:BCE|CE))?:\s*/, "");
+  const at = t.indexOf(": ");
+  return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
+}
+
 const dossiersByRegion = $derived(
   WORLD_REGIONS.map((r) => ({
     r,
@@ -391,10 +398,12 @@ const jsonLd = $derived({
           </h3>
           <ul>
             {#each g.items as d (d.slug)}
+              {@const parts = titleParts(d.title)}
               <li>
                 <a href={`/dossier/${d.slug}`} class="dossier-row">
                   <span class="year">{formatYear(d.focalYear)}</span>
-                  <span class="dossier-title">{shortTitle(d.title)}</span>
+                  <span class="dossier-title">{parts.place}</span>
+                  {#if parts.theme}<span class="dossier-theme">{parts.theme}</span>{/if}
                 </a>
               </li>
             {/each}
@@ -840,36 +849,52 @@ const jsonLd = $derived({
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 22px 28px;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 30px 36px;
   }
   .dossier-row {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding-left: 12px;
-    border-left: 1px solid var(--line-strong);
     color: var(--ink);
-    transition: border-color 180ms ease;
-  }
-  .dossier-row:hover {
-    border-left-color: var(--rubric);
   }
   .dossier-row .year {
-    font-family: var(--serif);
-    font-size: 24px;
-    font-weight: 330;
-    line-height: 1;
-    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
     color: var(--deep);
-    font-variant-numeric: oldstyle-nums;
+  }
+  .dossier-row .year::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line-strong);
+    transition: background 180ms ease;
+  }
+  .dossier-row:hover .year::after {
+    background: var(--rubric);
   }
   .dossier-title {
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 21px;
     font-weight: 400;
-    line-height: 1.35;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
     transition: color 180ms ease;
+  }
+  .dossier-theme {
+    margin-top: 6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15.5px;
+    line-height: 1.4;
+    color: var(--ink-2);
+    text-wrap: pretty;
   }
   .dossier-row:hover .dossier-title {
     color: var(--rubric);

@@ -44,6 +44,8 @@ const OVER_Y = 30;
 const FINE_Y = 118;
 const NEEDLE_TOP = 58;
 const LABEL_ROWS = [98, 77] as const;
+/** Average advance of a 15px Newsreader italic character, for fitting names without measuring. */
+const CHAR_W = 7.4;
 
 const frac = (y: number) => yearToWarpedSlider(y as Year) / SLIDER_MAX;
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
@@ -145,11 +147,17 @@ const marks = $derived.by(() => {
   );
   for (const m of byNearness) {
     if (placed.length >= maxLabels) break;
-    const text = clip(m.b.title, maxChars);
-    const w = text.length * 7.1 + 4;
+    // Room on each side of the mark, in characters; a name goes where it fits best, clipped to fit.
+    const roomLeft = Math.floor((m.x - 6 - PAD) / CHAR_W);
+    const roomRight = Math.floor((width - PAD - m.x - 6) / CHAR_W);
+    const want = Math.min(maxChars, m.b.title.length);
     let left = m.x < c - 4;
-    if (left && m.x - 6 - w < PAD) left = false;
-    else if (!left && m.x + 6 + w > width - PAD && m.x - 6 - w >= PAD) left = true;
+    if (left && roomLeft < want && roomRight > roomLeft) left = false;
+    else if (!left && roomRight < want && roomLeft > roomRight) left = true;
+    const room = Math.min(maxChars, left ? roomLeft : roomRight);
+    if (room < 10) continue;
+    const text = clip(m.b.title, room);
+    const w = text.length * CHAR_W;
     const lo = left ? m.x - 6 - w : m.x + 6;
     const hi = lo + w;
     for (let row = 0; row < LABEL_ROWS.length; row += 1) {

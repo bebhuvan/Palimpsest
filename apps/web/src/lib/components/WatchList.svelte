@@ -23,14 +23,16 @@ const { notes }: Props = $props();
   li {
     display: grid;
     grid-template-columns: 30px minmax(0, 1fr);
-    font-size: 15.5px;
+    font-family: var(--serif);
+    font-size: 16px;
     line-height: 1.6;
+    color: var(--reading);
   }
   .num {
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
     line-height: 1.5;
-    color: var(--muted);
+    color: var(--deep, var(--muted));
   }
 </style>

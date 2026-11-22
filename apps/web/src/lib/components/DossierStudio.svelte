@@ -13,7 +13,7 @@ import {
   type Year,
 } from "@atlas/schema";
 import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
-import { bridgeView, REGION_TONE } from "#lib/glaze.ts";
+import { bridgeView, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import DoorText from "./DoorText.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -36,6 +36,7 @@ $effect(() => {
   dossier.slug;
   tab = "brief";
   pickedArc = null;
+  plateFailed = {};
 });
 
 const tabs = $derived(
@@ -52,6 +53,16 @@ const firstPara = $derived(
   segmentTextWithDoors(dossier.historianIntro.paragraphs[0] ?? "", dossier.peekDoors ?? [], new Set()),
 );
 const voice = $derived(dossier.voices[0]);
+let plateFailed = $state<Record<string, boolean>>({});
+/** The frontispiece: one real picture from the dossier, preferring a portrait-ish shape. */
+const plate = $derived.by(() => {
+  const withMedia = dossier.entities.filter((e) => e.media && !plateFailed[e.id]);
+  const shaped = withMedia.find((e) => {
+    const r = (e.media?.width ?? 0) / (e.media?.height || 1);
+    return r > 0.55 && r < 1.3;
+  });
+  return shaped ?? withMedia[0];
+});
 const nextThread = $derived(dossier.relatedCards.find((c) => bridgeView(c) !== null));
 
 const lifeRange = $derived.by(() => {
@@ -101,31 +112,43 @@ function peek(ev: MouseEvent, slug: string) {
 }
 </script>
 
-<article class="studio" aria-label={dossier.title} style:--deep={REGION_TONE[dossier.region].deep} style:--wash={REGION_TONE[dossier.region].wash}>
-  <header class="head">
-    <div class="head-row">
-      <nav aria-label="Breadcrumb" class="crumbs">
-        <span>{dossierKindLabel(dossier)}</span><span aria-hidden="true">/</span>
-        <span>{REGION_LABELS[dossier.region]}</span><span aria-hidden="true">/</span>
-        <span class="tabular">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
-      </nav>
-      <div class="head-actions">
-        <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page">
-          <Icon name="expand" size={16} />
-        </a>
-        <button type="button" class="gz-medal" aria-label="Close dossier" onclick={onClose}>
-          <Icon name="close" size={16} />
-        </button>
-      </div>
-    </div>
+<article
+  class="studio"
+  aria-label={dossier.title}
+  style:--deep={REGION_TONE[dossier.region].deep}
+  style:--wash={REGION_TONE[dossier.region].wash}
+>
+  <div class="head-actions">
+    <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page" title="Open the full page">
+      <Icon name="expand" size={16} />
+    </a>
+    <button type="button" class="gz-medal" aria-label="Close dossier" title="Close" onclick={onClose}>
+      <Icon name="close" size={16} />
+    </button>
+  </div>
+
+  <header class="head" class:with-plate={plate}>
+    {#if plate?.media}
+      {@const media = plate.media}
+      {@const id = plate.id}
+      <figure class="plate">
+        <img src={media.url} alt={media.alt} onerror={() => (plateFailed = { ...plateFailed, [id]: true })} />
+        <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
+      </figure>
+    {/if}
+    <p class="kicker">
+      <span class="kind">{dossierKindLabel(dossier)}</span>
+      <span class="era">{REGION_LABELS[dossier.region]}, {formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
+    </p>
     <h1>{dossier.title}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
-    <div class="tabs" role="tablist" aria-label="Dossier sections">
-      {#each tabs as [id, label] (id)}
-        <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
-      {/each}
-    </div>
   </header>
+
+  <div class="tabs" role="tablist" aria-label="Dossier sections">
+    {#each tabs as [id, label] (id)}
+      <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
+    {/each}
+  </div>
 
   <div class="body">
     {#if tab === "brief"}
@@ -133,31 +156,30 @@ function peek(ev: MouseEvent, slug: string) {
         <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href={`/dossier/${dossier.slug}#sources`} />
       </div>
       <p class="lede">{dossier.historianIntro.headline}</p>
-      <p class="reading">
-        <DoorText segments={firstPara} onPeek={onPeekEntity} />
-      </p>
+      <p class="reading"><DoorText segments={firstPara} onPeek={onPeekEntity} /></p>
       <h2 class="gz-label">What to watch for</h2>
       <div class="watch"><WatchList notes={dossier.historianIntro.watchFor} /></div>
       {#if voice}
         <figure class="letter">
-          <div class="letter-head gz-meta">From the archive · {voice.title}</div>
+          <div class="gz-label">From the archive</div>
+          <div class="letter-title">{voice.title}</div>
+          <blockquote>{voice.excerpt.length > 260 ? `${voice.excerpt.slice(0, 260).trimEnd()}…` : voice.excerpt}</blockquote>
           <div class="dateline">{voice.dateline}</div>
-          <blockquote>“{voice.excerpt.length > 240 ? `${voice.excerpt.slice(0, 240).trimEnd()}…` : voice.excerpt}”</blockquote>
           <figcaption>
-            <span class="parties">{voice.author}{voice.recipient ? ` → ${voice.recipient}` : ""}</span>
+            <span class="parties">{voice.author}{voice.recipient ? ` to ${voice.recipient}` : ""}</span>
             {#if voice.destination}
-              <button type="button" class="trace" onclick={traceVoice}>
-                <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 9 Q9 -3 17 9" fill="none" stroke="#22418C" stroke-width="1.5"></path></svg>
-                Trace on the globe
+              <button type="button" class="gz-action trace" onclick={traceVoice}>
+                <span class="gz-medal"><Icon name="routes" size={18} /></span>Trace on the globe
               </button>
             {/if}
           </figcaption>
         </figure>
       {/if}
     {:else if tab === "conn"}
-      <p class="tab-intro">No pure people: each thread is drawn on the globe. Choose one to follow it.</p>
+      <p class="tab-intro">No pure people. Each thread is drawn on the globe; choose one to follow it.</p>
       <div class="conns">
         {#each dossier.connections as arc (arc.id)}
+          {@const lensOf = arc.lenses[0] ?? "routes"}
           <button
             type="button"
             class="conn"
@@ -166,11 +188,14 @@ function peek(ev: MouseEvent, slug: string) {
             onmouseenter={() => onHoverArc(arc.id)}
             onmouseleave={() => onHoverArc(pickedArc)}
           >
-            <span class="conn-label">{arc.label}</span>
-            <span class="conn-meta">
-              <span>{arc.from.name} to {arc.to.name}</span>
-              <span class="tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
+            <span class="gz-medal conn-medal" style:--medal-fill={LENS_COLOR[lensOf]} class:on={pickedArc === arc.id}>
+              <Icon name={lensOf} size={18} />
             </span>
+            <span class="conn-text">
+              <span class="conn-label">{arc.label}</span>
+              <span class="conn-route">{arc.from.name.replace(/\s*\(.*\)$/, "")} to {arc.to.name.replace(/\s*\(.*\)$/, "")}</span>
+            </span>
+            <span class="conn-date tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
           </button>
         {/each}
       </div>
@@ -178,86 +203,141 @@ function peek(ev: MouseEvent, slug: string) {
       <p class="tab-intro">Who else was alive under the same sky in {formatYear(dossier.focalYear)}, and how old they were.</p>
       <div class="lives">
         {#each lifeRange.rows as row (row.p.id)}
-          <div>
-            <div class="life-head">
-              {#if row.p.entitySlug}
-                {@const slug = row.p.entitySlug}
-                <a href={`/entity/${slug}`} class="life-name" onclick={(ev) => peek(ev, slug)}>{row.p.name}</a>
-              {:else}
-                <span class="life-name">{row.p.name}</span>
-              {/if}
-              <span class="life-place">· {row.p.place}</span>
-              <span class="life-age tabular">{row.age >= 0 ? `age ${row.age}` : "not yet born"}</span>
-            </div>
-            <div class="life-bar">
-              <span class="span" style:left={`${row.l}%`} style:width={`${row.w}%`}></span>
-              <span class="focal" style:left={`${lifeRange.focal}%`}></span>
+          <div class="life">
+            <span class="age">{row.age >= 0 ? row.age : "–"}</span>
+            <div class="life-main">
+              <div class="life-head">
+                {#if row.p.entitySlug}
+                  {@const slug = row.p.entitySlug}
+                  <a href={`/entity/${slug}`} class="life-name" onclick={(ev) => peek(ev, slug)}>{row.p.name}</a>
+                {:else}
+                  <span class="life-name">{row.p.name}</span>
+                {/if}
+                <span class="life-place">{row.p.place}</span>
+              </div>
+              <div class="life-bar">
+                <span class="span" style:left={`${row.l}%`} style:width={`${row.w}%`}></span>
+                <span class="focal" style:left={`${lifeRange.focal}%`}></span>
+              </div>
             </div>
           </div>
         {/each}
       </div>
-      <div class="life-axis tabular">
+      <div class="life-axis">
         <span>{formatYear(lifeRange.start)}</span><span>{formatYear(dossier.focalYear)}</span><span>{formatYear(lifeRange.end)}</span>
       </div>
     {/if}
 
-    <a href={`/dossier/${dossier.slug}`} class="gz-btn full-link">
-      Read the full dossier <span class="arrow">→</span>
-    </a>
-    {#if nextThread}
-      {@const next = nextThread}
-      <a
-        href={`/dossier/${next.slug}`}
-        class="next-thread"
-        onclick={(ev) => {
-          if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
-          ev.preventDefault();
-          onSelectDossier(next.slug, next.focalYear);
-        }}
-      >
-        <span class="gz-meta">Next thread</span>
-        <span class="next-title">{next.title}</span>
+    <div class="ending">
+      <a href={`/dossier/${dossier.slug}`} class="gz-action primary">
+        <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the full dossier
       </a>
-    {/if}
+      {#if nextThread}
+        {@const next = nextThread}
+        <a
+          href={`/dossier/${next.slug}`}
+          class="next-thread"
+          style:--next={REGION_TONE[next.region].deep}
+          onclick={(ev) => {
+            if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+            ev.preventDefault();
+            onSelectDossier(next.slug, next.focalYear);
+          }}
+        >
+          <span class="gz-label">Next thread</span>
+          <span class="next-title">{next.title}</span>
+          <span class="next-era">{next.eraLabel}</span>
+        </a>
+      {/if}
+    </div>
   </div>
 </article>
 
 <style>
-  .head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: 22px 36px 0;
-    background: rgba(255, 255, 255, 0.97);
-  }
-  .head-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .crumbs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-family: var(--serif);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--deep, var(--muted));
+  .studio {
+    position: relative;
+    --soft: color-mix(in srgb, var(--wash) 48%, var(--paper));
   }
   .head-actions {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    z-index: 3;
     display: flex;
     gap: 6px;
   }
+  .head-actions .gz-medal {
+    background: rgba(255, 255, 255, 0.92);
+  }
+  .head {
+    padding: 28px 36px 22px;
+    background: linear-gradient(180deg, var(--soft) 0%, var(--soft) 70%, var(--paper) 100%);
+  }
+  .plate {
+    margin: 30px 0 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .plate img {
+    display: block;
+    max-width: 70%;
+    max-height: 168px;
+    object-fit: contain;
+    border: 6px solid #ffffff;
+    box-shadow:
+      0 0 0 1px rgba(22, 29, 51, 0.08),
+      0 12px 28px rgba(22, 29, 51, 0.14);
+  }
+  .plate figcaption {
+    margin-top: 10px;
+    max-width: 90%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: center;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+  .plate figcaption span {
+    color: var(--muted);
+  }
+  .kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin: 0;
+    padding-right: 92px;
+  }
+  .head.with-plate .kicker {
+    padding-right: 0;
+  }
+  .kind {
+    font-family: var(--serif);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--deep);
+  }
+  .era {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
   h1 {
-    margin: 16px 0 8px;
-    font-size: 32px;
-    line-height: 1.2;
+    margin: 10px 0 8px;
+    font-size: 31px;
+    font-weight: 440;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
   }
   .subtitle {
-    margin: 0 0 20px;
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
@@ -265,8 +345,13 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--reading);
   }
   .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
-    gap: 24px;
+    gap: 26px;
+    padding: 14px 36px 0;
+    background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
   .tabs button {
@@ -284,217 +369,273 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .tabs button[aria-selected="true"] {
     color: var(--ink);
-    border-bottom-color: var(--lapis);
+    border-bottom-color: var(--deep);
   }
   .body {
-    padding: 24px 36px 44px;
+    padding: 26px 36px 44px;
   }
   .provenance {
-    margin: 0 0 28px;
+    margin: 0 0 26px;
   }
   .lede {
     margin: 0 0 18px;
     font-family: var(--serif);
-    font-size: 22px;
-    line-height: 1.4;
+    font-size: 23px;
+    line-height: 1.38;
   }
   .reading {
-    margin: 0 0 26px;
+    margin: 0 0 30px;
     font-family: var(--serif);
     font-size: 16.5px;
     line-height: 1.75;
     color: var(--reading);
   }
+  .reading::first-letter {
+    float: left;
+    margin: 0.06em 0.1em 0 0;
+    font-size: 3.7em;
+    line-height: 0.82;
+    font-weight: 500;
+    color: var(--deep);
+  }
   .body h2 {
-    margin: 0 0 12px;
-    font-family: var(--sans);
-    letter-spacing: 0;
+    margin: 0 0 14px;
   }
   .watch {
-    margin: 0 0 30px;
+    margin: 0 0 34px;
   }
   .letter {
-    margin: 0 0 8px;
-    padding: 20px 0 0;
-    border-top: 2px solid var(--ink);
+    margin: 0 -36px 6px;
+    padding: 26px 36px 22px;
+    background: var(--soft);
   }
-  .dateline {
-    margin: 14px 0 8px;
+  .letter-title {
+    margin: 6px 0 14px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: 15px;
     color: var(--ink-2);
   }
   .letter blockquote {
     margin: 0;
     font-family: var(--serif);
-    font-size: 18px;
+    font-size: 19px;
     line-height: 1.55;
+  }
+  .letter blockquote::before {
+    content: "“";
+    display: block;
+    height: 0.6em;
+    font-size: 3.4em;
+    line-height: 1;
+    color: var(--deep);
+  }
+  .dateline {
+    margin-top: 12px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-2);
   }
   .letter figcaption {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    gap: 8px 14px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(22, 29, 51, 0.1);
   }
   .parties {
     font-size: 13.5px;
     line-height: 1.5;
     color: var(--ink-2);
   }
-  .trace {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 0 4px;
-    border: 0;
+  .trace .gz-medal {
+    --medal-size: 32px;
     background: transparent;
-    color: var(--lapis);
-    font-size: 14.5px;
-    font-weight: 500;
+    border-color: rgba(22, 29, 51, 0.22);
   }
   .tab-intro {
-    margin: 0 0 14px;
-    font-size: 14.5px;
-    line-height: 1.6;
+    margin: 0 0 18px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15.5px;
+    line-height: 1.55;
     color: var(--ink-2);
   }
   .conns {
     display: grid;
-    gap: 4px;
   }
   .conn {
-    display: flex;
-    flex-direction: column;
-    padding: 14px 12px;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 0;
     border: 0;
+    border-top: 1px solid var(--line);
     background: transparent;
     text-align: left;
-    border-radius: 0;
-    border-top: 1px solid var(--line);
   }
-  .conn:hover {
-    background: var(--paper-2);
+  .conn-medal {
+    --medal-size: 36px;
+    color: var(--medal-fill);
+    border-color: color-mix(in srgb, var(--medal-fill) 45%, transparent);
   }
-  .conn[aria-pressed="true"] {
-    background: none;
-    box-shadow: inset 2px 0 0 var(--lapis);
+  .conn:hover .conn-label {
+    color: var(--lapis);
+  }
+  .conn-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   .conn-label {
-    display: block;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 500;
     line-height: 1.35;
   }
-  .conn-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 4px;
-    font-size: 13.5px;
+  .conn-route {
+    margin-top: 2px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .conn-date {
+    font-size: 12.5px;
     color: var(--muted);
+    white-space: nowrap;
   }
   .lives {
     display: grid;
-    gap: 18px;
+    gap: 16px;
+  }
+  .life {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .age {
+    font-family: var(--serif);
+    font-size: 32px;
+    line-height: 1;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--deep);
   }
   .life-head {
     display: flex;
     align-items: baseline;
-    gap: 6px;
-    font-size: 15px;
+    gap: 8px;
   }
   .life-name {
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 500;
     color: var(--ink);
   }
   a.life-name:hover {
     color: var(--lapis);
   }
   .life-place {
-    flex: 1;
-    color: var(--muted);
-  }
-  .life-age {
-    font-size: 13px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--muted);
   }
   .life-bar {
     position: relative;
-    height: 6px;
-    margin-top: 8px;
-    border-radius: 3px;
-    background: #f1f2f5;
+    height: 1px;
+    margin-top: 10px;
+    background: var(--line-strong);
   }
   .life-bar .span {
     position: absolute;
-    top: 0;
-    height: 6px;
-    border-radius: 3px;
-    background: #c5d1ee;
+    top: -1px;
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--deep) 55%, var(--paper));
   }
   .life-bar .focal {
     position: absolute;
-    top: -4px;
-    width: 2px;
-    height: 14px;
-    border-radius: 1px;
+    top: -5px;
+    width: 1px;
+    height: 11px;
     background: var(--lapis);
   }
   .life-axis {
     display: flex;
     justify-content: space-between;
-    margin-top: 10px;
+    margin: 10px 0 0 64px;
+    font-family: var(--serif);
+    font-style: italic;
     font-size: 12.5px;
+    font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
-  .full-link {
-    margin-top: 26px;
-  }
-  .arrow {
-    color: var(--lapis);
+  .ending {
+    margin-top: 36px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 22px;
   }
   .next-thread {
-    display: block;
-    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     color: var(--ink);
   }
+  .next-thread .gz-label {
+    color: var(--next);
+  }
   .next-title {
-    display: block;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.3;
   }
   .next-thread:hover .next-title {
     color: var(--lapis);
   }
+  .next-era {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
+  }
   @media (max-width: 860px) {
-    .head {
-      position: static;
-      padding: 0 20px;
+    .head-actions {
+      top: 4px;
+      right: 14px;
     }
-    .head-row {
-      align-items: flex-start;
+    .head {
+      padding: 6px 20px 16px;
+    }
+    .plate {
+      display: none;
     }
     h1 {
-      margin-top: 8px;
-      font-size: 24px;
+      font-size: 25px;
     }
     .subtitle {
-      font-size: 15px;
+      font-size: 15.5px;
+    }
+    .tabs {
+      padding: 10px 20px 0;
     }
     .body {
       padding: 20px 20px 28px;
     }
+    .letter {
+      margin: 0 -20px 6px;
+      padding: 22px 20px 18px;
+    }
     .lede {
-      font-size: 19px;
+      font-size: 20px;
     }
   }
 </style>

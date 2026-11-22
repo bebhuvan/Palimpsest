@@ -49,12 +49,12 @@ const HALF_SPAN: readonly (readonly [number, number])[] = [
   [2024, 150],
 ];
 /** Radial offsets from the limb, in px: era band, story names, scale, numerals, inner ring. */
-const ERA_R = 40;
+const ERA_R = 34;
 const NAME_R = 10;
 const SCALE_R = 8;
-const NUM_R = 42;
-const INNER_R = 52;
-const ALIDADE_R = 62;
+const NUM_R = 38;
+const INNER_R = 46;
+const ALIDADE_R = 54;
 /** Average advance of a Newsreader italic character (15px, 13.5px on phones), and of an era capital. */
 const CHAR_W = 7;
 const CHAR_W_NARROW = 6.3;
@@ -120,9 +120,9 @@ function halfSpan(y: number): number {
 
 /** The limb: its radius, the stretch of years it shows, and the angle each year turns it. */
 const geo = $derived.by(() => {
-  const R = narrow ? 900 : Math.max(2600, width * 2.2);
+  const R = narrow ? 900 : Math.max(3600, width * 2.9);
   const half = halfSpan(year) * (narrow ? 0.4 : Math.max(0.7, width / 1390));
-  const top = narrow ? 74 : 84;
+  const top = narrow ? 66 : 68;
   const tmax = Math.asin(Math.min(0.9, (width / 2 - 14) / R));
   const k = tmax / half;
   return { R, half, top, tmax, k, cx: width / 2, cy: top + R, ppy: R * k };
@@ -226,10 +226,10 @@ const marks = $derived.by(() => {
 /** The alidade and the bowl beneath it; the instrument is as tall as its lowest numeral needs. */
 const alidade = $derived.by(() => {
   const foot = geo.top + INNER_R;
-  const yearY = foot + (narrow ? 44 : 54);
-  const captionY = yearY + 24;
+  const yearY = foot + (narrow ? 40 : 44);
+  const captionY = yearY + 22;
   const edgeY = P(geo.R - NUM_R, geo.tmax)[1];
-  const H = Math.ceil(Math.max(captionY + (marks.caption ? 40 : 14), edgeY + (narrow ? 16 : 36)));
+  const H = Math.ceil(Math.max(captionY + (marks.caption ? 40 : 14), edgeY + (narrow ? 16 : 22)));
   return { top: geo.top - ALIDADE_R, foot, yearY, captionY, H };
 });
 
@@ -578,7 +578,7 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .reading {
     font-family: var(--serif);
-    font-size: 54px;
+    font-size: 44px;
     font-weight: 330;
     letter-spacing: -0.03em;
     fill: var(--ink);

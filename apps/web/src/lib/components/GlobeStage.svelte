@@ -1409,7 +1409,7 @@ onMount(() => {
   }
   @media (max-width: 760px) {
     .map-controls {
-      top: 12px;
+      top: 56px;
       right: 12px;
     }
     .zoom-group {

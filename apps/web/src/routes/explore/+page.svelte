@@ -2,36 +2,23 @@
 import {
   type ArchivesIndex,
   ArchivesIndexSchema,
-  type EntityRecordKind,
   EntitySummariesSchema,
   type EntitySummary,
   formatYear,
   formatYearSpan,
-  HistoricalCitiesSchema,
-  type HistoricalCity,
-  type LanguagePoint,
-  LanguagePointsSchema,
-  LENS_META,
-  MAP_LENSES,
-  type MapLens,
   REGION_LABELS,
-  type RuntimeCapabilities,
-  SEARCH_KIND_LABELS,
-  type SearchDocKind,
+  type SearchHit,
   type SearchResponse,
   WORLD_REGIONS,
   type WorldRegion,
 } from "@atlas/schema";
 import { onMount } from "svelte";
 import { SITE_URL } from "#lib/api.ts";
-import ArchivesGateway from "#lib/components/ArchivesGateway.svelte";
-import MiniNav from "#lib/components/MiniNav.svelte";
-import SearchFacetBar from "#lib/components/SearchFacetBar.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import SiteFooter from "#lib/components/SiteFooter.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
 import {
   eraBounds,
-  getRuntimeCapabilities,
-  loadPolitiesIndex,
   queryGlobalSearch,
   SEARCH_ERAS,
   type SearchEraId,
@@ -45,1089 +32,799 @@ interface Props {
 
 const { data }: Props = $props();
 
-const ENTITY_KINDS: readonly { id: EntityRecordKind; label: string }[] = [
-  { id: "person", label: "People" },
-  { id: "polity", label: "Polities" },
-  { id: "work", label: "Works" },
-  { id: "artifact", label: "Artifacts" },
-  { id: "place", label: "Places" },
-  { id: "event", label: "Events" },
-];
+type ResultType = "dossier" | "person" | "event" | "polity" | "object" | "place" | "archive" | "trail";
+const TYPE_META: Record<ResultType, { label: string; one: string; color: string }> = {
+  dossier: { label: "Dossiers", one: "Dossier", color: "var(--cobalt)" },
+  person: { label: "People", one: "Person", color: "var(--kind-person)" },
+  event: { label: "Events", one: "Event", color: "var(--kind-event)" },
+  polity: { label: "Polities", one: "Polity", color: "var(--kind-polity)" },
+  object: { label: "Objects", one: "Object", color: "var(--kind-object)" },
+  place: { label: "Places", one: "Place", color: "var(--kind-polity)" },
+  archive: { label: "Archive", one: "Archive", color: "var(--ink-2)" },
+  trail: { label: "Trails", one: "Origin trail", color: "var(--cobalt)" },
+};
+const TYPE_ORDER: ResultType[] = ["dossier", "person", "event", "polity", "object", "place", "archive", "trail"];
 
-let mounted = $state(false);
 let query = $state("");
-let selectedKind = $state<SearchDocKind | undefined>(undefined);
-let selectedEra = $state<SearchEraId>("all");
-let cities = $state<HistoricalCity[]>([]);
-let peoples = $state<LanguagePoint[]>([]);
-let loadedEntities = $state<EntitySummary[] | null>(null);
+let draft = $state("");
+let type = $state<ResultType | "all">("all");
+let region = $state<WorldRegion | "all">("all");
+let era = $state<SearchEraId>("all");
+let sort = $state<"best" | "early" | "late">("best");
+let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
-let archivesLoading = $state(true);
-let geoLoaded = $state(false);
-let caps = $state<RuntimeCapabilities | null>(null);
-let searchResponse = $state<SearchResponse | null>(null);
-let searchLoading = $state(false);
-let searchSeq = 0;
+let response = $state<SearchResponse | null>(null);
+let loading = $state(false);
+let seq = 0;
 
-// Discovery Matrix filters for Dossiers
-let matrixRegion = $state<WorldRegion | "all">("all");
-let matrixEra = $state<SearchEraId>("all");
-let matrixLens = $state<MapLens | "all">("all");
+const entityBySlug = $derived(new Map(entities.map((e) => [e.slug, e])));
 
-// Serendipity spotlight rotation
-let gemSeed = $state(0);
-
-// Entity catalog filters & pagination
-let entityQuery = $state("");
-let entityKindFilter = $state<EntityRecordKind | "all">("all");
-let entityRegionFilter = $state<WorldRegion | "all">("all");
-let entityLimit = $state(36);
-
-const catalogEntities = $derived(loadedEntities ?? data.featuredEntities);
-
-function ensureGeoDatasetsLoaded() {
-  if (typeof window === "undefined" || geoLoaded) return;
-  geoLoaded = true;
-  void loadPolitiesIndex();
-  void Promise.all([
-    fetch("/api/v1/cities.json").catch(() => null),
-    fetch("/api/v1/peoples.json").catch(() => null),
-  ]).then(async ([cRes, pRes]) => {
-    if (cRes?.ok) {
-      try {
-        cities = HistoricalCitiesSchema.parse(await cRes.json());
-      } catch {
-        cities = [];
-      }
-    }
-    if (pRes?.ok) {
-      try {
-        peoples = LanguagePointsSchema.parse(await pRes.json());
-      } catch {
-        peoples = [];
-      }
-    }
-  });
+function typeOf(hit: SearchHit): ResultType {
+  if (hit.kind === "dossier") return "dossier";
+  if (hit.kind === "trail") return "trail";
+  if (hit.kind === "polity") return "polity";
+  if (hit.kind === "artifact") return "object";
+  if (hit.kind === "city" || hit.kind === "language") return "place";
+  if (hit.kind === "entity") {
+    const kind = entityBySlug.get(hit.entitySlug ?? hit.slug ?? "")?.kind;
+    if (kind === "person") return "person";
+    if (kind === "event") return "event";
+    if (kind === "polity") return "polity";
+    if (kind === "place") return "place";
+    return "object";
+  }
+  return "archive";
 }
 
-async function runAlmanacSearch() {
-  const seq = ++searchSeq;
-  searchLoading = true;
+function readUrl() {
+  const q = new URL(window.location.href).searchParams.get("q") ?? "";
+  query = q.trim();
+  draft = q;
+}
+
+function submit(ev: SubmitEvent) {
+  ev.preventDefault();
+  const url = new URL(window.location.href);
+  if (draft.trim()) url.searchParams.set("q", draft.trim());
+  else url.searchParams.delete("q");
+  history.pushState({}, "", url);
+  readUrl();
+}
+
+async function ensureCorpus() {
+  if (entities.length === 0) {
+    const res = await fetch("/api/v1/entities-index.json");
+    if (!res.ok) throw new Error(`entities-index.json ${res.status}`);
+    entities = EntitySummariesSchema.parse(await res.json());
+  }
+  if (!archives) {
+    const res = await fetch("/api/v1/archives.json");
+    if (!res.ok) throw new Error(`archives.json ${res.status}`);
+    archives = ArchivesIndexSchema.parse(await res.json());
+  }
+}
+
+async function runSearch(q: string) {
+  const mine = ++seq;
+  loading = true;
   try {
+    await ensureCorpus();
     const res = await queryGlobalSearch(
-      { query, kind: selectedKind, ...eraBounds(selectedEra), limit: 24 },
+      { query: q, ...eraBounds(era), limit: 80 },
       {
         index: { dossiers: data.dossiers },
         trails: data.trails,
-        entities: catalogEntities,
-        cities,
-        languages: peoples,
+        entities,
+        cities: [],
+        languages: [],
         archives,
       },
     );
-    if (seq !== searchSeq) return;
-    searchResponse = res;
+    if (mine === seq) response = res;
   } finally {
-    if (seq === searchSeq) searchLoading = false;
+    if (mine === seq) loading = false;
   }
 }
 
 onMount(() => {
-  mounted = true;
-  void getRuntimeCapabilities().then((c) => {
-    caps = c;
-  });
-  ensureGeoDatasetsLoaded();
-  void fetch("/api/v1/entities-index.json")
-    .then(async (res) => {
-      if (!res.ok) return;
-      loadedEntities = EntitySummariesSchema.parse(await res.json());
-    })
-    .catch(() => {});
-  void fetch("/api/v1/archives.json")
-    .then(async (res) => {
-      if (!res.ok) return;
-      archives = ArchivesIndexSchema.parse(await res.json());
-    })
-    .catch(() => {
-      archives = null;
-    })
-    .finally(() => {
-      archivesLoading = false;
-    });
+  readUrl();
+  const onPop = () => readUrl();
+  window.addEventListener("popstate", onPop);
+  return () => window.removeEventListener("popstate", onPop);
 });
 
 $effect(() => {
-  if (!mounted || typeof window === "undefined") return;
-  query;
-  selectedKind;
-  selectedEra;
-  cities;
-  peoples;
-  archives;
-  catalogEntities;
-  if (caps?.d1Search) {
-    const timer = setTimeout(() => {
-      void runAlmanacSearch();
-    }, 120);
-    return () => clearTimeout(timer);
+  era;
+  if (query) void runSearch(query);
+  else response = null;
+});
+
+const typed = $derived(
+  (response?.hits ?? [])
+    .map((hit) => ({ hit, t: typeOf(hit) }))
+    .filter((r) => region === "all" || r.hit.region === region),
+);
+const typeCounts = $derived(
+  TYPE_ORDER.map((t) => ({ t, n: typed.filter((r) => r.t === t).length })).filter((c) => c.n > 0),
+);
+const shown = $derived.by(() => {
+  const list = typed.filter((r) => type === "all" || r.t === type);
+  if (sort === "best") return list;
+  const dir = sort === "early" ? 1 : -1;
+  return [...list].sort((a, b) => ((a.hit.year ?? 99999) - (b.hit.year ?? 99999)) * dir);
+});
+const best = $derived(sort === "best" ? shown[0] : undefined);
+const rest = $derived(best ? shown.slice(1) : shown);
+const placed = $derived(shown.filter((r) => r.hit.coords));
+const years = $derived(shown.flatMap((r) => (r.hit.year !== undefined ? [r.hit.year] : [])));
+const histogram = $derived.by(() => {
+  if (years.length < 2) return null;
+  const min = Math.min(...years);
+  const max = Math.max(...years);
+  const bins = Array.from({ length: 24 }, () => 0);
+  for (const y of years) {
+    const i = Math.min(23, Math.floor(((y - min) / Math.max(1, max - min)) * 24));
+    bins[i] = (bins[i] ?? 0) + 1;
   }
-  void runAlmanacSearch();
+  const top = Math.max(...bins);
+  return { min, max, bars: bins.map((n, i) => ({ i, h: n === 0 ? 0 : Math.max(8, (n / top) * 100) })) };
 });
 
-const serendipityPicks = $derived.by(() => {
-  const dossiers = data.dossiers;
-  const ents = catalogEntities;
-  const pickedDossiers: typeof dossiers = [];
-  const usedRegions = new Set<WorldRegion>();
-  const startD = (gemSeed * 3) % Math.max(1, dossiers.length);
-  for (let pass = 0; pass < 2 && pickedDossiers.length < 3; pass += 1) {
-    for (let i = 0; i < dossiers.length && pickedDossiers.length < 3; i += 1) {
-      const d = dossiers[(startD + i * 5) % dossiers.length];
-      if (!d || pickedDossiers.some((x) => x.slug === d.slug)) continue;
-      if (pass === 0 && usedRegions.has(d.region)) continue;
-      usedRegions.add(d.region);
-      pickedDossiers.push(d);
-    }
-  }
-  const pickedEntities: EntitySummary[] = [];
-  const startE = (gemSeed * 7 + 5) % Math.max(1, ents.length);
-  for (let i = 0; i < ents.length && pickedEntities.length < 3; i += 1) {
-    const e = ents[(startE + i * 11) % ents.length];
-    if (!e || pickedEntities.some((x) => x.slug === e.slug)) continue;
-    pickedEntities.push(e);
-  }
-  return { dossiers: pickedDossiers, entities: pickedEntities };
-});
+function dateOf(hit: SearchHit): string {
+  if (hit.year === undefined) return "";
+  return hit.yearEnd !== undefined && hit.yearEnd !== hit.year
+    ? formatYearSpan(hit.year, hit.yearEnd)
+    : formatYear(hit.year);
+}
 
-const filteredDossiers = $derived.by(() => {
-  const bounds = eraBounds(matrixEra);
-  return data.dossiers.filter((d) => {
-    if (matrixRegion !== "all" && d.region !== matrixRegion) return false;
-    if (matrixLens !== "all" && !d.lenses.includes(matrixLens)) return false;
-    if (bounds.yearFrom !== undefined && d.focalYear < bounds.yearFrom) return false;
-    if (bounds.yearTo !== undefined && d.focalYear > bounds.yearTo) return false;
-    return true;
-  });
-});
-
-const dossiersByRegion = $derived.by(() => {
-  return WORLD_REGIONS.map((region) => ({
-    region,
-    label: REGION_LABELS[region],
-    items: filteredDossiers
-      .filter((d) => d.region === region)
-      .sort((a, b) => a.focalYear - b.focalYear),
-  })).filter((group) => group.items.length > 0);
-});
-
-const filteredEntities = $derived.by(() => {
-  const q = entityQuery.trim().toLowerCase();
-  return catalogEntities.filter((e) => {
-    if (entityKindFilter !== "all" && e.kind !== entityKindFilter) return false;
-    if (entityRegionFilter !== "all" && e.region !== entityRegionFilter) return false;
-    if (q !== "") {
-      const hay = `${e.name} ${e.nativeLabel ?? ""} ${e.subtitle} ${e.shortBlurb}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-});
-
-const visibleEntities = $derived(filteredEntities.slice(0, entityLimit));
+const dossiersByRegion = $derived(
+  WORLD_REGIONS.map((r) => ({
+    r,
+    items: data.dossiers.filter((d) => d.region === r).sort((a, b) => a.focalYear - b.focalYear),
+  })).filter((g) => g.items.length > 0),
+);
 
 const jsonLd = $derived({
   "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "CollectionPage",
-      name: "Directory of Dossiers, Regions & Origin Trails — Atlas of When",
-      description:
-        "Browse all curated historical dossiers, everyday commodity/knowledge origin trails, spatial lenses, and open JSON API endpoints.",
-      url: `${SITE_URL}/explore`,
-    },
-    {
-      "@type": "ItemList",
-      name: "Flagship Historical Dossiers",
-      itemListElement: data.dossiers.map((d, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/dossier/${d.slug}`,
-        name: d.title,
-      })),
-    },
-  ],
+  "@type": "CollectionPage",
+  name: "Explore — Atlas of When",
+  description: `${data.stats.dossiersCount} dossiers and ${data.stats.trailsCount} origin trails across world history.`,
+  url: `${SITE_URL}/explore`,
 });
 </script>
 
 <SeoHead
-  title="Directory of Dossiers, Regions & Origin Trails — Atlas of When"
-  description={`Explore ${data.stats.dossiersCount} historical dossiers, ${data.stats.trailsCount} everyday origin trails, ${data.stats.citiesCount.toLocaleString()} city timelines, and ${data.stats.politiesCount.toLocaleString()} polities.`}
+  title="Explore — Atlas of When"
+  description={`Search and browse ${data.stats.dossiersCount} historical dossiers, ${data.stats.trailsCount} everyday origin trails, people, polities, letters and objects.`}
   canonicalPath="/explore"
   {jsonLd}
 />
 
-<div class="explore-shell">
-  <MiniNav globeHref="/" showDirectory={false} ctaHref="/" ctaLabel="← Back to 3D Globe" />
+<SiteHeader current="explore" {query} />
 
-  <main class="explore-main">
-    <header class="hero">
-      <div class="kicker">Almanac & Archival Directory</div>
-      <h1 class="serif title">Browse World Dossiers, Figures & Origin Trails</h1>
-      <p class="sub tabular">
-        {data.stats.politiesCount.toLocaleString()} historical polities ·
-        {data.stats.citiesCount.toLocaleString()} Chandler/Modelski cities ·
-        {data.stats.languagesCount.toLocaleString()} Glottolog languages ·
-        {data.stats.dossiersCount} flagship dossiers ·
-        {data.totalEntitiesCount.toLocaleString()} entity records ·
-        {data.stats.trailsCount} origin trails ·
-        {data.stats.museumCount.toLocaleString()} CC0 museum & mint works
+<main class="explore">
+  <form class="big-search" role="search" onsubmit={submit}>
+    <a href="/" class="back" aria-label="Back to the globe">
+      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6" fill="none" stroke="#0F1A3A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </a>
+    <label class="field">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#2443C9" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#2443C9" stroke-width="1.5" stroke-linecap="round"></path></svg>
+      <span class="visually-hidden">Search the atlas</span>
+      <input type="search" bind:value={draft} placeholder="Search people, places, letters, years" />
+    </label>
+    <button type="submit" class="gz-btn primary search-go">Search</button>
+  </form>
+
+  {#if query}
+    <div class="results-head">
+      <p>
+        {#if loading && !response}
+          Searching for <em>{query}</em>…
+        {:else}
+          <strong>{shown.length}</strong> of {response?.total ?? 0} results for <em>{query}</em>
+        {/if}
+      </p>
+      <label class="sort">
+        Sort
+        <select bind:value={sort}>
+          <option value="best">Best match</option>
+          <option value="early">Earliest first</option>
+          <option value="late">Latest first</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="filters">
+      <nav class="types" aria-label="Filter by type">
+        <button type="button" aria-pressed={type === "all"} onclick={() => (type = "all")}>
+          All <span class="n tabular">{typed.length}</span>
+        </button>
+        {#each typeCounts as c (c.t)}
+          <button type="button" aria-pressed={type === c.t} onclick={() => (type = c.t)}>
+            {TYPE_META[c.t].label} <span class="n tabular">{c.n}</span>
+          </button>
+        {/each}
+      </nav>
+      <div class="selects">
+        <label>
+          <span class="visually-hidden">Region</span>
+          <select bind:value={region}>
+            <option value="all">Any region</option>
+            {#each WORLD_REGIONS as r (r)}<option value={r}>{REGION_LABELS[r]}</option>{/each}
+          </select>
+        </label>
+        <label>
+          <span class="visually-hidden">Time</span>
+          <select bind:value={era}>
+            {#each SEARCH_ERAS as e (e.id)}<option value={e.id}>{e.id === "all" ? "Any time" : e.shortLabel}</option>{/each}
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="results-layout">
+      <div class="results">
+        {#if shown.length === 0 && !loading}
+          <div class="gz-empty">
+            <h2>Nothing recorded here yet</h2>
+            <p>We have not found sources that match this search. That is a gap in the atlas, not in history.</p>
+            <a href="/explore">Browse every dossier →</a>
+          </div>
+        {/if}
+        {#if best}
+          <a href={searchHitHref(best.hit)} class="best">
+            <span class="best-meta">Best match · {TYPE_META[best.t].one}{dateOf(best.hit) ? ` · ${dateOf(best.hit)}` : ""}</span>
+            <span class="best-title">{best.hit.title}</span>
+            <span class="best-blurb">{best.hit.snippet ?? best.hit.subtitle}</span>
+            <span class="best-link">Open →</span>
+          </a>
+        {/if}
+        <ul class="hits">
+          {#each rest as r (r.hit.id)}
+            <li>
+              <a href={searchHitHref(r.hit)} class="hit">
+                <span class="hit-main">
+                  <span class="hit-meta">
+                    <span class="kind" style:color={TYPE_META[r.t].color}>{TYPE_META[r.t].one}</span>{dateOf(r.hit) ? ` · ${dateOf(r.hit)}` : ""}
+                  </span>
+                  <span class="hit-title">{r.hit.title}</span>
+                  <span class="hit-blurb">{r.hit.snippet ?? r.hit.subtitle}</span>
+                </span>
+                {#if r.hit.region}<span class="hit-region">{REGION_LABELS[r.hit.region]}</span>{/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
+
+      {#if shown.length > 0}
+        <aside class="side">
+          <section class="side-card">
+            <div class="side-head">
+              <h2>Where these are</h2>
+              <span class="gz-meta">{placed.length} placed</span>
+            </div>
+            <svg viewBox="0 0 360 180" class="dotmap" role="img" aria-label={`${placed.length} results plotted by longitude and latitude`}>
+              <rect width="360" height="180" rx="8" fill="#F6F8FC" />
+              {#each [30, 60, 90, 120, 150] as y (y)}<line x1="0" x2="360" y1={y} y2={y} stroke="#E4E9F3" stroke-width="0.6" />{/each}
+              {#each [60, 120, 180, 240, 300] as x (x)}<line y1="0" y2="180" x1={x} x2={x} stroke="#E4E9F3" stroke-width="0.6" />{/each}
+              {#each placed as r (r.hit.id)}
+                {#if r.hit.coords}
+                  <circle cx={r.hit.coords[0] + 180} cy={90 - r.hit.coords[1]} r="3.5" fill="#FFFFFF" stroke="#2443C9" stroke-width="1.8" />
+                {/if}
+              {/each}
+            </svg>
+            {#if shown.length - placed.length > 0}
+              <p class="gz-meta side-note">{shown.length - placed.length} results have no place recorded, so they are not drawn.</p>
+            {/if}
+          </section>
+          {#if histogram}
+            <section class="side-card">
+              <h2>When</h2>
+              <div class="hist" aria-hidden="true">
+                {#each histogram.bars as b (b.i)}<span style:height={`${b.h}%`}></span>{/each}
+              </div>
+              <div class="hist-axis tabular gz-meta">
+                <span>{formatYear(histogram.min)}</span><span>{formatYear(histogram.max)}</span>
+              </div>
+            </section>
+          {/if}
+        </aside>
+      {/if}
+    </div>
+    <a href="/" class="globe-pill">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFFFFF" stroke-width="1.3"></circle><path d="M1.5 8h13M8 1.5c-2 2-3 4.2-3 6.5s1 4.5 3 6.5" fill="none" stroke="#FFFFFF" stroke-width="1.1"></path></svg>
+      Back to the globe
+    </a>
+  {:else}
+    <header class="dir-head">
+      <h1>Explore the atlas</h1>
+      <p>
+        {data.stats.dossiersCount} dossiers, {data.stats.trailsCount} everyday origin trails and
+        {data.stats.politiesCount.toLocaleString()} polities, from {formatYear(-3400)} to the present. Every claim
+        carries its source.
       </p>
     </header>
 
-    <section class="almanac-search" aria-label="Global Almanac Search">
-      <div class="almanac-head">
-        <div>
-          <div class="kicker">Unified Search Index</div>
-          <h2 class="serif sec-title">Global Almanac Search</h2>
-        </div>
-      </div>
-
-      <div class="almanac-input-row">
-        <input
-          type="search"
-          bind:value={query}
-          onfocus={ensureGeoDatasetsLoaded}
-          placeholder={`Search ${data.stats.politiesCount.toLocaleString()} polities, ${data.stats.citiesCount.toLocaleString()} cities, ${data.stats.languagesCount.toLocaleString()} languages, ${data.stats.dossiersCount} dossiers, letters, artifacts...`}
-          class="almanac-input"
-          aria-label="Search the entire historical atlas"
-        />
-        {#if query}
-          <button type="button" class="clear-search-btn" onclick={() => (query = "")}>Clear</button>
-        {/if}
-      </div>
-
-      <SearchFacetBar
-        response={searchResponse}
-        d1Search={caps?.d1Search ?? false}
-        bind:kind={selectedKind}
-        bind:era={selectedEra}
-        loading={searchLoading}
-      />
-
-      {#if searchResponse}
-        {#if searchResponse.hits.length === 0}
-          <p class="almanac-empty">
-            No matching historical records for this query and filter selection.
-          </p>
-        {:else}
-          <div class="almanac-grid">
-            {#each searchResponse.hits as hit (hit.id)}
-              <a href={searchHitHref(hit)} class="almanac-card">
-                <div class="almanac-meta tabular">
-                  <span class="hit-kind">{SEARCH_KIND_LABELS[hit.kind]}</span>
-                  <span>
-                    {#if hit.region}{REGION_LABELS[hit.region]} · {/if}
-                    {#if hit.year !== undefined}{formatYear(hit.year)}{/if}
-                  </span>
-                </div>
-                <strong class="serif almanac-title">{hit.title}</strong>
-                <span class="almanac-sub">{hit.subtitle}</span>
-                {#if hit.snippet}
-                  <span class="almanac-snippet">{hit.snippet}</span>
-                {/if}
-              </a>
-            {/each}
-          </div>
-        {/if}
-      {/if}
-    </section>
-
-    <section class="serendipity-box" aria-label="Hidden Gems and Serendipity Picks">
-      <div class="serendipity-head">
-        <div>
-          <div class="kicker">Curated Serendipity</div>
-          <h2 class="serif sec-title">Hidden Gems & Unexpected Threads</h2>
-        </div>
-        <button type="button" class="shuffle-btn" onclick={() => (gemSeed += 1)}>
-          Shuffle Picks ↻
-        </button>
-      </div>
-
-      <div class="serendipity-grid">
-        {#each serendipityPicks.dossiers as d (d.slug)}
-          <a href={`/dossier/${d.slug}`} class="gem-card">
-            <div class="gem-top tabular">
-              <span class="gem-pill">Dossier</span>
-              <span>{REGION_LABELS[d.region]} · {formatYear(d.focalYear)}</span>
-            </div>
-            <strong class="serif gem-title">{d.title}</strong>
-            <span class="gem-desc">{d.subtitle}</span>
-          </a>
-        {/each}
-        {#each serendipityPicks.entities as ent (ent.slug)}
-          <a href={`/entity/${ent.slug}`} class="gem-card">
-            <div class="gem-top tabular">
-              <span class="gem-pill entity-pill">{ent.kind}</span>
-              <span>{REGION_LABELS[ent.region]} · {ent.dateLabel}</span>
-            </div>
-            <strong class="serif gem-title">{ent.name} ✦</strong>
-            <span class="gem-desc">{ent.subtitle}</span>
+    <section id="trails" class="dir-block">
+      <h2>Where did your morning come from?</h2>
+      <p class="dir-intro">Origin trails follow one everyday thing across centuries and continents.</p>
+      <div class="trail-grid">
+        {#each data.trails as t (t.slug)}
+          <a href={`/trail/${t.slug}`} class="trail-card">
+            <span class="gz-meta">{t.stops.length} stops · {formatYear(t.stops[0]?.year ?? 0)} to {formatYear(t.stops[t.stops.length - 1]?.year ?? 0)}</span>
+            <span class="trail-item">{t.everydayItem}</span>
+            <span class="trail-title">{t.title}</span>
           </a>
         {/each}
       </div>
     </section>
 
-    <section class="block">
-      <div class="kicker">Everyday History</div>
-      <h2 class="serif sec-title">Everyday Origin Trails</h2>
-      <div class="card-grid">
-        {#each data.trails as trail (trail.slug)}
-          <div class="dir-card trail-accent-card" style:--accent={trail.accentColor}>
-            <div class="card-meta tabular">
-              {trail.everydayItem} · {trail.stops.length} stops · {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}
-            </div>
-            <h3 class="serif card-title">
-              <a href={`/trail/${trail.slug}`}>{trail.title}</a>
-            </h3>
-            <p class="card-desc">{trail.hook}</p>
-            <div class="card-links">
-              <a href={`/trail/${trail.slug}`}>Read Trail Article →</a>
-              <a href={`/?trail=${trail.slug}&step=1`}>Trace on 3D Globe ↗</a>
-            </div>
-          </div>
-        {/each}
-      </div>
-    </section>
-
-    <section class="block" aria-label="Historical Dossiers Discovery Matrix">
-      <div class="matrix-header">
-        <div>
-          <div class="kicker">Thematic Lens × Era × Region Matrix</div>
-          <h2 class="serif sec-title">
-            Historical Dossiers ({filteredDossiers.length} of {data.dossiers.length})
-          </h2>
-        </div>
-        {#if matrixRegion !== "all" || matrixEra !== "all" || matrixLens !== "all"}
-          <button
-            type="button"
-            class="reset-matrix-btn"
-            onclick={() => {
-              matrixRegion = "all";
-              matrixEra = "all";
-              matrixLens = "all";
-            }}
-          >
-            Reset Matrix Filters
-          </button>
-        {/if}
-      </div>
-
-      <div class="matrix-bar">
-        <div class="matrix-row">
-          <span class="matrix-label">Lens</span>
-          <div class="pill-row">
-            <button
-              type="button"
-              class="filter-pill"
-              class:active={matrixLens === "all"}
-              onclick={() => (matrixLens = "all")}
-            >
-              All Lenses
-            </button>
-            {#each MAP_LENSES as lensId (lensId)}
-              <button
-                type="button"
-                class="filter-pill"
-                class:active={matrixLens === lensId}
-                style:--pill-accent={LENS_META[lensId].color}
-                onclick={() => (matrixLens = matrixLens === lensId ? "all" : lensId)}
-              >
-                <span class="pill-dot" style:background={LENS_META[lensId].color}></span>
-                {LENS_META[lensId].shortLabel}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="matrix-row">
-          <span class="matrix-label">Era</span>
-          <div class="pill-row">
-            {#each SEARCH_ERAS as era (era.id)}
-              <button
-                type="button"
-                class="filter-pill"
-                class:active={matrixEra === era.id}
-                onclick={() => (matrixEra = era.id)}
-              >
-                {era.shortLabel}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="matrix-row">
-          <span class="matrix-label">Region</span>
-          <div class="pill-row">
-            <button
-              type="button"
-              class="filter-pill"
-              class:active={matrixRegion === "all"}
-              onclick={() => (matrixRegion = "all")}
-            >
-              All Regions
-            </button>
-            {#each WORLD_REGIONS as reg (reg)}
-              <button
-                type="button"
-                class="filter-pill"
-                class:active={matrixRegion === reg}
-                onclick={() => (matrixRegion = matrixRegion === reg ? "all" : reg)}
-              >
-                {REGION_LABELS[reg]}
-              </button>
-            {/each}
-          </div>
-        </div>
-      </div>
-
-      {#if dossiersByRegion.length === 0}
-        <p class="empty-matrix">No dossiers match this exact Lens × Era × Region combination.</p>
-      {:else}
-        {#each dossiersByRegion as group (group.region)}
-          <h3 class="region-heading">{group.label}</h3>
-          <div class="card-grid">
-            {#each group.items as d (d.slug)}
-              <div class="dir-card">
-                <div class="card-meta tabular">
-                  {d.eraLabel} · Focal {formatYear(d.focalYear)} · {d.counts.entities} cards · {d.counts.voices} voices
-                </div>
-                <h4 class="serif card-title">
-                  <a href={`/dossier/${d.slug}`}>{d.title}</a>
-                </h4>
-                <p class="card-desc">{d.subtitle}</p>
-                <div class="card-links">
-                  <a href={`/dossier/${d.slug}`}>Read Broadsheet →</a>
-                  <a href={`/?dossier=${d.slug}&year=${d.focalYear}`}>Open in Split Studio ↗</a>
-                </div>
-              </div>
-            {/each}
-          </div>
-        {/each}
-      {/if}
-    </section>
-
-    <section class="block" aria-label="Historical Entity Catalog">
-      <div class="matrix-header">
-        <div>
-          <div class="kicker">Knowledge Graph Directory</div>
-          <h2 class="serif sec-title">
-            Historical People, Polities, Works & Events ({filteredEntities.length} of {data.totalEntitiesCount})
-          </h2>
-        </div>
-      </div>
-
-      <div class="entity-controls">
-        <input
-          type="search"
-          bind:value={entityQuery}
-          placeholder="Filter people, polities, books, artifacts, cities..."
-          class="entity-search-input"
-          aria-label="Filter entity catalog"
-          oninput={() => (entityLimit = 36)}
-        />
-        <select
-          bind:value={entityRegionFilter}
-          class="entity-select"
-          aria-label="Filter entities by region"
-          onchange={() => (entityLimit = 36)}
-        >
-          <option value="all">All Regions</option>
-          {#each WORLD_REGIONS as reg (reg)}
-            <option value={reg}>{REGION_LABELS[reg]}</option>
-          {/each}
-        </select>
-      </div>
-
-      <div class="pill-row entity-kind-bar">
-        <button
-          type="button"
-          class="filter-pill"
-          class:active={entityKindFilter === "all"}
-          onclick={() => {
-            entityKindFilter = "all";
-            entityLimit = 36;
-          }}
-        >
-          All Kinds
-        </button>
-        {#each ENTITY_KINDS as k (k.id)}
-          <button
-            type="button"
-            class="filter-pill"
-            class:active={entityKindFilter === k.id}
-            onclick={() => {
-              entityKindFilter = entityKindFilter === k.id ? "all" : k.id;
-              entityLimit = 36;
-            }}
-          >
-            {k.label}
-          </button>
-        {/each}
-      </div>
-
-      {#if visibleEntities.length === 0}
-        <p class="empty-matrix">No entity records match your current filters.</p>
-      {:else}
-        <div class="card-grid">
-          {#each visibleEntities as entity (entity.slug)}
-            <div class="dir-card">
-              <div class="card-meta tabular">
-                {entity.kind.toUpperCase()} · {REGION_LABELS[entity.region]} · {entity.dateLabel}
-                {#if entity.qid}· {entity.qid}{/if}
-              </div>
-              <h3 class="serif card-title">
-                <a href={`/entity/${entity.slug}`}>{entity.name}</a>
-              </h3>
-              <p class="card-desc">{entity.shortBlurb}</p>
-              <div class="card-links">
-                <a href={`/entity/${entity.slug}`}>Read Entity Record →</a>
-                <a href={`/?dossier=${entity.primaryDossierSlug}&year=${entity.focalYear}`}>
-                  Locate in Dossier ↗
+    <section id="dossiers" class="dir-block">
+      <h2>Dossiers by region</h2>
+      <p class="dir-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
+      {#each dossiersByRegion as g (g.r)}
+        <div class="region">
+          <h3 class="gz-label">{REGION_LABELS[g.r]}</h3>
+          <ul>
+            {#each g.items as d (d.slug)}
+              <li>
+                <a href={`/dossier/${d.slug}`} class="dossier-row">
+                  <span class="year tabular">{formatYear(d.focalYear)}</span>
+                  <span class="dossier-title">{d.title}</span>
                 </a>
-              </div>
-            </div>
-          {/each}
+              </li>
+            {/each}
+          </ul>
         </div>
-        {#if filteredEntities.length > entityLimit}
-          <div class="load-more-row">
-            <button
-              type="button"
-              class="load-more-btn"
-              onclick={() => (entityLimit += 48)}
-            >
-              Show more records ({filteredEntities.length - entityLimit} remaining)
-            </button>
-          </div>
-        {/if}
-      {/if}
+      {/each}
     </section>
 
-    {#if archivesLoading}
-      <section class="archives-loading" aria-live="polite">
-        <div class="kicker">Primary Archives & CC0 Museum Cabinet</div>
-        <p>Loading CC0 museum objects, Paper Lanterns correspondence volumes, and Project Akshara books…</p>
-      </section>
-    {:else}
-      <ArchivesGateway {archives} />
-    {/if}
-
-    <section class="block">
-      <div class="kicker">Spatial Cartography</div>
-      <h2 class="serif sec-title">6 Human-First Spatial Lenses</h2>
-      <div class="lens-grid">
-        {#each MAP_LENSES as lensId (lensId)}
-          {@const meta = LENS_META[lensId]}
-          <a href={`/?lens=${lensId}`} class="lens-card" style:--lens-color={meta.color}>
-            <div class="lens-head">
-              <span class="dot"></span>
-              <strong>{meta.label}</strong>
-            </div>
-            <p>{meta.question}</p>
-          </a>
-        {/each}
-      </div>
-    </section>
-
-    <section class="block api-box">
-      <h2 class="serif sec-title">Headless Static Edge API v1 (Web & Mobile)</h2>
-      <p class="card-desc">
-        Every route consumes strict Zod-verified JSON and HTTP-Range PMTiles directly from Cloudflare static edge:
+    <section class="dir-block open-data">
+      <h2>Open data</h2>
+      <p class="dir-intro">
+        Everything on this site is also published as static JSON. Start from
+        <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>.
       </p>
-      <div class="api-links">
-        <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>
-        <a href="/api/v1/atlas-index.json">/api/v1/atlas-index.json</a>
-        <a href="/api/v1/archives.json">/api/v1/archives.json</a>
-        <a href="/api/v1/entities-index.json">/api/v1/entities-index.json</a>
-        <a href="/api/v1/trails.json">/api/v1/trails.json</a>
-        <a href="/api/v1/cities.json">/api/v1/cities.json</a>
-        <a href="/api/v1/peoples.json">/api/v1/peoples.json</a>
-        <a href="/api/v1/polities-index.json">/api/v1/polities-index.json</a>
-        <a href="/api/v1/ground/manifest.json">/api/v1/ground/manifest.json</a>
-        <a href="/api/v1/runtime.json">/api/v1/runtime.json</a>
-        <code class="api-endpoint" title="D1 FTS5 faceted search Worker endpoint">/api/v1/search</code>
-        <code class="api-endpoint" title="D1 coordinate stratigraphy drill Worker endpoint">/api/v1/ground</code>
-        <a href="/sitemap.xml">/sitemap.xml</a>
-      </div>
     </section>
-  </main>
-</div>
+  {/if}
+</main>
+
+<SiteFooter />
 
 <style>
-  .explore-shell {
-    min-height: 100dvh;
-    background: var(--paper);
-  }
-  .explore-main {
-    max-width: 1060px;
+  .explore {
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 30px 24px 60px;
+    padding: 32px 32px 72px;
+  }
+  .big-search {
     display: flex;
-    flex-direction: column;
-    gap: 32px;
-  }
-  .kicker {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--cobalt);
-  }
-  .title {
-    margin: 5px 0 8px;
-    font-size: clamp(30px, 3.2vw, 42px);
-    line-height: 1.12;
-    font-weight: 600;
-  }
-  .sub {
-    margin: 0;
-    font-size: 13.5px;
-    color: var(--muted);
-    max-width: 78ch;
-  }
-  .sec-title {
-    margin: 3px 0 12px;
-    font-size: 24px;
-    line-height: 1.2;
-  }
-  /* Serendipity Spotlight */
-  .serendipity-box {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-top: 3px solid var(--lens-beliefs);
-    border-radius: 12px;
-    padding: 18px 20px;
-    box-shadow: var(--shadow-float);
-  }
-  .serendipity-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-  }
-  .serendipity-head .sec-title {
-    margin-bottom: 0;
-  }
-  .shuffle-btn,
-  .reset-matrix-btn,
-  .load-more-btn {
-    padding: 6px 13px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .shuffle-btn:hover,
-  .reset-matrix-btn:hover,
-  .load-more-btn:hover {
-    border-color: var(--cobalt);
-    color: var(--cobalt);
-    background: var(--paper);
-  }
-  .serendipity-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 10px;
-  }
-  .gem-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
-    text-decoration: none;
-    transition: border-color 0.14s ease, background 0.14s ease;
-  }
-  .gem-card:hover {
-    border-color: var(--lens-beliefs);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .gem-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .gem-pill {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--select);
-    color: var(--lens-beliefs);
-  }
-  .gem-pill.entity-pill {
-    background: var(--select);
-    color: var(--cobalt);
-  }
-  .gem-title {
-    font-size: 16.5px;
-    line-height: 1.24;
-  }
-  .gem-desc {
-    font-size: 12.5px;
-    color: var(--ink-2);
-  }
-  /* Matrix Filters */
-  .matrix-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-  .matrix-header .sec-title {
-    margin-bottom: 0;
-  }
-  .matrix-bar {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    padding: 13px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    margin-bottom: 14px;
-  }
-  .matrix-row {
-    display: grid;
-    grid-template-columns: 58px 1fr;
     align-items: center;
     gap: 10px;
+    max-width: 760px;
   }
-  @media (max-width: 600px) {
-    .matrix-row {
-      grid-template-columns: 1fr;
-      gap: 4px;
-    }
-  }
-  .matrix-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-  .pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .filter-pill {
-    display: inline-flex;
+  .back {
+    display: none;
+    flex: none;
+    width: 44px;
+    height: 44px;
     align-items: center;
-    gap: 5px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink-2);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .filter-pill:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-  .filter-pill.active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #faf8f4;
-  }
-  .pill-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-  }
-  .empty-matrix {
-    padding: 18px;
-    border-radius: 10px;
-    border: 1px dashed var(--line-strong);
-    background: var(--paper);
-    color: var(--muted);
-    font-size: 13.5px;
-  }
-  .entity-controls {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 9px;
-  }
-  .entity-search-input {
-    flex: 1 1 260px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    font-size: 13.5px;
-    color: var(--ink);
-  }
-  .entity-select {
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    font-size: 13px;
-    color: var(--ink);
-  }
-  .entity-kind-bar {
-    margin-bottom: 14px;
-  }
-  .load-more-row {
-    margin-top: 16px;
-    display: flex;
     justify-content: center;
   }
-  .archives-loading {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 18px 20px;
-  }
-  .archives-loading p {
-    margin: 6px 0 0;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  .region-heading {
-    margin: 18px 0 9px;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-  .card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
-    gap: 13px;
-  }
-  .dir-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    padding: 15px 17px;
+  .field {
+    flex: 1;
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    box-shadow: var(--shadow-float);
-    transition: border-color 0.14s ease;
+    align-items: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 14px;
+    border: 1px solid #c9d2ea;
+    border-radius: 14px;
+    box-shadow: 0 0 0 4px rgba(36, 67, 201, 0.07);
   }
-  .dir-card:hover {
-    border-color: var(--line-strong);
+  .field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-family: var(--serif);
+    font-size: 20px;
   }
-  .trail-accent-card {
-    border-left: 3.5px solid var(--accent);
+  .search-go {
+    min-height: 52px;
   }
-  .card-meta {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 500;
+  .results-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
   }
-  .card-title {
+  .results-head p {
     margin: 0;
-    font-size: 18px;
-    line-height: 1.24;
-  }
-  .card-title a {
-    color: var(--ink);
-  }
-  .card-title a:hover {
-    color: var(--cobalt);
-  }
-  .card-desc {
-    margin: 0;
-    font-size: 13.2px;
-    line-height: 1.52;
+    font-size: 15px;
     color: var(--ink-2);
   }
-  .card-links {
-    margin-top: auto;
-    padding-top: 7px;
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-    font-size: 12px;
+  .results-head strong {
+    color: var(--ink);
     font-weight: 600;
   }
-  .lens-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: 11px;
+  .results-head em {
+    font-family: var(--serif);
   }
-  .lens-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--lens-color);
-    border-radius: 10px;
-    padding: 13px 15px;
-    color: var(--ink);
-    text-decoration: none;
-    box-shadow: var(--shadow-float);
-  }
-  .lens-card:hover {
-    border-color: var(--lens-color);
-    text-decoration: none;
-  }
-  .lens-head {
+  .sort {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin-bottom: 4px;
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--lens-color);
-  }
-  .lens-card p {
-    margin: 0;
-    font-size: 12.5px;
+    gap: 8px;
+    font-size: 14px;
     color: var(--ink-2);
   }
-  .api-box {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    padding: 18px 20px;
-  }
-  .api-links {
-    margin-top: 10px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .api-links a,
-  .api-endpoint {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    padding: 4px 9px;
-    border-radius: 6px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-  }
-  .api-endpoint {
-    color: var(--lens-routes);
-  }
-  .almanac-search {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    box-shadow: var(--shadow-float);
-  }
-  .almanac-head .sec-title {
-    margin: 2px 0 0;
-  }
-  .almanac-input-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .almanac-input {
-    flex: 1;
-    padding: 10px 13px;
-    border-radius: 8px;
+  select {
+    height: 40px;
+    padding: 0 12px;
     border: 1px solid var(--line-strong);
+    border-radius: 11px;
     background: var(--paper);
     font-size: 14px;
-    outline: none;
+    font-weight: 500;
   }
-  .almanac-input:focus {
-    border-color: var(--cobalt);
-    background: var(--paper);
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-end;
+    margin: 12px 0 24px;
+    border-bottom: 1px solid var(--line);
   }
-  .clear-search-btn {
-    padding: 9px 13px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: var(--paper);
+  .types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+  .types button {
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--ink-2);
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .types button:hover {
+    color: var(--ink);
+  }
+  .types button[aria-pressed="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--cobalt);
+  }
+  .n {
     font-size: 12.5px;
-    font-weight: 600;
+    color: var(--muted);
   }
-  .almanac-empty {
-    margin: 4px 0 0;
+  .selects {
+    display: flex;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .results-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 48px;
+  }
+  .results {
+    flex: 999 1 560px;
+    min-width: 0;
+  }
+  .best {
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-card);
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .best:hover {
+    color: var(--ink);
+    border-color: #c9d2ea;
+  }
+  .best-meta {
     font-size: 13px;
     color: var(--muted);
   }
-  .almanac-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
-    gap: 10px;
-    margin-top: 2px;
+  .best-title {
+    margin: 4px 0 6px;
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.25;
   }
-  .almanac-card {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 11px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .almanac-card:hover {
-    border-color: var(--cobalt);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .almanac-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 6px;
-    font-size: 10.5px;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .hit-kind {
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--cobalt);
-  }
-  .almanac-title {
-    font-size: 16px;
-    line-height: 1.24;
-  }
-  .almanac-sub {
-    font-size: 12px;
+  .best-blurb {
+    font-size: 15.5px;
+    line-height: 1.55;
     color: var(--ink-2);
   }
-  .almanac-snippet {
-    font-size: 11.5px;
+  .best-link {
+    margin-top: 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--cobalt);
+  }
+  .hits {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hit {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .hit:hover .hit-title {
+    color: var(--cobalt);
+  }
+  .hit-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .hit-meta {
+    font-size: 13px;
     color: var(--muted);
+  }
+  .kind {
+    font-weight: 600;
+  }
+  .hit-title {
+    margin-top: 3px;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .hit-blurb {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-2);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .hit-region {
+    flex: none;
+    padding-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .side {
+    flex: 0 1 340px;
+    position: sticky;
+    top: 24px;
+    display: grid;
+    gap: 16px;
+  }
+  .side-card {
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+  }
+  .side-card h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+  }
+  .side-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .dotmap {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .side-note {
+    margin: 12px 0 0;
+    line-height: 1.5;
+  }
+  .hist {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 56px;
+  }
+  .hist span {
+    flex: 1;
+    background: #c5d1ee;
+    border-radius: 2px 2px 0 0;
+  }
+  .hist-axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .globe-pill {
+    display: none;
+  }
+  .dir-head {
+    margin: 40px 0 8px;
+    max-width: 760px;
+  }
+  .dir-head h1 {
+    margin: 0 0 12px;
+    font-size: clamp(32px, 4vw, 48px);
+    line-height: 1.1;
+  }
+  .dir-head p {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .dir-block {
+    margin-top: 64px;
+    scroll-margin-top: 24px;
+  }
+  .dir-block h2 {
+    margin: 0 0 8px;
+    font-size: 28px;
+  }
+  .dir-intro {
+    margin: 0 0 24px;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .trail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 14px;
+  }
+  .trail-card {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    color: var(--ink);
+  }
+  .trail-card:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+    background: var(--paper-2);
+  }
+  .trail-item {
+    margin-top: 8px;
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .trail-title {
+    margin-top: 4px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .region {
+    margin-bottom: 28px;
+  }
+  .region h3 {
+    margin: 0 0 4px;
+    font-family: var(--sans);
+    letter-spacing: 0;
+  }
+  .region ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 2 420px;
+    column-gap: 40px;
+  }
+  .region li {
+    break-inside: avoid;
+  }
+  .dossier-row {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .dossier-row .year {
+    font-size: 13.5px;
+    color: var(--muted);
+    padding-top: 3px;
+  }
+  .dossier-title {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .dossier-row:hover .dossier-title {
+    color: var(--cobalt);
+  }
+  @media (max-width: 900px) {
+    .explore {
+      padding: 12px 16px 96px;
+    }
+    .back {
+      display: flex;
+    }
+    .search-go {
+      display: none;
+    }
+    .field {
+      height: 48px;
+      padding-right: 8px;
+    }
+    .field input {
+      font-size: 19px;
+    }
+    .filters {
+      margin: 12px -16px 0;
+      padding: 0 16px 12px;
+    }
+    .types {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .types::-webkit-scrollbar {
+      display: none;
+    }
+    .side {
+      display: none;
+    }
+    .hit-region {
+      display: none;
+    }
+    .best-title {
+      font-size: 23px;
+    }
+    .hit-title {
+      font-size: 17px;
+    }
+    .globe-pill {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(15, 26, 58, 0.25);
+    }
+    .globe-pill:hover {
+      color: #ffffff;
+    }
+    .dir-head {
+      margin-top: 24px;
+    }
   }
 </style>

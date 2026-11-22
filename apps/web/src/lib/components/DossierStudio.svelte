@@ -11,7 +11,7 @@ import {
   type Year,
 } from "@atlas/schema";
 import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
-import { bridgeView, LENS_COLOR } from "#lib/glaze.ts";
+import { bridgeView } from "#lib/glaze.ts";
 
 interface Props {
   dossier: Dossier;
@@ -175,12 +175,10 @@ function peek(ev: MouseEvent, slug: string) {
             onmouseenter={() => onHoverArc(arc.id)}
             onmouseleave={() => onHoverArc(pickedArc)}
           >
-            <span class="dot" style:background={LENS_COLOR[arc.lenses[0] ?? "routes"]}></span>
-            <span>
-              <span class="conn-label">{arc.label}</span>
-              <span class="conn-meta">
-                {arc.from.name} → {arc.to.name} · {formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}
-              </span>
+            <span class="conn-label">{arc.label}</span>
+            <span class="conn-meta">
+              <span>{arc.from.name} to {arc.to.name}</span>
+              <span class="tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
             </span>
           </button>
         {/each}
@@ -401,10 +399,8 @@ function peek(ev: MouseEvent, slug: string) {
     gap: 4px;
   }
   .conn {
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr);
-    gap: 14px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
     padding: 14px 12px;
     border: 0;
     border-radius: 12px;
@@ -417,12 +413,6 @@ function peek(ev: MouseEvent, slug: string) {
   .conn[aria-pressed="true"] {
     background: var(--select);
   }
-  .dot {
-    width: 10px;
-    height: 10px;
-    margin-top: 7px;
-    border-radius: 3px;
-  }
   .conn-label {
     display: block;
     font-family: var(--serif);
@@ -431,7 +421,9 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.35;
   }
   .conn-meta {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     margin-top: 4px;
     font-size: 13.5px;
     color: var(--muted);

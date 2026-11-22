@@ -71,7 +71,6 @@ export function polityToneExpression(tones: readonly (readonly string[])[]): unk
 
 export interface BridgeView {
   tag: string;
-  color: string;
 }
 
 /**
@@ -85,10 +84,10 @@ function rhymeSignal(card: BridgeCard): string | null {
 
 /** Keep-going card label per bridge kind, or null when the card should be hidden. */
 export function bridgeView(card: BridgeCard): BridgeView | null {
-  if (card.bridgeKind === "same-sky") return { tag: "Same sky", color: "var(--same-sky)" };
+  if (card.bridgeKind === "same-sky") return { tag: "Same sky" };
   if (card.bridgeKind === "unexpected-rhyme") {
     const signal = rhymeSignal(card);
-    return signal ? { tag: `Unexpected rhyme · ${signal}`, color: "#6F55C8" } : null;
+    return signal ? { tag: `Unexpected rhyme: ${signal}` } : null;
   }
-  return { tag: "Same thread", color: "var(--cobalt)" };
+  return { tag: "Same thread" };
 }

@@ -155,9 +155,11 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       right: 0;
       z-index: 6;
       display: flex;
-      gap: 8px;
+      gap: 20px;
       overflow-x: auto;
-      padding: 8px 16px;
+      padding: 0 16px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--line);
       scrollbar-width: none;
     }
     .lens-chips::-webkit-scrollbar {
@@ -165,11 +167,13 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     }
     .lens-chips button {
       flex: none;
-      height: 40px;
-      padding: 0 14px 0 12px;
-      border-radius: var(--r-input);
-      border: 1px solid var(--line-strong);
-      background: var(--paper);
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: none;
+      color: var(--ink-2);
       font-size: 14px;
       font-weight: 500;
       display: flex;
@@ -178,8 +182,8 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       white-space: nowrap;
     }
     .lens-chips button[aria-pressed="true"] {
-      border-color: var(--ink);
-      font-weight: 600;
+      color: var(--ink);
+      border-bottom-color: var(--cobalt);
     }
     .lens-chips .swatch {
       width: 10px;

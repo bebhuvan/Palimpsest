@@ -79,5 +79,5 @@ export function reignSpans(node: {
 
 /** Glaze labels are sentence case: "Food & Daily Life" reads as "Food & daily life". */
 export function sentenceCase(label: string): string {
-  return label.charAt(0) + label.slice(1).toLowerCase();
+  return label.charAt(0).toLocaleUpperCase() + label.slice(1).toLowerCase();
 }

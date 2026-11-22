@@ -38,7 +38,7 @@ describe("Glaze reading rules", () => {
       bridgeView(
         card({ bridgeKind: "unexpected-rhyme", sharedSignal: "Shared thread: Byzantine Empire" }),
       )?.tag,
-    ).toBe("Unexpected rhyme · Byzantine Empire");
+    ).toBe("Unexpected rhyme: Byzantine Empire");
     expect(bridgeNote(card({ bridgeKind: "unexpected-rhyme" }), 10)).toBe("19 years apart");
     expect(ageIn(5, -5)).toBe(9);
   });

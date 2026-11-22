@@ -5,7 +5,6 @@ import {
   FACET_LABELS,
   formatYear,
   formatYearSpan,
-  type MapLens,
   REGION_LABELS,
   segmentTextWithDoors,
 } from "@atlas/schema";
@@ -18,7 +17,7 @@ import {
   sentenceCase,
   splitCausalBeats,
 } from "#lib/dossier-view.ts";
-import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, LENS_COLOR } from "#lib/glaze.ts";
+import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL } from "#lib/glaze.ts";
 import MiniGlobe from "./MiniGlobe.svelte";
 
 interface Props {
@@ -28,16 +27,6 @@ interface Props {
 
 const { dossier, onPeekEntity }: Props = $props();
 
-const FACET_LENS: Record<DossierFacet, MapLens> = {
-  rulers: "peoples",
-  "daily-life": "routes",
-  exchange: "routes",
-  beliefs: "beliefs",
-  conflict: "shocks",
-  earth: "shocks",
-  craft: "craft",
-  voices: "voices",
-};
 const ARCHIVE_LABEL: Record<Dossier["voices"][number]["archive"], string> = {
   "paper-lanterns": "Paper Lanterns",
   akshara: "Project Akshara",
@@ -265,16 +254,16 @@ async function copyText(kind: "cite" | "share") {
               </div>
               <div class="step-body">
                 <div class="gz-label">{DISCIPLINE_LABEL[step.discipline]}</div>
-                <h3>{step.title}{@render cites(step.citations)}</h3>
+                <h3>{step.title}</h3>
                 {#if beats}
                   <dl class="beats">
                     {#each beats as b (b.label)}
                       <dt>{b.label}</dt>
-                      <dd>{b.text}</dd>
+                      <dd>{b.text}{#if b.label === "What lasted"}{@render cites(step.citations)}{/if}</dd>
                     {/each}
                   </dl>
                 {:else}
-                  <p class="step-detail">{step.detail}</p>
+                  <p class="step-detail">{step.detail}{@render cites(step.citations)}</p>
                 {/if}
               </div>
             </li>
@@ -289,9 +278,7 @@ async function copyText(kind: "cite" | "share") {
         <div class="facet-grid">
           {#each facets as [facet, brief] (facet)}
             <div>
-              <div class="gz-label facet-label">
-                <span class="swatch" style:background={LENS_COLOR[FACET_LENS[facet]]}></span>{sentenceCase(FACET_LABELS[facet])}
-              </div>
+              <div class="gz-label">{sentenceCase(FACET_LABELS[facet])}</div>
               <h3>{brief.headline}</h3>
               <p>{brief.summary}{@render cites(brief.citations)}</p>
             </div>
@@ -343,13 +330,13 @@ async function copyText(kind: "cite" | "share") {
         <ul class="conn-list">
           {#each dossier.connections as arc (arc.id)}
             <li>
-              <span class="conn-meta">
-                <span class="dot" style:background={LENS_COLOR[arc.lenses[0] ?? "routes"]}></span>
-                {ARC_KIND_LABEL[arc.kind]} · {arc.from.name} → {arc.to.name} ·
-                <span class="tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
-              </span>
-              <span class="conn-label">{arc.label}{@render cites(arc.citations)}</span>
-              <span class="conn-summary">{arc.summary}</span>
+              <div class="conn-top">
+                <span class="gz-label">{ARC_KIND_LABEL[arc.kind]}</span>
+                <span class="conn-date tabular">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
+              </div>
+              <span class="conn-label">{arc.label}</span>
+              <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
+              <span class="conn-route">{arc.from.name} to {arc.to.name}</span>
             </li>
           {/each}
         </ul>
@@ -547,7 +534,7 @@ async function copyText(kind: "cite" | "share") {
       <div class="keep-grid">
         {#each related as r (r.card.slug)}
           <a href={`/dossier/${r.card.slug}`} class="keep-card">
-            <span class="keep-tag" style:color={r.view.color}><span class="keep-dot" style:background={r.view.color}></span>{r.view.tag}</span>
+            <span class="gz-label">{r.view.tag}</span>
             <span class="keep-title">{r.card.title}</span>
             <span class="gz-meta">{r.card.eraLabel}</span>
             {#if r.note}<span class="keep-note">{r.note}</span>{/if}
@@ -810,16 +797,6 @@ async function copyText(kind: "cite" | "share") {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: 28px 32px;
   }
-  .facet-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-  }
   .facet-grid h3 {
     margin: 10px 0 8px;
     font-size: 20px;
@@ -892,18 +869,20 @@ async function copyText(kind: "cite" | "share") {
     padding: 18px 0;
     border-top: 1px solid var(--line);
   }
-  .conn-meta {
+  .conn-top {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .conn-date {
     font-size: 13px;
     color: var(--muted);
   }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
+  .conn-route {
+    margin-top: 8px;
+    font-size: 13.5px;
+    color: var(--muted);
   }
   .conn-label {
     margin-top: 6px;
@@ -1234,18 +1213,6 @@ async function copyText(kind: "cite" | "share") {
     border-color: var(--line-strong);
     color: var(--ink);
   }
-  .keep-tag {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .keep-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-  }
   .keep-title {
     margin: 10px 0 6px;
     font-family: var(--serif);
@@ -1286,9 +1253,9 @@ async function copyText(kind: "cite" | "share") {
       top: 0;
       z-index: 10;
       display: flex;
-      gap: 8px;
+      gap: 22px;
       overflow-x: auto;
-      padding: 10px 20px;
+      padding: 2px 20px;
       background: rgba(255, 255, 255, 0.97);
       border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
@@ -1301,11 +1268,8 @@ async function copyText(kind: "cite" | "share") {
       flex: none;
       display: flex;
       align-items: center;
-      height: 36px;
-      padding: 0 14px;
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-control);
-      color: var(--ink);
+      height: 40px;
+      color: var(--ink-2);
       font-size: 14px;
       font-weight: 500;
       white-space: nowrap;

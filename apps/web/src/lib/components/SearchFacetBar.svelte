@@ -9,7 +9,6 @@ import { SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
 
 interface Props {
   response: SearchResponse | null;
-  d1Search: boolean;
   kind?: SearchDocKind | undefined;
   era?: SearchEraId;
   loading?: boolean;
@@ -17,13 +16,11 @@ interface Props {
 
 let {
   response,
-  d1Search,
   kind = $bindable<SearchDocKind | undefined>(undefined),
   era = $bindable<SearchEraId>("all"),
   loading = false,
 }: Props = $props();
 
-const isD1Source = $derived(response ? response.source === "d1-fts5" : d1Search);
 
 const allFacetsTotal = $derived.by(() => {
   if (!response) return 0;
@@ -40,131 +37,80 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
 });
 </script>
 
-<div class="facet-wrap">
-  <div class="status-row tabular">
-    <span class="runtime-badge" class:d1={isD1Source}>
-      {isD1Source ? "D1 FTS5" : "Static Index"}
-    </span>
-    <span class="hit-count">
-      {#if loading}
-        Searching…
-      {:else if response}
-        {response.total.toLocaleString()} {response.total === 1 ? "hit" : "hits"}
-      {:else}
-        Ready
-      {/if}
-    </span>
-  </div>
-
-  <div class="pill-row" role="group" aria-label="Filter results by category">
-    <button
-      type="button"
-      class="filter-pill"
-      class:active={kind === undefined}
-      onclick={() => (kind = undefined)}
-    >
-      All <span class="pill-count tabular">{allFacetsTotal.toLocaleString()}</span>
+<div class="facets">
+  <div class="tabs" role="group" aria-label="Filter results by category">
+    <button type="button" aria-pressed={kind === undefined} onclick={() => (kind = undefined)}>
+      All <span class="n tabular">{allFacetsTotal.toLocaleString()}</span>
     </button>
     {#each populatedKinds as itemKind (itemKind)}
-      {@const count = response?.facets[itemKind] ?? 0}
       <button
         type="button"
-        class="filter-pill"
-        class:active={kind === itemKind}
+        aria-pressed={kind === itemKind}
         onclick={() => (kind = kind === itemKind ? undefined : itemKind)}
       >
-        <span>{SEARCH_KIND_LABELS[itemKind]}</span>
-        <span class="pill-count tabular">{count.toLocaleString()}</span>
+        {SEARCH_KIND_LABELS[itemKind]} <span class="n tabular">{(response?.facets[itemKind] ?? 0).toLocaleString()}</span>
       </button>
     {/each}
   </div>
-
-  <div class="pill-row era-row" role="group" aria-label="Filter results by era">
-    {#each SEARCH_ERAS as itemEra (itemEra.id)}
-      <button
-        type="button"
-        class="era-pill"
-        class:active={era === itemEra.id}
-        title={itemEra.label}
-        onclick={() => (era = itemEra.id)}
-      >
-        {itemEra.label}
-      </button>
-    {/each}
-  </div>
+  <label class="era">
+    <span class="visually-hidden">Time</span>
+    <select bind:value={era} aria-busy={loading}>
+      {#each SEARCH_ERAS as itemEra (itemEra.id)}
+        <option value={itemEra.id}>{itemEra.id === "all" ? "Any time" : itemEra.shortLabel}</option>
+      {/each}
+    </select>
+  </label>
 </div>
 
 <style>
-  .facet-wrap {
+  .facets {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    align-items: flex-end;
+    gap: 12px;
   }
-  .status-row {
+  .tabs {
+    flex: 1;
+    min-width: 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 11px;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tabs button {
+    flex: none;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
     color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
   }
-  .runtime-badge {
-    font-weight: 700;
-    padding: 1px 7px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--cobalt);
-  }
-  .runtime-badge.d1 {
-    background: #e6f4f0;
-    border-color: #99d5c5;
-    color: var(--lens-routes);
-  }
-  .hit-count {
-    font-weight: 600;
-  }
-  .pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .filter-pill,
-  .era-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .filter-pill:hover,
-  .era-pill:hover {
-    border-color: var(--line-strong);
+  .tabs button:hover {
     color: var(--ink);
   }
-  .filter-pill.active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #ffffff;
+  .tabs button[aria-pressed="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--cobalt);
   }
-  .era-pill {
-    font-weight: 500;
-    font-size: 10.5px;
-    background: var(--paper);
+  .n {
+    margin-left: 2px;
+    font-size: 12px;
+    color: var(--muted);
   }
-  .era-pill.active {
-    background: #eef4fa;
-    border-color: var(--cobalt);
-    color: var(--cobalt);
-    font-weight: 700;
-  }
-  .pill-count {
-    opacity: 0.78;
-    font-size: 10px;
+  .era select {
+    height: 32px;
+    margin-bottom: 4px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--field);
+    font-size: 13px;
+    color: var(--ink-2);
   }
 </style>

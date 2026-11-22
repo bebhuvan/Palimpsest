@@ -272,7 +272,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           <div class="facet-box">
             <SearchFacetBar
               response={searchResponse}
-              d1Search={caps?.d1Search ?? false}
               bind:kind={selectedKind}
               bind:era={selectedEra}
               loading={searchLoading}

@@ -628,21 +628,9 @@ onMount(() => {
               </button>
             </div>
             <h2 class="runner-title">{activeTrail.title}</h2>
-            <div class="step-dots" role="group" aria-label="Stops">
-              {#each activeTrail.stops as s, idx (s.step)}
-                <button
-                  type="button"
-                  class="step-btn"
-                  aria-current={idx === trailStopIdx ? "step" : undefined}
-                  aria-label={`Stop ${s.step}: ${s.placeName}`}
-                  onclick={() => jumpTrailStep(idx)}
-                >
-                  {s.step}
-                </button>
-              {/each}
-            </div>
-            <div class="gz-meta tabular">
-              {activeStop.placeName} · {formatYear(activeStop.year)}
+            <div class="stop-line">
+              <span class="stop-year tabular">{formatYear(activeStop.year)}</span>
+              <span class="gz-meta">Stop {trailStopIdx + 1} of {activeTrail.stops.length}, {activeStop.placeName}</span>
             </div>
             <h3 class="stop-title">{activeStop.headline}</h3>
             <p class="stop-detail">{activeStop.detail}</p>
@@ -664,7 +652,7 @@ onMount(() => {
               <a href={`/trail/${activeTrail.slug}`} class="text-btn">Full trail</a>
               <button
                 type="button"
-                class="gz-btn dark next-btn"
+                class="gz-btn primary next-btn"
                 disabled={trailStopIdx >= activeTrail.stops.length - 1}
                 onclick={() => jumpTrailStep(trailStopIdx + 1)}
               >
@@ -785,10 +773,8 @@ onMount(() => {
 
   <TimeScrubber
     {year}
-    {lens}
     beacons={data.index.beacons}
     arcs={data.index.globalArcs}
-    activeSlug={activeDossier?.slug ?? null}
     onInputYear={(next) => (year = next)}
     onCommitYear={(next) => {
       year = next;
@@ -797,7 +783,6 @@ onMount(() => {
         void drillGround(groundPin, next, "replace", 4.2, false);
       }
     }}
-    onSelectBeacon={handleSelectBeacon}
   />
 
   {#if peekSlug !== null}
@@ -962,25 +947,14 @@ onMount(() => {
     font-size: 21px;
     line-height: 1.25;
   }
-  .step-dots {
+  .stop-line {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
+    align-items: baseline;
+    gap: 10px;
   }
-  .step-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
+  .stop-year {
     font-family: var(--serif);
-    font-size: 14px;
-  }
-  .step-btn[aria-current="step"] {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #ffffff;
+    font-size: 22px;
   }
   .stop-title {
     margin: 4px 0 6px;
@@ -1004,7 +978,6 @@ onMount(() => {
   }
   .next-btn {
     margin-left: auto;
-    min-height: 42px;
   }
   .next-btn:disabled {
     opacity: 0.4;
@@ -1018,6 +991,7 @@ onMount(() => {
     }
     .map-pane {
       flex: 1 1 auto;
+      min-height: 0;
     }
     .side-pane {
       position: fixed;

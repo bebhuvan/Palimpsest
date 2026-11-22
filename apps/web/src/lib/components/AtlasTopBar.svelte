@@ -329,18 +329,19 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .search-wrap {
     position: relative;
     flex: 1 1 320px;
-    max-width: 520px;
+    max-width: 420px;
   }
   .search-trigger {
     width: 100%;
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 44px;
-    padding: 0 8px 0 14px;
-    border: 1px solid transparent;
-    border-radius: var(--r-input);
-    background: var(--field);
+    height: 40px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: none;
     color: var(--muted);
     font-size: 15px;
     text-align: left;
@@ -357,14 +358,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     font: inherit;
     font-size: 12px;
     color: var(--muted);
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 6px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
   }
   .search-popover {
     position: absolute;
@@ -501,6 +494,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     }
     .search-trigger {
       width: 44px;
+      height: 44px;
+      border-bottom: 0;
       padding: 0;
       justify-content: center;
       background: transparent;

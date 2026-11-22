@@ -31,10 +31,10 @@
   --sans: "Figtree", system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --r-control: 10px;
-  --r-input: 12px;
-  --r-card: 16px;
-  --r-sheet: 20px;
+  --r-control: 6px;
+  --r-input: 6px;
+  --r-card: 4px;
+  --r-sheet: 16px;
   --shadow-float: 0 1px 2px rgba(15, 26, 58, 0.04), 0 12px 32px rgba(15, 26, 58, 0.06);
   --shadow-pop: 0 2px 4px rgba(15, 26, 58, 0.05), 0 18px 40px rgba(15, 26, 58, 0.12);
 }
@@ -138,10 +138,14 @@ a:hover {
   text-decoration-color: var(--cobalt);
 }
 
-/* Shared Glaze furniture */
+/*
+ * Shared furniture. The look is a printed atlas: structure comes from type, whitespace and
+ * hairlines. No boxes, pills, filled buttons or shadows except on things that float.
+ */
 .gz-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--muted);
 }
 
@@ -157,91 +161,108 @@ a:hover {
   text-underline-offset: 3px;
 }
 
+/* Actions are words, not slabs. "primary" is the one cobalt action on a view. */
 .gz-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 0 18px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-input);
-  background: var(--paper);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
   font-size: 15px;
   font-weight: 500;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
 }
 
 .gz-btn:hover {
   color: var(--ink);
-  background: var(--paper-2);
+  text-decoration-color: currentColor;
 }
 
-.gz-btn.primary {
-  border-color: var(--cobalt);
-  background: var(--cobalt);
-  color: #ffffff;
+.gz-btn.primary,
+.gz-btn.primary:hover {
+  color: var(--cobalt);
+  text-decoration-color: rgba(36, 67, 201, 0.35);
 }
 
 .gz-btn.primary:hover {
-  background: var(--cobalt-deep);
+  text-decoration-color: var(--cobalt);
 }
 
-.gz-btn.dark {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #ffffff;
+.gz-btn:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
 }
 
+/* A two- or three-way choice set as words; the chosen one is ink and underlined. */
 .gz-segment {
   display: flex;
-  padding: 3px;
-  border-radius: 11px;
-  background: var(--field);
+  gap: 16px;
 }
 
 .gz-segment button {
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-2);
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 500;
 }
 
-.gz-segment button[aria-pressed="true"] {
-  background: var(--paper);
+.gz-segment button:hover {
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(15, 26, 58, 0.12);
+}
+
+.gz-segment button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 .gz-empty {
-  border: 1px dashed #d5dae4;
-  border-radius: var(--r-card);
-  padding: 22px;
-  text-align: center;
+  padding: 8px 0;
 }
 
 .gz-empty h2,
 .gz-empty h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 22px;
 }
 
 .gz-empty p {
-  margin: 6px 0 12px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--muted);
+  margin: 8px 0 12px;
+  max-width: 32em;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-2);
 }
 
 /* Empty image slot: a tonal frame, never initials. */
 .gz-frame {
-  background: #eef0f4;
-  border-radius: 12px;
+  background: #f1f2f5;
+}
+
+.gz-icon-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gz-icon-btn:hover {
+  background: var(--paper-2);
 }
 
 * {
@@ -253,16 +274,4 @@ a:hover {
   font-size: 11px;
   background: rgba(255, 255, 255, 0.9);
   color: var(--muted);
-}
-
-.gz-icon-btn {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--paper);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }

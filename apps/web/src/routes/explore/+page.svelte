@@ -424,10 +424,10 @@ const jsonLd = $derived({
     align-items: center;
     gap: 10px;
     height: 52px;
-    padding: 0 14px;
-    border: 1px solid #c9d2ea;
-    border-radius: 14px;
-    box-shadow: 0 0 0 4px rgba(36, 67, 201, 0.07);
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1.5px solid var(--ink);
+    border-radius: 0;
   }
   .field input {
     flex: 1;
@@ -470,12 +470,13 @@ const jsonLd = $derived({
   }
   select {
     height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--line-strong);
-    border-radius: 11px;
-    background: var(--paper);
     font-size: 14px;
     font-weight: 500;
+    padding: 0 18px 0 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: none;
   }
   .filters {
     display: flex;
@@ -533,11 +534,9 @@ const jsonLd = $derived({
   .best {
     display: flex;
     flex-direction: column;
-    padding: 22px 24px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-card);
     color: var(--ink);
-    margin-bottom: 8px;
+    padding: 4px 0 28px;
+    border-bottom: 1px solid var(--line);
   }
   .best:hover {
     color: var(--ink);
@@ -626,9 +625,8 @@ const jsonLd = $derived({
     gap: 16px;
   }
   .side-card {
-    padding: 18px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    padding: 16px 0 0;
+    border-top: 1px solid var(--line-strong);
   }
   .side-card h2 {
     margin: 0 0 12px;
@@ -705,15 +703,13 @@ const jsonLd = $derived({
   .trail-card {
     display: flex;
     flex-direction: column;
-    padding: 20px 22px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
     color: var(--ink);
+    padding: 18px 0 0;
+    border-top: 1px solid var(--line-strong);
   }
   .trail-card:hover {
     color: var(--ink);
     border-color: var(--line-strong);
-    background: var(--paper-2);
   }
   .trail-item {
     margin-top: 8px;

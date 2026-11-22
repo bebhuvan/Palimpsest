@@ -1,5 +1,6 @@
 <script lang="ts">
 import { formatYear, formatYearSpan } from "@atlas/schema";
+import { onMount } from "svelte";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import { citationNumbers } from "#lib/dossier-view.ts";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -16,10 +17,26 @@ interface Props {
 const { data }: Props = $props();
 const trail = $derived(data.trail);
 let step = $state(0);
+let storyEl: HTMLElement | undefined = $state();
 
 $effect(() => {
   trail.slug;
   step = 0;
+});
+
+/** The globe follows whichever stop is being read. */
+onMount(() => {
+  if (!storyEl) return;
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) step = Number((e.target as HTMLElement).dataset.stop ?? 0);
+      }
+    },
+    { rootMargin: "-40% 0px -50% 0px" },
+  );
+  for (const el of storyEl.querySelectorAll("[data-stop]")) io.observe(el);
+  return () => io.disconnect();
 });
 
 const active = $derived(trail.stops[step] ?? trail.stops[0]);
@@ -66,44 +83,38 @@ const jsonLd = $derived({
 <SiteHeader current="trails" />
 
 <main class="trail">
+  <header class="hero">
+    <p class="kicker">An everyday origin trail · {trail.everydayItem}</p>
+    <h1>{trail.title}</h1>
+    <p class="summary">{trail.summary}</p>
+    <p class="span gz-meta tabular">
+      {trail.stops.length} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])} ·
+      <a href={`/?trail=${trail.slug}&step=1`}>Follow it on the live globe →</a>
+    </p>
+  </header>
+
   <div class="layout">
-    <div class="story">
-      <div class="meta">
-        <span class="label">Everyday origin trail</span>
-        <span class="tabular">{trail.everydayItem}, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}, {trail.stops.length} stops</span>
-      </div>
-      <h1>{trail.title}</h1>
-      <p class="summary">{trail.summary}</p>
-
-      <ol class="stops">
-        {#each trail.stops as s, i (s.step)}
-          <li class:on={i === step} class:passed={i < step}>
-            <button type="button" class="stop" aria-current={i === step ? "step" : undefined} onclick={() => (step = i)}>
-              <span class="num">{s.step}</span>
-              <span class="stop-body">
-                <span class="stop-meta"><strong class="tabular">{formatYear(s.year)}</strong> {s.placeName}</span>
-                <span class="stop-era">{s.eraLabel}</span>
-                <span class="stop-head">{s.headline}</span>
-                {#if i === step}
-                  <span class="stop-detail">
-                    {s.detail}
-                    <sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources">{n}</a>{/each}</sup>
-                  </span>
-                {/if}
-              </span>
-            </button>
-            {#if i === step && s.dossierSlug}
-              <a href={`/dossier/${s.dossierSlug}`} class="dossier-link">Open the dossier for this stop →</a>
-            {/if}
-          </li>
-        {/each}
-      </ol>
-
-      <div class="nav">
-        <button type="button" class="gz-btn" disabled={step === 0} onclick={() => (step -= 1)}>← Previous stop</button>
-        <button type="button" class="gz-btn dark" disabled={step >= trail.stops.length - 1} onclick={() => (step += 1)}>Next stop →</button>
-        <a href={`/?trail=${trail.slug}&step=${step + 1}`} class="globe-link">Follow it on the globe</a>
-      </div>
+    <div class="story" bind:this={storyEl}>
+      {#each trail.stops as s, i (s.step)}
+        <section class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
+          <div class="year tabular">{formatYear(s.year)}</div>
+          <div class="place">{s.placeName}</div>
+          <div class="era">{s.eraLabel}</div>
+          <h2>{s.headline}</h2>
+          <p class="detail">
+            {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources">{n}</a>{/each}</sup>
+          </p>
+          {#if s.dossierSlug}
+            <a href={`/dossier/${s.dossierSlug}`} class="gz-btn primary">Read the dossier for this stop →</a>
+          {/if}
+        </section>
+        {#if s.arcToNext && i < trail.stops.length - 1}
+          <p class="interlude">
+            <span>{s.arcToNext.label}</span>
+            <span class="tabular">{formatYearSpan(s.arcToNext.yearSpan[0], s.arcToNext.yearSpan[1])}</span>
+          </p>
+        {/if}
+      {/each}
     </div>
 
     {#if active}
@@ -111,16 +122,12 @@ const jsonLd = $derived({
         <MiniGlobe
           center={active.coords}
           arcs={legs}
-          pins={trail.stops.map((s) => ({ name: `${s.step} ${shortName(s.placeName)}`, coords: s.coords }))}
+          pins={trail.stops.map((s) => ({ name: shortName(s.placeName), coords: s.coords }))}
           label={`Globe centred on ${active.placeName}, showing the trail's route`}
         />
-        <figcaption class="gz-meta">
-          {#if step > 0 && trail.stops[step - 1]?.arcToNext}
-            {@const leg = trail.stops[step - 1]?.arcToNext}
-            {leg?.label}, {leg ? formatYearSpan(leg.yearSpan[0], leg.yearSpan[1]) : ""}
-          {:else}
-            Choose a stop to turn the globe to it
-          {/if}
+        <figcaption>
+          <span class="cap-year tabular">{formatYear(active.year)}</span>
+          <span class="gz-meta">{active.placeName}</span>
         </figcaption>
       </figure>
     {/if}
@@ -134,15 +141,17 @@ const jsonLd = $derived({
   {#if data.others.length > 0}
     <section class="others">
       <h2>Other everyday things with long journeys</h2>
-      <div class="grid">
+      <ul>
         {#each data.others as t (t.slug)}
-          <a href={`/trail/${t.slug}`} class="card">
-            <span class="gz-meta">{t.everydayItem}, {formatYearSpan(t.yearSpan[0], t.yearSpan[1])}</span>
-            <span class="card-title">{t.title}</span>
-            <span class="gz-meta">{t.stops.length} stops</span>
-          </a>
+          <li>
+            <a href={`/trail/${t.slug}`}>
+              <span class="o-item">{t.everydayItem}</span>
+              <span class="o-title">{t.title}</span>
+              <span class="gz-meta tabular">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}</span>
+            </a>
+          </li>
         {/each}
-      </div>
+      </ul>
     </section>
   {/if}
 </main>
@@ -153,225 +162,211 @@ const jsonLd = $derived({
   .trail {
     max-width: 1240px;
     margin: 0 auto;
-    padding: 48px 32px 72px;
+    padding: 72px 32px 80px;
   }
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-    gap: 56px;
-    align-items: start;
+  .hero {
+    max-width: 820px;
   }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    font-size: 14px;
+  .kicker {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
     color: var(--muted);
   }
-  .label {
-    color: var(--same-sky);
-    font-weight: 600;
-  }
   h1 {
-    margin: 16px 0 14px;
-    font-size: clamp(34px, 4.2vw, 54px);
-    line-height: 1.1;
-    letter-spacing: -0.018em;
+    margin: 14px 0 20px;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
   }
   .summary {
-    margin: 0 0 28px;
+    margin: 0;
     max-width: 34em;
     font-family: var(--serif);
-    font-size: 20px;
+    font-size: 21px;
     line-height: 1.6;
     color: var(--reading);
   }
-  .stops {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .span {
+    margin: 22px 0 0;
   }
-  .stops li {
-    position: relative;
-    padding-bottom: 8px;
-  }
-  .stops li:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    left: 31px;
-    top: 52px;
-    bottom: 0;
-    width: 1px;
-    background: var(--line-strong);
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    gap: 80px;
+    align-items: start;
+    margin-top: 80px;
   }
   .stop {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 16px;
-    padding: 12px;
-    border: 1px solid transparent;
-    border-radius: var(--r-card);
-    background: transparent;
-    text-align: left;
+    padding: 8px 0;
+    transition: opacity 240ms ease;
+    opacity: 0.45;
   }
-  .on .stop {
-    border-color: var(--line-strong);
-    background: var(--paper);
+  .stop.current {
+    opacity: 1;
   }
-  .num {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1.5px solid var(--same-sky);
-    color: var(--same-sky);
-    background: var(--paper);
+  .year {
     font-family: var(--serif);
-    font-size: 18px;
+    font-size: 64px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: lining-nums;
   }
-  .on .num,
-  .passed .num {
-    background: var(--same-sky);
-    color: #ffffff;
-  }
-  .stop-body {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .stop-meta {
-    font-size: 14px;
-    color: var(--ink-2);
-  }
-  .stop-meta strong {
+  .place {
+    margin-top: 14px;
+    font-size: 15px;
     font-weight: 600;
-    color: var(--ink);
-    margin-right: 4px;
   }
-  .stop-era {
-    font-size: 13px;
+  .era {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
     color: var(--muted);
   }
-  .stop-head {
-    margin-top: 6px;
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1.35;
+  .stop h2 {
+    margin: 18px 0 12px;
+    font-size: 28px;
+    line-height: 1.25;
   }
-  .stop-detail {
-    margin-top: 8px;
-    font-size: 16px;
-    line-height: 1.65;
-    color: var(--ink-2);
+  .detail {
+    margin: 0 0 8px;
+    max-width: 34em;
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.75;
+    color: var(--reading);
   }
   sup {
     margin-left: 2px;
+    font-family: var(--sans);
     font-size: 11px;
     font-weight: 600;
   }
-  .dossier-link {
-    display: inline-block;
-    margin: 4px 0 8px 68px;
-    font-size: 14.5px;
-    font-weight: 500;
-  }
-  .nav {
+  .interlude {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-    margin-top: 20px;
+    flex-direction: column;
+    gap: 2px;
+    margin: 28px 0 28px 12px;
+    padding: 18px 0 18px 28px;
+    border-left: 1px solid var(--line-strong);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
   }
-  .nav button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .globe-link {
-    font-size: 14.5px;
-    font-weight: 500;
+  .interlude span:last-child {
+    font-family: var(--sans);
+    font-style: normal;
+    font-size: 13px;
+    color: var(--muted);
   }
   .route {
     position: sticky;
-    top: 24px;
+    top: 40px;
     margin: 0;
   }
   .route figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     margin-top: 8px;
-    text-align: center;
+  }
+  .cap-year {
+    font-family: var(--serif);
+    font-size: 26px;
   }
   .sources {
     max-width: 760px;
-    margin-top: 64px;
-    padding-top: 24px;
+    margin-top: 96px;
+    padding-top: 28px;
     border-top: 1px solid var(--line);
   }
   .sources h2,
   .others h2 {
-    margin: 0 0 12px;
+    margin: 0;
     font-size: 26px;
   }
   .others {
-    margin-top: 64px;
+    margin-top: 80px;
   }
-  .grid {
+  .others ul {
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+    columns: 2 420px;
+    column-gap: 56px;
+  }
+  .others li {
+    break-inside: avoid;
+  }
+  .others a {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    gap: 14px;
-    margin-top: 18px;
-  }
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 20px 22px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
     color: var(--ink);
   }
-  .card:hover {
-    color: var(--ink);
-    border-color: var(--line-strong);
-    background: var(--paper-2);
-  }
-  .card-title {
+  .o-item {
     font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-size: 22px;
+    text-transform: capitalize;
+  }
+  .others a:hover .o-item {
+    color: var(--cobalt);
+  }
+  .o-title {
+    grid-column: 1;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
+  .others .gz-meta {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: baseline;
   }
   @media (max-width: 900px) {
     .trail {
-      padding: 20px 20px 56px;
+      padding: 32px 20px 56px;
     }
     .layout {
       grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
+      gap: 0;
+      margin-top: 32px;
     }
     .route {
       position: sticky;
       top: 0;
       z-index: 2;
       order: -1;
-      max-width: 240px;
-      margin: 0 auto;
-      padding: 6px 0;
-      background: var(--paper);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 0;
+      background: linear-gradient(#ffffff 85%, rgba(255, 255, 255, 0));
     }
-    h1 {
-      font-size: 32px;
+    .route :global(svg) {
+      width: 120px;
+    }
+    .route figcaption {
+      align-items: flex-start;
+      margin: 0;
+    }
+    .cap-year {
+      display: none;
     }
     .summary {
+      font-size: 18px;
+    }
+    .year {
+      font-size: 48px;
+    }
+    .stop h2 {
+      font-size: 23px;
+    }
+    .detail {
       font-size: 17px;
-    }
-    .stop {
-      padding: 10px 4px;
-    }
-    .dossier-link {
-      margin-left: 60px;
     }
   }
 </style>

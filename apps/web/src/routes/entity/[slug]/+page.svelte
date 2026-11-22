@@ -457,7 +457,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     width: 100%;
     max-height: 520px;
     object-fit: contain;
-    border-radius: var(--r-card);
     background: #eef0f4;
   }
   .portrait figcaption {
@@ -634,7 +633,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    border-radius: 12px;
     background: #eef0f4;
   }
   .gallery figcaption {
@@ -701,10 +699,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .appears {
     display: flex;
     flex-direction: column;
-    padding: 18px 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
     color: var(--ink);
+    padding: 16px 0 0;
+    border-top: 2px solid var(--ink);
   }
   .appears:hover {
     color: var(--ink);

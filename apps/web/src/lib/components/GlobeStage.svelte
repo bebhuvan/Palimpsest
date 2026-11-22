@@ -1183,49 +1183,45 @@ onMount(() => {
   }
   .map-controls {
     position: absolute;
-    top: 24px;
-    right: 24px;
+    top: 20px;
+    right: 20px;
     z-index: 5;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 8px;
+    gap: 2px;
+    padding: 4px 4px 4px 28px;
+    background: radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 255, 255, 0) 75%);
   }
   .map-controls .gz-segment {
-    background: rgba(244, 245, 248, 0.94);
+    margin-bottom: 6px;
   }
   .zoom-group {
     display: flex;
     flex-direction: column;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(15, 26, 58, 0.04);
-    overflow: hidden;
   }
   .zoom-group .sep {
-    height: 1px;
-    background: var(--line);
+    display: none;
   }
   .zoom-group button,
   .ctrl {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border: 0;
-    background: var(--paper);
+    border-radius: 50%;
+    background: none;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--ink-2);
   }
-  .ctrl {
-    border: 1px solid var(--line);
-    border-radius: 12px;
+  .zoom-group button:hover,
+  .ctrl:hover {
+    background: rgba(15, 26, 58, 0.05);
   }
   .ctrl.on {
-    background: var(--cobalt);
-    border-color: var(--cobalt);
-    color: #ffffff;
+    color: var(--cobalt);
+    background: rgba(36, 67, 201, 0.1);
   }
   .map-credit {
     position: absolute;
@@ -1409,8 +1405,15 @@ onMount(() => {
   }
   @media (max-width: 760px) {
     .map-controls {
-      top: 56px;
-      right: 12px;
+      top: 48px;
+      right: 8px;
+      padding: 0;
+      background: none;
+    }
+    .map-controls :global(.gz-segment button) {
+      text-shadow:
+        0 0 3px #ffffff,
+        0 0 6px #ffffff;
     }
     .zoom-group {
       display: none;

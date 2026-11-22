@@ -926,9 +926,8 @@ async function copyText(kind: "cite" | "share") {
   }
   .letter {
     margin: 0;
-    padding: 26px 28px 22px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    padding: 28px 0 0;
+    border-top: 2px solid var(--ink);
   }
   .letter-head {
     font-size: 13px;
@@ -984,15 +983,16 @@ async function copyText(kind: "cite" | "share") {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 18px 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
-    background: var(--paper);
     text-align: left;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
   }
   .voice-card:hover {
     border-color: var(--line-strong);
-    background: var(--paper-2);
   }
   .voice-title {
     font-family: var(--serif);
@@ -1016,8 +1016,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .table-scroll {
     overflow-x: auto;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    border-top: 2px solid var(--ink);
   }
   table {
     width: 100%;
@@ -1031,7 +1030,7 @@ async function copyText(kind: "cite" | "share") {
     font-size: 13px;
     font-weight: 600;
     color: var(--ink-2);
-    background: var(--paper-2);
+    border-bottom: 1px solid var(--line-strong);
   }
   td {
     padding: 12px 16px;
@@ -1098,7 +1097,6 @@ async function copyText(kind: "cite" | "share") {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    border-radius: 12px;
     background: #eef0f4;
   }
   .thing-kind {
@@ -1133,7 +1131,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .keep-going {
     border-top: 1px solid var(--line);
-    background: var(--paper-2);
+    border-top: 1px solid var(--line);
   }
   .keep-inner {
     max-width: 1240px;
@@ -1152,11 +1150,9 @@ async function copyText(kind: "cite" | "share") {
   .keep-card {
     display: flex;
     flex-direction: column;
-    padding: 20px 22px 22px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
-    background: var(--paper);
     color: var(--ink);
+    padding: 18px 0 0;
+    border-top: 1px solid var(--line-strong);
   }
   .keep-card:hover {
     border-color: var(--line-strong);

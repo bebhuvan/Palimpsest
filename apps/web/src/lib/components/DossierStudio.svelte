@@ -309,9 +309,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .letter {
     margin: 0 0 8px;
-    padding: 22px 24px 18px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
+    padding: 20px 0 0;
+    border-top: 2px solid var(--ink);
   }
   .dateline {
     margin: 14px 0 8px;
@@ -368,15 +367,17 @@ function peek(ev: MouseEvent, slug: string) {
     flex-direction: column;
     padding: 14px 12px;
     border: 0;
-    border-radius: 12px;
     background: transparent;
     text-align: left;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
   }
   .conn:hover {
     background: var(--paper-2);
   }
   .conn[aria-pressed="true"] {
-    background: var(--select);
+    background: none;
+    box-shadow: inset 2px 0 0 var(--cobalt);
   }
   .conn-label {
     display: block;
@@ -448,9 +449,6 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--muted);
   }
   .full-link {
-    width: 100%;
-    justify-content: space-between;
-    min-height: 52px;
     margin-top: 26px;
   }
   .arrow {

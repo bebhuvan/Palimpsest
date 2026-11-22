@@ -4,7 +4,6 @@ import {
   eraTileIdForYear,
   formatYear,
   isYearInSpan,
-  type MapLens,
   SLIDER_MAX,
   type StoryBeacon,
   warpedSliderToYear,
@@ -14,17 +13,13 @@ import {
 
 interface Props {
   year: Year;
-  lens: MapLens;
   beacons: StoryBeacon[];
   arcs: ConnectionArc[];
-  activeSlug: string | null;
   onInputYear: (year: Year) => void;
   onCommitYear: (year: Year) => void;
-  onSelectBeacon: (beacon: StoryBeacon) => void;
 }
 
-const { year, lens, beacons, arcs, activeSlug, onInputYear, onCommitYear, onSelectBeacon }: Props =
-  $props();
+const { year, beacons, arcs, onInputYear, onCommitYear }: Props = $props();
 
 const ERA_LABEL = {
   ancient: "Ancient",
@@ -32,25 +27,15 @@ const ERA_LABEL = {
   "early-modern": "Early modern",
   modern: "Modern",
 } as const;
-const BIN_COUNT = 64;
+const BIN_COUNT = 96;
 const TICK_YEARS: readonly Year[] = [-3400, -500, 500, 1500, 2024];
 
 let playing = $state(false);
 const sliderPos = $derived(yearToWarpedSlider(year));
 const handlePct = $derived((sliderPos / SLIDER_MAX) * 100);
 
-/** Three nearest stories, so a reader can hop to where the atlas is rich. */
-const nearbyBeacons = $derived.by(() => {
-  const byYear = new Map<Year, StoryBeacon>();
-  for (const b of [...beacons].sort((x, y) => Math.abs(x.year - year) - Math.abs(y.year - year))) {
-    if (b.lenses.includes(lens) && !byYear.has(b.year)) byYear.set(b.year, b);
-    if (byYear.size === 3) break;
-  }
-  return [...byYear.values()].sort((a, b) => a.year - b.year);
-});
-
 /** Stories and connections per slice of time: where the atlas is rich and where it is thin. */
-const bins = $derived.by(() => {
+const profile = $derived.by(() => {
   const counts = Array.from({ length: BIN_COUNT }, (_, i) => {
     const mid = warpedSliderToYear(((i + 0.5) / BIN_COUNT) * SLIDER_MAX);
     return (
@@ -59,11 +44,9 @@ const bins = $derived.by(() => {
     );
   });
   const max = Math.max(1, ...counts);
-  return counts.map((c, i) => ({
-    i,
-    h: Math.max(10, Math.round((c / max) * 100)),
-    near: Math.abs(((i + 0.5) / BIN_COUNT) * 100 - handlePct) < 3.2,
-  }));
+  const pts = counts.map((c, i) => [(i + 0.5) * (1000 / BIN_COUNT), 40 - (c / max) * 34] as const);
+  const line = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  return { line, area: `M0 40L${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}L1000 40Z` };
 });
 
 $effect(() => {
@@ -97,27 +80,16 @@ function togglePlay() {
     <div class="era">{year < 0 ? "BCE" : "CE"} · {ERA_LABEL[eraTileIdForYear(year)]}</div>
   </div>
 
-  <button
-    type="button"
-    class="play"
-    onclick={togglePlay}
-    aria-label={playing ? "Pause timelapse" : "Play timelapse"}
-  >
-    {#if playing}
-      <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5h2.6v11H2zM7.4 1.5H10v11H7.4z" fill="#2443C9"></path></svg>
-    {:else}
-      <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5l8.5 5.5L2 12.5z" fill="#2443C9"></path></svg>
-    {/if}
-  </button>
-
-  <div class="track-area">
-    <div class="bars" aria-hidden="true">
-      {#each bins as bin (bin.i)}
-        <span class:near={bin.near} style:height={`${bin.h}%`}></span>
-      {/each}
-    </div>
-    <div class="track" aria-hidden="true"></div>
-    <div class="handle" style:left={`${handlePct}%`} aria-hidden="true"><span></span></div>
+  <div class="ruler">
+    <svg class="profile" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+      <path d={profile.area} fill="#EEF1F8" />
+      <path d={profile.line} fill="none" stroke="#B9C5E4" stroke-width="1" vector-effect="non-scaling-stroke" />
+    </svg>
+    <div class="baseline" aria-hidden="true"></div>
+    {#each TICK_YEARS as tick (tick)}
+      <span class="tick" style:left={`${(yearToWarpedSlider(tick) / SLIDER_MAX) * 100}%`} aria-hidden="true"></span>
+    {/each}
+    <div class="now" style:left={`${handlePct}%`} aria-hidden="true"><span></span></div>
     <input
       type="range"
       min={0}
@@ -144,41 +116,31 @@ function togglePlay() {
     </div>
   </div>
 
-  {#if nearbyBeacons.length > 0}
-    <div class="gz-segment nearby" role="group" aria-label="Nearby stories">
-      {#each nearbyBeacons as beacon (beacon.id)}
-        <button
-          type="button"
-          class="tabular"
-          aria-pressed={activeSlug === beacon.dossierSlug}
-          title={beacon.placeLabel}
-          aria-label={`${formatYear(beacon.year)}: ${beacon.placeLabel}`}
-          onclick={() => {
-            playing = false;
-            onSelectBeacon(beacon);
-          }}
-        >
-          {beacon.year < 0 ? `${-beacon.year} BCE` : beacon.year}
-        </button>
-      {/each}
-    </div>
-  {/if}
+  <button type="button" class="play" onclick={togglePlay} aria-label={playing ? "Pause timelapse" : "Play timelapse"}>
+    {#if playing}
+      <svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M1 1h2.2v9H1zM5.8 1H8v9H5.8z" fill="currentColor"></path></svg>
+      Pause
+    {:else}
+      <svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path d="M1 1l7 4.5L1 10z" fill="currentColor"></path></svg>
+      Play
+    {/if}
+  </button>
 </footer>
 
 <style>
   .scrubber {
     flex: none;
-    height: 118px;
+    height: 112px;
     display: flex;
     align-items: center;
-    gap: 28px;
-    padding: 0 28px;
+    gap: 40px;
+    padding: 0 32px;
     border-top: 1px solid var(--line);
     background: var(--paper);
   }
   .readout {
     flex: none;
-    width: 176px;
+    width: 168px;
   }
   .year {
     font-family: var(--serif);
@@ -192,94 +154,74 @@ function togglePlay() {
     font-size: 13px;
     color: var(--muted);
   }
-  .play {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .track-area {
+  .ruler {
     flex: 1;
     min-width: 0;
     position: relative;
-    height: 80px;
+    height: 72px;
   }
-  .bars {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 10px;
-    height: 38px;
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-  }
-  .bars span {
-    flex: 1;
-    background: #d5dcec;
-    border-radius: 2px 2px 0 0;
-  }
-  .bars span.near {
-    background: var(--cobalt);
-  }
-  .track {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 52px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--line-strong);
-  }
-  .handle {
-    position: absolute;
-    top: 14px;
-    width: 2px;
-    height: 44px;
-    margin-left: -1px;
-    background: var(--cobalt);
-    pointer-events: none;
-  }
-  .handle span {
-    position: absolute;
-    left: -7px;
-    top: 31px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--paper);
-    border: 2px solid var(--cobalt);
-    box-shadow: 0 1px 4px rgba(36, 67, 201, 0.3);
-  }
-  input[type="range"] {
+  .profile {
     position: absolute;
     left: 0;
     right: 0;
     top: 6px;
     width: 100%;
-    height: 56px;
+    height: 40px;
+  }
+  .baseline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 46px;
+    height: 1px;
+    background: var(--ink-2);
+    opacity: 0.35;
+  }
+  .tick {
+    position: absolute;
+    top: 46px;
+    width: 1px;
+    height: 6px;
+    background: var(--ink-2);
+    opacity: 0.45;
+  }
+  .now {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 52px;
+    background: var(--cobalt);
+    pointer-events: none;
+  }
+  .now span {
+    position: absolute;
+    left: -4px;
+    top: 42px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--cobalt);
+    box-shadow: 0 0 0 3px #ffffff;
+  }
+  input[type="range"] {
+    position: absolute;
+    inset: 0 0 12px;
+    width: 100%;
+    height: auto;
     margin: 0;
     opacity: 0;
-    cursor: pointer;
+    cursor: ew-resize;
   }
-  input[type="range"]:focus-visible + .ticks {
-    color: var(--cobalt);
-  }
-  .track-area:has(input:focus-visible) .handle span {
+  .ruler:has(input:focus-visible) .now span {
     outline: 2px solid var(--cobalt);
-    outline-offset: 2px;
+    outline-offset: 3px;
   }
   .ticks {
     position: absolute;
     left: 0;
     right: 0;
-    top: 62px;
-    font-size: 12px;
+    top: 56px;
+    font-size: 11.5px;
     color: var(--muted);
   }
   .ticks span {
@@ -293,66 +235,62 @@ function togglePlay() {
   .ticks span:last-child {
     transform: translateX(-100%);
   }
-  .nearby {
+  .play {
     flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cobalt);
+    font-size: 14.5px;
+    font-weight: 500;
   }
   @media (max-width: 860px) {
     .scrubber {
       height: auto;
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      grid-template-areas:
-        "readout . nearby"
-        "track track track";
-      gap: 10px 12px;
-      padding: 8px 16px 6px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 10px 16px 4px;
     }
     .readout {
-      grid-area: readout;
       width: auto;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
     }
     .year {
-      font-size: 42px;
+      font-size: 40px;
     }
     .era {
-      margin-top: 4px;
+      margin-top: 0;
     }
     .play {
       display: none;
     }
-    .nearby {
-      grid-area: nearby;
-      align-self: end;
+    .ruler {
+      flex: none;
+      height: 60px;
     }
-    .nearby button {
-      min-width: 52px;
-      padding: 0 10px;
-    }
-    .track-area {
-      grid-area: track;
-      height: 52px;
-    }
-    .bars {
-      top: 0;
-      height: 26px;
-      gap: 1.5px;
-    }
-    .track {
-      top: 28px;
-    }
-    .handle {
-      top: 4px;
+    .profile {
+      top: 2px;
       height: 32px;
     }
-    .handle span {
-      top: 21px;
+    .baseline,
+    .tick {
+      top: 34px;
     }
-    input[type="range"] {
-      top: 0;
-      height: 44px;
+    .now {
+      height: 40px;
+    }
+    .now span {
+      top: 30px;
     }
     .ticks {
-      top: 36px;
+      top: 44px;
       font-size: 11px;
     }
   }

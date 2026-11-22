@@ -187,6 +187,9 @@ function dateOf(hit: SearchHit): string {
     : formatYear(hit.year);
 }
 
+/** The date sits beside each title, so a trailing "(1665)" or "(1708 CE)" in the title is not repeated. */
+const shortTitle = (title: string) => title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
+
 const dossiersByRegion = $derived(
   WORLD_REGIONS.map((r) => ({
     r,
@@ -382,13 +385,16 @@ const jsonLd = $derived({
       <div class="plate-wrap"><AtlasPlate dossiers={data.dossiers} /></div>
       {#each dossiersByRegion as g (g.r)}
         <div class="region" style:--deep={REGION_TONE[g.r].deep}>
-          <h3 class="gz-kicker region-name">{REGION_LABELS[g.r]}</h3>
+          <h3 class="region-name">
+            <span class="gz-kicker">{REGION_LABELS[g.r]}</span>
+            <span class="region-count">{countWord(g.items.length)} {g.items.length === 1 ? "story" : "stories"}</span>
+          </h3>
           <ul>
             {#each g.items as d (d.slug)}
               <li>
                 <a href={`/dossier/${d.slug}`} class="dossier-row">
                   <span class="year">{formatYear(d.focalYear)}</span>
-                  <span class="dossier-title">{d.title}</span>
+                  <span class="dossier-title">{shortTitle(d.title)}</span>
                 </a>
               </li>
             {/each}
@@ -718,14 +724,6 @@ const jsonLd = $derived({
     margin-top: 10px;
     font-size: 14px;
   }
-  .region-name::after {
-    content: "";
-    flex: 1;
-    max-width: 120px;
-    height: 1px;
-    background: var(--deep);
-    opacity: 0.35;
-  }
   .dir-ornament {
     margin-top: 88px;
   }
@@ -818,44 +816,58 @@ const jsonLd = $derived({
     color: var(--ink-2);
   }
   .region {
-    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 0 32px;
+    padding: 26px 0 30px;
+    border-top: 1px solid var(--ink);
   }
-  .region h3 {
+  .region-name {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 0 6px;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+  }
+  .region-count {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--ink-2);
   }
   .region ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    columns: 2 420px;
-    column-gap: 40px;
-  }
-  .region li {
-    break-inside: avoid;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 22px 28px;
   }
   .dossier-row {
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line-strong);
     color: var(--ink);
+    transition: border-color 180ms ease;
+  }
+  .dossier-row:hover {
+    border-left-color: var(--rubric);
   }
   .dossier-row .year {
     font-family: var(--serif);
-    font-style: italic;
-    font-size: 14.5px;
-    font-variant-numeric: oldstyle-nums;
+    font-size: 24px;
+    font-weight: 330;
+    line-height: 1;
+    letter-spacing: -0.01em;
     color: var(--deep);
-    padding-top: 2px;
+    font-variant-numeric: oldstyle-nums;
   }
   .dossier-title {
     font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 420;
+    font-size: 16.5px;
+    font-weight: 400;
     line-height: 1.35;
     transition: color 180ms ease;
   }
@@ -875,6 +887,10 @@ const jsonLd = $derived({
     }
     .field input {
       font-size: 19px;
+    }
+    .region {
+      grid-template-columns: 1fr;
+      gap: 16px;
     }
     .filters {
       margin: 12px -16px 0;

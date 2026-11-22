@@ -1,34 +1,30 @@
 <script lang="ts">
 import AstrolabeMark from "./AstrolabeMark.svelte";
+
+const LINKS = [
+  { href: "/explore", label: "Explore" },
+  { href: "/explore#trails", label: "Origin trails" },
+  { href: "/explore#dossiers", label: "Dossiers" },
+  { href: "/about", label: "How it is made" },
+  { href: "/about#sources", label: "Sources & licences" },
+  { href: "/api/v1/manifest.json", label: "Open data" },
+] as const;
 </script>
 
-<!-- The colophon: it closes every page the way the header opens it, under the same double rule. -->
+<!-- A book's colophon, centred under the same double rule the header opens with: mark, motto, one line of links. -->
 <footer class="site-footer">
   <div class="inner">
-    <div class="imprint">
-      <a href="/" class="brand" aria-label="Atlas of When, home">
-        <span class="mark"><AstrolabeMark /></span>
-        <span class="wordmark">Atlas<em>of</em>When</span>
-      </a>
-      <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
-    </div>
-    <nav class="columns" aria-label="Footer">
-      <div>
-        <h2 class="gz-label">Read</h2>
-        <a href="/explore">Explore everything</a>
-        <a href="/explore#trails">Everyday origin trails</a>
-        <a href="/explore#dossiers">Dossiers by region</a>
-      </div>
-      <div>
-        <h2 class="gz-label">The atlas</h2>
-        <a href="/about">How it is made</a>
-        <a href="/about#sources">Sources and licences</a>
-      </div>
-      <div>
-        <h2 class="gz-label">Open data</h2>
-        <a href="/api/v1/manifest.json">Everything as static JSON</a>
-      </div>
+    <a href="/" class="brand" aria-label="Atlas of When, home">
+      <span class="mark"><AstrolabeMark /></span>
+      <span class="wordmark">Atlas<em>of</em>When</span>
+    </a>
+    <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
+    <nav aria-label="Footer">
+      <ul>
+        {#each LINKS as l (l.href)}<li><a href={l.href}>{l.label}</a></li>{/each}
+      </ul>
     </nav>
+    <p class="set-in">Set in Newsreader and Figtree.</p>
   </div>
 </footer>
 
@@ -38,23 +34,25 @@ import AstrolabeMark from "./AstrolabeMark.svelte";
     border-top: 4px double var(--ink);
   }
   .inner {
-    max-width: 1240px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 44px 32px 56px;
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
-    gap: 40px 64px;
+    padding: 48px 24px 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
   }
   .brand {
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 12px;
     color: var(--ink);
   }
   .mark {
     display: block;
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
   .wordmark {
     font-family: var(--serif);
@@ -72,46 +70,42 @@ import AstrolabeMark from "./AstrolabeMark.svelte";
     color: var(--rubric);
   }
   .motto {
-    max-width: 28em;
+    max-width: 26em;
     margin: 18px 0 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
     line-height: 1.5;
     color: var(--ink-2);
+    text-wrap: balance;
   }
-  .columns {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 28px;
-  }
-  .columns div {
+  ul {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line-strong);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 0;
+    list-style: none;
+    margin: 28px 0 0;
+    padding: 0;
   }
-  .columns h2 {
-    margin: 0 0 4px;
-    color: var(--ink);
-  }
-  .columns a {
-    font-family: var(--serif);
-    font-size: 17px;
-    color: var(--ink-2);
-    transition: color 180ms ease;
-  }
-  .columns a:hover {
+  li + li::before {
+    content: "·";
+    margin: 0 14px;
     color: var(--rubric);
   }
-  @media (max-width: 900px) {
-    .inner {
-      grid-template-columns: 1fr;
-      padding: 32px 20px 44px;
-    }
-    .columns {
-      grid-template-columns: 1fr 1fr;
-    }
+  a:not(.brand) {
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--ink);
+    transition: color 180ms ease;
+  }
+  a:not(.brand):hover {
+    color: var(--rubric);
+  }
+  .set-in {
+    margin: 26px 0 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
   }
 </style>

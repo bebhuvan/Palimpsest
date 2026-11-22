@@ -43,9 +43,15 @@ const { lens, year, counts, onSelectLens }: Props = $props();
 
 <nav class="lens-tabs" aria-label="Lenses">
   {#each MAP_LENSES as id (id)}
-    <button type="button" aria-pressed={lens === id} style:--medal-fill={LENS_COLOR[id]} onclick={() => onSelectLens(id)}>
-      <span class="gz-medal" class:on={lens === id}><Icon name={id} size={19} /></span>
-      {LENS_META[id].shortLabel}
+    <button
+      type="button"
+      aria-pressed={lens === id}
+      aria-label={LENS_META[id].label}
+      style:--medal-fill={LENS_COLOR[id]}
+      onclick={() => onSelectLens(id)}
+    >
+      <span class="gz-medal" class:on={lens === id}><Icon name={id} size={20} /></span>
+      {#if lens === id}<span class="short">{LENS_META[id].shortLabel}</span>{/if}
     </button>
   {/each}
 </nav>
@@ -158,6 +164,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     .lens-key {
       display: none;
     }
+    /* Every lens fits across a phone: six marks, and only the lens in use is named. */
     .lens-tabs {
       position: absolute;
       top: 0;
@@ -165,42 +172,34 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       right: 0;
       z-index: 6;
       display: flex;
-      gap: 18px;
-      overflow-x: auto;
-      padding: 0 16px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 12px;
       background: linear-gradient(var(--paper) 70%, transparent);
-      scrollbar-width: none;
-    }
-    .lens-tabs::-webkit-scrollbar {
-      display: none;
     }
     .lens-tabs button {
       position: relative;
-      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 44px;
       height: 48px;
       padding: 0;
       border: 0;
       background: none;
+      justify-content: center;
       color: var(--muted);
-      font-size: 14px;
-      font-weight: 500;
-      white-space: nowrap;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .lens-tabs .gz-medal {
-      --medal-size: 22px;
-      color: var(--muted);
-    }
-    .lens-tabs button {
       font-family: var(--serif);
       font-size: 17px;
-      font-weight: 400;
+      font-style: italic;
+      white-space: nowrap;
+    }
+    .lens-tabs .gz-medal {
+      --medal-size: 24px;
+      color: var(--muted);
     }
     .lens-tabs button[aria-pressed="true"] {
       color: var(--ink);
-      font-style: italic;
       box-shadow: inset 0 -2px 0 var(--medal-fill);
     }
   }

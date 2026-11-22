@@ -22,8 +22,18 @@ const NAV = [
 
 <header class="site-header">
   <a href="/" class="brand" aria-label="Atlas of When, home">
-    <span class="mark"><Icon name="globe" size={20} /></span>
-    <span class="brand-name">Atlas <em>of</em> When</span>
+    <!-- The astrolabe: the instrument that joined sky, place and hour, shared from Alexandria to
+         Baghdad to Toledo. Limb, offset ecliptic, and the vermilion rule. -->
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="4.1" r="1.75" class="ink thin" />
+      <circle cx="16" cy="17.6" r="11.4" class="ink" />
+      <circle cx="16" cy="17.6" r="9.4" class="ink hair" />
+      <circle cx="16" cy="15.3" r="6.1" class="ink thin" />
+      <path d="M16 6.2v1.6M16 27.4v1.6M4.6 17.6h1.6M25.8 17.6h1.6" class="ink thin" />
+      <path d="M7.4 24.6 24.6 10.6" class="rule" />
+      <circle cx="16" cy="17.6" r="1.6" class="hub" />
+    </svg>
+    <span class="brand-name">Atlas<em>of</em>When</span>
   </a>
 
   <nav aria-label="Primary" class="primary" class:open={menuOpen}>
@@ -37,11 +47,11 @@ const NAV = [
       {@render actions()}
     {:else}
       <form class="search-field" action="/explore" method="get" role="search">
-        <span class="gz-medal"><Icon name="search" size={16} /></span>
+        <span class="gz-medal"><Icon name="search" size={18} /></span>
         <label class="visually-hidden" for="site-search">Search the atlas</label>
         <input id="site-search" name="q" type="search" value={query} placeholder="Search people, places, letters, years" />
       </form>
-      <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={16} /></a>
+      <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={20} /></a>
     {/if}
     <button
       type="button"
@@ -52,9 +62,9 @@ const NAV = [
     >
       <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
         {#if menuOpen}
-          <path d="M3 1l12 12M15 1L3 13" stroke="#0F1A3A" stroke-width="1.6" stroke-linecap="round"></path>
+          <path d="M3 1l12 12M15 1L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
         {:else}
-          <path d="M1 1h16M1 7h16M1 13h16" stroke="#0F1A3A" stroke-width="1.6" stroke-linecap="round"></path>
+          <path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
         {/if}
       </svg>
     </button>
@@ -65,97 +75,138 @@ const NAV = [
   .site-header {
     position: relative;
     flex: none;
-    min-height: 66px;
+    min-height: 72px;
     display: flex;
     align-items: center;
-    gap: 40px;
+    gap: 44px;
     padding: 10px 28px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 4px double var(--ink);
     background: var(--paper);
     z-index: 20;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
     color: var(--ink);
   }
   .brand:hover {
     color: var(--ink);
   }
   .mark {
-    width: 38px;
-    height: 38px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: 1px solid var(--ink);
-    box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--line-strong);
-    color: var(--ink);
+    flex: none;
+    width: 36px;
+    height: 36px;
+    overflow: visible;
+  }
+  .mark .ink {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
+  }
+  .mark .thin {
+    stroke-width: 1.2;
+  }
+  .mark .hair {
+    stroke-width: 0.8;
+    opacity: 0.6;
+  }
+  .mark .rule {
+    stroke: var(--rubric);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .mark .hub {
+    fill: var(--rubric);
   }
   .brand-name {
     font-family: var(--serif);
-    font-size: 22px;
+    font-size: 17px;
     font-weight: 500;
-    letter-spacing: -0.012em;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
     white-space: nowrap;
   }
   .brand-name em {
+    font-size: 1.3em;
     font-weight: 400;
-    color: var(--ink-2);
+    letter-spacing: 0;
+    text-transform: none;
+    margin: 0 0.3em 0 0.1em;
+    color: var(--rubric);
   }
   .primary {
     display: flex;
-    gap: 28px;
+    gap: 30px;
     font-family: var(--serif);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 17px;
   }
   .primary a {
+    position: relative;
     padding: 6px 0;
-    border-bottom: 1px solid transparent;
     color: var(--ink-2);
+    transition: color 180ms ease;
+  }
+  .primary a::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    right: 50%;
+    bottom: 0;
+    height: 1.5px;
+    background: var(--ink);
+    transition:
+      left 240ms ease,
+      right 240ms ease;
   }
   .primary a:hover {
     color: var(--ink);
   }
   .primary a[aria-current="page"] {
     color: var(--ink);
-    border-bottom-color: var(--ink);
+    font-style: italic;
+  }
+  .primary a[aria-current="page"]::after,
+  .primary a:hover::after {
+    left: 0;
+    right: 0;
   }
   .actions {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 18px;
+    gap: 24px;
     min-width: 0;
   }
   .search-field {
     flex: 0 1 380px;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line-strong);
+    transition: border-color 180ms ease;
+  }
+  .search-field:focus-within {
+    border-bottom-color: var(--ink);
   }
   .search-field .gz-medal {
-    --medal-size: 32px;
+    --medal-size: 30px;
   }
   .search-field input {
     flex: 1;
     min-width: 0;
-    height: 36px;
+    height: 38px;
     border: 0;
-    border-bottom: 1px solid transparent;
     outline: 0;
     background: transparent;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 17px;
   }
   .search-field input:focus {
-    border-bottom-color: var(--ink);
     font-style: normal;
   }
   .search-field input::placeholder {
@@ -170,21 +221,23 @@ const NAV = [
     height: 44px;
     border: 0;
     background: transparent;
+    color: var(--ink);
     align-items: center;
     justify-content: center;
   }
   @media (max-width: 860px) {
     .site-header {
-      min-height: 58px;
+      min-height: 60px;
       gap: 8px;
-      padding: 6px 10px 6px 14px;
+      padding: 6px 10px 6px 16px;
     }
     .mark {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
     }
     .brand-name {
-      font-size: 19px;
+      font-size: 15px;
+      letter-spacing: 0.18em;
     }
     .menu-btn {
       display: flex;
@@ -197,7 +250,7 @@ const NAV = [
       right: 0;
       flex-direction: column;
       gap: 0;
-      padding: 6px 16px 12px;
+      padding: 4px 16px 12px;
       background: var(--paper);
       border-bottom: 1px solid var(--line);
       box-shadow: var(--shadow-float);
@@ -209,11 +262,11 @@ const NAV = [
       display: flex;
       align-items: center;
       min-height: 48px;
-      font-size: 16px;
+      font-size: 19px;
       border-bottom: 1px solid var(--line);
     }
-    .primary a[aria-current="page"] {
-      border-bottom-color: var(--line);
+    .primary a::after {
+      display: none;
     }
     .search-field {
       display: none;

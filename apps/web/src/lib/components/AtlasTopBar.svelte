@@ -242,7 +242,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        <span class="gz-medal"><Icon name="search" size={16} /></span>
+        <span class="gz-medal"><Icon name="search" size={19} /></span>
         <span class="trigger-text">Search people, places, letters, years</span>
         <kbd>/</kbd>
       </button>
@@ -320,7 +320,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     </div>
 
     <button type="button" class="gz-action surprise" onclick={onSurpriseMe}>
-      <span class="gz-medal"><Icon name="wander" size={17} /></span><span class="label">Surprise me</span>
+      <span class="gz-medal"><Icon name="wander" size={20} /></span><span class="label">Surprise me</span>
     </button>
   {/snippet}
 </SiteHeader>
@@ -334,16 +334,21 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 12px;
-    height: 44px;
+    gap: 6px;
+    height: 40px;
     padding: 0;
     border: 0;
+    border-bottom: 1px solid var(--line-strong);
     background: none;
     color: var(--muted);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 17px;
+    transition: border-color 180ms ease;
     text-align: left;
+  }
+  .search-trigger:hover {
+    border-bottom-color: var(--ink);
   }
   .trigger-text {
     flex: 1;
@@ -369,11 +374,10 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex-direction: column;
     max-height: min(78vh, 640px);
     background: var(--paper);
-    border: 1px solid #c9d2ea;
-    border-radius: 14px;
-    box-shadow:
-      0 0 0 4px rgba(34, 65, 140, 0.08),
-      0 18px 40px rgba(15, 26, 58, 0.1);
+    border: 1px solid var(--line-strong);
+    border-top: 2px solid var(--ink);
+    border-radius: var(--r-control);
+    box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
   .search-line {
@@ -427,7 +431,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     background: var(--paper-2);
   }
   .search-row.current .row-title {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .row-main {
     min-width: 0;
@@ -472,6 +476,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       width: 44px;
       height: 44px;
       padding: 0;
+      border: 0;
       justify-content: center;
       background: transparent;
       color: var(--ink);

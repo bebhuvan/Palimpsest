@@ -1,14 +1,21 @@
 <script lang="ts">
-import { type DossierSummary, formatYear, REGION_LABELS } from "@atlas/schema";
 import { onMount } from "svelte";
-import { REGION_TONE } from "#lib/glaze.ts";
 import { loadLand } from "./MiniGlobe.svelte";
 
-interface Props {
-  dossiers: readonly DossierSummary[];
+export interface PlateRoute {
+  slug: string;
+  label: string;
+  stops: readonly (readonly [number, number])[];
 }
 
-const { dossiers }: Props = $props();
+interface Props {
+  routes: readonly PlateRoute[];
+  /** The route being read in the list beside the chart, drawn in vermilion above the rest. */
+  highlight: string | null;
+  onHover: (slug: string | null) => void;
+}
+
+const { routes, highlight, onHover }: Props = $props();
 
 /** A flat plate cropped to the inhabited latitudes, like a world chart in an atlas. */
 const W = 1000;
@@ -19,7 +26,6 @@ const x = (lon: number) => ((lon + 180) / 360) * W;
 const y = (lat: number) => ((NORTH - lat) / (NORTH - SOUTH)) * H;
 
 let land = $state<[number, number][][]>([]);
-let hover = $state<DossierSummary | null>(null);
 
 onMount(() => {
   void loadLand().then((rings) => {
@@ -38,13 +44,30 @@ const graticule = $derived([
   ...[60, 30, 0, -30].map((lat) => `M0 ${y(lat)}H${W}`),
 ]);
 
-const marks = $derived(
-  dossiers.map((d) => ({ d, cx: x(d.coords[0]), cy: y(d.coords[1]), tone: REGION_TONE[d.region].deep })),
+/** Each leg bows gently to one side, as a voyage drawn by hand rather than a ruled line. */
+const drawn = $derived(
+  routes.map((r) => {
+    const pts = r.stops.map(([lon, lat]) => [x(lon), y(lat)] as const);
+    let d = "";
+    pts.forEach(([px, py], i) => {
+      if (i === 0) {
+        d = `M${px.toFixed(1)} ${py.toFixed(1)}`;
+        return;
+      }
+      const [qx, qy] = pts[i - 1] ?? [px, py];
+      const bow = 0.18;
+      const cx = (qx + px) / 2 - (py - qy) * bow;
+      const cy = (qy + py) / 2 + (px - qx) * bow;
+      d += `Q${cx.toFixed(1)} ${cy.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`;
+    });
+    return { ...r, d, pts };
+  }),
 );
+const ordered = $derived([...drawn].sort((a, b) => Number(a.slug === highlight) - Number(b.slug === highlight)));
 </script>
 
 <figure class="plate">
-  <svg class="engraved" viewBox={`-14 -14 ${W + 28} ${H + 28}`} role="img" aria-label={`World chart with all ${dossiers.length} dossiers placed`}>
+  <svg class="engraved" viewBox={`-14 -14 ${W + 28} ${H + 28}`} role="img" aria-label={`World chart with the routes of ${routes.length} everyday things`}>
     <rect x="-10" y="-10" width={W + 20} height={H + 20} class="neat" />
     <rect x="-14" y="-14" width={W + 28} height={H + 28} class="neat thin" />
     <clipPath id="plate-clip"><rect x="0" y="0" width={W} height={H} /></clipPath>
@@ -58,30 +81,26 @@ const marks = $derived(
       <path d={landPath} class="coast" />
       <path d={landPath} class="land" />
     </g>
-    {#each marks as m (m.d.slug)}
-      <a href={`/dossier/${m.d.slug}`} aria-label={`${m.d.title}, ${formatYear(m.d.focalYear)}`}>
-        <path
-          d={`M${m.cx} ${m.cy - 6}L${m.cx + 6} ${m.cy}L${m.cx} ${m.cy + 6}L${m.cx - 6} ${m.cy}Z`}
-          class="mark"
-          class:on={hover?.slug === m.d.slug}
-          style:--tone={m.tone}
-          role="presentation"
-          onmouseenter={() => (hover = m.d)}
-          onmouseleave={() => (hover = null)}
-          onfocus={() => (hover = m.d)}
-        />
+    {#each ordered as r (r.slug)}
+      <a
+        href={`/trail/${r.slug}`}
+        aria-label={r.label}
+        class="route"
+        class:on={r.slug === highlight}
+        class:dim={highlight !== null && r.slug !== highlight}
+        onmouseenter={() => onHover(r.slug)}
+        onmouseleave={() => onHover(null)}
+        onfocus={() => onHover(r.slug)}
+        onblur={() => onHover(null)}
+      >
+        <path d={r.d} class="leg-hit" />
+        <path d={r.d} class="leg" />
+        {#each r.pts as [px, py], k (k)}
+          <path d={`M${px} ${py - 4.5}l4.5 4.5-4.5 4.5-4.5-4.5z`} class="stop" class:first={k === 0} />
+        {/each}
       </a>
     {/each}
   </svg>
-  <figcaption>
-    {#if hover}
-      <span class="cap-region" style:color={REGION_TONE[hover.region].deep}>{REGION_LABELS[hover.region]}</span>
-      <span class="cap-title">{hover.title}</span>
-      <span class="cap-year">{formatYear(hover.focalYear)}</span>
-    {:else}
-      <span class="cap-hint">Every story in the atlas, where it happened. Point at a mark to read its name.</span>
-    {/if}
-  </figcaption>
 </figure>
 
 <style>
@@ -96,47 +115,42 @@ const marks = $derived(
     width: 100%;
     height: auto;
   }
-  .mark {
-    fill: var(--tone);
-    stroke: var(--paper);
-    stroke-width: 1.4;
+  .leg-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
     cursor: pointer;
-    transform-box: fill-box;
-    transform-origin: center;
+  }
+  .leg {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.7;
+    opacity: 0.8;
     transition:
-      transform 180ms ease,
-      fill 180ms ease;
+      opacity 200ms ease,
+      stroke 200ms ease;
   }
-  .mark.on,
-  .mark:hover {
+  .stop {
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: 1.2;
+  }
+  .stop.first {
+    fill: var(--ink);
+  }
+  .route.dim .leg,
+  .route.dim .stop {
+    opacity: 0.18;
+  }
+  .route.on .leg {
+    stroke: var(--rubric);
+    stroke-width: 2.4;
+    opacity: 1;
+  }
+  .route.on .stop {
+    stroke: var(--rubric);
+  }
+  .route.on .stop.first {
     fill: var(--rubric);
-    transform: scale(1.5);
-  }
-  figcaption {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 14px;
-    min-height: 34px;
-    margin-top: 14px;
-  }
-  .cap-region {
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-  .cap-title {
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 400;
-  }
-  .cap-year,
-  .cap-hint {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
-    color: var(--ink-2);
   }
 </style>

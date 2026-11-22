@@ -15,6 +15,7 @@ import {
 import { afterNavigate, goto } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
+import ChronicleChart from "#lib/components/ChronicleChart.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -186,6 +187,9 @@ function dateOf(hit: SearchHit): string {
     : formatYear(hit.year);
 }
 
+/** The trail being read in the list, traced on the chart beside it. */
+let tracedTrail = $state<string | null>(null);
+
 const dossiersByRegion = $derived(
   WORLD_REGIONS.map((r) => ({
     r,
@@ -351,34 +355,41 @@ const jsonLd = $derived({
     </header>
 
     <section id="trails" class="dir-block">
-      <span class="gz-numeral">{roman(1)}<span>Origin trails</span></span>
       <h2>Where did your morning come from?</h2>
       <p class="gz-intro">Each trail follows one everyday thing across centuries and continents.</p>
-      <div class="trail-grid">
-        {#each data.trails as t (t.slug)}
-          <a href={`/trail/${t.slug}`} class="trail-card">
-            <span class="trail-globe">
-              <MiniGlobe
-                center={t.stops[0]?.coords ?? [0, 20]}
-                fit
-                lettered={false}
-                route={t.stops.map((st) => ({ name: st.placeName, coords: st.coords }))}
-                label={`The route of ${t.title}`}
-              />
-            </span>
-            <span class="trail-item">{t.everydayItem}</span>
-            <span class="trail-title">{t.title}</span>
-            <span class="gz-aside trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stops.length)} stops</span>
-          </a>
-        {/each}
+      <div class="trails">
+        <div class="trails-plate">
+          <AtlasPlate
+            routes={data.trails.map((t) => ({ slug: t.slug, label: t.title, stops: t.stops.map((st) => st.coords) }))}
+            highlight={tracedTrail}
+            onHover={(slug) => (tracedTrail = slug)}
+          />
+        </div>
+        <ol class="trail-list">
+          {#each data.trails as t, i (t.slug)}
+            <li>
+              <a
+                href={`/trail/${t.slug}`}
+                class:on={tracedTrail === t.slug}
+                onmouseenter={() => (tracedTrail = t.slug)}
+                onmouseleave={() => (tracedTrail = null)}
+                onfocus={() => (tracedTrail = t.slug)}
+                onblur={() => (tracedTrail = null)}
+              >
+                <span class="trail-n">{roman(i + 1)}</span>
+                <span class="trail-item">{t.everydayItem}</span>
+                <span class="trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stops.length)} stops</span>
+              </a>
+            </li>
+          {/each}
+        </ol>
       </div>
     </section>
 
     <section id="dossiers" class="dir-block">
-      <span class="gz-numeral">{roman(2)}<span>Dossiers</span></span>
-      <h2>Dossiers by region</h2>
+      <h2>Every dossier, in its place and time</h2>
       <p class="gz-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
-      <div class="plate-wrap"><AtlasPlate dossiers={data.dossiers} /></div>
+      <div class="plate-wrap"><ChronicleChart dossiers={data.dossiers} /></div>
       {#each dossiersByRegion as g (g.r)}
         <div class="region" style:--deep={REGION_TONE[g.r].deep}>
           <h3 class="region-name">
@@ -698,10 +709,6 @@ const jsonLd = $derived({
     line-height: 1.38;
     color: var(--ink-2);
   }
-  .trail-span {
-    margin-top: 10px;
-    font-size: 14px;
-  }
   .side-globe {
     max-width: 300px;
     margin: 4px auto 0;
@@ -730,54 +737,59 @@ const jsonLd = $derived({
     line-height: 1.12;
     letter-spacing: -0.024em;
   }
-  .trail-grid {
+  .trails {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-    gap: 0 32px;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 40px;
+    align-items: start;
+    margin-top: 8px;
   }
-  .trail-card {
-    display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    column-gap: 20px;
-    align-content: start;
-    color: var(--ink);
-    padding: 18px 0 22px;
+  .trail-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     border-top: 1px solid var(--ink);
   }
-  .trail-globe {
-    grid-row: 1 / span 3;
-    display: block;
-    transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .trail-card:hover .trail-globe {
-    transform: rotate(-8deg);
-  }
-  .plate-wrap {
-    margin: 8px 0 44px;
-  }
-  .trail-card:hover {
+  .trail-list a {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
     color: var(--ink);
   }
-  .trail-card:hover .trail-item {
+  .trail-n {
+    grid-row: 1 / span 2;
+    padding-top: 5px;
+    font-family: var(--serif);
+    font-size: 14px;
+    letter-spacing: 0.04em;
     color: var(--rubric);
   }
   .trail-item {
     font-family: var(--serif);
-    font-size: 28px;
-    font-weight: 380;
-    transition: color 180ms ease;
-    letter-spacing: -0.01em;
-    text-transform: capitalize;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.25;
+    transition: color 160ms ease;
   }
-  .trail-title {
-    margin-top: 4px;
+  .trail-list a.on .trail-item,
+  .trail-list a:hover .trail-item {
+    color: var(--rubric);
+  }
+  .trail-span {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
-    font-weight: 400;
-    line-height: 1.45;
+    font-size: 14px;
     color: var(--ink-2);
+  }
+  @media (max-width: 900px) {
+    .trails {
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+  }
+  .plate-wrap {
+    margin: 8px 0 44px;
   }
   .region {
     display: grid;

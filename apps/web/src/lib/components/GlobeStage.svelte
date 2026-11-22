@@ -1212,6 +1212,7 @@ onMount(() => {
         </div>
         {#if inspectionCard.thumbUrl}
           <img
+            decoding="async"
             src={inspectionCard.thumbUrl}
             alt={inspectionCard.name}
             class="inspect-thumb"

@@ -254,7 +254,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   <section class="hero" class:no-media={!entity.media}>
     {#if entity.media}
       <figure class="portrait">
-        <img src={entity.media.url} alt={entity.media.alt} />
+        <img decoding="async" fetchpriority="high" src={entity.media.url} alt={entity.media.alt} />
         <figcaption class="gz-aside">{entity.media.credit}, {entity.media.license}</figcaption>
       </figure>
     {/if}
@@ -349,7 +349,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           <div class="gallery">
             {#each entity.gallery as g (g.url)}
               <figure>
-                <img src={g.url} alt={g.alt} loading="lazy" />
+                <img decoding="async" src={g.url} alt={g.alt} loading="lazy" />
                 <figcaption>{g.credit} · {g.license}</figcaption>
               </figure>
             {/each}

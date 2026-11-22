@@ -267,9 +267,9 @@ async function copyText(kind: "cite" | "share") {
       {@const href = w.e.entitySlug ? `/entity/${w.e.entitySlug}` : null}
       <figure style:--ratio={w.ratio} use:onBroken={() => (brokenImages = { ...brokenImages, [w.e.id]: true })}>
         {#if href}
-          <a {href}><img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" /></a>
+          <a {href}><img decoding="async" src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" /></a>
         {:else}
-          <img src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" />
+          <img decoding="async" src={w.e.media?.url} alt={w.e.media?.alt} loading="lazy" />
         {/if}
         <figcaption>
           <span class="wall-name">{w.e.name}</span>
@@ -637,7 +637,7 @@ async function copyText(kind: "cite" | "share") {
             {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
             {#snippet thing()}
               {#if e.media}
-                <img src={e.media.url} alt={e.media.alt} loading="lazy" class="thing-img" />
+                <img decoding="async" src={e.media.url} alt={e.media.alt} loading="lazy" class="thing-img" />
               {:else}
                 <span class="thing-img gz-frame" aria-hidden="true"></span>
               {/if}

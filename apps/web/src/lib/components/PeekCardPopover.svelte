@@ -227,6 +227,7 @@ const relationGroups = $derived.by(() => {
         {#if thumb}
           {@const url = thumb.url}
           <img
+            decoding="async"
             src={url}
             alt={thumb.alt}
             class="thumb"

@@ -531,14 +531,24 @@ function applyUrlState(search: string) {
 
 onMount(() => {
   applyUrlState(window.location.search);
+  // The map needs cities and peoples now; the entity list (for search and peeks) waits until the
+  // browser is idle, so it does not compete with the first map tiles.
+  const idle = new Promise<void>((resolve) => {
+    if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 3000 });
+    else setTimeout(resolve, 1500);
+  });
   void Promise.all([
-    fetch("/api/v1/cities.json"),
-    fetch("/api/v1/peoples.json"),
-    fetch("/api/v1/entities-index.json"),
-  ]).then(async ([cRes, pRes, eRes]) => {
-    if (cRes.ok) cities = HistoricalCitiesSchema.parse(await cRes.json());
-    if (pRes.ok) peoples = LanguagePointsSchema.parse(await pRes.json());
-    if (eRes.ok) entities = EntitySummariesSchema.parse(await eRes.json());
+    fetch("/api/v1/cities.json").then(async (res) => {
+      if (res.ok) cities = HistoricalCitiesSchema.parse(await res.json());
+    }),
+    fetch("/api/v1/peoples.json").then(async (res) => {
+      if (res.ok) peoples = LanguagePointsSchema.parse(await res.json());
+    }),
+    idle.then(async () => {
+      const res = await fetch("/api/v1/entities-index.json");
+      if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
+    }),
+  ]).then(() => {
     if (groundPin !== null && activeGround?.source !== "d1") {
       void drillGround(groundPin, year, "replace", 4.2, false);
     }

@@ -45,7 +45,7 @@ const tickLabel = (y: Year) => (y < 0 ? `${-y} BCE` : y === 1 ? "1 CE" : String(
 
 /** The ridge sits on a 52 px band above the scale bar; one SVG unit is one pixel vertically. */
 const BASE = 52;
-const RIDGE = 40;
+const RIDGE = 46;
 
 let playing = $state(false);
 let scrubbing = $state(false);
@@ -86,11 +86,11 @@ const density = $derived.by(() => {
   const dens = Array.from({ length: SAMPLES + 1 }, (_, i) => {
     const x = (i / SAMPLES) * 100;
     let d = 0;
-    for (const m of marks) d += Math.exp(-(((x - m) / 1.3) ** 2));
+    for (const m of marks) d += Math.exp(-(((x - m) / 2.4) ** 2));
     return d;
   });
   const max = Math.max(1e-6, ...dens);
-  return dens.map((d) => (d / max) ** 0.8);
+  return dens.map((d) => (d / max) ** 0.9);
 });
 
 const ridgeY = (left: number) => {
@@ -112,14 +112,14 @@ const landscape = $derived.by(() => {
   return { line, hachure };
 });
 
-/** Stories as small diamonds standing on the ridge: lens pigment when on the lens, open otherwise. */
+/** Each story is one of the hachure strokes, drawn darker: lens pigment when on the lens, vermilion when open. */
 const pearls = $derived(
   beacons
     .map((b) => {
       const left = pct(b.year);
-      return { b, left, top: ridgeY(left) - 6, on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug };
+      return { b, left, top: ridgeY(left), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug };
     })
-    .sort((a, c) => Number(a.on) - Number(c.on)),
+    .sort((a, c) => Number(a.on) - Number(c.on) || Number(a.active) - Number(c.active)),
 );
 
 function nearestStory(at: number, reach: number): StoryBeacon | null {
@@ -195,6 +195,19 @@ function togglePlay() {
   >
     <svg class="land" viewBox={`0 0 1000 ${BASE + 8}`} preserveAspectRatio="none" aria-hidden="true">
       <path d={landscape.hachure} class="hachure" vector-effect="non-scaling-stroke" />
+      {#each pearls as p (p.b.id)}
+        <line
+          x1={p.left * 10}
+          x2={p.left * 10}
+          y1={BASE - 1}
+          y2={p.top}
+          class="story"
+          class:on={p.on}
+          class:active={p.active}
+          style:--pigment={pigment(p.b)}
+          vector-effect="non-scaling-stroke"
+        />
+      {/each}
       <path d={landscape.line} class="ridge" vector-effect="non-scaling-stroke" />
       {#each blocks as k, i (i)}
         <rect x={k.x} y={BASE} width={k.w} height="7" class:ink={i % 2 === 0} />
@@ -243,7 +256,7 @@ function togglePlay() {
           class:active={p.active}
           style:left={`${p.left}%`}
           style:top={`calc(var(--cap) + ${p.top}px)`}
-          style:--pigment={pigment(p.b)}
+          style:height={`${BASE - p.top}px`}
           aria-label={`${formatYear(p.b.year)}: ${p.b.title}`}
           onclick={() => {
             playing = false;
@@ -336,8 +349,8 @@ function togglePlay() {
   }
   .hachure {
     stroke: var(--ink);
-    stroke-width: 0.75;
-    opacity: 0.32;
+    stroke-width: 0.6;
+    opacity: 0.22;
   }
   .ridge {
     fill: none;
@@ -397,34 +410,33 @@ function togglePlay() {
   }
   .pearl {
     position: absolute;
-    width: 7px;
-    height: 7px;
-    margin: -3.5px 0 0 -3.5px;
+    width: 9px;
+    margin-left: -4.5px;
     padding: 0;
-    border: 1px solid var(--ink-2);
-    background: var(--paper);
-    transform: rotate(45deg);
+    border: 0;
+    background: none;
     pointer-events: auto;
-    transition: transform 180ms ease;
-  }
-  .pearl.on {
-    width: 8px;
-    height: 8px;
-    margin: -4px 0 0 -4px;
-    border-color: var(--paper);
-    background: var(--pigment);
-  }
-  .pearl.active {
-    background: var(--rubric);
-    border-color: var(--paper);
-  }
-  .pearl:hover {
-    transform: rotate(45deg) scale(1.5);
+    cursor: pointer;
   }
   @media (hover: none) {
     .pearl {
       pointer-events: none;
     }
+  }
+  .story {
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    opacity: 0.55;
+  }
+  .story.on {
+    stroke: var(--pigment);
+    stroke-width: 2;
+    opacity: 1;
+  }
+  .story.active {
+    stroke: var(--rubric);
+    stroke-width: 2.4;
+    opacity: 1;
   }
   .needle {
     position: absolute;

@@ -44,7 +44,6 @@ interface Props {
   archives?: ArchivesIndex | null | undefined;
   year: Year;
   lens: MapLens;
-  visible?: boolean;
   activeDossier: Dossier | null;
   activeTrail: OriginTrail | null;
   trailStopIdx: number;
@@ -120,7 +119,6 @@ const {
   archives = null,
   year,
   lens,
-  visible = true,
   activeDossier,
   activeTrail,
   trailStopIdx,
@@ -331,12 +329,6 @@ $effect(() => {
 $effect(() => {
   if (!map || !mapReady || !flyTarget) return;
   map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 900, essential: true });
-});
-
-$effect(() => {
-  if (visible && map && mapReady) {
-    queueMicrotask(() => map?.resize());
-  }
 });
 
 function setProjection(next: "globe" | "mercator") {

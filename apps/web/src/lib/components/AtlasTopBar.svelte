@@ -7,8 +7,6 @@ import {
   formatYear,
   type HistoricalCity,
   type LanguagePoint,
-  LENS_META,
-  MAP_LENSES,
   type MapLens,
   type OriginTrail,
   REGION_LABELS,
@@ -28,6 +26,7 @@ import {
   type StaticSearchContext,
 } from "#lib/runtime-client.ts";
 import SearchFacetBar from "./SearchFacetBar.svelte";
+import SiteHeader from "./SiteHeader.svelte";
 
 interface Props {
   index: AtlasIndex;
@@ -36,9 +35,7 @@ interface Props {
   entities: EntitySummary[];
   trails: OriginTrail[];
   archives?: ArchivesIndex | null | undefined;
-  lens: MapLens;
   activeSlug: string | null;
-  onSelectLens: (lens: MapLens) => void;
   onSelectSearchHit?: ((hit: SearchHit) => void) | undefined;
   onSelectDossier?: ((slug: string, year?: Year) => void) | undefined;
   onSelectTrail?: ((slug: string) => void) | undefined;
@@ -55,9 +52,7 @@ const {
   entities,
   trails,
   archives = null,
-  lens,
   activeSlug,
-  onSelectLens,
   onSelectSearchHit,
   onSelectDossier,
   onSelectTrail,
@@ -233,52 +228,21 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 
 <svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
-<header class="topbar">
-  <div class="brand">
-    <a href="/" class="brand-link">
-      <span class="brand-mark">◈</span>
-      <span class="serif brand-title">Atlas <em>of</em> When</span>
-    </a>
-    <a href="/explore" class="directory-link" title="Browse all regions, dossiers, and trails">
-      Directory
-    </a>
-    <span class="corpus-pill tabular" title="Seeded datasets compiled offline">
-      {index.stats.politiesCount.toLocaleString()} polities · {index.stats.citiesCount.toLocaleString()} cities · {index.stats.languagesCount.toLocaleString()} tongues
-    </span>
-  </div>
-
-  <nav class="lens-bar" aria-label="Spatial Lenses">
-    {#each MAP_LENSES as id (id)}
-      {@const meta = LENS_META[id]}
-      <button
-        type="button"
-        class="lens-btn"
-        class:active={lens === id}
-        style:--lens-color={meta.color}
-        title={meta.question}
-        onclick={() => onSelectLens(id)}
-      >
-        <span class="lens-dot"></span>
-        <span>{meta.label}</span>
-      </button>
-    {/each}
-  </nav>
-
-  <div class="actions">
+<SiteHeader>
+  {#snippet actions()}
     <div class="search-wrap" bind:this={searchWrapEl}>
       <button
         type="button"
         class="search-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={searchOpen}
         onclick={() => {
           if (searchOpen) searchOpen = false;
           else openSearchPalette();
         }}
       >
-        <span>
-          {caps && caps.indexedDocs > 0
-            ? `Search ${caps.indexedDocs.toLocaleString()} records`
-            : "Search Atlas"}
-        </span>
+        <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+        <span class="trigger-text">Search people, places, letters, years</span>
         <kbd>/</kbd>
       </button>
 
@@ -287,17 +251,23 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           class="search-popover"
           role="dialog"
           tabindex="-1"
-          aria-label="Global Faceted Search"
+          aria-label="Search the atlas"
           onkeydown={handlePopoverKeydown}
         >
-          <input
-            bind:this={searchInput}
-            bind:value={query}
-            type="search"
-            placeholder="Muziris, Mughal, Tipu Sultan, Swahili, 1543..."
-            class="search-input"
-            aria-label="Search polities, cities, languages, dossiers, and primary archives"
-          />
+          <label class="search-line">
+            <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#2443C9" stroke-width="1.5"></circle><path d="M12.4 12.4l3.6 3.6" stroke="#2443C9" stroke-width="1.5" stroke-linecap="round"></path></svg>
+            <span class="visually-hidden">Search the atlas</span>
+            <input
+              bind:this={searchInput}
+              bind:value={query}
+              type="search"
+              placeholder="Muziris, Mughal, Tipu Sultan, 1543"
+              class="search-input"
+            />
+            <button type="button" class="close-search" aria-label="Close search" onclick={() => (searchOpen = false)}>
+              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.5" stroke-linecap="round"></path></svg>
+            </button>
+          </label>
 
           <div class="facet-box">
             <SearchFacetBar
@@ -309,11 +279,9 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
             />
           </div>
 
-          <ul bind:this={listEl} class="search-list" role="listbox">
+          <ul bind:this={listEl} class="search-list" role="listbox" aria-label="Results">
             {#if searchResponse && searchResponse.hits.length === 0}
-              <li class="empty-hits">
-                No records match this query & filter combination. Try clearing a category or era.
-              </li>
+              <li class="empty-hits">Nothing matches yet. Try another spelling, or clear a filter.</li>
             {:else if searchResponse}
               {#each searchResponse.hits as hit, idx (hit.id)}
                 <li role="option" aria-selected={idx === activeIdx}>
@@ -326,22 +294,15 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
                     onclick={() => chooseHit(hit)}
                     onmouseenter={() => (activeIdx = idx)}
                   >
-                    <div class="row-top">
-                      <span class="kind-badge">{SEARCH_KIND_LABELS[hit.kind]}</span>
-                      <span class="row-right tabular">
-                        {#if hit.region}
-                          <span>{REGION_LABELS[hit.region]}</span>
-                        {/if}
-                        {#if hit.year !== undefined}
-                          <span>{formatYear(hit.year)}</span>
-                        {/if}
+                    <span class="row-main">
+                      <span class="row-title">{hit.title}</span>
+                      <span class="row-meta">
+                        {[hit.region ? REGION_LABELS[hit.region] : "", hit.year !== undefined ? formatYear(hit.year) : "", hit.subtitle]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
-                    </div>
-                    <span class="row-title">{hit.title}</span>
-                    <span class="row-meta">{hit.subtitle}</span>
-                    {#if hit.snippet}
-                      <span class="row-snippet">{hit.snippet}</span>
-                    {/if}
+                    </span>
+                    <span class="row-kind">{SEARCH_KIND_LABELS[hit.kind]}</span>
                   </button>
                 </li>
               {/each}
@@ -349,251 +310,229 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           </ul>
 
           <div class="palette-foot">
-            <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> open · <kbd>Esc</kbd> close</span>
-            <span><kbd>⌘K</kbd> / <kbd>/</kbd></span>
+            <span>↑↓ to move · Enter to open</span>
+            <a href={`/explore?q=${encodeURIComponent(query)}`}>
+              {searchResponse ? `All ${searchResponse.total.toLocaleString()} results →` : "All results →"}
+            </a>
           </div>
         </div>
       {/if}
     </div>
 
-    <button type="button" class="surprise-btn" onclick={onSurpriseMe}>Surprise me ✦</button>
-  </div>
-</header>
+    <button type="button" class="surprise-btn" onclick={onSurpriseMe}>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v3M7 10v3M1 7h3M10 7h3M2.8 2.8l1.6 1.6M9.6 9.6l1.6 1.6M2.8 11.2l1.6-1.6M9.6 4.4l1.6-1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>
+      <span>Surprise me</span>
+    </button>
+  {/snippet}
+</SiteHeader>
 
 <style>
-  .topbar {
+  .search-wrap {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 14px;
-    padding: 8px 14px;
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-    z-index: 20;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    flex-wrap: wrap;
-  }
-  .brand-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .brand-mark {
-    color: var(--lens-shocks);
-    font-size: 18px;
-  }
-  .brand-title {
-    font-size: 18.5px;
-    font-weight: 700;
-  }
-  .directory-link {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-2);
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-  }
-  .directory-link:hover {
-    border-color: var(--line-strong);
-    text-decoration: none;
-  }
-  .corpus-pill {
-    font-size: 11px;
-    color: var(--muted);
-    background: var(--paper-2);
-    padding: 3px 8px;
-    border-radius: 999px;
-  }
-  .lens-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .lens-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--ink-2);
-    transition: all 0.14s ease;
-  }
-  .lens-btn:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-  .lens-btn.active {
-    background: var(--ink);
-    color: #ffffff;
-    border-color: var(--ink);
-  }
-  .lens-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--lens-color);
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
+    flex: 1 1 320px;
+    max-width: 520px;
   }
   .search-trigger {
-    display: inline-flex;
+    width: 100%;
+    display: flex;
     align-items: center;
     gap: 10px;
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    background: var(--paper);
+    height: 44px;
+    padding: 0 8px 0 14px;
+    border: 1px solid transparent;
+    border-radius: var(--r-input);
+    background: var(--field);
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 15px;
+    text-align: left;
   }
-  .search-trigger kbd,
-  .palette-foot kbd {
+  .trigger-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  kbd {
+    flex: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--muted);
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
     border: 1px solid var(--line-strong);
-    border-radius: 4px;
-    padding: 0 5px;
-    font-size: 10.5px;
     background: var(--paper);
   }
   .search-popover {
     position: absolute;
-    top: calc(100% + 4px);
-    right: 14px;
-    width: min(520px, calc(100vw - 28px));
-    max-height: calc(100dvh - 120px);
+    top: -1px;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    min-width: 380px;
     display: flex;
     flex-direction: column;
+    max-height: min(78vh, 640px);
     background: var(--paper);
-    border: 1px solid var(--line-strong);
-    border-radius: 11px;
-    box-shadow: var(--shadow-pop);
-    padding: 10px;
-    z-index: 40;
+    border: 1px solid #c9d2ea;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 4px rgba(36, 67, 201, 0.08),
+      0 18px 40px rgba(15, 26, 58, 0.1);
+    overflow: hidden;
+  }
+  .search-line {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 6px 0 14px;
+    border-bottom: 1px solid var(--line);
   }
   .search-input {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    font-size: 13.5px;
-    outline: none;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 15px;
   }
-  .search-input:focus {
-    border-color: var(--cobalt);
+  .close-search {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: var(--r-control);
+    background: var(--field);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .facet-box {
-    margin-top: 8px;
-    padding-bottom: 8px;
+    flex: none;
+    padding: 8px 12px 4px;
     border-bottom: 1px solid var(--line);
   }
   .search-list {
-    list-style: none;
-    margin: 6px 0 0;
-    padding: 0;
-    flex: 1 1 auto;
+    flex: 1;
     min-height: 0;
-    max-height: 330px;
     overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 6px;
   }
   .empty-hits {
-    padding: 14px 8px;
-    font-size: 12.5px;
+    padding: 18px 12px;
+    font-size: 14px;
     color: var(--muted);
-    text-align: center;
   }
   .search-row {
     width: 100%;
-    text-align: left;
-    border: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: var(--r-control);
     background: transparent;
-    padding: 7px 8px;
-    border-radius: 7px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    text-align: left;
   }
-  .search-row.active-nav,
-  .search-row:hover {
+  .search-row.active-nav {
     background: var(--paper-2);
   }
-  .search-row.current {
-    box-shadow: inset 3px 0 0 var(--lens-shocks);
-  }
-  .row-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .kind-badge {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  .search-row.current .row-title {
     color: var(--cobalt);
   }
-  .row-right {
+  .row-main {
+    min-width: 0;
     display: flex;
-    gap: 6px;
-    font-size: 10.5px;
-    color: var(--muted);
+    flex-direction: column;
   }
   .row-title {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14.5px;
+    font-weight: 500;
     color: var(--ink);
   }
   .row-meta {
-    font-size: 11.5px;
-    color: var(--ink-2);
-  }
-  .row-snippet {
-    font-size: 11px;
+    font-size: 12.5px;
     color: var(--muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
     overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .row-kind {
+    font-size: 12.5px;
+    color: var(--muted);
   }
   .palette-foot {
+    flex: none;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    padding-top: 6px;
+    gap: 12px;
+    padding: 10px 16px;
     border-top: 1px solid var(--line);
-    font-size: 10.5px;
+    font-size: 12.5px;
     color: var(--muted);
   }
-  .surprise-btn {
-    padding: 5px 11px;
-    border-radius: 7px;
-    border: 1px solid var(--lens-shocks);
-    background: var(--lens-shocks);
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
+  .palette-foot a {
+    font-weight: 500;
   }
-  .surprise-btn:hover {
-    filter: brightness(1.06);
+  .surprise-btn {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--cobalt);
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  @media (max-width: 860px) {
+    .search-wrap {
+      position: static;
+      flex: 0 0 44px;
+    }
+    .search-trigger {
+      width: 44px;
+      padding: 0;
+      justify-content: center;
+      background: transparent;
+      color: var(--ink);
+    }
+    .trigger-text,
+    kbd {
+      display: none;
+    }
+    .search-popover {
+      position: fixed;
+      inset: 0;
+      min-width: 0;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .search-line {
+      height: 60px;
+    }
+    .search-input {
+      font-family: var(--serif);
+      font-size: 19px;
+    }
+    .surprise-btn span {
+      display: none;
+    }
+    .surprise-btn {
+      width: 44px;
+      justify-content: center;
+    }
   }
 </style>

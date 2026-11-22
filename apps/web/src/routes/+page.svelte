@@ -11,11 +11,13 @@ import {
   type EntitySummary,
   formatYear,
   type GroundDrillResponse,
+  isYearInSpan,
   HistoricalCitiesSchema,
   type HistoricalCity,
   type LanguagePoint,
   LanguagePointsSchema,
   LENS_META,
+  MAP_LENSES,
   type MapLens,
   MapLensSchema,
   type OriginTrail,
@@ -33,6 +35,7 @@ import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
+import LensPanel from "#lib/components/LensPanel.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
@@ -66,9 +69,8 @@ let lens = $state<MapLens>("routes");
 let activeDossier = $state<Dossier | null>(null);
 let activeTrail = $state<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
-let studioMode = $state<"split" | "broadsheet" | "closed">("closed");
-let mobileSnap = $state<"peek" | "half" | "full">("half");
-let dockCollapsed = $state(false);
+let studioMode = $state<"split" | "closed">("closed");
+let mobileSnap = $state<"peek" | "half" | "full">("peek");
 let threadRotation = $state(0);
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
@@ -161,6 +163,23 @@ const curatedThreads = $derived.by((): CuratedThread[] => {
   ];
 });
 
+const lensCounts = $derived.by(() => {
+  const counts = Object.fromEntries(MAP_LENSES.map((l) => [l, 0])) as Record<MapLens, number>;
+  for (const b of data.index.beacons) {
+    if (!isYearInSpan(year, b.yearSpan, 80)) continue;
+    for (const l of b.lenses) counts[l] += 1;
+  }
+  for (const a of data.index.globalArcs) {
+    if (!isYearInSpan(year, a.yearSpan, 60)) continue;
+    for (const l of a.lenses) counts[l] += 1;
+  }
+  return counts;
+});
+
+function cycleSheet() {
+  mobileSnap = mobileSnap === "peek" ? "half" : mobileSnap === "half" ? "full" : "peek";
+}
+
 function buildUrlQuery(): string {
   const params = new URLSearchParams();
   params.set("year", String(year));
@@ -170,7 +189,6 @@ function buildUrlQuery(): string {
     params.set("step", String(trailStopIdx + 1));
   } else if (activeDossier && studioMode !== "closed") {
     params.set("dossier", activeDossier.slug);
-    if (studioMode === "broadsheet") params.set("mode", "broadsheet");
   } else if (groundPin && studioMode !== "closed") {
     const lat = Math.round(groundPin[1] * 1000) / 1000;
     const lon = Math.round(groundPin[0] * 1000) / 1000;
@@ -325,7 +343,6 @@ function handleSurpriseMe() {
 function handleSelectEntityHit(entity: EntitySummary) {
   year = entity.focalYear;
   if (entity.coords) {
-    if (studioMode === "broadsheet") studioMode = "split";
     flyTarget = { coords: entity.coords, zoom: 4.4, nonce: ++nonce };
   } else {
     void openDossier(entity.primaryDossierSlug, entity.focalYear);
@@ -344,7 +361,6 @@ async function handleSelectArchiveSpot(
   year = spotYear;
   lens = targetLens;
   if (targetLens === "voices" || targetLens === "craft") void ensureArchivesLoaded();
-  if (studioMode === "broadsheet") studioMode = "split";
   if (dossierSlug && (await openDossier(dossierSlug, spotYear, "push", coords, 4.6))) {
     return;
   }
@@ -368,7 +384,6 @@ function handleSelectSearchHit(hit: SearchHit) {
       } else {
         if (hit.year !== undefined) year = hit.year;
         if (hit.coords) {
-          if (studioMode === "broadsheet") studioMode = "split";
           flyTarget = { coords: hit.coords, zoom: 4.4, nonce: ++nonce };
         } else if (hit.dossierSlug) {
           void openDossier(hit.dossierSlug, hit.year);
@@ -481,7 +496,7 @@ function applyUrlState(search: string) {
   const qDossier = params.get("dossier");
   if (qDossier) {
     clearGroundState();
-    studioMode = params.get("mode") === "broadsheet" ? "broadsheet" : "split";
+    studioMode = "split";
     void openDossier(qDossier, parsedYear.success ? parsedYear.data : undefined, "replace");
     return;
   }
@@ -552,9 +567,7 @@ onMount(() => {
     {entities}
     trails={data.trails}
     {archives}
-    {lens}
     activeSlug={activeDossier?.slug ?? null}
-    onSelectLens={selectLens}
     onSelectSearchHit={handleSelectSearchHit}
     onSelectDossier={(slug, y) => {
       void openDossier(slug, y);
@@ -568,16 +581,8 @@ onMount(() => {
     onSurpriseMe={handleSurpriseMe}
   />
 
-  <main
-    class="stage"
-    class:split={studioMode === "split" && (activeDossier !== null || groundPin !== null)}
-    class:broadsheet={studioMode === "broadsheet" && activeDossier !== null}
-    data-mobile-snap={mobileSnap}
-  >
-    <section
-      class="map-pane"
-      class:hidden-pane={studioMode === "broadsheet" && activeDossier !== null}
-    >
+  <main class="stage" data-sheet={mobileSnap}>
+    <section class="map-pane">
       <GlobeStage
         index={data.index}
         {cities}
@@ -585,7 +590,6 @@ onMount(() => {
         {archives}
         {year}
         {lens}
-        visible={studioMode !== "broadsheet" || activeDossier === null}
         {activeDossier}
         {activeTrail}
         {trailStopIdx}
@@ -603,146 +607,68 @@ onMount(() => {
         onPeekEntity={(slug) => (peekSlug = slug)}
       />
 
-      {#if studioMode === "closed" && activeTrail === null}
-        <aside class="gear1-dock" class:collapsed={dockCollapsed}>
-          <div class="dock-head">
-            <div>
-              <div class="dock-kicker">{LENS_META[lens].label} · {formatYear(year)}</div>
-              <h1 class="serif dock-title">Let serendipity ambush you.</h1>
-            </div>
-            <button
-              type="button"
-              class="dock-toggle"
-              onclick={() => (dockCollapsed = !dockCollapsed)}
-              aria-label={dockCollapsed ? "Expand discovery drawer" : "Minimize discovery drawer"}
-            >
-              {dockCollapsed ? "Open Threads" : "−"}
-            </button>
-          </div>
-
-          {#if !dockCollapsed}
-            <p class="dock-sub">
-              Pull an everyday origin trail, scrub any century, or inspect a beacon on the globe.
-            </p>
-
-            <div class="dock-group-label">Where did your morning come from?</div>
-            <div class="trail-chips">
-              {#each data.trails as trail (trail.slug)}
-                <button
-                  type="button"
-                  class="trail-pill"
-                  style:--trail-accent={trail.accentColor}
-                  onclick={() => startTrail(trail.slug)}
-                >
-                  <span class="trail-dot"></span>
-                  <span>{trail.everydayItem}</span>
-                </button>
-              {/each}
-            </div>
-
-            <div class="dock-group-row">
-              <div class="dock-group-label">Landmarks & Hidden Gems</div>
-              <button
-                type="button"
-                class="refresh-threads-btn"
-                onclick={() => (threadRotation += 1)}
-              >
-                Refresh Threads ↻
-              </button>
-            </div>
-            <div class="thread-list">
-              {#each curatedThreads as item (item.dossier.slug)}
-                <a
-                  href={`/dossier/${item.dossier.slug}`}
-                  class="thread-card"
-                  onclick={(ev) => {
-                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
-                    ev.preventDefault();
-                    void openDossier(item.dossier.slug, item.dossier.focalYear);
-                  }}
-                >
-                  <div class="thread-top">
-                    <span class="thread-meta tabular">
-                      {REGION_LABELS[item.dossier.region]} · {formatYear(item.dossier.focalYear)}
-                    </span>
-                    <span class="thread-tag" class:gem={item.badge === "Hidden Gem"}>
-                      {item.badge}
-                    </span>
-                  </div>
-                  <strong class="serif thread-name">{item.dossier.title}</strong>
-                </a>
-              {/each}
-            </div>
-
-            <a href="/explore" class="dock-all-link">
-              Browse all {data.index.stats.dossiersCount} dossiers & {data.index.stats.trailsCount} trails →
-            </a>
-          {/if}
-        </aside>
-      {/if}
+      <LensPanel {lens} {year} counts={lensCounts} onSelectLens={selectLens} />
 
       {#if activeTrail}
         {@const activeStop = activeTrail.stops[trailStopIdx]}
         {#if activeStop}
-          <aside class="trail-runner" style:--trail-accent={activeTrail.accentColor}>
+          <aside class="trail-runner" aria-label="Origin trail">
             <div class="runner-head">
-              <span class="runner-badge">{activeTrail.title}</span>
+              <span class="gz-meta">Origin trail · {activeTrail.everydayItem}</span>
               <button
                 type="button"
-                class="close-runner"
+                class="icon-btn"
                 onclick={() => {
                   activeTrail = null;
                   syncUrl("replace");
                 }}
-                aria-label="Close trail runner"
+                aria-label="Close trail"
               >
-                ×
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A4664" stroke-width="1.4" stroke-linecap="round"></path></svg>
               </button>
             </div>
-            <div class="step-dots">
+            <h2 class="runner-title">{activeTrail.title}</h2>
+            <div class="step-dots" role="group" aria-label="Stops">
               {#each activeTrail.stops as s, idx (s.step)}
                 <button
                   type="button"
                   class="step-btn"
-                  class:active={idx === trailStopIdx}
+                  aria-current={idx === trailStopIdx ? "step" : undefined}
+                  aria-label={`Stop ${s.step}: ${s.placeName}`}
                   onclick={() => jumpTrailStep(idx)}
                 >
                   {s.step}
                 </button>
               {/each}
             </div>
-            <div class="stop-meta tabular">
-              Step {activeStop.step} of {activeTrail.stops.length} · {activeStop.placeName} · {formatYear(activeStop.year)}
+            <div class="gz-meta tabular">
+              {activeStop.placeName} · {formatYear(activeStop.year)}
             </div>
-            <h2 class="serif stop-title">{activeStop.headline}</h2>
+            <h3 class="stop-title">{activeStop.headline}</h3>
             <p class="stop-detail">{activeStop.detail}</p>
             <div class="runner-actions">
               <button
                 type="button"
-                class="nav-step"
+                class="text-btn"
                 disabled={trailStopIdx === 0}
                 onclick={() => jumpTrailStep(trailStopIdx - 1)}
               >
-                ← Prev
+                ← Previous
               </button>
               {#if activeStop.dossierSlug}
                 {@const targetSlug = activeStop.dossierSlug}
-                <button
-                  type="button"
-                  class="open-stop-dossier"
-                  onclick={() => void openDossier(targetSlug, activeStop.year)}
-                >
-                  Open Dossier
+                <button type="button" class="text-btn" onclick={() => void openDossier(targetSlug, activeStop.year)}>
+                  Open dossier
                 </button>
               {/if}
-              <a href={`/trail/${activeTrail.slug}`} class="trail-permalink">Full Trail ↗</a>
+              <a href={`/trail/${activeTrail.slug}`} class="text-btn">Full trail</a>
               <button
                 type="button"
-                class="nav-step"
+                class="gz-btn dark next-btn"
                 disabled={trailStopIdx >= activeTrail.stops.length - 1}
                 onclick={() => jumpTrailStep(trailStopIdx + 1)}
               >
-                Next →
+                Next stop →
               </button>
             </div>
           </aside>
@@ -750,88 +676,118 @@ onMount(() => {
       {/if}
     </section>
 
-    {#if (activeDossier !== null && studioMode !== "closed") || (groundPin !== null && studioMode === "split")}
-      <section class="studio-pane">
-        {#if studioMode === "split"}
-          <div class="mobile-sheet-bar">
-            <span>Sheet size:</span>
-            <button
-              type="button"
-              class:active={mobileSnap === "peek"}
-              onclick={() => (mobileSnap = "peek")}
-            >
-              Peek
-            </button>
-            <button
-              type="button"
-              class:active={mobileSnap === "half"}
-              onclick={() => (mobileSnap = "half")}
-            >
-              Half
-            </button>
-            <button
-              type="button"
-              class:active={mobileSnap === "full"}
-              onclick={() => (mobileSnap = "full")}
-            >
-              Full
-            </button>
+    <section class="side-pane" aria-label="Side panel">
+      <button
+        type="button"
+        class="sheet-handle"
+        aria-label={mobileSnap === "full" ? "Shrink panel" : "Expand panel"}
+        onclick={cycleSheet}
+      >
+        <span></span>
+      </button>
+      {#if activeDossier !== null && studioMode !== "closed"}
+        <DossierStudio
+          dossier={activeDossier}
+          onClose={() => {
+            studioMode = "closed";
+            highlightedArcId = null;
+            syncUrl("push");
+          }}
+          onHoverArc={(id) => (highlightedArcId = id)}
+          onFlyTo={(coords, zoom = 4.0) => {
+            mobileSnap = "peek";
+            flyTarget = { coords, zoom, nonce: ++nonce };
+          }}
+          onSelectDossier={(slug, y) => {
+            void openDossier(slug, y);
+          }}
+          onPeekEntity={(slug) => (peekSlug = slug)}
+        />
+      {:else if groundPin !== null && studioMode === "split"}
+        <GroundDrillPanel
+          ground={activeGround}
+          loading={groundLoading}
+          {year}
+          onClose={() => {
+            clearGroundState();
+            studioMode = "closed";
+            syncUrl("push");
+          }}
+          onSelectYear={(nextYear) => {
+            year = nextYear;
+            if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false);
+          }}
+          onDrillCoords={(nextCoords) => {
+            void drillGround(nextCoords, year, "push", 4.2, true);
+          }}
+          onFlyTo={(coords, zoom = 4.6) => {
+            flyTarget = { coords, zoom, nonce: ++nonce };
+          }}
+          onSelectDossier={(slug, y) => {
+            void openDossier(slug, y);
+          }}
+          onPeekEntity={(slug) => (peekSlug = slug)}
+        />
+      {:else}
+        <div class="start-here">
+          <p class="gz-meta">{LENS_META[lens].label} · {formatYear(year)}</p>
+          <h1>Pick a thread, or scrub to any year</h1>
+          <p class="start-lede">
+            Every beacon on the globe opens a dossier of letters, objects and sources. Or start from
+            something on your table.
+          </p>
+
+          <h2 class="gz-label">Where did your morning come from?</h2>
+          <ul class="trail-list">
+            {#each data.trails as trail (trail.slug)}
+              <li>
+                <button type="button" class="trail-row" onclick={() => startTrail(trail.slug)}>
+                  <span class="trail-item">{trail.everydayItem}</span>
+                  <span class="gz-meta">{trail.stops.length} stops</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+
+          <div class="threads-head">
+            <h2 class="gz-label">Landmarks and hidden gems</h2>
+            <button type="button" class="text-btn" onclick={() => (threadRotation += 1)}>Show others</button>
           </div>
-        {/if}
-        {#if activeDossier !== null}
-          <DossierStudio
-            dossier={activeDossier}
-            mode={studioMode === "broadsheet" ? "broadsheet" : "split"}
-            onToggleMode={() => {
-              studioMode = studioMode === "split" ? "broadsheet" : "split";
-              syncUrl("replace");
-            }}
-            onClose={() => {
-              studioMode = "closed";
-              highlightedArcId = null;
-              syncUrl("push");
-            }}
-            onHoverArc={(id) => (highlightedArcId = id)}
-            onFlyTo={(coords, zoom = 4.0) => (flyTarget = { coords, zoom, nonce: ++nonce })}
-            onSelectDossier={(slug, y) => {
-              void openDossier(slug, y);
-            }}
-            onPeekEntity={(slug) => (peekSlug = slug)}
-          />
-        {:else if groundPin !== null}
-          <GroundDrillPanel
-            ground={activeGround}
-            loading={groundLoading}
-            {year}
-            onClose={() => {
-              clearGroundState();
-              studioMode = "closed";
-              syncUrl("push");
-            }}
-            onSelectYear={(nextYear) => {
-              year = nextYear;
-              if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false);
-            }}
-            onDrillCoords={(nextCoords) => {
-              void drillGround(nextCoords, year, "push", 4.2, true);
-            }}
-            onFlyTo={(coords, zoom = 4.6) => {
-              flyTarget = { coords, zoom, nonce: ++nonce };
-            }}
-            onSelectDossier={(slug, y) => {
-              void openDossier(slug, y);
-            }}
-            onPeekEntity={(slug) => (peekSlug = slug)}
-          />
-        {/if}
-      </section>
-    {/if}
+          <ul class="thread-list">
+            {#each curatedThreads as item (item.dossier.slug)}
+              <li>
+                <a
+                  href={`/dossier/${item.dossier.slug}`}
+                  class="thread-row"
+                  onclick={(ev) => {
+                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+                    ev.preventDefault();
+                    void openDossier(item.dossier.slug, item.dossier.focalYear);
+                  }}
+                >
+                  <span class="gz-meta tabular">
+                    {item.badge === "Landmark" ? "Landmark" : "Hidden gem"} · {REGION_LABELS[item.dossier.region]} · {formatYear(item.dossier.focalYear)}
+                  </span>
+                  <span class="thread-name">{item.dossier.title}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+
+          <a href="/explore" class="gz-btn browse-all">
+            Browse all {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails
+            <span class="arrow">→</span>
+          </a>
+        </div>
+      {/if}
+    </section>
   </main>
 
   <TimeScrubber
     {year}
     {lens}
     beacons={data.index.beacons}
+    arcs={data.index.globalArcs}
     activeSlug={activeDossier?.slug ?? null}
     onInputYear={(next) => (year = next)}
     onCommitYear={(next) => {
@@ -854,7 +810,6 @@ onMount(() => {
         void openDossier(slug, y);
       }}
       onFlyTo={(coords, zoom = 4.6) => {
-        if (studioMode === "broadsheet") studioMode = "split";
         flyTarget = { coords, zoom, nonce: ++nonce };
       }}
     />
@@ -863,326 +818,269 @@ onMount(() => {
 
 <style>
   .workbench {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
     height: 100dvh;
-    width: 100vw;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
-  }
-  .stage {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr;
-    min-height: 0;
-  }
-  .stage.split {
-    grid-template-columns: minmax(340px, 1.05fr) minmax(380px, 0.95fr);
-  }
-  .stage.broadsheet {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
     background: var(--paper);
   }
-  .map-pane,
-  .studio-pane {
-    position: relative;
+  .stage {
+    flex: 1;
     min-height: 0;
-    height: 100%;
+    display: flex;
+    position: relative;
   }
-  .hidden-pane {
+  .map-pane {
+    position: relative;
+    flex: 999 1 640px;
+    min-width: 0;
+  }
+  .side-pane {
+    flex: 1 1 460px;
+    max-width: 520px;
+    min-width: 0;
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet-handle {
     display: none;
   }
-  .gear1-dock,
+  .start-here {
+    padding: 28px 36px 44px;
+  }
+  .start-here h1 {
+    margin: 8px 0 10px;
+    font-size: 30px;
+    line-height: 1.2;
+  }
+  .start-lede {
+    margin: 0 0 28px;
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .start-here h2 {
+    margin: 0 0 6px;
+  }
+  .trail-list,
+  .thread-list {
+    list-style: none;
+    margin: 0 0 28px;
+    padding: 0;
+  }
+  .trail-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    min-height: 48px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+  }
+  .trail-item {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .trail-row:hover .trail-item,
+  .thread-row:hover .thread-name {
+    color: var(--cobalt);
+  }
+  .threads-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .thread-row {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .thread-name {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .browse-all {
+    width: 100%;
+    justify-content: space-between;
+    min-height: 52px;
+  }
+  .arrow {
+    color: var(--cobalt);
+  }
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--cobalt);
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  .text-btn:disabled {
+    color: var(--muted);
+    opacity: 0.6;
+    cursor: default;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-control);
+    background: var(--paper);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
   .trail-runner {
     position: absolute;
-    top: 16px;
-    right: 16px;
-    width: min(364px, calc(100vw - 32px));
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--line-strong);
-    border-radius: 13px;
-    padding: 15px 16px;
-    box-shadow: var(--shadow-pop);
-    z-index: 9;
-    max-height: calc(100% - 32px);
+    left: 24px;
+    bottom: 52px;
+    z-index: 7;
+    width: min(380px, calc(100% - 48px));
+    max-height: calc(100% - 100px);
     overflow-y: auto;
+    padding: 16px 18px 12px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-pop);
   }
-  .gear1-dock.collapsed {
-    width: auto;
-    padding: 9px 13px;
-  }
-  .dock-head,
   .runner-head {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
+    align-items: center;
+    gap: 12px;
   }
-  .dock-kicker {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--lens-routes);
-  }
-  .dock-title {
-    margin: 3px 0 0;
+  .runner-title {
+    margin: 4px 0 12px;
     font-size: 21px;
-    line-height: 1.18;
-    font-weight: 600;
-  }
-  .dock-toggle,
-  .close-runner {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    border-radius: 6px;
-    padding: 2px 9px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .dock-toggle:hover,
-  .close-runner:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-  .dock-sub {
-    margin: 6px 0 11px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--ink-2);
-  }
-  .dock-group-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 11px 0 6px;
-  }
-  .dock-group-row .dock-group-label {
-    margin: 0;
-  }
-  .dock-group-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    margin: 10px 0 6px;
-  }
-  .refresh-threads-btn {
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--cobalt);
-    border-radius: 999px;
-    padding: 2px 9px;
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .refresh-threads-btn:hover {
-    border-color: var(--cobalt);
-    background: var(--select);
-  }
-  .trail-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .trail-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--paper);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .trail-pill:hover {
-    border-color: var(--trail-accent);
-    background: var(--paper);
-  }
-  .trail-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--trail-accent);
-  }
-  .thread-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .thread-card {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 9px 11px;
-    border-radius: 9px;
-    border: 1px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
-    transition: border-color 0.14s ease, background 0.14s ease;
-  }
-  .thread-card:hover {
-    border-color: var(--cobalt);
-    background: var(--paper);
-    text-decoration: none;
-  }
-  .thread-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .thread-meta {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--muted);
-  }
-  .thread-tag {
-    font-size: 9.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--select);
-    color: var(--cobalt);
-  }
-  .thread-tag.gem {
-    background: var(--select);
-    color: var(--lens-beliefs);
-  }
-  .thread-name {
-    font-size: 14.5px;
-    font-weight: 600;
-    line-height: 1.24;
-  }
-  .dock-all-link {
-    display: inline-block;
-    margin-top: 10px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--cobalt);
-  }
-  .runner-badge {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--trail-accent);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    line-height: 1.25;
   }
   .step-dots {
     display: flex;
-    gap: 5px;
-    margin: 8px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
   }
   .step-btn {
-    width: 24px;
-    height: 24px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     border: 1px solid var(--line-strong);
     background: var(--paper);
-    font-size: 11.5px;
-    font-weight: 700;
+    font-family: var(--serif);
+    font-size: 14px;
   }
-  .step-btn.active {
-    background: var(--trail-accent);
-    border-color: var(--trail-accent);
+  .step-btn[aria-current="step"] {
+    background: var(--ink);
+    border-color: var(--ink);
     color: #ffffff;
-  }
-  .stop-meta {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 600;
   }
   .stop-title {
     margin: 4px 0 6px;
     font-size: 18px;
-    line-height: 1.24;
+    line-height: 1.35;
   }
   .stop-detail {
-    margin: 0 0 11px;
-    font-size: 12.8px;
-    line-height: 1.54;
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
     color: var(--ink-2);
   }
   .runner-actions {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
   }
-  .nav-step,
-  .open-stop-dossier,
-  .trail-permalink {
-    padding: 4px 9px;
-    border-radius: 6px;
-    font-size: 11.5px;
-    font-weight: 600;
+  .next-btn {
+    margin-left: auto;
+    min-height: 42px;
   }
-  .nav-step {
-    border: 1px solid var(--line);
-    background: var(--paper);
+  .next-btn:disabled {
+    opacity: 0.4;
   }
-  .nav-step:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  .open-stop-dossier {
-    border: 1px solid var(--trail-accent);
-    background: var(--trail-accent);
-    color: #ffffff;
-  }
-  .mobile-sheet-bar {
-    display: none;
-  }
-  @media (max-width: 960px) {
-    .stage.split {
-      grid-template-columns: 1fr;
-      grid-template-rows: 46% 54%;
+  @media (max-width: 860px) {
+    .workbench {
+      padding-bottom: 172px;
     }
-    .stage.split[data-mobile-snap="peek"] {
-      grid-template-rows: 74% 26%;
+    .stage {
+      flex-direction: column;
     }
-    .stage.split[data-mobile-snap="full"] {
-      grid-template-rows: 16% 84%;
+    .map-pane {
+      flex: 1 1 auto;
     }
-    .mobile-sheet-bar {
+    .side-pane {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      max-width: none;
+      height: 172px;
+      border-left: 0;
+      border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+      box-shadow:
+        0 -1px 0 var(--line),
+        0 -12px 40px rgba(15, 26, 58, 0.1);
+      transition: height 200ms ease;
+    }
+    .stage[data-sheet="half"] .side-pane {
+      height: 52dvh;
+    }
+    .stage[data-sheet="full"] .side-pane {
+      height: calc(100dvh - 56px);
+    }
+    .sheet-handle {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      flex: none;
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      background: var(--paper-2);
-      border-top: 1px solid var(--line);
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .mobile-sheet-bar button {
-      border: 1px solid var(--line);
+      justify-content: center;
+      width: 100%;
+      height: 26px;
+      border: 0;
       background: var(--paper);
-      border-radius: 999px;
-      padding: 1px 8px;
-      font-size: 11px;
-      font-weight: 600;
     }
-    .mobile-sheet-bar button.active {
-      background: var(--ink);
-      color: #ffffff;
-      border-color: var(--ink);
+    .sheet-handle span {
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: #d5dae4;
     }
-    .gear1-dock,
+    .start-here {
+      padding: 0 20px 28px;
+    }
+    .start-here h1 {
+      font-size: 24px;
+    }
     .trail-runner {
-      top: auto;
-      bottom: 10px;
-      right: 10px;
-      max-height: 55%;
+      left: 12px;
+      right: 12px;
+      width: auto;
+      bottom: 184px;
+      max-height: 45dvh;
     }
   }
 </style>

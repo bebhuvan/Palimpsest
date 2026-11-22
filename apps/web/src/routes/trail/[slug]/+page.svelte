@@ -196,7 +196,7 @@ const jsonLd = $derived({
   h1 {
     margin: 20px 0 22px;
     font-size: clamp(40px, 5.6vw, 88px);
-    font-weight: 370;
+    font-weight: 380;
     line-height: 0.98;
     letter-spacing: -0.034em;
   }
@@ -206,7 +206,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 25px;
-    font-weight: 370;
+    font-weight: 380;
     line-height: 1.38;
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
@@ -224,6 +224,7 @@ const jsonLd = $derived({
   }
   .hero-foot .gz-aside {
     font-size: 17px;
+    font-weight: 400;
   }
   .trail-ornament {
     max-width: 760px;
@@ -258,7 +259,7 @@ const jsonLd = $derived({
   .place {
     margin-top: 14px;
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -268,11 +269,12 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .stop h2 {
     margin: 20px 0 14px;
-    font-size: 34px;
+    font-size: 36px;
     font-weight: 380;
     line-height: 1.15;
     letter-spacing: -0.022em;
@@ -282,6 +284,7 @@ const jsonLd = $derived({
     max-width: 34em;
     font-family: var(--serif);
     font-size: 20px;
+    font-weight: 400;
     line-height: 1.66;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
@@ -290,7 +293,7 @@ const jsonLd = $derived({
   sup {
     margin-left: 2px;
     font-family: var(--sans);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
   }
   sup a {
@@ -305,13 +308,15 @@ const jsonLd = $derived({
     border-left: 1px dashed var(--ink-2);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .interlude span:last-child {
     font-family: var(--sans);
     font-style: normal;
     font-size: 13px;
+    font-weight: 500;
     color: var(--muted);
   }
   .route {
@@ -369,7 +374,7 @@ const jsonLd = $derived({
   }
   .o-item {
     font-family: var(--serif);
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 380;
     text-transform: capitalize;
     transition: color 180ms ease;
@@ -382,6 +387,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .others .gz-aside {
@@ -421,15 +427,19 @@ const jsonLd = $derived({
     }
     .summary {
       font-size: 20px;
+    font-weight: 400;
     }
     .year {
       font-size: 56px;
+    font-weight: 330;
     }
     .stop h2 {
       font-size: 28px;
+    font-weight: 380;
     }
     .detail {
-      font-size: 18px;
+      font-size: 17px;
+    font-weight: 400;
     }
   }
 </style>

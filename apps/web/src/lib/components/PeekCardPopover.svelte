@@ -401,7 +401,7 @@ const relationGroups = $derived.by(() => {
   }
   h2 {
     margin: 0;
-    font-size: 30px;
+    font-size: 28px;
     font-weight: 380;
     line-height: 1.08;
     letter-spacing: -0.025em;
@@ -410,13 +410,15 @@ const relationGroups = $derived.by(() => {
     margin: 4px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     color: var(--reading);
   }
   .lead {
     margin: 16px 0 0;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.7;
     color: var(--reading);
   }
@@ -431,8 +433,8 @@ const relationGroups = $derived.by(() => {
   .facts dt,
   .relations dt {
     font-family: var(--serif);
-    font-size: 10.5px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
@@ -440,7 +442,7 @@ const relationGroups = $derived.by(() => {
   .facts dd,
   .relations dd {
     margin: 2px 0 0;
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .relations {
@@ -475,11 +477,12 @@ const relationGroups = $derived.by(() => {
   }
   .rel-name {
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
   }
   .rel-kind {
     flex: none;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .foot {

@@ -179,7 +179,7 @@ const NAV = [
     display: flex;
     gap: 30px;
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -245,6 +245,7 @@ const NAV = [
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
   }
   .search-field input:focus {
     font-style: normal;
@@ -293,7 +294,7 @@ const NAV = [
       height: 30px;
     }
     .brand-name {
-      font-size: 15px;
+      font-size: 14px;
       letter-spacing: 0.18em;
     }
     .menu-btn {

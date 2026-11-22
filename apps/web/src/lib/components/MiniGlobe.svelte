@@ -354,7 +354,7 @@ const labels = $derived.by(() => {
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
-    font-weight: 450;
+    font-weight: 400;
     fill: var(--ink);
     paint-order: stroke;
     stroke: var(--paper);

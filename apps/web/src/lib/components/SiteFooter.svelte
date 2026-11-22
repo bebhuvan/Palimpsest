@@ -21,7 +21,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px 24px;
-    font-size: 13.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   nav {

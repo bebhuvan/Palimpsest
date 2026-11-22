@@ -129,12 +129,14 @@ const marks = $derived(
   .cap-title {
     font-family: var(--serif);
     font-size: 20px;
+    font-weight: 400;
   }
   .cap-year,
   .cap-hint {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     color: var(--ink-2);
   }
 </style>

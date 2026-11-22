@@ -147,7 +147,7 @@ function peek(ev: MouseEvent, slug: string) {
 
   <div class="tabs" role="tablist" aria-label="Dossier sections">
     {#each tabs as [id, label] (id)}
-      <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
+      <button type="button" class="gz-tab" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
     {/each}
   </div>
 
@@ -294,7 +294,8 @@ function peek(ev: MouseEvent, slug: string) {
     text-align: center;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13.5px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .plate figcaption span {
@@ -323,11 +324,12 @@ function peek(ev: MouseEvent, slug: string) {
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
+    font-weight: 400;
     color: var(--deep);
   }
   h1 {
     margin: 12px 0 10px;
-    font-size: 34px;
+    font-size: 36px;
     font-weight: 380;
     line-height: 1.06;
     letter-spacing: -0.028em;
@@ -336,7 +338,8 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -353,23 +356,6 @@ function peek(ev: MouseEvent, slug: string) {
   .tabs button {
     padding: 0 0 12px;
     margin-bottom: -1px;
-    border: 0;
-    border-bottom: 1.5px solid transparent;
-    background: none;
-    color: var(--muted);
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    transition: color 180ms ease;
-  }
-  .tabs button:hover {
-    color: var(--ink);
-  }
-  .tabs button[aria-selected="true"] {
-    color: var(--ink);
-    border-bottom-color: var(--rubric);
   }
   .body {
     padding: 26px 36px 44px;
@@ -380,15 +366,16 @@ function peek(ev: MouseEvent, slug: string) {
   .lede {
     margin: 0 0 20px;
     font-family: var(--serif);
-    font-size: 25px;
-    font-weight: 400;
+    font-size: 24px;
+    font-weight: 380;
     line-height: 1.3;
     letter-spacing: -0.01em;
   }
   .reading {
     margin: 0 0 30px;
     font-family: var(--serif);
-    font-size: 17.5px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.68;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
@@ -416,6 +403,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 6px 0 14px;
     font-family: var(--serif);
     font-size: 15px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .letter blockquote {
@@ -423,8 +411,8 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 21px;
-    font-weight: 360;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.45;
   }
   .letter blockquote::before {
@@ -443,6 +431,7 @@ function peek(ev: MouseEvent, slug: string) {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .letter figcaption {
@@ -456,7 +445,7 @@ function peek(ev: MouseEvent, slug: string) {
     border-top: 1px solid var(--line);
   }
   .parties {
-    font-size: 13.5px;
+    font-size: 13px;
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -467,7 +456,8 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 18px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
   }
@@ -500,8 +490,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .conn-label {
     font-family: var(--serif);
-    font-size: 16.5px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.35;
   }
   .conn-route {
@@ -509,10 +499,11 @@ function peek(ev: MouseEvent, slug: string) {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .conn-date {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -528,7 +519,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .age {
     font-family: var(--serif);
-    font-size: 32px;
+    font-size: 28px;
+    font-weight: 330;
     line-height: 1;
     font-variant-numeric: oldstyle-nums;
     color: var(--deep);
@@ -540,8 +532,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .life-name {
     font-family: var(--serif);
-    font-size: 16px;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 400;
     color: var(--ink);
   }
   a.life-name:hover {
@@ -551,6 +543,7 @@ function peek(ev: MouseEvent, slug: string) {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
   }
   .life-bar {
@@ -578,7 +571,8 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 10px 0 0 64px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 12.5px;
+    font-size: 14px;
+    font-weight: 400;
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
@@ -600,8 +594,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .next-title {
     font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.3;
   }
   .next-thread:hover .next-title {
@@ -611,6 +605,7 @@ function peek(ev: MouseEvent, slug: string) {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
   }
   @media (max-width: 860px) {
@@ -625,10 +620,11 @@ function peek(ev: MouseEvent, slug: string) {
       display: none;
     }
     h1 {
-      font-size: 25px;
+      font-size: 24px;
+    font-weight: 380;
     }
     .subtitle {
-      font-size: 15.5px;
+      font-size: 14px;
     }
     .tabs {
       padding: 10px 20px 0;
@@ -642,6 +638,7 @@ function peek(ev: MouseEvent, slug: string) {
     }
     .lede {
       font-size: 20px;
+    font-weight: 400;
     }
   }
 </style>

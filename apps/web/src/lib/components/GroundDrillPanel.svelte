@@ -706,7 +706,7 @@ function formatCompactPop(pop: number): string {
   .badge-pill,
   .source-pill,
   .loading-pill {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--muted);
   }
   .badge-pill.snapped {
@@ -716,6 +716,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .close-btn {
@@ -739,6 +740,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     color: var(--rubric);
     white-space: nowrap;
   }
@@ -753,7 +755,7 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     border: 0;
     background: none;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink);
     text-decoration: underline;
@@ -778,6 +780,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--kind-event);
   }
   .quick-jump-strip {
@@ -793,6 +796,7 @@ function formatCompactPop(pop: number): string {
     background: none;
     font-family: var(--serif);
     font-size: 15px;
+    font-weight: 400;
     color: var(--ink-2);
     transition: color 180ms ease;
   }
@@ -818,15 +822,16 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.5;
     color: var(--ink-2);
   }
   .ocean-title {
     margin: 0 0 6px;
-    font-size: 22px;
+    font-size: 20px;
     font-style: normal;
-    font-weight: 380;
+    font-weight: 400;
     color: var(--ink);
   }
   .ocean-card p,
@@ -850,7 +855,7 @@ function formatCompactPop(pop: number): string {
     margin: 0;
   }
   .count-meta {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--muted);
   }
   .timeline-card {
@@ -878,7 +883,8 @@ function formatCompactPop(pop: number): string {
     position: absolute;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 400;
     white-space: nowrap;
     translate: -50% 0;
   }
@@ -893,6 +899,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .sub-block {
@@ -927,7 +934,7 @@ function formatCompactPop(pop: number): string {
     gap: 8px;
   }
   .stratum-name {
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 400;
     line-height: 1.25;
   }
@@ -936,12 +943,14 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
   }
   .span-pill {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
     white-space: nowrap;
     font-variant-numeric: oldstyle-nums;
@@ -950,6 +959,7 @@ function formatCompactPop(pop: number): string {
     margin: 6px 0 0;
     font-family: var(--serif);
     font-size: 15px;
+    font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
   }
@@ -989,7 +999,8 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
   }
   .stack-list {
@@ -1035,13 +1046,14 @@ function formatCompactPop(pop: number): string {
   .stack-span {
     font-family: var(--serif);
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
     white-space: nowrap;
     font-variant-numeric: oldstyle-nums;
   }
   .stack-name {
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 400;
     color: var(--ink);
     transition: color 180ms ease;
@@ -1050,6 +1062,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
   }
   .stack-meta {
@@ -1059,14 +1072,14 @@ function formatCompactPop(pop: number): string {
     flex-shrink: 0;
   }
   .qid-tag {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--muted);
   }
   .mini-link {
     padding: 0;
     border: 0;
     background: none;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink);
     text-decoration: underline;
@@ -1111,19 +1124,20 @@ function formatCompactPop(pop: number): string {
   }
   .city-name {
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 400;
     transition: color 180ms ease;
   }
   .city-country {
     display: block;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .dist-pill {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1135,7 +1149,7 @@ function formatCompactPop(pop: number): string {
     display: flex;
     justify-content: space-between;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--ink-2);
   }
   .lang-badges {
@@ -1176,7 +1190,7 @@ function formatCompactPop(pop: number): string {
   }
   .arch-meta,
   .dossier-meta {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .archive-title-btn {
@@ -1186,7 +1200,8 @@ function formatCompactPop(pop: number): string {
     margin: 4px 0 2px;
     text-align: left;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     color: var(--ink);
     transition: color 180ms ease;
   }
@@ -1199,6 +1214,7 @@ function formatCompactPop(pop: number): string {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .dossier-title {

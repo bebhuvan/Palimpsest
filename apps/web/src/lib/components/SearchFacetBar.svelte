@@ -87,7 +87,7 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     border-bottom: 2px solid transparent;
     background: none;
     color: var(--muted);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
   }
@@ -100,7 +100,7 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
   }
   .n {
     margin-left: 2px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--muted);
   }
   .era select {

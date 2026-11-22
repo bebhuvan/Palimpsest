@@ -23,7 +23,7 @@ const { sources }: Props = $props();
     padding-left: 22px;
     display: grid;
     gap: 10px;
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 1.55;
   }
   a {

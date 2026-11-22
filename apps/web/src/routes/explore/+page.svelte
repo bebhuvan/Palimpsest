@@ -255,11 +255,11 @@ const jsonLd = $derived({
 
     <div class="filters">
       <nav class="types" aria-label="Filter by type">
-        <button type="button" aria-pressed={type === "all"} onclick={() => (type = "all")}>
+        <button type="button" class="gz-tab" aria-pressed={type === "all"} onclick={() => (type = "all")}>
           All <span class="n tabular">{typed.length}</span>
         </button>
         {#each typeCounts as c (c.t)}
-          <button type="button" aria-pressed={type === c.t} onclick={() => (type = c.t)}>
+          <button type="button" class="gz-tab" aria-pressed={type === c.t} onclick={() => (type = c.t)}>
             {TYPE_META[c.t].label} <span class="n tabular">{c.n}</span>
           </button>
         {/each}
@@ -364,7 +364,7 @@ const jsonLd = $derived({
     <section id="trails" class="dir-block">
       <span class="gz-numeral">{roman(1)}<span>Origin trails</span></span>
       <h2>Where did your morning come from?</h2>
-      <p class="dir-intro">Each trail follows one everyday thing across centuries and continents.</p>
+      <p class="gz-intro">Each trail follows one everyday thing across centuries and continents.</p>
       <div class="trail-grid">
         {#each data.trails as t (t.slug)}
           <a href={`/trail/${t.slug}`} class="trail-card">
@@ -388,7 +388,7 @@ const jsonLd = $derived({
     <section id="dossiers" class="dir-block">
       <span class="gz-numeral">{roman(2)}<span>Dossiers</span></span>
       <h2>Dossiers by region</h2>
-      <p class="dir-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
+      <p class="gz-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
       <div class="plate-wrap"><AtlasPlate dossiers={data.dossiers} /></div>
       {#each dossiersByRegion as g (g.r)}
         <div class="region" style:--deep={REGION_TONE[g.r].deep}>
@@ -415,7 +415,7 @@ const jsonLd = $derived({
     <div class="dir-ornament"><Ornament /></div>
     <section class="dir-block open-data">
       <span class="gz-numeral">{roman(3)}<span>Open data</span></span>
-      <p class="dir-intro">
+      <p class="gz-intro">
         Everything on this site is also published as static JSON. Start from
         <a href="/api/v1/manifest.json">/api/v1/manifest.json</a>.
       </p>
@@ -457,7 +457,8 @@ const jsonLd = $derived({
     background: transparent;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 22px;
+    font-size: 20px;
+    font-weight: 400;
   }
   .search-go {
     min-height: 52px;
@@ -472,7 +473,7 @@ const jsonLd = $derived({
   }
   .results-head p {
     margin: 0;
-    font-size: 15px;
+    font-size: 14px;
     color: var(--ink-2);
   }
   .results-head strong {
@@ -499,6 +500,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
+    font-weight: 400;
   }
   .filters {
     display: flex;
@@ -517,29 +519,13 @@ const jsonLd = $derived({
   .types button {
     height: 44px;
     padding: 0;
-    border: 0;
-    border-bottom: 1.5px solid transparent;
-    background: none;
-    color: var(--muted);
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
     display: flex;
     align-items: center;
     gap: 6px;
     white-space: nowrap;
   }
-  .types button:hover {
-    color: var(--ink);
-  }
-  .types button[aria-pressed="true"] {
-    color: var(--ink);
-    border-bottom-color: var(--rubric);
-  }
   .n {
-    font-size: 12px;
+    font-size: 13px;
     letter-spacing: 0;
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
@@ -589,7 +575,8 @@ const jsonLd = $derived({
     max-width: 38em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 19px;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -598,7 +585,7 @@ const jsonLd = $derived({
     align-items: center;
     gap: 6px;
     margin-top: 12px;
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--rubric);
   }
@@ -633,14 +620,14 @@ const jsonLd = $derived({
     font-family: var(--sans);
     font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
   }
   .hit-title {
     margin-top: 4px;
     font-family: var(--serif);
-    font-size: 22px;
-    font-weight: 420;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.3;
     letter-spacing: -0.008em;
     transition: color 180ms ease;
@@ -648,7 +635,8 @@ const jsonLd = $derived({
   .hit-blurb {
     margin-top: 4px;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
@@ -706,7 +694,7 @@ const jsonLd = $derived({
     display: flex;
     justify-content: space-between;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .globe-medal {
     display: none;
@@ -725,7 +713,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 25px;
-    font-weight: 370;
+    font-weight: 380;
     line-height: 1.38;
     color: var(--ink-2);
   }
@@ -749,7 +737,7 @@ const jsonLd = $derived({
   .dir-head h1 {
     margin: 20px 0 20px;
     font-size: clamp(40px, 5.6vw, 88px);
-    font-weight: 370;
+    font-weight: 380;
     line-height: 0.98;
     letter-spacing: -0.034em;
   }
@@ -766,15 +754,6 @@ const jsonLd = $derived({
     font-weight: 380;
     line-height: 1.12;
     letter-spacing: -0.024em;
-  }
-  .dir-intro {
-    margin: 0 0 28px;
-    max-width: 36em;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 19px;
-    line-height: 1.5;
-    color: var(--ink-2);
   }
   .trail-grid {
     display: grid;
@@ -810,7 +789,7 @@ const jsonLd = $derived({
   }
   .trail-item {
     font-family: var(--serif);
-    font-size: 27px;
+    font-size: 28px;
     font-weight: 380;
     transition: color 180ms ease;
     letter-spacing: -0.01em;
@@ -821,6 +800,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -840,7 +820,7 @@ const jsonLd = $derived({
   .region-count {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 400;
     color: var(--ink-2);
   }
@@ -865,7 +845,7 @@ const jsonLd = $derived({
     font-family: var(--sans);
     font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     color: var(--deep);
   }
   .dossier-row .year::after {
@@ -880,7 +860,7 @@ const jsonLd = $derived({
   }
   .dossier-title {
     font-family: var(--serif);
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 400;
     line-height: 1.2;
     letter-spacing: -0.01em;
@@ -891,7 +871,8 @@ const jsonLd = $derived({
     margin-top: 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.4;
     color: var(--ink-2);
     text-wrap: pretty;
@@ -911,7 +892,8 @@ const jsonLd = $derived({
       padding-right: 8px;
     }
     .field input {
-      font-size: 19px;
+      font-size: 20px;
+    font-weight: 400;
     }
     .region {
       grid-template-columns: 1fr;
@@ -936,10 +918,12 @@ const jsonLd = $derived({
       display: none;
     }
     .best-title {
-      font-size: 23px;
+      font-size: 24px;
+    font-weight: 380;
     }
     .hit-title {
       font-size: 17px;
+    font-weight: 400;
     }
     .globe-medal {
       --medal-size: 52px;

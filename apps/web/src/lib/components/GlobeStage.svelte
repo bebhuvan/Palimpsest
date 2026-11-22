@@ -1303,6 +1303,7 @@ onMount(() => {
     font-family: var(--serif);
     font-style: italic;
     font-size: 20px;
+    font-weight: 400;
     color: var(--ink);
   }
   .labels {
@@ -1315,8 +1316,8 @@ onMount(() => {
     position: absolute;
     transform: translate(-50%, -50%);
     font-family: var(--serif);
-    font-size: 10.5px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--ink);
@@ -1327,7 +1328,7 @@ onMount(() => {
       0 0 5px var(--paper);
   }
   .polity-label.major {
-    font-size: 12.5px;
+    font-size: 13px;
     letter-spacing: 0.22em;
   }
   .polity-label.focus {
@@ -1338,7 +1339,8 @@ onMount(() => {
     transform: translate(-50%, -50%);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 12.5px;
+    font-size: 14px;
+    font-weight: 400;
     letter-spacing: 0.08em;
     color: color-mix(in srgb, var(--lapis) 80%, var(--ink));
     white-space: nowrap;
@@ -1432,8 +1434,8 @@ onMount(() => {
   }
   .inspect-head strong {
     font-family: var(--serif);
-    font-size: 19px;
-    font-weight: 500;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.3;
   }
   .close-mini {
@@ -1444,7 +1446,8 @@ onMount(() => {
     border-radius: 10px;
     background: var(--paper);
     color: var(--ink-2);
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1;
   }
   .inspect-meta {
@@ -1496,7 +1499,8 @@ onMount(() => {
   .inspect-quote {
     margin: 10px 0 0;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.55;
     color: var(--ink);
   }
@@ -1560,7 +1564,7 @@ onMount(() => {
     font-weight: 600;
   }
   .tip-detail {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
     margin-top: 2px;
   }
@@ -1579,7 +1583,7 @@ onMount(() => {
     .map-credit {
       left: 16px;
       bottom: 10px;
-      font-size: 12px;
+      font-size: 13px;
     }
     .inspect-card {
       left: 12px;

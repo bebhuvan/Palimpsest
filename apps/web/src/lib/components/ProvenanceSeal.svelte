@@ -19,7 +19,7 @@ const count = $derived(countWord(sources));
     <em>
       {#if drafted}Drafted by a language model from {count} cited sources, and checked that every citation points to one of them.{:else}Written from {count} cited sources.{/if}
     </em>
-    <a {href}>See the evidence <Icon name="arrow" size={14} /></a>
+    <a {href} class="text-link">See the evidence</a>
   </span>
 </p>
 
@@ -43,14 +43,11 @@ const count = $derived(countWord(sources));
   em {
     font-family: var(--serif);
     font-size: 15px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   a {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: 4px;
-    font-weight: 500;
+    margin-left: 6px;
     white-space: nowrap;
   }
 </style>

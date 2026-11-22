@@ -69,7 +69,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   h2 {
     margin: 0 0 12px;
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -81,7 +81,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
-    font-size: 15px;
+    font-size: 14px;
     color: var(--muted);
   }
   ul {
@@ -103,6 +103,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     color: var(--ink-2);
     font-family: var(--serif);
     font-size: 17px;
+    font-weight: 400;
     transition: color 180ms ease;
   }
   li button:hover {
@@ -129,7 +130,8 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   .count {
     justify-self: end;
     font-family: var(--sans);
-    font-size: 12.5px;
+    font-size: 13px;
+    font-weight: 500;
     font-style: normal;
     color: var(--muted);
   }
@@ -137,7 +139,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     display: grid;
     gap: 4px;
     margin: 16px 0 0;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
   }
   .legend div {
@@ -180,7 +182,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       border: 0;
       background: none;
       color: var(--muted);
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: 500;
       white-space: nowrap;
       display: flex;
@@ -193,7 +195,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     }
     .lens-tabs button {
       font-family: var(--serif);
-      font-size: 16.5px;
+      font-size: 17px;
       font-weight: 400;
     }
     .lens-tabs button[aria-pressed="true"] {

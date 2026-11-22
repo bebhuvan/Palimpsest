@@ -302,7 +302,7 @@ function togglePlay() {
   .year {
     font-family: var(--serif);
     font-size: 56px;
-    font-weight: 320;
+    font-weight: 330;
     line-height: 1;
     letter-spacing: -0.035em;
     font-variant-numeric: lining-nums tabular-nums;
@@ -312,6 +312,7 @@ function togglePlay() {
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     color: var(--ink-2);
   }
   .play {
@@ -352,7 +353,7 @@ function togglePlay() {
   }
   .era-name {
     font-family: var(--sans);
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -402,6 +403,7 @@ function togglePlay() {
     font-family: var(--serif);
     font-style: italic;
     font-size: 14px;
+    font-weight: 400;
     fill: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
   }
@@ -414,6 +416,7 @@ function togglePlay() {
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
+    font-weight: 400;
     fill: var(--ink);
     paint-order: stroke;
     stroke: var(--paper);
@@ -476,7 +479,8 @@ function togglePlay() {
       gap: 12px;
     }
     .year {
-      font-size: 38px;
+      font-size: 36px;
+    font-weight: 330;
     }
     .era {
       margin-top: 0;

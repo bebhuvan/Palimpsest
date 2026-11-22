@@ -858,14 +858,16 @@ onMount(() => {
   }
   .start-here h1 {
     margin: 8px 0 10px;
-    font-size: 30px;
+    font-size: 28px;
+    font-weight: 380;
     line-height: 1.2;
   }
   .start-lede {
     margin: 0 0 32px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17.5px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.55;
     color: var(--reading);
   }
@@ -891,7 +893,7 @@ onMount(() => {
   .trail-item {
     font-family: var(--serif);
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 400;
     text-transform: capitalize;
   }
   .trail-row:hover .trail-item,
@@ -919,7 +921,7 @@ onMount(() => {
     margin-top: 2px;
     font-family: var(--serif);
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.35;
   }
   .text-btn {
@@ -930,7 +932,7 @@ onMount(() => {
     border: 0;
     background: transparent;
     color: var(--lapis);
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 500;
   }
   .text-btn:disabled {
@@ -960,7 +962,8 @@ onMount(() => {
   }
   .runner-title {
     margin: 4px 0 12px;
-    font-size: 21px;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.25;
   }
   .stop-line {
@@ -970,16 +973,18 @@ onMount(() => {
   }
   .stop-year {
     font-family: var(--serif);
-    font-size: 22px;
+    font-size: 20px;
+    font-weight: 400;
   }
   .stop-title {
     margin: 4px 0 6px;
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.35;
   }
   .stop-detail {
     margin: 0;
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--ink-2);
   }
@@ -1053,6 +1058,7 @@ onMount(() => {
     }
     .start-here h1 {
       font-size: 24px;
+    font-weight: 380;
     }
     .trail-runner {
       left: 12px;

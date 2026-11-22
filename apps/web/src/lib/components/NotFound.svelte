@@ -49,7 +49,7 @@ const missing = $derived(status === 404);
   h1 {
     margin: 18px 0 0;
     font-size: clamp(40px, 6vw, 72px);
-    font-weight: 370;
+    font-weight: 380;
     line-height: 1;
     letter-spacing: -0.034em;
   }
@@ -58,7 +58,8 @@ const missing = $derived(status === 404);
     margin: 22px 0 28px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 23px;
+    font-size: 25px;
+    font-weight: 380;
     line-height: 1.4;
     color: var(--ink-2);
   }

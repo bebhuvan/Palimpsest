@@ -28,6 +28,7 @@ const { certainty = "is" }: Props = $props();
   }
   em {
     font-family: var(--serif);
-    font-size: 13.5px;
+    font-size: 14px;
+    font-weight: 400;
   }
 </style>

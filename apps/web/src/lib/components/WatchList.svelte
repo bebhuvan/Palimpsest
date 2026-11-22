@@ -24,7 +24,8 @@ const { notes }: Props = $props();
     display: grid;
     grid-template-columns: 30px minmax(0, 1fr);
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.6;
     color: var(--reading);
   }
@@ -32,6 +33,7 @@ const { notes }: Props = $props();
     font-family: var(--serif);
     font-style: italic;
     font-size: 17px;
+    font-weight: 400;
     line-height: 1.5;
     color: var(--deep, var(--muted));
   }

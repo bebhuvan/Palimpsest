@@ -187,7 +187,7 @@ const PILLARS = [
     margin: 20px 0 26px;
     max-width: 14em;
     font-size: clamp(40px, 5.6vw, 88px);
-    font-weight: 370;
+    font-weight: 380;
     line-height: 0.98;
     letter-spacing: -0.034em;
   }
@@ -195,7 +195,8 @@ const PILLARS = [
     margin: 0;
     max-width: 32em;
     font-family: var(--serif);
-    font-size: 21px;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.6;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums;
@@ -213,7 +214,7 @@ const PILLARS = [
   .block h2 {
     margin: 0 0 12px;
     max-width: 22em;
-    font-size: 40px;
+    font-size: 36px;
     font-weight: 380;
     line-height: 1.1;
     letter-spacing: -0.026em;
@@ -223,7 +224,8 @@ const PILLARS = [
     max-width: 40em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 21px;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -242,20 +244,21 @@ const PILLARS = [
   .num {
     font-family: var(--serif);
     font-size: 17px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.06em;
     color: var(--rubric);
   }
   .pillars h3 {
     margin: 8px 0 10px;
     font-size: 24px;
-    font-weight: 420;
+    font-weight: 380;
     line-height: 1.25;
   }
   .pillars p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 17.5px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.65;
     color: var(--ink-2);
   }
@@ -273,9 +276,9 @@ const PILLARS = [
     align-items: center;
     gap: 10px;
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
   }
   .lens-name .gz-medal {
@@ -294,6 +297,7 @@ const PILLARS = [
     font-family: var(--serif);
     font-style: italic;
     font-size: 20px;
+    font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -301,7 +305,8 @@ const PILLARS = [
     margin: 8px 0 0;
     max-width: 34em;
     font-family: var(--serif);
-    font-size: 22px;
+    font-size: 20px;
+    font-weight: 400;
     line-height: 1.75;
     color: var(--reading);
   }
@@ -315,7 +320,8 @@ const PILLARS = [
     margin: 0 0 18px;
     max-width: 40em;
     font-family: var(--serif);
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.75;
     color: var(--reading);
   }
@@ -325,6 +331,7 @@ const PILLARS = [
   }
   .sources h2 {
     font-size: 36px;
+    font-weight: 380;
     margin-bottom: 22px;
   }
   .source-grid {
@@ -341,14 +348,15 @@ const PILLARS = [
     font-family: var(--sans);
     font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
   }
   .source-grid p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.6;
   }
   @media (max-width: 900px) {
@@ -356,19 +364,23 @@ const PILLARS = [
       padding: 40px 20px 56px;
     }
     .lede {
-      font-size: 18px;
+      font-size: 17px;
+    font-weight: 400;
     }
     .block {
       margin-top: 64px;
     }
     .block h2 {
-      font-size: 30px;
+      font-size: 28px;
+    font-weight: 380;
     }
     .intro {
-      font-size: 16.5px;
+      font-size: 17px;
+    font-weight: 400;
     }
     .counts {
-      font-size: 19px;
+      font-size: 20px;
+    font-weight: 400;
     }
   }
 </style>

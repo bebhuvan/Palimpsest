@@ -54,6 +54,44 @@ const pearls = $derived(
     .sort((a, c) => Number(a.on) - Number(c.on)),
 );
 
+/**
+ * The river of time: a stream around the thread that swells where the atlas holds many stories
+ * (current-lens stories weigh most) and narrows where it holds few. Smoothed with a Catmull-Rom
+ * spline so it flows rather than zig-zags.
+ */
+const river = $derived.by(() => {
+  const SAMPLES = 120;
+  const SIGMA = 1.9;
+  const dens = Array.from({ length: SAMPLES + 1 }, (_, i) => {
+    const x = (i / SAMPLES) * 100;
+    let d = 0;
+    for (const p of pearls) d += (p.on ? 1 : 0.3) * Math.exp(-(((x - p.left) / SIGMA) ** 2));
+    return d;
+  });
+  const max = Math.max(1e-6, ...dens);
+  const pts = dens.map((d, i) => [(i / SAMPLES) * 1000, 0.8 + 16.5 * (d / max) ** 0.9] as const);
+  const spline = (sign: 1 | -1, list: readonly (readonly [number, number])[]) => {
+    const y = (h: number) => 20 - sign * h;
+    let path = "";
+    for (let i = 0; i < list.length - 1; i += 1) {
+      const p0 = list[Math.max(0, i - 1)] as readonly [number, number];
+      const p1 = list[i] as readonly [number, number];
+      const p2 = list[i + 1] as readonly [number, number];
+      const p3 = list[Math.min(list.length - 1, i + 2)] as readonly [number, number];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, y(p1[1] + (p2[1] - p0[1]) / 6)];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, y(p2[1] - (p3[1] - p1[1]) / 6)];
+      path += `C${c1[0]?.toFixed(1)} ${c1[1]?.toFixed(2)} ${c2[0]?.toFixed(1)} ${c2[1]?.toFixed(2)} ${p2[0].toFixed(1)} ${y(p2[1]).toFixed(2)}`;
+    }
+    return path;
+  };
+  const first = pts[0] as readonly [number, number];
+  const top = `M${first[0]} ${(20 - first[1]).toFixed(2)}${spline(1, pts)}`;
+  const reversed = [...pts].reverse();
+  const last = reversed[0] as readonly [number, number];
+  const bottom = `M${last[0]} ${(20 + last[1]).toFixed(2)}${spline(-1, reversed)}`;
+  return { top, bottom, area: `${top}L${last[0]} ${(20 + last[1]).toFixed(2)}${spline(-1, reversed)}Z` };
+});
+
 /** The loupe: the year under the pointer and the nearest story to it. */
 const loupe = $derived.by(() => {
   if (hoverPct === null) return null;
@@ -129,8 +167,23 @@ function togglePlay() {
       {/each}
     </div>
 
+    <svg class="river" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <clipPath id="river-past"><rect x="0" y="0" width={handlePct * 10} height="40" /></clipPath>
+        <clipPath id="river-future"><rect x={handlePct * 10} y="0" width={1000 - handlePct * 10} height="40" /></clipPath>
+      </defs>
+      <g clip-path="url(#river-future)">
+        <path d={river.area} class="water" />
+        <path d={river.top} class="bank" vector-effect="non-scaling-stroke" />
+        <path d={river.bottom} class="bank" vector-effect="non-scaling-stroke" />
+      </g>
+      <g clip-path="url(#river-past)" class="past">
+        <path d={river.area} class="water" />
+        <path d={river.top} class="bank" vector-effect="non-scaling-stroke" />
+        <path d={river.bottom} class="bank" vector-effect="non-scaling-stroke" />
+      </g>
+    </svg>
     <div class="thread" aria-hidden="true"></div>
-    <div class="travelled" style:width={`${handlePct}%`} aria-hidden="true"></div>
 
     {#each BOUNDARIES as b (b.year)}
       <span class="diamond" style:left={`${pct(b.year)}%`} aria-hidden="true"></span>
@@ -194,7 +247,7 @@ function togglePlay() {
 <style>
   .scrubber {
     flex: none;
-    height: 116px;
+    height: 124px;
     display: flex;
     align-items: center;
     gap: 28px;
@@ -226,15 +279,15 @@ function togglePlay() {
     border-color: rgba(34, 65, 140, 0.4);
   }
   .ruler {
-    --line-y: 44px;
+    --line-y: 46px;
     flex: 1;
     min-width: 0;
     position: relative;
-    height: 80px;
+    height: 92px;
   }
   .eras span {
     position: absolute;
-    top: 12px;
+    top: 2px;
     transform: translateX(-50%);
     font-family: var(--serif);
     font-style: italic;
@@ -246,27 +299,44 @@ function togglePlay() {
   .eras span.current {
     color: var(--ink);
   }
-  .thread,
-  .travelled {
+  .river {
     position: absolute;
     left: 0;
-    top: var(--line-y);
-    height: 1px;
+    right: 0;
+    top: calc(var(--line-y) - 20px);
+    width: 100%;
+    height: 40px;
     pointer-events: none;
+    overflow: visible;
+  }
+  .water {
+    fill: var(--ink-2);
+    opacity: 0.07;
+  }
+  .bank {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 0.8;
+    opacity: 0.4;
+  }
+  .past .water {
+    fill: var(--lapis);
+    opacity: 0.16;
+  }
+  .past .bank {
+    stroke: var(--lapis);
+    opacity: 0.7;
   }
   .thread {
+    position: absolute;
+    left: 0;
     right: 0;
+    top: var(--line-y);
+    height: 1px;
     background: var(--ink-2);
-    opacity: 0.35;
+    opacity: 0.22;
+    pointer-events: none;
   }
-  .travelled {
-    top: calc(var(--line-y) - 0.5px);
-    height: 2px;
-    background: var(--lapis);
-    opacity: 0.75;
-    transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .scrubbing .travelled,
   .scrubbing .ring {
     transition: none;
   }
@@ -284,7 +354,7 @@ function togglePlay() {
   .boundary,
   .end {
     position: absolute;
-    top: calc(var(--line-y) + 10px);
+    top: calc(var(--line-y) + 20px);
     font-family: var(--serif);
     font-style: italic;
     font-size: 12.5px;
@@ -444,13 +514,14 @@ function togglePlay() {
       --medal-size: 40px;
     }
     .ruler {
-      --line-y: 18px;
+      --line-y: 22px;
       flex: none;
       width: 100%;
-      height: 46px;
+      height: 48px;
     }
     .eras,
     .boundary,
+    .end,
     .loupe {
       display: none;
     }

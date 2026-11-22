@@ -33,13 +33,6 @@ const ERAS = [
 const pct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
 const pigment = (b: StoryBeacon) => LENS_COLOR[b.lenses.includes(lens) ? lens : (b.lenses[0] ?? lens)];
 
-/** Scale-bar blocks: an even rhythm on screen, so each era is cut into its own unit of years. */
-const BLOCK_YEARS: Record<(typeof ERAS)[number]["id"], number> = {
-  ancient: 500,
-  medieval: 100,
-  "early-modern": 50,
-  modern: 25,
-};
 const TICKS: readonly Year[] = [-3000, -2000, -1000, 1, 500, 1000, 1250, 1500, 1600, 1700, 1800, 1900, 2000];
 const tickLabel = (y: Year) => (y < 0 ? `${-y} BCE` : y === 1 ? "1 CE" : String(y));
 
@@ -56,25 +49,12 @@ const sliderPos = $derived(yearToWarpedSlider(year));
 const handlePct = $derived((sliderPos / SLIDER_MAX) * 100);
 const currentEra = $derived(eraTileIdForYear(year));
 
-const blocks = $derived(
-  ERAS.flatMap((e) => {
-    const step = BLOCK_YEARS[e.id];
-    const out: { x: number; w: number }[] = [];
-    for (let y0: number = e.from; y0 <= e.to; ) {
-      const y1 = Math.min(e.to + 1, Math.floor(y0 / step) * step + step);
-      out.push({ x: pct(y0) * 10, w: (pct(y1) - pct(y0)) * 10 });
-      y0 = y1;
-    }
-    return out;
-  }),
-);
-
 const ticks = $derived.by(() => {
   const out: { y: Year; left: number }[] = [];
   for (const y of TICKS) {
     const left = pct(y);
     const prev = out.at(-1);
-    if (!prev || left - prev.left > 4.2) out.push({ y, left });
+    if (!prev || left - prev.left > 5) out.push({ y, left });
   }
   return out;
 });
@@ -98,28 +78,27 @@ const ridgeY = (left: number) => {
   return BASE - 3 - RIDGE * (density[Math.max(0, Math.min(density.length - 1, i))] ?? 0);
 };
 
-/** The landscape engraved the way old maps drew hills: one ridge line and vertical hachures. */
+/** The landscape of stories: one smooth ridge line over a pale tone. */
 const landscape = $derived.by(() => {
   const n = density.length - 1;
   let line = "";
-  let hachure = "";
   density.forEach((_, i) => {
     const x = (i / n) * 1000;
     const y = ridgeY((i / n) * 100);
     line += `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-    if (BASE - 1 - y > 1.5) hachure += `M${x.toFixed(1)} ${BASE - 1}V${y.toFixed(1)}`;
   });
-  return { line, hachure };
+  return { line, area: `${line}L1000 ${BASE}L0 ${BASE}Z` };
 });
 
-/** Each story is one of the hachure strokes, drawn darker: lens pigment when on the lens, vermilion when open. */
+/** Stories on the current lens sit on the ridge as small diamonds; the open one is vermilion. */
 const pearls = $derived(
   beacons
     .map((b) => {
       const left = pct(b.year);
       return { b, left, top: ridgeY(left), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug };
     })
-    .sort((a, c) => Number(a.on) - Number(c.on) || Number(a.active) - Number(c.active)),
+    .filter((p) => p.on || p.active)
+    .sort((a, c) => Number(a.active) - Number(c.active)),
 );
 
 function nearestStory(at: number, reach: number): StoryBeacon | null {
@@ -194,35 +173,14 @@ function togglePlay() {
     onpointerleave={() => (hoverPct = null)}
   >
     <svg class="land" viewBox={`0 0 1000 ${BASE + 8}`} preserveAspectRatio="none" aria-hidden="true">
-      <path d={landscape.hachure} class="hachure" vector-effect="non-scaling-stroke" />
-      {#each pearls as p (p.b.id)}
-        <line
-          x1={p.left * 10}
-          x2={p.left * 10}
-          y1={BASE - 1}
-          y2={p.top}
-          class="story"
-          class:on={p.on}
-          class:active={p.active}
-          style:--pigment={pigment(p.b)}
-          vector-effect="non-scaling-stroke"
-        />
-      {/each}
+      <path d={landscape.area} class="tone" />
       <path d={landscape.line} class="ridge" vector-effect="non-scaling-stroke" />
-      {#each blocks as k, i (i)}
-        <rect x={k.x} y={BASE} width={k.w} height="7" class:ink={i % 2 === 0} />
-      {/each}
-      <rect x="0" y={BASE} width="1000" height="7" class="bar-frame" vector-effect="non-scaling-stroke" />
+      <line x1="0" x2="1000" y1={BASE} y2={BASE} class="base" vector-effect="non-scaling-stroke" />
     </svg>
 
     <div class="ticks" aria-hidden="true">
       {#each ticks as t (t.y)}
         <span style:left={`${t.left}%`}>{tickLabel(t.y)}</span>
-      {/each}
-    </div>
-    <div class="eras" aria-hidden="true">
-      {#each ERAS as e (e.id)}
-        <span class:current={currentEra === e.id} style:left={`${(pct(e.from) + pct(e.to)) / 2}%`}>{e.label}</span>
       {/each}
     </div>
 
@@ -256,7 +214,7 @@ function togglePlay() {
           class:active={p.active}
           style:left={`${p.left}%`}
           style:top={`calc(var(--cap) + ${p.top}px)`}
-          style:height={`${BASE - p.top}px`}
+          style:--pigment={pigment(p.b)}
           aria-label={`${formatYear(p.b.year)}: ${p.b.title}`}
           onclick={() => {
             playing = false;
@@ -267,7 +225,9 @@ function togglePlay() {
     </div>
 
     <div class="needle" class:ghost={caption.ghost} style:left={`${caption.pct}%`} aria-hidden="true"></div>
-    {#if !caption.ghost}<div class="needle-foot" style:left={`${handlePct}%`} aria-hidden="true"></div>{/if}
+    {#if !caption.ghost}
+      <div class="needle-foot" style:left={`${handlePct}%`} style:top={`calc(var(--cap) + ${ridgeY(handlePct)}px)`} aria-hidden="true"></div>
+    {/if}
     {#if caption.ghost || caption.story}
       <div class="caption" class:flip={caption.pct > 62} class:ghost={caption.ghost} style:left={`${caption.pct}%`} aria-hidden="true">
         {#if caption.ghost}<span class="cap-year">{formatYear(caption.year)}</span>{/if}
@@ -280,7 +240,7 @@ function togglePlay() {
 <style>
   .scrubber {
     flex: none;
-    height: 148px;
+    height: 136px;
     display: flex;
     align-items: stretch;
     gap: 40px;
@@ -347,60 +307,42 @@ function togglePlay() {
     overflow: visible;
     pointer-events: none;
   }
-  .hachure {
-    stroke: var(--ink);
-    stroke-width: 0.6;
-    opacity: 0.22;
+  .tone {
+    fill: var(--ink);
+    opacity: 0.05;
   }
   .ridge {
     fill: none;
     stroke: var(--ink);
     stroke-width: 1.25;
     stroke-linejoin: round;
+    opacity: 0.85;
   }
-  .land rect {
-    fill: var(--paper);
-  }
-  .land rect.ink {
-    fill: var(--ink);
-  }
-  .land .bar-frame {
-    fill: none;
+  .base {
     stroke: var(--ink);
     stroke-width: 1;
   }
-  .ticks span,
-  .eras span {
+  .ticks span {
     position: absolute;
     transform: translateX(-50%);
     white-space: nowrap;
     pointer-events: none;
   }
   .ticks span {
-    top: calc(var(--cap) + 64px);
-    font-size: 11.5px;
-    font-weight: 500;
+    top: calc(var(--cap) + 60px);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
     color: var(--ink-2);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: oldstyle-nums;
   }
   .ticks span::before {
     content: "";
     position: absolute;
     left: 50%;
-    top: -5px;
+    top: -8px;
     height: 4px;
     border-left: 1px solid var(--ink);
-  }
-  .eras span {
-    top: calc(var(--cap) + 80px);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    color: var(--muted);
-    transition: color 200ms ease;
-  }
-  .eras span.current {
-    color: var(--ink);
   }
   .pearls {
     position: absolute;
@@ -410,38 +352,32 @@ function togglePlay() {
   }
   .pearl {
     position: absolute;
-    width: 9px;
-    margin-left: -4.5px;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
     padding: 0;
-    border: 0;
-    background: none;
+    border: 1px solid var(--paper);
+    background: var(--pigment);
+    transform: rotate(45deg);
     pointer-events: auto;
     cursor: pointer;
+    transition: transform 180ms ease;
+  }
+  .pearl.active {
+    background: var(--rubric);
+  }
+  .pearl:hover {
+    transform: rotate(45deg) scale(1.45);
   }
   @media (hover: none) {
     .pearl {
       pointer-events: none;
     }
   }
-  .story {
-    stroke: var(--ink);
-    stroke-width: 1.2;
-    opacity: 0.55;
-  }
-  .story.on {
-    stroke: var(--pigment);
-    stroke-width: 2;
-    opacity: 1;
-  }
-  .story.active {
-    stroke: var(--rubric);
-    stroke-width: 2.4;
-    opacity: 1;
-  }
   .needle {
     position: absolute;
     top: 4px;
-    height: calc(var(--cap) + 60px);
+    height: calc(var(--cap) + 52px);
     width: 1.5px;
     margin-left: -0.75px;
     background: var(--rubric);
@@ -462,10 +398,9 @@ function togglePlay() {
   }
   .needle-foot {
     position: absolute;
-    top: calc(var(--cap) + 52px - 2.5px);
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
     background: var(--rubric);
     border: 1.5px solid var(--paper);
     transform: rotate(45deg);
@@ -567,7 +502,6 @@ function togglePlay() {
       --cap: 22px;
       height: 92px;
     }
-    .eras,
     .ticks span:nth-child(even) {
       display: none;
     }

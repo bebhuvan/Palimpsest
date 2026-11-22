@@ -118,7 +118,6 @@ function peek(ev: MouseEvent, slug: string) {
   class="studio"
   aria-label={dossier.title}
   style:--deep={REGION_TONE[dossier.region].deep}
-  style:--wash={REGION_TONE[dossier.region].wash}
 >
   <div class="head-actions">
     <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page" title="Open the full page">
@@ -259,7 +258,6 @@ function peek(ev: MouseEvent, slug: string) {
 <style>
   .studio {
     position: relative;
-    --soft: color-mix(in srgb, var(--wash) 48%, var(--paper));
   }
   .head-actions {
     position: absolute;
@@ -270,11 +268,10 @@ function peek(ev: MouseEvent, slug: string) {
     gap: 6px;
   }
   .head-actions .gz-medal {
-    background: rgba(255, 255, 255, 0.92);
+    --medal-size: 32px;
   }
   .head {
     padding: 28px 36px 22px;
-    background: linear-gradient(180deg, var(--soft) 0%, var(--soft) 70%, var(--paper) 100%);
   }
   .plate {
     margin: 30px 0 22px;
@@ -287,10 +284,6 @@ function peek(ev: MouseEvent, slug: string) {
     max-width: 70%;
     max-height: 168px;
     object-fit: contain;
-    border: 6px solid #ffffff;
-    box-shadow:
-      0 0 0 1px rgba(22, 29, 51, 0.08),
-      0 12px 28px rgba(22, 29, 51, 0.14);
   }
   .plate figcaption {
     margin-top: 10px;
@@ -319,33 +312,33 @@ function peek(ev: MouseEvent, slug: string) {
     padding-right: 0;
   }
   .kind {
-    font-family: var(--serif);
+    font-family: var(--sans);
     font-size: 11.5px;
-    font-weight: 500;
-    letter-spacing: 0.18em;
+    font-weight: 600;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--deep);
+    color: var(--rubric);
   }
   .era {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
-    color: var(--ink-2);
+    font-size: 15px;
+    color: var(--deep);
   }
   h1 {
-    margin: 10px 0 8px;
-    font-size: 31px;
-    font-weight: 440;
-    line-height: 1.12;
-    letter-spacing: -0.02em;
+    margin: 12px 0 10px;
+    font-size: 34px;
+    font-weight: 380;
+    line-height: 1.06;
+    letter-spacing: -0.028em;
   }
   .subtitle {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
-    line-height: 1.5;
-    color: var(--reading);
+    font-size: 18px;
+    line-height: 1.45;
+    color: var(--ink-2);
   }
   .tabs {
     position: sticky;
@@ -364,15 +357,19 @@ function peek(ev: MouseEvent, slug: string) {
     border-bottom: 1.5px solid transparent;
     background: none;
     color: var(--muted);
-    font-family: var(--serif);
-    font-size: 12px;
-    font-weight: 500;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+    transition: color 180ms ease;
+  }
+  .tabs button:hover {
+    color: var(--ink);
   }
   .tabs button[aria-selected="true"] {
     color: var(--ink);
-    border-bottom-color: var(--deep);
+    border-bottom-color: var(--rubric);
   }
   .body {
     padding: 26px 36px 44px;
@@ -381,25 +378,28 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 26px;
   }
   .lede {
-    margin: 0 0 18px;
+    margin: 0 0 20px;
     font-family: var(--serif);
-    font-size: 23px;
-    line-height: 1.38;
+    font-size: 25px;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
   }
   .reading {
     margin: 0 0 30px;
     font-family: var(--serif);
-    font-size: 16.5px;
-    line-height: 1.75;
+    font-size: 17.5px;
+    line-height: 1.68;
     color: var(--reading);
+    font-variant-numeric: oldstyle-nums proportional-nums;
   }
   .reading::first-letter {
     float: left;
-    margin: 0.06em 0.1em 0 0;
-    font-size: 3.7em;
-    line-height: 0.82;
-    font-weight: 500;
-    color: var(--deep);
+    margin: 0.07em 0.1em 0 0;
+    font-size: 4.2em;
+    line-height: 0.78;
+    font-weight: 400;
+    color: var(--rubric);
   }
   .body h2 {
     margin: 0 0 14px;
@@ -408,9 +408,9 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 34px;
   }
   .letter {
-    margin: 0 -36px 6px;
-    padding: 26px 36px 22px;
-    background: var(--soft);
+    margin: 0 0 6px;
+    padding: 22px 0 18px 28px;
+    border-top: 1px solid var(--ink);
   }
   .letter-title {
     margin: 6px 0 14px;
@@ -419,18 +419,24 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink-2);
   }
   .letter blockquote {
+    position: relative;
     margin: 0;
     font-family: var(--serif);
-    font-size: 19px;
-    line-height: 1.55;
+    font-style: italic;
+    font-size: 21px;
+    font-weight: 360;
+    line-height: 1.45;
   }
   .letter blockquote::before {
     content: "“";
-    display: block;
-    height: 0.6em;
-    font-size: 3.4em;
+    position: absolute;
+    left: -0.62em;
+    top: -0.08em;
+    font-size: 2.4em;
+    font-style: normal;
+    font-weight: 300;
     line-height: 1;
-    color: var(--deep);
+    color: var(--rubric);
   }
   .dateline {
     margin-top: 12px;
@@ -447,7 +453,7 @@ function peek(ev: MouseEvent, slug: string) {
     gap: 8px 14px;
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid rgba(22, 29, 51, 0.1);
+    border-top: 1px solid var(--line);
   }
   .parties {
     font-size: 13.5px;
@@ -455,9 +461,7 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink-2);
   }
   .trace .gz-medal {
-    --medal-size: 32px;
-    background: transparent;
-    border-color: rgba(22, 29, 51, 0.22);
+    --medal-size: 22px;
   }
   .tab-intro {
     margin: 0 0 18px;
@@ -559,8 +563,7 @@ function peek(ev: MouseEvent, slug: string) {
     position: absolute;
     top: -1px;
     height: 3px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--deep) 55%, var(--paper));
+    background: var(--ink);
   }
   .life-bar .focal {
     position: absolute;

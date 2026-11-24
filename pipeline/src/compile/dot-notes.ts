@@ -29,15 +29,15 @@ import {
   type WikiLink,
 } from "@atlas/schema";
 import type { Vault } from "../vault/index.ts";
-import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./belief-catalog.ts";
 import { BELIEF_PASS_ID } from "./belief-synthesis.ts";
 import type { CatalogDotBaseEntry } from "./catalog-dot-synthesis.ts";
-import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./conflict-catalog.ts";
+import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./catalogs/layers/belief-catalog.ts";
+import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./catalogs/layers/conflict-catalog.ts";
+import { VOICE_CATALOG, type VoiceCatalogEntry } from "./catalogs/layers/voice-catalog.ts";
 import { CONFLICT_PASS_ID } from "./conflict-synthesis.ts";
 import { resolveCleanWikiArticle, resolveLanguageWikiArticle } from "./llm-batch.ts";
 import { extractEnWikiTitleFromUrl, extractWikiRabbitHoles } from "./rabbit-holes.ts";
 import { resolveCityWikiTitle } from "./seed-data-tables.ts";
-import { VOICE_CATALOG, type VoiceCatalogEntry } from "./voice-catalog.ts";
 import { VOICE_PASS_ID } from "./voice-synthesis.ts";
 
 function addShardEntry(

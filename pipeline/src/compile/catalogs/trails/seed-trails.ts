@@ -1,5 +1,5 @@
 import type { OriginTrail } from "@atlas/schema";
-import { collectSources } from "./seed-sources.ts";
+import { collectSources } from "../../seed-sources.ts";
 import { buildExpansionOriginTrails } from "./seed-trails-expansion.ts";
 
 export function buildOriginTrails(): OriginTrail[] {

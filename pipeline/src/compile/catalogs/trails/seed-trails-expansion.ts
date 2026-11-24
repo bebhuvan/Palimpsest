@@ -1,5 +1,5 @@
 import type { OriginTrail } from "@atlas/schema";
-import { collectSources } from "./seed-sources.ts";
+import { collectSources } from "../../seed-sources.ts";
 
 /** Seven additional cross-regional interconnection trails spanning faith, silver/finance, gunpowder, crops, science, and global communications. */
 export function buildExpansionOriginTrails(): OriginTrail[] {

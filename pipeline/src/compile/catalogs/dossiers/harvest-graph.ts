@@ -33,8 +33,9 @@ import {
   trimCleanSentences,
   type WikidataSummary,
   type WikipediaSection,
-} from "../sources/index.ts";
-import type { Vault } from "../vault/index.ts";
+} from "../../../sources/index.ts";
+import type { Vault } from "../../../vault/index.ts";
+import { COMMON_SOURCES, makeMediaHelper } from "../../seed-sources.ts";
 import {
   DOSSIER_MULTILINGUAL_KEYS,
   ENTITY_SEEDS,
@@ -42,7 +43,6 @@ import {
   type MultilingualSourceRef,
 } from "./harvest-specs.ts";
 import { S4_DOSSIER_MULTILINGUAL_KEYS, S4_ENTITY_SEEDS } from "./s4-specs.ts";
-import { COMMON_SOURCES, makeMediaHelper } from "./seed-sources.ts";
 
 interface GraphSeedSpec extends EntitySeedSpec {
   fallbackMedia?: MediaAsset | undefined;

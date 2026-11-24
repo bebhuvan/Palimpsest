@@ -6,7 +6,12 @@ import type {
   MuseumArtifact,
   SourceCitation,
 } from "@atlas/schema";
-import { COMMON_SOURCES, collectSources, type makeMediaHelper, optMedia } from "./seed-sources.ts";
+import {
+  COMMON_SOURCES,
+  collectSources,
+  type makeMediaHelper,
+  optMedia,
+} from "../../seed-sources.ts";
 
 type MediaFn = ReturnType<typeof makeMediaHelper>;
 

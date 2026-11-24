@@ -1,7 +1,7 @@
 import { formatYear, REGION_LABELS, VoiceCorePayloadSchema } from "@atlas/schema";
 import { type CatalogDotWorkItem, runCatalogDotSynthesis } from "./catalog-dot-synthesis.ts";
+import { VOICE_CATALOG, type VoiceCatalogEntry } from "./catalogs/layers/voice-catalog.ts";
 import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
-import { VOICE_CATALOG, type VoiceCatalogEntry } from "./voice-catalog.ts";
 
 export const VOICE_PASS_ID = "voice.core";
 export const VOICE_PROMPT_VERSION = "voice-v1.0";

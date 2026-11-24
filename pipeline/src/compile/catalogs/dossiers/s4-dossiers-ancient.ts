@@ -1,6 +1,6 @@
 import type { Dossier, MuseumArtifact } from "@atlas/schema";
+import { collectSources, type makeMediaHelper, optMedia } from "../../seed-sources.ts";
 import { attachMuseumArtifact } from "./s3-dossiers.ts";
-import { collectSources, type makeMediaHelper, optMedia } from "./seed-sources.ts";
 
 type MediaFn = ReturnType<typeof makeMediaHelper>;
 

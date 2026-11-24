@@ -7,7 +7,7 @@ import {
   type ParsedWikipediaArticle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
-import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./conflict-catalog.ts";
+import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./catalogs/layers/conflict-catalog.ts";
 import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
   type BatchPassOptions,

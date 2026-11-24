@@ -1,6 +1,6 @@
 import { BeliefCorePayloadSchema, formatYear, REGION_LABELS } from "@atlas/schema";
-import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./belief-catalog.ts";
 import { type CatalogDotWorkItem, runCatalogDotSynthesis } from "./catalog-dot-synthesis.ts";
+import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./catalogs/layers/belief-catalog.ts";
 import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
 
 export const BELIEF_PASS_ID = "belief.core";

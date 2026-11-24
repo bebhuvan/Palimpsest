@@ -29,7 +29,7 @@ import {
 } from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
+import { harvestGraphIntoDossiers } from "../src/compile/catalogs/dossiers/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
 import {

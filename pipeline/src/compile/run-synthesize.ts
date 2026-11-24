@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { loadLocalArchivesCorpus } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
-import { buildSeedContent } from "./seed-dossiers.ts";
+import { buildSeedContent } from "./catalogs/dossiers/seed-dossiers.ts";
 import { PROMPT_VERSION, type SynthesizeDossiersOptions, synthesizeDossiers } from "./synthesis.ts";
 
 export async function runSynthesize(

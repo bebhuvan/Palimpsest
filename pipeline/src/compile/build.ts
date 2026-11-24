@@ -49,6 +49,8 @@ import {
   parseWikipediaBundle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { syncIntroPeekDoors } from "./catalogs/dossiers/harvest-graph.ts";
+import { buildSeedContent, summarizeDossier } from "./catalogs/dossiers/seed-dossiers.ts";
 import {
   compileBeliefsList,
   compileConflictsList,
@@ -63,7 +65,6 @@ import {
   writeGroundStaticArtifacts,
   writeJsonDual,
 } from "./ground-and-d1.ts";
-import { syncIntroPeekDoors } from "./harvest-graph.ts";
 import { compileLandOutline } from "./land-outline.ts";
 import { buildAllPolityBriefs } from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
@@ -78,7 +79,6 @@ import {
   resolveLanguageSpan,
   writePmtilesStub,
 } from "./seed-data-tables.ts";
-import { buildSeedContent, summarizeDossier } from "./seed-dossiers.ts";
 
 const DEFAULT_SITE_URL = "https://palimpsest-beta.workers.dev";
 const DEFAULT_BUILD_TIME = "2026-11-20T00:00:00.000Z";

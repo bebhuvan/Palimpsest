@@ -1,5 +1,5 @@
 import type { Dossier } from "@atlas/schema";
-import { collectSources, type makeMediaHelper, optMedia } from "./seed-sources.ts";
+import { collectSources, type makeMediaHelper, optMedia } from "../../seed-sources.ts";
 
 type MediaFn = ReturnType<typeof makeMediaHelper>;
 

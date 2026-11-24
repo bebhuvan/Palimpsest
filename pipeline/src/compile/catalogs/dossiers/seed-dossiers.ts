@@ -13,9 +13,13 @@ import {
   type ArchiveExcerptBundle,
   extractSitelinksFast,
   resolvePinnedMuseumArtifacts,
-} from "../sources/index.ts";
-import type { Vault } from "../vault/index.ts";
-import { buildCoreCatalogDossiers } from "./auto-dossiers.ts";
+} from "../../../sources/index.ts";
+import type { Vault } from "../../../vault/index.ts";
+import { buildCoreCatalogDossiers } from "../../auto-dossiers.ts";
+import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "../../seed-sources.ts";
+import { enrichSerendipityBridges, wireArcDossierDoors } from "../../serendipity-graph.ts";
+import { applyVaultSyntheses } from "../../synthesis.ts";
+import { buildOriginTrails } from "../trails/seed-trails.ts";
 import { buildHarvestDossiersEarly } from "./harvest-dossiers-early.ts";
 import { buildHarvestDossiersLater } from "./harvest-dossiers-later.ts";
 import { harvestGraphIntoDossiers } from "./harvest-graph.ts";
@@ -32,10 +36,6 @@ import {
   buildTenochtitlanDossier,
   tagGlobalArcsWithSlug,
 } from "./seed-dossiers-extra.ts";
-import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "./seed-sources.ts";
-import { buildOriginTrails } from "./seed-trails.ts";
-import { enrichSerendipityBridges, wireArcDossierDoors } from "./serendipity-graph.ts";
-import { applyVaultSyntheses } from "./synthesis.ts";
 
 function collectAllSources(
   dossiers: readonly Dossier[],

@@ -24,6 +24,7 @@ import {
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import { buildArchivesIndexData, loadReferenceLayers } from "./build.ts";
+import { buildSeedContent } from "./catalogs/dossiers/seed-dossiers.ts";
 import { loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
   type BatchPassOptions,
@@ -45,7 +46,6 @@ import {
   resolvePolityWikiBundle,
   type SlottedPolitySeed,
 } from "./polity-briefs.ts";
-import { buildSeedContent } from "./seed-dossiers.ts";
 
 export const POLITY_PROMPT_VERSION = "polity-v1.4";
 

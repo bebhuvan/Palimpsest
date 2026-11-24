@@ -1,9 +1,9 @@
 import type { BridgeCard, ConnectionArc, Dossier, MediaAsset, StoryBeacon } from "@atlas/schema";
-import type { ArchiveExcerptBundle } from "../sources/index.ts";
-import { CORE_BRIDGE_WHY } from "./core-catalog.ts";
+import type { ArchiveExcerptBundle } from "../../../sources/index.ts";
+import { collectSources, optMedia } from "../../seed-sources.ts";
+import { CORE_BRIDGE_WHY } from "../core/core-catalog.ts";
 import { S2_BRIDGE_WHY } from "./harvest-specs.ts";
 import { S4_BRIDGE_WHY } from "./s4-specs.ts";
-import { collectSources, optMedia } from "./seed-sources.ts";
 
 export interface ExtraMedia {
   papyrus?: MediaAsset | undefined;

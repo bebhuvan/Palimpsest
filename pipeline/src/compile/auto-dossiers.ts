@@ -22,8 +22,8 @@ import {
   type CoreDossierSpec,
   type CoreEntitySpec,
   type CoreVoiceSpec,
-} from "./core-catalog.ts";
-import type { EntitySeedSpec, MultilingualSourceRef } from "./harvest-specs.ts";
+} from "./catalogs/core/core-catalog.ts";
+import type { EntitySeedSpec, MultilingualSourceRef } from "./catalogs/dossiers/harvest-specs.ts";
 import { COMMON_SOURCES, type makeMediaHelper, optMedia } from "./seed-sources.ts";
 
 type MediaFn = ReturnType<typeof makeMediaHelper>;

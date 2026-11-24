@@ -1,9 +1,32 @@
 import { z } from "zod";
+import type { WorldRegion } from "./lenses.ts";
 import { type Year, yearsBetween } from "./time.ts";
 
 /** `[longitude, latitude]` in WGS84 degrees. */
 export const CoordsSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 export type Coords = z.infer<typeof CoordsSchema>;
+
+const COORD_REGION_BOXES: ReadonlyArray<[WorldRegion, (lon: number, lat: number) => boolean]> = [
+  ["southeast-asia-oceania", (lon, lat) => lon < -125 && lat < 25],
+  ["americas", (lon) => lon < -28],
+  ["west-asia-north-africa", (lon, lat) => lon >= -18 && lon <= 36 && lat >= 18 && lat < 36],
+  ["west-asia-north-africa", (lon, lat) => lon >= 26 && lon <= 63 && lat >= 12 && lat <= 42],
+  ["africa", (lon, lat) => lon >= -20 && lon <= 52 && lat >= -36 && lat < 18],
+  ["south-asia", (lon, lat) => lon >= 63 && lon <= 93 && lat >= 5 && lat <= 37],
+  ["central-asia-steppe", (lon, lat) => lon >= 45 && lon <= 105 && lat > 37 && lat <= 68],
+  ["central-asia-steppe", (lon, lat) => lon > 60 && lon <= 145 && lat > 54],
+  ["east-asia", (lon, lat) => lon > 93 && lon <= 150 && lat >= 21 && lat <= 54],
+  ["southeast-asia-oceania", (lon, lat) => (lon > 93 && lat < 21) || lon > 150],
+];
+
+/** Map WGS84 coordinates onto one of the 8 balanced Atlas world regions. */
+export function classifyRegionFromCoords(coords: Coords): WorldRegion {
+  const [lon, lat] = coords;
+  for (const [region, match] of COORD_REGION_BOXES) {
+    if (match(lon, lat)) return region;
+  }
+  return "europe";
+}
 
 type Vec3 = readonly [number, number, number];
 const DEG = Math.PI / 180;

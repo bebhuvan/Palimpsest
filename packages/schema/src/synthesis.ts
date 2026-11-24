@@ -70,8 +70,10 @@ const AI_META_RE =
   /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context))\b/i;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
+const AI_SLOP_RE =
+  /\b(?:rich tapestry|testament to|beacon of|vibrant hub|pivotal role|indelible mark|complex interplay|delve into|stands as a|golden age of art and|shaping the course of history|it is worth noting)\b|not merely .{1,60}[;,] (?:it|they) (?:was|were)\b/i;
 
-function checkCitations(
+export function checkCitations(
   ids: readonly string[],
   allowed: ReadonlySet<string>,
   label: string,
@@ -84,7 +86,12 @@ function checkCitations(
   }
 }
 
-function checkProse(texts: readonly string[], label: string, errors: string[]): void {
+export function checkProse(
+  texts: readonly string[],
+  label: string,
+  errors: string[],
+  banSlop = false,
+): void {
   for (const text of texts) {
     const match = AI_META_RE.exec(text);
     if (match) {
@@ -93,6 +100,12 @@ function checkProse(texts: readonly string[], label: string, errors: string[]): 
     const glued = GLUED_NON_LATIN_RE.exec(text);
     if (glued) {
       errors.push(`${label} contains glued non-Latin characters "${glued[0]}"`);
+    }
+    if (banSlop) {
+      const slop = AI_SLOP_RE.exec(text);
+      if (slop) {
+        errors.push(`${label} contains cliché/AI-slop phrase "${slop[0]}"`);
+      }
     }
   }
 }

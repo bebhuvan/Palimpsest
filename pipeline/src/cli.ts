@@ -7,8 +7,12 @@ import {
   buildReliefTiles,
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
+  type EnrichOptions,
   runBuild,
+  runEnrich,
+  runHarvestPolities,
   runSynthesize,
+  runSynthesizePolities,
 } from "./compile/index.ts";
 import {
   extractSitelinksFast,
@@ -178,7 +182,7 @@ async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void
 }
 
 const SYNTHESIZE_USAGE =
-  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>] [--critique-model <spec>|--no-critique] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
+  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>] [--critique-model <spec>|--no-critique] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
 
 function requireFlagValue(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
@@ -216,6 +220,8 @@ interface SynthesizeCliOpts {
   modelSpec?: string;
   critiqueModelSpec?: string;
   noCritique?: boolean;
+  reasoningEffort?: "low" | "medium" | "high" | "max";
+  maxUsd?: number;
   slugs?: readonly string[];
   concurrency?: number;
   force?: boolean;
@@ -239,6 +245,14 @@ function applySynthesizeOption(
   if (arg === "--no-critique") {
     opts.noCritique = true;
     return 0;
+  }
+  if (arg === "--reasoning-effort") {
+    opts.reasoningEffort = parseReasoningEffort(requireFlagValue(args, index, arg));
+    return 1;
+  }
+  if (arg === "--max-usd") {
+    opts.maxUsd = parsePositiveNum(requireFlagValue(args, index, arg), arg, false);
+    return 1;
   }
   if (arg === "--slugs") {
     opts.slugs = parseSlugsFlag(requireFlagValue(args, index, "--slugs"));
@@ -269,10 +283,116 @@ function parseSynthesizeArgs(args: readonly string[]): SynthesizeCliOpts {
   return opts;
 }
 
+interface PolityCliOpts {
+  modelSpec?: string | undefined;
+  fallbackModelSpec?: string | undefined;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
+  slugs?: readonly string[] | undefined;
+  limit?: number | undefined;
+  balanced?: boolean | undefined;
+  concurrency?: number | undefined;
+  force?: boolean | undefined;
+  dryRun?: boolean | undefined;
+  maxUsd?: number | undefined;
+}
+
+function parseReasoningEffort(raw: string): "low" | "medium" | "high" | "max" {
+  if (raw === "low" || raw === "medium" || raw === "high" || raw === "max") return raw;
+  console.error(`Invalid --reasoning-effort "${raw}". Expected low, medium, high, or max.`);
+  process.exit(1);
+}
+
+function parsePositiveNum(raw: string, flag: string, integer: boolean): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isInteger(n))) {
+    console.error(`Invalid ${flag} "${raw}".`);
+    process.exit(1);
+  }
+  return n;
+}
+
+function applyPolityOption(
+  arg: string,
+  args: readonly string[],
+  index: number,
+  opts: PolityCliOpts,
+): number {
+  if (arg === "--model") {
+    opts.modelSpec = requireFlagValue(args, index, arg);
+    return 1;
+  }
+  if (arg === "--fallback-model") {
+    opts.fallbackModelSpec = requireFlagValue(args, index, arg);
+    return 1;
+  }
+  if (arg === "--reasoning-effort") {
+    opts.reasoningEffort = parseReasoningEffort(requireFlagValue(args, index, arg));
+    return 1;
+  }
+  if (arg === "--slugs") {
+    opts.slugs = parseSlugsFlag(requireFlagValue(args, index, arg));
+    return 1;
+  }
+  if (arg === "--limit") {
+    opts.limit = parsePositiveNum(requireFlagValue(args, index, arg), arg, true);
+    return 1;
+  }
+  if (arg === "--concurrency") {
+    opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, index, arg));
+    return 1;
+  }
+  if (arg === "--max-usd") {
+    opts.maxUsd = parsePositiveNum(requireFlagValue(args, index, arg), arg, false);
+    return 1;
+  }
+  if (arg === "--balanced") {
+    opts.balanced = true;
+    return 0;
+  }
+  if (arg === "--force") {
+    opts.force = true;
+    return 0;
+  }
+  if (arg === "--dry-run") {
+    opts.dryRun = true;
+    return 0;
+  }
+  console.error(`Unknown polity option "${arg}".`);
+  process.exit(1);
+}
+
+function parsePolityCliArgs(args: readonly string[]): PolityCliOpts {
+  const opts: PolityCliOpts = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg) i += applyPolityOption(arg, args, i, opts);
+  }
+  return opts;
+}
+
+function parseEnrichArgs(args: readonly string[]): EnrichOptions {
+  const opts: EnrichOptions = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (!arg) continue;
+    if (arg === "--pass") {
+      opts.passId = requireFlagValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--list") {
+      opts.list = true;
+    } else {
+      i += applyPolityOption(arg, args, i, opts);
+    }
+  }
+  return opts;
+}
+
 if (command === "build") {
   await runBuild();
 } else if (command === "harvest") {
   await runHarvestCommand(process.argv.slice(3));
+} else if (command === "harvest-polities") {
+  await runHarvestPolities(parsePolityCliArgs(process.argv.slice(3)));
 } else if (command === "harvest-wikisource") {
   await runHarvestWikisourceCommand(process.argv.slice(3));
 } else if (command === "harvest-wikiquote") {
@@ -296,11 +416,15 @@ if (command === "build") {
   console.log(`Relief tiles written to data/tiles/relief (${levels} zoom levels)`);
 } else if (command === "synthesize") {
   await runSynthesize(parseSynthesizeArgs(process.argv.slice(3)));
+} else if (command === "synthesize-polities") {
+  await runSynthesizePolities(parsePolityCliArgs(process.argv.slice(3)));
+} else if (command === "enrich") {
+  await runEnrich(parseEnrichArgs(process.argv.slice(3)));
 } else if (command === "d1-seed-local") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, synthesize-polities, enrich, d1-seed-local`,
   );
   process.exit(1);
 }

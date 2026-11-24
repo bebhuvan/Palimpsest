@@ -494,7 +494,7 @@ function pickSampleCaptions(tables: readonly z.infer<typeof TableEntrySchema>[])
     .map((t) => t.caption.trim())
     .filter((c) => c.length > 0 && !/^Table\s+\d+$/i.test(c));
   const pool = descriptive.length > 0 ? descriptive : tables.map((t) => t.caption.trim());
-  return [...new Set(pool)].slice(0, 4);
+  return [...new Set(pool)].slice(0, 2);
 }
 
 export interface IndexedAksharaTable {

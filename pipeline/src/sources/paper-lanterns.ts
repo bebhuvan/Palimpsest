@@ -566,11 +566,14 @@ function cleanLetterBodyText(raw: string): string {
 
 function sliceAtSentenceBoundary(clean: string, maxChars: number): string {
   if (clean.length <= maxChars) return clean;
-  const match = /^([\s\S]{120,}[.!?])(?:\s|$)/.exec(clean.slice(0, maxChars + 1));
-  if (match?.[1] && match[1].trim().length <= maxChars) return match[1].trim();
+  if (maxChars >= 120) {
+    const match = /^([\s\S]{120,}[.!?])(?:\s|$)/.exec(clean.slice(0, maxChars + 1));
+    if (match?.[1] && match[1].trim().length <= maxChars) return match[1].trim();
+  }
   const window = clean.slice(0, maxChars);
   const space = window.lastIndexOf(" ");
-  const cut = space > 80 ? window.slice(0, space) : clean.slice(0, Math.max(1, maxChars - 1));
+  const minCut = Math.max(12, Math.floor(maxChars * 0.5));
+  const cut = space > minCut ? window.slice(0, space) : clean.slice(0, Math.max(1, maxChars - 1));
   return `${cut.trim()}…`;
 }
 
@@ -761,14 +764,14 @@ function processVolumeLetter(
   const dispatch = PostmarkDispatchSchema.parse({
     id,
     bookId: vol.bookId,
-    volumeTitle: vol.volumeTitle,
+    volumeTitle: sliceAtSentenceBoundary(vol.volumeTitle, 52),
     sender,
     ...(recipient ? { recipient } : {}),
     dateline,
     year,
     origin,
     ...(dest ? { destination: dest } : {}),
-    incipit: rawIncipit,
+    incipit: sliceAtSentenceBoundary(rawIncipit, 92),
     ...(vol.linkedDossierSlug ? { dossierSlug: vol.linkedDossierSlug } : {}),
     citationId: `pl-vol-${vol.bookId}`,
   });

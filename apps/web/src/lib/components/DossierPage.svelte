@@ -27,6 +27,7 @@ import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
+import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -325,7 +326,13 @@ async function copyText(kind: "cite" | "share") {
       {/if}
       <p class="sec-label"><span class="sec-n">{numeral("briefing")}</span>Historian's briefing</p>
       <div class="provenance">
-        <ProvenanceSeal {drafted} sources={dossier.sources.length} href="#sources" />
+        <ProvenanceSeal
+          {drafted}
+          sources={dossier.sources.length}
+          href="#sources"
+          model={dossier.synthesisMeta?.model}
+          promptVersion={dossier.synthesisMeta?.promptVersion}
+        />
         {#if drafted}<p class="quill-key">Every section marked <Icon name="quill" size={14} /> was drafted the same way.</p>{/if}
       </div>
       <h2 class="lede">{dossier.historianIntro.headline}</h2>
@@ -667,6 +674,7 @@ async function copyText(kind: "cite" | "share") {
       </section>
     {/if}
 
+    <RabbitHoleStrip wikiLinks={dossier.wikiLinks} backlinks={dossier.backlinks} {onPeekEntity} />
     <div class="sources-ornament"><Ornament /></div>
     <section id="sources" class="block">
       <h2><span class="sec-n">{numeral("sources")}</span>Sources</h2>

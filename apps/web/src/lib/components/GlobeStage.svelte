@@ -2,21 +2,28 @@
 import {
   type ArchivesIndex,
   type AtlasIndex,
+  classifyRegionFromCoords,
   type ConnectionArc,
   type Coords,
+  type DotNote,
   type Dossier,
   eraTileIdForYear,
   formatYear,
-  formatYearSpan,
+  type HistoricalBeliefSite,
   type HistoricalCity,
+  type HistoricalConflict,
+  type HistoricalVoice,
   isYearInSpan,
   LENS_META,
   type LanguagePoint,
+  macroareaToSlug,
   type MapLens,
   type OriginTrail,
   type PolityIndexEntry,
   PolityTonesSchema,
   type StoryBeacon,
+  type WikiLink,
+  type WorldRegion,
   type Year,
 } from "@atlas/schema";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
@@ -27,14 +34,18 @@ import {
   arcEndpointsToGeoJson,
   arcsToGeoJson,
   beaconsToGeoJson,
+  beliefsToGeoJson,
   citiesToGeoJson,
+  conflictsToGeoJson,
   groundPinToGeoJson,
   museumArtifactsToGeoJson,
   peoplesToGeoJson,
   postmarkArcsToGeoJson,
   postmarksToGeoJson,
+  voicesToGeoJson,
 } from "#lib/geo-arcs.ts";
 import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
+import { loadDotNote } from "#lib/notes-client.ts";
 import { SEAS } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
@@ -45,9 +56,13 @@ interface Props {
   cities: HistoricalCity[];
   peoples: LanguagePoint[];
   archives?: ArchivesIndex | null | undefined;
+  conflicts?: readonly HistoricalConflict[] | undefined;
+  beliefs?: readonly HistoricalBeliefSite[] | undefined;
+  voices?: readonly HistoricalVoice[] | undefined;
   year: Year;
   lens: MapLens;
   activeDossier: Dossier | null;
+  activePolityName?: string | null | undefined;
   activeTrail: OriginTrail | null;
   trailStopIdx: number;
   highlightedArcId: string | null;
@@ -56,28 +71,25 @@ interface Props {
   drillMode: boolean;
   onToggleDrillMode: () => void;
   onDrillGround: (coords: Coords) => void;
+  onSelectPolity?: ((name: string, coords: Coords) => void) | undefined;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
   onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
+type CatalogDotCardFields = {
+  coords: Coords;
+  slug: string;
+  name: string;
+  year: number;
+  blurb: string;
+  detail: string;
+  wikipediaUrl: string;
+  wikiLinks: readonly WikiLink[];
+  model: string;
+  promptVersion: string;
+};
+
 type InspectionCard =
-  | {
-      kind: "polity";
-      coords: Coords;
-      name: string;
-      span: string;
-      wikidata: string;
-      nearbyBeacons: StoryBeacon[];
-    }
-  | { kind: "city"; coords: Coords; city: HistoricalCity; currentPop: number }
-  | {
-      kind: "language";
-      coords: Coords;
-      name: string;
-      family: string;
-      macroarea: string;
-      homeland: boolean;
-    }
   | {
       kind: "arc";
       coords: Coords;
@@ -89,6 +101,7 @@ type InspectionCard =
     }
   | {
       kind: "artifact";
+      id: string;
       coords: Coords;
       name: string;
       providerLabel: string;
@@ -106,6 +119,7 @@ type InspectionCard =
     }
   | {
       kind: "postmark";
+      id: string;
       coords: Coords;
       name: string;
       dateline: string;
@@ -113,16 +127,57 @@ type InspectionCard =
       volumeTitle: string;
       incipit: string;
       dossierSlug: string;
-    };
+    }
+  | {
+      kind: "city";
+      coords: Coords;
+      slug: string;
+      region: WorldRegion;
+      name: string;
+      country: string;
+      pop: number;
+      year: number;
+    }
+  | {
+      kind: "language";
+      coords: Coords;
+      id: string;
+      name: string;
+      family: string;
+      macroarea: string;
+      isHomeland: boolean;
+    }
+  | (CatalogDotCardFields & {
+      kind: "conflict";
+      conflictKind: string;
+      belligerents: string;
+      outcome: string;
+    })
+  | (CatalogDotCardFields & {
+      kind: "belief";
+      beliefKind: string;
+      tradition: string;
+      legacy: string;
+    })
+  | (CatalogDotCardFields & {
+      kind: "voice";
+      voiceKind: string;
+      author: string;
+      work: string;
+    });
 
 const {
   index,
   cities,
   peoples,
   archives = null,
+  conflicts = [],
+  beliefs = [],
+  voices = [],
   year,
   lens,
   activeDossier,
+  activePolityName = null,
   activeTrail,
   trailStopIdx,
   highlightedArcId,
@@ -131,6 +186,7 @@ const {
   drillMode,
   onToggleDrillMode,
   onDrillGround,
+  onSelectPolity,
   onSelectDossier,
   onPeekEntity,
 }: Props = $props();
@@ -147,11 +203,278 @@ let toolsOpen = $state(false);
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
 let inspectionCard = $state<InspectionCard | null>(null);
+let activeNote = $state<DotNote | null>(null);
+let noteFallbackLabel = $state<string | null>(null);
+let noteLoadSeq = 0;
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
 let seaLabels = $state<{ name: string; x: number; y: number; ocean: boolean }[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let rafSyncId = 0;
+
+const propStr = (v: unknown, fb = ""): string => (v == null ? fb : String(v));
+
+function inspectCardExtras(card: InspectionCard | null, note: DotNote | null) {
+  if (note) {
+    return {
+      wikipediaUrl: note.wikipediaUrl ?? "",
+      wikiLinks: note.wikiLinks ?? [],
+      modelMeta: note.modelMeta ?? null,
+    };
+  }
+  if (card?.kind === "conflict" || card?.kind === "belief" || card?.kind === "voice") {
+    return {
+      wikipediaUrl: card.wikipediaUrl,
+      wikiLinks: card.wikiLinks,
+      modelMeta: card.model ? { model: card.model, promptVersion: card.promptVersion } : null,
+    };
+  }
+  return { wikipediaUrl: "", wikiLinks: [] as readonly WikiLink[], modelMeta: null };
+}
+const activeExtras = $derived(inspectCardExtras(inspectionCard, activeNote));
+
+function catalogDotCardBase<
+  T extends {
+    slug: string;
+    name: string;
+    year: number;
+    blurb: string;
+    detail?: string | undefined;
+    wikipediaUrl?: string | undefined;
+    wikiLinks?: readonly WikiLink[] | undefined;
+    modelMeta?: { model: string; promptVersion?: string | undefined } | undefined;
+  },
+>(list: readonly T[], p: Record<string, unknown>, coords: Coords): { full: T | undefined; base: CatalogDotCardFields } {
+  const slug = propStr(p.slug);
+  const full = list.find((item) => item.slug === slug);
+  return {
+    full,
+    base: {
+      coords,
+      slug,
+      name: full?.name ?? propStr(p.name),
+      year: full?.year ?? Number(p.year ?? 0),
+      blurb: full?.blurb ?? "",
+      detail: full?.detail ?? "",
+      wikipediaUrl: full?.wikipediaUrl ?? "",
+      wikiLinks: full?.wikiLinks ?? [],
+      model: full?.modelMeta?.model ?? "",
+      promptVersion: full?.modelMeta?.promptVersion ?? "",
+    },
+  };
+}
+
+function conflictToCard(p: Record<string, unknown>, coords: Coords): InspectionCard {
+  const { full, base } = catalogDotCardBase(conflicts, p, coords);
+  return {
+    kind: "conflict",
+    ...base,
+    conflictKind: full?.kind ?? propStr(p.kind, "conflict"),
+    belligerents: full?.belligerents ?? propStr(p.belligerents),
+    outcome: full?.outcome ?? propStr(p.outcome),
+  };
+}
+
+function beliefToCard(p: Record<string, unknown>, coords: Coords): InspectionCard {
+  const { full, base } = catalogDotCardBase(beliefs, p, coords);
+  return {
+    kind: "belief",
+    ...base,
+    beliefKind: full?.kind ?? propStr(p.kind, "sacred"),
+    tradition: full?.tradition ?? propStr(p.tradition),
+    legacy: full?.legacy ?? propStr(p.legacy),
+  };
+}
+
+function voiceToCard(p: Record<string, unknown>, coords: Coords): InspectionCard {
+  const { full, base } = catalogDotCardBase(voices, p, coords);
+  return {
+    kind: "voice",
+    ...base,
+    voiceKind: full?.kind ?? propStr(p.kind, "chronicle"),
+    author: full?.author ?? propStr(p.author),
+    work: full?.work ?? propStr(p.work),
+  };
+}
+
+function buildLayerInspectionCard(
+  layerId: string,
+  p: Record<string, unknown>,
+  coords: Coords,
+): InspectionCard | null {
+  switch (layerId) {
+    case "conflicts-dots":
+      return conflictToCard(p, coords);
+    case "beliefs-dots":
+      return beliefToCard(p, coords);
+    case "voices-dots":
+      return voiceToCard(p, coords);
+    case "artifacts-dots":
+      return {
+        kind: "artifact",
+        id: propStr(p.id),
+        coords,
+        name: propStr(p.title),
+        providerLabel: propStr(p.providerLabel),
+        artifactKind: propStr(p.kind),
+        creatorOrCulture: propStr(p.creatorOrCulture),
+        dateLabel: propStr(p.dateLabel),
+        year: Number(p.year),
+        originName: propStr(p.originName),
+        repository: propStr(p.repository),
+        museumUrl: propStr(p.museumUrl),
+        thumbUrl: propStr(p.thumbUrl),
+        description: propStr(p.description),
+        dossierSlug: propStr(p.dossierSlug),
+        entitySlug: propStr(p.entitySlug),
+      };
+    case "postmarks-dots": {
+      const sender = propStr(p.sender);
+      const recipient = propStr(p.recipient);
+      return {
+        kind: "postmark",
+        id: propStr(p.id),
+        coords,
+        name: recipient ? `${sender} → ${recipient}` : sender,
+        dateline: propStr(p.dateline),
+        year: Number(p.year),
+        volumeTitle: propStr(p.volumeTitle),
+        incipit: propStr(p.incipit),
+        dossierSlug: propStr(p.dossierSlug),
+      };
+    }
+    case "arcs-solid":
+    case "arcs-dashed":
+      return {
+        kind: "arc",
+        coords,
+        label: propStr(p.label),
+        route: `${propStr(p.fromName)} → ${propStr(p.toName)}`,
+        summary: propStr(p.summary),
+        kindLabel: propStr(p.kindLabel),
+        dossierSlug: propStr(p.dossierSlug),
+      };
+    case "cities-dots":
+      return {
+        kind: "city",
+        coords,
+        slug: propStr(p.slug),
+        region: classifyRegionFromCoords(coords),
+        name: propStr(p.name),
+        country: propStr(p.country),
+        pop: Number(p.pop ?? 0),
+        year,
+      };
+    case "peoples-dots":
+      return {
+        kind: "language",
+        coords,
+        id: propStr(p.id),
+        name: propStr(p.name),
+        family: propStr(p.family),
+        macroarea: propStr(p.macroarea, "Unknown"),
+        isHomeland: Number(p.homeland ?? 0) === 1,
+      };
+    default:
+      return null;
+  }
+}
+
+function buildHoverContent(
+  layerId: string,
+  p: Record<string, unknown>,
+): { title: string; detail: string } | null {
+  switch (layerId) {
+    case "beacons-core":
+      return { title: propStr(p.title), detail: propStr(p.hook) };
+    case "conflicts-dots":
+      return {
+        title: `${propStr(p.name)} (${formatYear(Number(p.year ?? 0))})`,
+        detail: `${propStr(p.kind, "conflict")} · ${propStr(p.belligerents)}`,
+      };
+    case "beliefs-dots":
+      return {
+        title: `${propStr(p.name)} (${formatYear(Number(p.year ?? 0))})`,
+        detail: `${propStr(p.kind, "sacred")} · ${propStr(p.tradition)}`,
+      };
+    case "voices-dots":
+      return {
+        title: `${propStr(p.name)} (${formatYear(Number(p.year ?? 0))})`,
+        detail: `${propStr(p.kind, "voice")} · ${propStr(p.author)}`,
+      };
+    case "artifacts-dots":
+      return {
+        title: propStr(p.title),
+        detail: `${propStr(p.providerLabel)} · ${propStr(p.dateLabel)} · ${propStr(p.originName)}`,
+      };
+    case "postmarks-dots": {
+      const sender = propStr(p.sender);
+      const recipient = propStr(p.recipient);
+      return {
+        title: recipient ? `${sender} → ${recipient}` : sender,
+        detail: `${propStr(p.dateline)} · ${propStr(p.originName)}`,
+      };
+    }
+    case "arcs-solid":
+    case "arcs-dashed":
+      return {
+        title: propStr(p.label),
+        detail: `${propStr(p.kindLabel)} · ${propStr(p.fromName)} → ${propStr(p.toName)}`,
+      };
+    case "cities-dots":
+      return {
+        title: `${propStr(p.name)} (${formatYear(year)})`,
+        detail: `Est. pop. ${Number(p.pop ?? 0).toLocaleString()} · ${propStr(p.country)}`,
+      };
+    case "peoples-dots":
+      return {
+        title: propStr(p.name),
+        detail: `Family: ${propStr(p.family)} · ${propStr(p.macroarea)}`,
+      };
+    case "polities-fill":
+      return { title: propStr(p.name), detail: `Polity in ${formatYear(year)}` };
+    default:
+      return null;
+  }
+}
+
+function resolveDotNoteTarget(card: InspectionCard): { shard: string; key: string } | null {
+  if (card.kind === "artifact" && card.id) return { shard: "archives", key: `artifact:${card.id}` };
+  if (card.kind === "postmark" && card.id) return { shard: "archives", key: `postmark:${card.id}` };
+  if (card.kind === "city" && card.slug) return { shard: `places-${card.region}`, key: card.slug };
+  if (card.kind === "language" && card.id) {
+    return { shard: `languages-${macroareaToSlug(card.macroarea)}`, key: card.id };
+  }
+  return null;
+}
+
+$effect(() => {
+  const card = inspectionCard;
+  const seq = ++noteLoadSeq;
+  activeNote = null;
+  noteFallbackLabel = null;
+  if (!card) return;
+  const target = resolveDotNoteTarget(card);
+  if (!target) return;
+  void loadDotNote(target.shard, target.key).then(async (note) => {
+    if (seq !== noteLoadSeq) return;
+    if (note) {
+      activeNote = note;
+      return;
+    }
+    if (card.kind === "language" && !card.isHomeland) {
+      const homeland = peoples.find((p) => p.isFamilyHomeland && p.family === card.family);
+      if (!homeland) return;
+      const familyNote = await loadDotNote(
+        `languages-${macroareaToSlug(homeland.macroarea)}`,
+        homeland.id,
+      );
+      if (seq !== noteLoadSeq || !familyNote) return;
+      activeNote = familyNote;
+      noteFallbackLabel = `Via ${card.family} language family`;
+    }
+  });
+});
 
 interface PolityLabel {
   name: string;
@@ -296,6 +619,9 @@ function syncDataToMap() {
   setSourceData("postmark-arcs-src", postmarkArcsToGeoJson(dispatches, year));
   setSourceData("postmarks-src", postmarksToGeoJson(dispatches, year));
   setSourceData("artifacts-src", museumArtifactsToGeoJson(museumWorks, year, lens));
+  setSourceData("conflicts-src", conflictsToGeoJson(conflicts, year));
+  setSourceData("beliefs-src", beliefsToGeoJson(beliefs, year));
+  setSourceData("voices-src", voicesToGeoJson(voices, year));
 
   const lensCfg = LENS_META[lens];
   if (map.getLayer("peoples-dots")) {
@@ -308,7 +634,7 @@ function syncDataToMap() {
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["postmark-arcs-line", "postmarks-dots"]) {
+  for (const layerId of ["postmark-arcs-line", "postmarks-dots", "voices-halo", "voices-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", postmarkVis);
   }
 
@@ -316,6 +642,16 @@ function syncDataToMap() {
     (lens === "craft" || lens === "routes") && activeTrail === null ? "visible" : "none";
   for (const layerId of ["artifacts-halo", "artifacts-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
+  }
+
+  const conflictVis = lens === "shocks" && activeTrail === null ? "visible" : "none";
+  for (const layerId of ["conflicts-halo", "conflicts-dots"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", conflictVis);
+  }
+
+  const beliefVis = lens === "beliefs" && activeTrail === null ? "visible" : "none";
+  for (const layerId of ["beliefs-halo", "beliefs-dots"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", beliefVis);
   }
 }
 
@@ -348,6 +684,9 @@ $effect(() => {
   cities;
   peoples;
   archives;
+  conflicts;
+  beliefs;
+  voices;
   activeDossier;
   activeTrail;
   trailStopIdx;
@@ -367,10 +706,13 @@ function setProjection(next: "globe" | "mercator") {
   if (map && mapReady) map.setProjection({ type: projection });
 }
 
-/** The polity under the open dossier's point becomes the one strong colour on the map. */
+/** The selected polity or the polity under the open dossier's point becomes the one strong colour on the map. */
 function refreshFocus() {
-  if (!map || !mapReady) return;
-  if (!activeDossier) {
+  if (activePolityName) {
+    focusName = activePolityName;
+    return;
+  }
+  if (!map || !mapReady || !activeDossier) {
     focusName = null;
     return;
   }
@@ -380,6 +722,12 @@ function refreshFocus() {
   const name = hit?.properties?.name;
   focusName = typeof name === "string" ? name : null;
 }
+
+$effect(() => {
+  activePolityName;
+  activeDossier;
+  refreshFocus();
+});
 
 function overlaps(a: { x: number; y: number; w: number }, b: { x: number; y: number; w: number }) {
   return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) < 18;
@@ -513,6 +861,9 @@ onMount(() => {
       "postmark-arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "postmarks-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "artifacts-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "conflicts-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "beliefs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "voices-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "ground-pin-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
@@ -821,6 +1172,104 @@ onMount(() => {
         },
       },
       {
+        id: "conflicts-halo",
+        type: "circle",
+        source: "conflicts-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
+          "circle-color": "rgba(200, 62, 43, 0.16)",
+        },
+      },
+      {
+        id: "conflicts-dots",
+        type: "circle",
+        source: "conflicts-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.8],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "plague",
+            "#7C2D12",
+            "famine",
+            "#9A3412",
+            "disaster",
+            "#B45309",
+            LENS_COLOR.shocks,
+          ],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
+        },
+      },
+      {
+        id: "beliefs-halo",
+        type: "circle",
+        source: "beliefs-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
+          "circle-color": "rgba(122, 63, 160, 0.16)",
+        },
+      },
+      {
+        id: "beliefs-dots",
+        type: "circle",
+        source: "beliefs-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.8],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "script",
+            "#4F46E5",
+            "learning",
+            "#9333EA",
+            "pilgrimage",
+            "#A21CAF",
+            LENS_COLOR.beliefs,
+          ],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
+        },
+      },
+      {
+        id: "voices-halo",
+        type: "circle",
+        source: "voices-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
+          "circle-color": "rgba(181, 61, 102, 0.16)",
+        },
+      },
+      {
+        id: "voices-dots",
+        type: "circle",
+        source: "voices-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 6.8],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "inscription",
+            "#9D174D",
+            "travel",
+            "#BE185D",
+            "treatise",
+            "#7E22CE",
+            "poem",
+            "#C026D3",
+            LENS_COLOR.voices,
+          ],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
+        },
+      },
+      {
         id: "beacons-core",
         type: "symbol",
         source: "beacons-src",
@@ -892,6 +1341,9 @@ onMount(() => {
 
     const clickableLayers = [
       "beacons-core",
+      "conflicts-dots",
+      "beliefs-dots",
+      "voices-dots",
       "artifacts-dots",
       "postmarks-dots",
       "arcs-solid",
@@ -911,92 +1363,23 @@ onMount(() => {
       const hits = m.queryRenderedFeatures(ev.point, { layers: clickableLayers });
       const top = hits[0];
       if (!top) {
-        if (inspectionCard !== null) {
-          inspectionCard = null;
-        } else {
-          onDrillGround(clickedCoords);
-        }
+        if (inspectionCard !== null) inspectionCard = null;
+        else onDrillGround(clickedCoords);
         return;
       }
       const p = top.properties ?? {};
       if (top.layer.id === "beacons-core" && typeof p.dossierSlug === "string") {
         openConnectedDossier(p.dossierSlug, Number(p.year));
-      } else if (top.layer.id === "artifacts-dots") {
-        inspectionCard = {
-          kind: "artifact",
-          coords: clickedCoords,
-          name: String(p.title ?? ""),
-          providerLabel: String(p.providerLabel ?? ""),
-          artifactKind: String(p.kind ?? ""),
-          creatorOrCulture: String(p.creatorOrCulture ?? ""),
-          dateLabel: String(p.dateLabel ?? ""),
-          year: Number(p.year),
-          originName: String(p.originName ?? ""),
-          repository: String(p.repository ?? ""),
-          museumUrl: String(p.museumUrl ?? ""),
-          thumbUrl: String(p.thumbUrl ?? ""),
-          description: String(p.description ?? ""),
-          dossierSlug: String(p.dossierSlug ?? ""),
-          entitySlug: String(p.entitySlug ?? ""),
-        };
-      } else if (top.layer.id === "postmarks-dots") {
-        const sender = String(p.sender ?? "");
-        const recipient = String(p.recipient ?? "");
-        inspectionCard = {
-          kind: "postmark",
-          coords: clickedCoords,
-          name: recipient ? `${sender} → ${recipient}` : sender,
-          dateline: String(p.dateline ?? ""),
-          year: Number(p.year),
-          volumeTitle: String(p.volumeTitle ?? ""),
-          incipit: String(p.incipit ?? ""),
-          dossierSlug: String(p.dossierSlug ?? ""),
-        };
-      } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
-        inspectionCard = {
-          kind: "arc",
-          coords: clickedCoords,
-          label: String(p.label ?? ""),
-          route: `${p.fromName ?? ""} → ${p.toName ?? ""}`,
-          summary: String(p.summary ?? ""),
-          kindLabel: String(p.kindLabel ?? ""),
-          dossierSlug: String(p.dossierSlug ?? ""),
-        };
-      } else if (top.layer.id === "cities-dots") {
-        const match = cities.find((c) => c.name === p.name && c.country === p.country);
-        if (match) {
-          inspectionCard = {
-            kind: "city",
-            coords: match.coords,
-            city: match,
-            currentPop: Number(p.pop ?? 0),
-          };
-        }
-      } else if (top.layer.id === "peoples-dots") {
-        inspectionCard = {
-          kind: "language",
-          coords: clickedCoords,
-          name: String(p.name ?? ""),
-          family: String(p.family ?? ""),
-          macroarea: String(p.macroarea ?? ""),
-          homeland: Number(p.homeland ?? 0) === 1,
-        };
-      } else if (top.layer.id === "polities-fill" && p.name) {
-        const fromY = Number(p.fromYear);
-        const toY = Number(p.toYear);
-        const nearbyBeacons = index.beacons.filter((b) => isYearInSpan(year, b.yearSpan, 120)).slice(0, 3);
-        inspectionCard = {
-          kind: "polity",
-          coords: clickedCoords,
-          name: String(p.name),
-          span:
-            Number.isFinite(fromY) && Number.isFinite(toY) && fromY !== 0 && toY !== 0
-              ? formatYearSpan(fromY as Year, toY as Year)
-              : "",
-          wikidata: p.wikidata ? String(p.wikidata) : "",
-          nearbyBeacons,
-        };
+        return;
       }
+      if (top.layer.id === "polities-fill" && p.name) {
+        inspectionCard = null;
+        if (onSelectPolity) onSelectPolity(String(p.name), clickedCoords);
+        else onDrillGround(clickedCoords);
+        return;
+      }
+      const nextCard = buildLayerInspectionCard(top.layer.id, p, clickedCoords);
+      if (nextCard) inspectionCard = nextCard;
     });
 
     for (const layerId of clickableLayers) {
@@ -1014,49 +1397,9 @@ onMount(() => {
         hoverTip = null;
         return;
       }
-      const p = top.properties ?? {};
-      if (top.layer.id === "beacons-core") {
-        placeHoverTip(ev.point.x, ev.point.y, String(p.title ?? ""), String(p.hook ?? ""));
-      } else if (top.layer.id === "artifacts-dots") {
-        placeHoverTip(
-          ev.point.x,
-          ev.point.y,
-          String(p.title ?? ""),
-          `${p.providerLabel ?? ""} · ${p.dateLabel ?? ""} · ${p.originName ?? ""}`,
-        );
-      } else if (top.layer.id === "postmarks-dots") {
-        const sender = String(p.sender ?? "");
-        const recipient = String(p.recipient ?? "");
-        placeHoverTip(
-          ev.point.x,
-          ev.point.y,
-          recipient ? `${sender} → ${recipient}` : sender,
-          `${p.dateline ?? ""} · ${p.originName ?? ""}`,
-        );
-      } else if (top.layer.id === "arcs-solid" || top.layer.id === "arcs-dashed") {
-        placeHoverTip(
-          ev.point.x,
-          ev.point.y,
-          String(p.label ?? ""),
-          `${p.kindLabel ?? ""} · ${p.fromName ?? ""} → ${p.toName ?? ""}`,
-        );
-      } else if (top.layer.id === "cities-dots") {
-        placeHoverTip(
-          ev.point.x,
-          ev.point.y,
-          `${p.name ?? ""} (${formatYear(year)})`,
-          `Est. pop. ${Number(p.pop ?? 0).toLocaleString()} · ${p.country ?? ""}`,
-        );
-      } else if (top.layer.id === "peoples-dots") {
-        placeHoverTip(
-          ev.point.x,
-          ev.point.y,
-          String(p.name ?? ""),
-          `Family: ${p.family ?? ""} · ${p.macroarea ?? ""}`,
-        );
-      } else if (top.layer.id === "polities-fill") {
-        placeHoverTip(ev.point.x, ev.point.y, String(p.name ?? ""), `Polity in ${formatYear(year)}`);
-      }
+      const tip = buildHoverContent(top.layer.id, top.properties ?? {});
+      if (tip) placeHoverTip(ev.point.x, ev.point.y, tip.title, tip.detail);
+      else hoverTip = null;
     });
 
     let readerMoved = false;
@@ -1166,54 +1509,12 @@ onMount(() => {
     <div class="inspect-card">
       <div class="inspect-head">
         <strong>
-          {inspectionCard.kind === "arc"
-            ? inspectionCard.label
-            : inspectionCard.kind === "city"
-              ? `${inspectionCard.city.name}, ${inspectionCard.city.country}`
-              : inspectionCard.name}
+          {inspectionCard.kind === "arc" ? inspectionCard.label : inspectionCard.name}
         </strong>
         <button type="button" class="close-mini" onclick={() => (inspectionCard = null)} aria-label="Close">×</button>
       </div>
 
-      {#if inspectionCard.kind === "polity"}
-        {#if inspectionCard.span}
-          <p class="inspect-meta">{inspectionCard.span} · Cliopatria border</p>
-        {/if}
-        {#if inspectionCard.wikidata}
-          <a class="inspect-link" href={`https://www.wikidata.org/wiki/${inspectionCard.wikidata}`} target="_blank" rel="noreferrer">
-            Wikidata {inspectionCard.wikidata} ↗
-          </a>
-        {/if}
-        {#if inspectionCard.nearbyBeacons.length > 0}
-          <div class="ground-doors">
-            <div class="doors-label">Active stories in {formatYear(year)}:</div>
-            {#each inspectionCard.nearbyBeacons as b (b.id)}
-              <button
-                type="button"
-                class="ground-door-btn"
-                onclick={() => {
-                  inspectionCard = null;
-                  onSelectDossier(b.dossierSlug, b.year);
-                }}
-              >
-                {b.placeLabel} ({formatYear(b.year)}) →
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {:else if inspectionCard.kind === "city"}
-        <p class="inspect-meta tabular">Est. pop. in {formatYear(year)}: <strong>{inspectionCard.currentPop.toLocaleString()}</strong></p>
-        <div class="samples-strip tabular">
-          {#each inspectionCard.city.samples.slice(-5) as [sy, sp] (sy)}
-            <span>{formatYear(sy)}: {sp >= 1000 ? `${Math.round(sp / 1000)}k` : sp}</span>
-          {/each}
-        </div>
-      {:else if inspectionCard.kind === "language"}
-        <p class="inspect-meta">
-          {inspectionCard.homeland ? "Language family homeland" : "Glottolog 5.3 language"} · {inspectionCard.macroarea}
-        </p>
-        <p class="inspect-summary">Family: <strong>{inspectionCard.family}</strong></p>
-      {:else if inspectionCard.kind === "arc"}
+      {#if inspectionCard.kind === "arc"}
         <p class="inspect-meta">{inspectionCard.kindLabel} · {inspectionCard.route}</p>
         <p class="inspect-summary">{inspectionCard.summary}</p>
         <ModelNote certainty="may" />
@@ -1236,7 +1537,10 @@ onMount(() => {
         <p class="inspect-meta">
           {inspectionCard.creatorOrCulture} · {inspectionCard.dateLabel} · {inspectionCard.originName}
         </p>
-        <p class="inspect-summary">{inspectionCard.description}</p>
+        <p class="inspect-summary">{activeNote ? activeNote.blurb : inspectionCard.description}</p>
+        {#if activeNote?.detail}
+          <p class="inspect-detail">{activeNote.detail}</p>
+        {/if}
         {#if inspectionCard.museumUrl || (inspectionCard.entitySlug && onPeekEntity)}
           <div class="inspect-actions">
             {#if inspectionCard.museumUrl}
@@ -1262,6 +1566,98 @@ onMount(() => {
       {:else if inspectionCard.kind === "postmark"}
         <p class="inspect-meta">{inspectionCard.dateline} · {inspectionCard.volumeTitle}</p>
         <blockquote class="inspect-quote">“{inspectionCard.incipit}”</blockquote>
+        {#if activeNote}
+          <p class="inspect-summary">{activeNote.blurb}</p>
+          {#if activeNote.detail}
+            <p class="inspect-detail">{activeNote.detail}</p>
+          {/if}
+        {/if}
+      {:else if inspectionCard.kind === "city"}
+        <p class="inspect-meta">
+          {formatYear(inspectionCard.year)} · Est. pop. {inspectionCard.pop.toLocaleString()} · {inspectionCard.country}
+        </p>
+        {#if activeNote}
+          <p class="inspect-summary">{activeNote.blurb}</p>
+          {#if activeNote.overview?.[0]}
+            <p class="inspect-detail">{activeNote.overview[0]}</p>
+          {/if}
+          {#if activeNote.detail}
+            <p class="inspect-detail">{activeNote.detail}</p>
+          {/if}
+        {:else}
+          <p class="inspect-meta">Urban settlement tracked in Chandler’s historical population series.</p>
+        {/if}
+      {:else if inspectionCard.kind === "language"}
+        <div class="inspect-badge-row">
+          {#if inspectionCard.isHomeland}
+            <span class="inspect-pill">Family homeland</span>
+          {/if}
+          <span>Family: {inspectionCard.family} · {inspectionCard.macroarea}</span>
+        </div>
+        {#if activeNote}
+          {#if noteFallbackLabel}
+            <p class="inspect-fallback">{noteFallbackLabel}</p>
+          {/if}
+          <p class="inspect-summary">{activeNote.blurb}</p>
+          {#if activeNote.detail}
+            <p class="inspect-detail">{activeNote.detail}</p>
+          {/if}
+        {:else}
+          <p class="inspect-meta">Mapped from Glottolog v5.3 linguistic geography.</p>
+        {/if}
+      {:else if inspectionCard.kind === "conflict"}
+        <div class="inspect-badge-row">
+          <span class="inspect-pill shock">{inspectionCard.conflictKind}</span>
+          <span>{formatYear(inspectionCard.year)}</span>
+        </div>
+        <p class="inspect-meta">{inspectionCard.belligerents}</p>
+        <p class="inspect-summary">{inspectionCard.blurb}</p>
+        <p class="inspect-detail"><strong>Outcome:</strong> {inspectionCard.outcome}</p>
+        {#if inspectionCard.detail}
+          <p class="inspect-detail">{inspectionCard.detail}</p>
+        {/if}
+      {:else if inspectionCard.kind === "belief"}
+        <div class="inspect-badge-row">
+          <span class="inspect-pill belief">{inspectionCard.beliefKind}</span>
+          <span>{formatYear(inspectionCard.year)}</span>
+        </div>
+        <p class="inspect-meta">{inspectionCard.tradition}</p>
+        <p class="inspect-summary">{inspectionCard.blurb}</p>
+        <p class="inspect-detail"><strong>Reach:</strong> {inspectionCard.legacy}</p>
+        {#if inspectionCard.detail}
+          <p class="inspect-detail">{inspectionCard.detail}</p>
+        {/if}
+      {:else if inspectionCard.kind === "voice"}
+        <div class="inspect-badge-row">
+          <span class="inspect-pill voice">{inspectionCard.voiceKind}</span>
+          <span>{formatYear(inspectionCard.year)}</span>
+        </div>
+        <p class="inspect-meta">{inspectionCard.author} · {inspectionCard.work}</p>
+        <p class="inspect-summary">{inspectionCard.blurb}</p>
+        {#if inspectionCard.detail}
+          <p class="inspect-detail">{inspectionCard.detail}</p>
+        {/if}
+      {/if}
+
+      {#if activeExtras.wikipediaUrl || activeExtras.wikiLinks.length > 0}
+        <div class="inspect-wiki-holes">
+          {#if activeExtras.wikipediaUrl}
+            <a class="inspect-wiki-chip primary" href={activeExtras.wikipediaUrl} target="_blank" rel="noopener noreferrer">
+              Wikipedia ↗
+            </a>
+          {/if}
+          {#each activeExtras.wikiLinks.slice(0, 3) as link (link.url)}
+            <a class="inspect-wiki-chip" href={link.url} target="_blank" rel="noopener noreferrer">
+              {link.label} ↗
+            </a>
+          {/each}
+        </div>
+      {/if}
+
+      {#if activeExtras.modelMeta}
+        <div class="inspect-model-note">
+          <ModelNote model={activeExtras.modelMeta.model} promptVersion={activeExtras.modelMeta.promptVersion} />
+        </div>
       {/if}
 
       {#if "dossierSlug" in inspectionCard && inspectionCard.dossierSlug}
@@ -1496,6 +1892,49 @@ onMount(() => {
     line-height: 1.55;
     color: var(--ink-2);
   }
+  .inspect-detail {
+    margin: 7px 0 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .inspect-fallback {
+    margin: 6px 0 -2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--lapis);
+  }
+  .inspect-wiki-holes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .inspect-wiki-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border: 1px solid var(--line-strong);
+    font-size: 12.5px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .inspect-wiki-chip.primary {
+    border-color: var(--lapis);
+    color: var(--lapis);
+  }
+  .inspect-wiki-chip:hover {
+    border-color: var(--lapis);
+    color: var(--lapis);
+  }
+  .inspect-model-note {
+    margin-top: 10px;
+  }
+  .inspect-model-note :global(.model-note) {
+    margin: 0;
+  }
   .inspect-link {
     display: inline-block;
     margin-top: 8px;
@@ -1516,6 +1955,18 @@ onMount(() => {
   }
   .inspect-pill.mint {
     color: var(--kind-event);
+  }
+  .inspect-pill.shock {
+    color: #c83e2b;
+    text-transform: capitalize;
+  }
+  .inspect-pill.belief {
+    color: #7a3fa0;
+    text-transform: capitalize;
+  }
+  .inspect-pill.voice {
+    color: #b53d66;
+    text-transform: capitalize;
   }
   .inspect-thumb {
     display: block;
@@ -1538,16 +1989,6 @@ onMount(() => {
     font-weight: 400;
     line-height: 1.55;
     color: var(--ink);
-  }
-  .ground-doors {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-  .doors-label {
-    font-size: 13px;
-    color: var(--muted);
-    margin-bottom: 4px;
   }
   .ground-door-btn {
     display: flex;
@@ -1573,14 +2014,6 @@ onMount(() => {
     margin-top: 10px;
     padding-top: 6px;
     border-top: 1px solid var(--line);
-    color: var(--ink-2);
-  }
-  .samples-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 8px;
-    font-size: 13px;
     color: var(--ink-2);
   }
   .hover-tip {

@@ -1,5 +1,6 @@
 import {
   type Coords,
+  classifyRegionFromCoords,
   type Dossier,
   type DossierFacet,
   type EntityCard,
@@ -27,6 +28,7 @@ import {
   parseWikipediaBundle,
   parseWikiquoteBundle,
   parseWikisourceBundle,
+  slugifyUnique,
   summarizeWikidataEntity,
   trimCleanSentences,
   type WikidataSummary,
@@ -91,6 +93,8 @@ const JUNK_TITLE_RE =
 const JUNK_DESC_RE =
   /\b(?:disambiguation page|wikimedia list|calendar year|common year|leap year|decade|century)\b/i;
 const MODERN_STATE_DESC_RE = /\b(?:sovereign state|u\.s\. state|country in|federal republic)\b/i;
+const NOISY_ENTITY_DESC_RE =
+  /\b(?:municipality|commune|town in|village in|city in|county in|parish in|canton of|u\.s\. state|state of the united states|federal state|province of|district in|municipal seat|christmas song|holiday song|song written|song by|album by|film by|television|video game|populated place|human settlement|seat of government)\b/i;
 const TITLE_PREFIX_RE =
   /^(?:Emperor|Empress|Sultan|King|Queen|Imam|Caliph|Pope|Saint|Lord|Sir)\s+/i;
 const THIRD_PERSON_QUOTE_RE = /^In (?:his|her|their|Major)\b/i;
@@ -173,61 +177,11 @@ const REGION_TEXT_RULES: ReadonlyArray<[WorldRegion, RegExp]> = [
   ],
 ];
 
-function slugify(raw: string): string {
-  const cleaned = raw
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64)
-    .replace(/-+$/g, "");
-  return cleaned || "entity";
-}
-
-function makeUniqueSlug(name: string, usedSlugs: Set<string>): string {
-  const base = slugify(name);
-  if (!usedSlugs.has(base)) {
-    usedSlugs.add(base);
-    return base;
-  }
-  for (let n = 2; n < 1000; n += 1) {
-    const candidate = `${base}-${n}`;
-    if (!usedSlugs.has(candidate)) {
-      usedSlugs.add(candidate);
-      return candidate;
-    }
-  }
-  const fallback = `${base}-${usedSlugs.size + 1}`;
-  usedSlugs.add(fallback);
-  return fallback;
-}
-
 function toValidYear(raw: number | undefined): Year | undefined {
   if (raw === undefined || !Number.isInteger(raw)) return undefined;
   const adjusted = raw === 0 ? 1 : raw;
   if (adjusted < HISTORY_START || adjusted > HISTORY_END) return undefined;
   return adjusted as Year;
-}
-
-const COORD_REGION_BOXES: ReadonlyArray<[WorldRegion, (lon: number, lat: number) => boolean]> = [
-  ["southeast-asia-oceania", (lon, lat) => lon < -125 && lat < 25],
-  ["americas", (lon) => lon < -28],
-  ["west-asia-north-africa", (lon, lat) => lon >= -18 && lon <= 36 && lat >= 18 && lat < 36],
-  ["west-asia-north-africa", (lon, lat) => lon >= 26 && lon <= 63 && lat >= 12 && lat <= 42],
-  ["africa", (lon, lat) => lon >= -20 && lon <= 52 && lat >= -36 && lat < 18],
-  ["south-asia", (lon, lat) => lon >= 63 && lon <= 93 && lat >= 5 && lat <= 37],
-  ["central-asia-steppe", (lon, lat) => lon >= 45 && lon <= 105 && lat > 37 && lat <= 58],
-  ["east-asia", (lon, lat) => lon > 93 && lon <= 150 && lat >= 21 && lat <= 54],
-  ["southeast-asia-oceania", (lon, lat) => (lon > 93 && lat < 21) || lon > 150],
-];
-
-function classifyRegionFromCoords(coords: Coords): WorldRegion {
-  const [lon, lat] = coords;
-  for (const [region, match] of COORD_REGION_BOXES) {
-    if (match(lon, lat)) return region;
-  }
-  return "europe";
 }
 
 function inferRegionFromText(text: string): WorldRegion | undefined {
@@ -301,12 +255,37 @@ function enWikiUrl(title: string): string {
   return `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 }
 
-function deriveSafeAliases(name: string, existing?: readonly string[]): string[] | undefined {
+const GENERIC_ALIAS_RE =
+  /^(?:ancient|early|late|royal|imperial|great|grand|city|state|empire|kingdom|dynasty|history|trade|route|road|canal|bridge|temple|palace|court|school|council|treaty|war|battle|siege|expedition|voyage|script|alphabet|paper|silver|gold|bronze|iron|copper|silk|cotton|salt|spice|pepper)$/i;
+
+function isCleanShortAlias(term: string, maxWords = 3): boolean {
+  const trimmed = term.trim();
+  const words = trimmed.split(/\s+/);
+  return (
+    trimmed.length >= 4 &&
+    trimmed.length <= 28 &&
+    words.length <= maxWords &&
+    !/[&:—–|()]/.test(trimmed) &&
+    !GENERIC_ALIAS_RE.test(trimmed) &&
+    /^[A-Z\p{Lu}]/u.test(trimmed)
+  );
+}
+
+function deriveSafeAliases(
+  name: string,
+  existing?: readonly string[],
+  wpTitle?: string,
+): string[] | undefined {
   const set = new Set<string>(existing ?? []);
   const noParen = name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
   if (noParen.length >= 4 && noParen !== name) set.add(noParen);
   const noPrefix = noParen.replace(TITLE_PREFIX_RE, "").trim();
   if (noPrefix.length >= 5 && noPrefix !== name) set.add(noPrefix);
+  if (name.includes("&")) {
+    const head = name.split("&")[0]?.trim() ?? "";
+    if (isCleanShortAlias(head, 2) && head !== name) set.add(head);
+  }
+  if (wpTitle && isCleanShortAlias(wpTitle, 3) && wpTitle !== name) set.add(wpTitle);
   return set.size > 0 ? [...set] : undefined;
 }
 
@@ -315,7 +294,7 @@ function toSummary(
   seedBySlug: ReadonlyMap<string, GraphSeedSpec>,
 ): EntitySummary {
   const seed = seedBySlug.get(record.slug);
-  const aliases = deriveSafeAliases(record.name, seed?.aliases);
+  const aliases = deriveSafeAliases(record.name, seed?.aliases, seed?.wpTitle);
   return {
     slug: record.slug,
     ...(record.qid !== undefined ? { qid: record.qid } : {}),
@@ -776,7 +755,7 @@ function createCardSeed(
   qid: Qid | undefined,
   usedSlugs: Set<string>,
 ): GraphSeedSpec {
-  const slug = makeUniqueSlug(card.name, usedSlugs);
+  const slug = slugifyUnique(card.name, usedSlugs, "entity");
   const region = card.coords ? classifyRegionFromCoords(card.coords) : card.region;
   return {
     slug,
@@ -846,7 +825,7 @@ function createPersonSeed(
   wd: WikidataSummary,
   usedSlugs: Set<string>,
 ): GraphSeedSpec {
-  const slug = makeUniqueSlug(wd.label ?? node.name, usedSlugs);
+  const slug = slugifyUnique(wd.label ?? node.name, usedSlugs, "entity");
   const region = wd.coords ? classifyRegionFromCoords(wd.coords) : node.region;
   const roleInStory = `${node.role} — ${node.blurb.slice(0, 120)}`;
   return {
@@ -1046,6 +1025,36 @@ function pickBalancedCandidates(
   return selected;
 }
 
+function isCandidateDisqualified(
+  wd: WikidataSummary,
+  qid: Qid,
+  kind: EntityRecordKind,
+  focalYear: Year,
+  referencedQids: ReadonlySet<Qid>,
+): boolean {
+  const desc = wd.description;
+  if (desc && (JUNK_DESC_RE.test(desc) || NOISY_ENTITY_DESC_RE.test(desc))) return true;
+  if (focalYear > 1945 && desc && MODERN_STATE_DESC_RE.test(desc)) return true;
+  const notableHistorical =
+    wd.sitelinkCount >= 45 &&
+    (kind === "person" || kind === "event" || kind === "work") &&
+    focalYear <= 1945;
+  return kind !== "polity" && !referencedQids.has(qid) && !notableHistorical;
+}
+
+function scoreCandidateProminence(
+  wd: WikidataSummary,
+  kind: EntityRecordKind,
+  isReferenced: boolean,
+): number {
+  let score = wd.sitelinkCount;
+  if (kind === "polity") score += 180;
+  if (isReferenced) score += 120;
+  if (wd.coords) score += 40;
+  if (wd.imageFileTitle) score += 30;
+  return score;
+}
+
 async function scoreVaultCandidate(
   vault: Vault,
   row: { qid: Qid; title: string },
@@ -1054,25 +1063,18 @@ async function scoreVaultCandidate(
 ): Promise<VaultCandidate | undefined> {
   if (JUNK_TITLE_RE.test(row.title)) return undefined;
   const wd = await hydrateFromWikidata(vault, row.qid, wdCache);
-  if (!wd || (wd.description && JUNK_DESC_RE.test(wd.description))) return undefined;
+  if (!wd) return undefined;
   const focalYear = toValidYear(
     wd.pointInTime?.year ?? wd.birthOrStart?.year ?? wd.deathOrEnd?.year,
   );
   if (focalYear === undefined) return undefined;
   const kind = refineEntityKind(wd, row.title);
+  if (isCandidateDisqualified(wd, row.qid, kind, focalYear, referencedQids)) return undefined;
   const region =
     (wd.coords ? classifyRegionFromCoords(wd.coords) : undefined) ??
     inferRegionFromText(`${row.title} ${wd.description ?? ""}`) ??
     "europe";
-
-  let score = wd.sitelinkCount;
-  if (kind === "polity") score += 180;
-  if (referencedQids.has(row.qid)) score += 120;
-  if (wd.coords) score += 40;
-  if (wd.imageFileTitle) score += 30;
-  if (focalYear > 1945 && wd.description && MODERN_STATE_DESC_RE.test(wd.description)) {
-    score -= 140;
-  }
+  const score = scoreCandidateProminence(wd, kind, referencedQids.has(row.qid));
   return { qid: row.qid, title: row.title, wd, kind, focalYear, region, score };
 }
 
@@ -1101,7 +1103,7 @@ async function materializeVaultCandidate(
   if (leadText.length < 150 || wp.leadSummary.length < 40) return undefined;
 
   const name = c.wd.label?.trim() || c.title;
-  const slug = makeUniqueSlug(name, usedSlugs);
+  const slug = slugifyUnique(name, usedSlugs, "entity");
   const dateLabel = deriveVaultDateLabel(c.wd, c.focalYear);
   const shortBlurb = trimCleanSentences(wp.leadSummary, 200);
   const subtitle = formatVaultSubtitle(c.wd, c.kind, c.region);

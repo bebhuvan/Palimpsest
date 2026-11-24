@@ -1,5 +1,6 @@
 import type { OriginTrail } from "@atlas/schema";
 import { collectSources } from "./seed-sources.ts";
+import { buildExpansionOriginTrails } from "./seed-trails-expansion.ts";
 
 export function buildOriginTrails(): OriginTrail[] {
   return [
@@ -934,5 +935,6 @@ export function buildOriginTrails(): OriginTrail[] {
       ],
       sources: collectSources(["wpHundiFinance", "wpChangan", "akMoreland1623"]),
     },
+    ...buildExpansionOriginTrails(),
   ];
 }

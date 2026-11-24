@@ -108,13 +108,15 @@ async function fetchWikimediaEntityBatch(
   vault: Vault,
   qids: readonly Qid[],
   today: string,
-): Promise<void> {
+): Promise<{ pinned: number; skipped: number }> {
   const missing: Qid[] = [];
   for (const qid of qids) {
     if ((await vault.get("wikidata", qid)).status !== "hit") missing.push(qid);
   }
+  let pinned = 0;
   for (let i = 0; i < missing.length; i += 50) {
     const batch = missing.slice(i, i + 50);
+    await sleep(WIKIMEDIA_REQUEST_GAP_MS);
     const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${batch.join("|")}&format=json`;
     const data = (await fetchWikimediaJson(url)) as {
       entities?: Record<string, { id?: string; lastrevid?: number }>;
@@ -132,8 +134,10 @@ async function fetchWikimediaEntityBatch(
         },
         ENCODER.encode(JSON.stringify(entity)),
       );
+      pinned += 1;
     }
   }
+  return { pinned, skipped: qids.length - missing.length };
 }
 
 async function fetchWikipediaPage(
@@ -141,9 +145,9 @@ async function fetchWikipediaPage(
   lang: string,
   title: string,
   today: string,
-): Promise<void> {
+): Promise<"pinned" | "skipped" | "failed"> {
   const key = `${lang}:${title}`;
-  if ((await vault.get("wikipedia", key)).status === "hit") return;
+  if ((await vault.get("wikipedia", key)).status === "hit") return "skipped";
   const enc = encodeURIComponent(title.replace(/ /g, "_"));
   await sleep(WIKIMEDIA_REQUEST_GAP_MS);
   const meta = (await fetchWikimediaJson(
@@ -159,7 +163,7 @@ async function fetchWikipediaPage(
   const htmlRes = await fetchWithRetry(
     `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`,
   );
-  if (!htmlRes.ok) return;
+  if (!htmlRes.ok) return "failed";
   const html = await htmlRes.text();
   const payload = { ...meta, html };
   await vault.put(
@@ -172,6 +176,52 @@ async function fetchWikipediaPage(
     },
     ENCODER.encode(JSON.stringify(payload)),
   );
+  return "pinned";
+}
+
+/** Harvest missing Wikidata entities (in 50-QID batches) into the SHA-256 Vault. */
+export async function fetchWikidataQidsIntoVault(
+  vault: Vault,
+  qids: readonly Qid[],
+): Promise<{ pinned: number; skipped: number }> {
+  const unique = [...new Set(qids)];
+  const today = new Date().toISOString().slice(0, 10);
+  return fetchWikimediaEntityBatch(vault, unique, today);
+}
+
+function logWikiProgress(
+  done: number,
+  total: number,
+  summary: { pinned: number; skipped: number; failed: string[] },
+): void {
+  if (total < 25) return;
+  if (done % 25 !== 0 && done !== total) return;
+  console.log(
+    `  wiki harvest: ${done}/${total} (pinned=${summary.pinned}, skipped=${summary.skipped}, failed=${summary.failed.length})`,
+  );
+}
+
+/** Harvest missing Wikipedia articles by exact title, tolerating per-title HTTP 404/network errors. */
+export async function fetchWikipediaTitlesIntoVault(
+  vault: Vault,
+  titles: readonly string[],
+  lang = "en",
+): Promise<{ pinned: number; skipped: number; failed: string[] }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const unique = [...new Set(titles.map((t) => t.trim()).filter(Boolean))];
+  const summary = { pinned: 0, skipped: 0, failed: [] as string[] };
+  for (const [idx, title] of unique.entries()) {
+    try {
+      const status = await fetchWikipediaPage(vault, lang, title, today);
+      if (status === "pinned") summary.pinned += 1;
+      else if (status === "skipped") summary.skipped += 1;
+      else summary.failed.push(`${title}: empty or non-OK HTML response`);
+    } catch (error) {
+      summary.failed.push(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    logWikiProgress(idx + 1, unique.length, summary);
+  }
+  return summary;
 }
 
 /**
@@ -194,8 +244,8 @@ export async function harvestQidsIntoVault(
     for (const lang of langs) {
       const title = entity.sitelinks[`${lang}wiki`];
       if (title) {
-        await fetchWikipediaPage(vault, lang, title, today);
-        harvested += 1;
+        const status = await fetchWikipediaPage(vault, lang, title, today);
+        if (status === "pinned") harvested += 1;
       }
     }
   }

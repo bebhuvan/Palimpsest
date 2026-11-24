@@ -12,9 +12,15 @@ import {
   type EntitySummary,
   formatYear,
   type GroundDrillResponse,
+  type HistoricalBeliefSite,
+  HistoricalBeliefSitesSchema,
   isYearInSpan,
   HistoricalCitiesSchema,
   type HistoricalCity,
+  type HistoricalConflict,
+  HistoricalConflictsSchema,
+  type HistoricalVoice,
+  HistoricalVoicesSchema,
   type LanguagePoint,
   LanguagePointsSchema,
   LENS_META,
@@ -22,6 +28,8 @@ import {
   type MapLens,
   MapLensSchema,
   type OriginTrail,
+  type PolityBrief,
+  type PolityIndexEntry,
   REGION_LABELS,
   type SearchHit,
   type StoryBeacon,
@@ -36,12 +44,14 @@ import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
+import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { countWord, titleParts } from "#lib/dossier-view.ts";
 import { LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
-import { queryGround } from "#lib/runtime-client.ts";
+import { findPolityEntry, loadPolityBrief, queryGround } from "#lib/runtime-client.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -64,9 +74,15 @@ let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
+let conflicts = $state<HistoricalConflict[]>([]);
+let beliefs = $state<HistoricalBeliefSite[]>([]);
+let voices = $state<HistoricalVoice[]>([]);
 let activeGround = $state<GroundDrillResponse | null>(null);
 let groundPin = $state<Coords | null>(null);
 let groundLoading = $state(false);
+let activePolity = $state<PolityBrief | null>(null);
+let activePolityEntry = $state<PolityIndexEntry | null>(null);
+let polityLoading = $state(false);
 let drillMode = $state(false);
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
@@ -78,24 +94,97 @@ const peekSummary = $derived(
 let nonce = 0;
 let fetchSeq = 0;
 let groundSeq = 0;
+let politySeq = 0;
+let recentSurprises: string[] = [];
 let archivesPromise: Promise<ArchivesIndex | null> | null = null;
+let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
+let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
+let voicesPromise: Promise<HistoricalVoice[] | null> | null = null;
 const dossierCache = new Map<string, Dossier>();
 
-function ensureArchivesLoaded(): Promise<ArchivesIndex | null> {
-  if (archives) return Promise.resolve(archives);
+function lazyFetchValidated<T>(
+  url: string,
+  parse: (raw: unknown) => T,
+  onLoaded: (val: T) => void,
+  onFail: () => void,
+): Promise<T | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
-  if (archivesPromise) return archivesPromise;
-  archivesPromise = fetch("/api/v1/archives.json")
+  return fetch(url)
     .then(async (res) => {
       if (!res.ok) return null;
-      const parsed = ArchivesIndexSchema.parse(await res.json());
-      archives = parsed;
+      const parsed = parse(await res.json());
+      onLoaded(parsed);
       return parsed;
     })
     .catch(() => {
-      archivesPromise = null;
+      onFail();
       return null;
     });
+}
+
+function ensureConflictsLoaded(): Promise<HistoricalConflict[] | null> {
+  if (conflicts.length > 0) return Promise.resolve(conflicts);
+  conflictsPromise ??= lazyFetchValidated(
+    "/api/v1/conflicts.json",
+    (raw) => HistoricalConflictsSchema.parse(raw),
+    (parsed) => {
+      conflicts = parsed;
+    },
+    () => {
+      conflictsPromise = null;
+    },
+  );
+  return conflictsPromise;
+}
+
+function ensureBeliefsLoaded(): Promise<HistoricalBeliefSite[] | null> {
+  if (beliefs.length > 0) return Promise.resolve(beliefs);
+  beliefsPromise ??= lazyFetchValidated(
+    "/api/v1/beliefs.json",
+    (raw) => HistoricalBeliefSitesSchema.parse(raw),
+    (parsed) => {
+      beliefs = parsed;
+    },
+    () => {
+      beliefsPromise = null;
+    },
+  );
+  return beliefsPromise;
+}
+
+function ensureVoicesLoaded(): Promise<HistoricalVoice[] | null> {
+  if (voices.length > 0) return Promise.resolve(voices);
+  voicesPromise ??= lazyFetchValidated(
+    "/api/v1/voices.json",
+    (raw) => HistoricalVoicesSchema.parse(raw),
+    (parsed) => {
+      voices = parsed;
+    },
+    () => {
+      voicesPromise = null;
+    },
+  );
+  return voicesPromise;
+}
+
+$effect(() => {
+  if (lens === "shocks") void ensureConflictsLoaded();
+  if (lens === "beliefs") void ensureBeliefsLoaded();
+  if (lens === "voices") void ensureVoicesLoaded();
+});
+
+function ensureArchivesLoaded(): Promise<ArchivesIndex | null> {
+  if (archives) return Promise.resolve(archives);
+  archivesPromise ??= lazyFetchValidated(
+    "/api/v1/archives.json",
+    (raw) => ArchivesIndexSchema.parse(raw),
+    (parsed) => {
+      archives = parsed;
+    },
+    () => {
+      archivesPromise = null;
+    },
+  );
   return archivesPromise;
 }
 
@@ -106,13 +195,20 @@ function clearGroundState() {
   groundLoading = false;
 }
 
+function clearPolityState() {
+  politySeq += 1;
+  activePolity = null;
+  activePolityEntry = null;
+  polityLoading = false;
+}
+
 /**
  * The front page of the year being read: the dossiers nearest to it, wherever they happened, so
  * every turn of the timeline reprints the news from another century.
  */
 const nearYear = $derived(
   [...data.index.dossiers]
-    .sort((a, b) => Math.abs(a.focalYear - year) - Math.abs(b.focalYear - year))
+    .sort((a, b) => scoreDossierForYearAndLens(a, year, lens) - scoreDossierForYearAndLens(b, year, lens))
     .slice(0, 5)
     .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
 );
@@ -146,6 +242,9 @@ function buildUrlQuery(): string {
     params.set("step", String(trailStopIdx + 1));
   } else if (activeDossier && studioMode !== "closed") {
     params.set("dossier", activeDossier.slug);
+  } else if ((activePolity || activePolityEntry) && studioMode !== "closed") {
+    const slug = activePolity?.slug ?? activePolityEntry?.slug;
+    if (slug) params.set("polity", slug);
   } else if (groundPin && studioMode !== "closed") {
     const lat = Math.round(groundPin[1] * 1000) / 1000;
     const lon = Math.round(groundPin[0] * 1000) / 1000;
@@ -188,6 +287,7 @@ async function openDossier(
 ): Promise<boolean> {
   const seq = ++fetchSeq;
   clearGroundState();
+  clearPolityState();
   activeTrail = null;
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
@@ -212,11 +312,13 @@ async function drillGround(
   historyMode: "push" | "replace" = "push",
   zoom = 4.2,
   fly = true,
+  keepPolity = false,
 ): Promise<void> {
   const seq = ++groundSeq;
   activeDossier = null;
   activeTrail = null;
   highlightedArcId = null;
+  if (!keepPolity) clearPolityState();
   if (targetYear !== year) year = targetYear;
   groundPin = coords;
   studioMode = "split";
@@ -245,10 +347,58 @@ async function drillGround(
   }
 }
 
+async function openPolity(
+  slugOrName: string,
+  clickedCoords?: Coords,
+  targetYear?: Year,
+  historyMode: "push" | "replace" = "push",
+): Promise<void> {
+  const seq = ++politySeq;
+  activeDossier = null;
+  activeTrail = null;
+  highlightedArcId = null;
+  polityLoading = true;
+  activePolity = null;
+  activePolityEntry = null;
+  studioMode = "split";
+  mobileSnap = "half";
+  const resolvedYear = targetYear ?? year;
+  if (targetYear !== undefined) year = targetYear;
+
+  try {
+    const entry = await findPolityEntry(slugOrName);
+    if (seq !== politySeq) return;
+    if (!entry) {
+      polityLoading = false;
+      if (clickedCoords) {
+        await drillGround(clickedCoords, resolvedYear, historyMode, 4.2, true, false);
+      }
+      return;
+    }
+    activePolityEntry = entry;
+    const focusCoords = clickedCoords ?? entry.coords;
+    const briefPromise = entry.slug ? loadPolityBrief(entry.slug) : Promise.resolve(null);
+    void drillGround(
+      focusCoords,
+      resolvedYear,
+      historyMode,
+      clickedCoords ? 4.2 : 3.8,
+      true,
+      true,
+    );
+    const brief = await briefPromise;
+    if (seq !== politySeq) return;
+    activePolity = brief;
+  } finally {
+    if (seq === politySeq) polityLoading = false;
+  }
+}
+
 function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
   const found = data.trails.find((t) => t.slug === slug);
   if (!found) return;
   clearGroundState();
+  clearPolityState();
   activeDossier = null;
   studioMode = "closed";
   activeTrail = found;
@@ -285,16 +435,16 @@ function handleSelectBeacon(beacon: StoryBeacon) {
 function handleSelectCity(city: HistoricalCity) {
   activeTrail = null;
   const peak = [...city.samples].sort((a, b) => b[1] - a[1])[0] ?? city.samples[0];
-  if (peak) year = peak[0];
+  const targetYear = peak?.[0] ?? year;
   lens = "peoples";
-  flyTarget = { coords: city.coords, zoom: 5.2, nonce: ++nonce };
-  syncUrl("push");
+  void drillGround(city.coords, targetYear, "push", 5.2, true, false);
 }
 
 function handleSurpriseMe() {
-  const pool = data.index.beacons.filter((b) => b.dossierSlug !== activeDossier?.slug);
-  const pick = pool[Math.floor(Math.random() * pool.length)] ?? data.index.beacons[0];
-  if (pick) handleSelectBeacon(pick);
+  const pick = pickSurpriseBeacon(data.index.beacons, lens, activeDossier?.slug, recentSurprises);
+  if (!pick) return;
+  recentSurprises = [pick.dossierSlug, ...recentSurprises.filter((s) => s !== pick.dossierSlug)].slice(0, 8);
+  handleSelectBeacon(pick);
 }
 
 function handleSelectEntityHit(entity: EntitySummary) {
@@ -352,8 +502,7 @@ function handleSelectSearchHit(hit: SearchHit) {
     case "polity": {
       lens = "peoples";
       const targetYear = hit.year ?? year;
-      if (hit.coords) void drillGround(hit.coords, targetYear, "push", 4.2, true);
-      else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
+      void openPolity(hit.slug ?? hit.title, hit.coords, targetYear, "push");
       return;
     }
     case "city": {
@@ -453,8 +602,20 @@ function applyUrlState(search: string) {
   const qDossier = params.get("dossier");
   if (qDossier) {
     clearGroundState();
+    clearPolityState();
     studioMode = "split";
     void openDossier(qDossier, parsedYear.success ? parsedYear.data : undefined, "replace");
+    return;
+  }
+
+  const qPolity = params.get("polity");
+  if (qPolity) {
+    void openPolity(
+      qPolity,
+      undefined,
+      parsedYear.success ? parsedYear.data : undefined,
+      "replace",
+    );
     return;
   }
 
@@ -472,6 +633,7 @@ function applyUrlState(search: string) {
         "replace",
         4.2,
         true,
+        false,
       );
       return;
     }
@@ -480,6 +642,7 @@ function applyUrlState(search: string) {
   activeDossier = null;
   activeTrail = null;
   clearGroundState();
+  clearPolityState();
   studioMode = "closed";
 }
 
@@ -504,7 +667,8 @@ onMount(() => {
     }),
   ]).then(() => {
     if (groundPin !== null && activeGround?.source !== "d1") {
-      void drillGround(groundPin, year, "replace", 4.2, false);
+      const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
+      void drillGround(groundPin, year, "replace", 4.2, false, keep);
     }
   });
 });
@@ -555,9 +719,13 @@ onMount(() => {
         {cities}
         {peoples}
         {archives}
+        {conflicts}
+        {beliefs}
+        {voices}
         {year}
         {lens}
         {activeDossier}
+        activePolityName={activePolity?.name ?? activePolityEntry?.name ?? null}
         {activeTrail}
         {trailStopIdx}
         {highlightedArcId}
@@ -567,6 +735,9 @@ onMount(() => {
         onToggleDrillMode={() => (drillMode = !drillMode)}
         onDrillGround={(coords) => {
           void drillGround(coords);
+        }}
+        onSelectPolity={(name, coords) => {
+          void openPolity(name, coords);
         }}
         onSelectDossier={(slug, y) => {
           void openDossier(slug, y);
@@ -643,6 +814,7 @@ onMount(() => {
       {#if activeDossier !== null && studioMode !== "closed"}
         <DossierStudio
           dossier={activeDossier}
+          activeLens={lens}
           onClose={() => {
             studioMode = "closed";
             highlightedArcId = null;
@@ -656,7 +828,44 @@ onMount(() => {
           onSelectDossier={(slug, y) => {
             void openDossier(slug, y);
           }}
+          onSelectPolity={(slug, targetY) => {
+            void openPolity(slug, undefined, targetY ?? year, "push");
+          }}
           onPeekEntity={(slug) => (peekSlug = slug)}
+        />
+      {:else if (activePolity !== null || activePolityEntry !== null || polityLoading) && studioMode === "split"}
+        <PolityStudio
+          brief={activePolity}
+          loading={polityLoading}
+          {year}
+          activeLens={lens}
+          ground={activeGround}
+          {groundLoading}
+          onClose={() => {
+            clearPolityState();
+            clearGroundState();
+            studioMode = "closed";
+            syncUrl("push");
+          }}
+          onSelectPolity={(slugOrName, targetY) => {
+            void openPolity(slugOrName, undefined, targetY ?? year, "push");
+          }}
+          onSelectDossier={(slug, y) => {
+            void openDossier(slug, y);
+          }}
+          onPeekEntity={(slug) => (peekSlug = slug)}
+          onJumpYear={(nextYear) => {
+            year = nextYear;
+            syncUrl("replace");
+            if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false, true);
+          }}
+          onDrillCoords={(nextCoords) => {
+            void drillGround(nextCoords, year, "push", 4.2, true, false);
+          }}
+          onFlyTo={(coords, zoom = 4.2) => {
+            mobileSnap = "peek";
+            flyTarget = { coords, zoom, nonce: ++nonce };
+          }}
         />
       {:else if groundPin !== null && studioMode === "split"}
         <GroundDrillPanel
@@ -665,6 +874,7 @@ onMount(() => {
           {year}
           onClose={() => {
             clearGroundState();
+            clearPolityState();
             studioMode = "closed";
             syncUrl("push");
           }}
@@ -682,6 +892,9 @@ onMount(() => {
             void openDossier(slug, y);
           }}
           onPeekEntity={(slug) => (peekSlug = slug)}
+          onSelectPolity={(slug, peak) => {
+            void openPolity(slug, groundPin ?? undefined, peak ?? year, "push");
+          }}
         />
       {:else}
         <div class="start-here">
@@ -712,8 +925,8 @@ onMount(() => {
                   <span class="h-place">{n.parts.place}</span>
                   {#if i === 0}
                     <span class="h-sub">{n.d.subtitle}</span>
-                  {:else if n.parts.theme}
-                    <span class="h-theme">{n.parts.theme}</span>
+                  {:else if n.parts.theme || n.d.subtitle}
+                    <span class="h-theme">{n.parts.theme || n.d.subtitle}</span>
                   {/if}
                 </a>
               </li>
@@ -751,7 +964,8 @@ onMount(() => {
       year = next;
       syncUrl("replace");
       if (groundPin !== null && activeDossier === null) {
-        void drillGround(groundPin, next, "replace", 4.2, false);
+        const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
+        void drillGround(groundPin, next, "replace", 4.2, false, keep);
       }
     }}
   />

@@ -79,6 +79,11 @@ export interface WikidataSummary {
   effectQids?: Qid[];
   namedAfterQids?: Qid[];
   spokenLanguageQids?: Qid[];
+  headOfStateQids?: Qid[];
+  headOfGovQids?: Qid[];
+  govFormQids?: Qid[];
+  followsQids?: Qid[];
+  followedByQids?: Qid[];
   wikisourceTitle?: string;
   wikiquoteTitle?: string;
 }
@@ -386,9 +391,14 @@ type RelationalClaimKey =
   | "causeQids"
   | "effectQids"
   | "namedAfterQids"
-  | "spokenLanguageQids";
+  | "spokenLanguageQids"
+  | "headOfStateQids"
+  | "headOfGovQids"
+  | "govFormQids"
+  | "followsQids"
+  | "followedByQids";
 
-const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string]> = [
+const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string, number?]> = [
   ["capitalQids", "P36"],
   ["languageQids", "P37"],
   ["currencyQids", "P38"],
@@ -418,12 +428,17 @@ const RELATIONAL_CLAIMS: ReadonlyArray<[RelationalClaimKey, string]> = [
   ["effectQids", "P1542"],
   ["namedAfterQids", "P138"],
   ["spokenLanguageQids", "P1412"],
+  ["headOfStateQids", "P35", 8],
+  ["headOfGovQids", "P6", 6],
+  ["govFormQids", "P122", 4],
+  ["followsQids", "P155", 4],
+  ["followedByQids", "P156", 4],
 ];
 
 function extractRelationalClaims(entity: WikidataEntity): Partial<WikidataSummary> {
   const out: Partial<Record<RelationalClaimKey, Qid[]>> = {};
-  for (const [field, pid] of RELATIONAL_CLAIMS) {
-    const qids = extractItemQids(entity, pid);
+  for (const [field, pid, limit] of RELATIONAL_CLAIMS) {
+    const qids = extractItemQids(entity, pid, limit);
     if (qids.length > 0) out[field] = qids;
   }
   const wikisourceTitle = entity.sitelinks.enwikisource;

@@ -29,6 +29,7 @@ interface GroundCellRow {
 
 interface PolityRow {
   id: number;
+  slug: string | null;
   name: string;
   from_year: number;
   to_year: number;
@@ -166,6 +167,7 @@ function lonFilterClause(lon: number, lonDelta: number): { sql: string; params: 
 function mapPolity(row: PolityRow): PolityIndexEntry {
   return {
     id: row.id,
+    ...(row.slug ? { slug: row.slug } : {}),
     name: row.name,
     from: row.from_year as Year,
     to: row.to_year as Year,
@@ -318,7 +320,7 @@ function buildPolityChunks(db: D1Database, polityIds: readonly number[]): D1Prep
     stmts.push(
       db
         .prepare(
-          `SELECT id, name, from_year, to_year, peak_year, lon, lat, max_area_km2, qid, native_label, summary, dossier_slug, entity_slug FROM polities WHERE id IN (${placeholders})`,
+          `SELECT id, slug, name, from_year, to_year, peak_year, lon, lat, max_area_km2, qid, native_label, summary, dossier_slug, entity_slug FROM polities WHERE id IN (${placeholders})`,
         )
         .bind(...chunk),
     );

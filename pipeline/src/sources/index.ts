@@ -12,9 +12,11 @@ export {
   type ParsedGlottolog,
   parseGlottolog,
 } from "./glottolog.ts";
+export { slugifyUnique } from "./html-clean.ts";
 export {
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
+  type LlmUsage,
   parseProviderModel,
 } from "./llm-client.ts";
 export {
@@ -31,7 +33,11 @@ export {
   summarizeWikidataEntity,
   type WikidataSummary,
 } from "./wikidata.ts";
-export { harvestQidsIntoVault } from "./wikimedia-fetch.ts";
+export {
+  fetchWikidataQidsIntoVault,
+  fetchWikipediaTitlesIntoVault,
+  harvestQidsIntoVault,
+} from "./wikimedia-fetch.ts";
 export {
   type ParsedWikipediaArticle,
   parseWikipediaBundle,

@@ -13,17 +13,24 @@ import {
   ArchivesIndexSchema,
   type AtlasIndex,
   AtlasIndexSchema,
+  cityToPlaceSlug,
   DOSSIER_FACETS,
   DossierSchema,
   EntityRecordSchema,
   EntitySummariesSchema,
+  GlobalArcsSchema,
+  HistoricalBeliefSitesSchema,
   type HistoricalCity,
   HistoricalCitySchema,
+  HistoricalConflictsSchema,
+  HistoricalVoicesSchema,
   LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
   MAP_LENSES,
   OriginTrailsSchema,
+  PlaceCorePayloadSchema,
+  PolityBriefSchema,
   PolityTonesSchema,
   RuntimeCapabilitiesSchema,
   type SourceCitation,
@@ -34,26 +41,35 @@ import {
   type GlottologLanguage,
   loadLocalArchivesCorpus,
   type ParsedGlottolog,
-  parseChandler,
   parseGlottolog,
+  parseWikipediaBundle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import {
-  buildGroundAndPolities,
+  compileBeliefsList,
+  compileConflictsList,
+  compileDotNotesShards,
+  compileVoicesList,
+  hydrateEntitiesWithCorePass,
+} from "./dot-notes.ts";
+import {
   clearDirectoryFiles,
+  loadCliopatriaStratigraphy,
   writeD1SqlBundle,
   writeGroundStaticArtifacts,
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { syncIntroPeekDoors } from "./harvest-graph.ts";
 import { compileLandOutline } from "./land-outline.ts";
+import { buildAllPolityBriefs } from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
+import { enrichRabbitHolesAndBacklinks } from "./rabbit-holes.ts";
 import {
-  ANCHOR_CITIES,
-  CITY_ENDED_YEARS,
+  buildCities,
   extractTopFamilyHomelands,
   FALLBACK_LANGUAGES,
   PRIORITY_ISO_CODES,
+  resolveCityWikiTitle,
   resolveLanguageSpan,
   writePmtilesStub,
 } from "./seed-data-tables.ts";
@@ -133,50 +149,86 @@ function buildBalancedLanguages(parsed: ParsedGlottolog): LanguagePoint[] {
   ];
 }
 
-function mergeAnchorCity(byKey: Map<string, HistoricalCity>, anchor: HistoricalCity): void {
-  const key = `${anchor.name}|${anchor.country}`;
-  const existing = byKey.get(key);
-  if (!existing) {
-    byKey.set(key, HistoricalCitySchema.parse(anchor));
-    return;
-  }
-  const merged = new Map(existing.samples);
-  for (const [y, pop] of anchor.samples) {
-    if (!merged.has(y)) merged.set(y, pop);
-  }
-  const sorted = [...merged.entries()].sort((a, b) => a[0] - b[0]);
-  const endedYear = anchor.endedYear ?? existing.endedYear;
-  byKey.set(
-    key,
-    HistoricalCitySchema.parse({
-      ...existing,
-      samples: sorted,
-      ...(endedYear !== undefined ? { endedYear } : {}),
-    }),
+async function resolveCityWikiUrl(
+  vault: Vault,
+  name: string,
+  country: string,
+): Promise<string | undefined> {
+  const cand = resolveCityWikiTitle(name, country);
+  const hit = await vault.get("wikipedia", `en:${cand}`);
+  if (hit.status !== "hit") return undefined;
+  const article = parseWikipediaBundle(hit.bytes, "en");
+  if (/\bmay refer to\b/i.test(article.leadSummary)) return undefined;
+  return article.url;
+}
+
+const MAX_INLINE_CITIES = 100;
+
+function scoreCityInlinePriority(city: HistoricalCity): number {
+  const peakPop = Math.max(1000, ...city.samples.map((s) => s[1]));
+  const firstYear = city.samples[0]?.[0] ?? 1800;
+  return (
+    city.samples.length * 10 +
+    Math.log10(peakPop) * 4 +
+    (firstYear < 1500 ? 18 : firstYear < 1800 ? 8 : 0)
   );
 }
 
-function buildCities(csvPath: string): HistoricalCity[] {
-  const byKey = new Map<string, HistoricalCity>();
-  if (existsSync(csvPath)) {
-    for (const c of parseChandler(new Uint8Array(readFileSync(csvPath)))) {
-      if (c.populations.length === 0 || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180) continue;
-      const key = `${c.city}|${c.country}`;
-      const endedYear = CITY_ENDED_YEARS.get(key);
-      byKey.set(
-        key,
-        HistoricalCitySchema.parse({
-          name: c.city,
-          country: c.country,
-          coords: [round3(c.lon), round3(c.lat)],
-          samples: c.populations.map((p) => [p.year, p.population] as const),
-          ...(endedYear !== undefined ? { endedYear } : {}),
-        }),
-      );
-    }
+async function hydrateCitiesWithPlacePass(
+  cities: HistoricalCity[],
+  vault: Vault | null,
+): Promise<{ cities: HistoricalCity[]; enrichedCount: number }> {
+  if (!vault) return { cities, enrichedCount: 0 };
+  const matches: Array<{
+    idx: number;
+    score: number;
+    blurb: string;
+    detail?: string;
+    model: string;
+    promptVersion: string;
+    synthesizedAt: string;
+  }> = [];
+  for (const [idx, city] of cities.entries()) {
+    const slug = cityToPlaceSlug(city.name, city.country);
+    const pass = await vault.getEnrichmentPass("place", slug, "place.core");
+    if (!pass) continue;
+    const parsed = PlaceCorePayloadSchema.safeParse(pass.payload);
+    if (!parsed.success) continue;
+    matches.push({
+      idx,
+      score: scoreCityInlinePriority(city),
+      blurb: parsed.data.blurb,
+      ...(parsed.data.signatureDetail ? { detail: parsed.data.signatureDetail } : {}),
+      model: pass.model,
+      promptVersion: pass.promptVersion,
+      synthesizedAt: pass.synthesizedAt,
+    });
   }
-  for (const anchor of ANCHOR_CITIES) mergeAnchorCity(byKey, anchor);
-  return [...byKey.values()];
+  matches.sort((a, b) => b.score - a.score);
+  const byIdx = new Map(matches.slice(0, MAX_INLINE_CITIES).map((m) => [m.idx, m]));
+  const out: HistoricalCity[] = [];
+  for (const [idx, city] of cities.entries()) {
+    const hit = byIdx.get(idx);
+    if (!hit) {
+      out.push(city);
+      continue;
+    }
+    const wikiUrl = await resolveCityWikiUrl(vault, city.name, city.country);
+    out.push(
+      HistoricalCitySchema.parse({
+        ...city,
+        blurb: hit.blurb,
+        ...(hit.detail ? { signatureDetail: hit.detail } : {}),
+        ...(wikiUrl ? { wikipediaUrl: wikiUrl } : {}),
+        modelMeta: {
+          model: hit.model,
+          promptVersion: hit.promptVersion,
+          synthesizedAt: hit.synthesizedAt,
+        },
+      }),
+    );
+  }
+  return { cities: out, enrichedCount: matches.length };
 }
 
 function copyTileIfChanged(src: string, dest: string): void {
@@ -283,6 +335,55 @@ function emitEdgeAndSeoFiles(
   );
 }
 
+export function loadReferenceLayers(rawDir: string): {
+  cities: ReturnType<typeof buildCities>;
+  languages: ReturnType<typeof buildBalancedLanguages>;
+} {
+  const cities = buildCities(join(rawDir, "chandlerV2.csv"));
+  const glottoZip = join(rawDir, "glottolog-cldf-v5.3.zip");
+  const languages = existsSync(glottoZip)
+    ? buildBalancedLanguages(parseGlottolog(new Uint8Array(readFileSync(glottoZip))))
+    : [...FALLBACK_LANGUAGES];
+  return { cities, languages };
+}
+
+export function buildArchivesIndexData(
+  generatedAt: string,
+  localCorpus: ReturnType<typeof loadLocalArchivesCorpus>,
+  seedContent: Awaited<ReturnType<typeof buildSeedContent>>,
+) {
+  const archiveSources = new Map<string, SourceCitation>();
+  for (const src of [
+    ...localCorpus.sources,
+    ...seedContent.museumSources,
+    ...seedContent.sources,
+  ]) {
+    archiveSources.set(src.id, src);
+  }
+  const archivesReferencedIds = new Set<string>([
+    ...localCorpus.postmarkDispatches.map((d) => d.citationId),
+    ...seedContent.museumArtifacts.map((a) => a.citationId),
+  ]);
+  return ArchivesIndexSchema.parse({
+    schemaVersion: 1,
+    generatedAt,
+    sourceMode: localCorpus.sourceMode,
+    totals: {
+      paperLanternsVolumes: localCorpus.paperLanternsVolumes.length,
+      paperLanternsLetters: localCorpus.paperLanternsTotalLetters,
+      postmarkDispatches: localCorpus.postmarkDispatches.length,
+      aksharaBooks: localCorpus.aksharaBooks.length,
+      aksharaTables: localCorpus.aksharaTotalTables,
+      museumArtifacts: seedContent.museumArtifacts.length,
+    },
+    paperLanternsVolumes: localCorpus.paperLanternsVolumes,
+    postmarkDispatches: localCorpus.postmarkDispatches,
+    aksharaBooks: localCorpus.aksharaBooks,
+    museumArtifacts: seedContent.museumArtifacts,
+    sources: pruneSources([...archiveSources.values()], archivesReferencedIds),
+  });
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
@@ -292,55 +393,95 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const apiOutWeb = join(webStatic, "api/v1");
 
   mkdirSync(tilesOutWeb, { recursive: true });
-  for (const sub of ["dossiers", "trails", "entities"]) {
+  for (const sub of ["dossiers", "trails", "entities", "polities", "notes"]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
   }
 
   const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb);
-  const cities = buildCities(join(rawDir, "chandlerV2.csv"));
-  writeJsonDual(apiOutData, apiOutWeb, "cities.json", cities);
-
-  const glottoZip = join(rawDir, "glottolog-cldf-v5.3.zip");
-  const peoples = existsSync(glottoZip)
-    ? buildBalancedLanguages(parseGlottolog(new Uint8Array(readFileSync(glottoZip))))
-    : [...FALLBACK_LANGUAGES];
+  const { cities: rawCities, languages: peoples } = loadReferenceLayers(rawDir);
   writeJsonDual(apiOutData, apiOutWeb, "peoples.json", peoples);
 
+  const generatedAt = process.env.ATLAS_BUILD_TIME ?? DEFAULT_BUILD_TIME;
+  const siteUrl = process.env.ATLAS_SITE_URL ?? DEFAULT_SITE_URL;
   const clioZip = join(rawDir, "cliopatria-v0.2.0.zip");
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;
   const localCorpus = loadLocalArchivesCorpus();
+  let cities: HistoricalCity[] = rawCities;
+  let enrichedCitiesCount = 0;
   let seedContent: Awaited<ReturnType<typeof buildSeedContent>>;
   let validatedEntitySummaries: ReturnType<typeof EntitySummariesSchema.parse>;
-  let ground: Awaited<ReturnType<typeof buildGroundAndPolities>>;
+  let archivesIndex: ReturnType<typeof ArchivesIndexSchema.parse>;
+  let strat: Awaited<ReturnType<typeof loadCliopatriaStratigraphy>>;
+  let polityResult: Awaited<ReturnType<typeof buildAllPolityBriefs>>;
+  let hydratedEntitiesCount = 0;
+  let noteShards = new Map<string, Record<string, unknown>>();
+  let conflicts = HistoricalConflictsSchema.parse([]);
+  let beliefs = HistoricalBeliefSitesSchema.parse([]);
+  let voices = HistoricalVoicesSchema.parse([]);
   try {
+    const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
+    cities = hydrated.cities;
+    enrichedCitiesCount = hydrated.enrichedCount;
+    writeJsonDual(apiOutData, apiOutWeb, "cities.json", cities);
+
     seedContent = await buildSeedContent(vault, localCorpus.excerpts);
     validatedEntitySummaries = EntitySummariesSchema.parse(seedContent.entitySummaries);
-    syncIntroPeekDoors(seedContent.dossiers, validatedEntitySummaries);
-    ground = await buildGroundAndPolities(
-      clioZip,
-      vault,
-      seedContent.dossiers,
+    hydratedEntitiesCount = await hydrateEntitiesWithCorePass(
+      seedContent.entities,
       validatedEntitySummaries,
+      vault,
     );
+    syncIntroPeekDoors(seedContent.dossiers, validatedEntitySummaries);
+    archivesIndex = buildArchivesIndexData(generatedAt, localCorpus, seedContent);
+    strat = loadCliopatriaStratigraphy(clioZip);
+    polityResult = await buildAllPolityBriefs({
+      rawPolities: strat.polities,
+      cells: strat.cells,
+      vault,
+      dossiers: seedContent.dossiers,
+      entitySummaries: validatedEntitySummaries,
+      cities,
+      languages: peoples,
+      archivesIndex,
+    });
+    await enrichRabbitHolesAndBacklinks({
+      vault,
+      dossiers: seedContent.dossiers,
+      trails: seedContent.trails,
+      entities: seedContent.entities,
+      briefs: polityResult.briefs,
+    });
+    noteShards = await compileDotNotesShards({
+      vault,
+      cities: rawCities,
+      languages: peoples,
+      archivesIndex,
+      entities: seedContent.entities,
+    });
+    conflicts = HistoricalConflictsSchema.parse(await compileConflictsList(vault));
+    beliefs = HistoricalBeliefSitesSchema.parse(await compileBeliefsList(vault));
+    voices = HistoricalVoicesSchema.parse(await compileVoicesList(vault));
   } finally {
     vault?.close();
   }
 
-  const {
-    dossiers,
-    beacons,
-    globalArcs,
-    trails,
-    sources,
-    entities,
-    museumArtifacts,
-    museumSources,
-  } = seedContent;
+  for (const [shardName, shard] of noteShards) {
+    writeJsonDual(apiOutData, apiOutWeb, `notes/${shardName}.json`, shard);
+  }
+  writeJsonDual(apiOutData, apiOutWeb, "conflicts.json", conflicts);
+  writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
+  writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
+  const dotNotesCount = [...noteShards.values()].reduce(
+    (sum, shard) => sum + Object.keys(shard).length,
+    0,
+  );
+
+  const { dossiers, beacons, globalArcs, trails, sources, entities, museumArtifacts } = seedContent;
   const politiesCount =
-    ground.featureCount > 0
-      ? ground.featureCount
+    strat.featureCount > 0
+      ? strat.featureCount
       : tiles.eras.reduce((sum, era) => sum + era.featureCount, 0);
 
   const dossierSlugs: string[] = [];
@@ -357,8 +498,14 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
   }
   writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
-  writeGroundStaticArtifacts(apiOutData, apiOutWeb, ground.polities, ground.cells);
-  const polityTones = PolityTonesSchema.parse(compilePolityTones(ground.polities, ground.cells));
+  for (const brief of polityResult.briefs) {
+    const validatedBrief = PolityBriefSchema.parse(brief);
+    writeJsonDual(apiOutData, apiOutWeb, `polities/${validatedBrief.slug}.json`, validatedBrief);
+  }
+  writeGroundStaticArtifacts(apiOutData, apiOutWeb, polityResult.polities, strat.cells);
+  const polityTones = PolityTonesSchema.parse(
+    compilePolityTones(polityResult.polities, strat.cells),
+  );
   writeJsonDual(apiOutData, apiOutWeb, "polity-tones.json", polityTones);
   const landPath = join(rawDir, "ne50.geojson");
   if (existsSync(landPath)) {
@@ -375,34 +522,6 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   }
   writeJsonDual(apiOutData, apiOutWeb, "trails.json", validatedTrails);
 
-  const generatedAt = process.env.ATLAS_BUILD_TIME ?? DEFAULT_BUILD_TIME;
-  const siteUrl = process.env.ATLAS_SITE_URL ?? DEFAULT_SITE_URL;
-  const archiveSources = new Map<string, SourceCitation>();
-  for (const src of [...localCorpus.sources, ...museumSources, ...sources]) {
-    archiveSources.set(src.id, src);
-  }
-  const archivesReferencedIds = new Set<string>([
-    ...localCorpus.postmarkDispatches.map((d) => d.citationId),
-    ...museumArtifacts.map((a) => a.citationId),
-  ]);
-  const archivesIndex = ArchivesIndexSchema.parse({
-    schemaVersion: 1,
-    generatedAt,
-    sourceMode: localCorpus.sourceMode,
-    totals: {
-      paperLanternsVolumes: localCorpus.paperLanternsVolumes.length,
-      paperLanternsLetters: localCorpus.paperLanternsTotalLetters,
-      postmarkDispatches: localCorpus.postmarkDispatches.length,
-      aksharaBooks: localCorpus.aksharaBooks.length,
-      aksharaTables: localCorpus.aksharaTotalTables,
-      museumArtifacts: museumArtifacts.length,
-    },
-    paperLanternsVolumes: localCorpus.paperLanternsVolumes,
-    postmarkDispatches: localCorpus.postmarkDispatches,
-    aksharaBooks: localCorpus.aksharaBooks,
-    museumArtifacts,
-    sources: pruneSources([...archiveSources.values()], archivesReferencedIds),
-  });
   writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
 
   const stats: AtlasIndex["stats"] = {
@@ -419,17 +538,17 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     museumCount: museumArtifacts.length,
   };
 
-  const indexReferencedIds = new Set<string>([
-    ...beacons.flatMap((b) => b.citations),
-    ...globalArcs.flatMap((a) => a.citations),
-  ]);
+  const validatedGlobalArcs = GlobalArcsSchema.parse(globalArcs);
+  writeJsonDual(apiOutData, apiOutWeb, "global-arcs.json", validatedGlobalArcs);
+
+  const indexReferencedIds = new Set<string>(beacons.flatMap((b) => b.citations));
   const index = AtlasIndexSchema.parse({
     schemaVersion: 1,
     generatedAt,
     stats,
     tiles,
     beacons,
-    globalArcs,
+    globalArcs: [],
     trails: validatedTrails.map((t) => ({
       slug: t.slug,
       title: t.title,
@@ -449,13 +568,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     index,
     trails: validatedTrails,
     entitySummaries: validatedEntitySummaries,
-    polities: ground.polities,
+    polities: polityResult.polities,
     cities,
     languages: peoples,
     archives: archivesIndex,
     allLetters: localCorpus.allLetters,
     allTables: localCorpus.allTables,
-    cells: ground.cells,
+    cells: strat.cells,
   });
 
   const runtime = RuntimeCapabilitiesSchema.parse({
@@ -490,6 +609,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       entityPattern: "/api/v1/entities/{slug}.json",
       archives: "/api/v1/archives.json",
       politiesIndex: "/api/v1/polities-index.json",
+      polityPattern: "/api/v1/polities/{slug}.json",
       groundManifest: "/api/v1/ground/manifest.json",
       groundTilePattern: "/api/v1/ground/{tileKey}.json",
       runtime: "/api/v1/runtime.json",
@@ -508,7 +628,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   );
 
   console.log(
-    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities · ${cities.length} cities · ${peoples.length} languages · ${dossiers.length} dossiers · ${entitySlugs.length} entities · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
+    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
   );
   return index.stats;
 }

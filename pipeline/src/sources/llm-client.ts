@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 
 export const DEFAULT_SYNTHESIS_MODEL = "zai/glm-5.3-flash";
 
-type ProviderRoute = "zai" | "opencode-go" | "openrouter";
+type ProviderRoute = "zai" | "opencode-go" | "opencode" | "openrouter" | "openai";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -12,12 +12,19 @@ export interface ResolvedModelRoute {
   envVar: string;
 }
 
+export interface LlmUsage {
+  promptTokens: number;
+  cachedTokens: number;
+  completionTokens: number;
+}
+
 export interface JsonCompletionOptions {
   modelSpec?: string | undefined;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number | undefined;
   maxTokens?: number | undefined;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
   retries?: number | undefined;
   retryDelayMs?: number | undefined;
   timeoutMs?: number | undefined;
@@ -37,14 +44,28 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://opencode.ai/zen/go/v1/chat/completions",
     envVar: "OPENCODE_GO_KEY",
   },
+  opencode: {
+    endpoint: "https://opencode.ai/zen/v1/chat/completions",
+    envVar: "OPENCODE_API_KEY",
+  },
   openrouter: {
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
     envVar: "OPENROUTER_API_KEY",
   },
+  openai: {
+    endpoint: "https://api.openai.com/v1/chat/completions",
+    envVar: "OPENAI_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
-  return value === "zai" || value === "opencode-go" || value === "openrouter";
+  return (
+    value === "zai" ||
+    value === "opencode-go" ||
+    value === "opencode" ||
+    value === "openrouter" ||
+    value === "openai"
+  );
 }
 
 /**
@@ -55,14 +76,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, or openrouter.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, or openai.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, openrouter.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai.`,
     );
   }
   if (!model) {
@@ -164,12 +185,22 @@ function sleep(ms: number): Promise<void> {
 }
 
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
+  const messages = [
+    { role: "system", content: opts.systemPrompt },
+    { role: "user", content: opts.userPrompt },
+  ];
+  if (route.route === "openai") {
+    return JSON.stringify({
+      model: route.model,
+      messages,
+      response_format: { type: "json_object" },
+      max_completion_tokens: opts.maxTokens ?? 4000,
+      reasoning_effort: opts.reasoningEffort ?? "low",
+    });
+  }
   const payload: Record<string, unknown> = {
     model: route.model,
-    messages: [
-      { role: "system", content: opts.systemPrompt },
-      { role: "user", content: opts.userPrompt },
-    ],
+    messages,
     response_format: { type: "json_object" },
     temperature: opts.temperature ?? 0.35,
     max_tokens: opts.maxTokens ?? 2800,
@@ -178,7 +209,7 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     payload.reasoning = { effort: "low" };
   } else {
     // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
-    payload.reasoning_effort = "low";
+    payload.reasoning_effort = opts.reasoningEffort ?? "low";
   }
   return JSON.stringify(payload);
 }
@@ -188,7 +219,9 @@ function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<
     "Content-Type": "application/json",
     Authorization: `Bearer ${apiKey}`,
   };
-  if (route.route === "openrouter") {
+  if (route.route === "zai") {
+    headers["Accept-Language"] = "en-US,en";
+  } else if (route.route === "openrouter") {
     headers["HTTP-Referer"] = "https://palimpsest-beta.workers.dev";
     headers["X-Title"] = "Atlas of When";
   }
@@ -197,10 +230,48 @@ function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<
 
 interface ChatCompletionPayload {
   choices?: Array<{ message?: { content?: unknown } }>;
-  error?: { message?: string };
+  usage?: {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    prompt_tokens_details?: { cached_tokens?: unknown };
+  };
+  error?: { message?: string; code?: string | number };
 }
 
-function extractMessageContent(rawBody: string, modelSpec: string, apiKey: string): string {
+const NON_RETRYABLE_ZAI_CODES = new Set(["1113", "1309", "1310", "1311"]);
+const RETRYABLE_ZAI_CODES = new Set(["1302", "1305"]);
+
+function parseZaiErrorCode(rawText: string): string | undefined {
+  try {
+    const parsed = JSON.parse(rawText) as { error?: { code?: unknown } };
+    const code = parsed.error?.code;
+    return code !== undefined && code !== null ? String(code) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function extractUsage(payload: ChatCompletionPayload): LlmUsage | undefined {
+  const u = payload.usage;
+  if (!u || typeof u.prompt_tokens !== "number" || typeof u.completion_tokens !== "number") {
+    return undefined;
+  }
+  const cached =
+    typeof u.prompt_tokens_details?.cached_tokens === "number"
+      ? u.prompt_tokens_details.cached_tokens
+      : 0;
+  return {
+    promptTokens: u.prompt_tokens,
+    cachedTokens: cached,
+    completionTokens: u.completion_tokens,
+  };
+}
+
+function extractCompletionResult(
+  rawBody: string,
+  modelSpec: string,
+  apiKey: string,
+): { content: string; usage?: LlmUsage | undefined } {
   let payload: ChatCompletionPayload;
   try {
     payload = JSON.parse(rawBody) as ChatCompletionPayload;
@@ -210,7 +281,8 @@ function extractMessageContent(rawBody: string, modelSpec: string, apiKey: strin
   }
   const content = payload.choices?.[0]?.message?.content;
   if (typeof content === "string" && content.trim().length > 0) {
-    return content;
+    const usage = extractUsage(payload);
+    return usage ? { content, usage } : { content };
   }
   const apiErr = payload.error?.message;
   const detail = apiErr ? `: ${apiErr}` : "";
@@ -250,7 +322,13 @@ async function executeSingleFetch(
   const rawText = await res.text().catch(() => "");
   if (res.ok) return { ok: true, body: rawText };
 
-  const retryable = res.status === 429 || res.status >= 500;
+  const code = route.route === "zai" ? parseZaiErrorCode(rawText) : undefined;
+  const retryable =
+    code !== undefined && NON_RETRYABLE_ZAI_CODES.has(code)
+      ? false
+      : (code !== undefined && RETRYABLE_ZAI_CODES.has(code)) ||
+        res.status === 429 ||
+        res.status >= 500;
   const detail = rawText.trim() || res.statusText;
   return {
     ok: false,
@@ -277,7 +355,8 @@ async function fetchCompletionWithRetry(
     const result = await executeSingleFetch(route, headers, body, timeoutMs, fetchImpl, apiKey);
     if (result.ok) return result.body;
     if (!result.retryable || attempt >= retries) throw result.error;
-    await sleep(retryDelayMs * 2 ** attempt);
+    const jitter = retryDelayMs > 0 ? Math.floor(Math.random() * 400) : 0;
+    await sleep(retryDelayMs * 2 ** attempt + jitter);
   }
 
   throw new Error(`Exhausted LLM retries for ${route.route}/${route.model}`);
@@ -388,13 +467,13 @@ async function completeViaOpencodeCli(
 }
 
 /**
- * Execute an OpenAI-compatible JSON completion request against Z.AI, OpenCode Go, or OpenRouter.
+ * Execute an OpenAI-compatible JSON completion request against Z.AI, OpenCode Go, OpenRouter, or OpenAI.
  */
 export async function completeJsonObject(
   opts: JsonCompletionOptions,
-): Promise<{ modelSpec: string; parsed: unknown }> {
+): Promise<{ modelSpec: string; parsed: unknown; usage?: LlmUsage | undefined }> {
   const route = parseProviderModel(opts.modelSpec ?? DEFAULT_SYNTHESIS_MODEL);
-  if (route.route === "opencode-go" && !opts.fetchImpl) {
+  if ((route.route === "opencode-go" || route.route === "opencode") && !opts.fetchImpl) {
     return completeViaOpencodeCli(route, opts);
   }
   const modelSpec = `${route.route}/${route.model}`;
@@ -410,6 +489,10 @@ export async function completeJsonObject(
     opts,
     apiKey,
   );
-  const content = extractMessageContent(rawBody, modelSpec, apiKey);
-  return { modelSpec, parsed: extractJsonObject(content) };
+  const { content, usage } = extractCompletionResult(rawBody, modelSpec, apiKey);
+  return {
+    modelSpec,
+    parsed: extractJsonObject(content),
+    ...(usage ? { usage } : {}),
+  };
 }

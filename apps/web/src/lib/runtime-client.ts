@@ -21,6 +21,8 @@ import {
   neighborCellIds,
   type OriginTrail,
   PolitiesIndexSchema,
+  type PolityBrief,
+  PolityBriefSchema,
   type PolityIndexEntry,
   type RuntimeCapabilities,
   RuntimeCapabilitiesSchema,
@@ -126,7 +128,8 @@ let runtimeCapsPromise: Promise<RuntimeCapabilities> | null = null;
 let politiesPromise: Promise<PolityIndexEntry[]> | null = null;
 let politiesByIdCache: ReadonlyMap<number, PolityIndexEntry> | null = null;
 let groundManifestPromise: Promise<GroundManifest> | null = null;
-const groundTileCache = new Map<string, Promise<GroundTile>>();
+const groundTileCache = new Map<string, Promise<GroundTile | null>>();
+const polityBriefCache = new Map<string, Promise<PolityBrief | null>>();
 
 interface CorpusCache {
   index: Pick<AtlasIndex, "dossiers">;
@@ -216,6 +219,37 @@ export function loadPolitiesIndex(): Promise<PolityIndexEntry[]> {
       return [];
     });
   return politiesPromise;
+}
+
+/** Resolve a Cliopatria polity metadata row by URL slug or exact case-insensitive polity name. */
+export async function findPolityEntry(slugOrName: string): Promise<PolityIndexEntry | undefined> {
+  const trimmed = slugOrName.trim();
+  if (!trimmed) return undefined;
+  const list = await loadPolitiesIndex();
+  const bySlug = list.find((p) => p.slug === trimmed);
+  if (bySlug) return bySlug;
+  const lower = trimmed.toLowerCase();
+  return list.find((p) => p.name.toLowerCase() === lower);
+}
+
+/** Fetch and memoize a compiled Tier-1 PolityBrief JSON by URL slug. */
+export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  const clean = slug.trim();
+  if (!clean) return Promise.resolve(null);
+  const existing = polityBriefCache.get(clean);
+  if (existing) return existing;
+  const promise = fetch(`/api/v1/polities/${encodeURIComponent(clean)}.json`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return PolityBriefSchema.parse(await res.json());
+    })
+    .catch(() => {
+      polityBriefCache.delete(clean);
+      return null;
+    });
+  polityBriefCache.set(clean, promise);
+  return promise;
 }
 
 /** Fetch and memoize the 0.5-degree Ground stratigraphy shard manifest. */

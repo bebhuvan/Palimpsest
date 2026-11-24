@@ -173,6 +173,7 @@ function pushPolityDocs(docs: StaticSearchDoc[], polities: readonly PolityIndexE
       kind: "polity",
       title: p.name,
       subtitle: `Polity · ${formatYearSpan(p.from, p.to)}${p.qid ? ` · ${p.qid}` : ""}`,
+      ...(p.slug ? { slug: p.slug } : {}),
       ...(p.dossierSlug ? { dossierSlug: p.dossierSlug } : {}),
       ...(p.entitySlug ? { entitySlug: p.entitySlug } : {}),
       year: p.from,

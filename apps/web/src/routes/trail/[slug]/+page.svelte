@@ -5,6 +5,7 @@ import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
+import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -141,6 +142,7 @@ const jsonLd = $derived({
     {/if}
   </div>
 
+  <RabbitHoleStrip wikiLinks={trail.wikiLinks} />
   <div class="trail-ornament"><Ornament /></div>
   <section id="sources" class="sources">
     <h2>Sources</h2>

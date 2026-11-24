@@ -1,20 +1,28 @@
 <script lang="ts">
+import { formatModelDisplayName } from "@atlas/schema";
 import Icon from "./Icon.svelte";
 
 interface Props {
   /** "may" when the text might be model-drafted but this view cannot tell for certain. */
   certainty?: "is" | "may";
+  model?: string | undefined;
+  promptVersion?: string | undefined;
 }
 
-const { certainty = "is" }: Props = $props();
+const { certainty = "is", model, promptVersion }: Props = $props();
+const actor = $derived.by(() => {
+  if (!model) return "a language model";
+  const name = formatModelDisplayName(model);
+  return promptVersion ? `${name} (${promptVersion})` : name;
+});
 </script>
 
 <p class="model-note">
   <Icon name="quill" size={14} />
   <em>
     {certainty === "is"
-      ? "Drafted by a language model from the cited sources."
-      : "This note may be drafted by a language model from the dossier's cited sources."}
+      ? `Drafted by ${actor} from the cited sources.`
+      : `This note may be drafted by ${actor} from the dossier's cited sources.`}
   </em>
 </p>
 

@@ -7,18 +7,19 @@ import {
   HISTORY_START,
   type MediaAsset,
   type MuseumArtifact,
-  type MuseumArtifactKind,
   MuseumArtifactSchema,
   type MuseumProvider,
   type Qid,
   QidSchema,
   type SourceCitation,
-  type WorldRegion,
   type Year,
   YearSchema,
 } from "@atlas/schema";
 import { z } from "zod";
 import type { Vault } from "../vault/index.ts";
+import { MUSEUM_EXPANSION_SPECS, type MuseumArtifactSpec } from "./museums-expansion.ts";
+
+export type { MuseumArtifactSpec };
 
 const DECODER = new TextDecoder();
 
@@ -48,29 +49,6 @@ export type ParsedNomismaRecord =
       museumUrl: string;
     }
   | { ok: false; reason: string };
-
-export interface MuseumArtifactSpec {
-  id: string;
-  provider: MuseumProvider;
-  objectId: string;
-  vaultKey: string;
-  kind: MuseumArtifactKind;
-  title: string;
-  creatorOrCulture: string;
-  dateLabel: string;
-  yearSpan: readonly [Year, Year];
-  focalYear: Year;
-  placeName: string;
-  coords: Coords;
-  region: WorldRegion;
-  medium: string;
-  repository: string;
-  museumUrl: string;
-  description: string;
-  dossierSlug?: string;
-  entitySlug?: string;
-  qid?: Qid;
-}
 
 const MUSEUM_CITATIONS: Record<MuseumProvider, SourceCitation> = {
   met: {
@@ -237,7 +215,7 @@ export function parseMetObject(raw: unknown): ParsedMuseumObject {
   const culture = nonEmpty(d.culture) ?? nonEmpty(d.artistDisplayName) ?? nonEmpty(d.period);
   return buildParsedObject({
     imageUrl,
-    credit: "The Metropolitan Museum of Art (Open Access CC0)",
+    credit: "Met Museum (CC0)",
     title,
     rawDateLabel: d.objectDate,
     rawBegin: d.objectBeginDate,
@@ -245,7 +223,7 @@ export function parseMetObject(raw: unknown): ParsedMuseumObject {
     medium,
     culture,
     museumUrl,
-    repository: nonEmpty(d.repository) ?? "The Metropolitan Museum of Art",
+    repository: nonEmpty(d.repository) ?? "Metropolitan Museum of Art",
   });
 }
 
@@ -319,7 +297,7 @@ export function parseCmaArtwork(raw: unknown): ParsedMuseumObject {
   if (!museumUrl) return { ok: false, reason: "CMA artwork missing valid museum URL" };
   return buildParsedObject({
     imageUrl,
-    credit: "The Cleveland Museum of Art (Open Access CC0)",
+    credit: "Cleveland Museum of Art (CC0)",
     width: positiveInt(d.images?.web?.width),
     height: positiveInt(d.images?.web?.height),
     title,
@@ -329,7 +307,7 @@ export function parseCmaArtwork(raw: unknown): ParsedMuseumObject {
     medium: nonEmpty(d.technique),
     culture: extractCmaCulture(d),
     museumUrl,
-    repository: "The Cleveland Museum of Art",
+    repository: "Cleveland Museum of Art",
   });
 }
 
@@ -376,7 +354,7 @@ export function parseAicArtwork(
     nonEmpty(d.style_title);
   return buildParsedObject({
     imageUrl: `${cleanBase}/${encodeURIComponent(imageId)}/full/843,/0/default.jpg`,
-    credit: "Art Institute of Chicago (CC0 Public Domain)",
+    credit: "Art Institute of Chicago (CC0)",
     title,
     rawDateLabel: d.date_display,
     rawBegin: d.date_start,
@@ -1475,7 +1453,7 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
     objectId: "2007.193",
     vaultKey: "cma:2007.193",
     kind: "ceramics",
-    title: "Wari Ceramic Sacrificer Vessel",
+    title: "Wari Sacrificer Container",
     creatorOrCulture: "Peru, Wari",
     dateLabel: "770–890 CE",
     yearSpan: [770, 890],
@@ -1483,11 +1461,11 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
     placeName: "Ayacucho / Wari",
     coords: [-74.22, -13.06],
     region: "americas",
-    medium: "Polychrome ceramic",
+    medium: "Wood and cinnabar",
     repository: "The Cleveland Museum of Art",
     museumUrl: "https://clevelandart.org/art/2007.193",
     description:
-      "Polychrome Andean ceremonial vessel embodying Wari highland iconography shared across southern Peru.",
+      "Carved wooden ceremonial container pigmented with cinnabar, carrying Wari highland iconography shared across southern Peru.",
     dossierSlug: "tiwanaku-wari-750",
   },
   {
@@ -1496,7 +1474,7 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
     objectId: "2019.169",
     vaultKey: "cma:2019.169",
     kind: "ceramics",
-    title: "Wari Polychrome Cup with Four Faces",
+    title: "Wari Stone Cup with Four Faces",
     creatorOrCulture: "Andes, Wari",
     dateLabel: "600–1000 CE",
     yearSpan: [600, 1000],
@@ -1504,11 +1482,11 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
     placeName: "Andean Highlands",
     coords: [-68.67, -16.55],
     region: "americas",
-    medium: "Slip-painted ceramic",
+    medium: "Stone with shell inlay",
     repository: "The Cleveland Museum of Art",
     museumUrl: "https://clevelandart.org/art/2019.169",
     description:
-      "Four-faced Andean beaker used in chicha feasts binding highland Wari and Tiwanaku communities.",
+      "Four-faced stone beaker with shell inlay used in chicha feasts binding highland Wari and Tiwanaku communities.",
     dossierSlug: "tiwanaku-wari-750",
   },
   {
@@ -1589,11 +1567,11 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
     placeName: "Ur",
     coords: [46.103, 30.962],
     region: "west-asia-north-africa",
-    medium: "Steatite / chlorite",
+    medium: "Copper alloy, lost-wax cast",
     repository: "The Cleveland Museum of Art",
     museumUrl: "https://clevelandart.org/art/1989.253",
     description:
-      "Carved Ur III stone lioness from southern Mesopotamia during the maritime trade peak linking Ur, Dilmun, and Meluhha.",
+      "Lost-wax cast copper-alloy lioness from southern Mesopotamia during the maritime trade peak linking Ur, Dilmun, and Meluhha.",
     dossierSlug: "uruk-indus-2100bce",
   },
   {
@@ -2668,6 +2646,7 @@ export const MUSEUM_ARTIFACT_SPECS: readonly MuseumArtifactSpec[] = [
       "Javanese batik cotton textile from the early 20th-century Indonesian cultural and nationalist awakening.",
     dossierSlug: "bandung-decolonization-1955",
   },
+  ...MUSEUM_EXPANSION_SPECS,
 ];
 
 function resolveYearSpan(

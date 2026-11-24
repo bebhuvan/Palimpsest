@@ -1,10 +1,101 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { HistoricalCity, LanguagePoint, Year } from "@atlas/schema";
-import type { GlottologFamily, GlottologLanguage } from "../sources/index.ts";
+import {
+  type HistoricalCity,
+  HistoricalCitySchema,
+  type LanguagePoint,
+  type Year,
+} from "@atlas/schema";
+import { type GlottologFamily, type GlottologLanguage, parseChandler } from "../sources/index.ts";
+
+const CHANDLER_WIKI_OVERRIDES = new Map<string, string>([
+  ["Achin|Indonesia", "Banda Aceh"],
+  ["Ayutthaya|Thailand", "Phra Nakhon Si Ayutthaya"],
+  ["Dienne|Mali", "Djenné"],
+  ["Dienne|Senegal", "Djenné"],
+  ["Fez|Morocco", "Fez, Morocco"],
+  ["Hue|Vietnam", "Huế"],
+  ["Kano|Nigeria", "Kano (city)"],
+  ["Kashi|China", "Kashgar"],
+  ["Masenya|Chad", "Massénya"],
+  ["Nkazargamu|Nigeria", "Ngazargamu"],
+  ["Oyo|Nigeria", "Oyo-Ile"],
+  ["Potosi|Bolivia", "Potosí"],
+  ["Salvador|Brazil", "Salvador, Bahia"],
+  ["Xian|China", "Xi'an"],
+  ["Tombouctou|Mali", "Timbuktu"],
+  ["Cordoba|Spain", "Córdoba, Spain"],
+  ["Alexandria|Egypt", "Alexandria"],
+  ["Benin|Nigeria", "Benin City"],
+  ["Santiago|Chile", "Santiago"],
+  ["Toledo|Spain", "Toledo, Spain"],
+  ["Valencia|Spain", "Valencia"],
+  ["Leon|Spain", "León, Spain"],
+  ["Peking|China", "Beijing"],
+  ["Canton|China", "Guangzhou"],
+  ["Madras|India", "Chennai"],
+  ["Bombay|India", "Mumbai"],
+  ["Calcutta|India", "Kolkata"],
+  ["Nanking|China", "Nanjing"],
+  ["Kiev|Ukraine", "Kyiv"],
+  ["Smyrna|Turkey", "İzmir"],
+  ["Constantinople|Turkey", "Istanbul"],
+]);
+
+/** Resolve an English Wikipedia candidate title for a Chandler city record. */
+export function resolveCityWikiTitle(name: string, country: string): string {
+  return CHANDLER_WIKI_OVERRIDES.get(`${name}|${country}`) ?? name;
+}
+
+function mergeAnchorCity(byKey: Map<string, HistoricalCity>, anchor: HistoricalCity): void {
+  const key = `${anchor.name}|${anchor.country}`;
+  const existing = byKey.get(key);
+  if (!existing) {
+    byKey.set(key, HistoricalCitySchema.parse(anchor));
+    return;
+  }
+  const merged = new Map(existing.samples);
+  for (const [y, pop] of anchor.samples) {
+    if (!merged.has(y)) merged.set(y, pop);
+  }
+  const sorted = [...merged.entries()].sort((a, b) => a[0] - b[0]);
+  const endedYear = anchor.endedYear ?? existing.endedYear;
+  byKey.set(
+    key,
+    HistoricalCitySchema.parse({
+      ...existing,
+      samples: sorted,
+      ...(endedYear !== undefined ? { endedYear } : {}),
+    }),
+  );
+}
+
+/** Parse Chandler urban population CSV + curated archaeological anchors into HistoricalCity records. */
+export function buildCities(csvPath: string): HistoricalCity[] {
+  const byKey = new Map<string, HistoricalCity>();
+  if (existsSync(csvPath)) {
+    for (const c of parseChandler(new Uint8Array(readFileSync(csvPath)))) {
+      if (c.populations.length === 0 || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180) continue;
+      const key = `${c.city}|${c.country}`;
+      const endedYear = CITY_ENDED_YEARS.get(key);
+      byKey.set(
+        key,
+        HistoricalCitySchema.parse({
+          name: c.city,
+          country: c.country,
+          coords: [round3(c.lon), round3(c.lat)],
+          samples: c.populations.map((p) => [p.year, p.population] as const),
+          ...(endedYear !== undefined ? { endedYear } : {}),
+        }),
+      );
+    }
+  }
+  for (const anchor of ANCHOR_CITIES) mergeAnchorCity(byKey, anchor);
+  return [...byKey.values()];
+}
 
 /** Historical terminal dates for destroyed or abandoned pre-modern cities in Chandler/Modelski. */
-export const CITY_ENDED_YEARS = new Map<string, Year>([
+const CITY_ENDED_YEARS = new Map<string, Year>([
   ["Vijayanagar|India", 1565],
   ["Nineveh|Iraq", -612],
   ["Babylon|Iraq", -275],
@@ -14,7 +105,7 @@ export const CITY_ENDED_YEARS = new Map<string, Year>([
 ]);
 
 /** Extra Modelski / archaeological city anchors + early extensions missing in chandlerV2.csv. */
-export const ANCHOR_CITIES: readonly HistoricalCity[] = [
+const ANCHOR_CITIES: readonly HistoricalCity[] = [
   {
     name: "Uruk",
     country: "Iraq",

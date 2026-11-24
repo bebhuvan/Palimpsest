@@ -1,27 +1,50 @@
 import { describe, expect, it } from "vitest";
 import {
+  ArchiveContextPayloadSchema,
   ArchivesIndexSchema,
   addYears,
   arcMidpointAndZoom,
   assembleGroundDrill,
+  BeliefCorePayloadSchema,
+  ConflictCorePayloadSchema,
   cellToCenterCoords,
   cellToTileKey,
   coordsToCell,
   DossierSchema,
+  DotNotesShardSchema,
+  EnrichmentPassRecordSchema,
+  EntityCorePayloadSchema,
   EntityRecordSchema,
   formatHistoricalDate,
+  formatModelDisplayName,
   greatCircleSegments,
+  HistoricalBeliefSiteSchema,
+  HistoricalBeliefSitesSchema,
+  HistoricalConflictSchema,
+  HistoricalConflictsSchema,
+  HistoricalVoiceSchema,
+  HistoricalVoicesSchema,
   haversineKm,
   interpolateCityPopulation,
+  LanguageCorePayloadSchema,
+  LinksGraphPayloadSchema,
   MuseumArtifactSchema,
+  macroareaToSlug,
   neighborCellIds,
+  type PolityBriefOverlay,
+  PolityBriefOverlaySchema,
+  PolityBriefSchema,
   rankStaticSearch,
   type StaticSearchDoc,
   type SynthesisOverlay,
   SynthesisOverlaySchema,
   sanitizeFtsQuery,
   segmentTextWithDoors,
+  toPassSlug,
   unpackGroundStrata,
+  VoiceCorePayloadSchema,
+  verifyEnrichmentPassRecord,
+  verifyPolityBriefOverlay,
   verifySynthesisOverlay,
   warpedSliderToYear,
   YearSchema,
@@ -681,5 +704,315 @@ describe("historical time, spherical geo & schema invariants", () => {
     );
     expect(badInsights.ok).toBe(false);
     if (!badInsights.ok) expect(badInsights.errors.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("enforces PolityBrief citation integrity and rejects AI slop or dangling citations in verifyPolityBriefOverlay", () => {
+    const src = {
+      id: "cliopatria",
+      source: "cliopatria",
+      title: "Cliopatria v0.2.0",
+      url: "https://seshatdatabank.info/",
+      license: "CC-BY-4.0",
+      pdBasis: "cc-by-4.0",
+    } as const;
+
+    const danglingBrief = PolityBriefSchema.safeParse({
+      schemaVersion: 1,
+      id: 1,
+      slug: "gupta-empire",
+      name: "Gupta Empire",
+      from: 320,
+      to: 550,
+      peakYear: 415,
+      coords: [85.14, 25.61],
+      maxAreaKm2: 3500000,
+      region: "south-asia",
+      depth: "synthesized",
+      headline: "North Indian imperial dynasty centered on Magadha.",
+      overview: ["Ruled across the Ganges plains between Pataliputra and Ujjain."],
+      turningPoints: [
+        {
+          year: 320,
+          dateLabel: "320 CE",
+          title: "Accession of Chandragupta I",
+          detail: "Consolidated the Ganges basin core territory.",
+          citations: ["missing-source"],
+        },
+      ],
+      facts: [{ label: "Lifespan", value: "320–550 CE" }],
+      predecessors: [],
+      successors: [],
+      rulers: [],
+      cities: [],
+      languages: [],
+      archives: [],
+      relatedDossiers: [],
+      sources: [src],
+    });
+    expect(danglingBrief.success).toBe(false);
+
+    const validOverlay: PolityBriefOverlay = PolityBriefOverlaySchema.parse({
+      schemaVersion: 1,
+      slug: "gupta-empire",
+      model: "zai/glm-5.3-flash",
+      synthesizedAt: "2026-11-22T12:00:00.000Z",
+      evidenceSha256: "a".repeat(64),
+      promptVersion: "polity-v1.0",
+      headline:
+        "North Indian imperial dynasty linking Ganges floodplain cities and Sanskrit letters.",
+      overview: [
+        "Centered in Magadha at Pataliputra, emperors taxed irrigated Ganges rice harvests and issued gold dinars.",
+      ],
+      turningPoints: [
+        {
+          year: 320,
+          dateLabel: "320 CE",
+          title: "Accession of Chandragupta I",
+          detail: "Married a Licchavi princess and anchored imperial chronology in northern India.",
+          citations: ["cliopatria"],
+        },
+        {
+          year: 550,
+          dateLabel: "550 CE",
+          title: "Breakup of central authority",
+          detail: "Repeated Hunnic incursions left regional houses governing the former provinces.",
+          citations: ["cliopatria"],
+        },
+      ],
+      connectedWorld:
+        "Inherited trade roads from the Kushans and shaped northern administration before Harsha.",
+      citations: ["cliopatria"],
+    });
+    expect(verifyPolityBriefOverlay(validOverlay, new Set(["cliopatria"])).ok).toBe(true);
+
+    const slopCheck = verifyPolityBriefOverlay(
+      {
+        ...validOverlay,
+        overview: [
+          "The empire stands as a vibrant testament to a complex tapestry woven into South Asian trade routes.",
+        ],
+        citations: ["cliopatria", "invented-source"],
+      },
+      new Set(["cliopatria"]),
+    );
+    expect(slopCheck.ok).toBe(false);
+    if (!slopCheck.ok) expect(slopCheck.errors.length).toBeGreaterThanOrEqual(2);
+
+    expect(formatModelDisplayName("openai/gpt-6-luna")).toBe("GPT-6 Luna");
+    expect(formatModelDisplayName("opencode-go/hy4-flash-free")).toBe("HY4 Flash");
+    expect(formatModelDisplayName("opencode-go/deepseek-v4.1-flash")).toBe("DeepSeek v4.1 Flash");
+    expect(formatModelDisplayName("zai/glm-5.3-flash")).toBe("GLM-5.3 Flash");
+    expect(formatModelDisplayName("custom/nova-v2.0-free")).toBe("Nova v2.0");
+  });
+
+  it("validates sharded dot-note schemas, ASCII slug helpers, and rejects slop/dangling citations in new pass targets", () => {
+    expect(toPassSlug("São_Paulo (1822)")).toBe("sao-paulo-1822");
+    expect(toPassSlug("---")).toBe("item");
+    expect(macroareaToSlug("North America")).toBe("north-america");
+    expect(macroareaToSlug("")).toBe("unknown");
+
+    const archivePayload = ArchiveContextPayloadSchema.parse({
+      blurb:
+        "Struck in Kutaisi silver workshops, this dirham linked Caucasus mountain mines with Tigris merchants.",
+      detail:
+        "Die wear on the reverse suggests heavy bazaar circulation across northern Mesopotamia.",
+    });
+    expect(ArchiveContextPayloadSchema.safeParse({ blurb: "Too short" }).success).toBe(false);
+
+    const entityPayload = EntityCorePayloadSchema.parse({
+      shortBlurb:
+        "Trained as a lens grinder in seventeenth-century Delft, he turned river-water microbes into public letters.",
+      paragraphs: [
+        "Living off fabric inspection wages and civic posts, Antony van Leeuwenhoek ground single glass beads smaller than millet seeds to inspect rainwater and blood.",
+      ],
+      weirdFact:
+        "When London scholars doubted his tiny creatures, Dutch townsmen signed sworn legal affidavits peering through his brass plates.",
+    });
+    expect(
+      EntityCorePayloadSchema.safeParse({ ...entityPayload, paragraphs: ["Too brief."] }).success,
+    ).toBe(false);
+
+    const langPayload = LanguageCorePayloadSchema.parse({
+      blurb:
+        "Written in flowing cursive across palm-leaf grants and river pillars from southern coastal kingdoms.",
+    });
+    expect(LanguageCorePayloadSchema.safeParse({ blurb: "Tiny" }).success).toBe(false);
+
+    const shard = DotNotesShardSchema.parse({
+      "artifact:coin-1": {
+        blurb: archivePayload.blurb,
+        detail: archivePayload.detail,
+        wikipediaUrl: "https://en.wikipedia.org/wiki/Dirham",
+        wikiLinks: [{ label: "Dirham", url: "https://en.wikipedia.org/wiki/Dirham" }],
+        modelMeta: { model: "opencode-go/hy4-flash-free", promptVersion: "archive-v1.0" },
+      },
+      sume1241: {
+        blurb: langPayload.blurb,
+        modelMeta: { model: "opencode-go/hy4-flash-free", promptVersion: "language-v1.0" },
+      },
+    });
+    expect(shard["artifact:coin-1"]?.modelMeta?.model).toBe("opencode-go/hy4-flash-free");
+    expect(
+      DotNotesShardSchema.safeParse({
+        bad: { blurb: archivePayload.blurb, wikipediaUrl: "javascript:alert(1)" },
+      }).success,
+    ).toBe(false);
+
+    const okRecord = EnrichmentPassRecordSchema.parse({
+      schemaVersion: 1,
+      targetKind: "entity",
+      slug: "ibn-al-haytham",
+      passId: "entity.core",
+      domain: "core",
+      promptVersion: "entity-v1.0",
+      model: "openai/gpt-6-luna",
+      synthesizedAt: "2026-11-23T00:00:00.000Z",
+      evidenceSha256: "b".repeat(64),
+      evidenceTier: "rich",
+      citations: ["wp-en-ibn-al-haytham"],
+      payload: entityPayload,
+    });
+    expect(verifyEnrichmentPassRecord(okRecord, new Set(["wp-en-ibn-al-haytham"])).ok).toBe(true);
+
+    for (const targetKind of ["archive", "belief", "conflict", "entity", "language"] as const) {
+      const badRecord = EnrichmentPassRecordSchema.parse({
+        schemaVersion: 1,
+        targetKind,
+        slug: "bad-sample",
+        passId: `${targetKind}.core`,
+        domain: "core",
+        promptVersion: "v1.0",
+        model: "opencode-go/hy4-flash-free",
+        synthesizedAt: "2026-11-23T00:00:00.000Z",
+        evidenceSha256: "c".repeat(64),
+        evidenceTier: "medium",
+        citations: ["missing-cite"],
+        payload: {
+          blurb: "A vibrant testament to an enduring legacy woven into global history.",
+        },
+      });
+      const res = verifyEnrichmentPassRecord(badRecord, new Set(["allowed-cite"]));
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.errors.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const conflictPayload = ConflictCorePayloadSchema.parse({
+      belligerents: "Confederated Pueblo nations vs. Spanish colonists in New Mexico",
+      outcome: "Spanish expulsion for twelve years and permanent end to forced mission labor.",
+      blurb:
+        "Pueblo runners carried knotted deerskin cords across desert towns so every village rose on the same August morning, cutting Santa Fe's water ditch and driving surviving garrisons south.",
+      detail:
+        "When Spanish columns returned twelve years later, authorities dropped forced labor tribute to prevent another coordinated revolt.",
+    });
+    expect(
+      ConflictCorePayloadSchema.safeParse({
+        belligerents: "A v B",
+        outcome: "short",
+        blurb: "too short",
+      }).success,
+    ).toBe(false);
+
+    const compiledConflict = HistoricalConflictSchema.parse({
+      id: "conflict:pueblo-revolt-1680",
+      slug: "pueblo-revolt-1680",
+      name: "Pueblo Revolt",
+      kind: "rebellion",
+      year: 1680,
+      yearSpan: [1680, 1692],
+      coords: [-105.94, 35.69],
+      region: "americas",
+      ...conflictPayload,
+      wikipediaUrl: "https://en.wikipedia.org/wiki/Pueblo_Revolt",
+      wikiLinks: [
+        {
+          label: "Popé",
+          url: "https://en.wikipedia.org/wiki/Pop%C3%A9",
+          description: "Tewa religious leader",
+        },
+      ],
+      modelMeta: {
+        model: "openai/gpt-6-luna",
+        promptVersion: "conflict-v1.0",
+        synthesizedAt: "2026-11-23T00:00:00.000Z",
+      },
+    });
+    expect(HistoricalConflictsSchema.parse([compiledConflict])).toHaveLength(1);
+    expect(
+      HistoricalConflictSchema.safeParse({
+        ...compiledConflict,
+        slug: "BAD SLUG",
+      }).success,
+    ).toBe(false);
+    expect(
+      HistoricalConflictSchema.safeParse({
+        ...compiledConflict,
+        wikipediaUrl: "javascript:alert(1)",
+      }).success,
+    ).toBe(false);
+
+    const beliefPayload = BeliefCorePayloadSchema.parse({
+      tradition: "Mahayana Buddhist monastic university and logic curriculum",
+      legacy: "Trained visiting scholars from East, Central, and Southeast Asia in Sanskrit logic.",
+      blurb:
+        "Endowed with revenue from hundreds of nearby villages, Nalanda housed lecture halls and brick monasteries where debates drew students from Korea, Tibet, and Sumatra.",
+    });
+    const compiledBelief = HistoricalBeliefSiteSchema.parse({
+      id: "belief:nalanda-mahavihara",
+      slug: "nalanda-mahavihara",
+      name: "Nalanda Mahavihara",
+      kind: "learning",
+      year: 427,
+      yearSpan: [427, 1200],
+      coords: [85.44, 25.14],
+      region: "south-asia",
+      ...beliefPayload,
+    });
+    expect(HistoricalBeliefSitesSchema.parse([compiledBelief])).toHaveLength(1);
+    expect(
+      HistoricalBeliefSiteSchema.safeParse({ ...compiledBelief, kind: "unknown" }).success,
+    ).toBe(false);
+
+    const voicePayload = VoiceCorePayloadSchema.parse({
+      author: "Enheduanna, High Priestess of Nanna at Ur",
+      work: "Exaltation of Inanna (Sumerian temple hymns)",
+      blurb:
+        "Appointed by Sargon of Akkad, Enheduanna signed Sumerian temple hymns in the first person, leaving the earliest named literary voice in surviving clay archives.",
+    });
+    const compiledVoice = HistoricalVoiceSchema.parse({
+      id: "voice:enheduanna-ur",
+      slug: "enheduanna-ur",
+      name: "Enheduanna's Hymns at Ur",
+      kind: "chronicle",
+      year: -2250,
+      yearSpan: [-2285, -2250],
+      coords: [46.103, 30.963],
+      region: "west-asia-north-africa",
+      ...voicePayload,
+    });
+    expect(HistoricalVoicesSchema.parse([compiledVoice])).toHaveLength(1);
+    expect(HistoricalVoiceSchema.safeParse({ ...compiledVoice, kind: "tweet" }).success).toBe(
+      false,
+    );
+
+    expect(
+      LinksGraphPayloadSchema.safeParse({
+        links: [
+          {
+            targetSlug: "tang-dynasty",
+            targetName: "Tang Dynasty",
+            relation: "trade",
+            yearLabel: "8th–10th c. CE",
+            summary:
+              "Caravans and diplomatic missions linked Bukhara's silver coinage with Tang Chang'an.",
+            citations: ["wp-en"],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      LinksGraphPayloadSchema.safeParse({
+        links: [{ targetSlug: "BAD SLUG", targetName: "X", relation: "war", summary: "short" }],
+      }).success,
+    ).toBe(false);
   });
 });

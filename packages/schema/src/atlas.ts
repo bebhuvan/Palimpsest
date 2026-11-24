@@ -3,12 +3,15 @@ import { CoordsSchema } from "./geo.ts";
 import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import {
+  BacklinkSchema,
   HttpUrlSchema,
   MediaAssetSchema,
+  ModelAttributionSchema,
   MuseumProviderSchema,
   QidSchema,
   SourceCitationSchema,
   verifyCitationIds,
+  WikiLinkSchema,
 } from "./provenance.ts";
 import { SynthesisMetaSchema } from "./synthesis.ts";
 import { type EraTileId, YearSchema } from "./time.ts";
@@ -258,6 +261,7 @@ export const EntityRecordSchema = z
     ...entityHead,
     media: MediaAssetSchema.optional(),
     paragraphs: z.array(z.string().min(1)).min(1),
+    weirdFact: z.string().min(20).max(280).optional(),
     sections: z.array(EntitySectionSchema).optional(),
     relations: z.array(EntityRelationGroupSchema).optional(),
     primaryQuote: EntityQuoteSchema.optional(),
@@ -283,6 +287,9 @@ export const EntityRecordSchema = z
       }),
     ),
     wikipediaUrl: HttpUrlSchema.optional(),
+    wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
+    backlinks: z.array(BacklinkSchema).max(8).optional(),
+    modelMeta: ModelAttributionSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((entity, ctx) => {
@@ -368,6 +375,8 @@ export const DossierSchema = z
     multilingualPerspectives: z.array(MultilingualPerspectiveSchema).optional(),
     peekDoors: z.array(EntitySummarySchema).optional(),
     relatedCards: z.array(BridgeCardSchema),
+    wikiLinks: z.array(WikiLinkSchema).max(8).optional(),
+    backlinks: z.array(BacklinkSchema).max(8).optional(),
     synthesisMeta: SynthesisMetaSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
@@ -469,6 +478,7 @@ export const OriginTrailSchema = z
     ...trailHead,
     summary: z.string().min(1),
     stops: z.array(TrailStopSchema).min(3),
+    wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((trail, ctx) => {
@@ -483,12 +493,20 @@ export const OriginTrailSchema = z
 export type OriginTrail = z.infer<typeof OriginTrailSchema>;
 export const OriginTrailsSchema = z.array(OriginTrailSchema);
 
+export const cityEnrichmentFields = {
+  blurb: z.string().min(1).max(260).optional(),
+  signatureDetail: z.string().min(1).max(280).optional(),
+  wikipediaUrl: HttpUrlSchema.optional(),
+  modelMeta: ModelAttributionSchema.optional(),
+} as const;
+
 export const HistoricalCitySchema = z.object({
   name: z.string().min(1),
   country: z.string(),
   coords: CoordsSchema,
   samples: z.array(z.tuple([YearSchema, z.number().positive()])).min(1),
   endedYear: YearSchema.optional(),
+  ...cityEnrichmentFields,
 });
 export const HistoricalCitiesSchema = z.array(HistoricalCitySchema);
 export type HistoricalCity = z.infer<typeof HistoricalCitySchema>;
@@ -558,6 +576,7 @@ export const AtlasIndexSchema = z
       verifyCitationIds(sourceIds, arc.citations, ["globalArcs", i, "citations"], ctx);
     }
   });
+export const GlobalArcsSchema = z.array(ConnectionArcSchema);
 export type AtlasIndex = z.infer<typeof AtlasIndexSchema>;
 
 export const ApiManifestSchema = z.object({
@@ -582,6 +601,7 @@ export const ApiManifestSchema = z.object({
     entityPattern: z.string().min(1),
     archives: z.string().min(1),
     politiesIndex: z.string().min(1),
+    polityPattern: z.string().min(1),
     groundManifest: z.string().min(1),
     groundTilePattern: z.string().min(1),
     runtime: z.string().min(1),

@@ -94,3 +94,54 @@ export const MediaAssetSchema = z.object({
   height: z.number().int().positive().optional(),
 });
 export type MediaAsset = z.infer<typeof MediaAssetSchema>;
+
+export const ModelAttributionSchema = z.object({
+  model: z.string().min(1),
+  promptVersion: z.string().min(1).optional(),
+  synthesizedAt: z.string().min(1).optional(),
+});
+export type ModelAttribution = z.infer<typeof ModelAttributionSchema>;
+
+const MODEL_DISPLAY_NAMES: Record<string, string> = {
+  "openai/gpt-6-luna": "GPT-6 Luna",
+  "opencode-go/hungerg-free": "HungerG",
+  "opencode-go/hy4-flash-free": "HY4 Flash",
+  "opencode-go/beam-free": "Beam",
+  "opencode-go/iceman-contributor-free": "Iceman",
+  "opencode-go/deepseek-v4.1-flash": "DeepSeek v4.1 Flash",
+  "opencode/deepseek-v4.1-flash-free": "DeepSeek v4.1 Flash",
+  "opencode/mimo-v2.6-flash-free": "MiMo v2.6 Flash",
+  "zai/glm-5.3-flash": "GLM-5.3 Flash",
+};
+
+/** Format a route/model identifier such as `openai/gpt-6-luna` into a clean reader-facing label. */
+export function formatModelDisplayName(modelSpec: string): string {
+  const trimmed = modelSpec.trim();
+  const known = MODEL_DISPLAY_NAMES[trimmed];
+  if (known) return known;
+  const raw = trimmed.split("/").pop() ?? trimmed;
+  const cleaned = raw.replace(/-free$/i, "");
+  return cleaned
+    .split("-")
+    .filter(Boolean)
+    .map((part) => {
+      if (/^v\d/i.test(part)) return part.toLowerCase();
+      if (part.length <= 3 && /\d/.test(part)) return part.toUpperCase();
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join(" ");
+}
+
+export const WikiLinkSchema = z.object({
+  label: z.string().min(1).max(80),
+  url: HttpUrlSchema,
+});
+export type WikiLink = z.infer<typeof WikiLinkSchema>;
+
+export const BacklinkSchema = z.object({
+  kind: z.enum(["dossier", "polity", "trail", "entity"]),
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1).max(120),
+  relation: z.string().min(1).max(80).optional(),
+});
+export type Backlink = z.infer<typeof BacklinkSchema>;

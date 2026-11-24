@@ -25,6 +25,8 @@ export interface CliopatriaPolitySeed {
   coords: Coords;
   maxAreaKm2: number;
   qid?: Qid;
+  wikipediaTitle?: string;
+  seshatId?: string;
 }
 
 export interface CliopatriaStratigraphy {
@@ -40,6 +42,7 @@ const CLIOPATRIA_QID_FIXES = new Map<string, Qid>([
   ["Sumerian City-States", "Q35355"],
   ["Byzantine Empire", "Q12544"],
   ["Roman Empire", "Q2277"],
+  ["Republic of China", "Q13426199"],
 ]);
 
 const PositionSchema = z.tuple([z.number(), z.number()]);
@@ -76,6 +79,8 @@ interface ParsedPolityFeature {
   to: Year;
   areaKm2: number;
   wikidata?: Qid;
+  wikipediaTitle?: string;
+  seshatId?: string;
   geometry: CliopatriaGeometry;
 }
 
@@ -89,6 +94,8 @@ interface PolityAccumulator {
   peakBboxCenter: Coords;
   peakScanlineCells: number[];
   qid?: Qid;
+  wikipediaTitle?: string;
+  seshatId?: string;
 }
 
 function round3(value: number): number {
@@ -128,6 +135,13 @@ function resolvePolityQid(name: string, rawQid: string | undefined): Qid | undef
   return rawQid !== undefined ? QidSchema.parse(rawQid) : undefined;
 }
 
+function resolveWikipediaTitle(name: string, rawTitle: string | undefined): string | undefined {
+  if (name === "Sumerian City-States" && (!rawTitle || rawTitle === "History of Sumer")) {
+    return "Sumer";
+  }
+  return rawTitle;
+}
+
 function parsePolityFeature(raw: unknown): ParsedPolityFeature | undefined {
   if (RawFeatureSchema.parse(raw).properties.Type !== "POLITY") return undefined;
   const feature = FeatureSchema.parse(raw);
@@ -141,6 +155,11 @@ function parsePolityFeature(raw: unknown): ParsedPolityFeature | undefined {
   if (!geom.success) throw new Error(`Cliopatria polity ${name} invalid geometry`);
   const { from, to } = yearsFrom(feature.properties);
   const wikidata = resolvePolityQid(name, stringField(feature.properties, ["Wikidata"]));
+  const wikipediaTitle = resolveWikipediaTitle(
+    name,
+    stringField(feature.properties, ["Wikipedia"]),
+  );
+  const seshatId = stringField(feature.properties, ["SeshatID"]);
   return {
     name,
     from,
@@ -148,6 +167,8 @@ function parsePolityFeature(raw: unknown): ParsedPolityFeature | undefined {
     areaKm2,
     geometry: geom.data,
     ...(wikidata !== undefined ? { wikidata } : {}),
+    ...(wikipediaTitle !== undefined ? { wikipediaTitle } : {}),
+    ...(seshatId !== undefined ? { seshatId } : {}),
   };
 }
 
@@ -334,6 +355,27 @@ function packCellStrata(
   return packed;
 }
 
+function mergeAccumulatorMeta(
+  existing: PolityAccumulator,
+  parsed: ParsedPolityFeature,
+  bboxCenter: Coords,
+  scanlineCells: readonly number[],
+): void {
+  if (parsed.from < existing.from) existing.from = parsed.from;
+  if (parsed.to > existing.to) existing.to = parsed.to;
+  if (!existing.qid && parsed.wikidata) existing.qid = parsed.wikidata;
+  if (!existing.wikipediaTitle && parsed.wikipediaTitle) {
+    existing.wikipediaTitle = parsed.wikipediaTitle;
+  }
+  if (!existing.seshatId && parsed.seshatId) existing.seshatId = parsed.seshatId;
+  if (parsed.areaKm2 > existing.maxAreaKm2) {
+    existing.maxAreaKm2 = parsed.areaKm2;
+    existing.peakYear = computeMidpointYear(parsed.from, parsed.to);
+    existing.peakBboxCenter = bboxCenter;
+    existing.peakScanlineCells = [...scanlineCells];
+  }
+}
+
 function updateAccumulator(
   accMap: Map<string, PolityAccumulator>,
   parsed: ParsedPolityFeature,
@@ -341,31 +383,25 @@ function updateAccumulator(
   scanlineCells: readonly number[],
 ): PolityAccumulator {
   const existing = accMap.get(parsed.name);
-  if (!existing) {
-    const created: PolityAccumulator = {
-      id: accMap.size,
-      name: parsed.name,
-      from: parsed.from,
-      to: parsed.to,
-      maxAreaKm2: parsed.areaKm2,
-      peakYear: computeMidpointYear(parsed.from, parsed.to),
-      peakBboxCenter: bboxCenter,
-      peakScanlineCells: [...scanlineCells],
-      ...(parsed.wikidata ? { qid: parsed.wikidata } : {}),
-    };
-    accMap.set(parsed.name, created);
-    return created;
+  if (existing) {
+    mergeAccumulatorMeta(existing, parsed, bboxCenter, scanlineCells);
+    return existing;
   }
-  if (parsed.from < existing.from) existing.from = parsed.from;
-  if (parsed.to > existing.to) existing.to = parsed.to;
-  if (!existing.qid && parsed.wikidata) existing.qid = parsed.wikidata;
-  if (parsed.areaKm2 > existing.maxAreaKm2) {
-    existing.maxAreaKm2 = parsed.areaKm2;
-    existing.peakYear = computeMidpointYear(parsed.from, parsed.to);
-    existing.peakBboxCenter = bboxCenter;
-    existing.peakScanlineCells = [...scanlineCells];
-  }
-  return existing;
+  const created: PolityAccumulator = {
+    id: accMap.size,
+    name: parsed.name,
+    from: parsed.from,
+    to: parsed.to,
+    maxAreaKm2: parsed.areaKm2,
+    peakYear: computeMidpointYear(parsed.from, parsed.to),
+    peakBboxCenter: bboxCenter,
+    peakScanlineCells: [...scanlineCells],
+    ...(parsed.wikidata ? { qid: parsed.wikidata } : {}),
+    ...(parsed.wikipediaTitle ? { wikipediaTitle: parsed.wikipediaTitle } : {}),
+    ...(parsed.seshatId ? { seshatId: parsed.seshatId } : {}),
+  };
+  accMap.set(parsed.name, created);
+  return created;
 }
 
 /**
@@ -408,6 +444,8 @@ export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaS
       coords: pickInteriorCoords(acc.peakScanlineCells, acc.peakBboxCenter),
       maxAreaKm2: Math.round(acc.maxAreaKm2 * 100) / 100,
       ...(acc.qid ? { qid: acc.qid } : {}),
+      ...(acc.wikipediaTitle ? { wikipediaTitle: acc.wikipediaTitle } : {}),
+      ...(acc.seshatId ? { seshatId: acc.seshatId } : {}),
     });
   }
 

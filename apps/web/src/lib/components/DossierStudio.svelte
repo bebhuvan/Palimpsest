@@ -3,34 +3,49 @@ import { onBroken } from "#lib/image-fallback.ts";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
+import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import {
   arcMidpointAndZoom,
   type ConnectionArc,
   type Coords,
   type Dossier,
+  FACET_LABELS,
   formatYear,
   formatYearSpan,
+  type MapLens,
   REGION_LABELS,
   segmentTextWithDoors,
   type Year,
 } from "@atlas/schema";
 import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
-import { bridgeView, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { pickLensHighlight } from "#lib/lens-focus.ts";
 import DoorText from "./DoorText.svelte";
 import WatchList from "./WatchList.svelte";
 
 interface Props {
   dossier: Dossier;
+  activeLens?: MapLens | undefined;
   onClose: () => void;
   onHoverArc: (arcId: string | null) => void;
   onFlyTo: (coords: Coords, zoom?: number) => void;
   onSelectDossier: (slug: string, year?: Year) => void;
+  onSelectPolity?: ((slug: string, year?: Year) => void) | undefined;
   onPeekEntity: (slug: string) => void;
 }
 
-const { dossier, onClose, onHoverArc, onFlyTo, onSelectDossier, onPeekEntity }: Props = $props();
+const {
+  dossier,
+  activeLens = "routes",
+  onClose,
+  onHoverArc,
+  onFlyTo,
+  onSelectDossier,
+  onSelectPolity,
+  onPeekEntity,
+}: Props = $props();
 
-type Tab = "brief" | "conn" | "sky";
+type Tab = "brief" | "deep" | "conn" | "sky";
 let tab = $state<Tab>("brief");
 let pickedArc = $state<string | null>(null);
 
@@ -41,19 +56,40 @@ $effect(() => {
   plateFailed = {};
 });
 
+const deepCount = $derived(dossier.deepInsights?.length ?? 0);
+const mythCount = $derived(dossier.mythVsEvidence?.length ?? 0);
+const chainCount = $derived(dossier.causalChain?.length ?? 0);
+const entityCount = $derived(dossier.entities.length);
+const hasDeep = $derived(deepCount + mythCount + chainCount + entityCount > 0);
+const deepTeaser = $derived(
+  [
+    deepCount ? `${deepCount} deep ${deepCount === 1 ? "insight" : "insights"}` : "",
+    mythCount ? `${mythCount} myth ${mythCount === 1 ? "check" : "checks"}` : "",
+    chainCount ? `${chainCount}-step chain` : "",
+    entityCount ? `${entityCount} ${entityCount === 1 ? "figure" : "figures"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · "),
+);
+
 const tabs = $derived(
   (
     [
       ["brief", "Briefing", true],
+      ["deep", "Deep dive", hasDeep],
       ["conn", "Connections", dossier.connections.length > 0],
       ["sky", "Same sky", dossier.contemporaries.length > 0],
     ] as [Tab, string, boolean][]
   ).filter(([, , show]) => show),
 );
 
-const firstPara = $derived(
-  segmentTextWithDoors(dossier.historianIntro.paragraphs[0] ?? "", dossier.peekDoors ?? [], new Set()),
-);
+const introParagraphs = $derived.by(() => {
+  const linked = new Set<string>();
+  return dossier.historianIntro.paragraphs
+    .slice(0, 3)
+    .map((p) => segmentTextWithDoors(p, dossier.peekDoors ?? [], linked));
+});
+const lensHighlight = $derived(pickLensHighlight(dossier, activeLens));
 const voice = $derived(dossier.voices[0]);
 let plateFailed = $state<Record<string, boolean>>({});
 /** The frontispiece: one real picture from the dossier, preferring a portrait-ish shape. */
@@ -115,11 +151,11 @@ function peek(ev: MouseEvent, slug: string) {
 </script>
 
 <article
-  class="studio"
+  class="gz-studio"
   aria-label={dossier.title}
   style:--deep={REGION_TONE[dossier.region].deep}
 >
-  <div class="head-actions">
+  <div class="gz-head-actions">
     <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page" title="Open the full page">
       <Icon name="expand" size={16} />
     </a>
@@ -128,36 +164,59 @@ function peek(ev: MouseEvent, slug: string) {
     </button>
   </div>
 
-  <header class="head" class:with-plate={plate}>
+  <header class="gz-head" class:with-plate={plate}>
     {#if plate?.media}
       {@const media = plate.media}
       {@const id = plate.id}
-      <figure class="plate">
+      <figure class="gz-plate">
         <img decoding="async" src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
         <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
       </figure>
     {/if}
-    <p class="kicker">
-      <span class="kind">{dossierKindLabel(dossier)}</span>
-      <span class="era">{REGION_LABELS[dossier.region]}, {formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
+    <p class="gz-kicker-row">
+      <span class="gz-kicker-kind">{dossierKindLabel(dossier)}</span>
+      <span class="gz-kicker-era">{REGION_LABELS[dossier.region]}, {formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
     </p>
     <h1>{dossier.title}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Dossier sections">
+  <div class="gz-tabs" role="tablist" aria-label="Dossier sections">
     {#each tabs as [id, label] (id)}
       <button type="button" class="gz-tab" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
     {/each}
   </div>
 
-  <div class="body">
+  <div class="gz-studio-body">
     {#if tab === "brief"}
       <div class="provenance">
-        <ProvenanceSeal drafted={Boolean(dossier.synthesisMeta)} sources={dossier.sources.length} href={`/dossier/${dossier.slug}#sources`} />
+        <ProvenanceSeal
+          drafted={Boolean(dossier.synthesisMeta)}
+          sources={dossier.sources.length}
+          href={`/dossier/${dossier.slug}#sources`}
+          model={dossier.synthesisMeta?.model}
+          promptVersion={dossier.synthesisMeta?.promptVersion}
+        />
       </div>
       <p class="lede">{dossier.historianIntro.headline}</p>
-      <p class="reading"><DoorText segments={firstPara} onPeek={onPeekEntity} /></p>
+      {#each introParagraphs as segs, idx (idx)}
+        <p class={idx === 0 ? "reading" : "reading-next"}>
+          <DoorText segments={segs} onPeek={onPeekEntity} />
+        </p>
+      {/each}
+      {#if lensHighlight}
+        <aside class="lens-focus" aria-label="Active lens angle">
+          <span class="gz-label">{lensHighlight.kicker}</span>
+          <h3 class="lens-focus-head">{lensHighlight.headline}</h3>
+          <p class="lens-focus-body">{lensHighlight.body}</p>
+        </aside>
+      {/if}
+      {#if hasDeep}
+        <button type="button" class="deep-pull" onclick={() => (tab = "deep")}>
+          <span class="gz-label">Deep dive</span>
+          <span class="deep-pull-meta">{deepTeaser} →</span>
+        </button>
+      {/if}
       <h2 class="gz-label">What to watch for</h2>
       <div class="watch"><WatchList notes={dossier.historianIntro.watchFor} /></div>
       {#if voice}
@@ -176,9 +235,108 @@ function peek(ev: MouseEvent, slug: string) {
           </figcaption>
         </figure>
       {/if}
+      <RabbitHoleStrip
+        wikiLinks={dossier.wikiLinks}
+        backlinks={dossier.backlinks}
+        onSelectDossier={(slug) => onSelectDossier(slug)}
+        onSelectPolity={onSelectPolity ? (slug) => onSelectPolity(slug, dossier.focalYear) : undefined}
+        {onPeekEntity}
+      />
+    {:else if tab === "deep"}
+      {#if dossier.synthesisMeta}
+        <ModelNote
+          model={dossier.synthesisMeta.model}
+          promptVersion={dossier.synthesisMeta.promptVersion}
+        />
+      {/if}
+
+      {#if dossier.deepInsights && dossier.deepInsights.length > 0}
+        <section class="deep-sec" aria-label="Deeper currents">
+          <h2 class="gz-label">Deeper currents</h2>
+          <div class="deep-list">
+            {#each dossier.deepInsights as item (`insight-${item.discipline}`)}
+              <article class="deep-card">
+                <span class="deep-kicker">{DISCIPLINE_LABEL[item.discipline] ?? item.discipline}</span>
+                <h3>{item.headline}</h3>
+                <p>{item.insight}</p>
+              </article>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if dossier.mythVsEvidence && dossier.mythVsEvidence.length > 0}
+        <section class="deep-sec" aria-label="Myth versus evidence">
+          <h2 class="gz-label">Often said vs evidence</h2>
+          <div class="deep-list">
+            {#each dossier.mythVsEvidence as check, idx (`myth-${idx}`)}
+              <article class="myth-card">
+                <p class="myth-claim"><span class="myth-tag">Claim:</span> “{check.myth}”</p>
+                <p class="myth-ev">{check.evidence}</p>
+              </article>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if dossier.causalChain && dossier.causalChain.length > 0}
+        <section class="deep-sec" aria-label="Causal chain">
+          <h2 class="gz-label">How it unfolded</h2>
+          <ol class="chain-list">
+            {#each dossier.causalChain as step (`step-${step.step}`)}
+              <li class="chain-step">
+                <span class="chain-num tabular">{step.step}.</span>
+                <div class="chain-body">
+                  <div class="chain-head">
+                    <strong>{step.title}</strong>
+                    <span class="deep-kicker">{DISCIPLINE_LABEL[step.discipline] ?? step.discipline}</span>
+                  </div>
+                  <p>{step.detail}</p>
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/if}
+
+      {#if dossier.archivalSilences}
+        <aside class="silence-box" aria-label="What the record leaves out">
+          <h2 class="gz-label">What the record leaves out</h2>
+          <p>{dossier.archivalSilences}</p>
+        </aside>
+      {/if}
+
+      {#if dossier.entities.length > 0}
+        <section class="deep-sec" aria-label="People, events, and objects">
+          <h2 class="gz-label">Figures & artifacts in this dossier</h2>
+          <div class="deep-entities">
+            {#each dossier.entities as ent (ent.id)}
+              {#if ent.entitySlug}
+                {@const slug = ent.entitySlug}
+                <button type="button" class="ent-btn" onclick={() => onPeekEntity(slug)}>
+                  <span class="ent-meta">{FACET_LABELS[ent.facet]} · {ent.dateLabel}</span>
+                  <strong class="ent-name">{ent.name} →</strong>
+                  <span class="ent-blurb">{ent.shortBlurb}</span>
+                </button>
+              {:else}
+                <div class="ent-static">
+                  <span class="ent-meta">{FACET_LABELS[ent.facet]} · {ent.dateLabel}</span>
+                  <strong class="ent-name">{ent.name}</strong>
+                  <span class="ent-blurb">{ent.shortBlurb}</span>
+                </div>
+              {/if}
+            {/each}
+          </div>
+        </section>
+      {/if}
     {:else if tab === "conn"}
       <p class="tab-intro">No pure people. Each thread is drawn on the globe; choose one to follow it.</p>
-      {#if dossier.synthesisMeta}<ModelNote />{/if}
+      {#if dossier.synthesisMeta}
+        <ModelNote
+          model={dossier.synthesisMeta.model}
+          promptVersion={dossier.synthesisMeta.promptVersion}
+        />
+      {/if}
       <div class="conns">
         {#each dossier.connections as arc (arc.id)}
           {@const lensOf = arc.lenses[0] ?? "routes"}
@@ -231,9 +389,16 @@ function peek(ev: MouseEvent, slug: string) {
     {/if}
 
     <div class="ending">
-      <a href={`/dossier/${dossier.slug}`} class="gz-action primary">
-        <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the full dossier
-      </a>
+      <div class="ending-actions">
+        <a href={`/dossier/${dossier.slug}`} class="gz-action primary">
+          <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the full dossier
+        </a>
+        {#if dossier.contemporaries.length > 0 && tab !== "sky"}
+          <button type="button" class="text-link pull-sky" onclick={() => (tab = "sky")}>
+            Same sky in {formatYear(dossier.focalYear)} →
+          </button>
+        {/if}
+      </div>
       {#if nextThread}
         {@const next = nextThread}
         <a
@@ -256,84 +421,6 @@ function peek(ev: MouseEvent, slug: string) {
 </article>
 
 <style>
-  .studio {
-    position: relative;
-  }
-  .head-actions {
-    position: absolute;
-    top: 18px;
-    right: 22px;
-    z-index: 3;
-    display: flex;
-    gap: 6px;
-  }
-  .head-actions .gz-medal {
-    --medal-size: 32px;
-  }
-  .head {
-    padding: 28px 36px 22px;
-  }
-  .plate {
-    margin: 30px 0 22px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .plate img {
-    display: block;
-    max-width: 70%;
-    max-height: 168px;
-    object-fit: contain;
-  }
-  .plate figcaption {
-    margin-top: 10px;
-    max-width: 90%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    text-align: center;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--ink-2);
-  }
-  .plate figcaption span {
-    color: var(--muted);
-  }
-  .kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 12px;
-    margin: 0;
-    padding-right: 92px;
-  }
-  .head.with-plate .kicker {
-    padding-right: 0;
-  }
-  .kind {
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--rubric);
-  }
-  .era {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
-    color: var(--deep);
-  }
-  h1 {
-    margin: 12px 0 10px;
-    font-size: 36px;
-    font-weight: 380;
-    line-height: 1.06;
-    letter-spacing: -0.028em;
-  }
   .subtitle {
     margin: 0;
     font-family: var(--serif);
@@ -342,23 +429,6 @@ function peek(ev: MouseEvent, slug: string) {
     font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
-  }
-  .tabs {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    gap: 26px;
-    padding: 14px 36px 0;
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-  }
-  .tabs button {
-    padding: 0 0 12px;
-    margin-bottom: -1px;
-  }
-  .body {
-    padding: 26px 36px 44px;
   }
   .provenance {
     margin: 0 0 26px;
@@ -371,14 +441,193 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.3;
     letter-spacing: -0.01em;
   }
-  .reading {
-    margin: 0 0 30px;
+  .reading,
+  .reading-next {
+    margin: 0 0 18px;
     font-family: var(--serif);
     font-size: 17px;
     font-weight: 400;
     line-height: 1.68;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
+  }
+  .reading-next {
+    margin-bottom: 24px;
+  }
+  .lens-focus {
+    margin: 4px 0 26px;
+    padding: 14px 0 14px 16px;
+    border-left: 2px solid var(--deep);
+  }
+  .lens-focus-head {
+    margin: 4px 0 6px;
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .lens-focus-body {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .deep-pull {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    margin: 0 0 24px;
+    padding: 11px 14px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 180ms ease;
+  }
+  .deep-pull:hover {
+    border-color: var(--lapis);
+  }
+  .deep-pull-meta {
+    font-family: var(--serif);
+    font-size: 14.5px;
+    color: var(--lapis);
+  }
+  .deep-sec + .deep-sec,
+  .deep-sec + .silence-box,
+  .silence-box + .deep-sec {
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .deep-list {
+    display: grid;
+    gap: 16px;
+  }
+  .deep-card {
+    padding-left: 14px;
+    border-left: 2px solid var(--deep);
+  }
+  .deep-kicker {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .deep-card h3 {
+    margin: 4px 0 6px;
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .deep-card p,
+  .myth-ev,
+  .chain-body p,
+  .silence-box p {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.58;
+    color: var(--reading);
+  }
+  .myth-card {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+  }
+  .myth-claim {
+    margin: 0 0 6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--ink-2);
+  }
+  .myth-tag {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--rubric);
+    margin-right: 4px;
+  }
+  .chain-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+  }
+  .chain-step {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .chain-num {
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--rubric);
+  }
+  .chain-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin-bottom: 3px;
+  }
+  .chain-head strong {
+    font-family: var(--serif);
+    font-size: 15.5px;
+    font-weight: 500;
+  }
+  .silence-box {
+    padding: 12px 14px;
+    border-left: 2px solid var(--line-strong);
+  }
+  .silence-box h2 {
+    margin: 0 0 8px;
+  }
+  .deep-entities {
+    display: grid;
+    gap: 10px;
+  }
+  .ent-btn,
+  .ent-static {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+  }
+  .ent-btn {
+    cursor: pointer;
+    transition: border-color 180ms ease;
+  }
+  .ent-btn:hover {
+    border-color: var(--lapis);
+  }
+  .ent-btn:hover .ent-name {
+    color: var(--lapis);
+  }
+  .ent-meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ent-name {
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .ent-blurb {
+    font-size: 13.5px;
+    line-height: 1.48;
+    color: var(--ink-2);
   }
   .reading::first-letter {
     float: left;
@@ -388,7 +637,7 @@ function peek(ev: MouseEvent, slug: string) {
     font-weight: 400;
     color: var(--rubric);
   }
-  .body h2 {
+  .gz-studio-body h2 {
     margin: 0 0 14px;
   }
   .watch {
@@ -583,6 +832,21 @@ function peek(ev: MouseEvent, slug: string) {
     display: grid;
     gap: 22px;
   }
+  .ending-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+  .pull-sky {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
   .next-thread {
     display: flex;
     flex-direction: column;
@@ -609,28 +873,8 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--muted);
   }
   @media (max-width: 860px) {
-    .head-actions {
-      top: 4px;
-      right: 14px;
-    }
-    .head {
-      padding: 6px 20px 16px;
-    }
-    .plate {
-      display: none;
-    }
-    h1 {
-      font-size: 24px;
-    font-weight: 380;
-    }
     .subtitle {
       font-size: 14px;
-    }
-    .tabs {
-      padding: 10px 20px 0;
-    }
-    .body {
-      padding: 20px 20px 28px;
     }
     .letter {
       margin: 0 -20px 6px;
@@ -638,7 +882,7 @@ function peek(ev: MouseEvent, slug: string) {
     }
     .lede {
       font-size: 20px;
-    font-weight: 400;
+      font-weight: 400;
     }
   }
 </style>

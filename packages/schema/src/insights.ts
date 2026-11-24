@@ -6,7 +6,7 @@ const CausalStepSchema = z.object({
   step: z.number().int().positive(),
   discipline: InsightDisciplineSchema,
   title: z.string().min(4).max(128),
-  detail: z.string().min(16).max(460),
+  detail: z.string().min(16).max(680),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type CausalStep = z.infer<typeof CausalStepSchema>;
@@ -14,15 +14,15 @@ export type CausalStep = z.infer<typeof CausalStepSchema>;
 const DeepInsightSchema = z.object({
   discipline: InsightDisciplineSchema,
   headline: z.string().min(8).max(160),
-  mechanism: z.string().min(12).max(280),
-  insight: z.string().min(40).max(900),
+  mechanism: z.string().min(12).max(320),
+  insight: z.string().min(40).max(1450),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type DeepInsight = z.infer<typeof DeepInsightSchema>;
 
 const MythCheckSchema = z.object({
   myth: z.string().min(12).max(280),
-  evidence: z.string().min(24).max(580),
+  evidence: z.string().min(24).max(820),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type MythCheck = z.infer<typeof MythCheckSchema>;
@@ -31,7 +31,7 @@ export const INSIGHT_OVERLAY_SHAPE = {
   causalChain: z.array(CausalStepSchema).min(3).max(5).optional(),
   deepInsights: z.array(DeepInsightSchema).min(1).max(4).optional(),
   mythVsEvidence: z.array(MythCheckSchema).min(1).max(2).optional(),
-  archivalSilences: z.string().min(24).max(640).optional(),
+  archivalSilences: z.string().min(24).max(880).optional(),
 } as const;
 
 export function verifyInsightCitations(

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AksharaBookSummary, MuseumArtifact, PostmarkDispatch } from "./archives.ts";
 import {
+  cityEnrichmentFields,
   type DossierSummary,
   type HistoricalCity,
   type LanguagePoint,
@@ -12,6 +13,10 @@ import { MUSEUM_PROVIDER_LABELS, QidSchema } from "./provenance.ts";
 import { type Year, YearSchema } from "./time.ts";
 
 const polityMetaFields = {
+  slug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   qid: QidSchema.optional(),
   nativeLabel: z.string().min(1).optional(),
   summary: z.string().min(1).optional(),
@@ -81,7 +86,7 @@ const GroundStratumSchema = z.object({
 });
 export type GroundStratum = z.infer<typeof GroundStratumSchema>;
 
-const GroundNearbyCitySchema = z.object({
+export const GroundNearbyCitySchema = z.object({
   name: z.string().min(1),
   country: z.string(),
   coords: CoordsSchema,
@@ -90,10 +95,11 @@ const GroundNearbyCitySchema = z.object({
   peakYear: YearSchema,
   peakPopulation: z.number().int().positive(),
   samples: z.array(z.tuple([YearSchema, z.number().positive()])).min(1),
+  ...cityEnrichmentFields,
 });
 export type GroundNearbyCity = z.infer<typeof GroundNearbyCitySchema>;
 
-const GroundNearbyLanguageSchema = LanguagePointSchema.pick({
+export const GroundNearbyLanguageSchema = LanguagePointSchema.pick({
   id: true,
   name: true,
   family: true,
@@ -105,7 +111,7 @@ const GroundNearbyLanguageSchema = LanguagePointSchema.pick({
   activeAtYear: z.boolean(),
 });
 
-const GroundNearbyArchiveSchema = z.object({
+export const GroundNearbyArchiveSchema = z.object({
   kind: z.enum(["postmark", "akshara-book", "artifact"]),
   id: z.string().min(1),
   title: z.string().min(1),
@@ -121,7 +127,7 @@ const GroundNearbyArchiveSchema = z.object({
 });
 export type GroundNearbyArchive = z.infer<typeof GroundNearbyArchiveSchema>;
 
-const GroundNearbyDossierSchema = z.object({
+export const GroundNearbyDossierSchema = z.object({
   slug: z.string().min(1),
   title: z.string().min(1),
   subtitle: z.string().min(1),
@@ -163,6 +169,7 @@ function buildStratum(
     to: to as Year,
     peakYear: meta.peakYear,
     activeAtYear: year >= from && year <= to,
+    ...(meta.slug ? { slug: meta.slug } : {}),
     ...(meta.qid ? { qid: meta.qid } : {}),
     ...(meta.nativeLabel ? { nativeLabel: meta.nativeLabel } : {}),
     ...(meta.summary ? { summary: meta.summary } : {}),
@@ -190,6 +197,30 @@ export function unpackGroundStrata(
   return out;
 }
 
+function toGroundNearbyCity(
+  city: HistoricalCity,
+  distanceKm: number,
+  year: Year,
+): GroundNearbyCity | null {
+  const peak = [...city.samples].sort((a, b) => b[1] - a[1])[0] ?? city.samples[0];
+  if (!peak) return null;
+  const popAtYear = interpolateCityPopulation(city, year);
+  return {
+    name: city.name,
+    country: city.country,
+    coords: city.coords,
+    distanceKm,
+    ...(popAtYear !== null ? { populationAtYear: popAtYear } : {}),
+    peakYear: peak[0],
+    peakPopulation: peak[1],
+    samples: [...city.samples],
+    ...(city.blurb ? { blurb: city.blurb } : {}),
+    ...(city.signatureDetail ? { signatureDetail: city.signatureDetail } : {}),
+    ...(city.wikipediaUrl ? { wikipediaUrl: city.wikipediaUrl } : {}),
+    ...(city.modelMeta ? { modelMeta: city.modelMeta } : {}),
+  };
+}
+
 function collectNearbyCities(
   coords: Coords,
   year: Year,
@@ -199,19 +230,8 @@ function collectNearbyCities(
   for (const city of cities) {
     const distanceKm = haversineKm(coords, city.coords);
     if (distanceKm > 450) continue;
-    const peak = [...city.samples].sort((a, b) => b[1] - a[1])[0] ?? city.samples[0];
-    if (!peak) continue;
-    const popAtYear = interpolateCityPopulation(city, year);
-    list.push({
-      name: city.name,
-      country: city.country,
-      coords: city.coords,
-      distanceKm,
-      ...(popAtYear !== null ? { populationAtYear: popAtYear } : {}),
-      peakYear: peak[0],
-      peakPopulation: peak[1],
-      samples: [...city.samples],
-    });
+    const item = toGroundNearbyCity(city, distanceKm, year);
+    if (item) list.push(item);
   }
   list.sort(
     (a, b) =>
@@ -250,21 +270,16 @@ function collectNearbyLanguages(coords: Coords, year: Year, languages: readonly 
   return list.slice(0, 10);
 }
 
-type ScoredArchive = GroundNearbyArchive & { score: number };
+export type CatalogArchiveItem = Omit<GroundNearbyArchive, "distanceKm">;
 
-function archiveScore(distanceKm: number, year: Year, itemYear: Year): number {
-  return distanceKm + Math.min(350, Math.abs(year - itemYear) * 0.45);
-}
-
-function pushNearbyPostmarks(
-  items: ScoredArchive[],
-  coords: Coords,
-  year: Year,
-  postmarks: readonly PostmarkDispatch[],
-): void {
-  for (const p of postmarks) {
-    const distanceKm = haversineKm(coords, p.origin.coords);
-    if (distanceKm > 550) continue;
+/** Flatten postmarks, Akshara books, and museum/mint artifacts into a uniform spatial catalog list. */
+export function flattenArchivesCatalog(input: {
+  postmarks: readonly PostmarkDispatch[];
+  books: readonly AksharaBookSummary[];
+  artifacts: readonly MuseumArtifact[];
+}): CatalogArchiveItem[] {
+  const items: CatalogArchiveItem[] = [];
+  for (const p of input.postmarks) {
     items.push({
       kind: "postmark",
       id: p.id,
@@ -272,22 +287,10 @@ function pushNearbyPostmarks(
       subtitle: `${p.dateline} · ${p.origin.name}`,
       year: p.year,
       coords: p.origin.coords,
-      distanceKm,
       ...(p.dossierSlug ? { dossierSlug: p.dossierSlug } : {}),
-      score: archiveScore(distanceKm, year, p.year),
     });
   }
-}
-
-function pushNearbyBooks(
-  items: ScoredArchive[],
-  coords: Coords,
-  year: Year,
-  books: readonly AksharaBookSummary[],
-): void {
-  for (const b of books) {
-    const distanceKm = haversineKm(coords, b.coords);
-    if (distanceKm > 550) continue;
+  for (const b of input.books) {
     items.push({
       kind: "akshara-book",
       id: b.bookId,
@@ -295,22 +298,10 @@ function pushNearbyBooks(
       subtitle: `${b.authors[0] ?? "Project Akshara"} (${b.publicationYear}) · ${b.tablesCount} tables`,
       year: b.focalYear,
       coords: b.coords,
-      distanceKm,
       ...(b.linkedDossierSlug ? { dossierSlug: b.linkedDossierSlug } : {}),
-      score: archiveScore(distanceKm, year, b.focalYear),
     });
   }
-}
-
-function pushNearbyArtifacts(
-  items: ScoredArchive[],
-  coords: Coords,
-  year: Year,
-  artifacts: readonly MuseumArtifact[],
-): void {
-  for (const a of artifacts) {
-    const distanceKm = haversineKm(coords, a.origin.coords);
-    if (distanceKm > 550) continue;
+  for (const a of input.artifacts) {
     items.push({
       kind: "artifact",
       id: a.id,
@@ -318,12 +309,11 @@ function pushNearbyArtifacts(
       subtitle: `${MUSEUM_PROVIDER_LABELS[a.provider]} · ${a.dateLabel} · ${a.origin.name}`,
       year: a.focalYear,
       coords: a.origin.coords,
-      distanceKm,
       ...(a.dossierSlug ? { dossierSlug: a.dossierSlug } : {}),
       ...(a.entitySlug ? { entitySlug: a.entitySlug } : {}),
-      score: archiveScore(distanceKm, year, a.focalYear),
     });
   }
+  return items;
 }
 
 function collectNearbyArchives(
@@ -333,10 +323,13 @@ function collectNearbyArchives(
   books: readonly AksharaBookSummary[],
   artifacts: readonly MuseumArtifact[],
 ): GroundNearbyArchive[] {
-  const items: ScoredArchive[] = [];
-  pushNearbyPostmarks(items, coords, year, postmarks);
-  pushNearbyBooks(items, coords, year, books);
-  pushNearbyArtifacts(items, coords, year, artifacts);
+  const items: Array<GroundNearbyArchive & { score: number }> = [];
+  for (const entry of flattenArchivesCatalog({ postmarks, books, artifacts })) {
+    const distanceKm = haversineKm(coords, entry.coords);
+    if (distanceKm > 550) continue;
+    const score = distanceKm + Math.min(350, Math.abs(year - entry.year) * 0.45);
+    items.push({ ...entry, distanceKm, score });
+  }
   items.sort((a, b) => a.score - b.score || a.distanceKm - b.distanceKm);
   return items.slice(0, 8).map(({ score: _score, ...rest }) => rest);
 }

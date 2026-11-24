@@ -1,23 +1,48 @@
 <script lang="ts">
+import { formatModelDisplayName } from "@atlas/schema";
 import { countWord } from "#lib/dossier-view.ts";
 import Icon from "./Icon.svelte";
+
+interface SecondaryAttribution {
+  label: string;
+  model: string;
+  promptVersion?: string | undefined;
+}
 
 interface Props {
   /** True when a language model drafted the passage from the cited evidence. */
   drafted: boolean;
   sources: number;
   href: string;
+  model?: string | undefined;
+  promptVersion?: string | undefined;
+  secondary?: SecondaryAttribution | undefined;
 }
 
-const { drafted, sources, href }: Props = $props();
+const { drafted, sources, href, model, promptVersion, secondary }: Props = $props();
 const count = $derived(countWord(sources));
+const actor = $derived.by(() => {
+  if (!model) return "a language model";
+  const name = formatModelDisplayName(model);
+  return promptVersion ? `${name} (${promptVersion})` : name;
+});
+const secondaryText = $derived.by(() => {
+  if (!secondary) return "";
+  const name = formatModelDisplayName(secondary.model);
+  const ver = secondary.promptVersion ? ` (${secondary.promptVersion})` : "";
+  return ` · ${secondary.label} by ${name}${ver}`;
+});
 </script>
 
 <p class="seal">
   <span class="gz-medal"><Icon name="quill" size={16} /></span>
   <span class="text">
     <em>
-      {#if drafted}Drafted by a language model from {count} cited sources, and checked that every citation points to one of them.{:else}Written from {count} cited sources.{/if}
+      {#if drafted}
+        Drafted by {actor} from {count} cited sources{secondaryText}, and checked that every citation points to one of them.
+      {:else}
+        Written from {count} cited sources.
+      {/if}
     </em>
     <a {href} class="text-link">See the evidence</a>
   </span>

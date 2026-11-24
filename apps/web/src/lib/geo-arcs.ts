@@ -2,8 +2,13 @@ import {
   ARC_KIND_META,
   type ConnectionArc,
   type Coords,
+  cityToPlaceSlug,
+  classifyRegionFromCoords,
   greatCircleSegments,
+  type HistoricalBeliefSite,
   type HistoricalCity,
+  type HistoricalConflict,
+  type HistoricalVoice,
   interpolateCityPopulation,
   isYearInSpan,
   type LanguagePoint,
@@ -84,6 +89,8 @@ export function citiesToGeoJson(cities: HistoricalCity[], year: Year) {
     features.push({
       type: "Feature" as const,
       properties: {
+        slug: cityToPlaceSlug(city.name, city.country),
+        region: classifyRegionFromCoords(city.coords),
         name: city.name,
         country: city.country,
         pop,
@@ -243,4 +250,55 @@ export function museumArtifactsToGeoJson(
         geometry: { type: "Point" as const, coordinates: a.origin.coords },
       })),
   };
+}
+
+function catalogDotsToGeoJson<
+  T extends {
+    id: string;
+    slug: string;
+    name: string;
+    kind: string;
+    year: Year;
+    yearSpan: [Year, Year];
+    coords: Coords;
+  },
+>(items: readonly T[], year: Year, pad: number, extra: (item: T) => Record<string, string>) {
+  return {
+    type: "FeatureCollection" as const,
+    features: items
+      .filter((item) => isYearInSpan(year, item.yearSpan, pad))
+      .map((item) => ({
+        type: "Feature" as const,
+        properties: {
+          id: item.id,
+          slug: item.slug,
+          name: item.name,
+          kind: item.kind,
+          year: item.year,
+          ...extra(item),
+        },
+        geometry: { type: "Point" as const, coordinates: item.coords },
+      })),
+  };
+}
+
+export function conflictsToGeoJson(conflicts: readonly HistoricalConflict[], year: Year) {
+  return catalogDotsToGeoJson(conflicts, year, 95, (c) => ({
+    belligerents: c.belligerents,
+    outcome: c.outcome,
+  }));
+}
+
+export function beliefsToGeoJson(beliefs: readonly HistoricalBeliefSite[], year: Year) {
+  return catalogDotsToGeoJson(beliefs, year, 120, (b) => ({
+    tradition: b.tradition,
+    legacy: b.legacy,
+  }));
+}
+
+export function voicesToGeoJson(voices: readonly HistoricalVoice[], year: Year) {
+  return catalogDotsToGeoJson(voices, year, 130, (v) => ({
+    author: v.author,
+    work: v.work,
+  }));
 }

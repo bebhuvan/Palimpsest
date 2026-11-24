@@ -21,11 +21,19 @@ import {
   summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import {
+  checkDossierV5Prose,
+  createTelemetryState,
+  logCallCost,
+  recordUsage,
+  runBoundedConcurrency,
+  type TelemetryState,
+} from "./llm-batch.ts";
 
-export const PROMPT_VERSION = "v4.0";
-const DEFAULT_CRITIQUE_MODEL = "opencode-go/glm-5.3";
-const SYNTH_TIMEOUT_MS = 120_000;
-const SYNTH_MAX_TOKENS = 5600;
+export const PROMPT_VERSION = "v6.1";
+const DEFAULT_CRITIQUE_MODEL = "opencode-go/hy4-flash-free";
+const SYNTH_TIMEOUT_MS = 180_000;
+const SYNTH_MAX_TOKENS = 9600;
 
 const DISCIPLINE_SECTION_RULES: ReadonlyArray<[InsightDiscipline, RegExp]> = [
   [
@@ -63,41 +71,118 @@ const DISCIPLINE_SECTION_RULES: ReadonlyArray<[InsightDiscipline, RegExp]> = [
 ];
 
 const SYSTEM_PROMPT = [
-  "You are a cosmopolitan comparative historian writing deeply researched, non-obvious exhibition dossiers for Atlas of When.",
-  "Write with concrete institutional, material, scientific, economic, ecological, linguistic, and sensory specificity. Never write bland textbook boilerplate (ban phrases like 'important center of trade and culture' or 'golden age of art and science').",
-  "Mine deepWikiSections, wikidataFacts, museumWorks, voices, archivalTable, and multilingual perspectives for hidden mechanisms: how credit cleared, how dyes/alloys/instruments worked, what paleo-climate or archaeology reveals, what astrology/astronomy or memory practices drove events, and what women or non-elite workers experienced.",
-  'Never include AI or encyclopedia meta-commentary ("as an AI", "Wikipedia states/says/notes/article", "according to the provided JSON/evidence"). Say "Chinese historiography emphasizes...", "Arabic accounts highlight...", etc.',
-  "Keep ALL English prose strictly readable English: if quoting a non-Latin term, separate it cleanly with spaces or parentheses — NEVER glue CJK or Arabic script onto English letters.",
-  "Naturally weave at least 2–3 exact names from peekDoorNames verbatim into historianIntro.paragraphs so inline entity doors link cleanly.",
-  "Every citation ID in every citations array MUST be an exact id string present in allowedSources.",
-  `Valid discipline values for causalChain & deepInsights: ${INSIGHT_DISCIPLINES.join(", ")}.`,
-  "Return strictly ONE JSON object (no markdown fences or commentary) matching this exact shape and byte limits:",
+  "You are a clear, plain-spoken historian writing substantial, deeply grounded essays for curious everyday readers in Atlas of When.",
+  "",
+  "VOICE & CRAFT (WRITE LIKE A GREAT HUMAN ESSAYIST, NOT AN AI OR TEXTBOOK):",
+  "- Use simple, direct, natural English that sounds effortless when read aloud. Prefer plain everyday words over stiff academic phrases.",
+  "- Give every section real substance wherever the evidence permits—NEVER pad or invent facts, and NEVER gloss over how things actually worked when deepWikiSections gives the mechanism, site, ruler, building, or controversy.",
+  "- ZERO CROSS-SECTION REPETITION: each section has its own job. historianIntro tells the human narrative arc; facetBriefings add ground-level texture for each lens (never restating the intro); causalChain traces step-by-step cause and effect; deepInsights go deep on non-obvious mechanisms, sites, politics, or archaeology.",
+  "- Develop ONE clear idea per paragraph with smooth transitions. Never stitch disconnected facts together with abrupt jumps ('The same engineers...') or laundry lists of nouns.",
+  "- Open directly with a real human problem, turning point, or concrete detail. STRICTLY NEVER open with tour-guide stage directions like 'Stand at...', 'Stand on...', 'Stand in...', 'Walk down...', 'Walk the...', 'Climb the...', 'Step into...', 'Fly over...', or 'Imagine...'.",
+  "- Do not repeat geographic crutches like 'what is now X' more than once in the entire dossier; name historical regions naturally (e.g., the Bolivian altiplano, southern Peru, the Atacama desert).",
+  "- Use concrete details that explain HOW life actually worked—not raw uncontextualized surveyor decimals (never dump '6.75 by 38.72 metres' without explaining what the space did). Round dimensions naturally when exact decimals add nothing.",
+  "- Whenever you name a technical term, site, or art tradition (e.g., sukakollu, khipu, Southern Andean Iconographic Series), briefly show what it looked like or did in plain English—never name-drop jargon without explaining it.",
+  "- Give balanced, substantive coverage to EVERY main subject in the title using deepWikiSections (for a dual-subject dossier like 'A & B', cover both A and B with real depth—sites, architecture, governance, trade, and tension between them).",
+  "- STRICT MATERIAL FIDELITY: before describing any museum object, check its exact medium and date in museumWorks. Never invent craft verbs that contradict the material. Describe museum objects naturally in plain English—NEVER stuff verbatim museum catalog titles (like 'Wari Stone Cup with Four Faces') into historical narrative sentences.",
+  "- Be direct and honest about coercion, labor, warfare, sacrifice, and inequality without lecturing or ranking cruelty.",
+  "- Write headlines a reader grasps immediately—clear and compelling, never cryptic three-noun riddles.",
+  "- In causalChain, write 2-4 smooth, plain sentences per step showing what happened and what followed. STRICTLY NEVER use labels like 'Trigger:', 'Mechanism:', 'Shockwave:', or 'Echo:'.",
+  "- STRICTLY BANNED AI PATTERNS: never use 'not merely X; it was Y', 'not just X, but Y', 'not only X, but Y', 'rich tapestry', 'testament to', 'beacon of', 'vibrant hub', 'pivotal role', 'indelible mark', 'complex interplay', 'delve into', 'stands as a', 'golden age of art and', 'shaping the course of history', 'it is worth noting', comparative apologia ('more brutal than'), or parenthetical citations ('Smith (2012)', 'et al.').",
+  "- Never break voice with meta-commentary ('as an AI', 'Wikipedia states', 'evidence packet', 'the dossier', 'this dossier', 'nearby archive', 'the archive records', 'provides physical evidence', 'according to the provided JSON'). Name the actual chronicle, site, letter, or excavation directly.",
+  "- Keep all English prose cleanly separated from non-Latin scripts with spaces or parentheses — NEVER glue CJK or Arabic letters directly onto Latin characters.",
+  "- End every sentence cleanly on words and punctuation (never end with 'c.' or 'ca.').",
+  "",
+  "GROUNDING & INTERACTIVE LINKS:",
+  "- Naturally weave 2-4 exact names from peekDoorNames verbatim into historianIntro.paragraphs ONLY when they fit smoothly in ordinary English prose.",
+  "- Every citation ID in every citations array MUST appear verbatim in allowedSources.",
+  "- Emit at most ONE item per lang in multilingualContrasts (matching allowed multilingual langs; explain real differences in historical emphasis, NOT spelling/transliteration trivia).",
+  "- Use ONLY exact arcIds from connections (no duplicates) and exact entityIds from entities (no duplicates, shortBlurb >=16 chars, longBlurb >=32 chars).",
+  `- Valid discipline values for causalChain & deepInsights: ${INSIGHT_DISCIPLINES.join(", ")}.`,
+  "- Do NOT include schemaVersion, slug, model, synthesizedAt, evidenceSha256, or promptVersion.",
+  "",
+  "Return strictly ONE raw JSON object matching this shape:",
   "{",
-  '  "historianIntro": { "headline": string (>=12 chars), "paragraphs": string[] (2-3 crisp paragraphs, >=40 chars each), "watchFor": string[] (3-4 sharp points, >=16 chars each), "citations": string[] (>=1 allowedSources id) },',
+  '  "historianIntro": { "headline": string (>=12 chars), "paragraphs": string[] (3-4 rich, flowing paragraphs, 320-660 chars each), "watchFor": string[] (3-5 crisp, concrete clues, >=16 chars each), "citations": string[] },',
   '  "historiographicalNote": string (>=20 chars; REQUIRED if multilingual has >=2 entries),',
-  '  "multilingualContrasts": [ { "lang": string (exact lang from multilingual), "englishContrast": string (>=16 chars; substantive interpretive difference grounded in lead + sectionExcerpt, NOT mere transliteration trivia) } ],',
-  '  "facetBriefings": [ { "facet": string (exact facet from populatedFacets; 2-4 facets, unique), "headline": string (>=8 chars), "summary": string (>=32 chars), "citations": string[] } ],',
-  '  "causalChain": [ { "step": 1..4, "discipline": InsightDiscipline, "title": string (4-115 chars), "detail": string (16-400 chars; concrete Trigger->Mechanism->Shockwave->Echo), "citations": string[] } ] (3-4 steps),',
-  '  "deepInsights": [ { "discipline": InsightDiscipline (UNIQUE across array), "headline": string (8-145 chars), "mechanism": string (12-250 chars), "insight": string (40-800 chars; non-obvious cross-disciplinary synthesis), "citations": string[] } ] (2-3 items),',
-  '  "mythVsEvidence": [ { "myth": string (12-250 chars), "evidence": string (24-500 chars), "citations": string[] } ] (1-2 items),',
-  '  "archivalSilences": string (24-580 chars; how we know these facts AND whose voice the surviving archive omits),',
-  '  "connectionInsights": [ { "arcId": string (exact id from connections), "summary": string (>=20 chars), "citations": string[] } ],',
-  '  "entityBlurbs": [ { "entityId": string (exact id from entities), "shortBlurb": string (>=16 chars), "longBlurb": string (>=32 chars), "citations": string[] } ]',
+  '  "multilingualContrasts": [ { "lang": string, "englishContrast": string (>=16 chars) } ],',
+  '  "facetBriefings": [ { "facet": string (exact from populatedFacets; 2-4 unique facets), "headline": string (>=8 chars), "summary": string (2-4 concrete sentences, 160-480 chars, NOT repeating historianIntro), "citations": string[] } ],',
+  '  "causalChain": [ { "step": 1..5, "discipline": InsightDiscipline, "title": string (4-115 chars), "detail": string (140-620 chars in flowing sentences, ZERO Trigger:/Mechanism:/Shockwave:/Echo: labels), "citations": string[] } ] (4-5 steps when evidence supports it, min 3),',
+  '  "deepInsights": [ { "discipline": InsightDiscipline (UNIQUE), "headline": string (8-145 chars), "mechanism": string (12-280 chars), "insight": string (380-1300 chars; a real mini-essay grounded in deepWikiSections), "citations": string[] } ] (3-4 items when evidence supports it),',
+  '  "mythVsEvidence": [ { "myth": string (12-250 chars), "evidence": string (140-760 chars), "citations": string[] } ] (1-2 items),',
+  '  "archivalSilences": string (180-820 chars; how these facts survive AND whose voices are missing),',
+  '  "connectionInsights": [ { "arcId": string, "summary": string (80-360 chars), "citations": string[] } ],',
+  '  "entityBlurbs": [ { "entityId": string, "shortBlurb": string (>=16 chars), "longBlurb": string (120-480 chars), "citations": string[] } ]',
   "}",
-  "If multilingual is non-empty, include exactly ONE multilingualContrasts item per lang in multilingual; otherwise omit it or return [].",
-  "Use ONLY exact arcIds from connections (no duplicates) and ONLY exact entityIds from entities (no duplicates).",
-  "Never leave any entityBlurb shortBlurb (<16 chars), longBlurb (<32 chars), or citations empty.",
-  "Do NOT include schemaVersion, slug, model, synthesizedAt, evidenceSha256, or promptVersion.",
+  "",
+  "VOICE EXEMPLAR (notice simple, calm, human prose; zero tour-guide openers; smooth logic between sentences):",
+  JSON.stringify({
+    historianIntro: {
+      headline: "How worn linen shirts made Baghdad's book market possible",
+      paragraphs: [
+        "In 830 CE, Baghdad's surge in science and translation depended on a surprisingly humble material: cast-off linen and hemp rags. A generation earlier, copying a single medical handbook meant slaughtering a small flock of sheep for parchment, or importing Egyptian papyrus that cracked in the river air of Mesopotamia. Once papermakers brought Central Asian rag-paper methods to the city, smooth starch-sized sheets became cheap enough to buy by the stack along Suq al-Warraqin, the street of booksellers.",
+        "Cheaper paper changed who could read, check, and argue over old texts. Salaried physicians like Hunayn ibn Ishaq and astronomers working under Caliph al-Ma'mun no longer treated Greek or Sanskrit manuscripts as rare court treasures; they compared competing copies side by side, wrote corrections in the margins, and sent fresh editions from Cordoba to Samarkand.",
+      ],
+      watchFor: [
+        "Notice how Baghdad's boom in books relied on urban rag recyclers centuries before the printing press.",
+        "Follow Indian decimal arithmetic moving from Sanskrit astronomical tables into Arabic handbooks and European counting houses.",
+        "Compare the famous court patrons who funded translations with the unnamed Syriac copyists and mill workers who made the pages.",
+      ],
+      citations: ["wpBaghdad", "wpPaper", "nomismaCc0"],
+    },
+    causalChain: [
+      {
+        step: 1,
+        discipline: "matter-tech",
+        title: "Rag paper breaks the high cost of copying books",
+        detail:
+          "Abbasid tax offices needed duplicate ledgers that expensive calfskin parchment and brittle papyrus could not supply in bulk. Local workshops adopted Samarkand rag paper polished with agate stones, cutting the cost of books and turning Suq al-Warraqin into a busy lane of binders and copyists.",
+        citations: ["wpPaper", "wpBaghdad"],
+      },
+    ],
+    deepInsights: [
+      {
+        discipline: "language-script",
+        headline: "Most Greek science reached Arabic through Syriac first",
+        mechanism:
+          "Bilingual Christian physicians built precise technical glossaries in Syriac before rendering Galen into Arabic.",
+        insight:
+          "Translators around Hunayn ibn Ishaq rarely worked straight from Greek into Arabic on the first pass. Teams hunted down rival manuscripts across Syria and Anatolia, translated them into Syriac medical vocabulary honed over centuries in monasteries, and only then polished Arabic editions for Baghdad court clinics.",
+        citations: ["wpBaghdad"],
+      },
+    ],
+    mythVsEvidence: [
+      {
+        myth: "Baghdad scholars simply stored ancient Greek manuscripts untouched until Europe rediscovered them.",
+        evidence:
+          "Abbasid astronomers sent survey teams onto the Sinjar plain to re-measure Earth's circumference, corrected errors in Ptolemy's tables, and combined Sanskrit place-value numerals with new algebraic methods.",
+        citations: ["wpBaghdad", "wpZero"],
+      },
+    ],
+    archivalSilences:
+      "Court histories preserve the names of caliphs, wealthy patrons, and senior translators, while leaving almost no record of the rag pickers, starch boilers, and junior copyists whose hands actually made Baghdad's books.",
+  }),
+].join("\n");
+
+const DEEPEN_PROMPT = [
+  "You are a substantive historical researcher deepening a draft dossier JSON using additional Wikipedia sections, primary voices, and museum records.",
+  "Your job is REAL DEPTH WITHOUT FLUFF OR INVENTION:",
+  "1. Check extraWikiSections and deepWikiSections for major sites, engineering methods, institutions, borderland encounters, conflicts, or archaeological findings that the draft glossed over—and fold the strongest ones into historianIntro (3-4 rich paragraphs), facetBriefings (2-4 concrete sentences each), causalChain (4-5 steps), deepInsights (3-4 rich mini-essays up to ~1,200 chars each), mythVsEvidence, and entityBlurbs.",
+  "2. NEVER invent facts not grounded in the supplied evidence, and NEVER pad with vague generalizations. Only expand where real evidence exists.",
+  "3. ELIMINATE CROSS-SECTION REPETITION: if the intro already explains how something worked, make facetBriefings and deepInsights explore DIFFERENT concrete evidence (e.g., architecture, metallurgy, frontier politics, dating disputes, daily labor) rather than repeating the same point.",
+  "4. Keep language plain, clear, and direct. Never stuff verbatim museum catalog titles into narrative sentences, never dump raw uncontextualized surveyor decimals, and never use tour-guide openers.",
+  "5. Strictly preserve: allowedSources citation IDs, exact arcIds, exact entityIds, exact multilingual lang codes, 2-4 natural verbatim peekDoorNames in historianIntro.paragraphs, and all schema length limits.",
+  "Return ONLY the deepened JSON object matching the exact same schema.",
 ].join("\n");
 
 const CRITIQUE_PROMPT = [
-  "You are a ruthless senior comparative-history editor refining a draft dossier JSON for Atlas of When.",
-  "Upgrade the draft against the evidence digest:",
-  "1. Replace any remaining generic textbook phrasing with exact material, fiscal, scientific, ecological, or social mechanisms from the evidence.",
-  "2. Sharpen causalChain (3-4 steps), deepInsights (2-3 unique disciplines), mythVsEvidence (1-2 sharp reversals), and archivalSilences (<= 580 chars) so every claim surprises even well-read historians.",
-  "3. Verify multilingualContrasts discuss substantive framing/historiography differences (never mere spelling/transliteration) with zero glued non-Latin characters.",
-  "4. Strictly preserve: allowedSources citation IDs, exact arcIds, exact entityIds, exact multilingual lang codes, 2-3 verbatim peekDoorNames in historianIntro.paragraphs, and all max length limits (title<=115, detail<=400, headline<=145, mechanism<=250, insight<=800, myth<=250, evidence<=500, archivalSilences<=580).",
-  "Return ONLY the upgraded JSON object matching the exact same schema.",
+  "You are a senior magazine copy-editor doing the final voice and accuracy polish on a deepened historical dossier JSON so it reads cleanly, simply, and unmistakably human.",
+  "Do NOT add new invented claims; polish EVERY field for clarity, rhythm, and accuracy:",
+  "1. Rewrite any stiff, overly dense, repetitive, or machine-sounding sentences into plain, flowing English that reads smoothly out loud.",
+  "2. Remove any tour-guide openers ('Stand at/in/on...', 'Walk down...', 'Climb the...', 'Step into...', 'Imagine...'), any repeated crutches ('what is now X' more than once), any Trigger:/Mechanism:/Shockwave:/Echo: shorthand, and any 'not merely/just/only...; it was...' AI contrasts.",
+  "3. Replace raw uncontextualized surveyor decimals (like '6.75 by 38.72 metres') with plain explanations of scale and purpose, and replace any awkward verbatim museum catalog titles inside narrative prose with natural English descriptions.",
+  "4. Fact-check every material, date, and place against museumWorks and allowedSources—fix any invented craft verbs or dangling modifiers.",
+  "5. Preserve the depth and concrete facts from the deepened draft; do NOT shrink rich explanations back into vague summaries. Strictly preserve all citation IDs, arcIds, entityIds, multilingual lang codes, 2-4 natural verbatim peekDoorNames in historianIntro.paragraphs, and schema length limits.",
+  "Return ONLY the polished JSON object matching the exact same schema.",
 ].join("\n");
 
 interface DeepSectionDigest {
@@ -145,6 +230,9 @@ async function resolveQidLabel(
   return label || undefined;
 }
 
+const SKIP_WIKI_SECTION_RE =
+  /^(?:see also|references|bibliography|further reading|external links|notes|citations|sources|gallery|important authors)$/i;
+
 async function collectWikiSectionsForTitle(
   vault: Vault,
   title: string,
@@ -153,39 +241,84 @@ async function collectWikiSectionsForTitle(
   const wpHit = await vault.get("wikipedia", `en:${title}`);
   if (wpHit.status !== "hit") return;
   const wp = parseWikipediaBundle(wpHit.bytes, "en");
+  const lead =
+    wp.leadParagraphs
+      .map((p) => p.text)
+      .join(" ")
+      .trim() || wp.leadSummary.trim();
+  if (lead.length >= 80) {
+    const { discipline } = classifySectionDiscipline("Overview", lead);
+    candidates.push({
+      topic: wp.title,
+      heading: "Overview",
+      ...(discipline ? { discipline } : {}),
+      excerpt: lead.slice(0, 1200).trim(),
+      score: 4,
+    });
+  }
   for (const sec of wp.sections) {
-    const raw = sec.paragraphs.slice(0, 2).join(" ").trim();
+    if (SKIP_WIKI_SECTION_RE.test(sec.heading.trim())) continue;
+    const raw = sec.paragraphs.slice(0, 4).join(" ").trim();
     if (raw.length < 60) continue;
     const { discipline, score } = classifySectionDiscipline(sec.heading, raw);
     candidates.push({
       topic: wp.title,
       heading: sec.heading,
       ...(discipline ? { discipline } : {}),
-      excerpt: raw.slice(0, 650).trim(),
+      excerpt: raw.slice(0, 1350).trim(),
       score,
     });
   }
 }
 
+function groupSectionsByTopic(
+  candidates: readonly DeepSectionDigest[],
+): Map<string, DeepSectionDigest[]> {
+  const byTopic = new Map<string, DeepSectionDigest[]>();
+  for (const sec of candidates) {
+    const list = byTopic.get(sec.topic) ?? [];
+    list.push(sec);
+    byTopic.set(sec.topic, list);
+  }
+  for (const list of byTopic.values()) list.sort((a, b) => b.score - a.score);
+  return byTopic;
+}
+
 function selectBalancedWikiSections(
   candidates: readonly DeepSectionDigest[],
+  primaryTopics: readonly string[] = [],
+  opts?: { maxSections?: number; maxChars?: number; excludeKeys?: ReadonlySet<string> },
 ): Array<Omit<DeepSectionDigest, "score">> {
-  const ranked = [...candidates].sort((a, b) => b.score - a.score);
+  const maxSections = opts?.maxSections ?? 16;
+  const maxChars = opts?.maxChars ?? 18_000;
   const picked: Array<Omit<DeepSectionDigest, "score">> = [];
-  const seenKeys = new Set<string>();
+  const seenKeys = new Set<string>(opts?.excludeKeys ?? []);
   const usedDisciplines = new Set<string>();
   let chars = 0;
 
-  const tryAdd = (sec: DeepSectionDigest) => {
+  const tryAdd = (sec: DeepSectionDigest): boolean => {
     const key = `${sec.topic}::${sec.heading}`;
-    if (picked.length >= 10 || chars >= 7500 || seenKeys.has(key)) return;
+    if (picked.length >= maxSections || chars >= maxChars || seenKeys.has(key)) return false;
     seenKeys.add(key);
     if (sec.discipline) usedDisciplines.add(sec.discipline);
     const { score: _score, ...clean } = sec;
     picked.push(clean);
     chars += clean.excerpt.length;
+    return true;
   };
 
+  const byTopic = groupSectionsByTopic(candidates);
+  const orderedTopics = [...new Set([...primaryTopics, ...byTopic.keys()])].filter((t) =>
+    byTopic.has(t),
+  );
+  for (let round = 0; round < 8 && picked.length < maxSections && chars < maxChars; round += 1) {
+    for (const topic of orderedTopics) {
+      const next = byTopic.get(topic)?.[round];
+      if (next) tryAdd(next);
+    }
+  }
+
+  const ranked = [...candidates].sort((a, b) => b.score - a.score);
   for (const sec of ranked) {
     if (!sec.discipline || !usedDisciplines.has(sec.discipline)) tryAdd(sec);
   }
@@ -236,10 +369,21 @@ async function collectWikidataFactsForQid(
   }
 }
 
-function collectDossierQids(dossier: Dossier): Qid[] {
+function collectPrimaryDossierQids(dossier: Dossier): Qid[] {
   const qids = new Set<Qid>();
-  for (const item of [...dossier.entities, ...(dossier.peekDoors ?? []), ...dossier.dynastyTree]) {
-    if (item.qid) qids.add(item.qid);
+  for (const item of dossier.entities) {
+    if (item.kind !== "artifact" && item.qid) qids.add(item.qid);
+  }
+  for (const ruler of dossier.dynastyTree) {
+    if (ruler.qid) qids.add(ruler.qid);
+  }
+  return [...qids];
+}
+
+function collectFallbackDoorQids(dossier: Dossier, exclude: ReadonlySet<Qid>): Qid[] {
+  const qids = new Set<Qid>();
+  for (const door of dossier.peekDoors ?? []) {
+    if (door.kind !== "artifact" && door.qid && !exclude.has(door.qid)) qids.add(door.qid);
   }
   return [...qids];
 }
@@ -262,39 +406,80 @@ function collectPopulatedFacets(dossier: Dossier): DossierFacet[] {
   return [...facets];
 }
 
+function isNaturalDoorName(name: string): boolean {
+  return name.length >= 4 && name.length <= 36 && !/[&:—–|]/.test(name);
+}
+
+function resolveNaturalDoorTerm(
+  rawName: string,
+  doorByName: ReadonlyMap<string, NonNullable<Dossier["peekDoors"]>[number]>,
+): string | undefined {
+  if (isNaturalDoorName(rawName)) return rawName;
+  const door = doorByName.get(rawName);
+  return door?.aliases?.find(isNaturalDoorName);
+}
+
 function collectPriorityDoorNames(dossier: Dossier): string[] {
+  const doors = dossier.peekDoors ?? [];
+  const nonArtifactDoors = doors.filter((d) => d.kind !== "artifact");
+  const eligibleDoors = nonArtifactDoors.length > 0 ? nonArtifactDoors : doors;
+  const doorByName = new Map(eligibleDoors.map((d) => [d.name, d]));
   const names = new Set<string>();
   const primary = [
-    ...dossier.entities.map((e) => e.name),
+    ...dossier.entities.filter((e) => e.kind !== "artifact").map((e) => e.name),
     ...dossier.dynastyTree.map((r) => r.name),
     ...dossier.contemporaries.map((c) => c.name),
   ];
-  const doorNames = new Set((dossier.peekDoors ?? []).map((d) => d.name));
   for (const name of primary) {
-    if (doorNames.has(name)) names.add(name);
+    if (!doorByName.has(name)) continue;
+    const term = resolveNaturalDoorTerm(name, doorByName);
+    if (term) names.add(term);
   }
-  for (const door of dossier.peekDoors ?? []) {
+  for (const door of eligibleDoors) {
     if (names.size >= 20) break;
-    names.add(door.name);
+    const term = resolveNaturalDoorTerm(door.name, doorByName);
+    if (term) names.add(term);
   }
   return [...names];
 }
 
 async function collectDeepContext(vault: Vault, dossier: Dossier) {
-  const qids = collectDossierQids(dossier);
+  const primaryQids = collectPrimaryDossierQids(dossier);
   const wikiTitles = collectDossierWikiTitles(dossier);
   const labelCache = new Map<Qid, string>();
 
   const wikidataFacts: DeepWikidataFact[] = [];
-  for (const qid of qids.slice(0, 8)) {
+  for (const qid of primaryQids.slice(0, 6)) {
     await collectWikidataFactsForQid(vault, qid, wikidataFacts, wikiTitles, labelCache);
   }
 
+  const primaryTitles = [...new Set(wikiTitles)];
+  if (primaryTitles.length < 2) {
+    const fallbackQids = collectFallbackDoorQids(dossier, new Set(primaryQids));
+    for (const qid of fallbackQids.slice(0, 4)) {
+      await collectWikidataFactsForQid(vault, qid, wikidataFacts, wikiTitles, labelCache);
+    }
+  }
+
   const candidates: DeepSectionDigest[] = [];
-  for (const title of [...new Set(wikiTitles)].slice(0, 8)) {
+  for (const title of [...new Set(wikiTitles)].slice(0, 6)) {
     await collectWikiSectionsForTitle(vault, title, candidates);
   }
-  return { deepWikiSections: selectBalancedWikiSections(candidates), wikidataFacts };
+  const deepWikiSections = selectBalancedWikiSections(candidates, primaryTitles, {
+    maxSections: 16,
+    maxChars: 18_000,
+  });
+  const usedKeys = new Set(deepWikiSections.map((s) => `${s.topic}::${s.heading}`));
+  const extraWikiSections = selectBalancedWikiSections(candidates, primaryTitles, {
+    maxSections: 12,
+    maxChars: 14_000,
+    excludeKeys: usedKeys,
+  });
+  return {
+    deepWikiSections,
+    extraWikiSections,
+    wikidataFacts,
+  };
 }
 
 async function buildMultilingualPack(dossier: Dossier, vault: Vault) {
@@ -321,7 +506,10 @@ async function buildMultilingualPack(dossier: Dossier, vault: Vault) {
 }
 
 async function buildEvidencePack(dossier: Dossier, vault: Vault) {
-  const { deepWikiSections, wikidataFacts } = await collectDeepContext(vault, dossier);
+  const { deepWikiSections, extraWikiSections, wikidataFacts } = await collectDeepContext(
+    vault,
+    dossier,
+  );
   const multilingual = await buildMultilingualPack(dossier, vault);
   const museumWorks = dossier.entities
     .filter((e) => e.museumMeta !== undefined)
@@ -370,7 +558,7 @@ async function buildEvidencePack(dossier: Dossier, vault: Vault) {
       author: v.author,
       dateline: v.dateline,
       title: v.title,
-      excerptPreview: v.excerpt.slice(0, 650),
+      excerptPreview: v.excerpt.slice(0, 950),
       citationId: v.citationId,
     })),
     ...(dossier.archivalTable
@@ -378,7 +566,7 @@ async function buildEvidencePack(dossier: Dossier, vault: Vault) {
           archivalTable: {
             title: dossier.archivalTable.title,
             columns: dossier.archivalTable.columns,
-            rows: dossier.archivalTable.rows.slice(0, 6),
+            rows: dossier.archivalTable.rows.slice(0, 8),
             citationId: dossier.archivalTable.citationId,
           },
         }
@@ -391,6 +579,7 @@ async function buildEvidencePack(dossier: Dossier, vault: Vault) {
     })),
     multilingual,
     deepWikiSections,
+    extraWikiSections,
     wikidataFacts,
     peekDoorNames: collectPriorityDoorNames(dossier),
   };
@@ -569,15 +758,7 @@ function selectTargetDossiers(dossiers: readonly Dossier[], slugs?: readonly str
   return selected;
 }
 
-function buildUserPrompt(pack: EvidencePack): string {
-  return [
-    `Synthesize the comparative interdisciplinary dossier "${pack.slug}" (${pack.title}, ${pack.eraLabel}).`,
-    "Ground every claim in the evidence pack below:",
-    JSON.stringify(pack),
-  ].join("\n\n");
-}
-
-function buildCritiquePrompt(pack: EvidencePack, draft: SynthesisOverlay): string {
+function stripOverlayMeta(draft: SynthesisOverlay) {
   const {
     schemaVersion: _sv,
     slug: _sl,
@@ -587,22 +768,65 @@ function buildCritiquePrompt(pack: EvidencePack, draft: SynthesisOverlay): strin
     promptVersion: _pv,
     ...draftContent
   } = draft;
-  const compactEvidence = {
+  return draftContent;
+}
+
+function buildUserPrompt(pack: EvidencePack): string {
+  const { extraWikiSections: _reserve, ...corePack } = pack;
+  return [
+    `Synthesize the comparative interdisciplinary dossier "${pack.slug}" (${pack.title}, ${pack.eraLabel}).`,
+    "Ground every claim in the evidence pack below:",
+    JSON.stringify(corePack),
+  ].join("\n\n");
+}
+
+const TOUR_GUIDE_OPENER_RE =
+  /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
+
+function buildRefinementEvidenceBase(pack: EvidencePack) {
+  return {
     slug: pack.slug,
     title: pack.title,
     eraLabel: pack.eraLabel,
     allowedSources: pack.allowedSources,
     populatedFacets: pack.populatedFacets,
     peekDoorNames: pack.peekDoorNames,
+    connections: pack.connections.map((c) => ({
+      id: c.id,
+      label: c.label,
+      from: c.from,
+      to: c.to,
+    })),
+    museumWorks: pack.museumWorks,
     multilingual: pack.multilingual,
-    deepWikiSections: pack.deepWikiSections.slice(0, 6),
     voices: pack.voices,
+  };
+}
+
+function buildDeepenPrompt(pack: EvidencePack, draft: SynthesisOverlay): string {
+  const draftContent = stripOverlayMeta(draft);
+  const deepEvidence = {
+    ...buildRefinementEvidenceBase(pack),
+    extraWikiSections: pack.extraWikiSections,
+    ...(pack.extraWikiSections.length === 0
+      ? { deepWikiSections: pack.deepWikiSections.slice(0, 6) }
+      : {}),
     archivalTable: pack.archivalTable,
   };
   return [
-    `Refine and deepen the draft dossier "${pack.slug}".`,
+    `Deepen the draft dossier "${pack.slug}" wherever real evidence in extraWikiSections, voices, and museumWorks permits—without fluff, invention, or cross-section repetition. Keep all arcId values strictly from connections[].id.`,
     `Draft JSON:\n${JSON.stringify(draftContent)}`,
-    `Evidence digest:\n${JSON.stringify(compactEvidence)}`,
+    `Supplemental evidence packet:\n${JSON.stringify(deepEvidence)}`,
+  ].join("\n\n");
+}
+
+function buildCritiquePrompt(pack: EvidencePack, draft: SynthesisOverlay): string {
+  const draftContent = stripOverlayMeta(draft);
+  const compactEvidence = buildRefinementEvidenceBase(pack);
+  return [
+    `Do the final human copy-edit and fact-check on the deepened dossier "${pack.slug}". Keep all concrete depth and valid arcId values (strictly from connections[].id) while making every sentence clean, simple, and fluent.`,
+    `Deepened JSON:\n${JSON.stringify(draftContent)}`,
+    `Fact-check reference:\n${JSON.stringify(compactEvidence)}`,
   ].join("\n\n");
 }
 
@@ -615,13 +839,43 @@ function buildRepairPrompt(
     contextPrompt,
     "Your previous JSON output failed validation with these exact errors:",
     errors.map((err) => `- ${err}`).join("\n"),
-    `Previous JSON output:\n${JSON.stringify(previousResponse).slice(0, 6000)}`,
+    `Allowed InsightDiscipline enum values (use ONLY these exact strings): ${INSIGHT_DISCIPLINES.join(", ")}`,
+    `Previous JSON output:\n${JSON.stringify(previousResponse).slice(0, 16000)}`,
     "Return strictly ONE corrected JSON object fixing every error above.",
   ].join("\n\n");
 }
 
+function checkIntroProseGates(overlay: SynthesisOverlay, dossier: Dossier, errors: string[]): void {
+  const artifactTitles = dossier.entities
+    .filter((e) => e.kind === "artifact" && e.name.length > 18)
+    .map((e) => e.name);
+  const introText = overlay.historianIntro.paragraphs.join("\n");
+  const whatIsNowHits = introText.match(/\bwhat is now\b/gi)?.length ?? 0;
+  if (whatIsNowHits >= 2) {
+    errors.push(
+      `historianIntro: repeated geographic crutch "what is now" (${whatIsNowHits}x) — use it at most once and name regions naturally.`,
+    );
+  }
+  for (const [idx, para] of overlay.historianIntro.paragraphs.entries()) {
+    const opener = TOUR_GUIDE_OPENER_RE.exec(para.trim());
+    if (opener) {
+      errors.push(
+        `historianIntro.paragraphs[${idx}]: remove tour-guide opener "${opener[0]}" — start directly with a concrete historical fact, problem, or turning point.`,
+      );
+    }
+    for (const title of artifactTitles) {
+      if (para.includes(title)) {
+        errors.push(
+          `historianIntro.paragraphs[${idx}]: do not insert raw museum catalog title "${title}" verbatim into narrative prose — describe the object naturally in plain English.`,
+        );
+      }
+    }
+  }
+}
+
 function checkDossierSpecificOverlay(overlay: SynthesisOverlay, dossier: Dossier): string[] {
-  const errors: string[] = [];
+  const errors = checkDossierV5Prose(overlay);
+  checkIntroProseGates(overlay, dossier, errors);
   const allowedLangs = new Set(
     (dossier.multilingualPerspectives ?? [])
       .filter((m) => m.summary.trim().length >= 40)
@@ -679,19 +933,30 @@ async function runValidatedPass(opts: {
   modelSpec: string;
   systemPrompt: string;
   initialPrompt: string;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
+  state: TelemetryState;
   modelLabel?: string;
-}): Promise<{ ok: true; overlay: SynthesisOverlay } | { ok: false; error: string }> {
+  retries?: number | undefined;
+  timeoutMs?: number | undefined;
+}): Promise<
+  | { ok: true; overlay: SynthesisOverlay; callUsd: number; repaired: boolean }
+  | { ok: false; error: string }
+> {
   let userPrompt = opts.initialPrompt;
   let lastErrors: string[] = [];
+  let callUsd = 0;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const completion = await completeJsonObject({
       modelSpec: opts.modelSpec,
       systemPrompt: opts.systemPrompt,
       userPrompt,
-      timeoutMs: SYNTH_TIMEOUT_MS,
       maxTokens: SYNTH_MAX_TOKENS,
+      reasoningEffort: opts.reasoningEffort ?? "low",
+      timeoutMs: opts.timeoutMs ?? SYNTH_TIMEOUT_MS,
+      ...(opts.retries !== undefined ? { retries: opts.retries } : {}),
     });
+    callUsd += recordUsage(opts.state, completion.usage, completion.modelSpec);
     const label = opts.modelLabel ?? completion.modelSpec;
     const verdict = validateParsedOverlay(
       completion.parsed,
@@ -699,7 +964,10 @@ async function runValidatedPass(opts: {
       label,
       opts.evidenceSha256,
     );
-    if (verdict.ok) return { ok: true, overlay: verdict.overlay };
+    if (verdict.ok) {
+      logCallCost(opts.dossier.slug, completion.usage, callUsd, attempt > 0);
+      return { ok: true, overlay: verdict.overlay, callUsd, repaired: attempt > 0 };
+    }
     lastErrors = verdict.errors;
     if (attempt === 0) {
       userPrompt = buildRepairPrompt(opts.initialPrompt, completion.parsed, verdict.errors);
@@ -714,68 +982,98 @@ interface PendingSynthesis {
   evidenceSha256: string;
 }
 
+async function runOptionalRefinementPass(opts: {
+  tag: string;
+  item: PendingSynthesis;
+  current: SynthesisOverlay;
+  modelSpec: string;
+  systemPrompt: string;
+  initialPrompt: string;
+  modelLabel: string;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
+  state: TelemetryState;
+}): Promise<SynthesisOverlay> {
+  try {
+    const res = await runValidatedPass({
+      dossier: opts.item.dossier,
+      evidenceSha256: opts.item.evidenceSha256,
+      modelSpec: opts.modelSpec,
+      systemPrompt: opts.systemPrompt,
+      initialPrompt: opts.initialPrompt,
+      reasoningEffort: opts.reasoningEffort,
+      state: opts.state,
+      modelLabel: opts.modelLabel,
+      retries: 0,
+      timeoutMs: 135_000,
+    });
+    if (res.ok) return res.overlay;
+    console.warn(
+      `[${opts.tag} fallback] ${opts.item.dossier.slug}: keeping prior pass (${res.error.slice(0, 140)})`,
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[${opts.tag} fallback] ${opts.item.dossier.slug}: keeping prior pass (${msg.slice(0, 140)})`,
+    );
+  }
+  return opts.current;
+}
+
 async function synthesizeSingleDossier(
   vault: Vault,
   item: PendingSynthesis,
   modelSpec: string,
+  state: TelemetryState,
+  reasoningEffort?: "low" | "medium" | "high" | "max",
   critiqueModelSpec?: string,
-): Promise<{ ok: true; overlay: SynthesisOverlay } | { ok: false; error: string }> {
+): Promise<SynthesisOverlay> {
   const pass1 = await runValidatedPass({
     dossier: item.dossier,
     evidenceSha256: item.evidenceSha256,
     modelSpec,
     systemPrompt: SYSTEM_PROMPT,
     initialPrompt: buildUserPrompt(item.pack),
+    reasoningEffort,
+    state,
   });
-  if (!pass1.ok) return pass1;
+  if (!pass1.ok) throw new Error(pass1.error);
 
   let finalOverlay = pass1.overlay;
+  const hasDeepWiki =
+    item.pack.extraWikiSections.length > 0 ||
+    item.pack.deepWikiSections.length >= 6 ||
+    item.pack.voices.length > 0;
+
+  if (critiqueModelSpec && hasDeepWiki) {
+    finalOverlay = await runOptionalRefinementPass({
+      tag: "deepen",
+      item,
+      current: finalOverlay,
+      modelSpec: critiqueModelSpec,
+      systemPrompt: DEEPEN_PROMPT,
+      initialPrompt: buildDeepenPrompt(item.pack, finalOverlay),
+      modelLabel: `${modelSpec}+deepen(${critiqueModelSpec})`,
+      reasoningEffort,
+      state,
+    });
+  }
+
   if (critiqueModelSpec) {
-    try {
-      const pass2 = await runValidatedPass({
-        dossier: item.dossier,
-        evidenceSha256: item.evidenceSha256,
-        modelSpec: critiqueModelSpec,
-        systemPrompt: CRITIQUE_PROMPT,
-        initialPrompt: buildCritiquePrompt(item.pack, pass1.overlay),
-        modelLabel: `${modelSpec}+${critiqueModelSpec}`,
-      });
-      if (pass2.ok) {
-        finalOverlay = pass2.overlay;
-      } else {
-        console.warn(
-          `[critique fallback] ${item.dossier.slug}: keeping Pass 1 (${pass2.error.slice(0, 140)})`,
-        );
-      }
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      console.warn(
-        `[critique fallback] ${item.dossier.slug}: keeping Pass 1 (${msg.slice(0, 140)})`,
-      );
-    }
+    finalOverlay = await runOptionalRefinementPass({
+      tag: "copyedit",
+      item,
+      current: finalOverlay,
+      modelSpec: critiqueModelSpec,
+      systemPrompt: CRITIQUE_PROMPT,
+      initialPrompt: buildCritiquePrompt(item.pack, finalOverlay),
+      modelLabel: `${modelSpec}+${critiqueModelSpec}`,
+      reasoningEffort,
+      state,
+    });
   }
 
   await vault.putSynthesis(finalOverlay);
-  return { ok: true, overlay: finalOverlay };
-}
-
-async function runBoundedPool<T>(
-  items: readonly T[],
-  concurrency: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let cursor = 0;
-  const workerCount = Math.min(concurrency, items.length);
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (cursor < items.length) {
-        const index = cursor;
-        cursor += 1;
-        const item = items[index];
-        if (item !== undefined) await worker(item);
-      }
-    }),
-  );
+  return finalOverlay;
 }
 
 async function collectPendingSyntheses(
@@ -807,21 +1105,25 @@ function resolveCritiqueModel(opts?: {
   return `${parsed.route}/${parsed.model}`;
 }
 
+export interface SynthesizeDossiersOptions {
+  modelSpec?: string | undefined;
+  critiqueModelSpec?: string | undefined;
+  noCritique?: boolean | undefined;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
+  maxUsd?: number | undefined;
+  slugs?: readonly string[] | undefined;
+  concurrency?: number | undefined;
+  force?: boolean | undefined;
+  dryRun?: boolean | undefined;
+}
+
 /**
  * Synthesize missing or stale dossier briefings via multi-pass LLMs and pin valid overlays in Vault.
  */
 export async function synthesizeDossiers(
   vault: Vault,
   dossiers: readonly Dossier[],
-  opts?: {
-    modelSpec?: string | undefined;
-    critiqueModelSpec?: string | undefined;
-    noCritique?: boolean | undefined;
-    slugs?: readonly string[] | undefined;
-    concurrency?: number | undefined;
-    force?: boolean | undefined;
-    dryRun?: boolean | undefined;
-  },
+  opts?: SynthesizeDossiersOptions,
 ): Promise<{ synthesized: number; skipped: number; failed: string[] }> {
   const resolved = parseProviderModel(opts?.modelSpec ?? DEFAULT_SYNTHESIS_MODEL);
   const modelSpec = `${resolved.route}/${resolved.model}`;
@@ -842,31 +1144,40 @@ export async function synthesizeDossiers(
   const concurrency = Number.isFinite(rawConcurrency)
     ? Math.max(1, Math.min(8, Math.trunc(rawConcurrency)))
     : 4;
-  let synthesized = 0;
-  let completed = 0;
-  const failed: string[] = [];
+  const maxUsd = opts?.maxUsd ?? 2.0;
+  const state = createTelemetryState();
+  const skipWarmup = resolved.route === "opencode-go";
+  console.log(
+    `Dossier synthesis [${PROMPT_VERSION}] -> ${modelSpec}${critiqueSpec ? `+${critiqueSpec}` : ""}: running ${pending.length} (skipped=${skippedSlugs.length}), ${skipWarmup ? `concurrency=${concurrency}` : `warmup #1 solo then concurrency=${concurrency}`}, budget cap=$${maxUsd.toFixed(2)}`,
+  );
 
-  await runBoundedPool(pending, concurrency, async (item) => {
-    completed += 1;
-    try {
-      const outcome = await synthesizeSingleDossier(vault, item, modelSpec, critiqueSpec);
-      if (outcome.ok) {
-        synthesized += 1;
-        console.log(
-          `[${completed}/${pending.length}] Synthesized ${item.dossier.slug} (${outcome.overlay.model}, ${collectUniqueSources(outcome.overlay)} sources)`,
-        );
-      } else {
-        const message = `${item.dossier.slug}: ${outcome.error}`;
-        failed.push(message);
-        console.error(`[${completed}/${pending.length}] Failed ${message}`);
-      }
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      const message = `${item.dossier.slug}: ${reason}`;
-      failed.push(message);
-      console.error(`[${completed}/${pending.length}] Failed ${message}`);
-    }
-  });
+  await runBoundedConcurrency(
+    pending,
+    concurrency,
+    maxUsd,
+    state,
+    async (item) => {
+      const overlay = await synthesizeSingleDossier(
+        vault,
+        item,
+        modelSpec,
+        state,
+        opts?.reasoningEffort,
+        critiqueSpec,
+      );
+      console.log(
+        `  + ${item.dossier.slug} (${overlay.model}, ${collectUniqueSources(overlay)} sources)`,
+      );
+    },
+    (item) => item.dossier.slug,
+    skipWarmup,
+  );
 
-  return { synthesized, skipped: skippedSlugs.length, failed };
+  const cachePct =
+    state.promptTokens > 0 ? ((state.cachedTokens / state.promptTokens) * 100).toFixed(1) : "0.0";
+  console.log(
+    `Dossier synthesis complete: synthesized=${state.synthesized}, skipped=${skippedSlugs.length}, failed=${state.failed.length}, promptTokens=${state.promptTokens} (cached=${state.cachedTokens}, ${cachePct}%), completionTokens=${state.completionTokens}, estUsd=$${state.totalUsd.toFixed(4)}`,
+  );
+
+  return { synthesized: state.synthesized, skipped: skippedSlugs.length, failed: state.failed };
 }

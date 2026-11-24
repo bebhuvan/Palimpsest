@@ -11,9 +11,11 @@ import {
   type ArchivesIndex,
   type AtlasIndex,
   buildStaticSearchCorpus,
+  type Coords,
   cellToTileKey,
-  type Dossier,
+  coordsToCell,
   type EntitySummary,
+  formatYearSpan,
   GROUND_GRID_STEP,
   GROUND_NX,
   GROUND_NY,
@@ -27,8 +29,6 @@ import {
   type OriginTrail,
   PolitiesIndexSchema,
   type PolityIndexEntry,
-  PolityIndexEntrySchema,
-  type Qid,
   type StaticSearchDoc,
 } from "@atlas/schema";
 import {
@@ -37,13 +37,7 @@ import {
   compileCliopatriaStratigraphy,
   type IndexedAksharaTable,
   type IndexedLetter,
-  parseWikidataEntity,
-  parseWikipediaBundle,
-  summarizeWikidataEntity,
-  trimCleanSentences,
-  type WikidataSummary,
 } from "../sources/index.ts";
-import type { Vault } from "../vault/index.ts";
 
 const FALLBACK_POLITIES: readonly CliopatriaPolitySeed[] = [
   {
@@ -168,30 +162,24 @@ const FALLBACK_POLITIES: readonly CliopatriaPolitySeed[] = [
   },
 ];
 
-const POLITY_DOSSIER_QIDS = new Map<Qid, string>([
-  ["Q2277", "muziris-red-sea-60"],
-  ["Q237170", "mysore-malabar-1792"],
-  ["Q205662", "hirado-ayutthaya-1615"],
-  ["Q796583", "kongo-atlantic-1526"],
-  ["Q12560", "panipat-mohacs-1526"],
-  ["Q484195", "samarkand-herat-1445"],
-  ["Q9903", "ryukyu-ming-1453"],
-  ["Q35355", "uruk-indus-2100bce"],
-  ["Q42534", "uruk-indus-2100bce"],
-  ["Q2320005", "alexandria-maurya-250bce"],
-  ["Q62943", "alexandria-maurya-250bce"],
-  ["Q9683", "changan-sogdiana-750"],
-  ["Q12536", "baghdad-house-of-wisdom-830"],
-  ["Q171740", "cordoba-al-andalus-965"],
-  ["Q6806806", "srivijaya-chola-1025"],
-  ["Q234197", "srivijaya-chola-1025"],
-  ["Q201705", "angkor-khmer-1190"],
-  ["Q12557", "karakorum-pax-mongolica-1254"],
-  ["Q161205", "isfahan-silk-1615"],
-  ["Q478805", "cahokia-mississippi-1150"],
-]);
-
-const NATIVE_LANG_ORDER = ["zh", "ar", "hi", "ta", "ja", "fa", "bn", "es", "sw", "mul"] as const;
+function buildFallbackStratigraphy(): CliopatriaStratigraphy {
+  const rawCells = new Map<number, [number, number, number][]>();
+  for (const polity of FALLBACK_POLITIES) {
+    for (const cellId of neighborCellIds(polity.coords, 1)) {
+      const list = rawCells.get(cellId) ?? [];
+      list.push([polity.id, polity.from, polity.to]);
+      rawCells.set(cellId, list);
+    }
+  }
+  const cells = new Map<number, number[]>();
+  for (const [cellId, entries] of rawCells) {
+    entries.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
+    const packed: number[] = [];
+    for (const [id, from, to] of entries) packed.push(id, from, to);
+    cells.set(cellId, packed);
+  }
+  return { featureCount: 0, polities: [...FALLBACK_POLITIES], cells };
+}
 
 const SCHEMA_SQL = [
   "DROP TABLE IF EXISTS search_fts;",
@@ -202,7 +190,7 @@ const SCHEMA_SQL = [
   "DROP TABLE IF EXISTS cities_geo;",
   "DROP TABLE IF EXISTS ground_cells;",
   "DROP TABLE IF EXISTS polities;",
-  "CREATE TABLE polities (id INTEGER PRIMARY KEY, name TEXT NOT NULL, from_year INTEGER NOT NULL, to_year INTEGER NOT NULL, peak_year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, max_area_km2 REAL NOT NULL, qid TEXT, native_label TEXT, summary TEXT, dossier_slug TEXT, entity_slug TEXT);",
+  "CREATE TABLE polities (id INTEGER PRIMARY KEY, slug TEXT, name TEXT NOT NULL, from_year INTEGER NOT NULL, to_year INTEGER NOT NULL, peak_year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, max_area_km2 REAL NOT NULL, qid TEXT, native_label TEXT, summary TEXT, dossier_slug TEXT, entity_slug TEXT);",
   "CREATE TABLE ground_cells (cell_id INTEGER PRIMARY KEY, strata_json TEXT NOT NULL);",
   "CREATE TABLE cities_geo (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, ended_year INTEGER, samples_json TEXT NOT NULL);",
   "CREATE INDEX idx_cities_geo_lat_lon ON cities_geo(lat, lon);",
@@ -234,176 +222,13 @@ export function writeJsonDual(
   }
 }
 
-function normalizeName(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function buildFallbackStratigraphy(): CliopatriaStratigraphy {
-  const rawCells = new Map<number, [number, number, number][]>();
-  for (const polity of FALLBACK_POLITIES) {
-    for (const cellId of neighborCellIds(polity.coords, 1)) {
-      const list = rawCells.get(cellId) ?? [];
-      list.push([polity.id, polity.from, polity.to]);
-      rawCells.set(cellId, list);
-    }
-  }
-  const cells = new Map<number, number[]>();
-  for (const [cellId, entries] of rawCells) {
-    entries.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
-    const packed: number[] = [];
-    for (const [id, from, to] of entries) packed.push(id, from, to);
-    cells.set(cellId, packed);
-  }
-  return { featureCount: 0, polities: [...FALLBACK_POLITIES], cells };
-}
-
-function trimOptionalSummary(raw: string | undefined, maxChars = 220): string | undefined {
-  const clean = raw?.replace(/\s+/g, " ").trim();
-  if (!clean) return undefined;
-  return trimCleanSentences(clean, maxChars);
-}
-
-function pickNativeLabel(
-  wd: WikidataSummary | undefined,
-  polityName: string,
-  entityNative?: string,
-): string | undefined {
-  if (wd) {
-    for (const lang of NATIVE_LANG_ORDER) {
-      const val = wd.nativeLabels[lang]?.trim();
-      if (val && val !== polityName) return val;
-    }
-  }
-  const trimmed = entityNative?.trim();
-  return trimmed && trimmed !== polityName ? trimmed : undefined;
-}
-
-interface LinkIndex {
-  entityByQid: Map<Qid, EntitySummary>;
-  entityByName: Map<string, EntitySummary>;
-  dossierByQid: Map<Qid, string>;
-  dossierByName: Map<string, string>;
-  dossierSlugs: Set<string>;
-}
-
-function indexEntities(entitySummaries: readonly EntitySummary[]) {
-  const entityByQid = new Map<Qid, EntitySummary>();
-  const entityByName = new Map<string, EntitySummary>();
-  for (const e of entitySummaries) {
-    if (e.qid) entityByQid.set(e.qid, e);
-    if (e.kind !== "polity") continue;
-    entityByName.set(normalizeName(e.name), e);
-    for (const alias of e.aliases ?? []) entityByName.set(normalizeName(alias), e);
-  }
-  return { entityByQid, entityByName };
-}
-
-function indexDossiers(dossiers: readonly Dossier[]) {
-  const dossierByQid = new Map<Qid, string>();
-  const dossierByName = new Map<string, string>();
-  const dossierSlugs = new Set<string>();
-  for (const d of dossiers) {
-    dossierSlugs.add(d.slug);
-    for (const card of d.entities) {
-      if (card.qid && !dossierByQid.has(card.qid)) dossierByQid.set(card.qid, d.slug);
-      const norm = normalizeName(card.name);
-      if (norm && !dossierByName.has(norm)) dossierByName.set(norm, d.slug);
-    }
-  }
-  return { dossierByQid, dossierByName, dossierSlugs };
-}
-
-function createLinkIndex(
-  dossiers: readonly Dossier[],
-  entitySummaries: readonly EntitySummary[],
-): LinkIndex {
-  return { ...indexEntities(entitySummaries), ...indexDossiers(dossiers) };
-}
-
-async function readVaultPolityEnrichment(
-  vault: Vault | null,
-  qid: Qid | undefined,
-): Promise<{ wd?: WikidataSummary; wpSummary?: string }> {
-  if (!vault || !qid) return {};
-  const wdHit = await vault.get("wikidata", qid);
-  if (wdHit.status !== "hit") return {};
-  const wd = summarizeWikidataEntity(parseWikidataEntity(wdHit.bytes));
-  const enTitle = wd.sitelinks.enwiki;
-  if (!enTitle) return { wd };
-  const wpHit = await vault.get("wikipedia", `en:${enTitle}`);
-  if (wpHit.status !== "hit") return { wd };
-  const wp = parseWikipediaBundle(wpHit.bytes, "en");
-  const lead = wp.leadParagraphs[0]?.text ?? wp.leadParagraphs[1]?.text ?? wp.shortDescription;
-  const wpSummary = trimOptionalSummary(lead, 220);
-  return wpSummary ? { wd, wpSummary } : { wd };
-}
-
-async function enrichSinglePolity(
-  seed: CliopatriaPolitySeed,
-  vault: Vault | null,
-  links: LinkIndex,
-): Promise<PolityIndexEntry> {
-  const norm = normalizeName(seed.name);
-  const entity =
-    (seed.qid ? links.entityByQid.get(seed.qid) : undefined) ?? links.entityByName.get(norm);
-  const rawDossier =
-    entity?.primaryDossierSlug ??
-    (seed.qid ? links.dossierByQid.get(seed.qid) : undefined) ??
-    links.dossierByName.get(norm) ??
-    (seed.qid ? POLITY_DOSSIER_QIDS.get(seed.qid) : undefined);
-  const dossierSlug = rawDossier && links.dossierSlugs.has(rawDossier) ? rawDossier : undefined;
-
-  const { wd, wpSummary } = await readVaultPolityEnrichment(vault, seed.qid);
-  const nativeLabel = pickNativeLabel(wd, seed.name, entity?.nativeLabel);
-  const summary =
-    wpSummary ??
-    trimOptionalSummary(wd?.description, 220) ??
-    trimOptionalSummary(entity?.shortBlurb, 220);
-
-  return PolityIndexEntrySchema.parse({
-    id: seed.id,
-    name: seed.name,
-    from: seed.from,
-    to: seed.to,
-    peakYear: seed.peakYear,
-    coords: seed.coords,
-    maxAreaKm2: seed.maxAreaKm2,
-    ...(seed.qid ? { qid: seed.qid } : {}),
-    ...(nativeLabel ? { nativeLabel } : {}),
-    ...(summary ? { summary } : {}),
-    ...(dossierSlug ? { dossierSlug } : {}),
-    ...(entity ? { entitySlug: entity.slug } : {}),
-  });
-}
-
 /**
- * Compile Cliopatria stratigraphy (or clean-checkout fallback patches), enrich polities from vault,
- * and link matching dossiers and entity records.
+ * Compile Cliopatria stratigraphy (or clean-checkout fallback patches).
  */
-export async function buildGroundAndPolities(
-  clioZipPath: string,
-  vault: Vault | null,
-  dossiers: readonly Dossier[],
-  entitySummaries: readonly EntitySummary[],
-): Promise<{
-  featureCount: number;
-  polities: PolityIndexEntry[];
-  cells: Map<number, number[]>;
-}> {
-  const strat = existsSync(clioZipPath)
+export function loadCliopatriaStratigraphy(clioZipPath: string): CliopatriaStratigraphy {
+  return existsSync(clioZipPath)
     ? compileCliopatriaStratigraphy(new Uint8Array(readFileSync(clioZipPath)))
     : buildFallbackStratigraphy();
-  const links = createLinkIndex(dossiers, entitySummaries);
-  const polities: PolityIndexEntry[] = [];
-  for (const seed of strat.polities) {
-    polities.push(await enrichSinglePolity(seed, vault, links));
-  }
-  return { featureCount: strat.featureCount, polities, cells: strat.cells };
 }
 
 export function clearDirectoryFiles(dir: string, ext: string): void {
@@ -597,10 +422,10 @@ function buildMetaSql(input: D1BundleInput): { sql: string; indexedDocs: number 
 
   appendBatchedInserts(
     lines,
-    "INSERT INTO polities (id, name, from_year, to_year, peak_year, lon, lat, max_area_km2, qid, native_label, summary, dossier_slug, entity_slug)",
+    "INSERT INTO polities (id, slug, name, from_year, to_year, peak_year, lon, lat, max_area_km2, qid, native_label, summary, dossier_slug, entity_slug)",
     input.polities.map(
       (p) =>
-        `(${sqlNum(p.id)},${sqlText(p.name)},${sqlNum(p.from)},${sqlNum(p.to)},${sqlNum(p.peakYear)},${sqlNum(p.coords[0])},${sqlNum(p.coords[1])},${sqlNum(p.maxAreaKm2)},${sqlText(p.qid)},${sqlText(p.nativeLabel)},${sqlText(p.summary)},${sqlText(p.dossierSlug)},${sqlText(p.entitySlug)})`,
+        `(${sqlNum(p.id)},${sqlText(p.slug)},${sqlText(p.name)},${sqlNum(p.from)},${sqlNum(p.to)},${sqlNum(p.peakYear)},${sqlNum(p.coords[0])},${sqlNum(p.coords[1])},${sqlNum(p.maxAreaKm2)},${sqlText(p.qid)},${sqlText(p.nativeLabel)},${sqlText(p.summary)},${sqlText(p.dossierSlug)},${sqlText(p.entitySlug)})`,
     ),
     50,
   );
@@ -701,4 +526,31 @@ export function writeD1SqlBundle(
   };
   writeFileSync(join(d1Dir, "manifest.json"), JSON.stringify(manifest), "utf8");
   return { indexedDocs: meta.indexedDocs, groundCells: input.cells.size };
+}
+
+/** Resolve ordered Cliopatria sovereignty strata labels overlapping a `(lon, lat)` coordinate. */
+export function extractCoordsStrata(
+  coords: Coords,
+  cells: ReadonlyMap<number, number[]>,
+  politiesById: ReadonlyMap<number, CliopatriaPolitySeed>,
+  limit = 14,
+): string[] {
+  const packed = cells.get(coordsToCell(coords).cellId);
+  if (!packed) return [];
+  const seen = new Map<string, [number, number]>();
+  for (let i = 0; i + 2 < packed.length; i += 3) {
+    const id = packed[i];
+    const from = packed[i + 1];
+    const to = packed[i + 2];
+    if (id === undefined || from === undefined || to === undefined) continue;
+    const pol = politiesById.get(id);
+    if (!pol) continue;
+    const cur = seen.get(pol.name);
+    if (!cur) seen.set(pol.name, [from, to]);
+    else seen.set(pol.name, [Math.min(cur[0], from), Math.max(cur[1], to)]);
+  }
+  return [...seen.entries()]
+    .sort((a, b) => a[1][0] - b[1][0])
+    .slice(0, limit)
+    .map(([name, [from, to]]) => `${name} (${formatYearSpan(from, to)})`);
 }

@@ -6,6 +6,7 @@ function focusOnOpen(node: HTMLElement) {
   node.focus();
 }
 import Icon from "./Icon.svelte";
+import ModelNote from "./ModelNote.svelte";
 import RelationName from "./RelationName.svelte";
 import {
   type Coords,
@@ -247,6 +248,16 @@ const relationGroups = $derived.by(() => {
         {#if loading && !record}<span class="gz-meta">Loading the record…</span>{/if}
       </p>
 
+      {#if record?.weirdFact}
+        <p class="weird-fact"><span class="gz-label">Strange truth</span> {record.weirdFact}</p>
+      {/if}
+
+      {#if record?.modelMeta}
+        <div class="peek-model">
+          <ModelNote model={record.modelMeta.model} promptVersion={record.modelMeta.promptVersion} />
+        </div>
+      {/if}
+
       {#if record && record.facts.length > 0}
         <dl class="facts">
           {#each record.facts.slice(0, 6) as f (f.label)}
@@ -266,6 +277,24 @@ const relationGroups = $derived.by(() => {
             </div>
           {/each}
         </dl>
+      {/if}
+
+      {#if record && (record.wikipediaUrl || (record.wikiLinks && record.wikiLinks.length > 0))}
+        <section class="wiki-holes">
+          <h3 class="gz-label">Go down the rabbit hole</h3>
+          <div class="wiki-chips">
+            {#if record.wikipediaUrl}
+              <a class="wiki-chip primary" href={record.wikipediaUrl} target="_blank" rel="noopener noreferrer">
+                Wikipedia ↗
+              </a>
+            {/if}
+            {#each (record.wikiLinks ?? []).slice(0, 3) as link (link.url)}
+              <a class="wiki-chip" href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.label} ↗
+              </a>
+            {/each}
+          </div>
+        </section>
       {/if}
 
       {#if record && record.relatedEntities.length > 0}
@@ -422,6 +451,56 @@ const relationGroups = $derived.by(() => {
     font-weight: 400;
     line-height: 1.7;
     color: var(--reading);
+  }
+  .weird-fact {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-left: 2px solid var(--rubric);
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .weird-fact .gz-label {
+    display: block;
+    margin-bottom: 2px;
+  }
+  .peek-model {
+    margin-top: 10px;
+  }
+  .peek-model :global(.model-note) {
+    margin: 0;
+  }
+  .wiki-holes {
+    margin-top: 16px;
+  }
+  .wiki-holes h3 {
+    margin: 0 0 6px;
+    font-family: var(--sans);
+    letter-spacing: 0;
+  }
+  .wiki-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wiki-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border: 1px solid var(--line-strong);
+    font-family: var(--serif);
+    font-size: 13.5px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .wiki-chip.primary {
+    border-color: var(--lapis);
+    color: var(--lapis);
+  }
+  .wiki-chip:hover {
+    border-color: var(--lapis);
+    color: var(--lapis);
   }
   .facts {
     display: grid;

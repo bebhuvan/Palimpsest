@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
   type Coords,
+  formatModelDisplayName,
   formatYear,
   formatYearSpan,
   type GroundDrillResponse,
@@ -21,24 +22,28 @@ interface Props {
   ground: GroundDrillResponse | null;
   loading: boolean;
   year: Year;
+  embedded?: boolean | undefined;
   onClose: () => void;
   onSelectYear: (y: Year) => void;
   onDrillCoords: (coords: Coords) => void;
   onFlyTo: (coords: Coords, zoom?: number) => void;
   onSelectDossier: (slug: string, year?: Year) => void;
   onPeekEntity: (slug: string) => void;
+  onSelectPolity?: ((slug: string, peakYear?: Year) => void) | undefined;
 }
 
 const {
   ground,
   loading,
   year,
+  embedded = false,
   onClose,
   onSelectYear,
   onDrillCoords,
   onFlyTo,
   onSelectDossier,
   onPeekEntity,
+  onSelectPolity,
 }: Props = $props();
 
 const QUICK_JUMPS: readonly { label: string; coords: Coords }[] = [
@@ -213,75 +218,85 @@ function formatCompactPop(pop: number): string {
 }
 </script>
 
-<article class="ground-panel" aria-label="Stand on My Ground stratigraphic inspection">
-  <header class="masthead">
-    <div class="mast-top">
-      <div class="mast-badges">
-        <span class="gz-kicker">Beneath this spot</span>
+<article class="ground-panel" class:embedded aria-label="Stand on My Ground stratigraphic inspection">
+  {#if !embedded}
+    {@const activeLead = liveActiveStrata[0]}
+    <header class="masthead">
+      <div class="mast-top">
+        <div class="mast-badges">
+          <span class="gz-kicker">Beneath this spot</span>
+          {#if ground}
+            <span class="badge-pill" class:snapped={ground.snappedKm > 0}>
+              {ground.snappedKm > 0 ? `Coastal snap (${ground.snappedKm} km)` : "0.5° Exact Cell"}
+            </span>
+            <span class="source-pill">
+              {ground.source === "d1" ? "D1 Edge" : "Static Shards"}
+            </span>
+          {/if}
+          {#if loading}
+            <span class="loading-pill">Updating…</span>
+          {/if}
+        </div>
+        <button type="button" class="gz-medal close-btn" onclick={onClose} aria-label="Close Stand on My Ground">
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+
+      <div class="mast-title-row">
+        <div>
+          <h1 class="serif mast-title tabular">
+            {#if activeLead}
+              {activeLead.name}
+            {:else if ground}
+              {formatCoords(ground.coords)}
+            {:else}
+              Drilling Coordinate…
+            {/if}
+          </h1>
+          {#if activeLead && ground}
+            <div class="mast-coords tabular">{formatCoords(ground.coords)}</div>
+          {/if}
+        </div>
+        <span class="year-chip tabular">{formatYear(year)}</span>
+      </div>
+
+      <div class="mast-actions">
+        <button type="button" class="action-btn primary" disabled={locating} onclick={handleMyLocation}>
+          {locating ? "Locating…" : "My location"}
+        </button>
+        <button type="button" class="action-btn" onclick={() => void handleCopyLink()}>
+          {copied ? "Copied!" : "Copy Link"}
+        </button>
         {#if ground}
-          <span class="badge-pill" class:snapped={ground.snappedKm > 0}>
-            {ground.snappedKm > 0 ? `Coastal snap (${ground.snappedKm} km)` : "0.5° Exact Cell"}
-          </span>
-          <span class="source-pill">
-            {ground.source === "d1" ? "D1 Edge" : "Static Shards"}
-          </span>
-        {/if}
-        {#if loading}
-          <span class="loading-pill">Updating…</span>
+          <button
+            type="button"
+            class="action-btn"
+            onclick={() => onFlyTo(ground.coords, 4.8)}
+          >
+            Centre the globe
+          </button>
         {/if}
       </div>
-      <button type="button" class="gz-medal close-btn" onclick={onClose} aria-label="Close Stand on My Ground">
-        <Icon name="close" size={16} />
-      </button>
-    </div>
 
-    <div class="mast-title-row">
-      <h1 class="serif mast-title tabular">
-        {#if ground}
-          {formatCoords(ground.coords)}
-        {:else}
-          Drilling Coordinate…
-        {/if}
-      </h1>
-      <span class="year-chip tabular">{formatYear(year)}</span>
-    </div>
-
-    <div class="mast-actions">
-      <button type="button" class="action-btn primary" disabled={locating} onclick={handleMyLocation}>
-        {locating ? "Locating…" : "My location"}
-      </button>
-      <button type="button" class="action-btn" onclick={() => void handleCopyLink()}>
-        {copied ? "Copied!" : "Copy Link"}
-      </button>
-      {#if ground}
-        <button
-          type="button"
-          class="action-btn"
-          onclick={() => onFlyTo(ground.coords, 4.8)}
-        >
-          Centre the globe
-        </button>
+      {#if geoNotice}
+        <p class="geo-notice" role="status">{geoNotice}</p>
       {/if}
-    </div>
 
-    {#if geoNotice}
-      <p class="geo-notice" role="status">{geoNotice}</p>
-    {/if}
-
-    <div class="quick-jump-strip" role="group" aria-label="Sample palimpsest coordinates">
-      {#each QUICK_JUMPS as item (item.label)}
-        {@const isCurrent = ground !== null && haversineKm(ground.coords, item.coords) < 40}
-        <button
-          type="button"
-          class="jump-pill"
-          class:active={isCurrent}
-          onclick={() => onDrillCoords(item.coords)}
-        >
-          {item.label}
-        </button>
-      {/each}
-    </div>
-  </header>
+      <div class="quick-jump-strip" role="group" aria-label="Sample palimpsest coordinates">
+        {#each QUICK_JUMPS as item (item.label)}
+          {@const isCurrent = ground !== null && haversineKm(ground.coords, item.coords) < 40}
+          <button
+            type="button"
+            class="jump-pill"
+            class:active={isCurrent}
+            onclick={() => onDrillCoords(item.coords)}
+          >
+            {item.label}
+          </button>
+        {/each}
+      </div>
+    </header>
+  {/if}
 
   <div class="panel-body">
     {#if !ground}
@@ -416,6 +431,16 @@ function formatCompactPop(pop: number): string {
                           Wikidata {s.qid} ↗
                         </a>
                       {/if}
+                      {#if s.slug && onSelectPolity}
+                        {@const politySlug = s.slug}
+                        <button
+                          type="button"
+                          class="chip-action"
+                          onclick={() => onSelectPolity(politySlug, s.peakYear)}
+                        >
+                          Open brief →
+                        </button>
+                      {/if}
                       {#if s.dossierSlug}
                         {@const dossierSlug = s.dossierSlug}
                         <button
@@ -478,6 +503,19 @@ function formatCompactPop(pop: number): string {
                       {#if s.qid}
                         <span class="qid-tag tabular">{s.qid}</span>
                       {/if}
+                      {#if s.slug && onSelectPolity}
+                        {@const politySlug = s.slug}
+                        <button
+                          type="button"
+                          class="mini-link"
+                          onclick={(ev) => {
+                            ev.stopPropagation();
+                            onSelectPolity(politySlug, s.peakYear);
+                          }}
+                        >
+                          Brief →
+                        </button>
+                      {/if}
                       {#if s.dossierSlug}
                         {@const dossierSlug = s.dossierSlug}
                         <button
@@ -523,39 +561,66 @@ function formatCompactPop(pop: number): string {
             {#each ground.nearbyCities as city (`${city.name}-${city.country}`)}
               {@const curve = citySparkline(city)}
               {@const popNow = cityPopDisplay(city)}
-              <button
-                type="button"
-                class="city-card"
-                onclick={() => {
-                  onFlyTo(city.coords, 5.2);
-                  onSelectYear(city.peakYear);
-                }}
-              >
-                <div class="city-top">
-                  <div>
-                    <strong class="city-name">{city.name}</strong>
-                    <span class="city-country">{city.country}</span>
+              <article class="city-card">
+                <button
+                  type="button"
+                  class="city-card-btn"
+                  onclick={() => {
+                    onFlyTo(city.coords, 5.2);
+                    onSelectYear(city.peakYear);
+                  }}
+                >
+                  <div class="city-top">
+                    <div>
+                      <strong class="city-name">{city.name}</strong>
+                      <span class="city-country">{city.country}</span>
+                    </div>
+                    <span class="dist-pill tabular">{city.distanceKm} km</span>
                   </div>
-                  <span class="dist-pill tabular">{city.distanceKm} km</span>
-                </div>
-                <svg class="city-spark" viewBox="0 0 96 28" aria-hidden="true">
-                  <path d={curve.area} fill="var(--ink)" fill-opacity="0.06" />
-                  <polyline
-                    points={curve.line}
-                    fill="none"
-                    stroke="var(--ink)"
-                    stroke-width="1.25"
-                    stroke-linejoin="round"
-                  />
-                  <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="var(--rubric)" />
-                </svg>
-                <div class="city-stats tabular">
-                  <span>
-                    {popNow !== null ? `${formatYear(year)}: ${formatCompactPop(popNow)}` : "Unattested then"}
-                  </span>
-                  <span>Peak {formatCompactPop(city.peakPopulation)} ({formatYear(city.peakYear)})</span>
-                </div>
-              </button>
+                  {#if city.blurb}
+                    <p class="city-blurb">{city.blurb}</p>
+                  {/if}
+                  {#if city.distanceKm <= 40 && city.signatureDetail}
+                    <p class="city-detail">{city.signatureDetail}</p>
+                  {/if}
+                  <svg class="city-spark" viewBox="0 0 96 28" aria-hidden="true">
+                    <path d={curve.area} fill="var(--ink)" fill-opacity="0.06" />
+                    <polyline
+                      points={curve.line}
+                      fill="none"
+                      stroke="var(--ink)"
+                      stroke-width="1.25"
+                      stroke-linejoin="round"
+                    />
+                    <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="var(--rubric)" />
+                  </svg>
+                  <div class="city-stats tabular">
+                    <span>
+                      {popNow !== null ? `${formatYear(year)}: ${formatCompactPop(popNow)}` : "Unattested then"}
+                    </span>
+                    <span>Peak {formatCompactPop(city.peakPopulation)} ({formatYear(city.peakYear)})</span>
+                  </div>
+                </button>
+                {#if city.wikipediaUrl || city.modelMeta}
+                  <div class="city-foot">
+                    {#if city.wikipediaUrl}
+                      <a
+                        href={city.wikipediaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="city-wiki"
+                      >
+                        Wikipedia ↗
+                      </a>
+                    {/if}
+                    {#if city.modelMeta}
+                      <span class="city-model">
+                        {formatModelDisplayName(city.modelMeta.model)}{city.modelMeta.promptVersion ? ` · ${city.modelMeta.promptVersion}` : ""}
+                      </span>
+                    {/if}
+                  </div>
+                {/if}
+              </article>
             {/each}
           </div>
         </section>
@@ -682,6 +747,19 @@ function formatCompactPop(pop: number): string {
     overflow-y: auto;
     background: var(--paper);
     border-left: 1px solid var(--line);
+  }
+  .ground-panel.embedded {
+    height: auto;
+    overflow-y: visible;
+    border-left: none;
+  }
+  .ground-panel.embedded .panel-body {
+    padding: 4px 0 12px;
+  }
+  .mast-coords {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
   }
   .masthead {
     position: sticky;
@@ -1108,10 +1186,43 @@ function formatCompactPop(pop: number): string {
     flex-direction: column;
     gap: 4px;
   }
-  .city-card:hover .city-name,
+  .city-card-btn {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    color: inherit;
+  }
+  .city-card-btn:hover .city-name,
   .lang-card:hover strong,
   .dossier-card:hover .dossier-title {
     color: var(--rubric);
+  }
+  .city-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 10px;
+    margin-top: 4px;
+  }
+  .city-wiki {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--lapis);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .city-model {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12.5px;
+    color: var(--muted);
   }
   .city-top,
   .lang-top,
@@ -1131,6 +1242,18 @@ function formatCompactPop(pop: number): string {
   .city-country {
     display: block;
     font-size: 13px;
+    color: var(--muted);
+  }
+  .city-blurb,
+  .city-detail {
+    margin: 2px 0 4px;
+    font-family: var(--serif);
+    font-size: 13.5px;
+    line-height: 1.48;
+    color: var(--ink-2);
+  }
+  .city-detail {
+    font-style: italic;
     color: var(--muted);
   }
   .dist-pill {

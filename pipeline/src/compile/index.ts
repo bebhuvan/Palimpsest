@@ -1,4 +1,6 @@
 export { runBuild } from "./build.ts";
 export { CORE_HARVEST_QIDS, CORE_WIKISOURCE_TITLES } from "./core-catalog.ts";
+export { type EnrichOptions, runEnrich } from "./enrichment.ts";
+export { runHarvestPolities, runSynthesizePolities } from "./polity-synthesis.ts";
 export { buildReliefTiles } from "./relief-tiles.ts";
 export { runSynthesize } from "./run-synthesize.ts";

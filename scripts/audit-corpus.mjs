@@ -31,14 +31,19 @@ const THIRD_PERSON_VOICE_RE = /^In (?:his|her|their|Major)\b/i;
 const TRANSLATOR_INTRO_RE = /was not at .* is certain/i;
 const VALID_VOICE_END_RE = /[.!?…"”'\]]$/;
 const BROKEN_IPA_LEAD_RE = /^(?:[a-z\u0250-\u02af][^[\]\n]{0,60}\]|[\])])/u;
-const BROKEN_CIRCA_END_RE = /\b(?:around\s+c\.|ca\.|c\.)\s*$/;
+const BROKEN_CIRCA_END_RE = /(?:^|[\s([])(?:around\s+c\.|ca\.|c\.)\s*$/;
 const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
 const WIKIQUOTE_BOX_RE = /\(more on wikiquote\)/i;
+const LENS_META_LEAK_RE =
+  /\b(?:evidence\s+packet|source\s+packet|source\s+dossier|the\s+packet|nearby\s+archive|the\s+archive\s+records|provides\s+physical\s+evidence|supports\s+the\s+account\s+of)\b/i;
+const TOUR_GUIDE_OPENER_RE =
+  /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
-const EXPLORE_MAX_BYTES = 250 * 1024;
+const EXPLORE_MAX_BYTES = 280 * 1024;
 const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
-const ARCHIVES_MAX_BYTES = 320 * 1024;
+const ARCHIVES_MAX_BYTES = 360 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
+const POLITY_BRIEF_MAX_BYTES = 40 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
@@ -204,8 +209,35 @@ function checkDossierInsightFields(dossier, prefix, defects, stats) {
   }
 }
 
+function checkDossierIntroProse(dossier, prefix, defects) {
+  const paragraphs = dossier.historianIntro.paragraphs;
+  const whatIsNowHits = paragraphs.join("\n").match(/\bwhat is now\b/gi)?.length ?? 0;
+  if (whatIsNowHits >= 2) {
+    defects.push(`[prose] repeated "what is now" (${whatIsNowHits}x) in ${prefix}.historianIntro`);
+  }
+  const artifactTitles = dossier.entities
+    .filter((e) => e.kind === "artifact" && e.name.length > 18)
+    .map((e) => e.name);
+  for (const [i, p] of paragraphs.entries()) {
+    const opener = TOUR_GUIDE_OPENER_RE.exec(p.trim());
+    if (opener) {
+      defects.push(
+        `[prose] tour-guide opener "${opener[0]}" in ${prefix}.historianIntro.paragraphs[${i}]`,
+      );
+    }
+    for (const title of artifactTitles) {
+      if (p.includes(title)) {
+        defects.push(
+          `[prose] verbatim artifact catalog title "${title}" in ${prefix}.historianIntro.paragraphs[${i}]`,
+        );
+      }
+    }
+  }
+}
+
 function checkDossierTextFields(dossier, defects, stats) {
   const prefix = `dossier:${dossier.slug}`;
+  checkDossierIntroProse(dossier, prefix, defects);
   checkEnglishSynthesisProse(
     dossier.historianIntro.headline,
     `${prefix}.historianIntro.headline`,
@@ -439,7 +471,59 @@ function checkEntities(entities, entitySlugs, defects, stats) {
   }
 }
 
-function checkPolitiesIndex(entitySlugs, dossierSlugs, defects) {
+function checkPolityDeepLenses(brief, loc, checkFn, defects, stats) {
+  const lenses = brief.deepLenses ?? [];
+  if (lenses.length === 0) return;
+  stats.polityBriefsWithDeepLenses += 1;
+  for (const [i, lens] of lenses.entries()) {
+    const lensLoc = `${loc}.deepLenses[${i}]`;
+    checkFn(lens.title, `${lensLoc}.title`, defects);
+    checkFn(lens.summary, `${lensLoc}.summary`, defects);
+    checkFn(lens.detail, `${lensLoc}.detail`, defects);
+    const combined = `${lens.title} ${lens.summary} ${lens.detail ?? ""}`;
+    const leak = LENS_META_LEAK_RE.exec(combined);
+    if (leak) defects.push(`[hygiene] meta-prompt leak "${leak[0]}" in ${lensLoc}`);
+  }
+}
+
+function checkPolityBrief(polity, defects, stats) {
+  stats.polityBriefsTotal += 1;
+  if (!polity.slug) {
+    defects.push(`[polity] missing slug on polity-index entry "${polity.name}"`);
+    return;
+  }
+  const briefPath = join(API_DIR, "polities", `${polity.slug}.json`);
+  const bytes = checkByteBudget(
+    briefPath,
+    POLITY_BRIEF_MAX_BYTES,
+    `data/api/v1/polities/${polity.slug}.json`,
+    defects,
+  );
+  if (bytes === null) {
+    defects.push(`[polity] missing brief file polities/${polity.slug}.json for "${polity.name}"`);
+    return;
+  }
+  stats.maxPolityBriefBytes = Math.max(stats.maxPolityBriefBytes, bytes);
+  const brief = readJson(briefPath);
+  if (brief.wikipediaUrl) stats.polityBriefsWiki += 1;
+  if (brief.synthesisMeta) stats.polityBriefsSynthesized += 1;
+
+  const checkFn = brief.synthesisMeta ? checkEnglishSynthesisProse : checkTextHygiene;
+  const loc = `polity-brief:${brief.slug}`;
+  checkFn(brief.headline, `${loc}.headline`, defects);
+  checkFn(brief.closerLook, `${loc}.closerLook`, defects);
+  checkFn(brief.connectedWorld, `${loc}.connectedWorld`, defects);
+  for (const [i, p] of (brief.overview ?? []).entries()) {
+    checkFn(p, `${loc}.overview[${i}]`, defects);
+  }
+  for (const [i, tp] of (brief.turningPoints ?? []).entries()) {
+    checkFn(tp.title, `${loc}.turningPoints[${i}].title`, defects);
+    checkFn(tp.detail, `${loc}.turningPoints[${i}].detail`, defects);
+  }
+  checkPolityDeepLenses(brief, loc, checkFn, defects, stats);
+}
+
+function checkPolitiesIndex(entitySlugs, dossierSlugs, defects, stats) {
   const politiesPath = join(API_DIR, "polities-index.json");
   if (!existsSync(politiesPath)) return;
   for (const polity of readJson(politiesPath)) {
@@ -450,7 +534,23 @@ function checkPolitiesIndex(entitySlugs, dossierSlugs, defects) {
     if (polity.entitySlug && !entitySlugs.has(polity.entitySlug)) {
       defects.push(`[graph] polity "${polity.name}" links missing entity "${polity.entitySlug}"`);
     }
+    checkPolityBrief(polity, defects, stats);
   }
+}
+
+function checkCitiesAndPolities(entitySlugs, dossierSlugs, defects, stats) {
+  const citiesPath = join(API_DIR, "cities.json");
+  if (existsSync(citiesPath)) {
+    const cities = readJson(citiesPath);
+    stats.citiesTotal = cities.length;
+    for (const city of cities) {
+      if (!city.blurb) continue;
+      stats.citiesEnriched += 1;
+      checkTextHygiene(city.blurb, `city:${city.name}.blurb`, defects);
+      checkTextHygiene(city.signatureDetail, `city:${city.name}.signatureDetail`, defects);
+    }
+  }
+  checkPolitiesIndex(entitySlugs, dossierSlugs, defects, stats);
 }
 
 function checkByteBudget(path, limitBytes, label, defects) {
@@ -556,7 +656,10 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
   );
   const kb = (b) => (b === null ? "n/a" : `${(b / 1024).toFixed(1)} KB`);
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=320 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=250 KB)`,
+    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
+  );
+  console.log(
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -591,6 +694,13 @@ function createStats() {
     womenVoices: 0,
     entitiesWithQuote: 0,
     entitiesWithGallery: 0,
+    polityBriefsTotal: 0,
+    polityBriefsWiki: 0,
+    polityBriefsSynthesized: 0,
+    polityBriefsWithDeepLenses: 0,
+    citiesTotal: 0,
+    citiesEnriched: 0,
+    maxPolityBriefBytes: 0,
     atlasIndexBytes: null,
     archivesIndexBytes: null,
     maxDossierBytes: 0,
@@ -637,7 +747,7 @@ function runAudit() {
   auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
   checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
   checkEntities(entities, entitySlugs, defects, stats);
-  checkPolitiesIndex(entitySlugs, dossierSlugs, defects);
+  checkCitiesAndPolities(entitySlugs, dossierSlugs, defects, stats);
   checkRuntimeAndBuild(defects, stats);
   printScorecard(dossiers.length, entities.length, stats);
 

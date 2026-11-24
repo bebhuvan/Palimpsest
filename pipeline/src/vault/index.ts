@@ -4,6 +4,11 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  type EnrichmentPassRecord,
+  EnrichmentPassRecordSchema,
+  type EnrichmentTargetKind,
+  type PolityBriefOverlay,
+  PolityBriefOverlaySchema,
   type Qid,
   QidSchema,
   type SourceKind,
@@ -86,6 +91,31 @@ export class Vault {
         evidence_sha256 TEXT NOT NULL,
         synthesized_at TEXT NOT NULL,
         sha256 TEXT NOT NULL
+      )`,
+    );
+    this.db.exec(
+      `CREATE TABLE IF NOT EXISTS polity_syntheses (
+        slug TEXT PRIMARY KEY,
+        model TEXT NOT NULL,
+        prompt_version TEXT NOT NULL,
+        evidence_sha256 TEXT NOT NULL,
+        synthesized_at TEXT NOT NULL,
+        sha256 TEXT NOT NULL
+      )`,
+    );
+    this.db.exec(
+      `CREATE TABLE IF NOT EXISTS enrichment_passes (
+        target_kind TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        pass_id TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        model TEXT NOT NULL,
+        prompt_version TEXT NOT NULL,
+        evidence_sha256 TEXT NOT NULL,
+        evidence_tier TEXT NOT NULL,
+        synthesized_at TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        PRIMARY KEY (target_kind, slug, pass_id)
       )`,
     );
   }
@@ -199,14 +229,22 @@ export class Vault {
     });
   }
 
-  async putSynthesis(overlay: SynthesisOverlay): Promise<string> {
-    const valid = SynthesisOverlaySchema.parse(overlay);
-    const bytes = ENCODER.encode(JSON.stringify(valid));
+  private async storeSynthesisRow(
+    table: "syntheses" | "polity_syntheses",
+    overlay: {
+      slug: string;
+      model: string;
+      promptVersion: string;
+      evidenceSha256: string;
+      synthesizedAt: string;
+    },
+  ): Promise<string> {
+    const bytes = ENCODER.encode(JSON.stringify(overlay));
     const sha256 = digestHex(bytes);
     await this.storeObject(sha256, bytes);
     this.db
       .prepare(
-        `INSERT INTO syntheses (slug, model, prompt_version, evidence_sha256, synthesized_at, sha256)
+        `INSERT INTO ${table} (slug, model, prompt_version, evidence_sha256, synthesized_at, sha256)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(slug) DO UPDATE SET
            model = excluded.model,
@@ -216,26 +254,124 @@ export class Vault {
            sha256 = excluded.sha256`,
       )
       .run(
-        valid.slug,
-        valid.model,
-        valid.promptVersion,
-        valid.evidenceSha256,
-        valid.synthesizedAt,
+        overlay.slug,
+        overlay.model,
+        overlay.promptVersion,
+        overlay.evidenceSha256,
+        overlay.synthesizedAt,
         sha256,
       );
     return sha256;
   }
 
-  async getSynthesis(slug: string): Promise<SynthesisOverlay | undefined> {
-    const row = this.db.prepare("SELECT sha256 FROM syntheses WHERE slug = ?").get(slug) as
+  private async readSynthesisRow<T>(
+    table: "syntheses" | "polity_syntheses",
+    slug: string,
+    parse: (raw: unknown) => T,
+  ): Promise<T | undefined> {
+    const row = this.db.prepare(`SELECT sha256 FROM ${table} WHERE slug = ?`).get(slug) as
       | { sha256?: string }
       | undefined;
     if (row?.sha256 === undefined) return undefined;
-    const bytes = await this.readVerifiedObject(row.sha256, `synthesis:${slug}`);
+    const bytes = await this.readVerifiedObject(row.sha256, `${table}:${slug}`);
     if (bytes === undefined) {
-      throw new Error(`vault missing synthesis blob for ${slug}: ${row.sha256}`);
+      throw new Error(`vault missing ${table} blob for ${slug}: ${row.sha256}`);
     }
-    return SynthesisOverlaySchema.parse(JSON.parse(DECODER.decode(bytes)));
+    return parse(JSON.parse(DECODER.decode(bytes)));
+  }
+
+  async putSynthesis(overlay: SynthesisOverlay): Promise<string> {
+    return this.storeSynthesisRow("syntheses", SynthesisOverlaySchema.parse(overlay));
+  }
+
+  async getSynthesis(slug: string): Promise<SynthesisOverlay | undefined> {
+    return this.readSynthesisRow("syntheses", slug, (raw) => SynthesisOverlaySchema.parse(raw));
+  }
+
+  async putPolitySynthesis(overlay: PolityBriefOverlay): Promise<string> {
+    return this.storeSynthesisRow("polity_syntheses", PolityBriefOverlaySchema.parse(overlay));
+  }
+
+  async getPolitySynthesis(slug: string): Promise<PolityBriefOverlay | undefined> {
+    return this.readSynthesisRow("polity_syntheses", slug, (raw) =>
+      PolityBriefOverlaySchema.parse(raw),
+    );
+  }
+
+  async putEnrichmentPass(record: EnrichmentPassRecord): Promise<string> {
+    const parsed = EnrichmentPassRecordSchema.parse(record);
+    const bytes = ENCODER.encode(JSON.stringify(parsed));
+    const sha256 = digestHex(bytes);
+    await this.storeObject(sha256, bytes);
+    this.db
+      .prepare(
+        `INSERT INTO enrichment_passes (
+          target_kind, slug, pass_id, domain, model, prompt_version,
+          evidence_sha256, evidence_tier, synthesized_at, sha256
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(target_kind, slug, pass_id) DO UPDATE SET
+          domain = excluded.domain,
+          model = excluded.model,
+          prompt_version = excluded.prompt_version,
+          evidence_sha256 = excluded.evidence_sha256,
+          evidence_tier = excluded.evidence_tier,
+          synthesized_at = excluded.synthesized_at,
+          sha256 = excluded.sha256`,
+      )
+      .run(
+        parsed.targetKind,
+        parsed.slug,
+        parsed.passId,
+        parsed.domain,
+        parsed.model,
+        parsed.promptVersion,
+        parsed.evidenceSha256,
+        parsed.evidenceTier,
+        parsed.synthesizedAt,
+        sha256,
+      );
+    return sha256;
+  }
+
+  async getEnrichmentPass(
+    targetKind: EnrichmentTargetKind,
+    slug: string,
+    passId: string,
+  ): Promise<EnrichmentPassRecord | undefined> {
+    const row = this.db
+      .prepare(
+        "SELECT sha256 FROM enrichment_passes WHERE target_kind = ? AND slug = ? AND pass_id = ?",
+      )
+      .get(targetKind, slug, passId) as { sha256?: string } | undefined;
+    if (row?.sha256 === undefined) return undefined;
+    const bytes = await this.readVerifiedObject(
+      row.sha256,
+      `enrichment:${targetKind}:${slug}:${passId}`,
+    );
+    if (bytes === undefined) {
+      throw new Error(
+        `vault missing enrichment_passes blob for ${targetKind}/${slug}/${passId}: ${row.sha256}`,
+      );
+    }
+    return EnrichmentPassRecordSchema.parse(JSON.parse(DECODER.decode(bytes)));
+  }
+
+  getEnrichmentCounts(): {
+    dossiers: number;
+    polities: number;
+    passes: Array<{ passId: string; targetKind: string; promptVersion: string; count: number }>;
+  } {
+    const dRow = this.db.prepare("SELECT COUNT(*) AS n FROM syntheses").get() as { n: number };
+    const pRow = this.db.prepare("SELECT COUNT(*) AS n FROM polity_syntheses").get() as {
+      n: number;
+    };
+    const passRows = this.db
+      .prepare(
+        `SELECT pass_id AS passId, target_kind AS targetKind, prompt_version AS promptVersion, COUNT(*) AS count
+         FROM enrichment_passes GROUP BY pass_id, target_kind, prompt_version ORDER BY pass_id`,
+      )
+      .all() as Array<{ passId: string; targetKind: string; promptVersion: string; count: number }>;
+    return { dossiers: dRow.n, polities: pRow.n, passes: passRows };
   }
 
   close(): void {

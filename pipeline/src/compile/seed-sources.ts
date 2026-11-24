@@ -524,6 +524,41 @@ export const COMMON_SOURCES = {
     "Zhou Daguan — The Customs of Cambodia (1297, tr. Paul Pelliot 1902)",
     "https://archive.org/details/b29004967",
   ),
+  wpSilkRoadBuddhism: wpCitation(
+    "wpSilkRoadBuddhism",
+    "Silk Road Transmission of Buddhism, Gandhara & Dunhuang",
+    "https://en.wikipedia.org/wiki/Silk_Road_transmission_of_Buddhism",
+  ),
+  wpSilverTrade: wpCitation(
+    "wpSilverTrade",
+    "Global Silver Trade from the 16th to 19th Centuries & Manila Galleons",
+    "https://en.wikipedia.org/wiki/Global_silver_trade_from_the_16th_to_19th_centuries",
+  ),
+  wpGunpowder: wpCitation(
+    "wpGunpowder",
+    "History of Gunpowder & Early Firearms Diffusion",
+    "https://en.wikipedia.org/wiki/History_of_gunpowder",
+  ),
+  wpMonsoonIslam: wpCitation(
+    "wpMonsoonIslam",
+    "Spread of Islam in Southeast Asia & the Indian Ocean World",
+    "https://en.wikipedia.org/wiki/Spread_of_Islam_in_Southeast_Asia",
+  ),
+  wpHistoryOfScience: wpCitation(
+    "wpHistoryOfScience",
+    "History of Medicine, Chemistry, Antibiotics & Molecular Biology",
+    "https://en.wikipedia.org/wiki/History_of_science",
+  ),
+  wpTelegraphInternet: wpCitation(
+    "wpTelegraphInternet",
+    "Submarine Communications Cable, Transistor & History of the Internet",
+    "https://en.wikipedia.org/wiki/Submarine_communications_cable",
+  ),
+  wpTeaTrade: wpCitation(
+    "wpTeaTrade",
+    "History of Tea, Canton System & Global Commodity Exchanges",
+    "https://en.wikipedia.org/wiki/History_of_tea",
+  ),
 } satisfies Record<string, SourceCitation>;
 
 export function collectSources(ids: readonly (keyof typeof COMMON_SOURCES)[]): SourceCitation[] {

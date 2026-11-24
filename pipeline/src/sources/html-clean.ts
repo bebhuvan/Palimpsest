@@ -300,3 +300,30 @@ export function collectTagElements(html: string, tagName: string): HtmlElementMa
   }
   return out;
 }
+
+/** Generate a unique URL-safe slug (`[a-z0-9-]+`) from `name` and register it in `used`. */
+export function slugifyUnique(name: string, used: Set<string>, fallback = "entry"): string {
+  const cleaned = name
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
+  const base = cleaned || fallback;
+  if (!used.has(base)) {
+    used.add(base);
+    return base;
+  }
+  for (let n = 2; n < 10000; n += 1) {
+    const candidate = `${base}-${n}`;
+    if (!used.has(candidate)) {
+      used.add(candidate);
+      return candidate;
+    }
+  }
+  const extra = `${base}-${used.size + 1}`;
+  used.add(extra);
+  return extra;
+}

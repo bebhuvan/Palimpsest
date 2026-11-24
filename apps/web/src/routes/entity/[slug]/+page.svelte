@@ -18,6 +18,7 @@ import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
+import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
 
@@ -313,6 +314,17 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
         {#each leadSegmented as segs, i (i)}<p>{@render rich(segs)}</p>{/each}
       </div>
 
+      {#if entity.weirdFact}
+        <p class="weird-callout">
+          <span class="gz-label">Strange truth</span>
+          <span>{entity.weirdFact}</span>
+        </p>
+      {/if}
+
+      {#if entity.modelMeta}
+        <ModelNote model={entity.modelMeta.model} promptVersion={entity.modelMeta.promptVersion} />
+      {/if}
+
       {#if entity.primaryQuote}
         {@const q = entity.primaryQuote}
         <figure class="quote">
@@ -408,6 +420,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           </dl>
         </section>
       {/if}
+
+      <RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={entity.backlinks} />
 
       <section class="block sources">
         <div class="src-ornament"><Ornament /></div>
@@ -632,6 +646,17 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 0.07em 0.1em 0 0;
     font: 400 5em / 0.78 var(--serif);
     color: var(--rubric);
+  }
+  .weird-callout {
+    margin: 22px 0 18px;
+    padding: 12px 18px;
+    border-left: 2px solid var(--rubric);
+    font: 400 18px / 1.58 var(--serif);
+    color: var(--ink);
+  }
+  .weird-callout .gz-label {
+    display: block;
+    margin-bottom: 4px;
   }
   .quote {
     margin: 40px 0;

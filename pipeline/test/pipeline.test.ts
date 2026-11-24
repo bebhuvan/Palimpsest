@@ -6,20 +6,31 @@ import {
   ApiManifestSchema,
   ArchivesIndexSchema,
   AtlasIndexSchema,
+  cityToPlaceSlug,
   coordsToCell,
   DossierSchema,
+  EnrichmentDomainSchema,
+  EnrichmentPassRecordSchema,
+  EnrichmentTargetKindSchema,
+  EvidenceTierSchema,
   GroundManifestSchema,
   GroundTileSchema,
+  PlaceCorePayloadSchema,
   PolitiesIndexSchema,
+  PolityBriefOverlaySchema,
+  PolityBriefSchema,
   RuntimeCapabilitiesSchema,
   SynthesisOverlaySchema,
+  verifyEnrichmentPassRecord,
 } from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
+import { checkDossierV5Prose, checkProseStringsHygiene } from "../src/compile/llm-batch.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
+import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
 import { mercatorSourceRow, shadePixel } from "../src/compile/relief-tiles.ts";
 import {
   compileCliopatriaStratigraphy,
@@ -314,6 +325,43 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       await expect(vault.getSynthesis("baghdad-house-of-wisdom-830")).rejects.toThrow(
         "vault corruption",
       );
+
+      const polityOverlay = PolityBriefOverlaySchema.parse({
+        schemaVersion: 1,
+        slug: "mughal-empire",
+        model: "zai/glm-5.3-flash",
+        synthesizedAt: "2026-11-22T12:00:00.000Z",
+        evidenceSha256: "c".repeat(64),
+        promptVersion: "polity-v1.0",
+        headline:
+          "South Asian gunpowder empire knitting Indo-Gangetic tax provinces to Surat harbors.",
+        overview: [
+          "Babur defeated the Lodi sultanate at Panipat in 1526 and Akbar institutionalized mansabdari revenue assessments across northern India.",
+        ],
+        turningPoints: [
+          {
+            year: 1526,
+            dateLabel: "1526 CE",
+            title: "First Battle of Panipat",
+            detail: "Field artillery and matchlock infantry won Delhi for Babur.",
+            citations: ["cliopatria"],
+          },
+          {
+            year: 1707,
+            dateLabel: "1707 CE",
+            title: "Death of Aurangzeb",
+            detail: "Succession wars weakened imperial tax remittances beyond the core provinces.",
+            citations: ["cliopatria"],
+          },
+        ],
+        connectedWorld:
+          "Connected Persianate court chancery prose with Deccan and Rajput regional powers.",
+        citations: ["cliopatria"],
+      });
+      const politySha = await vault.putPolitySynthesis(polityOverlay);
+      expect(await vault.getPolitySynthesis("mughal-empire")).toEqual(polityOverlay);
+      writeFileSync(join(dir, "objects", politySha.slice(0, 2), politySha), "tamper");
+      await expect(vault.getPolitySynthesis("mughal-empire")).rejects.toThrow("vault corruption");
       vault.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -492,11 +540,11 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     process.env.ATLAS_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
-      expect(stats.dossiersCount).toBe(58);
-      expect(stats.entitiesCount).toBe(295);
-      expect(stats.beaconsCount).toBe(70);
-      expect(stats.trailsCount).toBe(9);
-      expect(stats.museumCount).toBe(102);
+      expect(stats.dossiersCount).toBe(82);
+      expect(stats.entitiesCount).toBe(405);
+      expect(stats.beaconsCount).toBe(94);
+      expect(stats.trailsCount).toBe(16);
+      expect(stats.museumCount).toBe(132);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
       );
@@ -514,6 +562,13 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         ),
       );
       expect(polities.length).toBeGreaterThanOrEqual(8);
+      const firstSlug = polities[0]?.slug;
+      expect(firstSlug).toBeDefined();
+      PolityBriefSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, `apps/web/static/api/v1/polities/${firstSlug}.json`), "utf8"),
+        ),
+      );
       const groundManifest = GroundManifestSchema.parse(
         JSON.parse(
           readFileSync(join(tempRoot, "apps/web/static/api/v1/ground/manifest.json"), "utf8"),
@@ -575,18 +630,26 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(parseProviderModel("openrouter/google/gemini-2.5-flash").endpoint).toContain(
       "openrouter",
     );
+    expect(parseProviderModel("openai/gpt-6-luna").envVar).toBe("OPENAI_API_KEY");
     expect(() => parseProviderModel("unknown/model")).toThrow("Unsupported provider route");
 
     let calls = 0;
     const seenPayloads: Array<Record<string, unknown>> = [];
+    const seenZaiHeaders: Array<HeadersInit | undefined> = [];
     const mockFetch: typeof fetch = async (_url, init) => {
       calls += 1;
+      seenZaiHeaders.push(init?.headers);
       seenPayloads.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
       if (calls === 1) {
         return new Response("rate limited", { status: 429 });
       }
       return new Response(
         JSON.stringify({
+          usage: {
+            prompt_tokens: 1800,
+            completion_tokens: 240,
+            prompt_tokens_details: { cached_tokens: 1400 },
+          },
           choices: [
             {
               message: {
@@ -609,9 +672,34 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       fetchImpl: mockFetch,
     });
     expect(calls).toBe(2);
+    expect((seenZaiHeaders[0] as Record<string, string>)?.["Accept-Language"]).toBe("en-US,en");
     expect(seenPayloads[0]?.reasoning_effort).toBe("low");
     expect(seenPayloads[0]?.thinking).toBeUndefined();
+    expect(zaiRes.usage).toEqual({
+      promptTokens: 1800,
+      cachedTokens: 1400,
+      completionTokens: 240,
+    });
     expect(zaiRes.parsed).toEqual({ headline: 'Grounded in {Baghdad} "paper" stalls' });
+
+    let billingCalls = 0;
+    await expect(
+      completeJsonObject({
+        modelSpec: "zai/glm-5.3-flash",
+        systemPrompt: "sys",
+        userPrompt: "usr",
+        apiKey: "sk-test-zai",
+        retries: 3,
+        retryDelayMs: 0,
+        fetchImpl: async () => {
+          billingCalls += 1;
+          return new Response(JSON.stringify({ error: { code: "1113", message: "No balance" } }), {
+            status: 429,
+          });
+        },
+      }),
+    ).rejects.toThrow("1113");
+    expect(billingCalls).toBe(1);
 
     const seenOrHeaders: Array<HeadersInit | undefined> = [];
     const orRes = await completeJsonObject({
@@ -631,6 +719,29 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     });
     expect((seenOrHeaders[0] as Record<string, string>)?.["X-Title"]).toBe("Atlas of When");
     expect(orRes.parsed).toEqual({ ok: true });
+
+    const openaiRes = await completeJsonObject({
+      modelSpec: "openai/gpt-6-luna",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-openai",
+      maxTokens: 1200,
+      reasoningEffort: "low",
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.model).toBe("gpt-6-luna");
+        expect(body.max_completion_tokens).toBe(1200);
+        expect(body.reasoning_effort).toBe("low");
+        expect(body.response_format).toEqual({ type: "json_object" });
+        expect(body.temperature).toBeUndefined();
+        expect(body.max_tokens).toBeUndefined();
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"luna": true}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(openaiRes.parsed).toEqual({ luna: true });
 
     let authErr = "";
     try {
@@ -1068,5 +1179,260 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(wq.quotes).toEqual([
       "Reserve your right to think, for even to think wrongly is better than not to think at all.",
     ]);
+
+    const clioZip = zipSync({
+      "cliopatria_polities_only.geojson": new TextEncoder().encode(
+        JSON.stringify({
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: {
+                Type: "POLITY",
+                Name: "Sumerian City-States",
+                FromYear: -2900,
+                ToYear: -2334,
+                Area: 50000,
+                Wikidata: "Q35355",
+                Wikipedia: "History of Sumer",
+                SeshatID: "SumCity",
+              },
+              geometry: {
+                type: "Polygon",
+                coordinates: [
+                  [
+                    [44.5, 30.8],
+                    [46.5, 30.8],
+                    [46.5, 32.2],
+                    [44.5, 32.2],
+                    [44.5, 30.8],
+                  ],
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    });
+    const clio = compileCliopatriaStratigraphy(clioZip);
+    expect(clio.polities[0]?.wikipediaTitle).toBe("Sumer");
+    expect(clio.polities[0]?.seshatId).toBe("SumCity");
+  });
+
+  it("verifies enrichment pass provenance, prose hygiene, and Vault tamper detection", async () => {
+    const validRecord = EnrichmentPassRecordSchema.parse({
+      schemaVersion: 1,
+      targetKind: EnrichmentTargetKindSchema.parse("polity"),
+      slug: "maurya-empire",
+      passId: "lens.society",
+      domain: EnrichmentDomainSchema.parse("society"),
+      promptVersion: "society-v1.0",
+      model: "zai/glm-5.3-flash",
+      synthesizedAt: "2026-11-22T14:00:00.000Z",
+      evidenceSha256: "d".repeat(64),
+      evidenceTier: EvidenceTierSchema.parse("rich"),
+      citations: ["cliopatria", "wp-maurya-empire"],
+      payload: {
+        laborSummary:
+          "Bonded cultivators and village tax boards sustained Magadhan garrison roads.",
+      },
+    });
+    const allowed = new Set(["cliopatria", "wp-maurya-empire"]);
+    expect(verifyEnrichmentPassRecord(validRecord, allowed)).toEqual({ ok: true });
+
+    const badCitation = { ...validRecord, citations: ["invented-source"] };
+    expect(verifyEnrichmentPassRecord(badCitation, allowed).ok).toBe(false);
+
+    const badProse = {
+      ...validRecord,
+      payload: { laborSummary: "It was a rich tapestry of Magadhan governance." },
+    };
+    expect(verifyEnrichmentPassRecord(badProse, allowed).ok).toBe(false);
+
+    const dir = mkdtempSync(join(tmpdir(), "atlas-enrich-vault-"));
+    try {
+      const vault = new Vault(dir);
+      const sha = await vault.putEnrichmentPass(validRecord);
+      expect(await vault.getEnrichmentPass("polity", "maurya-empire", "lens.society")).toEqual(
+        validRecord,
+      );
+      expect(vault.getEnrichmentCounts().passes).toEqual([
+        { passId: "lens.society", targetKind: "polity", promptVersion: "society-v1.0", count: 1 },
+      ]);
+      writeFileSync(join(dir, "objects", sha.slice(0, 2), sha), "corrupted");
+      await expect(
+        vault.getEnrichmentPass("polity", "maurya-empire", "lens.society"),
+      ).rejects.toThrow("vault corruption");
+      vault.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects meta-prompt leaks and canned contrasts in prose hygiene, and validates place.core slugs and bounds", () => {
+    for (const phrase of [
+      "The evidence packet notes grain quotas in Upper Egypt.",
+      "Dates remain sparse in the packet for this dynasty.",
+      "The nearby archive confirms three silver mints operated.",
+      "A 1520 shipwreck provides physical evidence of Gulf trade.",
+      "Merchants gained tax relief, while cultivators bore the cost.",
+    ]) {
+      const errs: string[] = [];
+      checkProseStringsHygiene([phrase], errs);
+      expect(errs.length).toBeGreaterThan(0);
+    }
+
+    const cleanErrs: string[] = [];
+    checkProseStringsHygiene(
+      ["Silver dirhams struck in Basra circulated as far north as Novgorod hoards."],
+      cleanErrs,
+    );
+    expect(cleanErrs).toEqual([]);
+
+    expect(cityToPlaceSlug("Córdoba", "Spain")).toBe("cordoba-spain");
+    expect(cityToPlaceSlug("Xi'an", "China")).toBe("xi-an-china");
+
+    expect(
+      PlaceCorePayloadSchema.safeParse({
+        blurb: "Caravan terminus at the edge of the Taklamakan whose looms wove tax silk.",
+        overview: [
+          "Caravans from Chang'an changed camels here before climbing the Pamir passes toward Samarkand and Merv.",
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      PlaceCorePayloadSchema.safeParse({
+        blurb: "Too short.",
+        overview: [
+          "Caravans from Chang'an changed camels here before climbing the Pamir passes toward Samarkand.",
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      PlaceCorePayloadSchema.safeParse({
+        blurb: "x".repeat(245),
+        overview: [
+          "Caravans from Chang'an changed camels here before climbing the Pamir passes toward Samarkand.",
+        ],
+      }).success,
+    ).toBe(false);
+
+    const links = extractWikiRabbitHoles(
+      {
+        lang: "en",
+        title: "Baghdad",
+        revision: 1,
+        url: "https://en.wikipedia.org/wiki/Baghdad",
+        leadSummary: "Baghdad summary.",
+        leadParagraphs: [
+          {
+            text: "Links",
+            links: [
+              { text: "1526", targetTitle: "1526", start: 0, end: 4 },
+              { text: "9th century", targetTitle: "9th_century", start: 5, end: 16 },
+              { text: "Category:Cities", targetTitle: "Category:Cities", start: 17, end: 32 },
+              { text: "Baghdad", targetTitle: "Baghdad", start: 33, end: 40 },
+              { text: "Samarkand", targetTitle: "Samarkand", start: 41, end: 50 },
+              {
+                text: "rag paper",
+                targetTitle: "History_of_paper#Islamic_world",
+                start: 51,
+                end: 60,
+              },
+              { text: "House of Wisdom", targetTitle: "House_of_Wisdom", start: 61, end: 76 },
+            ],
+          },
+        ],
+        sections: [
+          {
+            heading: "Trade",
+            paragraphs: ["Coinage"],
+            paragraphLinks: [[{ text: "silver dirham", targetTitle: "Dirham", start: 0, end: 13 }]],
+          },
+        ],
+      },
+      { excludeLabels: ["House of Wisdom"], maxLinks: 2 },
+    );
+    expect(links).toEqual([
+      { label: "Samarkand", url: "https://en.wikipedia.org/wiki/Samarkand" },
+      { label: "rag paper", url: "https://en.wikipedia.org/wiki/History_of_paper" },
+    ]);
+
+    const baseV5 = SynthesisOverlaySchema.parse({
+      schemaVersion: 1,
+      slug: "baghdad-house-of-wisdom-830",
+      model: "openai/gpt-6-luna",
+      synthesizedAt: "2026-11-23T02:00:00.000Z",
+      evidenceSha256: "d".repeat(64),
+      promptVersion: "v5.0",
+      historianIntro: {
+        headline:
+          "How cheap linen paper turned Baghdad book stalls into a meeting place for Indian math and Greek medicine",
+        paragraphs: [
+          "Walk through Suq al-Warraqin in 830 CE and coin changers weigh silver dirhams beside stitched paper quires.",
+          "Salaried physicians and astronomers compared Sanskrit tables against Syriac and Greek handbooks inside court clinics.",
+        ],
+        watchFor: [
+          "Watch how rag recyclers supplied raw fiber before printing presses existed.",
+          "Trace decimal arithmetic moving from Sanskrit books into Arabic ledgers.",
+        ],
+        citations: ["wpBaghdad"],
+      },
+      causalChain: [
+        {
+          step: 1,
+          discipline: "matter-tech",
+          title: "Rag paper cuts the cost of copying books",
+          detail:
+            "Chancery clerks needed duplicate tax rolls cheaper than calfskin parchment, so Baghdad workshops adopted starch-sized rag sheets.",
+          citations: ["wpBaghdad"],
+        },
+        {
+          step: 2,
+          discipline: "sky-time",
+          title: "Astronomical bureaus adopt Indian decimal tables",
+          detail:
+            "Court calculators worked with Sanskrit planetary manuals and folded zero-place arithmetic into Arabic zij tables.",
+          citations: ["wpBaghdad"],
+        },
+        {
+          step: 3,
+          discipline: "language-script",
+          title: "Syriac glossaries bridge Greek and Arabic medicine",
+          detail:
+            "Translators around Hunayn ibn Ishaq collated Syriac and Greek manuscripts before polishing Arabic editions for hospital clinics.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+      connectionInsights: [],
+      entityBlurbs: [],
+    });
+    expect(checkDossierV5Prose(baseV5)).toEqual([]);
+
+    const shorthandErrors = checkDossierV5Prose({
+      ...baseV5,
+      causalChain: [
+        {
+          step: 1,
+          discipline: "matter-tech",
+          title: "Shorthand test",
+          detail: "Trigger: tax ledgers. Mechanism: cheap rag paper lowered costs.",
+          citations: ["wpBaghdad"],
+        },
+      ],
+    });
+    expect(shorthandErrors.some((e) => e.includes("shorthand label"))).toBe(true);
+
+    const ticErrors = checkDossierV5Prose({
+      ...baseV5,
+      historianIntro: {
+        ...baseV5.historianIntro,
+        paragraphs: [
+          "Baghdad's paper market was not merely a bazaar for scholars; it was a revolution in literacy.",
+          baseV5.historianIntro.paragraphs[1]!,
+        ],
+      },
+    });
+    expect(ticErrors.length).toBeGreaterThan(0);
   });
 });

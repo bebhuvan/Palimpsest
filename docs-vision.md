@@ -35,7 +35,7 @@ The rabbit holes are the mechanism, not the goal. Behind them:
    sense of "otherness," and shows humanity braided together as citizens of one small world.
    - **Scholarly honesty over forced linkage:** Show real, documented connections across space and
      time — and **never invent connections where none are attested.** Where surviving records show
-     no direct contact, present *Same Sky* simultaneity honestly as simultaneity, never fabricated
+     no direct contact, present _Same Sky_ simultaneity honestly as simultaneity, never fabricated
      linkage.
 3. **Inspiration.** If a teenager or curious stranger lands here and walks away wanting to study
    history — or simply immune to cheap historical propaganda because they saw the primary complexity
@@ -44,14 +44,14 @@ The rabbit holes are the mechanism, not the goal. Behind them:
    the ugly: the bloodbaths, famines, follies, and massacres alongside poetry, science, music,
    love letters, humor, mavericks, and architecture — without varnish and without melodrama.
    History belongs equally across **8 balanced human dimensions**:
-   1. *States, Law & Political Thought* (kings, republics, rebellions, political philosophers)
-   2. *Math, Science, Medicine & Nature* (astronomy, physics, atomic science, chemistry, biology, botany, medicine, psychology, neurology)
-   3. *Art, Literature & Beauty* (great poems, epics, novels, drama, painting, sculpture, architecture, music, cinema)
-   4. *Faith, Philosophy & Worldviews* (religions, heresies, ethics, logic, translation houses, pilgrimage hubs)
-   5. *Trade, Money & Everyday Materiality* (crops, spices, textiles, coinage, credit, guilds, crafts)
-   6. *Shocks, Blood & Earth* (wars, sieges, plagues, famines, earthquakes, volcanoes, climate shifts)
-   7. *Mavericks, Humor, Women & Untold Lives* (eccentrics, travelers, satirists, women scholars, comic turns)
-   8. *Primary Voices & Archival Artifacts* (letters, inscriptions, court records, district tables, museum objects)
+   1. _States, Law & Political Thought_ (kings, republics, rebellions, political philosophers)
+   2. _Math, Science, Medicine & Nature_ (astronomy, physics, atomic science, chemistry, biology, botany, medicine, psychology, neurology)
+   3. _Art, Literature & Beauty_ (great poems, epics, novels, drama, painting, sculpture, architecture, music, cinema)
+   4. _Faith, Philosophy & Worldviews_ (religions, heresies, ethics, logic, translation houses, pilgrimage hubs)
+   5. _Trade, Money & Everyday Materiality_ (crops, spices, textiles, coinage, credit, guilds, crafts)
+   6. _Shocks, Blood & Earth_ (wars, sieges, plagues, famines, earthquakes, volcanoes, climate shifts)
+   7. _Mavericks, Humor, Women & Untold Lives_ (eccentrics, travelers, satirists, women scholars, comic turns)
+   8. _Primary Voices & Archival Artifacts_ (letters, inscriptions, court records, district tables, museum objects)
 5. **Understanding change, non-linearly.** History is not a forced textbook march from Ancient
    Greece to the modern West. Let anyone drop in at _any_ coordinate and _any_ moment in time,
    follow linkages outward, and feel how borders, beliefs, economies, and daily life actually
@@ -60,7 +60,7 @@ The rabbit holes are the mechanism, not the goal. Behind them:
    _designed_. Every surface must hand the reader an irresistible thread to pull, and **every click
    anywhere on Earth** — any beacon, polity, city, language, map dot, or bare land/ocean coordinate
    — resolves down a deterministic 4-tier ladder (**Bespoke Enriched Record → Universal Ground /
-   Maritime Stratigraphy → Verified Wikipedia / Parsoid Rabbit-Hole Fallback → *Same Sky* / Nearby
+   Maritime Stratigraphy → Verified Wikipedia / Parsoid Rabbit-Hole Fallback → _Same Sky_ / Nearby
    Serendipity**) so visitors never hit an empty stub.
 
 ## 3. The core product loop (the 3-Gear Living Spatial Workbench)

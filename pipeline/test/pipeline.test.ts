@@ -28,7 +28,13 @@ import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/harvest-graph.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
-import { checkDossierV5Prose, checkProseStringsHygiene } from "../src/compile/llm-batch.ts";
+import {
+  checkDossierV5Prose,
+  checkProseStringsHygiene,
+  completeOverlayJson,
+  createModelSelector,
+  SPECULATIVE_LINK_RE,
+} from "../src/compile/llm-batch.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
 import { mercatorSourceRow, shadePixel } from "../src/compile/relief-tiles.ts";
@@ -1269,7 +1275,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     }
   });
 
-  it("rejects meta-prompt leaks and canned contrasts in prose hygiene, and validates place.core slugs and bounds", () => {
+  it("rejects meta-prompt leaks and canned contrasts, validates place.core slugs, model pools, and speculative links", async () => {
     for (const phrase of [
       "The evidence packet notes grain quotas in Upper Egypt.",
       "Dates remain sparse in the packet for this dynasty.",
@@ -1434,5 +1440,71 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       },
     });
     expect(ticErrors.length).toBeGreaterThan(0);
+
+    const pool = createModelSelector(
+      {
+        modelPool: [
+          "opencode-go/hy4-flash-free",
+          "opencode-go/hungerg-free",
+          "opencode/deepseek-v4.1-flash-free",
+        ],
+        fallbackModelSpec: "opencode-go/beam-free",
+      },
+      "opencode-go/hy4-flash-free",
+    );
+    expect(pool.isOpencodePool).toBe(true);
+    expect(pool.pick()).toEqual({
+      modelSpec: "opencode-go/hy4-flash-free",
+      fallbackModels: [
+        "opencode-go/hungerg-free",
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode-go/beam-free",
+      ],
+    });
+    expect(pool.pick()).toEqual({
+      modelSpec: "opencode-go/hungerg-free",
+      fallbackModels: [
+        "opencode/deepseek-v4.1-flash-free",
+        "opencode-go/hy4-flash-free",
+        "opencode-go/beam-free",
+      ],
+    });
+    expect(createModelSelector({}, "zai/glm-5.3-flash").isOpencodePool).toBe(false);
+
+    expect(SPECULATIVE_LINK_RE.test("Caravans likely traded silver with nearby courts.")).toBe(
+      true,
+    );
+    expect(SPECULATIVE_LINK_RE.test("Envoys may have influenced bordering kingdoms.")).toBe(true);
+    expect(SPECULATIVE_LINK_RE.test("Polities shared the region during the 9th century.")).toBe(
+      true,
+    );
+    expect(
+      SPECULATIVE_LINK_RE.test("Envoys delivered silver tribute to Chang'an under the 751 treaty."),
+    ).toBe(false);
+
+    const seenModels: string[] = [];
+    const failoverRes = await completeOverlayJson(
+      {
+        modelSpec: "zai/m1",
+        systemPrompt: "sys",
+        userPrompt: "usr",
+        apiKey: "sk-test-failover",
+        retries: 0,
+        retryDelayMs: 0,
+        fetchImpl: async (_url, init) => {
+          const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+          seenModels.push(String(body.model));
+          if (body.model === "m1") return new Response("rate limited", { status: 429 });
+          return new Response(
+            JSON.stringify({ choices: [{ message: { content: '{"links":[]}' } }] }),
+            { status: 200 },
+          );
+        },
+      },
+      "test-polity",
+      ["zai/m2", "zai/m3"],
+    );
+    expect(seenModels).toEqual(["m1", "m2"]);
+    expect(failoverRes.modelSpec).toBe("zai/m2");
   });
 });

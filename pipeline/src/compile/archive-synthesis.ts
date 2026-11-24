@@ -19,6 +19,7 @@ import { Vault } from "../vault/index.ts";
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
@@ -244,7 +245,7 @@ async function runArchiveBatch<T>(cfg: {
   ) => Promise<ArchiveWorkItem<T>[]>;
 }): Promise<{ synthesized: number; skipped: number; failed: string[]; estimatedUsd: number }> {
   const rootDir = cfg.opts.rootDir ?? process.cwd();
-  const modelSpec = cfg.opts.modelSpec ?? cfg.defaultModel;
+  const models = createModelSelector(cfg.opts, cfg.defaultModel);
   const reasoningEffort = cfg.opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(6, cfg.opts.concurrency ?? 3));
   const maxUsd = cfg.opts.maxUsd ?? 0.5;
@@ -273,14 +274,14 @@ async function runArchiveBatch<T>(cfg: {
 
     if (cfg.opts.dryRun || queue.length === 0) {
       console.log(
-        `Pass "${cfg.passId}"${cfg.opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Pass "${cfg.passId}"${cfg.opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Pass "${cfg.passId}" [${ARCHIVE_PROMPT_VERSION}] -> ${modelSpec}: running ${queue.length} (skipped=${skipped}), warmup #1 solo then concurrency=${concurrency}`,
+      `Pass "${cfg.passId}" [${ARCHIVE_PROMPT_VERSION}] -> ${models.summary}: running ${queue.length} (skipped=${skipped}), concurrency=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -288,6 +289,7 @@ async function runArchiveBatch<T>(cfg: {
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.slug,
           targetKind: "archive",
@@ -301,8 +303,7 @@ async function runArchiveBatch<T>(cfg: {
           systemPrompt: cfg.systemPrompt,
           userPrompt: item.userPrompt,
           repairHint: cfg.repairHint,
-          modelSpec,
-          fallbackModelSpec: cfg.opts.fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 1100,
           temperature: 0.45,
@@ -311,6 +312,7 @@ async function runArchiveBatch<T>(cfg: {
         await vault.putEnrichmentPass(record);
       },
       (item) => item.slug,
+      models.isOpencodePool,
     );
 
     return finishPassBatch(cfg.passId, skipped, state);

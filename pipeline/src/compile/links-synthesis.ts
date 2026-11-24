@@ -9,10 +9,12 @@ import {
 import { Vault } from "../vault/index.ts";
 import { loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
   runBoundedConcurrency,
+  SPECULATIVE_LINK_RE,
 } from "./llm-batch.ts";
 import { assignPolitySlugs, type SlottedPolitySeed } from "./polity-briefs.ts";
 import {
@@ -26,30 +28,35 @@ import {
 } from "./polity-synthesis.ts";
 
 export const LINKS_PASS_ID = "links.graph";
-export const LINKS_PROMPT_VERSION = "links-v1.0";
+export const LINKS_PROMPT_VERSION = "links-v2.0";
 const DEFAULT_LINKS_MODEL = "opencode-go/hy4-flash-free";
 
-const LINKS_SYSTEM_PROMPT = `You build verified cross-polity relationship edges for Atlas of When.
+const LINKS_SYSTEM_PROMPT = `You build verified cross-polity relationship edges for Atlas of When with the rigor of a historian and cultural anthropologist.
 
 MISSION:
-Extract between 1 and 5 concrete, historically grounded connections between the focal polity and OTHER contemporary or overlapping polities listed in "VERIFIED CANDIDATE TARGET POLITIES".
-Every edge MUST represent a real documented interaction in the supplied historical notes:
+Extract between 0 and 5 concrete, explicitly documented connections between the focal polity and OTHER contemporary or overlapping polities listed in "VERIFIED CANDIDATE TARGET POLITIES".
+Every edge MUST represent a direct, attested interaction documented in the supplied historical notes:
 - "trade": maritime or caravan commerce, silver/silk/spice corridors, treaty ports, merchant diasporas, monetary flows.
 - "war": campaigns, sieges, border clashes, conquests, naval battles, or sustained rivalries.
-- "diplomacy": embassies, peace treaties, royal marriages, alliances, or recognition.
+- "diplomacy": embassies, peace treaties, royal marriages, alliances, or formal recognition.
 - "vassalage": tribute missions, suzerainty, client kingdoms, protectorates, or provincial absorption.
 - "faith": pilgrimages, monastic/scholarly exchanges, religious missions, sectarian ties, or script spread.
 - "science": translation movements, astronomical/medical/cartographic exchange, shared printing or navigation knowledge.
 
+SCHOLARLY HONESTY RULE (CRITICAL):
+- Returning {"links": [], "noDocumentedLinksReason": "...", "citations": [...]} is the CORRECT, PREFERRED output whenever the supplied notes do not explicitly document direct contact with any listed candidate polity.
+- NEVER invent connections or infer contact from shared region, overlapping dates, geographic proximity, or vague cultural similarity.
+- Zero speculative hedging: NEVER write "likely traded", "probably had contact", "may have influenced", "possibly interacted", "shared the region", or similar guesses. Two or zero rock-solid documented connections always beat padded edges.
+
 STRICT RULES:
-- ONLY use targetSlug values copied VERBATIM from the "VERIFIED CANDIDATE TARGET POLITIES" list. NEVER invent a slug or link a polity to itself.
+- ONLY use targetSlug values copied VERBATIM from "VERIFIED CANDIDATE TARGET POLITIES". NEVER invent a slug or link a polity to itself.
 - NEVER emit two links to the same targetSlug.
-- OMIT weak or speculative ties. Two rock-solid documented connections beat five vague ones.
-- Write crisp, vivid, human prose grounded strictly in the supplied notes—zero AI clichés ("tapestry", "testament", "beacon", "vibrant", "complex web", "pivotal"), zero meta-prompt words ("the packet", "supplied notes", "archive records"), zero parenthetical citations like "Smith (2010)".
-- "yearLabel": 2-38 chars concise date or span (e.g. "c. 125–220 CE", "1526–1555 CE", "751 CE").
-- "summary": 28-245 chars explaining the exact concrete tie (goods, battle, embassy, tribute, translation, or treaty).
-- "citations": exact IDs copied verbatim from "Allowed citation IDs" in both each link and the top-level "citations" array.
-- Return ONLY raw JSON: {"links": [{"targetSlug": "...", "targetName": "...", "relation": "trade|war|diplomacy|vassalage|faith|science", "yearLabel": "...", "summary": "...", "citations": [...]}], "citations": [...]}.`;
+- Write crisp, vivid, human prose grounded strictly in the supplied notes—zero AI clichés ("tapestry", "testament", "beacon", "vibrant", "complex web", "pivotal"), zero meta-prompt words ("the packet", "supplied notes", "archive records", "candidate list"), zero parenthetical citations like "Smith (2010)".
+- When links is empty ([]), include "noDocumentedLinksReason" (20-280 chars) stating plainly in historian voice why surviving attested records here lack documented interstate contact with listed contemporaries; omit "noDocumentedLinksReason" whenever links has 1-5 entries.
+- "yearLabel": 2-40 chars concise date or span (e.g. "c. 125–220 CE", "1526–1555 CE", "751 CE").
+- "summary": 24-260 chars explaining the exact attested mechanism (goods, battle, embassy, tribute, translation, or treaty).
+- "citations": exact IDs copied verbatim from "Allowed citation IDs" in each link (when any) and the top-level "citations" array.
+- Return ONLY raw JSON matching either {"links": [{"targetSlug": "...", "targetName": "...", "relation": "trade|war|diplomacy|vassalage|faith|science", "yearLabel": "...", "summary": "...", "citations": [...]}], "citations": [...]} OR {"links": [], "noDocumentedLinksReason": "...", "citations": [...]}.`;
 
 interface CandidateNeighbor {
   seed: SlottedPolitySeed;
@@ -137,6 +144,13 @@ function validateGraphLinkEntry(
     report(["links", index, "targetSlug"], `Duplicate targetSlug "${link.targetSlug}".`);
   }
   seen.add(link.targetSlug);
+  const speculative = SPECULATIVE_LINK_RE.exec(link.summary);
+  if (speculative) {
+    report(
+      ["links", index, "summary"],
+      `Speculative hedging "${speculative[0]}" is forbidden; omit unattested edges or state documented mechanism.`,
+    );
+  }
   const badCitation = link.citations.find((cid) => !allowedSourceIds.has(cid));
   if (badCitation !== undefined) {
     report(["links", index, "citations"], `Invalid citation ID "${badCitation}".`);
@@ -163,18 +177,25 @@ function canonicalizeLinksPayload(
   allowedBySlug: ReadonlyMap<string, SlottedPolitySeed>,
 ): Record<string, unknown> {
   const rawLinks = Array.isArray(rawPayload.links) ? (rawPayload.links as PolityGraphLink[]) : [];
+  const reason =
+    rawLinks.length === 0 &&
+    typeof rawPayload.noDocumentedLinksReason === "string" &&
+    rawPayload.noDocumentedLinksReason.trim().length > 0
+      ? rawPayload.noDocumentedLinksReason.trim()
+      : undefined;
   return {
     links: rawLinks.map((link) => ({
       ...link,
       targetName: allowedBySlug.get(link.targetSlug)?.name ?? link.targetName,
     })),
+    ...(reason ? { noDocumentedLinksReason: reason } : {}),
   };
 }
 
 /** Synthesize canonical slug-verified cross-polity edges (`links.graph`) across major polities. */
 export async function runSynthesizeLinksGraph(opts: SynthesizePolitiesOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_LINKS_MODEL;
+  const models = createModelSelector(opts, DEFAULT_LINKS_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(8, opts.concurrency ?? 6));
   const maxUsd = opts.maxUsd ?? 0.6;
@@ -194,14 +215,14 @@ export async function runSynthesizeLinksGraph(opts: SynthesizePolitiesOptions = 
     if (opts.dryRun || queue.length === 0) {
       const mode = opts.dryRun ? "dry-run" : "up-to-date";
       console.log(
-        `${LINKS_PASS_ID} (${mode}): ${queue.length} queued, ${skipped} skipped (sparse=${skippedSparse}), model=${modelSpec}`,
+        `${LINKS_PASS_ID} (${mode}): ${queue.length} queued, ${skipped} skipped (sparse=${skippedSparse}), model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Running ${LINKS_PASS_ID} [${LINKS_PROMPT_VERSION}] on ${modelSpec}: ${queue.length} polities (${skipped} skipped, sparse=${skippedSparse}), workers=${concurrency}`,
+      `Running ${LINKS_PASS_ID} [${LINKS_PROMPT_VERSION}] on ${models.summary}: ${queue.length} polities (${skipped} skipped, sparse=${skippedSparse}), workers=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -225,6 +246,7 @@ export async function runSynthesizeLinksGraph(opts: SynthesizePolitiesOptions = 
         if (candidates.length === 0) return;
         const allowedBySlug = new Map(candidates.map((c) => [c.seed.slug, c.seed]));
         const tierSpec = measurePolityEvidenceTier(item.ctx);
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.ctx.seed.slug,
           targetKind: "polity",
@@ -242,9 +264,8 @@ export async function runSynthesizeLinksGraph(opts: SynthesizePolitiesOptions = 
           systemPrompt: LINKS_SYSTEM_PROMPT,
           userPrompt: buildLinksUserPrompt(item, candidates),
           repairHint:
-            "Return valid raw JSON matching {links: [{targetSlug (MUST be from VERIFIED CANDIDATE TARGET POLITIES, unique, not self), targetName, relation, yearLabel, summary (24-260 chars), citations (exact IDs from Allowed citation IDs)}], citations} with zero AI clichés or meta-prompt words.",
-          modelSpec,
-          fallbackModelSpec: opts.fallbackModelSpec,
+            "Return valid raw JSON matching {links: 0-5 attested edges [{targetSlug (verbatim from VERIFIED CANDIDATE TARGET POLITIES, unique, not self), targetName, relation, yearLabel (2-40 chars), summary (24-260 chars, zero speculative hedging), citations}], citations} — or if none are attested, {links: [], noDocumentedLinksReason (20-280 chars), citations}. Omit noDocumentedLinksReason when links is non-empty.",
+          ...picked,
           reasoningEffort,
           maxTokens: 1600,
           temperature: 0.35,
@@ -256,7 +277,7 @@ export async function runSynthesizeLinksGraph(opts: SynthesizePolitiesOptions = 
         });
       },
       (item) => item.ctx.seed.slug,
-      modelSpec.startsWith("opencode-go/"),
+      models.isOpencodePool,
     );
 
     return finishPassBatch(LINKS_PASS_ID, skipped, state);

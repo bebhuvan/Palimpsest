@@ -12,6 +12,7 @@ import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
@@ -128,7 +129,7 @@ export async function runCatalogDotSynthesis<
   P extends Record<string, unknown>,
 >(cfg: CatalogDotPassConfig<E, P>, opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? cfg.defaultModel;
+  const models = createModelSelector(opts, cfg.defaultModel);
   const reasoningEffort = opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(8, opts.concurrency ?? 6));
   const maxUsd = opts.maxUsd ?? 0.45;
@@ -158,14 +159,14 @@ export async function runCatalogDotSynthesis<
     if (opts.dryRun || queue.length === 0) {
       const mode = opts.dryRun ? "dry-run" : "up-to-date";
       console.log(
-        `${cfg.passId} (${mode}): ${queue.length} queued, ${skipped} pinned, model=${modelSpec}`,
+        `${cfg.passId} (${mode}): ${queue.length} queued, ${skipped} pinned, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Running ${cfg.passId} [${cfg.promptVersion}] on ${modelSpec}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned), workers=${concurrency}`,
+      `Running ${cfg.passId} [${cfg.promptVersion}] on ${models.summary}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned), workers=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -173,6 +174,7 @@ export async function runCatalogDotSynthesis<
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.entry.slug,
           targetKind: cfg.targetKind,
@@ -186,8 +188,7 @@ export async function runCatalogDotSynthesis<
           systemPrompt: cfg.systemPrompt,
           userPrompt: cfg.buildUserPrompt(item),
           repairHint: cfg.repairHint,
-          modelSpec,
-          fallbackModelSpec: opts.fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 1300,
           temperature: 0.4,
@@ -196,7 +197,7 @@ export async function runCatalogDotSynthesis<
         await vault.putEnrichmentPass(record);
       },
       (item) => item.entry.slug,
-      modelSpec.startsWith("opencode-go/"),
+      models.isOpencodePool,
     );
 
     return finishPassBatch(cfg.passId, skipped, state);

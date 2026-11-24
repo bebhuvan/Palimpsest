@@ -26,11 +26,60 @@ export interface BatchPassOptions {
   balanced?: boolean | undefined;
   dryRun?: boolean | undefined;
   modelSpec?: string | undefined;
+  modelPool?: readonly string[] | undefined;
   fallbackModelSpec?: string | undefined;
   reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
   concurrency?: number | undefined;
   force?: boolean | undefined;
   maxUsd?: number | undefined;
+}
+
+/**
+ * Build a round-robin model selector and deduplicated fallback chain from `--models`, `--model`, and `--fallback-model`.
+ */
+export function createModelSelector(
+  opts: Pick<BatchPassOptions, "modelSpec" | "modelPool" | "fallbackModelSpec">,
+  defaultModel: string,
+): {
+  primaryModels: readonly string[];
+  isOpencodePool: boolean;
+  summary: string;
+  pick: () => { modelSpec: string; fallbackModels: readonly string[] };
+} {
+  const pool = [...new Set((opts.modelPool ?? []).map((m) => m.trim()).filter(Boolean))];
+  const primaryModels = pool.length > 0 ? pool : [opts.modelSpec ?? defaultModel];
+  const extraFallback =
+    opts.fallbackModelSpec && opts.fallbackModelSpec !== "none"
+      ? opts.fallbackModelSpec.trim()
+      : undefined;
+  const isOpencodePool = primaryModels.every(
+    (m) => m.startsWith("opencode-go/") || m.startsWith("opencode/"),
+  );
+  const summary =
+    primaryModels.length > 1
+      ? `pool[${primaryModels.join(", ")}]`
+      : (primaryModels[0] ?? defaultModel);
+  let cursor = 0;
+
+  return {
+    primaryModels,
+    isOpencodePool,
+    summary,
+    pick: () => {
+      const idx = cursor % primaryModels.length;
+      cursor += 1;
+      const modelSpec = primaryModels[idx] ?? defaultModel;
+      const rotatedRest = [...primaryModels.slice(idx + 1), ...primaryModels.slice(0, idx)];
+      const fallbackModels = [
+        ...new Set(
+          [...rotatedRest, ...(extraFallback ? [extraFallback] : [])].filter(
+            (m) => m.length > 0 && m !== modelSpec,
+          ),
+        ),
+      ];
+      return { modelSpec, fallbackModels };
+    },
+  };
 }
 
 const SKIP_SECTION_RE =
@@ -43,6 +92,10 @@ const CORE_SECTION_RE =
 const BEAT_SHORTHAND_RE = /\b(?:Trigger|Mechanism|Shockwave|Echo):/i;
 const AI_CONTRAST_TIC_RE =
   /\bnot (?:merely|just|only)\b[^.!?\n]{2,90}[;,]\s*(?:it|they|this|that|but)\b/i;
+
+/** Reject speculative hedging or vague proximity claims in attested cross-polity links. */
+export const SPECULATIVE_LINK_RE =
+  /\b(?:(?:likely|probably|possibly|presumably)\s+(?:traded|had|maintained|shared|exchanged|interacted|clashed|contacted|influenced)|(?:may|might|could)\s+have\s+(?:traded|influenced|exchanged|interacted|clashed|had\s+contact)|shared\s+the\s+(?:same\s+)?region(?:\s+with)?|indirectly\s+connected)\b/i;
 
 const COMPARATIVE_APOLOGIA_RE =
   /\b(?:far\s+)?(?:more|less)\s+(?:oppressiv\w*|brutal\w*|ruinous\w*|cruel\w*|harsh\w*|benign\w*|humane\w*|merciful\w*)\s+than\b/i;
@@ -202,24 +255,52 @@ function isContentFilterError(err: unknown): boolean {
   return CONTENT_FILTER_RE.test(msg);
 }
 
+function normalizeFallbackList(
+  primaryModel: string | undefined,
+  fallback?: string | readonly string[],
+): { models: string[]; failoverOnAnyError: boolean } {
+  if (!fallback) return { models: [], failoverOnAnyError: false };
+  const raw = Array.isArray(fallback) ? fallback : [fallback];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    const trimmed = entry.trim();
+    if (trimmed && trimmed !== "none" && trimmed !== primaryModel) seen.add(trimmed);
+  }
+  return { models: [...seen], failoverOnAnyError: Array.isArray(fallback) };
+}
+
+async function tryFallbackModels(
+  opts: Parameters<typeof completeJsonObject>[0],
+  slug: string,
+  models: readonly string[],
+  primaryErr: unknown,
+) {
+  let lastErr: unknown = primaryErr;
+  const tag = isContentFilterError(primaryErr) ? "content filter" : "error";
+  for (const fb of models) {
+    console.log(`  ~ ${slug}: ${tag} -> fallback ${fb}`);
+    try {
+      return await completeJsonObject({ ...opts, modelSpec: fb });
+    } catch (fbErr) {
+      lastErr = fbErr;
+    }
+  }
+  throw lastErr;
+}
+
 export async function completeOverlayJson(
   opts: Parameters<typeof completeJsonObject>[0],
   slug: string,
-  fallbackModelSpec?: string,
+  fallbackModelSpec?: string | readonly string[],
 ) {
   try {
     return await completeJsonObject(opts);
   } catch (err) {
-    if (
-      !isContentFilterError(err) ||
-      !fallbackModelSpec ||
-      fallbackModelSpec === "none" ||
-      fallbackModelSpec === opts.modelSpec
-    ) {
+    const { models, failoverOnAnyError } = normalizeFallbackList(opts.modelSpec, fallbackModelSpec);
+    if (models.length === 0 || (!failoverOnAnyError && !isContentFilterError(err))) {
       throw err;
     }
-    console.log(`  ~ ${slug}: content filter -> fallback ${fallbackModelSpec}`);
-    return await completeJsonObject({ ...opts, modelSpec: fallbackModelSpec });
+    return await tryFallbackModels(opts, slug, models, err);
   }
 }
 
@@ -536,16 +617,33 @@ export interface VerifiedPassCall<T extends Record<string, unknown>> {
   repairHint: string;
   modelSpec: string;
   fallbackModelSpec?: string | undefined;
+  fallbackModels?: readonly string[] | undefined;
   reasoningEffort: "low" | "medium" | "high" | "max";
   maxTokens: number;
   temperature: number;
   state: TelemetryState;
 }
 
+function resolveRepairFallback(
+  call: Pick<
+    VerifiedPassCall<Record<string, unknown>>,
+    "modelSpec" | "fallbackModelSpec" | "fallbackModels"
+  >,
+  activeModel: string,
+): string | readonly string[] | undefined {
+  if (!call.fallbackModels || call.fallbackModels.length === 0) return call.fallbackModelSpec;
+  const list = [call.modelSpec, ...call.fallbackModels].filter((m) => m !== activeModel);
+  return [...new Set(list)];
+}
+
 /** Generate, schema/hygiene/citation-validate, and auto-repair an EnrichmentPassRecord once on error. */
 export async function generateAndRepairPassRecord<T extends Record<string, unknown>>(
   call: VerifiedPassCall<T>,
 ): Promise<EnrichmentPassRecord> {
+  const firstFallback =
+    call.fallbackModels && call.fallbackModels.length > 0
+      ? call.fallbackModels
+      : call.fallbackModelSpec;
   const first = await completeOverlayJson(
     {
       modelSpec: call.modelSpec,
@@ -559,7 +657,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
       timeoutMs: 120_000,
     },
     call.slug,
-    call.fallbackModelSpec,
+    firstFallback,
   );
   let callUsd = recordUsage(call.state, first.usage, first.modelSpec);
   const v1 = validatePassDraft(first.parsed, call.payloadSchema, {
@@ -581,7 +679,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
   const repairPrompt = `${call.userPrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${v1.error}\n\nPREVIOUS DRAFT:\n${JSON.stringify(first.parsed ?? null)}\n\n${call.repairHint}`;
   const second = await completeOverlayJson(
     {
-      modelSpec: call.modelSpec,
+      modelSpec: first.modelSpec,
       systemPrompt: call.systemPrompt,
       userPrompt: repairPrompt,
       temperature: 0.25,
@@ -592,7 +690,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
       timeoutMs: 120_000,
     },
     call.slug,
-    call.fallbackModelSpec,
+    resolveRepairFallback(call, first.modelSpec),
   );
   callUsd += recordUsage(call.state, second.usage, second.modelSpec);
   const v2 = validatePassDraft(second.parsed, call.payloadSchema, {

@@ -193,16 +193,16 @@ function requireFlagValue(args: readonly string[], index: number, flag: string):
   return value;
 }
 
-function parseSlugsFlag(raw: string): string[] {
-  const slugs = raw
+function parseCommaListFlag(raw: string, flag: string): string[] {
+  const items = raw
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  if (slugs.length === 0) {
-    console.error(`--slugs must include at least one slug.\n${SYNTHESIZE_USAGE}`);
+  if (items.length === 0) {
+    console.error(`${flag} must include at least one value.\n${SYNTHESIZE_USAGE}`);
     process.exit(1);
   }
-  return slugs;
+  return items;
 }
 
 function parseConcurrencyFlag(raw: string): number {
@@ -255,7 +255,7 @@ function applySynthesizeOption(
     return 1;
   }
   if (arg === "--slugs") {
-    opts.slugs = parseSlugsFlag(requireFlagValue(args, index, "--slugs"));
+    opts.slugs = parseCommaListFlag(requireFlagValue(args, index, "--slugs"), "--slugs");
     return 1;
   }
   if (arg === "--concurrency") {
@@ -285,6 +285,7 @@ function parseSynthesizeArgs(args: readonly string[]): SynthesizeCliOpts {
 
 interface PolityCliOpts {
   modelSpec?: string | undefined;
+  modelPool?: readonly string[] | undefined;
   fallbackModelSpec?: string | undefined;
   reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
   slugs?: readonly string[] | undefined;
@@ -321,6 +322,10 @@ function applyPolityOption(
     opts.modelSpec = requireFlagValue(args, index, arg);
     return 1;
   }
+  if (arg === "--models") {
+    opts.modelPool = parseCommaListFlag(requireFlagValue(args, index, arg), arg);
+    return 1;
+  }
   if (arg === "--fallback-model") {
     opts.fallbackModelSpec = requireFlagValue(args, index, arg);
     return 1;
@@ -330,7 +335,7 @@ function applyPolityOption(
     return 1;
   }
   if (arg === "--slugs") {
-    opts.slugs = parseSlugsFlag(requireFlagValue(args, index, arg));
+    opts.slugs = parseCommaListFlag(requireFlagValue(args, index, arg), arg);
     return 1;
   }
   if (arg === "--limit") {

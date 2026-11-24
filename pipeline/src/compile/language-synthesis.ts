@@ -18,6 +18,7 @@ import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
@@ -180,7 +181,7 @@ async function collectLanguageQueue(
 /** Synthesize cultural & linguistic micro-stories (`language.core`) over Glottolog + Vault articles. */
 export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_LANGUAGE_MODEL;
+  const models = createModelSelector(opts, DEFAULT_LANGUAGE_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 0.5;
@@ -204,14 +205,14 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
 
     if (opts.dryRun || queue.length === 0) {
       console.log(
-        `Pass "${LANGUAGE_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Pass "${LANGUAGE_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Pass "${LANGUAGE_PASS_ID}" [${LANGUAGE_PROMPT_VERSION}] -> ${modelSpec}: running ${queue.length} (skipped=${skipped}), warmup #1 solo then concurrency=${concurrency}`,
+      `Pass "${LANGUAGE_PASS_ID}" [${LANGUAGE_PROMPT_VERSION}] -> ${models.summary}: running ${queue.length} (skipped=${skipped}), concurrency=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -219,6 +220,7 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.slug,
           targetKind: "language",
@@ -233,8 +235,7 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
           userPrompt: formatLanguagePrompt(item),
           repairHint:
             "Return valid JSON matching {blurb (35-240 chars), optional detail (25-260 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
-          modelSpec,
-          fallbackModelSpec: opts.fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 1100,
           temperature: 0.45,
@@ -243,6 +244,7 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
         await vault.putEnrichmentPass(record);
       },
       (item) => item.slug,
+      models.isOpencodePool,
     );
 
     return finishPassBatch(LANGUAGE_PASS_ID, skipped, state);

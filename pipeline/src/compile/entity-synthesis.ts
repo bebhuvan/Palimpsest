@@ -13,6 +13,7 @@ import { Vault } from "../vault/index.ts";
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   formatWikiPromptLines,
@@ -170,7 +171,7 @@ async function prepareEntityItem(entity: EntityRecord, vault: Vault): Promise<En
 /** Run `entity.core` fluent biography/monument/work synthesis from immutable pinned evidence. */
 export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_ENTITY_MODEL;
+  const models = createModelSelector(opts, DEFAULT_ENTITY_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "medium";
   const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 0.65;
@@ -200,14 +201,14 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
 
     if (opts.dryRun || queue.length === 0) {
       console.log(
-        `Pass "${ENTITY_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Pass "${ENTITY_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Pass "${ENTITY_PASS_ID}" [${ENTITY_PROMPT_VERSION}] -> ${modelSpec} (reasoning=${reasoningEffort}): running ${queue.length} (skipped=${skipped}), warmup #1 solo then concurrency=${concurrency}`,
+      `Pass "${ENTITY_PASS_ID}" [${ENTITY_PROMPT_VERSION}] -> ${models.summary} (reasoning=${reasoningEffort}): running ${queue.length} (skipped=${skipped}), concurrency=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -215,6 +216,7 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.entity.slug,
           targetKind: "entity",
@@ -229,8 +231,7 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
           userPrompt: formatImmutableEntityEvidence(item),
           repairHint:
             "Return valid raw JSON matching {shortBlurb (40-240 chars), paragraphs (1-3 items of 60-600 chars each), optional weirdFact (30-260 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
-          modelSpec,
-          fallbackModelSpec: opts.fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 2400,
           temperature: 0.48,
@@ -239,6 +240,7 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
         await vault.putEnrichmentPass(record);
       },
       (item) => item.entity.slug,
+      models.isOpencodePool,
     );
 
     return finishPassBatch(ENTITY_PASS_ID, skipped, state);

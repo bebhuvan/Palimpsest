@@ -82,9 +82,20 @@ export const PolityGraphLinkSchema = z.object({
 });
 export type PolityGraphLink = z.infer<typeof PolityGraphLinkSchema>;
 
-export const LinksGraphPayloadSchema = z.object({
-  links: z.array(PolityGraphLinkSchema).min(1).max(6),
-});
+export const LinksGraphPayloadSchema = z
+  .object({
+    links: z.array(PolityGraphLinkSchema).min(0).max(5),
+    noDocumentedLinksReason: z.string().min(20).max(280).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.links.length === 0 && !data.noDocumentedLinksReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["noDocumentedLinksReason"],
+        message: "Provide noDocumentedLinksReason (20-280 chars) when links is empty.",
+      });
+    }
+  });
 
 export const PolityBriefOverlaySchema = z.object({
   schemaVersion: z.literal(1),

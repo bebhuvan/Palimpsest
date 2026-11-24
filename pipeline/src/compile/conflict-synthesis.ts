@@ -12,6 +12,7 @@ import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   formatWikiPromptLines,
@@ -173,7 +174,7 @@ async function collectConflictQueue(
 /** Synthesize landmark wars, battles, sieges & rebellions (`conflict.core`) for the `shocks` lens. */
 export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_CONFLICT_MODEL;
+  const models = createModelSelector(opts, DEFAULT_CONFLICT_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "medium";
   const concurrency = Math.max(1, Math.min(8, opts.concurrency ?? 6));
   const maxUsd = opts.maxUsd ?? 0.45;
@@ -199,15 +200,14 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
 
     if (opts.dryRun || queue.length === 0) {
       console.log(
-        `Pass "${CONFLICT_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Pass "${CONFLICT_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
-    const skipWarmup = modelSpec.startsWith("opencode-go/");
     console.log(
-      `Pass "${CONFLICT_PASS_ID}" [${CONFLICT_PROMPT_VERSION}] -> ${modelSpec} (reasoning=${reasoningEffort}): running ${queue.length} (skipped=${skipped}), ${skipWarmup ? `concurrency=${concurrency}` : `warmup #1 solo then concurrency=${concurrency}`}`,
+      `Pass "${CONFLICT_PASS_ID}" [${CONFLICT_PROMPT_VERSION}] -> ${models.summary} (reasoning=${reasoningEffort}): running ${queue.length} (skipped=${skipped}), ${models.isOpencodePool ? `concurrency=${concurrency}` : `warmup #1 solo then concurrency=${concurrency}`}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -215,6 +215,7 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.entry.slug,
           targetKind: "conflict",
@@ -229,8 +230,7 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
           userPrompt: formatConflictPrompt(item),
           repairHint:
             "Return valid raw JSON matching {belligerents (6-160 chars), outcome (12-180 chars), blurb (40-310 chars), optional detail (25-295 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
-          modelSpec,
-          fallbackModelSpec: opts.fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 1300,
           temperature: 0.4,
@@ -239,7 +239,7 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
         await vault.putEnrichmentPass(record);
       },
       (item) => item.entry.slug,
-      skipWarmup,
+      models.isOpencodePool,
     );
 
     return finishPassBatch(CONFLICT_PASS_ID, skipped, state);

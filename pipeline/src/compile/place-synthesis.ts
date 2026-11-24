@@ -21,6 +21,7 @@ import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
+  createModelSelector,
   createTelemetryState,
   finishPassBatch,
   formatWikiPromptLines,
@@ -237,8 +238,7 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
   estimatedUsd: number;
 }> {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_PLACE_MODEL;
-  const fallbackModelSpec = opts.fallbackModelSpec;
+  const models = createModelSelector(opts, DEFAULT_PLACE_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 0.5;
@@ -254,14 +254,14 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
 
     if (opts.dryRun || queue.length === 0) {
       console.log(
-        `Place synthesis${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Place synthesis${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${models.summary}`,
       );
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
     const state = createTelemetryState();
     console.log(
-      `Pass "${PLACE_PASS_ID}" [${PLACE_PROMPT_VERSION}] -> ${modelSpec}: running ${queue.length} (skipped=${skipped}), warmup #1 solo then concurrency=${concurrency}`,
+      `Pass "${PLACE_PASS_ID}" [${PLACE_PROMPT_VERSION}] -> ${models.summary}: running ${queue.length} (skipped=${skipped}), concurrency=${concurrency}`,
     );
     await runBoundedConcurrency(
       queue,
@@ -269,6 +269,7 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
       maxUsd,
       state,
       async (item) => {
+        const picked = models.pick();
         const record = await generateAndRepairPassRecord({
           slug: item.seed.slug,
           targetKind: "place",
@@ -283,8 +284,7 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
           userPrompt: formatPlacePrompt(item),
           repairHint:
             "Fix ALL validation issues (blurb 40-240 chars, overview 1-2 items of 60-520 chars each, optional signatureDetail 30-260 chars, exact allowed citation IDs, zero meta-prompt words/clichés) and return valid JSON.",
-          modelSpec,
-          fallbackModelSpec,
+          ...picked,
           reasoningEffort,
           maxTokens: 1600,
           temperature: 0.45,
@@ -293,6 +293,7 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
         await vault.putEnrichmentPass(record);
       },
       (item) => item.seed.slug,
+      models.isOpencodePool,
     );
 
     return finishPassBatch(PLACE_PASS_ID, skipped, state);

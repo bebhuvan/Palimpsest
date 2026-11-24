@@ -1014,5 +1014,13 @@ describe("historical time, spherical geo & schema invariants", () => {
         links: [{ targetSlug: "BAD SLUG", targetName: "X", relation: "war", summary: "short" }],
       }).success,
     ).toBe(false);
+    expect(
+      LinksGraphPayloadSchema.safeParse({
+        links: [],
+        noDocumentedLinksReason:
+          "Surviving inscriptions record local chiefdom rule without attested diplomatic or trade contact with listed neighbors.",
+      }).success,
+    ).toBe(true);
+    expect(LinksGraphPayloadSchema.safeParse({ links: [] }).success).toBe(false);
   });
 });

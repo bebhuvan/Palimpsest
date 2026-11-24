@@ -3,6 +3,8 @@ export {
   AksharaBookSummarySchema,
   type ArchivesIndex,
   ArchivesIndexSchema,
+  type MuseumArchivesShard,
+  MuseumArchivesShardSchema,
   type MuseumArtifact,
   type MuseumArtifactKind,
   MuseumArtifactKindSchema,
@@ -13,6 +15,8 @@ export {
   PaperLanternsVolumeSummarySchema,
   type PostmarkDispatch,
   PostmarkDispatchSchema,
+  type VoicesArchivesShard,
+  VoicesArchivesShardSchema,
 } from "./archives.ts";
 export {
   type ApiManifest,

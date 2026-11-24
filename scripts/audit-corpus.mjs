@@ -42,6 +42,7 @@ const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const EXPLORE_MAX_BYTES = 280 * 1024;
 const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
+const ARCHIVE_SHARD_MAX_BYTES = 260 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
 const POLITY_BRIEF_MAX_BYTES = 40 * 1024;
 const NOTE_SHARD_MAX_BYTES = 260 * 1024;
@@ -628,6 +629,14 @@ function checkRuntimeAndBuild(defects, stats) {
   stats.noteShardsCount = noteStats.filesCount;
   stats.maxNoteShardBytes = noteStats.maxBytes;
   stats.dotNotesTotal = noteStats.totalKeys;
+  const archiveStats = checkJsonDirBudgets(
+    join(API_DIR, "archives"),
+    ARCHIVE_SHARD_MAX_BYTES,
+    "data/api/v1/archives",
+    defects,
+  );
+  stats.archiveShardsCount = archiveStats.filesCount;
+  stats.maxArchiveShardBytes = archiveStats.maxBytes;
 
   if (existsSync(join(ROOT, "apps/web/static/tiles/relief"))) {
     console.warn(
@@ -688,7 +697,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -733,6 +742,8 @@ function createStats() {
     maxPolityBriefBytes: 0,
     atlasIndexBytes: null,
     archivesIndexBytes: null,
+    archiveShardsCount: 0,
+    maxArchiveShardBytes: 0,
     maxDossierBytes: 0,
     noteShardsCount: 0,
     dotNotesTotal: 0,

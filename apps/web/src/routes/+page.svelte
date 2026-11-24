@@ -2,7 +2,6 @@
 import Icon from "#lib/components/Icon.svelte";
 import {
   type ArchivesIndex,
-  ArchivesIndexSchema,
   type Coords,
   CoordsSchema,
   type Dossier,
@@ -27,12 +26,16 @@ import {
   MAP_LENSES,
   type MapLens,
   MapLensSchema,
+  type MuseumArchivesShard,
+  MuseumArchivesShardSchema,
   type OriginTrail,
   OriginTrailSchema,
   type PolityBrief,
   type PolityIndexEntry,
   REGION_LABELS,
   type SearchHit,
+  type VoicesArchivesShard,
+  VoicesArchivesShardSchema,
   type StoryBeacon,
   type Year,
   YearSchema,
@@ -98,12 +101,51 @@ let groundSeq = 0;
 let politySeq = 0;
 let trailSeq = 0;
 let recentSurprises: string[] = [];
-let archivesPromise: Promise<ArchivesIndex | null> | null = null;
+let museumPromise: Promise<MuseumArchivesShard | null> | null = null;
+let voicesShardPromise: Promise<VoicesArchivesShard | null> | null = null;
+let museumShardLoaded = false;
+let voicesShardLoaded = false;
 let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
 let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
 let voicesPromise: Promise<HistoricalVoice[] | null> | null = null;
 const dossierCache = new Map<string, Dossier>();
 const trailCache = new Map<string, OriginTrail>();
+
+function mergeArchivesState(partial: {
+  generatedAt: string;
+  sourceMode: ArchivesIndex["sourceMode"];
+  sources: ArchivesIndex["sources"];
+  paperLanternsVolumes?: VoicesArchivesShard["paperLanternsVolumes"];
+  postmarkDispatches?: VoicesArchivesShard["postmarkDispatches"];
+  aksharaBooks?: VoicesArchivesShard["aksharaBooks"];
+  museumArtifacts?: MuseumArchivesShard["museumArtifacts"];
+}): ArchivesIndex {
+  const prev = archives;
+  const sourceMap = new Map((prev?.sources ?? []).map((s) => [s.id, s]));
+  for (const s of partial.sources) sourceMap.set(s.id, s);
+  const vols = partial.paperLanternsVolumes ?? prev?.paperLanternsVolumes ?? [];
+  const posts = partial.postmarkDispatches ?? prev?.postmarkDispatches ?? [];
+  const books = partial.aksharaBooks ?? prev?.aksharaBooks ?? [];
+  const artifacts = partial.museumArtifacts ?? prev?.museumArtifacts ?? [];
+  return {
+    schemaVersion: 1,
+    generatedAt: partial.generatedAt,
+    sourceMode: partial.sourceMode,
+    totals: {
+      paperLanternsVolumes: vols.length,
+      paperLanternsLetters: data.index.stats.lettersCount,
+      postmarkDispatches: posts.length,
+      aksharaBooks: books.length,
+      aksharaTables: data.index.stats.aksharaTablesCount,
+      museumArtifacts: artifacts.length,
+    },
+    paperLanternsVolumes: vols,
+    postmarkDispatches: posts,
+    aksharaBooks: books,
+    museumArtifacts: artifacts,
+    sources: [...sourceMap.values()],
+  };
+}
 
 function lazyFetchValidated<T>(
   url: string,
@@ -173,22 +215,59 @@ function ensureVoicesLoaded(): Promise<HistoricalVoice[] | null> {
 $effect(() => {
   if (lens === "shocks") void ensureConflictsLoaded();
   if (lens === "beliefs") void ensureBeliefsLoaded();
-  if (lens === "voices") void ensureVoicesLoaded();
+  if (lens === "craft") void ensureArchivesLoaded("craft");
+  if (lens === "voices") {
+    void ensureVoicesLoaded();
+    void ensureArchivesLoaded("voices");
+  }
 });
 
-function ensureArchivesLoaded(): Promise<ArchivesIndex | null> {
-  if (archives) return Promise.resolve(archives);
-  archivesPromise ??= lazyFetchValidated(
-    "/api/v1/archives.json",
-    (raw) => ArchivesIndexSchema.parse(raw),
+function ensureMuseumShardLoaded(): Promise<MuseumArchivesShard | null> {
+  if (museumShardLoaded) return Promise.resolve(null);
+  museumPromise ??= lazyFetchValidated(
+    "/api/v1/archives/museum.json",
+    (raw) => MuseumArchivesShardSchema.parse(raw),
     (parsed) => {
-      archives = parsed;
+      museumShardLoaded = true;
+      archives = mergeArchivesState(parsed);
     },
     () => {
-      archivesPromise = null;
+      museumPromise = null;
     },
   );
-  return archivesPromise;
+  return museumPromise;
+}
+
+function ensureVoicesShardLoaded(): Promise<VoicesArchivesShard | null> {
+  if (voicesShardLoaded) return Promise.resolve(null);
+  voicesShardPromise ??= lazyFetchValidated(
+    "/api/v1/archives/voices.json",
+    (raw) => VoicesArchivesShardSchema.parse(raw),
+    (parsed) => {
+      voicesShardLoaded = true;
+      archives = mergeArchivesState(parsed);
+    },
+    () => {
+      voicesShardPromise = null;
+    },
+  );
+  return voicesShardPromise;
+}
+
+async function ensureArchivesLoaded(
+  scope: "craft" | "voices" | "all" = "all",
+): Promise<ArchivesIndex | null> {
+  if (scope === "craft") {
+    await ensureMuseumShardLoaded();
+    return archives;
+  }
+  if (scope === "voices") {
+    await ensureVoicesShardLoaded();
+    return archives;
+  }
+  if (museumShardLoaded && voicesShardLoaded) return archives;
+  await Promise.all([ensureMuseumShardLoaded(), ensureVoicesShardLoaded()]);
+  return archives;
 }
 
 function clearGroundState() {
@@ -271,7 +350,7 @@ function syncUrl(mode: "push" | "replace" = "replace") {
 function selectLens(next: MapLens) {
   lens = next;
   if (next === "voices" || next === "craft") {
-    void ensureArchivesLoaded();
+    void ensureArchivesLoaded(next);
   }
   syncUrl("replace");
 }
@@ -337,7 +416,10 @@ async function drillGround(
   }
   syncUrl(historyMode);
   try {
-    const loadedArchives = archives ?? (await ensureArchivesLoaded());
+    const loadedArchives =
+      archives && museumShardLoaded && voicesShardLoaded
+        ? archives
+        : await ensureArchivesLoaded("all");
     if (seq !== groundSeq) return;
     const result = await queryGround(coords, targetYear, {
       index: data.index,
@@ -427,7 +509,7 @@ async function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "repl
   if (stop) {
     year = stop.year;
     lens = found.lenses[0] ?? "routes";
-    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
+    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded(lens);
     flyTarget = { coords: stop.coords, zoom: 3.1, nonce: ++nonce };
   }
   syncUrl(historyMode);
@@ -447,7 +529,7 @@ function jumpTrailStep(nextIdx: number) {
 
 function handleSelectBeacon(beacon: StoryBeacon) {
   lens = beacon.lenses[0] ?? lens;
-  if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
+  if (lens === "voices" || lens === "craft") void ensureArchivesLoaded(lens);
   void openDossier(beacon.dossierSlug, beacon.year);
 }
 
@@ -486,7 +568,7 @@ async function handleSelectArchiveSpot(
   clearTrailState();
   year = spotYear;
   lens = targetLens;
-  if (targetLens === "voices" || targetLens === "craft") void ensureArchivesLoaded();
+  if (targetLens === "voices" || targetLens === "craft") void ensureArchivesLoaded(targetLens);
   if (dossierSlug && (await openDossier(dossierSlug, spotYear, "push", coords, 4.6))) {
     return;
   }
@@ -550,7 +632,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "letter": {
-      void ensureArchivesLoaded();
+      void ensureArchivesLoaded("voices");
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "voices", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -562,7 +644,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "volume":
-      void ensureArchivesLoaded();
+      void ensureArchivesLoaded("voices");
       lens = "voices";
       if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
       else {
@@ -571,7 +653,7 @@ function handleSelectSearchHit(hit: SearchHit) {
       }
       return;
     case "book": {
-      void ensureArchivesLoaded();
+      void ensureArchivesLoaded("voices");
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -583,13 +665,13 @@ function handleSelectSearchHit(hit: SearchHit) {
       return;
     }
     case "table":
-      void ensureArchivesLoaded();
+      void ensureArchivesLoaded("voices");
       lens = "craft";
       if (hit.dossierSlug) void openDossier(hit.dossierSlug, hit.year);
       else if (hit.coords) void drillGround(hit.coords, hit.year ?? year, "push", 4.6, true);
       return;
     case "artifact": {
-      void ensureArchivesLoaded();
+      void ensureArchivesLoaded("craft");
       const targetYear = hit.year ?? year;
       if (hit.coords) void handleSelectArchiveSpot(hit.coords, targetYear, "craft", hit.dossierSlug);
       else if (hit.dossierSlug) void openDossier(hit.dossierSlug, targetYear);
@@ -608,7 +690,7 @@ function applyUrlState(search: string) {
   const parsedLens = MapLensSchema.safeParse(params.get("lens"));
   if (parsedLens.success) {
     lens = parsedLens.data;
-    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded();
+    if (lens === "voices" || lens === "craft") void ensureArchivesLoaded(lens);
   }
 
   const qTrail = params.get("trail");

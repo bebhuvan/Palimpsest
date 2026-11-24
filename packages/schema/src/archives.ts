@@ -153,3 +153,38 @@ export const ArchivesIndexSchema = z
     }
   });
 export type ArchivesIndex = z.infer<typeof ArchivesIndexSchema>;
+
+const archiveShardHeader = {
+  schemaVersion: z.literal(1),
+  generatedAt: z.string().min(1),
+  sourceMode: z.enum(["live-local-archives", "pinned-fallback"]),
+  sources: z.array(SourceCitationSchema).min(1),
+} as const;
+
+export const MuseumArchivesShardSchema = z
+  .object({
+    ...archiveShardHeader,
+    museumArtifacts: z.array(MuseumArtifactSchema).min(1),
+  })
+  .superRefine((shard, ctx) => {
+    const sourceIds = new Set(shard.sources.map((s) => s.id));
+    for (const [i, a] of shard.museumArtifacts.entries()) {
+      verifyCitationIds(sourceIds, [a.citationId], ["museumArtifacts", i, "citationId"], ctx);
+    }
+  });
+export type MuseumArchivesShard = z.infer<typeof MuseumArchivesShardSchema>;
+
+export const VoicesArchivesShardSchema = z
+  .object({
+    ...archiveShardHeader,
+    paperLanternsVolumes: z.array(PaperLanternsVolumeSummarySchema).min(1),
+    postmarkDispatches: z.array(PostmarkDispatchSchema).min(1),
+    aksharaBooks: z.array(AksharaBookSummarySchema).min(1),
+  })
+  .superRefine((shard, ctx) => {
+    const sourceIds = new Set(shard.sources.map((s) => s.id));
+    for (const [i, d] of shard.postmarkDispatches.entries()) {
+      verifyCitationIds(sourceIds, [d.citationId], ["postmarkDispatches", i, "citationId"], ctx);
+    }
+  });
+export type VoicesArchivesShard = z.infer<typeof VoicesArchivesShardSchema>;

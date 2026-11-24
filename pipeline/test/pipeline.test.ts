@@ -17,12 +17,14 @@ import {
   EvidenceTierSchema,
   GroundManifestSchema,
   GroundTileSchema,
+  MuseumArchivesShardSchema,
   PlaceCorePayloadSchema,
   PolitiesIndexSchema,
   PolityBriefOverlaySchema,
   PolityBriefSchema,
   RuntimeCapabilitiesSchema,
   SynthesisOverlaySchema,
+  VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
 } from "@atlas/schema";
 import { zipSync } from "fflate";
@@ -563,6 +565,18 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       );
       expect(archivesJson.sourceMode).toBe("pinned-fallback");
       expect(archivesJson.sources.length).toBeLessThan(100);
+      const museumShard = MuseumArchivesShardSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, "apps/web/static/api/v1/archives/museum.json"), "utf8"),
+        ),
+      );
+      expect(museumShard.museumArtifacts.length).toBe(archivesJson.museumArtifacts.length);
+      const voicesShard = VoicesArchivesShardSchema.parse(
+        JSON.parse(
+          readFileSync(join(tempRoot, "apps/web/static/api/v1/archives/voices.json"), "utf8"),
+        ),
+      );
+      expect(voicesShard.postmarkDispatches.length).toBe(archivesJson.postmarkDispatches.length);
       const atlasIndexJson = AtlasIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/atlas-index.json"), "utf8")),
       );

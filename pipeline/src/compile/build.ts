@@ -11,6 +11,7 @@ import {
 import { basename, join } from "node:path";
 import {
   ApiManifestSchema,
+  type ArchivesIndex,
   ArchivesIndexSchema,
   type AtlasIndex,
   AtlasIndexSchema,
@@ -29,12 +30,14 @@ import {
   type LanguagePoint,
   LanguagePointSchema,
   MAP_LENSES,
+  MuseumArchivesShardSchema,
   OriginTrailsSchema,
   PlaceCorePayloadSchema,
   PolityBriefSchema,
   PolityTonesSchema,
   RuntimeCapabilitiesSchema,
   type SourceCitation,
+  VoicesArchivesShardSchema,
   WORLD_REGIONS,
 } from "@atlas/schema";
 import { z } from "zod";
@@ -409,6 +412,38 @@ export function buildArchivesIndexData(
   });
 }
 
+function writeArchivesArtifacts(
+  apiOutData: string,
+  apiOutWeb: string | null,
+  archivesIndex: ArchivesIndex,
+): void {
+  writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
+  const museumShard = MuseumArchivesShardSchema.parse({
+    schemaVersion: 1,
+    generatedAt: archivesIndex.generatedAt,
+    sourceMode: archivesIndex.sourceMode,
+    museumArtifacts: archivesIndex.museumArtifacts,
+    sources: pruneSources(
+      archivesIndex.sources,
+      new Set(archivesIndex.museumArtifacts.map((a) => a.citationId)),
+    ),
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives/museum.json", museumShard);
+  const voicesShard = VoicesArchivesShardSchema.parse({
+    schemaVersion: 1,
+    generatedAt: archivesIndex.generatedAt,
+    sourceMode: archivesIndex.sourceMode,
+    paperLanternsVolumes: archivesIndex.paperLanternsVolumes,
+    postmarkDispatches: archivesIndex.postmarkDispatches,
+    aksharaBooks: archivesIndex.aksharaBooks,
+    sources: pruneSources(
+      archivesIndex.sources,
+      new Set(archivesIndex.postmarkDispatches.map((d) => d.citationId)),
+    ),
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives/voices.json", voicesShard);
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
@@ -423,7 +458,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     clearDirectoryFiles(tilesOutWeb, ".pmtiles");
     clearDirectoryFiles(join(apiOutWeb, "ground"), ".json");
   }
-  for (const sub of ["dossiers", "trails", "entities", "polities", "notes"]) {
+  for (const sub of ["dossiers", "trails", "entities", "polities", "notes", "archives"]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
   }
@@ -559,7 +594,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   }
   writeJsonDual(apiOutData, apiOutWeb, "trails.json", validatedTrails);
 
-  writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
+  writeArchivesArtifacts(apiOutData, bulkTargetWeb, archivesIndex);
 
   const stats: AtlasIndex["stats"] = {
     politiesCount,

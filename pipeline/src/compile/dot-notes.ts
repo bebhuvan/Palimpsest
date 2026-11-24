@@ -5,6 +5,7 @@ import {
   BeliefCorePayloadSchema,
   ConflictCorePayloadSchema,
   cityToPlaceSlug,
+  DiscoveryCorePayloadSchema,
   type DotNote,
   type DotNotesShard,
   DotNotesShardSchema,
@@ -18,6 +19,8 @@ import {
   type HistoricalCity,
   type HistoricalConflict,
   HistoricalConflictSchema,
+  type HistoricalDiscovery,
+  HistoricalDiscoverySchema,
   type HistoricalVoice,
   HistoricalVoiceSchema,
   LanguageCorePayloadSchema,
@@ -34,8 +37,10 @@ import { BELIEF_PASS_ID } from "./belief-synthesis.ts";
 import type { CatalogDotBaseEntry } from "./catalog-dot-synthesis.ts";
 import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./catalogs/layers/belief-catalog.ts";
 import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./catalogs/layers/conflict-catalog.ts";
+import { DISCOVERY_CATALOG } from "./catalogs/layers/discovery-catalog.ts";
 import { VOICE_CATALOG, type VoiceCatalogEntry } from "./catalogs/layers/voice-catalog.ts";
 import { CONFLICT_PASS_ID } from "./conflict-synthesis.ts";
+import { DISCOVERY_PASS_ID } from "./discovery-synthesis.ts";
 import { resolveCleanWikiArticle, resolveLanguageWikiArticle } from "./llm-batch.ts";
 import { extractEnWikiTitleFromUrl, extractWikiRabbitHoles } from "./rabbit-holes.ts";
 import { resolveCityWikiTitle } from "./seed-data-tables.ts";
@@ -371,4 +376,24 @@ async function compileSingleVoice(
 /** Compile `VOICE_CATALOG` overlaid with `voice.core` enrichments & Wikipedia rabbit holes. */
 export async function compileVoicesList(vault: Vault | null): Promise<HistoricalVoice[]> {
   return Promise.all(VOICE_CATALOG.map((entry) => compileSingleVoice(entry, vault)));
+}
+
+/** Compile `DISCOVERY_CATALOG` overlaid with `discovery.core` enrichments & Wikipedia rabbit holes. */
+export async function compileDiscoveriesList(vault: Vault | null): Promise<HistoricalDiscovery[]> {
+  return Promise.all(
+    DISCOVERY_CATALOG.map(async (entry) => {
+      const pass = vault
+        ? await vault.getEnrichmentPass("discovery", entry.slug, DISCOVERY_PASS_ID)
+        : null;
+      const parsed = pass ? DiscoveryCorePayloadSchema.safeParse(pass.payload) : null;
+      const payload = parsed?.success ? parsed.data : null;
+      const fallback = `${entry.name} (${formatYear(entry.year)}): ${entry.fallbackCreator} — ${entry.fallbackBreakthrough}.`;
+      const base = await compileCatalogDotBase("discovery", entry, pass, payload, fallback, vault);
+      return HistoricalDiscoverySchema.parse({
+        ...base,
+        creator: payload?.creator ?? entry.fallbackCreator,
+        breakthrough: payload?.breakthrough ?? entry.fallbackBreakthrough,
+      });
+    }),
+  );
 }

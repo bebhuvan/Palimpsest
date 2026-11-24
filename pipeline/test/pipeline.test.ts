@@ -17,6 +17,7 @@ import {
   EvidenceTierSchema,
   GroundManifestSchema,
   GroundTileSchema,
+  HistoricalDiscoveriesSchema,
   MuseumArchivesShardSchema,
   PlaceCorePayloadSchema,
   PolitiesIndexSchema,
@@ -26,6 +27,7 @@ import {
   SynthesisOverlaySchema,
   VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
+  WORLD_REGIONS,
 } from "@atlas/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -577,6 +579,15 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         ),
       );
       expect(voicesShard.postmarkDispatches.length).toBe(archivesJson.postmarkDispatches.length);
+      const discoveriesJson = HistoricalDiscoveriesSchema.parse(
+        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/discoveries.json"), "utf8")),
+      );
+      expect(discoveriesJson).toHaveLength(208);
+      expect(new Set(discoveriesJson.map((d) => d.slug)).size).toBe(208);
+      for (const region of WORLD_REGIONS) {
+        expect(discoveriesJson.filter((d) => d.region === region)).toHaveLength(26);
+      }
+      for (const d of discoveriesJson) expect(d.year).not.toBe(0);
       const atlasIndexJson = AtlasIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/atlas-index.json"), "utf8")),
       );

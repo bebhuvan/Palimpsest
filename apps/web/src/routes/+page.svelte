@@ -18,6 +18,8 @@ import {
   type HistoricalCity,
   type HistoricalConflict,
   HistoricalConflictsSchema,
+  HistoricalDiscoveriesSchema,
+  type HistoricalDiscovery,
   type HistoricalVoice,
   HistoricalVoicesSchema,
   type LanguagePoint,
@@ -81,6 +83,7 @@ let archives = $state<ArchivesIndex | null>(null);
 let conflicts = $state<HistoricalConflict[]>([]);
 let beliefs = $state<HistoricalBeliefSite[]>([]);
 let voices = $state<HistoricalVoice[]>([]);
+let discoveries = $state<HistoricalDiscovery[]>([]);
 let activeGround = $state<GroundDrillResponse | null>(null);
 let groundPin = $state<Coords | null>(null);
 let groundLoading = $state(false);
@@ -108,6 +111,7 @@ let voicesShardLoaded = false;
 let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
 let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
 let voicesPromise: Promise<HistoricalVoice[] | null> | null = null;
+let discoveriesPromise: Promise<HistoricalDiscovery[] | null> | null = null;
 const dossierCache = new Map<string, Dossier>();
 const trailCache = new Map<string, OriginTrail>();
 
@@ -212,10 +216,28 @@ function ensureVoicesLoaded(): Promise<HistoricalVoice[] | null> {
   return voicesPromise;
 }
 
+function ensureDiscoveriesLoaded(): Promise<HistoricalDiscovery[] | null> {
+  if (discoveries.length > 0) return Promise.resolve(discoveries);
+  discoveriesPromise ??= lazyFetchValidated(
+    "/api/v1/discoveries.json",
+    (raw) => HistoricalDiscoveriesSchema.parse(raw),
+    (parsed) => {
+      discoveries = parsed;
+    },
+    () => {
+      discoveriesPromise = null;
+    },
+  );
+  return discoveriesPromise;
+}
+
 $effect(() => {
   if (lens === "shocks") void ensureConflictsLoaded();
   if (lens === "beliefs") void ensureBeliefsLoaded();
-  if (lens === "craft") void ensureArchivesLoaded("craft");
+  if (lens === "craft") {
+    void ensureDiscoveriesLoaded();
+    void ensureArchivesLoaded("craft");
+  }
   if (lens === "voices") {
     void ensureVoicesLoaded();
     void ensureArchivesLoaded("voices");
@@ -828,6 +850,7 @@ onMount(() => {
         {conflicts}
         {beliefs}
         {voices}
+        {discoveries}
         {year}
         {lens}
         {activeDossier}

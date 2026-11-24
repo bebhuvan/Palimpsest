@@ -13,6 +13,7 @@ import {
   type HistoricalBeliefSite,
   type HistoricalCity,
   type HistoricalConflict,
+  type HistoricalDiscovery,
   type HistoricalVoice,
   isYearInSpan,
   LENS_META,
@@ -39,6 +40,7 @@ import {
   beliefsToGeoJson,
   citiesToGeoJson,
   conflictsToGeoJson,
+  discoveriesToGeoJson,
   groundPinToGeoJson,
   museumArtifactsToGeoJson,
   peoplesToGeoJson,
@@ -61,6 +63,7 @@ interface Props {
   conflicts?: readonly HistoricalConflict[] | undefined;
   beliefs?: readonly HistoricalBeliefSite[] | undefined;
   voices?: readonly HistoricalVoice[] | undefined;
+  discoveries?: readonly HistoricalDiscovery[] | undefined;
   year: Year;
   lens: MapLens;
   activeDossier: Dossier | null;
@@ -166,6 +169,12 @@ type InspectionCard =
       voiceKind: string;
       author: string;
       work: string;
+    })
+  | (CatalogDotCardFields & {
+      kind: "discovery";
+      discoveryKind: string;
+      creator: string;
+      breakthrough: string;
     });
 
 const {
@@ -176,6 +185,7 @@ const {
   conflicts = [],
   beliefs = [],
   voices = [],
+  discoveries = [],
   year,
   lens,
   activeDossier,
@@ -299,6 +309,17 @@ function voiceToCard(p: Record<string, unknown>, coords: Coords): InspectionCard
   };
 }
 
+function discoveryToCard(p: Record<string, unknown>, coords: Coords): InspectionCard {
+  const { full, base } = catalogDotCardBase(discoveries, p, coords);
+  return {
+    kind: "discovery",
+    ...base,
+    discoveryKind: full?.kind ?? propStr(p.kind, "science"),
+    creator: full?.creator ?? propStr(p.creator),
+    breakthrough: full?.breakthrough ?? propStr(p.breakthrough),
+  };
+}
+
 function buildLayerInspectionCard(
   layerId: string,
   p: Record<string, unknown>,
@@ -311,6 +332,8 @@ function buildLayerInspectionCard(
       return beliefToCard(p, coords);
     case "voices-dots":
       return voiceToCard(p, coords);
+    case "discoveries-dots":
+      return discoveryToCard(p, coords);
     case "artifacts-dots":
       return {
         kind: "artifact",
@@ -403,6 +426,11 @@ function buildHoverContent(
       return {
         title: `${propStr(p.name)} (${formatYear(Number(p.year ?? 0))})`,
         detail: `${propStr(p.kind, "voice")} · ${propStr(p.author)}`,
+      };
+    case "discoveries-dots":
+      return {
+        title: `${propStr(p.name)} (${formatYear(Number(p.year ?? 0))})`,
+        detail: `${propStr(p.kind, "science")} · ${propStr(p.creator)}`,
       };
     case "artifacts-dots":
       return {
@@ -627,6 +655,7 @@ function syncDataToMap() {
   setSourceData("conflicts-src", conflictsToGeoJson(conflicts, year));
   setSourceData("beliefs-src", beliefsToGeoJson(beliefs, year));
   setSourceData("voices-src", voicesToGeoJson(voices, year));
+  setSourceData("discoveries-src", discoveriesToGeoJson(discoveries, year));
 
   const lensCfg = LENS_META[lens];
   if (map.getLayer("peoples-dots")) {
@@ -657,6 +686,11 @@ function syncDataToMap() {
   const beliefVis = lens === "beliefs" && activeTrail === null ? "visible" : "none";
   for (const layerId of ["beliefs-halo", "beliefs-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", beliefVis);
+  }
+
+  const discoveryVis = lens === "craft" && activeTrail === null ? "visible" : "none";
+  for (const layerId of ["discoveries-halo", "discoveries-dots"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", discoveryVis);
   }
 }
 
@@ -692,6 +726,7 @@ $effect(() => {
   conflicts;
   beliefs;
   voices;
+  discoveries;
   activeDossier;
   activeTrail;
   trailStopIdx;
@@ -869,6 +904,7 @@ onMount(() => {
       "conflicts-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "beliefs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "voices-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "discoveries-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "ground-pin-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
@@ -1282,6 +1318,48 @@ onMount(() => {
         },
       },
       {
+        id: "discoveries-halo",
+        type: "circle",
+        source: "discoveries-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
+          "circle-color": "rgba(15, 98, 254, 0.16)",
+        },
+      },
+      {
+        id: "discoveries-dots",
+        type: "circle",
+        source: "discoveries-src",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 6.8],
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "math",
+            "#1D4ED8",
+            "science",
+            "#0F62FE",
+            "medicine",
+            "#0D9488",
+            "invention",
+            "#0284C7",
+            "art",
+            "#D97706",
+            "literature",
+            "#9333EA",
+            "philosophy",
+            "#4338CA",
+            "maverick",
+            "#E11D48",
+            LENS_COLOR.craft,
+          ],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#FFFFFF",
+        },
+      },
+      {
         id: "beacons-core",
         type: "symbol",
         source: "beacons-src",
@@ -1356,6 +1434,7 @@ onMount(() => {
       "conflicts-dots",
       "beliefs-dots",
       "voices-dots",
+      "discoveries-dots",
       "artifacts-dots",
       "postmarks-dots",
       "arcs-solid",
@@ -1646,6 +1725,17 @@ onMount(() => {
         </div>
         <p class="inspect-meta">{inspectionCard.author} · {inspectionCard.work}</p>
         <p class="inspect-summary">{inspectionCard.blurb}</p>
+        {#if inspectionCard.detail}
+          <p class="inspect-detail">{inspectionCard.detail}</p>
+        {/if}
+      {:else if inspectionCard.kind === "discovery"}
+        <div class="inspect-badge-row">
+          <span class="inspect-pill discovery">{inspectionCard.discoveryKind}</span>
+          <span>{formatYear(inspectionCard.year)}</span>
+        </div>
+        <p class="inspect-meta">{inspectionCard.creator}</p>
+        <p class="inspect-summary">{inspectionCard.blurb}</p>
+        <p class="inspect-detail"><strong>Breakthrough:</strong> {inspectionCard.breakthrough}</p>
         {#if inspectionCard.detail}
           <p class="inspect-detail">{inspectionCard.detail}</p>
         {/if}
@@ -1978,6 +2068,10 @@ onMount(() => {
   }
   .inspect-pill.voice {
     color: #b53d66;
+    text-transform: capitalize;
+  }
+  .inspect-pill.discovery {
+    color: #0f62fe;
     text-transform: capitalize;
   }
   .inspect-thumb {

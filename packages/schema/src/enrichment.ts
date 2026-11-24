@@ -15,6 +15,7 @@ export const EnrichmentTargetKindSchema = z.enum([
   "conflict",
   "belief",
   "voice",
+  "discovery",
 ]);
 export type EnrichmentTargetKind = z.infer<typeof EnrichmentTargetKindSchema>;
 
@@ -143,6 +144,33 @@ export const HistoricalVoiceSchema = z.object({
 export type HistoricalVoice = z.infer<typeof HistoricalVoiceSchema>;
 
 export const HistoricalVoicesSchema = z.array(HistoricalVoiceSchema);
+
+const DiscoveryKindSchema = z.enum([
+  "math",
+  "science",
+  "medicine",
+  "art",
+  "literature",
+  "philosophy",
+  "invention",
+  "maverick",
+]);
+
+export const DiscoveryCorePayloadSchema = z.object({
+  creator: z.string().min(4).max(160),
+  breakthrough: z.string().min(12).max(180),
+  ...MapDotPayloadBase,
+});
+
+export const HistoricalDiscoverySchema = z.object({
+  ...MapDotRecordBase,
+  kind: DiscoveryKindSchema,
+  creator: z.string().min(1),
+  breakthrough: z.string().min(1),
+});
+export type HistoricalDiscovery = z.infer<typeof HistoricalDiscoverySchema>;
+
+export const HistoricalDiscoveriesSchema = z.array(HistoricalDiscoverySchema);
 
 const DotNoteSchema = z.object({
   blurb: z.string().min(30).max(280),

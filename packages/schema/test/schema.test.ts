@@ -11,6 +11,7 @@ import {
   cellToCenterCoords,
   cellToTileKey,
   coordsToCell,
+  DiscoveryCorePayloadSchema,
   DossierSchema,
   DotNotesShardSchema,
   EnrichmentPassRecordSchema,
@@ -23,6 +24,8 @@ import {
   HistoricalBeliefSitesSchema,
   HistoricalConflictSchema,
   HistoricalConflictsSchema,
+  HistoricalDiscoveriesSchema,
+  HistoricalDiscoverySchema,
   HistoricalVoiceSchema,
   HistoricalVoicesSchema,
   haversineKm,
@@ -1014,6 +1017,32 @@ describe("historical time, spherical geo & schema invariants", () => {
     expect(HistoricalVoiceSchema.safeParse({ ...compiledVoice, kind: "tweet" }).success).toBe(
       false,
     );
+
+    const discoveryPayload = DiscoveryCorePayloadSchema.parse({
+      creator: "Aryabhata of Kusumapura",
+      breakthrough:
+        "Half-chord sine tables and Earth axial rotation geometry explaining daily star transit",
+      blurb:
+        "Composed in Sanskrit verse around 499 CE, the Aryabhatiya used place-value consonant numerals to compute sine differences and eclipse geometry.",
+    });
+    const compiledDiscovery = HistoricalDiscoverySchema.parse({
+      id: "discovery:aryabhata-rotation-sine",
+      slug: "aryabhata-rotation-sine",
+      name: "Aryabhatiya & Earth's Axial Rotation",
+      kind: "science",
+      year: 499,
+      yearSpan: [450, 750],
+      coords: [85.14, 25.61],
+      region: "south-asia",
+      ...discoveryPayload,
+    });
+    expect(HistoricalDiscoveriesSchema.parse([compiledDiscovery])).toHaveLength(1);
+    expect(HistoricalDiscoverySchema.safeParse({ ...compiledDiscovery, year: 0 }).success).toBe(
+      false,
+    );
+    expect(
+      HistoricalDiscoverySchema.safeParse({ ...compiledDiscovery, kind: "rumor" }).success,
+    ).toBe(false);
 
     expect(
       LinksGraphPayloadSchema.safeParse({

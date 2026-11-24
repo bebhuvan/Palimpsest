@@ -25,6 +25,7 @@ import {
   type HistoricalCity,
   HistoricalCitySchema,
   HistoricalConflictsSchema,
+  HistoricalDiscoveriesSchema,
   HistoricalVoicesSchema,
   LandOutlineSchema,
   type LanguagePoint,
@@ -54,6 +55,7 @@ import { buildSeedContent, summarizeDossier } from "./catalogs/dossiers/seed-dos
 import {
   compileBeliefsList,
   compileConflictsList,
+  compileDiscoveriesList,
   compileDotNotesShards,
   compileVoicesList,
   hydrateEntitiesWithCorePass,
@@ -485,6 +487,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   let conflicts = HistoricalConflictsSchema.parse([]);
   let beliefs = HistoricalBeliefSitesSchema.parse([]);
   let voices = HistoricalVoicesSchema.parse([]);
+  let discoveries = HistoricalDiscoveriesSchema.parse([]);
   try {
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
@@ -528,6 +531,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     conflicts = HistoricalConflictsSchema.parse(await compileConflictsList(vault));
     beliefs = HistoricalBeliefSitesSchema.parse(await compileBeliefsList(vault));
     voices = HistoricalVoicesSchema.parse(await compileVoicesList(vault));
+    discoveries = HistoricalDiscoveriesSchema.parse(await compileDiscoveriesList(vault));
   } finally {
     vault?.close();
   }
@@ -539,6 +543,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeJsonDual(apiOutData, apiOutWeb, "conflicts.json", conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
   writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
+  writeJsonDual(apiOutData, apiOutWeb, "discoveries.json", discoveries);
   const dotNotesCount = [...noteShards.values()].reduce(
     (sum, shard) => sum + Object.keys(shard).length,
     0,
@@ -702,7 +707,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   );
 
   console.log(
-    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
+    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${discoveries.length} discoveries · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
   );
   return index.stats;
 }

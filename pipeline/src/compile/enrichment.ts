@@ -15,6 +15,11 @@ import {
   runSynthesizeConflicts,
 } from "./conflict-synthesis.ts";
 import {
+  DISCOVERY_PASS_ID,
+  DISCOVERY_PROMPT_VERSION,
+  runSynthesizeDiscoveries,
+} from "./discovery-synthesis.ts";
+import {
   ENTITY_PASS_ID,
   ENTITY_PROMPT_VERSION,
   runSynthesizeEntities,
@@ -144,6 +149,15 @@ const ENRICHMENT_PASS_SPECS: readonly EnrichmentPassSpec[] = [
       "Primary historical voices (inscriptions, chronicles, travelogues, letters, poems, treatises) across all eras for the Voices lens.",
   },
   {
+    passId: DISCOVERY_PASS_ID,
+    targetKind: "discovery",
+    domain: "mind",
+    promptVersion: DISCOVERY_PROMPT_VERSION,
+    status: "active",
+    description:
+      "208 breakthroughs in math, science, medicine, invention, art, literature, philosophy & mavericks for the Craft, Science & Art lens.",
+  },
+  {
     passId: LINKS_PASS_ID,
     targetKind: "polity",
     domain: "links",
@@ -244,6 +258,7 @@ const PASS_RUNNERS: Readonly<Record<string, (opts: EnrichOptions) => Promise<unk
   [CONFLICT_PASS_ID]: (opts) => runSynthesizeConflicts(opts),
   [BELIEF_PASS_ID]: (opts) => runSynthesizeBeliefs(opts),
   [VOICE_PASS_ID]: (opts) => runSynthesizeVoices(opts),
+  [DISCOVERY_PASS_ID]: (opts) => runSynthesizeDiscoveries(opts),
   [LINKS_PASS_ID]: (opts) => runSynthesizeLinksGraph(opts),
   "dossier.insights": (opts) => runSynthesize(toDossierSynthesizeOpts(opts)),
 };

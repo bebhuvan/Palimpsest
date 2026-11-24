@@ -8,6 +8,7 @@ import {
   type HistoricalBeliefSite,
   type HistoricalCity,
   type HistoricalConflict,
+  type HistoricalDiscovery,
   type HistoricalVoice,
   interpolateCityPopulation,
   isYearInSpan,
@@ -300,5 +301,12 @@ export function voicesToGeoJson(voices: readonly HistoricalVoice[], year: Year) 
   return catalogDotsToGeoJson(voices, year, 130, (v) => ({
     author: v.author,
     work: v.work,
+  }));
+}
+
+export function discoveriesToGeoJson(discoveries: readonly HistoricalDiscovery[], year: Year) {
+  return catalogDotsToGeoJson(discoveries, year, 130, (d) => ({
+    creator: d.creator,
+    breakthrough: d.breakthrough,
   }));
 }

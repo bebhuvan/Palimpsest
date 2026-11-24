@@ -46,6 +46,7 @@ const ARCHIVE_SHARD_MAX_BYTES = 260 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
 const POLITY_BRIEF_MAX_BYTES = 40 * 1024;
 const NOTE_SHARD_MAX_BYTES = 260 * 1024;
+const CATALOG_DOTS_MAX_BYTES = 260 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
@@ -637,6 +638,18 @@ function checkRuntimeAndBuild(defects, stats) {
   );
   stats.archiveShardsCount = archiveStats.filesCount;
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
+
+  const discoveriesPath = join(API_DIR, "discoveries.json");
+  checkByteBudget(discoveriesPath, CATALOG_DOTS_MAX_BYTES, "data/api/v1/discoveries.json", defects);
+  if (existsSync(discoveriesPath)) {
+    for (const d of readJson(discoveriesPath)) {
+      const loc = `discovery:${d.slug}`;
+      checkTextHygiene(d.creator, `${loc}.creator`, defects);
+      checkTextHygiene(d.breakthrough, `${loc}.breakthrough`, defects);
+      checkTextHygiene(d.blurb, `${loc}.blurb`, defects);
+      checkTextHygiene(d.detail, `${loc}.detail`, defects);
+    }
+  }
 
   if (existsSync(join(ROOT, "apps/web/static/tiles/relief"))) {
     console.warn(

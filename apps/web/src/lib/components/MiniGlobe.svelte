@@ -1,11 +1,12 @@
 <script lang="ts" module>
 import { LandOutlineSchema } from "@atlas/schema";
+import { dataUrl } from "#lib/api.ts";
 
 let landPromise: Promise<[number, number][][]> | null = null;
 
 /** One fetch per page load; a failure is logged and the globe draws without land. */
 export function loadLand(): Promise<[number, number][][]> {
-  landPromise ??= fetch("/api/v1/land.json")
+  landPromise ??= fetch(dataUrl("/api/v1/land.json"))
     .then(async (res) => {
       if (!res.ok) throw new Error(`land.json ${res.status}`);
       return LandOutlineSchema.parse(await res.json()).rings;

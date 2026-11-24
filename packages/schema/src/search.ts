@@ -6,6 +6,7 @@ import type {
   HistoricalCity,
   LanguagePoint,
   OriginTrail,
+  OriginTrailSummary,
 } from "./atlas.ts";
 import { CoordsSchema } from "./geo.ts";
 import type { PolityIndexEntry } from "./ground.ts";
@@ -111,26 +112,38 @@ function normalizeForMatch(text: string): string {
     .toLowerCase();
 }
 
+function isFullOriginTrail(trail: OriginTrail | OriginTrailSummary): trail is OriginTrail {
+  return "stops" in trail;
+}
+
+function trailToSearchDoc(t: OriginTrail | OriginTrailSummary): StaticSearchDoc {
+  const full = isFullOriginTrail(t);
+  const stopCount = full ? t.stops.length : t.stopCount;
+  const firstCoords = full ? t.stops[0]?.coords : undefined;
+  const extraBody = full
+    ? ` ${t.summary} ${t.stops.map((s) => `${s.placeName} ${s.headline}`).join(" ")}`
+    : "";
+  return {
+    id: `trail:${t.slug}`,
+    kind: "trail",
+    title: `${t.everydayItem} — ${t.title}`,
+    subtitle: `${stopCount} stops · ${formatYearSpan(t.yearSpan[0], t.yearSpan[1])}`,
+    slug: t.slug,
+    year: t.yearSpan[0],
+    yearEnd: t.yearSpan[1],
+    ...(firstCoords ? { coords: firstCoords } : {}),
+    body: `${t.hook}${extraBody}`,
+    weight: 3.4,
+  };
+}
+
 function pushCoreDocs(
   docs: StaticSearchDoc[],
   index: AtlasIndex,
-  trails: readonly OriginTrail[],
+  trails: readonly (OriginTrail | OriginTrailSummary)[],
   entities: readonly EntitySummary[],
 ): void {
-  for (const t of trails) {
-    docs.push({
-      id: `trail:${t.slug}`,
-      kind: "trail",
-      title: `${t.everydayItem} — ${t.title}`,
-      subtitle: `${t.stops.length} stops · ${formatYearSpan(t.yearSpan[0], t.yearSpan[1])}`,
-      slug: t.slug,
-      year: t.yearSpan[0],
-      yearEnd: t.yearSpan[1],
-      ...(t.stops[0] ? { coords: t.stops[0].coords } : {}),
-      body: `${t.hook} ${t.summary} ${t.stops.map((s) => `${s.placeName} ${s.headline}`).join(" ")}`,
-      weight: 3.4,
-    });
-  }
+  for (const t of trails) docs.push(trailToSearchDoc(t));
   for (const d of index.dossiers) {
     docs.push({
       id: `dossier:${d.slug}`,
@@ -290,7 +303,7 @@ function pushEpistolaryDocs(docs: StaticSearchDoc[], archives: ArchivesIndex): v
 /** Build the unified client-side search index across all loaded static API v1 datasets. */
 export function buildStaticSearchCorpus(input: {
   index: AtlasIndex;
-  trails: readonly OriginTrail[];
+  trails: readonly (OriginTrail | OriginTrailSummary)[];
   entities: readonly EntitySummary[];
   polities: readonly PolityIndexEntry[];
   cities: readonly HistoricalCity[];

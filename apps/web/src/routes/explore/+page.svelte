@@ -13,7 +13,7 @@ import {
   type WorldRegion,
 } from "@atlas/schema";
 import { afterNavigate, goto } from "$app/navigation";
-import { SITE_URL } from "#lib/api.ts";
+import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
 import ChronicleChart from "#lib/components/ChronicleChart.svelte";
 import Icon from "#lib/components/Icon.svelte";
@@ -96,12 +96,12 @@ function submit(ev: SubmitEvent) {
 
 async function ensureCorpus() {
   if (entities.length === 0) {
-    const res = await fetch("/api/v1/entities-index.json");
+    const res = await fetch(dataUrl("/api/v1/entities-index.json"));
     if (!res.ok) throw new Error(`entities-index.json ${res.status}`);
     entities = EntitySummariesSchema.parse(await res.json());
   }
   if (!archives) {
-    const res = await fetch("/api/v1/archives.json");
+    const res = await fetch(dataUrl("/api/v1/archives.json"));
     if (!res.ok) throw new Error(`archives.json ${res.status}`);
     archives = ArchivesIndexSchema.parse(await res.json());
   }

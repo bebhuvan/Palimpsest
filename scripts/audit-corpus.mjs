@@ -44,6 +44,7 @@ const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
 const POLITY_BRIEF_MAX_BYTES = 40 * 1024;
+const NOTE_SHARD_MAX_BYTES = 260 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
@@ -507,6 +508,9 @@ function checkPolityBrief(polity, defects, stats) {
   const brief = readJson(briefPath);
   if (brief.wikipediaUrl) stats.polityBriefsWiki += 1;
   if (brief.synthesisMeta) stats.polityBriefsSynthesized += 1;
+  if (Array.isArray(brief.graphLinks) && brief.graphLinks.length > 0) {
+    stats.polityBriefsWithGraphLinks += 1;
+  }
 
   const checkFn = brief.synthesisMeta ? checkEnglishSynthesisProse : checkTextHygiene;
   const loc = `polity-brief:${brief.slug}`;
@@ -564,6 +568,22 @@ function checkByteBudget(path, limitBytes, label, defects) {
   return bytes;
 }
 
+function checkJsonDirBudgets(dir, limitBytes, prefix, defects) {
+  let maxBytes = 0;
+  let filesCount = 0;
+  let totalKeys = 0;
+  if (!existsSync(dir)) return { maxBytes, filesCount, totalKeys };
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const filePath = join(dir, file);
+    const bytes = checkByteBudget(filePath, limitBytes, `${prefix}/${file}`, defects);
+    if (bytes === null) continue;
+    filesCount += 1;
+    if (bytes > maxBytes) maxBytes = bytes;
+    if (prefix.endsWith("/notes")) totalKeys += Object.keys(readJson(filePath)).length;
+  }
+  return { maxBytes, filesCount, totalKeys };
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -593,17 +613,26 @@ function checkRuntimeAndBuild(defects, stats) {
     "apps/web/build/explore.html",
     defects,
   );
-  const dossiersDir = join(API_DIR, "dossiers");
-  if (existsSync(dossiersDir)) {
-    for (const file of readdirSync(dossiersDir).filter((f) => f.endsWith(".json"))) {
-      const bytes = checkByteBudget(
-        join(dossiersDir, file),
-        DOSSIER_MAX_BYTES,
-        `data/api/v1/dossiers/${file}`,
-        defects,
-      );
-      if (bytes !== null && bytes > stats.maxDossierBytes) stats.maxDossierBytes = bytes;
-    }
+  stats.maxDossierBytes = checkJsonDirBudgets(
+    join(API_DIR, "dossiers"),
+    DOSSIER_MAX_BYTES,
+    "data/api/v1/dossiers",
+    defects,
+  ).maxBytes;
+  const noteStats = checkJsonDirBudgets(
+    join(API_DIR, "notes"),
+    NOTE_SHARD_MAX_BYTES,
+    "data/api/v1/notes",
+    defects,
+  );
+  stats.noteShardsCount = noteStats.filesCount;
+  stats.maxNoteShardBytes = noteStats.maxBytes;
+  stats.dotNotesTotal = noteStats.totalKeys;
+
+  if (existsSync(join(ROOT, "apps/web/static/tiles/relief"))) {
+    console.warn(
+      "  ! Note: loose apps/web/static/tiles/relief/ folder detected; next npm run seed will pack relief-<hash>.pmtiles.",
+    );
   }
 }
 
@@ -656,10 +685,10 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
   );
   const kb = (b) => (b === null ? "n/a" : `${(b / 1024).toFixed(1)} KB`);
   console.log(
-    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
+    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -698,12 +727,16 @@ function createStats() {
     polityBriefsWiki: 0,
     polityBriefsSynthesized: 0,
     polityBriefsWithDeepLenses: 0,
+    polityBriefsWithGraphLinks: 0,
     citiesTotal: 0,
     citiesEnriched: 0,
     maxPolityBriefBytes: 0,
     atlasIndexBytes: null,
     archivesIndexBytes: null,
     maxDossierBytes: 0,
+    noteShardsCount: 0,
+    dotNotesTotal: 0,
+    maxNoteShardBytes: 0,
     exploreHtmlBytes: null,
   };
 }

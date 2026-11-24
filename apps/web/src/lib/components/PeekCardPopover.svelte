@@ -1,4 +1,5 @@
 <script lang="ts">
+import { dataUrl } from "#lib/api.ts";
 import { onBroken } from "#lib/image-fallback.ts";
 
 /** A modal dialog takes focus when it opens, so screen readers announce it. */
@@ -78,7 +79,7 @@ $effect(() => {
   untrack(() => recordBreadcrumb(targetSlug, initialSummary?.name ?? targetSlug));
   record = null;
   loading = true;
-  void fetch(`/api/v1/entities/${targetSlug}.json`)
+  void fetch(dataUrl(`/api/v1/entities/${targetSlug}.json`))
     .then(async (res) => {
       if (!res.ok) return null;
       return EntityRecordSchema.parse(await res.json());

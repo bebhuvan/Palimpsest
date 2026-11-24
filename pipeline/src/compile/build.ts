@@ -1,9 +1,10 @@
 import {
   copyFileSync,
-  cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -64,6 +65,7 @@ import { compileLandOutline } from "./land-outline.ts";
 import { buildAllPolityBriefs } from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
 import { enrichRabbitHolesAndBacklinks } from "./rabbit-holes.ts";
+import { packReliefDirToPmtiles } from "./relief-tiles.ts";
 import {
   buildCities,
   extractTopFamilyHomelands,
@@ -241,14 +243,35 @@ function copyTileIfChanged(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
 
-/** Mirror the relief tile tree (written by `node pipeline/src/cli.ts relief`) into the site. */
-function copyReliefTiles(src: string, dest: string): boolean {
-  if (!existsSync(src)) return false;
-  cpSync(src, dest, { recursive: true, force: true, preserveTimestamps: true });
-  return true;
+function findExistingReliefPmtiles(tilesSrc: string): string | undefined {
+  if (!existsSync(tilesSrc)) return undefined;
+  return readdirSync(tilesSrc)
+    .filter((f) => /^relief-[0-9a-f]+\.pmtiles$/.test(f))
+    .sort()[0];
 }
 
-function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"] {
+function resolveReliefFile(
+  tilesSrc: string,
+  tilesOutWeb: string,
+  skipStaticTiles: boolean,
+): string | undefined {
+  const reliefDir = join(tilesSrc, "relief");
+  const file = existsSync(reliefDir)
+    ? packReliefDirToPmtiles(reliefDir, tilesSrc).file
+    : findExistingReliefPmtiles(tilesSrc);
+  rmSync(join(tilesOutWeb, "relief"), { recursive: true, force: true });
+  if (!file) return undefined;
+  if (!skipStaticTiles) {
+    copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
+  }
+  return `tiles/${file}`;
+}
+
+function prepareTiles(
+  tilesSrc: string,
+  tilesOutWeb: string,
+  skipStaticTiles = false,
+): AtlasIndex["tiles"] {
   const manifestPath = join(tilesSrc, "manifest.json");
   if (!existsSync(manifestPath)) {
     const stubSpecs = [
@@ -269,19 +292,21 @@ function prepareTiles(tilesSrc: string, tilesOutWeb: string): AtlasIndex["tiles"
 
   const manifest = TileManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
   const landFile = basename(manifest.base.file);
-  copyTileIfChanged(join(tilesSrc, landFile), join(tilesOutWeb, landFile));
+  if (!skipStaticTiles) copyTileIfChanged(join(tilesSrc, landFile), join(tilesOutWeb, landFile));
   const detailFile = manifest.detail ? basename(manifest.detail.file) : undefined;
-  if (detailFile) copyTileIfChanged(join(tilesSrc, detailFile), join(tilesOutWeb, detailFile));
+  if (detailFile && !skipStaticTiles) {
+    copyTileIfChanged(join(tilesSrc, detailFile), join(tilesOutWeb, detailFile));
+  }
   const eras = manifest.eras.map((era) => {
     const file = basename(era.file);
-    copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
+    if (!skipStaticTiles) copyTileIfChanged(join(tilesSrc, file), join(tilesOutWeb, file));
     return { ...era, file: `tiles/${file}` };
   });
-  const hasRelief = copyReliefTiles(join(tilesSrc, "relief"), join(tilesOutWeb, "relief"));
+  const reliefFile = resolveReliefFile(tilesSrc, tilesOutWeb, skipStaticTiles);
   return {
     landFile: `tiles/${landFile}`,
     ...(detailFile ? { detailFile: `tiles/${detailFile}` } : {}),
-    ...(hasRelief ? { reliefTemplate: "tiles/relief/{z}/{y}/{x}.webp" } : {}),
+    ...(reliefFile ? { reliefFile } : {}),
     eras,
   };
 }
@@ -392,13 +417,18 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const tilesOutWeb = join(webStatic, "tiles");
   const apiOutWeb = join(webStatic, "api/v1");
 
+  const r2AssetsMode = process.env.ATLAS_ASSETS_MODE === "r2";
   mkdirSync(tilesOutWeb, { recursive: true });
+  if (r2AssetsMode) {
+    clearDirectoryFiles(tilesOutWeb, ".pmtiles");
+    clearDirectoryFiles(join(apiOutWeb, "ground"), ".json");
+  }
   for (const sub of ["dossiers", "trails", "entities", "polities", "notes"]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
   }
 
-  const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb);
+  const tiles = prepareTiles(join(dataDir, "tiles"), tilesOutWeb, r2AssetsMode);
   const { cities: rawCities, languages: peoples } = loadReferenceLayers(rawDir);
   writeJsonDual(apiOutData, apiOutWeb, "peoples.json", peoples);
 
@@ -467,8 +497,9 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     vault?.close();
   }
 
+  const notesTargetWeb = r2AssetsMode ? null : apiOutWeb;
   for (const [shardName, shard] of noteShards) {
-    writeJsonDual(apiOutData, apiOutWeb, `notes/${shardName}.json`, shard);
+    writeJsonDual(apiOutData, notesTargetWeb, `notes/${shardName}.json`, shard);
   }
   writeJsonDual(apiOutData, apiOutWeb, "conflicts.json", conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
@@ -498,11 +529,17 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
   }
   writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
+  const bulkTargetWeb = r2AssetsMode ? null : apiOutWeb;
   for (const brief of polityResult.briefs) {
     const validatedBrief = PolityBriefSchema.parse(brief);
-    writeJsonDual(apiOutData, apiOutWeb, `polities/${validatedBrief.slug}.json`, validatedBrief);
+    writeJsonDual(
+      apiOutData,
+      bulkTargetWeb,
+      `polities/${validatedBrief.slug}.json`,
+      validatedBrief,
+    );
   }
-  writeGroundStaticArtifacts(apiOutData, apiOutWeb, polityResult.polities, strat.cells);
+  writeGroundStaticArtifacts(apiOutData, bulkTargetWeb, polityResult.polities, strat.cells);
   const polityTones = PolityTonesSchema.parse(
     compilePolityTones(polityResult.polities, strat.cells),
   );

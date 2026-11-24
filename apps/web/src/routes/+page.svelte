@@ -28,6 +28,7 @@ import {
   type MapLens,
   MapLensSchema,
   type OriginTrail,
+  OriginTrailSchema,
   type PolityBrief,
   type PolityIndexEntry,
   REGION_LABELS,
@@ -38,7 +39,7 @@ import {
 } from "@atlas/schema";
 import { onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
-import { SITE_URL } from "#lib/api.ts";
+import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
@@ -95,12 +96,14 @@ let nonce = 0;
 let fetchSeq = 0;
 let groundSeq = 0;
 let politySeq = 0;
+let trailSeq = 0;
 let recentSurprises: string[] = [];
 let archivesPromise: Promise<ArchivesIndex | null> | null = null;
 let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
 let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
 let voicesPromise: Promise<HistoricalVoice[] | null> | null = null;
 const dossierCache = new Map<string, Dossier>();
+const trailCache = new Map<string, OriginTrail>();
 
 function lazyFetchValidated<T>(
   url: string,
@@ -109,7 +112,7 @@ function lazyFetchValidated<T>(
   onFail: () => void,
 ): Promise<T | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
-  return fetch(url)
+  return fetch(dataUrl(url))
     .then(async (res) => {
       if (!res.ok) return null;
       const parsed = parse(await res.json());
@@ -202,6 +205,11 @@ function clearPolityState() {
   polityLoading = false;
 }
 
+function clearTrailState() {
+  trailSeq += 1;
+  activeTrail = null;
+}
+
 /**
  * The front page of the year being read: the dossiers nearest to it, wherever they happened, so
  * every turn of the timeline reprints the news from another century.
@@ -271,7 +279,7 @@ function selectLens(next: MapLens) {
 async function loadDossier(slug: string): Promise<Dossier | null> {
   const cached = dossierCache.get(slug);
   if (cached) return cached;
-  const res = await fetch(`/api/v1/dossiers/${slug}.json`);
+  const res = await fetch(dataUrl(`/api/v1/dossiers/${slug}.json`));
   if (!res.ok) return null;
   const parsed = DossierSchema.parse(await res.json());
   dossierCache.set(slug, parsed);
@@ -288,7 +296,7 @@ async function openDossier(
   const seq = ++fetchSeq;
   clearGroundState();
   clearPolityState();
-  activeTrail = null;
+  clearTrailState();
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
   if (!loaded || seq !== fetchSeq) return false;
@@ -316,7 +324,7 @@ async function drillGround(
 ): Promise<void> {
   const seq = ++groundSeq;
   activeDossier = null;
-  activeTrail = null;
+  clearTrailState();
   highlightedArcId = null;
   if (!keepPolity) clearPolityState();
   if (targetYear !== year) year = targetYear;
@@ -333,7 +341,7 @@ async function drillGround(
     if (seq !== groundSeq) return;
     const result = await queryGround(coords, targetYear, {
       index: data.index,
-      trails: data.trails,
+      trails: data.index.trails,
       entities,
       cities,
       languages: peoples,
@@ -355,7 +363,7 @@ async function openPolity(
 ): Promise<void> {
   const seq = ++politySeq;
   activeDossier = null;
-  activeTrail = null;
+  clearTrailState();
   highlightedArcId = null;
   polityLoading = true;
   activePolity = null;
@@ -394,9 +402,20 @@ async function openPolity(
   }
 }
 
-function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
-  const found = data.trails.find((t) => t.slug === slug);
-  if (!found) return;
+async function loadTrail(slug: string): Promise<OriginTrail | null> {
+  const cached = trailCache.get(slug);
+  if (cached) return cached;
+  const res = await fetch(dataUrl(`/api/v1/trails/${encodeURIComponent(slug)}.json`));
+  if (!res.ok) return null;
+  const parsed = OriginTrailSchema.parse(await res.json());
+  trailCache.set(slug, parsed);
+  return parsed;
+}
+
+async function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
+  const seq = ++trailSeq;
+  const found = await loadTrail(slug);
+  if (!found || seq !== trailSeq) return;
   clearGroundState();
   clearPolityState();
   activeDossier = null;
@@ -433,7 +452,7 @@ function handleSelectBeacon(beacon: StoryBeacon) {
 }
 
 function handleSelectCity(city: HistoricalCity) {
-  activeTrail = null;
+  clearTrailState();
   const peak = [...city.samples].sort((a, b) => b[1] - a[1])[0] ?? city.samples[0];
   const targetYear = peak?.[0] ?? year;
   lens = "peoples";
@@ -464,7 +483,7 @@ async function handleSelectArchiveSpot(
   dossierSlug?: string,
 ) {
   clearGroundState();
-  activeTrail = null;
+  clearTrailState();
   year = spotYear;
   lens = targetLens;
   if (targetLens === "voices" || targetLens === "craft") void ensureArchivesLoaded();
@@ -595,7 +614,7 @@ function applyUrlState(search: string) {
   const qTrail = params.get("trail");
   if (qTrail) {
     const qStep = Math.max(1, Number(params.get("step") ?? "1")) - 1;
-    startTrail(qTrail, qStep, "replace");
+    void startTrail(qTrail, qStep, "replace");
     return;
   }
 
@@ -640,7 +659,7 @@ function applyUrlState(search: string) {
   }
 
   activeDossier = null;
-  activeTrail = null;
+  clearTrailState();
   clearGroundState();
   clearPolityState();
   studioMode = "closed";
@@ -655,14 +674,14 @@ onMount(() => {
     else setTimeout(resolve, 1500);
   });
   void Promise.all([
-    fetch("/api/v1/cities.json").then(async (res) => {
+    fetch(dataUrl("/api/v1/cities.json")).then(async (res) => {
       if (res.ok) cities = HistoricalCitiesSchema.parse(await res.json());
     }),
-    fetch("/api/v1/peoples.json").then(async (res) => {
+    fetch(dataUrl("/api/v1/peoples.json")).then(async (res) => {
       if (res.ok) peoples = LanguagePointsSchema.parse(await res.json());
     }),
     idle.then(async () => {
-      const res = await fetch("/api/v1/entities-index.json");
+      const res = await fetch(dataUrl("/api/v1/entities-index.json"));
       if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
     }),
   ]).then(() => {
@@ -696,14 +715,14 @@ onMount(() => {
     {cities}
     {peoples}
     {entities}
-    trails={data.trails}
+    trails={data.index.trails}
     {archives}
     activeSlug={activeDossier?.slug ?? null}
     onSelectSearchHit={handleSelectSearchHit}
     onSelectDossier={(slug, y) => {
       void openDossier(slug, y);
     }}
-    onSelectTrail={(slug) => startTrail(slug)}
+    onSelectTrail={(slug) => void startTrail(slug)}
     onSelectCity={handleSelectCity}
     onSelectEntity={handleSelectEntityHit}
     onSelectArchiveSpot={(coords, spotYear, targetLens, dossierSlug) => {
@@ -757,7 +776,7 @@ onMount(() => {
                 type="button"
                 class="gz-medal"
                 onclick={() => {
-                  activeTrail = null;
+                  clearTrailState();
                   syncUrl("replace");
                 }}
                 aria-label="Close trail"
@@ -935,11 +954,11 @@ onMount(() => {
 
           <h2 class="gz-label start-label">Where did your morning come from?</h2>
           <ul class="trail-list">
-            {#each data.trails as trail (trail.slug)}
+            {#each data.index.trails as trail (trail.slug)}
               <li>
-                <button type="button" class="trail-row" onclick={() => startTrail(trail.slug)}>
+                <button type="button" class="trail-row" onclick={() => void startTrail(trail.slug)}>
                   <span class="trail-item">{trail.everydayItem}</span>
-                  <span class="gz-aside">{countWord(trail.stops.length)} stops</span>
+                  <span class="gz-aside">{countWord(trail.stopCount)} stops</span>
                 </button>
               </li>
             {/each}

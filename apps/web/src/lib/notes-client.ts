@@ -1,4 +1,5 @@
 import { type DotNote, type DotNotesShard, DotNotesShardSchema } from "@atlas/schema";
+import { dataUrl } from "#lib/api.ts";
 
 const shardCache = new Map<string, Promise<DotNotesShard | null>>();
 
@@ -6,7 +7,7 @@ function loadShard(shardName: string): Promise<DotNotesShard | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
   const existing = shardCache.get(shardName);
   if (existing) return existing;
-  const promise = fetch(`/api/v1/notes/${encodeURIComponent(shardName)}.json`)
+  const promise = fetch(dataUrl(`/api/v1/notes/${encodeURIComponent(shardName)}.json`))
     .then(async (res) => {
       if (!res.ok) return null;
       const parsed = DotNotesShardSchema.safeParse(await res.json());

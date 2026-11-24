@@ -8,9 +8,11 @@ import {
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
   type EnrichOptions,
+  type R2SyncOptions,
   runBuild,
   runEnrich,
   runHarvestPolities,
+  runR2Sync,
   runSynthesize,
   runSynthesizePolities,
 } from "./compile/index.ts";
@@ -392,6 +394,34 @@ function parseEnrichArgs(args: readonly string[]): EnrichOptions {
   return opts;
 }
 
+function parseR2SyncArgs(args: readonly string[]): R2SyncOptions {
+  const opts: R2SyncOptions = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === "--bucket") {
+      opts.bucket = requireFlagValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--tiles-bucket") {
+      opts.tilesBucket = requireFlagValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--data-bucket") {
+      opts.dataBucket = requireFlagValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--concurrency") {
+      opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, i, arg));
+      i += 1;
+    } else if (arg === "--dry-run") {
+      opts.dryRun = true;
+    } else if (arg === "--force") {
+      opts.force = true;
+    } else if (arg) {
+      console.error(`Unknown r2-sync option "${arg}".`);
+      process.exit(1);
+    }
+  }
+  return opts;
+}
+
 if (command === "build") {
   await runBuild();
 } else if (command === "harvest") {
@@ -425,11 +455,13 @@ if (command === "build") {
   await runSynthesizePolities(parsePolityCliArgs(process.argv.slice(3)));
 } else if (command === "enrich") {
   await runEnrich(parseEnrichArgs(process.argv.slice(3)));
+} else if (command === "r2-sync") {
+  await runR2Sync(parseR2SyncArgs(process.argv.slice(3)));
 } else if (command === "d1-seed-local") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, synthesize-polities, enrich, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
   );
   process.exit(1);
 }

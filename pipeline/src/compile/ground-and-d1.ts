@@ -210,12 +210,12 @@ const SCHEMA_SQL = [
 /** Write a JSON payload identically to both `data/api/v1` and `apps/web/static/api/v1`. */
 export function writeJsonDual(
   apiDirA: string,
-  apiDirB: string,
+  apiDirB: string | null,
   relPath: string,
   payload: unknown,
 ): void {
   const json = JSON.stringify(payload);
-  for (const base of [apiDirA, apiDirB]) {
+  for (const base of apiDirB ? [apiDirA, apiDirB] : [apiDirA]) {
     const target = join(base, relPath);
     mkdirSync(join(target, ".."), { recursive: true });
     writeFileSync(target, json, "utf8");
@@ -241,12 +241,12 @@ export function clearDirectoryFiles(dir: string, ext: string): void {
 /** Write static `polities-index.json`, sharded `ground/<tileKey>.json`, and `ground/manifest.json`. */
 export function writeGroundStaticArtifacts(
   apiDirA: string,
-  apiDirB: string,
+  apiDirB: string | null,
   polities: readonly PolityIndexEntry[],
   cells: ReadonlyMap<number, number[]>,
 ): void {
   clearDirectoryFiles(join(apiDirA, "ground"), ".json");
-  clearDirectoryFiles(join(apiDirB, "ground"), ".json");
+  if (apiDirB) clearDirectoryFiles(join(apiDirB, "ground"), ".json");
 
   const validatedPolities = PolitiesIndexSchema.parse(polities);
   writeJsonDual(apiDirA, apiDirB, "polities-index.json", validatedPolities);

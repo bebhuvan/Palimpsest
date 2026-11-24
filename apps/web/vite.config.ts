@@ -2,7 +2,50 @@ import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
 
+type CspScheme = "http" | "https";
+type CspOrigin =
+  | `${CspScheme}://${string}.${string}`
+  | `${CspScheme}://${string}.${string}:${number}`
+  | `${CspScheme}://localhost`
+  | `${CspScheme}://localhost:${number}`;
+
+function formatHostWithPort(
+  scheme: CspScheme,
+  hostname: string,
+  portNum: number | null,
+): CspOrigin | undefined {
+  if (hostname === "localhost") {
+    return portNum !== null ? `${scheme}://localhost:${portNum}` : `${scheme}://localhost`;
+  }
+  const dot = hostname.indexOf(".");
+  if (dot <= 0 || dot >= hostname.length - 1) return undefined;
+  const head = hostname.slice(0, dot);
+  const tail = hostname.slice(dot + 1);
+  return portNum !== null
+    ? `${scheme}://${head}.${tail}:${portNum}`
+    : `${scheme}://${head}.${tail}`;
+}
+
+function parseCspOrigin(raw: string | undefined): CspOrigin | undefined {
+  const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed) return undefined;
+  try {
+    const url = new URL(trimmed);
+    const scheme: CspScheme | null =
+      url.protocol === "https:" ? "https" : url.protocol === "http:" ? "http" : null;
+    if (!scheme || !url.hostname) return undefined;
+    const portNum = url.port ? Number(url.port) : null;
+    if (portNum !== null && (!Number.isInteger(portNum) || portNum <= 0)) return undefined;
+    return formatHostWithPort(scheme, url.hostname, portNum);
+  } catch {
+    return undefined;
+  }
+}
+
+const dataOrigin = parseCspOrigin(process.env.PUBLIC_DATA_ORIGIN);
+
 export default defineConfig({
+  envPrefix: ["VITE_", "PUBLIC_"],
   plugins: [
     sveltekit({
       adapter: adapter({
@@ -26,9 +69,10 @@ export default defineConfig({
             "https://upload.wikimedia.org",
             "https://images.metmuseum.org",
             "https://openaccess-cdn.clevelandart.org",
+            ...(dataOrigin ? [dataOrigin] : []),
           ],
           "font-src": ["self"],
-          "connect-src": ["self"],
+          "connect-src": ["self", ...(dataOrigin ? [dataOrigin] : [])],
           "worker-src": ["self", "blob:"],
           "object-src": ["none"],
           "base-uri": ["self"],

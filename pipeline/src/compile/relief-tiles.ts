@@ -1,6 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { unzipSync } from "fflate";
 
 const WORLD_PX = 8192;
@@ -114,4 +124,214 @@ export function buildReliefTiles(zipPath: string, reliefDir: string): number {
   ]);
   rmSync(scratch, { recursive: true, force: true });
   return Math.log2(WORLD_PX / 256) + 1;
+}
+
+function rotateHilbert(n: number, x: number, y: number, rx: number, ry: number): [number, number] {
+  if (ry === 0) return rx !== 0 ? [n - 1 - y, n - 1 - x] : [y, x];
+  return [x, y];
+}
+
+/**
+ * Standard PMTiles v3 Hilbert tile ID for `(z, x, y)` (for z <= 26).
+ * @internal exported for tests
+ */
+export function zxyToTileId(z: number, x: number, y: number): number {
+  if (z < 0 || z > 26) throw new Error(`Tile zoom ${z} outside valid range 0..26`);
+  const size = 1 << z;
+  if (x < 0 || y < 0 || x >= size || y >= size) {
+    throw new Error(`Tile (${z}, ${x}, ${y}) outside zoom level bounds`);
+  }
+  let acc = ((1 << z) * (1 << z) - 1) / 3;
+  let t = z - 1;
+  let [sx, sy] = [x, y];
+  for (let a = 1 << t; a > 0; a >>= 1) {
+    const rx = sx & a;
+    const ry = sy & a;
+    acc += ((3 * rx) ^ ry) * (1 << t);
+    [sx, sy] = rotateHilbert(a, sx, sy, rx, ry);
+    t -= 1;
+  }
+  return acc;
+}
+
+interface RawReliefTile {
+  z: number;
+  x: number;
+  y: number;
+  tileId: number;
+  bytes: Uint8Array;
+}
+
+interface PackedTileEntry {
+  tileId: number;
+  offset: number;
+  length: number;
+}
+
+function pushVarint(out: number[], value: number): void {
+  let v = value;
+  while (v >= 0x80) {
+    out.push((v & 0x7f) | 0x80);
+    v = Math.floor(v / 128);
+  }
+  out.push(v);
+}
+
+function listSubdirs(dir: string): number[] {
+  return readdirSync(dir)
+    .filter((name) => /^\d+$/.test(name) && statSync(join(dir, name)).isDirectory())
+    .map(Number)
+    .sort((a, b) => a - b);
+}
+
+function collectReliefTiles(reliefDir: string): RawReliefTile[] {
+  const tiles: RawReliefTile[] = [];
+  for (const z of listSubdirs(reliefDir)) {
+    const zDir = join(reliefDir, String(z));
+    for (const y of listSubdirs(zDir)) {
+      const yDir = join(zDir, String(y));
+      for (const file of readdirSync(yDir)) {
+        const match = /^(\d+)\.webp$/.exec(file);
+        if (!match) continue;
+        const x = Number(match[1]);
+        tiles.push({
+          z,
+          x,
+          y,
+          tileId: zxyToTileId(z, x, y),
+          bytes: new Uint8Array(readFileSync(join(yDir, file))),
+        });
+      }
+    }
+  }
+  tiles.sort((a, b) => a.tileId - b.tileId);
+  return tiles;
+}
+
+function encodeDirectoryEntries(entries: readonly PackedTileEntry[]): Uint8Array {
+  const out: number[] = [];
+  pushVarint(out, entries.length);
+  let lastId = 0;
+  for (const entry of entries) {
+    pushVarint(out, entry.tileId - lastId);
+    lastId = entry.tileId;
+  }
+  for (let i = 0; i < entries.length; i += 1) pushVarint(out, 1);
+  for (const entry of entries) pushVarint(out, entry.length);
+  for (const [i, entry] of entries.entries()) {
+    const prev = i > 0 ? entries[i - 1] : undefined;
+    const isContiguous = prev !== undefined && entry.offset === prev.offset + prev.length;
+    pushVarint(out, isContiguous ? 0 : entry.offset + 1);
+  }
+  return gzipSync(new Uint8Array(out));
+}
+
+function buildPmtilesV3Header(opts: {
+  rootLen: number;
+  metaLen: number;
+  dataLen: number;
+  tileEntriesCount: number;
+  tileContentsCount: number;
+  minZoom: number;
+  maxZoom: number;
+}): Uint8Array {
+  const header = new Uint8Array(127);
+  const dv = new DataView(header.buffer);
+  header.set(new TextEncoder().encode("PMTiles"), 0);
+  header[7] = 3;
+  const setU64 = (off: number, val: number) => dv.setBigUint64(off, BigInt(val), true);
+  setU64(8, 127);
+  setU64(16, opts.rootLen);
+  setU64(24, 127 + opts.rootLen);
+  setU64(32, opts.metaLen);
+  setU64(40, 0);
+  setU64(48, 0);
+  setU64(56, 127 + opts.rootLen + opts.metaLen);
+  setU64(64, opts.dataLen);
+  setU64(72, opts.tileEntriesCount);
+  setU64(80, opts.tileEntriesCount);
+  setU64(88, opts.tileContentsCount);
+  header[96] = 1; // clustered
+  header[97] = 2; // internalCompression: gzip
+  header[98] = 1; // tileCompression: none
+  header[99] = 4; // tileType: WebP
+  header[100] = opts.minZoom;
+  header[101] = opts.maxZoom;
+  dv.setInt32(102, -1800000000, true);
+  dv.setInt32(106, -850000000, true);
+  dv.setInt32(110, 1800000000, true);
+  dv.setInt32(114, 850000000, true);
+  header[118] = Math.min(opts.maxZoom, Math.max(opts.minZoom, 2));
+  return header;
+}
+
+/**
+ * Pack a `{z}/{y}/{x}.webp` shaded-relief tile tree into a single deduplicated PMTiles v3 WebP
+ * archive (`relief-<hash>.pmtiles`) and remove older `relief-*.pmtiles` archives in `outDir`.
+ */
+export function packReliefDirToPmtiles(
+  reliefDir: string,
+  outDir: string,
+): { file: string; tileCount: number } {
+  const tiles = collectReliefTiles(reliefDir);
+  if (tiles.length === 0) throw new Error(`No .webp relief tiles found under ${reliefDir}`);
+
+  const seenBlobs = new Map<string, { offset: number; length: number }>();
+  const dataChunks: Uint8Array[] = [];
+  let dataLen = 0;
+  let minZoom = Number.POSITIVE_INFINITY;
+  let maxZoom = 0;
+  const entries: PackedTileEntry[] = [];
+
+  for (const tile of tiles) {
+    minZoom = Math.min(minZoom, tile.z);
+    maxZoom = Math.max(maxZoom, tile.z);
+    const blobHash = createHash("sha256").update(tile.bytes).digest("hex");
+    let loc = seenBlobs.get(blobHash);
+    if (!loc) {
+      loc = { offset: dataLen, length: tile.bytes.byteLength };
+      seenBlobs.set(blobHash, loc);
+      dataChunks.push(tile.bytes);
+      dataLen += tile.bytes.byteLength;
+    }
+    entries.push({ tileId: tile.tileId, offset: loc.offset, length: loc.length });
+  }
+
+  const rootDirGz = encodeDirectoryEntries(entries);
+  const metaGz = gzipSync(new TextEncoder().encode("{}"));
+  const header = buildPmtilesV3Header({
+    rootLen: rootDirGz.byteLength,
+    metaLen: metaGz.byteLength,
+    dataLen,
+    tileEntriesCount: entries.length,
+    tileContentsCount: seenBlobs.size,
+    minZoom,
+    maxZoom,
+  });
+
+  const archiveHash = createHash("sha256");
+  archiveHash.update(header);
+  archiveHash.update(rootDirGz);
+  archiveHash.update(metaGz);
+  for (const chunk of dataChunks) archiveHash.update(chunk);
+  const file = `relief-${archiveHash.digest("hex").slice(0, 8)}.pmtiles`;
+
+  mkdirSync(outDir, { recursive: true });
+  for (const existing of readdirSync(outDir)) {
+    if (/^relief-[0-9a-f]+\.pmtiles$/.test(existing) && existing !== file) {
+      rmSync(join(outDir, existing), { force: true });
+    }
+  }
+  const destPath = join(outDir, file);
+  const totalBytes = header.byteLength + rootDirGz.byteLength + metaGz.byteLength + dataLen;
+  if (!existsSync(destPath) || statSync(destPath).size !== totalBytes) {
+    const out = new Uint8Array(totalBytes);
+    let pos = 0;
+    for (const part of [header, rootDirGz, metaGz, ...dataChunks]) {
+      out.set(part, pos);
+      pos += part.byteLength;
+    }
+    writeFileSync(destPath, out);
+  }
+  return { file, tileCount: tiles.length };
 }

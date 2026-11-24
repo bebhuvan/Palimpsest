@@ -9,6 +9,7 @@ import {
   type LanguagePoint,
   type MapLens,
   type OriginTrail,
+  type OriginTrailSummary,
   REGION_LABELS,
   type RuntimeCapabilities,
   SEARCH_KIND_LABELS,
@@ -34,7 +35,7 @@ interface Props {
   cities: HistoricalCity[];
   peoples?: LanguagePoint[] | undefined;
   entities: EntitySummary[];
-  trails: OriginTrail[];
+  trails: readonly (OriginTrail | OriginTrailSummary)[];
   archives?: ArchivesIndex | null | undefined;
   activeSlug: string | null;
   onSelectSearchHit?: ((hit: SearchHit) => void) | undefined;

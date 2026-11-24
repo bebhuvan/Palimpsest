@@ -29,7 +29,7 @@ import {
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { onMount } from "svelte";
-import { resolveTilePmtilesUrl } from "#lib/api.ts";
+import { dataUrl, resolveTilePmtilesUrl, tileOrigin } from "#lib/api.ts";
 import {
   arcEndpointsToGeoJson,
   arcsToGeoJson,
@@ -588,7 +588,7 @@ function syncDataToMap() {
   if (activeEra && loadedEraId !== activeEra.id) {
     const src = map.getSource("polities-src") as { setUrl?: (u: string) => void } | undefined;
     if (src?.setUrl) {
-      src.setUrl(resolveTilePmtilesUrl(activeEra.file, window.location.origin));
+      src.setUrl(resolveTilePmtilesUrl(activeEra.file, tileOrigin(window.location.origin)));
       loadedEraId = activeEra.id;
     }
   }
@@ -785,7 +785,7 @@ function refreshSeas(taken: readonly { x: number; y: number; w: number }[]) {
 }
 
 async function loadPolityTones(m: MapLibreMap) {
-  const res = await fetch("/api/v1/polity-tones.json");
+  const res = await fetch(dataUrl("/api/v1/polity-tones.json"));
   if (!res.ok) throw new Error(`polity-tones.json ${res.status}`);
   const { tones } = PolityTonesSchema.parse(await res.json());
   if (m.getLayer("polities-fill")) {
@@ -843,7 +843,7 @@ onMount(() => {
 
     const startEra = eraTileFor(year);
     loadedEraId = startEra?.id ?? null;
-    const origin = window.location.origin;
+    const origin = tileOrigin(window.location.origin);
 
     const sources: Record<string, object> = {
       "land-src": { type: "vector", maxzoom: 7, url: resolveTilePmtilesUrl(index.tiles.landFile, origin) },
@@ -867,7 +867,14 @@ onMount(() => {
       "beacons-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "ground-pin-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     };
-    if (index.tiles.reliefTemplate) {
+    if (index.tiles.reliefFile) {
+      sources["relief-src"] = {
+        type: "raster",
+        url: resolveTilePmtilesUrl(index.tiles.reliefFile, origin),
+        tileSize: 256,
+        maxzoom: 5,
+      };
+    } else if (index.tiles.reliefTemplate) {
       sources["relief-src"] = {
         type: "raster",
         // Plain concatenation: new URL() would percent-encode the {z}/{y}/{x} placeholders.

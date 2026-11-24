@@ -1,11 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gunzipSync } from "node:zlib";
 import {
   ApiManifestSchema,
   ArchivesIndexSchema,
   AtlasIndexSchema,
+  buildStaticSearchCorpus,
   cityToPlaceSlug,
   coordsToCell,
   DossierSchema,
@@ -37,7 +39,12 @@ import {
 } from "../src/compile/llm-batch.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
-import { mercatorSourceRow, shadePixel } from "../src/compile/relief-tiles.ts";
+import {
+  mercatorSourceRow,
+  packReliefDirToPmtiles,
+  shadePixel,
+  zxyToTileId,
+} from "../src/compile/relief-tiles.ts";
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
@@ -1506,5 +1513,98 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     );
     expect(seenModels).toEqual(["m1", "m2"]);
     expect(failoverRes.modelSpec).toBe("zai/m2");
+
+    expect([
+      zxyToTileId(0, 0, 0),
+      zxyToTileId(1, 0, 0),
+      zxyToTileId(1, 0, 1),
+      zxyToTileId(1, 1, 1),
+      zxyToTileId(1, 1, 0),
+    ]).toEqual([0, 1, 2, 3, 4]);
+
+    const reliefTmp = mkdtempSync(join(tmpdir(), "atlas-relief-pack-"));
+    try {
+      const rDir = join(reliefTmp, "relief");
+      const outDir = join(reliefTmp, "out");
+      mkdirSync(join(rDir, "0/0"), { recursive: true });
+      mkdirSync(join(rDir, "1/0"), { recursive: true });
+      mkdirSync(join(rDir, "1/1"), { recursive: true });
+      writeFileSync(join(rDir, "0/0/0.webp"), new Uint8Array([1, 2, 3, 4]));
+      writeFileSync(join(rDir, "1/0/0.webp"), new Uint8Array([9, 9, 9, 9, 9]));
+      writeFileSync(join(rDir, "1/1/1.webp"), new Uint8Array([9, 9, 9, 9, 9]));
+      const packed = packReliefDirToPmtiles(rDir, outDir);
+      expect(packed.tileCount).toBe(3);
+      expect(packed.file).toMatch(/^relief-[0-9a-f]{8}\.pmtiles$/);
+      const buf = new Uint8Array(readFileSync(join(outDir, packed.file)));
+      const dv = new DataView(buf.buffer);
+      expect(new TextDecoder().decode(buf.subarray(0, 7))).toBe("PMTiles");
+      expect(buf[7]).toBe(3);
+      expect(buf[97]).toBe(2);
+      expect(buf[98]).toBe(1);
+      expect(buf[99]).toBe(4);
+      expect(dv.getBigUint64(72, true)).toBe(3n);
+      expect(dv.getBigUint64(88, true)).toBe(2n);
+      const rootStart = Number(dv.getBigUint64(8, true));
+      const rootLen = Number(dv.getBigUint64(16, true));
+      const rootRaw = gunzipSync(buf.subarray(rootStart, rootStart + rootLen));
+      expect(rootRaw[0]).toBe(3);
+    } finally {
+      rmSync(reliefTmp, { recursive: true, force: true });
+    }
+
+    const summaryTrailDocs = buildStaticSearchCorpus({
+      index: {
+        schemaVersion: 1,
+        generatedAt: "2026-11-24T00:00:00.000Z",
+        stats: {
+          politiesCount: 1,
+          citiesCount: 0,
+          languagesCount: 0,
+          dossiersCount: 0,
+          beaconsCount: 0,
+          trailsCount: 1,
+          entitiesCount: 0,
+          lettersCount: 0,
+          aksharaBooksCount: 0,
+          aksharaTablesCount: 0,
+          museumCount: 0,
+        },
+        tiles: {
+          landFile: "tiles/land.pmtiles",
+          eras: [
+            {
+              id: "ancient",
+              file: "tiles/ancient.pmtiles",
+              startYear: -3400,
+              endYear: 499,
+              featureCount: 1,
+            },
+          ],
+        },
+        beacons: [],
+        globalArcs: [],
+        trails: [],
+        dossiers: [],
+        sources: [],
+      },
+      trails: [
+        {
+          slug: "coffee-and-sugar",
+          title: "Coffee & Sugar",
+          everydayItem: "Morning Coffee",
+          hook: "Ethiopian wild coffee met Yemeni ports and Javanese terraces.",
+          accentColor: "#B45309",
+          lenses: ["routes"],
+          yearSpan: [1450, 1850],
+          stopCount: 5,
+        },
+      ],
+      entities: [],
+      polities: [],
+      cities: [],
+      languages: [],
+      archives: null,
+    });
+    expect(summaryTrailDocs[0]?.subtitle).toContain("5 stops");
   });
 });

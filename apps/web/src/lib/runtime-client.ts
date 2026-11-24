@@ -20,6 +20,7 @@ import {
   type LanguagePoint,
   neighborCellIds,
   type OriginTrail,
+  type OriginTrailSummary,
   PolitiesIndexSchema,
   type PolityBrief,
   PolityBriefSchema,
@@ -36,10 +37,11 @@ import {
   type WorldRegion,
   type Year,
 } from "@atlas/schema";
+import { dataUrl } from "#lib/api.ts";
 
 export interface StaticSearchContext {
   index: Pick<AtlasIndex, "dossiers">;
-  trails: OriginTrail[];
+  trails: readonly (OriginTrail | OriginTrailSummary)[];
   entities: EntitySummary[];
   cities: HistoricalCity[];
   languages: LanguagePoint[];
@@ -133,7 +135,7 @@ const polityBriefCache = new Map<string, Promise<PolityBrief | null>>();
 
 interface CorpusCache {
   index: Pick<AtlasIndex, "dossiers">;
-  trails: OriginTrail[];
+  trails: readonly (OriginTrail | OriginTrailSummary)[];
   entities: EntitySummary[];
   polities: PolityIndexEntry[];
   cities: HistoricalCity[];
@@ -207,7 +209,7 @@ export function getRuntimeCapabilities(): Promise<RuntimeCapabilities> {
 export function loadPolitiesIndex(): Promise<PolityIndexEntry[]> {
   if (typeof window === "undefined") return Promise.resolve([]);
   if (politiesPromise) return politiesPromise;
-  politiesPromise = fetch("/api/v1/polities-index.json")
+  politiesPromise = fetch(dataUrl("/api/v1/polities-index.json"))
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const parsed = PolitiesIndexSchema.parse(await res.json());
@@ -239,7 +241,7 @@ export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
   if (!clean) return Promise.resolve(null);
   const existing = polityBriefCache.get(clean);
   if (existing) return existing;
-  const promise = fetch(`/api/v1/polities/${encodeURIComponent(clean)}.json`)
+  const promise = fetch(dataUrl(`/api/v1/polities/${encodeURIComponent(clean)}.json`))
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return PolityBriefSchema.parse(await res.json());
@@ -256,7 +258,7 @@ export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
 export function loadGroundManifest(): Promise<GroundManifest> {
   if (typeof window === "undefined") return Promise.resolve(EMPTY_GROUND_MANIFEST);
   if (groundManifestPromise) return groundManifestPromise;
-  groundManifestPromise = fetch("/api/v1/ground/manifest.json")
+  groundManifestPromise = fetch(dataUrl("/api/v1/ground/manifest.json"))
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return GroundManifestSchema.parse(await res.json());
@@ -272,7 +274,7 @@ function loadGroundTile(tileKey: string, manifest: GroundManifest): Promise<Grou
   if ((manifest.tiles[tileKey] ?? 0) <= 0) return Promise.resolve(null);
   const existing = groundTileCache.get(tileKey);
   if (existing) return existing;
-  const promise = fetch(`/api/v1/ground/${tileKey}.json`).then(async (res) => {
+  const promise = fetch(dataUrl(`/api/v1/ground/${tileKey}.json`)).then(async (res) => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return GroundTileSchema.parse(await res.json());
   });

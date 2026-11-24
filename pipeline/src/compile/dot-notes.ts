@@ -1,10 +1,10 @@
 import {
   ArchiveContextPayloadSchema,
   type ArchivesIndex,
+  archiveNoteShard,
   BeliefCorePayloadSchema,
   ConflictCorePayloadSchema,
   cityToPlaceSlug,
-  classifyRegionFromCoords,
   type DotNote,
   type DotNotesShard,
   DotNotesShardSchema,
@@ -22,8 +22,9 @@ import {
   HistoricalVoiceSchema,
   LanguageCorePayloadSchema,
   type LanguagePoint,
-  macroareaToSlug,
+  languageNoteShard,
   PlaceCorePayloadSchema,
+  placeNoteShard,
   toPassSlug,
   VoiceCorePayloadSchema,
   type WikiLink,
@@ -104,7 +105,6 @@ async function compilePlaceShards(
     if (!pass) continue;
     const parsed = PlaceCorePayloadSchema.safeParse(pass.payload);
     if (!parsed.success) continue;
-    const region = classifyRegionFromCoords(city.coords);
     const note = await buildDotNoteForTitle(
       vault,
       pass,
@@ -116,7 +116,7 @@ async function compilePlaceShards(
         ...(parsed.data.signatureDetail ? { detail: parsed.data.signatureDetail } : {}),
       },
     );
-    addShardEntry(shards, `places-${region}`, slug, note);
+    addShardEntry(shards, placeNoteShard(slug), slug, note);
   }
 }
 
@@ -135,7 +135,7 @@ async function compileLanguageShards(
     const note = await buildDotNoteForTitle(vault, pass, parsed.data.blurb, wp?.title, lang.name, {
       ...(parsed.data.detail ? { detail: parsed.data.detail } : {}),
     });
-    addShardEntry(shards, `languages-${macroareaToSlug(lang.macroarea)}`, lang.id, note);
+    addShardEntry(shards, languageNoteShard(lang.id), lang.id, note);
   }
 }
 
@@ -161,7 +161,8 @@ async function compileArtifactShards(
       artifact.title,
       { ...(parsed.data.detail ? { detail: parsed.data.detail } : {}) },
     );
-    addShardEntry(shards, "archives", `artifact:${artifact.id}`, note);
+    const key = `artifact:${artifact.id}`;
+    addShardEntry(shards, archiveNoteShard(key), key, note);
   }
 }
 
@@ -183,7 +184,8 @@ async function compilePostmarkShards(
       postmark.sender,
       { ...(parsed.data.detail ? { detail: parsed.data.detail } : {}) },
     );
-    addShardEntry(shards, "archives", `postmark:${postmark.id}`, note);
+    const key = `postmark:${postmark.id}`;
+    addShardEntry(shards, archiveNoteShard(key), key, note);
   }
 }
 

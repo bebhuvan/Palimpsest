@@ -1,5 +1,6 @@
 <script lang="ts">
 import {
+  archiveNoteShard,
   type ArchivesIndex,
   type AtlasIndex,
   classifyRegionFromCoords,
@@ -16,9 +17,10 @@ import {
   isYearInSpan,
   LENS_META,
   type LanguagePoint,
-  macroareaToSlug,
+  languageNoteShard,
   type MapLens,
   type OriginTrail,
+  placeNoteShard,
   type PolityIndexEntry,
   PolityTonesSchema,
   type StoryBeacon,
@@ -439,11 +441,17 @@ function buildHoverContent(
 }
 
 function resolveDotNoteTarget(card: InspectionCard): { shard: string; key: string } | null {
-  if (card.kind === "artifact" && card.id) return { shard: "archives", key: `artifact:${card.id}` };
-  if (card.kind === "postmark" && card.id) return { shard: "archives", key: `postmark:${card.id}` };
-  if (card.kind === "city" && card.slug) return { shard: `places-${card.region}`, key: card.slug };
+  if (card.kind === "artifact" && card.id) {
+    const key = `artifact:${card.id}`;
+    return { shard: archiveNoteShard(key), key };
+  }
+  if (card.kind === "postmark" && card.id) {
+    const key = `postmark:${card.id}`;
+    return { shard: archiveNoteShard(key), key };
+  }
+  if (card.kind === "city" && card.slug) return { shard: placeNoteShard(card.slug), key: card.slug };
   if (card.kind === "language" && card.id) {
-    return { shard: `languages-${macroareaToSlug(card.macroarea)}`, key: card.id };
+    return { shard: languageNoteShard(card.id), key: card.id };
   }
   return null;
 }
@@ -465,10 +473,7 @@ $effect(() => {
     if (card.kind === "language" && !card.isHomeland) {
       const homeland = peoples.find((p) => p.isFamilyHomeland && p.family === card.family);
       if (!homeland) return;
-      const familyNote = await loadDotNote(
-        `languages-${macroareaToSlug(homeland.macroarea)}`,
-        homeland.id,
-      );
+      const familyNote = await loadDotNote(languageNoteShard(homeland.id), homeland.id);
       if (seq !== noteLoadSeq || !familyNote) return;
       activeNote = familyNote;
       noteFallbackLabel = `Via ${card.family} language family`;
@@ -972,7 +977,7 @@ onMount(() => {
           "line-opacity": 0.55,
         },
       },
-      ...(index.tiles.reliefTemplate
+      ...(index.tiles.reliefFile || index.tiles.reliefTemplate
         ? [
             {
               id: "relief",
@@ -1508,7 +1513,7 @@ onMount(() => {
       <span class="focus-swatch" aria-hidden="true"></span>
       <span>In focus: <strong>{focusName}</strong> · </span>
     {/if}
-    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""}</span>
+    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""}</span>
   </p>
 
   {#if inspectionCard}

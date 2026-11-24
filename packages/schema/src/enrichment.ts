@@ -173,9 +173,28 @@ export function cityToPlaceSlug(name: string, country: string): string {
   return toPassSlug(`${name}-${country}`, "place");
 }
 
-/** Canonical shard slug for a Glottolog macroarea name. */
-export function macroareaToSlug(macroarea: string): string {
-  return toPassSlug(macroarea, "unknown");
+function fnv1aBucketHex(input: string, buckets: number): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return ((hash >>> 0) % buckets).toString(16);
+}
+
+/** Deterministic 16-way shard name (`places-0`..`places-f`) keeping every place note shard <= 160 KB. */
+export function placeNoteShard(slug: string): string {
+  return `places-${fnv1aBucketHex(slug, 16)}`;
+}
+
+/** Deterministic 16-way shard name (`languages-0`..`languages-f`) keeping every language note shard <= 140 KB. */
+export function languageNoteShard(langId: string): string {
+  return `languages-${fnv1aBucketHex(langId, 16)}`;
+}
+
+/** Deterministic 4-way shard name (`archives-0`..`archives-3`) for archive & dispatch dot notes. */
+export function archiveNoteShard(noteKey: string): string {
+  return `archives-${fnv1aBucketHex(noteKey, 4)}`;
 }
 
 export const EnrichmentPassRecordSchema = z.object({

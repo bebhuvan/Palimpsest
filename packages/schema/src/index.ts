@@ -57,6 +57,7 @@ export {
 export { segmentTextWithDoors, type TextSegment } from "./doors.ts";
 export {
   ArchiveContextPayloadSchema,
+  archiveNoteShard,
   BeliefCorePayloadSchema,
   ConflictCorePayloadSchema,
   cityToPlaceSlug,
@@ -82,9 +83,10 @@ export {
   HistoricalVoiceSchema,
   HistoricalVoicesSchema,
   LanguageCorePayloadSchema,
-  macroareaToSlug,
+  languageNoteShard,
   type PlaceCorePayload,
   PlaceCorePayloadSchema,
+  placeNoteShard,
   toPassSlug,
   VoiceCorePayloadSchema,
   verifyEnrichmentPassRecord,

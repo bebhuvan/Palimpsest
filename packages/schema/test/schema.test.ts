@@ -3,6 +3,7 @@ import {
   ArchiveContextPayloadSchema,
   ArchivesIndexSchema,
   addYears,
+  archiveNoteShard,
   arcMidpointAndZoom,
   assembleGroundDrill,
   BeliefCorePayloadSchema,
@@ -28,12 +29,13 @@ import {
   interpolateCityPopulation,
   LanguageCorePayloadSchema,
   LinksGraphPayloadSchema,
+  languageNoteShard,
   MuseumArtifactSchema,
-  macroareaToSlug,
   neighborCellIds,
   type PolityBriefOverlay,
   PolityBriefOverlaySchema,
   PolityBriefSchema,
+  placeNoteShard,
   rankStaticSearch,
   type StaticSearchDoc,
   type SynthesisOverlay,
@@ -808,8 +810,27 @@ describe("historical time, spherical geo & schema invariants", () => {
   it("validates sharded dot-note schemas, ASCII slug helpers, and rejects slop/dangling citations in new pass targets", () => {
     expect(toPassSlug("São_Paulo (1822)")).toBe("sao-paulo-1822");
     expect(toPassSlug("---")).toBe("item");
-    expect(macroareaToSlug("North America")).toBe("north-america");
-    expect(macroareaToSlug("")).toBe("unknown");
+    expect(placeNoteShard("delhi-india")).toMatch(/^places-[0-9a-f]$/);
+    expect(placeNoteShard("delhi-india")).toBe(placeNoteShard("delhi-india"));
+    expect(languageNoteShard("fam-indo1319")).toMatch(/^languages-[0-9a-f]$/);
+    expect(archiveNoteShard("artifact:met-123")).toMatch(/^archives-[0-3]$/);
+    const placeBuckets = new Set(
+      [
+        "london-united-kingdom",
+        "delhi-india",
+        "cairo-egypt",
+        "kyoto-japan",
+        "cusco-peru",
+        "timbuktu-mali",
+        "changan-china",
+        "rome-italy",
+        "venice-italy",
+        "baghdad-iraq",
+        "samarkand-uzbekistan",
+        "tenochtitlan-mexico",
+      ].map(placeNoteShard),
+    );
+    expect(placeBuckets.size).toBeGreaterThanOrEqual(4);
 
     const archivePayload = ArchiveContextPayloadSchema.parse({
       blurb:

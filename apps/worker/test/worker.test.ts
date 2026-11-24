@@ -3,8 +3,10 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
   coordsToCell,
   GroundDrillResponseSchema,
+  NearbyWikiResponseSchema,
   neighborCellIds,
   RuntimeCapabilitiesSchema,
+  roundCoordToGrid,
   SearchResponseSchema,
 } from "@atlas/schema";
 import { describe, expect, it, vi } from "vitest";
@@ -872,6 +874,73 @@ describe("Atlas Edge Worker API", () => {
       expect(second.status).toBe(200);
       expect(await second.json()).toEqual({ slug: "delhi-1556", cached: true });
       expect(r2Data.getCalls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("handles /api/v1/nearby-wiki coordinate quantization, validation, and upstream fallback", async () => {
+    const { env } = createEnv(seedFixtureDb());
+    const badRes = await worker.fetch(
+      new Request("https://atlas.example/api/v1/nearby-wiki?lat=99&lon=10"),
+      env,
+      ctx,
+    );
+    expect(badRes.status).toBe(400);
+
+    expect(roundCoordToGrid(28.6139)).toBe(28.6);
+    expect(roundCoordToGrid(77.209)).toBe(77.2);
+
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const target = typeof input === "string" ? input : input.toString();
+      if (target.includes("gscoord=28.6%7C77.2")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              geosearch: [
+                {
+                  pageid: 42191,
+                  title: "Jantar Mantar, Delhi",
+                  lat: 28.627,
+                  lon: 77.216,
+                  dist: 1524.4,
+                },
+                { pageid: -1, title: "Invalid", lat: 0, lon: 0, dist: 10 },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("upstream error", { status: 503 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const okRes = await worker.fetch(
+        new Request("https://atlas.example/api/v1/nearby-wiki?lat=28.6139&lon=77.209"),
+        env,
+        ctx,
+      );
+      expect(okRes.status).toBe(200);
+      expect(okRes.headers.get("Cache-Control")).toContain("max-age=604800");
+      const parsed = NearbyWikiResponseSchema.parse(await okRes.json());
+      expect(parsed.lat).toBe(28.6);
+      expect(parsed.lon).toBe(77.2);
+      expect(parsed.places).toHaveLength(1);
+      expect(parsed.places[0]).toMatchObject({
+        title: "Jantar Mantar, Delhi",
+        pageId: 42191,
+        distMeters: 1524,
+        url: "https://en.wikipedia.org/?curid=42191",
+      });
+
+      const failRes = await worker.fetch(
+        new Request("https://atlas.example/api/v1/nearby-wiki?lat=0&lon=0"),
+        env,
+        ctx,
+      );
+      expect(failRes.status).toBe(200);
+      expect(NearbyWikiResponseSchema.parse(await failRes.json()).places).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

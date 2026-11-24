@@ -1,4 +1,106 @@
-import type { Coords } from "@atlas/schema";
+import { type Coords, haversineKm } from "@atlas/schema";
+
+export interface SeaBasin {
+  name: string;
+  note: string;
+  trailSlugs: readonly string[];
+  distanceKm: number;
+}
+
+const SEA_BASIN_CONTEXT: Record<string, { note: string; trailSlugs: readonly string[] }> = {
+  "Atlantic Ocean": {
+    note: "Crossings after 1492 braided West Africa, the Americas, and Atlantic Europe through silver, sugar, crops, and enslaved voyages.",
+    trailSlugs: ["columbian-kitchen", "coffee-and-sugar", "chili-pepper-plot"],
+  },
+  "Pacific Ocean": {
+    note: "Wayfound across thousands of miles by Polynesian star-compasses, then crisscrossed by Manila Galleons linking Mexico and Luzon.",
+    trailSlugs: ["silver-tea-and-opium", "columbian-kitchen", "words-on-the-wind"],
+  },
+  "Indian Ocean": {
+    note: "Reversing seasonal monsoons carried dhows and junks predictably between East Africa, Arabia, India, and the spice islands.",
+    trailSlugs: ["spices-and-compass", "monsoon-mosque-and-script", "cotton-and-indigo"],
+  },
+  "Southern Ocean": {
+    note: "Fierce westerlies accelerated Cape voyages between Atlantic shipyards and Indian Ocean ports.",
+    trailSlugs: ["spices-and-compass", "coffee-and-sugar", "silver-tea-and-opium"],
+  },
+  "Arctic Ocean": {
+    note: "Circumpolar coastlines connected Indigenous whale and ivory worlds with early modern northern passage expeditions.",
+    trailSlugs: ["quarantine-and-medicine", "words-on-the-wind", "paper-and-print"],
+  },
+  "Arabian Sea": {
+    note: "Bound Yemen, Hormuz, Gujarat, and Malabar in an annual rhythm of horses, pepper, cotton cloth, pearls, and astronomy.",
+    trailSlugs: ["monsoon-mosque-and-script", "coffee-and-sugar", "cotton-and-indigo"],
+  },
+  "Bay of Bengal": {
+    note: "Linked Bengal and Coromandel ports with Burma, Lanka, and Southeast Asia in muslin, rice, Buddhism, and temple architecture.",
+    trailSlugs: ["cotton-and-indigo", "how-zero-reached-you", "spices-and-compass"],
+  },
+  "South China Sea": {
+    note: "Channelled porcelain, silk, tin, camphor, and spices between southern China, Champa, Ayutthaya, Malacca, and Manila.",
+    trailSlugs: ["spices-and-compass", "silver-tea-and-opium", "paper-and-print"],
+  },
+  "East China Sea": {
+    note: "Carried diplomats, Buddhist texts, celadon ceramics, copper coin, and silver between Ningbo, Ryukyu, Korea, and Nagasaki.",
+    trailSlugs: ["paper-and-print", "silk-road-of-faiths", "silver-tea-and-opium"],
+  },
+  "Sea of Japan": {
+    note: "Linked coastal kilns, northern fisheries, and diplomatic embassies across Honshu, Korea, and the northeast Asian mainland.",
+    trailSlugs: ["paper-and-print", "gunpowder-and-walls", "silk-road-of-faiths"],
+  },
+  "Java Sea": {
+    note: "Archipelago crossroads where Gujarati weavers, Chinese merchants, and Javanese captains bartered textiles for cloves and nutmeg.",
+    trailSlugs: ["spices-and-compass", "monsoon-mosque-and-script", "cotton-and-indigo"],
+  },
+  "Mediterranean Sea": {
+    note: "Shared basin where Phoenician alphabets, Greek mathematics, Arabic medicine, and maritime quarantine treaties converged.",
+    trailSlugs: ["quarantine-and-medicine", "paper-and-print", "how-zero-reached-you"],
+  },
+  "Red Sea": {
+    note: "Funnelled Yemeni Mocha coffee, Malabar pepper, and Indian cottons northward from Aden and Aksum toward Cairo.",
+    trailSlugs: ["coffee-and-sugar", "monsoon-mosque-and-script", "spices-and-compass"],
+  },
+  "Persian Gulf": {
+    note: "Connected Baghdad, Basra, Siraf, and Hormuz directly to Sind, Oman, and East Africa via dates, pearls, and silver.",
+    trailSlugs: ["monsoon-mosque-and-script", "how-zero-reached-you", "cotton-and-indigo"],
+  },
+  "Black Sea": {
+    note: "Joined steppe caravan terminals in Crimea with Anatolian timber, grain fleets, and plague-era maritime shipping.",
+    trailSlugs: ["quarantine-and-medicine", "gunpowder-and-walls", "words-on-the-wind"],
+  },
+  "Caspian Sea": {
+    note: "Inland corridor linking Iranian plateaus, Baku naphtha seeps, Astrakhan fur fairs, and Central Asian oasis roads.",
+    trailSlugs: ["silk-road-of-faiths", "gunpowder-and-walls", "paper-and-print"],
+  },
+  "Baltic Sea": {
+    note: "Circulated Novgorod furs, Baltic amber, timber, salted herring, and bills of credit across northern port towns.",
+    trailSlugs: ["promissory-note-credit", "paper-and-print", "words-on-the-wind"],
+  },
+  "North Sea": {
+    note: "Connected wool looms, Dutch and English bourses, printing houses, and transoceanic shipbuilding yards.",
+    trailSlugs: ["promissory-note-credit", "wire-rail-and-chip", "cotton-and-indigo"],
+  },
+  "Gulf of Mexico": {
+    note: "Linked Veracruz, Havana, and Mississippi river mouths into circum-Caribbean circuits of cacao, cochineal, sugar, and silver.",
+    trailSlugs: ["chili-pepper-plot", "columbian-kitchen", "coffee-and-sugar"],
+  },
+  "Caribbean Sea": {
+    note: "Became an archipelago laboratory of plantation sugar, African-Indigenous-European creolization, and Atlantic trade winds.",
+    trailSlugs: ["coffee-and-sugar", "columbian-kitchen", "quarantine-and-medicine"],
+  },
+  "Gulf of Guinea": {
+    note: "Connected West African lagoon ports and forest kingdoms with trans-Saharan gold circuits and Atlantic maritime routes.",
+    trailSlugs: ["columbian-kitchen", "coffee-and-sugar", "cotton-and-indigo"],
+  },
+  "Coral Sea": {
+    note: "Crossed for centuries by Melanesian and Lapita-descended navigators before Pacific submarine cables redrew the ocean.",
+    trailSlugs: ["spices-and-compass", "words-on-the-wind", "wire-rail-and-chip"],
+  },
+  "Tasman Sea": {
+    note: "Windswept southern strait crossed by Aotearoa navigators, whalers, pastoral ships, and Pacific telegraph lines.",
+    trailSlugs: ["words-on-the-wind", "wire-rail-and-chip", "cotton-and-indigo"],
+  },
+};
 
 /**
  * Names of the major seas for the map, with an approximate point to set each name at. Plain modern
@@ -30,3 +132,26 @@ export const SEAS: readonly { name: string; at: Coords; ocean?: boolean }[] = [
   { name: "Coral Sea", at: [155, -17] },
   { name: "Tasman Sea", at: [160, -38] },
 ];
+
+/** Match an ocean or open-water click to the nearest named basin and curated maritime trail slugs. */
+export function findNearestSeaBasin(coords: Coords): SeaBasin {
+  let best = SEAS[0] ?? { name: "Atlantic Ocean", at: [-38, 22] as Coords };
+  let bestKm = Number.POSITIVE_INFINITY;
+  for (const sea of SEAS) {
+    const km = haversineKm(coords, sea.at);
+    if (km < bestKm) {
+      bestKm = km;
+      best = sea;
+    }
+  }
+  const ctx = SEA_BASIN_CONTEXT[best.name] ?? {
+    note: "Cross-ocean currents and seasonal winds braided continents long before modern borders.",
+    trailSlugs: ["spices-and-compass", "columbian-kitchen"],
+  };
+  return {
+    name: best.name,
+    note: ctx.note,
+    trailSlugs: ctx.trailSlugs,
+    distanceKm: Math.round(bestKm),
+  };
+}

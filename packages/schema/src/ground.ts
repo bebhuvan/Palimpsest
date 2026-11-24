@@ -9,7 +9,7 @@ import {
 } from "./atlas.ts";
 import { type Coords, CoordsSchema, haversineKm, interpolateCityPopulation } from "./geo.ts";
 import { WorldRegionSchema } from "./lenses.ts";
-import { MUSEUM_PROVIDER_LABELS, QidSchema } from "./provenance.ts";
+import { HttpUrlSchema, MUSEUM_PROVIDER_LABELS, QidSchema } from "./provenance.ts";
 import { type Year, YearSchema } from "./time.ts";
 
 const polityMetaFields = {
@@ -389,3 +389,26 @@ export function assembleGroundDrill(input: {
     nearbyDossiers: collectNearbyDossiers(input.coords, input.dossiers),
   });
 }
+
+/** Quantize a coordinate to 0.05-degree (~5 km) tiles for cache-friendly nearby queries. */
+export function roundCoordToGrid(value: number): number {
+  return Math.round(value * 20) / 20;
+}
+
+export const NearbyWikiPlaceSchema = z.object({
+  title: z.string().min(1),
+  pageId: z.number().int().positive(),
+  distMeters: z.number().nonnegative(),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  url: HttpUrlSchema,
+});
+export type NearbyWikiPlace = z.infer<typeof NearbyWikiPlaceSchema>;
+
+export const NearbyWikiResponseSchema = z.object({
+  schemaVersion: z.literal(1),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  places: z.array(NearbyWikiPlaceSchema),
+});
+export type NearbyWikiResponse = z.infer<typeof NearbyWikiResponseSchema>;

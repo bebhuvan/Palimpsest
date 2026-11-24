@@ -9,13 +9,16 @@ import {
   type GroundStratum,
   haversineKm,
   interpolateCityPopulation,
+  type NearbyWikiResponse,
+  type OriginTrailSummary,
   REGION_LABELS,
   SLIDER_MAX,
   warpedSliderToYear,
   type Year,
   yearToWarpedSlider,
 } from "@atlas/schema";
-import { formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
+import { fetchNearbyWiki, formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
+import { findNearestSeaBasin } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -23,6 +26,7 @@ interface Props {
   loading: boolean;
   year: Year;
   embedded?: boolean | undefined;
+  trails?: readonly OriginTrailSummary[] | undefined;
   onClose: () => void;
   onSelectYear: (y: Year) => void;
   onDrillCoords: (coords: Coords) => void;
@@ -30,6 +34,7 @@ interface Props {
   onSelectDossier: (slug: string, year?: Year) => void;
   onPeekEntity: (slug: string) => void;
   onSelectPolity?: ((slug: string, peakYear?: Year) => void) | undefined;
+  onSelectTrail?: ((slug: string) => void) | undefined;
 }
 
 const {
@@ -37,6 +42,7 @@ const {
   loading,
   year,
   embedded = false,
+  trails = [],
   onClose,
   onSelectYear,
   onDrillCoords,
@@ -44,6 +50,7 @@ const {
   onSelectDossier,
   onPeekEntity,
   onSelectPolity,
+  onSelectTrail,
 }: Props = $props();
 
 const QUICK_JUMPS: readonly { label: string; coords: Coords }[] = [
@@ -72,6 +79,9 @@ let locating = $state(false);
 let geoNotice = $state<string | null>(null);
 let copied = $state(false);
 let hoveredStratum = $state<GroundStratum | null>(null);
+let nearbyWiki = $state<NearbyWikiResponse | null>(null);
+let wikiLoading = $state(false);
+let wikiSeq = 0;
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
 $effect(() => {
@@ -79,6 +89,48 @@ $effect(() => {
     if (copyTimer) clearTimeout(copyTimer);
   };
 });
+
+$effect(() => {
+  const coords = ground?.coords;
+  const seq = ++wikiSeq;
+  nearbyWiki = null;
+  if (!coords) {
+    wikiLoading = false;
+    return;
+  }
+  wikiLoading = true;
+  void fetchNearbyWiki(coords)
+    .then((res) => {
+      if (seq === wikiSeq) nearbyWiki = res;
+    })
+    .finally(() => {
+      if (seq === wikiSeq) wikiLoading = false;
+    });
+});
+
+const seaBasin = $derived(ground?.isOcean ? findNearestSeaBasin(ground.coords) : null);
+const matchedSeaTrails = $derived.by(() => {
+  if (!seaBasin) return [];
+  const bySlug = new Map(trails.map((t) => [t.slug, t]));
+  return seaBasin.trailSlugs
+    .map((slug) => bySlug.get(slug))
+    .filter((t): t is OriginTrailSummary => t !== undefined);
+});
+
+function externalCoordLinks(coords: Coords): { geohackUrl: string; wikiSpecialUrl: string } {
+  const absLat = Math.abs(coords[1]).toFixed(4);
+  const ns = coords[1] >= 0 ? "N" : "S";
+  const absLon = Math.abs(coords[0]).toFixed(4);
+  const ew = coords[0] >= 0 ? "E" : "W";
+  return {
+    geohackUrl: `https://geohack.toolforge.org/geohack.php?params=${absLat}_${ns}_${absLon}_${ew}`,
+    wikiSpecialUrl: `https://en.wikipedia.org/wiki/Special:Nearby#/coord/${coords[1].toFixed(4)},${coords[0].toFixed(4)}`,
+  };
+}
+
+function formatMeterDistance(meters: number): string {
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+}
 
 interface PlacedBar {
   stratum: GroundStratum;
@@ -312,13 +364,27 @@ function formatCompactPop(pop: number): string {
 
         {#if ground.isOcean}
           <div class="ocean-card">
-            <h3 class="serif ocean-title">Open Maritime & Unmapped Waters</h3>
+            <h3 class="serif ocean-title">{seaBasin ? seaBasin.name : "Open Maritime & Unmapped Waters"}</h3>
             <p>
+              {seaBasin ? seaBasin.note : ""}
               No consolidated Cliopatria territorial boundary covers cell
               <span class="tabular">{formatCoords(ground.cellCoords)}</span>.
               Atlas of When leaves open seas free of invented borders—browse nearby coastal cities,
-              linguistic horizons, primary archives, or curated regional dossiers below.
+              linguistic horizons, primary archives, or maritime origin trails below.
             </p>
+            {#if matchedSeaTrails.length > 0 && onSelectTrail}
+              <div class="ocean-trails">
+                {#each matchedSeaTrails as trail (trail.slug)}
+                  <button
+                    type="button"
+                    class="chip-action"
+                    onclick={() => onSelectTrail(trail.slug)}
+                  >
+                    {trail.everydayItem} →
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
         {:else}
           <div class="timeline-card">
@@ -735,6 +801,44 @@ function formatCompactPop(pop: number): string {
           </div>
         </section>
       {/if}
+
+      {@const extLinks = externalCoordLinks(ground.coords)}
+      <section class="section">
+        <div class="section-head">
+          <h2 class="gz-kicker section-label">Explore This Coordinate Further</h2>
+          <span class="count-meta tabular">
+            {#if nearbyWiki && nearbyWiki.places.length > 0}
+              {nearbyWiki.places.length} nearby
+            {:else if wikiLoading}
+              Checking…
+            {:else}
+              Open gazetteers
+            {/if}
+          </span>
+        </div>
+        {#if nearbyWiki && nearbyWiki.places.length > 0}
+          <ul class="wiki-place-list">
+            {#each nearbyWiki.places as place (place.pageId)}
+              <li class="wiki-place-row">
+                <a href={place.url} target="_blank" rel="noopener noreferrer" class="wiki-place-link">
+                  <span class="serif">{place.title}</span>
+                  <span class="count-meta tabular">{formatMeterDistance(place.distMeters)} ↗</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {:else if wikiLoading}
+          <p class="wiki-status">Checking nearby Wikipedia records…</p>
+        {/if}
+        <div class="ext-coord-links">
+          <a href={extLinks.wikiSpecialUrl} target="_blank" rel="noopener noreferrer" class="chip-action secondary ext-link">
+            Wikipedia Nearby ↗
+          </a>
+          <a href={extLinks.geohackUrl} target="_blank" rel="noopener noreferrer" class="chip-action secondary ext-link">
+            Wikimedia GeoHack ↗
+          </a>
+        </div>
+      </section>
     {/if}
   </div>
 </article>
@@ -1346,5 +1450,46 @@ function formatCompactPop(pop: number): string {
     font-weight: 400;
     line-height: 1.25;
     transition: color 180ms ease;
+  }
+  .ocean-trails,
+  .ext-coord-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .wiki-place-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wiki-place-row {
+    border-top: 1px solid var(--line);
+  }
+  .wiki-place-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 0;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 15px;
+    transition: color 180ms ease;
+  }
+  .wiki-place-link:hover {
+    color: var(--rubric);
+  }
+  .wiki-status {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .ext-link {
+    text-decoration: none;
   }
 </style>

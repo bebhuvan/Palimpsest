@@ -18,6 +18,8 @@ import {
   type HistoricalCity,
   haversineKm,
   type LanguagePoint,
+  type NearbyWikiResponse,
+  NearbyWikiResponseSchema,
   neighborCellIds,
   type OriginTrail,
   type OriginTrailSummary,
@@ -28,6 +30,7 @@ import {
   type RuntimeCapabilities,
   RuntimeCapabilitiesSchema,
   rankStaticSearch,
+  roundCoordToGrid,
   type SearchDocKind,
   type SearchHit,
   type SearchResponse,
@@ -443,4 +446,26 @@ export async function queryGlobalSearch(
   const polities = await loadPolitiesIndex();
   const docs = getStaticSearchCorpus(ctx, polities);
   return rankStaticSearch(docs, opts);
+}
+
+const nearbyWikiCache = new Map<string, Promise<NearbyWikiResponse | null>>();
+
+/** Fetch edge-cached Wikipedia GeoSearch landmarks near `coords` when running on the Worker runtime. */
+export async function fetchNearbyWiki(coords: Coords): Promise<NearbyWikiResponse | null> {
+  const caps = await getRuntimeCapabilities();
+  if (caps.mode !== "worker-d1") return null;
+  const rLon = roundCoordToGrid(coords[0]);
+  const rLat = roundCoordToGrid(coords[1]);
+  const key = `${rLat},${rLon}`;
+  const existing = nearbyWikiCache.get(key);
+  if (existing) return existing;
+  const promise = fetch(`/api/v1/nearby-wiki?lat=${rLat}&lon=${rLon}`)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const parsed = NearbyWikiResponseSchema.safeParse(await res.json());
+      return parsed.success ? parsed.data : null;
+    })
+    .catch(() => null);
+  nearbyWikiCache.set(key, promise);
+  return promise;
 }

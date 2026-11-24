@@ -121,12 +121,17 @@ export {
   GroundTileSchema,
   type LandOutline,
   LandOutlineSchema,
+  type NearbyWikiPlace,
+  NearbyWikiPlaceSchema,
+  type NearbyWikiResponse,
+  NearbyWikiResponseSchema,
   POLITY_TONE_COUNT,
   PolitiesIndexSchema,
   type PolityIndexEntry,
   PolityIndexEntrySchema,
   type PolityTones,
   PolityTonesSchema,
+  roundCoordToGrid,
   unpackGroundStrata,
 } from "./ground.ts";
 export type { CausalStep, DeepInsight, MythCheck } from "./insights.ts";

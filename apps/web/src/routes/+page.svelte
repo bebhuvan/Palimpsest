@@ -942,6 +942,7 @@ onMount(() => {
           activeLens={lens}
           ground={activeGround}
           {groundLoading}
+          trails={data.index.trails}
           onClose={() => {
             clearPolityState();
             clearGroundState();
@@ -967,12 +968,16 @@ onMount(() => {
             mobileSnap = "peek";
             flyTarget = { coords, zoom, nonce: ++nonce };
           }}
+          onSelectTrail={(slug) => {
+            void startTrail(slug);
+          }}
         />
       {:else if groundPin !== null && studioMode === "split"}
         <GroundDrillPanel
           ground={activeGround}
           loading={groundLoading}
           {year}
+          trails={data.index.trails}
           onClose={() => {
             clearGroundState();
             clearPolityState();
@@ -995,6 +1000,9 @@ onMount(() => {
           onPeekEntity={(slug) => (peekSlug = slug)}
           onSelectPolity={(slug, peak) => {
             void openPolity(slug, groundPin ?? undefined, peak ?? year, "push");
+          }}
+          onSelectTrail={(slug) => {
+            void startTrail(slug);
           }}
         />
       {:else}

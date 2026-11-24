@@ -8,6 +8,7 @@ import {
   formatYearSpan,
   type GroundDrillResponse,
   type MapLens,
+  type OriginTrailSummary,
   type PolityBrief,
   REGION_LABELS,
   type Year,
@@ -25,6 +26,7 @@ interface Props {
   activeLens?: MapLens | undefined;
   ground: GroundDrillResponse | null;
   groundLoading: boolean;
+  trails?: readonly OriginTrailSummary[] | undefined;
   onClose: () => void;
   onSelectPolity: (slugOrName: string, year?: Year) => void;
   onSelectDossier: (slug: string, year?: Year) => void;
@@ -32,6 +34,7 @@ interface Props {
   onJumpYear: (year: Year) => void;
   onDrillCoords: (coords: Coords) => void;
   onFlyTo: (coords: Coords, zoom?: number) => void;
+  onSelectTrail?: ((slug: string) => void) | undefined;
 }
 
 const {
@@ -41,6 +44,7 @@ const {
   activeLens = "peoples",
   ground,
   groundLoading,
+  trails = [],
   onClose,
   onSelectPolity,
   onSelectDossier,
@@ -48,6 +52,7 @@ const {
   onJumpYear,
   onDrillCoords,
   onFlyTo,
+  onSelectTrail,
 }: Props = $props();
 
 type Tab = "overview" | "rulers" | "places" | "archives" | "ground";
@@ -584,6 +589,7 @@ function formatPop(pop: number): string {
           {ground}
           loading={groundLoading}
           {year}
+          {trails}
           embedded={true}
           {onClose}
           onSelectYear={onJumpYear}
@@ -592,6 +598,7 @@ function formatPop(pop: number): string {
           {onSelectDossier}
           {onPeekEntity}
           onSelectPolity={(slug, peak) => onSelectPolity(slug, peak)}
+          {onSelectTrail}
         />
       {/if}
     </div>

@@ -1,13 +1,14 @@
 import { RuntimeCapabilitiesSchema } from "@atlas/schema";
 import { handleGroundRequest } from "./ground.ts";
 import { CORS_HEADERS, errorResponse, extractSafeR2Key, jsonResponse } from "./http.ts";
+import { handleNearbyWikiRequest } from "./nearby-wiki.ts";
 import { handleSearchRequest } from "./search.ts";
 import { handleTileRequest } from "./tiles.ts";
 
 const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
 
 async function runApiRoute(
-  event: "search_error" | "ground_error" | "tile_error" | "data_error",
+  event: "search_error" | "ground_error" | "tile_error" | "data_error" | "nearby_wiki_error",
   handler: () => Promise<Response>,
 ): Promise<Response> {
   try {
@@ -140,6 +141,10 @@ export default {
 
     if (url.pathname === "/api/v1/ground") {
       return runApiRoute("ground_error", () => handleGroundRequest(url, env.ATLAS_DB));
+    }
+
+    if (url.pathname === "/api/v1/nearby-wiki") {
+      return runApiRoute("nearby_wiki_error", () => handleNearbyWikiRequest(url));
     }
 
     if (url.pathname.startsWith("/api/v1/")) {

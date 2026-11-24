@@ -2,6 +2,7 @@ import type { BridgeCard } from "@atlas/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
+import { findNearestSeaBasin } from "../src/lib/seas.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
   slug: "x",
@@ -51,5 +52,18 @@ describe("Glaze reading rules", () => {
       "#C4E1D5",
       "#C5D1EE",
     ]);
+  });
+
+  it("matches open-ocean coordinates to named sea basins and curated trail slugs", () => {
+    const med = findNearestSeaBasin([16, 35]);
+    expect(med.name).toBe("Mediterranean Sea");
+    expect(med.trailSlugs.length).toBeGreaterThanOrEqual(2);
+
+    const arabian = findNearestSeaBasin([62, 15]);
+    expect(arabian.name).toBe("Arabian Sea");
+    expect(arabian.trailSlugs).toContain("monsoon-mosque-and-script");
+
+    const pacific = findNearestSeaBasin([-150, 10]);
+    expect(pacific.name).toBe("Pacific Ocean");
   });
 });

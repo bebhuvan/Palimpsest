@@ -1,10 +1,11 @@
 # PROGRESS — Atlas of When (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State:** **Phase 2 & Phase 2b (Living Rabbit Holes, Zero Empty Dots, Shocks Conflicts Layer, Deep-Dive Dossier Sidebar, Model Attribution) complete on `feat/glaze-frontend` (2026-11-23); not merged, not deployed.**
-- **What changed (Phase 2 + 2b):**
-  - **Shocks `conflict.core` (`64 / 64`, `openai/gpt-6-luna` `reasoning=medium`):** Built [`conflict-catalog.ts`](pipeline/src/compile/conflict-catalog.ts) (`64` global battles/sieges/wars/rebellions across all 8 regions), [`conflict-synthesis.ts`](pipeline/src/compile/conflict-synthesis.ts), lazy `/api/v1/conflicts.json` (`85.3 KB`, `64/64` with `wikiLinks` + `modelMeta`), and clickable crimson `conflicts-dots` in [`GlobeStage.svelte`](apps/web/src/lib/components/GlobeStage.svelte) (`~$0.035` total).
-  - **Zero Empty Dots & Sharded Rabbit Holes:** Compiled `15` lazy `/api/v1/notes/*.json` shards (`1,467` dot notes) via [`dot-notes.ts`](pipeline/src/compile/dot-notes.ts) & [`notes-client.ts`](apps/web/src/lib/notes-client.ts): **`600`** `place.core` cities, **`450`** `language.core` tongues (`opencode-go/hy4-flash-free`, `$0.00`, prioritizing landmark languages like `Cusco Quechua` + instant family-homeland client fallback), and **`417`** archive/postmark notes (`102` artifacts + `315` letters).
-  - **Fluent Prose, Deep-Dive Sidebar & Exact Model Attribution:** Synthesized `58/58` `v5.0` dossiers (`deepseek-v4.1-flash`) and `580` `entity.core` records (`578` hydrated at build); added `"Deep dive"` tab (`deepInsights`, `mythVsEvidence`, `causalChain`, `archivalSilences`, `entities`) in [`DossierStudio.svelte`](apps/web/src/lib/components/DossierStudio.svelte) and exact `ModelNote` badges everywhere.
-- **Verified (2026-11-23):** `npm run seed` (`12,043` polities, `1,540` briefs, `600` enriched cities, `450` enriched languages, `64` conflicts, `58` dossiers, `578` enriched entities, `15` note shards / `1,467` notes, `10,618` search docs), `npm run check`, `npm run build`, `npm run audit:corpus -- --strict`, and `npx wrangler deploy --dry-run` all passing.
-- **Next:** Commit & merge `feat/glaze-frontend`, expand free `place.core` / `language.core` / `entity.core` coverage to remaining dots, and advance to Slice `S5` R2/custom-domain rollout.
+- **Current State:** **`master` at `v3-glaze-baseline` (`d2617ee`, 2026-11-24).** Phase 2/2b/3 & Glaze studio merged cleanly (`0` warnings, `36/36` tests, `0` strict audit defects). Active slice: **S5a**.
+- **Verified Baseline Corpus (`v3-glaze-baseline`):**
+  - `1,540` polities (`1,540` briefs, `1,436` deep lenses, `132` `links.graph`), `1,599` cities (`830` `place.core`), `1,929` languages (`650` `language.core`), `82` dossiers, `580` entities (`678` `entity.core`), `16` trails, `144` conflicts, `64` belief sites, `64` voices, `132` museum objects, `315` postmark dispatches, `47` Akshara books (`1,004` tables).
+- **Active S5a–S5d Plan:**
+  - **S5a (now):** Scholarly `links.graph` v2.0 (honest `min(0)` + no speculation), `--models` multi-model free OpenCode pool, route smokes, then 100% map dot & link saturation.
+  - **S5b:** 4-layer Cloudflare R2/D1 geometry-vs-prose sharding, `relief.pmtiles`, `catalogs/` consolidation, Zero-Dead-Clicks ocean/Wiki fallback.
+  - **S5c:** `40+` Everyday Origin Trails, `200+` Science/Math/Art/Lit discovery dots, `140+` dossiers, `1,500+` entities, `90%+` `englishContrast`, Braided Humanity view.
+  - **S5d:** R2 buckets + Custom Domain, Production D1 seed, Core Web Vitals & live launch.

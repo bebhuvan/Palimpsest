@@ -791,6 +791,7 @@ async function collectPolityWorkQueue(
   vault: Vault,
   opts: PolityBatchOptions,
   shouldSkip: (item: SynthesisWorkItem) => Promise<boolean>,
+  preSkipSlugs?: ReadonlySet<string>,
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number }> {
   const rawDir = join(rootDir, "data/raw");
   const strat = loadCliopatriaStratigraphy(join(rawDir, "cliopatria-v0.2.0.zip"));
@@ -813,7 +814,11 @@ async function collectPolityWorkQueue(
     languages,
     archivesIndex,
   });
-  const batch = selectPolityBatch(slotted, opts);
+  const candidates =
+    preSkipSlugs && preSkipSlugs.size > 0
+      ? slotted.filter((s) => !preSkipSlugs.has(s.slug))
+      : slotted;
+  const batch = selectPolityBatch(candidates, opts);
   const wdCache = new Map<Qid, WikidataSummary | null>();
   const queue: SynthesisWorkItem[] = [];
   let skipped = 0;
@@ -839,6 +844,10 @@ export async function collectNonSparsePolityPassQueue(
   promptVersion: string,
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number; skippedSparse: number }> {
   let skippedSparse = 0;
+  const preSkipSlugs =
+    opts.limit !== undefined && !opts.force && !opts.slugs
+      ? vault.getPinnedSlugsForPass("polity", passId, promptVersion)
+      : undefined;
   const { queue, skipped } = await collectPolityWorkQueue(
     rootDir,
     vault,
@@ -856,6 +865,7 @@ export async function collectNonSparsePolityPassQueue(
           existing.promptVersion === promptVersion,
       );
     },
+    preSkipSlugs,
   );
   return { queue, skipped, skippedSparse };
 }

@@ -197,7 +197,9 @@ function resolvePinnedCount(
 ): number {
   if (spec.passId === "polity.core") return counts.polities;
   if (spec.passId === "dossier.insights") return counts.dossiers;
-  const hit = counts.passes.find((p) => p.passId === spec.passId);
+  const hit = counts.passes.find(
+    (p) => p.passId === spec.passId && p.promptVersion === spec.promptVersion,
+  );
   return hit ? hit.count : 0;
 }
 

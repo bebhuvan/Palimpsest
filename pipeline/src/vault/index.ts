@@ -374,6 +374,19 @@ export class Vault {
     return { dossiers: dRow.n, polities: pRow.n, passes: passRows };
   }
 
+  getPinnedSlugsForPass(
+    targetKind: EnrichmentTargetKind,
+    passId: string,
+    promptVersion: string,
+  ): Set<string> {
+    const rows = this.db
+      .prepare(
+        "SELECT slug FROM enrichment_passes WHERE target_kind = ? AND pass_id = ? AND prompt_version = ?",
+      )
+      .all(targetKind, passId, promptVersion) as Array<{ slug: string }>;
+    return new Set(rows.map((r) => r.slug));
+  }
+
   close(): void {
     this.db.close();
   }

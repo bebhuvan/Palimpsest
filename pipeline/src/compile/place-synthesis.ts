@@ -245,10 +245,21 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
   const rawCities = buildCities(join(rootDir, "data/raw/chandlerV2.csv"));
   const seenSlugs = new Set<string>();
   const allSeeds = rawCities.map((c) => buildPlaceSeed(c, seenSlugs));
-  const batch = selectCityBatch(allSeeds, opts);
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
+    const candidates =
+      opts.limit !== undefined && !opts.force && !opts.slugs
+        ? (() => {
+            const pinned = vault.getPinnedSlugsForPass(
+              "place",
+              PLACE_PASS_ID,
+              PLACE_PROMPT_VERSION,
+            );
+            return allSeeds.filter((s) => !pinned.has(s.slug));
+          })()
+        : allSeeds;
+    const batch = selectCityBatch(candidates, opts);
     if (!opts.dryRun) await harvestMissingCityWikis(vault, batch);
     const { queue, skipped } = await collectPlaceQueue(rootDir, vault, batch, Boolean(opts.force));
 

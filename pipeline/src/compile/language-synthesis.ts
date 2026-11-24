@@ -186,15 +186,26 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
   const concurrency = Math.max(1, Math.min(6, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 0.5;
   const languages = loadPeoplesJson(rootDir);
-  const batch = selectBalancedBatch(languages, opts, {
-    getSlug: (l) => toPassSlug(l.id),
-    score: scoreLanguagePriority,
-    getBucket: (l) => l.macroarea,
-    label: "language",
-  });
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
+    const candidates =
+      opts.limit !== undefined && !opts.force && !opts.slugs
+        ? (() => {
+            const pinned = vault.getPinnedSlugsForPass(
+              "language",
+              LANGUAGE_PASS_ID,
+              LANGUAGE_PROMPT_VERSION,
+            );
+            return languages.filter((l) => !pinned.has(toPassSlug(l.id)));
+          })()
+        : languages;
+    const batch = selectBalancedBatch(candidates, opts, {
+      getSlug: (l) => toPassSlug(l.id),
+      score: scoreLanguagePriority,
+      getBucket: (l) => l.macroarea,
+      label: "language",
+    });
     if (!opts.dryRun) await harvestMissingLanguageWikis(vault, batch);
     const { queue, skipped } = await collectLanguageQueue(
       rootDir,

@@ -1,4 +1,20 @@
 import type { Qid } from "@atlas/schema";
+import {
+  BRAIDED_ANCIENT_A_BRIDGE_WHY,
+  BRAIDED_ANCIENT_A_SPECS,
+} from "./core-catalog-braided-ancient-a.ts";
+import {
+  BRAIDED_ANCIENT_B_BRIDGE_WHY,
+  BRAIDED_ANCIENT_B_SPECS,
+} from "./core-catalog-braided-ancient-b.ts";
+import {
+  BRAIDED_MODERN_A_BRIDGE_WHY,
+  BRAIDED_MODERN_A_SPECS,
+} from "./core-catalog-braided-modern-a.ts";
+import {
+  BRAIDED_MODERN_B_BRIDGE_WHY,
+  BRAIDED_MODERN_B_SPECS,
+} from "./core-catalog-braided-modern-b.ts";
 import { EXPANSION_BRIDGE_WHY, EXPANSION_DOSSIER_SPECS } from "./core-catalog-expansion.ts";
 import {
   MODERN_SCIENCE_BRIDGE_WHY,
@@ -4519,6 +4535,10 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   },
   ...EXPANSION_DOSSIER_SPECS,
   ...MODERN_SCIENCE_DOSSIER_SPECS,
+  ...BRAIDED_ANCIENT_A_SPECS,
+  ...BRAIDED_ANCIENT_B_SPECS,
+  ...BRAIDED_MODERN_A_SPECS,
+  ...BRAIDED_MODERN_B_SPECS,
 ];
 
 export const CORE_HARVEST_QIDS: readonly Qid[] = [
@@ -4716,4 +4736,8 @@ export const CORE_BRIDGE_WHY: Record<string, Record<string, string>> = {
   },
   ...EXPANSION_BRIDGE_WHY,
   ...MODERN_SCIENCE_BRIDGE_WHY,
+  ...BRAIDED_ANCIENT_A_BRIDGE_WHY,
+  ...BRAIDED_ANCIENT_B_BRIDGE_WHY,
+  ...BRAIDED_MODERN_A_BRIDGE_WHY,
+  ...BRAIDED_MODERN_B_BRIDGE_WHY,
 };

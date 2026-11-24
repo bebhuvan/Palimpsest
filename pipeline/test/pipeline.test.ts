@@ -557,9 +557,9 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     process.env.ATLAS_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
-      expect(stats.dossiersCount).toBe(82);
-      expect(stats.entitiesCount).toBe(405);
-      expect(stats.beaconsCount).toBe(94);
+      expect(stats.dossiersCount).toBe(142);
+      expect(stats.entitiesCount).toBe(646);
+      expect(stats.beaconsCount).toBe(154);
       expect(stats.trailsCount).toBe(40);
       expect(stats.museumCount).toBe(132);
       const archivesJson = ArchivesIndexSchema.parse(

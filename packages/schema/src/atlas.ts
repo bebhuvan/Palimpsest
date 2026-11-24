@@ -456,12 +456,32 @@ const TrailStopSchema = z.object({
   citations: z.array(z.string().min(1)).min(1),
 });
 
+export const ORIGIN_TRAIL_THEMES = [
+  "kitchen-crops",
+  "words-scripts",
+  "numbers-money",
+  "science-medicine",
+  "craft-music-games",
+  "faiths-ideas",
+] as const;
+const OriginTrailThemeSchema = z.enum(ORIGIN_TRAIL_THEMES);
+export type OriginTrailTheme = z.infer<typeof OriginTrailThemeSchema>;
+export const TRAIL_THEME_LABELS: Record<OriginTrailTheme, string> = {
+  "kitchen-crops": "Kitchen & Crops",
+  "words-scripts": "Words & Scripts",
+  "numbers-money": "Numbers & Money",
+  "science-medicine": "Science & Medicine",
+  "craft-music-games": "Craft, Music & Games",
+  "faiths-ideas": "Faiths & Ideas",
+};
+
 const trailHead = {
   slug: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1),
   everydayItem: z.string().min(1),
   hook: z.string().min(1),
   accentColor: z.string().min(1),
+  theme: OriginTrailThemeSchema.optional(),
   lenses: z.array(MapLensSchema).min(1),
   yearSpan: z.tuple([YearSchema, YearSchema]),
 } as const;
@@ -469,6 +489,7 @@ const trailHead = {
 const OriginTrailSummarySchema = z.object({
   ...trailHead,
   stopCount: z.number().int().min(3),
+  stopCoords: z.array(CoordsSchema).min(2).optional(),
 });
 export type OriginTrailSummary = z.infer<typeof OriginTrailSummarySchema>;
 

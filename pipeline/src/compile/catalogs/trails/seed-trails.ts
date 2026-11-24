@@ -1,5 +1,6 @@
 import type { OriginTrail } from "@atlas/schema";
 import { collectSources } from "../../seed-sources.ts";
+import { buildBraidedOriginTrails } from "./seed-trails-braided.ts";
 import { buildExpansionOriginTrails } from "./seed-trails-expansion.ts";
 
 export function buildOriginTrails(): OriginTrail[] {
@@ -11,6 +12,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Chili Pepper",
       hook: "How a Mesoamerican pod reached Konkan kitchens and Sichuan woks within two generations of 1492.",
       accentColor: "#C83E2B",
+      theme: "kitchen-crops",
       lenses: ["routes", "craft"],
       yearSpan: [1519, 1620],
       summary:
@@ -87,6 +89,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Coffee",
       hook: "Trace your morning cup from Ethiopian forest cherries through Yemeni ports to Ottoman cafés.",
       accentColor: "#147D64",
+      theme: "kitchen-crops",
       lenses: ["routes", "beliefs", "voices"],
       yearSpan: [1450, 1700],
       summary:
@@ -163,6 +166,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "The Digit Zero (0)",
       hook: "From 7th-century Ujjain astronomies to Baghdad translation halls and Cambridge equations.",
       accentColor: "#0F62FE",
+      theme: "numbers-money",
       lenses: ["beliefs", "craft", "routes"],
       yearSpan: [628, 1692],
       summary:
@@ -238,6 +242,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Cotton Shirt",
       hook: "Follow South Asian cotton from ancient Malabar harbors to Gujarat calicoes, Mysore weavers, and Gandhi's 1924 charkha postcard.",
       accentColor: "#B45309",
+      theme: "craft-music-games",
       lenses: ["routes", "craft", "voices"],
       yearSpan: [60, 1924],
       summary:
@@ -375,6 +380,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Paper",
       hook: "Trace paper from Han Luoyang workshops through Talas, Samarkand, Baghdad, and Córdoba to Mainz movable type.",
       accentColor: "#8B5CF6",
+      theme: "words-scripts",
       lenses: ["craft", "routes", "beliefs"],
       yearSpan: [105, 1453],
       summary:
@@ -498,6 +504,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Nutmeg & Compass",
       hook: "Follow Maluku cloves, Sumatran pepper, and magnetic needles across Chola fleets, Venetian galleys, Ryukyu junks, and Red-Seal ships.",
       accentColor: "#D97706",
+      theme: "kitchen-crops",
       lenses: ["routes", "craft", "peoples"],
       yearSpan: [1025, 1615],
       summary:
@@ -633,6 +640,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Quarantine & Public Health",
       hook: "Trace clinical epidemiology from Procopius's 542 Constantinople account and Baghdad's bimaristans to Granada's contagion theory and 1918 relief.",
       accentColor: "#0E7490",
+      theme: "science-medicine",
       lenses: ["shocks", "voices", "craft"],
       yearSpan: [541, 1918],
       summary:
@@ -736,6 +744,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Everyday Words",
       hook: "Four everyday words — sugar, algebra, monsoon, calico — carrying centuries of Indian Ocean, Persian, and Arabic contact on your tongue.",
       accentColor: "#9333EA",
+      theme: "words-scripts",
       lenses: ["beliefs", "routes", "craft"],
       yearSpan: [420, 1650],
       summary:
@@ -839,6 +848,7 @@ export function buildOriginTrails(): OriginTrail[] {
       everydayItem: "Promissory Note",
       hook: "How merchants wired fortunes across Tang China, Cairo, Venice, and Surat centuries before electronic banking.",
       accentColor: "#0D9488",
+      theme: "numbers-money",
       lenses: ["routes", "craft"],
       yearSpan: [750, 1665],
       summary:
@@ -936,5 +946,6 @@ export function buildOriginTrails(): OriginTrail[] {
       sources: collectSources(["wpHundiFinance", "wpChangan", "akMoreland1623"]),
     },
     ...buildExpansionOriginTrails(),
+    ...buildBraidedOriginTrails(),
   ];
 }

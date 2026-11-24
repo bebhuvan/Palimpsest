@@ -6,9 +6,12 @@ import {
   type EntitySummary,
   formatYear,
   formatYearSpan,
+  ORIGIN_TRAIL_THEMES,
+  type OriginTrailTheme,
   REGION_LABELS,
   type SearchHit,
   type SearchResponse,
+  TRAIL_THEME_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
 } from "@atlas/schema";
@@ -189,6 +192,16 @@ function dateOf(hit: SearchHit): string {
 
 /** The trail being read in the list, traced on the chart beside it. */
 let tracedTrail = $state<string | null>(null);
+let trailTheme = $state<OriginTrailTheme | "all">("all");
+const trailThemeCounts = $derived(
+  ORIGIN_TRAIL_THEMES.map((theme) => ({
+    theme,
+    n: data.trails.filter((item) => item.theme === theme).length,
+  })).filter((entry) => entry.n > 0),
+);
+const filteredTrails = $derived(
+  trailTheme === "all" ? data.trails : data.trails.filter((item) => item.theme === trailTheme),
+);
 
 const dossiersByRegion = $derived(
   WORLD_REGIONS.map((r) => ({
@@ -355,18 +368,30 @@ const jsonLd = $derived({
     </header>
 
     <section id="trails" class="dir-block">
-      <h2>Where did your morning come from?</h2>
-      <p class="gz-intro">Each trail follows one everyday thing across centuries and continents.</p>
+      <h2>How We Are Braided — Everyday Origin Trails</h2>
+      <p class="gz-intro">Nothing we eat, wear, count, or read arrived untouched: follow everyday things across borders and centuries.</p>
+      <div class="filters trail-filters">
+        <nav class="types" aria-label="Filter braided origin trails by theme">
+          <button type="button" class="gz-tab" aria-pressed={trailTheme === "all"} onclick={() => (trailTheme = "all")}>
+            All <span class="n tabular">{data.trails.length}</span>
+          </button>
+          {#each trailThemeCounts as entry (entry.theme)}
+            <button type="button" class="gz-tab" aria-pressed={trailTheme === entry.theme} onclick={() => (trailTheme = entry.theme)}>
+              {TRAIL_THEME_LABELS[entry.theme]} <span class="n tabular">{entry.n}</span>
+            </button>
+          {/each}
+        </nav>
+      </div>
       <div class="trails">
         <div class="trails-plate">
           <AtlasPlate
-            routes={data.trails.map((t) => ({ slug: t.slug, label: t.title, stops: t.stops.map((st) => st.coords) }))}
+            routes={filteredTrails.map((t) => ({ slug: t.slug, label: t.title, stops: t.stopCoords ?? [] }))}
             highlight={tracedTrail}
             onHover={(slug) => (tracedTrail = slug)}
           />
         </div>
         <ol class="trail-list">
-          {#each data.trails as t, i (t.slug)}
+          {#each filteredTrails as t, i (t.slug)}
             <li>
               <a
                 href={`/trail/${t.slug}`}
@@ -378,7 +403,7 @@ const jsonLd = $derived({
               >
                 <span class="trail-n">{roman(i + 1)}</span>
                 <span class="trail-item">{t.everydayItem}</span>
-                <span class="trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stops.length)} stops</span>
+                <span class="trail-span">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}, {countWord(t.stopCount)} stops</span>
               </a>
             </li>
           {/each}
@@ -747,8 +772,13 @@ const jsonLd = $derived({
   .trail-list {
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: 0 6px 0 0;
     border-top: 1px solid var(--ink);
+    max-height: 540px;
+    overflow-y: auto;
+  }
+  .trail-filters {
+    margin: 8px 0 20px;
   }
   .trail-list a {
     display: grid;

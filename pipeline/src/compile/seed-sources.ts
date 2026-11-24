@@ -559,6 +559,121 @@ export const COMMON_SOURCES = {
     "History of Tea, Canton System & Global Commodity Exchanges",
     "https://en.wikipedia.org/wiki/History_of_tea",
   ),
+  wpRiceHistory: wpCitation(
+    "wpRiceHistory",
+    "History of Rice Cultivation Across Monsoon Asia, West Africa & the Americas",
+    "https://en.wikipedia.org/wiki/History_of_rice_cultivation",
+  ),
+  wpCacaoChocolate: wpCitation(
+    "wpCacaoChocolate",
+    "History of Cacao Cultivation & Global Chocolate Drinks",
+    "https://en.wikipedia.org/wiki/History_of_chocolate",
+  ),
+  wpCitrusHistory: wpCitation(
+    "wpCitrusHistory",
+    "Citrus Domestication & Diffusion Across the Indian Ocean & Mediterranean",
+    "https://en.wikipedia.org/wiki/Citrus",
+  ),
+  wpPotatoHistory: wpCitation(
+    "wpPotatoHistory",
+    "Andean Potato Domestication & Eurasian Agrarian Transformation",
+    "https://en.wikipedia.org/wiki/History_of_the_potato",
+  ),
+  wpAlphabetHistory: wpCitation(
+    "wpAlphabetHistory",
+    "Proto-Sinaitic, Phoenician, Aramaic, Brahmi & Hangul Writing Traditions",
+    "https://en.wikipedia.org/wiki/History_of_the_alphabet",
+  ),
+  wpPanchatantra: wpCitation(
+    "wpPanchatantra",
+    "Panchatantra, Kalila wa-Dimna & Cross-Cultural Fable Transmission",
+    "https://en.wikipedia.org/wiki/Panchatantra",
+  ),
+  wpDictionaryHistory: wpCitation(
+    "wpDictionaryHistory",
+    "History of Bilingual Lexicons, Glossary Scrolls & Modern Dictionaries",
+    "https://en.wikipedia.org/wiki/Dictionary",
+  ),
+  wpLibrariesHistory: wpCitation(
+    "wpLibrariesHistory",
+    "History of Libraries from Nineveh & Alexandria to Timbuktu & Public Reading Rooms",
+    "https://en.wikipedia.org/wiki/History_of_libraries",
+  ),
+  wpCoinageHistory: wpCitation(
+    "wpCoinageHistory",
+    "History of Coinage, Stamped Bullion & Maritime Silver Standards",
+    "https://en.wikipedia.org/wiki/History_of_coins",
+  ),
+  wpCalendarClock: wpCitation(
+    "wpCalendarClock",
+    "History of the Seven-Day Week, Astronomical Water Clocks & Mechanical Timekeeping",
+    "https://en.wikipedia.org/wiki/Seven-day_week",
+  ),
+  wpDoubleEntry: wpCitation(
+    "wpDoubleEntry",
+    "Maritime Insurance, Commenda Partnerships & Double-Entry Bookkeeping",
+    "https://en.wikipedia.org/wiki/Double-entry_bookkeeping",
+  ),
+  wpConstitutionLaw: wpCitation(
+    "wpConstitutionLaw",
+    "Law Codes, Written Constitutions, Habeas Corpus & Abolitionist Declarations",
+    "https://en.wikipedia.org/wiki/Constitution",
+  ),
+  wpEyeglassesOptics: wpCitation(
+    "wpEyeglassesOptics",
+    "History of Optics, Ibn al-Haytham's Kitab al-Manazir & Eyeglasses",
+    "https://en.wikipedia.org/wiki/Glasses",
+  ),
+  wpBimaristan: wpCitation(
+    "wpBimaristan",
+    "Bimaristan Teaching Hospitals, Dispensaries & Civic Public Medicine",
+    "https://en.wikipedia.org/wiki/Bimaristan",
+  ),
+  wpAlgebraAlgorithm: wpCitation(
+    "wpAlgebraAlgorithm",
+    "Al-Khwarizmi, Hindu-Arabic Calculation & the Etymology of Algorithm",
+    "https://en.wikipedia.org/wiki/Muhammad_ibn_Musa_al-Khwarizmi",
+  ),
+  wpVaccinationHistory: wpCitation(
+    "wpVaccinationHistory",
+    "Inoculation & Variolation Practices Across Asia, Africa, Europe & the Americas",
+    "https://en.wikipedia.org/wiki/Variolation",
+  ),
+  wpChessHistory: wpCitation(
+    "wpChessHistory",
+    "History of Chess: Chaturanga, Shatranj & European Board Rules",
+    "https://en.wikipedia.org/wiki/History_of_chess",
+  ),
+  wpLuteOud: wpCitation(
+    "wpLuteOud",
+    "Barbat, Oud, Pipa & European Lute to Modern Six-String Guitar",
+    "https://en.wikipedia.org/wiki/Oud",
+  ),
+  wpPorcelainCobalt: wpCitation(
+    "wpPorcelainCobalt",
+    "Persian Cobalt Pigment, Jingdezhen Blue-and-White Porcelain & Global Ceramics",
+    "https://en.wikipedia.org/wiki/Blue_and_white_pottery",
+  ),
+  wpSilkDrawloom: wpCitation(
+    "wpSilkDrawloom",
+    "Chinese Drawlooms, Persian Brocade, Jacquard Punch Cards & Computing History",
+    "https://en.wikipedia.org/wiki/Drawloom",
+  ),
+  wpArchDome: wpCitation(
+    "wpArchDome",
+    "Roman, Byzantine, Islamic & Persian Dome Engineering Across Eurasia",
+    "https://en.wikipedia.org/wiki/Dome",
+  ),
+  wpAstrolabe: wpCitation(
+    "wpAstrolabe",
+    "History of the Planispheric Astrolabe & Navigational Star Tables",
+    "https://en.wikipedia.org/wiki/Astrolabe",
+  ),
+  wpBotanicalGarden: wpCitation(
+    "wpBotanicalGarden",
+    "Persian Gardens, Aztec Chinampas, Paduan & Colonial Botanical Gardens",
+    "https://en.wikipedia.org/wiki/Botanical_garden",
+  ),
 } satisfies Record<string, SourceCitation>;
 
 export function collectSources(ids: readonly (keyof typeof COMMON_SOURCES)[]): SourceCitation[] {

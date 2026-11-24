@@ -558,7 +558,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(stats.dossiersCount).toBe(82);
       expect(stats.entitiesCount).toBe(405);
       expect(stats.beaconsCount).toBe(94);
-      expect(stats.trailsCount).toBe(16);
+      expect(stats.trailsCount).toBe(40);
       expect(stats.museumCount).toBe(132);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),

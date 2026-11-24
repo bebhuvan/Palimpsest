@@ -48,11 +48,14 @@ export {
   LanguagePointSchema,
   LanguagePointsSchema,
   type MultilingualPerspective,
+  ORIGIN_TRAIL_THEMES,
   type OriginTrail,
   OriginTrailSchema,
   type OriginTrailSummary,
   OriginTrailsSchema,
+  type OriginTrailTheme,
   type StoryBeacon,
+  TRAIL_THEME_LABELS,
 } from "./atlas.ts";
 export { segmentTextWithDoors, type TextSegment } from "./doors.ts";
 export {

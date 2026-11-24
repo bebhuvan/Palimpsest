@@ -11,6 +11,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Buddhist Sutras & Cave Murals",
       hook: "How caravan merchants carried Buddhism, Greek drapery, Sanskrit medicine, and Sogdian script from Gandhara to Japan.",
       accentColor: "#B45309",
+      theme: "faiths-ideas",
       lenses: ["beliefs", "routes", "craft"],
       yearSpan: [150, 1008],
       summary:
@@ -114,6 +115,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Silver Coin & Teacup",
       hook: "How Andean silver mines funded Chinese tax reform, Manila galleons, European tea habits, and the Opium Wars.",
       accentColor: "#0D9488",
+      theme: "numbers-money",
       lenses: ["routes", "shocks", "peoples"],
       yearSpan: [1580, 1857],
       summary:
@@ -192,6 +194,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Black Powder & Cannon",
       hook: "From Song alchemists searching for immortality elixirs to Mongol siege trains, Ottoman bombards, and Mysore rockets.",
       accentColor: "#C83E2B",
+      theme: "science-medicine",
       lenses: ["shocks", "craft", "routes"],
       yearSpan: [1080, 1792],
       summary:
@@ -270,6 +273,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Potato, Maize & Tomato",
       hook: "How Indigenous American farmers bred crops that doubled Eurasian and African populations after 1492.",
       accentColor: "#15803D",
+      theme: "kitchen-crops",
       lenses: ["routes", "peoples", "craft"],
       yearSpan: [750, 1815],
       summary:
@@ -348,6 +352,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Arabic-Script Coastal Ledger",
       hook: "How seasonal winds, Gujarati sailors, and Swahili-Malay marriage ties built an oceanic Islamic world without invading armies.",
       accentColor: "#D97706",
+      theme: "faiths-ideas",
       lenses: ["beliefs", "routes", "voices"],
       yearSpan: [1331, 1615],
       summary:
@@ -426,6 +431,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Lens, Telescope & Formula",
       hook: "How Indian mathematics, Baghdad optics, Samarkand star tables, European telescopes, and modern laboratories built one shared method.",
       accentColor: "#2563EB",
+      theme: "science-medicine",
       lenses: ["craft", "beliefs", "routes"],
       yearSpan: [830, 1913],
       summary:
@@ -504,6 +510,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
       everydayItem: "Undersea Cable & Microchip",
       hook: "How gutta-percha telegraph cables, steam canals, radio waves, and silicon packets compressed six-month voyages into instant messages.",
       accentColor: "#0F62FE",
+      theme: "craft-music-games",
       lenses: ["craft", "routes", "voices"],
       yearSpan: [1857, 1991],
       summary:

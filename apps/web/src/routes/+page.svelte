@@ -300,6 +300,11 @@ const nearYear = $derived(
     .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
 );
 const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
+const featuredTrails = $derived.by(() => {
+  const matched = data.index.trails.filter((t) => t.lenses.includes(lens));
+  const rest = data.index.trails.filter((t) => !t.lenses.includes(lens));
+  return [...matched, ...rest].slice(0, 8);
+});
 const gapLabel = (gap: number) =>
   gap === 0 ? "this year" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "year" : "years"} ${gap > 0 ? "later" : "earlier"}`;
 
@@ -1044,7 +1049,7 @@ onMount(() => {
 
           <h2 class="gz-label start-label">Where did your morning come from?</h2>
           <ul class="trail-list">
-            {#each data.index.trails as trail (trail.slug)}
+            {#each featuredTrails as trail (trail.slug)}
               <li>
                 <button type="button" class="trail-row" onclick={() => void startTrail(trail.slug)}>
                   <span class="trail-item">{trail.everydayItem}</span>
@@ -1053,6 +1058,9 @@ onMount(() => {
               </li>
             {/each}
           </ul>
+          <p class="all-trails-row">
+            <a href="/explore#trails" class="all-trails-link">Explore all {data.index.trails.length} braided trails →</a>
+          </p>
 
           <a href="/explore" class="gz-action primary">
             <span class="gz-medal"><Icon name="arrow" size={18} /></span>Browse all {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails
@@ -1156,8 +1164,21 @@ onMount(() => {
   }
   .trail-list {
     list-style: none;
-    margin: 0 0 28px;
+    margin: 0 0 12px;
     padding: 0;
+  }
+  .all-trails-row {
+    margin: 0 0 26px;
+  }
+  .all-trails-link {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--lapis);
+    text-decoration: none;
+  }
+  .all-trails-link:hover {
+    color: var(--rubric);
   }
   .trail-row {
     width: 100%;

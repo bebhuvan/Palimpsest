@@ -498,7 +498,7 @@ const DISCOVERY_HUMANITIES_BASE: readonly DiscoveryCatalogEntry[] = [
     yearSpan: [1480, 1720],
     coords: [51.67, 32.65],
     region: "west-asia-north-africa",
-    wikiTitle: "Safavid painting",
+    wikiTitle: "Safavid art",
     fallbackCreator: "Reza Abbasi & Tabriz-Isfahan guild masters",
     fallbackBreakthrough:
       "Ground lapis and gold pigment folios fusing Timurid landscape spatial perspective with calligraphic brush portraits of everyday people",
@@ -710,7 +710,7 @@ const DISCOVERY_HUMANITIES_BASE: readonly DiscoveryCatalogEntry[] = [
     yearSpan: [915, 1100],
     coords: [66.9, 36.75],
     region: "central-asia-steppe",
-    wikiTitle: "Rabi'a al-Quzdari",
+    wikiTitle: "Rabia Balkhi",
     fallbackCreator: "Rabi'a bint Ka'b al-Quzdari (Balkh)",
     fallbackBreakthrough:
       "Earliest known woman poet in New Persian, remembered for bold bilingual verse and defiance of feudal honor killings",

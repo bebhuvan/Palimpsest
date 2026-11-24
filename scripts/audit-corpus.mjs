@@ -97,11 +97,13 @@ function checkEnglishSynthesisProse(text, location, defects) {
   }
 }
 
-function checkMultilingualList(items, owner, defects, stats) {
+function checkMultilingualList(items, owner, defects, stats, trackContrast = false) {
   for (const item of items ?? []) {
-    stats.multilingualTotal += 1;
-    if (typeof item.englishContrast === "string" && item.englishContrast.trim().length >= 16) {
-      stats.multilingualWithContrast += 1;
+    if (trackContrast) {
+      stats.multilingualTotal += 1;
+      if (typeof item.englishContrast === "string" && item.englishContrast.trim().length >= 16) {
+        stats.multilingualWithContrast += 1;
+      }
     }
     const loc = `${owner}.multilingual[${item.lang}]`;
     checkTextHygiene(item.summary, loc, defects);
@@ -639,15 +641,30 @@ function checkRuntimeAndBuild(defects, stats) {
   stats.archiveShardsCount = archiveStats.filesCount;
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
 
-  const discoveriesPath = join(API_DIR, "discoveries.json");
-  checkByteBudget(discoveriesPath, CATALOG_DOTS_MAX_BYTES, "data/api/v1/discoveries.json", defects);
-  if (existsSync(discoveriesPath)) {
-    for (const d of readJson(discoveriesPath)) {
-      const loc = `discovery:${d.slug}`;
-      checkTextHygiene(d.creator, `${loc}.creator`, defects);
-      checkTextHygiene(d.breakthrough, `${loc}.breakthrough`, defects);
-      checkTextHygiene(d.blurb, `${loc}.blurb`, defects);
-      checkTextHygiene(d.detail, `${loc}.detail`, defects);
+  const discoveriesDir = join(API_DIR, "discoveries");
+  const discStats = checkJsonDirBudgets(
+    discoveriesDir,
+    CATALOG_DOTS_MAX_BYTES,
+    "data/api/v1/discoveries",
+    defects,
+  );
+  stats.discoveriesShardsCount = discStats.filesCount;
+  stats.maxDiscoveriesShardBytes = discStats.maxBytes;
+  if (discStats.filesCount < 2) {
+    defects.push(
+      `[perf] expected >= 2 sharded discovery payloads at data/api/v1/discoveries (found ${discStats.filesCount})`,
+    );
+  }
+  if (existsSync(discoveriesDir)) {
+    for (const file of readdirSync(discoveriesDir).filter((f) => f.endsWith(".json"))) {
+      for (const d of readJson(join(discoveriesDir, file))) {
+        stats.discoveriesTotal += 1;
+        const loc = `discovery:${d.slug}`;
+        checkTextHygiene(d.creator, `${loc}.creator`, defects);
+        checkTextHygiene(d.breakthrough, `${loc}.breakthrough`, defects);
+        checkTextHygiene(d.blurb, `${loc}.blurb`, defects);
+        checkTextHygiene(d.detail, `${loc}.detail`, defects);
+      }
     }
   }
 
@@ -710,7 +727,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -757,6 +774,9 @@ function createStats() {
     archivesIndexBytes: null,
     archiveShardsCount: 0,
     maxArchiveShardBytes: 0,
+    discoveriesShardsCount: 0,
+    discoveriesTotal: 0,
+    maxDiscoveriesShardBytes: 0,
     maxDossierBytes: 0,
     noteShardsCount: 0,
     dotNotesTotal: 0,
@@ -777,6 +797,7 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
       `dossier:${dossier.slug}`,
       defects,
       stats,
+      true,
     );
     checkDossierGraphAndFacets(dossier, dossierSlugs, entitySlugs, defects, stats);
   }

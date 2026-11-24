@@ -460,7 +460,15 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     clearDirectoryFiles(tilesOutWeb, ".pmtiles");
     clearDirectoryFiles(join(apiOutWeb, "ground"), ".json");
   }
-  for (const sub of ["dossiers", "trails", "entities", "polities", "notes", "archives"]) {
+  for (const sub of [
+    "dossiers",
+    "trails",
+    "entities",
+    "polities",
+    "notes",
+    "archives",
+    "discoveries",
+  ]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
   }
@@ -543,7 +551,21 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeJsonDual(apiOutData, apiOutWeb, "conflicts.json", conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
   writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
-  writeJsonDual(apiOutData, apiOutWeb, "discoveries.json", discoveries);
+  const STEM_DISCOVERY_KINDS = new Set(["math", "science", "medicine", "invention"]);
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "discoveries/stem.json",
+    discoveries.filter((d) => STEM_DISCOVERY_KINDS.has(d.kind)),
+  );
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "discoveries/humanities.json",
+    discoveries.filter((d) => !STEM_DISCOVERY_KINDS.has(d.kind)),
+  );
+  rmSync(join(apiOutData, "discoveries.json"), { force: true });
+  rmSync(join(apiOutWeb, "discoveries.json"), { force: true });
   const dotNotesCount = [...noteShards.values()].reduce(
     (sum, shard) => sum + Object.keys(shard).length,
     0,

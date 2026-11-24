@@ -1,11 +1,11 @@
 # PROGRESS — Atlas of When (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State:** **`master` at S5b ☑ (2026-11-24).** `0` strict audit defects, `38/38` tests, `wrangler deploy --dry-run` (`853.89 KiB` / `137.78 KiB` gzip). Active slices: **S5a** Wave-2 `$0` saturation (background) + **S5c** Part 1.
-- **Verified Post-S5b & Wave-1 Corpus:**
-  - `1,540` polities (`1,540` briefs, `1,436` deep lenses, `247` `links.graph` v2.0 / `218` live), `1,599` cities (`1,078` `place.core`), `1,929` languages (`902` `language.core`), `82` dossiers, `580` entities (`678` `entity.core`), `16` trails, `144` conflicts, `64` belief sites, `64` voices, `132` museum objects, `315` postmark dispatches, `47` Akshara books (`1,004` tables), `10,683` search docs.
-  - **Shards & Edge (`audit:corpus --strict` 0 defects):** `atlas-index=94.9 KB`, `archiveShards=2` (`max=231.9 KB`), `noteShards=36` (`2,427` notes, `max=143.1 KB`), `explore.html=205.8 KB`, `relief-3134d0c1.pmtiles` (`1,365` tiles), `r2:sync --dry-run` (`2,330` objects / `90.36 MiB`), Zero-Dead-Clicks `findNearestSeaBasin` + `/api/v1/nearby-wiki`.
-- **Next Steps (S5a Wave-2 + S5c):**
-  - Wait for Wave-2 `$0` enrichment (`place.core` -> ~100%, `language.core`, `links.graph` v2.0) while keeping `npm run seed` paused until SQLite writers finish.
-  - Expand Everyday Origin Trails (`16 -> 40`) across 6 braided themes + slim `/explore` (`explore/+page.server.ts`).
-  - Scale `discoveries` Science/Math/Art/Lit layer (`200+`), Dossiers (`82 -> 140+`), Entities (`580 -> 1,500+`), `englishContrast` (`90%+`), then S5d live Cloudflare R2 + custom domain deploy.
+- **Current State:** **`master` at S5c ☑ (2026-11-24).** `0` strict audit defects, `38/38` tests, `@atlas/web` production build green. Ready for **S5d** Cloudflare R2/D1/Workers production launch (plus optional **"Realm & Timeline"** first-tab UX if confirmed).
+- **Verified Post-S5c Corpus (`audit:corpus --strict` `0` defects):**
+  - **Core Scale:** `142` dossiers across all 8 regions (`15–21` each, `142/142` `v6.1` insights & intro `peekDoor` hits, `615/615` `EntityCards`, dossier `englishContrast=449/492` = `91.3%`), `1,550` entities (`1,139` `entity.core`-enriched, median `1,173` words), `40` Everyday Origin Trails (`"How We Are Braided"`), `208` `discoveries` dots (`discovery.core` `208/208`).
+  - **Map & Archives:** `1,540` polities (`1,540` briefs, `1,436` deep-lenses, `571` graph-links), `1,599` cities (`1,577` enriched), `1,929` languages, `144` conflicts, `64` belief sites, `64` voices, `132` museum/mint items, `5,691` letters, `66` Akshara books, `11,737` search docs.
+  - **Budgets & Gates:** `atlas-index=165.2 KB` (`<=250`), `archives=348.8 KB` (`<=360`), `archiveShards=2` (`max=231.9 KB`), `discoveryShards=2` (`max=143.5 KB`), `maxDossier=61.6 KB` (`<=65`), `noteShards=36` (`3,476` notes, `max=207.5 KB`), `explore.html=255.3 KB` (`<=280`); `npm run check` (`4.1%` test LOC, `0` clones, `38/38` tests) green.
+- **Next Steps:**
+  - Confirm with user whether to build the proposed **"Realm & Timeline"** first tab (`PolityBrief` overview + shared SVG Reign/Wars Timeline Chart in `DossierStudio` & `PolityStudio`) before S5d cutover.
+  - **S5d:** Upload sharded tiles/assets to Cloudflare R2 (`npm run r2:sync`), seed production D1, run `npx wrangler deploy`, bind custom domain, and verify live production deployment.

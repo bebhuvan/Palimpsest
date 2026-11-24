@@ -552,7 +552,7 @@ const DISCOVERY_STEM_BASE: readonly DiscoveryCatalogEntry[] = [
     yearSpan: [1500, 1920],
     coords: [20.6, -10.5],
     region: "africa",
-    wikiTitle: "Sona tradition",
+    wikiTitle: "Lusona",
     fallbackCreator: "Chokwe & Lunda sand-geometers (Angola / Congo basin)",
     fallbackBreakthrough:
       "Continuous non-retracing Eulerian paths looped around lattice dots teaching algorithmic symmetry, parity rules, and oral fables",
@@ -643,7 +643,7 @@ const DISCOVERY_STEM_BASE: readonly DiscoveryCatalogEntry[] = [
     yearSpan: [1750, 1910],
     coords: [31.71, 1.43],
     region: "africa",
-    wikiTitle: "History of Caesarean section",
+    wikiTitle: "Caesarean section",
     fallbackCreator: "Banyoro surgical specialists (Uganda)",
     fallbackBreakthrough:
       "Banana-wine herbal anesthesia, cautery hemostasis, iron-pin suturing, and clean wound paste observed performing surviving C-sections",

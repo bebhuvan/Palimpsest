@@ -65,6 +65,7 @@ const BASE_DOSSIER_MULTILINGUAL_KEYS: Record<string, readonly MultilingualSource
 };
 
 const TARGET_TOTAL_ENTITIES = 1550;
+const MAX_DOSSIER_PEEK_DOORS = 36;
 const MIN_MULTILINGUAL_CHARS = 40;
 const MAX_ENTITY_SECTIONS = 5;
 const MAX_SECTION_LINKS = 12;
@@ -1461,7 +1462,7 @@ function addIntroMatchedDoors(
     ...dossier.historianIntro.watchFor,
   ].join("\n");
   for (const summary of summaries) {
-    if (doorSet.size >= MAX_INTRO_SCAN_DOORS) break;
+    if (doorSet.size >= MAX_DOSSIER_PEEK_DOORS) break;
     if (doorSet.has(summary.slug)) continue;
     const terms = [summary.name, ...(summary.aliases ?? [])];
     if (terms.some((term) => hasBoundaryMatch(introText, term))) {
@@ -1488,16 +1489,18 @@ function wireDossierEntityLinks(
   const match = buildEntityMatchers(summaries);
   for (const dossier of dossiers) {
     const doorSet = new Map<string, EntitySummary>();
+    linkNodeList(dossier.dynastyTree, match, doorSet);
+    linkNodeList(dossier.contemporaries, match, doorSet);
+    linkNodeList(dossier.entities, match, doorSet);
+    addIntroMatchedDoors(dossier, summaries, doorSet);
     for (const summary of summaries) {
+      if (doorSet.size >= Math.min(32, MAX_INTRO_SCAN_DOORS + 4)) break;
+      if (doorSet.has(summary.slug)) continue;
       const linked = seedBySlug
         .get(summary.slug)
         ?.dossierLinks.some((l) => l.slug === dossier.slug);
       if (linked) doorSet.set(summary.slug, summary);
     }
-    linkNodeList(dossier.dynastyTree, match, doorSet);
-    linkNodeList(dossier.contemporaries, match, doorSet);
-    linkNodeList(dossier.entities, match, doorSet);
-    addIntroMatchedDoors(dossier, summaries, doorSet);
     dossier.peekDoors = [...doorSet.values()];
   }
 }

@@ -579,9 +579,14 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         ),
       );
       expect(voicesShard.postmarkDispatches.length).toBe(archivesJson.postmarkDispatches.length);
-      const discoveriesJson = HistoricalDiscoveriesSchema.parse(
-        JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/discoveries.json"), "utf8")),
-      );
+      const discStemPath = join(tempRoot, "apps/web/static/api/v1/discoveries/stem.json");
+      const discHumPath = join(tempRoot, "apps/web/static/api/v1/discoveries/humanities.json");
+      expect(readFileSync(discStemPath).length).toBeLessThanOrEqual(260 * 1024);
+      expect(readFileSync(discHumPath).length).toBeLessThanOrEqual(260 * 1024);
+      const discoveriesJson = [
+        ...HistoricalDiscoveriesSchema.parse(JSON.parse(readFileSync(discStemPath, "utf8"))),
+        ...HistoricalDiscoveriesSchema.parse(JSON.parse(readFileSync(discHumPath, "utf8"))),
+      ];
       expect(discoveriesJson).toHaveLength(208);
       expect(new Set(discoveriesJson.map((d) => d.slug)).size).toBe(208);
       for (const region of WORLD_REGIONS) {

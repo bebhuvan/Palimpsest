@@ -218,16 +218,27 @@ function ensureVoicesLoaded(): Promise<HistoricalVoice[] | null> {
 
 function ensureDiscoveriesLoaded(): Promise<HistoricalDiscovery[] | null> {
   if (discoveries.length > 0) return Promise.resolve(discoveries);
-  discoveriesPromise ??= lazyFetchValidated(
-    "/api/v1/discoveries.json",
-    (raw) => HistoricalDiscoveriesSchema.parse(raw),
-    (parsed) => {
-      discoveries = parsed;
-    },
-    () => {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  discoveriesPromise ??= Promise.all([
+    fetch(dataUrl("/api/v1/discoveries/stem.json")),
+    fetch(dataUrl("/api/v1/discoveries/humanities.json")),
+  ])
+    .then(async ([stemRes, humRes]) => {
+      if (!stemRes.ok || !humRes.ok) {
+        discoveriesPromise = null;
+        return null;
+      }
+      const merged = [
+        ...HistoricalDiscoveriesSchema.parse(await stemRes.json()),
+        ...HistoricalDiscoveriesSchema.parse(await humRes.json()),
+      ];
+      discoveries = merged;
+      return merged;
+    })
+    .catch(() => {
       discoveriesPromise = null;
-    },
-  );
+      return null;
+    });
   return discoveriesPromise;
 }
 

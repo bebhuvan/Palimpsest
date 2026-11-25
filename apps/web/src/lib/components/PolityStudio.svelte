@@ -69,13 +69,6 @@ $effect(() => {
   plateBroken = false;
 });
 
-const depthLabel = $derived.by(() => {
-  if (!brief) return "Atlas record";
-  if (brief.depth === "dossier") return "Atlas dossier";
-  if (brief.depth === "synthesized") return "Polity brief";
-  return "Atlas record";
-});
-
 const tabs = $derived.by((): Array<[Tab, string]> => {
   const list: Array<[Tab, string]> = [["overview", "Overview"]];
   if (brief && brief.rulers.length > 0) list.push(["rulers", "Rulers"]);
@@ -101,7 +94,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
       </button>
     </div>
     <header class="gz-head">
-      <p class="gz-kicker-row"><span class="gz-kicker-kind">Atlas record</span></p>
+      <p class="gz-kicker-row"><span class="gz-kicker-kind">Realm</span></p>
       <h1>{loading ? "Opening polity brief…" : "No brief recorded"}</h1>
       <p class="headline">
         {loading
@@ -149,7 +142,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
         </figure>
       {/if}
       <p class="gz-kicker-row">
-        <span class="gz-kicker-kind">{depthLabel}</span>
+        <span class="gz-kicker-kind">Realm</span>
         <span class="gz-kicker-era">{REGION_LABELS[brief.region]}, {formatYearSpan(brief.from, brief.to)}</span>
       </p>
       <h1>{brief.name}</h1>

@@ -25,7 +25,7 @@ import { onMount } from "svelte";
 
 interface Props {
   center: Coords;
-  arcs?: readonly ConnectionArc[];
+  arcs?: readonly Pick<ConnectionArc, "id" | "kind" | "from" | "to">[];
   /** Places to mark without an arc, such as a record's home. */
   pins?: readonly { name: string; coords: Coords }[];
   /** A journey: consecutive places joined by arcs, as on an origin trail. */

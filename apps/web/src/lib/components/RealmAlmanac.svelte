@@ -16,8 +16,10 @@ import {
 } from "@palimpsest/schema";
 import { orderDeepLenses } from "#lib/lens-focus.ts";
 import { buildRealmTimeline, parseRulerDateSpan } from "#lib/realm-timeline.ts";
+import { loadPolitiesIndex } from "#lib/runtime-client.ts";
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
+import MiniGlobe from "./MiniGlobe.svelte";
 import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
@@ -197,6 +199,42 @@ const successionGroups = $derived.by(() =>
     { label: "Successors", items: brief.successors, jumpIdx: 0 as const },
   ].filter((g) => g.items.length > 0),
 );
+
+/* The realms this one is linked to, placed from the shared polity index (fetched once per page). */
+let polityCoords = $state.raw<Map<string, [number, number]>>(new Map());
+$effect(() => {
+  if (!brief.graphLinks || brief.graphLinks.length === 0 || polityCoords.size > 0) return;
+  void loadPolitiesIndex().then((list) => {
+    polityCoords = new Map(list.flatMap((p) => (p.slug ? [[p.slug, p.coords] as [string, [number, number]]] : [])));
+  });
+});
+const RELATION_ARC = { war: "conflict", trade: "trade", diplomacy: "diplomacy", vassalage: "diplomacy", faith: "pilgrimage", science: "science" } as const;
+const connectionArcs = $derived(
+  (brief.graphLinks ?? []).flatMap((edge) => {
+    const to = polityCoords.get(edge.targetSlug);
+    if (!to) return [];
+    return [
+      {
+        id: edge.targetSlug,
+        kind: RELATION_ARC[edge.relation],
+        from: { name: brief.name, coords: brief.coords },
+        to: { name: edge.targetName, coords: to },
+      },
+    ];
+  }),
+);
+
+/** One axis for the realm and those before and after it, so overlaps and gaps show. */
+const lineageAxis = $derived.by(() => {
+  const spans: (readonly [number, number])[] = [
+    [brief.from, brief.to],
+    ...[...brief.predecessors, ...brief.successors].flatMap((r) => (r.yearSpan ? [r.yearSpan] : [])),
+  ];
+  const lo = Math.min(...spans.map(([a]) => a));
+  const hi = Math.max(...spans.map(([, b]) => b));
+  const pct = (y: number) => ((y - lo) / Math.max(1, hi - lo)) * 100;
+  return { lo, hi, pct };
+});
 
 function scrollToSection(secId: string): void {
   const el = rootEl?.querySelector(`[data-sec="${secId}"]`);
@@ -555,33 +593,44 @@ function scrollToSection(secId: string): void {
   {#if successionGroups.length > 0}
     <section id="lineage" class="sec" aria-label="Lineage and succession">
       <h2 class="gz-label">Lineage &amp; succession</h2>
-      <div class="succession-grid">
-        {#each successionGroups as grp (grp.label)}
-          <div>
-            <span class="sub-kicker">{grp.label}</span>
-            <ul class="link-list">
-              {#each grp.items as ref (`${grp.label}-${ref.name}`)}
-                <li>
-                  {#if ref.slug}
-                    {@const slug = ref.slug}
-                    <button
-                      type="button"
-                      class="text-link inline-action"
-                      onclick={() => onSelectPolity(slug, ref.yearSpan?.[grp.jumpIdx])}
-                    >
-                      {ref.name}
-                    </button>
-                  {:else}
-                    <span>{ref.name}</span>
-                  {/if}
-                  {#if ref.yearSpan}
-                    <span class="gz-aside tabular">{formatYearSpan(ref.yearSpan[0], ref.yearSpan[1])}</span>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/each}
+      <!-- Before, this realm, after: each on one axis, so it is plain who overlapped whom and where the gaps are. -->
+      {#snippet lineTrack(span: readonly [number, number] | undefined, own: boolean)}
+        {#if span}
+          <span class="lin-track" aria-hidden="true">
+            <span class="lin-span" class:own style:left={`${lineageAxis.pct(span[0])}%`} style:width={`max(2px, ${lineageAxis.pct(span[1]) - lineageAxis.pct(span[0])}%)`}></span>
+          </span>
+        {/if}
+      {/snippet}
+      <div class="lineage">
+        <p class="lin-scale" aria-hidden="true"><span>{formatYear(lineageAxis.lo as Year)}</span><span>{formatYear(lineageAxis.hi as Year)}</span></p>
+        {#snippet refRows(items: typeof brief.predecessors, jumpIdx: 0 | 1)}
+          {#each items as ref (ref.name)}
+            <div class="lin-row">
+              <span class="lin-line">
+                {#if ref.slug}
+                  {@const slug = ref.slug}
+                  <button type="button" class="lin-name lin-link" onclick={() => onSelectPolity(slug, ref.yearSpan?.[jumpIdx])}>{ref.name}</button>
+                {:else}
+                  <span class="lin-name">{ref.name}</span>
+                {/if}
+                {#if ref.yearSpan}<span class="lin-dates">{formatYearSpan(ref.yearSpan[0], ref.yearSpan[1])}</span>{/if}
+              </span>
+              {@render lineTrack(ref.yearSpan, false)}
+            </div>
+          {/each}
+        {/snippet}
+        {#if brief.predecessors.length > 0}
+          <span class="sub-kicker">Before</span>
+          {@render refRows(brief.predecessors, 1)}
+        {/if}
+        <div class="lin-row own">
+          <span class="lin-line"><span class="lin-name">{brief.name}</span><span class="lin-dates">{formatYearSpan(brief.from, brief.to)}</span></span>
+          {@render lineTrack([brief.from, brief.to], true)}
+        </div>
+        {#if brief.successors.length > 0}
+          <span class="sub-kicker">After</span>
+          {@render refRows(brief.successors, 0)}
+        {/if}
       </div>
     </section>
   {/if}
@@ -598,6 +647,12 @@ function scrollToSection(secId: string): void {
             model={brief.graphLinksMeta.model}
             promptVersion={brief.graphLinksMeta.promptVersion}
           />
+        {/if}
+        {#if connectionArcs.length > 0}
+          <figure class="connections-globe">
+            <MiniGlobe center={brief.coords} arcs={connectionArcs} fit label={`${brief.name} and the realms it was linked to`} />
+            <figcaption>Solid lines: trade, diplomacy, faith and learning. Dashed: war.</figcaption>
+          </figure>
         {/if}
         <ul class="entry-list">
           {#each brief.graphLinks as edge (`edge-${edge.targetSlug}`)}
@@ -1007,26 +1062,86 @@ function scrollToSection(secId: string): void {
     font-size: 15.5px;
     color: var(--ink);
   }
-  .succession-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 24px;
+  .lineage .sub-kicker {
+    display: block;
+    margin: 16px 0 2px;
   }
-  .link-list {
-    list-style: none;
+  .lin-scale {
+    display: flex;
+    justify-content: space-between;
     margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    font-family: var(--serif);
+    font-size: 13px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
   }
-  .link-list li {
+  .lin-row {
+    padding: 7px 0 6px;
+  }
+  .lin-row.own {
+    margin-top: 14px;
+    padding: 9px 0 8px;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+  }
+  .lin-line {
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 8px;
+    gap: 12px;
+  }
+  .lin-name {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
     font-family: var(--serif);
     font-size: 15.5px;
+    color: var(--ink);
+  }
+  .own .lin-name {
+    font-size: 17px;
+    font-weight: 500;
+  }
+  .lin-link {
+    cursor: pointer;
+    transition: color 160ms ease;
+  }
+  .lin-link:hover {
+    color: var(--rubric);
+  }
+  .lin-dates {
+    flex: none;
+    font-family: var(--serif);
+    font-size: 13.5px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
+  }
+  .lin-track {
+    position: relative;
+    display: block;
+    height: 7px;
+    margin-top: 5px;
+  }
+  .lin-track::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3px;
+    border-top: 1px solid var(--line);
+  }
+  .lin-span {
+    position: absolute;
+    top: 2px;
+    height: 3px;
+    background: var(--ink-2);
+  }
+  .lin-span.own {
+    top: 1px;
+    height: 5px;
+    background: var(--rubric);
   }
   .inline-action {
     background: none;
@@ -1073,5 +1188,17 @@ function scrollToSection(secId: string): void {
     align-items: center;
     justify-content: space-between;
     gap: 10px 18px;
+  }
+  .connections-globe {
+    max-width: 340px;
+    margin: 8px auto 22px;
+  }
+  .connections-globe figcaption {
+    margin-top: 8px;
+    text-align: center;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
   }
 </style>

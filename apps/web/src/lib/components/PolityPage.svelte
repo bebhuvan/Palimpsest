@@ -42,12 +42,6 @@ let readingId = $state<string | null>(null);
 const tone = $derived(REGION_TONE[brief.region]);
 const globeHref = $derived(`/?polity=${brief.slug}&year=${brief.peakYear}`);
 
-const depthLabel = $derived.by(() => {
-  if (brief.depth === "dossier") return "Atlas dossier";
-  if (brief.depth === "synthesized") return "Realm almanac";
-  return "Atlas record";
-});
-
 const globePins = $derived([
   { name: brief.name, coords: brief.coords },
   ...brief.cities.slice(0, 7).map((c) => ({ name: c.name, coords: c.coords })),
@@ -157,7 +151,7 @@ async function copyCitation(kind: "cite" | "share") {
   <header class="realm-hero">
     <div class="realm-hero-copy">
       <p class="realm-kicker">
-        <span class="rk-kind">{depthLabel}</span>
+        <span class="rk-kind">Realm</span>
         <span class="rk-region">{REGION_LABELS[brief.region]}</span>
         <span class="rk-era tabular">{formatYearSpan(brief.from, brief.to)}</span>
       </p>
@@ -374,6 +368,7 @@ async function copyCitation(kind: "cite" | "share") {
   .realm-kicker {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 4px 16px;
     margin: 0;
     font-family: var(--sans);
@@ -389,7 +384,14 @@ async function copyCitation(kind: "cite" | "share") {
     color: var(--deep);
   }
   .rk-era {
-    color: var(--muted);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--ink-2);
   }
   h1 {
     margin: 20px 0 10px;

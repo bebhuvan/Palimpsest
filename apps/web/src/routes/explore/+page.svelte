@@ -156,32 +156,40 @@ const shown = $derived.by(() => {
   return [...list].sort((a, b) => ((a.hit.year ?? 99999) - (b.hit.year ?? 99999)) * dir);
 });
 const best = $derived(sort === "best" ? shown[0] : undefined);
-const rest = $derived(best ? shown.slice(1) : shown);
 const placed = $derived(shown.filter((r) => r.hit.coords));
 const pins = $derived(
   placed.flatMap((r) => (r.hit.coords ? [{ name: r.hit.title, coords: r.hit.coords }] : [])).slice(0, 40),
 );
 const years = $derived(shown.flatMap((r) => (r.hit.year !== undefined ? [r.hit.year] : [])));
+/** Each result's year as a stroke on one ruler, like the stories on the home timeline. */
 const histogram = $derived.by(() => {
   if (years.length < 2) return null;
   const min = Math.min(...years);
   const max = Math.max(...years);
-  const bins = Array.from({ length: 24 }, () => 0);
-  for (const y of years) {
-    const i = Math.min(23, Math.floor(((y - min) / Math.max(1, max - min)) * 24));
-    bins[i] = (bins[i] ?? 0) + 1;
-  }
-  const top = Math.max(...bins);
-  const pts = bins.map((n, i) => [((i + 0.5) / bins.length) * 300, 56 - (n / top) * 50] as const);
-  let ridge = `M0 56L${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}L300 56`;
-  ridge = ridge.replace(/L/g, " L");
-  return { min, max, ridge };
+  const xs = years.map((y) => 2 + ((y - min) / Math.max(1, max - min)) * 296);
+  return { min, max, xs };
 });
 
-/** Search subtitles start with the kind ("polity · …"); the row already says it. */
+const DATE_PART = /^(c\.\s*)?\d{1,4}(\s*(BCE|CE))?(\s*[–-]\s*\d{1,4}(\s*(BCE|CE))?)?(\s*\([^)]*\))?$/;
+/**
+ * Search subtitles chain kind, region, dates and Wikidata ids with middots. The row already shows the
+ * kind, region and date in their own places, so only the words that describe the thing are kept.
+ */
 function blurbOf(hit: SearchHit): string {
-  return (hit.snippet ?? hit.subtitle).replace(/^(polity|event|person|work|artifact|place|city|language)\s*·\s*/i, "");
+  const region = hit.region ? REGION_LABELS[hit.region] : "";
+  const parts = (hit.snippet ?? hit.subtitle)
+    .split(/\s*·\s*/)
+    .filter((part) => part && !/^Q\d+$/.test(part) && !DATE_PART.test(part) && part !== region)
+    .filter((part) => !/^(polity|event|person|work|artifact|place|city|language)$/i.test(part));
+  return parts.join(", ");
 }
+
+/** Dossier titles end in their focal year, "(1575 CE)"; the margin already gives the date. */
+function titleOf(hit: SearchHit): string {
+  return hit.title.replace(/\s*\(\d{1,4}\s*(BCE|CE)\)$/, "");
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function dateOf(hit: SearchHit): string {
   if (hit.year === undefined) return "";
@@ -296,31 +304,24 @@ const jsonLd = $derived({
             <a href="/explore">Browse every dossier →</a>
           </div>
         {/if}
-        {#if best}
-          <a href={searchHitHref(best.hit)} class="best">
-            <span class="best-meta"><span class="gz-kicker">Best match, {TYPE_META[best.t].one}</span>{#if dateOf(best.hit)}<span class="gz-aside">{dateOf(best.hit)}</span>{/if}</span>
-            <span class="best-title">{best.hit.title}</span>
-            <span class="best-blurb">{blurbOf(best.hit)}</span>
-            <span class="best-link">Open <Icon name="arrow" size={15} /></span>
-          </a>
-        {/if}
-        <ul class="hits">
-          {#each rest as r (r.hit.id)}
+        <!-- An index of the atlas: the date in the margin, then what it is and where, in one line. -->
+        <ol class="hits">
+          {#each shown as r, i (r.hit.id)}
+            {@const blurb = blurbOf(r.hit)}
             <li>
-              <a href={searchHitHref(r.hit)} class="hit">
+              <a href={searchHitHref(r.hit)} class="hit" class:best={best !== undefined && i === 0}>
+                <span class="hit-date">{dateOf(r.hit)}</span>
                 <span class="hit-main">
-                  <span class="hit-meta">
-                    <span class="kind" style:color={TYPE_META[r.t].color}>{TYPE_META[r.t].one}</span>
-                    {#if dateOf(r.hit)}<span class="gz-aside">{dateOf(r.hit)}</span>{/if}
-                  </span>
-                  <span class="hit-title">{r.hit.title}</span>
-                  <span class="hit-blurb">{blurbOf(r.hit)}</span>
+                  <span class="hit-title">{titleOf(r.hit)}</span>
+                  <span class="hit-what"
+                    >{TYPE_META[r.t].one}{#if r.hit.region}, {REGION_LABELS[r.hit.region]}{/if}{#if best !== undefined && i === 0}<span class="best-tag">, best match</span>{/if}</span
+                  >
+                  {#if blurb && blurb !== titleOf(r.hit)}<span class="hit-blurb">{blurb}</span>{/if}
                 </span>
-                {#if r.hit.region}<span class="hit-region gz-aside">{REGION_LABELS[r.hit.region]}</span>{/if}
               </a>
             </li>
           {/each}
-        </ul>
+        </ol>
       </div>
 
       {#if shown.length > 0}
@@ -336,15 +337,15 @@ const jsonLd = $derived({
               </div>
             {/if}
             {#if shown.length - placed.length > 0}
-              <p class="gz-meta side-note">{shown.length - placed.length} results have no place recorded, so they are not drawn.</p>
+              <p class="gz-meta side-note">{plural(shown.length - placed.length, "result")} with no place recorded {shown.length - placed.length === 1 ? "is" : "are"} not drawn.</p>
             {/if}
           </section>
           {#if histogram}
             <section class="side-card">
               <h2 class="gz-kicker">When</h2>
-              <svg class="hist" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
-                <path d={`${histogram.ridge} Z`} class="hist-fill" />
-                <path d={histogram.ridge} class="hist-line" vector-effect="non-scaling-stroke" />
+              <svg class="hist" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="0" x2="300" y1="20" y2="20" class="hist-rule" />
+                {#each histogram.xs as x, i (i)}<line x1={x} x2={x} y1="20" y2="6" class="hist-mark" />{/each}
               </svg>
               <div class="hist-axis gz-aside">
                 <span>{formatYear(histogram.min)}</span><span>{formatYear(histogram.max)}</span>
@@ -561,99 +562,66 @@ const jsonLd = $derived({
     flex: 999 1 560px;
     min-width: 0;
   }
-  .best {
-    display: flex;
-    flex-direction: column;
-    color: var(--ink);
-    padding: 4px 0 28px;
-    border-bottom: 1px solid var(--line);
-  }
-  .best:hover {
-    color: var(--ink);
-  }
-  .best:hover .best-title {
-    color: var(--rubric);
-  }
-  .best-meta {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-  }
-  .best-title {
-    margin: 8px 0 8px;
-    font-family: var(--serif);
-    font-size: 36px;
-    font-weight: 380;
-    line-height: 1.12;
-    letter-spacing: -0.024em;
-    transition: color 180ms ease;
-  }
-  .best-blurb {
-    max-width: 38em;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--ink-2);
-  }
-  .best-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 12px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--rubric);
-  }
   .hits {
     list-style: none;
     margin: 0;
     padding: 0;
   }
   .hit {
-    display: flex;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 20px 0;
-    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 24px;
+    padding: 18px 0 19px;
+    border-top: 1px solid var(--line);
     color: var(--ink);
   }
-  .hit:hover .hit-title {
-    color: var(--rubric);
+  .hits li:first-child .hit {
+    border-top-color: var(--ink);
+  }
+  .hit-date {
+    padding-top: 4px;
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.35;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
   }
   .hit-main {
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
-  .hit-meta {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    font-size: 13px;
-  }
-  .kind {
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
   .hit-title {
-    margin-top: 4px;
     font-family: var(--serif);
-    font-size: 20px;
+    font-size: 21px;
     font-weight: 400;
-    line-height: 1.3;
+    line-height: 1.28;
     letter-spacing: -0.008em;
     transition: color 180ms ease;
   }
-  .hit-blurb {
-    margin-top: 4px;
+  .best .hit-title {
+    font-size: 30px;
+    font-weight: 380;
+    letter-spacing: -0.02em;
+  }
+  .hit:hover .hit-title {
+    color: var(--rubric);
+  }
+  .hit-what {
+    margin-top: 3px;
     font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 400;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
+  }
+  .best-tag {
+    color: var(--rubric);
+  }
+  .hit-blurb {
+    margin-top: 6px;
+    max-width: 40em;
+    font-family: var(--serif);
+    font-size: 16.5px;
     line-height: 1.55;
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
@@ -663,11 +631,14 @@ const jsonLd = $derived({
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .hit-region {
-    flex: none;
-    padding-top: 2px;
-    font-size: 14px;
-    white-space: nowrap;
+  @media (max-width: 600px) {
+    .hit {
+      grid-template-columns: 1fr;
+    }
+    .hit-date {
+      padding: 0 0 2px;
+      font-size: 14px;
+    }
   }
   .side {
     flex: 0 1 340px;
@@ -695,17 +666,18 @@ const jsonLd = $derived({
   .hist {
     display: block;
     width: 100%;
-    height: 56px;
+    height: 22px;
   }
-  .hist-fill {
-    fill: var(--ink);
-    opacity: 0.08;
-  }
-  .hist-line {
-    fill: none;
+  .hist-rule {
     stroke: var(--ink);
-    stroke-width: 1.25;
-    stroke-linejoin: round;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .hist-mark {
+    stroke: var(--rubric);
+    stroke-width: 1.4;
+    opacity: 0.8;
+    vector-effect: non-scaling-stroke;
   }
   .hist-axis {
     display: flex;
@@ -716,8 +688,7 @@ const jsonLd = $derived({
   .globe-medal {
     display: none;
   }
-  .dir-head .gz-kicker,
-  .best-meta .gz-kicker {
+  .dir-head .gz-kicker {
     color: var(--rubric);
   }
   .dir-head {
@@ -930,13 +901,6 @@ const jsonLd = $derived({
     }
     .side {
       display: none;
-    }
-    .hit-region {
-      display: none;
-    }
-    .best-title {
-      font-size: 24px;
-    font-weight: 380;
     }
     .hit-title {
       font-size: 17px;

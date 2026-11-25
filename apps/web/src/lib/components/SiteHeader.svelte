@@ -63,7 +63,8 @@ const NAV = [
   <div class="actions">
     {#if actions}
       {@render actions()}
-    {:else}
+    {:else if current !== "explore"}
+      <!-- Explore carries its own search box; a second one in the header would only compete. -->
       <form class="search-field" action="/explore" method="get" role="search">
         <span class="gz-medal"><Icon name="search" size={18} /></span>
         <label class="visually-hidden" for="site-search">Search the atlas</label>

@@ -321,4 +321,13 @@ const NAV = [
       display: inline-grid;
     }
   }
+  /* Below this width the full search field crowds the menu; the search page is one tap away. */
+  @media (max-width: 1100px) {
+    .search-field {
+      display: none;
+    }
+    .search-link {
+      display: inline-grid;
+    }
+  }
 </style>

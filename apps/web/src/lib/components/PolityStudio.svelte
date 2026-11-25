@@ -78,14 +78,14 @@ const depthLabel = $derived.by(() => {
 
 const tabs = $derived.by((): Array<[Tab, string]> => {
   const list: Array<[Tab, string]> = [["overview", "Overview"]];
-  if (brief && brief.rulers.length > 0) list.push(["rulers", "Rulers & people"]);
+  if (brief && brief.rulers.length > 0) list.push(["rulers", "Rulers"]);
   if (brief && (brief.cities.length > 0 || brief.languages.length > 0)) {
-    list.push(["places", "Cities & tongues"]);
+    list.push(["places", "Places"]);
   }
   if (brief && (brief.archives.length > 0 || brief.relatedDossiers.length > 0)) {
-    list.push(["archives", "Archives & stories"]);
+    list.push(["archives", "Stories"]);
   }
-  if (ground !== null || groundLoading) list.push(["ground", "This ground"]);
+  if (ground !== null || groundLoading) list.push(["ground", "Ground"]);
   return list;
 });
 

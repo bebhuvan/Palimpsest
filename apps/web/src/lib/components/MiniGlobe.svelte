@@ -282,11 +282,6 @@ const labels = $derived.by(() => {
         class:hl={highlight === arc.id}
         class:dim={highlight !== null && highlight !== arc.id}
       />
-      {#if !arc.dashed && arc.d}
-        <circle r="2.4" class="glint">
-          <animateMotion dur={`${5 + (i % 3)}s`} begin={`${1.2 + i * 0.4}s`} repeatCount="indefinite" path={arc.d} />
-        </circle>
-      {/if}
     </g>
   {/each}
   {#each places as p (p.key)}
@@ -361,9 +356,6 @@ const labels = $derived.by(() => {
     stroke-dasharray: 0.01 0.012;
     animation: none;
   }
-  .glint {
-    fill: var(--rubric);
-  }
   .place-dot {
     fill: var(--paper);
     stroke: var(--ink);
@@ -382,9 +374,6 @@ const labels = $derived.by(() => {
   @media (prefers-reduced-motion: reduce) {
     .line {
       animation: none;
-    }
-    .glint {
-      display: none;
     }
   }
   .place {

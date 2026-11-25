@@ -103,28 +103,27 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   .rh-block h2 {
     margin: 0 0 10px;
   }
-  /* A run of italic references, as in a book's further-reading line: no boxes. */
+  /* One reference per line under hairlines, like a bibliography; columns where there is room. */
   .rh-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 22px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    column-gap: 28px;
   }
   .rh-chip {
-    display: inline-flex;
+    display: flex;
     align-items: baseline;
-    gap: 5px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
     font-family: var(--serif);
-    font-style: italic;
-    font-size: 16px;
+    font-size: 15.5px;
     color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: var(--line-strong);
-    text-underline-offset: 3px;
-    transition: color 180ms ease, text-decoration-color 180ms ease;
+    text-decoration: none;
+    transition: color 180ms ease;
   }
   .rh-chip:hover {
     color: var(--rubric);
-    text-decoration-color: var(--rubric);
   }
   .arrow {
     font-family: var(--sans);
@@ -136,29 +135,24 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 8px;
   }
   .rh-backlink {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 4px 12px;
-    padding-bottom: 6px;
+    gap: 2px 12px;
+    padding: 8px 0;
     border-bottom: 1px solid var(--line);
     text-decoration: none;
   }
-  .rh-backlinks li:last-child .rh-backlink {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
   .bl-title {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: 15.5px;
     color: var(--ink);
   }
   .rh-backlink:hover .bl-title {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .bl-rel {
     font-family: var(--serif);

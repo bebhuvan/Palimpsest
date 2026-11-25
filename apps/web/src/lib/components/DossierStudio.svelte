@@ -2,7 +2,6 @@
 import { onBroken } from "#lib/image-fallback.ts";
 import { untrack } from "svelte";
 import Icon from "./Icon.svelte";
-import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
@@ -288,15 +287,6 @@ function peek(ev: MouseEvent, slug: string) {
         </div>
       {/if}
     {:else if tab === "brief"}
-      <div class="provenance">
-        <ProvenanceSeal
-          drafted={Boolean(dossier.synthesisMeta)}
-          sources={dossier.sources.length}
-          href={`/dossier/${dossier.slug}#sources`}
-          model={dossier.synthesisMeta?.model}
-          promptVersion={dossier.synthesisMeta?.promptVersion}
-        />
-      </div>
       <p class="lede">{dossier.historianIntro.headline}</p>
       {#each introParagraphs as segs, idx (idx)}
         <p class={idx === 0 ? "reading" : "reading-next"}>
@@ -342,12 +332,6 @@ function peek(ev: MouseEvent, slug: string) {
         {onPeekEntity}
       />
     {:else if tab === "deep"}
-      {#if dossier.synthesisMeta}
-        <ModelNote
-          model={dossier.synthesisMeta.model}
-          promptVersion={dossier.synthesisMeta.promptVersion}
-        />
-      {/if}
 
       {#if dossier.deepInsights && dossier.deepInsights.length > 0}
         <section class="deep-sec" aria-label="Deeper currents">
@@ -366,11 +350,11 @@ function peek(ev: MouseEvent, slug: string) {
 
       {#if dossier.mythVsEvidence && dossier.mythVsEvidence.length > 0}
         <section class="deep-sec" aria-label="Myth versus evidence">
-          <h2 class="gz-label">Often said vs evidence</h2>
+          <h2 class="gz-label">Often said, and the evidence</h2>
           <div class="deep-list">
             {#each dossier.mythVsEvidence as check, idx (`myth-${idx}`)}
               <article class="myth-card">
-                <p class="myth-claim"><span class="myth-tag">Claim:</span> “{check.myth}”</p>
+                <p class="myth-claim">“{check.myth}”</p>
                 <p class="myth-ev">{check.evidence}</p>
               </article>
             {/each}
@@ -475,12 +459,6 @@ function peek(ev: MouseEvent, slug: string) {
       {/if}
     {:else if tab === "conn"}
       <p class="tab-intro">No pure people. Each thread is drawn on the globe; choose one to follow it.</p>
-      {#if dossier.synthesisMeta}
-        <ModelNote
-          model={dossier.synthesisMeta.model}
-          promptVersion={dossier.synthesisMeta.promptVersion}
-        />
-      {/if}
       <div class="conns">
         {#each dossier.connections as arc (arc.id)}
           {@const lensOf = arc.lenses[0] ?? "routes"}
@@ -561,6 +539,16 @@ function peek(ev: MouseEvent, slug: string) {
         </a>
       {/if}
     </div>
+    <!-- Who drafted this and from what: the last line of the panel, a colophon, never a banner. -->
+    <div class="provenance">
+        <ProvenanceSeal
+          drafted={Boolean(dossier.synthesisMeta)}
+          sources={dossier.sources.length}
+          href={`/dossier/${dossier.slug}#sources`}
+          model={dossier.synthesisMeta?.model}
+          promptVersion={dossier.synthesisMeta?.promptVersion}
+        />
+    </div>
   </div>
 </article>
 
@@ -630,7 +618,9 @@ function peek(ev: MouseEvent, slug: string) {
     margin-top: 26px;
   }
   .provenance {
-    margin: 0 0 26px;
+    margin: 36px 0 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
   }
   .lede {
     margin: 0 0 20px;
@@ -654,9 +644,9 @@ function peek(ev: MouseEvent, slug: string) {
     margin-bottom: 24px;
   }
   .lens-focus {
-    margin: 4px 0 26px;
-    padding: 14px 0 14px 16px;
-    border-left: 2px solid var(--deep);
+    margin: 4px 0 28px;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
   }
   .lens-focus-head {
     margin: 4px 0 6px;
@@ -678,36 +668,44 @@ function peek(ev: MouseEvent, slug: string) {
     flex-direction: column;
     align-items: flex-start;
     gap: 3px;
-    margin: 0 0 24px;
-    padding: 11px 14px;
-    border: 1px solid var(--line-strong);
+    margin: 0 0 28px;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     background: transparent;
     text-align: left;
     cursor: pointer;
-    transition: border-color 180ms ease;
-  }
-  .deep-pull:hover {
-    border-color: var(--lapis);
   }
   .deep-pull-meta {
     font-family: var(--serif);
-    font-size: 14.5px;
-    color: var(--lapis);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-2);
+    transition: color 180ms ease;
   }
+  .deep-pull:hover .deep-pull-meta {
+    color: var(--rubric);
+  }
+  /* Sections open under a firm rule, as in a book; items inside are parted by hairlines. */
   .deep-sec + .deep-sec,
   .deep-sec + .silence-box,
   .silence-box + .deep-sec {
-    margin-top: 26px;
-    padding-top: 20px;
-    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ink);
   }
   .deep-list {
     display: grid;
-    gap: 16px;
   }
-  .deep-card {
-    padding-left: 14px;
-    border-left: 2px solid var(--deep);
+  .deep-card,
+  .myth-card {
+    padding: 14px 0 16px;
+    border-top: 1px solid var(--line);
+  }
+  .deep-list > :first-child {
+    border-top: 0;
+    padding-top: 4px;
   }
   .deep-kicker {
     font-family: var(--sans);
@@ -718,9 +716,9 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--muted);
   }
   .deep-card h3 {
-    margin: 4px 0 6px;
+    margin: 6px 0 6px;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: 18px;
     font-weight: 500;
     line-height: 1.35;
   }
@@ -730,26 +728,17 @@ function peek(ev: MouseEvent, slug: string) {
   .silence-box p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 15px;
-    line-height: 1.58;
+    font-size: 16px;
+    line-height: 1.6;
     color: var(--reading);
   }
-  .myth-card {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-  }
   .myth-claim {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
-    color: var(--ink-2);
-  }
-  .myth-tag {
-    font-style: normal;
-    font-weight: 600;
-    color: var(--rubric);
-    margin-right: 4px;
+    font-size: 17px;
+    line-height: 1.45;
+    color: var(--ink);
   }
   .chain-list {
     list-style: none;
@@ -781,8 +770,7 @@ function peek(ev: MouseEvent, slug: string) {
     font-weight: 500;
   }
   .silence-box {
-    padding: 12px 14px;
-    border-left: 2px solid var(--line-strong);
+    padding: 0;
   }
   .silence-box h2 {
     margin: 0 0 8px;
@@ -798,20 +786,17 @@ function peek(ev: MouseEvent, slug: string) {
     align-items: flex-start;
     gap: 3px;
     width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
     background: transparent;
     text-align: left;
   }
   .ent-btn {
     cursor: pointer;
-    transition: border-color 180ms ease;
-  }
-  .ent-btn:hover {
-    border-color: var(--lapis);
   }
   .ent-btn:hover .ent-name {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .ent-meta {
     font-size: 12px;
@@ -929,7 +914,7 @@ function peek(ev: MouseEvent, slug: string) {
     border-color: color-mix(in srgb, var(--medal-fill) 45%, transparent);
   }
   .conn:hover .conn-label {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .conn-text {
     display: flex;
@@ -985,7 +970,7 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink);
   }
   a.life-name:hover {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .life-place {
     font-family: var(--serif);
@@ -1011,7 +996,7 @@ function peek(ev: MouseEvent, slug: string) {
     top: -5px;
     width: 1px;
     height: 11px;
-    background: var(--lapis);
+    background: var(--rubric);
   }
   .life-axis {
     display: flex;
@@ -1062,7 +1047,7 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.3;
   }
   .next-thread:hover .next-title {
-    color: var(--lapis);
+    color: var(--rubric);
   }
   .next-era {
     font-family: var(--serif);

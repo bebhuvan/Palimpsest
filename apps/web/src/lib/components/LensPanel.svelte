@@ -26,7 +26,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
           style:--medal-fill={LENS_COLOR[id]}
           onclick={() => onSelectLens(id)}
         >
-          <span class="gz-medal" class:on={lens === id}><Icon name={id} size={22} /></span>
+          <span class="swatch" aria-hidden="true"></span>
           <span class="name">{LENS_META[id].label}</span>
           <span class="count tabular">{counts[id]}</span>
         </button>
@@ -119,19 +119,22 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     color: var(--ink);
     font-style: italic;
   }
-  li button[aria-pressed="true"]::before {
-    content: "";
-    position: absolute;
-    left: -14px;
-    top: 12px;
-    bottom: 12px;
-    width: 2px;
-    background: var(--medal-fill);
-  }
-  li .gz-medal {
-    --medal-size: 30px;
+  /* Each lens is keyed by its own map colour, as a printed atlas keys its layers: a sample stroke,
+     faint until the lens is chosen. */
+  .swatch {
     justify-self: start;
-    color: var(--muted);
+    width: 24px;
+    height: 2px;
+    background: var(--medal-fill);
+    opacity: 0.4;
+    transition: opacity 180ms ease, height 180ms ease;
+  }
+  li button:hover .swatch {
+    opacity: 0.8;
+  }
+  li button[aria-pressed="true"] .swatch {
+    height: 3px;
+    opacity: 1;
   }
   .count {
     justify-self: end;

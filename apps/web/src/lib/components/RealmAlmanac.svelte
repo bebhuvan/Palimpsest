@@ -270,18 +270,7 @@ function scrollToSection(secId: string): void {
   {/if}
 {/snippet}
 
-<div class="almanac" bind:this={rootEl}>
-  <div id="overview" class="provenance">
-    <ProvenanceSeal
-      drafted={provenance.drafted}
-      sources={brief.sources.length}
-      href="#polity-sources"
-      model={provenance.model}
-      promptVersion={provenance.promptVersion}
-      secondary={provenance.secondary}
-      extras={provenance.extras}
-    />
-  </div>
+<div id="overview" class="almanac" bind:this={rootEl}>
 
   {#each overviewParagraphs as para, idx (`ov-${idx}`)}
     <p class={idx === 0 ? "reading" : "reading-next"}>
@@ -676,11 +665,25 @@ function scrollToSection(secId: string): void {
       </button>
     </div>
   {/if}
+  <!-- Who drafted this and from what: a colophon at the end, not a banner over the reading. -->
+  <div class="provenance colophon">
+    <ProvenanceSeal
+      drafted={provenance.drafted}
+      sources={brief.sources.length}
+      href="#polity-sources"
+      model={provenance.model}
+      promptVersion={provenance.promptVersion}
+      secondary={provenance.secondary}
+      extras={provenance.extras}
+    />
+  </div>
 </div>
 
 <style>
   .provenance {
-    margin: 0 0 24px;
+    margin: 36px 0 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
   }
   .reading,
   .reading-next {

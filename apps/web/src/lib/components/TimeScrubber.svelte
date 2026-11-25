@@ -51,10 +51,10 @@ const HALF_SPAN: readonly (readonly [number, number])[] = [
   [2024, 150],
 ];
 /** Vertical layout, in px: era names, story names, the rule, the numerals under it. */
-const ERA_Y = 16;
-const NAME_Y = 40;
-const RULE_Y = 58;
-const NUM_Y = 84;
+const ERA_Y = 15;
+const NAME_Y = 37;
+const RULE_Y = 54;
+const NUM_Y = 79;
 /** Average advance of a Newsreader italic character (15px, 13.5px on phones), and of an era capital. */
 const CHAR_W = 7;
 const CHAR_W_NARROW = 6.3;
@@ -142,7 +142,7 @@ const scale = $derived.by(() => {
     const isHalf = !isLabel && halfStep > 0 && y % halfStep === 0;
     ticks.push({ y, len: isLabel ? 11 : isHalf ? 7 : 4, major: isLabel || isHalf });
     // Numerals give way beside the needle, where the reading is set.
-    if (isLabel && Math.abs(y - year) * geo.ppy > 30) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
+    if (isLabel && Math.abs(y - year) * geo.ppy > 76) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
   }
   return { ticks, nums };
 });
@@ -197,10 +197,10 @@ const marks = $derived.by(() => {
 
 /** The reading under the needle, and the instrument's height. */
 const reading = $derived.by(() => {
-  const yearY = NUM_Y + (narrow ? 40 : 36);
+  const yearY = NUM_Y + (narrow ? 36 : 30);
   const captionY = narrow ? yearY + 22 : yearY - 4;
   const half = (String(Math.abs(year)).length * 20 + (year < 0 ? 40 : 28)) / 2 + 22;
-  return { yearY, captionY, half, H: captionY + (marks.caption ? 40 : 14) };
+  return { yearY, captionY, half, H: captionY + (marks.caption ? 36 : 8) };
 });
 
 function jumpTo(y: number) {
@@ -563,7 +563,9 @@ const stop = (e: Event) => e.stopPropagation();
   .play {
     position: absolute;
     left: 0;
-    bottom: 10px;
+    bottom: 2px;
+    min-height: 0;
+    height: 24px;
   }
   .play .gz-medal,
   .play[aria-pressed="true"] .gz-medal {

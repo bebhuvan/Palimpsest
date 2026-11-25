@@ -130,6 +130,14 @@ export function extractWikiRabbitHoles(
   return links;
 }
 
+/** Extract up to `maxLinks` verified Wikipedia rabbit-hole links from a single pinned article. */
+export function extractArticleVerifiedLinks(
+  article: ParsedWikipediaArticle | undefined,
+  options: ExtractWikiOptions = {},
+): WikiLink[] {
+  return extractWikiRabbitHoles(article, { ...options, maxLinks: options.maxLinks ?? 55 });
+}
+
 /** Extract an English Wikipedia title from a `/wiki/...` or `?title=...` URL. */
 export function extractEnWikiTitleFromUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;

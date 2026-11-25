@@ -32,7 +32,6 @@ import {
   rankStaticSearch,
   roundCoordToGrid,
   type SearchDocKind,
-  type SearchHit,
   type SearchResponse,
   SearchResponseSchema,
   type StaticSearchDoc,
@@ -41,6 +40,9 @@ import {
   type Year,
 } from "@atlas/schema";
 import { dataUrl } from "#lib/api.ts";
+import { round3 } from "#lib/search-href.ts";
+
+export { searchHitHref } from "#lib/search-href.ts";
 
 export interface StaticSearchContext {
   index: Pick<AtlasIndex, "dossiers">;
@@ -152,10 +154,6 @@ interface CorpusCache {
 
 let corpusCache: CorpusCache | null = null;
 
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
-
 /** Normalize raw map click / geolocation coordinates safely into WGS84 bounds. */
 export function normalizeLngLat(lon: number, lat: number): Coords {
   const wrappedLon = lon === 180 ? 180 : ((((lon + 180) % 360) + 360) % 360) - 180;
@@ -168,31 +166,6 @@ export function formatCoords(coords: Coords): string {
   const latLabel = `${Math.abs(coords[1]).toFixed(2)}°${coords[1] >= 0 ? "N" : "S"}`;
   const lonLabel = `${Math.abs(coords[0]).toFixed(2)}°${coords[0] >= 0 ? "E" : "W"}`;
   return `${latLabel}, ${lonLabel}`;
-}
-
-function coordsOrLensHref(hit: SearchHit, fallbackYear: Year, lens: string): string {
-  if (!hit.coords) return `/?year=${hit.year ?? fallbackYear}&lens=${lens}`;
-  const lat = round3(hit.coords[1]);
-  const lon = round3(hit.coords[0]);
-  return `/?ground=${lat},${lon}&year=${hit.year ?? fallbackYear}&lens=${lens}`;
-}
-
-/** Resolve a canonical browse/globe URL for any global search hit kind. */
-export function searchHitHref(hit: SearchHit): string {
-  if (hit.kind === "trail") return `/trail/${hit.slug ?? hit.id.replace(/^trail:/, "")}`;
-  if (hit.kind === "dossier") {
-    return `/dossier/${hit.dossierSlug ?? hit.slug ?? hit.id.replace(/^dossier:/, "")}`;
-  }
-  if (hit.kind === "entity") {
-    return `/entity/${hit.entitySlug ?? hit.slug ?? hit.id.replace(/^entity:/, "")}`;
-  }
-  if (hit.kind === "artifact" && hit.entitySlug) return `/entity/${hit.entitySlug}`;
-  if (hit.kind === "polity" || hit.kind === "city" || hit.kind === "language") {
-    return coordsOrLensHref(hit, 1543 as Year, "peoples");
-  }
-  if (hit.dossierSlug) return `/dossier/${hit.dossierSlug}`;
-  const isVoice = hit.kind === "letter" || hit.kind === "volume";
-  return coordsOrLensHref(hit, (isVoice ? 1800 : 1600) as Year, isVoice ? "voices" : "craft");
 }
 
 /** Detect runtime Worker D1 capabilities once and degrade safely to static mode offline/in CI. */

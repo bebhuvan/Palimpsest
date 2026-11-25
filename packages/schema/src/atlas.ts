@@ -375,6 +375,10 @@ export const DossierSchema = z
     multilingualPerspectives: z.array(MultilingualPerspectiveSchema).optional(),
     peekDoors: z.array(EntitySummarySchema).optional(),
     relatedCards: z.array(BridgeCardSchema),
+    hostPolitySlug: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .optional(),
     wikiLinks: z.array(WikiLinkSchema).max(8).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
     synthesisMeta: SynthesisMetaSchema.optional(),

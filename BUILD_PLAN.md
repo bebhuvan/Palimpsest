@@ -1,4 +1,4 @@
-# Atlas of When — V3 Master Specification & Build Plan
+# Palimpsest — V3 Master Specification & Build Plan
 
 Status: adopted 2026-11-20 (clean-slate V3 rebuild; prior V2 state preserved at git tag `v2-reshape-archive`).
 Authority chain: `docs-vision.md` (why & soul) → `BUILD_PLAN.md` (this spec) → `PROGRESS.md` (live state).

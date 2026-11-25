@@ -2,6 +2,7 @@ import {
   CONFLICT_CATALOG_EXPANSION,
   type ConflictCatalogEntry,
 } from "./conflict-catalog-expansion.ts";
+import { CONFLICT_CATALOG_WAVE2 } from "./conflict-catalog-wave2.ts";
 
 export type { ConflictCatalogEntry };
 
@@ -830,4 +831,5 @@ const BASE_CONFLICT_CATALOG: readonly ConflictCatalogEntry[] = [
 export const CONFLICT_CATALOG: readonly ConflictCatalogEntry[] = [
   ...BASE_CONFLICT_CATALOG,
   ...CONFLICT_CATALOG_EXPANSION,
+  ...CONFLICT_CATALOG_WAVE2,
 ];

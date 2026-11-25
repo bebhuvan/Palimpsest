@@ -68,7 +68,7 @@ const jsonLd = $derived({
       })),
     },
     breadcrumbLd([
-      { name: "Atlas of When", path: "/" },
+      { name: "Palimpsest", path: "/" },
       { name: "Explore", path: "/explore" },
       { name: trail.title, path: `/trail/${trail.slug}` },
     ]),
@@ -77,7 +77,7 @@ const jsonLd = $derived({
 </script>
 
 <SeoHead
-  title={`${trail.title} — Atlas of When`}
+  title={`${trail.title} — Palimpsest`}
   description={trail.summary}
   canonicalPath={`/trail/${trail.slug}`}
   ogType="article"

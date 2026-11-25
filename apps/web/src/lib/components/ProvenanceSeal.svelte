@@ -17,9 +17,10 @@ interface Props {
   model?: string | undefined;
   promptVersion?: string | undefined;
   secondary?: SecondaryAttribution | undefined;
+  extras?: readonly SecondaryAttribution[] | undefined;
 }
 
-const { drafted, sources, href, model, promptVersion, secondary }: Props = $props();
+const { drafted, sources, href, model, promptVersion, secondary, extras = [] }: Props = $props();
 const count = $derived(countWord(sources));
 const actor = $derived.by(() => {
   if (!model) return "a language model";
@@ -27,10 +28,15 @@ const actor = $derived.by(() => {
   return promptVersion ? `${name} (${promptVersion})` : name;
 });
 const secondaryText = $derived.by(() => {
-  if (!secondary) return "";
-  const name = formatModelDisplayName(secondary.model);
-  const ver = secondary.promptVersion ? ` (${secondary.promptVersion})` : "";
-  return ` · ${secondary.label} by ${name}${ver}`;
+  const list = [...(secondary ? [secondary] : []), ...extras];
+  if (list.length === 0) return "";
+  return list
+    .map((item) => {
+      const name = formatModelDisplayName(item.model);
+      const ver = item.promptVersion ? ` (${item.promptVersion})` : "";
+      return ` · ${item.label} by ${name}${ver}`;
+    })
+    .join("");
 });
 </script>
 

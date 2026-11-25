@@ -136,3 +136,31 @@ export function titleParts(title: string): { place: string; theme: string | null
   const at = t.indexOf(": ");
   return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
 }
+
+/** Compact city population label (`1.25M`, `42k`, `850`). */
+export function formatCompactPop(pop: number): string {
+  if (pop >= 1_000_000) return `${(pop / 1_000_000).toFixed(2)}M`;
+  if (pop >= 1_000) return `${Math.round(pop / 1_000).toLocaleString("en-US")}k`;
+  return pop.toLocaleString("en-US");
+}
+
+/** Observe broadsheet section IDs and emit the first intersecting section ID. */
+export function observeSectionToc(
+  ids: readonly string[],
+  onActive: (id: string) => void,
+): () => void {
+  const seen = new Map<string, boolean>();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
+      const hit = ids.find((id) => seen.get(id));
+      if (hit) onActive(hit);
+    },
+    { rootMargin: "-15% 0px -70% 0px" },
+  );
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el);
+  }
+  return () => observer.disconnect();
+}

@@ -20,6 +20,9 @@ import {
   type LanguagePoint,
   type MediaAsset,
   type ModelAttribution,
+  neighborCellIds,
+  type PolityAlmanac,
+  PolityAlmanacSchema,
   type PolityBrief,
   type PolityBriefOverlay,
   PolityBriefSchema,
@@ -35,6 +38,7 @@ import {
   type Qid,
   REGION_LABELS,
   type SourceCitation,
+  unpackGroundStrata,
   verifyPolityBriefOverlay,
   type WorldRegion,
   type Year,
@@ -1166,6 +1170,7 @@ function buildBriefIndexEntry(
   nativeLabel: string | undefined,
   dossierSlug: string | undefined,
   entity: EntitySummary | undefined,
+  hasAlmanac: boolean,
 ): PolityIndexEntry {
   const summary = trimCleanSentences(headline, 180);
   return PolityIndexEntrySchema.parse({
@@ -1177,6 +1182,8 @@ function buildBriefIndexEntry(
     peakYear: seed.peakYear,
     coords: seed.coords,
     maxAreaKm2: seed.maxAreaKm2,
+    region: seed.region,
+    ...(hasAlmanac ? { hasAlmanac: true } : {}),
     ...(seed.qid ? { qid: seed.qid } : {}),
     ...(nativeLabel ? { nativeLabel } : {}),
     ...(summary ? { summary } : {}),
@@ -1250,6 +1257,73 @@ async function resolveCompiledGraphLinks(
   };
 }
 
+function almanacHasValidCitations(
+  almanac: PolityAlmanac,
+  allowedSourceIds: ReadonlySet<string>,
+): boolean {
+  const groups = [
+    almanac.rulerProfiles,
+    almanac.warsAndShocks,
+    almanac.achievements,
+    almanac.disachievements,
+    almanac.culturalCuts,
+    almanac.strangeTruths,
+  ];
+  return groups.every((list) =>
+    list.every((item) => item.citations.every((c) => allowedSourceIds.has(c))),
+  );
+}
+
+function linkAlmanacRabbitHoles<
+  T extends { rabbitHoles?: PolityAlmanac["rulerProfiles"][number]["rabbitHoles"] },
+>(items: readonly T[], lookup: LinkLookup): T[] {
+  return items.map((item) => {
+    if (!item.rabbitHoles || item.rabbitHoles.length === 0) return item;
+    const rabbitHoles = item.rabbitHoles.map((rh) => {
+      if (rh.entitySlug) return rh;
+      const hit = lookup.entityByName.get(normalizePolityName(rh.label));
+      return hit ? { ...rh, entitySlug: hit.slug } : rh;
+    });
+    return { ...item, rabbitHoles };
+  });
+}
+
+async function resolveCompiledAlmanac(
+  vault: Vault | null,
+  slug: string,
+  allowedSourceIds: ReadonlySet<string>,
+  lookup: LinkLookup,
+): Promise<{ almanac: PolityAlmanac; meta: ModelAttribution } | undefined> {
+  if (!vault) return undefined;
+  const pass = await vault.getEnrichmentPass("polity", slug, "polity.almanac");
+  if (!pass?.payload) return undefined;
+  const parsed = PolityAlmanacSchema.safeParse(pass.payload);
+  if (!parsed.success || !almanacHasValidCitations(parsed.data, allowedSourceIds)) {
+    return undefined;
+  }
+  const rulerProfiles = linkAlmanacRabbitHoles(parsed.data.rulerProfiles, lookup).map((r) => {
+    if (r.entitySlug) return r;
+    const hit = lookup.entityByName.get(normalizePolityName(r.name));
+    return hit ? { ...r, entitySlug: hit.slug } : r;
+  });
+  return {
+    almanac: {
+      ...parsed.data,
+      rulerProfiles,
+      warsAndShocks: linkAlmanacRabbitHoles(parsed.data.warsAndShocks, lookup),
+      achievements: linkAlmanacRabbitHoles(parsed.data.achievements, lookup),
+      disachievements: linkAlmanacRabbitHoles(parsed.data.disachievements, lookup),
+      culturalCuts: linkAlmanacRabbitHoles(parsed.data.culturalCuts, lookup),
+      strangeTruths: linkAlmanacRabbitHoles(parsed.data.strangeTruths, lookup),
+    },
+    meta: {
+      model: pass.model,
+      promptVersion: pass.promptVersion,
+      synthesizedAt: pass.synthesizedAt,
+    },
+  };
+}
+
 async function compileSinglePolityBrief(
   seed: SlottedPolitySeed,
   vault: Vault | null,
@@ -1278,6 +1352,12 @@ async function compileSinglePolityBrief(
     seed.slug,
     ctx.allowedSourceIds,
     lookup.polityBySlug,
+  );
+  const almanacResult = await resolveCompiledAlmanac(
+    vault,
+    seed.slug,
+    ctx.allowedSourceIds,
+    lookup,
   );
   const wikiLinks = extractWikiRabbitHoles(ctx.wp, {
     excludeTitles: [ctx.wpTitle ?? "", seed.name],
@@ -1313,6 +1393,7 @@ async function compileSinglePolityBrief(
       turningPoints: narrative.turningPoints,
       deepLenses: deepResult?.items,
       graphLinks: graphResult?.items,
+      almanac: almanacResult?.almanac,
       facts: ctx.facts,
       predecessors: ctx.predecessors,
       successors: ctx.successors,
@@ -1327,6 +1408,7 @@ async function compileSinglePolityBrief(
       synthesisMeta: narrative.synthesisMeta,
       deepLensesMeta: deepResult?.meta,
       graphLinksMeta: graphResult?.meta,
+      almanacMeta: almanacResult?.meta,
       wikiLinks: wikiLinks.length > 0 ? wikiLinks : undefined,
       sources: ctx.sources,
     }),
@@ -1334,7 +1416,14 @@ async function compileSinglePolityBrief(
 
   return {
     brief,
-    indexEntry: buildBriefIndexEntry(seed, brief.headline, nativeLabel, dossierSlug, entity),
+    indexEntry: buildBriefIndexEntry(
+      seed,
+      brief.headline,
+      nativeLabel,
+      dossierSlug,
+      entity,
+      Boolean(almanacResult),
+    ),
     hasWiki: Boolean(ctx.wp),
     isSynthesized: Boolean(narrative.synthesisMeta),
   };
@@ -1383,4 +1472,78 @@ export async function buildAllPolityBriefs(input: {
   }
 
   return { polities, briefs, synthesizedCount, wikiBackedCount };
+}
+
+function findActiveStrataAtCell(
+  cellId: number,
+  cells: ReadonlyMap<number, number[]>,
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+  focalYear: Year,
+) {
+  const packed = cells.get(cellId);
+  if (!packed || packed.length === 0) return [];
+  return unpackGroundStrata(packed, polityById, focalYear).filter((s) => s.activeAtYear);
+}
+
+function pickBestHostStratum(
+  dossier: Dossier,
+  strata: readonly ReturnType<typeof unpackGroundStrata>[number][],
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+) {
+  if (strata.length === 0) return undefined;
+  if (strata.length === 1) return strata[0];
+  const hay = normalizePolityName(
+    `${dossier.title} ${dossier.subtitle} ${dossier.entities.map((e) => e.name).join(" ")}`,
+  );
+  return [...strata].sort((a, b) => {
+    const aStem = polityStem(a.name);
+    const bStem = polityStem(b.name);
+    const aMatch = Number(Boolean(aStem && hay.includes(aStem)));
+    const bMatch = Number(Boolean(bStem && hay.includes(bStem)));
+    if (aMatch !== bMatch) return bMatch - aMatch;
+    const aUmbrella = Number(a.name.startsWith("("));
+    const bUmbrella = Number(b.name.startsWith("("));
+    if (aUmbrella !== bUmbrella) return aUmbrella - bUmbrella;
+    const aArea = polityById.get(a.polityId)?.maxAreaKm2 ?? 0;
+    const bArea = polityById.get(b.polityId)?.maxAreaKm2 ?? 0;
+    return bArea - aArea;
+  })[0];
+}
+
+function resolveHostForPlaceDossier(
+  dossier: Dossier,
+  cells: ReadonlyMap<number, number[]>,
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+): string | undefined {
+  const exactId = coordsToCell(dossier.coords).cellId;
+  let active = findActiveStrataAtCell(exactId, cells, polityById, dossier.focalYear);
+  if (active.length === 0) {
+    for (const cid of neighborCellIds(dossier.coords, 1)) {
+      if (cid === exactId) continue;
+      active = findActiveStrataAtCell(cid, cells, polityById, dossier.focalYear);
+      if (active.length > 0) break;
+    }
+  }
+  return pickBestHostStratum(dossier, active, polityById)?.slug;
+}
+
+/** Deterministically resolve `hostPolitySlug` for place dossiers from Cliopatria ground cells. */
+export function assignDossierHostPolities(
+  dossiers: Dossier[],
+  cells: ReadonlyMap<number, number[]>,
+  polities: readonly Pick<
+    PolityIndexEntry,
+    "id" | "name" | "from" | "to" | "peakYear" | "coords" | "maxAreaKm2" | "slug"
+  >[],
+): number {
+  const polityById = new Map(polities.map((p) => [p.id, p as PolityIndexEntry]));
+  let assigned = 0;
+  for (const dossier of dossiers) {
+    if (dossier.kind !== "place") continue;
+    const hostSlug = resolveHostForPlaceDossier(dossier, cells, polityById);
+    if (!hostSlug) continue;
+    dossier.hostPolitySlug = hostSlug;
+    assigned += 1;
+  }
+  return assigned;
 }

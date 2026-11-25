@@ -213,14 +213,14 @@ const dossiersByRegion = $derived(
 const jsonLd = $derived({
   "@context": "https://schema.org",
   "@type": "CollectionPage",
-  name: "Explore — Atlas of When",
+  name: "Explore — Palimpsest",
   description: `${data.stats.dossiersCount} dossiers and ${data.stats.trailsCount} origin trails across world history.`,
   url: `${SITE_URL}/explore`,
 });
 </script>
 
 <SeoHead
-  title="Explore — Atlas of When"
+  title="Explore — Palimpsest"
   description={`Search and browse ${data.stats.dossiersCount} historical dossiers, ${data.stats.trailsCount} everyday origin trails, people, polities, letters and objects.`}
   canonicalPath="/explore"
   {jsonLd}

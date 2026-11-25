@@ -2,6 +2,11 @@ import { join } from "node:path";
 import type { EnrichmentDomain, EnrichmentTargetKind } from "@atlas/schema";
 import { Vault } from "../vault/index.ts";
 import {
+  ALMANAC_PASS_ID,
+  ALMANAC_PROMPT_VERSION,
+  runSynthesizeAlmanacs,
+} from "./almanac-synthesis.ts";
+import {
   ARCHIVE_PROMPT_VERSION,
   ARTIFACT_PASS_ID,
   POSTMARK_PASS_ID,
@@ -59,6 +64,15 @@ const ENRICHMENT_PASS_SPECS: readonly EnrichmentPassSpec[] = [
     status: "active",
     description:
       "Tier-1 polity broadsheet (overview, optional closerLook, turningPoints, connectedWorld) with evidence-tier caps.",
+  },
+  {
+    passId: ALMANAC_PASS_ID,
+    targetKind: "polity",
+    domain: "core",
+    promptVersion: ALMANAC_PROMPT_VERSION,
+    status: "active",
+    description:
+      "Deep Realm Almanac (rulerProfiles, warsAndShocks, achievements/disachievements, culturalCuts, strangeTruths).",
   },
   {
     passId: LENS_PASS_ID,
@@ -249,6 +263,7 @@ function toDossierSynthesizeOpts(opts: EnrichOptions) {
 
 const PASS_RUNNERS: Readonly<Record<string, (opts: EnrichOptions) => Promise<unknown>>> = {
   "polity.core": (opts) => runSynthesizePolities(opts),
+  [ALMANAC_PASS_ID]: (opts) => runSynthesizeAlmanacs(opts),
   [LENS_PASS_ID]: (opts) => runSynthesizeDeepLenses(opts),
   [PLACE_PASS_ID]: (opts) => runSynthesizePlaces(opts),
   [ENTITY_PASS_ID]: (opts) => runSynthesizeEntities(opts),

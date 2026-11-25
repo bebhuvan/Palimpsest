@@ -41,7 +41,7 @@ const jsonLd = $derived({
       citation: data.dossier.sources.map((s) => s.title),
     },
     breadcrumbLd([
-      { name: "Atlas of When", path: "/" },
+      { name: "Palimpsest", path: "/" },
       { name: "Explore", path: "/explore" },
       { name: data.dossier.title, path: `/dossier/${data.dossier.slug}` },
     ]),
@@ -50,7 +50,7 @@ const jsonLd = $derived({
 </script>
 
 <SeoHead
-  title={`${data.dossier.title} — Atlas of When`}
+  title={`${data.dossier.title} — Palimpsest`}
   description={data.dossier.subtitle}
   canonicalPath={`/dossier/${data.dossier.slug}`}
   ogType="article"

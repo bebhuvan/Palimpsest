@@ -640,10 +640,14 @@ function resolveRepairFallback(
 export async function generateAndRepairPassRecord<T extends Record<string, unknown>>(
   call: VerifiedPassCall<T>,
 ): Promise<EnrichmentPassRecord> {
-  const firstFallback =
-    call.fallbackModels && call.fallbackModels.length > 0
-      ? call.fallbackModels
-      : call.fallbackModelSpec;
+  const isPool = Boolean(call.fallbackModels && call.fallbackModels.length > 0);
+  const firstFallback = isPool ? call.fallbackModels : call.fallbackModelSpec;
+  const retryOpts = isPool
+    ? { retries: 0, retryDelayMs: 0, timeoutMs: 150_000 }
+    : { retries: 3, retryDelayMs: 1500, timeoutMs: 120_000 };
+  const repairRetryOpts = isPool
+    ? retryOpts
+    : { retries: 2, retryDelayMs: 1500, timeoutMs: 120_000 };
   const first = await completeOverlayJson(
     {
       modelSpec: call.modelSpec,
@@ -652,9 +656,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
       temperature: call.temperature,
       maxTokens: call.maxTokens,
       reasoningEffort: call.reasoningEffort,
-      retries: 3,
-      retryDelayMs: 1500,
-      timeoutMs: 120_000,
+      ...retryOpts,
     },
     call.slug,
     firstFallback,
@@ -685,9 +687,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
       temperature: 0.25,
       maxTokens: call.maxTokens,
       reasoningEffort: call.reasoningEffort,
-      retries: 2,
-      retryDelayMs: 1500,
-      timeoutMs: 120_000,
+      ...repairRetryOpts,
     },
     call.slug,
     resolveRepairFallback(call, first.modelSpec),
@@ -704,7 +704,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
     evidenceTier: call.evidenceTier,
     allowedSourceIds: call.allowedSourceIds,
   });
-  logCallCost(call.slug, second.usage, callUsd, true);
   if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
+  logCallCost(call.slug, second.usage, callUsd, true);
   return v2.record;
 }

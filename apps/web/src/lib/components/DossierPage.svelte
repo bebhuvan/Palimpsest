@@ -15,6 +15,7 @@ import {
   bridgeNote,
   citationNumbers,
   dossierKindLabel,
+  observeSectionToc,
   reignSpans,
   roman,
   sentenceCase,
@@ -140,6 +141,7 @@ const toc = $derived(
     { id: "table", label: "The archival table", show: Boolean(dossier.archivalTable) },
     { id: "sky", label: "Same sky", show: dossier.contemporaries.length > 0 },
     { id: "things", label: "People, events, objects", show: dossier.entities.length > 0 },
+    { id: "perspectives", label: "In other languages", show: (dossier.multilingualPerspectives?.length ?? 0) > 0 },
     { id: "sources", label: "Sources", show: true },
   ].filter((t) => t.show),
 );
@@ -170,20 +172,10 @@ const lives = $derived.by(() => {
 });
 
 $effect(() => {
-  const ids = toc.map((t) => t.id);
-  const seen = new Map<string, boolean>();
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
-      readingId = ids.find((id) => seen.get(id)) ?? readingId;
-    },
-    { rootMargin: "-15% 0px -70% 0px" },
+  return observeSectionToc(
+    toc.map((t) => t.id),
+    (id) => (readingId = id),
   );
-  for (const id of ids) {
-    const el = document.getElementById(id);
-    if (el) observer.observe(el);
-  }
-  return () => observer.disconnect();
 });
 
 const counts = $derived(
@@ -207,7 +199,7 @@ async function copyText(kind: "cite" | "share") {
     return;
   }
   const text =
-    kind === "cite" ? `"${dossier.title}." Atlas of When. ${url} (accessed ${new Date().toISOString().slice(0, 10)}).` : url;
+    kind === "cite" ? `"${dossier.title}." Palimpsest. ${url} (accessed ${new Date().toISOString().slice(0, 10)}).` : url;
   await navigator.clipboard.writeText(text);
   copied = kind;
   setTimeout(() => (copied = null), 1800);
@@ -255,6 +247,11 @@ async function copyText(kind: "cite" | "share") {
       <a href={globeHref} class="gz-action primary">
         <span class="gz-medal"><Icon name="globe" /></span>Open on the globe
       </a>
+      {#if dossier.hostPolitySlug}
+        <a href={`/polity?slug=${encodeURIComponent(dossier.hostPolitySlug)}`} class="gz-action">
+          <span class="gz-medal"><Icon name="peoples" /></span>Realm almanac
+        </a>
+      {/if}
       <button type="button" class="gz-action" onclick={() => copyText("cite")}>
         <span class="gz-medal"><Icon name="cite" /></span><span class="label">{copied === "cite" ? "Citation copied" : "Cite"}</span>
       </button>
@@ -662,6 +659,34 @@ async function copyText(kind: "cite" | "share") {
             {:else}
               <div class="thing">{@render thing()}</div>
             {/if}
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    {#if dossier.multilingualPerspectives && dossier.multilingualPerspectives.length > 0}
+      <section id="perspectives" class="block">
+        <h2><span class="sec-n">{numeral("perspectives")}</span>In other languages{@render quill()}</h2>
+        <p class="gz-intro">How this moment is named and remembered across languages.</p>
+        <div class="persp-grid">
+          {#each dossier.multilingualPerspectives as p (`persp-${p.lang}`)}
+            <article class="persp-card" dir="auto">
+              <div class="persp-meta">
+                <span class="gz-label">{p.langLabel}</span>
+                {#if p.url}
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" class="gz-quiet-link gz-meta">
+                    {p.langLabel} Wikipedia
+                  </a>
+                {/if}
+              </div>
+              <h3 class="persp-title" lang={p.lang}>{p.nativeTitle}</h3>
+              {#if p.englishContrast}
+                <p class="persp-contrast">{p.englishContrast}</p>
+              {/if}
+              <p class="persp-summary" lang={p.lang}>
+                {p.summary}{@render cites([p.citationId])}
+              </p>
+            </article>
           {/each}
         </div>
       </section>
@@ -1701,6 +1726,42 @@ async function copyText(kind: "cite" | "share") {
     margin-top: 4px;
     font-size: 13px;
     color: var(--muted);
+  }
+  .persp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 26px;
+  }
+  .persp-card {
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .persp-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .persp-title {
+    margin: 8px 0 6px;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 400;
+  }
+  .persp-contrast {
+    margin: 0 0 8px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  .persp-summary {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--reading);
   }
   .note {
     padding-top: 30px;

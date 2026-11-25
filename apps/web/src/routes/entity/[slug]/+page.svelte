@@ -138,7 +138,7 @@ function sectionAnchorId(heading: string, idx: number): string {
 const primaryDossier = $derived(
   data.entity.dossierLinks[0] ?? {
     slug: "year-1543",
-    title: "Atlas of When",
+    title: "Palimpsest",
     eraLabel: data.entity.dateLabel,
     roleInStory: "",
   },
@@ -196,7 +196,7 @@ const jsonLd = $derived({
       ...(sameAsUrls.length > 0 ? { sameAs: sameAsUrls } : {}),
     },
     breadcrumbLd([
-      { name: "Atlas of When", path: "/" },
+      { name: "Palimpsest", path: "/" },
       { name: "Explore", path: "/explore" },
       { name: data.entity.name, path: `/entity/${data.entity.slug}` },
     ]),
@@ -244,7 +244,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 {/snippet}
 
 <SeoHead
-  title={`${entity.name} — Atlas of When`}
+  title={`${entity.name} — Palimpsest`}
   description={entity.shortBlurb}
   canonicalPath={`/entity/${entity.slug}`}
   ogType="article"

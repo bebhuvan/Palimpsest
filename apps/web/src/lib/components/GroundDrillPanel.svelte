@@ -369,7 +369,7 @@ function formatCompactPop(pop: number): string {
               {seaBasin ? seaBasin.note : ""}
               No consolidated Cliopatria territorial boundary covers cell
               <span class="tabular">{formatCoords(ground.cellCoords)}</span>.
-              Atlas of When leaves open seas free of invented borders—browse nearby coastal cities,
+              Palimpsest leaves open seas free of invented borders—browse nearby coastal cities,
               linguistic horizons, primary archives, or maritime origin trails below.
             </p>
             {#if matchedSeaTrails.length > 0 && onSelectTrail}

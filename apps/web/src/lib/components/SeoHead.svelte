@@ -33,7 +33,7 @@ const ldScript = $derived.by(() => {
   <meta name="description" content={description} />
   <link rel="canonical" href={canonicalUrl} />
 
-  <meta property="og:site_name" content="Atlas of When" />
+  <meta property="og:site_name" content="Palimpsest" />
   <meta property="og:type" content={ogType} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />

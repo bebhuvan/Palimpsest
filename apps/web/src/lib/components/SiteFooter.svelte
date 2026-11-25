@@ -1,8 +1,9 @@
 <script lang="ts">
-import AstrolabeMark from "./AstrolabeMark.svelte";
+import PalimpsestMark from "./PalimpsestMark.svelte";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
+  { href: "/polity", label: "Realm Almanac" },
   { href: "/explore#trails", label: "Origin trails" },
   { href: "/explore#dossiers", label: "Dossiers" },
   { href: "/about", label: "How it is made" },
@@ -14,9 +15,10 @@ const LINKS = [
 <!-- A book's colophon, centred under the same double rule the header opens with: mark, motto, one line of links. -->
 <footer class="site-footer">
   <div class="inner">
-    <a href="/" class="brand" aria-label="Atlas of When, home">
-      <span class="mark"><AstrolabeMark /></span>
-      <span class="wordmark">Atlas<em>of</em>When</span>
+    <a href="/" class="brand" aria-label="Palimpsest, home">
+      <span class="mark"><PalimpsestMark /></span>
+      <span class="wordmark">Palimpsest</span>
+      <span class="tagline">an atlas of when</span>
     </a>
     <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
     <nav aria-label="Footer">
@@ -61,12 +63,11 @@ const LINKS = [
     letter-spacing: 0.22em;
     text-transform: uppercase;
   }
-  .wordmark em {
-    margin: 0 0.3em 0 0.1em;
-    font-size: 1.3em;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
+  .tagline {
+    margin-top: -6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
     color: var(--rubric);
   }
   .motto {

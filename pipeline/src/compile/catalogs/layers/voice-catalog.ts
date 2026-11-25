@@ -1,24 +1,12 @@
-import type { Coords, HistoricalVoice, WorldRegion, Year } from "@atlas/schema";
+import { VOICE_CATALOG_EXPANSION, type VoiceCatalogEntry } from "./voice-catalog-expansion.ts";
 
-export interface VoiceCatalogEntry {
-  slug: string;
-  name: string;
-  kind: HistoricalVoice["kind"];
-  year: Year;
-  yearSpan: [Year, Year];
-  coords: Coords;
-  region: WorldRegion;
-  wikiTitle: string;
-  fallbackAuthor: string;
-  fallbackWork: string;
-}
+export type { VoiceCatalogEntry };
 
 /**
- * Curated global catalog of 64 primary historical voices (8 per world region) spanning
- * inscriptions, chronicles, travelogues, letters, poems, and treatises — heavily covering
- * pre-1500 CE alongside pivotal global eyewitnesses.
+ * Curated base catalog of 64 primary historical voices spanning inscriptions, chronicles,
+ * travelogues, letters, poems, and treatises.
  */
-export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
+const BASE_VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
   // West Asia & North Africa (8)
   {
     slug: "enheduanna-hymns",
@@ -802,4 +790,9 @@ export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
     fallbackAuthor: "Māori rangatira & British Crown representatives",
     fallbackWork: "Bilingual te reo Māori and English founding treaty",
   },
+];
+
+export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
+  ...BASE_VOICE_CATALOG,
+  ...VOICE_CATALOG_EXPANSION,
 ];

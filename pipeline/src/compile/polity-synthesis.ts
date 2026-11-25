@@ -786,13 +786,8 @@ async function generateAndRepairOverlay(
   return v2.overlay;
 }
 
-async function collectPolityWorkQueue(
-  rootDir: string,
-  vault: Vault,
-  opts: PolityBatchOptions,
-  shouldSkip: (item: SynthesisWorkItem) => Promise<boolean>,
-  preSkipSlugs?: ReadonlySet<string>,
-): Promise<{ queue: SynthesisWorkItem[]; skipped: number }> {
+/** Load Cliopatria, local archives, seed dossiers, and polity lookup env for batch synthesis passes. */
+export async function loadPolityEnvForSynthesis(rootDir: string, vault: Vault) {
   const rawDir = join(rootDir, "data/raw");
   const strat = loadCliopatriaStratigraphy(join(rawDir, "cliopatria-v0.2.0.zip"));
   const { cities, languages } = loadReferenceLayers(rawDir);
@@ -805,7 +800,7 @@ async function collectPolityWorkQueue(
     localCorpus,
     seedContent,
   );
-  const { slotted, lookup, catalog } = preparePolityCompilationEnv({
+  const env = preparePolityCompilationEnv({
     rawPolities: strat.polities,
     cells: strat.cells,
     dossiers: seedContent.dossiers,
@@ -814,6 +809,17 @@ async function collectPolityWorkQueue(
     languages,
     archivesIndex,
   });
+  return { strat, seedContent, ...env };
+}
+
+async function collectPolityWorkQueue(
+  rootDir: string,
+  vault: Vault,
+  opts: PolityBatchOptions,
+  shouldSkip: (item: SynthesisWorkItem) => Promise<boolean>,
+  preSkipSlugs?: ReadonlySet<string>,
+): Promise<{ queue: SynthesisWorkItem[]; skipped: number }> {
+  const { slotted, lookup, catalog } = await loadPolityEnvForSynthesis(rootDir, vault);
   const candidates =
     preSkipSlugs && preSkipSlugs.size > 0
       ? slotted.filter((s) => !preSkipSlugs.has(s.slug))

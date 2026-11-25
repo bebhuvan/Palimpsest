@@ -13,7 +13,7 @@ const missing = $derived(status === 404);
 </script>
 
 <svelte:head>
-  <title>{missing ? "Not found" : "Something went wrong"} — Atlas of When</title>
+  <title>{missing ? "Not found" : "Something went wrong"} — Palimpsest</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 

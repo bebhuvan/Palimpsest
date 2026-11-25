@@ -1,4 +1,4 @@
-# Atlas of When
+# Palimpsest — an atlas of when
 
 **A time-scrubbed 3D world globe, everyday origin trail atlas, and primary archive workbench.**
 

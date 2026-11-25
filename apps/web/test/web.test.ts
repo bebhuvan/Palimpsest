@@ -2,6 +2,7 @@ import type { BridgeCard } from "@atlas/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
+import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin } from "../src/lib/seas.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
@@ -65,5 +66,29 @@ describe("Glaze reading rules", () => {
 
     const pacific = findNearestSeaBasin([-150, 10]);
     expect(pacific.name).toBe("Pacific Ocean");
+  });
+
+  it("routes slugged polity search hits to the Realm Almanac broadsheet and keeps coord fallback otherwise", () => {
+    expect(
+      searchHitHref({
+        id: "polity:mughal-empire",
+        kind: "polity",
+        title: "Mughal Empire",
+        subtitle: "South Asia",
+        slug: "mughal-empire",
+        coords: [77.2, 28.6],
+        year: 1600,
+      }),
+    ).toBe("/polity?slug=mughal-empire");
+    expect(
+      searchHitHref({
+        id: "polity:unknown",
+        kind: "polity",
+        title: "Unknown Polity",
+        subtitle: "Unknown",
+        coords: [77.2, 28.6],
+        year: 1500,
+      }),
+    ).toBe("/?ground=28.6,77.2&year=1500&lens=peoples");
   });
 });

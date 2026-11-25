@@ -41,6 +41,7 @@ import {
   createModelSelector,
   SPECULATIVE_LINK_RE,
 } from "../src/compile/llm-batch.ts";
+import { assignDossierHostPolities } from "../src/compile/polity-briefs.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
 import {
@@ -1636,5 +1637,172 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       archives: null,
     });
     expect(summaryTrailDocs[0]?.subtitle).toContain("5 stops");
+
+    const validBriefWithAlmanac = PolityBriefSchema.parse({
+      schemaVersion: 1,
+      id: 1,
+      slug: "khmer-empire",
+      name: "Khmer Empire",
+      from: 800,
+      to: 1867,
+      peakYear: 1190,
+      coords: [103.86, 13.44],
+      maxAreaKm2: 1_200_000,
+      region: "southeast-asia-oceania",
+      depth: "dossier",
+      headline: "Hydraulic empire of Angkor built on seasonal reservoirs and temple estates.",
+      overview: ["Jayavarman II consolidated Angkorian kingship at Phnom Kulen in 802 CE."],
+      turningPoints: [],
+      facts: [],
+      predecessors: [],
+      successors: [],
+      rulers: [],
+      cities: [],
+      languages: [],
+      archives: [],
+      relatedDossiers: [],
+      almanac: {
+        rulerProfiles: [
+          {
+            name: "Jayavarman VII",
+            role: "Mahayana Buddhist Sovereign",
+            reignStart: 1181,
+            reignEnd: 1218,
+            reignLabel: "r. 1181–1218 CE",
+            portrait:
+              "Rebuilt Angkor Thom after the Cham sack, raised Bayon, and funded 102 stone hospitals and rest houses along royal roads.",
+            citations: ["cliopatria"],
+          },
+        ],
+        warsAndShocks: [
+          {
+            year: 1177,
+            dateLabel: "1177 CE",
+            kind: "siege",
+            title: "Cham naval sack of Angkor",
+            summary:
+              "Cham war fleets sailed up the Tonle Sap River and looted Yasodharapura before Jayavarman VII rallied Khmer forces.",
+            outcome: "Triggered the fortified walls of Angkor Thom.",
+            citations: ["cliopatria"],
+          },
+        ],
+        achievements: [
+          {
+            title: "Baray hydraulic network",
+            detail:
+              "Monumental reservoirs and canals captured monsoon floods to buffer rice harvests and city water supplies across Angkor.",
+            citations: ["cliopatria"],
+          },
+        ],
+        disachievements: [
+          {
+            title: "Temple corvee and succession wars",
+            detail:
+              "Stone monument campaigns mobilized huge village labor drafts while repeated palace coups fractured provincial loyalty.",
+            citations: ["cliopatria"],
+          },
+        ],
+        culturalCuts: [
+          {
+            domain: "art",
+            title: "Mount Meru in stepped sandstone and Bayon reliefs",
+            essay:
+              "Angkorian sculptors carved dense galleries of river battles, cockfights, markets, and royal processions across Bayon and Angkor Wat, turning cosmic sandstone temple mountains into crowded civic chronicles of daily life and naval power.",
+            rabbitHoles: [
+              { label: "Bayon", url: "https://en.wikipedia.org/wiki/Bayon" },
+              { label: "Angkor Wat", entitySlug: "angkor-wat" },
+            ],
+            citations: ["cliopatria"],
+          },
+        ],
+        strangeTruths: [
+          {
+            title: "Walls without battlements",
+            detail:
+              "Envoy Zhou Daguan observed Angkor Thom's ten-kilometer stone circuit fitted so tightly weeds could not grow, yet lacking parapet battlements.",
+            citations: ["cliopatria"],
+          },
+        ],
+      },
+      almanacMeta: { model: "opencode-go/hy4-flash-free", promptVersion: "almanac-v1.1" },
+      sources: [
+        {
+          id: "cliopatria",
+          source: "cliopatria",
+          title: "Cliopatria",
+          license: "CC BY 4.0",
+        },
+      ],
+    });
+    expect(validBriefWithAlmanac.almanac?.rulerProfiles).toHaveLength(1);
+    expect(() =>
+      PolityBriefSchema.parse({
+        ...validBriefWithAlmanac,
+        almanac: {
+          ...validBriefWithAlmanac.almanac,
+          strangeTruths: [
+            {
+              title: "Dangling citation check",
+              detail:
+                "Every nested almanac entry must reject unknown source identifiers fail-closed before build emits JSON.",
+              citations: ["missing-source"],
+            },
+          ],
+        },
+      }),
+    ).toThrow(/Dangling citation/);
+
+    const hostCell = coordsToCell([103.86, 13.44]).cellId;
+    const placeDossier = DossierSchema.parse({
+      schemaVersion: 1,
+      kind: "place",
+      slug: "angkor-khmer-1190",
+      title: "Angkor Thom (1190 CE)",
+      subtitle: "Hydraulic capital",
+      eraLabel: "1190 CE",
+      focalYear: 1190,
+      yearSpan: [1181, 1218],
+      region: "southeast-asia-oceania",
+      coords: [103.86, 13.44],
+      zoom: 5,
+      historianIntro: {
+        headline: "Hydraulic city at Angkor Thom.",
+        paragraphs: [
+          "Angkor Thom rebuilt the Khmer capital with five stone gates.",
+          "Jayavarman VII expanded roads and hospitals across Cambodia.",
+        ],
+        watchFor: ["Notice the baray reservoirs.", "Track the stone reliefs."],
+        citations: ["cliopatria"],
+      },
+      connections: [],
+      dynastyTree: [],
+      contemporaries: [],
+      voices: [],
+      entities: [],
+      relatedCards: [],
+      sources: [
+        { id: "cliopatria", source: "cliopatria", title: "Cliopatria", license: "CC BY 4.0" },
+      ],
+    });
+    const yearDossier = DossierSchema.parse({ ...placeDossier, kind: "year", slug: "year-1190" });
+    const assigned = assignDossierHostPolities(
+      [placeDossier, yearDossier],
+      new Map([[hostCell, [1, 800, 1867]]]),
+      [
+        {
+          id: 1,
+          slug: "khmer-empire",
+          name: "Khmer Empire",
+          from: 800,
+          to: 1867,
+          peakYear: 1190,
+          coords: [103.86, 13.44],
+          maxAreaKm2: 1_200_000,
+        },
+      ],
+    );
+    expect(assigned).toBe(1);
+    expect(placeDossier.hostPolitySlug).toBe("khmer-empire");
+    expect(yearDossier.hostPolitySlug).toBeUndefined();
   });
 });

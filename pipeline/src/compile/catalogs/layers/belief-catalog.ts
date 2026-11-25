@@ -1,20 +1,9 @@
-import type { HistoricalBeliefSite, WorldRegion, Year } from "@atlas/schema";
+import { BELIEF_CATALOG_EXPANSION, type BeliefCatalogEntry } from "./belief-catalog-expansion.ts";
 
-export interface BeliefCatalogEntry {
-  slug: string;
-  name: string;
-  kind: HistoricalBeliefSite["kind"];
-  year: Year;
-  yearSpan: [Year, Year];
-  coords: [number, number];
-  region: WorldRegion;
-  wikiTitle: string;
-  fallbackTradition: string;
-  fallbackLegacy: string;
-}
+export type { BeliefCatalogEntry };
 
-/** 64 global sanctuaries, script birthplaces, monastic universities, libraries, and pilgrimage hubs (8 per world region). */
-export const BELIEF_CATALOG: readonly BeliefCatalogEntry[] = [
+/** 64 base sacred sites, script birthplaces, monasteries, libraries, and pilgrimage hubs (8 per region). */
+const BASE_BELIEF_CATALOG: readonly BeliefCatalogEntry[] = [
   // West Asia & North Africa (8)
   {
     slug: "uruk-eanna-cuneiform",
@@ -862,4 +851,9 @@ export const BELIEF_CATALOG: readonly BeliefCatalogEntry[] = [
     fallbackLegacy:
       "Gold-sheathed heart of Cusco radiating forty-one ceque sightlines connecting shrines, canals, and calendars",
   },
+];
+
+export const BELIEF_CATALOG: readonly BeliefCatalogEntry[] = [
+  ...BASE_BELIEF_CATALOG,
+  ...BELIEF_CATALOG_EXPANSION,
 ];

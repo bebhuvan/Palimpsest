@@ -68,7 +68,7 @@ import {
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { compileLandOutline } from "./land-outline.ts";
-import { buildAllPolityBriefs } from "./polity-briefs.ts";
+import { assignDossierHostPolities, buildAllPolityBriefs } from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
 import { enrichRabbitHolesAndBacklinks } from "./rabbit-holes.ts";
 import { packReliefDirToPmtiles } from "./relief-tiles.ts";
@@ -522,6 +522,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       languages: peoples,
       archivesIndex,
     });
+    assignDossierHostPolities(seedContent.dossiers, strat.cells, polityResult.polities);
     await enrichRabbitHolesAndBacklinks({
       vault,
       dossiers: seedContent.dossiers,

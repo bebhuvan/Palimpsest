@@ -1,11 +1,13 @@
-# PROGRESS — Atlas of When (V3)
+# PROGRESS — Palimpsest (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State:** **`master` at S5c ☑ (2026-11-24).** `0` strict audit defects, `38/38` tests, `@atlas/web` production build green. Ready for **S5d** Cloudflare R2/D1/Workers production launch (plus optional **"Realm & Timeline"** first-tab UX if confirmed).
-- **Verified Post-S5c Corpus (`audit:corpus --strict` `0` defects):**
-  - **Core Scale:** `142` dossiers across all 8 regions (`15–21` each, `142/142` `v6.1` insights & intro `peekDoor` hits, `615/615` `EntityCards`, dossier `englishContrast=449/492` = `91.3%`), `1,550` entities (`1,139` `entity.core`-enriched, median `1,173` words), `40` Everyday Origin Trails (`"How We Are Braided"`), `208` `discoveries` dots (`discovery.core` `208/208`).
-  - **Map & Archives:** `1,540` polities (`1,540` briefs, `1,436` deep-lenses, `571` graph-links), `1,599` cities (`1,577` enriched), `1,929` languages, `144` conflicts, `64` belief sites, `64` voices, `132` museum/mint items, `5,691` letters, `66` Akshara books, `11,737` search docs.
-  - **Budgets & Gates:** `atlas-index=165.2 KB` (`<=250`), `archives=348.8 KB` (`<=360`), `archiveShards=2` (`max=231.9 KB`), `discoveryShards=2` (`max=143.5 KB`), `maxDossier=61.6 KB` (`<=65`), `noteShards=36` (`3,476` notes, `max=207.5 KB`), `explore.html=255.3 KB` (`<=280`); `npm run check` (`4.1%` test LOC, `0` clones, `38/38` tests) green.
+- **Current State:** **`master` at S5c + Full Free-Model Corpus Completion (2026-11-25).** `0` strict audit defects, `39/39` tests, `0` clones, `@atlas/web` production build + Gear-3 `/polity` directory green.
+- **Discovery, Almanac & Lens Upgrades:**
+  - **Realm Tab 1 & Navigation:** Shared `RealmTimelineChart` + `RealmAlmanac` tab first in `DossierStudio` (`Realm`/`Lineage`, `113/129` place dossiers anchored via `hostPolitySlug`) & `PolityStudio`; `Realms` (`/polity`) in `SiteHeader`/`SiteFooter`, direct `kind: "polity"` search routing (`searchHitHref`), `Realm almanac` button in `DossierPage`, and region/Almanac filtering on `/polity` (`1,540` with `region`, `1,436` with `hasAlmanac`).
+  - **Unlocked Synthesis:** Exposed `facetBriefings` (`142/142`), `historiographicalNote` (`138/142`), and `multilingualPerspectives` (`449/492` contrasts) in `DossierStudio` & `DossierPage`.
+  - **100% Free-Model Corpus Completion (`$0.0000`):** `1,550/1,550` compiled entities enriched (`1,562` vault rows, median `1,191` words), `1,436/1,436` non-sparse `polity.almanac` realms (`opencode-go/hy4-flash-free`=`705`, `opencode-go/beam-free`=`511`, `opencode/hy4-flash-free`=`124`, `opencode/beam-free`=`78`, `opencode-go/hungerg-free`=`18`), and `1,436/1,436` non-sparse `links.graph` vault records (`1,229` compiled polities with graph links).
+  - **Expanded Lens Catalogs (`0` Wikipedia misses, `0` failures):** Shocks `144` → **`208`** (`26`/region), Belief Sites `64` → **`128`** (`16`/region), Primary Voices `64` → **`128`** (`16`/region, strong women & pre-1500 non-Western coverage).
+- **Verified Budgets & Gates (`audit:corpus --strict` `0` defects):**
+  - `atlas-index=165.2 KB` (`<=250`), `archives=349.6 KB` (`<=360`), `maxDossier=61.6 KB` (`<=65`), `maxPolityBrief=53.5 KB` (`<=56`), `explore.html=255.5 KB` (`<=280`); `npm run check` (`4.0%` test LOC, `0` clones, `39/39` tests) green.
 - **Next Steps:**
-  - Confirm with user whether to build the proposed **"Realm & Timeline"** first tab (`PolityBrief` overview + shared SVG Reign/Wars Timeline Chart in `DossierStudio` & `PolityStudio`) before S5d cutover.
-  - **S5d:** Upload sharded tiles/assets to Cloudflare R2 (`npm run r2:sync`), seed production D1, run `npx wrangler deploy`, bind custom domain, and verify live production deployment.
+  - **S5d:** Upload sharded assets to Cloudflare R2 (`npm run r2:sync`), seed D1, run `npx wrangler deploy`, bind domain, and verify live production deployment.

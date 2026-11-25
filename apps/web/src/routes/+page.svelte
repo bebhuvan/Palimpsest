@@ -90,6 +90,8 @@ let groundLoading = $state(false);
 let activePolity = $state<PolityBrief | null>(null);
 let activePolityEntry = $state<PolityIndexEntry | null>(null);
 let polityLoading = $state(false);
+let hostBrief = $state<PolityBrief | null>(null);
+let hostBriefLoading = $state(false);
 let drillMode = $state(false);
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
@@ -102,6 +104,7 @@ let nonce = 0;
 let fetchSeq = 0;
 let groundSeq = 0;
 let politySeq = 0;
+let hostBriefSeq = 0;
 let trailSeq = 0;
 let recentSurprises: string[] = [];
 let museumPromise: Promise<MuseumArchivesShard | null> | null = null;
@@ -317,6 +320,31 @@ function clearPolityState() {
   polityLoading = false;
 }
 
+function clearHostBriefState() {
+  hostBriefSeq += 1;
+  hostBrief = null;
+  hostBriefLoading = false;
+}
+
+async function loadHostBriefForDossier(dossier: Dossier): Promise<void> {
+  const slug = dossier.hostPolitySlug;
+  if (!slug) {
+    clearHostBriefState();
+    return;
+  }
+  const seq = ++hostBriefSeq;
+  hostBrief = null;
+  hostBriefLoading = true;
+  void ensureConflictsLoaded();
+  try {
+    const brief = await loadPolityBrief(slug);
+    if (seq !== hostBriefSeq) return;
+    hostBrief = brief;
+  } finally {
+    if (seq === hostBriefSeq) hostBriefLoading = false;
+  }
+}
+
 function clearTrailState() {
   trailSeq += 1;
   activeTrail = null;
@@ -413,11 +441,13 @@ async function openDossier(
   const seq = ++fetchSeq;
   clearGroundState();
   clearPolityState();
+  clearHostBriefState();
   clearTrailState();
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
   if (!loaded || seq !== fetchSeq) return false;
   activeDossier = loaded;
+  void loadHostBriefForDossier(loaded);
   if (jumpYear === undefined) year = loaded.focalYear;
   if (studioMode === "closed") studioMode = "split";
   mobileSnap = "half";
@@ -441,6 +471,7 @@ async function drillGround(
 ): Promise<void> {
   const seq = ++groundSeq;
   activeDossier = null;
+  clearHostBriefState();
   clearTrailState();
   highlightedArcId = null;
   if (!keepPolity) clearPolityState();
@@ -483,6 +514,7 @@ async function openPolity(
 ): Promise<void> {
   const seq = ++politySeq;
   activeDossier = null;
+  clearHostBriefState();
   clearTrailState();
   highlightedArcId = null;
   polityLoading = true;
@@ -490,6 +522,7 @@ async function openPolity(
   activePolityEntry = null;
   studioMode = "split";
   mobileSnap = "half";
+  void ensureConflictsLoaded();
   const resolvedYear = targetYear ?? year;
   if (targetYear !== undefined) year = targetYear;
 
@@ -538,6 +571,7 @@ async function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "repl
   if (!found || seq !== trailSeq) return;
   clearGroundState();
   clearPolityState();
+  clearHostBriefState();
   activeDossier = null;
   studioMode = "closed";
   activeTrail = found;
@@ -779,6 +813,7 @@ function applyUrlState(search: string) {
   }
 
   activeDossier = null;
+  clearHostBriefState();
   clearTrailState();
   clearGroundState();
   clearPolityState();
@@ -816,13 +851,13 @@ onMount(() => {
 <svelte:window onpopstate={() => applyUrlState(window.location.search)} />
 
 <SeoHead
-  title="Atlas of When — Time-Scrubbed 3D Historical Globe & Primary Archive Workbench"
+  title="Palimpsest — An Atlas of When: Connected World History on a Globe"
   description="Explore 5,400+ years of world history across 12,000+ polities, city timelines, language homelands, everyday origin trails, and digitized primary letters."
   canonicalPath="/"
   jsonLd={{
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Atlas of When",
+    name: "Palimpsest",
     url: `${SITE_URL}/`,
     description:
       "A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench.",
@@ -955,6 +990,10 @@ onMount(() => {
         <DossierStudio
           dossier={activeDossier}
           activeLens={lens}
+          {hostBrief}
+          {hostBriefLoading}
+          {conflicts}
+          {entities}
           onClose={() => {
             studioMode = "closed";
             highlightedArcId = null;
@@ -972,6 +1011,10 @@ onMount(() => {
             void openPolity(slug, undefined, targetY ?? year, "push");
           }}
           onPeekEntity={(slug) => (peekSlug = slug)}
+          onJumpYear={(nextYear) => {
+            year = nextYear;
+            syncUrl("replace");
+          }}
         />
       {:else if (activePolity !== null || activePolityEntry !== null || polityLoading) && studioMode === "split"}
         <PolityStudio
@@ -982,6 +1025,8 @@ onMount(() => {
           ground={activeGround}
           {groundLoading}
           trails={data.index.trails}
+          {conflicts}
+          {entities}
           onClose={() => {
             clearPolityState();
             clearGroundState();

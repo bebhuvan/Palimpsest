@@ -44,7 +44,7 @@ const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
 const ARCHIVE_SHARD_MAX_BYTES = 260 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
-const POLITY_BRIEF_MAX_BYTES = 40 * 1024;
+const POLITY_BRIEF_MAX_BYTES = 56 * 1024;
 const NOTE_SHARD_MAX_BYTES = 260 * 1024;
 const CATALOG_DOTS_MAX_BYTES = 260 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
@@ -491,6 +491,36 @@ function checkPolityDeepLenses(brief, loc, checkFn, defects, stats) {
   }
 }
 
+function checkPolityAlmanac(brief, loc, defects, stats) {
+  const almanac = brief.almanac;
+  if (!almanac) return;
+  stats.polityBriefsWithAlmanac += 1;
+  const check = checkEnglishSynthesisProse;
+  for (const [i, p] of (almanac.historyExpansion ?? []).entries()) {
+    check(p, `${loc}.almanac.historyExpansion[${i}]`, defects);
+  }
+  for (const [i, r] of (almanac.rulerProfiles ?? []).entries()) {
+    check(r.portrait, `${loc}.almanac.rulerProfiles[${i}].portrait`, defects);
+    check(r.humanDetail, `${loc}.almanac.rulerProfiles[${i}].humanDetail`, defects);
+  }
+  for (const [i, w] of (almanac.warsAndShocks ?? []).entries()) {
+    check(w.title, `${loc}.almanac.warsAndShocks[${i}].title`, defects);
+    check(w.summary, `${loc}.almanac.warsAndShocks[${i}].summary`, defects);
+    check(w.outcome, `${loc}.almanac.warsAndShocks[${i}].outcome`, defects);
+  }
+  for (const key of ["achievements", "disachievements", "strangeTruths"]) {
+    for (const [i, entry] of (almanac[key] ?? []).entries()) {
+      check(entry.title, `${loc}.almanac.${key}[${i}].title`, defects);
+      check(entry.detail, `${loc}.almanac.${key}[${i}].detail`, defects);
+    }
+  }
+  for (const [i, cut] of (almanac.culturalCuts ?? []).entries()) {
+    check(cut.title, `${loc}.almanac.culturalCuts[${i}].title`, defects);
+    check(cut.essay, `${loc}.almanac.culturalCuts[${i}].essay`, defects);
+    check(cut.signatureDetail, `${loc}.almanac.culturalCuts[${i}].signatureDetail`, defects);
+  }
+}
+
 function checkPolityBrief(polity, defects, stats) {
   stats.polityBriefsTotal += 1;
   if (!polity.slug) {
@@ -529,12 +559,15 @@ function checkPolityBrief(polity, defects, stats) {
     checkFn(tp.detail, `${loc}.turningPoints[${i}].detail`, defects);
   }
   checkPolityDeepLenses(brief, loc, checkFn, defects, stats);
+  checkPolityAlmanac(brief, loc, defects, stats);
 }
 
-function checkPolitiesIndex(entitySlugs, dossierSlugs, defects, stats) {
+function checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats) {
   const politiesPath = join(API_DIR, "polities-index.json");
   if (!existsSync(politiesPath)) return;
+  const politySlugs = new Set();
   for (const polity of readJson(politiesPath)) {
+    if (polity.slug) politySlugs.add(polity.slug);
     checkTextHygiene(polity.summary, `polity:${polity.name}`, defects);
     if (polity.dossierSlug && !dossierSlugs.has(polity.dossierSlug)) {
       defects.push(`[graph] polity "${polity.name}" links missing dossier "${polity.dossierSlug}"`);
@@ -544,9 +577,16 @@ function checkPolitiesIndex(entitySlugs, dossierSlugs, defects, stats) {
     }
     checkPolityBrief(polity, defects, stats);
   }
+  for (const d of dossiers) {
+    if (d.hostPolitySlug && !politySlugs.has(d.hostPolitySlug)) {
+      defects.push(
+        `[graph] dossier "${d.slug}" links missing hostPolitySlug "${d.hostPolitySlug}"`,
+      );
+    }
+  }
 }
 
-function checkCitiesAndPolities(entitySlugs, dossierSlugs, defects, stats) {
+function checkCitiesAndPolities(entitySlugs, dossierSlugs, dossiers, defects, stats) {
   const citiesPath = join(API_DIR, "cities.json");
   if (existsSync(citiesPath)) {
     const cities = readJson(citiesPath);
@@ -558,7 +598,7 @@ function checkCitiesAndPolities(entitySlugs, dossierSlugs, defects, stats) {
       checkTextHygiene(city.signatureDetail, `city:${city.name}.signatureDetail`, defects);
     }
   }
-  checkPolitiesIndex(entitySlugs, dossierSlugs, defects, stats);
+  checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats);
 }
 
 function checkByteBudget(path, limitBytes, label, defects) {
@@ -724,7 +764,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
   );
   const kb = (b) => (b === null ? "n/a" : `${(b / 1024).toFixed(1)} KB`);
   console.log(
-    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=40 KB)`,
+    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
     `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
@@ -765,6 +805,7 @@ function createStats() {
     polityBriefsTotal: 0,
     polityBriefsWiki: 0,
     polityBriefsSynthesized: 0,
+    polityBriefsWithAlmanac: 0,
     polityBriefsWithDeepLenses: 0,
     polityBriefsWithGraphLinks: 0,
     citiesTotal: 0,
@@ -825,7 +866,7 @@ function runAudit() {
   auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
   checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
   checkEntities(entities, entitySlugs, defects, stats);
-  checkCitiesAndPolities(entitySlugs, dossierSlugs, defects, stats);
+  checkCitiesAndPolities(entitySlugs, dossierSlugs, dossiers, defects, stats);
   checkRuntimeAndBuild(defects, stats);
   printScorecard(dossiers.length, entities.length, stats);
 

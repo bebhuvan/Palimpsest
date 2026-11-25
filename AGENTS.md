@@ -1,6 +1,6 @@
-# Atlas of When — Agent Guide
+# Palimpsest — Agent Guide
 
-Atlas of When is a time-scrubbed 3D historical globe and serendipity workbench. Everything builds offline and runs statically on Cloudflare Workers Static Assets + R2.
+Palimpsest (formerly "Atlas of When") is a time-scrubbed 3D historical globe and serendipity workbench. Everything builds offline and runs statically on Cloudflare Workers Static Assets + R2.
 
 ## Authority & Scope
 

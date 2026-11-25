@@ -46,10 +46,10 @@ const PILLARS = [
 </script>
 
 <SeoHead
-  title="About — Atlas of When"
-  description="Why Atlas of When exists, what is in it, and how it is made: a time-scrubbed globe of connected world history where every claim carries its source."
+  title="About — Palimpsest"
+  description="Why Palimpsest exists, what is in it, and how it is made: a time-scrubbed globe of connected world history where every claim carries its source."
   canonicalPath="/about"
-  jsonLd={{ "@context": "https://schema.org", "@type": "AboutPage", name: "About Atlas of When", url: `${SITE_URL}/about` }}
+  jsonLd={{ "@context": "https://schema.org", "@type": "AboutPage", name: "About Palimpsest", url: `${SITE_URL}/about` }}
 />
 
 <SiteHeader current="about" />

@@ -35,6 +35,8 @@ export const PolityIndexEntrySchema = z.object({
   peakYear: YearSchema,
   coords: CoordsSchema,
   maxAreaKm2: z.number().nonnegative(),
+  region: WorldRegionSchema.optional(),
+  hasAlmanac: z.boolean().optional(),
   ...polityMetaFields,
 });
 export const PolitiesIndexSchema = z.array(PolityIndexEntrySchema);

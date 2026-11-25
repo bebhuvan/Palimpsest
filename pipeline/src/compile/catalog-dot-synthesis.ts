@@ -131,7 +131,7 @@ export async function runCatalogDotSynthesis<
   const rootDir = opts.rootDir ?? process.cwd();
   const models = createModelSelector(opts, cfg.defaultModel);
   const reasoningEffort = opts.reasoningEffort ?? "low";
-  const concurrency = Math.max(1, Math.min(8, opts.concurrency ?? 6));
+  const concurrency = Math.max(1, Math.min(16, opts.concurrency ?? 6));
   const maxUsd = opts.maxUsd ?? 0.45;
   const batch = selectBalancedBatch(cfg.catalog, opts, {
     getSlug: (e) => e.slug,

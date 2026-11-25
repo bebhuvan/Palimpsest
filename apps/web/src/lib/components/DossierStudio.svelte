@@ -1,71 +1,121 @@
 <script lang="ts">
 import { onBroken } from "#lib/image-fallback.ts";
+import { untrack } from "svelte";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
+import RealmAlmanac from "./RealmAlmanac.svelte";
+import RealmTimelineChart from "./RealmTimelineChart.svelte";
 import {
   arcMidpointAndZoom,
   type ConnectionArc,
   type Coords,
   type Dossier,
+  type DossierFacet,
+  type EntitySummary,
   FACET_LABELS,
   formatYear,
   formatYearSpan,
+  type HistoricalConflict,
   type MapLens,
+  type PolityBrief,
   REGION_LABELS,
   segmentTextWithDoors,
   type Year,
 } from "@atlas/schema";
-import { ageIn, dossierKindLabel } from "#lib/dossier-view.ts";
+import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import { pickLensHighlight } from "#lib/lens-focus.ts";
+import { buildLineageTimeline } from "#lib/realm-timeline.ts";
 import DoorText from "./DoorText.svelte";
 import WatchList from "./WatchList.svelte";
 
 interface Props {
   dossier: Dossier;
   activeLens?: MapLens | undefined;
+  hostBrief?: PolityBrief | null | undefined;
+  hostBriefLoading?: boolean | undefined;
+  conflicts?: readonly HistoricalConflict[] | undefined;
+  entities?: readonly EntitySummary[] | undefined;
   onClose: () => void;
   onHoverArc: (arcId: string | null) => void;
   onFlyTo: (coords: Coords, zoom?: number) => void;
   onSelectDossier: (slug: string, year?: Year) => void;
   onSelectPolity?: ((slug: string, year?: Year) => void) | undefined;
   onPeekEntity: (slug: string) => void;
+  onJumpYear?: ((year: Year) => void) | undefined;
 }
 
 const {
   dossier,
   activeLens = "routes",
+  hostBrief = null,
+  hostBriefLoading = false,
+  conflicts = [],
+  entities = [],
   onClose,
   onHoverArc,
   onFlyTo,
   onSelectDossier,
   onSelectPolity,
   onPeekEntity,
+  onJumpYear,
 }: Props = $props();
 
-type Tab = "brief" | "deep" | "conn" | "sky";
+type Tab = "realm" | "brief" | "deep" | "conn" | "sky";
 let tab = $state<Tab>("brief");
 let pickedArc = $state<string | null>(null);
 
 $effect(() => {
-  dossier.slug;
-  tab = "brief";
-  pickedArc = null;
-  plateFailed = {};
+  const _slug = dossier.slug;
+  untrack(() => {
+    tab =
+      dossier.hostPolitySlug &&
+      dossier.kind === "place" &&
+      dossier.lineageKind !== "intellectual"
+        ? "realm"
+        : "brief";
+    pickedArc = null;
+    plateFailed = {};
+  });
 });
 
+const hasRealmTab = $derived(
+  Boolean(dossier.hostPolitySlug) || dossier.dynastyTree.length >= 2,
+);
+const realmTabLabel = $derived(dossier.hostPolitySlug ? "Realm" : "Lineage");
+
+const facetEntries = $derived(
+  (
+    Object.entries(dossier.facetBriefings ?? {}) as [
+      DossierFacet,
+      { headline: string; summary: string; citations: string[] } | undefined,
+    ][]
+  ).flatMap(([facet, briefing]) => (briefing ? [[facet, briefing] as const] : [])),
+);
+const perspectives = $derived(dossier.multilingualPerspectives ?? []);
 const deepCount = $derived(dossier.deepInsights?.length ?? 0);
 const mythCount = $derived(dossier.mythVsEvidence?.length ?? 0);
 const chainCount = $derived(dossier.causalChain?.length ?? 0);
 const entityCount = $derived(dossier.entities.length);
-const hasDeep = $derived(deepCount + mythCount + chainCount + entityCount > 0);
+const hasDeep = $derived(
+  deepCount +
+    mythCount +
+    chainCount +
+    entityCount +
+    facetEntries.length +
+    perspectives.length +
+    (dossier.historiographicalNote ? 1 : 0) >
+    0,
+);
 const deepTeaser = $derived(
   [
     deepCount ? `${deepCount} deep ${deepCount === 1 ? "insight" : "insights"}` : "",
+    facetEntries.length ? `${facetEntries.length} ${facetEntries.length === 1 ? "lens" : "lenses"}` : "",
     mythCount ? `${mythCount} myth ${mythCount === 1 ? "check" : "checks"}` : "",
     chainCount ? `${chainCount}-step chain` : "",
+    perspectives.length ? `${perspectives.length} ${perspectives.length === 1 ? "language" : "languages"}` : "",
     entityCount ? `${entityCount} ${entityCount === 1 ? "figure" : "figures"}` : "",
   ]
     .filter(Boolean)
@@ -75,6 +125,7 @@ const deepTeaser = $derived(
 const tabs = $derived(
   (
     [
+      ["realm", realmTabLabel, hasRealmTab],
       ["brief", "Briefing", true],
       ["deep", "Deep dive", hasDeep],
       ["conn", "Connections", dossier.connections.length > 0],
@@ -179,6 +230,9 @@ function peek(ev: MouseEvent, slug: string) {
     </p>
     <h1>{dossier.title}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
+    {#if hostBrief}
+      <p class="host-line">Part of {hostBrief.name}, {formatYearSpan(hostBrief.from, hostBrief.to)}</p>
+    {/if}
   </header>
 
   <div class="gz-tabs" role="tablist" aria-label="Dossier sections">
@@ -188,7 +242,52 @@ function peek(ev: MouseEvent, slug: string) {
   </div>
 
   <div class="gz-studio-body">
-    {#if tab === "brief"}
+    {#if tab === "realm"}
+      {#if hostBrief}
+        <RealmAlmanac
+          brief={hostBrief}
+          {dossier}
+          {conflicts}
+          {entities}
+          focalYear={dossier.focalYear}
+          {activeLens}
+          mode="dossier-tab"
+          compact={true}
+          {onPeekEntity}
+          onSelectPolity={(slug, y) => onSelectPolity?.(slug, y)}
+          {onSelectDossier}
+          onJumpYear={(y) => onJumpYear?.(y)}
+          onSwitchToBriefing={() => (tab = "brief")}
+        />
+      {:else if hostBriefLoading}
+        <div class="realm-loading" role="status">
+          <p class="gz-label">Opening realm almanac…</p>
+          <p class="tab-intro">Gathering sovereign timeline, rulers, wars, and deeper cuts.</p>
+        </div>
+      {:else}
+        {#if dossier.dynastyTree.length >= 2}
+          <p class="tab-intro">
+            {dossier.lineageKind === "intellectual"
+              ? "Line of teachers and thinkers drawn to scale."
+              : "Ruling line drawn to scale."}
+          </p>
+          <RealmTimelineChart
+            timeline={buildLineageTimeline(dossier)}
+            region={dossier.region}
+            {onPeekEntity}
+            {onJumpYear}
+          />
+        {:else}
+          <p class="tab-intro">No sovereign realm record available for this story.</p>
+        {/if}
+        <div class="realm-cta">
+          <button type="button" class="gz-action primary" onclick={() => (tab = "brief")}>
+            <span class="gz-medal"><Icon name="arrow" size={18} /></span>
+            Continue to the {formatYear(dossier.focalYear)} briefing →
+          </button>
+        </div>
+      {/if}
+    {:else if tab === "brief"}
       <div class="provenance">
         <ProvenanceSeal
           drafted={Boolean(dossier.synthesisMeta)}
@@ -303,6 +402,51 @@ function peek(ev: MouseEvent, slug: string) {
         <aside class="silence-box" aria-label="What the record leaves out">
           <h2 class="gz-label">What the record leaves out</h2>
           <p>{dossier.archivalSilences}</p>
+        </aside>
+      {/if}
+
+      {#if facetEntries.length > 0}
+        <section class="deep-sec" aria-label="Through the lenses">
+          <h2 class="gz-label">Through {facetEntries.length} lenses</h2>
+          <div class="deep-list">
+            {#each facetEntries as [facet, fb] (facet)}
+              <article class="deep-card">
+                <span class="deep-kicker">{sentenceCase(FACET_LABELS[facet])}</span>
+                <h3>{fb.headline}</h3>
+                <p>{fb.summary}</p>
+              </article>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if perspectives.length > 0}
+        <section class="deep-sec" aria-label="In other languages">
+          <h2 class="gz-label">In other languages</h2>
+          <div class="lang-list">
+            {#each perspectives as m (`lang-${m.lang}`)}
+              <article class="lang-card" dir="auto">
+                <div class="lang-head">
+                  <span class="deep-kicker">{m.langLabel}</span>
+                  {#if m.url}
+                    <a href={m.url} target="_blank" rel="noopener noreferrer" class="gz-meta">Wikipedia ↗</a>
+                  {/if}
+                </div>
+                <h3 class="lang-title" lang={m.lang}>{m.nativeTitle}</h3>
+                {#if m.englishContrast}
+                  <p class="lang-contrast">{m.englishContrast}</p>
+                {/if}
+                <p class="lang-sum" lang={m.lang}>{m.summary}</p>
+              </article>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if dossier.historiographicalNote}
+        <aside class="silence-box note-box" aria-label="A note on the sources">
+          <h2 class="gz-label">A note on the sources</h2>
+          <p>{dossier.historiographicalNote}</p>
         </aside>
       {/if}
 
@@ -429,6 +573,61 @@ function peek(ev: MouseEvent, slug: string) {
     font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
+  }
+  .host-line {
+    margin: 8px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--deep);
+  }
+  .realm-loading {
+    padding: 8px 0 12px;
+  }
+  .realm-loading .gz-label {
+    margin: 0 0 8px;
+  }
+  .realm-cta {
+    margin-top: 12px;
+  }
+  .lang-list {
+    display: grid;
+    gap: 16px;
+  }
+  .lang-card {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .lang-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .lang-title {
+    margin: 4px 0 5px;
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 450;
+    color: var(--ink);
+  }
+  .lang-contrast {
+    margin: 0 0 6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .lang-sum {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--reading);
+  }
+  .note-box {
+    margin-top: 26px;
   }
   .provenance {
     margin: 0 0 26px;

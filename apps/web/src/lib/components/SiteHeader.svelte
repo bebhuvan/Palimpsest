@@ -1,13 +1,13 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
-import AstrolabeMark from "./AstrolabeMark.svelte";
+import PalimpsestMark from "./PalimpsestMark.svelte";
 import Icon from "./Icon.svelte";
 
 interface Props {
   /** Right-hand side: the home page passes its live search; other pages get a search link. */
   actions?: Snippet;
-  current?: "explore" | "trails" | "dossiers" | "about";
+  current?: "explore" | "realms" | "trails" | "dossiers" | "about";
   query?: string;
 }
 
@@ -41,6 +41,7 @@ function toggleTheme() {
 
 const NAV = [
   { id: "explore", label: "Explore", href: "/explore" },
+  { id: "realms", label: "Realms", href: "/polity" },
   { id: "trails", label: "Trails", href: "/explore#trails" },
   { id: "dossiers", label: "Dossiers", href: "/explore#dossiers" },
   { id: "about", label: "About", href: "/about" },
@@ -48,9 +49,9 @@ const NAV = [
 </script>
 
 <header class="site-header">
-  <a href="/" class="brand" aria-label="Atlas of When, home">
-    <span class="mark"><AstrolabeMark /></span>
-    <span class="brand-name">Atlas<em>of</em>When</span>
+  <a href="/" class="brand" aria-label="Palimpsest, home">
+    <span class="mark"><PalimpsestMark /></span>
+    <span class="brand-name">Palimpsest</span>
   </a>
 
   <nav aria-label="Primary" class="primary" class:open={menuOpen}>
@@ -135,14 +136,6 @@ const NAV = [
     letter-spacing: 0.22em;
     text-transform: uppercase;
     white-space: nowrap;
-  }
-  .brand-name em {
-    font-size: 1.3em;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    margin: 0 0.3em 0 0.1em;
-    color: var(--rubric);
   }
   .primary {
     display: flex;

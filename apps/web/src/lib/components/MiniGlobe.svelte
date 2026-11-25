@@ -37,7 +37,7 @@ interface Props {
   lettered?: boolean;
   /** One arc to draw in vermilion while the others step back, e.g. the row being read. */
   highlight?: string | null;
-  /** A thumbnail that only says where: land, the limb and one vermilion point, no engraving. */
+  /** A thumbnail that only says where: land, the limb and vermilion points (pins, else the centre). */
   locator?: boolean;
 }
 
@@ -253,7 +253,14 @@ const labels = $derived.by(() => {
     <circle cx={R} cy={R} r={R} class="sea" />
     <path d={landPath} class="land" />
     <circle cx={R} cy={R} r={R} class="limb" />
-    {#if at}<circle cx={at[0]} cy={at[1]} r="34" class="spot" />{/if}
+    {#if pins.length > 0}
+      {#each pins as p (p.name)}
+        {@const xy = project(p.coords)}
+        {#if xy}<circle cx={xy[0]} cy={xy[1]} r="16" class="spot" />{/if}
+      {/each}
+    {:else if at}
+      <circle cx={at[0]} cy={at[1]} r="34" class="spot" />
+    {/if}
   </svg>
 {:else}
 <svg class="engraved" viewBox="-20 -20 520 520" role="img" aria-label={label}>

@@ -9,16 +9,18 @@ import {
   ORIGIN_TRAIL_THEMES,
   type OriginTrailTheme,
   REGION_LABELS,
+  SLIDER_MAX,
+  yearToWarpedSlider,
   type SearchHit,
   type SearchResponse,
   TRAIL_THEME_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
+  type Year,
 } from "@palimpsest/schema";
 import { afterNavigate, goto } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
-import ChronicleChart from "#lib/components/ChronicleChart.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -212,11 +214,23 @@ const filteredTrails = $derived(
 );
 
 const dossiersByRegion = $derived(
-  WORLD_REGIONS.map((r) => ({
-    r,
-    items: data.dossiers.filter((d) => d.region === r).sort((a, b) => a.focalYear - b.focalYear),
-  })).filter((g) => g.items.length > 0),
+  WORLD_REGIONS.map((r) => {
+    const items = data.dossiers.filter((d) => d.region === r).sort((a, b) => a.focalYear - b.focalYear);
+    // The globe turns to the middle of the region's stories; a plain mean is fine within one region.
+    const lon = items.reduce((sum, d) => sum + d.coords[0], 0) / Math.max(1, items.length);
+    const lat = items.reduce((sum, d) => sum + d.coords[1], 0) / Math.max(1, items.length);
+    return { r, items, center: [lon, lat] as [number, number] };
+  }).filter((g) => g.items.length > 0),
 );
+/** Where a year sits on the home timeline's stretched scale, as a percentage. */
+const atPct = (y: number) => (yearToWarpedSlider(y as Year) / SLIDER_MAX) * 100;
+const ERA_KEY = [
+  { label: "Ancient", from: -3400 },
+  { label: "Medieval", from: 500 },
+  { label: "Early modern", from: 1500 },
+  { label: "Modern", from: 1800 },
+] as const;
+let hoverDossier = $state<string | null>(null);
 
 const jsonLd = $derived({
   "@context": "https://schema.org",
@@ -415,25 +429,55 @@ const jsonLd = $derived({
     <section id="dossiers" class="dir-block">
       <h2>Every dossier, in its place and time</h2>
       <p class="gz-intro">Each dossier is one place and moment, read through letters, objects and connections.</p>
-      <div class="plate-wrap"><ChronicleChart dossiers={data.dossiers} /></div>
+      <!-- One era key serves every region's ruler below it. -->
+      <div class="era-key" aria-hidden="true">
+        {#each ERA_KEY as e (e.label)}<span style:left={`${atPct(e.from)}%`}>{e.label}</span>{/each}
+      </div>
       {#each dossiersByRegion as g (g.r)}
         <div class="region" style:--deep={REGION_TONE[g.r].deep}>
-          <h3 class="region-name">
-            <span class="gz-kicker">{REGION_LABELS[g.r]}</span>
-            <span class="region-count">{countWord(g.items.length)} {g.items.length === 1 ? "story" : "stories"}</span>
-          </h3>
-          <ul>
+          <div class="region-head">
+            <span class="region-globe">
+              <MiniGlobe
+                center={g.center}
+                pins={g.items.map((d) => ({ name: d.slug, coords: d.coords }))}
+                label={`Where the ${REGION_LABELS[g.r]} stories are`}
+                locator
+              />
+            </span>
+            <h3 class="region-name">
+              <span class="region-label">{REGION_LABELS[g.r]}</span>
+              <span class="region-count"
+                >{countWord(g.items.length)} {g.items.length === 1 ? "story" : "stories"}, {formatYear(g.items[0]?.focalYear ?? 0)} to {formatYear(
+                  g.items.at(-1)?.focalYear ?? 0,
+                )}</span
+              >
+            </h3>
+          </div>
+          <div class="region-ruler" aria-hidden="true">
+            {#each ERA_KEY.slice(1) as e (e.label)}<span class="era-edge" style:left={`${atPct(e.from)}%`}></span>{/each}
+            {#each g.items as d (d.slug)}<span class="tick" class:on={hoverDossier === d.slug} style:left={`${atPct(d.focalYear)}%`}></span>{/each}
+          </div>
+          <ol class="region-list">
             {#each g.items as d (d.slug)}
               {@const parts = titleParts(d.title)}
               <li>
-                <a href={`/dossier/${d.slug}`} class="dossier-row">
+                <a
+                  href={`/dossier/${d.slug}`}
+                  class="dossier-row"
+                  onmouseenter={() => (hoverDossier = d.slug)}
+                  onmouseleave={() => (hoverDossier = null)}
+                  onfocus={() => (hoverDossier = d.slug)}
+                  onblur={() => (hoverDossier = null)}
+                >
                   <span class="year">{formatYear(d.focalYear)}</span>
-                  <span class="dossier-title">{parts.place}</span>
-                  {#if parts.theme}<span class="dossier-theme">{parts.theme}</span>{/if}
+                  <span class="dossier-text">
+                    <span class="dossier-title">{parts.place}</span>
+                    {#if parts.theme}<span class="dossier-theme">{parts.theme}</span>{/if}
+                  </span>
                 </a>
               </li>
             {/each}
-          </ul>
+          </ol>
         </div>
       {/each}
     </section>
@@ -789,83 +833,126 @@ const jsonLd = $derived({
       gap: 16px;
     }
   }
-  .plate-wrap {
-    margin: 8px 0 44px;
+  /* Each region: a locator globe and its name, a ruler of all history with a stroke per story,
+     and the stories as an index beneath. Hovering a story lights its stroke. */
+  .era-key {
+    position: relative;
+    height: 22px;
+    margin: 34px 0 0 0;
+  }
+  .era-key span {
+    position: absolute;
+    top: 0;
+    padding-left: 6px;
+    border-left: 1px solid var(--line-strong);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
   }
   .region {
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 0 32px;
-    padding: 26px 0 30px;
+    padding: 26px 0 34px;
     border-top: 1px solid var(--ink);
+  }
+  .region-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .region-globe {
+    flex: none;
+    width: 56px;
   }
   .region-name {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 2px;
     margin: 0;
+    font-weight: 400;
+  }
+  .region-label {
+    font-family: var(--serif);
+    font-size: 26px;
+    letter-spacing: -0.015em;
+    color: var(--deep);
   }
   .region-count {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
+    font-size: 15.5px;
     color: var(--ink-2);
   }
-  .region ul {
+  .region-ruler {
+    position: relative;
+    height: 18px;
+    margin: 18px 0 14px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .region-ruler .era-edge {
+    position: absolute;
+    bottom: 0;
+    height: 18px;
+    border-left: 1px dotted var(--line-strong);
+  }
+  .region-ruler .tick {
+    position: absolute;
+    bottom: 0;
+    width: 1.5px;
+    height: 10px;
+    background: var(--deep);
+    transition: height 160ms ease, background 160ms ease;
+  }
+  .region-ruler .tick.on {
+    height: 18px;
+    background: var(--rubric);
+  }
+  .region-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 30px 36px;
+    columns: 2 320px;
+    column-gap: 40px;
+  }
+  .region-list li {
+    break-inside: avoid;
   }
   .dossier-row {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 14px;
+    padding: 7px 0 8px;
     color: var(--ink);
   }
   .dossier-row .year {
+    padding-top: 2px;
+    font-family: var(--serif);
+    font-size: 15px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
+  }
+  .dossier-text {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    color: var(--deep);
-  }
-  .dossier-row .year::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--line-strong);
-    transition: background 180ms ease;
-  }
-  .dossier-row:hover .year::after {
-    background: var(--rubric);
+    flex-direction: column;
+    min-width: 0;
   }
   .dossier-title {
     font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-    transition: color 180ms ease;
+    font-size: 17.5px;
+    line-height: 1.3;
+    transition: color 160ms ease;
   }
   .dossier-theme {
-    margin-top: 6px;
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
-    font-weight: 400;
-    line-height: 1.4;
+    line-height: 1.35;
     color: var(--ink-2);
-    text-wrap: pretty;
   }
-  .dossier-row:hover .dossier-title {
+  .dossier-row:hover .dossier-title,
+  .dossier-row:focus-visible .dossier-title {
     color: var(--rubric);
   }
   @media (max-width: 900px) {

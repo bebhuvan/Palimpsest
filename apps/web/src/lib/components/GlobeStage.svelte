@@ -511,6 +511,8 @@ $effect(() => {
 
 interface PolityLabel {
   name: string;
+  /** The name broken into at most two lines, so a long realm does not run across its neighbours. */
+  lines: string[];
   x: number;
   y: number;
   major: boolean;
@@ -518,6 +520,17 @@ interface PolityLabel {
 }
 
 const LABEL_LIMIT = 14;
+
+/** Break a long name at the space nearest its middle; short names stay on one line. */
+function labelLines(name: string): string[] {
+  if (name.length <= 16 || !name.includes(" ")) return [name];
+  const mid = name.length / 2;
+  let best = -1;
+  for (let i = name.indexOf(" "); i !== -1; i = name.indexOf(" ", i + 1)) {
+    if (best === -1 || Math.abs(i - mid) < Math.abs(best - mid)) best = i;
+  }
+  return [name.slice(0, best), name.slice(best + 1)];
+}
 
 const visibleArcs = $derived.by((): ConnectionArc[] => {
   if (activeTrail !== null) {
@@ -769,8 +782,11 @@ $effect(() => {
   refreshFocus();
 });
 
-function overlaps(a: { x: number; y: number; w: number }, b: { x: number; y: number; w: number }) {
-  return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) < 18;
+function overlaps(
+  a: { x: number; y: number; w: number; h?: number },
+  b: { x: number; y: number; w: number; h?: number },
+) {
+  return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < (a.h ?? 18) + (b.h ?? 18);
 }
 
 /**
@@ -787,16 +803,18 @@ function refreshLabels() {
   const candidates = politiesForLabels
     .filter((p) => drawn.has(p.name) && p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
-  const placed: (PolityLabel & { w: number })[] = [];
+  const placed: (PolityLabel & { w: number; h: number })[] = [];
   for (const p of candidates) {
     if (placed.length >= LABEL_LIMIT) break;
     const pt = map.project(p.coords);
     const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
     if (under?.properties?.name !== p.name) continue;
     const major = placed.length < 4;
-    const box = { x: pt.x, y: pt.y, w: p.name.length * (major ? 9.2 : 8) + 8 };
+    const lines = labelLines(p.name);
+    const longest = Math.max(...lines.map((l) => l.length));
+    const box = { x: pt.x, y: pt.y, w: longest * (major ? 10.4 : 7.6) + 10, h: lines.length * (major ? 17 : 14) + 6 };
     if (placed.some((q) => overlaps(q, box))) continue;
-    placed.push({ ...box, name: p.name, major, focus: p.name === focusName });
+    placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
   polityLabels = placed;
   refreshSeas(placed);
@@ -1542,7 +1560,7 @@ onMount(() => {
     {/each}
     {#each polityLabels as l (l.name)}
       <span class="polity-label" class:major={l.major} class:focus={l.focus} style:left={`${l.x}px`} style:top={`${l.y}px`}>
-        {l.name}
+        {#each l.lines as line, i (i)}{#if i > 0}<br />{/if}{line}{/each}
       </span>
     {/each}
   </div>
@@ -1844,24 +1862,35 @@ onMount(() => {
     pointer-events: none;
     z-index: 3;
   }
+  /* Realm names in spaced capitals, the atlas convention for states: the great realms larger, the
+     small ones quieter, each with a crisp paper outline rather than a soft glow. */
   .polity-label {
     position: absolute;
     transform: translate(-50%, -50%);
     font-family: var(--serif);
-    font-size: 14px;
-    font-weight: 400;
-    letter-spacing: 0.18em;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: 0.14em;
+    text-align: center;
     text-transform: uppercase;
-    color: var(--ink);
+    color: var(--ink-2);
     white-space: nowrap;
     text-shadow:
-      0 0 3px var(--paper),
-      0 0 3px var(--paper),
-      0 0 5px var(--paper);
+      1px 0 0 var(--paper),
+      -1px 0 0 var(--paper),
+      0 1px 0 var(--paper),
+      0 -1px 0 var(--paper),
+      1px 1px 0 var(--paper),
+      -1px -1px 0 var(--paper),
+      1px -1px 0 var(--paper),
+      -1px 1px 0 var(--paper);
   }
   .polity-label.major {
-    font-size: 13px;
-    letter-spacing: 0.22em;
+    font-size: 14px;
+    font-weight: 450;
+    letter-spacing: 0.24em;
+    color: var(--ink);
   }
   .polity-label.focus {
     color: var(--rubric);
@@ -1876,7 +1905,6 @@ onMount(() => {
     letter-spacing: 0.08em;
     color: color-mix(in srgb, var(--lapis) 80%, var(--ink));
     white-space: nowrap;
-    text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
   }
   .sea-label.ocean {
     font-size: 14px;

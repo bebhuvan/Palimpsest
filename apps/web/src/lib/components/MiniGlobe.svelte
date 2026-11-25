@@ -225,7 +225,13 @@ const places = $derived.by(() => {
   return [...seen.values()];
 });
 
-/** Labels give way: one that would overlap an earlier label is left out. */
+/* The drawing is 540 units wide however large it is shown; labels are sized for the screen, not the
+   drawing, so a small globe does not shrink its names to an unreadable few pixels. */
+let shownW = $state(360);
+const unit = $derived(540 / Math.max(120, shownW));
+const labelSize = $derived(13.5 * unit);
+
+/** Labels give way: one that would overlap an earlier label is left out; a small globe names only its centre. */
 const labels = $derived.by(() => {
   if (!lettered) return [];
   const named = pins.length > 0 ? pins.map((p) => p.name.replace(/\s*\(.*\)$/, "")) : null;
@@ -233,12 +239,13 @@ const labels = $derived.by(() => {
   const order = [...places].sort((p, q) => Number(q.focal) - Number(p.focal));
   for (const p of order) {
     if (named && !named.includes(p.name)) continue;
+    if (shownW < 240 && kept.length > 0) break;
     const anchor = p.xy[0] > R ? "end" : "start";
-    const w = p.name.length * 7.4;
-    const x = p.xy[0] + (anchor === "end" ? -9 : 9);
-    const y = p.xy[1] - 9;
+    const w = p.name.length * labelSize * 0.52;
+    const x = p.xy[0] + (anchor === "end" ? -7 : 7) * unit;
+    const y = p.xy[1] - 6 * unit;
     const left = anchor === "end" ? x - w : x;
-    if (kept.some((k) => Math.abs(k.y - y) < 15 && left < (k.anchor === "end" ? k.x : k.x + k.w) && left + w > (k.anchor === "end" ? k.x - k.w : k.x))) {
+    if (kept.some((k) => Math.abs(k.y - y) < labelSize * 1.1 && left < (k.anchor === "end" ? k.x : k.x + k.w) && left + w > (k.anchor === "end" ? k.x - k.w : k.x))) {
       continue;
     }
     kept.push({ key: p.key, name: p.name, x, y, anchor, w });
@@ -263,6 +270,7 @@ const labels = $derived.by(() => {
     {/if}
   </svg>
 {:else}
+<div class="plate" bind:clientWidth={shownW}>
 <svg class="engraved" viewBox="-20 -20 520 520" role="img" aria-label={label}>
   <!-- Neatline: two engraved rings, like the frame of a printed globe plate. -->
   <circle cx={R} cy={R} r={R + 9} class="neat" />
@@ -300,9 +308,10 @@ const labels = $derived.by(() => {
     />
   {/each}
   {#each labels as l (l.key)}
-    <text x={l.x} y={l.y} text-anchor={l.anchor} class="place">{l.name}</text>
+    <text x={l.x} y={l.y} text-anchor={l.anchor} class="place" font-size={labelSize} stroke-width={4 * unit}>{l.name}</text>
   {/each}
 </svg>
+</div>
 {/if}
 
 <style>
@@ -383,15 +392,18 @@ const labels = $derived.by(() => {
       animation: none;
     }
   }
+  .plate {
+    display: block;
+    width: 100%;
+  }
+  /* Places in upright type, as an atlas sets towns; italic is kept for water. */
   .place {
     font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
+    font-weight: 450;
+    letter-spacing: 0.01em;
     fill: var(--ink);
     paint-order: stroke;
     stroke: var(--paper);
-    stroke-width: 4px;
     stroke-linejoin: round;
   }
   svg {

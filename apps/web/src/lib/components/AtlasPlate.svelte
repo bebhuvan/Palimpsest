@@ -10,23 +10,50 @@ export interface PlateRoute {
 
 interface Props {
   routes: readonly PlateRoute[];
-  /** The route being read in the list beside the chart, drawn in vermilion above the rest. */
+  /** The route being read in the list beside the chart; the first route stands in when none is. */
   highlight: string | null;
   onHover: (slug: string | null) => void;
 }
 
 const { routes, highlight, onHover }: Props = $props();
 
-/** A flat plate cropped to the inhabited latitudes, like a world chart in an atlas. */
-const W = 1000;
-const NORTH = 76;
-const SOUTH = -56;
-const H = Math.round((W * (NORTH - SOUTH)) / 360);
-const x = (lon: number) => ((lon + 180) / 360) * W;
-const y = (lat: number) => ((NORTH - lat) / (NORTH - SOUTH)) * H;
+/*
+ * A world chart on the Equal Earth projection, so no continent is swollen by its latitude. Every
+ * journey is drawn faintly, one over another, and the one being read is set firm in vermilion with
+ * its stops numbered: the older routes show through beneath it, as on a palimpsest.
+ */
+const A1 = 1.340264;
+const A2 = -0.081106;
+const A3 = 0.000893;
+const A4 = 0.003796;
+const M = Math.sqrt(3) / 2;
+const SCALE = 180;
+const RAD = Math.PI / 180;
+
+function project(lon: number, lat: number): [number, number] {
+  const t = Math.asin(M * Math.sin(lat * RAD));
+  const t2 = t * t;
+  const t6 = t2 * t2 * t2;
+  const x = (2 * Math.sqrt(3) * lon * RAD * Math.cos(t)) / (3 * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2)));
+  const y = t * (A1 + A2 * t2 + t6 * (A3 + A4 * t2));
+  return [x * SCALE, -y * SCALE];
+}
+
+/* Cropped to the inhabited latitudes: Antarctica holds no stops. */
+const [, TOP] = project(0, 84);
+const [, BOTTOM] = project(0, -58);
+const [RIGHT] = project(180, 0);
+const [NE_X] = project(180, 84);
+const [SE_X] = project(180, -58);
+const view = `${(-RIGHT - 8).toFixed(0)} ${(TOP - 8).toFixed(0)} ${(2 * RIGHT + 16).toFixed(0)} ${(BOTTOM - TOP + 16).toFixed(0)}`;
+
+const outline = (() => {
+  const east = Array.from({ length: 37 }, (_, i) => project(180, 90 - i * 5));
+  const west = Array.from({ length: 37 }, (_, i) => project(-180, -90 + i * 5));
+  return `M${[...east, ...west].map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+})();
 
 let land = $state<[number, number][][]>([]);
-
 onMount(() => {
   void loadLand().then((rings) => {
     land = rings;
@@ -35,19 +62,22 @@ onMount(() => {
 
 const landPath = $derived(
   land
-    .map((ring) => ring.map(([lon, lat], i) => `${i ? "L" : "M"}${x(lon).toFixed(1)} ${y(lat).toFixed(1)}`).join("") + "Z")
+    .map(
+      (ring) =>
+        `M${ring
+          .map(([lon, lat]) => {
+            const [x, y] = project(lon, lat);
+            return `${x.toFixed(1)} ${y.toFixed(1)}`;
+          })
+          .join("L")}Z`,
+    )
     .join(""),
 );
-
-const graticule = $derived([
-  ...[-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150].map((lon) => `M${x(lon)} 0V${H}`),
-  ...[60, 30, 0, -30].map((lat) => `M0 ${y(lat)}H${W}`),
-]);
 
 /** Each leg bows gently to one side, as a voyage drawn by hand rather than a ruled line. */
 const drawn = $derived(
   routes.map((r) => {
-    const pts = r.stops.map(([lon, lat]) => [x(lon), y(lat)] as const);
+    const pts = r.stops.map(([lon, lat]) => project(lon, lat));
     let d = "";
     pts.forEach(([px, py], i) => {
       if (i === 0) {
@@ -55,39 +85,30 @@ const drawn = $derived(
         return;
       }
       const [qx, qy] = pts[i - 1] ?? [px, py];
-      const bow = 0.18;
-      const cx = (qx + px) / 2 - (py - qy) * bow;
-      const cy = (qy + py) / 2 + (px - qx) * bow;
+      const cx = (qx + px) / 2 - (py - qy) * 0.18;
+      const cy = (qy + py) / 2 + (px - qx) * 0.18;
       d += `Q${cx.toFixed(1)} ${cy.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`;
     });
     return { ...r, d, pts };
   }),
 );
-const ordered = $derived([...drawn].sort((a, b) => Number(a.slug === highlight) - Number(b.slug === highlight)));
+const shownSlug = $derived(highlight ?? drawn[0]?.slug ?? null);
+const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
 </script>
 
 <figure class="plate">
-  <svg class="engraved" viewBox={`-14 -14 ${W + 28} ${H + 28}`} role="img" aria-label={`World chart with the routes of ${routes.length} everyday things`}>
-    <rect x="-10" y="-10" width={W + 20} height={H + 20} class="neat" />
-    <rect x="-14" y="-14" width={W + 28} height={H + 28} class="neat thin" />
-    <clipPath id="plate-clip"><rect x="0" y="0" width={W} height={H} /></clipPath>
-    <rect x="0" y="0" width={W} height={H} class="sea" />
-    <g clip-path="url(#plate-clip)">
-      {#each graticule as g, i (i)}<path d={g} class="graticule" />{/each}
-      {#each [9, 5] as w (w)}
-        <path d={landPath} class="ripple" stroke-width={w} />
-        <path d={landPath} class="ripple-gap" stroke-width={w - 1} />
-      {/each}
-      <path d={landPath} class="coast" />
+  <svg viewBox={view} role="img" aria-label={`World chart with the routes of ${routes.length} everyday things`}>
+    <clipPath id="plate-crop"><rect x={-RIGHT - 2} y={TOP} width={2 * RIGHT + 4} height={BOTTOM - TOP} /></clipPath>
+    <g clip-path="url(#plate-crop)">
+      <path d={outline} class="sphere" />
       <path d={landPath} class="land" />
+      <path d={outline} class="limb" />
     </g>
-    {#each ordered as r (r.slug)}
+    <path d={`M${-NE_X} ${TOP}H${NE_X}M${-SE_X} ${BOTTOM}H${SE_X}`} class="limb" />
+    {#each drawn as r (r.slug)}
       <a
         href={`/trail/${r.slug}`}
         aria-label={r.label}
-        class="route"
-        class:on={r.slug === highlight}
-        class:dim={highlight !== null && r.slug !== highlight}
         onmouseenter={() => onHover(r.slug)}
         onmouseleave={() => onHover(null)}
         onfocus={() => onHover(r.slug)}
@@ -95,18 +116,22 @@ const ordered = $derived([...drawn].sort((a, b) => Number(a.slug === highlight) 
       >
         <path d={r.d} class="leg-hit" />
         <path d={r.d} class="leg" />
-        {#each r.pts as [px, py], k (k)}
-          <path d={`M${px} ${py - 4.5}l4.5 4.5-4.5 4.5-4.5-4.5z`} class="stop" class:first={k === 0} />
-        {/each}
       </a>
     {/each}
+    {#if shown}
+      <g class="shown" aria-hidden="true">
+        <path d={shown.d} class="leg-on" />
+        {#each shown.pts as [px, py], k (k)}
+          <circle cx={px} cy={py} r="4" class="stop" />
+          <text x={px + 8} y={py - 7} class="stop-n">{k + 1}</text>
+        {/each}
+      </g>
+    {/if}
   </svg>
+  {#if shown}<figcaption>{shown.label}</figcaption>{/if}
 </figure>
 
 <style>
-  .coast {
-    stroke-width: 1.6;
-  }
   .plate {
     margin: 0;
   }
@@ -115,42 +140,60 @@ const ordered = $derived([...drawn].sort((a, b) => Number(a.slug === highlight) 
     width: 100%;
     height: auto;
   }
+  .sphere {
+    fill: var(--paper);
+  }
+  .land {
+    fill: var(--ink);
+    opacity: 0.1;
+  }
+  .limb {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
   .leg-hit {
     fill: none;
     stroke: transparent;
-    stroke-width: 14;
+    stroke-width: 12;
     cursor: pointer;
   }
   .leg {
     fill: none;
     stroke: var(--ink);
-    stroke-width: 1.7;
-    opacity: 0.8;
-    transition:
-      opacity 200ms ease,
-      stroke 200ms ease;
+    stroke-width: 0.8;
+    opacity: 0.22;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .leg-on {
+    fill: none;
+    stroke: var(--rubric);
+    stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
   }
   .stop {
     fill: var(--paper);
-    stroke: var(--ink);
-    stroke-width: 1.2;
-  }
-  .stop.first {
-    fill: var(--ink);
-  }
-  .route.dim .leg,
-  .route.dim .stop {
-    opacity: 0.18;
-  }
-  .route.on .leg {
     stroke: var(--rubric);
-    stroke-width: 2.4;
-    opacity: 1;
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
   }
-  .route.on .stop {
-    stroke: var(--rubric);
-  }
-  .route.on .stop.first {
+  .stop-n {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
     fill: var(--rubric);
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 4px;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
   }
 </style>

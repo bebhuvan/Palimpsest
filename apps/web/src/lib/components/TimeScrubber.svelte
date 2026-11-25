@@ -130,19 +130,18 @@ const view = $derived({
   hi: Math.min(MAX_YEAR, year + geo.half),
 });
 
-/** Graduations: the finest step that stays legible, numerals wherever they have room. */
+/** Graduations: numbered steps, halves and fifths only, so the rule reads as an instrument, not a comb. */
 const scale = $derived.by(() => {
-  const label = [10, 25, 50, 100, 250, 500, 1000].find((s) => s * geo.ppy >= (narrow ? 62 : 72)) ?? 1000;
-  const minor = [1, 2, 5, 10, 25, 50, 100, 250].find((m) => label % m === 0 && m * geo.ppy >= 8) ?? label;
-  const halfStep = (label / 2) % minor === 0 ? label / 2 : 0;
+  const label = [10, 25, 50, 100, 250, 500, 1000].find((s) => s * geo.ppy >= (narrow ? 62 : 80)) ?? 1000;
+  const fifth = label % 5 === 0 && (label / 5) * geo.ppy >= 13 ? label / 5 : label / 2;
   const ticks: { y: number; len: number; major: boolean }[] = [];
-  const nums: { y: number; text: string; soft: boolean }[] = [];
-  for (let y = Math.ceil(view.lo / minor) * minor; y <= view.hi; y += minor) {
+  const nums: { y: number; text: string }[] = [];
+  for (let y = Math.ceil(view.lo / fifth) * fifth; y <= view.hi; y += fifth) {
     const isLabel = y % label === 0;
-    const isHalf = !isLabel && halfStep > 0 && y % halfStep === 0;
-    ticks.push({ y, len: isLabel ? 11 : isHalf ? 7 : 4, major: isLabel || isHalf });
+    const isHalf = !isLabel && y % (label / 2) === 0;
+    ticks.push({ y, len: isLabel ? 9 : isHalf ? 6 : 3.5, major: isLabel });
     // Numerals give way beside the needle.
-    if (isLabel && Math.abs(y - year) * geo.ppy > 26) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
+    if (isLabel && Math.abs(y - year) * geo.ppy > 26) nums.push({ y, text: fmt(y) });
   }
   return { ticks, nums };
 });
@@ -177,7 +176,7 @@ const marks = $derived.by(() => {
   const named: ((typeof inView)[number] & { left: boolean })[] = [];
   const taken: { lo: number; hi: number }[] = [];
   for (const m of narrow ? [] : byNearness) {
-    if (named.length >= 4) break;
+    if (named.length >= 2) break;
     const w = m.b.title.length * cw + 8;
     const left = m.x < geo.cx - 0.5;
     const lo = left ? m.x - w : m.x;
@@ -288,12 +287,20 @@ const stop = (e: Event) => e.stopPropagation();
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- Eras: tinted bands like the periods on a printed history chart, the current one deeper -->
-      {#each eras.bands as e, i (e.id)}
-        <rect x={e.x0} y={ERA_Y - 13} width={Math.max(0, e.x1 - e.x0)} height={RULE_Y - ERA_Y + 13} class="band" class:alt={i % 2 === 1} class:current={e.id === currentEra} />
-      {/each}
+      <!-- The scale fades out at both ends, as if the ruler runs on beyond the window. -->
+      <defs>
+        <linearGradient id="tl-fade-grad" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0" />
+          <stop offset="0.07" stop-color="#fff" stop-opacity="1" />
+          <stop offset="0.93" stop-color="#fff" stop-opacity="1" />
+          <stop offset="1" stop-color="#fff" stop-opacity="0" />
+        </linearGradient>
+        <mask id="tl-fade" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={H}>
+          <rect x="0" y="0" width={width} height={H} fill="url(#tl-fade-grad)" />
+        </mask>
+      </defs>
       {#each eras.bands as e (e.id)}
-        {#if e.edge !== null}<line x1={e.edge} x2={e.edge} y1={ERA_Y - 10} y2={RULE_Y} class="hair" />{/if}
+        {#if e.edge !== null}<line x1={e.edge} x2={e.edge} y1={ERA_Y - 10} y2={RULE_Y + 9} class="hair" />{/if}
         {#if e.fits}
           <text
             x={e.mid}
@@ -338,6 +345,7 @@ const stop = (e: Event) => e.stopPropagation();
       {/if}
 
       <!-- The rule, its graduations hanging beneath, numerals level under the long ones -->
+      <g mask="url(#tl-fade)">
       <line x1={X(view.lo)} x2={X(view.hi)} y1={RULE_Y} y2={RULE_Y} class="rule" />
       {#if view.lo === MIN_YEAR}<line x1={X(MIN_YEAR)} x2={X(MIN_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
       {#if view.hi === MAX_YEAR}<line x1={X(MAX_YEAR)} x2={X(MAX_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
@@ -345,7 +353,7 @@ const stop = (e: Event) => e.stopPropagation();
         <line x1={X(tk.y)} x2={X(tk.y)} y1={RULE_Y} y2={RULE_Y + tk.len} class="tick" class:major={tk.major} />
       {/each}
       {#each scale.nums as n (n.y)}
-        <text x={X(n.y)} y={NUM_Y} text-anchor="middle" class="num" class:soft={n.soft}>{n.text}</text>
+        <text x={X(n.y)} y={NUM_Y} text-anchor="middle" class="num">{n.text}</text>
       {/each}
 
       <!-- Stories stand on the rule as fine strokes; the nearest are named above them -->
@@ -380,9 +388,10 @@ const stop = (e: Event) => e.stopPropagation();
         >
           <title>{formatYear(m.b.year)}: {m.b.title}</title>
           <rect x={m.x - 5} y={NAME_Y} width="10" height={RULE_Y - NAME_Y} class="hit" />
-          <line x1={m.x} x2={m.x} y1={RULE_Y} y2={named || m.active ? NAME_Y + 5 : RULE_Y - 9} />
+          <line x1={m.x} x2={m.x} y1={RULE_Y} y2={named || m.active ? NAME_Y + 5 : RULE_Y - 7} />
         </g>
       {/each}
+      </g>
 
       <!-- The needle stays put and the rule slides beneath it -->
       <line x1={geo.cx} x2={geo.cx} y1={ERA_Y - 13} y2={NUM_Y - 14} class="needle" />
@@ -469,27 +478,23 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .hair {
     stroke: var(--ink);
-    stroke-width: 0.6;
-    opacity: 0.35;
+    stroke-width: 0.75;
+    opacity: 0.5;
   }
   .tick {
     stroke: var(--ink);
-    stroke-width: 0.7;
-    opacity: 0.5;
+    stroke-width: 0.75;
+    opacity: 0.55;
   }
   .tick.major {
     stroke-width: 1;
-    opacity: 1;
+    opacity: 0.9;
   }
   .num {
     font-family: var(--serif);
-    font-size: 14px;
+    font-size: 14.5px;
     fill: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
-  }
-  .num.soft {
-    font-size: 13px;
-    fill: var(--muted);
   }
   .story-label {
     font-family: var(--serif);
@@ -535,16 +540,6 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .needle-head {
     fill: var(--rubric);
-  }
-  .band {
-    fill: var(--ink);
-    opacity: 0.025;
-  }
-  .band.alt {
-    opacity: 0.05;
-  }
-  .band.current {
-    opacity: 0.065;
   }
   .instrument {
     display: flex;

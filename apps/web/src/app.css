@@ -709,3 +709,23 @@ a.gz-medal:hover,
     padding: 48px 16px 64px;
   }
 }
+
+/* A city's population over time (from city-growth.ts): a soft area, the line, a vermilion peak. */
+.gz-spark {
+  display: block;
+  width: 96px;
+  height: 28px;
+}
+.gz-spark-area {
+  fill: var(--ink);
+  opacity: 0.07;
+}
+.gz-spark-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.gz-spark-peak {
+  fill: var(--rubric);
+}

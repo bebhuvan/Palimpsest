@@ -15,6 +15,7 @@ import {
   REGION_LABELS,
   type Year,
 } from "@palimpsest/schema";
+import CitySpark from "./CitySpark.svelte";
 import GroundDrillPanel from "./GroundDrillPanel.svelte";
 import Icon from "./Icon.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
@@ -258,11 +259,11 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
                     <strong>{city.name}</strong>
                     <span class="gz-aside">{city.country}</span>
                     <p class="detail-sub tabular">
-                      {#if city.populationAtYear !== undefined}
-                        Est. pop. around peak: {formatCompactPop(city.populationAtYear)} ·
-                      {/if}
                       Peak {formatCompactPop(city.peakPopulation)} in {formatYear(city.peakYear)}
                     </p>
+                    {#if city.samples.length > 2}
+                      <CitySpark {city} />
+                    {/if}
                   </div>
                   <div class="detail-act">
                     <button type="button" class="text-link" onclick={() => onFlyTo(city.coords, 5.2)}>

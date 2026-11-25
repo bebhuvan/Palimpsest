@@ -19,6 +19,7 @@ import {
 } from "@palimpsest/schema";
 import { fetchNearbyWiki, formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
 import { findNearestSeaBasin } from "#lib/seas.ts";
+import CitySpark from "./CitySpark.svelte";
 import Icon from "./Icon.svelte";
 
 interface Props {
@@ -185,31 +186,6 @@ const timelineLayout = $derived.by((): { bars: PlacedBar[]; height: number } => 
 
 const markerX = $derived(yearToWarpedSlider(year));
 
-function citySparkline(city: GroundNearbyCity): { line: string; area: string; peakPt: [number, number] } {
-  const samples = city.samples;
-  const firstY = samples[0]?.[0] ?? city.peakYear;
-  const lastY = samples[samples.length - 1]?.[0] ?? city.peakYear;
-  const span = Math.max(1, lastY - firstY);
-  const maxPop = Math.max(1, city.peakPopulation);
-
-  const pts = samples.map(([sy, pop]): [number, number] => {
-    const x = samples.length === 1 ? 48 : 4 + ((sy - firstY) / span) * 88;
-    const y = 24 - (pop / maxPop) * 19;
-    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
-  });
-  const line = pts.map(([x, y]) => `${x},${y}`).join(" ");
-  const firstPt = pts[0] ?? [4, 24];
-  const lastPt = pts[pts.length - 1] ?? [92, 24];
-  const area = `M ${firstPt[0]},26 ${pts.map(([x, y]) => `L ${x},${y}`).join(" ")} L ${lastPt[0]},26 Z`;
-  let peakPt: [number, number] = firstPt;
-  for (const [idx, s] of samples.entries()) {
-    if (s[0] === city.peakYear && pts[idx]) {
-      peakPt = pts[idx];
-      break;
-    }
-  }
-  return { line, area, peakPt };
-}
 
 function cityPopDisplay(city: GroundNearbyCity): number | null {
   if (ground && year === ground.year) return city.populationAtYear ?? null;
@@ -625,7 +601,6 @@ function formatCompactPop(pop: number): string {
           </div>
           <div class="city-grid">
             {#each ground.nearbyCities as city (`${city.name}-${city.country}`)}
-              {@const curve = citySparkline(city)}
               {@const popNow = cityPopDisplay(city)}
               <article class="city-card">
                 <button
@@ -649,17 +624,7 @@ function formatCompactPop(pop: number): string {
                   {#if city.distanceKm <= 40 && city.signatureDetail}
                     <p class="city-detail">{city.signatureDetail}</p>
                   {/if}
-                  <svg class="city-spark" viewBox="0 0 96 28" aria-hidden="true">
-                    <path d={curve.area} fill="var(--ink)" fill-opacity="0.06" />
-                    <polyline
-                      points={curve.line}
-                      fill="none"
-                      stroke="var(--ink)"
-                      stroke-width="1.25"
-                      stroke-linejoin="round"
-                    />
-                    <circle cx={curve.peakPt[0]} cy={curve.peakPt[1]} r="2.3" fill="var(--rubric)" />
-                  </svg>
+                  <CitySpark {city} />
                   <div class="city-stats tabular">
                     <span>
                       {popNow !== null ? `${formatYear(year)}: ${formatCompactPop(popNow)}` : "Unattested then"}
@@ -1368,9 +1333,8 @@ function formatCompactPop(pop: number): string {
     color: var(--muted);
     white-space: nowrap;
   }
-  .city-spark {
+  .city-card :global(.gz-spark) {
     width: 100%;
-    height: 28px;
   }
   .city-stats {
     display: flex;

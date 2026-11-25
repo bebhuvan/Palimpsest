@@ -10,6 +10,7 @@ import {
 } from "@palimpsest/schema";
 import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
+import CitySpark from "./CitySpark.svelte";
 import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
@@ -244,6 +245,7 @@ async function copyCitation(kind: "cite" | "share") {
                     <th scope="col">Country</th>
                     <th scope="col">Near peak</th>
                     <th scope="col">Peak pop.</th>
+                    <th scope="col">Growth</th>
                     <th scope="col">Globe</th>
                   </tr>
                 </thead>
@@ -254,6 +256,11 @@ async function copyCitation(kind: "cite" | "share") {
                       <td>{city.country}</td>
                       <td class="tabular">{city.populationAtYear ? formatCompactPop(city.populationAtYear) : "—"}</td>
                       <td class="tabular">{formatCompactPop(city.peakPopulation)} ({formatYear(city.peakYear)})</td>
+                      <td>
+                        {#if city.samples.length > 2}
+                          <CitySpark {city} />
+                        {/if}
+                      </td>
                       <td>
                         <a href={cityGlobeHref(city.coords, city.peakYear)} class="text-link">Locate →</a>
                       </td>

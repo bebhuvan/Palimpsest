@@ -64,6 +64,7 @@ $effect(() => {
 });
 
 const tone = $derived(REGION_TONE[dossier.region]);
+const placedThings = $derived(dossier.entities.flatMap((e) => (e.coords ? [{ name: e.name, coords: e.coords }] : [])));
 const title = $derived(titleParts(dossier.title));
 const drafted = $derived(Boolean(dossier.synthesisMeta));
 /** Numbered plates: up to three real pictures, each shown once even when two records share it. */
@@ -523,6 +524,20 @@ async function copyText(kind: "cite" | "share") {
           <div class="letter-head">
             <span>{ARCHIVE_LABEL[voice.archive]}{voiceSource ? ` · ${voiceSource.title.replace(/^[^—]*—\s*/, "")}` : ""}</span>
           </div>
+          {#if voice.destination?.coords && voice.origin.coords}
+            <!-- Where the letter was written and where it was sent, drawn beside it. -->
+            <div class="letter-route">
+              <MiniGlobe
+                center={voice.origin.coords}
+                route={[
+                  { name: voice.origin.name, coords: voice.origin.coords },
+                  { name: voice.destination.name, coords: voice.destination.coords },
+                ]}
+                fit
+                label={`From ${voice.origin.name} to ${voice.destination.name}`}
+              />
+            </div>
+          {/if}
           <div class="dateline">{voice.dateline}</div>
           <blockquote>“{modern && voice.modernizedExcerpt ? voice.modernizedExcerpt : voice.excerpt}”</blockquote>
           <p class="letter-context">{voice.editorialContext}</p>
@@ -639,6 +654,11 @@ async function copyText(kind: "cite" | "share") {
     {#if dossier.entities.length > 0}
       <section id="things" class="block">
         <h2><span class="sec-n">{numeral("things")}</span>People, events, objects</h2>
+        {#if placedThings.length > 1}
+          <figure class="things-globe">
+            <MiniGlobe center={dossier.coords} pins={placedThings} fit label={`Where the people, events and objects of ${title.place} are`} />
+          </figure>
+        {/if}
         <div class="things">
           {#each dossier.entities as e (e.id)}
             {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
@@ -1955,6 +1975,22 @@ async function copyText(kind: "cite" | "share") {
     }
     .keep-inner {
       padding: 40px 20px 48px;
+    }
+  }
+  .things-globe {
+    max-width: 360px;
+    margin: 0 0 32px;
+  }
+  .letter-route {
+    float: right;
+    width: 200px;
+    margin: 0 0 16px 28px;
+  }
+  @media (max-width: 600px) {
+    .letter-route {
+      float: none;
+      width: 220px;
+      margin: 0 0 16px;
     }
   }
 </style>

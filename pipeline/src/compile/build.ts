@@ -338,6 +338,7 @@ function emitEdgeAndSeoFiles(
     `${siteUrl}/`,
     `${siteUrl}/explore`,
     `${siteUrl}/about`,
+    `${siteUrl}/ai`,
     ...dossierSlugs.map((slug) => `${siteUrl}/dossier/${slug}`),
     ...trailSlugs.map((slug) => `${siteUrl}/trail/${slug}`),
     ...entitySlugs.map((slug) => `${siteUrl}/entity/${slug}`),

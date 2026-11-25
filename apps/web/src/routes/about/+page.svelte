@@ -133,6 +133,10 @@ const PILLARS = [
       was given.
     </p>
     <p>
+      We use AI heavily, and the atlas would not exist without it.
+      <a class="text-link" href="/ai">How AI is used, and how it is checked</a>.
+    </p>
+    <p>
       Where the record is thin, the atlas says so. An empty region means we have not found the
       sources yet, never that nothing happened.
     </p>

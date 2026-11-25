@@ -51,6 +51,7 @@ const secondaryText = $derived.by(() => {
       {/if}
     </em>
     <a {href} class="text-link">See the evidence</a>
+    {#if drafted}<a href="/ai" class="text-link">How AI is used</a>{/if}
   </span>
 </p>
 
@@ -80,5 +81,8 @@ const secondaryText = $derived.by(() => {
   a {
     margin-left: 6px;
     white-space: nowrap;
+  }
+  a + a {
+    margin-left: 14px;
   }
 </style>

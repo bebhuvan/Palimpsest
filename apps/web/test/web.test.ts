@@ -1,7 +1,8 @@
-import type { BridgeCard } from "@palimpsest/schema";
+import type { BridgeCard, Dossier, PolityBrief } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
+import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin } from "../src/lib/seas.ts";
 
@@ -90,5 +91,44 @@ describe("Glaze reading rules", () => {
         year: 1500,
       }),
     ).toBe("/?ground=28.6,77.2&year=1500&lens=peoples");
+  });
+
+  it("keeps a story's own lineage and court figures out of a realm's ruler list", () => {
+    const brief = {
+      name: "Mughal Empire",
+      from: 1526,
+      to: 1858,
+      rulers: [],
+      turningPoints: [],
+      almanac: {
+        warsAndShocks: [],
+        rulerProfiles: [
+          { name: "Akbar", role: "Third Mughal emperor", reignLabel: "r. 1556–1605 CE" },
+          {
+            name: "Gulbadan Begum",
+            role: "Mughal princess and chronicler",
+            reignLabel: "1523–1603 CE",
+          },
+        ],
+      },
+    } as unknown as PolityBrief;
+    const dossier = {
+      lineageKind: "dynasty",
+      dynastyTree: [
+        {
+          id: "s",
+          name: "Shahaji Bhonsle",
+          role: "Maratha general",
+          reignLabel: "1624–1664",
+          startYear: 1624,
+          endYear: 1664,
+        },
+      ],
+    } as unknown as Dossier;
+    const rulers = buildRealmTimeline({ brief, dossier }).rulers;
+    expect(rulers.map((r) => [r.name, r.isReign])).toEqual([
+      ["Gulbadan Begum", false],
+      ["Akbar", true],
+    ]);
   });
 });

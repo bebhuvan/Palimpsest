@@ -42,7 +42,7 @@ export type RealmEventKind =
 
 type RealmEventSource = "almanac" | "conflict" | "turning-point";
 
-export interface RealmTimelineEvent {
+interface RealmTimelineEvent {
   id: string;
   year: Year;
   endYear?: Year;
@@ -101,6 +101,16 @@ const GENERIC_POLITY_WORDS = new Set([
   "royal",
   "grand",
 ]);
+
+/** Roles of people at a court who did not themselves rule: chroniclers, viziers, royal children. */
+const NON_RULER_ROLE_RE =
+  /\b(princess|prince(?! regent)|chronicler|historian|vizier|wazir|commander|general|architect|priest|priestess|poet|scholar|scribe|courtier|adviser|advisor|daughter|son|wife|mother|sister|brother)\b/i;
+const REIGN_LABEL_RE = /\br\.|\breign|\bruled\b/i;
+
+/** A profile is a reign unless its dates are not a reign and its role says the person did not rule. */
+function profileIsReign(reignLabel: string, role: string): boolean {
+  return REIGN_LABEL_RE.test(reignLabel) || !NON_RULER_ROLE_RE.test(role);
+}
 
 const MILITARY_CRISIS_RE =
   /\b(war|battle|siege|rebellion|revolt|uprising|invasion|conquest|civil war|plague|famine|sack|fall|collapse|crisis|mutiny|massacre|coup|assassination|expedition|defeat|victory)\b/i;
@@ -206,7 +216,7 @@ function rulerFromAlmanac(profile: PolityRulerProfile, idx: number): RealmRulerB
     role: profile.role,
     dateLabel: profile.reignLabel,
     spans,
-    isReign: true,
+    isReign: profileIsReign(profile.reignLabel, profile.role),
     isConsort: /\bconsort\b/i.test(profile.role),
     source: "almanac",
     portrait: profile.portrait,
@@ -282,13 +292,16 @@ function mergeRulers(brief: PolityBrief, dossier?: Dossier | null): RealmRulerBa
   for (const [i, p] of (brief.almanac?.rulerProfiles ?? []).entries()) {
     pushOrMergeRuler(out, rulerFromAlmanac(p, i));
   }
-  if (dossier && dossier.lineageKind !== "intellectual") {
+  for (const [i, r] of brief.rulers.entries()) {
+    pushOrMergeRuler(out, rulerFromRef(r, i));
+  }
+  // A story's family tree belongs to that story; it stands in for the realm's rulers only when the
+  // realm itself names none, so a Maratha lineage never lands among the Mughal emperors.
+  const realmHasReigns = out.some((r) => r.isReign && !r.isConsort);
+  if (dossier && dossier.lineageKind !== "intellectual" && !realmHasReigns) {
     for (const [i, n] of dossier.dynastyTree.entries()) {
       pushOrMergeRuler(out, rulerFromDynasty(n, i));
     }
-  }
-  for (const [i, r] of brief.rulers.entries()) {
-    pushOrMergeRuler(out, rulerFromRef(r, i));
   }
   return out.sort(
     (a, b) =>

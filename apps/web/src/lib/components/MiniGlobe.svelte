@@ -37,6 +37,8 @@ interface Props {
   lettered?: boolean;
   /** One arc to draw in vermilion while the others step back, e.g. the row being read. */
   highlight?: string | null;
+  /** A thumbnail that only says where: land, the limb and one vermilion point, no engraving. */
+  locator?: boolean;
 }
 
 const {
@@ -48,6 +50,7 @@ const {
   fit = false,
   lettered = true,
   highlight = null,
+  locator = false,
 }: Props = $props();
 
 /** Every leg drawn: the story's connections, then the journey's steps. */
@@ -244,6 +247,15 @@ const labels = $derived.by(() => {
 });
 </script>
 
+{#if locator}
+  {@const at = project(center)}
+  <svg class="locator" viewBox="-6 -6 492 492" role="img" aria-label={label}>
+    <circle cx={R} cy={R} r={R} class="sea" />
+    <path d={landPath} class="land" />
+    <circle cx={R} cy={R} r={R} class="limb" />
+    {#if at}<circle cx={at[0]} cy={at[1]} r="34" class="spot" />{/if}
+  </svg>
+{:else}
 <svg class="engraved" viewBox="-20 -20 520 520" role="img" aria-label={label}>
   <!-- Neatline: two engraved rings, like the frame of a printed globe plate. -->
   <circle cx={R} cy={R} r={R + 9} class="neat" />
@@ -289,8 +301,32 @@ const labels = $derived.by(() => {
     <text x={l.x} y={l.y} text-anchor={l.anchor} class="place">{l.name}</text>
   {/each}
 </svg>
+{/if}
 
 <style>
+  .locator {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .locator .sea {
+    fill: var(--paper);
+  }
+  .locator .limb {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 9;
+  }
+  .locator .land {
+    fill: var(--ink);
+    opacity: 0.22;
+    stroke: none;
+  }
+  .spot {
+    fill: var(--rubric);
+    stroke: var(--paper);
+    stroke-width: 10;
+  }
   .limb {
     fill: none;
     stroke: var(--ink);

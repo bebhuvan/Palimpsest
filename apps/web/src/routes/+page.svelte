@@ -47,6 +47,7 @@ import { pushState, replaceState } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
+import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
@@ -1111,6 +1112,7 @@ onMount(() => {
                     void openDossier(n.d.slug, n.d.focalYear);
                   }}
                 >
+                  <span class="h-locator"><MiniGlobe center={n.d.coords} label={`Where: ${n.parts.place}`} locator /></span>
                   <span class="h-meta">
                     <span class="gz-kicker" style:--deep={REGION_TONE[n.d.region].deep}>{REGION_LABELS[n.d.region]}</span>
                     <span class="h-when">{formatYear(n.d.focalYear)}, {gapLabel(n.gap)}</span>
@@ -1289,13 +1291,28 @@ onMount(() => {
     padding: 0;
     border-top: 2px solid var(--ink);
   }
+  /* Each headline carries a thumbnail globe in its right margin that answers "where" at a glance. */
   .headlines a {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+    display: grid;
+    grid-template-columns: 1fr 46px;
+    column-gap: 18px;
+    row-gap: 3px;
+    align-content: start;
     padding: 14px 0;
     border-bottom: 1px solid var(--line);
     color: var(--ink);
+  }
+  .headlines a > :not(.h-locator) {
+    grid-column: 1;
+  }
+  .h-locator {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    width: 46px;
+  }
+  .lead .h-locator {
+    width: 46px;
   }
   .h-meta {
     display: flex;

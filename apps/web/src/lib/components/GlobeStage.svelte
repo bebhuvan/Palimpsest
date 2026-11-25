@@ -1145,7 +1145,7 @@ onMount(() => {
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": "#FFFFFF",
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 8, 6],
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 6, 4],
           "line-opacity": 0.92,
         },
       },
@@ -1157,7 +1157,7 @@ onMount(() => {
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": MAP.arc,
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3, 2.2],
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 2.2, 1.3],
         },
       },
       {
@@ -1168,7 +1168,7 @@ onMount(() => {
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.arc,
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 3, 2.2],
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 2.2, 1.3],
           "line-dasharray": [2.7, 3.2],
         },
       },
@@ -1176,7 +1176,7 @@ onMount(() => {
         id: "arc-endpoints",
         type: "symbol",
         source: "arc-endpoints-src",
-        layout: { "icon-image": DIAMOND, "icon-size": 0.48, "icon-allow-overlap": true, "icon-ignore-placement": true },
+        layout: { "icon-image": DIAMOND, "icon-size": 0.34, "icon-allow-overlap": true, "icon-ignore-placement": true },
         paint: { "icon-color": MAP.edge, "icon-halo-color": MAP.arc, "icon-halo-width": 1.6 },
       },
       {
@@ -1365,7 +1365,7 @@ onMount(() => {
         source: "beacons-src",
         layout: {
           "icon-image": DIAMOND,
-          "icon-size": ["case", ["==", ["get", "active"], 1], 0.95, ["==", ["get", "inSpan"], 1], 0.72, 0.56],
+          "icon-size": ["case", ["==", ["get", "active"], 1], 0.85, ["==", ["get", "inSpan"], 1], 0.52, 0.4],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
           "symbol-sort-key": ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]],
@@ -1374,7 +1374,7 @@ onMount(() => {
           "icon-color": beaconColor(lens),
           "icon-halo-color": MAP.edge,
           "icon-halo-width": 1.6,
-          "icon-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.6],
+          "icon-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.35],
         },
       },
       {

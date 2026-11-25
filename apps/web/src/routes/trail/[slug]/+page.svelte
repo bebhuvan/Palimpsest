@@ -97,6 +97,25 @@ const jsonLd = $derived({
         <span class="gz-medal"><Icon name="globe" /></span><span>Follow it on the globe</span>
       </a>
     </div>
+    <!-- The journey drawn to scale in time: long silences between stops show as long stretches. -->
+    <figure class="journey" aria-label="The stops placed on a line of years">
+      <div class="journey-line">
+        {#each trail.stops as st, i (st.step)}
+          {@const at = ((st.year - trail.yearSpan[0]) / Math.max(1, trail.yearSpan[1] - trail.yearSpan[0])) * 100}
+          {@const next = trail.stops[i + 1]}
+          {#if next}
+            {@const to = ((next.year - trail.yearSpan[0]) / Math.max(1, trail.yearSpan[1] - trail.yearSpan[0])) * 100}
+            <span class="leg" style:left={`${at}%`} style:width={`${to - at}%`}></span>
+          {/if}
+          <span class="mark" class:low={i % 2 === 1} style:left={`${at}%`}><span class="mark-n">{roman(i + 1)}</span></span>
+        {/each}
+      </div>
+      <ol class="journey-key">
+        {#each trail.stops as st, i (st.step)}
+          <li><span class="key-n">{roman(i + 1)}</span>{formatYear(st.year)} <em>{st.placeName.split(",")[0]}</em></li>
+        {/each}
+      </ol>
+    </figure>
   </header>
 
   <div class="layout">
@@ -475,5 +494,63 @@ const jsonLd = $derived({
       font-size: 17px;
     font-weight: 400;
     }
+  }
+  .journey {
+    margin: 30px 0 0;
+    padding: 36px 6px 0;
+  }
+  .journey-line {
+    position: relative;
+    height: 1px;
+    background: var(--line-strong);
+  }
+  .leg {
+    position: absolute;
+    top: -1px;
+    height: 3px;
+    background: var(--rubric);
+    opacity: 0.85;
+  }
+  .mark {
+    position: absolute;
+    top: -5px;
+    width: 11px;
+    height: 11px;
+    margin-left: -5.5px;
+    border: 1.6px solid var(--rubric);
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  .mark-n {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    font-family: var(--serif);
+    font-size: 14px;
+    color: var(--rubric);
+  }
+  .mark.low .mark-n {
+    bottom: auto;
+    top: 16px;
+  }
+  .journey-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    margin: 44px 0 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--serif);
+    font-size: 15.5px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--ink);
+  }
+  .journey-key em {
+    color: var(--ink-2);
+  }
+  .key-n {
+    margin-right: 8px;
+    color: var(--rubric);
   }
 </style>

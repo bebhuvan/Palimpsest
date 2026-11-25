@@ -1592,7 +1592,7 @@ onMount(() => {
       <span class="focus-swatch" aria-hidden="true"></span>
       <span>In focus: <strong>{focusName}</strong> · </span>
     {/if}
-    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""}</span>
+    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""} · <a href="/credits">All credits</a></span>
   </p>
 
   {#if inspectionCard}

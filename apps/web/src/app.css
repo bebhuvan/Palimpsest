@@ -668,3 +668,44 @@ a.gz-medal:hover,
     padding: 20px 20px 28px;
   }
 }
+
+/* A reading page in the book's voice (/ai, /credits): one column, a large title, numbered sections. */
+.gz-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 72px 32px 88px;
+}
+.gz-page > .gz-kicker {
+  color: var(--rubric);
+}
+.gz-page h1 {
+  margin: 20px 0 26px;
+  font-size: clamp(40px, 5.6vw, 76px);
+  font-weight: 380;
+  line-height: 1;
+  letter-spacing: -0.034em;
+}
+.gz-page p {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--reading);
+}
+.gz-page .lede {
+  margin: 0;
+  font-size: 21px;
+}
+.gz-page section {
+  margin-top: 72px;
+}
+.gz-page h2 {
+  margin: 6px 0 18px;
+  font-size: 34px;
+  font-weight: 380;
+  letter-spacing: -0.024em;
+}
+@media (max-width: 600px) {
+  .gz-page {
+    padding: 48px 16px 64px;
+  }
+}

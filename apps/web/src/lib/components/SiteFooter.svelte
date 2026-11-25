@@ -7,7 +7,7 @@ const LINKS = [
   { href: "/explore#trails", label: "Origin trails" },
   { href: "/explore#dossiers", label: "Dossiers" },
   { href: "/about", label: "How it is made" },
-  { href: "/about#sources", label: "Sources & licences" },
+  { href: "/credits", label: "Credits & licences" },
   { href: "/ai", label: "How AI is used" },
   { href: "/api/v1/manifest.json", label: "Open data" },
 ] as const;

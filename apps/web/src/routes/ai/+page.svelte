@@ -37,7 +37,7 @@ const DID_NOT = [
 
 <SiteHeader />
 
-<main class="ai">
+<main class="gz-page">
   <p class="gz-kicker">Disclosure</p>
   <h1 class="gz-display">This atlas was made with AI.</h1>
   <p class="lede">
@@ -88,42 +88,12 @@ const DID_NOT = [
 <SiteFooter />
 
 <style>
-  .ai {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 72px 32px 80px;
-  }
-  .ai > .gz-kicker {
-    color: var(--rubric);
-  }
-  h1 {
-    margin: 20px 0 26px;
-    font-size: clamp(40px, 5.6vw, 76px);
-    font-weight: 380;
-    line-height: 1;
-    letter-spacing: -0.034em;
-  }
-  .lede,
-  p,
   dd,
   li {
     font-family: var(--serif);
     font-size: 19px;
     line-height: 1.6;
     color: var(--reading);
-  }
-  .lede {
-    margin: 0;
-    font-size: 21px;
-  }
-  section {
-    margin-top: 72px;
-  }
-  h2 {
-    margin: 6px 0 18px;
-    font-size: 34px;
-    font-weight: 380;
-    letter-spacing: -0.024em;
   }
   dl {
     margin: 0;
@@ -149,10 +119,5 @@ const DID_NOT = [
   }
   .back {
     margin-top: 64px;
-  }
-  @media (max-width: 600px) {
-    .ai {
-      padding: 48px 16px 64px;
-    }
   }
 </style>

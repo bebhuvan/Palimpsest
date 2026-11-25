@@ -51,7 +51,7 @@ const NAV = [
 <header class="site-header">
   <a href="/" class="brand" aria-label="Palimpsest, home">
     <span class="mark"><PalimpsestMark /></span>
-    <span class="brand-name">Palimpsest</span>
+    <span class="brand-name"><span class="word">Palimpsest</span><span class="tag">an atlas of when</span></span>
   </a>
 
   <nav aria-label="Primary" class="primary" class:open={menuOpen}>
@@ -126,16 +126,28 @@ const NAV = [
   .mark {
     flex: none;
     display: block;
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
   }
+  /* A masthead, not a label: the name set large in the reading face, its subtitle in italic beneath. */
   .brand-name {
+    display: grid;
     font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 500;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
     white-space: nowrap;
+  }
+  .word {
+    font-size: 27px;
+    font-weight: 400;
+    font-variation-settings: "opsz" 72;
+    letter-spacing: -0.012em;
+    line-height: 1;
+  }
+  .tag {
+    margin-top: 3px;
+    font-size: 13.5px;
+    font-style: italic;
+    line-height: 1.1;
+    color: var(--muted);
   }
   .primary {
     display: flex;
@@ -267,9 +279,11 @@ const NAV = [
       width: 30px;
       height: 30px;
     }
-    .brand-name {
-      font-size: 14px;
-      letter-spacing: 0.18em;
+    .word {
+      font-size: 23px;
+    }
+    .tag {
+      display: none;
     }
     .menu-btn {
       display: flex;

@@ -1,12 +1,7 @@
 <script lang="ts">
 import { formatYear, formatYearSpan, type WorldRegion, type Year } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
-import type {
-  RealmEventKind,
-  RealmRulerBar,
-  RealmTimeline,
-  RealmTimelineEvent,
-} from "#lib/realm-timeline.ts";
+import type { RealmEventKind, RealmRulerBar, RealmTimeline } from "#lib/realm-timeline.ts";
 
 interface Props {
   timeline: RealmTimeline;
@@ -17,6 +12,12 @@ interface Props {
 
 const { timeline, region, onPeekEntity, onJumpYear }: Props = $props();
 
+/*
+ * A register of the realm, set as text so no name is ever cut short. Each row is a name and its
+ * dates, with a fine line beneath on one shared scale of years; a vermilion tick on every line marks
+ * the year being read, so the eye can run down the page and see who held power then. Wars and
+ * turning points follow as a dated list on the same scale.
+ */
 const EVENT_KIND_LABEL: Record<RealmEventKind, string> = {
   war: "War",
   "civil-war": "Civil war",
@@ -27,108 +28,30 @@ const EVENT_KIND_LABEL: Record<RealmEventKind, string> = {
   milestone: "Milestone",
 };
 
-const ROW_H = 22;
-const RULER_HDR = 16;
-const EVENT_BAND = 46;
-const AXIS_H = 26;
-
-let width = $state(420);
 let selectedId = $state<string | null>(null);
-let hoveredId = $state<string | null>(null);
 
 $effect(() => {
   timeline;
   selectedId = null;
-  hoveredId = null;
 });
 
-const safeW = $derived(Math.max(260, width));
-const narrow = $derived(safeW < 360);
-const left = $derived(narrow ? 88 : 114);
-const right = $derived(safeW - (narrow ? 68 : 84));
-const trackW = $derived(Math.max(60, right - left));
 const spanYears = $derived(Math.max(1, timeline.maxYear - timeline.minYear));
+const pct = (y: number) =>
+  ((Math.max(timeline.minYear, Math.min(timeline.maxYear, y)) - timeline.minYear) / spanYears) * 100;
 
-function xOf(y: number): number {
-  const clamped = Math.max(timeline.minYear, Math.min(timeline.maxYear, y));
-  return left + ((clamped - timeline.minYear) / spanYears) * trackW;
-}
-
-function clipText(text: string, maxChars: number): string {
-  return text.length > maxChars ? `${text.slice(0, maxChars - 1).trimEnd()}…` : text;
-}
+const reigns = $derived(timeline.rulers.filter((r) => r.isReign && !r.isConsort));
+const court = $derived(timeline.rulers.filter((r) => !r.isReign || r.isConsort));
+const selectedRuler = $derived(timeline.rulers.find((r) => r.id === selectedId) ?? null);
+const selectedEvent = $derived(timeline.events.find((e) => e.id === selectedId) ?? null);
 
 function compactDate(r: RealmRulerBar): string {
-  const cleaned = r.dateLabel.replace(/^r\.\s*(?:c\.\s*)?/i, "").trim();
-  if (cleaned.length <= (narrow ? 11 : 14)) return cleaned;
   const first = r.spans[0];
-  const last = r.spans[r.spans.length - 1];
-  if (!first || !last) return clipText(cleaned, narrow ? 11 : 14);
-  return formatYearSpan(first[0], last[1])
-    .replace(/\s+CE$/, "")
-    .replace(/\s+BCE$/, " BCE");
+  const last = r.spans.at(-1);
+  if (!first || !last) return r.dateLabel;
+  return formatYearSpan(first[0], last[1]).replace(/\s+CE$/, "");
 }
 
-function shortYear(y: Year): string {
-  return y < 0 ? `${-y} BCE` : `${y}`;
-}
-
-const hasRulers = $derived(timeline.rulers.length > 0);
-const hasEvents = $derived(timeline.events.length > 0);
-const rulersTop = $derived(hasRulers ? RULER_HDR : 4);
-const eventsY = $derived(
-  rulersTop + timeline.rulers.length * ROW_H + (hasRulers && hasEvents ? 22 : hasEvents ? 18 : 0),
-);
-const axisY = $derived(
-  hasEvents
-    ? eventsY + EVENT_BAND - 12
-    : rulersTop + timeline.rulers.length * ROW_H + 8,
-);
-const height = $derived(axisY + AXIS_H);
-
-const focalX = $derived(
-  timeline.focalPct !== undefined ? left + (timeline.focalPct / 100) * trackW : null,
-);
-
-const spacedEvents = $derived.by(() => {
-  const out: { ev: RealmTimelineEvent; x: number; lane: 0 | 1 }[] = [];
-  const laneEnds = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
-  for (const ev of timeline.events) {
-    const x = xOf(ev.year);
-    const label = shortYear(ev.year);
-    const w = label.length * 6.2;
-    const lo = x - w / 2;
-    if (lo < left - 8 || lo + w > right + 8) continue;
-    const lane = laneEnds[0] !== undefined && lo > laneEnds[0] + 10 ? 0 : laneEnds[1] !== undefined && lo > laneEnds[1] + 10 ? 1 : -1;
-    if (lane === 0 || lane === 1) {
-      laneEnds[lane] = lo + w;
-      out.push({ ev, x, lane });
-    }
-  }
-  return out;
-});
-
-const visibleTicks = $derived.by(() => {
-  let end = Number.NEGATIVE_INFINITY;
-  return timeline.ticks.filter((t) => {
-    const tx = xOf(t);
-    if (focalX !== null && Math.abs(tx - focalX) < 34) return false;
-    const w = shortYear(t).length * 6.4;
-    const lo = tx - w / 2;
-    if (lo < end + 10 || lo < left - 18 || lo + w > right + 18) return false;
-    end = lo + w;
-    return true;
-  });
-});
-
-const selectedRuler = $derived(
-  selectedId ? timeline.rulers.find((r) => r.id === selectedId) ?? null : null,
-);
-const selectedEvent = $derived(
-  selectedId ? timeline.events.find((e) => e.id === selectedId) ?? null : null,
-);
-
-function toggleSelect(id: string): void {
+function toggle(id: string): void {
   selectedId = selectedId === id ? null : id;
 }
 
@@ -137,150 +60,65 @@ function rulerJumpYear(r: RealmRulerBar): Year {
 }
 </script>
 
-<figure
-  class="realm-chart"
-  bind:clientWidth={width}
-  style:--deep={REGION_TONE[region].deep}
->
-  <svg
-    width={safeW}
-    {height}
-    viewBox={`0 0 ${safeW} ${height}`}
-    role="img"
-    aria-label="Realm timeline of rulers, wars, and turning points"
-  >
-    {#if hasRulers}
-      <text x="0" y="10" class="track-kicker">Rulers &amp; lineage</text>
-      {#each timeline.rulers as r, i (r.id)}
-        {@const rowY = rulersTop + i * ROW_H + ROW_H / 2}
-        {@const isActive = selectedId === r.id || hoveredId === r.id}
-        <g
-          class="row-group"
-          role="button"
-          tabindex="0"
-          aria-pressed={selectedId === r.id}
-          aria-label={`${r.name}, ${r.dateLabel}`}
-          onclick={() => toggleSelect(r.id)}
-          onkeydown={(ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              toggleSelect(r.id);
-            }
-          }}
-          onmouseenter={() => (hoveredId = r.id)}
-          onmouseleave={() => (hoveredId = null)}
-        >
-          <title>{r.name} ({r.role}) — {r.dateLabel}</title>
-          <line x1={left} x2={right} y1={rowY} y2={rowY} class="guide" />
-          <text x="0" y={rowY + 4} class="r-name" class:hot={isActive}>
-            {clipText(r.name, narrow ? 13 : 16)}
-          </text>
-          {#each r.spans as [s0, s1], k (k)}
-            {@const x0 = xOf(s0)}
-            {@const x1 = xOf(s1)}
-            {@const barW = Math.max(4, x1 - x0)}
-            <rect
-              x={x0}
-              y={rowY - 3.5}
-              width={barW}
-              height="7"
-              rx="1"
-              class="r-bar"
-              class:reign={r.isReign && !r.isConsort}
-              class:lifespan={!r.isReign && !r.isConsort}
-              class:consort={r.isConsort}
-              class:hot={isActive}
-            />
-          {/each}
-          <text x={safeW} y={rowY + 3.5} text-anchor="end" class="r-date tabular">
-            {compactDate(r)}
-          </text>
-          <rect x="0" y={rowY - ROW_H / 2} width={safeW} height={ROW_H} class="hit" />
-        </g>
-      {/each}
-    {/if}
+{#snippet track(spans: readonly (readonly [number, number])[], kind: string)}
+  <span class="track" aria-hidden="true">
+    {#each spans as [a, b], k (k)}
+      <span class={`span ${kind}`} style:left={`${pct(a)}%`} style:width={`max(2px, ${pct(b) - pct(a)}%)`}></span>
+    {/each}
+    {#if timeline.focalPct !== undefined}<span class="now" style:left={`${timeline.focalPct}%`}></span>{/if}
+  </span>
+{/snippet}
 
-    {#if hasEvents}
-      <text x="0" y={eventsY - 14} class="track-kicker">Wars &amp; turning points</text>
-      <line x1={left} x2={right} y1={eventsY} y2={eventsY} class="ev-rule" />
-      {#each spacedEvents as lbl (`lbl-${lbl.ev.id}`)}
-        <text
-          x={lbl.x}
-          y={lbl.lane === 0 ? eventsY - 9 : eventsY + 18}
-          text-anchor="middle"
-          class="ev-yr tabular"
-          class:hot={selectedId === lbl.ev.id || hoveredId === lbl.ev.id}
-        >
-          {shortYear(lbl.ev.year)}
-        </text>
-      {/each}
+{#snippet rulerRows(list: readonly RealmRulerBar[], kind: string)}
+  <ol class="rows">
+    {#each list as r (r.id)}
+      <li>
+        <button type="button" class="row" aria-pressed={selectedId === r.id} onclick={() => toggle(r.id)}>
+          <span class="line">
+            <span class="name" class:kin={kind !== "reign"}>{r.name}</span>
+            <span class="dates">{compactDate(r)}</span>
+          </span>
+          {@render track(r.spans, r.isConsort ? "consort" : kind)}
+        </button>
+      </li>
+    {/each}
+  </ol>
+{/snippet}
+
+<figure class="realm-chart" style:--deep={REGION_TONE[region].deep}>
+  <div class="scale" aria-hidden="true">
+    <span>{formatYear(timeline.minYear)}</span>
+    {#if timeline.focalYear !== undefined}<span class="reading">{formatYear(timeline.focalYear)}</span>{/if}
+    <span>{formatYear(timeline.maxYear)}</span>
+  </div>
+
+  {#if reigns.length > 0}
+    <h4 class="kicker">Rulers</h4>
+    {@render rulerRows(reigns, "reign")}
+  {/if}
+  {#if court.length > 0}
+    <h4 class="kicker">At court</h4>
+    {@render rulerRows(court, "life")}
+  {/if}
+
+  {#if timeline.events.length > 0}
+    <h4 class="kicker">Wars &amp; turning points</h4>
+    <ol class="rows">
       {#each timeline.events as ev (ev.id)}
-        {@const ex = xOf(ev.year)}
-        {@const isActive = selectedId === ev.id || hoveredId === ev.id}
-        <g
-          class="ev-group"
-          role="button"
-          tabindex="0"
-          aria-pressed={selectedId === ev.id}
-          aria-label={`${ev.title}, ${ev.dateLabel}`}
-          onclick={() => toggleSelect(ev.id)}
-          onkeydown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              toggleSelect(ev.id);
-            }
-          }}
-          onmouseenter={() => (hoveredId = ev.id)}
-          onmouseleave={() => (hoveredId = null)}
-        >
-          <title>{ev.dateLabel}: {ev.title}</title>
-          {#if ev.endYear !== undefined && ev.endYear > ev.year}
-            <line
-              x1={ex}
-              x2={xOf(ev.endYear)}
-              y1={eventsY}
-              y2={eventsY}
-              class={ev.isMilitaryOrCrisis ? "ev-span crisis" : "ev-span"}
-            />
-          {/if}
-          {#if ev.isMilitaryOrCrisis}
-            <path
-              d={`M${ex} ${eventsY - 5}l5 5-5 5-5-5z`}
-              class="ev-diamond"
-              class:hot={isActive}
-            />
-          {:else}
-            <circle cx={ex} cy={eventsY} r="4" class="ev-dot" class:hot={isActive} />
-          {/if}
-          <circle cx={ex} cy={eventsY} r="11" class="hit" />
-        </g>
+        <li>
+          <button type="button" class="row event" aria-pressed={selectedId === ev.id} onclick={() => toggle(ev.id)}>
+            <span class="line">
+              <span class="year">{formatYear(ev.year).replace(/\s+CE$/, "")}</span>
+              <span class="title" class:crisis={ev.isMilitaryOrCrisis}>{ev.title}</span>
+            </span>
+            {@render track([[ev.year, ev.endYear ?? ev.year]], ev.isMilitaryOrCrisis ? "crisis" : "milestone")}
+          </button>
+        </li>
       {/each}
-    {/if}
+    </ol>
+  {/if}
 
-    {#if focalX !== null && timeline.focalYear !== undefined}
-      <line
-        x1={focalX}
-        x2={focalX}
-        y1={hasRulers ? rulersTop : eventsY - 12}
-        y2={axisY}
-        class="focal-line"
-      />
-      <text x={focalX} y={axisY + 18} text-anchor="middle" class="focal-lbl tabular">
-        {formatYear(timeline.focalYear)}
-      </text>
-    {/if}
-
-    <line x1={left} x2={right} y1={axisY} y2={axisY} class="axis" />
-    {#each timeline.ticks as t (t)}
-      <line x1={xOf(t)} x2={xOf(t)} y1={axisY} y2={axisY + 4} class="axis" />
-    {/each}
-    {#each visibleTicks as t (t)}
-      <text x={xOf(t)} y={axisY + 18} text-anchor="middle" class="axis-lbl tabular">
-        {shortYear(t)}
-      </text>
-    {/each}
-  </svg>
-
+  {#if selectedRuler || selectedEvent}
   <figcaption class="caption-strip">
     {#if selectedRuler}
       <div class="cap-head">
@@ -329,146 +167,148 @@ function rulerJumpYear(r: RealmRulerBar): Year {
           </button>
         {/if}
       </div>
-    {:else}
-      <p class="cap-hint">
-        <span class="key-mark crisis" aria-hidden="true">◆</span> War or shock ·
-        <span class="key-mark milestone" aria-hidden="true">●</span> Milestone ·
-        Select any reign or marker to inspect.
-      </p>
     {/if}
   </figcaption>
+  {/if}
 </figure>
 
 <style>
   .realm-chart {
     margin: 22px 0 24px;
-    padding: 14px 0 0;
+    padding: 12px 0 0;
     border-top: 1px solid var(--ink);
   }
-  svg {
-    display: block;
-    overflow: visible;
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--serif);
+    font-size: 13px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
   }
-  .track-kicker {
+  .scale .reading {
+    color: var(--rubric);
+  }
+  .kicker {
+    margin: 18px 0 2px;
     font-family: var(--sans);
-    font-size: 10px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    fill: var(--muted);
+    color: var(--ink);
   }
-  .guide {
-    stroke: var(--line);
-    stroke-width: 1;
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .r-name {
-    font-family: var(--serif);
-    font-size: 13px;
-    fill: var(--ink);
-    transition: fill 150ms ease;
-  }
-  .r-name.hot {
-    fill: var(--rubric);
-  }
-  .r-date {
-    font-family: var(--sans);
-    font-size: 11px;
-    fill: var(--muted);
-  }
-  .r-bar.reign {
-    fill: var(--deep);
-    transition: fill 150ms ease;
-  }
-  .r-bar.lifespan {
-    fill: var(--paper);
-    stroke: var(--deep);
-    stroke-width: 1.25;
-  }
-  .r-bar.consort {
-    fill: color-mix(in srgb, var(--deep) 14%, transparent);
-    stroke: var(--deep);
-    stroke-width: 1;
-    stroke-dasharray: 3 2;
-  }
-  .r-bar.hot.reign {
-    fill: var(--rubric);
-  }
-  .r-bar.hot.lifespan,
-  .r-bar.hot.consort {
-    stroke: var(--rubric);
-  }
-  .row-group,
-  .ev-group {
+  .row {
+    display: block;
+    width: 100%;
+    padding: 7px 0 6px;
+    border: 0;
+    background: none;
+    text-align: left;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
   }
-  .row-group:focus-visible,
-  .ev-group:focus-visible {
-    outline: none;
+  .line {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
   }
-  .hit {
-    fill: transparent;
-  }
-  .ev-rule {
-    stroke: var(--line-strong);
-    stroke-width: 1;
-  }
-  .ev-span {
-    stroke: var(--ink);
-    stroke-width: 2;
-    opacity: 0.4;
-  }
-  .ev-span.crisis {
-    stroke: var(--rubric);
-    opacity: 0.55;
-  }
-  .ev-diamond {
-    fill: var(--rubric);
-    stroke: var(--paper);
-    stroke-width: 1.2;
-    transition: transform 150ms ease;
-  }
-  .ev-diamond.hot {
-    stroke: var(--ink);
-    stroke-width: 1.5;
-  }
-  .ev-dot {
-    fill: var(--ink);
-    stroke: var(--paper);
-    stroke-width: 1.2;
-  }
-  .ev-dot.hot {
-    fill: var(--rubric);
-  }
-  .ev-yr {
-    font-family: var(--sans);
-    font-size: 10.5px;
-    fill: var(--muted);
-    pointer-events: none;
-  }
-  .ev-yr.hot {
-    fill: var(--rubric);
-    font-weight: 600;
-  }
-  .focal-line {
-    stroke: var(--rubric);
-    stroke-width: 1.2;
-    stroke-dasharray: 2 2;
-  }
-  .focal-lbl {
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
-    fill: var(--rubric);
-  }
-  .axis {
-    stroke: var(--ink);
-    stroke-width: 1;
-  }
-  .axis-lbl {
+  .name,
+  .title {
+    flex: 1;
+    min-width: 0;
     font-family: var(--serif);
-    font-size: 12px;
-    fill: var(--ink-2);
-    font-variant-numeric: oldstyle-nums;
+    font-size: 15.5px;
+    line-height: 1.3;
+    color: var(--ink);
+    transition: color 150ms ease;
+  }
+  .name.kin {
+    font-style: italic;
+    color: var(--ink-2);
+  }
+  .title {
+    font-size: 15px;
+  }
+  .dates,
+  .year {
+    flex: none;
+    font-family: var(--serif);
+    font-size: 13.5px;
+    font-variant-numeric: oldstyle-nums tabular-nums;
+    color: var(--muted);
+  }
+  .year {
+    order: -1;
+    min-width: 3.2em;
+  }
+  .row:hover .name,
+  .row:hover .title,
+  .row[aria-pressed="true"] .name,
+  .row[aria-pressed="true"] .title {
+    color: var(--rubric);
+  }
+  .row:focus-visible {
+    outline: 1px solid var(--rubric);
+    outline-offset: 2px;
+  }
+  /* The shared scale: a hairline for the realm's whole span, the row's own years drawn firm on it. */
+  .track {
+    position: relative;
+    display: block;
+    height: 7px;
+    margin-top: 5px;
+  }
+  .track::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3px;
+    border-top: 1px solid var(--line);
+  }
+  .span {
+    position: absolute;
+    top: 2px;
+    height: 3px;
+    background: var(--ink);
+  }
+  .span.life,
+  .span.consort {
+    top: 3px;
+    height: 0;
+    border-top: 1px solid var(--ink-2);
+    background: none;
+  }
+  .span.consort {
+    border-top-style: dotted;
+  }
+  .span.crisis {
+    background: var(--deep);
+  }
+  .span.milestone {
+    background: var(--ink-2);
+  }
+  .row:hover .span,
+  .row[aria-pressed="true"] .span {
+    background: var(--rubric);
+    border-color: var(--rubric);
+  }
+  .now {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 7px;
+    background: var(--rubric);
+  }
+  .row.event .line {
+    gap: 8px;
   }
   .caption-strip {
     margin-top: 10px;
@@ -509,20 +349,5 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     flex-wrap: wrap;
     gap: 8px 18px;
     margin-top: 8px;
-  }
-  .cap-hint {
-    margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  .key-mark.crisis {
-    font-style: normal;
-    color: var(--rubric);
-  }
-  .key-mark.milestone {
-    font-style: normal;
-    color: var(--ink);
   }
 </style>

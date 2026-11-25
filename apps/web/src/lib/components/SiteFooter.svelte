@@ -58,17 +58,18 @@ const LINKS = [
   }
   .wordmark {
     font-family: var(--serif);
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
+    font-size: 30px;
+    font-weight: 400;
+    font-variation-settings: "opsz" 72;
+    letter-spacing: -0.012em;
+    line-height: 1;
   }
   .tagline {
-    margin-top: -6px;
+    margin-top: -4px;
     font-family: var(--serif);
     font-style: italic;
     font-size: 15px;
-    color: var(--rubric);
+    color: var(--muted);
   }
   .motto {
     max-width: 26em;

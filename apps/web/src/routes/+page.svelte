@@ -851,7 +851,7 @@ onMount(() => {
 <svelte:window onpopstate={() => applyUrlState(window.location.search)} />
 
 <SeoHead
-  title="Palimpsest — An Palimpsest: Connected World History on a Globe"
+  title="Palimpsest — An Atlas of When: Connected World History on a Globe"
   description="Explore 5,400+ years of world history across 12,000+ polities, city timelines, language homelands, everyday origin trails, and digitized primary letters."
   canonicalPath="/"
   jsonLd={{

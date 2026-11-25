@@ -9,5 +9,7 @@
   - **Expanded Lens Catalogs (`0` Wikipedia misses, `0` failures):** Shocks `144` → **`208`** (`26`/region), Belief Sites `64` → **`128`** (`16`/region), Primary Voices `64` → **`128`** (`16`/region, strong women & pre-1500 non-Western coverage).
 - **Verified Budgets & Gates (`audit:corpus --strict` `0` defects):**
   - `atlas-index=165.2 KB` (`<=250`), `archives=349.6 KB` (`<=360`), `maxDossier=61.6 KB` (`<=65`), `maxPolityBrief=53.5 KB` (`<=56`), `explore.html=255.5 KB` (`<=280`); `npm run check` (`4.0%` test LOC, `0` clones, `39/39` tests) green.
+- **Palimpsest rename & design pass (2026-11-25):** site and all internal names renamed from Atlas of When (`@palimpsest/*`, `PALIMPSEST_*`, D1/R2 names); P-globe-needle logo; level ruler timeline (astrolabe arc retired); realm register chart (fixes story lineage leaking into realm rulers, +1 test, `40/40`); locator globes on home headlines; quieter map markers; colour-keyed lenses; `/ai` disclosure page; book-like sidebar typography.
 - **Next Steps:**
+  - **Design (owner-directed):** Explore page trails map (`AtlasPlate`) and dossier chart (`ChronicleChart`), `/polity` Realms page, sidebar lineage bars, phone lens tabs still use pictograms; model self-references ("The Palimpsest records…") in 6 almanac texts need a compile-time scrub.
   - **S5d:** Upload sharded assets to Cloudflare R2 (`npm run r2:sync`), seed D1, run `npx wrangler deploy`, bind domain, and verify live production deployment.

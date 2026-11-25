@@ -141,8 +141,8 @@ const scale = $derived.by(() => {
     const isLabel = y % label === 0;
     const isHalf = !isLabel && halfStep > 0 && y % halfStep === 0;
     ticks.push({ y, len: isLabel ? 11 : isHalf ? 7 : 4, major: isLabel || isHalf });
-    // Numerals give way beside the needle, where the reading is set.
-    if (isLabel && Math.abs(y - year) * geo.ppy > 76) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
+    // Numerals give way beside the needle.
+    if (isLabel && Math.abs(y - year) * geo.ppy > 26) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
   }
   return { ticks, nums };
 });
@@ -160,7 +160,7 @@ const eras = $derived.by(() => {
     const w = e.label.length * ERA_CHAR_W;
     const mid = (x0 + x1) / 2;
     const fits = x1 - x0 > w + 24 && mid - w / 2 > leftEnd + 8 && mid + w / 2 < rightEnd - 8;
-    return { ...e, mid, edge: e.from > view.lo ? X(e.from) : null, fits };
+    return { ...e, x0, x1, mid, edge: e.from > view.lo ? X(e.from) : null, fits };
   });
   return { bands, before, after };
 });
@@ -189,19 +189,14 @@ const marks = $derived.by(() => {
     taken.push({ lo, hi });
     named.push({ ...m, left });
   }
-  // A phone names only the nearest story, whole, under the reading.
+  // A phone names only the nearest story, whole, under the numerals.
   const nearest = narrow ? (byNearness[0]?.b ?? null) : null;
   const caption = nearest && nearest.title.length * cw <= width - 24 ? nearest : null;
   return { inView, named, caption };
 });
 
-/** The reading under the needle, and the instrument's height. */
-const reading = $derived.by(() => {
-  const yearY = NUM_Y + (narrow ? 36 : 30);
-  const captionY = narrow ? yearY + 22 : yearY - 4;
-  const half = (String(Math.abs(year)).length * 20 + (year < 0 ? 40 : 28)) / 2 + 22;
-  return { yearY, captionY, half, H: captionY + (marks.caption ? 36 : 8) };
-});
+/** The ruler's height: room for a phone's story caption under the numerals. */
+const H = $derived(NUM_Y + (marks.caption ? 34 : 10));
 
 function jumpTo(y: number) {
   playing = false;
@@ -262,18 +257,41 @@ const stop = (e: Event) => e.stopPropagation();
 </script>
 
 <footer class="scrubber">
-  <div class="instrument" bind:clientWidth={width} style:--mark={`var(--lens-${lens})`}>
+  <div class="instrument" style:--mark={`var(--lens-${lens})`}>
+    <!-- The dial: the year read large, the era and the realms on the map beneath it. -->
+    <div class="dial">
+      <div class="dial-top">
+        <p class="reading" aria-live="polite">{Math.abs(year)}<span class="sign">{year < 0 ? "BCE" : "CE"}</span></p>
+        <button
+          type="button"
+          class="play"
+          aria-pressed={playing}
+          onclick={togglePlay}
+          aria-label={playing ? "Pause timelapse" : "Play through time"}
+          title={playing ? "Pause" : "Play through time"}
+        >
+          <Icon name={playing ? "pause" : "play"} size={18} />
+        </button>
+      </div>
+      <p class="caption">
+        {eraLabel}{#if polityCount !== null}<span class="count">, {polityCount.toLocaleString("en")} realms</span>{/if}
+      </p>
+    </div>
+    <div class="ruler" bind:clientWidth={width}>
     <svg
       class:dragging
-      height={reading.H}
-      viewBox={`0 0 ${width} ${reading.H}`}
+      height={H}
+      viewBox={`0 0 ${width} ${H}`}
       role="presentation"
       onpointerdown={onPointerDown}
       onpointermove={onPointerMove}
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- Eras: names over their stretch, a hairline where one gives way to the next -->
+      <!-- Eras: tinted bands like the periods on a printed history chart, the current one deeper -->
+      {#each eras.bands as e, i (e.id)}
+        <rect x={e.x0} y={ERA_Y - 13} width={Math.max(0, e.x1 - e.x0)} height={RULE_Y - ERA_Y + 13} class="band" class:alt={i % 2 === 1} class:current={e.id === currentEra} />
+      {/each}
       {#each eras.bands as e (e.id)}
         {#if e.edge !== null}<line x1={e.edge} x2={e.edge} y1={ERA_Y - 10} y2={RULE_Y} class="hair" />{/if}
         {#if e.fits}
@@ -366,28 +384,14 @@ const stop = (e: Event) => e.stopPropagation();
         </g>
       {/each}
 
-      <!-- The needle stays put; the rule slides beneath it, and the reading is set below -->
-      <line x1={geo.cx} x2={geo.cx} y1={ERA_Y + 8} y2={NUM_Y + 4} class="needle" />
-      <text x={geo.cx} y={reading.yearY} text-anchor="middle" class="reading"
-        >{Math.abs(year)}<tspan class="sign" dx="6">{year < 0 ? "BCE" : "CE"}</tspan></text
-      >
-      {#if narrow}
-        <text x={geo.cx} y={reading.captionY} text-anchor="middle" class="caption"
-          >{eraLabel}{#if polityCount !== null}&ensp;·&ensp;{polityCount.toLocaleString("en")} polities on the map{/if}</text
-        >
-      {:else}
-        <text x={geo.cx - reading.half} y={reading.captionY} text-anchor="end" class="caption">{eraLabel}</text>
-        {#if polityCount !== null}
-          <text x={geo.cx + reading.half} y={reading.captionY} class="caption"
-            >{polityCount.toLocaleString("en")} polities on the map</text
-          >
-        {/if}
-      {/if}
+      <!-- The needle stays put and the rule slides beneath it -->
+      <line x1={geo.cx} x2={geo.cx} y1={ERA_Y - 13} y2={NUM_Y - 14} class="needle" />
+      <path d={`M${geo.cx - 5} ${ERA_Y - 13}h10l-5 6z`} class="needle-head" />
       {#if marks.caption}
         {@const c = marks.caption}
         <text
           x={geo.cx}
-          y={reading.captionY + 26}
+          y={NUM_Y + 26}
           text-anchor="middle"
           class="story-label"
           class:hot={c.dossierSlug === activeSlug}
@@ -399,17 +403,7 @@ const stop = (e: Event) => e.stopPropagation();
         >
       {/if}
     </svg>
-    <button
-      type="button"
-      class="gz-action play"
-      aria-pressed={playing}
-      onclick={togglePlay}
-      aria-label={playing ? "Pause timelapse" : "Play timelapse"}
-    >
-      <span class="gz-medal"><Icon name={playing ? "pause" : "play"} size={16} /></span><span class="play-word"
-        >{playing ? "Pause" : "Play through time"}</span
-      >
-    </button>
+    </div>
     <input
       type="range"
       min={0}
@@ -539,37 +533,78 @@ const stop = (e: Event) => e.stopPropagation();
     stroke: var(--rubric);
     stroke-width: 1.5;
   }
-  .reading {
-    font-family: var(--serif);
-    font-size: 40px;
-    font-weight: 330;
-    letter-spacing: -0.03em;
+  .needle-head {
+    fill: var(--rubric);
+  }
+  .band {
     fill: var(--ink);
+    opacity: 0.025;
+  }
+  .band.alt {
+    opacity: 0.05;
+  }
+  .band.current {
+    opacity: 0.065;
+  }
+  .instrument {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .dial {
+    flex: none;
+    width: 196px;
+    padding: 4px 22px 4px 0;
+    border-right: 1px solid var(--line-strong);
+  }
+  .dial-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ruler {
+    flex: 1;
+    min-width: 0;
+  }
+  .reading {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 48px;
+    font-weight: 320;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
     font-variant-numeric: lining-nums tabular-nums;
+    color: var(--ink);
   }
   .reading .sign {
+    margin-left: 6px;
     font-size: 20px;
     font-style: italic;
     letter-spacing: 0.02em;
-    fill: var(--muted);
+    color: var(--muted);
   }
   .caption {
+    margin: 4px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
-    fill: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.35;
+    color: var(--ink-2);
   }
-  /* Play sits in the open corner left of the reading, clear of the numerals. */
   .play {
-    position: absolute;
-    left: 0;
-    bottom: 2px;
-    min-height: 0;
-    height: 24px;
-  }
-  .play .gz-medal,
-  .play[aria-pressed="true"] .gz-medal {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--rubric);
+    cursor: pointer;
+    transition: transform 160ms ease;
+  }
+  .play:hover {
+    transform: scale(1.12);
   }
   input[type="range"] {
     position: absolute;
@@ -589,23 +624,40 @@ const stop = (e: Event) => e.stopPropagation();
     .scrubber {
       padding: 2px 12px;
     }
+    .instrument {
+      flex-direction: column;
+      gap: 0;
+    }
+    .dial {
+      width: auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 12px;
+      padding: 4px 0 2px;
+      border-right: 0;
+    }
     .reading {
-      font-size: 40px;
+      font-size: 36px;
     }
     .reading .sign {
-      font-size: 17px;
+      font-size: 15px;
+    }
+    .caption {
+      margin: 0;
+    }
+    .count {
+      display: none;
     }
     .story-label {
       font-size: 13.5px;
     }
-    .play {
-      bottom: 4px;
-      min-width: 44px;
-      min-height: 44px;
-      justify-content: center;
+    .dial-top {
+      gap: 14px;
     }
-    .play-word {
-      display: none;
+    .play {
+      width: 40px;
+      height: 40px;
     }
   }
 </style>

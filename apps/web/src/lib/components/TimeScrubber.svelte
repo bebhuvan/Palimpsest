@@ -26,9 +26,11 @@ interface Props {
 const { year, lens, beacons, activeSlug, onInputYear, onCommitYear, onSelectBeacon }: Props = $props();
 
 /*
- * An astrolabe's limb: the years are engraved around a gentle arc that turns beneath a fixed
- * vermilion alidade, and the reading is set large in the bowl under it. Era names run along the
- * curve above the limb, stories ride its rim, and the eras out of sight wait at its two ends.
+ * A ruler of years. The vermilion needle stays fixed in the middle and the scale slides beneath it,
+ * so the year being read is always in the same place. Everything is set level: the ruler is a
+ * reading instrument, and tilted numerals or a decorative curve would only make it harder to read.
+ * Era names sit above the rule, stories are fine strokes standing on it, the reading is set large
+ * below, and the eras out of sight wait at the two ends.
  */
 const ERAS = [
   { id: "ancient", label: "Ancient world", from: -3400, to: 499 },
@@ -39,7 +41,7 @@ const ERAS = [
 
 const MIN_YEAR = -3400;
 const MAX_YEAR = 2024;
-/** Years either side of the alidade, by year: wide in deep time, where stories are sparse. */
+/** Years either side of the needle, by year: wide in deep time, where stories are sparse. */
 const HALF_SPAN: readonly (readonly [number, number])[] = [
   [-3400, 1100],
   [-1000, 900],
@@ -48,20 +50,17 @@ const HALF_SPAN: readonly (readonly [number, number])[] = [
   [1800, 240],
   [2024, 150],
 ];
-/** Radial offsets from the limb, in px: era band, story names, scale, numerals, inner ring. */
-const ERA_R = 30;
-const NAME_R = 10;
-const SCALE_R = 8;
-const NUM_R = 38;
-const INNER_R = 46;
-const ALIDADE_R = 46;
+/** Vertical layout, in px: era names, story names, the rule, the numerals under it. */
+const ERA_Y = 16;
+const NAME_Y = 40;
+const RULE_Y = 58;
+const NUM_Y = 84;
 /** Average advance of a Newsreader italic character (15px, 13.5px on phones), and of an era capital. */
 const CHAR_W = 7;
 const CHAR_W_NARROW = 6.3;
 const ERA_CHAR_W = 9.6;
 
 const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
-const deg = (t: number) => (t * 180) / Math.PI;
 const f1 = (n: number) => n.toFixed(1);
 const clampYear = (y: number) => Math.round(Math.max(MIN_YEAR, Math.min(MAX_YEAR, y))) as Year;
 
@@ -118,33 +117,14 @@ function halfSpan(y: number): number {
   return HALF_SPAN.at(-1)?.[1] ?? 150;
 }
 
-/** The limb: its radius, the stretch of years it shows, and the angle each year turns it. */
+/** The stretch of years in view and how many pixels each year takes. */
 const geo = $derived.by(() => {
-  const R = narrow ? 900 : Math.max(4400, width * 3.4);
   const half = halfSpan(year) * (narrow ? 0.4 : Math.max(0.7, width / 1390));
-  const top = narrow ? 64 : 58;
-  const tmax = Math.asin(Math.min(0.9, (width / 2 - 14) / R));
-  const k = tmax / half;
-  return { R, half, top, tmax, k, cx: width / 2, cy: top + R, ppy: R * k };
+  return { half, cx: width / 2, ppy: (width / 2 - 14) / half };
 });
-const th = (y: number) => (y - year) * geo.k;
-const P = (r: number, t: number): [number, number] => [geo.cx + r * Math.sin(t), geo.cy - r * Math.cos(t)];
-function arc(r: number, a: number, b: number): string {
-  const [x0, y0] = P(r, a);
-  const [x1, y1] = P(r, b);
-  return `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 0 1 ${f1(x1)} ${f1(y1)}`;
-}
-function radial(t: number, r0: number, r1: number): string {
-  const [x0, y0] = P(r0, t);
-  const [x1, y1] = P(r1, t);
-  return `M${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}`;
-}
-function along(t: number, r: number) {
-  const [x, y] = P(r, t);
-  return { x, y, transform: `rotate(${f1(deg(t))} ${f1(x)} ${f1(y)})` };
-}
+const X = (y: number) => geo.cx + (y - year) * geo.ppy;
 
-/** The years in view, clipped to the span of history so the limb ends where history does. */
+/** The years in view, clipped to the span of history so the rule ends where history does. */
 const view = $derived({
   lo: Math.max(MIN_YEAR, year - geo.half),
   hi: Math.min(MAX_YEAR, year + geo.half),
@@ -160,79 +140,67 @@ const scale = $derived.by(() => {
   for (let y = Math.ceil(view.lo / minor) * minor; y <= view.hi; y += minor) {
     const isLabel = y % label === 0;
     const isHalf = !isLabel && halfStep > 0 && y % halfStep === 0;
-    ticks.push({ y, len: isLabel ? 18 : isHalf ? 12 : 7, major: isLabel || isHalf });
-    // The reading is set in the bowl, so numerals give way beside the alidade.
-    if (isLabel && Math.abs(y - year) * geo.ppy > 26) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
+    ticks.push({ y, len: isLabel ? 11 : isHalf ? 7 : 4, major: isLabel || isHalf });
+    // Numerals give way beside the needle, where the reading is set.
+    if (isLabel && Math.abs(y - year) * geo.ppy > 30) nums.push({ y, text: fmt(y), soft: y % (label * 2) !== 0 });
   }
   return { ticks, nums };
 });
 
-/** Era names along the band; the eras wholly out of view are offered at the two ends. */
+/** Era names over their stretch; the eras wholly out of view are offered at the two ends. */
 const eras = $derived.by(() => {
-  const r = geo.R + ERA_R;
   const before = [...ERAS].reverse().find((e) => e.to < view.lo);
   const after = ERAS.find((e) => e.from > view.hi);
   const endW = (label: string) => (label.length + 2) * ERA_CHAR_W;
-  const leftEnd = before ? -geo.tmax + endW(before.label) / r : -geo.tmax;
-  const rightEnd = after ? geo.tmax - endW(after.label) / r : geo.tmax;
-  const bands = ERAS.filter((e) => e.to >= view.lo && e.from <= view.hi).map((e, i) => {
-    const a = th(Math.max(e.from, view.lo));
-    const b = th(Math.min(e.to, view.hi));
-    const roomy = (b - a) * r > e.label.length * ERA_CHAR_W + 24;
-    // A band name centred in its stretch must not run into the end labels.
-    const half = (e.label.length * ERA_CHAR_W) / 2 / r;
-    const mid = (a + b) / 2;
-    const fits = roomy && mid - half > leftEnd + 8 / r && mid + half < rightEnd - 8 / r;
-    const edge = e.from > view.lo ? radial(th(e.from), geo.R + 4, geo.R + ERA_R + 12) : "";
-    return { ...e, i, path: arc(r, a, b), edge, fits };
+  const leftEnd = before ? endW(before.label) : 0;
+  const rightEnd = after ? width - endW(after.label) : width;
+  const bands = ERAS.filter((e) => e.to >= view.lo && e.from <= view.hi).map((e) => {
+    const x0 = X(Math.max(e.from, view.lo));
+    const x1 = X(Math.min(e.to, view.hi));
+    const w = e.label.length * ERA_CHAR_W;
+    const mid = (x0 + x1) / 2;
+    const fits = x1 - x0 > w + 24 && mid - w / 2 > leftEnd + 8 && mid + w / 2 < rightEnd - 8;
+    return { ...e, mid, edge: e.from > view.lo ? X(e.from) : null, fits };
   });
-  return {
-    bands,
-    before: before && { ...before, path: arc(r, -geo.tmax, leftEnd) },
-    after: after && { ...after, path: arc(r, rightEnd, geo.tmax) },
-  };
+  return { bands, before, after };
 });
 
-/** Stories on the rim. The nearest few are named outward along the curve, never across the alidade. */
+/** Stories on the rule. The nearest few are named, never across the needle or each other. */
 const marks = $derived.by(() => {
   const cw = narrow ? CHAR_W_NARROW : CHAR_W;
   const inView = beacons
     .filter((b) => b.year >= view.lo && b.year <= view.hi)
-    .map((b) => ({ b, t: th(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }));
-  const byNearness = [...inView].sort((p, q) => Number(q.active) - Number(p.active) || Math.abs(p.t) - Math.abs(q.t));
-  const named: ((typeof inView)[number] & { left: boolean; near: boolean })[] = [];
+    .map((b) => ({ b, x: X(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }));
+  const byNearness = [...inView].sort(
+    (p, q) => Number(q.active) - Number(p.active) || Math.abs(p.x - geo.cx) - Math.abs(q.x - geo.cx),
+  );
+  const named: ((typeof inView)[number] & { left: boolean })[] = [];
   const taken: { lo: number; hi: number }[] = [];
-  const r = geo.R + NAME_R;
   for (const m of narrow ? [] : byNearness) {
     if (named.length >= 4) break;
-    const w = (m.b.title.length * cw + 8) / r;
-    const left = m.t < -0.0005;
-    const lo = left ? m.t - w : m.t;
-    const hi = left ? m.t : m.t + w;
-    // Names stay clear of the alidade, of the limb's ends, and of each other.
-    const clearOfAlidade = Math.abs(m.t) < 6 / r || hi < -6 / r || lo > 6 / r;
-    // The outer stretches of the limb are left to the era names.
-    if (!clearOfAlidade || lo < -geo.tmax * 0.72 || hi > geo.tmax * 0.72) continue;
-    if (taken.some((s) => lo < s.hi + 14 / r && hi > s.lo - 14 / r)) continue;
+    const w = m.b.title.length * cw + 8;
+    const left = m.x < geo.cx - 0.5;
+    const lo = left ? m.x - w : m.x;
+    const hi = left ? m.x : m.x + w;
+    const clearOfNeedle = Math.abs(m.x - geo.cx) < 6 || hi < geo.cx - 8 || lo > geo.cx + 8;
+    // The outer stretches are left to the era names at the ends.
+    if (!clearOfNeedle || lo < width * 0.14 || hi > width * 0.86) continue;
+    if (taken.some((s) => lo < s.hi + 16 && hi > s.lo - 16)) continue;
     taken.push({ lo, hi });
-    named.push({ ...m, left, near: Math.abs(m.t) * r < 80 });
+    named.push({ ...m, left });
   }
-  // A phone names only the nearest story, whole, in the bowl.
+  // A phone names only the nearest story, whole, under the reading.
   const nearest = narrow ? (byNearness[0]?.b ?? null) : null;
   const caption = nearest && nearest.title.length * cw <= width - 24 ? nearest : null;
   return { inView, named, caption };
 });
 
-/** The alidade and the bowl beneath it; the instrument is as tall as its lowest numeral needs. */
-const alidade = $derived.by(() => {
-  const foot = geo.top + INNER_R;
-  const yearY = foot + (narrow ? 40 : 38);
-  // On a wide screen the era and the count flank the reading on its own line; a phone stacks them.
+/** The reading under the needle, and the instrument's height. */
+const reading = $derived.by(() => {
+  const yearY = NUM_Y + (narrow ? 40 : 36);
   const captionY = narrow ? yearY + 22 : yearY - 4;
   const half = (String(Math.abs(year)).length * 20 + (year < 0 ? 40 : 28)) / 2 + 22;
-  const edgeY = P(geo.R - NUM_R, geo.tmax)[1];
-  const H = Math.ceil(Math.max(captionY + (marks.caption ? 40 : 14), edgeY + (narrow ? 16 : 22)));
-  return { top: geo.top - ALIDADE_R, foot, yearY, captionY, half, H };
+  return { yearY, captionY, half, H: captionY + (marks.caption ? 40 : 14) };
 });
 
 function jumpTo(y: number) {
@@ -251,17 +219,16 @@ function onPointerDown(ev: PointerEvent) {
 function onPointerMove(ev: PointerEvent) {
   if (!dragging) return;
   if (Math.abs(ev.clientX - dragFrom.x) > 3) dragFrom.moved = true;
-  // Dragging turns the limb by hand: the years follow the pointer.
+  // Dragging slides the rule by hand: the years follow the pointer.
   onInputYear(clampYear(dragFrom.year + (dragFrom.x - ev.clientX) / geo.ppy));
 }
 
 function onPointerUp(ev: PointerEvent) {
   if (!dragging) return;
-  // A tap on the limb turns that year under the alidade.
+  // A tap on the rule brings that year under the needle.
   if (!dragFrom.moved && ev.type === "pointerup") {
     const rect = (ev.currentTarget as SVGSVGElement).getBoundingClientRect();
-    const t = Math.atan2(ev.clientX - rect.left - geo.cx, geo.cy - (ev.clientY - rect.top));
-    onInputYear(clampYear(year + t / geo.k));
+    onInputYear(clampYear(year + (ev.clientX - rect.left - geo.cx) / geo.ppy));
   }
   dragging = false;
   onCommitYear(year);
@@ -298,82 +265,78 @@ const stop = (e: Event) => e.stopPropagation();
   <div class="instrument" bind:clientWidth={width} style:--mark={`var(--lens-${lens})`}>
     <svg
       class:dragging
-      height={alidade.H}
-      viewBox={`0 0 ${width} ${alidade.H}`}
+      height={reading.H}
+      viewBox={`0 0 ${width} ${reading.H}`}
       role="presentation"
       onpointerdown={onPointerDown}
       onpointermove={onPointerMove}
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- Era band: names set along the curve; the eras out of view wait at the ends -->
+      <!-- Eras: names over their stretch, a hairline where one gives way to the next -->
       {#each eras.bands as e (e.id)}
-        {#if e.edge}<path d={e.edge} class="hair" />{/if}
-        <path id={`tl-era-${e.i}`} d={e.path} fill="none" />
+        {#if e.edge !== null}<line x1={e.edge} x2={e.edge} y1={ERA_Y - 10} y2={RULE_Y} class="hair" />{/if}
         {#if e.fits}
           <text
+            x={e.mid}
+            y={ERA_Y}
+            text-anchor="middle"
             class="era"
             class:current={e.id === currentEra}
             role="button"
             tabindex="-1"
             onpointerdown={stop}
             onclick={() => e.id !== currentEra && jumpTo((e.from + e.to) / 2)}
-            onkeydown={(k) => k.key === "Enter" && jumpTo((e.from + e.to) / 2)}
-            ><textPath href={`#tl-era-${e.i}`} startOffset="50%" text-anchor="middle">{e.label}</textPath></text
+            onkeydown={(k) => k.key === "Enter" && jumpTo((e.from + e.to) / 2)}>{e.label}</text
           >
         {/if}
       {/each}
       {#if eras.before}
         {@const b = eras.before}
-        <path id="tl-era-before" d={b.path} fill="none" />
         <text
+          x="0"
+          y={ERA_Y}
           class="era end"
           role="button"
           tabindex="-1"
           onpointerdown={stop}
           onclick={() => jumpTo(b.to - geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(b.to - geo.half * 0.6)}
-          ><textPath href="#tl-era-before">‹&ensp;{b.label}</textPath></text
+          onkeydown={(k) => k.key === "Enter" && jumpTo(b.to - geo.half * 0.6)}>‹&ensp;{b.label}</text
         >
       {/if}
       {#if eras.after}
         {@const a = eras.after}
-        <path id="tl-era-after" d={a.path} fill="none" />
         <text
+          x={width}
+          y={ERA_Y}
+          text-anchor="end"
           class="era end"
           role="button"
           tabindex="-1"
           onpointerdown={stop}
           onclick={() => jumpTo(a.from + geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(a.from + geo.half * 0.6)}
-          ><textPath href="#tl-era-after" startOffset="100%" text-anchor="end">{a.label}&ensp;›</textPath></text
+          onkeydown={(k) => k.key === "Enter" && jumpTo(a.from + geo.half * 0.6)}>{a.label}&ensp;›</text
         >
       {/if}
 
-      <!-- The limb: a firm outer ring, the scale engraved inside it, numerals turning with it -->
-      <path d={arc(geo.R, th(view.lo), th(view.hi))} class="limb" />
-      <path d={arc(geo.R - SCALE_R, th(view.lo), th(view.hi))} class="hair" />
-      <path d={arc(geo.R - INNER_R, th(view.lo), th(view.hi))} class="hair" />
-      {#if view.lo === MIN_YEAR}<path d={radial(th(MIN_YEAR), geo.R - INNER_R, geo.R + 6)} class="limb" />{/if}
-      {#if view.hi === MAX_YEAR}<path d={radial(th(MAX_YEAR), geo.R - INNER_R, geo.R + 6)} class="limb" />{/if}
+      <!-- The rule, its graduations hanging beneath, numerals level under the long ones -->
+      <line x1={X(view.lo)} x2={X(view.hi)} y1={RULE_Y} y2={RULE_Y} class="rule" />
+      {#if view.lo === MIN_YEAR}<line x1={X(MIN_YEAR)} x2={X(MIN_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
+      {#if view.hi === MAX_YEAR}<line x1={X(MAX_YEAR)} x2={X(MAX_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
       {#each scale.ticks as tk (tk.y)}
-        <path d={radial(th(tk.y), geo.R - SCALE_R, geo.R - SCALE_R - tk.len)} class="tick" class:major={tk.major} />
+        <line x1={X(tk.y)} x2={X(tk.y)} y1={RULE_Y} y2={RULE_Y + tk.len} class="tick" class:major={tk.major} />
       {/each}
       {#each scale.nums as n (n.y)}
-        {@const p = along(th(n.y), geo.R - NUM_R)}
-        <text x={p.x} y={p.y} transform={p.transform} text-anchor="middle" class="num" class:soft={n.soft}>{n.text}</text>
+        <text x={X(n.y)} y={NUM_Y} text-anchor="middle" class="num" class:soft={n.soft}>{n.text}</text>
       {/each}
 
-      <!-- Stories ride the rim; the nearest are named outward along the curve -->
+      <!-- Stories stand on the rule as fine strokes; the nearest are named above them -->
       {#each marks.named as m (m.b.id)}
-        {@const p = along(m.t, geo.R + NAME_R)}
         <text
-          x={m.left ? p.x - 4 : p.x + 4}
-          y={p.y}
-          transform={p.transform}
+          x={m.left ? m.x + 3 : Math.abs(m.x - geo.cx) < 6 ? geo.cx + 6 : m.x - 3}
+          y={NAME_Y}
           text-anchor={m.left ? "end" : "start"}
           class="story-label"
-          class:near={m.near}
           class:hot={hoverSlug === m.b.dossierSlug || m.active}
           role="link"
           tabindex="-1"
@@ -385,7 +348,7 @@ const stop = (e: Event) => e.stopPropagation();
         >
       {/each}
       {#each marks.inView as m (m.b.id)}
-        {@const p = along(m.t, geo.R)}
+        {@const named = marks.named.some((n) => n.b.id === m.b.id)}
         <g
           class="mark"
           class:on={m.on}
@@ -398,25 +361,24 @@ const stop = (e: Event) => e.stopPropagation();
           onpointerleave={() => (hoverSlug = null)}
         >
           <title>{formatYear(m.b.year)}: {m.b.title}</title>
-          <circle cx={p.x} cy={p.y} r="10" class="hit" />
-          <path d={`M${f1(p.x)} ${f1(p.y - 4.5)}l4.5 4.5-4.5 4.5-4.5-4.5z`} transform={p.transform} />
+          <rect x={m.x - 5} y={NAME_Y} width="10" height={RULE_Y - NAME_Y} class="hit" />
+          <line x1={m.x} x2={m.x} y1={RULE_Y} y2={named || m.active ? NAME_Y + 5 : RULE_Y - 9} />
         </g>
       {/each}
 
-      <!-- The alidade stays put; the limb turns beneath it, and the reading sits in the bowl -->
-      <line x1={geo.cx} x2={geo.cx} y1={alidade.top} y2={alidade.foot} class="needle" />
-      <path d={`M${geo.cx} ${alidade.top - 11}l5.5 5.5-5.5 5.5-5.5-5.5z`} class="needle-head" />
-      <text x={geo.cx} y={alidade.yearY} text-anchor="middle" class="reading"
+      <!-- The needle stays put; the rule slides beneath it, and the reading is set below -->
+      <line x1={geo.cx} x2={geo.cx} y1={ERA_Y + 8} y2={NUM_Y + 4} class="needle" />
+      <text x={geo.cx} y={reading.yearY} text-anchor="middle" class="reading"
         >{Math.abs(year)}<tspan class="sign" dx="6">{year < 0 ? "BCE" : "CE"}</tspan></text
       >
       {#if narrow}
-        <text x={geo.cx} y={alidade.captionY} text-anchor="middle" class="caption"
+        <text x={geo.cx} y={reading.captionY} text-anchor="middle" class="caption"
           >{eraLabel}{#if polityCount !== null}&ensp;·&ensp;{polityCount.toLocaleString("en")} polities on the map{/if}</text
         >
       {:else}
-        <text x={geo.cx - alidade.half} y={alidade.captionY} text-anchor="end" class="caption">{eraLabel}</text>
+        <text x={geo.cx - reading.half} y={reading.captionY} text-anchor="end" class="caption">{eraLabel}</text>
         {#if polityCount !== null}
-          <text x={geo.cx + alidade.half} y={alidade.captionY} class="caption"
+          <text x={geo.cx + reading.half} y={reading.captionY} class="caption"
             >{polityCount.toLocaleString("en")} polities on the map</text
           >
         {/if}
@@ -425,9 +387,9 @@ const stop = (e: Event) => e.stopPropagation();
         {@const c = marks.caption}
         <text
           x={geo.cx}
-          y={alidade.captionY + 26}
+          y={reading.captionY + 26}
           text-anchor="middle"
-          class="story-label near"
+          class="story-label"
           class:hot={c.dossierSlug === activeSlug}
           role="link"
           tabindex="-1"
@@ -507,16 +469,14 @@ const stop = (e: Event) => e.stopPropagation();
   .era.end:hover {
     fill: var(--rubric);
   }
-  .limb {
-    fill: none;
+  .rule {
     stroke: var(--ink);
-    stroke-width: 1.3;
+    stroke-width: 1.2;
   }
   .hair {
-    fill: none;
     stroke: var(--ink);
     stroke-width: 0.6;
-    opacity: 0.45;
+    opacity: 0.35;
   }
   .tick {
     stroke: var(--ink);
@@ -549,10 +509,6 @@ const stop = (e: Event) => e.stopPropagation();
     cursor: pointer;
     transition: fill 160ms ease;
   }
-  .story-label.near {
-    font-style: normal;
-    fill: var(--ink);
-  }
   .story-label.hot {
     fill: var(--rubric);
   }
@@ -562,30 +518,26 @@ const stop = (e: Event) => e.stopPropagation();
   .mark .hit {
     fill: transparent;
   }
-  .mark path {
-    fill: var(--paper);
+  .mark line {
     stroke: var(--ink);
-    stroke-opacity: 0.45;
     stroke-width: 1;
-    transition: fill 160ms ease;
+    opacity: 0.3;
+    transition: stroke 160ms ease;
   }
-  .mark.on path {
-    fill: var(--mark);
-    stroke: var(--paper);
-    stroke-opacity: 1;
+  .mark.on line {
+    stroke: var(--mark);
+    stroke-width: 1.6;
+    opacity: 1;
   }
-  .mark.active path,
-  .mark.hot path {
-    fill: var(--rubric);
-    stroke: var(--paper);
-    stroke-opacity: 1;
+  .mark.active line,
+  .mark.hot line {
+    stroke: var(--rubric);
+    stroke-width: 1.6;
+    opacity: 1;
   }
   .needle {
     stroke: var(--rubric);
     stroke-width: 1.5;
-  }
-  .needle-head {
-    fill: var(--rubric);
   }
   .reading {
     font-family: var(--serif);
@@ -607,11 +559,11 @@ const stop = (e: Event) => e.stopPropagation();
     font-size: 15.5px;
     fill: var(--ink-2);
   }
-  /* Play sits in the open corner above the limb's left end, clear of its numerals. */
+  /* Play sits in the open corner left of the reading, clear of the numerals. */
   .play {
     position: absolute;
     left: 0;
-    top: 8px;
+    bottom: 10px;
   }
   .play .gz-medal,
   .play[aria-pressed="true"] .gz-medal {
@@ -628,7 +580,7 @@ const stop = (e: Event) => e.stopPropagation();
     opacity: 0;
     pointer-events: none;
   }
-  .instrument:has(input:focus-visible) .limb {
+  .instrument:has(input:focus-visible) .rule {
     stroke-width: 2.5;
   }
   @media (max-width: 600px) {
@@ -645,7 +597,7 @@ const stop = (e: Event) => e.stopPropagation();
       font-size: 13.5px;
     }
     .play {
-      top: 0;
+      bottom: 4px;
       min-width: 44px;
       min-height: 44px;
       justify-content: center;

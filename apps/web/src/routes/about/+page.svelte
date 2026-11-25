@@ -46,6 +46,17 @@ const PROMISES = [
 <SiteHeader current="about" />
 
 <main class="gz-page about">
+  <!-- The site's argument in one line, in someone else's words. Quoted briefly: the letter is still in
+       copyright, so the full text is linked rather than reproduced. -->
+  <figure class="epigraph">
+    <blockquote>We are caught in an inescapable network of mutuality, tied in a single garment of destiny.</blockquote>
+    <figcaption>
+      Martin Luther King Jr.,
+      <a href="https://kinginstitute.stanford.edu/letter-birmingham-jail" rel="noopener noreferrer" target="_blank"
+        ><cite>Letter from Birmingham Jail</cite></a
+      >, 1963
+    </figcaption>
+  </figure>
   <p class="gz-kicker">About</p>
   <h1 class="gz-display">Every place is written over.</h1>
   <p class="lede">
@@ -188,5 +199,41 @@ const PROMISES = [
     flex-wrap: wrap;
     gap: 8px 28px;
     margin-top: 28px;
+  }
+  .epigraph {
+    margin: 0 0 64px;
+    padding: 0 0 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .epigraph blockquote {
+    margin: 0;
+    max-width: 24em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(24px, 3vw, 32px);
+    line-height: 1.32;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .epigraph blockquote::before {
+    content: "“";
+    margin-left: -0.45em;
+    padding-right: 0.05em;
+    color: var(--rubric);
+  }
+  .epigraph blockquote::after {
+    content: "”";
+    color: var(--rubric);
+  }
+  .epigraph figcaption {
+    margin-top: 14px;
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--ink-2);
+  }
+  .epigraph figcaption a {
+    color: inherit;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
   }
 </style>

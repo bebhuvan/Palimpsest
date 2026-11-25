@@ -11,7 +11,7 @@ import {
   WORLD_REGIONS,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { afterNavigate, goto } from "$app/navigation";
 import { breadcrumbLd, dataUrl, SITE_URL } from "#lib/api.ts";

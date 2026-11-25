@@ -40,7 +40,7 @@ const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const EXPLORE_MAX_BYTES = 280 * 1024;
-const ATLAS_INDEX_MAX_BYTES = 250 * 1024;
+const PALIMPSEST_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
 const ARCHIVE_SHARD_MAX_BYTES = 260 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
@@ -641,7 +641,7 @@ function checkRuntimeAndBuild(defects, stats) {
 
   stats.atlasIndexBytes = checkByteBudget(
     join(API_DIR, "atlas-index.json"),
-    ATLAS_INDEX_MAX_BYTES,
+    PALIMPSEST_INDEX_MAX_BYTES,
     "data/api/v1/atlas-index.json",
     defects,
   );
@@ -727,7 +727,7 @@ function pct(part, total) {
 }
 
 function printScorecard(dossiersCount, entitiesCount, stats) {
-  console.log("=== Atlas of When — Corpus Truth & Performance Scorecard ===");
+  console.log("=== Palimpsest — Corpus Truth & Performance Scorecard ===");
   console.log(
     `Dossiers: ${dossiersCount} · Entities: ${entitiesCount} · Museum objects: ${stats.totalMuseums}`,
   );

@@ -11,7 +11,7 @@ import {
   type SynthesisOverlay,
   SynthesisOverlaySchema,
   verifySynthesisOverlay,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
@@ -71,7 +71,7 @@ const DISCIPLINE_SECTION_RULES: ReadonlyArray<[InsightDiscipline, RegExp]> = [
 ];
 
 const SYSTEM_PROMPT = [
-  "You are a clear, plain-spoken historian writing substantial, deeply grounded essays for curious everyday readers in Atlas of When.",
+  "You are a clear, plain-spoken historian writing substantial, deeply grounded essays for curious everyday readers in Palimpsest.",
   "",
   "VOICE & CRAFT (WRITE LIKE A GREAT HUMAN ESSAYIST, NOT AN AI OR TEXTBOOK):",
   "- Use simple, direct, natural English that sounds effortless when read aloud. Prefer plain everyday words over stiff academic phrases.",

@@ -7,7 +7,7 @@ import {
   EntityRecordSchema,
   type EvidenceTier,
   REGION_LABELS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import type { ParsedWikipediaArticle } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import {
@@ -41,7 +41,7 @@ interface EntityWorkItem {
 /**
  * Static system prompt (>1,350 tokens) to qualify for provider prompt caching across calls 2..N.
  */
-const ENTITY_SYSTEM_PROMPT = `You write vivid, humane, unsanitized portraits of historical people, events, monuments, treatises, and works for curious non-specialists in Atlas of When.
+const ENTITY_SYSTEM_PROMPT = `You write vivid, humane, unsanitized portraits of historical people, events, monuments, treatises, and works for curious non-specialists in Palimpsest.
 
 AUDIENCE & PROSE CRAFT:
 - Write for smart, curious laypeople—NOT for academic journals. Skip textbook throat-clearing, stiff Latinate abstractions, and staccato bullet prose. Let sentences breathe, vary their rhythm, and carry real weight and feeling.

@@ -1,4 +1,4 @@
-import { AtlasIndexSchema, GlobalArcsSchema } from "@atlas/schema";
+import { AtlasIndexSchema, GlobalArcsSchema } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch }) => {

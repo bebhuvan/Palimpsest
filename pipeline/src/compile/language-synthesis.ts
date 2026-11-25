@@ -7,7 +7,7 @@ import {
   type LanguagePoint,
   LanguagePointsSchema,
   toPassSlug,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
   fetchWikipediaTitlesIntoVault,
@@ -41,7 +41,7 @@ interface LanguageWorkItem {
   evidenceSha256: string;
 }
 
-const LANGUAGE_SYSTEM_PROMPT = `You write concise, vivid, surprising stories about human languages and linguistic homelands for Atlas of When.
+const LANGUAGE_SYSTEM_PROMPT = `You write concise, vivid, surprising stories about human languages and linguistic homelands for Palimpsest.
 
 MISSION:
 Using ONLY the supplied Glottolog classification, mapped historical sovereignty layers, and linguistic encyclopedia excerpts, write a lively micro-portrait for curious non-specialists:

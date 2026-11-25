@@ -13,7 +13,7 @@ import {
   type WorldRegion,
   type Year,
   YearSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import { verifyArchiveClearance } from "./clearance.ts";
 

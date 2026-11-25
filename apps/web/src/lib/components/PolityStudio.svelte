@@ -14,7 +14,7 @@ import {
   type PolityBrief,
   REGION_LABELS,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import GroundDrillPanel from "./GroundDrillPanel.svelte";
 import Icon from "./Icon.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";

@@ -30,7 +30,7 @@ import {
   PolitiesIndexSchema,
   type PolityIndexEntry,
   type StaticSearchDoc,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
   type CliopatriaStratigraphy,

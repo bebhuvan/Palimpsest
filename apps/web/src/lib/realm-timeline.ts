@@ -12,7 +12,7 @@ import {
   type PolityRulerRef,
   type PolityWarShock,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 
 type RealmRulerSource = "almanac" | "dynasty" | "ruler-ref";
 

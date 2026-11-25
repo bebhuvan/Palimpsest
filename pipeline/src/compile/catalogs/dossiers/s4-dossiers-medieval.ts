@@ -1,4 +1,4 @@
-import type { Dossier, MuseumArtifact } from "@atlas/schema";
+import type { Dossier, MuseumArtifact } from "@palimpsest/schema";
 import { collectSources, type makeMediaHelper, optMedia } from "../../seed-sources.ts";
 import { attachMuseumArtifact } from "./s3-dossiers.ts";
 

@@ -1,4 +1,4 @@
-import { OriginTrailSchema, OriginTrailsSchema } from "@atlas/schema";
+import { OriginTrailSchema, OriginTrailsSchema } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ params, fetch }) => {

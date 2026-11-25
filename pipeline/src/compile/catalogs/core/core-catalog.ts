@@ -1,4 +1,4 @@
-import type { Qid } from "@atlas/schema";
+import type { Qid } from "@palimpsest/schema";
 import {
   BRAIDED_ANCIENT_A_BRIDGE_WHY,
   BRAIDED_ANCIENT_A_SPECS,

@@ -1,4 +1,4 @@
-import { GROUND_NX, POLITY_TONE_COUNT, type PolityTones } from "@atlas/schema";
+import { GROUND_NX, POLITY_TONE_COUNT, type PolityTones } from "@palimpsest/schema";
 
 interface Stratum {
   name: string;

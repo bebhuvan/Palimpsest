@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatYear, formatYearSpan } from "@atlas/schema";
+import { formatYear, formatYearSpan } from "@palimpsest/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";

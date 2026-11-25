@@ -1,4 +1,4 @@
-import type { Coords, HistoricalVoice, WorldRegion, Year } from "@atlas/schema";
+import type { Coords, HistoricalVoice, WorldRegion, Year } from "@palimpsest/schema";
 
 export interface VoiceCatalogEntry {
   slug: string;

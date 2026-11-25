@@ -4,7 +4,7 @@ import {
   SEARCH_KIND_LABELS,
   type SearchDocKind,
   type SearchResponse,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
 
 interface Props {

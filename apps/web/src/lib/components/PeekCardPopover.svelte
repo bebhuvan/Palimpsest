@@ -16,7 +16,7 @@ import {
   type EntitySummary,
   REGION_LABELS,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { untrack } from "svelte";
 
 interface Props {

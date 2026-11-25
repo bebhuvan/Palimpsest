@@ -8,7 +8,7 @@ import type {
   OriginTrail,
   SourceCitation,
   StoryBeacon,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type ArchiveExcerptBundle,
   extractSitelinksFast,

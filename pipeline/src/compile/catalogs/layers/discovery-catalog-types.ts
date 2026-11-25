@@ -1,4 +1,4 @@
-import type { HistoricalDiscovery, WorldRegion, Year } from "@atlas/schema";
+import type { HistoricalDiscovery, WorldRegion, Year } from "@palimpsest/schema";
 
 export interface DiscoveryCatalogEntry {
   slug: string;

@@ -16,7 +16,7 @@ import {
   warpedSliderToYear,
   type Year,
   yearToWarpedSlider,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { fetchNearbyWiki, formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
 import { findNearestSeaBasin } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";

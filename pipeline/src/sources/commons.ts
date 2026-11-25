@@ -1,4 +1,4 @@
-import type { MediaAsset } from "@atlas/schema";
+import type { MediaAsset } from "@palimpsest/schema";
 import { z } from "zod";
 
 const NO_ATTRIBUTION = /^(public domain|pd\b|cc0)/i;

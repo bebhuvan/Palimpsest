@@ -7,7 +7,7 @@ import {
   type PolityBrief,
   REGION_LABELS,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import Icon from "./Icon.svelte";

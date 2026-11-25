@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatYear, LENS_META, MAP_LENSES, type MapLens, type Year } from "@atlas/schema";
+import { formatYear, LENS_META, MAP_LENSES, type MapLens, type Year } from "@palimpsest/schema";
 import { LENS_COLOR } from "#lib/glaze.ts";
 import Icon from "./Icon.svelte";
 

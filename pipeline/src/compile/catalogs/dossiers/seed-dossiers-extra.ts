@@ -1,4 +1,10 @@
-import type { BridgeCard, ConnectionArc, Dossier, MediaAsset, StoryBeacon } from "@atlas/schema";
+import type {
+  BridgeCard,
+  ConnectionArc,
+  Dossier,
+  MediaAsset,
+  StoryBeacon,
+} from "@palimpsest/schema";
 import type { ArchiveExcerptBundle } from "../../../sources/index.ts";
 import { collectSources, optMedia } from "../../seed-sources.ts";
 import { CORE_BRIDGE_WHY } from "../core/core-catalog.ts";

@@ -1,4 +1,4 @@
-import type { BridgeCard } from "@atlas/schema";
+import type { BridgeCard } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";

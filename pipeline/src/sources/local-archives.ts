@@ -5,7 +5,7 @@ import type {
   PaperLanternsVolumeSummary,
   PostmarkDispatch,
   SourceCitation,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type IndexedAksharaTable,
   loadAksharaCorpus,
@@ -564,13 +564,13 @@ function resolveWithFallback<K extends string, V>(
 }
 
 /**
- * Load verbatim primary texts & Akshara CSV tables when local archives exist (or `ATLAS_ARCHIVES_DIR`),
+ * Load verbatim primary texts & Akshara CSV tables when local archives exist (or `PALIMPSEST_ARCHIVES_DIR`),
  * falling back cleanly to pinned verbatim extracts for portable/CI builds.
  */
 function loadPrimaryArchiveExcerpts(): ArchiveExcerptBundle {
   for (const meta of CORE_CLEARANCES) verifyArchiveClearance(meta);
 
-  const root = process.env.ATLAS_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR;
+  const root = process.env.PALIMPSEST_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR;
   const { texts, newtonModern, tables } = readLiveFields(
     join(root, "Paper Lanterns New/library"),
     join(root, "akshara_new_portable/akshara_library"),
@@ -593,7 +593,7 @@ function loadPrimaryArchiveExcerpts(): ArchiveExcerptBundle {
  * Lanterns volume summaries + stratified postmark dispatches, and all 43 Akshara book summaries.
  */
 export function loadLocalArchivesCorpus(): LocalArchivesCorpus {
-  const root = process.env.ATLAS_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR;
+  const root = process.env.PALIMPSEST_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR;
   const excerpts = loadPrimaryArchiveExcerpts();
   const pl = loadPaperLanternsCorpus(root);
   const ak = loadAksharaCorpus(root);

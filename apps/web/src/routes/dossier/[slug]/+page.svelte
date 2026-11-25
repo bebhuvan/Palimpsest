@@ -1,5 +1,5 @@
 <script lang="ts">
-import { REGION_LABELS } from "@atlas/schema";
+import { REGION_LABELS } from "@palimpsest/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";

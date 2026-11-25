@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
-const DEFAULT_BUCKET = "atlas-of-when-assets";
+const DEFAULT_BUCKET = "palimpsest-assets";
 const TILE_CACHE_CONTROL = "public, max-age=31536000, immutable, no-transform";
 const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
 

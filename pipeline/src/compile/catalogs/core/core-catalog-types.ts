@@ -1,4 +1,12 @@
-import type { ArcKind, Coords, DossierFacet, MapLens, Qid, WorldRegion, Year } from "@atlas/schema";
+import type {
+  ArcKind,
+  Coords,
+  DossierFacet,
+  MapLens,
+  Qid,
+  WorldRegion,
+  Year,
+} from "@palimpsest/schema";
 
 interface CoreArcSpec {
   id: string;

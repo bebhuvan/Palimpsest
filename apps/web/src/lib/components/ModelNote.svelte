@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatModelDisplayName } from "@atlas/schema";
+import { formatModelDisplayName } from "@palimpsest/schema";
 import Icon from "./Icon.svelte";
 
 interface Props {

@@ -1,7 +1,7 @@
 # PROGRESS — Palimpsest (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State:** **`master` at S5c + Full Free-Model Corpus Completion (2026-11-25).** `0` strict audit defects, `39/39` tests, `0` clones, `@atlas/web` production build + Gear-3 `/polity` directory green.
+- **Current State:** **`master` at S5c + Full Free-Model Corpus Completion (2026-11-25).** `0` strict audit defects, `39/39` tests, `0` clones, `@palimpsest/web` production build + Gear-3 `/polity` directory green.
 - **Discovery, Almanac & Lens Upgrades:**
   - **Realm Tab 1 & Navigation:** Shared `RealmTimelineChart` + `RealmAlmanac` tab first in `DossierStudio` (`Realm`/`Lineage`, `113/129` place dossiers anchored via `hostPolitySlug`) & `PolityStudio`; `Realms` (`/polity`) in `SiteHeader`/`SiteFooter`, direct `kind: "polity"` search routing (`searchHitHref`), `Realm almanac` button in `DossierPage`, and region/Almanac filtering on `/polity` (`1,540` with `region`, `1,436` with `hasAlmanac`).
   - **Unlocked Synthesis:** Exposed `facetBriefings` (`142/142`), `historiographicalNote` (`138/142`), and `multilingualPerspectives` (`449/492` contrasts) in `DossierStudio` & `DossierPage`.

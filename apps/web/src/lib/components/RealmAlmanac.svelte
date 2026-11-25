@@ -13,7 +13,7 @@ import {
   type PolityWarShock,
   segmentTextWithDoors,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { orderDeepLenses } from "#lib/lens-focus.ts";
 import { buildRealmTimeline, parseRulerDateSpan } from "#lib/realm-timeline.ts";
 import DoorText from "./DoorText.svelte";

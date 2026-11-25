@@ -8,7 +8,7 @@ import {
   type PolityDeepLensItem,
   type StoryBeacon,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { DISCIPLINE_LABEL } from "./glaze.ts";
 
 type DeepDomain = PolityDeepLensItem["domain"];

@@ -14,7 +14,7 @@ import {
   type SourceCitation,
   type Year,
   YearSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import type { Vault } from "../vault/index.ts";
 import { MUSEUM_EXPANSION_SPECS, type MuseumArtifactSpec } from "./museums-expansion.ts";

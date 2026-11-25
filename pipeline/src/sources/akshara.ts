@@ -8,7 +8,7 @@ import {
   type SourceCitation,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import { verifyArchiveClearance } from "./clearance.ts";
 import { parseCsv } from "./csv.ts";

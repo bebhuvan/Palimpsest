@@ -19,7 +19,7 @@ import {
   type PostmarkDispatch,
   type StoryBeacon,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 
 function greatCircleGeometry(from: Coords, to: Coords) {
   const segments = greatCircleSegments(from, to);

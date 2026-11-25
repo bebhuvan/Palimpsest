@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatYear, formatYearSpan, type WorldRegion, type Year } from "@atlas/schema";
+import { formatYear, formatYearSpan, type WorldRegion, type Year } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type {
   RealmEventKind,

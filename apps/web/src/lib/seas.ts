@@ -1,4 +1,4 @@
-import { type Coords, haversineKm } from "@atlas/schema";
+import { type Coords, haversineKm } from "@palimpsest/schema";
 
 export interface SeaBasin {
   name: string;

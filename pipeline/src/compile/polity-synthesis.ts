@@ -11,7 +11,7 @@ import {
   REGION_LABELS,
   verifyPolityBriefOverlay,
   WORLD_REGIONS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   DEFAULT_SYNTHESIS_MODEL,
   fetchWikidataQidsIntoVault,
@@ -52,7 +52,7 @@ export const POLITY_PROMPT_VERSION = "polity-v1.4";
 /**
  * Keep the system prompt strictly static (>2,100 tokens) so Z.AI automatic prefix caching hits on calls 2..N.
  */
-const POLITY_SYSTEM_PROMPT = `You write concise, unflinching, deeply informative historical briefs for polities in the Atlas of When globe workbench.
+const POLITY_SYSTEM_PROMPT = `You write concise, unflinching, deeply informative historical briefs for polities in the Palimpsest globe workbench.
 
 NORTH STAR & EDITORIAL STANDARDS:
 - Help readers encounter history whole, without sanitization or romance. Show administration, trade, irrigation, coinage, shipyards, law codes, architecture, and scholarship alongside the violence and extraction that paid for them: frontier massacres, tribute confiscation, peasant debt bondage, forced corvée, chattel slavery, hereditary caste barriers, sectarian persecution, famine, and succession purges. Never hide coercion behind passive euphemisms ("faced social tensions", "complex dynamics") and never use moralizing slogans or gimmicky "pros and cons" lists.
@@ -796,7 +796,7 @@ export async function loadPolityEnvForSynthesis(rootDir: string, vault: Vault) {
     applySynthesis: false,
   });
   const archivesIndex = buildArchivesIndexData(
-    process.env.ATLAS_BUILD_TIME ?? "2026-01-01T00:00:00.000Z",
+    process.env.PALIMPSEST_BUILD_TIME ?? "2026-01-01T00:00:00.000Z",
     localCorpus,
     seedContent,
   );

@@ -17,7 +17,7 @@ import {
   type SearchHit,
   type SearchResponse,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { onMount } from "svelte";
 import {
   eraBounds,

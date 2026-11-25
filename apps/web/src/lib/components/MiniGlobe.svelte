@@ -1,5 +1,5 @@
 <script lang="ts" module>
-import { LandOutlineSchema } from "@atlas/schema";
+import { LandOutlineSchema } from "@palimpsest/schema";
 import { dataUrl } from "#lib/api.ts";
 
 let landPromise: Promise<[number, number][][]> | null = null;
@@ -20,7 +20,7 @@ export function loadLand(): Promise<[number, number][][]> {
 </script>
 
 <script lang="ts">
-import type { ConnectionArc, Coords } from "@atlas/schema";
+import type { ConnectionArc, Coords } from "@palimpsest/schema";
 import { onMount } from "svelte";
 
 interface Props {

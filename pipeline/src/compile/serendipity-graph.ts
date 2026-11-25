@@ -4,7 +4,7 @@ import {
   formatYear,
   haversineKm,
   REGION_LABELS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { parseWikipediaBundle } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 

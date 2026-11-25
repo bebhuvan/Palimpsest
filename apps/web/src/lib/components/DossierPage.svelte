@@ -9,7 +9,7 @@ import {
   formatYearSpan,
   REGION_LABELS,
   segmentTextWithDoors,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   ageIn,
   bridgeNote,

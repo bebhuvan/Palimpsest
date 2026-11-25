@@ -449,7 +449,7 @@ async function serveTileFromAssets(request: Request, assets: Fetcher): Promise<R
 }
 
 /**
- * Serve `.pmtiles` archives with zero-copy R2 native Range reads when `ATLAS_TILES` is bound,
+ * Serve `.pmtiles` archives with zero-copy R2 native Range reads when `PALIMPSEST_TILES` is bound,
  * or streaming chunk-by-chunk Range slicing over Workers Static Assets without buffering into RAM.
  */
 export async function handleTileRequest(

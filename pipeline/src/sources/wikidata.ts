@@ -8,7 +8,7 @@ import {
   QidSchema,
   type Year,
   YearSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 
 type Rank = "preferred" | "normal" | "deprecated";

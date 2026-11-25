@@ -1,4 +1,4 @@
-import type { OriginTrail } from "@atlas/schema";
+import type { OriginTrail } from "@palimpsest/schema";
 import { collectSources } from "../../seed-sources.ts";
 import { buildBraidedOriginTrails } from "./seed-trails-braided.ts";
 import { buildExpansionOriginTrails } from "./seed-trails-expansion.ts";

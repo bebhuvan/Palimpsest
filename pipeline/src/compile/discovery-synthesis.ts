@@ -1,4 +1,4 @@
-import { DiscoveryCorePayloadSchema, formatYear, REGION_LABELS } from "@atlas/schema";
+import { DiscoveryCorePayloadSchema, formatYear, REGION_LABELS } from "@palimpsest/schema";
 import { type CatalogDotWorkItem, runCatalogDotSynthesis } from "./catalog-dot-synthesis.ts";
 import { DISCOVERY_CATALOG } from "./catalogs/layers/discovery-catalog.ts";
 import type { DiscoveryCatalogEntry } from "./catalogs/layers/discovery-catalog-types.ts";
@@ -8,7 +8,7 @@ export const DISCOVERY_PASS_ID = "discovery.core";
 export const DISCOVERY_PROMPT_VERSION = "discovery-v1.0";
 const DEFAULT_DISCOVERY_MODEL = "opencode-go/hy4-flash-free";
 
-const DISCOVERY_SYSTEM_PROMPT = `You write lucid, rigorous, cross-cultural introductions to global breakthroughs in mathematics, science, medicine, invention, art, literature, philosophy, and heterodox mavericks for Atlas of When.
+const DISCOVERY_SYSTEM_PROMPT = `You write lucid, rigorous, cross-cultural introductions to global breakthroughs in mathematics, science, medicine, invention, art, literature, philosophy, and heterodox mavericks for Palimpsest.
 
 MISSION:
 Explain this human creation clearly using ONLY facts grounded in the supplied notes:

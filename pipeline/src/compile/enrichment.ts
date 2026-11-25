@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { EnrichmentDomain, EnrichmentTargetKind } from "@atlas/schema";
+import type { EnrichmentDomain, EnrichmentTargetKind } from "@palimpsest/schema";
 import { Vault } from "../vault/index.ts";
 import {
   ALMANAC_PASS_ID,
@@ -235,7 +235,7 @@ function printPassCatalog(rootDir: string): void {
   const vault = new Vault(join(rootDir, "data/vault"));
   try {
     const counts = vault.getEnrichmentCounts();
-    console.log("Atlas of When — Multi-Pass Agent Enrichment Registry:");
+    console.log("Palimpsest — Multi-Pass Agent Enrichment Registry:");
     for (const spec of ENRICHMENT_PASS_SPECS) {
       const pinned = resolvePinnedCount(spec, counts);
       console.log(

@@ -9,7 +9,7 @@ import type {
   MuseumArtifactKind,
   SourceCitation,
   Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { parseWikisourceBundle } from "../../../sources/index.ts";
 import type { Vault } from "../../../vault/index.ts";
 import { addUniqueSources, attachMuseumArtifact, type S3ArchivesBundle } from "./s3-dossiers.ts";

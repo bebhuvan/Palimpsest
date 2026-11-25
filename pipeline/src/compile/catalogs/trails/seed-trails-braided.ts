@@ -1,4 +1,11 @@
-import type { ArcKind, Coords, MapLens, OriginTrail, OriginTrailTheme, Year } from "@atlas/schema";
+import type {
+  ArcKind,
+  Coords,
+  MapLens,
+  OriginTrail,
+  OriginTrailTheme,
+  Year,
+} from "@palimpsest/schema";
 import { type COMMON_SOURCES, collectSources } from "../../seed-sources.ts";
 
 type SourceId = keyof typeof COMMON_SOURCES;

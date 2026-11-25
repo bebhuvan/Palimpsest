@@ -1,4 +1,4 @@
-import { BeliefCorePayloadSchema, formatYear, REGION_LABELS } from "@atlas/schema";
+import { BeliefCorePayloadSchema, formatYear, REGION_LABELS } from "@palimpsest/schema";
 import { type CatalogDotWorkItem, runCatalogDotSynthesis } from "./catalog-dot-synthesis.ts";
 import { BELIEF_CATALOG, type BeliefCatalogEntry } from "./catalogs/layers/belief-catalog.ts";
 import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
@@ -7,7 +7,7 @@ export const BELIEF_PASS_ID = "belief.core";
 export const BELIEF_PROMPT_VERSION = "belief-v1.0";
 const DEFAULT_BELIEF_MODEL = "opencode-go/hy4-flash-free";
 
-const BELIEF_SYSTEM_PROMPT = `You write lucid, concrete, non-devotional histories of sacred sites, script birthplaces, libraries, monasteries, universities, and pilgrimage centers for Atlas of When.
+const BELIEF_SYSTEM_PROMPT = `You write lucid, concrete, non-devotional histories of sacred sites, script birthplaces, libraries, monasteries, universities, and pilgrimage centers for Palimpsest.
 
 MISSION:
 Explain how faiths, writing systems, translation movements, architecture, and daily devotion traveled alongside trade routes, patronage, and empires—using ONLY facts grounded in the supplied notes.

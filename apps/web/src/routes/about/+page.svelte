@@ -1,5 +1,5 @@
 <script lang="ts">
-import { LENS_META, MAP_LENSES } from "@atlas/schema";
+import { LENS_META, MAP_LENSES } from "@palimpsest/schema";
 import { SITE_URL } from "#lib/api.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";

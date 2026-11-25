@@ -14,7 +14,7 @@ interface Props {
 const { actions, current, query = "" }: Props = $props();
 let menuOpen = $state(false);
 
-const THEME_KEY = "atlas-theme";
+const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
 
 onMount(() => {

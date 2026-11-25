@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { ConflictCorePayloadSchema, formatYear, REGION_LABELS } from "@atlas/schema";
+import { ConflictCorePayloadSchema, formatYear, REGION_LABELS } from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
   fetchWikipediaTitlesIntoVault,
@@ -39,7 +39,7 @@ interface ConflictWorkItem {
 /**
  * Static system prompt (>1,250 tokens) to activate OpenAI prompt caching on calls 2..N.
  */
-const CONFLICT_SYSTEM_PROMPT = `You write lucid, unsanitized, non-glorifying historical summaries of battles, sieges, wars, rebellions, plagues, famines, and earth disasters for curious non-specialists in Atlas of When.
+const CONFLICT_SYSTEM_PROMPT = `You write lucid, unsanitized, non-glorifying historical summaries of battles, sieges, wars, rebellions, plagues, famines, and earth disasters for curious non-specialists in Palimpsest.
 
 EDITORIAL APPROACH:
 - Do NOT write hero-worship or armchair-general "flank maneuvering" jargon. Write for smart everyday readers who want to know why a shock erupted, what physically drove it—steel, logistics, pathogens, volcanic ash, drought, trade routes, taxation, or finance—and how ordinary life and politics shifted afterward.

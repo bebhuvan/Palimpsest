@@ -31,7 +31,7 @@ import {
   toPassSlug,
   VoiceCorePayloadSchema,
   type WikiLink,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import type { Vault } from "../vault/index.ts";
 import { BELIEF_PASS_ID } from "./belief-synthesis.ts";
 import type { CatalogDotBaseEntry } from "./catalog-dot-synthesis.ts";

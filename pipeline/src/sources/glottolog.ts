@@ -1,4 +1,4 @@
-import { type Year, YearSchema } from "@atlas/schema";
+import { type Year, YearSchema } from "@palimpsest/schema";
 import { unzipSync } from "fflate";
 import { cellAt, findColumn, parseCsv } from "./csv.ts";
 

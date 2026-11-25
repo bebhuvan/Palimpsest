@@ -1,5 +1,5 @@
 /** Pure reading logic for dossier pages: no DOM, no fetching. */
-import type { BridgeCard, Dossier, SourceCitation, Year } from "@atlas/schema";
+import type { BridgeCard, Dossier, SourceCitation, Year } from "@palimpsest/schema";
 
 const BEATS = [
   ["Trigger:", "Trigger"],

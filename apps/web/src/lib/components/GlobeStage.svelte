@@ -28,7 +28,7 @@ import {
   type WikiLink,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { onMount } from "svelte";

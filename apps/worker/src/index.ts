@@ -1,4 +1,4 @@
-import { RuntimeCapabilitiesSchema } from "@atlas/schema";
+import { RuntimeCapabilitiesSchema } from "@palimpsest/schema";
 import { handleGroundRequest } from "./ground.ts";
 import { CORS_HEADERS, errorResponse, extractSafeR2Key, jsonResponse } from "./http.ts";
 import { handleNearbyWikiRequest } from "./nearby-wiki.ts";
@@ -79,8 +79,8 @@ async function serveApiFallback(
   env: Env,
   ctx?: ExecutionContext,
 ): Promise<Response> {
-  if (env.ATLAS_DATA) {
-    const r2Res = await serveDataFromR2(request, pathname, env.ATLAS_DATA, ctx);
+  if (env.PALIMPSEST_DATA) {
+    const r2Res = await serveDataFromR2(request, pathname, env.PALIMPSEST_DATA, ctx);
     if (r2Res) return r2Res;
   }
   return env.ASSETS.fetch(request);
@@ -93,7 +93,7 @@ async function handleRuntimeRequest(
   ctx?: ExecutionContext,
 ): Promise<Response> {
   try {
-    const row = await env.ATLAS_DB.prepare(
+    const row = await env.PALIMPSEST_DB.prepare(
       "SELECT (SELECT COUNT(*) FROM search_docs) AS docs, (SELECT COUNT(*) FROM ground_cells) AS cells",
     ).first<{ docs: number; cells: number }>();
     if (row && Number(row.docs) > 0 && Number(row.cells) > 0) {
@@ -127,7 +127,7 @@ export default {
 
     if (url.pathname.startsWith("/tiles/")) {
       return runApiRoute("tile_error", () =>
-        handleTileRequest(request, env.ASSETS, env.ATLAS_TILES),
+        handleTileRequest(request, env.ASSETS, env.PALIMPSEST_TILES),
       );
     }
 
@@ -136,11 +136,11 @@ export default {
     }
 
     if (url.pathname === "/api/v1/search") {
-      return runApiRoute("search_error", () => handleSearchRequest(url, env.ATLAS_DB));
+      return runApiRoute("search_error", () => handleSearchRequest(url, env.PALIMPSEST_DB));
     }
 
     if (url.pathname === "/api/v1/ground") {
-      return runApiRoute("ground_error", () => handleGroundRequest(url, env.ATLAS_DB));
+      return runApiRoute("ground_error", () => handleGroundRequest(url, env.PALIMPSEST_DB));
     }
 
     if (url.pathname === "/api/v1/nearby-wiki") {

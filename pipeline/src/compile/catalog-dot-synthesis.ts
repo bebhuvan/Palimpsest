@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import type { Coords, EnrichmentDomain, EnrichmentTargetKind, WorldRegion } from "@atlas/schema";
+import type {
+  Coords,
+  EnrichmentDomain,
+  EnrichmentTargetKind,
+  WorldRegion,
+} from "@palimpsest/schema";
 import type { z } from "zod";
 import {
   type CliopatriaPolitySeed,

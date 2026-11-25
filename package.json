@@ -1,5 +1,5 @@
 {
-  "name": "atlas-of-when",
+  "name": "palimpsest",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,10 +22,10 @@
     "synthesize": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize",
     "synthesize:polities": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize-polities",
     "enrich": "node --env-file-if-exists=.env pipeline/src/cli.ts enrich",
-    "dev": "npm run --workspace=@atlas/web dev",
-    "build": "npm run seed && npm run --workspace=@atlas/web build",
+    "dev": "npm run --workspace=@palimpsest/web dev",
+    "build": "npm run seed && npm run --workspace=@palimpsest/web build",
     "lint": "biome check .",
-    "typecheck": "tsc -p tsconfig.json && npm run --workspace=@atlas/worker typecheck && npm run --workspace=@atlas/web typecheck",
+    "typecheck": "tsc -p tsconfig.json && npm run --workspace=@palimpsest/worker typecheck && npm run --workspace=@palimpsest/web typecheck",
     "deps": "depcruise packages pipeline apps --config .dependency-cruiser.cjs",
     "dead": "knip && knip --production",
     "dup": "jscpd packages pipeline apps/web/src apps/worker/src",

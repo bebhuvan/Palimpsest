@@ -8,7 +8,7 @@ import {
   warpedSliderToYear,
   type Year,
   yearToWarpedSlider,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { loadPolitiesIndex } from "#lib/runtime-client.ts";
 import Icon from "./Icon.svelte";

@@ -1,11 +1,11 @@
 {
-  "name": "@atlas/worker",
+  "name": "@palimpsest/worker",
   "private": true,
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@atlas/schema": "*"
+    "@palimpsest/schema": "*"
   }
 }

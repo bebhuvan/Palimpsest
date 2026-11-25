@@ -13,7 +13,7 @@ import {
   type PostmarkDispatch,
   REGION_LABELS,
   toPassSlug,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import type { ParsedWikipediaArticle } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import {
@@ -48,7 +48,7 @@ interface ArchiveWorkItem<T> {
   userPrompt: string;
 }
 
-const ARTIFACT_SYSTEM_PROMPT = `You write crisp, intriguing miniature stories about historical coins, metalwork, manuscripts, textiles, weapons, and ceramics for curious lay readers in Atlas of When.
+const ARTIFACT_SYSTEM_PROMPT = `You write crisp, intriguing miniature stories about historical coins, metalwork, manuscripts, textiles, weapons, and ceramics for curious lay readers in Palimpsest.
 
 MISSION:
 Using ONLY the museum metadata and any accompanying historical encyclopedia notes, bring the object to life in plain, fluent English:
@@ -63,7 +63,7 @@ STYLE & HONESTY RULES:
 - Every ID in "citations" MUST match an exact string from "Allowed citation IDs".
 - Return ONLY raw JSON: {"blurb": "...", "detail": "...", "citations": [...]}.`;
 
-const POSTMARK_SYSTEM_PROMPT = `You introduce surviving historical letters in Atlas of When so readers feel the real person holding the pen.
+const POSTMARK_SYSTEM_PROMPT = `You introduce surviving historical letters in Palimpsest so readers feel the real person holding the pen.
 
 MISSION:
 Using ONLY the letter dateline, corridor, opening words ("incipit"), volume context, and any sender notes supplied, write a vivid human micro-story in fluent, natural English:

@@ -1,4 +1,4 @@
-import type { StoryBeacon } from "@atlas/schema";
+import type { StoryBeacon } from "@palimpsest/schema";
 import type { EntitySeedSpec, MultilingualSourceRef } from "./harvest-specs.ts";
 
 export const S4_DOSSIER_MULTILINGUAL_KEYS: Record<string, readonly MultilingualSourceRef[]> = {

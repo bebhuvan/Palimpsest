@@ -1,4 +1,4 @@
-import { formatYear, REGION_LABELS, VoiceCorePayloadSchema } from "@atlas/schema";
+import { formatYear, REGION_LABELS, VoiceCorePayloadSchema } from "@palimpsest/schema";
 import { type CatalogDotWorkItem, runCatalogDotSynthesis } from "./catalog-dot-synthesis.ts";
 import { VOICE_CATALOG, type VoiceCatalogEntry } from "./catalogs/layers/voice-catalog.ts";
 import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
@@ -7,7 +7,7 @@ export const VOICE_PASS_ID = "voice.core";
 export const VOICE_PROMPT_VERSION = "voice-v1.0";
 const DEFAULT_VOICE_MODEL = "opencode-go/hy4-flash-free";
 
-const VOICE_SYSTEM_PROMPT = `You write lucid, vivid, human-scaled introductions to primary historical writings—inscriptions, letters, travelogues, chronicles, poems, and treatises—for Atlas of When.
+const VOICE_SYSTEM_PROMPT = `You write lucid, vivid, human-scaled introductions to primary historical writings—inscriptions, letters, travelogues, chronicles, poems, and treatises—for Palimpsest.
 
 MISSION:
 Bring the voice and its material survival to life using ONLY facts grounded in the supplied notes:

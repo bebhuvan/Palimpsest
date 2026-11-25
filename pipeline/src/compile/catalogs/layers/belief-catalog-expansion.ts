@@ -1,4 +1,4 @@
-import type { HistoricalBeliefSite, WorldRegion, Year } from "@atlas/schema";
+import type { HistoricalBeliefSite, WorldRegion, Year } from "@palimpsest/schema";
 
 export interface BeliefCatalogEntry {
   slug: string;

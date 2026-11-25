@@ -8,7 +8,7 @@ import {
   type LanguagePoint,
   type SynthesisOverlay,
   verifyEnrichmentPassRecord,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import {
   completeJsonObject,

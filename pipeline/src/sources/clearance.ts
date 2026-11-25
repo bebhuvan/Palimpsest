@@ -1,4 +1,4 @@
-import type { PdBasis } from "@atlas/schema";
+import type { PdBasis } from "@palimpsest/schema";
 
 export interface ClearanceMeta {
   id: string;

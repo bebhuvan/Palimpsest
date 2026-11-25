@@ -1,4 +1,11 @@
-import type { Coords, EntityRecordKind, Qid, StoryBeacon, WorldRegion, Year } from "@atlas/schema";
+import type {
+  Coords,
+  EntityRecordKind,
+  Qid,
+  StoryBeacon,
+  WorldRegion,
+  Year,
+} from "@palimpsest/schema";
 
 export interface EntitySeedSpec {
   slug: string;

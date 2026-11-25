@@ -42,7 +42,7 @@ import {
   verifyPolityBriefOverlay,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
   type ParsedWikipediaArticle,
@@ -1121,7 +1121,7 @@ function resolvePolityOverlay(
     );
   }
   return {
-    depth: dossierSlug ? "dossier" : "atlas-spine",
+    depth: dossierSlug ? "dossier" : "palimpsest-spine",
     ...buildDeterministicNarrative(ctx),
   };
 }

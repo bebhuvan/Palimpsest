@@ -223,7 +223,7 @@ function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<
     headers["Accept-Language"] = "en-US,en";
   } else if (route.route === "openrouter") {
     headers["HTTP-Referer"] = "https://palimpsest-beta.workers.dev";
-    headers["X-Title"] = "Atlas of When";
+    headers["X-Title"] = "Palimpsest";
   }
   return headers;
 }

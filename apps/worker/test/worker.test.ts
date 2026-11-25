@@ -8,7 +8,7 @@ import {
   RuntimeCapabilitiesSchema,
   roundCoordToGrid,
   SearchResponseSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index.ts";
 
@@ -208,9 +208,9 @@ function createEnv(
 ): { env: Env; assetCalls: string[] } {
   const assetCalls: string[] = [];
   const env: Env = {
-    ATLAS_DB: createD1Shim(sqlite),
-    ...(opts.tilesBucket ? { ATLAS_TILES: opts.tilesBucket } : {}),
-    ...(opts.dataBucket ? { ATLAS_DATA: opts.dataBucket } : {}),
+    PALIMPSEST_DB: createD1Shim(sqlite),
+    ...(opts.tilesBucket ? { PALIMPSEST_TILES: opts.tilesBucket } : {}),
+    ...(opts.dataBucket ? { PALIMPSEST_DATA: opts.dataBucket } : {}),
     ASSETS: {
       fetch: async (input: RequestInfo | URL) => {
         const req = input instanceof Request ? input : null;
@@ -633,7 +633,7 @@ describe("Atlas Edge Worker API", () => {
     );
   });
 
-  it("serves R2 native zero-copy tiles (206/416/HEAD) and optional ATLAS_DATA /api/v1/* fallback", async () => {
+  it("serves R2 native zero-copy tiles (206/416/HEAD) and optional PALIMPSEST_DATA /api/v1/* fallback", async () => {
     const db = new DatabaseSync(":memory:");
     const tileBytes = Uint8Array.from({ length: 32 }, (_, idx) => idx + 100);
     const r2Tiles = createR2Shim({ "land.pmtiles": { bytes: tileBytes, etag: "r2-tile-32" } });

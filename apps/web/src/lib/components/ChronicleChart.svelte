@@ -7,7 +7,7 @@ import {
   WORLD_REGIONS,
   type Year,
   yearToWarpedSlider,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 

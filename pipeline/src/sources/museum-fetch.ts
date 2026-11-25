@@ -1,4 +1,4 @@
-import type { MuseumProvider } from "@atlas/schema";
+import type { MuseumProvider } from "@palimpsest/schema";
 import type { Vault } from "../vault/index.ts";
 import { parseCommonsPage } from "./commons.ts";
 import {
@@ -10,7 +10,7 @@ import {
   parseNomismaJsonLd,
 } from "./museums.ts";
 
-const USER_AGENT = "AtlasOfWhen/3.0 (historical-atlas; static-offline-builder)";
+const USER_AGENT = "Palimpsest/3.0 (historical-atlas; static-offline-builder)";
 const ENCODER = new TextEncoder();
 const REQUEST_GAP_MS = 220;
 

@@ -8,7 +8,7 @@ import {
   type WorldRegion,
   type Year,
   YearSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { errorResponse, jsonResponse } from "./http.ts";
 
 interface FacetRow {

@@ -1,4 +1,4 @@
-import type { MediaAsset, PdBasis, SourceCitation } from "@atlas/schema";
+import type { MediaAsset, PdBasis, SourceCitation } from "@palimpsest/schema";
 import { parseCommonsPage, verifyArchiveClearance } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 

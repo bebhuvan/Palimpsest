@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { TextSegment } from "@atlas/schema";
+import type { TextSegment } from "@palimpsest/schema";
 
 interface Props {
   segments: readonly TextSegment[];

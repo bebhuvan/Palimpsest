@@ -1,4 +1,4 @@
-import { DossierSchema } from "@atlas/schema";
+import { DossierSchema } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ params, fetch }) => {

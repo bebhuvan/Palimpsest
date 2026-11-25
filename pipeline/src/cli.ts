@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Qid, QidSchema } from "@atlas/schema";
+import { type Qid, QidSchema } from "@palimpsest/schema";
 import { z } from "zod";
 import {
   buildReliefTiles,
@@ -45,7 +45,7 @@ function runD1SeedLocal(): void {
     console.log(`Seeding D1 local: ${file}...`);
     execFileSync(
       "npx",
-      ["wrangler", "d1", "execute", "atlas-of-when-index", "--local", "--file", filePath],
+      ["wrangler", "d1", "execute", "palimpsest-index", "--local", "--file", filePath],
       { stdio: "inherit" },
     );
   }

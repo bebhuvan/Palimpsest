@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatModelDisplayName } from "@atlas/schema";
+import { formatModelDisplayName } from "@palimpsest/schema";
 import { countWord } from "#lib/dossier-view.ts";
 import Icon from "./Icon.svelte";
 

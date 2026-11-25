@@ -1,4 +1,4 @@
-import { type Year, YearSchema } from "@atlas/schema";
+import { type Year, YearSchema } from "@palimpsest/schema";
 import { cellAt, findColumn, parseCsv } from "./csv.ts";
 
 export interface ChandlerCity {

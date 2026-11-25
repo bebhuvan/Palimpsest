@@ -10,7 +10,7 @@ import {
   PlaceCorePayloadSchema,
   REGION_LABELS,
   type WorldRegion,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
   fetchWikipediaTitlesIntoVault,
@@ -57,7 +57,7 @@ interface PlaceWorkItem {
   evidenceSha256: string;
 }
 
-const PLACE_SYSTEM_PROMPT = `You write concise, vivid, unsanitized urban histories for historical cities and archaeological sites in Atlas of When.
+const PLACE_SYSTEM_PROMPT = `You write concise, vivid, unsanitized urban histories for historical cities and archaeological sites in Palimpsest.
 
 MISSION:
 Using ONLY the supplied urban population curve, sovereignty strata, and encyclopedic historical excerpts, write a compact, high-signal city profile:

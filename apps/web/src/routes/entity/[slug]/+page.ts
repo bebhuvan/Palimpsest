@@ -1,4 +1,4 @@
-import { EntityRecordSchema } from "@atlas/schema";
+import { EntityRecordSchema } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch, params }) => {

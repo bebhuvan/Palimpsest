@@ -23,7 +23,7 @@ import {
   REGION_LABELS,
   segmentTextWithDoors,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import { pickLensHighlight } from "#lib/lens-focus.ts";

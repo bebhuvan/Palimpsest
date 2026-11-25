@@ -5,7 +5,7 @@ import type {
   Qid,
   WorldRegion,
   Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 
 export interface MuseumArtifactSpec {
   id: string;

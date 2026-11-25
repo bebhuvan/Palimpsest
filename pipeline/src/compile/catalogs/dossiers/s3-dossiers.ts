@@ -5,7 +5,7 @@ import type {
   EntityCard,
   MuseumArtifact,
   SourceCitation,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   COMMON_SOURCES,
   collectSources,

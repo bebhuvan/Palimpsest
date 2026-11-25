@@ -1,5 +1,5 @@
 {
-  "name": "@atlas/web",
+  "name": "@palimpsest/web",
   "private": true,
   "type": "module",
   "imports": {
@@ -12,7 +12,7 @@
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@atlas/schema": "*",
+    "@palimpsest/schema": "*",
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource/figtree": "5.3.0",
     "maplibre-gl": "^6.19.0",

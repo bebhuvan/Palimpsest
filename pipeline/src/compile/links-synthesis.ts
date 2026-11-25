@@ -5,7 +5,7 @@ import {
   LinksGraphPayloadSchema,
   type PolityGraphLink,
   REGION_LABELS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { Vault } from "../vault/index.ts";
 import { loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
@@ -31,7 +31,7 @@ export const LINKS_PASS_ID = "links.graph";
 export const LINKS_PROMPT_VERSION = "links-v2.0";
 const DEFAULT_LINKS_MODEL = "opencode-go/hy4-flash-free";
 
-const LINKS_SYSTEM_PROMPT = `You build verified cross-polity relationship edges for Atlas of When with the rigor of a historian and cultural anthropologist.
+const LINKS_SYSTEM_PROMPT = `You build verified cross-polity relationship edges for Palimpsest with the rigor of a historian and cultural anthropologist.
 
 MISSION:
 Extract between 0 and 5 concrete, explicitly documented connections between the focal polity and OTHER contemporary or overlapping polities listed in "VERIFIED CANDIDATE TARGET POLITIES".

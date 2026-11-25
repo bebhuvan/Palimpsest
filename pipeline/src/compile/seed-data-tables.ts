@@ -5,7 +5,7 @@ import {
   HistoricalCitySchema,
   type LanguagePoint,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { type GlottologFamily, type GlottologLanguage, parseChandler } from "../sources/index.ts";
 
 const CHANDLER_WIKI_OVERRIDES = new Map<string, string>([

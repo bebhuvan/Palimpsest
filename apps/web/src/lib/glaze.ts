@@ -2,7 +2,13 @@
  * Glaze design constants that code (not CSS) needs: MapLibre paint values, lens swatches and the
  * reader-facing labels the boards specify. CSS custom properties in app.css hold the same colours.
  */
-import type { ArcKind, BridgeCard, InsightDiscipline, MapLens, WorldRegion } from "@atlas/schema";
+import type {
+  ArcKind,
+  BridgeCard,
+  InsightDiscipline,
+  MapLens,
+  WorldRegion,
+} from "@palimpsest/schema";
 
 /** Lens pigments (saffron, lapis, Tyrian, madder, malachite, rose): beacons, legend, chosen lens. */
 export const LENS_COLOR: Record<MapLens, string> = {
@@ -43,7 +49,7 @@ export const MAP = {
 } as const;
 
 /** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
-export const DIAMOND = "atlas-diamond";
+export const DIAMOND = "palimpsest-diamond";
 
 /** Beacon fill: vermilion for the open story, the lens pigment for matches, a quiet grey otherwise. */
 export function beaconColor(lens: MapLens): unknown {

@@ -6,7 +6,7 @@ import {
   formatYear,
   REGION_LABELS,
   segmentTextWithDoors,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import RelationName from "#lib/components/RelationName.svelte";

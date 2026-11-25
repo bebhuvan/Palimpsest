@@ -1,4 +1,4 @@
-import type { LandOutline } from "@atlas/schema";
+import type { LandOutline } from "@palimpsest/schema";
 import { z } from "zod";
 
 const Ring = z.array(z.tuple([z.number(), z.number()]).rest(z.number()));

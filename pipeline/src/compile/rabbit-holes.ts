@@ -7,7 +7,7 @@ import {
   type PolityBrief,
   type WikiLink,
   WikiLinkSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { type ParsedWikipediaArticle, parseWikipediaBundle } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 

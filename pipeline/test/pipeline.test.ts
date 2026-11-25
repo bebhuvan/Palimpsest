@@ -28,7 +28,7 @@ import {
   VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
   WORLD_REGIONS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/catalogs/dossiers/harvest-graph.ts";
@@ -306,7 +306,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     });
     expect(clean.ok && clean.media.width).toBe(320);
 
-    const dir = mkdtempSync(join(tmpdir(), "atlas-vault-"));
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-vault-"));
     try {
       const vault = new Vault(dir);
       const pin = await vault.put(
@@ -472,7 +472,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     );
     expect(wp.leadParagraphs[0]?.links.map((l) => l.targetTitle)).toEqual(["Samarkand"]);
 
-    const dir = mkdtempSync(join(tmpdir(), "atlas-sitelink-"));
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-sitelink-"));
     try {
       const vault = new Vault(dir);
       await vault.put(
@@ -554,8 +554,8 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(nom.ok && nom.qid).toBe("Q220");
 
     const tempRoot = mkdtempSync(join(tmpdir(), "atlas-s3-ci-"));
-    const prevDir = process.env.ATLAS_ARCHIVES_DIR;
-    process.env.ATLAS_ARCHIVES_DIR = tempRoot;
+    const prevDir = process.env.PALIMPSEST_ARCHIVES_DIR;
+    process.env.PALIMPSEST_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
       expect(stats.dossiersCount).toBe(142);
@@ -662,8 +662,8 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(hits.length).toBeGreaterThan(0);
       db.close();
     } finally {
-      if (prevDir === undefined) delete process.env.ATLAS_ARCHIVES_DIR;
-      else process.env.ATLAS_ARCHIVES_DIR = prevDir;
+      if (prevDir === undefined) delete process.env.PALIMPSEST_ARCHIVES_DIR;
+      else process.env.PALIMPSEST_ARCHIVES_DIR = prevDir;
       rmSync(tempRoot, { recursive: true, force: true });
     }
   });
@@ -761,7 +761,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         );
       },
     });
-    expect((seenOrHeaders[0] as Record<string, string>)?.["X-Title"]).toBe("Atlas of When");
+    expect((seenOrHeaders[0] as Record<string, string>)?.["X-Title"]).toBe("Palimpsest");
     expect(orRes.parsed).toEqual({ ok: true });
 
     const openaiRes = await completeJsonObject({
@@ -956,7 +956,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(parsedWs.excerpt).not.toContain("J. M. Rigg");
     expect(parsedWs.excerpt).toMatch(/[.!?]$/);
 
-    const dir = mkdtempSync(join(tmpdir(), "atlas-promote-"));
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-promote-"));
     try {
       const vault = new Vault(dir);
       const qidBytes = new TextEncoder().encode(
@@ -1293,7 +1293,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     };
     expect(verifyEnrichmentPassRecord(badProse, allowed).ok).toBe(false);
 
-    const dir = mkdtempSync(join(tmpdir(), "atlas-enrich-vault-"));
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-enrich-vault-"));
     try {
       const vault = new Vault(dir);
       const sha = await vault.putEnrichmentPass(validRecord);
@@ -1553,7 +1553,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       zxyToTileId(1, 1, 0),
     ]).toEqual([0, 1, 2, 3, 4]);
 
-    const reliefTmp = mkdtempSync(join(tmpdir(), "atlas-relief-pack-"));
+    const reliefTmp = mkdtempSync(join(tmpdir(), "palimpsest-relief-pack-"));
     try {
       const rDir = join(reliefTmp, "relief");
       const outDir = join(reliefTmp, "out");

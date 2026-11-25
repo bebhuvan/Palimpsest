@@ -14,7 +14,7 @@ import {
   TRAIL_THEME_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { afterNavigate, goto } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";

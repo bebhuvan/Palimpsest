@@ -1,4 +1,4 @@
-import { type DotNote, type DotNotesShard, DotNotesShardSchema } from "@atlas/schema";
+import { type DotNote, type DotNotesShard, DotNotesShardSchema } from "@palimpsest/schema";
 import { dataUrl } from "#lib/api.ts";
 
 const shardCache = new Map<string, Promise<DotNotesShard | null>>();

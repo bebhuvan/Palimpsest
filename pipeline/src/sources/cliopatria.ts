@@ -12,7 +12,7 @@ import {
   QidSchema,
   type Year,
   YearSchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 

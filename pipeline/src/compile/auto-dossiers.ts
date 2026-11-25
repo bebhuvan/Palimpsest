@@ -9,7 +9,7 @@ import type {
   Qid,
   SourceCitation,
   StoryBeacon,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   parseWikidataEntity,
   parseWikisourceBundle,

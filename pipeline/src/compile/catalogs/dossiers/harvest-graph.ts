@@ -21,7 +21,7 @@ import {
   WORLD_REGIONS,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import {
   type ParsedWikipediaArticle,
   parseWikidataEntity,

@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Backlink, WikiLink } from "@atlas/schema";
+import type { Backlink, WikiLink } from "@palimpsest/schema";
 
 interface Props {
   wikiLinks?: readonly WikiLink[] | undefined;

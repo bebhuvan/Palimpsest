@@ -38,7 +38,7 @@ import {
   unpackGroundStrata,
   type WorldRegion,
   type Year,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { dataUrl } from "#lib/api.ts";
 import { round3 } from "#lib/search-href.ts";
 

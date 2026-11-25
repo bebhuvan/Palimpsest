@@ -1,5 +1,5 @@
 {
-  "name": "@atlas/schema",
+  "name": "@palimpsest/schema",
   "private": true,
   "type": "module",
   "sideEffects": false,

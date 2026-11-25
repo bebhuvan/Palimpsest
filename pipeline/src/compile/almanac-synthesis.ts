@@ -12,7 +12,7 @@ import {
   type Qid,
   verifyEnrichmentPassRecord,
   type WikiLink,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import type { WikidataSummary } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
@@ -52,7 +52,7 @@ const AlmanacEnvelopeSchema = PolityAlmanacSchema.extend({
   citations: z.array(z.string().min(1)).min(1),
 });
 
-const ALMANAC_SYSTEM_PROMPT = `You write rich, deeply researched, plain-spoken Realm Almanacs for historical kingdoms and empires in Atlas of When.
+const ALMANAC_SYSTEM_PROMPT = `You write rich, deeply researched, plain-spoken Realm Almanacs for historical kingdoms and empires in Palimpsest.
 
 NORTH STAR — WHY THIS EXISTS:
 When a curious reader opens a place on the map, this Almanac is the VERY FIRST thing they read. Before zooming into a single moment, they need to grasp the whole kingdom: its sweeping historical arc, who ruled it (and what made those rulers brilliant, ruthless, or eccentric), what wars and uprisings tore or forged it, what it actually built and discovered, what it extracted or broke, and what thinkers, poets, scientists, priests, builders, and ordinary families lived through inside it—with verified rabbit-hole links on every section so readers can dive deeper wherever curiosity strikes.

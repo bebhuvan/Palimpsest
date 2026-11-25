@@ -234,7 +234,7 @@ export const PolityBriefSchema = z
     seshatId: z.string().min(1).optional(),
     wikipediaTitle: z.string().min(1).optional(),
     wikipediaUrl: HttpUrlSchema.optional(),
-    depth: z.enum(["dossier", "synthesized", "atlas-spine"]),
+    depth: z.enum(["dossier", "synthesized", "palimpsest-spine"]),
     headline: z.string().min(1),
     overview: z.array(z.string().min(1)).min(1),
     closerLook: z.string().min(1).optional(),

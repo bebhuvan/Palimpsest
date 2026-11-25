@@ -16,7 +16,7 @@ import {
   SourcePinSchema,
   type SynthesisOverlay,
   SynthesisOverlaySchema,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();

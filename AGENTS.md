@@ -26,5 +26,5 @@ Palimpsest (formerly "Atlas of When") is a time-scrubbed 3D historical globe and
 1. **Strict 5-Document Cap:** Only `README.md`, `AGENTS.md`, `BUILD_PLAN.md`, `docs-vision.md`, and `PROGRESS.md` may exist in the repo. Do not add `CHANGELOG.md`, `LEARNINGS.md`, scratch docs, or ticket markdown files.
 2. **Evidence-Based Testing Law:** Test LOC must remain `<= 35%` of source LOC. Write high-signal boundary tests for real parsing bugs (Windows-1252 CSV, BCE/CE dates), data integrity (tamper detection), and fail-closed schema validation — never filler tests for getters, types, or mocks.
 3. **Clean `data/` Folder:** Gitignored `data/` holds only `raw/`, `vault/`, `tiles/`, `api/`, and `research/`.
-4. **Strict Boundaries:** `apps/web` imports ONLY `@atlas/schema`. `pipeline` imports flow strictly `schema ← vault ← sources ← compile ← cli`.
-5. **Provenance & Honesty:** Every historical claim/connection/voice requires a `SourceCitation` validated by `@atlas/schema`. Never invent citations or report unverified commands as passing.
+4. **Strict Boundaries:** `apps/web` imports ONLY `@palimpsest/schema`. `pipeline` imports flow strictly `schema ← vault ← sources ← compile ← cli`.
+5. **Provenance & Honesty:** Every historical claim/connection/voice requires a `SourceCitation` validated by `@palimpsest/schema`. Never invent citations or report unverified commands as passing.

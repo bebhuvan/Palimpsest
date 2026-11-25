@@ -5,7 +5,7 @@ import {
   type PolityDeepLensItem,
   PolityDeepLensItemSchema,
   verifyEnrichmentPassRecord,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import { Vault } from "../vault/index.ts";
 import {
@@ -39,7 +39,7 @@ const LensResponseSchema = z.object({
 /**
  * Static system prompt (>1,150 tokens) so OpenAI prompt caching activates automatically on calls 2..N.
  */
-const LENS_SYSTEM_PROMPT = `You extract focused thematic historical lenses for enriched polities in Atlas of When.
+const LENS_SYSTEM_PROMPT = `You extract focused thematic historical lenses for enriched polities in Palimpsest.
 
 MISSION:
 Do NOT summarize the general political timeline already covered by a polity overview. Instead, mine the supplied HISTORICAL SOURCE NOTES for concrete, unsanitized, structural insights across up to four specialist domains—ONLY where the supplied sources contain specific grounded facts:

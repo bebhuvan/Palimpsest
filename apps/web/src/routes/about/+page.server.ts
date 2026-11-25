@@ -1,4 +1,4 @@
-import { AtlasIndexSchema } from "@atlas/schema";
+import { AtlasIndexSchema } from "@palimpsest/schema";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ fetch }) => {

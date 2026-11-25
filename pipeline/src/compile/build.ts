@@ -40,7 +40,7 @@ import {
   type SourceCitation,
   VoicesArchivesShardSchema,
   WORLD_REGIONS,
-} from "@atlas/schema";
+} from "@palimpsest/schema";
 import { z } from "zod";
 import {
   type GlottologLanguage,
@@ -454,7 +454,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const tilesOutWeb = join(webStatic, "tiles");
   const apiOutWeb = join(webStatic, "api/v1");
 
-  const r2AssetsMode = process.env.ATLAS_ASSETS_MODE === "r2";
+  const r2AssetsMode = process.env.PALIMPSEST_ASSETS_MODE === "r2";
   mkdirSync(tilesOutWeb, { recursive: true });
   if (r2AssetsMode) {
     clearDirectoryFiles(tilesOutWeb, ".pmtiles");
@@ -477,8 +477,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   const { cities: rawCities, languages: peoples } = loadReferenceLayers(rawDir);
   writeJsonDual(apiOutData, apiOutWeb, "peoples.json", peoples);
 
-  const generatedAt = process.env.ATLAS_BUILD_TIME ?? DEFAULT_BUILD_TIME;
-  const siteUrl = process.env.ATLAS_SITE_URL ?? DEFAULT_SITE_URL;
+  const generatedAt = process.env.PALIMPSEST_BUILD_TIME ?? DEFAULT_BUILD_TIME;
+  const siteUrl = process.env.PALIMPSEST_SITE_URL ?? DEFAULT_SITE_URL;
   const clioZip = join(rawDir, "cliopatria-v0.2.0.zip");
   const vaultDir = join(dataDir, "vault");
   const vault = existsSync(join(vaultDir, "pins.sqlite")) ? new Vault(vaultDir) : null;

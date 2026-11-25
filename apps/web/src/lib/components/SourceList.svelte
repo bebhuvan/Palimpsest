@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { SourceCitation } from "@atlas/schema";
+import type { SourceCitation } from "@palimpsest/schema";
 
 interface Props {
   sources: readonly SourceCitation[];

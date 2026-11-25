@@ -51,7 +51,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   <aside class="rh-strip" aria-label="Rabbit holes and backlinks">
     {#if wikiLinks.length > 0}
       <div class="rh-block">
-        <h2 class="gz-label">Go down the rabbit hole</h2>
+        <h2 class="gz-label">Further reading</h2>
         <div class="rh-chips">
           {#each wikiLinks as link (link.url)}
             <a
@@ -103,26 +103,28 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   .rh-block h2 {
     margin: 0 0 10px;
   }
+  /* A run of italic references, as in a book's further-reading line: no boxes. */
   .rh-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px 22px;
   }
   .rh-chip {
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
-    padding: 4px 10px;
-    border: 1px solid var(--line-strong);
     font-family: var(--serif);
-    font-size: 14px;
+    font-style: italic;
+    font-size: 16px;
     color: var(--ink);
-    text-decoration: none;
-    transition: border-color 180ms ease, color 180ms ease;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+    transition: color 180ms ease, text-decoration-color 180ms ease;
   }
   .rh-chip:hover {
-    border-color: var(--lapis);
-    color: var(--lapis);
+    color: var(--rubric);
+    text-decoration-color: var(--rubric);
   }
   .arrow {
     font-family: var(--sans);

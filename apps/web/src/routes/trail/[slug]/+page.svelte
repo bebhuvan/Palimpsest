@@ -88,7 +88,7 @@ const jsonLd = $derived({
 
 <main class="trail">
   <header class="hero">
-    <p class="kicker"><span class="gz-kicker">Everyday origin trail</span><span class="gz-kicker item">{trail.everydayItem}</span></p>
+    <p class="kicker"><span class="gz-kicker">Origin trail</span><span class="item">{trail.everydayItem}</span></p>
     <h1 class="gz-display">{trail.title}</h1>
     <p class="summary">{trail.summary}</p>
     <div class="hero-foot">
@@ -189,11 +189,10 @@ const jsonLd = $derived({
     color: var(--rubric);
   }
   .kicker .item {
-    color: var(--muted);
-  }
-  .kicker .item::before {
-    content: "·";
-    margin-right: 14px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    color: var(--ink-2);
   }
   h1 {
     margin: 20px 0 22px;

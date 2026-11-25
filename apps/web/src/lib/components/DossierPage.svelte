@@ -14,7 +14,6 @@ import {
   ageIn,
   bridgeNote,
   citationNumbers,
-  dossierKindLabel,
   observeSectionToc,
   reignSpans,
   roman,
@@ -233,9 +232,8 @@ async function copyText(kind: "cite" | "share") {
 <section class="hero">
   <div class="hero-text">
     <p class="kicker">
-      <span class="kind">{dossierKindLabel(dossier)}</span>
       <span class="region">{REGION_LABELS[dossier.region]}</span>
-      <span class="era">{dossier.eraLabel}</span>
+      <span class="era">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
     </p>
     <h1>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
@@ -743,41 +741,28 @@ async function copyText(kind: "cite" | "share") {
   .hero-text {
     padding-bottom: 64px;
   }
-  /* Each item carries its own dot in a gutter to its left; a dot that would start a line is clipped. */
+  /* One line: where, in the region's tone, then when, in italic numerals. */
   .kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    row-gap: 4px;
-    margin: 0 0 0 -28px;
-    clip-path: inset(0 0 0 28px);
+    gap: 4px 16px;
+    margin: 0;
   }
-  .kind,
-  .region,
-  .era {
+  .region {
     font-family: var(--sans);
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-  }
-  .kind {
-    color: var(--rubric);
-  }
-  .region {
     color: var(--deep);
   }
   .era {
-    color: var(--muted);
-  }
-  .kind::before,
-  .region::before,
-  .era::before {
-    content: "·";
-    display: inline-block;
-    width: 28px;
-    text-align: center;
-    color: var(--muted);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 16px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--ink-2);
   }
   h1 {
     margin: 22px 0 22px;

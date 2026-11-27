@@ -224,6 +224,31 @@ export async function fetchWikipediaTitlesIntoVault(
   return summary;
 }
 
+async function harvestQidLangPages(
+  vault: Vault,
+  qid: Qid,
+  langs: readonly string[],
+  today: string,
+): Promise<number> {
+  const hit = await vault.get("wikidata", qid);
+  if (hit.status !== "hit") return 0;
+  const entity = parseWikidataEntity(hit.bytes);
+  let harvested = 0;
+  for (const lang of langs) {
+    const title = entity.sitelinks[`${lang}wiki`];
+    if (!title) continue;
+    try {
+      const status = await fetchWikipediaPage(vault, lang, title, today);
+      if (status === "pinned") harvested += 1;
+    } catch (error) {
+      console.warn(
+        `  wiki harvest skip ${qid} (${lang}:${title}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return harvested;
+}
+
 /**
  * Explicitly harvest & SHA-256-pin Wikidata entities, linked multilingual Wikipedia pages,
  * and Commons P18 metadata into `data/vault` on demand (never run automatically during offline `seed`).
@@ -237,16 +262,10 @@ export async function harvestQidsIntoVault(
   await fetchWikimediaEntityBatch(vault, qids, today);
   let harvested = 0;
 
-  for (const qid of qids) {
-    const hit = await vault.get("wikidata", qid);
-    if (hit.status !== "hit") continue;
-    const entity = parseWikidataEntity(hit.bytes);
-    for (const lang of langs) {
-      const title = entity.sitelinks[`${lang}wiki`];
-      if (title) {
-        const status = await fetchWikipediaPage(vault, lang, title, today);
-        if (status === "pinned") harvested += 1;
-      }
+  for (const [idx, qid] of qids.entries()) {
+    harvested += await harvestQidLangPages(vault, qid, langs, today);
+    if (qids.length >= 25 && ((idx + 1) % 25 === 0 || idx + 1 === qids.length)) {
+      console.log(`  qid harvest: ${idx + 1}/${qids.length} (newly pinned=${harvested})`);
     }
   }
   return harvested;

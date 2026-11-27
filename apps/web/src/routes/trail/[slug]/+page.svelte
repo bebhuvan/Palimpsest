@@ -130,10 +130,17 @@ const jsonLd = $derived({
           <p class="detail">
             {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources" aria-label={`Source ${n}`}>{n}</a>{/each}</sup>
           </p>
-          {#if s.dossierSlug}
-            <a href={`/dossier/${s.dossierSlug}`} class="gz-action">
-              <span class="gz-medal"><Icon name="arrow" size={18} /></span><span>Read the dossier for this stop</span>
-            </a>
+          {#if s.dossierSlug || s.entitySlug}
+            <div class="stop-doors">
+              {#if s.dossierSlug}
+                <a href={`/dossier/${s.dossierSlug}`} class="gz-action">
+                  <span class="gz-medal"><Icon name="arrow" size={18} /></span><span>Read the dossier for this stop</span>
+                </a>
+              {/if}
+              {#if s.entitySlug}
+                <a href={`/entity/${s.entitySlug}`} class="text-link">Open record →</a>
+              {/if}
+            </div>
           {/if}
         </section>
         {#if s.arcToNext && i < trail.stops.length - 1}
@@ -351,6 +358,12 @@ const jsonLd = $derived({
   }
   sup a {
     color: var(--rubric);
+  }
+  .stop-doors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
   }
   .interlude {
     display: flex;

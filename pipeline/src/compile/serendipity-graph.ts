@@ -100,6 +100,182 @@ const STOPWORDS = new Set([
   "years",
 ]);
 
+const ARC_EXTRA_STOPWORDS = new Set([
+  "from",
+  "into",
+  "west",
+  "east",
+  "north",
+  "south",
+  "road",
+  "silk",
+  "sea",
+  "ship",
+  "ships",
+  "port",
+  "ports",
+  "ocean",
+  "river",
+  "silver",
+  "gold",
+  "spice",
+  "spices",
+  "cloth",
+  "paper",
+  "press",
+  "book",
+  "books",
+  "war",
+  "wars",
+  "treaty",
+  "route",
+  "routes",
+  "league",
+  "atlas",
+  "court",
+  "embassy",
+  "mission",
+  "exile",
+  "letter",
+  "letters",
+  "chronicle",
+  "temple",
+  "temples",
+  "mosque",
+  "school",
+  "academy",
+  "council",
+  "mint",
+  "coin",
+  "coins",
+  "grain",
+  "textile",
+  "textiles",
+  "copper",
+  "iron",
+  "stone",
+  "jade",
+  "porcelain",
+  "across",
+  "persian",
+  "correspondence",
+  "mountain",
+  "eurasian",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "twenty",
+  "thirty",
+  "forty",
+  "fifty",
+  "hundred",
+  "india",
+  "japan",
+  "ethiopia",
+  "java",
+  "allied",
+  "andean",
+  "saharan",
+  "gujarati",
+  "malabar",
+  "asian",
+  "nile",
+  "deccan",
+  "bronze",
+  "cuneiform",
+  "manuscript",
+  "song",
+  "monsoon",
+]);
+
+const ARC_PLACE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  alexandria: ["alexandria"],
+  babylon: ["babylon", "baghdad"],
+  beijing: ["beijing", "peking"],
+  peking: ["beijing", "peking"],
+  benin: ["benin", "edo"],
+  bombay: ["bombay", "mumbai"],
+  cairo: ["cairo", "fustat"],
+  calcutta: ["calcutta", "kolkata"],
+  changan: ["changan", "xian", "sian"],
+  xian: ["changan", "xian", "sian"],
+  sian: ["changan", "xian", "sian"],
+  constantinople: ["constantinople", "istanbul", "byzantium"],
+  cordoba: ["cordoba", "qurtuba"],
+  dadu: ["dadu", "khanbaliq"],
+  khanbaliq: ["dadu", "khanbaliq"],
+  edo: ["edo", "tokyo"],
+  florence: ["florence", "firenze"],
+  pataliputra: ["pataliputra", "patna"],
+  rome: ["rome", "roma"],
+  tenochtitlan: ["tenochtitlan", "mexico"],
+  timbuktu: ["timbuktu", "mali"],
+  venice: ["venice", "venezia"],
+};
+
+/**
+ * Curated arcs whose true destination lacks a co-era/topical dossier in the 142-dossier corpus
+ * and must stay unlinked rather than snapping to a nearby but unrelated dossier.
+ */
+const SKIP_AUTO_DOOR_ARCS = new Set([
+  "anz-florey-blackburn-1940::arc-nelson-manchester-nucleus",
+  "bengal-cosmopolis-1913::arc-faridpur-calcutta-1916",
+  "cairo-mamluk-1450::arc-alexandria-venice-1450",
+  "champa-dai-viet-1050::arc-champa-fujian-rice",
+  "constantinople-1425::arc-ankara-const",
+  "india-partition-1947::arc-partition-punjab-bengal",
+  "isfahan-silk-1615::arc-isfahan-aleppo-venice-silk",
+  "khotan-turfan-oasis-400::arc-khotan-jade-changan",
+  "loja-cinchona-botany-1640::arc-loja-rome-beijing-quinine",
+  "madurai-sangam-literature-200::arc-madurai-korkai-pearls",
+  "majapahit-trowulan-1365::arc-majapahit-melaka-china",
+  "manchester-steam-1785::arc-manchester-bengal-textiles",
+  "muziris-red-sea-60::arc-misenum-rome-79",
+  "orkhon-turkic-steppe-732::arc-orkhon-changan-diplomacy",
+  "ryukyu-ming-1453::arc-ryukyu-fuzhou-1453",
+  "samanid-bukhara-950::arc-bukhara-baghdad-books",
+  "samarkand-herat-1445::arc-samarkand-istanbul-1472",
+  "shanghai-tokyo-modernism-1922::arc-shanghai-commercial-press",
+  "silk-road-dunhuang-400::arc-dunhuang-changan-sutras",
+  "smallpox-eradication-1977::arc-smallpox-geneva-coldwar-pact",
+  "timbuktu-1325::arc-fez-timbuktu",
+  "year-1453::arc-edirne-constantinople-1453",
+  "year-1453::arc-mainz-print-1453",
+]);
+
+function normalizeArcText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’ʼ]s\b/gi, "")
+    .replace(/['’ʼ]/g, "")
+    .toLowerCase();
+}
+
+function normalizedArcTokens(text: string): Set<string> {
+  const tokens = normalizeArcText(text).match(/[a-z]{4,}/g) ?? [];
+  const expanded = new Set<string>();
+  for (const token of tokens) {
+    if (STOPWORDS.has(token) || ARC_EXTRA_STOPWORDS.has(token)) continue;
+    expanded.add(token);
+    const aliases = ARC_PLACE_ALIASES[token];
+    if (aliases) {
+      for (const alias of aliases) expanded.add(alias);
+    }
+  }
+  return expanded;
+}
+
+function spanGap(a: readonly [number, number], b: readonly [number, number]): number {
+  if (a[1] < b[0]) return b[0] - a[1];
+  if (b[1] < a[0]) return a[0] - b[1];
+  return 0;
+}
+
 function scoreArcTarget(
   source: Dossier,
   arc: Dossier["connections"][number],
@@ -115,11 +291,14 @@ function scoreArcTarget(
   const dist = Math.min(toDist, fromDist);
   if (dist > 450) return undefined;
 
-  const candWords = `${cand.title} ${cand.subtitle}`.toLowerCase();
-  const hasWordMatch = [...arcWords].some((w) => !STOPWORDS.has(w) && candWords.includes(w));
   const yearGap = Math.abs(source.focalYear - cand.focalYear);
-  if (yearGap > 450 && !hasWordMatch) return undefined;
-  return dist + yearGap * 0.35 - (hasWordMatch ? 180 : 0);
+  if (yearGap > 450) return undefined;
+  if (spanGap(arc.yearSpan, cand.yearSpan) > 75) return undefined;
+
+  const candWordSet = normalizedArcTokens(`${cand.title} ${cand.subtitle}`);
+  const hasWordMatch = [...arcWords].some((w) => candWordSet.has(w));
+  if (!hasWordMatch) return undefined;
+  return dist + yearGap * 0.35 - 180;
 }
 
 function extractArcTargets(
@@ -128,7 +307,7 @@ function extractArcTargets(
   dossiers: readonly Dossier[],
 ): Dossier | undefined {
   let best: { dossier: Dossier; score: number } | undefined;
-  const arcWords = new Set(`${arc.label} ${arc.to.name}`.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+  const arcWords = normalizedArcTokens(`${arc.label} ${arc.to.name}`);
 
   for (const cand of dossiers) {
     const score = scoreArcTarget(source, arc, arcWords, cand);
@@ -144,6 +323,7 @@ export function wireArcDossierDoors(dossiers: Dossier[]): void {
   for (const dossier of dossiers) {
     for (const arc of dossier.connections) {
       if (arc.dossierSlug) continue;
+      if (SKIP_AUTO_DOOR_ARCS.has(`${dossier.slug}::${arc.id}`)) continue;
       const target = extractArcTargets(dossier, arc, dossiers);
       if (target) arc.dossierSlug = target.slug;
     }

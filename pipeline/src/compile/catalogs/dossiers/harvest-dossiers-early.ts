@@ -74,6 +74,7 @@ async function buildRyukyuDossier(m: MediaFn): Promise<Dossier> {
         label: "Grand Canal Tax-Grain Lifeblood",
         summary:
           "Millions of dan of southern rice ascended lock gates across Shandong—threatened repeatedly by the 1453 Yellow River avulsions.",
+        dossierSlug: "beijing-grand-canal-1449",
         citations: ["wdSpine"],
       },
       {
@@ -86,6 +87,7 @@ async function buildRyukyuDossier(m: MediaFn): Promise<Dossier> {
         label: "1449 Tumu Crisis & Yu Qian's Defense of Beijing",
         summary:
           "After Oirat cavalry captured Emperor Yingzong at Tumu, Yu Qian refused court flight south and held Beijing's gates.",
+        dossierSlug: "beijing-grand-canal-1449",
         citations: ["wdSpine", "wpMulti"],
       },
     ],
@@ -246,6 +248,7 @@ async function buildRyukyuDossier(m: MediaFn): Promise<Dossier> {
         longBlurb:
           "Following the capture of Emperor Yingzong by Esen Taishi, Beijing's military reconstruction laid foundations for later stone border walls across Hebei and Shanxi.",
         coords: [115.61, 40.37],
+        qid: "Q1196236",
         ...optMedia("media", imgYingzong),
         citations: ["wdSpine"],
       },
@@ -328,6 +331,7 @@ async function buildSamarkandDossier(m: MediaFn): Promise<Dossier> {
         label: "Abd al-Razzaq Samarqandi's Indian Ocean Embassy",
         summary:
           "Voyaged down the Strait of Hormuz on monsoon ships to witness Calicut's port customs and Hampi's walled bazaar avenues.",
+        dossierSlug: "calicut-muscat-kamal-1495",
         citations: ["wdSpine"],
       },
       {
@@ -364,6 +368,7 @@ async function buildSamarkandDossier(m: MediaFn): Promise<Dossier> {
         label: "Shah Rukh's Embassy Diary Across the Gobi",
         summary:
           "Painter Ghiyath al-Din Naqqash recorded caravanserais, post stations, and silk reception halls from Transoxiana to Beijing.",
+        dossierSlug: "beijing-grand-canal-1449",
         citations: ["wdSpine"],
       },
     ],
@@ -566,6 +571,7 @@ async function buildCairoMamlukDossier(m: MediaFn): Promise<Dossier> {
         label: "Karimi & Imperial Red Sea Pepper Conduit",
         summary:
           "Over 1,000 tons of Malabar pepper annually sailed up the Red Sea and crossed Egypt's desert caravan tracks to Alexandria.",
+        dossierSlug: "kerala-mathematics-malabar-1530",
         citations: ["wdSpine"],
       },
       {
@@ -578,6 +584,7 @@ async function buildCairoMamlukDossier(m: MediaFn): Promise<Dossier> {
         label: "West African Bullion Sustaining Mediterranean Coin",
         summary:
           "Trans-Saharan camel caravans replenished the bullion backing Cairo's Ashrafi dinar after Sultan Barsbay's 1425 currency reform.",
+        dossierSlug: "timbuktu-1325",
         citations: ["wdSpine"],
       },
       {
@@ -754,6 +761,7 @@ async function buildYear1453Dossier(m: MediaFn): Promise<Dossier> {
     schemaVersion: 1,
     slug: "year-1453",
     kind: "year",
+    hostPolitySlug: "ottoman-empire",
     title: "1453: Volcanic Winter, Gutenberg Press & the Golden Horn",
     subtitle:
       "Inside one astonishing year: South Pacific sulfur aerosols cooling Eurasia, Ottoman bronze cannon at Byzantium's walls, Castillon artillery in France, and Mainz movable type",

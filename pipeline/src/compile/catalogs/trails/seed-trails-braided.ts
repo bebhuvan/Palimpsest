@@ -18,6 +18,7 @@ interface BraidedStopSpec {
   headline: string;
   detail: string;
   dossierSlug?: string;
+  entitySlug?: string;
   citations: readonly [SourceId, ...SourceId[]];
   arcToNext?: {
     id: string;
@@ -61,6 +62,7 @@ function buildBraidedTrail(spec: BraidedTrailSpec): OriginTrail {
       headline: stop.headline,
       detail: stop.detail,
       ...(stop.dossierSlug ? { dossierSlug: stop.dossierSlug } : {}),
+      ...(stop.entitySlug ? { entitySlug: stop.entitySlug } : {}),
       ...(stop.arcToNext
         ? {
             arcToNext: {
@@ -117,6 +119,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Yunnan and Sichuan communities domesticated Camellia sinensis and pressed leaves for long-distance storage",
         detail:
           "Western Han tomb finds and Sichuan purchase contracts show brewed tea spreading from southwest mountain valleys into urban households along the Yangtze long before brick caravans crossed Tibet.",
+        dossierSlug: "changan-silk-road-126bce",
         citations: ["wpTeaTrade"],
         arcToNext: {
           id: "trail-tea-1",
@@ -141,6 +144,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Lu Yu's Chajing systematized spring water, bamboo whisks, and celadon bowls in 760–780 while Tea-Horse bureaus traded Sichuan leaf bricks across Lhasa and the Silk Road.",
         dossierSlug: "changan-sogdiana-750",
+        entitySlug: "changan",
         citations: ["wpTeaTrade", "wpChangan"],
         arcToNext: {
           id: "trail-tea-2",
@@ -237,7 +241,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Fast-ripening Champa rice from Vietnam fed a demographic surge in Song cities and Angkor reservoirs",
         detail:
           "By combining hill-slope terracing with Champa strains distributed by imperial prefectures, farmers harvested both rice and winter wheat in a single calendar year.",
-        dossierSlug: "kaifeng-song-1080",
+        dossierSlug: "champa-dai-viet-1050",
+        entitySlug: "champa-fast-rice",
         citations: ["wpRiceHistory"],
         arcToNext: {
           id: "trail-rice-2",
@@ -310,6 +315,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Ancient jars in Veracruz preserve theobromine residues showing cacao beverages three millennia before sugar",
         detail:
           "Villagers fermented sticky cacao pulp in baskets before roasting nibs and grinding them on basalt metates into an unsweetened, chili-spiced, frothy stimulant.",
+        dossierSlug: "san-lorenzo-olmec-1100bce",
+        entitySlug: "olmec-colossal-heads",
         citations: ["wpCacaoChocolate"],
         arcToNext: {
           id: "trail-cacao-1",
@@ -380,6 +387,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Migrant Ghanaian and Ivorian farmers turned shade-grown agroforestry into the world's chocolate heartland",
         detail:
           "Unlike European colonial estates, West African family farmers organized land lineages and cooperative transport to grow cacao beneath forest shade across the Guinea belt.",
+        dossierSlug: "accra-dakar-independence-1960",
         citations: ["wpCacaoChocolate"],
       },
     ],
@@ -453,6 +461,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Sweet navel and blood oranges arrived centuries later via Portuguese monsoon ships from southern China, turning bitter Seville trees into marmalade classics while sweet cultivars spread east and west.",
         dossierSlug: "cordoba-al-andalus-965",
+        entitySlug: "mosque-cathedral-of-cordoba",
         citations: ["wpCitrusHistory", "wpCordoba"],
         arcToNext: {
           id: "trail-citrus-3",
@@ -525,6 +534,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "When Spanish expeditions reached Cusco and Potosi's silver mines, freeze-dried chuño rations kept high-altitude mining camps and pack trains alive.",
         dossierSlug: "cusco-andes-1532",
+        entitySlug: "cusco",
         citations: ["wpPotatoHistory"],
         arcToNext: {
           id: "trail-potato-2",
@@ -548,6 +558,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Dropping thousands of Andean varieties for one 'Lumper' clone invited Phytophthora blight and famine",
         detail:
           "When fungal water mold hit Ireland in 1845 alongside grain exports under British landlordism, a million starved and two million sailed—remaking North American cities.",
+        dossierSlug: "darwin-pasteur-science-1859",
+        entitySlug: "united-kingdom-of-great-britain-and-ireland",
         citations: ["wpPotatoHistory"],
         arcToNext: {
           id: "trail-potato-3",
@@ -596,6 +608,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Semitic miners borrowed Egyptian shapes—like an ox head 'alp'—to spell just their opening consonant sounds",
         detail:
           "Stepped stone inscriptions in Sinai show workers adapting roughly two dozen simple Egyptian signs (ox = A, house = B, water = M) to write their own West Semitic prayers.",
+        dossierSlug: "hatshepsut-punt-1470bce",
         citations: ["wpAlphabetHistory"],
         arcToNext: {
           id: "trail-alpha-1",
@@ -620,6 +633,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Splitting at the Levant, one branch went west with Tyrian ships into Greek, Etruscan, and Latin capitals; the eastern branch via Aramaic spawned Arabic, Syriac, Sogdian, and Mongolian vertical lines.",
         dossierSlug: "carthage-phoenicia-800bce",
+        entitySlug: "phoenician-alphabet",
         citations: ["wpAlphabetHistory"],
         arcToNext: {
           id: "trail-alpha-2",
@@ -644,6 +658,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Carved into sandstone boulders and pillars from Kandahar to Mysore, Brahmi organized consonants systematically by throat, palate, and lip placement.",
         dossierSlug: "alexandria-maurya-250bce",
+        entitySlug: "ashoka",
         citations: ["wpAlphabetHistory", "wpAlexandriaMaurya"],
         arcToNext: {
           id: "trail-alpha-3",
@@ -694,6 +709,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Designed to instruct young princes in alliance-building and deception without dull sermons, the five books braided Jataka tales and folk proverbs into cascading stories-within-stories.",
         dossierSlug: "alexandria-maurya-250bce",
+        entitySlug: "pataliputra-city",
         citations: ["wpPanchatantra"],
         arcToNext: {
           id: "trail-fable-1",
@@ -718,6 +734,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Though the original Pahlavi manuscript later vanished, Syriac Christian translations preserved its path until Baghdad's prose revolution two centuries later.",
         dossierSlug: "justinian-plague-541",
+        entitySlug: "sasanian-empire",
         citations: ["wpPanchatantra"],
         arcToNext: {
           id: "trail-fable-2",
@@ -815,6 +832,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Translating sacred texts and medical botany across languages forced scholars to trace shades of synonymy rather than assume single fixed equivalents.",
         dossierSlug: "alexandria-maurya-250bce",
+        entitySlug: "library-of-alexandria",
         citations: ["wpDictionaryHistory", "wpAlexandriaMaurya"],
         arcToNext: {
           id: "trail-dict-2",
@@ -838,7 +856,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "A Karakhanid scholar mapped Turkic dialects alongside Arabic proverbs for Baghdad's multi-ethnic empire",
         detail:
           "Kashgari listed 7,500 words across Oghuz, Karluk, and Kipchak speech, even tracing loanwords flowing between Persian, Chinese, and steppe riders.",
-        dossierSlug: "karakorum-pax-mongolica-1254",
+        dossierSlug: "kashgar-balasagun-1070",
+        entitySlug: "mahmud-al-kashgari-scholar",
         citations: ["wpDictionaryHistory", "wpKarakorum"],
         arcToNext: {
           id: "trail-dict-3",
@@ -888,6 +907,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Royal librarians baked over 30,000 cuneiform tablets grouped by subject with edge colophons like spine labels",
         detail:
           "Fired accidentally during Nineveh's sack in 612 BCE, clay medicine manuals, Gilgamesh epics, and Venus omen logs survived precisely because librarians indexed multi-tablet series.",
+        entitySlug: "nineveh",
         citations: ["wpLibrariesHistory"],
         arcToNext: {
           id: "trail-lib-1",
@@ -912,6 +932,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Chinese pilgrim Xuanzang carried back hundreds of birch-bark and palm-leaf manuscripts that survived even after Bihar's monastic towers burned centuries later.",
         dossierSlug: "nalanda-gupta-420",
+        entitySlug: "nalanda-mahavihara",
         citations: ["wpLibrariesHistory", "wpSilkRoadBuddhism"],
         arcToNext: {
           id: "trail-lib-2",
@@ -936,6 +957,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Hundreds of thousands of Timbuktu folios endured five centuries inside mud-brick chests—later rescued again in bicycle trunks and rice sacks when conflict returned.",
         dossierSlug: "timbuktu-1325",
+        entitySlug: "sankore-madrasah-timbuktu-manuscripts",
         citations: ["wpLibrariesHistory", "wpTimbuktu"],
         arcToNext: {
           id: "trail-lib-3",
@@ -985,6 +1007,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Lydian rulers punched lion crests onto river electrum lumps so soldiers and merchants skipped scale weighing",
         detail:
           "Within decades, Greek port cities from Aegina to Ionia adopted stamped silver turtles and owls—monetizing retail fish stalls and warship pay alike.",
+        dossierSlug: "athens-persia-480bce",
         citations: ["wpCoinageHistory"],
         arcToNext: {
           id: "trail-coin-1",
@@ -1009,6 +1032,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Mauryan inspectors enforced exact 32-ratti-seed silver weights while bilingual coins stamped Greek on one side and Prakrit Kharosthi on the reverse bridged Bactria and Punjab.",
         dossierSlug: "magadha-axial-500bce",
+        entitySlug: "pataliputra-city",
         citations: ["wpCoinageHistory", "wpAlexandriaMaurya"],
         arcToNext: {
           id: "trail-coin-2",
@@ -1033,6 +1057,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Chinese merchants chopped Spanish pillar coins with steel ink stamps ('chopmarks') to guarantee silver purity, while American colonies legally adopted Spanish dollars as their unit of account.",
         dossierSlug: "potosi-manila-1580",
+        entitySlug: "manila-galleon-route",
         citations: ["wpCoinageHistory", "wpSilverTrade"],
         arcToNext: {
           id: "trail-coin-3",
@@ -1083,6 +1108,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Combining Egypt's 12 daytime + 12 nighttime star hours with Mesopotamia's base-60 fractions created the 24 × 60 × 60 second clock still etched on wristwatches.",
         dossierSlug: "babylon-hammurabi-1750bce",
+        entitySlug: "neo-babylonian-empire",
         citations: ["wpCalendarClock"],
         arcToNext: {
           id: "trail-clock-1",
@@ -1107,6 +1133,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Meanwhile East Asia kept independent 10-day 'xun' weeks alongside 12 dual-hours until Buddhist and Jesuit astronomers synchronized weekly calendars worldwide.",
         dossierSlug: "alexandria-maurya-250bce",
+        entitySlug: "library-of-alexandria",
         citations: ["wpCalendarClock"],
         arcToNext: {
           id: "trail-clock-2",
@@ -1155,6 +1182,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Yet beneath millisecond atomic synchronization, our wristwatches remain Babylonian in base-60 minutes and Levantine-Roman in seven-day names.",
         dossierSlug: "suez-telegraph-1869",
+        entitySlug: "greenwich-mean-time-clock",
         citations: ["wpCalendarClock", "wpTelegraphInternet"],
       },
     ],
@@ -1181,6 +1209,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Writing 'dare' (debit) alongside 'avere' (credit) on facing pages in Hindu-Arabic digits instead of clumsy Roman numerals exposed arithmetic errors immediately.",
         dossierSlug: "venice-alexandria-1295",
+        entitySlug: "republic-of-venice",
         citations: ["wpDoubleEntry", "wpZero"],
         arcToNext: {
           id: "trail-ins-1",
@@ -1205,6 +1234,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Share price tickers, marine underwriting syndicates, and options pricing all evolved beside the Amstel while imposing monopoly coercion on Banda nutmeg islands.",
         dossierSlug: "amsterdam-finance-1602",
+        entitySlug: "amsterdam-stock-exchange",
         citations: ["wpDoubleEntry"],
         arcToNext: {
           id: "trail-ins-2",
@@ -1252,6 +1282,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Shipping lists, mortality tables, and regulated reserves turned medieval voyage bets into modern health and fire risk pools",
         detail:
           "Underneath modern actuarial spreadsheets live the exact dual-column books Luca Pacioli printed in Venice and the risk-sharing customs of caravan and monsoon ports.",
+        dossierSlug: "manchester-steam-1785",
         citations: ["wpDoubleEntry"],
       },
     ],
@@ -1278,6 +1309,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Though stratified by class, Mesopotamian codes from Ur-Nammu to Hammurabi established a lasting norm: litigants could point to fixed public writing rather than secret caprice.",
         dossierSlug: "babylon-hammurabi-1750bce",
+        entitySlug: "code-of-hammurabi",
         citations: ["wpConstitutionLaw"],
         arcToNext: {
           id: "trail-law-1",
@@ -1302,6 +1334,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Written bronze jury tokens and civic audits constrained officeholders, sparking constitutional debates later adapted across Mediterranean and Enlightenment republics.",
         dossierSlug: "athens-persia-480bce",
+        entitySlug: "athens-mint",
         citations: ["wpConstitutionLaw"],
         arcToNext: {
           id: "trail-law-2",
@@ -1326,6 +1359,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Passed orally through griot families for eight centuries and registered by UNESCO, Kouroukan Fouga bound rulers through public oath long before Atlantic declarations.",
         dossierSlug: "timbuktu-1325",
+        entitySlug: "sunjata-keita",
         citations: ["wpConstitutionLaw", "wpTimbuktu"],
         arcToNext: {
           id: "trail-law-3",
@@ -1350,6 +1384,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Forcing European empires to confront their own hypocritical exceptions, Black Jacobins turned parchment rights into universal emancipation.",
         dossierSlug: "haiti-atlantic-1791",
+        entitySlug: "haiti",
         citations: ["wpConstitutionLaw"],
       },
     ],
@@ -1424,6 +1459,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "First Galileo in Padua and soon Antonie van Leeuwenhoek in Delft proved human naked sight covered only a tiny fraction of reality.",
         dossierSlug: "galileo-scientific-revolution-1610",
+        entitySlug: "galileo-galilei",
         citations: ["wpEyeglassesOptics", "wpHistoryOfScience"],
         arcToNext: {
           id: "trail-lens-3",
@@ -1447,6 +1483,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Mathematical wave optics yielded thin distortion-free lenses for billions of eyes and laboratory microscopes",
         detail:
           "From a Cairo darkroom's geometry to pocket eyeglasses and chip-etching lithography lenses, humankind expanded its sight through shared glass craft.",
+        dossierSlug: "gottingen-paris-symmetry-1918",
         citations: ["wpEyeglassesOptics"],
       },
     ],
@@ -1472,6 +1509,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Sri Lankan stone infirmaries and Sasanian Jundishapur united Greek, Indian Ayurvedic, and Syriac physicians",
         detail:
           "King Buddhadhasa's Sri Lankan hospitals and Jundishapur's medical academy proved diverse medical schools could diagnose side by side under civic patronage.",
+        dossierSlug: "baghdad-house-of-wisdom-830",
+        entitySlug: "sasanian-empire",
         citations: ["wpBimaristan"],
         arcToNext: {
           id: "trail-hosp-1",
@@ -1496,6 +1535,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Eight thousand people could seek care daily in Cairo's endowed complex where muhtasib inspectors tested pharmacists' weights and physicians sat clinical examinations.",
         dossierSlug: "cairo-mamluk-1450",
+        entitySlug: "bimaristan-hospital-model",
         citations: ["wpBimaristan"],
         arcToNext: {
           id: "trail-hosp-2",
@@ -1520,6 +1560,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "When Ignaz Semmelweis and Joseph Lister combined germ theory with clinical hygiene, surgical survival soared.",
         dossierSlug: "year-1543",
+        entitySlug: "andreas-vesalius",
         citations: ["wpBimaristan", "wp1543"],
         arcToNext: {
           id: "trail-hosp-3",
@@ -1544,6 +1585,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Even today, the separation of inpatient triage, outpatient pharmacy dispensing, and teaching rounds echoes Baghdad and Cairo's medieval bimaristans.",
         dossierSlug: "dna-penicillin-1953",
+        entitySlug: "penicillin-antibiotic",
         citations: ["wpHistoryOfScience", "wpBimaristan"],
       },
     ],
@@ -1570,6 +1612,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "His manual on Hindu numerals walked merchants step by step through decimal division while Hisab al-Jabr demonstrated equation restoration ('al-jabr') geometrically.",
         dossierSlug: "baghdad-house-of-wisdom-830",
+        entitySlug: "al-khwarizmi",
         citations: ["wpAlgebraAlgorithm", "wpZero"],
         arcToNext: {
           id: "trail-algo-1",
@@ -1593,7 +1636,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Robert of Chester and Adelard of Bath rendered al-Khwarizmi into Latin just as Leonardo of Pisa popularized them in Tuscany",
         detail:
           "Equipped with zero, negative balance debt rules, and equation reductions, Mediterranean merchants abandoned counting-boards for pen-and-paper computation.",
-        dossierSlug: "cordoba-al-andalus-965",
+        dossierSlug: "palermo-toledo-translations-1150",
+        entitySlug: "al-khwarizmi",
         citations: ["wpAlgebraAlgorithm", "wpCordoba"],
         arcToNext: {
           id: "trail-algo-2",
@@ -1617,6 +1661,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Kerala astronomers calculated trigonometric tables to eleven decimal places using convergent infinite algorithms",
         detail:
           "Recorded in Malayalam-Sanskrit works like Yuktibhasa, teachers proved remainder corrections using rational geometric steps across generations of students.",
+        dossierSlug: "kerala-mathematics-malabar-1530",
+        entitySlug: "yuktibhasa-malayalam-proofs",
         citations: ["wpAlgebraAlgorithm", "wpZero"],
         arcToNext: {
           id: "trail-algo-3",
@@ -1641,6 +1687,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Every compiler, GPS pathfinder, and image filter on Earth runs sequences still echoing a Central Asian scholar's Arabic textbook in ninth-century Baghdad.",
         dossierSlug: "world-war-two-1942",
+        entitySlug: "alan-turing",
         citations: ["wpAlgebraAlgorithm"],
       },
     ],
@@ -1713,6 +1760,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Milkmaids' cowpox lore guided Edward Jenner to swap dangerous human pox fluid for safe milder cowpox lymph",
         detail:
           "Eliminating the risk of triggering outbreaks, Jenner's cowpox 'vaccine' sparked an immediate transatlantic scramble to transport live lymph over long ocean voyages.",
+        dossierSlug: "smallpox-eradication-1977",
+        entitySlug: "edward-jenner-pioneer",
         citations: ["wpVaccinationHistory"],
         arcToNext: {
           id: "trail-vax-3",
@@ -1787,6 +1836,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Even Timur played grand 11×10 variants across Samarkand while eastward variants branched into Chinese xiangqi, Korean janggi, and Japanese shogi.",
         dossierSlug: "baghdad-house-of-wisdom-830",
+        entitySlug: "abbasid-caliphate",
         citations: ["wpChessHistory", "wpBaghdad"],
         arcToNext: {
           id: "trail-chess-2",
@@ -1859,6 +1909,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Persian woodcarvers scooped light mulberry or walnut bodies into bent-neck four-stringed barbats",
         detail:
           "Court musicians like Barbad paired poetic meters to barbat frets, sending one caravan lineage northeast through Sogdiana and another southwest to Arab courts.",
+        dossierSlug: "baghdad-house-of-wisdom-830",
+        entitySlug: "sasanian-empire",
         citations: ["wpLuteOud"],
         arcToNext: {
           id: "trail-oud-1",
@@ -1883,6 +1935,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "A Persian-inlaid five-string biwa made of red sandalwood from Southeast Asia still rests intact in Japan's 8th-century Shosoin treasury at Nara.",
         dossierSlug: "changan-sogdiana-750",
+        entitySlug: "shosoin-cypress-vault",
         citations: ["wpLuteOud", "wpChangan"],
         arcToNext: {
           id: "trail-oud-2",
@@ -1907,6 +1960,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Meanwhile Perso-Central Asian long-necked tamburs entered north India alongside veenas, later evolving under Amir Khusrau's heritage into the three/many-string sitar.",
         dossierSlug: "cordoba-al-andalus-965",
+        entitySlug: "mosque-cathedral-of-cordoba",
         citations: ["wpLuteOud", "wpCordoba"],
         arcToNext: {
           id: "trail-oud-3",
@@ -1955,7 +2009,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Miners in Kashan extracted pure 'su-ma-li' cobalt ore that yielded vivid sapphire beneath high-temperature glaze",
         detail:
           "Persian potters had brushed cobalt onto white tin-glazed bowls since Abbasid Basra, but Mongol unified Eurasia let raw Kashan cobalt travel four thousand miles east.",
-        dossierSlug: "isfahan-silk-1615",
+        dossierSlug: "karakorum-pax-mongolica-1254",
+        entitySlug: "ilkhanate-iran",
         citations: ["wpPorcelainCobalt"],
         arcToNext: {
           id: "trail-blue-1",
@@ -2004,6 +2059,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Blue-and-white dishes inspired Turkish Iznik tiles, Safavid Isfahan imitation wares, and Mexican Talavera Poblana pottery within a single lifetime.",
         dossierSlug: "hirado-ayutthaya-1615",
+        entitySlug: "edo-porcelain-medicine-bottle",
         citations: ["wpPorcelainCobalt"],
         arcToNext: {
           id: "trail-blue-3",
@@ -2027,6 +2083,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "'Delft Blue' turned a Persian-Chinese synthesis into a Dutch civic emblem—until Saxony cracked true kaolin in 1708",
         detail:
           "Your grandma's blue-and-white willow saucer joins Persian cobalt chemistry, Chinese porcelain fire, Japanese Arita kilns, and Dutch maritime trade on one plate.",
+        dossierSlug: "amsterdam-finance-1602",
         citations: ["wpPorcelainCobalt"],
       },
     ],
@@ -2077,6 +2134,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Drawboy pattern-reading traditions traveled from Syria and Sicily straight north into Renaissance Italian velvet looms of Lucca, Venice, and Lyon.",
         dossierSlug: "samanid-bukhara-950",
+        entitySlug: "bukhara-mint",
         citations: ["wpSilkDrawloom"],
         arcToNext: {
           id: "trail-loom-2",
@@ -2174,7 +2232,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Soaring pendentives carried brick arches over square halls, later studied masterfully by Ottoman architect Mimar Sinan",
         detail:
           "Fired hollow Rhodes bricks and crushed-tile hydraulic mortar kept Hagia Sophia light enough to endure centuries of earthquakes—a schoolbook for Islamic domed mosques.",
-        dossierSlug: "constantinople-1425",
+        dossierSlug: "justinian-plague-541",
         citations: ["wpArchDome", "wpConstantinople"],
         arcToNext: {
           id: "trail-dome-2",
@@ -2273,6 +2331,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Hebrew, Arabic, and Latin-inscribed brass astrolabes—like the bilingual Toledan pieces carrying Arabic stars beside Latin months—served three faith communities side by side.",
         dossierSlug: "cordoba-al-andalus-965",
+        entitySlug: "taifa-of-cordoba",
         citations: ["wpAstrolabe", "wpCordoba"],
         arcToNext: {
           id: "trail-astro-2",
@@ -2297,6 +2356,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Following Timurid collapse, Ali Qushji carried Samarkand tables directly to Istanbul while Humayun and Jai Singh cast towering brass astrolabes in Delhi and Lahore.",
         dossierSlug: "samarkand-herat-1445",
+        entitySlug: "ali-qushji",
         citations: ["wpAstrolabe"],
         arcToNext: {
           id: "trail-astro-3",
@@ -2371,6 +2431,7 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
         detail:
           "Recorded in 1552 in the Badianus Herbal by Nahua scholar Martin de la Cruz, Mexico's botanical classification stunned visiting Renaissance herbalists.",
         dossierSlug: "tenochtitlan-1519",
+        entitySlug: "chinampas-maize-chili-amaranth-gardens",
         citations: ["wpBotanicalGarden", "wpTenochtitlan"],
         arcToNext: {
           id: "trail-garden-2",
@@ -2394,7 +2455,8 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Inside brick walls guarded against herbal thieves, Venetian ships brought lilacs, jasmine, and potatoes to flower",
         detail:
           "Still flourishing on its 1545 ground plan today, Padua hosted Europe's earliest surviving cultivated chaste trees, sycamores, and American succulents.",
-        dossierSlug: "year-1543",
+        dossierSlug: "florence-venice-anatomy-1510",
+        entitySlug: "padua-botanical-garden",
         citations: ["wpBotanicalGarden"],
         arcToNext: {
           id: "trail-garden-3",
@@ -2423,9 +2485,1028 @@ const BRAIDED_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
       },
     ],
   },
+  {
+    slug: "quinine-and-artemisinin",
+    title: "Malaria Fever Pill: Cold-Soaked Qinghao & Andean Bark to Artemisinin",
+    everydayItem: "Malaria Fever Pill",
+    hook: "How fourth-century Daoist herb manuals and Quechua fever-bark harvesters shaped modern antimalarial chemistry across four continents.",
+    accentColor: "#0F766E",
+    theme: "science-medicine",
+    lenses: ["craft", "voices", "peoples"],
+    yearSpan: [320, 1972],
+    summary:
+      "Every modern malaria tablet traces back to two distinct botanical traditions: Ge Hong's 340 CE cold-water qinghao extract in south China and Andean quina-quina bark from Loja—later united by colonial alkaloid plantations, swadeshi chemists in Calcutta, and Tu Youyou's cold-ether breakthrough.",
+    stops: [
+      {
+        placeName: "Jiankang & Lingnan Marshes",
+        coords: [118.79, 32.06],
+        year: 320,
+        eraLabel: "Cold-Water Qinghao Infusion",
+        headline:
+          "Ge Hong warned readers never to boil sweet wormwood, prescribing cold wrung juice for intermittent fevers",
+        detail:
+          "Inside Zhouhou Beiji Fang, Ge Hong preserved a temperature-sensitive extraction trick—cold-soaking Artemisia annua leaves—that survived intact for sixteen centuries.",
+        dossierSlug: "beijing-artemisinin-science-1972",
+        entitySlug: "ge-hong-jin-physician",
+        citations: ["wpArtemisinin", "wpHistoryOfScience"],
+        arcToNext: {
+          id: "trail-quinine-1",
+          kind: "science",
+          lenses: ["routes", "peoples"],
+          toName: "Loja & Lima, Viceroyalty of Peru",
+          toCoords: [-79.2, -4.0],
+          yearSpan: [1630, 1640],
+          label: "Quechua Fever Bark Enters Global Pharmacies",
+          summary:
+            "Meanwhile in the cloud forests of Loja, Andean healers used quina-quina bark against shivering fevers long before Jesuit traders shipped cinchona chests to Rome and Beijing.",
+          citations: ["wpCinchona", "wpQuinine"],
+        },
+      },
+      {
+        placeName: "Loja & Lima, Andes",
+        coords: [-79.2, -4.0],
+        year: 1640,
+        eraLabel: "Quechua Quina-Quina Bark",
+        headline:
+          "Cloud-forest bark harvesters supplied the alkaloid quinine that later armed empires and saved millions from malaria",
+        detail:
+          "Shipped through Callao as 'Jesuit's bark', cinchona trees were stripped across Ecuador and Peru while botanists like José Celestino Mutis and local collectors mapped species altitude by altitude.",
+        dossierSlug: "loja-cinchona-botany-1640",
+        entitySlug: "quinine-alkaloid-medicine",
+        citations: ["wpCinchona", "wpQuinine"],
+        arcToNext: {
+          id: "trail-quinine-2",
+          kind: "science",
+          lenses: ["craft", "voices"],
+          toName: "Calcutta & Nilgiri Plantations",
+          toCoords: [88.36, 22.57],
+          yearSpan: [1860, 1905],
+          label: "Alkaloid Gardens & Swadeshi Pharmaceutical Labs",
+          summary:
+            "British plantations moved Andean cinchona seeds to Darjeeling and the Nilgiris while Prafulla Chandra Ray built Bengal Chemical in Calcutta to break imported drug monopolies.",
+          citations: ["wpQuinine", "wpHistoryOfScience"],
+        },
+      },
+      {
+        placeName: "Calcutta & Nilgiri Hills",
+        coords: [88.36, 22.57],
+        year: 1892,
+        eraLabel: "Indigenous Alkaloid Chemistry",
+        headline:
+          "P. C. Ray and Bengal chemists turned botanical pharmacology into self-reliant laboratory production",
+        detail:
+          "Working in Presidency College and Bengal Chemical & Pharmaceutical Works, Ray trained a generation of Indian chemists to standardize febrifuges and clinical salts locally.",
+        dossierSlug: "calcutta-dhaka-physics-1924",
+        entitySlug: "pc-ray-swadeshi-chemistry",
+        citations: ["wpQuinine", "wpHistoryOfScience"],
+        arcToNext: {
+          id: "trail-quinine-3",
+          kind: "science",
+          lenses: ["craft", "voices"],
+          toName: "Beijing & Kunming Project 523",
+          toCoords: [116.4, 39.9],
+          yearSpan: [1967, 1972],
+          label: "Drug-Resistant Malaria Drives Return to Ge Hong",
+          summary:
+            "When Plasmodium falciparum developed widespread chloroquine resistance, Tu Youyou's Project 523 team re-read Ge Hong's 340 CE cold-soak instruction and switched from boiling water to low-temperature ether.",
+          citations: ["wpArtemisinin"],
+        },
+      },
+      {
+        placeName: "Beijing & Kunming Laboratories",
+        coords: [116.4, 39.9],
+        year: 1972,
+        eraLabel: "Cold-Ether Qinghaosu Isolation",
+        headline:
+          "Tu Youyou's low-temperature extraction isolated crystalline artemisinin after 190 failed boiling trials",
+        detail:
+          "Confirmed first on mice and then tested by Tu Youyou on herself before clinical field trials in Hainan, artemisinin combination therapy became the frontline global cure for malaria.",
+        dossierSlug: "beijing-artemisinin-science-1972",
+        entitySlug: "artemisinin-molecule",
+        citations: ["wpArtemisinin", "wpHistoryOfScience"],
+      },
+    ],
+  },
+  {
+    slug: "crucible-steel-wootz-iron",
+    title: "Steel Blade & Spring: Nok Furnaces & Kushite Slag to Wootz Crucibles",
+    everydayItem: "Steel Blade & Spring",
+    hook: "How West African natural-draft furnaces, Nile bloomeries, and Deccan crucible-steel cakes forged the world's finest edged steel.",
+    accentColor: "#475569",
+    theme: "craft-music-games",
+    lenses: ["craft", "routes", "peoples"],
+    yearSpan: [-500, 1820],
+    summary:
+      "Long before Bessemer converters, African and South Asian metallurgists mastered high-temperature smelting. From Nok and Meroë's towering slag heaps to Tamil and Telangana crucible cakes exported westward as 'Damascus' blades, steel traveled through workshops from Nigeria to Mysore and Sheffield.",
+    stops: [
+      {
+        placeName: "Taruga & Nok River Valley",
+        coords: [8.03, 9.5],
+        year: -500,
+        eraLabel: "Early West African Iron Smelting",
+        headline:
+          "Taruga's clay shaft furnaces smelted iron ore alongside terracotta sculptors centuries before classical Rome",
+        detail:
+          "Excavated tuyeres and slag pits across central Nigeria show Nok ironworkers firing high-heat bloomeries alongside their celebrated hollow-coil terracotta figures.",
+        dossierSlug: "nok-niger-iron-400bce",
+        entitySlug: "taruga-iron-site",
+        citations: ["wpNokCulture"],
+        arcToNext: {
+          id: "trail-steel-1",
+          kind: "craft",
+          lenses: ["craft", "routes"],
+          toName: "Meroë, Kingdom of Kush",
+          toCoords: [33.74, 16.93],
+          yearSpan: [-300, 25],
+          label: "Sub-Saharan Iron & Nile Bloomery Expansion",
+          summary:
+            "On the middle Nile, Kushite smiths turned Meroë into a royal ironworking hub whose vast black slag mounds still flank sandstone pyramids.",
+          citations: ["wpNokCulture", "wpWootzSteel"],
+        },
+      },
+      {
+        placeName: "Meroë, Kingdom of Kush",
+        coords: [33.74, 16.93],
+        year: -25,
+        eraLabel: "Nile Slag Mounds & Iron Workshops",
+        headline:
+          "Kushite furnaces supplied hoes, spearheads, and masonry chisels along Nubian-Red Sea trade corridors",
+        detail:
+          "Meroitic workshops used bellowed shaft furnaces lined with refractory clay, fueling monumental temple carving and desert defense.",
+        dossierSlug: "meroe-kush-25bce",
+        entitySlug: "kushite-iron-state",
+        citations: ["wpWootzSteel"],
+        arcToNext: {
+          id: "trail-steel-2",
+          kind: "trade",
+          lenses: ["routes", "craft"],
+          toName: "Kodumanal & Madurai, Tamilakam",
+          toCoords: [78.11, 9.92],
+          yearSpan: [-100, 200],
+          label: "Red Sea Merchants Load Indian Crucible Steel",
+          summary:
+            "Greek and Roman ships riding the summer monsoon to Muziris and South India carried home 'Indian iron and steel' forged in sealed clay crucibles.",
+          citations: ["akPeriplus", "wpWootzSteel"],
+        },
+      },
+      {
+        placeName: "Kodumanal, Golconda & Madurai",
+        coords: [78.11, 9.92],
+        year: 200,
+        eraLabel: "Tamil Urukku & Deccan Crucible Cakes",
+        headline:
+          "Sealed clay crucibles packed with wrought iron and charred leaves melted into banded ultra-high-carbon wootz ingots",
+        detail:
+          "Called urukku in Tamil and hukka-metal in Telangana, slow-cooled crucible cakes developed microscopic carbide bands that Damascus and Persian bladesmiths forged into watered patterns.",
+        dossierSlug: "madurai-sangam-literature-200",
+        entitySlug: "wootz-crucible-steel",
+        citations: ["wpWootzSteel", "akPeriplus"],
+        arcToNext: {
+          id: "trail-steel-3",
+          kind: "science",
+          lenses: ["craft", "voices"],
+          toName: "Seringapatam & Sheffield Foundries",
+          toCoords: [76.69, 12.42],
+          yearSpan: [1792, 1820],
+          label: "Mysore Furnace Surveys Reach European Metallurgists",
+          summary:
+            "Francis Buchanan documented Mysore's conical steel furnaces in 1800, sending ingots to London where Michael Faraday analyzed their trace chemistry.",
+          citations: ["akBuchanan1", "wpWootzSteel", "plFaraday"],
+        },
+      },
+      {
+        placeName: "Seringapatam & Sheffield",
+        coords: [76.69, 12.42],
+        year: 1800,
+        eraLabel: "Buchanan's Survey & Faraday's Alloys",
+        headline:
+          "South Indian crucible cakes prompted Michael Faraday's 1819 alloy experiments in London",
+        detail:
+          "Before British disarming and charcoal restrictions shuttered rural Indian furnaces, wootz cakes helped launch modern alloy metallurgy and precision springs.",
+        dossierSlug: "mysore-malabar-1792",
+        entitySlug: "tipu-sultan",
+        citations: ["akBuchanan1", "wpWootzSteel", "plFaraday"],
+      },
+    ],
+  },
+  {
+    slug: "salt-caravans-and-monopolies",
+    title: "A Pinch of Salt: Qi Brine Taxes, Saharan Slabs & the Dandi March",
+    everydayItem: "A Pinch of Salt",
+    hook: "How table salt funded ancient Chinese armies, built Saharan caravan cities, and sparked one of the twentieth century's sharpest anti-colonial marches.",
+    accentColor: "#0369A1",
+    theme: "kitchen-crops",
+    lenses: ["routes", "peoples", "voices"],
+    yearSpan: [-650, 1930],
+    summary:
+      "Salt preserves food and keeps human nerves firing—making whoever controls brine wells or desert salt pans master of state revenue. From Guan Zhong's 7th-century BCE salt monopoly and Song percussion-drilled boreholes to Taghaza's salt-block houses and Gandhi's 1930 boil at Dandi, salt traces power from the ground up.",
+    stops: [
+      {
+        placeName: "Linzi, State of Qi",
+        coords: [118.3, 36.82],
+        year: -650,
+        eraLabel: "Guan Zhong's Fiscal Salt Monopoly",
+        headline:
+          "Qi's chancellor taxed coastal sea-salt boiling instead of overt poll taxes, turning brine into quiet state revenue",
+        detail:
+          "Recorded in the Guanzi, state salt licensing let Qi equip iron-tipped plows and bronze-fittings armies without triggering immediate peasant tax revolts.",
+        dossierSlug: "zhou-iron-chariots-650bce",
+        entitySlug: "guan-zhong",
+        citations: ["wpSaltHistory"],
+        arcToNext: {
+          id: "trail-salt-1",
+          kind: "craft",
+          lenses: ["craft", "routes"],
+          toName: "Zigong & Kaifeng Salt Bureau",
+          toCoords: [114.3, 34.8],
+          yearSpan: [1041, 1080],
+          label: "Bamboo Percussion Drills Tap Deep Brine",
+          summary:
+            "By the Northern Song, Sichuan engineers drilled kilometer-deep wells using bamboo cable rigs and issued paper salt-vouchers traded in Kaifeng.",
+          citations: ["wpSaltHistory"],
+        },
+      },
+      {
+        placeName: "Kaifeng & Zigong Brine Wells",
+        coords: [114.3, 34.8],
+        year: 1080,
+        eraLabel: "Bamboo Boreholes & Salt Certificates",
+        headline:
+          "Song paper salt certificates (yan-yin) turned Sichuan deep brine and coastal pans into liquid mercantile credit",
+        detail:
+          "Sichuan saltworkers piped natural gas through bamboo tubes to boil underground brine, while frontier merchants redeemed Kaifeng vouchers for tea and grain.",
+        dossierSlug: "kaifeng-song-1080",
+        entitySlug: "song-kaifeng-metropolis",
+        citations: ["wpSaltHistory"],
+        arcToNext: {
+          id: "trail-salt-2",
+          kind: "trade",
+          lenses: ["routes", "peoples"],
+          toName: "Taghaza & Djenné, Sahara–Niger",
+          toCoords: [-4.58, 13.9],
+          yearSpan: [1200, 1352],
+          label: "Saharan Camel Caravans Trade Salt Slabs for Gold",
+          summary:
+            "In waterless Taghaza, enslaved miners cut thick crystalline salt slabs loaded onto camels bound south across Timbuktu to Niger River markets.",
+          citations: ["wpSaltHistory", "wpTimbuktu"],
+        },
+      },
+      {
+        placeName: "Taghaza & Djenné-jeno",
+        coords: [-4.58, 13.9],
+        year: 1325,
+        eraLabel: "Saharan Rock-Salt Slab Economy",
+        headline:
+          "Ibn Battuta marveled at desert houses built from blocks of rock salt and camel skins where water was rarer than gold",
+        detail:
+          "Across the inland Niger delta, savanna farmers traded millet, shea butter, and Bure gold dust for Saharan salt bars essential for cattle and human survival.",
+        dossierSlug: "djenne-jeno-niger-delta-1050",
+        entitySlug: "taghaza-salt-mines",
+        citations: ["wpSaltHistory", "wpTimbuktu"],
+        arcToNext: {
+          id: "trail-salt-3",
+          kind: "conflict",
+          lenses: ["voices", "shocks"],
+          toName: "Sabarmati to Dandi, Gujarat",
+          toCoords: [72.8, 20.89],
+          yearSpan: [1882, 1930],
+          label: "Imperial Salt Excise Broken on the Gujarat Coast",
+          summary:
+            "Colonial salt monopolies barred coastal families from gathering wild sea salt until March–April 1930, when 78 marchers walked 390 kilometers to Dandi.",
+          citations: ["wpSaltHistory", "plGandhiFamous"],
+        },
+      },
+      {
+        placeName: "Sabarmati to Dandi",
+        coords: [72.8, 20.89],
+        year: 1930,
+        eraLabel: "Satyagraha & Natural Salt Pans",
+        headline:
+          "Scooping natural mud-crusted sea salt at Dandi turned an everyday seasoning into an empire-shaking act of civil defiance",
+        detail:
+          "Supported by coastal villagers and women salt-makers led by Sarojini Naidu at Dharasana, the Salt March broke the legitimacy of colonial taxation.",
+        dossierSlug: "india-partition-1947",
+        entitySlug: "mahatma-gandhi",
+        citations: ["wpSaltHistory", "plGandhiFamous"],
+      },
+    ],
+  },
+  {
+    slug: "water-commons-qanats-subak",
+    title: "Irrigation Canal & Terrace: Karez Tunnels, Suka Kollu & Subak Commons",
+    everydayItem: "Irrigation Canal & Terrace",
+    hook: "How four regions solved drought, frost, and flood without fossil pumps—through gravity tunnels, thermal raised beds, water temples, and lake gardens.",
+    accentColor: "#0284C7",
+    theme: "faiths-ideas",
+    lenses: ["craft", "peoples", "beliefs"],
+    yearSpan: [400, 1519],
+    summary:
+      "Every green valley in an arid desert or volcanic island hides an engineered water commons. From Central Asian karez tunnels that beat desert evaporation to Andean thermal canals, Balinese subak water temples, and Aztec chinampas, communities governed water through shared calendars and engineering.",
+    stops: [
+      {
+        placeName: "Turpan Basin & Iranian Plateau",
+        coords: [89.18, 42.95],
+        year: 400,
+        eraLabel: "Gravity Karez / Qanat Tunnels",
+        headline:
+          "Gently sloped underground tunnels tapped mountain snowmelt aquifers without losing a drop to desert sun",
+        detail:
+          "Dug by specialist muqannis down vertical maintenance shafts, qanat and karez chains turned hyper-arid oasis depressions like Turpan into grape and cotton gardens.",
+        dossierSlug: "khotan-turfan-oasis-400",
+        entitySlug: "turpan-karez-canals",
+        citations: ["wpQanat"],
+        arcToNext: {
+          id: "trail-water-1",
+          kind: "ecology",
+          lenses: ["craft", "peoples"],
+          toName: "Tiwanaku, Lake Titicaca Altiplano",
+          toCoords: [-68.67, -16.55],
+          yearSpan: [500, 850],
+          label: "High-Altitude Thermal Water Engineering",
+          summary:
+            "At 3,850 meters above sea level on the Bolivian altiplano, Tiwanaku farmers used water-filled canals as solar heat batteries against lethal night frost.",
+          citations: ["wpQanat"],
+        },
+      },
+      {
+        placeName: "Tiwanaku, Lake Titicaca",
+        coords: [-68.67, -16.55],
+        year: 750,
+        eraLabel: "Suka Kollu Raised Fields",
+        headline:
+          "Heat-retaining canals between raised potato beds raised nighttime air temperatures and composted rich algae silt",
+        detail:
+          "Covering thousands of hectares around Lake Titicaca, suka kollu beds shielded crops from freezing highland nights while sheltering fish and edible aquatic plants.",
+        dossierSlug: "tiwanaku-wari-750",
+        entitySlug: "tiwanaku-metropolis",
+        citations: ["wpSubak"],
+        arcToNext: {
+          id: "trail-water-2",
+          kind: "ecology",
+          lenses: ["beliefs", "peoples"],
+          toName: "Pakerisan River Valleys, Bali",
+          toCoords: [115.31, -8.43],
+          yearSpan: [1000, 1100],
+          label: "Volcanic Weir & Temple Water-Sharing Calendars",
+          summary:
+            "Across Bali's steep gorges, autonomous subak farmer associations coordinated planting and fallow flooding through ritual mountain water temples.",
+          citations: ["wpSubak"],
+        },
+      },
+      {
+        placeName: "Pakerisan & Batur Valleys, Bali",
+        coords: [115.31, -8.43],
+        year: 1071,
+        eraLabel: "Democratic Subak Water Temples",
+        headline:
+          "Copper-plate inscriptions from 1071 CE record subak farmers routing mountain tunnels and starving rice pests through synchronized fallows",
+        detail:
+          "By staggering water releases upstream and downstream, subak councils balanced water scarcity against pest outbreaks—a commons logic that failed when 1970s planners replaced it.",
+        dossierSlug: "bali-subak-temples-1071",
+        entitySlug: "bali-hydraulic-island",
+        citations: ["wpSubak"],
+        arcToNext: {
+          id: "trail-water-3",
+          kind: "ecology",
+          lenses: ["craft", "routes"],
+          toName: "Xochimilco & Lake Texcoco",
+          toCoords: [-99.13, 19.43],
+          yearSpan: [1350, 1519],
+          label: "Willow-Anchored Lake Gardens Feed an Island Capital",
+          summary:
+            "In shallow Lake Texcoco, Nahua engineers wove willow roots and lake mud into chinampas yielding up to seven harvests a year.",
+          citations: ["wpChinampa", "wpTenochtitlan"],
+        },
+      },
+      {
+        placeName: "Lake Texcoco & Xochimilco",
+        coords: [-99.13, 19.43],
+        year: 1519,
+        eraLabel: "Chinampas & Nezahualcoyotl Dike",
+        headline:
+          "Engineered dikes separated brackish from fresh water so island beds fed two hundred thousand Tenochtitlan residents",
+        detail:
+          "Anchored by slender ahuejote willows and dredged with nutrient-rich canal muck, surviving Xochimilco chinampas remain living monuments to pre-industrial agroecology.",
+        dossierSlug: "tenochtitlan-1519",
+        entitySlug: "chinampas-maize-chili-amaranth-gardens",
+        citations: ["wpChinampa", "wpTenochtitlan"],
+      },
+    ],
+  },
+  {
+    slug: "world-maps-kashgari-to-atlas",
+    title: "A World Map: Syene Shadows & Kashgar Circles to the Kangnido",
+    everydayItem: "A World Map",
+    hook: "How Greek solstice geometry, Karakhanid lexicon maps, Palermo's silver planisphere, and Joseon Korea's 1402 synthesis drew a single connected globe.",
+    accentColor: "#1D4ED8",
+    theme: "words-scripts",
+    lenses: ["routes", "craft", "voices"],
+    yearSpan: [-240, 1446],
+    summary:
+      "No single civilization mapped the Earth alone. Eratosthenes measured Earth's circumference from camel-caravan paces and solstice shadows; Mahmud al-Kashgari centered a circular map on Lake Issyk-Kul; al-Idrisi engraved seventy regional sheets in Palermo; and Korean officials fused Chinese, Persian, and European charts into the 1402 Kangnido.",
+    stops: [
+      {
+        placeName: "Alexandria & Syene",
+        coords: [29.91, 31.2],
+        year: -240,
+        eraLabel: "Solstice Shadow Geodesy",
+        headline:
+          "Eratosthenes calculated Earth's circumference using noon well-shadows in Aswan and obelisk angles in Alexandria",
+        detail:
+          "By combining royal bematist road distances with a 7.2-degree solstice arc, the Alexandrian librarian laid down the first latitude-longitude grid for Eurasia.",
+        dossierSlug: "alexandria-maurya-250bce",
+        entitySlug: "eratosthenes",
+        citations: ["wpAlexandriaMaurya", "wpTabulaRogeriana"],
+        arcToNext: {
+          id: "trail-map-1",
+          kind: "script",
+          lenses: ["voices", "routes"],
+          toName: "Kashgar & Baghdad",
+          toCoords: [75.99, 39.47],
+          yearSpan: [1065, 1077],
+          label: "Steppe Lexicographer Draws a Circular Eurasian Map",
+          summary:
+            "Inside his Arabic-Turkic dictionary in 1074 CE, Mahmud al-Kashgari included the oldest surviving map of Turkic, Chinese, Tibetan, and Russian lands.",
+          citations: ["wpTabulaRogeriana"],
+        },
+      },
+      {
+        placeName: "Kashgar & Balasagun",
+        coords: [75.99, 39.47],
+        year: 1074,
+        eraLabel: "Al-Kashgari's Circular World Map",
+        headline:
+          "Oriented with east at the top and Balasagun near the hub, al-Kashgari mapped dialects, mountain passes, and Japan (Jabarka)",
+        detail:
+          "Included inside the Diwan Lughat al-Turk, the color-coded disk marked rivers in blue, mountains in red, and steppe confederations from the Volga to the Yellow Sea.",
+        dossierSlug: "kashgar-balasagun-1070",
+        entitySlug: "mahmud-al-kashgari-scholar",
+        citations: ["wpTabulaRogeriana"],
+        arcToNext: {
+          id: "trail-map-2",
+          kind: "science",
+          lenses: ["craft", "routes"],
+          toName: "Palermo Royal Workshop",
+          toCoords: [13.36, 38.11],
+          yearSpan: [1138, 1154],
+          label: "Arab-Norman Synthesis Produces the Tabula Rogeriana",
+          summary:
+            "Working fifteen years in Palermo by interviewing merchants and mariners, Muhammad al-Idrisi engraved a 70-section world atlas in silver and Arabic prose.",
+          citations: ["wpTabulaRogeriana"],
+        },
+      },
+      {
+        placeName: "Palermo Royal Geography Studio",
+        coords: [13.36, 38.11],
+        year: 1154,
+        eraLabel: "Tabula Rogeriana Planisphere",
+        headline:
+          "South-up Arabic cartography stitched Atlantic tides, West African gold towns, and Indian Ocean islands into seventy joined sheets",
+        detail:
+          "Rather than copying Ptolemaic dogma, al-Idrisi cross-checked merchant sailing days between Lisbon, Cairo, Sofala, and Quanzhou for King Roger II.",
+        dossierSlug: "palermo-toledo-translations-1150",
+        entitySlug: "muhammad-al-idrisi-map",
+        citations: ["wpTabulaRogeriana"],
+        arcToNext: {
+          id: "trail-map-3",
+          kind: "script",
+          lenses: ["routes", "craft"],
+          toName: "Hanyang (Seoul), Joseon Korea",
+          toCoords: [126.98, 37.57],
+          yearSpan: [1389, 1402],
+          label: "Persian-Chinese Charts Reach Joseon Cartographers",
+          summary:
+            "Drawing on Yuan-era Islamic geographical tables carried through Beijing, Korean officials Kwon Kun and Yi Hoe painted the 1402 Kangnido.",
+          citations: ["wpGangnido"],
+        },
+      },
+      {
+        placeName: "Hanyang (Seoul)",
+        coords: [126.98, 37.57],
+        year: 1402,
+        eraLabel: "Kangnido Afro-Eurasian Map",
+        headline:
+          "Painted on silk ninety years before Columbus, the Kangnido accurately traced Africa's southern cape and the Mediterranean Sea",
+        detail:
+          "Surviving in Kyoto copies, the 1402 map fused Chinese province grids with Ilkhanate Islamic portolans—proving cartography was already planetary in fifteenth-century Seoul.",
+        dossierSlug: "seoul-joseon-hangul-1446",
+        entitySlug: "joseon",
+        citations: ["wpGangnido", "wpTabulaRogeriana"],
+      },
+    ],
+  },
+  {
+    slug: "womens-medical-manuals-healers",
+    title: "Obstetric & Herbal Guide: Kairouan & Trotula to Rangaku Midwives & Sokoto",
+    everydayItem: "Obstetric & Herbal Guide",
+    hook: "How women physicians, translators, midwives, and poets across Tunisia, southern Italy, Nagasaki, and northern Nigeria wrote clinical manuals that crossed faith and script.",
+    accentColor: "#BE185D",
+    theme: "science-medicine",
+    lenses: ["voices", "craft", "peoples"],
+    yearSpan: [980, 1838],
+    summary:
+      "Women's health manuals were never a European monopoly. From Maghrebi pharmacy and Trota of Salerno's bedside gynecology to Edo midwives' anatomical treatises and Nana Asma'u's Sokoto Hausa-Fulfulde healing and literacy circles, clinical knowledge traveled through women practitioners' hands.",
+    stops: [
+      {
+        placeName: "Kairouan & Fez Bimaristans",
+        coords: [10.1, 35.68],
+        year: 980,
+        eraLabel: "Maghrebi Pharmacy & Patronage",
+        headline:
+          "Fatima al-Fihri's Fez academy and Kairouan medical authors preserved clinical recipes for fever, childbirth, and eye care",
+        detail:
+          "Ibn al-Jazzar's Kairouan manuals on women's diseases and children's fevers traveled north via Monte Cassino, seeding Mediterranean clinical handbooks.",
+        dossierSlug: "fez-qayrawan-learning-980",
+        entitySlug: "fatima-al-fihri-fez",
+        citations: ["wpBimaristan", "wpTrotula"],
+        arcToNext: {
+          id: "trail-womenmed-1",
+          kind: "science",
+          lenses: ["voices", "craft"],
+          toName: "Salerno Medical School",
+          toCoords: [14.76, 40.68],
+          yearSpan: [1080, 1150],
+          label: "Ifriqiyan Clinical Texts Meet Salernitan Women Healers",
+          summary:
+            "As Constantine the African translated Arabic medical manuals nearby, Salernitan practitioner Trota authored bedside treatments rooted in women's testimony.",
+          citations: ["wpTrotula", "wpBimaristan"],
+        },
+      },
+      {
+        placeName: "Salerno, Norman Italy",
+        coords: [14.76, 40.68],
+        year: 1120,
+        eraLabel: "Trota of Salerno & the Trotula",
+        headline:
+          "Trota of Salerno compiled practical obstetrics, fertility remedies, and post-partum repairs copied across medieval Europe",
+        detail:
+          "Though later scribes tried to attribute her book to a man named 'Trotulus', surviving manuscripts preserve Trota's empirical bedside voice among Salerno's mulieres Salernitanae.",
+        dossierSlug: "salerno-trotula-medicine-1120",
+        entitySlug: "trota-of-salerno",
+        citations: ["wpTrotula"],
+        arcToNext: {
+          id: "trail-womenmed-2",
+          kind: "science",
+          lenses: ["craft", "routes"],
+          toName: "Dejima & Edo, Tokugawa Japan",
+          toCoords: [129.87, 32.75],
+          yearSpan: [1765, 1774],
+          label: "Illustrated Anatomy Reaches Midwives & Ranpo Surgeons",
+          summary:
+            "Alongside Kaitai Shinsho's anatomical woodblocks, Japanese obstetricians like Kagawa Gen'etsu and trained sanba midwives revised birthing techniques empirically.",
+          citations: ["wpHistoryOfScience"],
+        },
+      },
+      {
+        placeName: "Dejima & Edo",
+        coords: [129.87, 32.75],
+        year: 1774,
+        eraLabel: "Kaitai Shinsho & Empirical Midwifery",
+        headline:
+          "Direct dissection woodblocks overturned inherited diagrams while Japanese obstetricians published empirical birth manuals",
+        detail:
+          "In eighteenth-century Kyoto and Edo, clinical obstetrics broke with abstract cosmological diagrams to document pelvic anatomy and breech delivery tools.",
+        dossierSlug: "nagasaki-rangaku-edo-1774",
+        entitySlug: "kaitai-shinsho-anatomy",
+        citations: ["wpHistoryOfScience"],
+        arcToNext: {
+          id: "trail-womenmed-3",
+          kind: "script",
+          lenses: ["voices", "beliefs"],
+          toName: "Sokoto, West Africa",
+          toCoords: [5.24, 13.06],
+          yearSpan: [1820, 1838],
+          label: "Poetic Ajami Primers Carry Hygiene & Prophetic Medicine",
+          summary:
+            "In the Sokoto Caliphate, scholar Nana Asma'u wrote Hausa and Fulfulde verse primers on midwifery care, grief, and community clinics for women teachers.",
+          citations: ["wpBimaristan", "wpTrotula"],
+        },
+      },
+      {
+        placeName: "Sokoto Caliphate",
+        coords: [5.24, 13.06],
+        year: 1838,
+        eraLabel: "Nana Asma'u's Yan Taru Network",
+        headline:
+          "Traveling women educators (jajis) carried Asma'u's poetic manuals on childcare, prayer, and herbal care across rural villages",
+        detail:
+          "Writing in Arabic, Fulfulde, and Hausa Ajami script, Asma'u proved how rhythmic oral-written verse could turn medical and civic literacy into a mass women's movement.",
+        dossierSlug: "sokoto-asmau-schools-1838",
+        entitySlug: "nana-asma-u",
+        citations: ["wpHistoryOfScience", "wpTrotula"],
+      },
+    ],
+  },
+  {
+    slug: "weights-measures-balance-meter",
+    title: "Standard Weight & Ruler: Indus Chert Cubes to Merv's Balance & the Meter",
+    everydayItem: "Standard Weight & Ruler",
+    hook: "How Indus stone cubes, Babylonian barley-weights, Merv's five-pan hydrostatic scale, and Paris meridian surveys standardized how humans weigh and measure.",
+    accentColor: "#D97706",
+    theme: "numbers-money",
+    lenses: ["craft", "routes", "peoples"],
+    yearSpan: [-2100, 1884],
+    summary:
+      "Fair trade collapses without trusted weights and lengths. Across four thousand years, merchants and scientists moved from polished Indus chert cubes and Hammurabi's barley-shekel statutes to al-Khazini's alloy-testing water balance in Merv and the 1875–1884 international metric conventions.",
+    stops: [
+      {
+        placeName: "Mohenjo-daro, Lothal & Dilmun",
+        coords: [68.13, 27.32],
+        year: -2100,
+        eraLabel: "Indus Binary Chert Cubes",
+        headline:
+          "Polished banded chert cubes followed strict 1:2:4:8:16 and decimal ratios from Harappa to Bahrain's Dilmun docks",
+        detail:
+          "Found in workshops from Gujarat to Oman, identical stone cube sets let merchants weigh carnelian beads, copper ingots, and tin across sea lanes without a shared alphabet.",
+        dossierSlug: "uruk-indus-2100bce",
+        entitySlug: "indus-valley-steatite-bull-seal",
+        citations: ["wpUrIndus"],
+        arcToNext: {
+          id: "trail-weights-1",
+          kind: "diplomacy",
+          lenses: ["voices", "craft"],
+          toName: "Babylon, Euphrates Basin",
+          toCoords: [44.42, 32.54],
+          yearSpan: [-1800, -1750],
+          label: "Silver Shekel & Barley Grain Statutory Standards",
+          summary:
+            "Old Babylonian courts audited tavern weights and silver loans against calibrated basalt duck-weights sealed at palace temples.",
+          citations: ["wpUrIndus"],
+        },
+      },
+      {
+        placeName: "Babylon & Sippar",
+        coords: [44.42, 32.54],
+        year: -1750,
+        eraLabel: "Hammurabi's Calibrated Shekel",
+        headline:
+          "Clauses in Hammurabi's basalt stele penalized merchants who switched heavier receipt weights for lighter payout stones",
+        detail:
+          "By anchoring silver minas to fixed barley-grain ratios, Mesopotamian contracts synchronized grain harvests, interest rates, and overland caravan credit.",
+        dossierSlug: "babylon-hammurabi-1750bce",
+        entitySlug: "code-of-hammurabi",
+        citations: ["wpUrIndus"],
+        arcToNext: {
+          id: "trail-weights-2",
+          kind: "science",
+          lenses: ["craft", "routes"],
+          toName: "Merv Observatory, Khorasan",
+          toCoords: [62.18, 37.66],
+          yearSpan: [1118, 1121],
+          label: "Hydrostatic Physics Tests Pure Gold vs Alloy Forgeries",
+          summary:
+            "Building on Archimedes and al-Biruni, al-Khazini built a five-pan precision scale in Merv that detected counterfeit alloys down to fractions of a grain.",
+          citations: ["wpBalanceOfWisdom"],
+        },
+      },
+      {
+        placeName: "Merv, Seljuk Khorasan",
+        coords: [62.18, 37.66],
+        year: 1121,
+        eraLabel: "Al-Khazini's Balance of Wisdom",
+        headline:
+          "Al-Khazini engineered a two-meter bronze balance beam with five movable pans measuring specific gravity in air and water",
+        detail:
+          "Dedicated in 1121 CE, The Book of the Balance of Wisdom coupled hydrostatics, center-of-gravity mechanics, and mint assaying inside one manual.",
+        dossierSlug: "merv-khayyam-observatory-1118",
+        entitySlug: "omar-khayyam-merv",
+        citations: ["wpBalanceOfWisdom"],
+        arcToNext: {
+          id: "trail-weights-3",
+          kind: "science",
+          lenses: ["craft", "routes"],
+          toName: "Paris, Bern & Greenwich",
+          toCoords: [7.45, 46.95],
+          yearSpan: [1799, 1884],
+          label: "Meridian Arc Survey Defines the International Meter",
+          summary:
+            "Revolutionary French surveyors tied the meter to Earth's quadrant, culminating in the 1875 Metre Convention and 1884 Greenwich time standard.",
+          citations: ["wpMetricSystem"],
+        },
+      },
+      {
+        placeName: "Paris, Bern & Greenwich",
+        coords: [7.45, 46.95],
+        year: 1884,
+        eraLabel: "Planetary Meter & Meridian Standards",
+        headline:
+          "Platinum-iridium bars, postal tariffs, and synchronized UTC clocks unified global trade and physics",
+        detail:
+          "Every kitchen scale and tape measure today descends from Indus chert ratios, Merv hydrostatic balances, and nineteenth-century geodesic treaties.",
+        dossierSlug: "bern-greenwich-standard-time-1884",
+        entitySlug: "international-meridian-1884",
+        citations: ["wpMetricSystem", "wpBalanceOfWisdom"],
+      },
+    ],
+  },
+  {
+    slug: "rubber-latex-olmec-to-tires",
+    title: "Rubber Tire & Eraser: Olmec Ballcourts & Gutta-Percha to Congo Extraction",
+    everydayItem: "Rubber Tire & Eraser",
+    hook: "How Mesoamerican latex chemists cured elastic spheres three millennia before Goodyear—before subsea cables and bicycles turned wild vines into brutal colonial extraction.",
+    accentColor: "#374151",
+    theme: "craft-music-games",
+    lenses: ["craft", "routes", "shocks"],
+    yearSpan: [-1100, 1908],
+    summary:
+      "Vulcanized elasticity began in Veracruz wetlands where Olmec artisans mixed Castilla elastica sap with morning-glory juice. Centred later in Aztec tribute lists, tropical latex—alongside Malay gutta-percha for undersea telegraphs—triggered fierce colonial labor coercion in the Amazon and Congo before synthetic elastomers.",
+    stops: [
+      {
+        placeName: "El Manatí & San Lorenzo, Veracruz",
+        coords: [-94.75, 17.75],
+        year: -1100,
+        eraLabel: "Olmec Cross-Linked Latex",
+        headline:
+          "Olmec artisans vulcanized Castilla tree latex with moonflower vine juice to cast bouncing spheres and waterproof sandals",
+        detail:
+          "Preserved in anoxic mud at El Manatí, rubber balls dating to 1600–1100 BCE prove Mesoamerican chemists mastered sulfur-cross-linking polymers three thousand years before modern patents.",
+        dossierSlug: "san-lorenzo-olmec-1100bce",
+        entitySlug: "mesoamerican-ballgame",
+        citations: ["wpNaturalRubber"],
+        arcToNext: {
+          id: "trail-rubber-1",
+          kind: "trade",
+          lenses: ["routes", "craft"],
+          toName: "Tenochtitlan Tribute Markets",
+          toCoords: [-99.13, 19.43],
+          yearSpan: [1450, 1519],
+          label: "Sixteen Thousand Rubber Balls Yearly in Aztec Tribute",
+          summary:
+            "Gulf coast towns shipped tens of thousands of cured olli rubber balls, waterproofed cloaks, and sandals northward to Tenochtitlan.",
+          citations: ["wpNaturalRubber", "wpTenochtitlan"],
+        },
+      },
+      {
+        placeName: "Tenochtitlan, Lake Texcoco",
+        coords: [-99.13, 19.43],
+        year: 1519,
+        eraLabel: "Olli Tribute & Waterproof Cloth",
+        headline:
+          "Spanish chroniclers gaped at bouncing solid olli spheres and rainproofed Mexican capes centuries before European raincoats",
+        detail:
+          "Recorded in the Codex Mendoza, lowland Veracruz cities like Tochtepec owed 16,000 rubber balls annually for ritual ballcourts and footwear.",
+        dossierSlug: "tenochtitlan-1519",
+        citations: ["wpNaturalRubber", "wpTenochtitlan"],
+        arcToNext: {
+          id: "trail-rubber-2",
+          kind: "trade",
+          lenses: ["routes", "craft"],
+          toName: "Singapore, Suez & Bombay Cables",
+          toCoords: [32.34, 30.58],
+          yearSpan: [1843, 1870],
+          label: "Malay Gutta-Percha Insulates Subsea Telegraph Wires",
+          summary:
+            "Without Southeast Asian gutta-percha tree sap—introduced by Malay gatherers and Dr. José d'Almeida—saltwater would have shorted every nineteenth-century ocean cable.",
+          citations: ["wpNaturalRubber", "wpTelegraphInternet"],
+        },
+      },
+      {
+        placeName: "Singapore, Suez & Bombay",
+        coords: [32.34, 30.58],
+        year: 1869,
+        eraLabel: "Gutta-Percha Subsea Insulation",
+        headline:
+          "Overcut Palaquium forests across Malaya and Borneo wrapped copper cables running through Suez to Bombay and Sydney",
+        detail:
+          "Unlike natural Hevea rubber, gutta-percha hardened smoothly in cold deep ocean water without cracking, sparking an early ecological rush across Southeast Asian jungles.",
+        dossierSlug: "suez-telegraph-1869",
+        entitySlug: "submarine-telegraph-cable",
+        citations: ["wpNaturalRubber", "wpTelegraphInternet"],
+        arcToNext: {
+          id: "trail-rubber-3",
+          kind: "conflict",
+          lenses: ["shocks", "voices"],
+          toName: "Congo Basin Forest Concessions",
+          toCoords: [15.31, -4.32],
+          yearSpan: [1885, 1908],
+          label: "Pneumatic Bike & Auto Tires Trigger Coerced Wild Rubber",
+          summary:
+            "John Dunlop's 1888 pneumatic tire boomed global demand, driving Leopold II's Congo Free State into lethal hostage-taking rubber quotas exposed by African witnesses and Alice Harris's photographs.",
+          citations: ["wpNaturalRubber"],
+        },
+      },
+      {
+        placeName: "Congo Basin",
+        coords: [15.31, -4.32],
+        year: 1908,
+        eraLabel: "Wild-Rubber Terror & Reckoning",
+        headline:
+          "Forced Landolphia vine quotas devastated Central African villages before colonial scandals forced 1908 Belgian annexation",
+        detail:
+          "Before Malayan Hevea plantations and synthetic petro-rubbers took over, every bicycle tire carried the hidden price of Amazonian Putumayo and Congo forced extraction.",
+        dossierSlug: "accra-dakar-independence-1960",
+        entitySlug: "belgian-congo",
+        citations: ["wpNaturalRubber"],
+      },
+    ],
+  },
+  {
+    slug: "postal-relays-to-postcard",
+    title: "Postage Stamp & Envelope: Royal Road Riders & Mongol Yam to the UPU",
+    everydayItem: "Postage Stamp & Envelope",
+    hook: "How Achaemenid mounted couriers, Mongol paiza passports, and penny steam-packets evolved into the 1874 Universal Postal Union.",
+    accentColor: "#B91C1C",
+    theme: "numbers-money",
+    lenses: ["routes", "voices", "peoples"],
+    yearSpan: [-539, 1884],
+    summary:
+      "Sending a letter across borders with a single stamp was a revolutionary diplomatic pact. Before the 1874 Bern treaty, empires built state relay networks—from Cyrus's Royal Road stations and Genghis Khan's Mongol Yam to nineteenth-century penny posts—while charging double or triple fees at every border.",
+    stops: [
+      {
+        placeName: "Pasargadae to Sardis, Royal Road",
+        coords: [52.89, 29.93],
+        year: -539,
+        eraLabel: "Achaemenid Angareion Relays",
+        headline:
+          "Fresh riders swapped clay tablets and Aramaic leather dispatches along 111 paved guardhouses spanning 2,700 kilometers",
+        detail:
+          "Administered through Persepolis's Elamite fortification tablets, Achaemenid couriers covered in seven days what walking caravans took three months to cross.",
+        dossierSlug: "persepolis-cyrus-539bce",
+        entitySlug: "persepolis-complex",
+        citations: ["wpUniversalPostalUnion"],
+        arcToNext: {
+          id: "trail-post-1",
+          kind: "letter",
+          lenses: ["routes", "peoples"],
+          toName: "Karakorum, Mongol Steppe",
+          toCoords: [102.84, 47.2],
+          yearSpan: [1229, 1255],
+          label: "Transcontinental Yam Stations & Paiza Tablets",
+          summary:
+            "Expanding the relay model across all Eurasia, the Mongol Empire stationed fresh horses and bells every twenty-five miles from Korea to the Danube.",
+          citations: ["wpKarakorum", "wsRubruck"],
+        },
+      },
+      {
+        placeName: "Karakorum & Steppe Post Houses",
+        coords: [102.84, 47.2],
+        year: 1254,
+        eraLabel: "Mongol Yam & Metal Paiza",
+        headline:
+          "Bronze, silver, and falcon-stamped paiza passes commanded fresh remounts, rations, and armed escorts across Eurasia",
+        detail:
+          "Friar William of Rubruck and Marco Polo both marveled at express riders binding bells to their belts so station grooms stood ready with bridled horses before arrival.",
+        dossierSlug: "karakorum-pax-mongolica-1254",
+        entitySlug: "william-of-rubruck",
+        citations: ["wpKarakorum", "wsRubruck"],
+        arcToNext: {
+          id: "trail-post-2",
+          kind: "letter",
+          lenses: ["voices", "routes"],
+          toName: "Delhi, Canton & London Packet Ports",
+          toCoords: [77.21, 28.65],
+          yearSpan: [1840, 1857],
+          label: "Adhesive Stamps & Steam Packets Speed Private Mail",
+          summary:
+            "Uniform prepaid postage and steamships let soldiers, families, and merchants flood mails during 1857—yet crossing borders still required messy bilateral treaties.",
+          citations: ["wpUniversalPostalUnion"],
+        },
+      },
+      {
+        placeName: "Delhi, Canton & London",
+        coords: [77.21, 28.65],
+        year: 1857,
+        eraLabel: "Steam Packets & Print Letters",
+        headline:
+          "Cheap adhesive stamps turned private correspondence into mass daily testimony across oceans and uprisings",
+        detail:
+          "In 1857 alone, letters between Lucknow, Calcutta, Canton, and London raced faster by steam packet and telegraph than any earlier crisis in human history.",
+        dossierSlug: "year-1857",
+        entitySlug: "1857-luck-print-culture-artifacts",
+        citations: ["wpUniversalPostalUnion"],
+        arcToNext: {
+          id: "trail-post-3",
+          kind: "diplomacy",
+          lenses: ["routes", "voices"],
+          toName: "Bern, Switzerland",
+          toCoords: [7.45, 46.95],
+          yearSpan: [1869, 1884],
+          label: "Twenty-Two Nations Sign the 1874 Treaty of Bern",
+          summary:
+            "Championed by Prussian reformer Heinrich von Stephan, twenty-two states unified foreign postage rates, standardized postcards, and let every country keep outbound stamp fees.",
+          citations: ["wpUniversalPostalUnion"],
+        },
+      },
+      {
+        placeName: "Bern Postal Congress",
+        coords: [7.45, 46.95],
+        year: 1874,
+        eraLabel: "Universal Postal Union",
+        headline:
+          "The Universal Postal Union declared the whole world 'a single postal territory' for letters and postcards",
+        detail:
+          "Standardized blue-and-red airmail conventions and mutual transit rules let a villager anywhere stick one stamp on an envelope and reach every continent.",
+        dossierSlug: "bern-greenwich-standard-time-1884",
+        entitySlug: "heinrich-von-stephan-post",
+        citations: ["wpUniversalPostalUnion"],
+      },
+    ],
+  },
+  {
+    slug: "monsoon-almanacs-and-weather",
+    title: "The Weather Forecast: Monsoon Calendars & Cheugugi to Volcanic Skies",
+    everydayItem: "The Weather Forecast",
+    hook: "How Indian Ocean wind tables, Joseon Korea's 1441 bronze rain gauges, Tambora's cold summer, and Pacific swell readers built atmospheric science.",
+    accentColor: "#0E7490",
+    theme: "faiths-ideas",
+    lenses: ["craft", "routes", "shocks"],
+    yearSpan: [60, 1976],
+    summary:
+      "Predicting rain and wind meant life or shipwreck long before weather satellites. Sailors read Hippalus monsoon calendars in the Arabian Sea, Korean county magistrates tallied standardized rainfall in 1441 bronze cylinders, nineteenth-century astronomers traced Tambora's dust-chilled summers, and Pacific master navigators read cloud looms over empty sea.",
+    stops: [
+      {
+        placeName: "Muziris & Red Sea Harbors",
+        coords: [76.2, 10.17],
+        year: 60,
+        eraLabel: "Periplus Monsoon Timetables",
+        headline:
+          "Indian, Arab, and Alexandrian skippers synchronized departures down to the month with reversing southwest and northeast monsoon winds",
+        detail:
+          "The Periplus of the Erythraean Sea recorded exact July departures from Berenike and November returns from Malabar to ride seasonal atmospheric reversals.",
+        dossierSlug: "muziris-red-sea-60",
+        entitySlug: "periplus-erythraean-sea",
+        citations: ["akPeriplus", "wpMuziris"],
+        arcToNext: {
+          id: "trail-weather-1",
+          kind: "science",
+          lenses: ["craft", "peoples"],
+          toName: "Gyeongbokgung, Seoul",
+          toCoords: [126.98, 37.58],
+          yearSpan: [1441, 1446],
+          label: "From Seasonal Wind Sailing to National Rain Gauges",
+          summary:
+            "In 1441 CE, Joseon Korea deployed standardized iron-and-bronze Cheugugi rain cylinders across every province—two centuries before Europe's first rain-gauge networks.",
+          citations: ["wpCheugugi"],
+        },
+      },
+      {
+        placeName: "Seoul, Joseon Korea",
+        coords: [126.98, 37.58],
+        year: 1441,
+        eraLabel: "Cheugugi Bronze Rain Gauges",
+        headline:
+          "Jang Yeong-sil and Prince Munjong calibrated 32-centimeter bronze cylinders mounted on granite plinths across eight provinces",
+        detail:
+          "County clerks dipped standardized rulers after every storm to report millimeter-exact precipitation totals to Seoul for harvest tax relief.",
+        dossierSlug: "seoul-joseon-hangul-1446",
+        entitySlug: "chugugi-rain-gauge",
+        citations: ["wpCheugugi"],
+        arcToNext: {
+          id: "trail-weather-2",
+          kind: "ecology",
+          lenses: ["shocks", "routes"],
+          toName: "Mount Tambora, Sumbawa & Geneva",
+          toCoords: [118.0, -8.25],
+          yearSpan: [1815, 1816],
+          label: "Stratospheric Ash Turns 1816 into the Year Without a Summer",
+          summary:
+            "Mount Tambora's April 1815 eruption injected sulfur aerosols into the upper atmosphere, triggering June snowstorms in New England and crop failures across Eurasia.",
+          citations: ["wpCheugugi"],
+        },
+      },
+      {
+        placeName: "Sumbawa & Global Observatories",
+        coords: [118.0, -8.25],
+        year: 1815,
+        eraLabel: "Tambora Aerosol & Synoptic Weather",
+        headline:
+          "Unexplained 1816 frosts, monsoon failures, and crimson sunsets pushed scientists to compare barometers across continents",
+        detail:
+          "Tracking the 1815 volcanic veil alongside nineteenth-century cholera outbreaks led directly to telegraph weather-map networks and global atmospheric physics.",
+        dossierSlug: "tambora-1815",
+        entitySlug: "year-without-summer-1816",
+        citations: ["wpHistoryOfScience"],
+        arcToNext: {
+          id: "trail-weather-3",
+          kind: "science",
+          lenses: ["craft", "peoples"],
+          toName: "Satawal & Hawaiʻi Open Ocean",
+          toCoords: [-155.5, 19.6],
+          yearSpan: [1970, 1976],
+          label: "Micronesian Wayfinding Preserves Living Atmospheric Literacy",
+          summary:
+            "In 1976, Satawal navigator Mau Piailug guided Hōkūleʻa across 4,000 kilometers of Pacific swell without a barometer or GPS—reading wind shifts, zenith stars, and island cloud shadows.",
+          citations: ["wpHistoryOfScience"],
+        },
+      },
+      {
+        placeName: "Satawal & Hawaiʻi",
+        coords: [-155.5, 19.6],
+        year: 1976,
+        eraLabel: "Mau Piailug's Living Sky Atlas",
+        headline:
+          "Refracted ocean swells, seabird wind-headings, and green atoll cloud reflections proved Indigenous weather science endures",
+        detail:
+          "From Arabian Sea periplus charts and Korean Cheugugi logs to modern climate models and Pacific pwo navigation, watching sky and water remains humanity's shared compass.",
+        dossierSlug: "hokulea-pacific-revival-1976",
+        entitySlug: "mau-piailug-pwo",
+        citations: ["wpCheugugi", "wpHistoryOfScience"],
+      },
+    ],
+  },
 ];
 
-/** Twenty-four additional braided Everyday Origin Trails spanning crops, scripts, finance, medicine, arts & architecture. */
+/** Thirty-four braided Everyday Origin Trails spanning crops, scripts, finance, medicine, arts & architecture. */
 export function buildBraidedOriginTrails(): OriginTrail[] {
   return BRAIDED_TRAIL_SPECS.map(buildBraidedTrail);
 }

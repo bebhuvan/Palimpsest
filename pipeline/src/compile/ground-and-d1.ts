@@ -37,6 +37,7 @@ import {
   compileCliopatriaStratigraphy,
   type IndexedAksharaTable,
   type IndexedLetter,
+  withSupplementalPolities,
 } from "../sources/index.ts";
 
 const FALLBACK_POLITIES: readonly CliopatriaPolitySeed[] = [
@@ -192,7 +193,7 @@ const SCHEMA_SQL = [
   "DROP TABLE IF EXISTS polities;",
   "CREATE TABLE polities (id INTEGER PRIMARY KEY, slug TEXT, name TEXT NOT NULL, from_year INTEGER NOT NULL, to_year INTEGER NOT NULL, peak_year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, max_area_km2 REAL NOT NULL, qid TEXT, native_label TEXT, summary TEXT, dossier_slug TEXT, entity_slug TEXT);",
   "CREATE TABLE ground_cells (cell_id INTEGER PRIMARY KEY, strata_json TEXT NOT NULL);",
-  "CREATE TABLE cities_geo (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, ended_year INTEGER, samples_json TEXT NOT NULL);",
+  "CREATE TABLE cities_geo (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, ended_year INTEGER, samples_json TEXT NOT NULL, dossier_slug TEXT, entity_slug TEXT);",
   "CREATE INDEX idx_cities_geo_lat_lon ON cities_geo(lat, lon);",
   "CREATE TABLE languages_geo (id TEXT PRIMARY KEY, name TEXT NOT NULL, family TEXT NOT NULL, macroarea TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, active_from INTEGER, active_to INTEGER, is_homeland INTEGER NOT NULL);",
   "CREATE INDEX idx_languages_geo_lat_lon ON languages_geo(lat, lon);",
@@ -227,7 +228,9 @@ export function writeJsonDual(
  */
 export function loadCliopatriaStratigraphy(clioZipPath: string): CliopatriaStratigraphy {
   return existsSync(clioZipPath)
-    ? compileCliopatriaStratigraphy(new Uint8Array(readFileSync(clioZipPath)))
+    ? withSupplementalPolities(
+        compileCliopatriaStratigraphy(new Uint8Array(readFileSync(clioZipPath))),
+      )
     : buildFallbackStratigraphy();
 }
 
@@ -432,10 +435,10 @@ function buildMetaSql(input: D1BundleInput): { sql: string; indexedDocs: number 
 
   appendBatchedInserts(
     lines,
-    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json)",
+    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json, dossier_slug, entity_slug)",
     input.cities.map(
       (c) =>
-        `(${sqlText(c.name)},${sqlText(c.country)},${sqlNum(c.coords[0])},${sqlNum(c.coords[1])},${sqlNum(c.endedYear)},${sqlText(JSON.stringify(c.samples))})`,
+        `(${sqlText(c.name)},${sqlText(c.country)},${sqlNum(c.coords[0])},${sqlNum(c.coords[1])},${sqlNum(c.endedYear)},${sqlText(JSON.stringify(c.samples))},${sqlText(c.dossierSlug)},${sqlText(c.entitySlug)})`,
     ),
     50,
   );

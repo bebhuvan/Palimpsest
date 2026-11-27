@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
@@ -207,6 +208,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.5,
     primaryQid: "Q159766",
     wpTitle: "Dutch East India Company",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["amsterdam-finance-1602"],
     headline:
       "To finance multi-year Asian spice voyages, Amsterdam pooled permanent share capital, built a stock exchange, and chartered an armed corporate empire.",
     paragraphs: [
@@ -227,6 +229,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "VOC Joint-Stock Spice & Silver Circuit",
         summary:
           "Permanent share capital funded armed fleets carrying American and Japanese silver to control Asian spice ports.",
+        dossierSlug: "indian-ocean-1607",
       },
       {
         id: "arc-amsterdam-nagasaki-deshima",
@@ -237,6 +240,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Intra-Asian Silver, Copper & Silk Trade",
         summary:
           "VOC factors profited as much from carrying silk, copper, and silver between Japan, Taiwan, India, and Persia as from shipping spices to Europe.",
+        dossierSlug: "nagasaki-rangaku-edo-1774",
       },
     ],
     beacons: [
@@ -989,6 +993,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "world-war-one-1914",
     kind: "year",
+    hostPolitySlug: "french-third-republic",
     title: "The Great War: Trenches, Empires & Global Mobilization (1914–1918)",
     subtitle:
       "Industrial slaughter, colonial troops across four continents, the Russian Revolution, and the fall of four empires",
@@ -1000,6 +1005,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.6,
     primaryQid: "Q361",
     wpTitle: "World War I",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["world-war-one-1914"],
     headline:
       "What began as a Balkan assassination mobilized seventy million combatants from Europe, India, Africa, and the Pacific—shattering four empires in four years.",
     paragraphs: [
@@ -1404,6 +1410,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "world-war-two-1942",
     kind: "year",
+    hostPolitySlug: "union-of-soviet-socialist-republics",
     title: "World War II: Total War, Codebreaking & the Atomic Threshold (1939–1945)",
     subtitle:
       "The deadliest war in history, the Holocaust, Bletchley Park computing, global mobilization, and the birth of the United Nations",
@@ -1639,6 +1646,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.3,
     primaryQid: "Q129053",
     wpTitle: "Partition of India",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["india-partition-1947"],
     headline:
       "At midnight on 15 August 1947, two centuries of British imperial rule ended in jubilant independence—and a hurried border partition that uprooted fourteen million people.",
     paragraphs: [
@@ -1853,6 +1861,7 @@ export const MODERN_SCIENCE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Wartime Mass Fermentation of Penicillin",
         summary:
           "Oxford scientists brought Penicillium molds to Illinois agricultural labs, unlocking deep-tank fermentation before D-Day.",
+        dossierSlug: "anz-florey-blackburn-1940",
       },
       {
         id: "arc-borlaug-mexico-india-wheat",

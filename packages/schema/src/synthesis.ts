@@ -67,7 +67,7 @@ export const SynthesisOverlaySchema = z.object({
 export type SynthesisOverlay = z.infer<typeof SynthesisOverlaySchema>;
 
 const AI_META_RE =
-  /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context))\b/i;
+  /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context)|encyclopedic\s+excerpt)\b/i;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
 const AI_SLOP_RE =

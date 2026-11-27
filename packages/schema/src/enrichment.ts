@@ -47,7 +47,7 @@ export const ArchiveContextPayloadSchema = z.object({
 
 export const EntityCorePayloadSchema = z.object({
   shortBlurb: z.string().min(40).max(240),
-  paragraphs: z.array(z.string().min(60).max(600)).min(1).max(3),
+  paragraphs: z.array(z.string().min(60).max(750)).min(1).max(3),
   weirdFact: z.string().min(30).max(260).optional(),
 });
 

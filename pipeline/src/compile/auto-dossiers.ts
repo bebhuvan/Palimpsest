@@ -13,6 +13,7 @@ import type {
 import {
   parseWikidataEntity,
   parseWikisourceBundle,
+  resolveArchivalTable,
   summarizeWikidataEntity,
   type WikidataSummary,
 } from "../sources/index.ts";
@@ -87,11 +88,11 @@ function makeDossierWpCitation(spec: CoreDossierSpec): SourceCitation {
   };
 }
 
-async function resolveVoice(
+async function resolveWikisourceVoice(
   vault: Vault | null,
   spec: CoreDossierSpec,
   voiceSpec: CoreVoiceSpec,
-): Promise<{ voice: ArchiveVoice; citation: SourceCitation }> {
+): Promise<{ excerpt: string; citation: SourceCitation }> {
   const citId = `ws-${spec.slug}`;
   let excerpt = voiceSpec.fallbackExcerpt;
   let url = voiceSpec.wikisourceTitle
@@ -102,21 +103,58 @@ async function resolveVoice(
   if (vault && voiceSpec.wikisourceTitle) {
     const hit = await vault.get("wikisource", voiceSpec.wikisourceTitle);
     if (hit.status === "hit") {
-      const parsed = parseWikisourceBundle(hit.bytes, voiceSpec.wikisourceKeyword);
+      const parsed = parseWikisourceBundle(hit.bytes, {
+        keyword: voiceSpec.wikisourceKeyword,
+        maxChars: voiceSpec.wikisourceMaxChars,
+        minKeywordChars: voiceSpec.wikisourceMinChars,
+      });
       if (parsed.excerpt.length >= 20) excerpt = parsed.excerpt;
       url = parsed.url;
       titleSuffix = `${parsed.title} (rev ${parsed.revision})`;
     }
   }
 
-  const citation: SourceCitation = {
-    id: citId,
-    source: voiceSpec.archive,
-    title: `Wikisource — ${titleSuffix}`,
-    url,
-    license: "CC-BY-SA-4.0",
-    pdBasis: "cc-by-sa",
+  return {
+    excerpt,
+    citation: {
+      id: citId,
+      source: "wikisource",
+      title: `Wikisource — ${titleSuffix}`,
+      url,
+      license: "CC-BY-SA-4.0",
+      pdBasis: "cc-by-sa",
+    },
   };
+}
+
+function resolveLocalArchiveVoice(
+  spec: CoreDossierSpec,
+  voiceSpec: CoreVoiceSpec,
+): { excerpt: string; citation: SourceCitation } {
+  const commonCit = voiceSpec.citationId
+    ? (COMMON_SOURCES as Record<string, SourceCitation>)[voiceSpec.citationId]
+    : undefined;
+  const archiveLabel =
+    voiceSpec.archive === "paper-lanterns" ? "Paper Lanterns" : "Project Akshara";
+  const citation: SourceCitation = commonCit ?? {
+    id: voiceSpec.citationId ?? `archive-${spec.slug}`,
+    source: voiceSpec.archive,
+    title: `${archiveLabel} — ${voiceSpec.title}`,
+    license: "Public domain (diplomatic archival edition)",
+    pdBasis: "pd-worldwide",
+  };
+  return { excerpt: voiceSpec.fallbackExcerpt, citation };
+}
+
+async function resolveVoice(
+  vault: Vault | null,
+  spec: CoreDossierSpec,
+  voiceSpec: CoreVoiceSpec,
+): Promise<{ voice: ArchiveVoice; citation: SourceCitation }> {
+  const resolved =
+    voiceSpec.archive === "wikisource"
+      ? await resolveWikisourceVoice(vault, spec, voiceSpec)
+      : resolveLocalArchiveVoice(spec, voiceSpec);
 
   const voice: ArchiveVoice = {
     id: `v-${spec.slug}`,
@@ -130,12 +168,12 @@ async function resolveVoice(
     ...(voiceSpec.destination !== undefined
       ? { destination: { name: voiceSpec.destination[0], coords: voiceSpec.destination[1] } }
       : {}),
-    excerpt,
+    excerpt: resolved.excerpt,
     editorialContext: voiceSpec.editorialContext,
-    citationId: citId,
+    citationId: resolved.citation.id,
   };
 
-  return { voice, citation };
+  return { voice, citation: resolved.citation };
 }
 
 function toEntitySeed(spec: CoreDossierSpec, entity: CoreEntitySpec): EntitySeedSpec {
@@ -236,6 +274,25 @@ async function compileSingleCoreDossier(
 
   if (resolvedVoice) sources.push(resolvedVoice.citation);
 
+  const archivalTable = spec.archivalTableSpec
+    ? resolveArchivalTable(spec.archivalTableSpec)
+    : spec.archivalTable;
+  if (archivalTable && !sources.some((s) => s.id === archivalTable.citationId)) {
+    const commonCit = (COMMON_SOURCES as Record<string, SourceCitation>)[archivalTable.citationId];
+    sources.push(
+      spec.archivalTableSpec?.citation ??
+        commonCit ?? {
+          id: archivalTable.citationId,
+          source: "akshara",
+          title: archivalTable.subtitle
+            ? `Project Akshara — ${archivalTable.title} (${archivalTable.subtitle})`
+            : `Project Akshara — ${archivalTable.title}`,
+          license: "Public domain (Project Akshara diplomatic edition)",
+          pdBasis: "pd-worldwide",
+        },
+    );
+  }
+
   const connections: ConnectionArc[] = spec.arcs.map((a) => ({
     id: a.id,
     kind: a.kind,
@@ -245,6 +302,7 @@ async function compileSingleCoreDossier(
     yearSpan: [spec.yearSpan[0], spec.yearSpan[1]],
     label: a.label,
     summary: a.summary,
+    ...(a.dossierSlug !== undefined ? { dossierSlug: a.dossierSlug } : {}),
     citations: baseCits,
   }));
 
@@ -301,6 +359,8 @@ async function compileSingleCoreDossier(
       citations: [...baseCits, "cliopatria"],
     },
     ...(extSpec.lineageKind !== undefined ? { lineageKind: extSpec.lineageKind } : {}),
+    ...(spec.hostPolitySlug !== undefined ? { hostPolitySlug: spec.hostPolitySlug } : {}),
+    ...(archivalTable !== undefined ? { archivalTable } : {}),
     connections,
     dynastyTree,
     contemporaries,

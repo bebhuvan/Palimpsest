@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 
 export const DEFAULT_SYNTHESIS_MODEL = "zai/glm-5.3-flash";
 
-type ProviderRoute = "zai" | "opencode-go" | "opencode" | "openrouter" | "openai";
+type ProviderRoute = "zai" | "opencode-go" | "opencode" | "openrouter" | "openai" | "nvidia";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -56,6 +56,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.openai.com/v1/chat/completions",
     envVar: "OPENAI_API_KEY",
   },
+  nvidia: {
+    endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
+    envVar: "NVIDIA_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -64,7 +68,8 @@ function isProviderRoute(value: string): value is ProviderRoute {
     value === "opencode-go" ||
     value === "opencode" ||
     value === "openrouter" ||
-    value === "openai"
+    value === "openai" ||
+    value === "nvidia"
   );
 }
 
@@ -76,14 +81,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, or openai.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, or nvidia.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia.`,
     );
   }
   if (!model) {
@@ -163,7 +168,8 @@ function findBalancedObjectSlice(text: string, start: number): string | undefine
  * Extract and parse a JSON object from raw model output, stripping fences or surrounding prose.
  */
 function extractJsonObject(raw: string): unknown {
-  const cleaned = stripMarkdownFence(raw);
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const cleaned = stripMarkdownFence(withoutThink);
   const direct = tryParseJsonObject(cleaned);
   if (direct.ok) return direct.value;
 
@@ -183,6 +189,9 @@ function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const NVIDIA_NEMOTRON_THINKING_RE = /^nvidia\/nemotron-3(?:\.5)?-/i;
+const NVIDIA_REASONING_LOW_MODELS = new Set(["minimaxai/minimax-m3.1-flash"]);
 
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
   const messages = [
@@ -207,6 +216,12 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
   };
   if (route.route === "openrouter") {
     payload.reasoning = { effort: "low" };
+  } else if (route.route === "nvidia") {
+    if (NVIDIA_NEMOTRON_THINKING_RE.test(route.model)) {
+      payload.chat_template_kwargs = { enable_thinking: false };
+    } else if (NVIDIA_REASONING_LOW_MODELS.has(route.model)) {
+      payload.reasoning_effort = "low";
+    }
   } else {
     // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
     payload.reasoning_effort = opts.reasoningEffort ?? "low";
@@ -291,7 +306,22 @@ function extractCompletionResult(
 
 type FetchAttemptResult =
   | { ok: true; body: string }
-  | { ok: false; retryable: boolean; error: Error };
+  | { ok: false; retryable: boolean; retryAfterMs?: number; error: Error };
+
+function parseRetryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  const secs = Number(trimmed);
+  if (Number.isFinite(secs) && secs >= 0) {
+    return Math.min(30_000, Math.round(secs * 1000));
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    return Math.min(30_000, Math.max(0, parsedDate - Date.now()));
+  }
+  return undefined;
+}
 
 async function executeSingleFetch(
   route: ResolvedModelRoute,
@@ -311,11 +341,15 @@ async function executeSingleFetch(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
     const msg = error instanceof Error ? error.message : String(error);
+    const label = isTimeout
+      ? `LLM request timed out after ${timeoutMs}ms for ${modelSpec}`
+      : `LLM request failed for ${modelSpec}: ${msg}`;
     return {
       ok: false,
       retryable: true,
-      error: new Error(redactSecret(`LLM request failed for ${modelSpec}: ${msg}`, apiKey)),
+      error: new Error(redactSecret(label, apiKey)),
     };
   }
 
@@ -329,10 +363,13 @@ async function executeSingleFetch(
       : (code !== undefined && RETRYABLE_ZAI_CODES.has(code)) ||
         res.status === 429 ||
         res.status >= 500;
+  const retryAfterMs =
+    res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
   const detail = rawText.trim() || res.statusText;
   return {
     ok: false,
     retryable,
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
     error: new Error(
       redactSecret(`LLM HTTP ${res.status} for ${modelSpec}: ${detail.slice(0, 600)}`, apiKey),
     ),
@@ -356,7 +393,7 @@ async function fetchCompletionWithRetry(
     if (result.ok) return result.body;
     if (!result.retryable || attempt >= retries) throw result.error;
     const jitter = retryDelayMs > 0 ? Math.floor(Math.random() * 400) : 0;
-    await sleep(retryDelayMs * 2 ** attempt + jitter);
+    await sleep(Math.max(result.retryAfterMs ?? 0, retryDelayMs * 2 ** attempt + jitter));
   }
 
   throw new Error(`Exhausted LLM retries for ${route.route}/${route.model}`);
@@ -467,7 +504,7 @@ async function completeViaOpencodeCli(
 }
 
 /**
- * Execute an OpenAI-compatible JSON completion request against Z.AI, OpenCode Go, OpenRouter, or OpenAI.
+ * Execute an OpenAI-compatible JSON completion request against Z.AI, OpenCode Go, OpenRouter, OpenAI, or NVIDIA NIM.
  */
 export async function completeJsonObject(
   opts: JsonCompletionOptions,

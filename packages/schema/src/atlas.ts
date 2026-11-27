@@ -456,6 +456,10 @@ const TrailStopSchema = z.object({
     .string()
     .regex(/^[a-z0-9-]+$/)
     .optional(),
+  entitySlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   arcToNext: ConnectionArcSchema.optional(),
   citations: z.array(z.string().min(1)).min(1),
 });
@@ -523,6 +527,14 @@ export const cityEnrichmentFields = {
   signatureDetail: z.string().min(1).max(280).optional(),
   wikipediaUrl: HttpUrlSchema.optional(),
   modelMeta: ModelAttributionSchema.optional(),
+  dossierSlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  entitySlug: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
 } as const;
 
 export const HistoricalCitySchema = z.object({

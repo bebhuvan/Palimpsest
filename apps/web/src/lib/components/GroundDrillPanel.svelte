@@ -593,6 +593,31 @@ function formatCompactPop(pop: number): string {
         {/if}
       </section>
 
+      {#snippet entityAndDossierDoors(dossierSlug: string | undefined, entitySlug: string | undefined, jumpYear: Year)}
+        {#if dossierSlug || entitySlug}
+          <div class="stratum-links">
+            {#if dossierSlug}
+              <button
+                type="button"
+                class="chip-action"
+                onclick={() => onSelectDossier(dossierSlug, jumpYear)}
+              >
+                Open Dossier →
+              </button>
+            {/if}
+            {#if entitySlug}
+              <button
+                type="button"
+                class="chip-action secondary"
+                onclick={() => onPeekEntity(entitySlug)}
+              >
+                Open record
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {/snippet}
+
       {#if ground.nearbyCities.length > 0}
         <section class="section">
           <div class="section-head">
@@ -632,6 +657,7 @@ function formatCompactPop(pop: number): string {
                     <span>Peak {formatCompactPop(city.peakPopulation)} ({formatYear(city.peakYear)})</span>
                   </div>
                 </button>
+                {@render entityAndDossierDoors(city.dossierSlug, city.entitySlug, city.peakYear)}
                 {#if city.wikipediaUrl || city.modelMeta}
                   <div class="city-foot">
                     {#if city.wikipediaUrl}
@@ -712,30 +738,7 @@ function formatCompactPop(pop: number): string {
                   {item.title}
                 </button>
                 <p class="archive-sub">{item.subtitle}</p>
-                {#if item.dossierSlug || item.entitySlug}
-                  <div class="stratum-links">
-                    {#if item.dossierSlug}
-                      {@const dossierSlug = item.dossierSlug}
-                      <button
-                        type="button"
-                        class="chip-action"
-                        onclick={() => onSelectDossier(dossierSlug, item.year)}
-                      >
-                        Open Dossier →
-                      </button>
-                    {/if}
-                    {#if item.entitySlug}
-                      {@const entitySlug = item.entitySlug}
-                      <button
-                        type="button"
-                        class="chip-action secondary"
-                        onclick={() => onPeekEntity(entitySlug)}
-                      >
-                        Open record
-                      </button>
-                    {/if}
-                  </div>
-                {/if}
+                {@render entityAndDossierDoors(item.dossierSlug, item.entitySlug, item.year)}
               </div>
             {/each}
           </div>

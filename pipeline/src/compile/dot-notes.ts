@@ -42,6 +42,7 @@ import { VOICE_CATALOG, type VoiceCatalogEntry } from "./catalogs/layers/voice-c
 import { CONFLICT_PASS_ID } from "./conflict-synthesis.ts";
 import { DISCOVERY_PASS_ID } from "./discovery-synthesis.ts";
 import { resolveCleanWikiArticle, resolveLanguageWikiArticle } from "./llm-batch.ts";
+import { scrubMetaLeakProse } from "./polity-briefs.ts";
 import { extractEnWikiTitleFromUrl, extractWikiRabbitHoles } from "./rabbit-holes.ts";
 import { resolveCityWikiTitle } from "./seed-data-tables.ts";
 import { VOICE_PASS_ID } from "./voice-synthesis.ts";
@@ -113,12 +114,14 @@ async function compilePlaceShards(
     const note = await buildDotNoteForTitle(
       vault,
       pass,
-      parsed.data.blurb,
+      scrubMetaLeakProse(parsed.data.blurb),
       resolveCityWikiTitle(city.name, city.country),
       city.name,
       {
-        overview: parsed.data.overview,
-        ...(parsed.data.signatureDetail ? { detail: parsed.data.signatureDetail } : {}),
+        overview: parsed.data.overview.map(scrubMetaLeakProse),
+        ...(parsed.data.signatureDetail
+          ? { detail: scrubMetaLeakProse(parsed.data.signatureDetail) }
+          : {}),
       },
     );
     addShardEntry(shards, placeNoteShard(slug), slug, note);

@@ -50,6 +50,7 @@ async function buildUrukIndusDossier(m: MediaFn): Promise<Dossier> {
         label: "Ur–Dilmun–Meluhha Bronze Age Maritime Lane",
         summary:
           "Merchant boats coasted past Dilmun and Magan carrying Indus carnelian, tin, ivory, and timber westward to Sumerian temples.",
+        dossierSlug: "dilmun-magan-gulf-2100bce",
         citations: ["wpUrIndus"],
       },
       {
@@ -62,6 +63,7 @@ async function buildUrukIndusDossier(m: MediaFn): Promise<Dossier> {
         label: "Magan Copper & Diorite Supply",
         summary:
           "Cuneiform receipts itemize tons of Omani copper smelted for bronze tools and statues across Lagash and Ur.",
+        dossierSlug: "dilmun-magan-gulf-2100bce",
         citations: ["wpUrIndus"],
       },
       {
@@ -557,6 +559,7 @@ async function buildChanganSogdianaDossier(m: MediaFn): Promise<Dossier> {
         label: "Chang'an–Dunhuang–Sogdiana Silk & Horse Corridor",
         summary:
           "Sogdian caravans linked Chang'an's 220 merchant guilds through Dunhuang oases to Transoxiana's silver markets.",
+        dossierSlug: "panjikent-sogdian-merchants-680",
         citations: ["wpChangan", "wdSpine"],
       },
       {
@@ -817,6 +820,7 @@ async function buildBaghdadDossier(
         label: "Rag Paper Fuels Baghdad's Bookshops",
         summary:
           "State-backed paper mills in Khorasan and Baghdad lowered book costs compared to parchment and Egyptian papyrus.",
+        dossierSlug: "changan-sogdiana-750",
         citations: ["wpPaper", "wpBaghdad"],
       },
       {
@@ -1442,6 +1446,24 @@ async function buildSrivijayaCholaDossier(
         entitySlug: "srivijaya",
         qid: "Q234197",
         citations: ["wpSrivijayaChola", "cliopatria"],
+      },
+      {
+        id: "e-chola-naval-raid-1025",
+        kind: "event",
+        facet: "conflict",
+        name: "1025 Chola Naval Expedition Across Srivijaya",
+        subtitle: "Trans-oceanic fleet raid on Kadaram and Palembang",
+        dateLabel: "1025 CE",
+        region: "southeast-asia-oceania",
+        coords: [104.745, -2.976],
+        shortBlurb:
+          "Rajendra Chola I dispatched a blue-water fleet across the Bay of Bengal, raiding Srivijayan ports from Palembang to Kedah.",
+        longBlurb:
+          "Recorded on the Thanjavur stone inscription, the 1025 campaign briefly shattered Srivijaya's strait toll monopoly and reshaped Indian Ocean maritime alliances.",
+        ...optMedia("media", imgRajendra),
+        entitySlug: "rajendra-chola",
+        qid: "Q211483",
+        citations: ["wpSrivijayaChola", "wdSpine"],
       },
     ],
     relatedCards: [],

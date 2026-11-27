@@ -64,7 +64,9 @@ const BASE_DOSSIER_MULTILINGUAL_KEYS: Record<string, readonly MultilingualSource
   ...S4_DOSSIER_MULTILINGUAL_KEYS,
 };
 
-const TARGET_TOTAL_ENTITIES = 1550;
+const DEFAULT_TARGET_TOTAL_ENTITIES = 1850;
+const DEFAULT_DOSSIER_MULTILINGUAL_CAP = 6;
+const DEFAULT_ENTITY_MULTILINGUAL_CAP = 8;
 const MAX_DOSSIER_PEEK_DOORS = 36;
 const MIN_MULTILINGUAL_CHARS = 40;
 const MAX_ENTITY_SECTIONS = 5;
@@ -100,7 +102,29 @@ const TITLE_PREFIX_RE =
   /^(?:Emperor|Empress|Sultan|King|Queen|Imam|Caliph|Pope|Saint|Lord|Sir)\s+/i;
 const THIRD_PERSON_QUOTE_RE = /^In (?:his|her|their|Major)\b/i;
 const TRANSLATOR_INTRO_RE = /was not at .* is certain/i;
-const CLEAN_QUOTE_END_RE = /[.!?…"”'\]]$/;
+const LEADING_TRANS_TAG_RE = /^[{([]\s*(?:translation|trans\.?|literally)\s*[)\]}]:?\s*/i;
+const CLEAN_QUOTE_END_RE = /[.!?]["”'\]]?$/;
+const SPEECH_STUTTER_RE = /\s--\s/;
+const SCRIPT_DIALOGUE_RE = /^(?:[A-Z][a-z]+|Narrator):\s+/;
+const MODERN_POLITY_NOISE_RE =
+  /\b(?:NATO|European Union|Eurozone|EU|U\.S\. Treasury|Cato Institute|ECHR|astrotourism|Putin|Maduro|Evo Morales|Daniel Ortega|Rosario Murillo|Xi Jinping|Trump|Biden|Obama|Bernie Sanders|David Cameron|Stand up\.\s+Welcome|no toilet paper|get-rich-quick|Luxies|boulangerie|Austin Powers|Gilmore Girls|Compiler's Note|anti-cult|PROTEX|Mercosur|anti-trafficking|Black Market|World War Two|Soviet Union|Cold War|Malaysia's infrastructures|relationship with the city|striped shroud|rudest word in the universe|parts of the Galaxy|sun rising off the shore|would you ride then|Teqball|Human Rights Watch|said in a report)\b|\bstandin'/i;
+const MODERN_YEAR_OR_CENTURY_RE = /\b(?:20[012]\d|199\d|21st century|20th century)\b/i;
+const ANCIENT_ANACHRONISM_RE = /\b(?:Christianity|Islam|Muslim|Christian)\b/i;
+const TITLE_STOP_WORDS = new Set([
+  "the",
+  "of",
+  "and",
+  "in",
+  "kingdom",
+  "empire",
+  "dynasty",
+  "republic",
+  "state",
+  "sultanate",
+  "principality",
+  "duchy",
+  "county",
+]);
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 
 const DEEP_FACT_FIELDS: ReadonlyArray<[keyof WikidataSummary, string]> = [
@@ -318,6 +342,7 @@ async function resolveMultilingualForDossier(
   vault: Vault | null,
   slug: string,
   allKeys: Readonly<Record<string, readonly MultilingualSourceRef[]>>,
+  maxPerspectives = DEFAULT_DOSSIER_MULTILINGUAL_CAP,
 ): Promise<{ perspectives: MultilingualPerspective[]; extraSources: SourceCitation[] }> {
   const refs = allKeys[slug];
   if (!vault || !refs) return { perspectives: [], extraSources: [] };
@@ -325,7 +350,7 @@ async function resolveMultilingualForDossier(
   const extraSources: SourceCitation[] = [];
 
   for (const ref of refs) {
-    if (perspectives.length >= 4) break;
+    if (perspectives.length >= maxPerspectives) break;
     const hit = await vault.get("wikipedia", ref.wpKey);
     if (hit.status !== "hit") continue;
     const parsed = parseWikipediaBundle(hit.bytes, ref.lang);
@@ -367,11 +392,12 @@ async function extractEnWikiArticle(
 async function extractMultilingualLeads(
   vault: Vault,
   wd: WikidataSummary,
+  maxPerspectives = DEFAULT_ENTITY_MULTILINGUAL_CAP,
 ): Promise<{ perspectives: MultilingualPerspective[]; sources: SourceCitation[] }> {
   const perspectives: MultilingualPerspective[] = [];
   const sources: SourceCitation[] = [];
   for (const [site, label] of MULTILINGUAL_SITES) {
-    if (perspectives.length >= 4) break;
+    if (perspectives.length >= maxPerspectives) break;
     const title = wd.sitelinks[site];
     if (!title) continue;
     const lang = site.slice(0, 2);
@@ -639,71 +665,158 @@ function buildEntitySections(
   return sections.length > 0 ? sections : undefined;
 }
 
+function normalizeWikiPageTitle(title: string): string {
+  return title
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/_/g, " ")
+    .replace(/\s*\([^)]*\)\s*/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function titleEditDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = dp[0] ?? 0;
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = dp[j] ?? 0;
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j] ?? 0, dp[j - 1] ?? 0);
+      prev = temp;
+    }
+  }
+  return dp[b.length] ?? 99;
+}
+
+function isWikiquoteTitleMatch(requested: string, resolved: string): boolean {
+  const a = normalizeWikiPageTitle(requested);
+  const b = normalizeWikiPageTitle(resolved);
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a) || titleEditDistance(a, b) <= 2) return true;
+  const tokensA = a.split(" ").filter((t) => t.length >= 4 && !TITLE_STOP_WORDS.has(t));
+  const tokensB = new Set(b.split(" ").filter((t) => t.length >= 4 && !TITLE_STOP_WORDS.has(t)));
+  return tokensA.some((t) => tokensB.has(t));
+}
+
 function isCleanPrimaryQuoteText(text: string): boolean {
   return (
     text.length >= 20 &&
+    !/^[a-z]/.test(text) &&
+    !/\.{2,}|…|\.\s+\.\s+\./.test(text) &&
+    !SPEECH_STUTTER_RE.test(text) &&
+    !LEADING_TRANS_TAG_RE.test(text) &&
     !THIRD_PERSON_QUOTE_RE.test(text) &&
     !TRANSLATOR_INTRO_RE.test(text) &&
     CLEAN_QUOTE_END_RE.test(text)
   );
 }
 
+function matchesPolityTopic(text: string, spec: GraphSeedSpec, wd: WikidataSummary): boolean {
+  const rawName = normalizeWikiPageTitle(wd.label ?? spec.name);
+  const tokens = rawName
+    .split(" ")
+    .filter((t) => t.length >= 4 && !TITLE_STOP_WORDS.has(t))
+    .map((t) => t.slice(0, Math.min(5, t.length)));
+  if (tokens.length === 0) return true;
+  const lower = text.toLowerCase();
+  return tokens.some((stem) => lower.includes(stem));
+}
+
+function isAppropriateNonPersonQuote(
+  text: string,
+  spec: GraphSeedSpec,
+  wd: WikidataSummary,
+): boolean {
+  if (spec.kind !== "polity" && spec.kind !== "artifact" && spec.kind !== "place") return true;
+  if (SCRIPT_DIALOGUE_RE.test(text) || MODERN_POLITY_NOISE_RE.test(text)) return false;
+  const endYear = toValidYear(wd.deathOrEnd?.year) ?? spec.focalYear;
+  if (endYear < 1945 && MODERN_YEAR_OR_CENTURY_RE.test(text)) return false;
+  if (endYear < 0 && ANCIENT_ANACHRONISM_RE.test(text)) return false;
+  if (spec.kind !== "polity" || wd.deathOrEnd?.year !== undefined) return true;
+  if (MODERN_YEAR_OR_CENTURY_RE.test(text)) return false;
+  if (spec.slug !== "united-states" && /\bUnited States of America\b/i.test(text)) return false;
+  return matchesPolityTopic(text, spec, wd);
+}
+
+function isAppropriateEntityQuote(
+  text: string,
+  spec: GraphSeedSpec | undefined,
+  wd: WikidataSummary,
+): boolean {
+  if (!isCleanPrimaryQuoteText(text)) return false;
+  if (!spec || spec.kind === "person") return true;
+  return isAppropriateNonPersonQuote(text, spec, wd);
+}
+
+interface PrimaryQuoteResult {
+  quote?: EntityRecord["primaryQuote"];
+  citation?: SourceCitation;
+}
+
+async function resolveWikisourceQuote(
+  vault: Vault,
+  wd: WikidataSummary,
+  spec?: GraphSeedSpec,
+): Promise<PrimaryQuoteResult> {
+  if (!wd.wikisourceTitle) return {};
+  const hit = await vault.get("wikisource", wd.wikisourceTitle);
+  if (hit.status !== "hit") return {};
+  const parsed = parseWikisourceBundle(hit.bytes);
+  const text = parsed.excerpt.trim();
+  if (!isAppropriateEntityQuote(text, spec, wd)) return {};
+  return {
+    quote: { text, sourceTitle: parsed.title, sourceUrl: parsed.url, archive: "wikisource" },
+    citation: {
+      id: `ws-${wd.qid}`,
+      source: "wikisource",
+      title: `Wikisource — ${parsed.title} (rev ${parsed.revision})`,
+      url: parsed.url,
+      license: "CC-BY-SA-4.0",
+      pdBasis: "cc-by-sa",
+    },
+  };
+}
+
+async function resolveWikiquoteEntry(
+  vault: Vault,
+  wd: WikidataSummary,
+  spec?: GraphSeedSpec,
+): Promise<PrimaryQuoteResult> {
+  if (!wd.wikiquoteTitle) return {};
+  const hit = await vault.get("wikiquote", wd.wikiquoteTitle);
+  if (hit.status !== "hit") return {};
+  const parsed = parseWikiquoteBundle(hit.bytes);
+  if (!isWikiquoteTitleMatch(wd.wikiquoteTitle, parsed.title)) return {};
+  const text = parsed.quotes
+    .map((q) => q.trim())
+    .find((q) => isAppropriateEntityQuote(q, spec, wd));
+  if (!text) return {};
+  return {
+    quote: { text, sourceTitle: parsed.title, sourceUrl: parsed.url, archive: "wikiquote" },
+    citation: {
+      id: `wq-${wd.qid}`,
+      source: "wikiquote",
+      title: `Wikiquote — ${parsed.title} (rev ${parsed.revision})`,
+      url: parsed.url,
+      license: "CC-BY-SA-4.0",
+      pdBasis: "cc-by-sa",
+    },
+  };
+}
+
 async function resolveEntityPrimaryQuote(
   vault: Vault | null,
   wd: WikidataSummary | undefined,
-): Promise<{ quote?: EntityRecord["primaryQuote"]; citation?: SourceCitation }> {
+  spec?: GraphSeedSpec,
+): Promise<PrimaryQuoteResult> {
   if (!vault || !wd) return {};
-  if (wd.wikisourceTitle) {
-    const hit = await vault.get("wikisource", wd.wikisourceTitle);
-    if (hit.status === "hit") {
-      const parsed = parseWikisourceBundle(hit.bytes);
-      const text = parsed.excerpt.trim();
-      if (isCleanPrimaryQuoteText(text)) {
-        return {
-          quote: {
-            text,
-            sourceTitle: parsed.title,
-            sourceUrl: parsed.url,
-            archive: "wikisource",
-          },
-          citation: {
-            id: `ws-${wd.qid}`,
-            source: "wikisource",
-            title: `Wikisource — ${parsed.title} (rev ${parsed.revision})`,
-            url: parsed.url,
-            license: "CC-BY-SA-4.0",
-            pdBasis: "cc-by-sa",
-          },
-        };
-      }
-    }
-  }
-  if (wd.wikiquoteTitle) {
-    const hit = await vault.get("wikiquote", wd.wikiquoteTitle);
-    if (hit.status === "hit") {
-      const parsed = parseWikiquoteBundle(hit.bytes);
-      const text = parsed.excerpt.trim();
-      if (isCleanPrimaryQuoteText(text)) {
-        return {
-          quote: {
-            text,
-            sourceTitle: parsed.title,
-            sourceUrl: parsed.url,
-            archive: "wikiquote",
-          },
-          citation: {
-            id: `wq-${wd.qid}`,
-            source: "wikiquote",
-            title: `Wikiquote — ${parsed.title} (rev ${parsed.revision})`,
-            url: parsed.url,
-            license: "CC-BY-SA-4.0",
-            pdBasis: "cc-by-sa",
-          },
-        };
-      }
-    }
-  }
-  return {};
+  const ws = await resolveWikisourceQuote(vault, wd, spec);
+  if (ws.quote) return ws;
+  return resolveWikiquoteEntry(vault, wd, spec);
 }
 
 function buildEntityCardFacts(card: EntityCard): { label: string; value: string }[] {
@@ -1141,8 +1254,9 @@ async function promoteTopVaultEntities(
   dossiers: readonly Dossier[],
   reg: SeedRegistry,
   wdCache: Map<Qid, WikidataSummary | null>,
+  targetTotalEntities = DEFAULT_TARGET_TOTAL_ENTITIES,
 ): Promise<void> {
-  const budget = Math.max(0, TARGET_TOTAL_ENTITIES - reg.seeds.length);
+  const budget = Math.max(0, targetTotalEntities - reg.seeds.length);
   if (budget === 0) return;
 
   for (const seed of reg.seeds) {
@@ -1224,13 +1338,16 @@ async function loadEntityWikiSources(
   vault: Vault | null,
   spec: GraphSeedSpec,
   wd: WikidataSummary | undefined,
+  maxMultilingualPerspectives?: number,
 ): Promise<{
   enWiki: Awaited<ReturnType<typeof extractEnWikiArticle>>;
   multi: Awaited<ReturnType<typeof extractMultilingualLeads>>;
 }> {
   if (!vault) return { enWiki: {}, multi: { perspectives: [], sources: [] } };
   const enWiki = await extractEnWikiArticle(vault, wd?.sitelinks.enwiki, spec.wpTitle);
-  const multi = wd ? await extractMultilingualLeads(vault, wd) : { perspectives: [], sources: [] };
+  const multi = wd
+    ? await extractMultilingualLeads(vault, wd, maxMultilingualPerspectives)
+    : { perspectives: [], sources: [] };
   return { enWiki, multi };
 }
 
@@ -1242,6 +1359,7 @@ async function resolveOneEntity(
   lookup: EntityGraphLookup,
   metaCache: Map<Qid, QidMeta>,
   wdCache: Map<Qid, WikidataSummary | null>,
+  maxMultilingualPerspectives?: number,
 ): Promise<EntityRecord> {
   const sources: SourceCitation[] = [COMMON_SOURCES.wdSpine];
   const qid = spec.qid;
@@ -1249,7 +1367,12 @@ async function resolveOneEntity(
   const nativeLabel = pickNativeLabel(spec, wd);
   const coords = spec.coords ?? wd?.coords;
 
-  const { enWiki, multi } = await loadEntityWikiSources(vault, spec, wd);
+  const { enWiki, multi } = await loadEntityWikiSources(
+    vault,
+    spec,
+    wd,
+    maxMultilingualPerspectives,
+  );
   if (enWiki.citation) sources.push(enWiki.citation);
   sources.push(...multi.sources);
 
@@ -1258,7 +1381,7 @@ async function resolveOneEntity(
   const paragraphs = leadParas.length > 0 ? leadParas : [...spec.fallbackParagraphs];
   const sections = buildEntitySections(enWiki.article, spec.slug, vault, lookup);
   const relations = await buildEntityRelations(vault, wd, spec.slug, lookup, metaCache, wdCache);
-  const quoteRes = await resolveEntityPrimaryQuote(vault, wd);
+  const quoteRes = await resolveEntityPrimaryQuote(vault, wd, spec);
   if (quoteRes.citation) sources.push(quoteRes.citation);
   const facts = await buildDeepFacts(vault, wd, spec.facts, metaCache, wdCache);
   const dossierLinks = assembleDossierLinks(spec, dossierBySlug);
@@ -1523,37 +1646,71 @@ function buildInitialSeeds(extraSeeds?: readonly EntitySeedSpec[]): SeedRegistry
   return reg;
 }
 
+function resolveTargetTotalEntities(override?: number): number {
+  if (override !== undefined) return override;
+  const envTarget = Number(process.env.PALIMPSEST_TARGET_ENTITIES);
+  return Number.isFinite(envTarget) && envTarget > 0 ? envTarget : DEFAULT_TARGET_TOTAL_ENTITIES;
+}
+
+async function attachDossierMultilingual(
+  vault: Vault | null,
+  dossiers: Dossier[],
+  allMultilingualKeys: Readonly<Record<string, readonly MultilingualSourceRef[]>>,
+  maxDossierMulti: number,
+): Promise<void> {
+  for (const dossier of dossiers) {
+    const { perspectives, extraSources } = await resolveMultilingualForDossier(
+      vault,
+      dossier.slug,
+      allMultilingualKeys,
+      maxDossierMulti,
+    );
+    if (perspectives.length === 0) continue;
+    dossier.multilingualPerspectives = perspectives;
+    const haveIds = new Set(dossier.sources.map((s) => s.id));
+    for (const src of extraSources) {
+      if (haveIds.has(src.id)) continue;
+      dossier.sources.push(src);
+      haveIds.add(src.id);
+    }
+  }
+}
+
+function mergeMultilingualKeyMaps(
+  base: Readonly<Record<string, readonly MultilingualSourceRef[]>>,
+  extra?: Readonly<Record<string, readonly MultilingualSourceRef[]>>,
+): Record<string, readonly MultilingualSourceRef[]> {
+  const merged: Record<string, readonly MultilingualSourceRef[]> = { ...base };
+  if (!extra) return merged;
+  for (const [slug, refs] of Object.entries(extra)) {
+    const baseRefs = merged[slug] ?? [];
+    const seenLangs = new Set(refs.map((r) => r.lang));
+    merged[slug] = [...refs, ...baseRefs.filter((r) => !seenLangs.has(r.lang))];
+  }
+  return merged;
+}
+
 export async function harvestGraphIntoDossiers(
   vault: Vault | null,
   dossiers: Dossier[],
   extra?: {
     entitySeeds?: readonly EntitySeedSpec[];
     multilingualKeys?: Readonly<Record<string, readonly MultilingualSourceRef[]>>;
+    targetTotalEntities?: number;
+    maxMultilingualPerspectives?: number;
   },
 ): Promise<{ entities: EntityRecord[]; entitySummaries: EntitySummary[] }> {
+  const targetTotalEntities = resolveTargetTotalEntities(extra?.targetTotalEntities);
+  const maxDossierMulti = extra?.maxMultilingualPerspectives ?? DEFAULT_DOSSIER_MULTILINGUAL_CAP;
+  const maxEntityMulti = extra?.maxMultilingualPerspectives ?? DEFAULT_ENTITY_MULTILINGUAL_CAP;
   const dossierBySlug = new Map(dossiers.map((d) => [d.slug, d]));
   const mediaFn = makeMediaHelper(vault);
-  const allMultilingualKeys: Record<string, readonly MultilingualSourceRef[]> = {
-    ...BASE_DOSSIER_MULTILINGUAL_KEYS,
-    ...(extra?.multilingualKeys ?? {}),
-  };
+  const allMultilingualKeys = mergeMultilingualKeyMaps(
+    BASE_DOSSIER_MULTILINGUAL_KEYS,
+    extra?.multilingualKeys,
+  );
 
-  for (const dossier of dossiers) {
-    const { perspectives, extraSources } = await resolveMultilingualForDossier(
-      vault,
-      dossier.slug,
-      allMultilingualKeys,
-    );
-    if (perspectives.length === 0) continue;
-    dossier.multilingualPerspectives = perspectives;
-    const haveIds = new Set(dossier.sources.map((s) => s.id));
-    for (const src of extraSources) {
-      if (!haveIds.has(src.id)) {
-        dossier.sources.push(src);
-        haveIds.add(src.id);
-      }
-    }
-  }
+  await attachDossierMultilingual(vault, dossiers, allMultilingualKeys, maxDossierMulti);
 
   const wdCache = new Map<Qid, WikidataSummary | null>();
   const metaCache = new Map<Qid, QidMeta>();
@@ -1562,14 +1719,23 @@ export async function harvestGraphIntoDossiers(
   promoteUnlinkedEntityCards(dossiers, vault, reg);
   if (vault) {
     await promotePersonNodesFromVault(dossiers, vault, reg, wdCache);
-    await promoteTopVaultEntities(vault, dossiers, reg, wdCache);
+    await promoteTopVaultEntities(vault, dossiers, reg, wdCache, targetTotalEntities);
   }
 
   const lookup = await buildEntityGraphLookup(reg.seeds, vault, wdCache);
   const entities: EntityRecord[] = [];
   for (const spec of reg.seeds) {
     entities.push(
-      await resolveOneEntity(vault, mediaFn, spec, dossierBySlug, lookup, metaCache, wdCache),
+      await resolveOneEntity(
+        vault,
+        mediaFn,
+        spec,
+        dossierBySlug,
+        lookup,
+        metaCache,
+        wdCache,
+        maxEntityMulti,
+      ),
     );
   }
   attachRelatedEntities(entities, reg.bySlug);

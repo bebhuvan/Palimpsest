@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -10,20 +18,26 @@ import {
   buildStaticSearchCorpus,
   cityToPlaceSlug,
   coordsToCell,
+  type Dossier,
   DossierSchema,
   EnrichmentDomainSchema,
   EnrichmentPassRecordSchema,
   EnrichmentTargetKindSchema,
+  EntityRecordSchema,
+  type EntitySummary,
   EvidenceTierSchema,
   GroundManifestSchema,
   GroundTileSchema,
+  type HistoricalCity,
   HistoricalDiscoveriesSchema,
   MuseumArchivesShardSchema,
+  PdBasisSchema,
   PlaceCorePayloadSchema,
   PolitiesIndexSchema,
   PolityBriefOverlaySchema,
   PolityBriefSchema,
   RuntimeCapabilitiesSchema,
+  type StoryBeacon,
   SynthesisOverlaySchema,
   VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
@@ -32,16 +46,51 @@ import {
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { harvestGraphIntoDossiers } from "../src/compile/catalogs/dossiers/harvest-graph.ts";
+import { assignCityLiveDoors } from "../src/compile/city-doors.ts";
+import {
+  ENTITY_PASS_ID,
+  ENTITY_PROMPT_VERSION,
+  runSynthesizeEntities,
+} from "../src/compile/entity-synthesis.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
+import {
+  computeMissingLensDomains,
+  fitsPolityBriefByteBudget,
+  makeFillMissingLensSchema,
+  mergeDeepLenses,
+} from "../src/compile/lens-synthesis.ts";
+import { collectCandidatePolities, makeScopedLinksSchema } from "../src/compile/links-synthesis.ts";
 import {
   checkDossierV5Prose,
   checkProseStringsHygiene,
   completeOverlayJson,
   createModelSelector,
+  linkFitsChronologySpan,
+  parseYearLabelSpan,
+  resolveCleanWikiArticle,
   SPECULATIVE_LINK_RE,
 } from "../src/compile/llm-batch.ts";
-import { assignDossierHostPolities } from "../src/compile/polity-briefs.ts";
+import {
+  buildPlaceUpgradeSchema,
+  findSwappedCoordinateError,
+  formatPlaceCoordinates,
+  formatPlacePrompt,
+} from "../src/compile/place-synthesis.ts";
+import {
+  assignDossierHostPolities,
+  buildAllPolityBriefs,
+  clampNoDocumentedLinksReason,
+  resolvePolityWikiBundle,
+  type SlottedPolitySeed,
+  scrubMetaLeakProse,
+  wikidataEntityFitsSpan,
+} from "../src/compile/polity-briefs.ts";
+import {
+  formatPolityLinksSummary,
+  formatWikiExcerpts,
+  measurePolityEvidenceTier,
+} from "../src/compile/polity-synthesis.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
 import {
@@ -50,10 +99,18 @@ import {
   shadePixel,
   zxyToTileId,
 } from "../src/compile/relief-tiles.ts";
+import { resolveCityWikiTitle } from "../src/compile/seed-data-tables.ts";
+import { wireArcDossierDoors } from "../src/compile/serendipity-graph.ts";
+import {
+  mergeContrastFillOverlay,
+  synthesizeDossiers,
+  validateParsedOverlay,
+} from "../src/compile/synthesis.ts";
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
   extractSitelinksFast,
+  harvestQidsIntoVault,
   parseChandler,
   parseCommonsPage,
   parseGlottolog,
@@ -62,6 +119,8 @@ import {
   parseWikipediaBundle,
   parseWikiquoteBundle,
   parseWikisourceBundle,
+  resolveArchivalTable,
+  SOURCE_ADAPTERS,
   summarizeWikidataEntity,
   trimCleanSentences,
   verifyArchiveClearance,
@@ -72,7 +131,7 @@ import {
   parseMetObject,
   parseNomismaJsonLd,
 } from "../src/sources/museums.ts";
-import { parseEpistolaryYear } from "../src/sources/paper-lanterns.ts";
+import { parseEpistolaryYear, readPaperLanternsLetter } from "../src/sources/paper-lanterns.ts";
 import { Vault } from "../src/vault/index.ts";
 
 describe("pipeline source hygiene, clearance & vault integrity", () => {
@@ -558,16 +617,17 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     process.env.PALIMPSEST_ARCHIVES_DIR = tempRoot;
     try {
       const stats = await runBuild(tempRoot);
-      expect(stats.dossiersCount).toBe(142);
-      expect(stats.entitiesCount).toBe(646);
-      expect(stats.beaconsCount).toBe(154);
-      expect(stats.trailsCount).toBe(40);
-      expect(stats.museumCount).toBe(132);
+      expect(stats.dossiersCount).toBe(156);
+      expect(stats.entitiesCount).toBe(777);
+      expect(stats.beaconsCount).toBe(168);
+      expect(stats.trailsCount).toBe(50);
+      expect(stats.museumCount).toBe(195);
       const archivesJson = ArchivesIndexSchema.parse(
         JSON.parse(readFileSync(join(tempRoot, "apps/web/static/api/v1/archives.json"), "utf8")),
       );
       expect(archivesJson.sourceMode).toBe("pinned-fallback");
       expect(archivesJson.sources.length).toBeLessThan(100);
+      expect(archivesJson.museumArtifacts.every((a) => a.media === undefined)).toBe(true);
       const museumShard = MuseumArchivesShardSchema.parse(
         JSON.parse(
           readFileSync(join(tempRoot, "apps/web/static/api/v1/archives/museum.json"), "utf8"),
@@ -641,6 +701,22 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(apiManifest.endpoints.runtime).toBe("/api/v1/runtime.json");
       expect(apiManifest.endpoints.ground).toBe("/api/v1/ground");
 
+      const llmsTxt = readFileSync(join(tempRoot, "apps/web/static/llms.txt"), "utf8");
+      expect(llmsTxt).toContain("# Palimpsest");
+      expect(llmsTxt).toContain(`${stats.dossiersCount} dossiers`);
+      expect(llmsTxt).toContain("/api/v1/discoveries/stem.json");
+      expect(llmsTxt).toContain("/api/v1/archives/museum.json");
+      expect(llmsTxt).toContain("/polity?slug={slug}");
+      const sitemapXml = readFileSync(join(tempRoot, "apps/web/static/sitemap.xml"), "utf8");
+      expect(sitemapXml).toContain("<loc>https://palimpsest-beta.workers.dev/polity</loc>");
+      const robotsTxt = readFileSync(join(tempRoot, "apps/web/static/robots.txt"), "utf8");
+      expect(robotsTxt).toContain("llms.txt");
+      expect(robotsTxt).toContain("Sitemap:");
+      const edgeHeaders = readFileSync(join(tempRoot, "apps/web/static/_headers"), "utf8");
+      expect(edgeHeaders).toContain("/_app/immutable/*");
+      expect(edgeHeaders).toContain("Cache-Control: public, max-age=31536000, immutable");
+      expect(edgeHeaders).toContain("/llms.txt");
+
       const d1Dir = join(tempRoot, "data/api/v1/d1");
       const d1Manifest = JSON.parse(readFileSync(join(d1Dir, "manifest.json"), "utf8")) as {
         files: string[];
@@ -675,6 +751,12 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       "openrouter",
     );
     expect(parseProviderModel("openai/gpt-6-luna").envVar).toBe("OPENAI_API_KEY");
+    expect(parseProviderModel("nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b")).toEqual({
+      route: "nvidia",
+      model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
+      envVar: "NVIDIA_API_KEY",
+    });
     expect(() => parseProviderModel("unknown/model")).toThrow("Unsupported provider route");
 
     let calls = 0;
@@ -786,6 +868,75 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       },
     });
     expect(openaiRes.parsed).toEqual({ luna: true });
+
+    const nemotronRes = await completeJsonObject({
+      modelSpec: "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nvidia",
+      reasoningEffort: "medium",
+      fetchImpl: async (url, init) => {
+        expect(url).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.model).toBe("nvidia/nemotron-3.5-super-vl-120b-a12b");
+        expect(body.response_format).toEqual({ type: "json_object" });
+        expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });
+        expect(body.reasoning_effort).toBeUndefined();
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"nim": "nemotron"}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(nemotronRes.parsed).toEqual({ nim: "nemotron" });
+
+    let nvidia429Calls = 0;
+    const minimaxRes = await completeJsonObject({
+      modelSpec: "nvidia/minimaxai/minimax-m3.1-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nvidia",
+      reasoningEffort: "medium",
+      retryDelayMs: 0,
+      fetchImpl: async (_url, init) => {
+        nvidia429Calls += 1;
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.model).toBe("minimaxai/minimax-m3.1-flash");
+        expect(body.response_format).toEqual({ type: "json_object" });
+        expect(body.reasoning_effort).toBe("low");
+        expect(body.chat_template_kwargs).toBeUndefined();
+        if (nvidia429Calls === 1) {
+          return new Response("too many requests", {
+            status: 429,
+            headers: { "Retry-After": "0" },
+          });
+        }
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"nim": "minimax"}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(nvidia429Calls).toBe(2);
+    expect(minimaxRes.parsed).toEqual({ nim: "minimax" });
+
+    await expect(
+      completeJsonObject({
+        modelSpec: "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+        systemPrompt: "sys",
+        userPrompt: "usr",
+        apiKey: "sk-test-nvidia",
+        timeoutMs: 250,
+        retries: 0,
+        fetchImpl: async () => {
+          const err = new Error("signal timed out");
+          err.name = "TimeoutError";
+          throw err;
+        },
+      }),
+    ).rejects.toThrow(
+      "LLM request timed out after 250ms for nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    );
 
     let authErr = "";
     try {
@@ -1320,10 +1471,40 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       "The nearby archive confirms three silver mints operated.",
       "A 1520 shipwreck provides physical evidence of Gulf trade.",
       "Merchants gained tax relief, while cultivators bore the cost.",
+      "Patan was not merely a fort, nor was it a rich tapestry.",
+      "It was not only a port, and Wikipedia states it held forty kilns.",
     ]) {
       const errs: string[] = [];
       checkProseStringsHygiene([phrase], errs);
       expect(errs.length).toBeGreaterThan(0);
+    }
+
+    expect(resolveCityWikiTitle("Patan", "India")).toBe("Patan, Gujarat");
+    expect(resolveCityWikiTitle("Rabba", "Nigeria")).toBe("");
+
+    const disambigDir = mkdtempSync(join(tmpdir(), "palimpsest-disambig-"));
+    try {
+      const disambigVault = new Vault(disambigDir);
+      await disambigVault.put(
+        {
+          source: "wikipedia",
+          key: "en:Patan",
+          revision: "1",
+          retrieved: "2026-11-26",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Patan",
+            latest: { id: 1 },
+            html: '<section data-mw-section-id="0"><p>Patan may refer to:</p></section><div id="disambigbox"></div>',
+          }),
+        ),
+      );
+      expect(await resolveCleanWikiArticle(disambigVault, "Patan")).toBeUndefined();
+      disambigVault.close();
+    } finally {
+      rmSync(disambigDir, { recursive: true, force: true });
     }
 
     const cleanErrs: string[] = [];
@@ -1335,6 +1516,59 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
 
     expect(cityToPlaceSlug("Córdoba", "Spain")).toBe("cordoba-spain");
     expect(cityToPlaceSlug("Xi'an", "China")).toBe("xi-an-china");
+
+    const ikosoCoords: [number, number] = [3.383, 8.667];
+    expect(formatPlaceCoordinates(ikosoCoords)).toContain("8.67°N, 3.38°E");
+    expect(formatPlaceCoordinates(ikosoCoords)).not.toContain("(3.38, 8.67)");
+    const ikosoPrompt = formatPlacePrompt({
+      seed: {
+        slug: "ikoso-guinea",
+        city: {
+          name: "Ikoso",
+          country: "Guinea",
+          coords: ikosoCoords,
+          samples: [
+            [1510, 60_000],
+            [1850, 40_000],
+          ],
+        },
+        region: "africa",
+        wikiCandidate: "Ikoso",
+        firstYear: 1510,
+        lastYear: 1850,
+        peakYear: 1510,
+        peakPop: 60_000,
+      },
+      wp: undefined,
+      strata: ["British Africa (1900–1960 CE)", "Federal Republic of Nigeria (1961–2024 CE)"],
+      allowedSourceIds: new Set(["chandler", "cliopatria"]),
+      evidenceTier: "sparse",
+      evidenceSha256: "test",
+    });
+    expect(ikosoPrompt).toContain("Coordinates: 8.67°N, 3.38°E");
+    expect(ikosoPrompt).not.toContain("(3.38, 8.67)");
+    expect(ikosoPrompt).toContain("Sparse-city rule:");
+
+    const upgradeSchema = buildPlaceUpgradeSchema("sparse", 1, ikosoCoords);
+    const makeIkosoPayload = (coordText: string) => ({
+      blurb: `On the inland savanna plains at ${coordText}, Ikoso held 60,000 inhabitants in 1510 CE before falling to 40,000 in 1850 CE across shifting regional rule.`,
+      overview: [
+        `Situated on the inland plains of western Nigeria near ${coordText}, Ikoso enters the Chandler urban curve at 60,000 inhabitants in 1510 CE and drops to 40,000 inhabitants by 1850 CE, marking a sharp contraction in settlement population across the early modern era and colonial transition.`,
+        "From 1900 to 1960 CE, Ikoso lay under British Africa colonial administration and taxation before entering the Federal Republic of Nigeria in 1961 CE, sustaining local trade across three centuries of shifting sovereignty without relying on maritime commerce or coastal ports.",
+      ],
+      signatureDetail:
+        "Chandler records 60,000 residents in 1510 CE declining to 40,000 by 1850 CE before British Africa and Nigerian rule.",
+      citations: ["chandler", "cliopatria"],
+    });
+    const swappedRes = upgradeSchema.safeParse(makeIkosoPayload("3.38°N, 8.67°E"));
+    expect(swappedRes.success).toBe(false);
+    if (!swappedRes.success) {
+      expect(swappedRes.error.issues.map((i) => i.message).join(" ")).toContain(
+        "Swapped latitude/longitude coordinates",
+      );
+    }
+    expect(upgradeSchema.safeParse(makeIkosoPayload("8.67°N, 3.38°E")).success).toBe(true);
+    expect(findSwappedCoordinateError("Located near 8.67°N, 8.67°W.", [-8.67, 8.67])).toBeNull();
 
     expect(
       PlaceCorePayloadSchema.safeParse({
@@ -1804,5 +2038,2450 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(assigned).toBe(1);
     expect(placeDossier.hostPolitySlug).toBe("khmer-empire");
     expect(yearDossier.hostPolitySlug).toBeUndefined();
+
+    expect(
+      scrubMetaLeakProse("As the palimpsest records, guild ledgers taxed cotton caravans."),
+    ).toBe("Guild ledgers taxed cotton caravans.");
+    expect(scrubMetaLeakProse("In palimpsest records that survive, silver flowed south.")).toBe(
+      "Silver flowed south.",
+    );
+    expect(
+      scrubMetaLeakProse("Satavahana history is a palimpsest: Greek and Syriac palimpsest leaves."),
+    ).toBe("Satavahana history is a palimpsest: Greek and Syriac palimpsest leaves.");
+    expect(scrubMetaLeakProse("The source packet lists Manisa; no detail in the packet.")).toBe(
+      "The surviving record lists Manisa; no detail in available sources.",
+    );
+
+    const selector = createModelSelector(
+      {
+        modelPool: ["opencode-go/hy4-flash-free", "opencode/mimo-v2.6-flash-free"],
+        fallbackModelSpec: "opencode-go/beam-free",
+      },
+      "zai/glm-5.3-flash",
+    );
+    expect(selector.isOpencodePool).toBe(true);
+    expect(selector.pick()).toEqual({
+      modelSpec: "opencode-go/hy4-flash-free",
+      fallbackModels: ["opencode/mimo-v2.6-flash-free", "opencode-go/beam-free"],
+    });
+    expect(selector.pick()).toEqual({
+      modelSpec: "opencode/mimo-v2.6-flash-free",
+      fallbackModels: ["opencode-go/hy4-flash-free", "opencode-go/beam-free"],
+    });
+
+    const dryPool = await synthesizeDossiers(
+      new Vault(join(tmpdir(), `palimpsest-dry-${Date.now()}`)),
+      [],
+      {
+        modelPool: ["opencode-go/hy4-flash-free", "opencode/mimo-v2.6-flash-free"],
+        fallbackModelSpec: "opencode-go/beam-free",
+        dryRun: true,
+      },
+    );
+    expect(dryPool).toEqual({ synthesized: 0, skipped: 0, failed: [] });
+
+    const r2Cell = coordsToCell([105.0, 21.0]).cellId;
+    const { hostPolitySlug: _ignoredHost, ...basePlace } = placeDossier;
+    const dongSon = DossierSchema.parse({
+      ...basePlace,
+      slug: "ban-chiang-dong-son-300bce",
+      focalYear: -300,
+      yearSpan: [-1200, 200],
+      coords: [104.2, 20.2],
+    });
+    const curatedOverride = DossierSchema.parse({
+      ...basePlace,
+      slug: "curated-host",
+      hostPolitySlug: "khmer-empire",
+      coords: [10.0, 10.0],
+    });
+    const hostCount = assignDossierHostPolities(
+      [dongSon, curatedOverride],
+      new Map([[r2Cell, [2, -256, -207, 3, 1885, 1960]]]),
+      [
+        {
+          id: 1,
+          slug: "khmer-empire",
+          name: "Khmer Empire",
+          from: 800,
+          to: 1867,
+          peakYear: 1190,
+          coords: [103.86, 13.44],
+          maxAreaKm2: 1_200_000,
+        },
+        {
+          id: 2,
+          slug: "au-lac",
+          name: "Au Lac",
+          from: -256,
+          to: -207,
+          peakYear: -230,
+          coords: [105.0, 21.0],
+          maxAreaKm2: 80_000,
+        },
+        {
+          id: 3,
+          slug: "late-colony",
+          name: "Late Colony",
+          from: 1885,
+          to: 1960,
+          peakYear: 1920,
+          coords: [105.0, 21.0],
+          maxAreaKm2: 900_000,
+        },
+      ],
+    );
+    expect(hostCount).toBe(2);
+    expect(dongSon.hostPolitySlug).toBe("au-lac");
+    expect(curatedOverride.hostPolitySlug).toBe("khmer-empire");
+
+    const orkhonCell = coordsToCell([102.84, 47.55]).cellId;
+    const orkhonSkip = DossierSchema.parse({
+      ...basePlace,
+      slug: "orkhon-turkic-steppe-732",
+      focalYear: 732,
+      yearSpan: [682, 744],
+      coords: [102.84, 47.55],
+    });
+    const skippedCount = assignDossierHostPolities(
+      [orkhonSkip],
+      new Map([[orkhonCell, [4, 692, 749]]]),
+      [
+        {
+          id: 4,
+          slug: "turgesh",
+          name: "Türgesh",
+          from: 692,
+          to: 749,
+          peakYear: 720,
+          coords: [76.0, 43.0],
+          maxAreaKm2: 500_000,
+        },
+      ],
+    );
+    expect(skippedCount).toBe(0);
+    expect(orkhonSkip.hostPolitySlug).toBeUndefined();
+
+    const fallbackTbl = {
+      title: "Fallback Trade Table",
+      columns: ["Port", "Bales"],
+      rows: [["Surat", "1,200"]],
+      sourceBookId: "nonexistent-book",
+      citationId: "ak-test",
+    };
+    expect(
+      resolveArchivalTable(
+        {
+          bookId: "nonexistent-book",
+          tableId: "tbl-001",
+          title: fallbackTbl.title,
+          citationId: fallbackTbl.citationId,
+          fallback: fallbackTbl,
+        },
+        join(tmpdir(), "no-such-archives-dir"),
+      ),
+    ).toEqual(fallbackTbl);
+
+    const akTemp = mkdtempSync(join(tmpdir(), "palimpsest-ak-tbl-"));
+    try {
+      const dsDir = join(
+        akTemp,
+        "akshara_new_portable/akshara_library/collections/test/demo/datasets",
+      );
+      mkdirSync(dsDir, { recursive: true });
+      writeFileSync(
+        join(dsDir, "tables_manifest.json"),
+        JSON.stringify({
+          table_count: 1,
+          tables: [
+            {
+              table_id: "tbl-001",
+              caption: "Coal",
+              csv_file: "t1.csv",
+              printed_folio: "12",
+              arithmetic_verified: true,
+            },
+          ],
+        }),
+      );
+      writeFileSync(
+        join(dsDir, "t1.csv"),
+        "Item,Column 2,Column 3\nSubA,1892,1901\nBengal,1920,5703\n",
+      );
+      const customTbl = resolveArchivalTable(
+        {
+          bookId: "demo",
+          tableId: "tbl-001",
+          title: "Coal Output",
+          citationId: "ak-test",
+          columns: ["Province", "1892 (Tons)"],
+          skipRows: 1,
+          fallback: fallbackTbl,
+        },
+        akTemp,
+      );
+      expect(customTbl.columns).toEqual(["Province", "1892 (Tons)"]);
+      expect(customTbl.rows).toEqual([["Bengal", "1920"]]);
+      expect(customTbl.printedFolio).toBe("12");
+    } finally {
+      rmSync(akTemp, { recursive: true, force: true });
+    }
+
+    const noisyWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Test_Poem_And_Dropcap",
+        revid: 99,
+        html: [
+          "<p>English-language translations of this work include several editions.</p>",
+          "<p>The object of the Editors of this series is to present eastern classics.</p>",
+          "<p>ALL RIGHTS RESERVED. NO PART OF THIS BOOK MAY BE REPRODUCED ANYWHERE.</p>",
+          "<p>earnest desire to continue the work without proper capitalization.</p>",
+          '<p><span class="dropinitial"><span class="dropinitial-initial"><img alt="I" src="/x.png"/></span></span>n the morning<br />we sailed<br />eastward across the strait. In the evening we anchored safely.</p>',
+        ].join(""),
+      }),
+    );
+    const parsedNoisyWs = parseWikisourceBundle(noisyWs);
+    expect(parsedNoisyWs.excerpt).toBe(
+      "In the morning we sailed eastward across the strait. In the evening we anchored safely.",
+    );
+
+    const poemWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Sappho_Test",
+        revid: 100,
+        html: [
+          "<p>This pamphlet, which was written in 1915, introduces the verse below.</p>",
+          '<div class="poem"><p>Elders and officers<br />line the returning road;<br />Wine and soup load the table.</p></div>',
+        ].join(""),
+      }),
+    );
+    const parsedPoemWs = parseWikisourceBundle(poemWs);
+    expect(parsedPoemWs.excerpt).toBe(
+      "Elders and officers line the returning road; Wine and soup load the table.",
+    );
+
+    const stubWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Stub_Disambig",
+        revid: 101,
+        html: "<p>English-language translations of Meditations include many versions.</p><p>..........</p>",
+      }),
+    );
+    expect(parseWikisourceBundle(stubWs).excerpt).toBe("");
+
+    const braceWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Shen_Kuo_Test",
+        revid: 102,
+        html: [
+          "<p>Earlier incomplete clause ending with a trailing comma that should not be selected,</p>",
+          "<p>}In calligraphy and painting, soul is more important than form in all enduring works.</p>",
+        ].join(""),
+      }),
+    );
+    expect(parseWikisourceBundle(braceWs).excerpt).toMatch(/^In calligraphy/);
+
+    const plTemp = mkdtempSync(join(tmpdir(), "palimpsest-pl-"));
+    try {
+      const lettersDir = join(plTemp, "library/science/faraday-test/letters");
+      mkdirSync(lettersDir, { recursive: true });
+      writeFileSync(
+        join(lettersDir, "letter-0001-faraday.json"),
+        JSON.stringify({
+          blocks: [
+            {
+              type: "body",
+              plain_text: "",
+              tagged_text:
+                "Introductory note<fnref>†</fnref>. By the bye<sup>1</sup> the wire is <sup>1</sup>/<sub>16</sub> inch thick and deflects 5<sup>0</sup> cleanly.",
+            },
+          ],
+        }),
+      );
+      const extracted = readPaperLanternsLetter(
+        plTemp,
+        "faraday-test",
+        "letter-0001",
+        240,
+        "By the bye",
+      );
+      expect(extracted?.excerpt).toBe(
+        "By the bye the wire is 1/16 inch thick and deflects 5° cleanly.",
+      );
+    } finally {
+      rmSync(plTemp, { recursive: true, force: true });
+    }
+
+    expect(
+      trimCleanSentences(
+        "I will follow the command of one even more worthy than I. And this lord desired me to write a long account stretching well past the limit here.",
+        80,
+      ),
+    ).toBe("I will follow the command of one even more worthy than I.");
+
+    const nestedPoemWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Wheatley_Test",
+        revid: 103,
+        html: [
+          '<div class="mw-content-ltr"><div class="wst-block-center"><div class="poem">',
+          '<div class="wst-center"><p>I.</p></div>',
+          'Lo! for this dark terrestrial ball<br /><p>Forsakes his hall<br />A prince of birth!<br /></p>What wonders rise <div style="float:right">5</div><br /><p>At his descent to earth!<br /><br /></p>',
+          '<div class="wst-center"><p>II.</p></div>',
+          "Can Afric's muse forgetful prove?<br /><p>Or can such friendship fail to move<br />A tender human heart?<br /></p>Immortal Friendship laurel-crown'd<br />The smiling Graces all surround <div style=\"float:right\">10</div><br /><p>With ev'ry heav'nly Art.</p>",
+          "</div></div></div>",
+        ].join(""),
+      }),
+    );
+    expect(parseWikisourceBundle(nestedPoemWs, { keyword: "Afric's muse" }).excerpt).toBe(
+      "Can Afric's muse forgetful prove? Or can such friendship fail to move A tender human heart? Immortal Friendship laurel-crown'd The smiling Graces all surround With ev'ry heav'nly Art.",
+    );
+
+    const prefaceAndQuoteWs = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Curie_Richter_UN_Test",
+        revid: 104,
+        html: [
+          "<p>Compared with the mass of manuscript on painting, few sculpture notes survive.</p>",
+          "<p>The discovery of radium gave Madame Curie immediate distinction among scientists worldwide.</p>",
+          "<p>Editor's note summarizing the text in third person should be skipped cleanly.</p>",
+          '<p>"5. Immediate steps shall be taken across Trust Territories to transfer all powers cleanly.</p>',
+          "<p>Editor: Passive resistance is a method of securing rights by personal suffering and soul-force.</p>",
+          "<p>Teng: Short greeting.</p>",
+          "<p>Teng: People are saying in the world that relations between our two nations are chilling a bit, which cannot be taken as accurate.</p>",
+        ].join(""),
+      }),
+    );
+    expect(parseWikisourceBundle(prefaceAndQuoteWs).excerpt).toBe(
+      "5. Immediate steps shall be taken across Trust Territories to transfer all powers cleanly.",
+    );
+    expect(
+      parseWikisourceBundle(prefaceAndQuoteWs, { keyword: "Passive resistance" }).excerpt,
+    ).toBe(
+      "Editor: Passive resistance is a method of securing rights by personal suffering and soul-force.",
+    );
+    expect(
+      parseWikisourceBundle(prefaceAndQuoteWs, { keyword: "Teng:", minKeywordChars: 60 }).excerpt,
+    ).toContain("relations between our two nations");
+
+    const wqBytes = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Hygiene_Test",
+        revid: 105,
+        html: [
+          "<h2>Quotes</h2><ul>",
+          "<li>abdelnasser says this lowercase graffiti line should be rejected completely.</li>",
+          "<li>{translation) Discover the treasures hidden in traditional medicine and science!</li>",
+          "</ul>",
+        ].join(""),
+      }),
+    );
+    expect(parseWikiquoteBundle(wqBytes).quotes).toEqual([
+      "Discover the treasures hidden in traditional medicine and science!",
+    ]);
+  });
+
+  it("tolerates 404s in harvestQidsIntoVault, extracts diverse Wikiquote blocks, falls back across quotes, and keeps entity.core hash multilingual-invariant", async () => {
+    const workSectionWq = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Herodotus_And_Cao",
+        revid: 201,
+        html: [
+          "<h2>The Histories</h2><ul>",
+          "<li>In Major ways this treatise shapes every reader.</li>",
+          "<li>I know that human happiness never remains long in the same place. (p. 44)</li>",
+          '<li>「寧我負人」<ul><li>Translation: "I\'d rather betray others, than have others betray me."</li><li>Source: Sanguo Zhi.</li></ul></li>',
+          "</ul><blockquote>Men trust their ears less than their eyes in daily witness.</blockquote>",
+          "<h2>Biography</h2><ul><li>Written by a modern editor about his childhood.</li></ul>",
+          "<h2>Quotes about Herodotus</h2><ul><li>Third-party praise that must never be admitted.</li></ul>",
+          "<h2>Misattributed</h2><ul><li>Fake quote attributed centuries later.</li></ul>",
+        ].join(""),
+      }),
+    );
+    const parsedWq = parseWikiquoteBundle(workSectionWq);
+    expect(parsedWq.quotes).toEqual([
+      "In Major ways this treatise shapes every reader.",
+      "I know that human happiness never remains long in the same place.",
+      '"I\'d rather betray others, than have others betray me."',
+      "Men trust their ears less than their eyes in daily witness.",
+    ]);
+
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-f7-"));
+    const origFetch = globalThis.fetch;
+    try {
+      const vault = new Vault(join(dir, "vault"));
+      await vault.put(
+        {
+          source: "wikidata",
+          key: "Q101",
+          revision: "1",
+          retrieved: "2026-11-25",
+          licence: "CC0-1.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q101",
+            lastrevid: 1,
+            labels: { en: { value: "Missing Page" } },
+            sitelinks: { zhwiki: { title: "404_Missing" } },
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikidata",
+          key: "Q102",
+          revision: "1",
+          retrieved: "2026-11-25",
+          licence: "CC0-1.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q102",
+            lastrevid: 1,
+            labels: { en: { value: "Valid Page" } },
+            sitelinks: {
+              zhwiki: { title: "Valid_Zh" },
+              enwikiquote: { title: "Herodotus_And_Cao" },
+            },
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikiquote",
+          key: "Herodotus_And_Cao",
+          revision: "201",
+          retrieved: "2026-11-25",
+          licence: "CC-BY-SA-4.0",
+        },
+        workSectionWq,
+      );
+      await vault.ensureSitelinkIndex(extractSitelinksFast);
+
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("404_Missing")) return new Response("Not Found", { status: 404 });
+        if (url.endsWith("/bare")) {
+          return new Response(JSON.stringify({ title: "Valid_Zh", latest: { id: 7 } }), {
+            status: 200,
+          });
+        }
+        return new Response(
+          '<section data-mw-section-id="0"><p>一段足够长的中文历史简介，用来验证多语言抓取在遇到单个404页面后依然继续完成。</p></section>',
+          { status: 200 },
+        );
+      }) as typeof fetch;
+
+      expect(await harvestQidsIntoVault(vault, ["Q101", "Q102"], ["zh"])).toBe(1);
+
+      const dossier = DossierSchema.parse({
+        schemaVersion: 1,
+        slug: "test-quote-fallback",
+        kind: "place",
+        title: "Test Quote Fallback",
+        subtitle: "Multi-quote test",
+        eraLabel: "450 BCE",
+        focalYear: -450,
+        yearSpan: [-484, -425],
+        region: "europe",
+        coords: [23.7, 37.9],
+        zoom: 5,
+        historianIntro: {
+          headline: "Test dossier for multi-quote resolution across pinned Wikiquote entries.",
+          paragraphs: [
+            "Herodotus compiled inquiries across Mediterranean and West Asian archives.",
+            "Oral testimonies and inscriptions shaped his comparative narrative.",
+          ],
+          watchFor: [
+            "Notice how multiple Wikiquote lines are tested when the first fails.",
+            "Track verified citations across dossiers and entities.",
+          ],
+          citations: ["s1"],
+        },
+        connections: [],
+        dynastyTree: [],
+        contemporaries: [],
+        voices: [],
+        entities: [
+          {
+            id: "herodotus-card",
+            facet: "voices",
+            name: "Valid Page",
+            qid: "Q102",
+            kind: "person",
+            subtitle: "Historian",
+            dateLabel: "c. 484 – 425 BCE",
+            region: "europe",
+            shortBlurb: "Ancient Greek historian of the Mediterranean and West Asia.",
+            longBlurb: "Compiled comparative inquiries drawing on oral and epigraphic accounts.",
+            citations: ["s1"],
+          },
+        ],
+        relatedCards: [],
+        sources: [
+          {
+            id: "s1",
+            source: "wikipedia",
+            title: "Histories",
+            url: "https://en.wikipedia.org/wiki/Histories_(Herodotus)",
+            license: "CC-BY-SA-4.0",
+            retrieved: "2026-11-25",
+          },
+        ],
+      });
+      const { entities } = await harvestGraphIntoDossiers(vault, [dossier]);
+      const built = entities.find((e) => e.slug === "valid-page");
+      expect(built?.primaryQuote?.text).toBe(
+        "I know that human happiness never remains long in the same place.",
+      );
+      vault.close();
+
+      // Verify entity.core evidenceSha256 ignores non-English Wikipedia citation IDs
+      const synthRoot = join(dir, "synth");
+      const entDir = join(synthRoot, "data/api/v1/entities");
+      mkdirSync(entDir, { recursive: true });
+      const baseEntity = EntityRecordSchema.parse({
+        schemaVersion: 1,
+        slug: "sample-person",
+        qid: "Q102",
+        kind: "person",
+        name: "Sample Person",
+        subtitle: "Scholar",
+        dateLabel: "1000 CE",
+        focalYear: 1000,
+        region: "west-asia-north-africa",
+        shortBlurb: "Eleventh-century astronomer and chronicler.",
+        paragraphs: ["Sample Person measured eclipses and compiled astronomical tables in Cairo."],
+        facts: [{ label: "Era", value: "1000 CE" }],
+        multilingual: [],
+        dossierLinks: [
+          { slug: "d1", title: "D1", eraLabel: "1000 CE", roleInStory: "Central scholar" },
+        ],
+        relatedEntities: [],
+        sources: [
+          {
+            id: "wp-en-sample-1",
+            source: "wikipedia",
+            title: "Sample",
+            url: "https://en.wikipedia.org/wiki/Sample",
+            license: "CC-BY-SA-4.0",
+          },
+        ],
+      });
+      writeFileSync(join(entDir, "sample-person.json"), JSON.stringify(baseEntity));
+      const { createHash } = await import("node:crypto");
+      const expectedSha = createHash("sha256")
+        .update(
+          JSON.stringify({
+            v: ENTITY_PROMPT_VERSION,
+            slug: baseEntity.slug,
+            qid: baseEntity.qid ?? null,
+            facts: baseEntity.facts,
+            relations: [],
+            quote: null,
+            sources: ["wp-en-sample-1"],
+            wpTitle: null,
+            sliceHeadings: [],
+          }),
+        )
+        .digest("hex");
+      const synthVault = new Vault(join(synthRoot, "data/vault"));
+      await synthVault.putEnrichmentPass({
+        schemaVersion: 1,
+        targetKind: "entity",
+        slug: "sample-person",
+        passId: ENTITY_PASS_ID,
+        domain: "core",
+        model: "opencode-go/beam-free",
+        promptVersion: ENTITY_PROMPT_VERSION,
+        evidenceSha256: expectedSha,
+        evidenceTier: "sparse",
+        synthesizedAt: "2026-11-25T00:00:00Z",
+        citations: ["wp-en-sample-1"],
+        payload: {
+          shortBlurb: "Eleventh-century astronomer who charted eclipses across medieval Cairo.",
+          paragraphs: [
+            "Sample Person measured lunar eclipses and compiled tables used across Mediterranean ports.",
+          ],
+          citations: ["wp-en-sample-1"],
+        },
+      });
+      synthVault.close();
+      expect((await runSynthesizeEntities({ rootDir: synthRoot, dryRun: true })).skipped).toBe(1);
+      const withZh = {
+        ...baseEntity,
+        sources: [
+          ...baseEntity.sources,
+          {
+            id: "wp-zh-sample-9",
+            source: "wikipedia",
+            title: "样本",
+            url: "https://zh.wikipedia.org/wiki/样本",
+            license: "CC-BY-SA-4.0",
+          },
+        ],
+      };
+      writeFileSync(join(entDir, "sample-person.json"), JSON.stringify(withZh));
+      expect((await runSynthesizeEntities({ rootDir: synthRoot, dryRun: true })).skipped).toBe(1);
+    } finally {
+      globalThis.fetch = origFetch;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects alphabetical/disputed Wikiquote slices, non-English/ellipsis/3rd-person lines, abbreviations, redirects, and not-just clichés", async () => {
+    const wqEdge = parseWikiquoteBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Edge_Case_Quotes",
+          revid: 301,
+          html: [
+            "<h2>A</h2><ul><li>Because religion is such an opinion-based topic I had better lay my cards on the table.</li></ul>",
+            "<h2>Quotes</h2>",
+            "<ul>",
+            "<li>Du bist nichts; dein Volk ist alles.<ul><li>You are nothing; your people is everything.</li><li>Adolf Hitler, Reden (1933), p. 403.</li></ul></li>",
+            "<li>Quisquis es, rogat te Aldus etiam atque etiam perpetuo.<ul><li>J. B. Bury (2013). History of the Later Empire. Vol. 2. p. 25. ISBN 9780486143392.</li></ul></li>",
+            "<li>… The region known as Mesopotamia was the home of many civilizations. …</li>",
+            "<li>The Pandyan kings performed a thousand *velvi* sacrifices in ancient times.</li>",
+            "<li>Mr. Richard Arkwright, after many years study, brought his spinning machinery to bear about 1768.</li>",
+            "<li>The slaughter was immense, “none was spared except women and children,”29 Who were enslaved.</li>",
+            "<li>“More than a thousand scholars reside there and read their books day and night.</li>",
+            "</ul>",
+            "<h3>Disputed</h3><ul><li>This disputed attribution must be stripped completely from quotes.</li></ul>",
+            "<h3>Misattributed about</h3><ul><li>This misattributed commentary must also be stripped cleanly.</li></ul>",
+          ].join(""),
+        }),
+      ),
+    );
+    expect(wqEdge.quotes).toEqual(["You are nothing; your people is everything."]);
+
+    expect(
+      trimCleanSentences(
+        "Liberia was an American colony in everything but name. The U.S.A. supposedly aided the Liberian government with loans across coastal ports.",
+        118,
+      ),
+    ).toBe("Liberia was an American colony in everything but name.");
+    expect(
+      trimCleanSentences(
+        "In 1350 the ruler took his name from Ayodhya. King U-Thong (Skt. Uttunga) built a new capital beside the Chao Phraya river.",
+        100,
+      ),
+    ).toBe("In 1350 the ruler took his name from Ayodhya.");
+
+    const clichéErrs: string[] = [];
+    checkProseStringsHygiene(["He inherited not just a throne but a fractured court."], clichéErrs);
+    expect(clichéErrs.length).toBeGreaterThan(0);
+
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-wq-redir-"));
+    try {
+      const vault = new Vault(join(dir, "vault"));
+      await vault.put(
+        {
+          source: "wikidata",
+          key: "Q909",
+          revision: "1",
+          retrieved: "2026-11-25",
+          licence: "CC0-1.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            id: "Q909",
+            lastrevid: 1,
+            labels: { en: { value: "Mitanni" } },
+            sitelinks: { enwikiquote: { title: "Mitanni" } },
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikiquote",
+          key: "Mitanni",
+          revision: "2",
+          retrieved: "2026-11-25",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Syria",
+            revid: 2,
+            html: "<h2>Quotes</h2><ul><li>Syria is a melting pot with multifarious cultures for centuries before Christianity.</li></ul>",
+          }),
+        ),
+      );
+      await vault.ensureSitelinkIndex(extractSitelinksFast);
+      const dossier = DossierSchema.parse({
+        schemaVersion: 1,
+        slug: "test-redirect-guard",
+        kind: "place",
+        title: "Mitanni Test",
+        subtitle: "Redirect check",
+        eraLabel: "1500 BCE",
+        focalYear: -1500,
+        yearSpan: [-1650, -1260],
+        region: "west-asia-north-africa",
+        coords: [39.0, 36.5],
+        zoom: 5,
+        historianIntro: {
+          headline: "Test dossier verifying Wikiquote redirect title mismatch rejection.",
+          paragraphs: [
+            "Mitanni united Hurrian-speaking polities across northern Mesopotamia and Syria.",
+            "Amarna letters record diplomatic marriages and chariot gifts with Egypt.",
+          ],
+          watchFor: [
+            "Reject mismatched Wikiquote redirects from Mitanni to Syria.",
+            "Keep only verified primary sources matching the entity.",
+          ],
+          citations: ["s1"],
+        },
+        connections: [],
+        dynastyTree: [],
+        contemporaries: [],
+        voices: [],
+        entities: [
+          {
+            id: "mitanni-card",
+            facet: "rulers",
+            name: "Mitanni",
+            qid: "Q909",
+            kind: "event",
+            subtitle: "Hurrian kingdom",
+            dateLabel: "1650–1260 BCE",
+            region: "west-asia-north-africa",
+            shortBlurb: "Bronze Age Hurrian kingdom of northern Mesopotamia.",
+            longBlurb:
+              "Maintained chariot treaties and royal correspondence with New Kingdom Egypt.",
+            citations: ["s1"],
+          },
+        ],
+        relatedCards: [],
+        sources: [
+          {
+            id: "s1",
+            source: "wikipedia",
+            title: "Mitanni",
+            url: "https://en.wikipedia.org/wiki/Mitanni",
+            license: "CC-BY-SA-4.0",
+            retrieved: "2026-11-25",
+          },
+        ],
+      });
+      const { entities } = await harvestGraphIntoDossiers(vault, [dossier]);
+      expect(entities.find((e) => e.slug === "mitanni")?.primaryQuote).toBeUndefined();
+      vault.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects mid-word OCR I-for-l typos, unquoted script dialogue, and pop-culture lyric/wire noise on polities", async () => {
+    const wqOcr = parseWikiquoteBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Ellora_Caves_Test",
+          revid: 401,
+          html: [
+            "<h2>Quotes</h2><ul>",
+            "<li>A hoIlowed-out space in living rock is a totally dIfferent environment from quarried stone.</li>",
+            "<li>McIntosh and MacIntyre noted how the Kailash temple was carved out of living rock.</li>",
+            "</ul>",
+          ].join(""),
+        }),
+      ),
+    );
+    expect(wqOcr.quotes).toEqual([
+      "McIntosh and MacIntyre noted how the Kailash temple was carved out of living rock.",
+    ]);
+
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-wq-noise-"));
+    try {
+      const vault = new Vault(join(dir, "vault"));
+      for (const [qid, label, desc, title, html] of [
+        [
+          "Q31",
+          "Belgium",
+          "country in Western Europe",
+          "Belgium",
+          [
+            "<h2>Quotes</h2><ul>",
+            "<li>Ray: I do know a Belgium joke! Okay, what's Belgium famous for today?</li>",
+            '<li>"Belgium" is the rudest word in the universe, banned in all parts of the Galaxy.</li>',
+            "<li>The years of slavery are past, The Belgian rejoices once more for liberty.</li>",
+            "</ul>",
+          ].join(""),
+        ],
+        [
+          "Q869",
+          "Thailand",
+          "country in Southeast Asia",
+          "Thailand",
+          [
+            "<h2>Quotes</h2><ul>",
+            "<li>If we couldn't see the sun rising off the shore of Thailand, would you ride then?</li>",
+            "<li>The Teqball Association of Thailand was established not too long ago for athletes.</li>",
+            "<li>Thailand has repressed exiles across the border, [Human Rights Watch (HRW)] said in a report Thursday.</li>",
+            "</ul>",
+          ].join(""),
+        ],
+      ] as const) {
+        await vault.put(
+          {
+            source: "wikidata",
+            key: qid,
+            revision: "1",
+            retrieved: "2026-11-26",
+            licence: "CC0-1.0",
+          },
+          new TextEncoder().encode(
+            JSON.stringify({
+              id: qid,
+              lastrevid: 1,
+              labels: { en: { value: label } },
+              descriptions: { en: { value: desc } },
+              sitelinks: { enwikiquote: { title } },
+            }),
+          ),
+        );
+        await vault.put(
+          {
+            source: "wikiquote",
+            key: title,
+            revision: "2",
+            retrieved: "2026-11-26",
+            licence: "CC-BY-SA-4.0",
+          },
+          new TextEncoder().encode(JSON.stringify({ title, revid: 2, html })),
+        );
+      }
+      await vault.ensureSitelinkIndex(extractSitelinksFast);
+      const dossier = DossierSchema.parse({
+        schemaVersion: 1,
+        slug: "test-polity-quote-filters",
+        kind: "place",
+        title: "Polity Quote Filters",
+        subtitle: "Script dialogue and pop lyric rejection",
+        eraLabel: "1830 CE",
+        focalYear: 1830,
+        yearSpan: [1768, 1830],
+        region: "europe",
+        coords: [4.35, 50.85],
+        zoom: 5,
+        historianIntro: {
+          headline: "Test dossier verifying script dialogue and pop-culture quote filters.",
+          paragraphs: [
+            "Modern polity Wikiquote pages mix historical anthems with modern screenplay jokes.",
+            "Deterministic filters exclude script dialogue and pop-culture lyrics while keeping attested lines.",
+          ],
+          watchFor: [
+            "Reject unquoted screenplay dialogue and Hitchhiker jokes.",
+            "Reject modern pop lyrics and NGO news-wire summaries.",
+          ],
+          citations: ["s1"],
+        },
+        connections: [],
+        dynastyTree: [],
+        contemporaries: [],
+        voices: [],
+        entities: [
+          {
+            id: "belgium-card",
+            facet: "rulers",
+            name: "Belgium",
+            qid: "Q31",
+            kind: "artifact",
+            subtitle: "European polity",
+            dateLabel: "1830 CE",
+            region: "europe",
+            shortBlurb: "Constitutional monarchy established after the 1830 revolution.",
+            longBlurb: "Industrializing European state linking Antwerp ports to Rhine trade.",
+            citations: ["s1"],
+          },
+          {
+            id: "thailand-card",
+            facet: "rulers",
+            name: "Thailand",
+            qid: "Q869",
+            kind: "artifact",
+            subtitle: "Southeast Asian polity",
+            dateLabel: "1768 CE",
+            region: "southeast-asia-oceania",
+            shortBlurb: "Mainland Southeast Asian kingdom centered on the Chao Phraya basin.",
+            longBlurb: "Connected Gulf of Siam maritime trade with mainland river valleys.",
+            citations: ["s1"],
+          },
+        ],
+        relatedCards: [],
+        sources: [
+          {
+            id: "s1",
+            source: "wikipedia",
+            title: "Belgium",
+            url: "https://en.wikipedia.org/wiki/Belgium",
+            license: "CC-BY-SA-4.0",
+            retrieved: "2026-11-26",
+          },
+        ],
+      });
+      const { entities } = await harvestGraphIntoDossiers(vault, [dossier]);
+      expect(entities.find((e) => e.slug === "belgium")?.primaryQuote?.text).toBe(
+        "The years of slavery are past, The Belgian rejoices once more for liberty.",
+      );
+      expect(entities.find((e) => e.slug === "thailand")?.primaryQuote).toBeUndefined();
+      vault.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+function makeMinimalDoorDossier(
+  overrides: Partial<Dossier> & Pick<Dossier, "slug" | "title" | "focalYear" | "coords">,
+): Dossier {
+  return {
+    schemaVersion: 1,
+    kind: "place",
+    subtitle: "Boundary fixture",
+    eraLabel: `${overrides.focalYear} CE`,
+    yearSpan: [overrides.focalYear - 20, overrides.focalYear + 20],
+    region: "west-asia-north-africa",
+    zoom: 4,
+    historianIntro: {
+      headline: "Fixture",
+      paragraphs: ["Paragraph one for boundary test.", "Paragraph two for boundary test."],
+      watchFor: ["Watch one.", "Watch two."],
+      citations: ["s1"],
+    },
+    connections: [],
+    dynastyTree: [],
+    contemporaries: [],
+    voices: [],
+    entities: [],
+    relatedCards: [],
+    sources: [
+      {
+        id: "s1",
+        source: "wikidata",
+        title: "Fixture Source",
+        url: "https://www.wikidata.org/wiki/Q1",
+        license: "CC0-1.0",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe("deterministic live doors", () => {
+  it("separates homonym cities across continents and excludes satellites and split-era outliers", () => {
+    const dossiers: Dossier[] = [
+      makeMinimalDoorDossier({
+        slug: "alexandria-maurya-250bce",
+        title: "Alexandria & Pataliputra (250 BCE)",
+        focalYear: -250,
+        yearSpan: [-320, -200],
+        coords: [29.92, 31.2],
+      }),
+      makeMinimalDoorDossier({
+        slug: "cordoba-al-andalus-965",
+        title: "Cordoba of Al-Andalus (965 CE)",
+        focalYear: 965,
+        yearSpan: [929, 1009],
+        region: "europe",
+        coords: [-4.78, 37.88],
+      }),
+      makeMinimalDoorDossier({
+        slug: "palermo-toledo-translations-1150",
+        title: "Palermo & Toledo Translations (1150 CE)",
+        focalYear: 1150,
+        yearSpan: [1100, 1200],
+        region: "europe",
+        coords: [-4.02, 39.86],
+      }),
+    ];
+    const entities: EntitySummary[] = [
+      {
+        slug: "library-of-alexandria",
+        kind: "place",
+        name: "Library of Alexandria",
+        subtitle: "Ptolemaic universal library",
+        dateLabel: "250 BCE",
+        focalYear: -250,
+        region: "west-asia-north-africa",
+        coords: [29.91, 31.2],
+        shortBlurb: "Ancient Mediterranean center of scholarship.",
+        primaryDossierSlug: "alexandria-maurya-250bce",
+      },
+      {
+        slug: "mosque-cathedral-of-cordoba",
+        kind: "place",
+        name: "Mosque-Cathedral of Cordoba",
+        subtitle: "Umayyad monument",
+        dateLabel: "965 CE",
+        focalYear: 965,
+        region: "europe",
+        coords: [-4.78, 37.88],
+        shortBlurb: "Monumental prayer hall of Al-Andalus.",
+        primaryDossierSlug: "cordoba-al-andalus-965",
+      },
+      {
+        slug: "gerard-of-cremona-toledo",
+        kind: "person",
+        name: "Gerard of Cremona",
+        subtitle: "Toledo translator",
+        dateLabel: "1150 CE",
+        focalYear: 1150,
+        region: "europe",
+        coords: [-4.02, 39.86],
+        shortBlurb: "Translated Arabic scientific treatises into Latin in Toledo.",
+        primaryDossierSlug: "palermo-toledo-translations-1150",
+      },
+      {
+        slug: "alexander-von-humboldt",
+        kind: "person",
+        name: "Alexander von Humboldt",
+        subtitle: "Berlin naturalist",
+        dateLabel: "1859 CE",
+        focalYear: 1859,
+        region: "europe",
+        coords: [13.4, 52.52],
+        shortBlurb: "Nineteenth-century Prussian geographer.",
+        primaryDossierSlug: "darwin-pasteur-science-1859",
+      },
+    ];
+    const beacons: StoryBeacon[] = [];
+    const cities: HistoricalCity[] = [
+      { name: "Alexandria", country: "Egypt", coords: [29.92, 31.2], samples: [[-200, 300000]] },
+      {
+        name: "Alexandria",
+        country: "United States of America",
+        coords: [-77.05, 38.8],
+        samples: [[1950, 62000]],
+      },
+      { name: "Cordoba", country: "Spain", coords: [-4.78, 37.88], samples: [[950, 200000]] },
+      {
+        name: "Cordoba",
+        country: "Argentina",
+        coords: [-64.18, -31.42],
+        samples: [[1950, 400000]],
+      },
+      { name: "Toledo", country: "Spain", coords: [-4.02, 39.86], samples: [[1150, 35000]] },
+      {
+        name: "Toledo",
+        country: "United States of America",
+        coords: [-83.54, 41.65],
+        samples: [[1950, 303000]],
+      },
+      { name: "Fua", country: "Egypt", coords: [30.55, 31.2], samples: [[1500, 20000]] },
+      { name: "Tunis", country: "Tunisia", coords: [10.18, 36.8], samples: [[1300, 80000]] },
+      {
+        name: "East Berlin",
+        country: "Germany",
+        coords: [13.4, 52.52],
+        samples: [[1975, 1094000]],
+      },
+    ];
+
+    assignCityLiveDoors(cities, dossiers, entities, beacons);
+
+    expect(cities[0]?.dossierSlug).toBe("alexandria-maurya-250bce");
+    expect(cities[0]?.entitySlug).toBe("library-of-alexandria");
+    expect(cities[1]?.dossierSlug).toBeUndefined();
+    expect(cities[1]?.entitySlug).toBeUndefined();
+    expect(cities[2]?.dossierSlug).toBe("cordoba-al-andalus-965");
+    expect(cities[2]?.entitySlug).toBe("mosque-cathedral-of-cordoba");
+    expect(cities[3]?.dossierSlug).toBeUndefined();
+    expect(cities[4]?.dossierSlug).toBe("palermo-toledo-translations-1150");
+    expect(cities[4]?.entitySlug).toBe("gerard-of-cremona-toledo");
+    expect(cities[5]?.dossierSlug).toBeUndefined();
+    expect(cities[6]?.dossierSlug).toBeUndefined();
+    expect(cities[7]?.dossierSlug).toBeUndefined();
+    expect(cities[8]?.entitySlug).toBeUndefined();
+  });
+
+  it("assigns explicit hostPolitySlug on year dossiers while leaving unset year dossiers undefined", () => {
+    const ottomanYear = makeMinimalDoorDossier({
+      slug: "year-1453",
+      kind: "year",
+      title: "1453 CE",
+      focalYear: 1453,
+      coords: [28.97, 41.01],
+      hostPolitySlug: "ottoman-empire",
+    });
+    const unsetYear = makeMinimalDoorDossier({
+      slug: "black-death-1348",
+      kind: "year",
+      title: "1348 CE",
+      focalYear: 1348,
+      coords: [33.9, 45.0],
+    });
+    const assigned = assignDossierHostPolities([ottomanYear, unsetYear], new Map(), [
+      {
+        id: 1,
+        name: "Ottoman Empire",
+        from: 1299,
+        to: 1922,
+        peakYear: 1550,
+        coords: [28.97, 41.01],
+        maxAreaKm2: 5000000,
+        slug: "ottoman-empire",
+      },
+    ]);
+    expect(assigned).toBe(1);
+    expect(ottomanYear.hostPolitySlug).toBe("ottoman-empire");
+    expect(unsetYear.hostPolitySlug).toBeUndefined();
+  });
+
+  it("enforces strict 450-year ceiling in wireArcDossierDoors and matches alias doors cleanly", () => {
+    const alexandriaOld = makeMinimalDoorDossier({
+      slug: "alexandria-maurya-250bce",
+      title: "Alexandria & Maurya (250 BCE)",
+      focalYear: -250,
+      yearSpan: [-320, -200],
+      coords: [29.92, 31.2],
+    });
+    const changanTang = makeMinimalDoorDossier({
+      slug: "changan-sogdiana-750",
+      title: "Chang'an Tang Cosmopolis (750 CE)",
+      focalYear: 750,
+      yearSpan: [700, 780],
+      region: "east-asia",
+      coords: [108.94, 34.26],
+    });
+    const baghdadSource = makeMinimalDoorDossier({
+      slug: "baghdad-house-of-wisdom-830",
+      title: "Baghdad House of Wisdom (830 CE)",
+      focalYear: 830,
+      yearSpan: [780, 870],
+      coords: [44.37, 33.31],
+      connections: [
+        {
+          id: "arc-ancient-alexandria",
+          kind: "script",
+          lenses: ["beliefs"],
+          from: { name: "Baghdad", coords: [44.37, 33.31] },
+          to: { name: "Alexandria", coords: [29.92, 31.2] },
+          yearSpan: [-250, 830],
+          label: "Alexandria Manuscripts to Baghdad",
+          summary: "Greek manuscripts translated in Baghdad.",
+          citations: ["s1"],
+        },
+        {
+          id: "arc-xian-alias",
+          kind: "trade",
+          lenses: ["routes"],
+          from: { name: "Baghdad", coords: [44.37, 33.31] },
+          to: { name: "Xi'an (Sian)", coords: [108.94, 34.26] },
+          yearSpan: [750, 830],
+          label: "Baghdad to Xian Silk Caravan",
+          summary: "Co-era Silk Road link via alias matching.",
+          citations: ["s1"],
+        },
+      ],
+    });
+
+    wireArcDossierDoors([baghdadSource, alexandriaOld, changanTang]);
+
+    expect(baghdadSource.connections[0]?.dossierSlug).toBeUndefined();
+    expect(baghdadSource.connections[1]?.dossierSlug).toBe("changan-sogdiana-750");
+  });
+
+  it("rejects proximity-only arc snaps without topical word match and leaves unattested city overrides unlinked", () => {
+    const ww1 = makeMinimalDoorDossier({
+      slug: "world-war-one-1914",
+      kind: "year",
+      title: "The Great War: Trenches, Empires & Global Mobilization (1914–1918)",
+      subtitle: "Global conflict across Europe and empires.",
+      focalYear: 1914,
+      region: "europe",
+      coords: [3.2, 49.8],
+    });
+    const chemistrySource = makeMinimalDoorDossier({
+      slug: "calcutta-dhaka-physics-1924",
+      title: "Calcutta & Dhaka Quantum Science (1924 CE)",
+      focalYear: 1924,
+      region: "south-asia",
+      coords: [88.36, 22.57],
+      connections: [
+        {
+          id: "arc-kolkata-bengal-chemistry",
+          kind: "science",
+          lenses: ["craft"],
+          from: { name: "IACS Bowbazar Lab, Kolkata", coords: [88.36, 22.57] },
+          to: { name: "Presidency & Paris Curie Labs", coords: [2.35, 48.84] },
+          yearSpan: [1905, 1938],
+          label: "Calcutta Swadeshi Chemistry & Optics",
+          summary: "Bengali chemists collaborated with Curie labs.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    const cambridge1692 = makeMinimalDoorDossier({
+      slug: "cambridge-1692",
+      title: "Cambridge -> Westminster: Newton's Correspondence",
+      subtitle: "Four letters probing gravity across 17th-century England.",
+      focalYear: 1692,
+      region: "europe",
+      coords: [0.12, 52.21],
+    });
+    const anzSource = makeMinimalDoorDossier({
+      slug: "anz-florey-blackburn-1940",
+      title: "Antipodean Science (1940 CE)",
+      focalYear: 1940,
+      region: "southeast-asia-oceania",
+      coords: [138.6, -34.93],
+      connections: [
+        {
+          id: "arc-nelson-manchester-nucleus",
+          kind: "science",
+          lenses: ["craft"],
+          from: { name: "Brightwater & Christchurch, NZ", coords: [173.1, -41.38] },
+          to: { name: "Montreal, Manchester & Cambridge", coords: [-0.12, 51.51] },
+          yearSpan: [1900, 1986],
+          label: "Antipodean Physics & Immunology Corridor",
+          summary:
+            "Rutherford, Oliphant, Bragg, Burnet, and Blackburn in Cambridge and Manchester.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    const ottawaTimeSource = makeMinimalDoorDossier({
+      slug: "bern-greenwich-standard-time-1884",
+      title: "Bern & Greenwich: Global Postal Union & Planetary Standard Time (1884 CE)",
+      focalYear: 1884,
+      region: "europe",
+      coords: [7.45, 46.95],
+      connections: [
+        {
+          id: "arc-greenwich-ottawa-time",
+          kind: "science",
+          lenses: ["craft"],
+          from: { name: "Greenwich Observatory (0°)", coords: [0.0, 51.48] },
+          to: { name: "Ottawa & Tokyo Meridian Zones", coords: [-75.7, 45.42] },
+          yearSpan: [1870, 1914],
+          label: "Twenty-Four Global Hourly Time Belts",
+          summary: "Greenwich pulses synced chronometers.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    const baghdad830 = makeMinimalDoorDossier({
+      slug: "baghdad-house-of-wisdom-830",
+      title: "Abbasid Baghdad & the House of Wisdom (830 CE)",
+      subtitle: "Eurasian translation movement on the Tigris.",
+      focalYear: 830,
+      coords: [44.37, 33.31],
+    });
+    const nara740 = makeMinimalDoorDossier({
+      slug: "nara-tang-sea-corridor-740",
+      title: "Nara, Shosoin & the Japan-Tang-Silk Road Treasury (740 CE)",
+      focalYear: 740,
+      region: "east-asia",
+      coords: [135.84, 34.69],
+      connections: [
+        {
+          id: "arc-nara-persia-shosoin",
+          kind: "trade",
+          lenses: ["routes"],
+          from: { name: "Ctesiphon & Sogdia", coords: [44.58, 33.09] },
+          to: { name: "Shosoin Treasury, Nara", coords: [135.84, 34.69] },
+          yearSpan: [710, 756],
+          label: "Eurasian Glass & Oud End-of-Road",
+          summary: "Ctesiphon workshops made faceted glass before Baghdad.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    const vijayanagara1520 = makeMinimalDoorDossier({
+      slug: "vijayanagara-1520",
+      title: "Vijayanagara at Its Zenith",
+      subtitle: "Deccan stone capital in 1520.",
+      focalYear: 1520,
+      region: "south-asia",
+      coords: [76.46, 15.335],
+    });
+    const surat1665 = makeMinimalDoorDossier({
+      slug: "deccan-surat-1665",
+      title: "Aurangzeb, Shivaji & the Port of Surat (1665)",
+      focalYear: 1665,
+      region: "south-asia",
+      coords: [72.83, 21.17],
+      connections: [
+        {
+          id: "arc-rajgad-surat-1664",
+          kind: "conflict",
+          lenses: ["shocks"],
+          from: { name: "Rajgad Fort", coords: [73.68, 18.25] },
+          to: { name: "Surat Port (Gujarat)", coords: [72.83, 21.17] },
+          yearSpan: [1664, 1665],
+          label: "Shivaji's 1664 Surat Expedition & Purandar Frontier",
+          summary: "Maratha cavalry raided Surat in 1664.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    wireArcDossierDoors([
+      chemistrySource,
+      ww1,
+      anzSource,
+      cambridge1692,
+      ottawaTimeSource,
+      baghdad830,
+      nara740,
+      vijayanagara1520,
+      surat1665,
+    ]);
+    expect(chemistrySource.connections[0]?.dossierSlug).toBeUndefined();
+    expect(anzSource.connections[0]?.dossierSlug).toBeUndefined();
+    expect(ottawaTimeSource.connections[0]?.dossierSlug).toBeUndefined();
+    expect(nara740.connections[0]?.dossierSlug).toBeUndefined();
+    expect(surat1665.connections[0]?.dossierSlug).toBeUndefined();
+
+    const changan = makeMinimalDoorDossier({
+      slug: "changan-silk-road-126bce",
+      title: "Chang'an & the Silk Road (126 BCE)",
+      focalYear: -126,
+      yearSpan: [-141, -87],
+      region: "east-asia",
+      coords: [108.94, 34.26],
+    });
+    const viennaRoman: EntitySummary = {
+      slug: "vienna",
+      kind: "polity",
+      name: "Vienna",
+      subtitle: "Roman Vindobona frontier camp",
+      dateLabel: "100 BCE",
+      focalYear: -100,
+      region: "europe",
+      coords: [16.372, 48.208],
+      shortBlurb: "Roman garrison on the Danube.",
+      primaryDossierSlug: "rome-kushan-han-150",
+    };
+    const outlierCities: HistoricalCity[] = [
+      {
+        name: "Marghilon",
+        country: "Uzbekistan",
+        coords: [71.718, 40.471],
+        samples: [[1900, 42000]],
+      },
+      {
+        name: "Vienna",
+        country: "Austria",
+        coords: [16.372, 48.208],
+        samples: [
+          [1200, 12000],
+          [1975, 1615000],
+        ],
+      },
+    ];
+    assignCityLiveDoors(outlierCities, [changan], [viennaRoman], []);
+    expect(outlierCities[0]?.dossierSlug).toBeUndefined();
+    expect(outlierCities[1]?.entitySlug).toBeUndefined();
+  });
+
+  it("rejects spanGap > 75 and separates dadu/khanbaliq from beijing/peking in wireArcDossierDoors", () => {
+    const beijingObs = makeMinimalDoorDossier({
+      slug: "beijing-observatory-1674",
+      title: "Beijing Imperial Observatory (1674 CE)",
+      focalYear: 1674,
+      yearSpan: [1644, 1720],
+      region: "east-asia",
+      coords: [116.4, 39.9],
+    });
+    const khanbaliqYuan = makeMinimalDoorDossier({
+      slug: "khanbaliq-yuan-1290",
+      title: "Khanbaliq Postal Hub (1290 CE)",
+      focalYear: 1290,
+      yearSpan: [1271, 1320],
+      region: "east-asia",
+      coords: [116.4, 39.9],
+    });
+    const spanBoundSource = makeMinimalDoorDossier({
+      slug: "samarkand-test-1445",
+      title: "Samarkand & Herat (1445 CE)",
+      focalYear: 1445,
+      yearSpan: [1405, 1475],
+      region: "central-asia-steppe",
+      coords: [66.96, 39.65],
+      connections: [
+        {
+          id: "arc-span-76-reject",
+          kind: "diplomacy",
+          lenses: ["routes"],
+          from: { name: "Herat", coords: [62.2, 34.35] },
+          to: { name: "Beijing", coords: [116.4, 39.9] },
+          yearSpan: [1420, 1568], // spanGap vs [1644, 1720] = 76 > 75
+          label: "Herat to Beijing Embassy",
+          summary: "76-year span gap should be rejected.",
+          citations: ["s1"],
+        },
+        {
+          id: "arc-span-75-accept",
+          kind: "diplomacy",
+          lenses: ["routes"],
+          from: { name: "Herat", coords: [62.2, 34.35] },
+          to: { name: "Beijing", coords: [116.4, 39.9] },
+          yearSpan: [1420, 1569], // spanGap vs [1644, 1720] = 75 <= 75
+          label: "Herat to Beijing Boundary",
+          summary: "75-year span gap sits inside threshold.",
+          citations: ["s1"],
+        },
+      ],
+    });
+    const daduSource = makeMinimalDoorDossier({
+      slug: "karakorum-test-1280",
+      title: "Karakorum Steppe Relay (1280 CE)",
+      focalYear: 1280,
+      yearSpan: [1250, 1310],
+      region: "central-asia-steppe",
+      coords: [102.84, 47.2],
+      connections: [
+        {
+          id: "arc-dadu-no-beijing",
+          kind: "trade",
+          lenses: ["routes"],
+          from: { name: "Karakorum", coords: [102.84, 47.2] },
+          to: { name: "Dadu", coords: [116.4, 39.9] },
+          yearSpan: [1275, 1305],
+          label: "Karakorum to Dadu Relay",
+          summary: "Should match Khanbaliq, never Beijing.",
+          citations: ["s1"],
+        },
+      ],
+    });
+
+    const beijingEarly = makeMinimalDoorDossier({
+      slug: "beijing-ming-test",
+      title: "Beijing Ming Depot (1330 CE)",
+      focalYear: 1330,
+      yearSpan: [1300, 1360],
+      region: "east-asia",
+      coords: [116.4, 39.9],
+    });
+
+    wireArcDossierDoors([spanBoundSource, beijingObs]);
+    expect(spanBoundSource.connections[0]?.dossierSlug).toBeUndefined();
+    expect(spanBoundSource.connections[1]?.dossierSlug).toBe("beijing-observatory-1674");
+
+    wireArcDossierDoors([daduSource, beijingEarly]);
+    expect(daduSource.connections[0]?.dossierSlug).toBeUndefined();
+
+    wireArcDossierDoors([daduSource, beijingEarly, khanbaliqYuan]);
+    expect(daduSource.connections[0]?.dossierSlug).toBe("khanbaliq-yuan-1290");
+  });
+
+  const S3_ENRICH_FN_TO_SLUG: Readonly<Record<string, string>> = {
+    enrichMuziris: "muziris-red-sea-60",
+    enrichYear1857: "year-1857",
+  };
+
+  function arcHasExplicitSlug(lines: readonly string[], startIndex: number): boolean {
+    const limit = Math.min(startIndex + 15, lines.length);
+    for (let j = startIndex + 1; j < limit; j++) {
+      const line = lines[j] ?? "";
+      if (/^\s*\},?\s*$/.test(line)) return false;
+      if (/^\s*dossierSlug:\s*"/.test(line)) return true;
+    }
+    return false;
+  }
+
+  function collectCatalogArcStates(pairedArcs: Map<string, boolean>, filePath: string): void {
+    const lines = readFileSync(filePath, "utf8").split("\n");
+    let curSlug = "";
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i] ?? "";
+      const fnMatch = line.match(/^function (enrich\w+)\(/);
+      if (fnMatch?.[1]) curSlug = S3_ENRICH_FN_TO_SLUG[fnMatch[1]] ?? "";
+      const slugMatch = line.match(/^ {2,4}slug:\s*"([a-z0-9-]+)"/);
+      if (slugMatch?.[1]) curSlug = slugMatch[1];
+      const arcMatch = line.match(/^\s*id:\s*"(arc-[a-z0-9-]+)"/);
+      if (arcMatch?.[1] && curSlug) {
+        pairedArcs.set(`${curSlug}::${arcMatch[1]}`, arcHasExplicitSlug(lines, i));
+      }
+    }
+  }
+
+  it("keeps SKIP_AUTO_DOOR_ARCS paired with live unlinked catalog arcs (0 dead or already-explicit)", () => {
+    const sgSrc = readFileSync(
+      join(process.cwd(), "pipeline/src/compile/serendipity-graph.ts"),
+      "utf8",
+    );
+    const skipBlock =
+      sgSrc.match(/const SKIP_AUTO_DOOR_ARCS = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? "";
+    const skipKeys = [...skipBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "").filter(Boolean);
+    expect(skipKeys.length).toBeGreaterThan(0);
+
+    const pairedArcs = new Map<string, boolean>();
+    for (const sub of ["core", "dossiers"]) {
+      const dir = join(process.cwd(), "pipeline/src/compile/catalogs", sub);
+      for (const f of readdirSync(dir).filter((name) => name.endsWith(".ts"))) {
+        collectCatalogArcStates(pairedArcs, join(dir, f));
+      }
+    }
+    for (const key of skipKeys) {
+      expect(pairedArcs.has(key)).toBe(true);
+      expect(pairedArcs.get(key)).toBe(false);
+    }
+  });
+
+  it("extracts h4/h5 sections, skips disambig bundles, clamps post-scrub link reasons, and falls back deterministically", async () => {
+    const h4Html = new TextEncoder().encode(
+      JSON.stringify({
+        title: "Crown_of_Castile",
+        latest: { id: 77 },
+        html: [
+          '<section data-mw-section-id="0"><p>The Crown of Castile united Castile and León under shared royal institutions and cortes assemblies.</p></section>',
+          '<section data-mw-section-id="1"><h2>History</h2></section>',
+          '<section data-mw-section-id="2"><h4>Late medieval consolidation</h4><p>Royal wool guilds, municipal fueros, and silver levies financed campaigns across Andalusia and Granada.</p></section>',
+          '<section data-mw-section-id="3"><h2>See also</h2></section>',
+          '<section data-mw-section-id="4"><h4>Related dynasties</h4><p>This boilerplate subsection must still be skipped under See also.</p></section>',
+        ].join(""),
+      }),
+    );
+    const parsedH4 = parseWikipediaBundle(h4Html, "en");
+    expect(parsedH4.sections.map((s) => s.heading)).toEqual(["Late medieval consolidation"]);
+
+    const seed: SlottedPolitySeed = {
+      id: 901,
+      slug: "test-cao",
+      name: "Cao",
+      from: -750,
+      to: -451,
+      peakYear: -600,
+      coords: [115.4, 35.2],
+      maxAreaKm2: 12000,
+      region: "east-asia",
+      wikipediaTitle: "Cao (state)",
+    };
+    expect(
+      wikidataEntityFitsSpan(
+        {
+          qid: "Q204077",
+          kind: "person",
+          label: "Cao Cao",
+          birthOrStart: { year: 155, precision: "year", calendar: "gregorian" },
+          nativeLabels: {},
+          sitelinks: {},
+          sitelinkCount: 0,
+        },
+        seed,
+      ),
+    ).toBe(false);
+    expect(
+      wikidataEntityFitsSpan(
+        {
+          qid: "Q284964",
+          kind: "polity",
+          label: "Cao",
+          birthOrStart: { year: -750, precision: "year", calendar: "gregorian" },
+          nativeLabels: {},
+          sitelinks: {},
+          sitelinkCount: 0,
+        },
+        seed,
+      ),
+    ).toBe(true);
+
+    const tmpVaultDir = mkdtempSync(join(tmpdir(), "palimpsest-m33-"));
+    try {
+      const vault = new Vault(tmpVaultDir);
+      await vault.put(
+        {
+          source: "wikipedia",
+          key: "en:Cao (disambig)",
+          revision: "1",
+          retrieved: "2026-11-20",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Cao",
+            latest: { id: 1 },
+            html: '<section data-mw-section-id="0"><div id="disambigbox"></div><p>Cao may refer to several places.</p></section>',
+          }),
+        ),
+      );
+      await vault.put(
+        {
+          source: "wikipedia",
+          key: "en:Cao (state)",
+          revision: "2",
+          retrieved: "2026-11-20",
+          licence: "CC-BY-SA-4.0",
+        },
+        new TextEncoder().encode(
+          JSON.stringify({
+            title: "Cao (state)",
+            latest: { id: 2 },
+            html: `<section data-mw-section-id="0"><p>${"Zhou vassal state centered on Dingtao. ".repeat(36)}</p></section>`,
+          }),
+        ),
+      );
+
+      const skippedDisambig = await resolvePolityWikiBundle(
+        vault,
+        { wikipediaTitle: "Cao (disambig)" },
+        {
+          qid: "Q284964",
+          kind: "polity",
+          label: "Cao",
+          nativeLabels: {},
+          sitelinks: { enwiki: "Cao (state)" },
+          sitelinkCount: 1,
+        },
+      );
+      expect(skippedDisambig.article?.title).toBe("Cao (state)");
+
+      const medLeadOnly = measurePolityEvidenceTier({
+        seed,
+        wp: skippedDisambig.article,
+        facts: [],
+        predecessors: [],
+        successors: [],
+        rulers: [],
+        cities: [],
+        languages: [],
+        archives: [],
+        relatedDossiers: [],
+        sources: [],
+        allowedSourceIds: new Set(["cliopatria"]),
+      });
+      expect(medLeadOnly.tier).toBe("medium");
+
+      const longReason = `In the packet, ${"chroniclers record local succession struggles without foreign embassies. ".repeat(4)}End.`;
+      const clamped = clampNoDocumentedLinksReason(longReason);
+      expect(clamped).toBeDefined();
+      expect(clamped?.length).toBeLessThanOrEqual(280);
+      expect(clamped).not.toContain("the packet");
+
+      // M3.3 R2 boundary checks: prompt-container leaks, disambig QIDs without dates, legacy scrub
+      const leakSamples = [
+        "No embassy with listed contemporaries appears in the chronicle.",
+        "Supplied notes omit foreign treaties.",
+        "The supplied record focuses on internal taxation.",
+        "The supplied attested notes record local coups only.",
+        "The supplied account omits foreign embassies.",
+        "None appear in the candidate list for this century.",
+        "Surviving notes document only local succession.",
+        "No partner is named in this list for 561–586 CE.",
+        "No records in this packet document its internal taxes.",
+        "Assertions cannot be made from the supplied evidence.",
+        "The allowed sources record no direct interstate contact.",
+        "The provided historical notes offer no attested interstate contact.",
+      ];
+      for (const sample of leakSamples) {
+        const errs: string[] = [];
+        checkProseStringsHygiene([sample], errs);
+        expect(errs.length).toBeGreaterThan(0);
+      }
+      const validWritingErrs: string[] = [];
+      checkProseStringsHygiene(
+        ["Writing supplied records, coinage defined value, and accountancy tracked revenue."],
+        validWritingErrs,
+      );
+      expect(validWritingErrs).toEqual([]);
+
+      expect(
+        clampNoDocumentedLinksReason(
+          "Surviving records do not attest direct contact with any of the listed contemporary polities.",
+        ),
+      ).toBeUndefined();
+      expect(
+        clampNoDocumentedLinksReason(
+          "Surviving chronicles chronicle predecessor kingdoms without foreign embassies.",
+        ),
+      ).toBeUndefined();
+      expect(
+        clampNoDocumentedLinksReason(
+          "Surviving notes chronicle predecessor kingdoms without foreign embassies.",
+        ),
+      ).toBe("Surviving records chronicle predecessor kingdoms without foreign embassies.");
+      expect(
+        scrubMetaLeakProse("No records in this packet or the supplied evidence document taxes."),
+      ).toBe("No records in available sources or the surviving evidence document taxes.");
+
+      // M3.3 R4 boundary checks: container/roster/notes leaks, zero-FP historical prose, disambig Set
+      const r4Leaks = [
+        "The excerpt and conflict notes document warfare against Russia.",
+        "Empires absent from the eligible targets are omitted.",
+        "Conflicts with empires absent from the roster go unlinked.",
+        "U.S. support for the regime is outside that set.",
+        "No ties with contemporary states under consideration appear.",
+        "Attested ties run mostly to the United States, not among these peers.",
+        "None appears among the named contemporaries.",
+        "None of the named steppe and South Asian polities appears.",
+        "The notes give no detail on coinage or taxes.",
+        "Ctesiphon Mint appears in the notes as an imperial mint.",
+      ];
+      for (const sample of r4Leaks) {
+        const errs: string[] = [];
+        checkProseStringsHygiene([sample], errs);
+        expect(errs.length, sample).toBeGreaterThan(0);
+      }
+      const r4LegitProse = [
+        "By 1956 the roster settled at fifteen union republics.",
+        "An invoice appears in the notes of a Swedish tailor from 1712.",
+        "Seventeen named states ratified the customs compact.",
+        "Coastal farms supplied butter and salted fish to Bergen.",
+      ];
+      const r4LegitErrs: string[] = [];
+      checkProseStringsHygiene(r4LegitProse, r4LegitErrs);
+      expect(r4LegitErrs).toEqual([]);
+
+      // Multi-candidate disambig guard: miss on candidates[0] + disambig on candidates[1] keeps candidates[0]
+      const keptFallback = await resolvePolityWikiBundle(
+        vault,
+        { wikipediaTitle: "Unpinned Primary Title" },
+        {
+          qid: "Q999999",
+          kind: "polity",
+          label: "Test",
+          nativeLabels: {},
+          sitelinks: { enwiki: "Cao (disambig)" },
+          sitelinkCount: 1,
+        },
+      );
+      expect(keptFallback.title).toBe("Unpinned Primary Title");
+
+      const allDisambig = await resolvePolityWikiBundle(
+        vault,
+        { wikipediaTitle: "Cao (disambig)" },
+        undefined,
+      );
+      expect(allDisambig).toEqual({});
+
+      expect(
+        wikidataEntityFitsSpan(
+          {
+            qid: "Q4186404",
+            kind: "polity",
+            label: "Western Liang",
+            description: "Wikimedia disambiguation page",
+            nativeLabels: {},
+            sitelinks: {},
+            sitelinkCount: 0,
+          },
+          { from: 561, to: 586 },
+        ),
+      ).toBe(false);
+
+      const scrubbedLegacy = clampNoDocumentedLinksReason(
+        "The supplied notes record dealings with Spain and Britain, none of them candidates, and no contact with listed contemporaries.",
+      );
+      expect(scrubbedLegacy).toBeDefined();
+      expect(scrubbedLegacy?.length).toBeLessThanOrEqual(280);
+      expect(scrubbedLegacy).not.toMatch(/supplied notes|candidates|listed contemporaries/i);
+
+      // M3.3 R4 candidate recovery + <=20y chronological span boundary tests
+      const polesSeed: SlottedPolitySeed = {
+        id: 20,
+        slug: "poles",
+        name: "Poles",
+        from: 1830,
+        to: 1833,
+        peakYear: 1831,
+        coords: [20.75, 52.75],
+        maxAreaKm2: 120_000,
+        region: "europe",
+      };
+      const russiaSeed: SlottedPolitySeed = {
+        id: 21,
+        slug: "russian-empire",
+        name: "Russian Empire",
+        from: 1721,
+        to: 1916,
+        peakYear: 1895,
+        coords: [98.75, 56.25],
+        maxAreaKm2: 23_000_000,
+        region: "central-asia-steppe",
+      };
+      const panamaSeed: SlottedPolitySeed = {
+        id: 22,
+        slug: "republic-of-panama",
+        name: "Republic of Panama",
+        from: 1905,
+        to: 2024,
+        peakYear: 1990,
+        coords: [-80.0, 9.0],
+        maxAreaKm2: 75_000,
+        region: "americas",
+      };
+      const usaSeed: SlottedPolitySeed = {
+        id: 23,
+        slug: "united-states-of-america",
+        name: "United States of America",
+        from: 1776,
+        to: 2024,
+        peakYear: 1960,
+        coords: [10.25, 47.75],
+        maxAreaKm2: 12_000_000,
+        region: "americas",
+      };
+      const baliSeed: SlottedPolitySeed = {
+        id: 24,
+        slug: "bali",
+        name: "Bali",
+        from: 1687,
+        to: 1907,
+        peakYear: 1800,
+        coords: [115.2, -8.4],
+        maxAreaKm2: 5_000,
+        region: "southeast-asia-oceania",
+      };
+      const europeanFillers: SlottedPolitySeed[] = Array.from({ length: 24 }, (_, idx) => ({
+        id: 100 + idx,
+        slug: `filler-${idx}`,
+        name: `Filler Duchy ${idx}`,
+        from: 1815,
+        to: 1870,
+        peakYear: 1835,
+        coords: [14 + (idx % 6), 49 + Math.floor(idx / 6)],
+        maxAreaKm2: 90_000,
+        region: "europe",
+      }));
+      const polesCands = collectCandidatePolities(
+        polesSeed,
+        [polesSeed, russiaSeed, baliSeed, ...europeanFillers],
+        "November Uprising: Russian Empire vs. Polish insurgent army in Sambaliung chronicles.",
+        new Set(),
+      );
+      expect(polesCands.some((c) => c.seed.slug === "russian-empire")).toBe(true);
+      expect(polesCands.some((c) => c.seed.slug === "bali")).toBe(false);
+
+      const panamaCands = collectCandidatePolities(
+        panamaSeed,
+        [panamaSeed, usaSeed, ...europeanFillers],
+        "Torrijos-Carter Treaties between Panama and the United States in 1977.",
+        new Set(),
+      );
+      expect(panamaCands.some((c) => c.seed.slug === "united-states-of-america")).toBe(true);
+
+      expect(parseYearLabelSpan("c. 1076–77 CE")).toEqual([1076, 1077]);
+      expect(parseYearLabelSpan("328–286 BCE")).toEqual([-328, -286]);
+      expect(parseYearLabelSpan("Late Bronze Age")).toBeNull();
+      expect(parseYearLabelSpan("mid-16th century CE")).toEqual([1531, 1570]);
+      expect(parseYearLabelSpan("from mid-13th c. CE")).toEqual([1231, 1270]);
+      expect(parseYearLabelSpan("early-19th century CE")).toEqual([1801, 1840]);
+      expect(parseYearLabelSpan("late-12th century BCE")).toEqual([-1140, -1101]);
+      expect(parseYearLabelSpan("late eighth century CE")).toEqual([761, 800]);
+      expect(parseYearLabelSpan("mid-tenth century CE")).toEqual([931, 970]);
+      expect(parseYearLabelSpan("second half of 16th century CE")).toEqual([1501, 1600]);
+      expect(
+        linkFitsChronologySpan(
+          "mid-16th century CE",
+          { from: 1547, to: 1699 },
+          { from: 1619, to: 1676 },
+        ),
+      ).toBe(false);
+      expect(
+        linkFitsChronologySpan(
+          "mid-13th century CE",
+          { from: 1305, to: 1467 },
+          { from: 1094, to: 1313 },
+        ),
+      ).toBe(false);
+      expect(
+        linkFitsChronologySpan(
+          "mid-16th century CE",
+          { from: 1547, to: 1699 },
+          { from: 1375, to: 1644 },
+        ),
+      ).toBe(true);
+
+      const mingSeed: SlottedPolitySeed = {
+        id: 30,
+        slug: "ming-dynasty",
+        name: "Ming Dynasty",
+        from: 1375,
+        to: 1644,
+        peakYear: 1500,
+        coords: [114, 34],
+        maxAreaKm2: 6_500_000,
+        region: "east-asia",
+      };
+      const qingSeed: SlottedPolitySeed = {
+        id: 31,
+        slug: "qing-dynasty",
+        name: "Qing Dynasty",
+        from: 1645,
+        to: 1911,
+        peakYear: 1790,
+        coords: [116, 40],
+        maxAreaKm2: 14_700_000,
+        region: "east-asia",
+      };
+      const qingSchema = makeScopedLinksSchema(
+        qingSeed,
+        new Map([[mingSeed.slug, mingSeed]]),
+        new Set(["cliopatria"]),
+      );
+      expect(
+        qingSchema.safeParse({
+          links: [
+            {
+              targetSlug: "ming-dynasty",
+              targetName: "Ming Dynasty",
+              relation: "war",
+              yearLabel: "1644 CE",
+              summary: "Qing forces breached Shanhai Pass and seized Beijing in 1644.",
+              citations: ["cliopatria"],
+            },
+          ],
+          citations: ["cliopatria"],
+        }).success,
+      ).toBe(true);
+
+      const songSeed: SlottedPolitySeed = {
+        id: 32,
+        slug: "song",
+        name: "Song",
+        from: -750,
+        to: -285,
+        peakYear: -500,
+        coords: [115.6, 34.4],
+        maxAreaKm2: 90_000,
+        region: "east-asia",
+      };
+      const tengSeed: SlottedPolitySeed = {
+        id: 33,
+        slug: "teng",
+        name: "Teng",
+        from: -750,
+        to: -451,
+        peakYear: -600,
+        coords: [117.1, 35.1],
+        maxAreaKm2: 20_000,
+        region: "east-asia",
+      };
+      const songSchema = makeScopedLinksSchema(
+        songSeed,
+        new Map([[tengSeed.slug, tengSeed]]),
+        new Set(["cliopatria"]),
+      );
+      expect(
+        songSchema.safeParse({
+          links: [
+            {
+              targetSlug: "teng",
+              targetName: "Teng",
+              relation: "war",
+              yearLabel: "328–286 BCE",
+              summary: "King Kang of Song marched into Teng territory and annexed its lands.",
+              citations: ["cliopatria"],
+            },
+          ],
+          citations: ["cliopatria"],
+        }).success,
+      ).toBe(false);
+      expect(
+        songSchema.safeParse({
+          links: [],
+          noDocumentedLinksReason: "Song fought Teng here, outside that set of peers.",
+          citations: ["cliopatria"],
+        }).success,
+      ).toBe(false);
+      for (const badReason of [
+        "Saint Kitts documents domestic transport without contact with these contemporary states.",
+        "Chernigov records no direct contact with the other contemporary polities.",
+        "Dominica records no direct interstate contact with the contemporary polities.",
+        "For Yogyakarta during 1744–1829 CE, the available article gives no attested treaty.",
+      ]) {
+        expect(
+          songSchema.safeParse({
+            links: [],
+            noDocumentedLinksReason: badReason,
+            citations: ["cliopatria"],
+          }).success,
+          badReason,
+        ).toBe(false);
+        expect(clampNoDocumentedLinksReason(badReason), badReason).toBeUndefined();
+      }
+      expect(
+        clampNoDocumentedLinksReason(
+          "The surviving attested record for these Thuringian states documents no direct interstate contact with any contemporary polity.",
+        ),
+      ).toBeDefined();
+
+      // Compile-time filter strips >20y targetGap edges (e.g. zululand->swaziland 33y) and falls back cleanly
+      const zululandSeed: SlottedPolitySeed = {
+        id: 34,
+        slug: "zululand",
+        name: "Zululand",
+        from: 1820,
+        to: 1897,
+        peakYear: 1850,
+        coords: [31.4, -28.3],
+        maxAreaKm2: 50_000,
+        region: "africa",
+      };
+      const swaziSeed: SlottedPolitySeed = {
+        id: 35,
+        slug: "swaziland",
+        name: "Swaziland",
+        from: 1885,
+        to: 1907,
+        peakYear: 1895,
+        coords: [31.5, -26.5],
+        maxAreaKm2: 17_000,
+        region: "africa",
+      };
+      await vault.putEnrichmentPass({
+        schemaVersion: 1,
+        targetKind: "polity",
+        slug: "zululand",
+        passId: "links.graph",
+        domain: "links",
+        promptVersion: "links-v2.0",
+        model: "test",
+        synthesizedAt: new Date().toISOString(),
+        evidenceSha256: "a".repeat(64),
+        evidenceTier: "medium",
+        citations: ["cliopatria"],
+        payload: {
+          links: [
+            {
+              targetSlug: "swaziland",
+              targetName: "Swaziland",
+              relation: "war",
+              yearLabel: "1852 CE",
+              summary: "Zulu regiments raided Swazi valleys along the Pongola frontier in 1852.",
+              citations: ["cliopatria"],
+            },
+          ],
+        },
+      });
+
+      const compiled = await buildAllPolityBriefs({
+        rawPolities: [seed, zululandSeed, swaziSeed],
+        cells: new Map(),
+        vault,
+        dossiers: [],
+        entitySummaries: [],
+        cities: [],
+        languages: [],
+        archivesIndex: null,
+      });
+      const brief = compiled.briefs[0];
+      const zuluBrief = compiled.briefs.find((b) => b.slug === "zululand");
+      expect(brief?.graphLinks).toBeUndefined();
+      expect(brief?.noDocumentedLinksReason?.length).toBeGreaterThanOrEqual(20);
+      expect(brief?.noDocumentedLinksReason?.length).toBeLessThanOrEqual(280);
+      expect(zuluBrief?.graphLinks).toBeUndefined();
+      expect(zuluBrief?.noDocumentedLinksReason).toContain("Zululand");
+      vault.close();
+    } finally {
+      rmSync(tmpVaultDir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces complete englishContrast, historiographicalNote, prose limits, and surgical contrast merge", async () => {
+    const baseDossier = DossierSchema.parse({
+      schemaVersion: 1,
+      slug: "test-contrast-1050",
+      kind: "place",
+      title: "Test Coastal Corridor",
+      subtitle: "Maritime trade and agricultural exchange",
+      eraLabel: "1000–1200 CE",
+      focalYear: 1050,
+      yearSpan: [1000, 1200],
+      region: "southeast-asia-oceania",
+      coords: [108.1, 15.7],
+      zoom: 4,
+      historianIntro: {
+        headline: "Coastal ports linked rice basins and ocean kilns",
+        paragraphs: [
+          "Coastal traders carried upland rice varieties and glazed jars between river mouths during the eleventh century.",
+          "Stone inscriptions and kiln debris trace how inland rulers taxed port traffic while sailors followed seasonal winds.",
+        ],
+        watchFor: [
+          "Track upland rice strains alongside maritime stoneware.",
+          "Compare stone steles with foreign merchant reports.",
+        ],
+        citations: ["wdSpine"],
+      },
+      multilingualPerspectives: [
+        {
+          lang: "zh",
+          langLabel: "中文",
+          nativeTitle: "占婆",
+          summary:
+            "Chinese annals emphasized tribute missions and drought-hardy Champa rice sent to Fujian.",
+          url: "https://zh.wikipedia.org/wiki/%E5%8D%A0%E5%A9%86",
+          citationId: "wdSpine",
+        },
+        {
+          lang: "ja",
+          langLabel: "日本語",
+          nativeTitle: "チャンパ王国",
+          summary:
+            "Japanese scholarship tracks Cham ceramic exports and Southeast Asian maritime trade networks.",
+          url: "https://ja.wikipedia.org/wiki/%E3%83%81%E3%83%A3%E3%83%B3%E3%83%91%E7%8E%8B%E5%9B%BD",
+          citationId: "wdSpine",
+        },
+      ],
+      connections: [],
+      dynastyTree: [],
+      contemporaries: [],
+      voices: [],
+      entities: [],
+      relatedCards: [],
+      sources: [
+        {
+          id: "wdSpine",
+          source: "wikidata",
+          title: "Wikidata Backbone",
+          license: "CC0-1.0",
+          pdBasis: "cc0",
+        },
+      ],
+    });
+
+    const sha = "b".repeat(64);
+    const validBody = {
+      historianIntro: baseDossier.historianIntro,
+      historiographicalNote:
+        "Chinese and Japanese accounts prioritize maritime tribute and ceramic cargoes, whereas Vietnamese chronicles trace borderland campaigns.",
+      multilingualContrasts: [
+        {
+          lang: "zh",
+          englishContrast:
+            "Chinese records center on Song tribute ledgers and the 1012 CE agricultural diffusion of fast-ripening rice.",
+        },
+        {
+          lang: "ja",
+          englishContrast:
+            "Japanese scholarship highlights maritime ceramic stratigraphy linking Cham harbors to East Asian sea lanes.",
+        },
+      ],
+      archivalSilences:
+        "Royal Sanskrit stone stelae and Song court tribute lists survive in state collections, while the palm-leaf ledgers of coastal boatbuilders, kiln potters, seasonal sailors, and women market brokers dissolved in tropical monsoon humidity or burned in port fires.",
+      mythVsEvidence: [
+        {
+          myth: "Medieval Southeast Asian ports operated solely as passive stops for Chinese junks.",
+          evidence:
+            "Excavated shipwrecks, Cham brick kilns, terracotta rice-storage jars, and bilingual Sanskrit-Cham port inscriptions demonstrate active local shipbuilding, agricultural innovation, and autonomous tax treaties across coastal bays.",
+          citations: ["wdSpine"],
+        },
+      ],
+      connectionInsights: [],
+      entityBlurbs: [],
+    };
+
+    const good = validateParsedOverlay(validBody, baseDossier, "opencode-go/hy4-flash-free", sha);
+    expect(good).toMatchObject({ ok: true });
+
+    const missingContrast = validateParsedOverlay(
+      { ...validBody, multilingualContrasts: [validBody.multilingualContrasts[0]] },
+      baseDossier,
+      "opencode-go/hy4-flash-free",
+      sha,
+    );
+    expect(missingContrast.ok).toBe(false);
+    if (!missingContrast.ok) {
+      expect(missingContrast.errors.some((e) => e.includes('"ja"'))).toBe(true);
+    }
+
+    const withWhatIsNow = validateParsedOverlay(
+      {
+        ...validBody,
+        archivalSilences: `${validBody.archivalSilences} These docks stood in what is now central Vietnam.`,
+      },
+      baseDossier,
+      "opencode-go/hy4-flash-free",
+      sha,
+    );
+    expect(withWhatIsNow.ok).toBe(false);
+
+    const firstContrast = good.ok ? good.overlay.multilingualContrasts?.[0] : undefined;
+    if (good.ok && firstContrast) {
+      const partialOverlay = {
+        ...good.overlay,
+        multilingualContrasts: [firstContrast],
+      };
+      const merged = mergeContrastFillOverlay(partialOverlay, baseDossier, {
+        multilingualContrasts: [
+          {
+            lang: "ja",
+            englishContrast:
+              "Japanese archaeology emphasizes ceramic trade cargoes linking Cham anchorages with Okinawa and Kyushu.",
+          },
+        ],
+      });
+      expect(merged.historianIntro).toEqual(partialOverlay.historianIntro);
+      expect(merged.evidenceSha256).toBe(sha);
+      expect(merged.multilingualContrasts?.map((c) => c.lang)).toEqual(["zh", "ja"]);
+
+      const tmpVaultDir = mkdtempSync(join(tmpdir(), "palimpsest-fill-"));
+      try {
+        const vault = new Vault(tmpVaultDir);
+        await vault.putSynthesis(partialOverlay);
+        const dryFill = await synthesizeDossiers(vault, [baseDossier], {
+          fillContrasts: true,
+          modelPool: ["opencode-go/hy4-flash-free"],
+          dryRun: true,
+        });
+        expect(dryFill).toEqual({ synthesized: 0, skipped: 0, failed: [] });
+        vault.close();
+      } finally {
+        rmSync(tmpVaultDir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("fills missing lens.deep domains without overwriting existing ones and guards 56 KB brief cap", () => {
+    const existing = [
+      {
+        domain: "mind" as const,
+        title: "Latin Chronicles at Monkwearmouth-Jarrow",
+        summary:
+          "Bede completed his Ecclesiastical History in 731 CE using monastery archives gathered across Northumbria and Rome.",
+        citations: ["wp-northumbria"],
+      },
+      {
+        domain: "material" as const,
+        title: "Timber Halls at Yeavering and Lindisfarne Scriptoria",
+        summary:
+          "Excavations at Yeavering revealed timber feasting halls alongside seventh-century shrine enclosures and Northumbrian metalwork.",
+        citations: ["wp-northumbria"],
+      },
+    ];
+    const missing = computeMissingLensDomains(existing);
+    expect(missing).toEqual(["society", "exchange"]);
+    expect(fitsPolityBriefByteBudget(54_000, 1)).toBe(true);
+    expect(fitsPolityBriefByteBudget(55_000, 1)).toBe(false);
+    expect(fitsPolityBriefByteBudget(null, 3)).toBe(true);
+
+    const fillSchema = makeFillMissingLensSchema(missing);
+    expect(
+      fillSchema.safeParse({
+        lenses: [
+          {
+            domain: "mind",
+            title: "Duplicate Domain Should Fail",
+            summary:
+              "Re-emitting an already covered domain must be rejected by missing-domain schema validation.",
+            citations: ["wp-northumbria"],
+          },
+        ],
+        citations: ["wp-northumbria"],
+      }).success,
+    ).toBe(false);
+
+    const added = [
+      {
+        domain: "society" as const,
+        title: "Monastic Estates and Unfree Agricultural Labor",
+        summary:
+          "Charters transferred whole peasant villages to northern abbeys, binding cultivators to grain and timber dues.",
+        citations: ["wp-northumbria"],
+      },
+      {
+        domain: "mind" as const,
+        title: "Ignored Duplicate Mind Lens",
+        summary:
+          "Should be deduplicated if passed directly to mergeDeepLenses alongside existing domains.",
+        citations: ["wp-northumbria"],
+      },
+    ];
+    const merged = mergeDeepLenses(existing, added);
+    expect(merged.map((l) => l.domain)).toEqual(["mind", "material", "society"]);
+    expect(merged[0]?.title).toBe("Latin Chronicles at Monkwearmouth-Jarrow");
+  });
+
+  it("extracts Wikipedia infobox facts + up to 48 sections, strips <think> blocks, guards relatedDossiers, and enforces extended prose hygiene", async () => {
+    const manySections = Array.from(
+      { length: 30 },
+      (_, i) =>
+        `<section data-mw-section-id="${i + 1}"><h2>Chapter ${i + 1}</h2><p>Recorded section ${i + 1} detailing tax ledgers, irrigation works, and diplomatic treaties across provinces.</p></section>`,
+    ).join("");
+    const wp = parseWikipediaBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Inca_Empire",
+          latest: { id: 777 },
+          html: [
+            '<section data-mw-section-id="0">',
+            '<table class="infobox ib-country vcard"><tbody>',
+            '<tr><td colspan="2" class="infobox-subheader">1438–1533/1572</td></tr>',
+            '<tr><td colspan="2" class="infobox-full-data"><img alt="thumb|180px|Map" /></td></tr>',
+            '<tr><th scope="row" class="infobox-label">Capital</th><td class="infobox-data">Cusco</td></tr>',
+            '<tr><th scope="row" class="infobox-label">Sapa Inca</th><td class="infobox-data"></td></tr>',
+            '<tr><th scope="row" class="infobox-label">• 1525–1532</th><td class="infobox-data">Huascar<sup class="mw-ref">[1]</sup></td></tr>',
+            "</tbody></table>",
+            "<p>Tawantinsuyu consolidated highland valleys and coastal irrigation states across the Andes.</p>",
+            "</section>",
+            manySections,
+          ].join(""),
+        }),
+      ),
+      "en",
+    );
+    expect(wp.infoboxFacts).toEqual([
+      "Span/Subtitle: 1438–1533/1572",
+      "Capital: Cusco",
+      "Sapa Inca (1525–1532): Huascar",
+    ]);
+    expect(wp.leadSummary).not.toContain("Huascar");
+    expect(wp.sections.length).toBe(30);
+
+    const thinkRes = await completeJsonObject({
+      modelSpec: "nvidia/minimaxai/minimax-m3.1-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nvidia",
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content:
+                    '<think>Draft candidate: {"draft": true}</think>\n```json\n{"ok": "verified"}\n```',
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    });
+    expect(thinkRes.parsed).toEqual({ ok: "verified" });
+
+    const linksSummary = formatPolityLinksSummary({
+      seed: {
+        id: 1,
+        name: "Abbasid Caliphate",
+        slug: "abbasid-caliphate",
+        from: 750,
+        to: 1258,
+        peakYear: 850,
+        coords: [44.4, 33.3],
+        maxAreaKm2: 1000000,
+        region: "west-asia-north-africa",
+      },
+      wp,
+      facts: [],
+      predecessors: [],
+      successors: [],
+      rulers: [],
+      cities: [],
+      languages: [],
+      archives: [],
+      relatedDossiers: [
+        {
+          slug: "merv-khayyam-observatory-1118",
+          title: "Merv Observatory",
+          subtitle: "Seljuk Khorasan",
+          eraLabel: "1118 CE",
+          focalYear: 1118,
+          region: "central-asia-steppe",
+          coords: [62.1, 37.6],
+          distanceKm: 1200,
+        },
+        {
+          slug: "far-future-1900",
+          title: "Far Future Dossier",
+          subtitle: "Out of span",
+          eraLabel: "1900 CE",
+          focalYear: 1900,
+          region: "west-asia-north-africa",
+          coords: [44.4, 33.3],
+          distanceKm: 10,
+        },
+      ],
+      sources: [],
+      allowedSourceIds: new Set(["cliopatria"]),
+    });
+    expect(linksSummary.join("\n")).toContain("Neighboring dossiers (DIFFERENT polities/eras");
+    expect(linksSummary.join("\n")).toContain("Merv Observatory (1118 CE)");
+    expect(linksSummary.join("\n")).not.toContain("Far Future Dossier");
+    expect(
+      formatWikiExcerpts({
+        seed: {
+          id: 1,
+          name: "Inca Empire",
+          slug: "inca-empire",
+          from: 1438,
+          to: 1533,
+          peakYear: 1525,
+          coords: [-71.9, -13.5],
+          maxAreaKm2: 1000000,
+          region: "americas",
+        },
+        wp,
+        facts: [],
+        predecessors: [],
+        successors: [],
+        rulers: [],
+        cities: [],
+        languages: [],
+        archives: [],
+        relatedDossiers: [],
+        sources: [],
+        allowedSourceIds: new Set(["cliopatria"]),
+      }).join("\n"),
+    ).toContain("Sapa Inca (1525–1532): Huascar");
+
+    for (const bad of [
+      "No encyclopedic excerpt survives for this bowl.",
+      "Excavations in what is now southern Peru revealed canal locks.",
+      "Trade was not just coastal, nor was it not only overland.",
+      "The Atlas of When records Chimor's mapped lifespan.",
+      "In this atlas, the polity's mapped boundary closes in 1501 CE.",
+      "Founded in 0 BCE along the Corinthian gulf.",
+    ]) {
+      const errs: string[] = [];
+      checkProseStringsHygiene([bad], errs);
+      expect(errs.length, bad).toBeGreaterThan(0);
+    }
+    const cleanAtlasErrs: string[] = [];
+    checkProseStringsHygiene(
+      [
+        "Masmuda Berbers of the Atlas Mountains rallied behind Ibn Tumart.",
+        "In the Atlas, Almohad garrisons controlled mountain passes above Marrakech.",
+        "Vesalius published this atlas with more than two hundred anatomical woodcuts.",
+      ],
+      cleanAtlasErrs,
+    );
+    expect(cleanAtlasErrs).toEqual([]);
+  });
+
+  it("strips Template:Coord geo spans from Wikipedia sections/infoboxes and validates SOURCE_ADAPTERS registry", () => {
+    const wp = parseWikipediaBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Aleppo",
+          latest: { id: 901 },
+          html: [
+            '<table class="infobox"><tbody>',
+            '<tr><th scope="row">Coordinates</th><td><span class="geo-inline"><span class="geo-dms">36°13′N 37°10′E</span><span class="geo">36.217; 37.167</span></span></td></tr>',
+            '<tr><th scope="row">Region</th><td><span class="geography">Northern Syria</span></td></tr>',
+            "</tbody></table>",
+            '<section data-mw-section-id="0">',
+            '<p>Aleppo stood at a crossroads of caravan routes <span class="geo-inline-hidden"><span class="geo">36.217; 37.167</span></span> between the Mediterranean and the Euphrates.</p>',
+            "</section>",
+            '<section data-mw-section-id="1"><h2>Citadel</h2>',
+            '<p>Stone ramparts <span class="geo-default"><span class="geo-dec">36.199; 37.162</span></span> crown the central tell above the <span class="geography">limestone plateau</span>.</p>',
+            "</section>",
+          ].join(""),
+        }),
+      ),
+      "en",
+    );
+    expect(wp.leadSummary).toBe(
+      "Aleppo stood at a crossroads of caravan routes between the Mediterranean and the Euphrates.",
+    );
+    expect(wp.sections[0]?.paragraphs[0]).toBe(
+      "Stone ramparts crown the central tell above the limestone plateau.",
+    );
+    expect(wp.infoboxFacts).toEqual(["Region: Northern Syria"]);
+
+    const ids = new Set<string>();
+    for (const adapter of SOURCE_ADAPTERS) {
+      expect(adapter.id.length).toBeGreaterThan(0);
+      expect(ids.has(adapter.id)).toBe(false);
+      ids.add(adapter.id);
+      expect(PdBasisSchema.safeParse(adapter.pdBasis).success).toBe(true);
+      expect(adapter.entrypoint).toMatch(/^pipeline\/src\/sources\/[a-z0-9-]+\.ts$/);
+    }
+    expect(ids.has("wikipedia")).toBe(true);
+    expect(ids.has("allmaps")).toBe(true);
   });
 });

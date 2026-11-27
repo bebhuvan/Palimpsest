@@ -15,7 +15,7 @@ import worker from "../src/index.ts";
 const SCHEMA_SQL = `
 CREATE TABLE polities (id INTEGER PRIMARY KEY, slug TEXT, name TEXT NOT NULL, from_year INTEGER NOT NULL, to_year INTEGER NOT NULL, peak_year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, max_area_km2 REAL NOT NULL, qid TEXT, native_label TEXT, summary TEXT, dossier_slug TEXT, entity_slug TEXT);
 CREATE TABLE ground_cells (cell_id INTEGER PRIMARY KEY, strata_json TEXT NOT NULL);
-CREATE TABLE cities_geo (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, ended_year INTEGER, samples_json TEXT NOT NULL);
+CREATE TABLE cities_geo (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, ended_year INTEGER, samples_json TEXT NOT NULL, dossier_slug TEXT, entity_slug TEXT);
 CREATE TABLE languages_geo (id TEXT PRIMARY KEY, name TEXT NOT NULL, family TEXT NOT NULL, macroarea TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, active_from INTEGER, active_to INTEGER, is_homeland INTEGER NOT NULL);
 CREATE TABLE archives_geo (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL, year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, dossier_slug TEXT, entity_slug TEXT);
 CREATE TABLE dossiers_geo (slug TEXT PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL, era_label TEXT NOT NULL, focal_year INTEGER NOT NULL, region TEXT NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL);
@@ -262,7 +262,7 @@ function seedFixtureDb(): DatabaseSync {
   );
 
   db.prepare(
-    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json, dossier_slug, entity_slug) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     "Delhi",
     "India",
@@ -273,6 +273,8 @@ function seedFixtureDb(): DatabaseSync {
       [1500, 80000],
       [1600, 150000],
     ]),
+    "delhi-1556",
+    "akbar",
   );
   db.prepare(
     "INSERT INTO languages_geo (id, name, family, macroarea, lon, lat, active_from, active_to, is_homeland) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -305,8 +307,8 @@ function seedFixtureDb(): DatabaseSync {
   );
   // Antimeridian wrap fixture: point on +179.9° should see city at -179.5°
   db.prepare(
-    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run("Taveuni", "Fiji", -179.5, -16.8, null, JSON.stringify([[1800, 5000]]));
+    "INSERT INTO cities_geo (name, country, lon, lat, ended_year, samples_json, dossier_slug, entity_slug) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run("Taveuni", "Fiji", -179.5, -16.8, null, JSON.stringify([[1800, 5000]]), null, null);
 
   db.prepare(
     "INSERT INTO dossiers_geo (slug, title, subtitle, era_label, focal_year, region, lon, lat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -487,6 +489,8 @@ describe("Atlas Edge Worker API", () => {
     expect(delhi.strata.map((s) => s.name)).toEqual(["Delhi Sultanate", "Mughal Empire"]);
     expect(delhi.nearbyCities[0]?.name).toBe("Delhi");
     expect(delhi.nearbyCities[0]?.populationAtYear).toBe(119200);
+    expect(delhi.nearbyCities[0]?.dossierSlug).toBe("delhi-1556");
+    expect(delhi.nearbyCities[0]?.entitySlug).toBe("akbar");
     expect(delhi.nearbyLanguages[0]?.id).toBe("hind1269");
     expect(delhi.nearbyArchives[0]?.id).toBe("ain-1595");
 

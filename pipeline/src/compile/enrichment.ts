@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { EnrichmentDomain, EnrichmentTargetKind } from "@palimpsest/schema";
+import { SOURCE_ADAPTERS } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import {
   ALMANAC_PASS_ID,
@@ -240,6 +241,12 @@ function printPassCatalog(rootDir: string): void {
       const pinned = resolvePinnedCount(spec, counts);
       console.log(
         `  - ${spec.passId.padEnd(17)} [${spec.status.padEnd(7)}] scope=${spec.targetKind.padEnd(7)} domain=${spec.domain.padEnd(8)} ver=${spec.promptVersion.padEnd(11)} pinned=${pinned} · ${spec.description}`,
+      );
+    }
+    console.log("\nPalimpsest — Declarative Source Adapters:");
+    for (const adapter of SOURCE_ADAPTERS) {
+      console.log(
+        `  - ${adapter.id.padEnd(19)} [${adapter.status.padEnd(7)}] cat=${adapter.category.padEnd(15)} basis=${adapter.pdBasis.padEnd(12)} · ${adapter.label} (${adapter.licenseLabel})`,
       );
     }
   } finally {

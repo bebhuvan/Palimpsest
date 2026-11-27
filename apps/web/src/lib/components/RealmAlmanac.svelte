@@ -635,19 +635,19 @@ function scrollToSection(secId: string): void {
     </section>
   {/if}
 
-  {#if brief.connectedWorld || (brief.graphLinks && brief.graphLinks.length > 0)}
+  {#if brief.connectedWorld || (brief.graphLinks && brief.graphLinks.length > 0) || brief.noDocumentedLinksReason}
     <section id="connected" class="sec" aria-label="Connected world">
       <h2 class="gz-label">Connected world</h2>
       {#if brief.connectedWorld}
         <p class="connected-prose">{brief.connectedWorld}</p>
       {/if}
+      {#if ((brief.graphLinks?.length ?? 0) > 0 || brief.noDocumentedLinksReason) && brief.graphLinksMeta}
+        <ModelNote
+          model={brief.graphLinksMeta.model}
+          promptVersion={brief.graphLinksMeta.promptVersion}
+        />
+      {/if}
       {#if brief.graphLinks && brief.graphLinks.length > 0}
-        {#if brief.graphLinksMeta}
-          <ModelNote
-            model={brief.graphLinksMeta.model}
-            promptVersion={brief.graphLinksMeta.promptVersion}
-          />
-        {/if}
         {#if connectionArcs.length > 0}
           <figure class="connections-globe">
             <MiniGlobe center={brief.coords} arcs={connectionArcs} fit label={`${brief.name} and the realms it was linked to`} />
@@ -674,6 +674,8 @@ function scrollToSection(secId: string): void {
             </li>
           {/each}
         </ul>
+      {:else if brief.noDocumentedLinksReason}
+        <p class="no-links-reason">{brief.noDocumentedLinksReason}</p>
       {/if}
     </section>
   {/if}
@@ -1028,6 +1030,16 @@ function scrollToSection(secId: string): void {
     font-size: 15.5px;
     line-height: 1.55;
     color: var(--ink-2);
+  }
+  .no-links-reason {
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    border-left: 2px solid var(--line-strong);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--muted);
   }
   .cites {
     font-size: 12px;

@@ -220,6 +220,8 @@ function toGroundNearbyCity(
     ...(city.signatureDetail ? { signatureDetail: city.signatureDetail } : {}),
     ...(city.wikipediaUrl ? { wikipediaUrl: city.wikipediaUrl } : {}),
     ...(city.modelMeta ? { modelMeta: city.modelMeta } : {}),
+    ...(city.dossierSlug ? { dossierSlug: city.dossierSlug } : {}),
+    ...(city.entitySlug ? { entitySlug: city.entitySlug } : {}),
   };
 }
 

@@ -382,7 +382,7 @@ async function buildAngkorDossier(m: MediaFn): Promise<Dossier> {
       {
         id: "e-angkor-wat-barays",
         kind: "artifact",
-        facet: "craft",
+        facet: "earth",
         name: "Angkor Wat & Hydraulic Baray System",
         subtitle: "1,000 sq km engineered rice-and-water plain",
         dateLabel: "12th–13th centuries CE",
@@ -740,6 +740,7 @@ async function buildKilwaZimbabweDossier(m: MediaFn): Promise<Dossier> {
         label: "Chinese Celadon in Swahili & Zimbabwe Courts",
         summary:
           "Porcelain bowls set directly into Kilwa mosque ceilings and Great Zimbabwe elite compounds trace trans-oceanic luxury demand.",
+        dossierSlug: "quanzhou-zaytun-port-1280",
         citations: ["wpKilwaZimbabwe"],
       },
     ],
@@ -1218,6 +1219,7 @@ async function buildIsfahanDossier(
         label: "Safavid–Mughal Embassies & Gulf Silver",
         summary:
           "Royal envoys traveled between Shah Abbas I and Emperor Jahangir while Indian spices and cloth entered Persian markets.",
+        dossierSlug: "indian-ocean-1607",
         citations: ["wpIsfahan", "wdSpine"],
       },
       {
@@ -1230,6 +1232,7 @@ async function buildIsfahanDossier(
         label: "Armenian Global Commenda Ledger Network",
         summary:
           "Notarized New Julfa dialect contracts bound roving junior factors across South Asia, Southeast Asia, and the Philippines.",
+        dossierSlug: "manila-acapulco-galleons-1680",
         citations: ["wpIsfahan"],
       },
     ],

@@ -47,20 +47,20 @@ AUDIENCE & PROSE CRAFT:
 - Write for smart, curious laypeople—NOT for academic journals. Skip textbook throat-clearing, stiff Latinate abstractions, and staccato bullet prose. Let sentences breathe, vary their rhythm, and carry real weight and feeling.
 - Bring out what actually makes history gripping: love, grief, ambition, stubbornness, pettiness, luck, coins and debt, technical obsession, cruelty, exile, irony, and physical survival. A mathematician also argued about coinage or buried children; an empress also ran tax registries and feared palace mutinies; a treatise survived only because someone copied it into an unrelated household notebook.
 - Never talk down or oversimplify complex trade-offs, legal fights, scientific methods, or religious splits—simply explain them in plain, concrete English with sharp nouns and active verbs.
-- Use ONLY facts supported by the supplied HISTORICAL SOURCE NOTES (facts table, relations, primary quote, dossier links, and encyclopedic excerpts). Never fabricate dates, family ties, quotations, numbers, or scenes from outside memory.
+- Use ONLY facts supported by the historical evidence below (facts table, relations, primary quote, dossier links, and encyclopedic excerpts). Never fabricate dates, family ties, quotations, numbers, or scenes from outside memory.
 
 OUTPUT FIELDS:
 - "shortBlurb": 45-235 chars. One magnetic opening hook explaining who or what this is and why a reader on a globe should care right now.
-- "paragraphs": 1 to 3 flowing paragraphs (each 70-580 chars).
+- "paragraphs": 1 to 3 flowing paragraphs (each 70-720 chars).
   * For rich articles with multiple historical sections: write 2 or 3 substantial, well-paced paragraphs tracing origin/context, the core achievement/conflict/human cost (including money, labor, politics, heartbreak, or ideas where attested), and afterlife or surprising trace.
-  * For sparse records without rich encyclopedia excerpts: write 1 or 2 crisp paragraphs stating strictly what the supplied facts, relations, quote, and dossier context verify—never pad with filler.
-- "weirdFact": OPTIONAL 30-260 chars. One genuinely surprising, verifiable concrete detail from the supplied notes (a strange coin, a surviving nickname, a bitter rivalry, a weird material survival, a household cost, or an unintended consequence). OMIT on sparse records lacking an arresting verified detail.
+  * For records backed by museum curatorial notes, connected dossier context, or related entities without rich encyclopedia excerpts: write 2 or 3 substantial factual paragraphs totaling at least 1,450 chars across shortBlurb + paragraphs, weaving every verified museum medium/culture/provenance detail, connected historical episode, and archival trace—never pad with empty filler.
+- "weirdFact": OPTIONAL 30-260 chars. One genuinely surprising, verifiable concrete detail from the historical evidence below (a strange coin, a surviving nickname, a bitter rivalry, a weird material survival, a household cost, a museum medium/accession/provenance detail, or an unintended consequence). On tier=SPARSE records, include a concrete, verifiable weirdFact drawn directly from Structured facts (such as medium, repository, or accession), Connected atlas dossiers, or Primary quotation whenever any concrete detail is present; omit ONLY if zero concrete detail exists. Never invent or speculate.
 - "citations": array of exact string IDs copied verbatim from "Allowed citation IDs".
 
 STRICT HONESTY & STYLE GUARDRAILS:
-- ZERO AI clichés: never write "testament", "tapestry", "beacon", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "double-edged sword", "dark underbelly", "enduring legacy", or "in conclusion".
-- ZERO AI contrast tics: avoid formulas like "not merely X, it was Y" or "X gained ..., while Y bore the burden".
-- ZERO meta-prompt leaks: never say "the packet", "evidence packet", "source dossier", "the archive records", "according to the supplied sources", or drop parenthetical academic references like "Kim (2015)" or "et al.".
+- ZERO AI clichés: never write "not just", "testament", "tapestry", "beacon", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "double-edged sword", "dark underbelly", "enduring legacy", or "in conclusion".
+- ZERO AI contrast tics: avoid formulas like "not just X, but Y", "not merely X, it was Y", or "X gained ..., while Y bore the burden".
+- ZERO meta-prompt leaks: never say "the packet", "evidence packet", "source dossier", "the archive records", "according to the supplied sources", "the notes", "these notes", "in the notes", "supplied notes", or drop parenthetical academic references like "Kim (2015)" or "et al.".
 - End every sentence cleanly on words and punctuation (never end on "c." or "ca.").
 - Return ONLY a valid raw JSON object—no markdown fences, no commentary.
 
@@ -107,7 +107,113 @@ function scoreEntityPriority(item: EntityWorkItem): number {
   return thinBonus + wikiBonus + quoteBonus + entity.dossierLinks.length * 4;
 }
 
-function formatImmutableEntityEvidence(item: EntityWorkItem): string {
+interface MuseumBriefContext {
+  creatorOrCulture?: string | undefined;
+  dateLabel?: string | undefined;
+  medium?: string | undefined;
+  repository?: string | undefined;
+  description: string;
+}
+
+interface DossierBriefContext {
+  subtitle: string;
+  introParagraph?: string | undefined;
+}
+
+interface EntityEvidenceContext {
+  museumByObjectId: Map<string, MuseumBriefContext>;
+  museumByTitleLower: Map<string, MuseumBriefContext>;
+  dossierBySlug: Map<string, DossierBriefContext>;
+}
+
+function loadMuseumContextMaps(rootDir: string): {
+  museumByObjectId: Map<string, MuseumBriefContext>;
+  museumByTitleLower: Map<string, MuseumBriefContext>;
+} {
+  const museumByObjectId = new Map<string, MuseumBriefContext>();
+  const museumByTitleLower = new Map<string, MuseumBriefContext>();
+  const museumPath = join(rootDir, "data/api/v1/archives/museum.json");
+  if (!existsSync(museumPath)) return { museumByObjectId, museumByTitleLower };
+
+  const parsed = JSON.parse(readFileSync(museumPath, "utf8")) as {
+    museumArtifacts?: Array<{
+      objectId?: string;
+      title?: string;
+      creatorOrCulture?: string;
+      dateLabel?: string;
+      medium?: string;
+      repository?: string;
+      description?: string;
+    }>;
+  };
+  for (const art of parsed.museumArtifacts ?? []) {
+    if (!art.description) continue;
+    const ctx: MuseumBriefContext = {
+      creatorOrCulture: art.creatorOrCulture,
+      dateLabel: art.dateLabel,
+      medium: art.medium,
+      repository: art.repository,
+      description: art.description,
+    };
+    if (art.objectId) museumByObjectId.set(art.objectId, ctx);
+    if (art.title) museumByTitleLower.set(art.title.toLowerCase(), ctx);
+  }
+  return { museumByObjectId, museumByTitleLower };
+}
+
+function loadDossierContextMap(rootDir: string): Map<string, DossierBriefContext> {
+  const dossierBySlug = new Map<string, DossierBriefContext>();
+  const dossierDir = join(rootDir, "data/api/v1/dossiers");
+  if (!existsSync(dossierDir)) return dossierBySlug;
+
+  for (const file of readdirSync(dossierDir)) {
+    if (!file.endsWith(".json")) continue;
+    const slug = file.slice(0, -5);
+    const d = JSON.parse(readFileSync(join(dossierDir, file), "utf8")) as {
+      subtitle?: string;
+      historianIntro?: { paragraphs?: string[] };
+    };
+    if (!d.subtitle) continue;
+    dossierBySlug.set(slug, {
+      subtitle: d.subtitle,
+      introParagraph: d.historianIntro?.paragraphs?.[0]?.slice(0, 450),
+    });
+  }
+  return dossierBySlug;
+}
+
+function loadEntityEvidenceContext(rootDir: string): EntityEvidenceContext {
+  return {
+    ...loadMuseumContextMaps(rootDir),
+    dossierBySlug: loadDossierContextMap(rootDir),
+  };
+}
+
+function findMatchingMuseumContext(
+  entity: EntityRecord,
+  ctx: EntityEvidenceContext,
+): MuseumBriefContext | undefined {
+  for (const fact of entity.facts) {
+    if (fact.label.toLowerCase().includes("accession")) {
+      const hit = ctx.museumByObjectId.get(fact.value.trim());
+      if (hit) return hit;
+    }
+  }
+  return ctx.museumByTitleLower.get(entity.name.toLowerCase());
+}
+
+function buildMuseumPromptLines(entity: EntityRecord, ctx: EntityEvidenceContext): string[] {
+  const museum = findMatchingMuseumContext(entity, ctx);
+  if (!museum) return [];
+  const lines = ["Curatorial museum record:", `- Description: ${museum.description}`];
+  if (museum.creatorOrCulture) lines.push(`- Maker/Culture: ${museum.creatorOrCulture}`);
+  if (museum.dateLabel) lines.push(`- Dated: ${museum.dateLabel}`);
+  if (museum.medium) lines.push(`- Medium: ${museum.medium}`);
+  if (museum.repository) lines.push(`- Repository: ${museum.repository}`);
+  return lines;
+}
+
+function formatImmutableEntityEvidence(item: EntityWorkItem, ctx: EntityEvidenceContext): string {
   const { entity, wp, slices, allowedSourceIds, evidenceTier } = item;
   const facts = entity.facts.slice(0, 10).map((f) => `- ${f.label}: ${f.value}`);
   const rels = (entity.relations ?? []).slice(0, 4).map(
@@ -117,22 +223,35 @@ function formatImmutableEntityEvidence(item: EntityWorkItem): string {
         .map((i) => i.name)
         .join(", ")}`,
   );
-  const dossiers = entity.dossierLinks
+  const related = entity.relatedEntities
     .slice(0, 4)
-    .map((d) => `- ${d.title} (${d.eraLabel}): ${d.roleInStory}`);
+    .map((r) => `- ${r.name} (${r.kind}): ${r.subtitle}`);
+  const dossiers = entity.dossierLinks.slice(0, 4).map((d) => {
+    const dCtx = ctx.dossierBySlug.get(d.slug);
+    const introPart = dCtx?.introParagraph ? ` | Context: ${dCtx.introParagraph}` : "";
+    const extra = dCtx ? ` | Dossier subtitle: ${dCtx.subtitle}${introPart}` : "";
+    return `- ${d.title} (${d.eraLabel}): ${d.roleInStory}${extra}`;
+  });
+  const museumLines = buildMuseumPromptLines(entity, ctx);
   const wikiLines = formatWikiPromptLines(wp, slices, {
     titlePrefix: "Encyclopedia entry",
     missingLine:
-      "Encyclopedia excerpt: unavailable (stick strictly to structured facts, relations, and links below).",
+      "Encyclopedia excerpt: unavailable (ground every sentence strictly in structured facts, curatorial museum record, related entities, and connected dossier context below).",
   });
 
+  const sparseGuidance =
+    evidenceTier === "sparse"
+      ? " — write 2-3 substantial factual paragraphs (totaling >= 1,450 chars across shortBlurb + paragraphs when backed by the curatorial, dossier, and related-entity context below; zero filler) plus a concrete verifiable weirdFact from Structured facts, Curatorial museum record, Connected atlas dossiers, or Primary quotation whenever attested"
+      : "";
   return [
-    `HISTORICAL SOURCE NOTES (tier=${evidenceTier.toUpperCase()} — omit weirdFact and write 1-2 tight paragraphs if tier=SPARSE):`,
+    `HISTORICAL EVIDENCE (tier=${evidenceTier.toUpperCase()}${sparseGuidance}):`,
     `Name: ${entity.name}`,
     `Kind: ${entity.kind} · Subtitle: ${entity.subtitle}`,
     `Region: ${REGION_LABELS[entity.region]} · Date: ${entity.dateLabel}`,
     ...(facts.length ? ["Structured facts:", ...facts] : []),
+    ...museumLines,
     ...(rels.length ? ["Connections:", ...rels] : []),
+    ...(related.length ? ["Related entities:", ...related] : []),
     ...(dossiers.length ? ["Connected atlas dossiers:", ...dossiers] : []),
     ...(entity.primaryQuote
       ? [`Primary quotation: "${entity.primaryQuote.text}" (${entity.primaryQuote.sourceTitle})`]
@@ -149,7 +268,8 @@ async function prepareEntityItem(entity: EntityRecord, vault: Vault): Promise<En
   const slices = collectArticleSectionSlices(wp, 7600);
   const allowedSourceIds = new Set(entity.sources.map((s) => s.id));
   const evidenceTier = measureWikiEvidenceTier(wp, slices, 2600, 2);
-  // Hash ONLY immutable factual sources & Vault article headings so hydration is 100% idempotent.
+  // Hash ONLY immutable English/core factual sources & Vault article headings so multilingual harvests stay 100% idempotent.
+  const coreSourceIds = [...allowedSourceIds].filter((id) => !/^wp-(?!en-)/.test(id)).sort();
   const evidenceSha256 = createHash("sha256")
     .update(
       JSON.stringify({
@@ -159,7 +279,7 @@ async function prepareEntityItem(entity: EntityRecord, vault: Vault): Promise<En
         facts: entity.facts,
         relations: entity.relations ?? [],
         quote: entity.primaryQuote?.text ?? null,
-        sources: [...allowedSourceIds].sort(),
+        sources: coreSourceIds,
         wpTitle: wp?.title ?? null,
         sliceHeadings: slices.map((s) => s.heading),
       }),
@@ -176,6 +296,7 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
   const concurrency = Math.max(1, Math.min(16, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 0.65;
   const entities = loadEntityRecords(rootDir);
+  const evidenceCtx = loadEntityEvidenceContext(rootDir);
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
@@ -228,9 +349,9 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
           allowedSourceIds: item.allowedSourceIds,
           payloadSchema: EntityCorePayloadSchema,
           systemPrompt: ENTITY_SYSTEM_PROMPT,
-          userPrompt: formatImmutableEntityEvidence(item),
+          userPrompt: formatImmutableEntityEvidence(item, evidenceCtx),
           repairHint:
-            "Return valid raw JSON matching {shortBlurb (40-240 chars), paragraphs (1-3 items of 60-600 chars each), optional weirdFact (30-260 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
+            "Return valid raw JSON matching {shortBlurb (40-240 chars), paragraphs (1-3 items of 60-750 chars each), optional weirdFact (30-260 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
           ...picked,
           reasoningEffort,
           maxTokens: 2400,

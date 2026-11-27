@@ -18,7 +18,6 @@ import {
   loadPaperLanternsCorpus,
   parseEpistolaryYear,
   readPaperLanternsLetter,
-  readPaperLanternsLetterBody,
 } from "./paper-lanterns.ts";
 
 export { verifyArchiveClearance } from "./clearance.ts";
@@ -46,6 +45,35 @@ export interface ArchiveExcerptBundle {
   tagoreLondon1913: string;
   gandhiMira1924: string;
   jackFaridpur1916: string;
+  michelangelo1507: string;
+  pascalChristina1650: string;
+  jacquelinePascal1648: string;
+  sandcroftEic1615: string;
+  antheunisSiam1616: string;
+  connockJask1617: string;
+  connockIsfahan1617: string;
+  edgeworth1794: string;
+  lambCanton1815: string;
+  huxleyDarwin1859: string;
+  zenobia272: string;
+  faradayOzone1858: string;
+  faradayTelegraph1854: string;
+  millSuez1859: string;
+  tagoreRamgarh1914: string;
+  gandhiJinnah1944: string;
+  nehruIndira1928: string;
+  ramabaiJoshee1888: string;
+  josheeCalcutta1881: string;
+  montaguVariolation1717: string;
+  herzogenberg1876: string;
+  sevigneVersailles1676: string;
+  abigailAdams1784: string;
+  dostoevsky1839: string;
+  sarojiniPatna1917: string;
+  fitchFatehpur1585: string;
+  fitchCochin1589: string;
+  periplusGandhara60: string;
+  rauschenbuschMadigas1899: string;
   tables: {
     moreland1607: ArchivalTable;
     moreland1644Bales: ArchivalTable;
@@ -53,6 +81,12 @@ export interface ArchiveExcerptBundle {
     mysoreCrops1800: ArchivalTable;
     faridpurProduce1916: ArchivalTable;
     duttIndiaTrade1850s: ArchivalTable;
+    alexandriaMaurya250bce: ArchivalTable;
+    changanSogdiana750: ArchivalTable;
+    srivijayaChola1025: ArchivalTable;
+    cairoMamluk1450: ArchivalTable;
+    vijayanagara1520: ArchivalTable;
+    isfahanSilk1615: ArchivalTable;
   };
   sourceMode: "live-local-archives" | "pinned-fallback";
 }
@@ -72,7 +106,7 @@ interface LocalArchivesCorpus {
 
 const FALLBACK_TEXTS = {
   acehCharter1603:
-    "I MOST mighty King of Dachem (Achin) and Sumatra to all persons that shall read this present writing, Greeting. In token of our especial friendship and upon many good considerations us moving and chiefly upon the contemplating of the gracious letters received from the most famous Queen of England: we of our especial mere motion do signify and declare to all people, that we have entertained into our friendship and holy league our well beloved the Sirinissima Reina de Englaterra to hold and keep true and faithful league with her according to the commendable course and law of all nations, unto whose subjects we wish much felicity, and…",
+    "I MOST mighty King of Dachem (Achin) and Sumatra to all persons that shall read this present writing, Greeting. In token of our especial friendship and upon many good considerations us moving and chiefly upon the contemplating of the gracious letters received from the most famous Queen of England: we of our especial mere motion do signify and declare to all people, that we have entertained into our friendship and holy league our well beloved the Sirinissima Reina de Englaterra to hold and keep true and faithful league with her according to the commendable course and law of all nations, unto whose subjects we wish much felicity, and therefore doth give and grant by these presents for us our heirs and successors as much as in us lieth to the said subjects of the most noble queen of England our confederate and every of them these Articles, grants, and privileges hereafter expressed and declared.",
   towersonBantam1607:
     "My last unto your Worships of the 4th October 1607 per the Provinces of Holland a ship of the burden 170 last which did lade at Bandan (Banda) 1500 succoles of mace, the rest nutmegs, which departed in company of another ship called the Black Lion laden at Ternata with cloves and mace, and a few nutmegs, besides 400 bales of raw silk which she took in here at Bantam, per this ship I gave your Worships to understand the state of our business, by a note there inclosed, of all cloth sold and debts owing besides what pepper was in house.",
   newtonBentley1692:
@@ -109,6 +143,64 @@ const FALLBACK_TEXTS = {
     "I must apologize to you for not writing to you earlier. I have been continuously travelling. I thank you for £ 20 sent by you. The amount will be used for popularizing the spinning wheel. I am glad indeed that instead of obeying your first impulse you decided to fit yourself for the life here and to take time. If a year’s test still impels you to come, you will probably be right in coming to India.",
   jackFaridpur1916:
     "Weavers—a numerous class— work at home on the hand-loom and not in factories, but they work long hours, beginning early and continuing into the night. The casual labourer in Faridpur, as elsewhere, has idle days in the week. Generally speaking, labourers, weavers and others of the working-classes take their meals and their daily bath, rise in the morning and go to bed at night at the same time as the cultivators.",
+  michelangelo1507:
+    "Buonarroto,—I have no time to reply to thy last letter as it deserves, but thou mayst learn that I am well and shall soon have finished, and expect to win very great honour; all of which proceedeth from the grace of God. Directly I have completed my work I shall come to Florence, and then I will deal in such a way with all the matters of which thou writest that ye shall be satisfied, and Lodovico and Giovansimone as well.",
+  pascalChristina1650:
+    "If my health were equal to my wishes, I should desire personally to present to Your Majesty a work, the fruit of many years' labour, which I now beg leave, from this remote distance, to offer for Your Majesty's acceptance; and would not suffer any other hands than my own, to lay it at the feet of the greatest Princess in the world. This work, Madam, is a machine for making arithmetical calculations, without pen or counters.",
+  jacquelinePascal1648:
+    "We cannot tell whether this letter is to be interminable like our others; but we know that if we were to follow our inclinations, our letters to you would have no end. We have just received M. Saint Cyran's letter, “De la Vocation,” which has been lately published without “sanction or privilege,” and has given great offence to many. We are now reading it, and will send it afterwards to you. We shall be glad to have your opinion upon it, and that of my respected Father. It is a fine production.",
+  sandcroftEic1615:
+    "May it please you I have received here sixteen pounds, thirteen shillings and fourpence for the one-third part of my salary ; the other two-thirds I humbly entreat may go in joint stock. Likewise I would humbly entreat your Worships, when it shall please God you make division to other adventurers, that I may have leave to take out by my assignee Mr. John Ball such moneys as shall be due unto me by reason of two hundred and sixty five pounds adventured in joint stock, and this shall be your Worships' discharge.",
+  antheunisSiam1616:
+    "WORSHIPFUL, After salutations. These are to certify your Worship that the ship the Solomon, appointed by General Downton from Bantam to Patania and from thence to the Coast, is arrived in safety here in Musulpatam per month January. Her departure from Bantam to Patania was in July, the 24th, the master Hugh Bennett, for merchants George Chancey, Ralph Preston, Humphry Elkington, Timothy Mallery, etc. ; and had order to take Mr. John Gurney in at Patania for cape merchant and agent of the Coast, to whom their letters were directed, we being resident in Siam.",
+  connockJask1617:
+    "OUR duties humbly remembered. By this year's letters from your factors of Suratt your Honours will receive relation of our despatches thence for this port of Jasques and country of Persia, here with this prince and people to settle amity and trade to your Honours' behoof; and by effect of a letter, an old blank of His Majesty's, and in his royal name to be delivered this Sophey, treating to that effect, the copy whereof we here enclosed send you. Your capital hither brought to the purpose of this plantation amounteth to 6333l. 15s. 11d.",
+  connockIsfahan1617:
+    "RIGHT Honourable, In my other letters I had forgotten to put you in mind that by these your ships, and accordingly by every fleet thenafter, you send a fitting quantity of sheet lead, canvas and solder, whereby to preserve your silk from decay and rotting. Your cloth packed in lead doth well preserve, and without it I believe it would quite decay. This your Honours may not omit, lest the damage prove infinite in your goods rotting; your silks, I mean.",
+  edgeworth1794:
+    "There is a balloon hanging up, and another going to be put on the stocks; there is soap made, and making from a receipt in Nicholson's “Chemistry”; there is excellent ink made, and to be made by the same book; there is a cake of roses just squeezed in a vise, by my father, according to the advice of Madame De Lagaraye, the woman in the black cloak and ruffles, who weighs with unwearied scales, in the frontispiece of a book, which perhaps my aunt remembers, entitled “Chemie de Goût et de l'Odorat.” There are a set of accurate weights, just completed by the ingenious Messrs. Lovell and Henry Edgeworth, partners: for Henry is now a junior partner, and grown an inch and a half upon the strength of it in two months.",
+  lambCanton1815:
+    "Following your brother's example, I have just ventured one letter to Canton, and am now hazarding another (not exactly a duplicate) to St. Helena. The first was full of unprobable romantic fictions, fitting the remoteness of the mission it goes upon; in the present I mean to confine myself nearer to truth as you come nearer home. A correspondence with the uttermost parts of the earth necessarily involves in it some heat of fancy, it sets the brain agoing, but I can think on the half-way house tranquilly.",
+  huxleyDarwin1859:
+    "Since I read Von Bar’s essays, nine years ago, no work on Natural History Science I have met with has made so great an impression on me, and I do most heartily thank you for the great store of new views you have given me. Nothing, I think, can be better than the tone of the book, it impresses those who know nothing about the subject. As for your doctrine, I am prepared to go to the stake, if requisite, in support of Chapter IX, and most parts of Chapters X, XI and XII. . . .",
+  zenobia272:
+    "NO man ever yet presumed to command what thou hast done. Bravery, Aurelian, is the only means to bring about our ends in war. Thou requirest me to surrender this, my city of Palmyra, as if thou couldst be ignorant that my ancestor, Cleopatra, chose rather to die with the character of a queen than live a slave, of how great quality soever, to thy predecessor, Augustus. We wait for the succors of the Persians.",
+  faradayOzone1858:
+    "Warmest thanks, my dear friend, for your last kind letter: it has given me courage, and yet when I look into the journals about ozone and see how many things there are, which have been said by different men, and how thoroughly I have forgotten most of them: it makes me very doubtful of myself, for I cannot hold many points in hand at once, as I used to do, but I shall trust in your strength and kindness. I have repeated, as I said, some of your results.",
+  faradayTelegraph1854:
+    "By the bye I have lately been examining some very curious facts obtained with telegraph lines of which you will see a report in our proceedings in due time for I gave an account of them last Friday to our Members. They cover copper wire with Gutta Percha here (for insulation in submarine and other cases) so perfectly, that it remains beautifully insulated.",
+  millSuez1859:
+    "I have just sent to Parker for next month's Fraser a paper on Non-Intervention, in which there are some severe things said of Lord Palmerston's conduct in opposing the Suez Canal. That affair is damaging the character of England on the Continent more than most people are aware of; it is so direct a confirmation of the old and false ideas respecting the selfish foreign policy of England.",
+  tagoreRamgarh1914:
+    "Morning is simple, though infinitely more varied than night; for it is open and luminous. Night tries to hide and suppress all problems of reality, making the tyranny of dreams absolute. Light bares the heart of truth; and whatever is unformed or struggling, dying or dead is revealed, not merely at the side but at the root of all that is growing in strength and grace. We see all the contradictions, yet we feel the inner harmony; strife and struggle are everywhere, yet beauty is supreme.",
+  gandhiJinnah1944:
+    "Pandit Nehru told me yesterday that you were complaining to Maulana Sahib about the absence of any reply from me to your letter of the 5th November in reply to mine of the 19th October. The letter was received by me when I was pronounced by the Doctors to be seriously ill at Calcutta. The letter was shown to me three days after its receipt. Had I thought it necessarily called for a reply even though I was ill I would have sent one. I re-read the letter and I still think there was nothing useful that I could have said in reply.",
+  nehruIndira1928:
+    "WHEN you and I are together you often ask me questions about many things and I try to answer them. Now that you are at Mussoorie and I am in Allahabad we cannot have these talks. I am therefore going to write to you from time to time short accounts of the story of our earth and the many countries, great and small, in which it is divided. You have read a little about English history and Indian history. But England is only a little island and India, though a big country, is only a small part of the earth’s surface.",
+  ramabaiJoshee1888:
+    "My dear Mrs. Dall, — Dear Doctor Joshee was staying in Serampore when she invited me to come to her after my husband's sudden death. I did not know her personally at that time, but had some correspondence with her. My husband being of low caste, my marrying him was altogether against the country's custom, and we were despised and shunned by our most intimate friends and relatives.",
+  josheeCalcutta1881:
+    "My dear Aunt, — In my last I acknowledged your letter of July 3d. I beg to answer it now. I have no more of your letters to answer, and hope not to be in arrears in future. Your letter, that I am about to reply to, is so consoling and heart-soothing that it is most welcome. We are not yet free from troubles. During the last five months anxieties have arisen without and within. We were about to forget them, when another serious mishap occurred.",
+  montaguVariolation1717:
+    "The small-pox, so fatal and so general amongst us, is here entirely harmless by the invention of ingrafting, which is the term they give it. There is a set of old women who make it their business to perform the operation every autumn, in the month of September, when the great heat is abated.",
+  herzogenberg1876:
+    "Dear Herr Brahms,—Our friend Bertha assures me that you sent us kind messages, and expressed, at the same time, a wish to see Heinrich’s Variations on a Theme by Brahms. I am only too delighted to believe both her assertions. Heinrich did not want to bother you with the variations, thinking you must be so glad to hear nothing but the roar of the ocean and the lapping of the waves, that even printed, silent music must be unwelcome in your chosen solitary retreat.",
+  sevigneVersailles1676:
+    "We have a change of the scene here which will gratify you as much as all the world. I was at Versailles last Saturday with the Villarses. You know the Queen's toilet, the mass, and the dinner? Well, there is no need any longer of suffocating ourselves in the crowd to get a glimpse of their majesties at table.",
+  abigailAdams1784:
+    "My dear Lucy: I promised to write to you from the Hague, but your uncle's unexpected arrival at London prevented me. Your uncle purchased an excellent travelling coach in London, and hired a post chaise for our servants. In this manner we travelled from London to Dover, accommodated through England with the best of horses, postilions, and good carriages, clean, neat apartments, genteel entertainment, and prompt attendance.",
+  dostoevsky1839:
+    "Can you really think that your son is asking too much when he applies to you for an allowance ? God be my witness that not for self-interest, nor even in actual extremest need, could I ever wish to despoil you in any way. How bitter it is to have to ask my flesh and blood a favour which so heavily oppresses them ! I have my own head, my own hands. Were I but free and independent, I should never have asked you for so much as a kopeck—I should have inured myself to the bitterest poverty.",
+  sarojiniPatna1917:
+    "In this great country the Muslims came to make their home, not to carry spoils and to go back to their own home, but to build permanently here their home and create a new generation for the enrichment of the Motherland. How can they live separate from the people of the soil? Does history say that in the past they have so lived separate? Or rather it says that once having chosen to take up their abode in this land they became the children of the soil, the very flesh of our flesh and blood of our blood.",
+  fitchFatehpur1585:
+    "Agra and Fatepore are two very great cities, either of them much greater then London and very populous. Betweene Agra and Fatepore are 12 miles, and all the way is a market of victuals and other things, as full as though a man were still in a towne, and so many people as if a man were in a market.",
+  fitchCochin1589:
+    "And the fleete which commeth every yeere from Portugal, which be foure, five, or sixe great shippes, commeth first hither. And they come for the most part in September, and remaine there fortie or fiftie dayes ; and then goe to Cochin, where they lade their pepper for Portugall. Oftentimes they lade one in Goa ; the rest goe to Cochin, which is from Goa an hundred leagues southward. Goa standeth in the countrey of Hidalcan, who lieth in the countrey sixe or seven dayes journey. His chiefe citie is called Bisapor.",
+  periplusGandhara60:
+    "The country inland from Barygaza is inhabited by numerous tribes, such as the Arattii, the Arachosii, the Gandaræi and the people of Poclais, in which is Bucephalus Alexandria. Above these is the very warlike nation of the Bactrians, who are under their own king.",
+  rauschenbuschMadigas1899:
+    "Many a day I passed with a group of Madigas before me, listening to their legends, hearing about their cults. I received glimpses of life in the Indian village community, and I felt the heart-beat of the religious life of the common people of India. The Madigas are among the humblest and most despised of the Pariahs of Southern India. They are the leather workers in the Telugu country. For centuries they have tanned hides, sewed sandals, prepared leather buckets for the wells of the Sudras, and made trappings for their bullocks.",
 } as const;
 
 const FALLBACK_TABLES: ArchiveExcerptBundle["tables"] = {
@@ -295,6 +387,186 @@ const FALLBACK_TABLES: ArchiveExcerptBundle["tables"] = {
     totalBookTables: 74,
     citationId: "akDuttEarly",
   },
+  alexandriaMaurya250bce: {
+    title: "Hellenistic, Parthian & Mauryan Synchronistic Table (c. 280 BCE–48 CE)",
+    subtitle: "Vincent A. Smith, Early History of India (1924), Appendix L",
+    columns: [
+      "BCE / CE",
+      "Syria",
+      "Bactria",
+      "Parthia (Persia)",
+      "N.W. Frontier & Kābul",
+      "Interior India",
+      "Remarks",
+    ],
+    rows: [
+      ["280", "Antiochos Soter acc.", "", "", "", "", "Death of Asoka."],
+      ["262 or 261", "Antiochos Theos acc.", "", "", "", "", ""],
+      ["c. 250", "", "Diodotos I acc.", "", "", "", ""],
+      ["c. 248", "", "", "Arsakes I acc.", "", "", ""],
+      [
+        "c. 246",
+        "Seleukos Kallinikos acc. (Antiochos Hierax, rival)",
+        "",
+        "",
+        "} Maurya dynasty",
+        "} Maurya dynasty",
+        "Recognition of Bactrian independence.",
+      ],
+      ["c. 245", "", "Diodotos II acc.", "", "", "", ""],
+      ["c. 232-1", "", "", "", "", "", ""],
+      ["c. 230", "", "Euthydêmos acc.", "", "", "", ""],
+      ["223", "", "", "", "", "", ""],
+      [
+        "c. 208",
+        "Antiochos III (the Great)",
+        "",
+        "",
+        "",
+        "",
+        "Invasion of Kābul by Antiochos the Great.",
+      ],
+      ["c. 206", "", "", "", "", "", ""],
+      [
+        "c. 200–190",
+        "",
+        "",
+        "",
+        "Demetrios | Euthydêmos II",
+        "Antimachos",
+        "Indian conquests of Demetrios.",
+      ],
+      ["c.190–180", "Seleukos Philopator acc.", "", "", "", "Pantaleon Agathokles", ""],
+      ["187", "", "", "", "", "Pushyamitra Śunga acc.", ""],
+      ["185", "", "", "", "", "", ""],
+      ["c. 175", "", "Eukratides acc.", "", "", "", ""],
+    ],
+    sourceBookId: "early-history-of-india-1924",
+    printedFolio: "259",
+    arithmeticVerified: false,
+    totalBookTables: 15,
+    citationId: "akSmith1924",
+  },
+  changanSogdiana750: {
+    title: "Seventh-Century Chronology: Xuanzang, Harsha & Tang Relations",
+    subtitle: "Vincent A. Smith, Early History of India (1924), 600–699 CE register",
+    columns: ["Year (CE)", "Historical Event"],
+    rows: [
+      ["600", "Hiuen Tsang, Chinese pilgrim, born."],
+      ["c. 600", "Persecution of Buddhism by Śaśāṅka."],
+      ["605", "Rājya-vardhana, Rāja of Thānēsar, acc."],
+      ["606", "Harsha-vardhana, Rāja of Thānēsar, acc."],
+      ["606–12", "Conquest of Northern India by Harsha."],
+      ["608", "Pulakeśin II Chalukya, acc."],
+      ["609", "Pulakeśin II Chalukya, crowned."],
+      ["Oct. 612", "Harsha crowned; his era established, as from 606."],
+      ["615", "Kubja Vishṇu-vardhana (Vishamasiddhi), viceroy of Vengī."],
+      ["618", "Kao-tsu, first T‘ang emperor of China, acc."],
+      ["619–20", "Ganjām inscription of Śaśāṅka."],
+      ["c. 620", "Defeat of Harsha by Pulakeśin II Chalukya."],
+      ["622", "Muhammadan era of the Hijra or ‘flight’."],
+      ["627", "T‘ai Tsung, emperor of China, acc."],
+      ["628–9", "Banskhera inscription of Harsha."],
+      ["629", "Hiuen Tsang began his travels."],
+    ],
+    sourceBookId: "early-history-of-india-1924",
+    printedFolio: "373",
+    arithmeticVerified: false,
+    totalBookTables: 15,
+    citationId: "akSmith1924",
+  },
+  srivijayaChola1025: {
+    title: "Bay of Bengal Vessel Classes: Yuktikalpataru Proportions",
+    subtitle: "Radhakumud Mookerji, Indian Shipping (1912), ordinary hulls in cubits",
+    columns: ["Vessel Class", "Length (cubits)", "Breadth (cubits)", "Height (cubits)"],
+    rows: [
+      ["(1) Kshudrā", "16", "4", "4"],
+      ["(2) Madhyamā", "24", "12", "8"],
+      ["(3) Bhīmā", "40", "20", "20"],
+      ["(4) Chapalā", "48", "24", "24"],
+      ["(5) Patalā", "64", "32", "32"],
+      ["(6) Bhayā", "72", "36", "36"],
+      ["(7) Dīrghā", "88", "44", "44"],
+      ["(8) Patraputā", "96", "48", "48"],
+      ["(9) Garbharā", "112", "56", "56"],
+      ["(10) Mantharā", "120", "60", "60"],
+    ],
+    sourceBookId: "indian-shipping",
+    printedFolio: "22",
+    arithmeticVerified: false,
+    totalBookTables: 7,
+    citationId: "akMookerji1912",
+  },
+  cairoMamluk1450: {
+    title: "Indian Ocean Pepper, Saltpetre & Diamond Return Cargoes (1620s)",
+    subtitle:
+      "W. H. Moreland (1923); comparative Dutch factory cargo along the Red Sea–Surat spice corridor",
+    columns: ["Goods", "Quantities", "Value in Guilders"],
+    rows: [
+      ["Pepper", "About 156,000 lb. avoird.", "36,457"],
+      ["Saltpetre", "About 47,500 „ „", "2,964"],
+      ["Saltpetre refined .", "About 8,700 „ „", "1,170"],
+      ["Diamonds", "", "1,326"],
+      ["Borax", "„ 650 lb. avoird.", "175"],
+      ["Yarn", "„ 5,400 „ „", "2,390"],
+      ["Guinea cloth", "65,000 yards", "11,918"],
+      ["Moorees", "900 pieces (length not given)", "3,154"],
+      ["Betilles", "100 „ =1200 yards", "1,200"],
+      ["", "", "60,754"],
+      ["", "Miscell. charges, and some small errors", "2,000"],
+      ["", "Value of cargo", "62,754"],
+    ],
+    sourceBookId: "from-akbar-to-aurangzeb",
+    printedFolio: "320",
+    arithmeticVerified: true,
+    totalBookTables: 27,
+    citationId: "akMoreland1623",
+  },
+  vijayanagara1520: {
+    title: "Tuluva & Sangama Royal Succession of Vijayanagara",
+    subtitle: "Francis Buchanan, Journey from Madras Vol. III (1807), chronicle register",
+    columns: ["Vijayanagara Sovereign", "Status", "Reign Length"],
+    rows: [
+      ["Buca Ráyar", "reigned", "14 years."],
+      ["Vijia Buca Ráya", "", "13"],
+      ["Hari-hara R.", "", "14"],
+      ["Casi Deva R.", "", "8"],
+      ["Rama Deva R.", "", "7"],
+      ["Virupacshi R.", "", "5"],
+      ["Malica Argina R.", "", "7"],
+      ["Rama Chandra Ráyar", "", "9"],
+      ["Shalava Conda Deva Maha Rájá", "", "14"],
+      ["Deva Ráya Maha Rájá", "", "15"],
+      ["Cambudia Deva M. R.", "", "5"],
+      ["Comara Cambudia M. R.", "", "4"],
+      ["Sholava Canterua Deva M. R.", "", "6"],
+      ["Sholava Narasingha Deva M. R.", "", "40"],
+      ["Imudia Dharma Ráyar", "", "11"],
+      ["Piravida Deva Maha Ráya", "", "30"],
+    ],
+    sourceBookId: "journey-from-madras-vol-iii",
+    printedFolio: "476",
+    arithmeticVerified: false,
+    totalBookTables: 70,
+    citationId: "akBuchanan1807v3",
+  },
+  isfahanSilk1615: {
+    title: "Asian Indigo Prices in the London Market by Source (1609–1646)",
+    subtitle:
+      "W. H. Moreland (1923); comparative Biana, Sarkhej, Sind & Coromandel pricing in Safavid–Mughal trade",
+    columns: ["Period", "Biana (s. d)", "Sarkhej (s. d)", "Sind (s. d)", "Coromandel (s. d)"],
+    rows: [
+      ["c. 1609", "8 0", "5 0", "Not on the market.", ""],
+      ["1620–30", "5 6 to 6 0", "4 0 to 4 6", "Not on the market.", "„"],
+      ["c. 1646", "4 0", "3 4", "3 4", "1 3"],
+      ["c. 1655", "6 0", "4 0", "", "1 5½"],
+    ],
+    sourceBookId: "from-akbar-to-aurangzeb",
+    printedFolio: "111",
+    arithmeticVerified: false,
+    totalBookTables: 27,
+    citationId: "akMoreland1623",
+  },
 };
 
 const FALLBACK_VOLUMES: readonly PaperLanternsVolumeSummary[] = [
@@ -455,20 +727,15 @@ const CORE_CLEARANCES = [
   { id: "akPeriplus", pubYear: 1912, authorDeathYear: 1932, pdBasis: "pd-worldwide" as const },
 ];
 
-function extractCortesMarket(paperLib: string): string | undefined {
-  const body = readPaperLanternsLetterBody(paperLib, "cortes-letters-vol1-1908", "letter-0003");
-  if (!body) return undefined;
-  const idx = body.indexOf("The city has many squares");
-  if (idx < 0) return undefined;
-  const slice = body.slice(idx, idx + 620);
-  const sentence = /^([\s\S]{150,}[.!?])(?:\s|$)/.exec(slice);
-  return sentence?.[1] ? sentence[1].trim() : slice;
-}
-
 type TextKey = keyof typeof FALLBACK_TEXTS;
 type TableKey = keyof ArchiveExcerptBundle["tables"];
 
-const TABLE_SPECS: Readonly<Record<TableKey, { bookId: string; tableId: string }>> = {
+const TABLE_SPECS: Readonly<
+  Record<
+    TableKey,
+    { bookId: string; tableId: string; columns?: readonly string[]; skipRows?: number }
+  >
+> = {
   moreland1607: { bookId: "from-akbar-to-aurangzeb", tableId: "tbl-001" },
   moreland1644Bales: { bookId: "from-akbar-to-aurangzeb", tableId: "tbl-002" },
   eicFirstBook1600: { bookId: "eic-first-letter-book-1600-1619", tableId: "tbl-012" },
@@ -478,6 +745,36 @@ const TABLE_SPECS: Readonly<Record<TableKey, { bookId: string; tableId: string }
     tableId: "tbl-003",
   },
   duttIndiaTrade1850s: { bookId: "economic-history-india-victorian-age-dutt", tableId: "tbl-020" },
+  alexandriaMaurya250bce: {
+    bookId: "early-history-of-india-1924",
+    tableId: "tbl-008",
+    columns: [
+      "BCE / CE",
+      "Syria",
+      "Bactria",
+      "Parthia (Persia)",
+      "N.W. Frontier & Kābul",
+      "Interior India",
+      "Remarks",
+    ],
+  },
+  changanSogdiana750: {
+    bookId: "early-history-of-india-1924",
+    tableId: "tbl-012",
+    columns: ["Year (CE)", "Historical Event"],
+  },
+  srivijayaChola1025: {
+    bookId: "indian-shipping",
+    tableId: "tbl-001",
+    columns: ["Vessel Class", "Length (cubits)", "Breadth (cubits)", "Height (cubits)"],
+  },
+  cairoMamluk1450: { bookId: "from-akbar-to-aurangzeb", tableId: "tbl-021" },
+  vijayanagara1520: {
+    bookId: "journey-from-madras-vol-iii",
+    tableId: "tbl-051",
+    columns: ["Vijayanagara Sovereign", "Status", "Reign Length"],
+  },
+  isfahanSilk1615: { bookId: "from-akbar-to-aurangzeb", tableId: "tbl-008" },
 };
 
 function readLiveTables(aksharaLib: string): Partial<Record<TableKey, ArchivalTable>> {
@@ -489,31 +786,140 @@ function readLiveTables(aksharaLib: string): Partial<Record<TableKey, ArchivalTa
       title: fb.title,
       ...(fb.subtitle !== undefined ? { subtitle: fb.subtitle } : {}),
       citationId: fb.citationId,
+      ...(spec.columns !== undefined ? { columns: spec.columns } : {}),
+      ...(spec.skipRows !== undefined ? { skipRows: spec.skipRows } : {}),
     });
     if (table) result[key] = table;
   }
   return result;
 }
 
+/**
+ * Resolve any verified table across all 66 Akshara books by `(bookId, tableId)`, falling back
+ * to the pinned `ArchivalTable` when local archives are absent (CI/portable mode).
+ */
+export function resolveArchivalTable(
+  spec: {
+    bookId: string;
+    tableId: string;
+    title: string;
+    subtitle?: string;
+    citationId: string;
+    columns?: readonly string[];
+    skipRows?: number;
+    fallback: ArchivalTable;
+  },
+  archivesRoot = process.env.PALIMPSEST_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR,
+): ArchivalTable {
+  const aksharaLib = join(archivesRoot, "akshara_new_portable/akshara_library");
+  const live = readAksharaCsvTable(aksharaLib, spec.bookId, spec.tableId, {
+    title: spec.title,
+    ...(spec.subtitle !== undefined ? { subtitle: spec.subtitle } : {}),
+    citationId: spec.citationId,
+    ...(spec.columns !== undefined ? { columns: spec.columns } : {}),
+    ...(spec.skipRows !== undefined ? { skipRows: spec.skipRows } : {}),
+  });
+  return live ?? spec.fallback;
+}
+
 function readLiveFields(paperLib: string, aksharaLib: string) {
-  const letter = (book: string, prefix: string, maxChars = 640) =>
-    readPaperLanternsLetter(paperLib, book, prefix, maxChars);
+  const letter = (book: string, prefix: string, maxChars = 640, marker?: string) =>
+    readPaperLanternsLetter(paperLib, book, prefix, maxChars, marker);
   const newton = letter("newton-bentley-1756", "letter-0001", 860);
   const texts: Record<TextKey, string | undefined> = {
-    acehCharter1603: letter("eic-letters-received-vol-1-1602-1613", "letter-0001")?.excerpt,
-    towersonBantam1607: letter("eic-letters-received-vol-1-1602-1613", "letter-0002")?.excerpt,
+    acehCharter1603: readAksharaTextExcerpt(
+      paperLib,
+      "indian-epistolary-heritage/eic-letters-received-vol-1-1602-1613/markdown/eic-letters-received-vol-1-1602-1613.md",
+      "I MOST mighty King of Dachem",
+      940,
+    ),
+    towersonBantam1607: letter(
+      "eic-letters-received-vol-1-1602-1613",
+      "letter-0001",
+      640,
+      "My last unto your Worships of the 4th October 1607",
+    )?.excerpt,
     newtonBentley1692: newton?.excerpt,
-    cortesTenochtitlan1520: extractCortesMarket(paperLib),
+    cortesTenochtitlan1520: letter(
+      "cortes-letters-vol1-1908",
+      "letter-0003",
+      620,
+      "The city has many squares",
+    )?.excerpt,
     plinyVesuvius79: letter("fifty-famous-letters-1930", "letter-0011")?.excerpt,
     eatonOsaka1616: letter("eic-letters-received-vol-4-1616", "letter-0001")?.excerpt,
     cocksHirado1617: letter("eic-letters-received-vol-5-1617a", "letter-0001")?.excerpt,
     aurangzebPrince1680: letter("rukaat-i-alamgiri-aurangzeb-1908", "letter-0001")?.excerpt,
-    tipuSeringapatam1785: letter("tipu-sultan-select-letters-1811", "letter-0002")?.excerpt,
-    millEastIndia1857: letter("mill-letters-vol1-1910", "letter-0088")?.excerpt,
+    tipuSeringapatam1785: letter(
+      "tipu-sultan-select-letters-1811",
+      "letter-0003",
+      640,
+      "PROPOSE to the merchants of Muscat",
+    )?.excerpt,
+    millEastIndia1857: letter(
+      "mill-letters-vol1-1910",
+      "letter-0087",
+      640,
+      "J'ai tardé trop longtemps, mon cher M. Villari",
+    )?.excerpt,
     faradayBasel1857: letter("faraday-schoenbein-1899", "letter-0124")?.excerpt,
-    humboldtBerlin1857: letter("humboldt-varnhagen-letters-1860", "letter-0202")?.excerpt,
+    humboldtBerlin1857: letter(
+      "humboldt-varnhagen-letters-1860",
+      "letter-0200",
+      640,
+      "How should I deny myself the pleasure",
+    )?.excerpt,
     tagoreLondon1913: letter("tagore-letters-to-a-friend-1928", "letter-0001")?.excerpt,
     gandhiMira1924: letter("bapu-mira-letters", "letter-0001")?.excerpt,
+    michelangelo1507: letter("michelangelo-letters-1913", "letter-0020", 520)?.excerpt,
+    pascalChristina1650: letter("pascal-miscellaneous-writings-1849", "letter-0015", 580)?.excerpt,
+    jacquelinePascal1648: letter("pascal-miscellaneous-writings-1849", "letter-0002", 540)?.excerpt,
+    sandcroftEic1615: letter(
+      "eic-letters-received-vol-3-1615",
+      "letter-0007",
+      560,
+      "May it please you I have received here sixteen pounds",
+    )?.excerpt,
+    antheunisSiam1616: letter("eic-letters-received-vol-4-1616", "letter-0007", 650)?.excerpt,
+    connockJask1617: letter("eic-letters-received-vol-5-1617a", "letter-0010", 560)?.excerpt,
+    connockIsfahan1617: letter("eic-letters-received-vol-6-1617b", "letter-0010", 560)?.excerpt,
+    edgeworth1794: letter(
+      "nineteenth-century-letters-1919",
+      "letter-0003",
+      720,
+      "There is a balloon hanging up",
+    )?.excerpt,
+    lambCanton1815: letter("nineteenth-century-letters-1919", "letter-0067", 560)?.excerpt,
+    huxleyDarwin1859: letter("fifty-famous-letters-1930", "letter-0047", 560)?.excerpt,
+    zenobia272: letter("fifty-famous-letters-1930", "letter-0014", 480)?.excerpt,
+    faradayOzone1858: letter("faraday-schoenbein-1899", "letter-0136", 540)?.excerpt,
+    faradayTelegraph1854: letter(
+      "faraday-schoenbein-1899",
+      "letter-0101",
+      460,
+      "By the bye I have lately been examining",
+    )?.excerpt,
+    millSuez1859: letter(
+      "mill-letters-vol1-1910",
+      "letter-0112",
+      520,
+      "I have just sent to Parker for next month",
+    )?.excerpt,
+    tagoreRamgarh1914: letter("tagore-letters-to-a-friend-1928", "letter-0014", 540)?.excerpt,
+    gandhiJinnah1944: letter("gandhi-famous-letters-1947", "letter-0020", 560)?.excerpt,
+    nehruIndira1928: letter("nehru-father-daughter-letters-1929", "letter-0001", 560)?.excerpt,
+    ramabaiJoshee1888: letter("anandabai-joshee-life-letters-1888", "letter-0001", 480)?.excerpt,
+    josheeCalcutta1881: letter("anandabai-joshee-life-letters-1888", "letter-0002", 480)?.excerpt,
+    montaguVariolation1717: letter(
+      "selected-english-letters-1914",
+      "letter-0009",
+      580,
+      "The small-pox, so fatal",
+    )?.excerpt,
+    herzogenberg1876: letter("brahms-herzogenberg-1909", "letter-0002", 500)?.excerpt,
+    sevigneVersailles1676: letter("literature-in-letters-1870", "letter-0001", 520)?.excerpt,
+    abigailAdams1784: letter("literature-in-letters-1870", "letter-0035", 500)?.excerpt,
+    dostoevsky1839: letter("dostoevsky-family-friends-1914", "letter-0001", 520)?.excerpt,
     sarkarMughal1920: readAksharaTextExcerpt(
       aksharaLib,
       "collections/general-heritage/mughal-administration/markdown/mughal-administration.md",
@@ -523,8 +929,8 @@ function readLiveFields(paperLib: string, aksharaLib: string) {
     periplusMuziris60: readAksharaTextExcerpt(
       aksharaLib,
       "collections/indian-economic-history/periplus-erythraean-sea/markdown/periplus-erythraean-sea.md",
-      "Tyndis is of the Kingdom of Cerobothra",
-      560,
+      "54\\. Tyndis is of the Kingdom of Cerobothra",
+      526,
     ),
     fosterSurat1664: readAksharaTextExcerpt(
       aksharaLib,
@@ -543,6 +949,36 @@ function readLiveFields(paperLib: string, aksharaLib: string) {
       "collections/indian-economic-history/economic-life-bengal-district-faridpur-1916/markdown/economic-life-bengal-district-faridpur-1916.md",
       "Weavers—a numerous class—",
       640,
+    ),
+    sarojiniPatna1917: readAksharaTextExcerpt(
+      aksharaLib,
+      "collections/general-heritage/speeches-writings-sarojini-naidu/markdown/speeches-writings-sarojini-naidu.md",
+      "In this great country the Muslims came to make their home",
+      515,
+    ),
+    fitchFatehpur1585: readAksharaTextExcerpt(
+      aksharaLib,
+      "collections/indian-economic-history/early-travels-in-india-1583-1619/markdown/early-travels-in-india-1583-1619.md",
+      "Agra and Fatepore are two very great cities",
+      560,
+    ),
+    fitchCochin1589: readAksharaTextExcerpt(
+      aksharaLib,
+      "collections/indian-economic-history/early-travels-in-india-1583-1619/markdown/early-travels-in-india-1583-1619.md",
+      "And the fleete which commeth every yeere from Portugal",
+      560,
+    ),
+    periplusGandhara60: readAksharaTextExcerpt(
+      aksharaLib,
+      "collections/indian-economic-history/periplus-erythraean-sea/markdown/periplus-erythraean-sea.md",
+      "The country inland from Barygaza is inhabited by numerous tribes",
+      540,
+    ),
+    rauschenbuschMadigas1899: readAksharaTextExcerpt(
+      aksharaLib,
+      "collections/general-heritage/while-sewing-sandals/markdown/while-sewing-sandals.md",
+      '<span class="sc">Many</span> a day I passed with a group of Madigas',
+      540,
     ),
   };
   return { texts, newtonModern: newton?.modernizedExcerpt, tables: readLiveTables(aksharaLib) };

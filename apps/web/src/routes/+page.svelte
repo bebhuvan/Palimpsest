@@ -2,6 +2,7 @@
 import Icon from "#lib/components/Icon.svelte";
 import {
   type ArchivesIndex,
+  type ConnectionArc,
   type Coords,
   CoordsSchema,
   type Dossier,
@@ -10,6 +11,7 @@ import {
   EntitySummariesSchema,
   type EntitySummary,
   formatYear,
+  GlobalArcsSchema,
   type GroundDrillResponse,
   type HistoricalBeliefSite,
   HistoricalBeliefSitesSchema,
@@ -79,6 +81,11 @@ let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
+let fetchedGlobalArcs = $state<ConnectionArc[] | null>(null);
+const globalArcs = $derived(fetchedGlobalArcs ?? data.index.globalArcs);
+const hydratedIndex = $derived(
+  fetchedGlobalArcs === null ? data.index : { ...data.index, globalArcs: fetchedGlobalArcs },
+);
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
 let conflicts = $state<HistoricalConflict[]>([]);
@@ -376,7 +383,7 @@ const lensCounts = $derived.by(() => {
     if (!isYearInSpan(year, b.yearSpan, 80)) continue;
     for (const l of b.lenses) counts[l] += 1;
   }
-  for (const a of data.index.globalArcs) {
+  for (const a of globalArcs) {
     if (!isYearInSpan(year, a.yearSpan, 60)) continue;
     for (const l of a.lenses) counts[l] += 1;
   }
@@ -830,6 +837,9 @@ onMount(() => {
     else setTimeout(resolve, 1500);
   });
   void Promise.all([
+    fetch(dataUrl("/api/v1/global-arcs.json")).then(async (res) => {
+      if (res.ok) fetchedGlobalArcs = GlobalArcsSchema.parse(await res.json());
+    }),
     fetch(dataUrl("/api/v1/cities.json")).then(async (res) => {
       if (res.ok) cities = HistoricalCitiesSchema.parse(await res.json());
     }),
@@ -862,12 +872,26 @@ onMount(() => {
     url: `${SITE_URL}/`,
     description:
       "A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench.",
+    license: `${SITE_URL}/credits`,
+    publisher: {
+      "@type": "Organization",
+      name: "Palimpsest",
+      url: `${SITE_URL}/`,
+    },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/explore?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   }}
 />
 
 <div class="workbench">
   <AtlasTopBar
-    index={data.index}
+    index={hydratedIndex}
     {cities}
     {peoples}
     {entities}
@@ -890,7 +914,7 @@ onMount(() => {
   <main class="stage" data-sheet={mobileSnap}>
     <section class="map-pane">
       <GlobeStage
-        index={data.index}
+        index={hydratedIndex}
         {cities}
         {peoples}
         {archives}
@@ -961,6 +985,12 @@ onMount(() => {
                 {@const targetSlug = activeStop.dossierSlug}
                 <button type="button" class="text-btn" onclick={() => void openDossier(targetSlug, activeStop.year)}>
                   Open dossier
+                </button>
+              {/if}
+              {#if activeStop.entitySlug}
+                {@const entitySlug = activeStop.entitySlug}
+                <button type="button" class="text-btn" onclick={() => (peekSlug = entitySlug)}>
+                  Open record
                 </button>
               {/if}
               <a href={`/trail/${activeTrail.slug}`} class="text-btn">Full trail</a>

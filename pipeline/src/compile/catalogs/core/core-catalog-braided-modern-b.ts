@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 /** 15 nineteenth & twentieth-century science, maverick, and solidarity braided dossiers. */
@@ -354,8 +355,8 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
       },
       {
         slug: "kano-dyepits-emirate",
-        qid: "Q227919",
-        wpTitle: "Kano",
+        qid: "Q182984",
+        wpTitle: "Kano (city)",
         kind: "event",
         facet: "craft",
         name: "Kano Indigo Dyepits & Leather Hub",
@@ -1543,6 +1544,7 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.5,
     primaryQid: "Q45789",
     wpTitle: "Satyendra Nath Bose",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["calcutta-dhaka-physics-1924"],
     headline:
       "Working miles away from Europe's rich particle accelerators with hand-built spectroscopes and chalkboards in Calcutta and Dhaka, Indian and Bengali researchers decoded photon quantum statistics, Raman scattering, and feminist solar utopias.",
     paragraphs: [
@@ -1720,8 +1722,9 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
       year: 1905,
       origin: ["Kolkata, Bengal", [88.35, 22.56]],
       wikisourceTitle: "Sultana's Dream",
+      wikisourceKeyword: "two universities",
       fallbackExcerpt:
-        "We do not covet other people's land, we do not fight for a piece of diamond though it may be a thousandfold brighter than the Koh-i-Noor, nor do we grudge a ruler his peacock throne. We dive deep into the ocean of knowledge and try to find out the precious gems Nature has kept in store for us.",
+        "'In the capital, where our Queen lives, there are two universities. One of these invented a wonderful balloon, to which they attached a number of pipes. By means of this captive balloon which they managed to keep afloat above the cloud-land, they could draw as much water from the atmosphere as they pleased.",
       editorialContext:
         "From Sultana's Dream (Madras Indian Ladies' Magazine, 1905)—pioneering Bengali feminist science fiction imagining solar power and peaceful scientific curiosity.",
     },
@@ -1761,6 +1764,7 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
         label: "1941 Wartime Antibiotic Fermentation Scale-Up",
         summary:
           "Howard Florey flew mold samples across WWII lines to Illinois USDA fermentation vats, saving millions of infected patients by 1944.",
+        dossierSlug: "dna-penicillin-1953",
       },
       {
         id: "arc-nelson-manchester-nucleus",
@@ -2694,6 +2698,7 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.1,
     primaryQid: "Q12214",
     wpTitle: "Smallpox",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["smallpox-eradication-1977"],
     headline:
       "Starting in African & Asian variolation wisdom and ending in October 1977 when Somali cook Ali Maow Maalin recovered—Cold War rivals, Indian vaccinators, and Bangladeshi clinics wiped smallpox cleanly off Earth.",
     paragraphs: [

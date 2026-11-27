@@ -74,24 +74,56 @@ function validateMuseumPayload(spec: MuseumArtifactSpec, payload: unknown): stri
   return `Provider ${spec.provider} unsupported`;
 }
 
+const RETRY_STATUSES = new Set([429, 502, 503, 504]);
+const RETRY_DELAYS_MS = [600, 1500] as const;
+
+type FetchResult =
+  | { ok: true; text: string; json: unknown }
+  | { ok: false; retryable: boolean; error: string };
+
+async function fetchSingleAttempt(
+  spec: MuseumArtifactSpec,
+  url: string,
+  headers: Record<string, string>,
+): Promise<FetchResult> {
+  try {
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) {
+      return {
+        ok: false,
+        retryable: RETRY_STATUSES.has(res.status),
+        error: `${spec.vaultKey} (HTTP ${res.status})`,
+      };
+    }
+    const text = await res.text();
+    const json: unknown = JSON.parse(text);
+    const rejection = validateMuseumPayload(spec, json);
+    if (rejection !== undefined) {
+      return { ok: false, retryable: false, error: `${spec.vaultKey} (${rejection})` };
+    }
+    return { ok: true, text, json };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    return { ok: false, retryable: true, error: `${spec.vaultKey} (${msg})` };
+  }
+}
+
 async function fetchSingleMuseumRecord(
   spec: MuseumArtifactSpec,
   url: string,
 ): Promise<{ ok: true; text: string; json: unknown } | { ok: false; error: string }> {
-  try {
-    const headers: Record<string, string> = { "User-Agent": USER_AGENT };
-    if (spec.provider === "nomisma") headers.Accept = "application/ld+json, application/json";
-    const res = await fetch(url, { headers });
-    if (!res.ok) return { ok: false, error: `${spec.vaultKey} (HTTP ${res.status})` };
-    const text = await res.text();
-    const json: unknown = JSON.parse(text);
-    const rejection = validateMuseumPayload(spec, json);
-    if (rejection !== undefined) return { ok: false, error: `${spec.vaultKey} (${rejection})` };
-    return { ok: true, text, json };
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: `${spec.vaultKey} (${msg})` };
+  const headers: Record<string, string> = { "User-Agent": USER_AGENT };
+  if (spec.provider === "nomisma") headers.Accept = "application/ld+json, application/json";
+
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+    const result = await fetchSingleAttempt(spec, url, headers);
+    if (result.ok) return result;
+    if (!result.retryable || attempt >= RETRY_DELAYS_MS.length) {
+      return { ok: false, error: result.error };
+    }
+    await sleep(RETRY_DELAYS_MS[attempt] ?? 600);
   }
+  return { ok: false, error: `${spec.vaultKey} (retries exhausted)` };
 }
 
 /**

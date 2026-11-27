@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 /** 15 late-medieval & early-modern braided crossroads dossiers across all eight regions. */
@@ -16,6 +17,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.8,
     primaryQid: "Q68695",
     wpTitle: "Quanzhou",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["quanzhou-zaytun-port-1280"],
     headline:
       "Inside Marco Polo's and Ibn Battuta's 'Great Harbor of Zaytun,' Chinese builders raised a limestone Shiva shrine and Persian mosques beside shipyards launching four-deck junks.",
     paragraphs: [
@@ -351,7 +353,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         qid: "Q423654",
         wpTitle: "Sukhothai Historical Park",
         kind: "event",
-        facet: "beliefs",
+        facet: "earth",
         name: "Sukhothai Sanctuary Reservoirs",
         subtitle: "Moat-and-weir brick garden city",
         dateLabel: "1238–1438 CE",
@@ -415,6 +417,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Transmission of Master Brass Casting (Ighe)",
         summary:
           "Benin royal histories recall master caster Iguegha arriving from Ile-Ife around 1300–1400 CE to launch the Igun brass guild.",
+        dossierSlug: "benin-west-africa-1515",
       },
       {
         id: "arc-ife-niger-savanna-glass",
@@ -609,6 +612,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Chinese–Arabic Calendrics Adapted to Seoul Latitude",
         summary:
           "Joseon astronomers synthesized Guo Shoujing's Yuan methods with Islamic Huihui Lifa lunar tables recalculated accurately for Hanyang's horizon.",
+        dossierSlug: "beijing-grand-canal-1449",
       },
     ],
     beacons: [
@@ -981,6 +985,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Greek Scholar & Manuscript Flight",
         summary:
           "Crete-born and Byzantine scholars edited Aristotle, Euripides, and Dioscorides in Venice, spawning modern classical publishing.",
+        dossierSlug: "year-1453",
       },
       {
         id: "arc-padua-aleppo-medicinal-garden",
@@ -1150,6 +1155,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.8,
     primaryQid: "Q1765138",
     wpTitle: "Kerala school of astronomy and mathematics",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["kerala-mathematics-malabar-1530"],
     headline:
       "Along the same palm-fringed Malabar coast exporting black pepper and cardamom worldwide, Nambudiri scholars derived infinite calculus expansions in Sanskrit and Malayalam verse.",
     paragraphs: [
@@ -1180,6 +1186,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Malabar Black Pepper Spice Monopolies",
         summary:
           "Zamorin rulers balanced Mappila Arab merchants, Chinese legacy contacts, and Portuguese caravels seeking Tellicherry pepper.",
+        dossierSlug: "cairo-mamluk-1450",
       },
     ],
     beacons: [
@@ -1452,8 +1459,8 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
       },
       {
         slug: "selimiye-mosque-edirne",
-        qid: "Q1175664",
-        wpTitle: "Selimiye Mosque",
+        qid: "Q184534",
+        wpTitle: "Selimiye Mosque, Edirne",
         kind: "artifact",
         facet: "craft",
         name: "Selimiye Cupola",
@@ -1527,6 +1534,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.8,
     primaryQid: "Q179046",
     wpTitle: "Fatehpur Sikri",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["fatehpur-sikri-ibadat-1578"],
     headline:
       "While Europe burned heretics in religious wars, Mughal Emperor Akbar constructed an octagonal debate hall in red sandstone for Muslim, Hindu, Jain, Zoroastrian, and Christian scholars to argue all night.",
     paragraphs: [
@@ -1897,8 +1905,8 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     region: "southeast-asia-oceania",
     coords: [108.33, 15.88],
     zoom: 4.8,
-    primaryQid: "Q2686089",
-    wpTitle: "Hội An",
+    primaryQid: "Q36160",
+    wpTitle: "Hội An (city)",
     headline:
       "Inside central Vietnam's peaceful Thu Bồn estuary at Hội An, Japanese Red Seal captains, Fujian tea guilds, Cham fishers, and Vietnamese potters met across one shared wooden covered bridge.",
     paragraphs: [
@@ -2083,6 +2091,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.8,
     primaryQid: "Q1711781",
     wpTitle: "New Julfa",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["new-julfa-silk-guild-1650"],
     headline:
       "Resettled across Isfahan's river by Safavid Shah Abbas I, Armenian family firms built one of history's longest-range credit webs—writing commercial letters from Marseille and Venice to Madras and Manila.",
     paragraphs: [
@@ -2103,6 +2112,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Iranian Raw Silk for European Bullion",
         summary:
           "Julfan agents resided openly inside Amsterdam, Venice, and Cádiz selling raw Gilan silk directly onto Dutch looms.",
+        dossierSlug: "amsterdam-finance-1602",
       },
       {
         id: "arc-newjulfa-madras-manila",
@@ -2113,6 +2123,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Indian Ocean–Pacific Julfan Shippers",
         summary:
           "Armenian houses built Madras ship fleets and published Azdarar (1794), the world's earliest Armenian periodical, inside India.",
+        dossierSlug: "isfahan-silk-1615",
       },
     ],
     beacons: [
@@ -2265,6 +2276,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.5,
     primaryQid: "Q683846",
     wpTitle: "Manila galleon",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["manila-acapulco-galleons-1680"],
     headline:
       "Launched each June across storm-tossed ocean from Manila's walled Intramuros toward Acapulco, Philippine-built galleons stitched Chinese weavers, South Asian weavers, and Andean silver miners into one single Pacific economy.",
     paragraphs: [
@@ -2285,6 +2297,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "250-Year Manila–Acapulco Tornaviaje",
         summary:
           "Northern Pacific winds carried silk, beeswax, porcelain, and Philippine-carved ivory eastward to America, returning bullion silver west along trade winds.",
+        dossierSlug: "potosi-manila-1580",
       },
       {
         id: "arc-manila-fujian-canton",
@@ -2295,6 +2308,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Fujian Junks Carrying Silk & Porcelains",
         summary:
           "Dozens of coastal Chinese merchants swapped silk damask and ceramics annually for Mexican silver dollars inside the Parián.",
+        dossierSlug: "potosi-manila-1580",
       },
     ],
     beacons: [
@@ -2479,6 +2493,7 @@ export const BRAIDED_MODERN_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Kaskazi & Kusi Seasonal Dhow Trading",
         summary:
           "Swahili mangrove ceiling beams, ambergris, and ivory sailed northeast in April buying Indian calico cloth and Omani dates.",
+        dossierSlug: "gujarat-indigo-dyevats-1630",
       },
     ],
     beacons: [

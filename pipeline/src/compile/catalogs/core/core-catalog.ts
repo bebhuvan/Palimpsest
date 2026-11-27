@@ -16,10 +16,12 @@ import {
   BRAIDED_MODERN_B_SPECS,
 } from "./core-catalog-braided-modern-b.ts";
 import { EXPANSION_BRIDGE_WHY, EXPANSION_DOSSIER_SPECS } from "./core-catalog-expansion.ts";
+import { M5_BRIDGE_WHY, M5_DOSSIER_SPECS } from "./core-catalog-m5.ts";
 import {
   MODERN_SCIENCE_BRIDGE_WHY,
   MODERN_SCIENCE_DOSSIER_SPECS,
 } from "./core-catalog-modern-science.ts";
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 export type { CoreDossierSpec, CoreEntitySpec, CoreVoiceSpec } from "./core-catalog-types.ts";
@@ -201,6 +203,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
       origin: ["Babylon", [44.42, 32.54]],
       wikisourceTitle: "Codex Hammurabi (King translation)",
       wikisourceKeyword: "Babylon",
+      wikisourceMaxChars: 800,
       fallbackExcerpt:
         "When Anu the Sublime and Bel assigned to Marduk the rule over all mankind, they named Babylon by its illustrious name and established in its midst an everlasting kingdom to cause justice to prevail in the land.",
       editorialContext:
@@ -369,6 +372,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "bronze-age-collapse-1177bce",
     kind: "year",
+    hostPolitySlug: "hittites",
     title: "1177 BCE: Late Bronze Age Collapse & Alphabet Shores",
     subtitle:
       "Ugarit's last oven letters, Hattusa's ash layers, and Ramesses III's Nile delta battle",
@@ -1059,6 +1063,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Uttarapatha Iron & Silver Coin Corridor",
         summary:
           "Northern trunk caravans carried punch-marked silver bullion and NBPW black-polished pottery west to Gandhara.",
+        dossierSlug: "taxila-gandhara-300bce",
       },
     ],
     beacons: [
@@ -1507,6 +1512,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.4,
     primaryQid: "Q197276",
     wpTitle: "Zhang Qian",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["changan-silk-road-126bce"],
     headline:
       "Sent west to forge an alliance against the Xiongnu, Zhang Qian found Sichuan bamboo and cloth already trading inside Bactria.",
     paragraphs: [
@@ -1537,6 +1543,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Southern Sichuan–Assam–Bactria Cloth Link",
         summary:
           "Pre-existing Yunnan–India trade carried Sichuan bamboo and cloth into Afghan bazaars before Han annexation.",
+        dossierSlug: "taxila-gandhara-300bce",
       },
       {
         id: "arc-han-xiongnu-hexi",
@@ -1683,6 +1690,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "rome-kushan-han-150",
     kind: "year",
+    hostPolitySlug: "roman-empire",
     title: "150 CE: Rome, Kushan Gandhara & Eastern Han",
     subtitle:
       "Silk roads, Greco-Buddhist stone carvers, Ptolemy's Alexandria atlas, and the Antonine Plague",
@@ -1694,6 +1702,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 2.5,
     primaryQid: "Q1430",
     wpTitle: "Marcus Aurelius",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["rome-kushan-han-150"],
     headline:
       "In 150 CE four contiguous empires spanned Afro-Eurasia—only to reel together when Antonine smallpox traveled Roman legions.",
     paragraphs: [
@@ -1882,6 +1891,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.1,
     primaryQid: "Q139377",
     wpTitle: "Kingdom of Aksum",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["aksum-red-sea-350"],
     headline:
       "Recognized alongside Rome, Persia, and China by Mani, Aksum minted its own gold coins and carved inscriptions in three scripts.",
     paragraphs: [
@@ -2178,6 +2188,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.1,
     primaryQid: "Q216243",
     wpTitle: "Nalanda",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["nalanda-gupta-420"],
     headline:
       "Before medieval European universities existed, Nalanda welcomed monks from China, Korea, Tibet, and Java to study logic, astronomy, and medicine.",
     paragraphs: [
@@ -2332,6 +2343,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "justinian-plague-541",
     kind: "year",
+    hostPolitySlug: "eastern-roman-empire",
     title: "541 CE: Justinian's Plague & the 536 Volcanic Dust Veil",
     subtitle:
       "Pelusium grain ships carry Yersinia pestis to Constantinople amid global crop cooling",
@@ -2627,7 +2639,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         qid: "Q61750",
         wpTitle: "Tiwanaku",
         kind: "work",
-        facet: "daily-life",
+        facet: "earth",
         name: "Tiwanaku & Sukakollu Fields",
         subtitle: "High-altitude agrarian metropolis",
         dateLabel: "c. 400–1000 CE",
@@ -2795,6 +2807,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.6,
     primaryQid: "Q4948",
     wpTitle: "Republic of Venice",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["venice-alexandria-1295"],
     headline:
       "Murano's clear cristallo glass depended on Syrian plant ash, while Venice's 1284 gold ducat cleared Cairo's pepper customs.",
     paragraphs: [
@@ -2825,6 +2838,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Polo Overland & Maritime Return (1271–1295)",
         summary:
           "Across Yuan post relays and South China Sea shipping, Venetian merchants documented paper money and coal.",
+        dossierSlug: "quanzhou-zaytun-port-1280",
       },
     ],
     beacons: [
@@ -2996,6 +3010,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "1347–1348 Black Death Maritime Vector",
         summary:
           "Genoese merchant ships carried infected rats and fleas from the Black Sea to Messina, Alexandria, Marseille, and Florence.",
+        dossierSlug: "caffa-black-sea-1345",
       },
       {
         id: "arc-cairo-granada-scholarship",
@@ -3155,6 +3170,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
       destination: ["Caffa", [35.39, 45.03]],
       wikisourceTitle: "The Decameron (Rigg)/Day 1",
       wikisourceKeyword: "Florence",
+      wikisourceMaxChars: 700,
       fallbackExcerpt:
         "I say, then, that the years of the beatific incarnation of the Son of God had reached the tale of one thousand three hundred and forty-eight, when in the illustrious city of Florence, the fairest of all the cities of Italy, there made its appearance that deadly pestilence, which had had its origin some years before in the East.",
       editorialContext:
@@ -3385,6 +3401,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.1,
     primaryQid: "Q312967",
     wpTitle: "Guru Gobind Singh",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["amritsar-dara-shikoh-1708"],
     headline:
       "Between Benares Pandits, Persian Sufis, and Punjabi gurdwaras, South Asia forged syncretic scriptural traditions that echoed to Europe.",
     paragraphs: [
@@ -3905,6 +3922,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "world-1918-influenza",
     kind: "year",
+    hostPolitySlug: "kingdom-of-great-britain",
     title: "1918 CE: The Great Influenza Pandemic & Wartime Ship Lanes",
     subtitle: "Wartime troopships spread H1N1 from Kansas and Brest to Bombay, Freetown, and Samoa",
     eraLabel: "Wired Wartime Globe · 1917–1920 CE",
@@ -3915,6 +3933,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 2.3,
     primaryQid: "Q178275",
     wpTitle: "Spanish flu",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["world-1918-influenza"],
     headline:
       "More deadly than four years of industrial trenches, the 1918 influenza traveled wartime railway and troopship corridors in months.",
     paragraphs: [
@@ -4092,6 +4111,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.1,
     primaryQid: "Q208191",
     wpTitle: "Bandung Conference",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["bandung-decolonization-1955"],
     headline:
       "In April 1955 delegations representing half of humanity gathered in Bandung—not Washington or Moscow—to denounce colonialism and demand equal sovereignty.",
     paragraphs: [
@@ -4539,6 +4559,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   ...BRAIDED_ANCIENT_B_SPECS,
   ...BRAIDED_MODERN_A_SPECS,
   ...BRAIDED_MODERN_B_SPECS,
+  ...M5_DOSSIER_SPECS,
 ];
 
 export const CORE_HARVEST_QIDS: readonly Qid[] = [
@@ -4574,6 +4595,55 @@ const EXTRA_WIKISOURCE_TITLES: readonly string[] = [
   "A Daughter of the Samurai/Chapter 1",
   "Ancient Ballads and Legends of Hindustan/Savitri",
   "The Acts and Monuments of John Foxe/Volume 3/Hildegard's Prophecy respecting Friars and Monks",
+  "The History of Herodotus (Rawlinson)/Book 2",
+  "The History of Herodotus (Rawlinson)/Book 4",
+  "Declaration on the Granting of Independence to Colonial Countries and Peoples",
+  "Worcester v. Georgia/Opinion of the Court",
+  "The Economic Consequences of the Peace/Chapter 1",
+  "We choose to go to the moon",
+  "The History of Herodotus (Rawlinson)/Book 1",
+  "Gems of Chinese Literature/Wên Ti-To the Captain of the Huns",
+  "Record of the Buddhistic Kingdoms",
+  "Gems of Chinese Literature/Fa Hsien-Gayâ",
+  "Persian Literature/Volume 1/The Sháh Námeh/Afrásiyáb",
+  "The Rubaiyat of Omar Khayyam/Fifth Edition",
+  "Masnavi I Ma'navi/Book I",
+  "Diaries of Court Ladies of Old Japan/2",
+  "Diaries of Court Ladies of Old Japan/3",
+  "Gems of Chinese Literature/Shên Kua-Essentials",
+  "Gems of Chinese Literature/Su Tung-P‘o-The Red Wall: Autumn",
+  "More Translations from the Chinese/Good-Bye to the People of Hangchow",
+  "Gems of Chinese Literature/Han Wên-Kung-Crocodile of Ch‘ao-chou",
+  "Gems of Chinese Literature/Fang Hsiao-ju-It is always the Unexpected",
+  "Secretary Kissinger's Talks in China, November 1974/Teng-Ch'iao-HAK Memcon Nov 25",
+  "The Poems of Sappho/Chapter 3",
+  "The Book of the Duke of True Lovers/The Duke of True Lovers",
+  "The Notebooks of Leonardo Da Vinci/XIV",
+  "Dialogues Concerning Two New Sciences/Third Day",
+  "The Description of a New World, Called the Blazing-World",
+  "The Wealth of Nations/Book I/Chapter 1",
+  "Letters Written during a Short Residence in Sweden, Norway, and Denmark/Letter II",
+  "On the Origin of Species (1859)/Chapter I",
+  "Philosophical Transactions/Volume 116/On the Magnetizing Power of the More Refrangible Solar Rays",
+  "Poems by Wilfred Owen/Dulce et Decorum est",
+  "The Crisis in the German Social-Democracy/Chapter 1",
+  "Pierre Curie/Chapter 5",
+  "The Discovery of Radium",
+  "Universal Declaration of Human Rights",
+  "Plutarch's Lives (Clough)/Life of Alexander",
+  "The Bhagavad Gita (Arnold translation)/Chapter 2",
+  "Hind Swaraj (1938 edition)",
+  'Java, the Garden of the East/In "Java Major"',
+  "Letters of a Javanese princess/Chapter 1",
+  "Gems of Chinese Literature/Fa Hsien-A storm at Sea",
+  "Frankenstein, or the Modern Prometheus (First Edition, 1818)/Volume 1/Letter 1",
+  "Radio-activity/Chapter 1",
+  "The Alchemy of Happiness (Field)/Chapter I",
+  "Around the World in Seventy-Two Days/Chapter I",
+  "Constantinople Convention of the Suez Canal",
+  "A Glimpse at Guatemala/Chapter 23",
+  "Popular Science Monthly/Volume 17/August 1880/The Cinchona-Forests of South America",
+  "The Present State of Peru/3d",
 ];
 
 export const CORE_WIKISOURCE_TITLES: readonly string[] = [
@@ -4740,4 +4810,5 @@ export const CORE_BRIDGE_WHY: Record<string, Record<string, string>> = {
   ...BRAIDED_ANCIENT_B_BRIDGE_WHY,
   ...BRAIDED_MODERN_A_BRIDGE_WHY,
   ...BRAIDED_MODERN_B_BRIDGE_WHY,
+  ...M5_BRIDGE_WHY,
 };

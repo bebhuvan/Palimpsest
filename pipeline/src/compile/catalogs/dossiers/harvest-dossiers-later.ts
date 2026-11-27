@@ -53,6 +53,7 @@ async function buildKongoDossier(m: MediaFn): Promise<Dossier> {
         label: "1526 Royal Protests Against Illegal Captive Raiding",
         summary:
           "Afonso I charged that Portuguese merchants were depopulating Kongo's towns and instituted royal exit inspection boards.",
+        dossierSlug: "panipat-mohacs-1526",
         citations: ["wdSpine", "wpMulti"],
       },
       {
@@ -283,6 +284,7 @@ async function buildYear1526Dossier(m: MediaFn): Promise<Dossier> {
     schemaVersion: 1,
     slug: "panipat-mohacs-1526",
     kind: "year",
+    hostPolitySlug: "timurid-empire",
     title: "1526: Panipat, Mohács & the Global Gunpowder Reordering",
     subtitle:
       "Inside one year: wagon-fort artillery launches Mughal Delhi in April, conquers Hungary on the Danube in August, while Afonso I protests Atlantic raiding in July",
@@ -465,6 +467,7 @@ async function buildYear1526Dossier(m: MediaFn): Promise<Dossier> {
         longBlurb:
           "Eschewing flight, Ibrahim Lodi died among thousands of his retainers, opening the Ganges basin to Mughal rule.",
         coords: [76.97, 29.39],
+        qid: "Q381754",
         ...optMedia("media", imgLodi),
         citations: ["wdSpine"],
       },
@@ -514,6 +517,7 @@ async function buildYear1526Dossier(m: MediaFn): Promise<Dossier> {
         longBlurb:
           "His 1526 passing captures a decentralized Kyoto whose provincial daimyos fought private wars.",
         coords: [135.76, 35.01],
+        qid: "Q349452",
         ...optMedia("media", imgGoKashiwa),
         citations: ["wdSpine"],
       },
@@ -796,6 +800,7 @@ async function buildYear1857Dossier(m: MediaFn): Promise<Dossier> {
     schemaVersion: 1,
     slug: "year-1857",
     kind: "year",
+    hostPolitySlug: "mughal-empire",
     title: "1857: Delhi Rebellion, Canton Warships, Telegraph Panic & First Recorded Sound",
     subtitle:
       "Inside one hyper-connected year when Calcutta borrowed China-bound troops, New York wire crashes broke Hamburg banks, Paris put poetry on trial, and the human voice first traced soot-blackened paper",
@@ -1054,6 +1059,7 @@ async function buildYear1857Dossier(m: MediaFn): Promise<Dossier> {
         longBlurb:
           "Standing sharply against US Fugitive Slave enforcement, Mexico's 1857 charter became a beacon for North American abolitionists.",
         coords: [-99.13, 19.43],
+        qid: "Q1009194",
         ...optMedia("media", imgMexicoConst),
         citations: ["wdSpine"],
       },
@@ -1087,6 +1093,7 @@ async function buildYear1857Dossier(m: MediaFn): Promise<Dossier> {
         longBlurb:
           "Paired with early press photography in Lucknow, London, and Delhi, 1857 became history's first photographically documented global year.",
         coords: [-118.9, 34.87],
+        qid: "Q477444",
         ...optMedia("media", imgSanAndreas),
         citations: ["wdSpine"],
       },

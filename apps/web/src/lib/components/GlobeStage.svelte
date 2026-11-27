@@ -142,6 +142,8 @@ type InspectionCard =
       country: string;
       pop: number;
       year: number;
+      dossierSlug: string;
+      entitySlug: string;
     }
   | {
       kind: "language";
@@ -389,6 +391,8 @@ function buildLayerInspectionCard(
         country: propStr(p.country),
         pop: Number(p.pop ?? 0),
         year,
+        dossierSlug: propStr(p.dossierSlug),
+        entitySlug: propStr(p.entitySlug),
       };
     case "peoples-dots":
       return {
@@ -743,6 +747,7 @@ $effect(() => {
   activeDossier;
   activeTrail;
   trailStopIdx;
+  visibleArcs;
   effectiveHighlightedArcId;
   groundPin;
   focusName;
@@ -1623,6 +1628,21 @@ onMount(() => {
         <button type="button" class="close-mini" onclick={() => (inspectionCard = null)} aria-label="Close">×</button>
       </div>
 
+      {#snippet peekDoorButton(entitySlug: string | undefined)}
+        {#if entitySlug && onPeekEntity}
+          <button
+            type="button"
+            class="ground-door-btn"
+            onclick={() => {
+              inspectionCard = null;
+              onPeekEntity(entitySlug);
+            }}
+          >
+            Open record
+          </button>
+        {/if}
+      {/snippet}
+
       {#if inspectionCard.kind === "arc"}
         <p class="inspect-meta">{inspectionCard.kindLabel} · {inspectionCard.route}</p>
         <p class="inspect-summary">{inspectionCard.summary}</p>
@@ -1657,19 +1677,7 @@ onMount(() => {
                 Museum record ↗
               </a>
             {/if}
-            {#if inspectionCard.entitySlug && onPeekEntity}
-              {@const entitySlug = inspectionCard.entitySlug}
-              <button
-                type="button"
-                class="ground-door-btn"
-                onclick={() => {
-                  inspectionCard = null;
-                  onPeekEntity(entitySlug);
-                }}
-              >
-                Open record
-              </button>
-            {/if}
+            {@render peekDoorButton(inspectionCard.entitySlug)}
           </div>
         {/if}
       {:else if inspectionCard.kind === "postmark"}
@@ -1695,6 +1703,11 @@ onMount(() => {
           {/if}
         {:else}
           <p class="inspect-meta">Urban settlement tracked in Chandler’s historical population series.</p>
+        {/if}
+        {#if inspectionCard.entitySlug && onPeekEntity}
+          <div class="inspect-actions">
+            {@render peekDoorButton(inspectionCard.entitySlug)}
+          </div>
         {/if}
       {:else if inspectionCard.kind === "language"}
         <div class="inspect-badge-row">

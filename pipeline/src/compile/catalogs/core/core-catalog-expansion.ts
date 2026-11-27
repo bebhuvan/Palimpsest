@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
@@ -1387,6 +1388,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.4,
     primaryQid: "Q35045",
     wpTitle: "Potosí",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["potosi-manila-1580"],
     headline:
       "Silver torn from Bolivia's Cerro Rico crossed the Pacific to Manila and rewrote tax systems in Ming China and Europe.",
     paragraphs: [
@@ -1568,6 +1570,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "tambora-1815",
     kind: "year",
+    hostPolitySlug: "dutch-east-indies",
     title: "Mount Tambora & the Year Without a Summer (1815–1816)",
     subtitle:
       "The largest volcanic eruption in recorded history, stratospheric sulfates, global famine, and Frankenstein",
@@ -1579,6 +1582,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.3,
     primaryQid: "Q3591483",
     wpTitle: "1815 eruption of Mount Tambora",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["tambora-1815"],
     headline:
       "When Mount Tambora blew its summit off in April 1815, stratospheric sulfate aerosols chilled the entire Northern Hemisphere.",
     paragraphs: [
@@ -1730,6 +1734,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.1,
     primaryQid: "Q899",
     wpTitle: "Suez Canal",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["suez-telegraph-1869"],
     headline:
       "Opening the Suez Canal and laying Red Sea telegraph cables compressed the voyage between Europe and Asia from months to weeks—and messages to minutes.",
     paragraphs: [
@@ -1890,6 +1895,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "bretton-woods-1945",
     kind: "year",
+    hostPolitySlug: "united-states-of-america",
     title: "Bretton Woods & the Dollar Monetary Order (1944–1945)",
     subtitle:
       "Forty-four Allied delegations, Keynes vs. Harry Dexter White, the IMF and World Bank, and gold-pegged currencies",
@@ -1901,6 +1907,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
     zoom: 3.4,
     primaryQid: "Q1194052",
     wpTitle: "Bretton Woods Conference",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["bretton-woods-1945"],
     headline:
       "At a New Hampshire mountain hotel in July 1944, forty-four delegations built the IMF, the World Bank, and a dollar-centered financial order.",
     paragraphs: [

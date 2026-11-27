@@ -54,6 +54,14 @@ import {
   type WikidataSummary,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import {
+  AI_META_LEAK_RE,
+  CHRONICLES_STUTTER_RE,
+  isDisambiguationBundle,
+  linkFitsChronologySpan,
+  META_LEAK_RE,
+  NO_LINKS_REASON_CONTAINER_RE,
+} from "./llm-batch.ts";
 import { extractWikiRabbitHoles } from "./rabbit-holes.ts";
 import { COMMON_SOURCES, makeMediaHelper } from "./seed-sources.ts";
 
@@ -325,6 +333,8 @@ function toGroundNearbyCity(
     peakYear: peak[0],
     peakPopulation: peak[1],
     samples: [...city.samples],
+    ...(city.dossierSlug ? { dossierSlug: city.dossierSlug } : {}),
+    ...(city.entitySlug ? { entitySlug: city.entitySlug } : {}),
   };
 }
 
@@ -516,9 +526,19 @@ async function readWikidataCached(
 const TOPIC_FACT_RE = /^(?:religion|economy|history|culture|politics|demographics)\s+in\b/i;
 const EVENT_LINK_RE =
   /^(?:occupation|siege|battle|treaty|partition|fall|dissolution|capture|annexation|invasion|rebellion)\s+of\b/i;
+const WIKIDATA_DISAMBIG_RE = /\bwikimedia disambiguation page\b/i;
 
-function wikidataEntityFitsSpan(wd: WikidataSummary | undefined, seed: SlottedPolitySeed): boolean {
-  if (!wd) return false;
+/** True when a Wikidata summary describes a Wikimedia disambiguation page. */
+function isDisambiguationWikidata(wd: WikidataSummary | undefined): boolean {
+  return Boolean(wd?.description && WIKIDATA_DISAMBIG_RE.test(wd.description));
+}
+
+/** Verify a Wikidata entity is not a disambiguation page and its dates fall within 150 years of the Cliopatria polity span. */
+export function wikidataEntityFitsSpan(
+  wd: WikidataSummary | undefined,
+  seed: Pick<CliopatriaPolitySeed, "from" | "to">,
+): boolean {
+  if (!wd || isDisambiguationWikidata(wd)) return false;
   const start = wd.birthOrStart?.year;
   const end = wd.deathOrEnd?.year;
   if (start !== undefined && start > seed.to + 150) return false;
@@ -536,12 +556,14 @@ async function resolveQidLabels(
   const names: string[] = [];
   for (const qid of qids.slice(0, limit)) {
     const wd = await readWikidataCached(vault, qid, cache);
-    if (wd?.label && !TOPIC_FACT_RE.test(wd.label.trim())) names.push(wd.label.trim());
+    if (wd?.label && !isDisambiguationWikidata(wd) && !TOPIC_FACT_RE.test(wd.label.trim())) {
+      names.push(wd.label.trim());
+    }
   }
   return names;
 }
 
-/** Resolve pinned English Wikipedia bundle preferring Cliopatria's own `wikipediaTitle` first. */
+/** Resolve pinned English Wikipedia bundle preferring Cliopatria's own `wikipediaTitle` first, skipping disambiguations. */
 export async function resolvePolityWikiBundle(
   vault: Vault | null,
   seed: Pick<CliopatriaPolitySeed, "wikipediaTitle">,
@@ -553,14 +575,20 @@ export async function resolvePolityWikiBundle(
   const title = candidates[0];
   if (!vault) return title ? { title, url: enWikiArticleUrl(title) } : {};
 
+  const disambigTitles = new Set<string>();
   for (const cand of candidates) {
     const hit = await vault.get("wikipedia", `en:${cand}`);
     if (hit.status === "hit") {
       const article = parseWikipediaBundle(hit.bytes, "en");
+      if (isDisambiguationBundle(hit.bytes, article)) {
+        disambigTitles.add(cand);
+        continue;
+      }
       return { article, title: article.title || cand, url: article.url };
     }
   }
-  return title ? { title, url: enWikiArticleUrl(title) } : {};
+  const fallbackTitle = candidates.find((c) => !disambigTitles.has(c));
+  return fallbackTitle ? { title: fallbackTitle, url: enWikiArticleUrl(fallbackTitle) } : {};
 }
 
 function pickNativeLabel(
@@ -599,6 +627,7 @@ async function resolveSinglePolityLink(
   wdCache: Map<Qid, WikidataSummary | null>,
 ): Promise<{ key: string; tokenKey: string; ref: PolityLinkRef } | undefined> {
   const wd = await readWikidataCached(vault, qid, wdCache);
+  if (isDisambiguationWikidata(wd)) return undefined;
   const label = wd?.label?.trim();
   if (label && EVENT_LINK_RE.test(label)) return undefined;
   const norm = label ? normalizePolityName(label) : "";
@@ -1011,6 +1040,7 @@ export async function buildPolityEvidenceContext(
 ): Promise<{
   ctx: PolityEvidenceInput;
   wd?: WikidataSummary | undefined;
+  disambigWd?: boolean;
   entity?: EntitySummary | undefined;
   dossier?: Dossier | undefined;
   dossierSlug?: string | undefined;
@@ -1022,6 +1052,7 @@ export async function buildPolityEvidenceContext(
   const dossierSlug = dossier?.slug;
 
   const rawWd = seed.qid ? await readWikidataCached(vault, seed.qid, wdCache) : undefined;
+  const disambigWd = isDisambiguationWikidata(rawWd);
   const wd = wikidataEntityFitsSpan(rawWd, seed) ? rawWd : undefined;
   const { resolvedSeed, anchorCoords } = await resolveAnchorAndRegion(seed, wd, vault, wdCache);
   const wiki = await resolvePolityWikiBundle(vault, resolvedSeed, wd);
@@ -1077,7 +1108,118 @@ export async function buildPolityEvidenceContext(
     allowedSourceIds: new Set(sources.map((s) => s.id)),
   };
 
-  return { ctx, wd, entity, dossier, dossierSlug };
+  return { ctx, wd, disambigWd, entity, dossier, dossierSlug };
+}
+
+function matchCasePhrase(matched: string, lowerPhrase: string): string {
+  const first = matched[0];
+  if (first && first === first.toUpperCase() && first !== first.toLowerCase()) {
+    return `${lowerPhrase.slice(0, 1).toUpperCase()}${lowerPhrase.slice(1)}`;
+  }
+  return lowerPhrase;
+}
+
+const SCRUB_META_GUARD_RE =
+  /\b(?:palimpsest\s+records|(?:evidence\s+|source\s+|the\s+|this\s+)packet|listed\s+(?:[\w'-]+\s+){0,3}(?:contemporar(?:y|ies)|polit(?:y|ies)|powers?|British\s+imperial\s+period)|candidate\s+(?:list|polit(?:y|ies))|none\s+of\s+(?:them|these)\s+candidates|(?:the|in|from|and|'s)\s+supplied\s+(?:[\w'-]+\s+){0,2}(?:evidence|notes|records?|summary|sources?|account|narrative|curve)|supplied\s+(?:historical\s+)?(?:evidence|notes|summary|sources?|sovereignty\s+strata)|^supplied\s+(?:historical\s+)?(?:evidence|notes|records?|summary|sources?|account|narrative)|(?:the\s+)?provided\s+(?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?)|(?:the\s+)?allowed\s+sources|surviving\s+notes|(?:absent\s+from|named\s+in)\s+this\s+list|polity\s+on\s+the\s+list)\b/i;
+
+function scrubListedAndCandidateLeaks(text: string): string {
+  return text
+    .replace(/\b(?:the\s+)?listed\s+contemporaneous\s+polities\b/gi, (m) =>
+      matchCasePhrase(m, "contemporary polities"),
+    )
+    .replace(/\b(?:the\s+)?listed\s+contemporaries\b/gi, (m) =>
+      matchCasePhrase(m, "neighboring polities"),
+    )
+    .replace(
+      /\blisted\s+(contemporary\s+polit(?:y|ies)|overlapping\s+(?:polit(?:y|ies)|powers?)|Warring\s+States\s+contemporaries)\b/gi,
+      (_m, rest: string) => rest,
+    )
+    .replace(
+      /\blisted\s+((?:[\w'-]+\s+or\s+[\w'-]+\s+)?polit(?:y|ies)|British\s+imperial\s+period)\b/gi,
+      (_m, rest: string) => `documented ${rest}`,
+    )
+    .replace(/\blisted\s+contemporary\b/gi, "contemporary")
+    .replace(/\bnone\s+of\s+(?:them|these)\s+candidates\b/gi, (m) =>
+      matchCasePhrase(m, "none of them documented partners"),
+    )
+    .replace(/\bcandidate\s+list\b/gi, "historical record")
+    .replace(/\bcandidate\s+(polit(?:y|ies))\b/gi, (_m, p: string) => `contemporary ${p}`)
+    .replace(/\babsent\s+from\s+this\s+list\b/gi, "absent from the historical record")
+    .replace(/\bnamed\s+in\s+this\s+list\b/gi, "recorded in contemporary chronicles")
+    .replace(/\bpolity\s+on\s+the\s+list\b/gi, "contemporary polity in the historical record");
+}
+
+function scrubSuppliedAndNotesLeaks(text: string): string {
+  return text
+    .replace(/\b(?:the\s+)?supplied\s+historical\s+notes\b/gi, (m) =>
+      matchCasePhrase(m, "surviving historical chronicles"),
+    )
+    .replace(/\b(?:the\s+)?supplied\s+historical\s+summary\b/gi, (m) =>
+      matchCasePhrase(m, "surviving historical summary"),
+    )
+    .replace(/\b(?:the\s+)?supplied\s+notes\b/gi, (m) => matchCasePhrase(m, "surviving chronicles"))
+    .replace(/\b(?:the\s+)?supplied\s+sovereignty\s+strata\b/gi, (m) =>
+      matchCasePhrase(m, "mapped sovereignty strata"),
+    )
+    .replace(/\b(?:the\s+)?supplied\s+sources\b/gi, (m) =>
+      matchCasePhrase(m, "surviving historical sources"),
+    )
+    .replace(/'s\s+supplied\s+record\b/gi, "'s surviving record")
+    .replace(
+      /\b(the|in|from|and)\s+supplied\s+((?:[\w'-]+\s+){0,2}(?:evidence|notes|records?|summary|sources?|account|narrative|curve))\b/gi,
+      (_m, prep: string, noun: string) => `${prep} surviving ${noun}`,
+    )
+    .replace(
+      /^supplied\s+((?:[\w'-]+\s+){0,2}(?:evidence|notes|records?|summary|sources?|account|narrative))\b/i,
+      (m, noun: string) => matchCasePhrase(m, `surviving ${noun}`),
+    )
+    .replace(
+      /\b(?:the\s+)?provided\s+((?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?))\b/gi,
+      (m, noun: string) => matchCasePhrase(m, `the surviving ${noun}`),
+    )
+    .replace(/\b(?:the\s+)?allowed\s+sources\b/gi, (m) =>
+      matchCasePhrase(m, "the surviving historical sources"),
+    )
+    .replace(/\bsurviving\s+notes\s+chronicle\b/gi, (m) =>
+      matchCasePhrase(m, "surviving records chronicle"),
+    )
+    .replace(/\bsurviving\s+notes\b/gi, (m) => matchCasePhrase(m, "surviving chronicles"));
+}
+
+export function scrubMetaLeakProse(text: string): string {
+  if (!SCRUB_META_GUARD_RE.test(text)) {
+    return text;
+  }
+  const withoutPackets = text
+    .replace(
+      /\b(?:As|In)\s+(?:the\s+)?palimpsest\s+records(?:\s+(?:that|which)\s+\w+|\s+show|\s+note)?\s*,\s*([a-zA-Z])/gi,
+      (_m, ch: string) => ch.toUpperCase(),
+    )
+    .replace(
+      /\b(?:The\s+)?palimpsest\s+records\s+(?:(?:show|note|indicate|suggest|reveal)\s+)?(?:that|how)\s+([a-zA-Z])/gi,
+      (_m, ch: string) => ch.toUpperCase(),
+    )
+    .replace(/,\s*as\s+(?:the\s+)?palimpsest\s+records\b/gi, "")
+    .replace(/\b(?:the\s+)?palimpsest\s+records\b/gi, "surviving historical records")
+    .replace(/\bthe\s+(?:(?:source|evidence)\s+)?packet's\s+surviving\s+sources\b/gi, (m) =>
+      matchCasePhrase(m, "surviving historical sources"),
+    )
+    .replace(/\bthe\s+(?:(?:source|evidence)\s+)?packet's\b/gi, (m) => matchCasePhrase(m, "the"))
+    .replace(/\b(?:the\s+)?(?:(?:source|evidence)\s+)?packet\s+records\b/gi, (m) =>
+      matchCasePhrase(m, "the surviving record notes"),
+    )
+    .replace(
+      /\b(in|from|within)\s+(?:the|this)\s+(?:(?:source|evidence)\s+)?packet\b/gi,
+      (_m, prep: string) =>
+        prep.toLowerCase() === "within" ? "in the surviving record" : `${prep} available sources`,
+    )
+    .replace(/\b(?:the\s+)?(?:source|evidence)\s+packet\b/gi, (m) =>
+      matchCasePhrase(m, "the surviving record"),
+    )
+    .replace(/\b(?:the|this)\s+packet\b/gi, (m) => matchCasePhrase(m, "the surviving record"));
+  return scrubSuppliedAndNotesLeaks(scrubListedAndCandidateLeaks(withoutPackets))
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function resolvePolityOverlay(
@@ -1102,11 +1244,16 @@ function resolvePolityOverlay(
       ]);
       return {
         depth: dossierSlug ? "dossier" : "synthesized",
-        headline: overlay.headline,
-        overview: [...overlay.overview],
-        ...(overlay.closerLook ? { closerLook: overlay.closerLook } : {}),
-        turningPoints: overlay.turningPoints.map((t) => ({ ...t, citations: [...t.citations] })),
-        connectedWorld: overlay.connectedWorld,
+        headline: scrubMetaLeakProse(overlay.headline),
+        overview: overlay.overview.map(scrubMetaLeakProse),
+        ...(overlay.closerLook ? { closerLook: scrubMetaLeakProse(overlay.closerLook) } : {}),
+        turningPoints: overlay.turningPoints.map((t) => ({
+          ...t,
+          title: scrubMetaLeakProse(t.title),
+          detail: scrubMetaLeakProse(t.detail),
+          citations: [...t.citations],
+        })),
+        connectedWorld: scrubMetaLeakProse(overlay.connectedWorld),
         synthesisMeta: {
           model: overlay.model,
           synthesizedAt: overlay.synthesizedAt,
@@ -1206,11 +1353,19 @@ async function resolveCompiledDeepLenses(
   const rawLenses = pass?.payload?.lenses;
   if (!pass || !Array.isArray(rawLenses) || rawLenses.length === 0) return undefined;
   const valid: PolityDeepLensItem[] = [];
+  const seenDomains = new Set<string>();
   for (const item of rawLenses) {
     const parsed = PolityDeepLensItemSchema.safeParse(item);
     if (!parsed.success) continue;
+    if (seenDomains.has(parsed.data.domain)) continue;
     if (parsed.data.citations.some((c) => !allowedSourceIds.has(c))) continue;
-    valid.push(parsed.data);
+    seenDomains.add(parsed.data.domain);
+    valid.push({
+      ...parsed.data,
+      title: scrubMetaLeakProse(parsed.data.title),
+      summary: scrubMetaLeakProse(parsed.data.summary),
+      ...(parsed.data.detail ? { detail: scrubMetaLeakProse(parsed.data.detail) } : {}),
+    });
     if (valid.length >= 4) break;
   }
   if (valid.length === 0) return undefined;
@@ -1224,37 +1379,93 @@ async function resolveCompiledDeepLenses(
   };
 }
 
-async function resolveCompiledGraphLinks(
-  vault: Vault | null,
-  slug: string,
+/** Scrub legacy meta-leaks from a zero-link explanation, clamp to 20..280 chars, and fail closed on remaining container leaks or stutters. */
+export function clampNoDocumentedLinksReason(raw: string): string | undefined {
+  const trimmed = scrubMetaLeakProse(raw.trim());
+  const clamped = trimmed.length > 280 ? trimCleanSentences(trimmed, 280) : trimmed;
+  if (clamped.length < 20 || clamped.length > 280) return undefined;
+  if (
+    META_LEAK_RE.test(clamped) ||
+    AI_META_LEAK_RE.test(clamped) ||
+    NO_LINKS_REASON_CONTAINER_RE.test(clamped) ||
+    CHRONICLES_STUTTER_RE.test(clamped)
+  ) {
+    return undefined;
+  }
+  return clamped;
+}
+
+function extractNoDocumentedLinksReason(payload: Record<string, unknown>): string | undefined {
+  const rawReason = payload.noDocumentedLinksReason;
+  return typeof rawReason === "string" ? clampNoDocumentedLinksReason(rawReason) : undefined;
+}
+
+/** Deterministic, honest fallback reason when no Vault links.graph entry or valid links exist. */
+export function buildFallbackNoDocumentedLinksReason(
+  seed: Pick<SlottedPolitySeed, "name" | "from" | "to" | "region">,
+): string {
+  const span = formatYearSpan(seed.from, seed.to);
+  const region = REGION_LABELS[seed.region];
+  const raw = `${seed.name} (${span}) appears in mapped ${region} bounds without surviving English chronicles documenting direct interstate embassies, treaties, or trade.`;
+  return raw.length <= 280 ? raw : trimCleanSentences(raw, 280);
+}
+
+function filterCompiledGraphLinks(
+  rawLinks: readonly unknown[],
+  focal: Pick<SlottedPolitySeed, "slug" | "from" | "to">,
   allowedSourceIds: ReadonlySet<string>,
   polityBySlug: ReadonlyMap<string, SlottedPolitySeed>,
-): Promise<{ items: PolityGraphLink[]; meta: ModelAttribution } | undefined> {
-  if (!vault) return undefined;
-  const pass = await vault.getEnrichmentPass("polity", slug, "links.graph");
-  const rawLinks = pass?.payload?.links;
-  if (!pass || !Array.isArray(rawLinks) || rawLinks.length === 0) return undefined;
+): PolityGraphLink[] {
   const seen = new Set<string>();
   const valid: PolityGraphLink[] = [];
   for (const item of rawLinks) {
     const parsed = PolityGraphLinkSchema.safeParse(item);
     if (!parsed.success) continue;
     const target = polityBySlug.get(parsed.data.targetSlug);
-    if (!target || target.slug === slug || seen.has(target.slug)) continue;
+    if (!target || target.slug === focal.slug || seen.has(target.slug)) continue;
     if (parsed.data.citations.some((c) => !allowedSourceIds.has(c))) continue;
+    if (!linkFitsChronologySpan(parsed.data.yearLabel, focal, target)) continue;
     seen.add(target.slug);
-    valid.push({ ...parsed.data, targetName: target.name });
+    valid.push({
+      ...parsed.data,
+      targetName: target.name,
+      summary: scrubMetaLeakProse(parsed.data.summary),
+    });
     if (valid.length >= 6) break;
   }
-  if (valid.length === 0) return undefined;
-  return {
-    items: valid,
-    meta: {
-      model: pass.model,
-      promptVersion: pass.promptVersion,
-      synthesizedAt: pass.synthesizedAt,
-    },
-  };
+  return valid;
+}
+
+async function resolveCompiledGraphLinks(
+  vault: Vault | null,
+  seed: Pick<SlottedPolitySeed, "slug" | "name" | "from" | "to" | "region">,
+  allowedSourceIds: ReadonlySet<string>,
+  polityBySlug: ReadonlyMap<string, SlottedPolitySeed>,
+): Promise<{
+  items?: PolityGraphLink[];
+  noDocumentedLinksReason?: string;
+  meta?: ModelAttribution;
+}> {
+  const pass = vault
+    ? await vault.getEnrichmentPass("polity", seed.slug, "links.graph")
+    : undefined;
+  const metaProp = pass
+    ? {
+        meta: {
+          model: pass.model,
+          promptVersion: pass.promptVersion,
+          synthesizedAt: pass.synthesizedAt,
+        },
+      }
+    : {};
+  const rawLinks = pass?.payload?.links;
+  if (pass && Array.isArray(rawLinks)) {
+    const valid = filterCompiledGraphLinks(rawLinks, seed, allowedSourceIds, polityBySlug);
+    if (valid.length > 0) return { items: valid, ...metaProp };
+    const reason = rawLinks.length === 0 ? extractNoDocumentedLinksReason(pass.payload) : undefined;
+    if (reason) return { noDocumentedLinksReason: reason, ...metaProp };
+  }
+  return { noDocumentedLinksReason: buildFallbackNoDocumentedLinksReason(seed), ...metaProp };
 }
 
 function almanacHasValidCitations(
@@ -1288,6 +1499,46 @@ function linkAlmanacRabbitHoles<
   });
 }
 
+function scrubAlmanac(almanac: PolityAlmanac): PolityAlmanac {
+  return {
+    ...(almanac.historyExpansion
+      ? { historyExpansion: almanac.historyExpansion.map(scrubMetaLeakProse) }
+      : {}),
+    rulerProfiles: almanac.rulerProfiles.map((r) => ({
+      ...r,
+      portrait: scrubMetaLeakProse(r.portrait),
+      ...(r.humanDetail ? { humanDetail: scrubMetaLeakProse(r.humanDetail) } : {}),
+    })),
+    warsAndShocks: almanac.warsAndShocks.map((w) => ({
+      ...w,
+      title: scrubMetaLeakProse(w.title),
+      summary: scrubMetaLeakProse(w.summary),
+      outcome: scrubMetaLeakProse(w.outcome),
+    })),
+    achievements: almanac.achievements.map((a) => ({
+      ...a,
+      title: scrubMetaLeakProse(a.title),
+      detail: scrubMetaLeakProse(a.detail),
+    })),
+    disachievements: almanac.disachievements.map((d) => ({
+      ...d,
+      title: scrubMetaLeakProse(d.title),
+      detail: scrubMetaLeakProse(d.detail),
+    })),
+    culturalCuts: almanac.culturalCuts.map((c) => ({
+      ...c,
+      title: scrubMetaLeakProse(c.title),
+      essay: scrubMetaLeakProse(c.essay),
+      ...(c.signatureDetail ? { signatureDetail: scrubMetaLeakProse(c.signatureDetail) } : {}),
+    })),
+    strangeTruths: almanac.strangeTruths.map((s) => ({
+      ...s,
+      title: scrubMetaLeakProse(s.title),
+      detail: scrubMetaLeakProse(s.detail),
+    })),
+  };
+}
+
 async function resolveCompiledAlmanac(
   vault: Vault | null,
   slug: string,
@@ -1307,7 +1558,7 @@ async function resolveCompiledAlmanac(
     return hit ? { ...r, entitySlug: hit.slug } : r;
   });
   return {
-    almanac: {
+    almanac: scrubAlmanac({
       ...parsed.data,
       rulerProfiles,
       warsAndShocks: linkAlmanacRabbitHoles(parsed.data.warsAndShocks, lookup),
@@ -1315,7 +1566,7 @@ async function resolveCompiledAlmanac(
       disachievements: linkAlmanacRabbitHoles(parsed.data.disachievements, lookup),
       culturalCuts: linkAlmanacRabbitHoles(parsed.data.culturalCuts, lookup),
       strangeTruths: linkAlmanacRabbitHoles(parsed.data.strangeTruths, lookup),
-    },
+    }),
     meta: {
       model: pass.model,
       promptVersion: pass.promptVersion,
@@ -1337,19 +1588,24 @@ async function compileSinglePolityBrief(
   hasWiki: boolean;
   isSynthesized: boolean;
 }> {
-  const { ctx, wd, entity, dossier, dossierSlug } = await buildPolityEvidenceContext(
+  const { ctx, wd, disambigWd, entity, dossier, dossierSlug } = await buildPolityEvidenceContext(
     seed,
     vault,
     lookup,
     catalog,
     wdCache,
   );
+  const compiledQid = disambigWd ? undefined : ctx.seed.qid;
+  const { qid: _dropQid, ...seedWithoutQid } = seed;
+  const compiledSeed: SlottedPolitySeed = compiledQid
+    ? { ...seedWithoutQid, qid: compiledQid }
+    : seedWithoutQid;
   const overlay = vault ? await vault.getPolitySynthesis(seed.slug) : undefined;
   const narrative = resolvePolityOverlay(ctx, overlay, dossierSlug);
   const deepResult = await resolveCompiledDeepLenses(vault, seed.slug, ctx.allowedSourceIds);
   const graphResult = await resolveCompiledGraphLinks(
     vault,
-    seed.slug,
+    seed,
     ctx.allowedSourceIds,
     lookup.polityBySlug,
   );
@@ -1381,7 +1637,7 @@ async function compileSinglePolityBrief(
       coords: ctx.seed.coords,
       maxAreaKm2: ctx.seed.maxAreaKm2,
       region: ctx.seed.region,
-      qid: ctx.seed.qid,
+      qid: compiledQid,
       seshatId: ctx.seed.seshatId,
       wikipediaTitle: ctx.wpTitle,
       wikipediaUrl: ctx.wpUrl,
@@ -1392,7 +1648,8 @@ async function compileSinglePolityBrief(
       connectedWorld: narrative.connectedWorld,
       turningPoints: narrative.turningPoints,
       deepLenses: deepResult?.items,
-      graphLinks: graphResult?.items,
+      graphLinks: graphResult.items,
+      noDocumentedLinksReason: graphResult.noDocumentedLinksReason,
       almanac: almanacResult?.almanac,
       facts: ctx.facts,
       predecessors: ctx.predecessors,
@@ -1407,7 +1664,7 @@ async function compileSinglePolityBrief(
       entitySlug: entity?.slug,
       synthesisMeta: narrative.synthesisMeta,
       deepLensesMeta: deepResult?.meta,
-      graphLinksMeta: graphResult?.meta,
+      graphLinksMeta: graphResult.meta,
       almanacMeta: almanacResult?.meta,
       wikiLinks: wikiLinks.length > 0 ? wikiLinks : undefined,
       sources: ctx.sources,
@@ -1417,7 +1674,7 @@ async function compileSinglePolityBrief(
   return {
     brief,
     indexEntry: buildBriefIndexEntry(
-      seed,
+      compiledSeed,
       brief.headline,
       nativeLabel,
       dossierSlug,
@@ -1510,6 +1767,68 @@ function pickBestHostStratum(
   })[0];
 }
 
+function collectActiveStrataAtRadius(
+  coords: Coords,
+  radius: 1 | 2,
+  cells: ReadonlyMap<number, number[]>,
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+  focalYear: Year,
+  exactId: number,
+) {
+  const seen = new Set<number>();
+  const collected: ReturnType<typeof unpackGroundStrata> = [];
+  for (const cid of neighborCellIds(coords, radius)) {
+    if (cid === exactId) continue;
+    for (const s of findActiveStrataAtCell(cid, cells, polityById, focalYear)) {
+      if (seen.has(s.polityId)) continue;
+      seen.add(s.polityId);
+      collected.push(s);
+    }
+  }
+  return collected;
+}
+
+function stratumYearGap(from: Year, to: Year, focalYear: Year): number {
+  if (focalYear < from) return from - focalYear;
+  if (focalYear > to) return focalYear - to;
+  return 0;
+}
+
+function addCellYearPaddedCandidates(
+  cid: number,
+  dossier: Dossier,
+  cells: ReadonlyMap<number, number[]>,
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+  seen: Set<number>,
+  candidates: Array<{ stratum: ReturnType<typeof unpackGroundStrata>[number]; gap: number }>,
+): void {
+  const packed = cells.get(cid);
+  if (!packed || packed.length === 0) return;
+  for (const s of unpackGroundStrata(packed, polityById, dossier.focalYear)) {
+    if (seen.has(s.polityId) || s.from > dossier.yearSpan[1]) continue;
+    const gap = stratumYearGap(s.from, s.to, dossier.focalYear);
+    if (gap > 60) continue;
+    seen.add(s.polityId);
+    candidates.push({ stratum: s, gap });
+  }
+}
+
+function collectYearPaddedStrataAtRadius2(
+  dossier: Dossier,
+  cells: ReadonlyMap<number, number[]>,
+  polityById: ReadonlyMap<number, PolityIndexEntry>,
+) {
+  const candidates: Array<{ stratum: ReturnType<typeof unpackGroundStrata>[number]; gap: number }> =
+    [];
+  const seen = new Set<number>();
+  for (const cid of neighborCellIds(dossier.coords, 2)) {
+    addCellYearPaddedCandidates(cid, dossier, cells, polityById, seen, candidates);
+  }
+  if (candidates.length === 0) return [];
+  const minGap = Math.min(...candidates.map((c) => c.gap));
+  return candidates.filter((c) => c.gap === minGap).map((c) => c.stratum);
+}
+
 function resolveHostForPlaceDossier(
   dossier: Dossier,
   cells: ReadonlyMap<number, number[]>,
@@ -1518,14 +1837,33 @@ function resolveHostForPlaceDossier(
   const exactId = coordsToCell(dossier.coords).cellId;
   let active = findActiveStrataAtCell(exactId, cells, polityById, dossier.focalYear);
   if (active.length === 0) {
-    for (const cid of neighborCellIds(dossier.coords, 1)) {
-      if (cid === exactId) continue;
-      active = findActiveStrataAtCell(cid, cells, polityById, dossier.focalYear);
-      if (active.length > 0) break;
-    }
+    active = collectActiveStrataAtRadius(
+      dossier.coords,
+      1,
+      cells,
+      polityById,
+      dossier.focalYear,
+      exactId,
+    );
+  }
+  if (active.length === 0) {
+    active = collectActiveStrataAtRadius(
+      dossier.coords,
+      2,
+      cells,
+      polityById,
+      dossier.focalYear,
+      exactId,
+    );
+  }
+  if (active.length === 0) {
+    active = collectYearPaddedStrataAtRadius2(dossier, cells, polityById);
   }
   return pickBestHostStratum(dossier, active, polityById)?.slug;
 }
+
+/** Place dossiers whose Cliopatria cell lacks their actual historical polity (avoid mis-attribution). */
+const SKIP_HOST_POLITY_DOSSIERS = new Set(["orkhon-turkic-steppe-732"]);
 
 /** Deterministically resolve `hostPolitySlug` for place dossiers from Cliopatria ground cells. */
 export function assignDossierHostPolities(
@@ -1537,9 +1875,14 @@ export function assignDossierHostPolities(
   >[],
 ): number {
   const polityById = new Map(polities.map((p) => [p.id, p as PolityIndexEntry]));
+  const polityBySlug = new Set(polities.map((p) => p.slug).filter((s): s is string => Boolean(s)));
   let assigned = 0;
   for (const dossier of dossiers) {
-    if (dossier.kind !== "place") continue;
+    if (dossier.hostPolitySlug && polityBySlug.has(dossier.hostPolitySlug)) {
+      assigned += 1;
+      continue;
+    }
+    if (dossier.kind !== "place" || SKIP_HOST_POLITY_DOSSIERS.has(dossier.slug)) continue;
     const hostSlug = resolveHostForPlaceDossier(dossier, cells, polityById);
     if (!hostSlug) continue;
     dossier.hostPolitySlug = hostSlug;

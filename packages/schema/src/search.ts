@@ -210,6 +210,8 @@ function pushCityDocs(docs: StaticSearchDoc[], cities: readonly HistoricalCity[]
       kind: "city",
       title: `${c.name}, ${c.country}`,
       subtitle: peak ? `City · Peak ${peak[1].toLocaleString()} (${formatYear(peak[0])})` : "City",
+      ...(c.dossierSlug ? { dossierSlug: c.dossierSlug } : {}),
+      ...(c.entitySlug ? { entitySlug: c.entitySlug } : {}),
       ...(first ? { year: first[0] } : {}),
       ...(yearEnd !== undefined ? { yearEnd } : {}),
       coords: c.coords,

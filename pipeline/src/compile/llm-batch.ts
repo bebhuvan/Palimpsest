@@ -25,6 +25,8 @@ export interface BatchPassOptions {
   limit?: number | undefined;
   balanced?: boolean | undefined;
   dryRun?: boolean | undefined;
+  includeSparse?: boolean | undefined;
+  fillMissing?: boolean | undefined;
   modelSpec?: string | undefined;
   modelPool?: readonly string[] | undefined;
   fallbackModelSpec?: string | undefined;
@@ -90,6 +92,9 @@ const CORE_SECTION_RE =
   /\b(?:econom|trade|commerc|administrat|govern|politic|societ|social|relig|cult|militar|army|navy|origin|histor|found|dynast|state|institution|diplomac|cultur|art|architect|scienc|literat|educat|language|script)\b/i;
 
 const BEAT_SHORTHAND_RE = /\b(?:Trigger|Mechanism|Shockwave|Echo):/i;
+const NOT_JUST_CLICHE_RE = /\bnot\s+(?:just|merely|only)\b/i;
+const AI_CLICHE_PHRASE_RE =
+  /\b(?:rich\s+tapestry|testament\s+to|beacon\s+of|vibrant\s+hub|pivotal\s+role|indelible\s+mark|complex\s+interplay|delve\s+into|stands\s+as\s+a|golden\s+age\s+of\s+art\s+and|shaping\s+the\s+course\s+of\s+history|it\s+is\s+worth\s+noting)\b/i;
 const AI_CONTRAST_TIC_RE =
   /\bnot (?:merely|just|only)\b[^.!?\n]{2,90}[;,]\s*(?:it|they|this|that|but)\b/i;
 
@@ -103,14 +108,206 @@ const ACADEMIC_PAREN_CITE_RE =
   /\b[A-Z][a-zà-ÿ'-]+(?:\s+(?:&|and)\s+[A-Z][a-zà-ÿ'-]+)?\s*\((?:19|20)\d{2}[a-z]?\)(?:\s*,\s*pp?\.\s*\d+|\s+(?:argues?|reads?|notes?|writes?|estimates?|suggests?|claims?|observes?|contends?|calculates?|maintains?|describes?|found|shows?))/;
 const ET_AL_RE = /\bet\s+al\.?\b/i;
 const ANACHRONISTIC_SLOGAN_RE = /\b(?:state socialism|first welfare state)\b/i;
-const META_LEAK_RE =
-  /\b(?:evidence\s+packet|source\s+packet|source\s+dossier|the\s+dossier|this\s+dossier|the\s+packet|nearby\s+archive|the\s+archive\s+records|provides\s+physical\s+evidence|supports\s+the\s+account\s+of)\b/i;
+export const META_LEAK_RE =
+  /\b(?:evidence\s+packet|source\s+packet|source\s+dossier|the\s+dossier|this\s+dossier|(?:the|this)\s+packet|nearby\s+archive|the\s+archive\s+records|provides\s+physical\s+evidence|supports\s+the\s+account\s+of|(?:the\s+)?palimpsest\s+records|(?:the|any|a|other|these|those)\s+listed\s+(?:[\w'-]+\s+){0,3}(?:contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|listed\s+(?:contemporar(?:y|ies)|contemporaneous\s+polities|overlapping\s+polities)|(?:the|any|a|other|these|those)\s+eligible\s+(?:[\w'-]+\s+){0,2}(?:targets?|contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|eligible\s+(?:targets?|contemporar(?:y|ies)|polit(?:y|ies)|peers?)|(?:the|any|other|these|those)\s+named\s+(?:contemporary\s+)?(?:polit(?:y|ies)|contemporar(?:y|ies)|peers?)|named\s+contemporar(?:y|ies)|(?:none|neither|any)\s+of\s+the\s+named\s+(?:[\w'-]+\s+){0,4}(?:polit(?:y|ies)|powers?|states?|contemporar(?:y|ies)|peers?)|(?:contemporary|neighbouring|neighboring)\s+(?:polit(?:y|ies)|powers?|states?)\s+named\s+here|(?:not|neither)\s+among\s+(?:these|those|the)\s+(?:peers|named\s+contemporar(?:y|ies)|listed\s+contemporar(?:y|ies)|polit(?:y|ies)|states?|targets?|candidates?)|among\s+(?:these|those)\s+peers|(?:absent\s+from|missing\s+from|excluded\s+from|outside)\s+(?:the\s+)?(?:roster|eligible\s+targets?|candidate\s+list|this\s+list|that\s+set|this\s+set)|(?:contemporary\s+)?(?:states?|polit(?:y|ies)|powers?|peers?)\s+under\s+consideration|(?:the|this)\s+excerpt(?:\s+and\s+conflict\s+notes)?|conflict\s+notes|successor\s+states\s+in\s+view|candidate\s+(?:list|polit(?:y|ies)|targets?|set|peers?)|none\s+of\s+(?:them|these)\s+candidates|(?:the|in|from|and|'s)\s+supplied\s+(?:[\w'-]+\s+){0,2}(?:evidence|notes|records?|summary|sources?|account|narrative|text|data|excerpt)|(?:^|[.!?]\s+)supplied\s+(?:historical\s+)?(?:evidence|notes|records?|summary|sources?|account|narrative|text|data|excerpt)|(?:the|this)\s+provided\s+(?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?|text|excerpt)|(?:^|[.!?]\s+)provided\s+(?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?|text|excerpt)|(?:the\s+)?allowed\s+sources|surviving\s+notes|(?:the|these)\s+notes\s+(?:give|identify|record|specify|provide|offer|contain|omit|mention|describe|detail|document|narrate|attest|show|do\s+not\b)|(?:appears?|described?|mentioned?|recorded?)\s+in\s+(?:the|these)\s+notes(?!\s+of\b)|(?:the\s+)?material\s+at\s+hand|(?:absent\s+from|named\s+in)\s+this\s+list|polity\s+on\s+the\s+list)\b/i;
+export const AI_META_LEAK_RE =
+  /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context)|encyclopedic\s+excerpt)\b/i;
+export const NO_LINKS_REASON_CONTAINER_RE =
+  /\b(?:(?:attested|documented|recorded|described|covered|named)\s+here|(?:record|records|accounts?|notices?|history|interactions?|evidence)\s+here|here\s+(?:cover|describe|treat|give|chart|detail|chronicle|focus|center)|in\s+these\s+(?:pages|accounts?)|(?:these|those)\s+(?:(?:contemporary|other|nearby|overlapping|available|candidate|listed|named|eligible)\s+){0,2}(?:peers|contemporaries|polities|states)|(?:with|among|against|to|from)\s+the\s+(?:other\s+)?contemporary\s+(?:polities|peers|states)|the\s+available\s+article|(?:the|any|other|these|those)\s+named\s+(?:[\w'-]+\s+){0,4}(?:contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|any\s+(?:of\s+the\s+)?documented\s+polit(?:y|ies)|the\s+documented\s+polities|any\s+of\s+the\s+contemporary\s+polities)\b/i;
+export const CHRONICLES_STUTTER_RE = /\bchronicles\s+chronicle\b/i;
+export const MAX_GRAPH_LINK_SPAN_GAP = 20;
+
+const MONTH_PREFIX_RE =
+  /\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/gi;
+
+const WORD_ORDINAL_CENTURIES: Readonly<Record<string, number>> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+  eleventh: 11,
+  twelfth: 12,
+  thirteenth: 13,
+  fourteenth: 14,
+  fifteenth: 15,
+  sixteenth: 16,
+  seventeenth: 17,
+  eighteenth: 18,
+  nineteenth: 19,
+  twentieth: 20,
+  "twenty-first": 21,
+};
+
+const CENTURY_ORDINAL_PATTERN =
+  "(?:\\d{1,2}(?:st|nd|rd|th)|twenty[\\s-]+first|twentieth|nineteenth|eighteenth|seventeenth|sixteenth|fifteenth|fourteenth|thirteenth|twelfth|eleventh|tenth|ninth|eighth|seventh|sixth|fifth|fourth|third|second|first)";
+
+const CENTURY_RANGE_RE = new RegExp(
+  `\\b(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century)?\\s*(BCE|BC)?\\s*[–-]\\s*(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century|centuries)\\s*(BCE|BC|CE|AD)?`,
+  "i",
+);
+
+const CENTURY_SINGLE_RE = new RegExp(
+  `(?:(early|mid|middle|late)[\\s-]+)?\\b(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century)\\s*(BCE|BC|CE|AD)?`,
+  "i",
+);
+
+function parseCenturyOrdinal(raw: string | undefined): number {
+  if (!raw) return Number.NaN;
+  const digit = /^(\d{1,2})(?:st|nd|rd|th)$/i.exec(raw.trim());
+  if (digit) return Number(digit[1]);
+  const key = raw.trim().toLowerCase().replace(/\s+/g, "-");
+  return WORD_ORDINAL_CENTURIES[key] ?? Number.NaN;
+}
+
+function parseCenturyRange(label: string): readonly [number, number] | null {
+  const centRange = label.match(CENTURY_RANGE_RE);
+  if (!centRange) return null;
+  const c1 = parseCenturyOrdinal(centRange[1]);
+  const c2 = parseCenturyOrdinal(centRange[3]);
+  if (!Number.isFinite(c1) || !Number.isFinite(c2)) return null;
+  const endBce = /^BC/i.test(centRange[4] ?? "");
+  const startBce = Boolean(centRange[2]) || endBce;
+  const y1 = startBce ? -c1 * 100 : (c1 - 1) * 100 + 1;
+  const y2 = endBce ? -(c2 - 1) * 100 - 1 : c2 * 100;
+  return [Math.min(y1, y2), Math.max(y1, y2)];
+}
+
+function parseCenturySpan(label: string): readonly [number, number] | null {
+  const ranged = parseCenturyRange(label);
+  if (ranged) return ranged;
+  const centSingle = label.match(CENTURY_SINGLE_RE);
+  if (!centSingle) return null;
+  const qual = (centSingle[1] ?? "").toLowerCase();
+  const c = parseCenturyOrdinal(centSingle[2]);
+  if (!Number.isFinite(c)) return null;
+  const isBce = /^BC/i.test(centSingle[3] ?? "");
+  let a = isBce ? -c * 100 : (c - 1) * 100 + 1;
+  let b = isBce ? -(c - 1) * 100 - 1 : c * 100;
+  if (qual === "early") b = a + 39;
+  else if (qual === "late") a = b - 39;
+  else if (qual === "mid" || qual === "middle") {
+    a += 30;
+    b -= 30;
+  }
+  return [a, b];
+}
+
+/** Parse a `graphLinks[].yearLabel` into an inclusive signed `[minYear, maxYear]` span, or `null` for qualitative labels. */
+export function parseYearLabelSpan(yearLabel: string): readonly [number, number] | null {
+  const s = yearLabel.trim();
+  if (!s || /\bmillenni(?:um|a)\b/i.test(s)) return null;
+  const cent = parseCenturySpan(s);
+  if (cent) return cent;
+  const cross = s.match(/(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)/i);
+  if (cross) return [-Number(cross[1]), Number(cross[2])];
+  const hasBce = /\b(?:BCE|BC)\b/i.test(s);
+  const hasCe = /\b(?:CE|AD)\b/i.test(s);
+  const expanded = s.replace(
+    /\b(\d{3,4})\s*[–-]\s*(\d{1,2})\b/g,
+    (m, full: string, abbr: string) => {
+      const candidate = Number(`${full.slice(0, full.length - abbr.length)}${abbr}`);
+      const fullNum = Number(full);
+      const ok =
+        hasBce && !hasCe ? candidate < fullNum && fullNum - candidate < 100 : candidate > fullNum;
+      return ok ? `${full}–${candidate}` : m;
+    },
+  );
+  const cleaned = expanded.replace(MONTH_PREFIX_RE, "");
+  const nums = [...cleaned.matchAll(/\b(\d{1,4})(s)?\b/g)];
+  if (nums.length === 0) return null;
+  const vals = nums.flatMap((m) => {
+    const n = Number(m[1]);
+    return m[2] ? [n, n + 9] : [n];
+  });
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  return hasBce && !hasCe ? [-hi, -lo] : [lo, hi];
+}
+
+/** Elapsed years between `span` and `[from, to]`, returning `0` when overlapping. */
+export function spanGapYears(span: readonly [number, number], from: number, to: number): number {
+  if (span[1] < from) return from - span[1];
+  if (span[0] > to) return span[0] - to;
+  return 0;
+}
+
+/** True when target polity and parsed `yearLabel` both stay within `MAX_GRAPH_LINK_SPAN_GAP` of focal/target spans. */
+export function linkFitsChronologySpan(
+  yearLabel: string,
+  focal: { readonly from: number; readonly to: number },
+  target: { readonly from: number; readonly to: number },
+): boolean {
+  if (spanGapYears([target.from, target.to], focal.from, focal.to) > MAX_GRAPH_LINK_SPAN_GAP) {
+    return false;
+  }
+  const labelSpan = parseYearLabelSpan(yearLabel);
+  if (!labelSpan) return true;
+  return (
+    spanGapYears(labelSpan, focal.from, focal.to) <= MAX_GRAPH_LINK_SPAN_GAP &&
+    spanGapYears(labelSpan, target.from, target.to) <= MAX_GRAPH_LINK_SPAN_GAP
+  );
+}
+
+/** Case-insensitive word-boundary match for lowercase `lowerTerm` inside `lowerHaystack`. */
+export function hasWordBoundaryTerm(lowerHaystack: string, lowerTerm: string): boolean {
+  if (lowerTerm.length < 3 || lowerHaystack.length === 0) return false;
+  let pos = 0;
+  while (pos < lowerHaystack.length) {
+    const idx = lowerHaystack.indexOf(lowerTerm, pos);
+    if (idx < 0) return false;
+    const before = lowerHaystack[idx - 1];
+    const after = lowerHaystack[idx + lowerTerm.length];
+    const leftOk = before === undefined || !/[a-z0-9]/.test(before);
+    const rightOk = after === undefined || !/[a-z0-9]/.test(after);
+    if (leftOk && rightOk) return true;
+    pos = idx + 1;
+  }
+  return false;
+}
 const PROMPT_ECHO_RE =
   /\bgained\b[^.\n]{1,100},\s*while\b[^.\n]{1,70}\bbore\s+the\s+(?:cost|coercion|burden|brunt)\b/i;
 const CONTENT_FILTER_RE = /contentFilter|"code"\s*:\s*"1301"|unsafe or sensitive content/i;
+const WHAT_IS_NOW_RE = /\bwhat is now\b/i;
+const ATLAS_OF_WHEN_RE = /\bAtlas\s+of\s+When\b/i;
+const YEAR_ZERO_RE = /\b(?:0\s*(?:BCE|BC|CE|AD)|year\s+0)\b/i;
+const CONTAINER_ATLAS_CANDIDATE_RE = /\b(?:the|this)\s+atlas\b/gi;
+const CONTAINER_ATLAS_FORCE_RE =
+  /^\s+(?:of\s+When|entry|entries|records?|lifespan|maps|footprint|timeline|window|theme|links|ties|slice)\b/i;
+const ATLAS_MOUNTAINS_AFTER_RE = /^\s+(?:mountains?|ranges?|foothills|preacher|and\s+Rif)\b/i;
+const ATLAS_MOUNTAINS_CTX_RE =
+  /\b(?:Berber|Masmuda|Almohad|Almoravid|Marrakech|Marinid|Mauretania|Maghreb|Tlemcen|Saadi|Rif|mountain)\b/i;
+
+function findContainerAtlasLeak(text: string): string | null {
+  for (const match of text.matchAll(CONTAINER_ATLAS_CANDIDATE_RE)) {
+    const idx = match.index ?? 0;
+    const after = text.slice(idx + match[0].length, idx + match[0].length + 40);
+    if (CONTAINER_ATLAS_FORCE_RE.test(after)) return match[0];
+    const ctx = text.slice(
+      Math.max(0, idx - 120),
+      Math.min(text.length, idx + match[0].length + 120),
+    );
+    if (/\banatomical\b/i.test(ctx)) continue;
+    if (ATLAS_MOUNTAINS_AFTER_RE.test(after)) continue;
+    if (!/^this\b/i.test(match[0]) && ATLAS_MOUNTAINS_CTX_RE.test(ctx)) continue;
+    return match[0];
+  }
+  return null;
+}
 
 function resolveModelRates(modelSpec: string): readonly [number, number, number] {
-  if (modelSpec.endsWith("-free") || modelSpec.startsWith("opencode-go/")) return [0, 0, 0];
+  if (
+    modelSpec.endsWith("-free") ||
+    modelSpec.startsWith("opencode-go/") ||
+    modelSpec.startsWith("nvidia/")
+  ) {
+    return [0, 0, 0];
+  }
   if (modelSpec === "openai/gpt-6-luna") return [0.1, 0.01, 0.5];
   if (modelSpec === "openai/gpt-5.6-luna") return [0.2, 0.02, 1.2];
   return [0.15, 0.03, 0.5];
@@ -137,7 +334,7 @@ export function checkProseStringsHygiene(texts: readonly string[], errors: strin
       `prose hygiene: replace anachronistic textbook label "${sloganMatch[0]}" with a concrete description of royal land, grain, or tribute administration.`,
     );
   }
-  const metaMatch = joined.match(META_LEAK_RE);
+  const metaMatch = joined.match(META_LEAK_RE) ?? joined.match(AI_META_LEAK_RE);
   if (metaMatch) {
     errors.push(
       `prose hygiene: remove meta-prompt reference "${metaMatch[0]}" — state the historical evidence directly without referring to packets or archives as prompt containers.`,
@@ -149,9 +346,33 @@ export function checkProseStringsHygiene(texts: readonly string[], errors: strin
       `prose hygiene: rewrite formulaic phrasing "${echoMatch[0]}" with specific social mechanisms.`,
     );
   }
+  const notJustMatch = joined.match(NOT_JUST_CLICHE_RE) ?? joined.match(AI_CLICHE_PHRASE_RE);
+  if (notJustMatch) {
+    errors.push(
+      `prose hygiene: remove banned AI cliché "${notJustMatch[0]}" — state the historical change directly.`,
+    );
+  }
+  const whatIsNowMatch = joined.match(WHAT_IS_NOW_RE);
+  if (whatIsNowMatch) {
+    errors.push(
+      `prose hygiene: remove geographic crutch "${whatIsNowMatch[0]}" — name historical regions directly.`,
+    );
+  }
+  const atlasLeak = joined.match(ATLAS_OF_WHEN_RE)?.[0] ?? findContainerAtlasLeak(joined);
+  if (atlasLeak) {
+    errors.push(
+      `prose hygiene: remove container self-reference "${atlasLeak}" — state the historical record directly.`,
+    );
+  }
+  const yearZeroMatch = joined.match(YEAR_ZERO_RE);
+  if (yearZeroMatch) {
+    errors.push(
+      `prose hygiene: remove invalid year-zero phrasing "${yearZeroMatch[0]}" (astronomical/Proleptic calendar uses 1 BCE followed by 1 CE).`,
+    );
+  }
 }
 
-function collectOverlayProseStrings(overlay: SynthesisOverlay): string[] {
+export function collectOverlayProseStrings(overlay: SynthesisOverlay): string[] {
   return [
     overlay.historianIntro.headline,
     ...overlay.historianIntro.paragraphs,
@@ -385,13 +606,19 @@ export function selectPriorityWikiSections(wp: ParsedWikipediaArticle | undefine
 export function collectArticleSectionSlices(
   wp: ParsedWikipediaArticle | undefined,
   maxBudget = 9600,
+  preferSection?: (sec: { heading: string; paragraphs: readonly string[] }) => boolean,
 ): Array<{ heading: string; body: string }> {
   if (!wp) return [];
   const slices: Array<{ heading: string; body: string }> = [];
   let budget = maxBudget;
-  for (const sec of selectPriorityWikiSections(wp)) {
+  const ranked = selectPriorityWikiSections(wp);
+  const sections = preferSection
+    ? [...ranked.filter(preferSection), ...ranked.filter((s) => !preferSection(s))]
+    : ranked;
+  const perSecCap = sections.length <= 2 ? 3200 : preferSection ? 1600 : 1400;
+  for (const sec of sections) {
     if (budget <= 140) break;
-    const body = sec.paragraphs.join(" ").slice(0, Math.min(budget, 1400)).trim();
+    const body = sec.paragraphs.join(" ").slice(0, Math.min(budget, perSecCap)).trim();
     if (!body) continue;
     slices.push({ heading: sec.heading, body });
     budget -= body.length;
@@ -411,9 +638,41 @@ export function formatWikiPromptLines(
   return [
     `${prefix}: ${wp.title}`,
     ...(wp.leadSummary ? [`Summary: ${wp.leadSummary}`] : []),
+    ...(wp.infoboxFacts?.length ? ["Infobox facts:", ...wp.infoboxFacts.map((f) => `- ${f}`)] : []),
     ...leads.map((p, i) => `Lead ${i + 1}: ${p.text}`),
     ...slices.map((s) => `Section "${s.heading}": ${s.body}`),
   ];
+}
+
+const DISAMBIG_HTML_MARKER_RE = /\bid=["']disambigbox["']|\bclass=["'][^"']*\bdmbox\b/i;
+const DISAMBIG_SHORT_DESC_RE =
+  /^(?:Topics referred to by the same term|Disambiguation page|Index of articles associated with the same name)$/i;
+const DISAMBIG_REFER_RE = /\b(?:may|can|most (?:often|commonly)) refer(?:s)? to\b/i;
+
+export function isDisambiguationBundle(
+  bytes: Uint8Array,
+  article: ParsedWikipediaArticle,
+): boolean {
+  if (DISAMBIG_SHORT_DESC_RE.test(article.shortDescription ?? "")) return true;
+  if (DISAMBIG_REFER_RE.test(article.leadSummary)) return true;
+  let html = "";
+  try {
+    const raw = JSON.parse(new TextDecoder().decode(bytes)) as { html?: unknown };
+    if (typeof raw.html === "string") html = raw.html;
+  } catch {
+    return false;
+  }
+  if (DISAMBIG_HTML_MARKER_RE.test(html)) return true;
+  if (article.sections.length === 0 || article.leadParagraphs.length === 0) {
+    const sec0Match =
+      /<section\b[^>]*data-mw-section-id=["']0["'][^>]*>([\s\S]*?)<\/section>/i.exec(html);
+    const sec0 = sec0Match?.[1] ?? html.slice(0, 12_000);
+    const leadText = [...sec0.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((m) => m[1]?.replace(/<[^>]+>/g, " ") ?? "")
+      .join(" ");
+    if (DISAMBIG_REFER_RE.test(leadText)) return true;
+  }
+  return false;
 }
 
 /** Read a pinned English Wikipedia article from Vault, skipping disambiguation stubs. */
@@ -426,7 +685,7 @@ export async function resolveCleanWikiArticle(
   const hit = await vault.get("wikipedia", `en:${clean}`);
   if (hit.status !== "hit") return undefined;
   const article = parseWikipediaBundle(hit.bytes, "en");
-  if (/\bmay refer to\b/i.test(article.leadSummary)) return undefined;
+  if (isDisambiguationBundle(hit.bytes, article)) return undefined;
   return article;
 }
 

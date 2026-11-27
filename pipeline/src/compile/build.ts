@@ -30,6 +30,7 @@ import {
   LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
+  LENS_META,
   MAP_LENSES,
   MuseumArchivesShardSchema,
   OriginTrailsSchema,
@@ -47,11 +48,11 @@ import {
   loadLocalArchivesCorpus,
   type ParsedGlottolog,
   parseGlottolog,
-  parseWikipediaBundle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import { syncIntroPeekDoors } from "./catalogs/dossiers/harvest-graph.ts";
 import { buildSeedContent, summarizeDossier } from "./catalogs/dossiers/seed-dossiers.ts";
+import { assignCityLiveDoors } from "./city-doors.ts";
 import {
   compileBeliefsList,
   compileConflictsList,
@@ -68,7 +69,12 @@ import {
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { compileLandOutline } from "./land-outline.ts";
-import { assignDossierHostPolities, buildAllPolityBriefs } from "./polity-briefs.ts";
+import { resolveCleanWikiArticle } from "./llm-batch.ts";
+import {
+  assignDossierHostPolities,
+  buildAllPolityBriefs,
+  scrubMetaLeakProse,
+} from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
 import { enrichRabbitHolesAndBacklinks } from "./rabbit-holes.ts";
 import { packReliefDirToPmtiles } from "./relief-tiles.ts";
@@ -161,12 +167,8 @@ async function resolveCityWikiUrl(
   name: string,
   country: string,
 ): Promise<string | undefined> {
-  const cand = resolveCityWikiTitle(name, country);
-  const hit = await vault.get("wikipedia", `en:${cand}`);
-  if (hit.status !== "hit") return undefined;
-  const article = parseWikipediaBundle(hit.bytes, "en");
-  if (/\bmay refer to\b/i.test(article.leadSummary)) return undefined;
-  return article.url;
+  const article = await resolveCleanWikiArticle(vault, resolveCityWikiTitle(name, country));
+  return article?.url;
 }
 
 const MAX_INLINE_CITIES = 100;
@@ -204,8 +206,10 @@ async function hydrateCitiesWithPlacePass(
     matches.push({
       idx,
       score: scoreCityInlinePriority(city),
-      blurb: parsed.data.blurb,
-      ...(parsed.data.signatureDetail ? { detail: parsed.data.signatureDetail } : {}),
+      blurb: scrubMetaLeakProse(parsed.data.blurb),
+      ...(parsed.data.signatureDetail
+        ? { detail: scrubMetaLeakProse(parsed.data.signatureDetail) }
+        : {}),
       model: pass.model,
       promptVersion: pass.promptVersion,
       synthesizedAt: pass.synthesizedAt,
@@ -326,10 +330,61 @@ function pruneSources(
   return fallback ? [fallback] : [];
 }
 
+function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
+  const lensLines = MAP_LENSES.map(
+    (lens) => `- **${LENS_META[lens].label}** (\`${lens}\`): ${LENS_META[lens].question}`,
+  ).join("\n");
+  return [
+    "# Palimpsest",
+    "",
+    `> A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench spanning 5,400+ years (${stats.politiesCount} polities, ${stats.citiesCount} cities, ${stats.languagesCount} languages, ${stats.dossiersCount} dossiers, ${stats.entitiesCount} entities, ${stats.trailsCount} origin trails, ${stats.lettersCount} primary letters, ${stats.aksharaBooksCount} archival books with ${stats.aksharaTablesCount} tables, and ${stats.museumCount} open-access museum items).`,
+    "",
+    "## Six Human-First Lenses",
+    lensLines,
+    "",
+    "## Canonical Routes",
+    `- Globe Workbench: ${siteUrl}/`,
+    `- Search & Directory: ${siteUrl}/explore`,
+    `- Search Query Template: ${siteUrl}/explore?q={query}`,
+    `- Realm Almanac Directory: ${siteUrl}/polity`,
+    `- Realm Almanac Brief: ${siteUrl}/polity?slug={slug}`,
+    `- Historical Dossier: ${siteUrl}/dossier/{slug}`,
+    `- Everyday Origin Trail: ${siteUrl}/trail/{slug}`,
+    `- Entity Portrait: ${siteUrl}/entity/{slug}`,
+    `- About: ${siteUrl}/about`,
+    `- AI Transparency & Verification: ${siteUrl}/ai`,
+    `- Credits & Open Licenses: ${siteUrl}/credits`,
+    "",
+    "## Headless JSON API (`/api/v1/`)",
+    `- Manifest: ${siteUrl}/api/v1/manifest.json`,
+    `- Atlas Index: ${siteUrl}/api/v1/atlas-index.json`,
+    `- Runtime Capabilities: ${siteUrl}/api/v1/runtime.json`,
+    `- Origin Trails Index: ${siteUrl}/api/v1/trails.json`,
+    `- Entities Index: ${siteUrl}/api/v1/entities-index.json`,
+    `- Polities Index & Tones: ${siteUrl}/api/v1/polities-index.json, ${siteUrl}/api/v1/polity-tones.json`,
+    `- Cities, Languages & Global Arcs: ${siteUrl}/api/v1/cities.json, ${siteUrl}/api/v1/peoples.json, ${siteUrl}/api/v1/global-arcs.json`,
+    `- Land Outlines: ${siteUrl}/api/v1/land.json`,
+    `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json`,
+    `- Thematic Layers: ${siteUrl}/api/v1/conflicts.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
+    `- Discoveries Shards: ${siteUrl}/api/v1/discoveries/stem.json, ${siteUrl}/api/v1/discoveries/humanities.json`,
+    `- Per-Record Shards: ${siteUrl}/api/v1/dossiers/{slug}.json, ${siteUrl}/api/v1/trails/{slug}.json, ${siteUrl}/api/v1/entities/{slug}.json, ${siteUrl}/api/v1/polities/{slug}.json`,
+    `- Dot-Notes Shards: ${siteUrl}/api/v1/notes/{places|languages|archives}-{0..f}.json (archives-0..3, languages-0..f, places-0..f)`,
+    `- Ground Drill Spatial Shards: ${siteUrl}/api/v1/ground/manifest.json, ${siteUrl}/api/v1/ground/{tileKey}.json`,
+    `- Live Worker D1 Endpoints (active when runtime.json has "mode": "worker-d1"): ${siteUrl}/api/v1/search?q={query}, ${siteUrl}/api/v1/ground?lat={lat}&lon={lon}&year={year}, ${siteUrl}/api/v1/nearby-wiki?lat={lat}&lon={lon}`,
+    "",
+    "## Provenance & Open Licensing",
+    "- Every historical claim, link, and primary voice carries a structured `SourceCitation` verified against pinned sources at build time.",
+    "- Wikipedia-derived prose is licensed under CC BY-SA 4.0; Cliopatria, Glottolog, Chandler, Project Akshara, and Paper Lanterns carry CC BY 4.0 / CC0 / Public Domain terms; Wikidata and Met/Cleveland/Art Institute of Chicago open-access records are CC0.",
+    `- Full source attributions & AI methodology: ${siteUrl}/credits and ${siteUrl}/ai`,
+    "",
+  ].join("\n");
+}
+
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
   lastMod: string,
+  stats: AtlasIndex["stats"],
   dossierSlugs: readonly string[],
   trailSlugs: readonly string[],
   entitySlugs: readonly string[],
@@ -337,6 +392,7 @@ function emitEdgeAndSeoFiles(
   const urls = [
     `${siteUrl}/`,
     `${siteUrl}/explore`,
+    `${siteUrl}/polity`,
     `${siteUrl}/about`,
     `${siteUrl}/ai`,
     `${siteUrl}/credits`,
@@ -357,12 +413,13 @@ function emitEdgeAndSeoFiles(
   );
   writeFileSync(
     join(webStatic, "robots.txt"),
-    `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+    `User-agent: *\nAllow: /\n\n# Agent & LLM guide: ${siteUrl}/llms.txt\nSitemap: ${siteUrl}/sitemap.xml\n`,
     "utf8",
   );
+  writeFileSync(join(webStatic, "llms.txt"), formatLlmsTxt(siteUrl, stats), "utf8");
   writeFileSync(
     join(webStatic, "_headers"),
-    `/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
+    `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
     "utf8",
   );
 }
@@ -421,7 +478,11 @@ function writeArchivesArtifacts(
   apiOutWeb: string | null,
   archivesIndex: ArchivesIndex,
 ): void {
-  writeJsonDual(apiOutData, apiOutWeb, "archives.json", archivesIndex);
+  const slimArchivesIndex = ArchivesIndexSchema.parse({
+    ...archivesIndex,
+    museumArtifacts: archivesIndex.museumArtifacts.map(({ media: _media, ...rest }) => rest),
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives.json", slimArchivesIndex);
   const museumShard = MuseumArchivesShardSchema.parse({
     schemaVersion: 1,
     generatedAt: archivesIndex.generatedAt,
@@ -502,7 +563,6 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
     enrichedCitiesCount = hydrated.enrichedCount;
-    writeJsonDual(apiOutData, apiOutWeb, "cities.json", cities);
 
     seedContent = await buildSeedContent(vault, localCorpus.excerpts);
     validatedEntitySummaries = EntitySummariesSchema.parse(seedContent.entitySummaries);
@@ -512,6 +572,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       vault,
     );
     syncIntroPeekDoors(seedContent.dossiers, validatedEntitySummaries);
+    assignCityLiveDoors(
+      cities,
+      seedContent.dossiers,
+      validatedEntitySummaries,
+      seedContent.beacons,
+    );
+    writeJsonDual(apiOutData, apiOutWeb, "cities.json", cities);
     archivesIndex = buildArchivesIndexData(generatedAt, localCorpus, seedContent);
     strat = loadCliopatriaStratigraphy(clioZip);
     polityResult = await buildAllPolityBriefs({
@@ -726,6 +793,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     webStatic,
     siteUrl,
     generatedAt.slice(0, 10),
+    stats,
     dossierSlugs,
     trailSlugs,
     entitySlugs,

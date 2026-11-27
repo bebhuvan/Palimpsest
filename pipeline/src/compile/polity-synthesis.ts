@@ -31,6 +31,7 @@ import {
   checkProseStringsHygiene,
   collectArticleSectionSlices,
   completeOverlayJson,
+  createModelSelector,
   createTelemetryState,
   logCallCost,
   recordUsage,
@@ -45,6 +46,7 @@ import {
   preparePolityCompilationEnv,
   resolvePolityWikiBundle,
   type SlottedPolitySeed,
+  wikidataEntityFitsSpan,
 } from "./polity-briefs.ts";
 
 export const POLITY_PROMPT_VERSION = "polity-v1.4";
@@ -61,10 +63,10 @@ NORTH STAR & EDITORIAL STANDARDS:
 - Depth calibration (CRITICAL):
   * Rich polities (long Wikipedia excerpts or multiple substantive historical sections): write 4 rich paragraphs in "overview" (each 200-680 chars). Cover: (1) geography, capitals, origins, and military foundation; (2) governance, fiscal extraction, law, commerce, and religious/cultural institutions; (3) lived society and human cost—peasantry, women, slaves, guilds, conscripts, minorities, caste or status boundaries where documented; (4) internal cracks, revolts, succession bloodshed, plagues, external invasions, and dissolution. Include "closerLook" whenever an arresting, human-scale detail exists in EVIDENCE.
   * Sparse polities (short summary, minimal sections, or mainly boundary/dynastic metadata): write 2 or 3 tight paragraphs stating strictly what territory, seats, rulers, tongues, and regional neighbors are verified. Never pad thin facts with generic filler to reach 4 paragraphs, and OMIT "closerLook" when evidence is thin.
-- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the".
+- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt".
 - No parenthetical academic citations: never drop raw Wikipedia inline references like "Kim (2015)", "Smith (1998)", or "et al." into prose—attribute naturally ("archaeologists estimate", "excavations indicate", "chroniclers recorded").
 - No comparative apologia or uncritical ideological clichés: never rank evils or soften one rule against another ("more oppressively than", "less brutal than", "far harsher than Dutch rule") and never repeat dated textbook labels ("state socialism", "first welfare state") uncritically—describe each regime's concrete taxes, laws, confiscations, and coercion directly.
-- Strict honesty: assert only claims supported by the supplied EVIDENCE packet. Never fabricate rulers, years, taxes, or casualties.
+- Strict honesty: assert only claims supported by the supplied EVIDENCE packet. Never fabricate rulers, years, taxes, or casualties, and NEVER attribute events, rulers, or scholars from "Neighboring dossiers" (different polities/eras) to this polity.
 - End every headline, paragraph, closerLook note, and turning-point detail cleanly on complete words and punctuation—never end with "c." or "ca.".
 
 RETURN STRICT JSON MATCHING THIS SCHEMA:
@@ -320,6 +322,26 @@ function collectLinkedQidsFromSummary(wd: WikidataSummary): Qid[] {
   ];
 }
 
+function isDirectEnWikiTitle(title: string | undefined): title is string {
+  return Boolean(title && !/^[a-z-]+\.wikipedia\.org\//i.test(title));
+}
+
+async function loadSpanFittingWikidata(
+  vault: Vault,
+  seed: SlottedPolitySeed,
+  linkedQids: Set<Qid>,
+  imageTitles: Set<string>,
+): Promise<WikidataSummary | undefined> {
+  if (!seed.qid) return undefined;
+  const hit = await vault.get("wikidata", seed.qid);
+  if (hit.status !== "hit") return undefined;
+  const parsedWd = summarizeWikidataEntity(parseWikidataEntity(hit.bytes));
+  if (!wikidataEntityFitsSpan(parsedWd, seed)) return undefined;
+  for (const q of collectLinkedQidsFromSummary(parsedWd)) linkedQids.add(q);
+  if (parsedWd.imageFileTitle) imageTitles.add(parsedWd.imageFileTitle);
+  return parsedWd;
+}
+
 async function inspectPolityHarvestSeed(
   vault: Vault,
   seed: SlottedPolitySeed,
@@ -327,18 +349,11 @@ async function inspectPolityHarvestSeed(
   wikiTitles: Set<string>,
   imageTitles: Set<string>,
 ): Promise<void> {
-  let wd: WikidataSummary | undefined;
-  if (seed.qid) {
-    const hit = await vault.get("wikidata", seed.qid);
-    if (hit.status === "hit") {
-      wd = summarizeWikidataEntity(parseWikidataEntity(hit.bytes));
-      for (const q of collectLinkedQidsFromSummary(wd)) linkedQids.add(q);
-      if (wd.imageFileTitle) imageTitles.add(wd.imageFileTitle);
-    }
-  }
+  const wd = await loadSpanFittingWikidata(vault, seed, linkedQids, imageTitles);
   const bundle = await resolvePolityWikiBundle(vault, seed, wd);
+  if (isDirectEnWikiTitle(seed.wikipediaTitle)) wikiTitles.add(seed.wikipediaTitle);
   const chosenTitle = bundle.title ?? seed.wikipediaTitle ?? wd?.sitelinks.enwiki;
-  if (!bundle.article && chosenTitle) wikiTitles.add(chosenTitle);
+  if (!bundle.article && isDirectEnWikiTitle(chosenTitle)) wikiTitles.add(chosenTitle);
 }
 
 async function collectPolityHarvestNeeds(vault: Vault, batch: readonly SlottedPolitySeed[]) {
@@ -471,7 +486,9 @@ export function measurePolityEvidenceTier(ctx: PolityEvidenceInput): EvidenceTie
   const wikiChars = leadChars + sectionChars;
   const sectionCount = slices.length;
 
-  if (!ctx.wp || wikiChars < 1200 || sectionCount === 0) {
+  const hasMediumEvidence =
+    Boolean(ctx.wp) && (wikiChars >= 1200 || (wikiChars >= 950 && sectionCount >= 1));
+  if (!hasMediumEvidence) {
     return {
       tier: "sparse",
       wikiChars,
@@ -506,6 +523,9 @@ export function formatWikiExcerpts(ctx: PolityEvidenceInput): string[] {
   return [
     `Wikipedia article: ${ctx.wpTitle ?? ctx.wp.title}`,
     ...(ctx.wp.leadSummary ? [`Wikipedia lead summary: ${ctx.wp.leadSummary}`] : []),
+    ...(ctx.wp.infoboxFacts?.length
+      ? ["Wikipedia infobox facts:", ...ctx.wp.infoboxFacts.map((f) => `- ${f}`)]
+      : []),
     ...ctx.wp.leadParagraphs.slice(0, 3).map((p, i) => `Lead paragraph ${i + 1}: ${p.text}`),
     ...collectArticleSectionSlices(ctx.wp).map((s) => `Section "${s.heading}": ${s.body}`),
   ];
@@ -543,11 +563,14 @@ export function formatPolityLinksSummary(ctx: PolityEvidenceInput): string[] {
       .map((a) => `${a.title} (${formatYearSpan(a.year, a.year)})`);
     lines.push(`Primary archives nearby: ${archs.join("; ")}`);
   }
-  if (ctx.relatedDossiers.length) {
+  const inSpanDossiers = ctx.relatedDossiers.filter(
+    (d) => d.focalYear >= ctx.seed.from - 50 && d.focalYear <= ctx.seed.to + 50,
+  );
+  if (inSpanDossiers.length) {
     lines.push(
-      `Deep dossiers nearby: ${ctx.relatedDossiers
+      `Neighboring dossiers (DIFFERENT polities/eras — context only, NEVER attribute their events, rulers, or scholars to ${ctx.seed.name}): ${inSpanDossiers
         .slice(0, 3)
-        .map((d) => d.title)
+        .map((d) => `${d.title} (${d.eraLabel})`)
         .join("; ")}`,
     );
   }
@@ -723,10 +746,18 @@ async function generateAndRepairOverlay(
   item: SynthesisWorkItem,
   modelSpec: string,
   state: TelemetryState,
-  fallbackModelSpec?: string,
+  fallback?: string | readonly string[],
+  reasoningEffort: "low" | "medium" | "high" | "max" = "low",
 ): Promise<PolityBriefOverlay> {
   const tier = measurePolityEvidenceTier(item.ctx);
   const userPrompt = formatPolityUserPrompt(item.ctx, tier);
+  const isPool = Array.isArray(fallback) && fallback.length > 0;
+  const retryOpts = isPool
+    ? { retries: 0, retryDelayMs: 0, timeoutMs: 150_000 }
+    : { retries: 3, retryDelayMs: 1200, timeoutMs: 90_000 };
+  const repairRetryOpts = isPool
+    ? retryOpts
+    : { retries: 2, retryDelayMs: 1200, timeoutMs: 90_000 };
   const first = await completeOverlayJson(
     {
       modelSpec,
@@ -734,13 +765,11 @@ async function generateAndRepairOverlay(
       userPrompt,
       temperature: 0.55,
       maxTokens: 4000,
-      reasoningEffort: "low",
-      retries: 3,
-      retryDelayMs: 1200,
-      timeoutMs: 90_000,
+      reasoningEffort,
+      ...retryOpts,
     },
     item.ctx.seed.slug,
-    fallbackModelSpec,
+    fallback,
   );
   let callUsd = recordUsage(state, first.usage, first.modelSpec);
   const v1 = validateCandidateOverlay(
@@ -757,20 +786,21 @@ async function generateAndRepairOverlay(
   }
 
   const repairPrompt = formatRepairPrompt(userPrompt, first.parsed, v1.error);
+  const repairFallback = isPool
+    ? [...new Set([modelSpec, ...fallback].filter((m) => m !== first.modelSpec))]
+    : fallback;
   const second = await completeOverlayJson(
     {
-      modelSpec,
+      modelSpec: first.modelSpec,
       systemPrompt: POLITY_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
       temperature: 0.35,
       maxTokens: 4000,
-      reasoningEffort: "low",
-      retries: 2,
-      retryDelayMs: 1200,
-      timeoutMs: 90_000,
+      reasoningEffort,
+      ...repairRetryOpts,
     },
     item.ctx.seed.slug,
-    fallbackModelSpec,
+    repairFallback,
   );
   callUsd += recordUsage(state, second.usage, second.modelSpec);
   const v2 = validateCandidateOverlay(
@@ -848,6 +878,7 @@ export async function collectNonSparsePolityPassQueue(
   opts: SynthesizePolitiesOptions,
   passId: string,
   promptVersion: string,
+  includeSparse = false,
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number; skippedSparse: number }> {
   let skippedSparse = 0;
   const preSkipSlugs =
@@ -859,7 +890,7 @@ export async function collectNonSparsePolityPassQueue(
     vault,
     opts,
     async ({ ctx, evidenceSha256 }) => {
-      if (measurePolityEvidenceTier(ctx).tier === "sparse") {
+      if (!includeSparse && measurePolityEvidenceTier(ctx).tier === "sparse") {
         skippedSparse += 1;
         return true;
       }
@@ -897,15 +928,16 @@ async function runWorkItem(
   vault: Vault,
   modelSpec: string,
   state: TelemetryState,
-  fallbackModelSpec?: string,
+  fallback?: string | readonly string[],
+  reasoningEffort: "low" | "medium" | "high" | "max" = "low",
 ): Promise<void> {
-  const overlay = await generateAndRepairOverlay(item, modelSpec, state, fallbackModelSpec);
+  const overlay = await generateAndRepairOverlay(item, modelSpec, state, fallback, reasoningEffort);
   await vault.putPolitySynthesis(overlay);
 }
 
 /**
  * Synthesize crisp, evidence-pinned `PolityBriefOverlay` records into `data/vault` using Z.AI prefix
- * caching (solo warmup item #1 followed by bounded concurrency) and live USD budget protection.
+ * caching or OpenCode pool rotation and live USD budget protection.
  */
 export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}): Promise<{
   synthesized: number;
@@ -917,8 +949,8 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
   estimatedUsd: number;
 }> {
   const rootDir = opts.rootDir ?? process.cwd();
-  const modelSpec = opts.modelSpec ?? DEFAULT_SYNTHESIS_MODEL;
-  const fallbackModelSpec = opts.fallbackModelSpec;
+  const selector = createModelSelector(opts, DEFAULT_SYNTHESIS_MODEL);
+  const reasoningEffort = opts.reasoningEffort ?? "low";
   const concurrency = Math.max(1, Math.min(5, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 4.5;
   const vault = new Vault(join(rootDir, "data/vault"));
@@ -927,7 +959,7 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
     const { queue, skipped } = await prepareWorkQueue(rootDir, vault, opts);
     if (opts.dryRun || queue.length === 0) {
       console.log(
-        `Polity synthesis${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${modelSpec}`,
+        `Polity synthesis${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${selector.summary}`,
       );
       return {
         synthesized: 0,
@@ -941,12 +973,24 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
     }
 
     const state = createTelemetryState();
+    const warmupNote = selector.isOpencodePool ? "" : "warmup #1 solo then ";
 
     console.log(
-      `Polity synthesis [${POLITY_PROMPT_VERSION}] -> ${modelSpec}: running ${queue.length} (skipped=${skipped}), warmup #1 solo then concurrency=${concurrency}, budget cap=$${maxUsd.toFixed(2)}`,
+      `Polity synthesis [${POLITY_PROMPT_VERSION}] -> ${selector.summary}: running ${queue.length} (skipped=${skipped}), ${warmupNote}concurrency=${concurrency}, budget cap=$${maxUsd.toFixed(2)}`,
     );
-    await runBoundedConcurrency(queue, concurrency, maxUsd, state, (item) =>
-      runWorkItem(item, vault, modelSpec, state, fallbackModelSpec),
+    await runBoundedConcurrency(
+      queue,
+      concurrency,
+      maxUsd,
+      state,
+      (item) => {
+        const picked = selector.pick();
+        const fallback =
+          picked.fallbackModels.length > 0 ? picked.fallbackModels : opts.fallbackModelSpec;
+        return runWorkItem(item, vault, picked.modelSpec, state, fallback, reasoningEffort);
+      },
+      (item) => item.ctx.seed.slug,
+      selector.isOpencodePool,
     );
 
     const cachePct =

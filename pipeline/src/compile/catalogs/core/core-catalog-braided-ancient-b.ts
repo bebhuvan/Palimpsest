@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 /** 15 ancient & medieval braided crossroads dossiers across all eight world regions (Part B). */
@@ -16,6 +17,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.7,
     primaryQid: "Q189616",
     wpTitle: "Ellora Caves",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["ellora-rashtrakuta-deccan-780"],
     headline:
       "Along one continuous two-kilometer Sahyadri basalt scarp, Deccan stonecutters carved Buddhist, Shaiva, and Jain sanctuaries from the living cliff downward.",
     paragraphs: [
@@ -412,6 +414,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         label: "Baltic Furs for Samanid Silver",
         summary:
           "Rus boats exchanged arctic squirrel and black-fox pelts for pure stamped Central Asian silver bullion.",
+        dossierSlug: "samanid-bukhara-950",
       },
     ],
     beacons: [
@@ -609,6 +612,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         label: "Arabic-to-Latin Clinical Manuals",
         summary:
           "Constantine the African translated Kairouan textbooks by Ibn al-Jazzar at Monte Cassino, transforming European medicine.",
+        dossierSlug: "salerno-trotula-medicine-1120",
       },
     ],
     beacons: [
@@ -760,8 +764,8 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
     region: "southeast-asia-oceania",
     coords: [108.11, 15.77],
     zoom: 4.8,
-    primaryQid: "Q10796830",
-    wpTitle: "Mỹ Sơn",
+    primaryQid: "Q216786",
+    wpTitle: "Champa",
     headline:
       "Even while rival Hindu Cham kings and Confucian-Buddhist Đại Việt rulers battled along mountain borders, Vietnamese soil and Cham drought-hardy rice transformed Asian agriculture.",
     paragraphs: [
@@ -853,7 +857,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         qid: "Q5069872",
         wpTitle: "Champa rice",
         kind: "work",
-        facet: "daily-life",
+        facet: "earth",
         name: "Champa 60-Day Rice Cultivar",
         subtitle: "Asian agricultural turning point",
         dateLabel: "transmitted 1012 CE",
@@ -964,6 +968,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         label: "Sahara Rock-Salt for Niger Rice & Gold",
         summary:
           "Camel caravans swapped mined desert rock salt slabs for flooded Niger delta dried fish, millet, rice, and Bambuk alluvial gold.",
+        dossierSlug: "timbuktu-1325",
       },
       {
         id: "arc-djenne-akan-forest",
@@ -1666,6 +1671,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
   {
     slug: "palermo-toledo-translations-1150",
     kind: "place",
+    hostPolitySlug: "kingdom-of-castile",
     title: "Toledo & Palermo: Where Arabic, Hebrew, Greek & Latin Met (1150 CE)",
     subtitle:
       "Multi-ethnic translation teams rendering Ibn Sina, Euclid, and Ptolemy—plus al-Idrisi's Silver Map of the Known World",
@@ -2081,6 +2087,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         label: "Southern Song Longquan Celadon & Tea Ships",
         summary:
           "Merchant fleets fitted with magnetic mariner compasses carried packed jade-green porcelain and compressed tea bricks overseas.",
+        dossierSlug: "quanzhou-zaytun-port-1280",
       },
       {
         id: "arc-hangzhou-kamakura-zen",

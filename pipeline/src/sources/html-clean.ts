@@ -200,7 +200,7 @@ export function stripWikimediaBoilerplate(
 }
 
 const ABBREV_TOKEN_RE =
-  /^(?:c|ca|cf|e\.g|i\.e|etc|vs|al|ed|rev|vol|no|nos|pp|fig|ch|sec|pt|st|dr|mr|mrs|ms|prof|jr|sr|mt|ft|gen|col|lt|capt|maj|sgt|b\.c|b\.c\.e|a\.d|c\.e|fl|lit|est|approx|jan|feb|mar|apr|aug|sept|sep|oct|nov|dec|[a-z])$/i;
+  /^(?:c|ca|cf|e\.g|i\.e|etc|vs|al|ed|rev|vol|no|nos|pp|fig|ch|sec|pt|st|dr|mr|mrs|ms|prof|jr|sr|mt|ft|gen|col|lt|capt|maj|sgt|b\.c|b\.c\.e|a\.d|c\.e|fl|lit|est|approx|jan|feb|mar|apr|aug|sept|sep|oct|nov|dec|skt|trans|tr|ibid|op|cit|viz|sc|i\.a)$/i;
 
 function isAbbreviationEnd(text: string, dotIndex: number): boolean {
   let start = dotIndex - 1;
@@ -208,7 +208,9 @@ function isAbbreviationEnd(text: string, dotIndex: number): boolean {
   const token = text.slice(start + 1, dotIndex);
   if (token === "") return true;
   if (ABBREV_TOKEN_RE.test(token)) return true;
-  // Single uppercase initial (e.g. "J. M. Rigg") except Roman numerals ending a sentence before uppercase
+  if (/^(?:[A-Z]\.){2,}$/.test(`${token}.`)) return true;
+  if (/^[a-z]$/.test(token)) return true;
+  // Single uppercase initial (e.g. "J. M. Rigg") except Roman numerals / pronoun "I." ending a sentence before uppercase
   if (/^[A-Z]$/.test(token)) {
     const after = text.slice(dotIndex + 1).trimStart();
     if (!/^[IVX]$/.test(token) || /^[A-Z]\.|^[a-z0-9]/.test(after)) return true;
@@ -250,13 +252,11 @@ export interface HtmlElementMatch {
   body: string;
 }
 
-function nextTagElement(
+function resolveOpenTagElement(
   html: string,
   tagLower: string,
-  from: number,
+  open: NonNullable<ReturnType<typeof findNextOpenTag>>,
 ): HtmlElementMatch | undefined {
-  const open = findNextOpenTag(html, tagLower, from);
-  if (!open) return undefined;
   if (open.selfClosing) {
     return { start: open.openStart, end: open.openEnd + 1, attrs: open.attrs, body: "" };
   }
@@ -270,7 +270,16 @@ function nextTagElement(
   };
 }
 
-/** Find the first balanced `<tagName>` element whose attributes satisfy `attrPredicate`. */
+function nextTagElement(
+  html: string,
+  tagLower: string,
+  from: number,
+): HtmlElementMatch | undefined {
+  const open = findNextOpenTag(html, tagLower, from);
+  return open ? resolveOpenTagElement(html, tagLower, open) : undefined;
+}
+
+/** Find the first balanced `<tagName>` element whose attributes satisfy `attrPredicate`, descending into non-matching elements. */
 export function findFirstMatchingElement(
   html: string,
   tagName: string,
@@ -279,10 +288,13 @@ export function findFirstMatchingElement(
   const tagLower = tagName.toLowerCase();
   let cursor = 0;
   while (cursor < html.length) {
-    const el = nextTagElement(html, tagLower, cursor);
-    if (!el) return undefined;
-    if (attrPredicate(el.attrs)) return el;
-    cursor = el.end;
+    const open = findNextOpenTag(html, tagLower, cursor);
+    if (!open) return undefined;
+    if (!attrPredicate(open.attrs)) {
+      cursor = open.openEnd + 1;
+      continue;
+    }
+    return resolveOpenTagElement(html, tagLower, open);
   }
   return undefined;
 }

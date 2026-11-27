@@ -72,6 +72,12 @@ const POST_1930_CLEARANCES: Readonly<Record<string, Post1930Clearance>> = {
   "vivekananda-letters-1944": { pubYear: 1944, authorDeathYear: 1902, pdBasis: "pd-worldwide" },
   "bapu-mira-letters": { pubYear: 1949, authorDeathYear: 1948, pdBasis: "pd-worldwide" },
   "gandhi-famous-letters-1947": { pubYear: 1947, authorDeathYear: 1948, pdBasis: "pd-india" },
+  "gandhi-sardar-patel": { pubYear: 1957, authorDeathYear: 1948, pdBasis: "pd-india" },
+  "rammohun-roy-letters-and-petitions": {
+    pubYear: 1962,
+    authorDeathYear: 1833,
+    pdBasis: "pd-india",
+  },
 };
 
 const VOLUME_ROUTING: Readonly<Record<string, VolumeRoutingMeta>> = {
@@ -108,6 +114,22 @@ const VOLUME_ROUTING: Readonly<Record<string, VolumeRoutingMeta>> = {
     linkedDossierSlug: "mysore-malabar-1792",
   },
   "broughton-mahratta-1809": { region: "south-asia" },
+  "anandabai-joshee-life-letters-1888": {
+    region: "south-asia",
+    linkedDossierSlug: "bengal-cosmopolis-1913",
+  },
+  "rammohun-roy-life-letters-1914": {
+    region: "south-asia",
+    linkedDossierSlug: "bengal-cosmopolis-1913",
+  },
+  "rammohun-roy-letters-and-petitions": {
+    region: "south-asia",
+    linkedDossierSlug: "bengal-cosmopolis-1913",
+  },
+  "tagore-glimpses-of-bengal-1921": {
+    region: "south-asia",
+    linkedDossierSlug: "bengal-cosmopolis-1913",
+  },
   "tagore-letters-1917": { region: "south-asia", linkedDossierSlug: "bengal-cosmopolis-1913" },
   "tagore-letters-to-a-friend-1928": {
     region: "south-asia",
@@ -121,15 +143,74 @@ const VOLUME_ROUTING: Readonly<Record<string, VolumeRoutingMeta>> = {
     region: "south-asia",
     linkedDossierSlug: "bengal-cosmopolis-1913",
   },
+  "nehru-father-daughter-letters-1929": {
+    region: "south-asia",
+    linkedDossierSlug: "india-partition-1947",
+  },
   "bapu-mira-letters": { region: "south-asia" },
-  "gandhi-famous-letters-1947": { region: "south-asia" },
-  "hooker-tour-1848": { region: "south-asia" },
+  "gandhi-famous-letters-1947": {
+    region: "south-asia",
+    linkedDossierSlug: "india-partition-1947",
+  },
+  "gandhi-sardar-patel": { region: "south-asia", linkedDossierSlug: "india-partition-1947" },
+  "forrest-bombay-state-papers-1885": {
+    region: "south-asia",
+    linkedDossierSlug: "deccan-surat-1665",
+  },
+  "hooker-tour-1848": { region: "south-asia", linkedDossierSlug: "darwin-pasteur-science-1859" },
   "newton-bentley-1756": { region: "europe", linkedDossierSlug: "cambridge-1692" },
+  "pascal-miscellaneous-writings-1849": {
+    region: "europe",
+    linkedDossierSlug: "galileo-scientific-revolution-1610",
+  },
+  "pascal-provincial-letters-1847": {
+    region: "europe",
+    linkedDossierSlug: "galileo-scientific-revolution-1610",
+  },
+  "faraday-letters": { region: "europe", linkedDossierSlug: "year-1857" },
   "faraday-schoenbein-1899": { region: "europe", linkedDossierSlug: "year-1857" },
   "humboldt-varnhagen-letters-1860": { region: "europe", linkedDossierSlug: "year-1857" },
   "mill-letters-vol1-1910": { region: "europe", linkedDossierSlug: "year-1857" },
   "cortes-letters-vol1-1908": { region: "americas", linkedDossierSlug: "tenochtitlan-1519" },
+  "hammurabi-letters-1900": {
+    region: "west-asia-north-africa",
+    linkedDossierSlug: "babylon-hammurabi-1750bce",
+  },
+  "michelangelo-letters-1913": {
+    region: "europe",
+    linkedDossierSlug: "florence-venice-anatomy-1510",
+  },
+  "erasmus-epistles": { region: "europe", linkedDossierSlug: "florence-venice-anatomy-1510" },
+  "voltaire-in-his-letters-1919": { region: "europe", linkedDossierSlug: "amsterdam-finance-1602" },
+  "goethe-zelter": { region: "europe", linkedDossierSlug: "manchester-steam-1785" },
+  "napoleon-joseph-vol1": { region: "europe", linkedDossierSlug: "haiti-atlantic-1791" },
+  "brahms-herzogenberg-1909": {
+    region: "europe",
+    linkedDossierSlug: "bern-greenwich-standard-time-1884",
+  },
+  "dostoevsky-family-friends-1914": {
+    region: "europe",
+    linkedDossierSlug: "bern-greenwich-standard-time-1884",
+  },
+  "dostoevsky-letters-reminiscences-1923": { region: "europe" },
+  "hugo-letters-vol1-1896": { region: "europe" },
+  "hugo-letters-vol2-1898": { region: "europe" },
+  "literature-in-letters-1870": { region: "europe", linkedDossierSlug: "cambridge-1692" },
+  "nietzsche-wagner-1921": { region: "europe" },
+  "nineteenth-century-letters-1919": {
+    region: "europe",
+    linkedDossierSlug: "manchester-steam-1785",
+  },
+  "old-love-letters-1883": { region: "europe" },
+  "sand-flaubert-letters-1922": { region: "europe" },
+  "schumann-letters-1907": { region: "europe" },
+  "selected-english-letters-1914": {
+    region: "europe",
+    linkedDossierSlug: "smallpox-eradication-1977",
+  },
+  "tolstoy-essays-letters-1903": { region: "europe" },
   "fifty-famous-letters-1930": { region: "europe", linkedDossierSlug: "muziris-red-sea-60" },
+  "emily-dickinson-letters-1894": { region: "americas" },
   "poe-valentine-letters-1925": { region: "americas" },
   "poe-whitman-last-letters-1909": { region: "americas" },
   "letters-from-famous-people-1925": { region: "americas" },
@@ -549,7 +630,12 @@ function inferSender(
 
 function cleanLetterBodyText(raw: string): string {
   return raw
-    .replace(/<sup>\s*(?:\(\d+\*?\)?|\[\d+\*?\]|\d+\*?|[*\u2020\u2021\u00a7]+)\s*<\/sup>/gi, "")
+    .replace(/<fnref>[^<]*<\/fnref>/gi, "")
+    .replace(/(?<=\d)<sup>\s*0\s*<\/sup>/gi, "°")
+    .replace(
+      /(?<!\d)<sup>\s*(?:\(\d+\*?\)?|\[\d+\*?\]|\d+\*?|[*\u2020\u2021\u00a7]+)\s*<\/sup>(?!\s*\/)/gi,
+      "",
+    )
     .replace(/<[^>]+>/g, "")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
@@ -611,7 +697,7 @@ function findLetterJsonPath(
   return undefined;
 }
 
-export function readPaperLanternsLetterBody(
+function readPaperLanternsLetterBody(
   paperLib: string,
   bookId: string,
   letterFilePrefix: string,
@@ -629,17 +715,21 @@ export function readPaperLanternsLetterBody(
 
 /**
  * Locate and extract a verbatim diplomatic letter excerpt (plus optional modernized spelling)
- * from a compiled Paper Lanterns volume.
+ * from a compiled Paper Lanterns volume, optionally starting at `marker`.
  */
 export function readPaperLanternsLetter(
   paperLib: string,
   bookId: string,
   letterFilePrefix: string,
   maxChars = 640,
+  marker?: string,
 ): { excerpt: string; modernizedExcerpt?: string } | undefined {
   const body = readPaperLanternsLetterBody(paperLib, bookId, letterFilePrefix);
   if (!body) return undefined;
-  const excerpt = sliceAtSentenceBoundary(body, maxChars);
+  const idx = marker ? body.indexOf(marker) : 0;
+  if (marker && idx < 0) return undefined;
+  const target = idx > 0 ? body.slice(idx) : body;
+  const excerpt = sliceAtSentenceBoundary(target, maxChars);
   const modernized = modernizeArchivalSpelling(excerpt);
   return {
     excerpt,
@@ -764,14 +854,14 @@ function processVolumeLetter(
   const dispatch = PostmarkDispatchSchema.parse({
     id,
     bookId: vol.bookId,
-    volumeTitle: sliceAtSentenceBoundary(vol.volumeTitle, 52),
+    volumeTitle: sliceAtSentenceBoundary(vol.volumeTitle, 40),
     sender,
     ...(recipient ? { recipient } : {}),
     dateline,
     year,
     origin,
     ...(dest ? { destination: dest } : {}),
-    incipit: sliceAtSentenceBoundary(rawIncipit, 92),
+    incipit: sliceAtSentenceBoundary(rawIncipit, 72),
     ...(vol.linkedDossierSlug ? { dossierSlug: vol.linkedDossierSlug } : {}),
     citationId: `pl-vol-${vol.bookId}`,
   });
@@ -811,7 +901,7 @@ function recordLetterResult(
     acc.maxYear = acc.maxYear === undefined ? res.year : Math.max(acc.maxYear, res.year);
   }
   const senderName = rawSender?.trim();
-  if (senderName && acc.senders.size < 5) acc.senders.add(senderName);
+  if (senderName && acc.senders.size < 2) acc.senders.add(senderName);
   if (res.dispatch) acc.candidates.push(res.dispatch);
 }
 
@@ -930,7 +1020,6 @@ function loadSingleVolume(
     region: routing.region,
     rubricScore: manifest.rubric_score,
     pdBasis,
-    ...(archiveUrl ? { archiveUrl } : {}),
     sampleSenders: metrics.sampleSenders,
     ...(routing.linkedDossierSlug ? { linkedDossierSlug: routing.linkedDossierSlug } : {}),
   });

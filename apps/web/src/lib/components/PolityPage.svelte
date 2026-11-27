@@ -100,7 +100,10 @@ const toc = $derived(
     {
       id: "connected",
       label: "Connected world",
-      show: Boolean(brief.connectedWorld) || (brief.graphLinks?.length ?? 0) > 0,
+      show:
+        Boolean(brief.connectedWorld) ||
+        (brief.graphLinks?.length ?? 0) > 0 ||
+        Boolean(brief.noDocumentedLinksReason),
     },
     {
       id: "places",
@@ -262,7 +265,18 @@ async function copyCitation(kind: "cite" | "share") {
                         {/if}
                       </td>
                       <td>
-                        <a href={cityGlobeHref(city.coords, city.peakYear)} class="text-link">Locate →</a>
+                        <span class="city-doors">
+                          {#if city.dossierSlug}
+                            <a href={`/dossier/${city.dossierSlug}`} class="text-link">Dossier →</a>
+                          {/if}
+                          {#if city.entitySlug}
+                            {@const eSlug = city.entitySlug}
+                            <button type="button" class="text-link" onclick={() => onPeekEntity(eSlug)}>
+                              Record →
+                            </button>
+                          {/if}
+                          <a href={cityGlobeHref(city.coords, city.peakYear)} class="text-link">Locate →</a>
+                        </span>
                       </td>
                     </tr>
                   {/each}
@@ -577,6 +591,11 @@ async function copyCitation(kind: "cite" | "share") {
   .broad-table td:first-child {
     color: var(--ink);
     font-weight: 500;
+  }
+  .city-doors {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
   }
   .archive-list {
     list-style: none;

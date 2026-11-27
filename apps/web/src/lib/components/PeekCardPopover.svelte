@@ -6,6 +6,7 @@ import { onBroken } from "#lib/image-fallback.ts";
 function focusOnOpen(node: HTMLElement) {
   node.focus();
 }
+import EntityQuote from "./EntityQuote.svelte";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
 import RelationName from "./RelationName.svelte";
@@ -257,6 +258,10 @@ const relationGroups = $derived.by(() => {
         <div class="peek-model">
           <ModelNote model={record.modelMeta.model} promptVersion={record.modelMeta.promptVersion} />
         </div>
+      {/if}
+
+      {#if record?.primaryQuote}
+        <EntityQuote quote={record.primaryQuote} compact />
       {/if}
 
       {#if record && record.facts.length > 0}

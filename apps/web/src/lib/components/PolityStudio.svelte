@@ -266,6 +266,18 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
                     {/if}
                   </div>
                   <div class="detail-act">
+                    {#if city.dossierSlug}
+                      {@const dSlug = city.dossierSlug}
+                      <button type="button" class="text-link" onclick={() => onSelectDossier(dSlug, city.peakYear)}>
+                        Open dossier →
+                      </button>
+                    {/if}
+                    {#if city.entitySlug}
+                      {@const eSlug = city.entitySlug}
+                      <button type="button" class="text-link" onclick={() => onPeekEntity(eSlug)}>
+                        Open record →
+                      </button>
+                    {/if}
                     <button type="button" class="text-link" onclick={() => onFlyTo(city.coords, 5.2)}>
                       Centre globe →
                     </button>
@@ -467,6 +479,10 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
   }
   .detail-act {
     flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 12px;
     font-family: var(--sans);
     font-size: 13px;
   }

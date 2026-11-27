@@ -11,6 +11,7 @@ import {
   REGION_LABELS,
   type WorldRegion,
 } from "@palimpsest/schema";
+import { z } from "zod";
 import {
   type CliopatriaPolitySeed,
   fetchWikipediaTitlesIntoVault,
@@ -34,8 +35,126 @@ import {
 import { buildCities, resolveCityWikiTitle } from "./seed-data-tables.ts";
 
 export const PLACE_PASS_ID = "place.core";
-export const PLACE_PROMPT_VERSION = "place-v1.0";
+export const PLACE_PROMPT_VERSION = "place-v2.0";
 const DEFAULT_PLACE_MODEL = "opencode-go/hy4-flash-free";
+
+const STRATIGRAPHY_AXES: ReadonlyArray<{
+  key: string;
+  re: RegExp;
+  hint: string;
+}> = [
+  {
+    key: "geographyWaterways",
+    re: /\b(?:rivers?|canals?|coasts?|harbou?rs?|lagoons?|monsoons?|deltas?|valleys?|oas(?:is|es)|pass(?:es)?|straits?|basins?|ridges?|ports?|bays?|estuar(?:y|ies)|hills?|plains?|deserts?|islands?|bridges?|aqueducts?|wells?|flood(?:s|ing)?|marsh(?:es)?|tributar(?:y|ies)|confluences?|shores?|peninsulas?|plateaus?|steppes?|waterways?|springs?|creeks?|seas?)\b/i,
+    hint: "geography/waterways (river, harbor, coast, oasis, valley, pass, delta, monsoon, plain, or sea)",
+  },
+  {
+    key: "inhabitantsEras",
+    re: /\b(?:centur(?:y|ies)|bce|ce|bc|ad|founded|prior|before|earlier|conquered|settled|settlers?|dynast(?:y|ies)|empires?|kingdoms?|sultanates?|caliphates?|colonial|independence|refugees?|migrants?|indigenous|ancient|medieval|inhabitants?|populations?|residents?|dynastic|eras?|peoples?|rulers?|reigns?)\b/i,
+    hint: "inhabitants & rulers across eras (prior settlers, dynasties, empires, sultanates, colonial rule, centuries/BCE/CE)",
+  },
+  {
+    key: "craftTaxMarket",
+    re: /\b(?:tax(?:es|ation|ed)?|customs|tariffs?|guilds?|mints?|coins?(?:age)?|bazaars?|markets?(?:place)?s?|workshops?|kilns?|looms?|silks?|cotton|spices?|silver|gold|salt|copper|iron|porcelain|tea|sugar|warehouses?|whar(?:f|ves)|caravans?|docks?|merchants?|artisans?|weavers?|tributes?|trad(?:e|es|ed|ing|ers?)|commerce|commercial|foundr(?:y|ies)|shipyards?|textiles?|crafts?(?:men)?|pottery|ceramics?|dyes?|indigo|ivory|timber|grain)\b/i,
+    hint: "craft/tax/market mechanics (merchants, guilds, workshops, looms, kilns, mints, customs, tariffs, bazaars, or trade goods)",
+  },
+  {
+    key: "physicalTraceShock",
+    re: /\b(?:walls?|mosques?|temples?|forts?|fortress(?:es)?|citadels?|cathedrals?|ruins?|excavations?|inscriptions?|plaques?|earthquakes?|plagues?|famines?|fires?|sieges?|sacks?|sacked|railways?|monuments?|tombs?|palaces?|ramparts?|stupas?|church(?:es)?|shrines?|minarets?|bridges?|aqueducts?|wells?|floods?|droughts?|shattered|burned|burnt|razed|cholera|gates?|towers?)\b/i,
+    hint: "physical trace or demographic shock (walls, mosques, temples, forts, citadels, ruins, railways, sieges, famines, plagues, or floods)",
+  },
+];
+
+function countAttestedAxes(item: PlaceWorkItem): number {
+  const slices = collectArticleSectionSlices(item.wp, 6000);
+  const evidence = [
+    item.wp?.leadSummary ?? "",
+    ...(item.wp?.leadParagraphs.map((p) => p.text) ?? []),
+    ...slices.map((s) => s.body),
+    ...item.strata,
+  ]
+    .join(" ")
+    .replace(/\b(?:as\s+well(?:\s+as)?|well[-\s]\w+)\b/gi, " ");
+  return STRATIGRAPHY_AXES.filter((axis) => axis.re.test(evidence)).length;
+}
+
+const COORD_PAIR_RE = /(\d+(?:\.\d+)?)\s*°\s*([NS])\s*[,;/]?\s*(\d+(?:\.\d+)?)\s*°\s*([EW])/gi;
+
+/** @internal exported for tests */
+export function formatPlaceCoordinates(coords: readonly [number, number]): string {
+  const [lon, lat] = coords;
+  const latLabel = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
+  const lonLabel = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
+  return `${latLabel}, ${lonLabel} (latitude ${lat.toFixed(2)}, longitude ${lon.toFixed(2)} — NEVER swap latitude and longitude, and NEVER claim coastal/maritime features unless attested by evidence/coordinates)`;
+}
+
+function formatExpectedCoords(lon: number, lat: number): string {
+  const latStr = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
+  const lonStr = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
+  return `${latStr}, ${lonStr} (latitude ${lat.toFixed(2)}, longitude ${lon.toFixed(2)})`;
+}
+
+/** @internal exported for tests */
+export function findSwappedCoordinateError(
+  text: string,
+  coords: readonly [number, number],
+): string | null {
+  const [lon, lat] = coords;
+  const absLon = Math.abs(lon);
+  const absLat = Math.abs(lat);
+  if (Math.abs(lat - lon) <= 1.0 || Math.abs(absLat - absLon) <= 1.0) {
+    return null;
+  }
+  for (const match of text.matchAll(COORD_PAIR_RE)) {
+    const x = Number(match[1]);
+    const y = Number(match[3]);
+    if (Math.abs(x - absLon) <= 0.15 && Math.abs(y - absLat) <= 0.15) {
+      return `Swapped latitude/longitude coordinates ("${match[0]}"); expected ${formatExpectedCoords(lon, lat)}.`;
+    }
+  }
+  return null;
+}
+
+/** @internal exported for tests */
+export function buildPlaceUpgradeSchema(
+  evidenceTier: EvidenceTier,
+  attestedAxes: number,
+  coords: readonly [number, number],
+) {
+  const requiredAxes = evidenceTier === "sparse" ? 3 : Math.max(3, Math.min(4, attestedAxes));
+  return PlaceCorePayloadSchema.extend({
+    blurb: z.string().min(130).max(240),
+    overview: z.array(z.string().min(200).max(520)).length(2),
+    signatureDetail: z.string().min(45).max(260),
+  }).superRefine((data, ctx) => {
+    const overviewChars = data.overview.join(" ").length;
+    if (overviewChars < 480) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["overview"],
+        message: `Combined overview is ${overviewChars} chars; expand both paragraphs so combined overview >= 480 chars (each 250-490 chars).`,
+      });
+    }
+    const fullText = `${data.blurb}\n${data.signatureDetail}\n${data.overview.join(" ")}`;
+    const swappedCoordError = findSwappedCoordinateError(fullText, coords);
+    if (swappedCoordError) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["overview"],
+        message: swappedCoordError,
+      });
+    }
+    const missing = STRATIGRAPHY_AXES.filter((axis) => !axis.re.test(fullText));
+    const hitCount = STRATIGRAPHY_AXES.length - missing.length;
+    if (hitCount < requiredAxes) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["overview"],
+        message: `Covered ${hitCount}/4 stratigraphy axes (need >= ${requiredAxes}/4). Missing: ${missing.map((m) => `${m.key} [${m.hint}]`).join("; ")}.`,
+      });
+    }
+  });
+}
 
 interface PlaceWorkSeed {
   slug: string;
@@ -57,21 +176,27 @@ interface PlaceWorkItem {
   evidenceSha256: string;
 }
 
-const PLACE_SYSTEM_PROMPT = `You write concise, vivid, unsanitized urban histories for historical cities and archaeological sites in Palimpsest.
+const PLACE_SYSTEM_PROMPT = `You write dense, vivid, unsanitized urban stratigraphies for historical cities and archaeological sites in Palimpsest.
 
 MISSION:
-Using ONLY the supplied urban population curve, sovereignty strata, and encyclopedic historical excerpts, write a compact, high-signal city profile:
-- "blurb": 40-240 chars. One arresting historical sentence capturing the city's rise, trade or political role, and human reality (artisans, caravans, port customs, sieges, famines, or ruins).
-- "overview": 1 to 2 tight paragraphs (each 60-520 chars). Show how geography, waterways, states, workshops, markets, and conflicts shaped ordinary life and demography across the centuries in view.
-- "signatureDetail": OPTIONAL 30-260 chars. One concrete physical trace, tax, demographic swing, famine, siege, or primary inscription attested in the supplied sources (OMIT on sparse cities lacking extra detail).
+Using ONLY the supplied urban population curve, sovereignty strata, and encyclopedic historical excerpts, write a 4-axis layered city profile:
+- "blurb": 135-240 chars (STRICTLY >= 135 chars, <= 240). One arresting historical sentence capturing the city's geographic anchor, political/commercial role, and ordinary human reality.
+- "overview": EXACTLY 2 tight paragraphs, each 260-490 chars (combined total >= 520 chars, each <= 520).
+- "signatureDetail": REQUIRED 50-250 chars on EVERY city (NEVER omit, even when Wikipedia is unavailable: ground it in concrete Chandler population surges/drops and Cliopatria sovereignty transitions without inventing unattested facts).
+
+FOUR MANDATORY STRATIGRAPHY AXES (weave ALL FOUR explicitly across blurb + overview + signatureDetail using concrete nouns from the sources):
+1. Geography & waterways: river, coast, harbor, oasis, valley, pass, delta, strait, ridge, plain, monsoon, or sea.
+2. Inhabitants & rulers across eras: prior inhabitants/settlers, centuries or BCE/CE dates, dynasties, empires, sultanates, colonial shifts, refugees, or migrants.
+3. Craft, tax & market mechanics: workshops, kilns, looms, guilds, bazaars, merchants, artisans, weavers, mints, customs, tariffs, tributes, caravans, docks, or specific traded commodities (silk, cotton, salt, silver, spices, grain, textiles).
+4. Physical trace or demographic shock: walls, forts, citadels, mosques, temples, churches, palaces, ruins, inscriptions, railways, or demographic shocks (siege, famine, plague, flood, earthquake, fire, sack).
 
 RULES:
-- Never fabricate rulers, dates, populations, or monuments outside the supplied sources.
-- Never break historian voice or mention prompt containers ("the packet", "evidence packet", "nearby archive", "source dossier", "the archive records", "provides physical evidence").
-- Never use AI clichés ("tapestry", "testament", "beacon", "vibrant", "complex web", "pivotal", "double-edged sword"), comparative apologia ("more brutal than"), anachronistic labels, or parenthetical author-year citations like "Smith (2012)".
+- Never fabricate rulers, dates, populations, coastal/maritime features, or unattested workshops/monuments outside the supplied sources.
+- Never break historian voice or mention prompt containers ("the packet", "evidence packet", "nearby archive", "source dossier", "the archive records", "provides physical evidence", "palimpsest records", "according to the provided").
+- Never use AI clichés ("not just", "not merely", "not only", "rich tapestry", "testament to", "beacon of", "vibrant hub", "pivotal role", "indelible mark", "complex interplay", "delve into", "stands as a", "golden age of art and", "shaping the course of history", "it is worth noting"), comparative apologia ("more brutal than"), anachronistic labels, or parenthetical author-year citations like "Smith (2012)".
 - End every sentence cleanly on words and punctuation (never trail off with "c." or "ca.").
 - Every citation ID in "citations" MUST appear verbatim in "Allowed citation IDs".
-- Return ONLY raw JSON matching {"blurb": "...", "overview": ["..."], "signatureDetail": "...", "citations": [...]}.`;
+- Return ONLY raw JSON matching {"blurb": "...", "overview": ["...", "..."], "signatureDetail": "...", "citations": [...]}.`;
 
 function scoreCityPriority(seed: PlaceWorkSeed): number {
   const earlyBonus = seed.firstYear < 1500 ? 18 : seed.firstYear < 1800 ? 8 : 0;
@@ -113,7 +238,8 @@ function selectCityBatch(
   });
 }
 
-function formatPlacePrompt(item: PlaceWorkItem): string {
+/** @internal exported for tests */
+export function formatPlacePrompt(item: PlaceWorkItem): string {
   const { seed, wp, strata, allowedSourceIds, evidenceTier } = item;
   const milestones = [...seed.city.samples]
     .sort((a, b) => a[0] - b[0])
@@ -124,19 +250,24 @@ function formatPlacePrompt(item: PlaceWorkItem): string {
     .map(([y, pop]) => `${formatYear(y)}: ${pop.toLocaleString("en-US")}`);
   const wikiLines = formatWikiPromptLines(wp, collectArticleSectionSlices(wp, 6000), {
     missingLine:
-      "Wikipedia excerpt: unavailable (stick strictly to Chandler curve and Cliopatria sovereignty strata).",
+      "Wikipedia excerpt: unavailable (tier=SPARSE — ground prose strictly in the real latitude/longitude, Chandler population curve, and Cliopatria sovereignty strata including imperial/colonial taxation, tribute, or regional trade; NEVER invent coastal terrain, named workshops, or monuments, and NEVER write negative checklists of missing items; 3/4 axes is sufficient).",
   });
 
   return [
-    `CITY SOURCE NOTES (tier=${evidenceTier.toUpperCase()} — omit signatureDetail if tier=SPARSE):`,
+    `CITY SOURCE NOTES (tier=${evidenceTier.toUpperCase()} — blurb 135-240 chars, overview 2 paragraphs >=500 chars total, signatureDetail 50-250 chars REQUIRED):`,
     `City: ${seed.city.name} (${seed.city.country})`,
     `Slug: ${seed.slug}`,
     `Region: ${REGION_LABELS[seed.region]}`,
-    `Coordinates: (${seed.city.coords[0].toFixed(2)}, ${seed.city.coords[1].toFixed(2)})`,
+    `Coordinates: ${formatPlaceCoordinates(seed.city.coords)}`,
     `Attested urban curve: ${formatYearSpan(seed.firstYear, seed.lastYear)} · Peak ~${seed.peakPop.toLocaleString("en-US")} in ${formatYear(seed.peakYear)}${seed.city.endedYear ? ` · Abandoned/ended c. ${formatYear(seed.city.endedYear)}` : ""}`,
     `Chandler milestones: ${milestones.join("; ")}`,
     ...(strata.length ? [`Sovereignty layers at coordinates: ${strata.join("; ")}`] : []),
     `Allowed citation IDs (use EXACT strings): ${[...allowedSourceIds].join(", ")}`,
+    ...(wp === undefined
+      ? [
+          "Sparse-city rule: Wikipedia is absent — describe inland terrain (e.g. plains or plateau) when inland, Chandler demographic shifts, and Cliopatria imperial/colonial taxation, tribute, or trade; NEVER invent coastal terrain or named workshops/monuments, and NEVER paste negative lists of unattested items (3/4 axes is sufficient).",
+        ]
+      : []),
     "",
     ...wikiLines,
   ].join("\n");
@@ -148,6 +279,7 @@ async function harvestMissingCityWikis(
 ): Promise<void> {
   const missing: string[] = [];
   for (const seed of batch) {
+    if (!seed.wikiCandidate.trim()) continue;
     const hit = await vault.get("wikipedia", `en:${seed.wikiCandidate}`);
     if (hit.status !== "hit") missing.push(seed.wikiCandidate);
   }
@@ -290,11 +422,15 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
           evidenceSha256: item.evidenceSha256,
           evidenceTier: item.evidenceTier,
           allowedSourceIds: item.allowedSourceIds,
-          payloadSchema: PlaceCorePayloadSchema,
+          payloadSchema: buildPlaceUpgradeSchema(
+            item.evidenceTier,
+            countAttestedAxes(item),
+            item.seed.city.coords,
+          ),
           systemPrompt: PLACE_SYSTEM_PROMPT,
           userPrompt: formatPlacePrompt(item),
           repairHint:
-            "Fix ALL validation issues (blurb 40-240 chars, overview 1-2 items of 60-520 chars each, optional signatureDetail 30-260 chars, exact allowed citation IDs, zero meta-prompt words/clichés) and return valid JSON.",
+            'Fix ALL validation issues: blurb MUST be 135-240 chars, overview MUST have 2 paragraphs of 250-490 chars each (combined >= 500 chars), signatureDetail MUST be present (50-250 chars), cover >= 3/4 stratigraphy axes when Wikipedia is absent (4/4 when attested) using attested geography (e.g. inland plains/plateau), eras/sovereignties, and colonial/imperial taxation, tribute, or regional trade — never swap latitude/longitude coordinates, never invent coastal terrain or named workshops/monuments, never write negative checklists of unattested nouns, use exact allowed citation IDs, and remove any cliché ("not just", "not merely", "not only", etc.) or meta-leak.',
           ...picked,
           reasoningEffort,
           maxTokens: 1600,

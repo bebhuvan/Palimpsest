@@ -8,6 +8,7 @@ import {
   segmentTextWithDoors,
 } from "@palimpsest/schema";
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
+import EntityQuote from "#lib/components/EntityQuote.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import RelationName from "#lib/components/RelationName.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -35,13 +36,6 @@ const SCHEMA_TYPE: Record<EntityRecordKind, string> = {
   artifact: "CreativeWork",
   place: "Place",
   polity: "Country",
-};
-
-const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["archive"], string> = {
-  wikisource: "Wikisource",
-  wikiquote: "Wikiquote, attributed",
-  "paper-lanterns": "Paper Lanterns",
-  akshara: "Project Akshara",
 };
 
 const KIND_META: Record<EntityRecordKind, { label: string; plural: string; color: string }> = {
@@ -326,14 +320,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
 
       {#if entity.primaryQuote}
-        {@const q = entity.primaryQuote}
-        <figure class="quote">
-          <blockquote>“{q.text}”</blockquote>
-          <figcaption>
-            {QUOTE_ARCHIVE_LABELS[q.archive]} ·
-            <a href={q.sourceUrl} target="_blank" rel="noopener noreferrer" class="gz-quiet-link">{q.sourceTitle}</a>
-          </figcaption>
-        </figure>
+        <EntityQuote quote={entity.primaryQuote} />
       {/if}
 
       {#if chapterCount > 1}
@@ -657,25 +644,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .weird-callout .gz-label {
     display: block;
     margin-bottom: 4px;
-  }
-  .quote {
-    margin: 40px 0;
-    padding-left: 26px;
-    border-left: 2px solid var(--rubric);
-  }
-  .quote blockquote {
-    margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 25px;
-    font-weight: 380;
-    line-height: 1.45;
-    text-wrap: pretty;
-  }
-  .quote figcaption {
-    margin-top: 10px;
-    font-size: 13px;
-    color: var(--muted);
   }
   .chapters {
     margin: 48px 0 8px;

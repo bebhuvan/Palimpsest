@@ -27,6 +27,7 @@ import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import { pickLensHighlight } from "#lib/lens-focus.ts";
 import { buildLineageTimeline } from "#lib/realm-timeline.ts";
+import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -105,7 +106,8 @@ const hasDeep = $derived(
     entityCount +
     facetEntries.length +
     perspectives.length +
-    (dossier.historiographicalNote ? 1 : 0) >
+    (dossier.historiographicalNote ? 1 : 0) +
+    (dossier.archivalTable ? 1 : 0) >
     0,
 );
 const deepTeaser = $derived(
@@ -114,6 +116,7 @@ const deepTeaser = $derived(
     facetEntries.length ? `${facetEntries.length} ${facetEntries.length === 1 ? "lens" : "lenses"}` : "",
     mythCount ? `${mythCount} myth ${mythCount === 1 ? "check" : "checks"}` : "",
     chainCount ? `${chainCount}-step chain` : "",
+    dossier.archivalTable ? "archival table" : "",
     perspectives.length ? `${perspectives.length} ${perspectives.length === 1 ? "language" : "languages"}` : "",
     entityCount ? `${entityCount} ${entityCount === 1 ? "figure" : "figures"}` : "",
   ]
@@ -432,6 +435,21 @@ function peek(ev: MouseEvent, slug: string) {
           <h2 class="gz-label">A note on the sources</h2>
           <p>{dossier.historiographicalNote}</p>
         </aside>
+      {/if}
+
+      {#if dossier.archivalTable}
+        {@const table = dossier.archivalTable}
+        {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
+        <section class="deep-sec" aria-label={table.title}>
+          <h2 class="gz-label">{table.title}</h2>
+          <ArchivalTableView
+            {table}
+            sourceTitle={tableSource?.title}
+            compact
+            maxRows={6}
+            fullHref={`/dossier/${dossier.slug}#table`}
+          />
+        </section>
       {/if}
 
       {#if dossier.entities.length > 0}

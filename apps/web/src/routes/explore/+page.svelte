@@ -19,7 +19,7 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { afterNavigate, goto } from "$app/navigation";
-import { dataUrl, SITE_URL } from "#lib/api.ts";
+import { breadcrumbLd, dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -234,10 +234,39 @@ let hoverDossier = $state<string | null>(null);
 
 const jsonLd = $derived({
   "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "Explore — Palimpsest",
-  description: `${data.stats.dossiersCount} dossiers and ${data.stats.trailsCount} origin trails across world history.`,
-  url: `${SITE_URL}/explore`,
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      name: "Explore — Palimpsest",
+      description: `${data.stats.dossiersCount} dossiers and ${data.stats.trailsCount} origin trails across world history.`,
+      url: `${SITE_URL}/explore`,
+    },
+    {
+      "@type": "Dataset",
+      name: "Palimpsest Historical Atlas & Primary Archive Corpus",
+      description: `Open-licensed historical dataset covering ${data.stats.politiesCount} polities, ${data.stats.citiesCount} cities, ${data.stats.languagesCount} languages, ${data.stats.dossiersCount} dossiers, ${data.stats.entitiesCount} entities, ${data.stats.trailsCount} origin trails, ${data.stats.lettersCount} primary letters, ${data.stats.aksharaBooksCount} archival books, and ${data.stats.museumCount} museum items.`,
+      url: `${SITE_URL}/explore`,
+      temporalCoverage: "-3400/2024",
+      license: "https://creativecommons.org/licenses/by-sa/4.0/",
+      isAccessibleForFree: true,
+      distribution: [
+        {
+          "@type": "DataDownload",
+          encodingFormat: "application/json",
+          contentUrl: `${SITE_URL}/api/v1/manifest.json`,
+        },
+        {
+          "@type": "DataDownload",
+          encodingFormat: "application/json",
+          contentUrl: `${SITE_URL}/api/v1/atlas-index.json`,
+        },
+      ],
+    },
+    breadcrumbLd([
+      { name: "Palimpsest", path: "/" },
+      { name: "Explore", path: "/explore" },
+    ]),
+  ],
 });
 </script>
 

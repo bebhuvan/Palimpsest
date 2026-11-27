@@ -29,6 +29,35 @@ export interface S3ArchivesBundle {
   readonly tagoreLondon1913: string;
   readonly gandhiMira1924: string;
   readonly jackFaridpur1916: string;
+  readonly michelangelo1507: string;
+  readonly pascalChristina1650: string;
+  readonly jacquelinePascal1648: string;
+  readonly sandcroftEic1615: string;
+  readonly antheunisSiam1616: string;
+  readonly connockJask1617: string;
+  readonly connockIsfahan1617: string;
+  readonly edgeworth1794: string;
+  readonly lambCanton1815: string;
+  readonly huxleyDarwin1859: string;
+  readonly zenobia272: string;
+  readonly faradayOzone1858: string;
+  readonly faradayTelegraph1854: string;
+  readonly millSuez1859: string;
+  readonly tagoreRamgarh1914: string;
+  readonly gandhiJinnah1944: string;
+  readonly nehruIndira1928: string;
+  readonly ramabaiJoshee1888: string;
+  readonly josheeCalcutta1881: string;
+  readonly montaguVariolation1717: string;
+  readonly herzogenberg1876: string;
+  readonly sevigneVersailles1676: string;
+  readonly abigailAdams1784: string;
+  readonly dostoevsky1839: string;
+  readonly sarojiniPatna1917: string;
+  readonly fitchFatehpur1585: string;
+  readonly fitchCochin1589: string;
+  readonly periplusGandhara60: string;
+  readonly rauschenbuschMadigas1899: string;
   readonly tables: {
     readonly moreland1607: ArchivalTable;
     readonly moreland1644Bales: ArchivalTable;
@@ -36,6 +65,12 @@ export interface S3ArchivesBundle {
     readonly mysoreCrops1800: ArchivalTable;
     readonly faridpurProduce1916: ArchivalTable;
     readonly duttIndiaTrade1850s: ArchivalTable;
+    readonly alexandriaMaurya250bce: ArchivalTable;
+    readonly changanSogdiana750: ArchivalTable;
+    readonly srivijayaChola1025: ArchivalTable;
+    readonly cairoMamluk1450: ArchivalTable;
+    readonly vijayanagara1520: ArchivalTable;
+    readonly isfahanSilk1615: ArchivalTable;
   };
 }
 
@@ -164,6 +199,7 @@ async function buildHiradoDossier(
         label: "Hirado–Bantam Monsoon Link",
         summary:
           "Factors tracked spice voyages like the Thomas from Maluku and the Advice forced back to Bantam via Siam and Patani.",
+        dossierSlug: "indian-ocean-1607",
         citations: ["plEic5"],
       },
       {
@@ -419,6 +455,7 @@ async function buildDeccanSuratDossier(
         label: "Shivaji's 1664 Surat Expedition & Purandar Frontier",
         summary:
           "Maratha light cavalry struck Surat's unfortified merchant suburbs in January 1664, reshaping Mughal Deccan strategy.",
+        dossierSlug: "gujarat-indigo-dyevats-1630",
         citations: ["akFoster1661", "wdSpine"],
       },
       {
@@ -455,6 +492,7 @@ async function buildDeccanSuratDossier(
         label: "Bijapur–Golconda Deccan Court Alliance",
         summary:
           "Southern sultanates cultivated Perso-Deccani painting, diamond exchange, and diplomatic coalitions until 1686–1687.",
+        dossierSlug: "golconda-wootz-steel-1620",
         citations: ["wdSpine", "cliopatria"],
       },
     ],

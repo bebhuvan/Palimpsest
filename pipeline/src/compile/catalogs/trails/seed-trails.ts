@@ -53,6 +53,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Carried around the Cape of Good Hope into Portuguese Goa, chili thrived in coastal soil and traveled inland into Vijayanagara markets alongside Arab warhorses.",
           dossierSlug: "vijayanagara-1520",
+          entitySlug: "vijayanagara-empire",
           arcToNext: {
             id: "trail-chili-2",
             kind: "crop",
@@ -129,7 +130,8 @@ export function buildOriginTrails(): OriginTrail[] {
             "Syrian traders opened Constantinople's first kahvehane, sparking imperial debates",
           detail:
             "Neither tavern nor mosque, the urban coffeehouse mixed chess, shadow puppets, satirical poetry, and political gossip — thriving despite repeated sultanic bans.",
-          dossierSlug: "constantinople-1425",
+          dossierSlug: "istanbul-edirne-sinan-1575",
+          entitySlug: "tahtakale-coffeehouses",
           arcToNext: {
             id: "trail-coffee-2",
             kind: "trade",
@@ -206,6 +208,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Writing On Calculation with Hindu Numerals, Persian polymath al-Khwarizmi taught Baghdad scholars how nine Indian digits plus sifr (zero) simplified commerce and astronomy.",
           dossierSlug: "baghdad-house-of-wisdom-830",
+          entitySlug: "al-khwarizmi",
           arcToNext: {
             id: "trail-zero-2",
             kind: "script",
@@ -230,6 +233,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Without Indian zero, Baghdad translation, and North African port bookkeeping, the tabular computations of 1543 and Newton's 1692 gravity calculations could never have been printed.",
           dossierSlug: "year-1543",
+          entitySlug: "nicolaus-copernicus",
           citations: ["wpZero", "wp1543", "plNewton"],
         },
       ],
@@ -259,6 +263,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "The 1st-century Periplus of the Erythraean Sea records patterned Indian cotton garments and raw cloth moving from western Indian ports through Red Sea gateways toward Rome and Axum.",
           dossierSlug: "muziris-red-sea-60",
+          entitySlug: "periplus-erythraean-sea",
           arcToNext: {
             id: "trail-cotton-1",
             kind: "trade",
@@ -358,6 +363,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Across the era of Tagore's 1913 Santiniketan letters and Jack's 1916 Faridpur household census, hand-spun khadi turned everyday cotton shirts into a global symbol of swadeshi autonomy.",
           dossierSlug: "bengal-cosmopolis-1913",
+          entitySlug: "mahatma-gandhi",
           citations: ["akJackFaridpur", "plBapuMira"],
         },
       ],
@@ -396,6 +402,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Improving centuries-old Han hemp paper prototypes, Luoyang court workshops produced thin, durable writing sheets far lighter than bamboo slips or silk bolts.",
           dossierSlug: "rome-kushan-han-150",
+          entitySlug: "cai-lun",
           arcToNext: {
             id: "trail-paper-1",
             kind: "craft",
@@ -420,6 +427,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "By the High Tang era, Dunhuang caves and Chang'an scriptoriums ran on rag and mulberry paper—and after 751, Chinese craftsmen helped scale Samarkand's mills.",
           dossierSlug: "changan-sogdiana-750",
+          entitySlug: "mulberry-rag-papermaking-diffusion",
           arcToNext: {
             id: "trail-paper-2",
             kind: "craft",
@@ -444,6 +452,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Cheaper than Egyptian papyrus and tougher than parchment, Abbasid paper (kaghaz) let translators like Hunayn ibn Ishaq and al-Khwarizmi circulate scientific manuals across continents.",
           dossierSlug: "baghdad-house-of-wisdom-830",
+          entitySlug: "hunayn-ibn-ishaq",
           arcToNext: {
             id: "trail-paper-3",
             kind: "script",
@@ -468,6 +477,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Caliph al-Hakam II's court and royal librarian Lubna of Córdoba amassed hundreds of thousands of codices just as Xàtiva mills supplied paper northward across Iberia and Italy.",
           dossierSlug: "cordoba-al-andalus-965",
+          entitySlug: "lubna-of-cordoba",
           arcToNext: {
             id: "trail-paper-4",
             kind: "script",
@@ -492,6 +502,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "By 1453, European paper mills fed Johannes Gutenberg's hand-cast lead-tin-antimony press—turning a thirteen-century Afro-Eurasian craft chain into print modernity.",
           dossierSlug: "year-1453",
+          entitySlug: "johannes-gutenberg",
           citations: ["wpPaper", "wpMulti"],
         },
       ],
@@ -521,6 +532,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Maluku cloves, Sumatran camphor, and South Indian cottons flowed through Srivijayan river ports and Tamil merchant guilds long before Atlantic ships entered Asian waters.",
           dossierSlug: "srivijaya-chola-1025",
+          entitySlug: "chola-dynasty",
           arcToNext: {
             id: "trail-spice-1",
             kind: "trade",
@@ -546,6 +558,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "As Marco Polo returned from Sumatra and Malabar in 1295, Venetian gold ducats paid for Asian pepper while compass-drawn Mediterranean charts extended winter sailing seasons.",
           dossierSlug: "venice-alexandria-1295",
+          entitySlug: "marco-polo",
           arcToNext: {
             id: "trail-spice-2",
             kind: "trade",
@@ -571,6 +584,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Guided by Chinese-style needle-compass rutters, Ryukyuan vessels turned a coral island kingdom into East Asia's maritime broker for pepper, sulfur, and celadon.",
           dossierSlug: "ryukyu-ming-1453",
+          entitySlug: "ryukyu-kingdom",
           arcToNext: {
             id: "trail-spice-3",
             kind: "trade",
@@ -621,6 +635,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Richard Cocks's 1617 Hirado letters record how monsoon winds, compass navigation, and Asian silver markets bound Kyushu directly to Bangkok's Chao Phraya riverfront.",
           dossierSlug: "hirado-ayutthaya-1615",
+          entitySlug: "tokugawa-shogunate",
           citations: ["plEic4", "plEic5", "wpSpiceTrade"],
         },
       ],
@@ -657,6 +672,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "By recording exact coastal arrival paths and bubonic symptoms in 542 CE, Procopius left one of antiquity's earliest epidemiological accounts linking maritime grain trade to contagion.",
           dossierSlug: "justinian-plague-541",
+          entitySlug: "procopius-historian",
           arcToNext: {
             id: "trail-med-1",
             kind: "script",
@@ -682,6 +698,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Equipped with pharmacies, separate fever wards, and licensed physicians, Abbasid bimaristans established empirical medical curricula copied from Cairo to Córdoba.",
           dossierSlug: "baghdad-house-of-wisdom-830",
+          entitySlug: "hunayn-ibn-ishaq",
           arcToNext: {
             id: "trail-med-2",
             kind: "script",
@@ -707,6 +724,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Observing households, clothing, and arriving ships during 1348, Ibn al-Khatib overturned fatalistic dogma — paving the way for Venice and Ragusa's forty-day quarantena harbor laws.",
           dossierSlug: "black-death-1348",
+          entitySlug: "ibn-al-khatib",
           arcToNext: {
             id: "trail-med-3",
             kind: "plague",
@@ -732,6 +750,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Across Bombay's Seva Sadan volunteers, Cape Town wards, and European cities, mask ordinances, hospital triage, and mortality registries forged twentieth-century international epidemiology.",
           dossierSlug: "world-1918-influenza",
+          entitySlug: "spanish-flu-1918",
           citations: ["wpQuarantine", "wdSpine"],
         },
       ],
@@ -761,6 +780,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Gupta-era agronomy and Sanskrit medical manuals refined cane juice into transportable crystals called śarkarā — borrowed into Middle Persian as shakar before crossing the Iranian plateau.",
           dossierSlug: "nalanda-gupta-420",
+          entitySlug: "nalanda-mahavihara",
           arcToNext: {
             id: "trail-etym-1",
             kind: "etymology",
@@ -786,6 +806,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "In ninth-century Baghdad, mathematical balancing (al-jabr), sugar refinement (sukkar), and promissory terminology (ṣakk → cheque) fused Indian, Persian, and Greek traditions into portable technical vocabulary.",
           dossierSlug: "baghdad-house-of-wisdom-830",
+          entitySlug: "al-khwarizmi",
           arcToNext: {
             id: "trail-etym-2",
             kind: "etymology",
@@ -810,7 +831,8 @@ export function buildOriginTrails(): OriginTrail[] {
             "Kozhikode's woven cottons gave European markets 'calico' while mawsim became 'monsoon'",
           detail:
             "Malabar anchorages linked Arabic navigation terms, Tamil merchant guilds, and cotton looms — stamping South Indian port names directly onto global cloth lexicons.",
-          dossierSlug: "muziris-red-sea-60",
+          dossierSlug: "kerala-mathematics-malabar-1530",
+          entitySlug: "kozhikode-zamorin-port",
           arcToNext: {
             id: "trail-etym-3",
             kind: "etymology",
@@ -865,6 +887,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Tang merchants pioneered feiqian — two-part paper drafts allowing long-distance traders to avoid hauling heavy copper coinage over mountain roads, laying the institutional groundwork for Song jiaozi banknotes.",
           dossierSlug: "changan-sogdiana-750",
+          entitySlug: "changan",
           arcToNext: {
             id: "trail-fin-1",
             kind: "finance",
@@ -890,6 +913,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Working opposite Mamluk customs houses in Alexandria, Italian bankers converted currency exchange delays into disguised interest-bearing bills of exchange (lettera di cambio) enforceable across city-states.",
           dossierSlug: "venice-alexandria-1295",
+          entitySlug: "republic-of-venice",
           arcToNext: {
             id: "trail-fin-2",
             kind: "finance",
@@ -915,6 +939,7 @@ export function buildOriginTrails(): OriginTrail[] {
           detail:
             "Backed by Cairo's scholarly courts, merchant syndicates, and centuries of Geniza commercial law, written payment orders let caravans bridge Fustat, Aden, and Damascus on reputation alone.",
           dossierSlug: "cairo-mamluk-1450",
+          entitySlug: "mamluk-sultanate",
           arcToNext: {
             id: "trail-fin-3",
             kind: "finance",

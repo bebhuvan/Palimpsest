@@ -14,3 +14,4 @@ apps/web/static/api/
 apps/web/static/sitemap.xml
 apps/web/static/robots.txt
 apps/web/static/_headers
+apps/web/static/llms.txt

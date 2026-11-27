@@ -22,6 +22,7 @@ import {
   titleParts,
 } from "#lib/dossier-view.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
+import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
@@ -587,24 +588,7 @@ async function copyText(kind: "cite" | "share") {
       {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
       <section id="table" class="block">
         <h2><span class="sec-n">{numeral("table")}</span>{table.title}</h2>
-        <p class="table-meta">
-          {[table.subtitle && tableSource?.title.includes(table.subtitle) ? null : table.subtitle, tableSource?.title, table.printedFolio].filter(Boolean).join(" · ")}{@render cites([table.citationId])}
-        </p>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>{#each table.columns as col, i (i)}<th scope="col">{col}</th>{/each}</tr>
-            </thead>
-            <tbody>
-              {#each table.rows as row, r (r)}
-                <tr>{#each row as cell, c (c)}<td>{cell}</td>{/each}</tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        {#if table.arithmeticVerified === false}
-          <p class="quiet">The totals in this table have not been checked against its own figures.</p>
-        {/if}
+        <ArchivalTableView {table} sourceTitle={tableSource?.title} {cites} />
       </section>
     {/if}
 
@@ -1644,56 +1628,6 @@ async function copyText(kind: "cite" | "share") {
     font-size: 20px;
     font-weight: 400;
     line-height: 1.6;
-  }
-  .table-meta {
-    margin: 0 0 22px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 15px;
-    font-weight: 400;
-    color: var(--ink-2);
-  }
-  .table-scroll {
-    overflow-x: auto;
-    border-top: 2px solid var(--ink);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 400;
-    line-height: 1.5;
-    font-variant-numeric: oldstyle-nums proportional-nums;
-  }
-  th {
-    padding: 12px 18px 10px 0;
-    text-align: left;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--ink);
-    border-bottom: 1px solid var(--ink);
-  }
-  td {
-    padding: 13px 18px 13px 0;
-    border-top: 1px solid var(--line);
-    vertical-align: top;
-    color: var(--ink-2);
-  }
-  td:first-child {
-    font-style: italic;
-    color: var(--ink);
-  }
-  tbody tr:hover td {
-    color: var(--ink);
-  }
-  .quiet {
-    margin: 10px 0 0;
-    font-size: 13px;
-    color: var(--muted);
   }
   .things {
     display: grid;

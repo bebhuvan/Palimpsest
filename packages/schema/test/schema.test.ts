@@ -7,6 +7,7 @@ import {
   arcMidpointAndZoom,
   assembleGroundDrill,
   BeliefCorePayloadSchema,
+  buildStaticSearchCorpus,
   ConflictCorePayloadSchema,
   cellToCenterCoords,
   cellToTileKey,
@@ -22,6 +23,8 @@ import {
   greatCircleSegments,
   HistoricalBeliefSiteSchema,
   HistoricalBeliefSitesSchema,
+  HistoricalCitiesSchema,
+  HistoricalCitySchema,
   HistoricalConflictSchema,
   HistoricalConflictsSchema,
   HistoricalDiscoveriesSchema,
@@ -35,6 +38,7 @@ import {
   languageNoteShard,
   MuseumArtifactSchema,
   neighborCellIds,
+  OriginTrailSchema,
   type PolityBriefOverlay,
   PolityBriefOverlaySchema,
   PolityBriefSchema,
@@ -1072,5 +1076,180 @@ describe("historical time, spherical geo & schema invariants", () => {
       }).success,
     ).toBe(true);
     expect(LinksGraphPayloadSchema.safeParse({ links: [] }).success).toBe(false);
+  });
+
+  it("validates city/trail live-door slugs and PolityBrief noDocumentedLinksReason exclusivity", () => {
+    const city = HistoricalCitySchema.parse({
+      name: "Samarkand",
+      country: "Uzbekistan",
+      coords: [66.96, 39.65],
+      samples: [[1400, 150000]],
+      dossierSlug: "samarkand-herat-1445",
+      entitySlug: "ulugh-beg",
+    });
+    expect(HistoricalCitiesSchema.safeParse([{ ...city, dossierSlug: "BAD SLUG" }]).success).toBe(
+      false,
+    );
+    expect(HistoricalCitiesSchema.safeParse([{ ...city, entitySlug: "Bad_Slug" }]).success).toBe(
+      false,
+    );
+
+    const stopBase = {
+      step: 1,
+      placeName: "Samarkand",
+      coords: [66.96, 39.65] as [number, number],
+      year: 1445,
+      eraLabel: "Timurid",
+      headline: "Observatory quadrant",
+      detail: "Ulugh Beg calibrated the meridian arc.",
+      dossierSlug: "samarkand-herat-1445",
+      entitySlug: "ulugh-beg",
+      citations: ["src-1"],
+    };
+    const trail = OriginTrailSchema.parse({
+      schemaVersion: 1,
+      slug: "meridian-tables",
+      title: "Meridian Tables",
+      everydayItem: "star table",
+      hook: "Astronomical zij tables crossed Eurasia.",
+      accentColor: "#0F62FE",
+      lenses: ["craft"],
+      yearSpan: [1250, 1500],
+      summary: "Tables traveled from Maragheh to Samarkand.",
+      stops: [stopBase, { ...stopBase, step: 2, year: 1450 }, { ...stopBase, step: 3, year: 1460 }],
+      sources: [{ id: "src-1", source: "wikidata", title: "Wikidata", license: "CC0-1.0" }],
+    });
+    expect(
+      OriginTrailSchema.safeParse({
+        ...trail,
+        stops: [{ ...stopBase, entitySlug: "BAD ENTITY" }, stopBase, stopBase],
+      }).success,
+    ).toBe(false);
+
+    const drill = assembleGroundDrill({
+      coords: [66.96, 39.65],
+      cellCoords: [66.75, 39.75],
+      year: 1445,
+      source: "static",
+      snappedKm: 0,
+      strata: [],
+      cities: [city],
+      languages: [],
+      postmarks: [],
+      books: [],
+      artifacts: [],
+      dossiers: [],
+    });
+    expect(drill.nearbyCities[0]?.dossierSlug).toBe("samarkand-herat-1445");
+    expect(drill.nearbyCities[0]?.entitySlug).toBe("ulugh-beg");
+
+    const docs = buildStaticSearchCorpus({
+      index: {
+        schemaVersion: 1,
+        generatedAt: "2026-11-25T00:00:00.000Z",
+        stats: {
+          politiesCount: 0,
+          citiesCount: 1,
+          languagesCount: 0,
+          dossiersCount: 0,
+          beaconsCount: 0,
+          trailsCount: 1,
+          entitiesCount: 0,
+          lettersCount: 0,
+          aksharaBooksCount: 0,
+          aksharaTablesCount: 0,
+          museumCount: 0,
+        },
+        tiles: {
+          landFile: "tiles/land.pmtiles",
+          eras: [
+            {
+              id: "medieval",
+              file: "tiles/medieval.pmtiles",
+              startYear: 500,
+              endYear: 1499,
+              featureCount: 1,
+            },
+          ],
+        },
+        beacons: [],
+        globalArcs: [],
+        trails: [{ ...trail, stopCount: trail.stops.length }],
+        dossiers: [],
+        sources: trail.sources,
+      },
+      trails: [trail],
+      entities: [],
+      polities: [],
+      cities: [city],
+      languages: [],
+      archives: null,
+    });
+    const cityHits = rankStaticSearch(docs, { query: "Samarkand", kind: "city" }).hits;
+    expect(cityHits[0]?.dossierSlug).toBe("samarkand-herat-1445");
+    expect(cityHits[0]?.entitySlug).toBe("ulugh-beg");
+
+    const baseBrief = {
+      schemaVersion: 1 as const,
+      id: 9,
+      slug: "isolated-chiefdom",
+      name: "Isolated Chiefdom",
+      from: 800,
+      to: 1000,
+      peakYear: 900,
+      coords: [10, 10] as [number, number],
+      maxAreaKm2: 12000,
+      region: "africa" as const,
+      depth: "palimpsest-spine" as const,
+      headline: "Regional chiefdom attested in archaeological strata.",
+      overview: ["Archaeological survey documents sedentary ironworking settlements."],
+      turningPoints: [],
+      facts: [],
+      predecessors: [],
+      successors: [],
+      rulers: [],
+      cities: [],
+      languages: [],
+      archives: [],
+      relatedDossiers: [],
+      graphLinksMeta: {
+        model: "opencode-go/hy4-flash-free",
+        promptVersion: "links-v2.0",
+        synthesizedAt: "2026-11-25T00:00:00.000Z",
+      },
+      sources: [
+        { id: "src-1", source: "cliopatria" as const, title: "Clio", license: "CC BY 4.0" },
+      ],
+    };
+    const validIsolated = PolityBriefSchema.parse({
+      ...baseBrief,
+      noDocumentedLinksReason:
+        "Surviving archaeology records local exchange without attested diplomatic links to mapped neighbors.",
+    });
+    expect(validIsolated.noDocumentedLinksReason).toContain("Surviving archaeology");
+    expect(
+      PolityBriefSchema.safeParse({ ...baseBrief, noDocumentedLinksReason: "Too short" }).success,
+    ).toBe(false);
+    expect(
+      PolityBriefSchema.safeParse({
+        ...baseBrief,
+        noDocumentedLinksReason: "x".repeat(281),
+      }).success,
+    ).toBe(false);
+    expect(
+      PolityBriefSchema.safeParse({
+        ...validIsolated,
+        graphLinks: [
+          {
+            targetSlug: "tang-dynasty",
+            targetName: "Tang Dynasty",
+            relation: "trade",
+            yearLabel: "900 CE",
+            summary: "Direct trade contact attested in surviving chronicles.",
+            citations: ["src-1"],
+          },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

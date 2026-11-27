@@ -289,6 +289,24 @@ const BOOK_META: Readonly<Record<string, AksharaGeoMeta>> = {
     region: "south-asia",
     coords: COORD_PINS.bombay,
   },
+  "speeches-writings-sarojini-naidu": {
+    focalYear: 1917,
+    region: "south-asia",
+    coords: COORD_PINS.patna,
+    linkedDossierSlug: "india-partition-1947",
+  },
+  "indian-shipping": {
+    focalYear: 1025,
+    region: "south-asia",
+    coords: COORD_PINS.madras,
+    linkedDossierSlug: "srivijaya-chola-1025",
+  },
+  "while-sewing-sandals": {
+    focalYear: 1899,
+    region: "south-asia",
+    coords: COORD_PINS.madras,
+    linkedDossierSlug: "mysore-malabar-1792",
+  },
   "truth-about-indian-opium": { focalYear: 1895, region: "south-asia", coords: COORD_PINS.patna },
 };
 
@@ -417,7 +435,13 @@ export function readAksharaCsvTable(
   aksharaLib: string,
   bookId: string,
   tableId: string,
-  opts: { title: string; subtitle?: string; citationId: string },
+  opts: {
+    title: string;
+    subtitle?: string;
+    citationId: string;
+    columns?: readonly string[];
+    skipRows?: number;
+  },
 ): ArchivalTable | undefined {
   const bookDir = resolveBookDir(resolveAksharaLibDir(aksharaLib), bookId);
   if (!bookDir) return undefined;
@@ -435,8 +459,9 @@ export function readAksharaCsvTable(
   if (!row0) return undefined;
   const hasSubHeader = isSubHeaderRow(rawGrid[1]);
   const mergedHeader = hasSubHeader && rawGrid[1] ? mergeTwoHeaderRows(row0, rawGrid[1]) : row0;
-  const columns = finalizeHeaders(mergedHeader);
-  const rows = extractDataRows(rawGrid, hasSubHeader ? 2 : 1, columns.length);
+  const startRow = (hasSubHeader ? 2 : 1) + (opts.skipRows ?? 0);
+  const columns = opts.columns ? [...opts.columns] : finalizeHeaders(mergedHeader);
+  const rows = extractDataRows(rawGrid, startRow, columns.length);
   if (columns.length < 2 || rows.length === 0) return undefined;
 
   return {
@@ -456,10 +481,12 @@ function cleanAksharaMarkdown(raw: string): string {
   return raw
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/^>\s*\*\[Margin:[^\]]*\]\*.*$/gm, " ")
+    .replace(/^>\s*/gm, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[\^[^\]]+\]/g, "")
     .replace(/\[p\.\s*\d+\]/gi, "")
     .replace(/<\/?span[^>]*>/gi, "")
+    .replace(/\\([.])/g, "$1")
     .replace(/\*+/g, "")
     .replace(/^#+\s*/gm, "")
     .replace(/\s+/g, " ")
@@ -494,7 +521,9 @@ function pickSampleCaptions(tables: readonly z.infer<typeof TableEntrySchema>[])
     .map((t) => t.caption.trim())
     .filter((c) => c.length > 0 && !/^Table\s+\d+$/i.test(c));
   const pool = descriptive.length > 0 ? descriptive : tables.map((t) => t.caption.trim());
-  return [...new Set(pool)].slice(0, 2);
+  const first = [...new Set(pool)][0];
+  if (!first) return [];
+  return [first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first];
 }
 
 export interface IndexedAksharaTable {
@@ -564,7 +593,6 @@ function buildAksharaBookEntry(
     region: geo.region,
     coords: geo.coords,
     pdBasis,
-    ...(archiveUrl ? { archiveUrl } : {}),
     sampleTableCaptions: manifest ? pickSampleCaptions(manifest.tables) : [],
     ...(geo.linkedDossierSlug ? { linkedDossierSlug: geo.linkedDossierSlug } : {}),
   });

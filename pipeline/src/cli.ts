@@ -160,18 +160,29 @@ async function collectTopWikiquoteTitles(vault: Vault, limit = 80): Promise<stri
 
 async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void> {
   if (args.length === 0) {
-    console.error("Usage: node pipeline/src/cli.ts harvest-wikiquote <title...|--top>");
+    console.error(
+      "Usage: node pipeline/src/cli.ts harvest-wikiquote <title...|--top> [--limit <N>]",
+    );
     process.exit(1);
+  }
+  let top = false;
+  let limit = 80;
+  const titles = new Set<string>();
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === "--top") {
+      top = true;
+    } else if (arg === "--limit") {
+      limit = parsePositiveNum(requireFlagValue(args, i, arg), arg, true);
+      i += 1;
+    } else if (arg) {
+      titles.add(arg);
+    }
   }
   const vault = new Vault(join(process.cwd(), "data/vault"));
   try {
-    const titles = new Set<string>();
-    for (const arg of args) {
-      if (arg === "--top") {
-        for (const t of await collectTopWikiquoteTitles(vault)) titles.add(t);
-      } else if (arg) {
-        titles.add(arg);
-      }
+    if (top) {
+      for (const t of await collectTopWikiquoteTitles(vault, limit)) titles.add(t);
     }
     const result = await harvestWikiquoteIntoVault(vault, [...titles]);
     console.log(
@@ -184,7 +195,7 @@ async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void
 }
 
 const SYNTHESIZE_USAGE =
-  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>] [--critique-model <spec>|--no-critique] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
+  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>|--models <a,b>] [--fallback-model <spec>] [--critique-model <spec>|--no-critique] [--fill-contrasts] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
 
 function requireFlagValue(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
@@ -220,8 +231,11 @@ function parseConcurrencyFlag(raw: string): number {
 
 interface SynthesizeCliOpts {
   modelSpec?: string;
+  modelPool?: readonly string[];
+  fallbackModelSpec?: string;
   critiqueModelSpec?: string;
   noCritique?: boolean;
+  fillContrasts?: boolean;
   reasoningEffort?: "low" | "medium" | "high" | "max";
   maxUsd?: number;
   slugs?: readonly string[];
@@ -240,12 +254,24 @@ function applySynthesizeOption(
     opts.modelSpec = requireFlagValue(args, index, "--model");
     return 1;
   }
+  if (arg === "--models") {
+    opts.modelPool = parseCommaListFlag(requireFlagValue(args, index, "--models"), "--models");
+    return 1;
+  }
+  if (arg === "--fallback-model") {
+    opts.fallbackModelSpec = requireFlagValue(args, index, "--fallback-model");
+    return 1;
+  }
   if (arg === "--critique-model") {
     opts.critiqueModelSpec = requireFlagValue(args, index, "--critique-model");
     return 1;
   }
   if (arg === "--no-critique") {
     opts.noCritique = true;
+    return 0;
+  }
+  if (arg === "--fill-contrasts") {
+    opts.fillContrasts = true;
     return 0;
   }
   if (arg === "--reasoning-effort") {
@@ -293,6 +319,8 @@ interface PolityCliOpts {
   slugs?: readonly string[] | undefined;
   limit?: number | undefined;
   balanced?: boolean | undefined;
+  includeSparse?: boolean | undefined;
+  fillMissing?: boolean | undefined;
   concurrency?: number | undefined;
   force?: boolean | undefined;
   dryRun?: boolean | undefined;
@@ -354,6 +382,14 @@ function applyPolityOption(
   }
   if (arg === "--balanced") {
     opts.balanced = true;
+    return 0;
+  }
+  if (arg === "--include-sparse") {
+    opts.includeSparse = true;
+    return 0;
+  }
+  if (arg === "--fill-missing") {
+    opts.fillMissing = true;
     return 0;
   }
   if (arg === "--force") {

@@ -242,6 +242,7 @@ export const PolityBriefSchema = z
     turningPoints: z.array(PolityMilestoneSchema),
     deepLenses: z.array(PolityDeepLensItemSchema).max(4).optional(),
     graphLinks: z.array(PolityGraphLinkSchema).max(6).optional(),
+    noDocumentedLinksReason: z.string().min(20).max(280).optional(),
     almanac: PolityAlmanacSchema.optional(),
     facts: z.array(PolityFactSchema),
     predecessors: z.array(PolityLinkRefSchema),
@@ -272,6 +273,13 @@ export const PolityBriefSchema = z
     }
     for (const [i, link] of (brief.graphLinks ?? []).entries()) {
       verifyCitationIds(sourceIds, link.citations, ["graphLinks", i, "citations"], ctx);
+    }
+    if ((brief.graphLinks?.length ?? 0) > 0 && brief.noDocumentedLinksReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["noDocumentedLinksReason"],
+        message: "Omit noDocumentedLinksReason when graphLinks is non-empty.",
+      });
     }
     verifyAlmanacCitations(sourceIds, brief.almanac, ctx);
   });

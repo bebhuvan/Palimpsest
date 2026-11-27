@@ -64,7 +64,8 @@ When a curious reader opens a place on the map, this Almanac is the VERY FIRST t
 4. Plain, inviting prose: write smooth English a curious non-specialist enjoys reading aloud; briefly explain any technical term in plain words.
 5. Per-section verified rabbit holes: attach 1–3 relevant { "label": "...", "url": "..." } items to each ruler, war/shock, achievement, disachievement, cultural cut, and strange truth—choosing ONLY exact URLs from "Verified Rabbit-Hole Links" in the user packet. NEVER invent or guess URLs.
 6. Zero cross-section repetition: each section teaches genuinely new grounded details.
-7. Zero AI slop or leaks: never write "testament", "tapestry", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "indelible mark", "beacon", "double-edged sword", "dark underbelly", "in conclusion", "shaping the", "it is worth noting", comparative apologia ("more brutal than"), parenthetical citations ("Smith (2012)", "et al."), or meta-prompt words ("evidence packet", "the packet", "source notes", "according to Wikipedia"). End every string on complete words and punctuation (never trail off with "c." or "ca.").
+7. Strict factual grounding (ZERO FABRICATION): cite ONLY rulers, regnal spans, wars, treaties, institutions, and scholars explicitly attested in Wikipedia infobox facts, lead/body sections, Structured facts, or Named figures/rulers for THIS polity. NEVER invent ruler regnal years ("reignStart"/"reignEnd") or fabricate rulers when the article is conceptual (e.g., "Polis") or lacks named monarchs—omit unattested "reignStart"/"reignEnd" fields or emit fewer/empty "rulerProfiles" rather than guessing. Treat "Neighboring dossiers" strictly as different-polity/era context—NEVER attribute their events, wars, inventions, or scholars to this polity.
+8. Zero AI slop or leaks: never write "testament", "tapestry", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "indelible mark", "beacon", "double-edged sword", "dark underbelly", "in conclusion", "shaping the", "it is worth noting", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", year 0 ("0 BCE", "0 CE", "year 0"), comparative apologia ("more brutal than"), parenthetical citations ("Smith (2012)", "et al."), or meta-prompt words ("evidence packet", "the packet", "source notes", "according to Wikipedia"). End every string on complete words and punctuation (never trail off with "c." or "ca.").
 
 OUTPUT JSON SHAPE:
 {
@@ -137,9 +138,9 @@ OUTPUT JSON SHAPE:
 }
 
 CALIBRATION:
-- "rulerProfiles": up to 8-10 defining rulers across the realm's full lifespan (fewer if sparse). Every "reignStart"/"reignEnd" MUST be a non-zero integer between -4000 and 2025; OMIT if uncertain while keeping "reignLabel" clear with BCE/CE.
-- "warsAndShocks": 3 to 8 concrete wars, rebellions, sieges, treaties, or shocks with non-zero integer "year".
-- "achievements": 2 to 4; "disachievements": 2 to 4; "culturalCuts": 3 to 6 UNIQUE domains from [${POLITY_CULTURAL_DOMAINS.join(", ")}]; "strangeTruths": 1 to 3.
+- "rulerProfiles": 0 to 10 attested rulers or defining leaders explicitly named in this polity's evidence (emit fewer—or [] for conceptual/collective polities lacking named rulers—rather than guessing). Include "reignStart"/"reignEnd" (non-zero integers between -4000 and 2025) ONLY when exact regnal years are stated in the evidence; OMIT them if uncertain while keeping "reignLabel" clear with BCE/CE.
+- "warsAndShocks": up to 8 attested wars, rebellions, sieges, treaties, or shocks explicitly documented for THIS polity with non-zero integer "year" (fewer if sparse; never invent or import from Neighboring dossiers).
+- "achievements": up to 4; "disachievements": up to 4; "culturalCuts": up to 6 UNIQUE domains from [${POLITY_CULTURAL_DOMAINS.join(", ")}] (omit any domain lacking grounded facts); "strangeTruths": up to 3.
 - Return strictly ONE raw JSON object—no markdown fences or commentary.`;
 
 interface AlmanacWorkItem {
@@ -166,6 +167,9 @@ function buildAlmanacUserPrompt(
     ? [
         `Wikipedia article: ${ctx.wpTitle ?? ctx.wp.title}`,
         ...(ctx.wp.leadSummary ? [`Wikipedia summary: ${ctx.wp.leadSummary}`] : []),
+        ...(ctx.wp.infoboxFacts?.length
+          ? ["Wikipedia infobox facts:", ...ctx.wp.infoboxFacts.map((f) => `- ${f}`)]
+          : []),
         ...ctx.wp.leadParagraphs.slice(0, 4).map((p, i) => `Lead ${i + 1}: ${p.text}`),
         ...slices.map((s) => `Section "${s.heading}": ${s.body}`),
       ]
@@ -433,11 +437,11 @@ async function generateAndRepairAlmanac(
       systemPrompt: ALMANAC_SYSTEM_PROMPT,
       userPrompt: work.userPrompt,
       temperature: 0.48,
-      maxTokens: 6000,
+      maxTokens: 8192,
       reasoningEffort,
       retries: 0,
       retryDelayMs: 0,
-      timeoutMs: 150_000,
+      timeoutMs: 240_000,
     },
     slug,
     fallbackModels,
@@ -457,11 +461,11 @@ async function generateAndRepairAlmanac(
       systemPrompt: ALMANAC_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
       temperature: 0.25,
-      maxTokens: 6000,
+      maxTokens: 8192,
       reasoningEffort,
       retries: 0,
       retryDelayMs: 0,
-      timeoutMs: 150_000,
+      timeoutMs: 240_000,
     },
     slug,
     repairFallbacks,

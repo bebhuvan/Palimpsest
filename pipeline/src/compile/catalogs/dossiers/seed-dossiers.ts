@@ -220,6 +220,7 @@ export async function buildSeedContent(
         label: "Nutmeg & Mace Monopoly Run",
         summary:
           "The world's sole source of nutmeg and mace, exchanged for Indian cotton cloth and Spanish silver rials.",
+        dossierSlug: "amsterdam-finance-1602",
         citations: ["plEic1"],
       },
       {
@@ -232,6 +233,7 @@ export async function buildSeedContent(
         label: "Gujarati Textiles for Spice",
         summary:
           "Painted Indian calicoes from Gujarat served as indispensable trade currency across the Malay Archipelago.",
+        dossierSlug: "gujarat-indigo-dyevats-1630",
         citations: ["plEic1", "akMughal"],
       },
       {
@@ -244,6 +246,7 @@ export async function buildSeedContent(
         label: "1607 Siamese Embassy to the Dutch Republic",
         summary:
           "Sixteen Siamese delegates traveled to Holland carrying rubies to recruit shipwrights and craftsmen.",
+        dossierSlug: "amsterdam-finance-1602",
         citations: ["plEic1"],
       },
       {
@@ -256,6 +259,7 @@ export async function buildSeedContent(
         label: "Dutch–Portuguese Privateering Corridor",
         summary:
           "Dutch ships seized Mocha rice vessels and clashed with Portuguese carracks off Calicut and Cape Comorin.",
+        dossierSlug: "calicut-muscat-kamal-1495",
         citations: ["plEic1"],
       },
     ],
@@ -723,6 +727,7 @@ export async function buildSeedContent(
           "A poetic treatise advising kings to protect maritime traders arriving from distant seas.",
         longBlurb:
           "Notably, the monarch urges kings to secure foreign harbors and treat merchants bearing elephants and horses with honor — linking court literature directly to monsoon economics.",
+        qid: "Q15689863",
         ...optMedia("media", imgAmukta),
         citations: ["wpVijayanagara"],
       },
@@ -793,6 +798,7 @@ export async function buildSeedContent(
         label: "Twin Print Revolutions of 1543",
         summary:
           "Heliocentric astronomy and empirical human anatomy rolled off printing presses the same spring.",
+        dossierSlug: "florence-venice-anatomy-1510",
         citations: ["wp1543"],
       },
     ],
@@ -922,6 +928,7 @@ export async function buildSeedContent(
           "Seven lavishly illustrated volumes grounded in direct human dissection rather than ancient dogma.",
         longBlurb:
           "Containing over 200 anatomical woodcuts prepared in Venice, Fabrica exposed over two hundred errors in Galen's animal-derived anatomy.",
+        qid: "Q1233009",
         ...optMedia("media", imgFabrica),
         citations: ["wp1543"],
       },
@@ -938,6 +945,7 @@ export async function buildSeedContent(
           "Japanese swordsmiths reverse-engineered two Portuguese arquebuses within months.",
         longBlurb:
           "Within two generations, Japan was producing more firearms per year than many European kingdoms — illustrating rapid technological diffusion.",
+        qid: "Q358057",
         ...optMedia("media", imgTanegashima),
         citations: ["wp1543"],
       },

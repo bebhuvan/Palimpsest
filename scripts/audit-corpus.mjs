@@ -29,13 +29,30 @@ const DOSSIER_FACETS = [
 
 const THIRD_PERSON_VOICE_RE = /^In (?:his|her|their|Major)\b/i;
 const TRANSLATOR_INTRO_RE = /was not at .* is certain/i;
-const VALID_VOICE_END_RE = /[.!?…"”'\]]$/;
+const VALID_VOICE_END_RE = /[.!?"”'\]]$/;
 const BROKEN_IPA_LEAD_RE = /^(?:[a-z\u0250-\u02af][^[\]\n]{0,60}\]|[\])])/u;
 const BROKEN_CIRCA_END_RE = /(?:^|[\s([])(?:around\s+c\.|ca\.|c\.)\s*$/;
 const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
 const WIKIQUOTE_BOX_RE = /\(more on wikiquote\)/i;
+const ENTITY_CLICHE_RE = /\bnot\s+(?:just|only|merely)\b/i;
+const WHAT_IS_NOW_RE = /\bwhat is now\b/i;
+const ATLAS_OF_WHEN_RE = /\bAtlas\s+of\s+When\b/i;
+const YEAR_ZERO_TEXT_RE = /\b(?:0\s*(?:BCE|BC|CE|AD)|year\s+0)\b/i;
+const CONTAINER_ATLAS_CANDIDATE_RE = /\b(?:the|this)\s+atlas\b/gi;
+const CONTAINER_ATLAS_FORCE_RE =
+  /^\s+(?:of\s+When|entry|entries|records?|lifespan|maps|footprint|timeline|window|theme|links|ties|slice)\b/i;
+const ATLAS_MOUNTAINS_AFTER_RE = /^\s+(?:mountains?|ranges?|foothills|preacher|and\s+Rif)\b/i;
+const ATLAS_MOUNTAINS_CTX_RE =
+  /\b(?:Berber|Masmuda|Almohad|Almoravid|Marrakech|Marinid|Mauretania|Maghreb|Tlemcen|Saadi|Rif|mountain)\b/i;
 const LENS_META_LEAK_RE =
-  /\b(?:evidence\s+packet|source\s+packet|source\s+dossier|the\s+packet|nearby\s+archive|the\s+archive\s+records|provides\s+physical\s+evidence|supports\s+the\s+account\s+of)\b/i;
+  /\b(?:evidence\s+packet|source\s+packet|source\s+dossier|the\s+dossier|this\s+dossier|(?:the|this)\s+packet|nearby\s+archive|the\s+archive\s+records|provides\s+physical\s+evidence|supports\s+the\s+account\s+of|(?:the\s+)?palimpsest\s+records|(?:the|any|a|other|these|those)\s+listed\s+(?:[\w'-]+\s+){0,3}(?:contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|listed\s+(?:contemporar(?:y|ies)|contemporaneous\s+polities|overlapping\s+polities)|(?:the|any|a|other|these|those)\s+eligible\s+(?:[\w'-]+\s+){0,2}(?:targets?|contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|eligible\s+(?:targets?|contemporar(?:y|ies)|polit(?:y|ies)|peers?)|(?:the|any|other|these|those)\s+named\s+(?:contemporary\s+)?(?:polit(?:y|ies)|contemporar(?:y|ies)|peers?)|named\s+contemporar(?:y|ies)|(?:none|neither|any)\s+of\s+the\s+named\s+(?:[\w'-]+\s+){0,4}(?:polit(?:y|ies)|powers?|states?|contemporar(?:y|ies)|peers?)|(?:contemporary|neighbouring|neighboring)\s+(?:polit(?:y|ies)|powers?|states?)\s+named\s+here|(?:not|neither)\s+among\s+(?:these|those|the)\s+(?:peers|named\s+contemporar(?:y|ies)|listed\s+contemporar(?:y|ies)|polit(?:y|ies)|states?|targets?|candidates?)|among\s+(?:these|those)\s+peers|(?:absent\s+from|missing\s+from|excluded\s+from|outside)\s+(?:the\s+)?(?:roster|eligible\s+targets?|candidate\s+list|this\s+list|that\s+set|this\s+set)|(?:contemporary\s+)?(?:states?|polit(?:y|ies)|powers?|peers?)\s+under\s+consideration|(?:the|this)\s+excerpt(?:\s+and\s+conflict\s+notes)?|conflict\s+notes|successor\s+states\s+in\s+view|candidate\s+(?:list|polit(?:y|ies)|targets?|set|peers?)|none\s+of\s+(?:them|these)\s+candidates|(?:the|in|from|and|'s)\s+supplied\s+(?:[\w'-]+\s+){0,2}(?:evidence|notes|records?|summary|sources?|account|narrative|text|data|excerpt)|(?:^|[.!?]\s+)supplied\s+(?:historical\s+)?(?:evidence|notes|records?|summary|sources?|account|narrative|text|data|excerpt)|(?:the|this)\s+provided\s+(?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?|text|excerpt)|(?:^|[.!?]\s+)provided\s+(?:historical\s+)?(?:evidence|notes|records?|account|summary|sources?|text|excerpt)|(?:the\s+)?allowed\s+sources|surviving\s+notes|(?:the|these)\s+notes\s+(?:give|identify|record|specify|provide|offer|contain|omit|mention|describe|detail|document|narrate|attest|show|do\s+not\b)|(?:appears?|described?|mentioned?|recorded?)\s+in\s+(?:the|these)\s+notes(?!\s+of\b)|(?:the\s+)?material\s+at\s+hand|(?:absent\s+from|named\s+in)\s+this\s+list|polity\s+on\s+the\s+list)\b/i;
+const NO_LINKS_REASON_LEAK_RE =
+  /\b(?:(?:attested|documented|recorded|described|covered|named)\s+here|(?:record|records|accounts?|notices?|history|interactions?|evidence)\s+here|here\s+(?:cover|describe|treat|give|chart|detail|chronicle|focus|center)|in\s+these\s+(?:pages|accounts?)|(?:these|those)\s+(?:(?:contemporary|other|nearby|overlapping|available|candidate|listed|named|eligible)\s+){0,2}(?:peers|contemporaries|polities|states)|(?:with|among|against|to|from)\s+the\s+(?:other\s+)?contemporary\s+(?:polities|peers|states)|the\s+available\s+article|(?:the|any|other|these|those)\s+named\s+(?:[\w'-]+\s+){0,4}(?:contemporar(?:y|ies)|polit(?:y|ies)|powers?|states?|peers?)|any\s+(?:of\s+the\s+)?documented\s+polit(?:y|ies)|the\s+documented\s+polities|any\s+of\s+the\s+contemporary\s+polities|chronicles\s+chronicle)\b/i;
+const MAX_GRAPH_LINK_SPAN_GAP = 20;
+const MONTH_PREFIX_RE =
+  /\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/gi;
+const AI_META_RE =
+  /\b(?:as an ai|as a language model|i am an ai|wikipedia (?:states|says|notes|articles?)|according to the provided (?:json|evidence|prompt|context)|encyclopedic\s+excerpt)\b/i;
 const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
@@ -53,7 +70,7 @@ const GLUED_NON_LATIN_RE =
 const WOMEN_ENTITY_RE =
   /\b(?:she |her |queen |empress |princess |woman |female |poetess |abbess |sultana |begum |rani |lady |consort )\b/i;
 const WOMEN_VOICE_RE =
-  /\b(?:sappho|ban zhao|anna komnene|hildegard|christine de pizan|montagu|gouges|wheatley|ramabai|rokeya|sakhawat|lili|merian|shelley|lovelace|toru dutt|wollstonecraft|sugimoto|nightingale|sarojini naidu|sojourner truth|harriet jacobs|begum|queen|empress|lady)\b/i;
+  /(?<![\p{L}\p{N}_])(?:sappho|ban zhao|anna komnene|hildegard|christine de pizan|montagu|gouges|wheatley|ramabai|rokeya|sakhawat|lili|merian|shelley|lovelace|toru dutt|wollstonecraft|sugimoto|nightingale|sarojini naidu|sojourner truth|harriet jacobs|tu youyou|mwana kupona|akiko yosano|nana asma|murasaki|izumi shikibu|anandabai|rauschenbusch|scidmore|kartini|marie curie|skłodowska-curie|margaret cavendish|jacqueline pascal|mary somerville|rosa luxemburg|eleanor roosevelt|sévigné|abigail adams|maria edgeworth|herzogenberg|nellie bly|zenobia|begum|queen|empress|lady)(?![\p{L}\p{N}_])/iu;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -95,6 +112,44 @@ function checkEnglishSynthesisProse(text, location, defects) {
   if (glued) {
     defects.push(`[hygiene] glued non-Latin text "${glued[0]}" in ${location}`);
   }
+  const leak = LENS_META_LEAK_RE.exec(text) ?? AI_META_RE.exec(text);
+  if (leak) {
+    defects.push(`[hygiene] meta-prompt leak "${leak[0]}" in ${location}`);
+  }
+}
+
+function findContainerAtlasLeak(text) {
+  for (const match of text.matchAll(CONTAINER_ATLAS_CANDIDATE_RE)) {
+    const idx = match.index ?? 0;
+    const after = text.slice(idx + match[0].length, idx + match[0].length + 40);
+    if (CONTAINER_ATLAS_FORCE_RE.test(after)) return match[0];
+    const ctx = text.slice(
+      Math.max(0, idx - 120),
+      Math.min(text.length, idx + match[0].length + 120),
+    );
+    if (/\banatomical\b/i.test(ctx)) continue;
+    if (ATLAS_MOUNTAINS_AFTER_RE.test(after)) continue;
+    if (!/^this\b/i.test(match[0]) && ATLAS_MOUNTAINS_CTX_RE.test(ctx)) continue;
+    return match[0];
+  }
+  return null;
+}
+
+function checkSynthesizedCorpusProse(text, location, defects) {
+  checkEnglishSynthesisProse(text, location, defects);
+  if (typeof text !== "string") return;
+  const cliche = ENTITY_CLICHE_RE.exec(text);
+  if (cliche) defects.push(`[prose] banned cliché "${cliche[0]}" in ${location}`);
+  const whatIsNow = WHAT_IS_NOW_RE.exec(text);
+  if (whatIsNow) defects.push(`[prose] geographic crutch "${whatIsNow[0]}" in ${location}`);
+  const atlasLeak = ATLAS_OF_WHEN_RE.exec(text)?.[0] ?? findContainerAtlasLeak(text);
+  if (atlasLeak) {
+    defects.push(`[hygiene] container self-reference "${atlasLeak}" in ${location}`);
+  }
+  const yearZero = YEAR_ZERO_TEXT_RE.exec(text);
+  if (yearZero) {
+    defects.push(`[temporal] invalid year-zero phrasing "${yearZero[0]}" in ${location}`);
+  }
 }
 
 function checkMultilingualList(items, owner, defects, stats, trackContrast = false) {
@@ -107,7 +162,7 @@ function checkMultilingualList(items, owner, defects, stats, trackContrast = fal
     }
     const loc = `${owner}.multilingual[${item.lang}]`;
     checkTextHygiene(item.summary, loc, defects);
-    checkEnglishSynthesisProse(item.englishContrast, `${loc}.englishContrast`, defects);
+    checkSynthesizedCorpusProse(item.englishContrast, `${loc}.englishContrast`, defects);
     if (typeof item.summary !== "string" || item.summary.trim().length < 40) {
       defects.push(
         `[multilingual] stub summary (<40 chars) in ${loc}: "${String(item.summary ?? "").trim()}"`,
@@ -120,7 +175,7 @@ function checkVoices(dossier, defects, stats) {
   if (dossier.voices.length > 0) stats.dossiersWithVoices += 1;
   stats.totalVoices += dossier.voices.length;
   for (const voice of dossier.voices) {
-    if (WOMEN_VOICE_RE.test(`${voice.author} ${voice.title} ${voice.editorialContext}`)) {
+    if (WOMEN_VOICE_RE.test(voice.author)) {
       stats.womenVoices += 1;
     }
     const loc = `dossier:${dossier.slug}.voice[${voice.id}]`;
@@ -171,8 +226,8 @@ function checkDossierInsightFields(dossier, prefix, defects, stats) {
   if (Array.isArray(dossier.causalChain) && dossier.causalChain.length > 0) {
     stats.dossiersWithCausalChain += 1;
     for (const step of dossier.causalChain) {
-      checkEnglishSynthesisProse(step.title, `${prefix}.causalChain[${step.step}].title`, defects);
-      checkEnglishSynthesisProse(
+      checkSynthesizedCorpusProse(step.title, `${prefix}.causalChain[${step.step}].title`, defects);
+      checkSynthesizedCorpusProse(
         step.detail,
         `${prefix}.causalChain[${step.step}].detail`,
         defects,
@@ -184,17 +239,17 @@ function checkDossierInsightFields(dossier, prefix, defects, stats) {
     for (const item of dossier.deepInsights) {
       stats.insightDisciplines[item.discipline] =
         (stats.insightDisciplines[item.discipline] ?? 0) + 1;
-      checkEnglishSynthesisProse(
+      checkSynthesizedCorpusProse(
         item.headline,
         `${prefix}.deepInsights[${item.discipline}].headline`,
         defects,
       );
-      checkEnglishSynthesisProse(
+      checkSynthesizedCorpusProse(
         item.mechanism,
         `${prefix}.deepInsights[${item.discipline}].mechanism`,
         defects,
       );
-      checkEnglishSynthesisProse(
+      checkSynthesizedCorpusProse(
         item.insight,
         `${prefix}.deepInsights[${item.discipline}].insight`,
         defects,
@@ -204,13 +259,17 @@ function checkDossierInsightFields(dossier, prefix, defects, stats) {
   if (Array.isArray(dossier.mythVsEvidence) && dossier.mythVsEvidence.length > 0) {
     stats.dossiersWithMythCheck += 1;
     for (const [i, item] of dossier.mythVsEvidence.entries()) {
-      checkEnglishSynthesisProse(item.myth, `${prefix}.mythVsEvidence[${i}].myth`, defects);
-      checkEnglishSynthesisProse(item.evidence, `${prefix}.mythVsEvidence[${i}].evidence`, defects);
+      checkSynthesizedCorpusProse(item.myth, `${prefix}.mythVsEvidence[${i}].myth`, defects);
+      checkSynthesizedCorpusProse(
+        item.evidence,
+        `${prefix}.mythVsEvidence[${i}].evidence`,
+        defects,
+      );
     }
   }
   if (typeof dossier.archivalSilences === "string") {
     stats.dossiersWithSilences += 1;
-    checkEnglishSynthesisProse(dossier.archivalSilences, `${prefix}.archivalSilences`, defects);
+    checkSynthesizedCorpusProse(dossier.archivalSilences, `${prefix}.archivalSilences`, defects);
   }
 }
 
@@ -243,30 +302,30 @@ function checkDossierIntroProse(dossier, prefix, defects) {
 function checkDossierTextFields(dossier, defects, stats) {
   const prefix = `dossier:${dossier.slug}`;
   checkDossierIntroProse(dossier, prefix, defects);
-  checkEnglishSynthesisProse(
+  checkSynthesizedCorpusProse(
     dossier.historianIntro.headline,
     `${prefix}.historianIntro.headline`,
     defects,
   );
   for (const [i, p] of dossier.historianIntro.paragraphs.entries()) {
-    checkEnglishSynthesisProse(p, `${prefix}.historianIntro.paragraphs[${i}]`, defects);
+    checkSynthesizedCorpusProse(p, `${prefix}.historianIntro.paragraphs[${i}]`, defects);
   }
   for (const [i, w] of dossier.historianIntro.watchFor.entries()) {
-    checkEnglishSynthesisProse(w, `${prefix}.historianIntro.watchFor[${i}]`, defects);
+    checkSynthesizedCorpusProse(w, `${prefix}.historianIntro.watchFor[${i}]`, defects);
   }
-  checkEnglishSynthesisProse(
+  checkSynthesizedCorpusProse(
     dossier.historiographicalNote,
     `${prefix}.historiographicalNote`,
     defects,
   );
   for (const [facet, briefing] of Object.entries(dossier.facetBriefings ?? {})) {
     if (!briefing) continue;
-    checkEnglishSynthesisProse(
+    checkSynthesizedCorpusProse(
       briefing.headline,
       `${prefix}.facetBriefings.${facet}.headline`,
       defects,
     );
-    checkEnglishSynthesisProse(
+    checkSynthesizedCorpusProse(
       briefing.summary,
       `${prefix}.facetBriefings.${facet}.summary`,
       defects,
@@ -454,13 +513,20 @@ function recordEntityTelemetry(entity, stats) {
   if (Array.isArray(entity.gallery) && entity.gallery.length > 0) stats.entitiesWithGallery += 1;
 }
 
+function checkEntityCoreProse(text, location, defects) {
+  checkSynthesizedCorpusProse(text, location, defects);
+}
+
 function checkEntities(entities, entitySlugs, defects, stats) {
   for (const entity of entities) {
     const prefix = `entity:${entity.slug}`;
     recordEntityTelemetry(entity, stats);
-    checkTextHygiene(entity.shortBlurb, `${prefix}.shortBlurb`, defects);
+    checkEntityCoreProse(entity.shortBlurb, `${prefix}.shortBlurb`, defects);
     for (const [i, para] of entity.paragraphs.entries()) {
-      checkTextHygiene(para, `${prefix}.paragraphs[${i}]`, defects);
+      checkEntityCoreProse(para, `${prefix}.paragraphs[${i}]`, defects);
+    }
+    if (entity.weirdFact) {
+      checkEntityCoreProse(entity.weirdFact, `${prefix}.weirdFact`, defects);
     }
     if (entity.primaryQuote) {
       checkTextHygiene(entity.primaryQuote.text, `${prefix}.primaryQuote`, defects);
@@ -495,7 +561,7 @@ function checkPolityAlmanac(brief, loc, defects, stats) {
   const almanac = brief.almanac;
   if (!almanac) return;
   stats.polityBriefsWithAlmanac += 1;
-  const check = checkEnglishSynthesisProse;
+  const check = checkSynthesizedCorpusProse;
   for (const [i, p] of (almanac.historyExpansion ?? []).entries()) {
     check(p, `${loc}.almanac.historyExpansion[${i}]`, defects);
   }
@@ -521,7 +587,166 @@ function checkPolityAlmanac(brief, loc, defects, stats) {
   }
 }
 
-function checkPolityBrief(polity, defects, stats) {
+const WORD_ORDINAL_CENTURIES = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+  eleventh: 11,
+  twelfth: 12,
+  thirteenth: 13,
+  fourteenth: 14,
+  fifteenth: 15,
+  sixteenth: 16,
+  seventeenth: 17,
+  eighteenth: 18,
+  nineteenth: 19,
+  twentieth: 20,
+  "twenty-first": 21,
+};
+
+const CENTURY_ORDINAL_PATTERN =
+  "(?:\\d{1,2}(?:st|nd|rd|th)|twenty[\\s-]+first|twentieth|nineteenth|eighteenth|seventeenth|sixteenth|fifteenth|fourteenth|thirteenth|twelfth|eleventh|tenth|ninth|eighth|seventh|sixth|fifth|fourth|third|second|first)";
+
+const CENTURY_RANGE_RE = new RegExp(
+  `\\b(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century)?\\s*(BCE|BC)?\\s*[–-]\\s*(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century|centuries)\\s*(BCE|BC|CE|AD)?`,
+  "i",
+);
+
+const CENTURY_SINGLE_RE = new RegExp(
+  `(?:(early|mid|middle|late)[\\s-]+)?\\b(${CENTURY_ORDINAL_PATTERN})\\s*(?:c\\.|cent\\.|century)\\s*(BCE|BC|CE|AD)?`,
+  "i",
+);
+
+function parseCenturyOrdinal(raw) {
+  if (!raw) return Number.NaN;
+  const digit = /^(\d{1,2})(?:st|nd|rd|th)$/i.exec(String(raw).trim());
+  if (digit) return Number(digit[1]);
+  const key = String(raw).trim().toLowerCase().replace(/\s+/g, "-");
+  return WORD_ORDINAL_CENTURIES[key] ?? Number.NaN;
+}
+
+function parseCenturyRange(s) {
+  const centRange = s.match(CENTURY_RANGE_RE);
+  if (!centRange) return null;
+  const c1 = parseCenturyOrdinal(centRange[1]);
+  const c2 = parseCenturyOrdinal(centRange[3]);
+  if (!Number.isFinite(c1) || !Number.isFinite(c2)) return null;
+  const endBce = /^BC/i.test(centRange[4] ?? "");
+  const startBce = Boolean(centRange[2]) || endBce;
+  const y1 = startBce ? -c1 * 100 : (c1 - 1) * 100 + 1;
+  const y2 = endBce ? -(c2 - 1) * 100 - 1 : c2 * 100;
+  return [Math.min(y1, y2), Math.max(y1, y2)];
+}
+
+function parseCenturySpan(s) {
+  const ranged = parseCenturyRange(s);
+  if (ranged) return ranged;
+  const centSingle = s.match(CENTURY_SINGLE_RE);
+  if (!centSingle) return null;
+  const qual = (centSingle[1] ?? "").toLowerCase();
+  const c = parseCenturyOrdinal(centSingle[2]);
+  if (!Number.isFinite(c)) return null;
+  const isBce = /^BC/i.test(centSingle[3] ?? "");
+  let a = isBce ? -c * 100 : (c - 1) * 100 + 1;
+  let b = isBce ? -(c - 1) * 100 - 1 : c * 100;
+  if (qual === "early") b = a + 39;
+  else if (qual === "late") a = b - 39;
+  else if (qual === "mid" || qual === "middle") {
+    a += 30;
+    b -= 30;
+  }
+  return [a, b];
+}
+
+function expandAbbreviatedYears(s, hasBce, hasCe) {
+  return s.replace(/\b(\d{3,4})\s*[–-]\s*(\d{1,2})\b/g, (m, full, abbr) => {
+    const candidate = Number(`${full.slice(0, full.length - abbr.length)}${abbr}`);
+    const fullNum = Number(full);
+    const ok =
+      hasBce && !hasCe ? candidate < fullNum && fullNum - candidate < 100 : candidate > fullNum;
+    return ok ? `${full}–${candidate}` : m;
+  });
+}
+
+function parseYearLabelSpan(yearLabel) {
+  const s = String(yearLabel ?? "").trim();
+  if (!s || /\bmillenni(?:um|a)\b/i.test(s)) return null;
+  const cent = parseCenturySpan(s);
+  if (cent) return cent;
+  const cross = s.match(/(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)/i);
+  if (cross) return [-Number(cross[1]), Number(cross[2])];
+  const hasBce = /\b(?:BCE|BC)\b/i.test(s);
+  const hasCe = /\b(?:CE|AD)\b/i.test(s);
+  const cleaned = expandAbbreviatedYears(s, hasBce, hasCe).replace(MONTH_PREFIX_RE, "");
+  const nums = [...cleaned.matchAll(/\b(\d{1,4})(s)?\b/g)];
+  if (nums.length === 0) return null;
+  const vals = nums.flatMap((m) => {
+    const n = Number(m[1]);
+    return m[2] ? [n, n + 9] : [n];
+  });
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  return hasBce && !hasCe ? [-hi, -lo] : [lo, hi];
+}
+
+function spanGapYears(span, from, to) {
+  if (span[1] < from) return from - span[1];
+  if (span[0] > to) return span[0] - to;
+  return 0;
+}
+
+function checkPolityNoLinksReason(brief, loc, hasGraphLinks, defects, stats) {
+  if (hasGraphLinks && brief.noDocumentedLinksReason) {
+    defects.push(`[graph] ${loc} sets both graphLinks and noDocumentedLinksReason`);
+    return;
+  }
+  if (hasGraphLinks || !brief.noDocumentedLinksReason) return;
+  stats.polityBriefsWithNoLinksReason += 1;
+  checkSynthesizedCorpusProse(
+    brief.noDocumentedLinksReason,
+    `${loc}.noDocumentedLinksReason`,
+    defects,
+  );
+  const reasonLeak = NO_LINKS_REASON_LEAK_RE.exec(brief.noDocumentedLinksReason);
+  if (reasonLeak) {
+    defects.push(
+      `[hygiene] container-deixis leak "${reasonLeak[0]}" in ${loc}.noDocumentedLinksReason`,
+    );
+  }
+}
+
+function checkPolityGraphLinksState(brief, loc, hasGraphLinks, polityBySlug, defects, stats) {
+  checkPolityNoLinksReason(brief, loc, hasGraphLinks, defects, stats);
+  for (const link of brief.graphLinks ?? []) {
+    const target = polityBySlug.get(link.targetSlug);
+    if (!target) {
+      defects.push(`[graph] ${loc} links missing targetSlug "${link.targetSlug}"`);
+      continue;
+    }
+    const sep = spanGapYears([target.from, target.to], brief.from, brief.to);
+    const labelSpan = parseYearLabelSpan(link.yearLabel);
+    const focalGap = labelSpan ? spanGapYears(labelSpan, brief.from, brief.to) : 0;
+    const targetGap = labelSpan ? spanGapYears(labelSpan, target.from, target.to) : 0;
+    if (
+      sep > MAX_GRAPH_LINK_SPAN_GAP ||
+      focalGap > MAX_GRAPH_LINK_SPAN_GAP ||
+      targetGap > MAX_GRAPH_LINK_SPAN_GAP
+    ) {
+      defects.push(
+        `[temporal] ${loc}.graphLinks[${link.targetSlug}] ("${link.yearLabel}") exceeds ${MAX_GRAPH_LINK_SPAN_GAP}y span rule (sep=${sep}y, focalGap=${focalGap}y, targetGap=${targetGap}y)`,
+      );
+    }
+  }
+}
+
+function checkPolityBrief(polity, polityBySlug, defects, stats) {
   stats.polityBriefsTotal += 1;
   if (!polity.slug) {
     defects.push(`[polity] missing slug on polity-index entry "${polity.name}"`);
@@ -542,12 +767,12 @@ function checkPolityBrief(polity, defects, stats) {
   const brief = readJson(briefPath);
   if (brief.wikipediaUrl) stats.polityBriefsWiki += 1;
   if (brief.synthesisMeta) stats.polityBriefsSynthesized += 1;
-  if (Array.isArray(brief.graphLinks) && brief.graphLinks.length > 0) {
-    stats.polityBriefsWithGraphLinks += 1;
-  }
+  const hasGraphLinks = Array.isArray(brief.graphLinks) && brief.graphLinks.length > 0;
+  if (hasGraphLinks) stats.polityBriefsWithGraphLinks += 1;
 
-  const checkFn = brief.synthesisMeta ? checkEnglishSynthesisProse : checkTextHygiene;
+  const checkFn = brief.synthesisMeta ? checkSynthesizedCorpusProse : checkTextHygiene;
   const loc = `polity-brief:${brief.slug}`;
+  checkPolityGraphLinksState(brief, loc, hasGraphLinks, polityBySlug, defects, stats);
   checkFn(brief.headline, `${loc}.headline`, defects);
   checkFn(brief.closerLook, `${loc}.closerLook`, defects);
   checkFn(brief.connectedWorld, `${loc}.connectedWorld`, defects);
@@ -565,9 +790,16 @@ function checkPolityBrief(polity, defects, stats) {
 function checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats) {
   const politiesPath = join(API_DIR, "polities-index.json");
   if (!existsSync(politiesPath)) return;
+  const polities = readJson(politiesPath);
   const politySlugs = new Set();
-  for (const polity of readJson(politiesPath)) {
-    if (polity.slug) politySlugs.add(polity.slug);
+  const polityBySlug = new Map();
+  for (const polity of polities) {
+    if (polity.slug) {
+      politySlugs.add(polity.slug);
+      polityBySlug.set(polity.slug, polity);
+    }
+  }
+  for (const polity of polities) {
     checkTextHygiene(polity.summary, `polity:${polity.name}`, defects);
     if (polity.dossierSlug && !dossierSlugs.has(polity.dossierSlug)) {
       defects.push(`[graph] polity "${polity.name}" links missing dossier "${polity.dossierSlug}"`);
@@ -575,7 +807,7 @@ function checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats)
     if (polity.entitySlug && !entitySlugs.has(polity.entitySlug)) {
       defects.push(`[graph] polity "${polity.name}" links missing entity "${polity.entitySlug}"`);
     }
-    checkPolityBrief(polity, defects, stats);
+    checkPolityBrief(polity, polityBySlug, defects, stats);
   }
   for (const d of dossiers) {
     if (d.hostPolitySlug && !politySlugs.has(d.hostPolitySlug)) {
@@ -586,18 +818,87 @@ function checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats)
   }
 }
 
+function checkCityDoors(city, entitySlugs, dossierSlugs, defects, stats) {
+  if (city.dossierSlug) {
+    stats.citiesWithDossierDoor += 1;
+    if (!dossierSlugs.has(city.dossierSlug)) {
+      defects.push(`[graph] city "${city.name}" links missing dossier "${city.dossierSlug}"`);
+    }
+  }
+  if (city.entitySlug) {
+    stats.citiesWithEntityDoor += 1;
+    if (!entitySlugs.has(city.entitySlug)) {
+      defects.push(`[graph] city "${city.name}" links missing entity "${city.entitySlug}"`);
+    }
+  }
+}
+
+function checkTrailStop(trailSlug, stop, entitySlugs, dossierSlugs, defects, stats) {
+  stats.trailStopsTotal += 1;
+  if (stop.dossierSlug) {
+    stats.trailStopsWithDossier += 1;
+    if (!dossierSlugs.has(stop.dossierSlug)) {
+      defects.push(
+        `[graph] trail "${trailSlug}" stop ${stop.step} links missing dossier "${stop.dossierSlug}"`,
+      );
+    }
+  }
+  if (stop.entitySlug) {
+    stats.trailStopsWithEntity += 1;
+    if (!entitySlugs.has(stop.entitySlug)) {
+      defects.push(
+        `[graph] trail "${trailSlug}" stop ${stop.step} links missing entity "${stop.entitySlug}"`,
+      );
+    }
+  }
+}
+
+function checkTrails(entitySlugs, dossierSlugs, defects, stats) {
+  const trailsPath = join(API_DIR, "trails.json");
+  if (!existsSync(trailsPath)) return;
+  for (const trail of readJson(trailsPath)) {
+    for (const stop of trail.stops ?? []) {
+      checkTrailStop(trail.slug, stop, entitySlugs, dossierSlugs, defects, stats);
+    }
+  }
+}
+
+function checkPlaceNoteShards(defects) {
+  const notesDir = join(API_DIR, "notes");
+  if (!existsSync(notesDir)) return;
+  for (const file of readdirSync(notesDir).filter(
+    (f) => f.startsWith("places-") && f.endsWith(".json"),
+  )) {
+    const shard = readJson(join(notesDir, file));
+    for (const [slug, note] of Object.entries(shard)) {
+      const loc = `place:${slug}`;
+      checkEnglishSynthesisProse(note.blurb, `${loc}.blurb`, defects);
+      checkEnglishSynthesisProse(note.detail, `${loc}.detail`, defects);
+      for (const [idx, para] of (note.overview ?? []).entries()) {
+        checkEnglishSynthesisProse(para, `${loc}.overview[${idx}]`, defects);
+      }
+    }
+  }
+}
+
 function checkCitiesAndPolities(entitySlugs, dossierSlugs, dossiers, defects, stats) {
   const citiesPath = join(API_DIR, "cities.json");
   if (existsSync(citiesPath)) {
     const cities = readJson(citiesPath);
     stats.citiesTotal = cities.length;
     for (const city of cities) {
+      checkCityDoors(city, entitySlugs, dossierSlugs, defects, stats);
       if (!city.blurb) continue;
       stats.citiesEnriched += 1;
-      checkTextHygiene(city.blurb, `city:${city.name}.blurb`, defects);
-      checkTextHygiene(city.signatureDetail, `city:${city.name}.signatureDetail`, defects);
+      checkEnglishSynthesisProse(city.blurb, `city:${city.name}.blurb`, defects);
+      checkEnglishSynthesisProse(
+        city.signatureDetail,
+        `city:${city.name}.signatureDetail`,
+        defects,
+      );
     }
   }
+  checkPlaceNoteShards(defects);
   checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats);
 }
 
@@ -764,7 +1065,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
   );
   const kb = (b) => (b === null ? "n/a" : `${(b / 1024).toFixed(1)} KB`);
   console.log(
-    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
+    `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
     `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
@@ -808,8 +1109,14 @@ function createStats() {
     polityBriefsWithAlmanac: 0,
     polityBriefsWithDeepLenses: 0,
     polityBriefsWithGraphLinks: 0,
+    polityBriefsWithNoLinksReason: 0,
     citiesTotal: 0,
     citiesEnriched: 0,
+    citiesWithDossierDoor: 0,
+    citiesWithEntityDoor: 0,
+    trailStopsTotal: 0,
+    trailStopsWithDossier: 0,
+    trailStopsWithEntity: 0,
     maxPolityBriefBytes: 0,
     atlasIndexBytes: null,
     archivesIndexBytes: null,
@@ -866,6 +1173,7 @@ function runAudit() {
   auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
   checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
   checkEntities(entities, entitySlugs, defects, stats);
+  checkTrails(entitySlugs, dossierSlugs, defects, stats);
   checkCitiesAndPolities(entitySlugs, dossierSlugs, dossiers, defects, stats);
   checkRuntimeAndBuild(defects, stats);
   printScorecard(dossiers.length, entities.length, stats);

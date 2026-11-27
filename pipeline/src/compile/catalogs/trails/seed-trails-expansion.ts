@@ -28,6 +28,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "At the crossroads of India, Persia, and Central Asia, Gandharan workshops carved the earliest human-form statues of the Buddha while birch-bark scrolls preserved the oldest surviving Buddhist manuscripts.",
           dossierSlug: "rome-kushan-han-150",
+          entitySlug: "gandhara-kushan-standing-buddha",
           arcToNext: {
             id: "trail-faith-1",
             kind: "pilgrimage",
@@ -53,6 +54,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Pilgrims like Faxian and Xuanzang walked between Nalanda's residential university in Bihar and Dunhuang's Mogao caves, copying scriptures in Sanskrit, Chinese, Tibetan, Khotanese, and Sogdian.",
           dossierSlug: "nalanda-gupta-420",
+          entitySlug: "mogao-caves-dunhuang",
           arcToNext: {
             id: "trail-faith-2",
             kind: "script",
@@ -78,6 +80,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Chang'an's western market hosted Sogdian merchants, Indian astronomers, and Japanese monk-envoys who carried scriptures, tea seeds, and woodblock prints back to Nara and Heian-kyō.",
           dossierSlug: "changan-sogdiana-750",
+          entitySlug: "changan",
           arcToNext: {
             id: "trail-faith-3",
             kind: "pilgrimage",
@@ -103,6 +106,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "In Kyoto and on Korea's Ganghwa Island, imported monastic texts inspired phonetic writing systems, vernacular prose, and the world's most ambitious woodblock and metal-type printing enterprises.",
           dossierSlug: "heian-kyoto-1008",
+          entitySlug: "goryeo",
           citations: ["wpSilkRoadBuddhism"],
         },
       ],
@@ -132,6 +136,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Mercury amalgamation refined Andean silver into standardized Spanish eight-real coins accepted as hard currency from Seville to Canton.",
           dossierSlug: "potosi-manila-1580",
+          entitySlug: "cerro-rico-potosi",
           arcToNext: {
             id: "trail-silver-1",
             kind: "finance",
@@ -157,6 +162,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Fujian merchants carried millions of silver pesos back to coastal China, monetizing rural craft production and linking Asian harvests directly to American mine output.",
           dossierSlug: "hirado-ayutthaya-1615",
+          entitySlug: "manila-galleon-route",
           arcToNext: {
             id: "trail-silver-2",
             kind: "trade",
@@ -211,6 +217,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "The 1044 Wujing Zongyao recorded incendiary mixtures used in Song river warfare and siege defense, refined within two centuries into cast-iron bombs and early metal gun barrels.",
           dossierSlug: "kaifeng-song-1080",
+          entitySlug: "song-kaifeng-metropolis",
           arcToNext: {
             id: "trail-gun-1",
             kind: "conflict",
@@ -236,6 +243,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Ottoman, Safavid, and Mughal armies paired matchlock infantry with wagon forts and heavy cast artillery, shattering feudal cavalry charges at Constantinople (1453) and Panipat (1526).",
           dossierSlug: "panipat-mohacs-1526",
+          entitySlug: "fall-of-constantinople",
           arcToNext: {
             id: "trail-gun-2",
             kind: "craft",
@@ -261,6 +269,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Using high-carbon South Indian iron tubes that withstood higher propellant pressure than European paper rockets, Mysore's artillery reshaped 19th-century rocketry in London and Baltimore.",
           dossierSlug: "mysore-malabar-1792",
+          entitySlug: "tipu-sultan",
           citations: ["wpGunpowder"],
         },
       ],
@@ -290,6 +299,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "On raised sukakollu beds around Lake Titicaca and Inca terraces above Cusco, farmers domesticated potatoes, quinoa, and beans capable of feeding dense highland cities through frost and drought.",
           dossierSlug: "tiwanaku-wari-750",
+          entitySlug: "tiwanaku-metropolis",
           arcToNext: {
             id: "trail-col-1",
             kind: "crop",
@@ -340,6 +350,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Sweet potatoes and maize let Qing farmers settle steep mountain slopes, while potatoes fed Europe's industrial cities—making the 1815 Tambora cooling and 1845 Irish blight catastrophic shocks.",
           dossierSlug: "tambora-1815",
+          entitySlug: "1815-eruption-of-mount-tambora",
           citations: ["wpSpices"],
         },
       ],
@@ -369,6 +380,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Swahili merchants linked inland Great Zimbabwe gold with Arabian and Indian dhows, writing Bantu speech in Arabic script and welcoming jurists from Yemen and the Hejaz.",
           dossierSlug: "kilwa-zimbabwe-1331",
+          entitySlug: "kilwa-kisiwani",
           arcToNext: {
             id: "trail-monsoon-1",
             kind: "pilgrimage",
@@ -393,7 +405,8 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
             "Hindu Zamorins guaranteed mosque autonomy and guild law for Arab and Mappila maritime merchants",
           detail:
             "In Kerala's timber-roofed mosques—built in local temple joinery—and Gujarati ports like Cambay, maritime trade blended regional architecture with shared legal credit networks.",
-          dossierSlug: "indian-ocean-1607",
+          dossierSlug: "kerala-mathematics-malabar-1530",
+          entitySlug: "kozhikode-zamorin-port",
           arcToNext: {
             id: "trail-monsoon-2",
             kind: "script",
@@ -419,6 +432,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Muslim tombstones dated 1368 inside Majapahit's own capital of Trowulan show how peaceful coastal commerce gradually braided Islamic law into Javanese shadow-puppet art and court culture.",
           dossierSlug: "majapahit-trowulan-1365",
+          entitySlug: "trowulan-capital",
           citations: ["wpMonsoonIslam"],
         },
       ],
@@ -448,6 +462,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Translating Sanskrit sine tables and Greek geometry onto cheap rag paper, Baghdad and Cairo scientists such as Ibn al-Haytham pioneered controlled optical experiments using darkrooms and lenses.",
           dossierSlug: "baghdad-house-of-wisdom-830",
+          entitySlug: "al-khwarizmi",
           arcToNext: {
             id: "trail-sci-1",
             kind: "science",
@@ -473,6 +488,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "By 1543, Copernicus's heliocentric treatise and Vesalius's anatomical atlas used woodcut print to let observers across Europe test and correct diagrams simultaneously.",
           dossierSlug: "samarkand-herat-1445",
+          entitySlug: "ali-qushji",
           arcToNext: {
             id: "trail-sci-2",
             kind: "science",
@@ -498,6 +514,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "From Newton's gravitational laws to Jagadish Chandra Bose's millimeter-wave radio detectors in Calcutta and Tokyo's Meiji physics departments, modern science became an unmistakably global enterprise.",
           dossierSlug: "cambridge-1692",
+          entitySlug: "elizabethan-to-newtonian-royal-society-lineage",
           citations: ["wpHistoryOfScience", "plNewton"],
         },
       ],
@@ -527,6 +544,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Opened the same decade as the Suez Canal, British submarine telegraph cables depended on Southeast Asian gutta-percha sap and turned imperial administration, commodity prices, and war alerts instantaneous.",
           dossierSlug: "suez-telegraph-1869",
+          entitySlug: "submarine-telegraph-cable",
           arcToNext: {
             id: "trail-wire-1",
             kind: "finance",
@@ -552,6 +570,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Out of World War II's computing and communications boom emerged transistors, container ships, and Bretton Woods institutions coordinating trade across newly decolonized nations.",
           dossierSlug: "bretton-woods-1945",
+          entitySlug: "world-war-ii",
           arcToNext: {
             id: "trail-wire-2",
             kind: "science",
@@ -577,6 +596,7 @@ export function buildExpansionOriginTrails(): OriginTrail[] {
           detail:
             "Built atop East Asian semiconductor fabrication and global undersea fiber-optic cables following the exact 19th-century telegraph corridors, the open web linked every continent in milliseconds.",
           dossierSlug: "silicon-internet-1991",
+          entitySlug: "tim-berners-lee",
           citations: ["wpTelegraphInternet"],
         },
       ],

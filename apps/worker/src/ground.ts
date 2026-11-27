@@ -51,6 +51,8 @@ interface CityGeoRow {
   lat: number;
   ended_year: number | null;
   samples_json: string;
+  dossier_slug: string | null;
+  entity_slug: string | null;
 }
 
 interface LanguageGeoRow {
@@ -189,6 +191,8 @@ function mapCity(row: CityGeoRow): HistoricalCity {
     coords: [row.lon, row.lat],
     samples: JSON.parse(row.samples_json) as [Year, number][],
     ...(row.ended_year !== null ? { endedYear: row.ended_year as Year } : {}),
+    ...(row.dossier_slug ? { dossierSlug: row.dossier_slug } : {}),
+    ...(row.entity_slug ? { entitySlug: row.entity_slug } : {}),
   };
 }
 
@@ -368,7 +372,7 @@ export async function handleGroundRequest(url: URL, db: D1Database): Promise<Res
   const batchStmts = [
     db
       .prepare(
-        `SELECT name, country, lon, lat, ended_year, samples_json FROM cities_geo ${bboxWhere}`,
+        `SELECT name, country, lon, lat, ended_year, samples_json, dossier_slug, entity_slug FROM cities_geo ${bboxWhere}`,
       )
       .bind(...bboxParams),
     db

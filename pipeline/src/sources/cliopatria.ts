@@ -8,6 +8,7 @@ import {
   HISTORY_END,
   HISTORY_START,
   haversineKm,
+  neighborCellIds,
   type Qid,
   QidSchema,
   type Year,
@@ -43,6 +44,85 @@ const CLIOPATRIA_QID_FIXES = new Map<string, Qid>([
   ["Byzantine Empire", "Q12544"],
   ["Roman Empire", "Q2277"],
   ["Republic of China", "Q13426199"],
+  ["Cambodia", "Q4919413"],
+  ["Cao", "Q284964"],
+  ["Lu", "Q736936"],
+  ["Song", "Q1065073"],
+  ["Turks", "Q4833446"],
+  ["Xia", "Q546282"],
+  ["Republic of Uryankhay", "Q56282586"],
+  ["Angevins", "Q2991084"],
+  ["Angles", "Q104238"],
+  ["County of Brabant", "Q159856"],
+  ["Cundinamarca", "Q3591854"],
+  ["Dongye", "Q713397"],
+  ["Duchy of Mecklenburg", "Q158445"],
+  ["Georgia", "Q154667"],
+  ["Gothia", "Q1432491"],
+  ["Habsburg Monarchy", "Q153136"],
+  ["Han", "Q1574130"],
+  ["Kalinga", "Q1150706"],
+  ["Kingdom of Champasak", "Q1062415"],
+  ["Kingdom of Great Britain", "Q145"],
+  ["Later Han", "Q1069829"],
+  ["Later Western Liang", "Q849770"],
+  ["Mahan", "Q704278"],
+  ["Malaya", "Q27842"],
+  ["Min", "Q1192067"],
+  ["Mongol Khanate", "Q8959"],
+  ["Muzaffarids", "Q877670"],
+  ["Negroponte", "Q428634"],
+  ["New Granada", "Q2249661"],
+  ["Norse", "Q1211290"],
+  ["Portuguese Africa", "Q7232692"],
+  ["Southern Wu", "Q1323195"],
+  ["Strathclyde", "Q225890"],
+  ["Texcoco", "Q2047652"],
+  ["Thebans", "Q5760"],
+  ["Thracian Kingdom", "Q870517"],
+  ["Turk Shahis", "Q39047075"],
+  ["Zululand", "Q729768"],
+]);
+
+/** Known Cliopatria disambiguation or missing English Wikipedia titles corrected at parse time. */
+const CLIOPATRIA_WP_FIXES = new Map<string, string>([
+  ["Cambodia", "Post-Angkor period"],
+  ["Cao", "Cao (state)"],
+  ["Lu", "Lu (state)"],
+  ["Song", "Song (state)"],
+  ["Turks", "Second Turkic Khaganate"],
+  ["Xia", "Xia (Sixteen Kingdoms)"],
+  ["Republic of Uryankhay", "Uryankhay Krai"],
+  ["Angevins", "County of Anjou"],
+  ["Angles", "Angles (tribe)"],
+  ["County of Brabant", "Duchy of Brabant"],
+  ["Cundinamarca", "Free and Independent State of Cundinamarca"],
+  ["Dongye", "Eastern Ye"],
+  ["Duchy of Mecklenburg", "Grand Duchy of Mecklenburg-Schwerin"],
+  ["Georgia", "Kingdom of Georgia"],
+  ["Gothia", "Oium"],
+  ["Habsburg Monarchy", "Habsburg monarchy"],
+  ["Han", "Han (Warring States)"],
+  ["Kalinga", "Kalinga (region)"],
+  ["Kingdom of Champasak", "Kingdom of Champasak"],
+  ["Kingdom of Great Britain", "United Kingdom"],
+  ["Later Han", "Later Han (Five Dynasties)"],
+  ["Mahan", "Mahan confederacy"],
+  ["Malaya", "Kingdom of Singapura"],
+  ["Min", "Min (Ten Kingdoms)"],
+  ["Mongol Khanate", "Northern Yuan"],
+  ["Muzaffarids", "Muzaffarids (Iran)"],
+  ["Negroponte", "Triarchy of Negroponte"],
+  ["New Granada", "United Provinces of New Granada"],
+  ["Norse", "Norsemen"],
+  ["Portuguese Africa", "Portuguese São Tomé and Príncipe"],
+  ["Southern Wu", "Yang Wu"],
+  ["Strathclyde", "Kingdom of Strathclyde"],
+  ["Texcoco", "Tetzcoco (altepetl)"],
+  ["Thebans", "Thebes, Greece"],
+  ["Thracian Kingdom", "Odrysian kingdom"],
+  ["Turk Shahis", "Turk Shahis"],
+  ["Zululand", "Zulu Kingdom"],
 ]);
 
 const PositionSchema = z.tuple([z.number(), z.number()]);
@@ -136,6 +216,8 @@ function resolvePolityQid(name: string, rawQid: string | undefined): Qid | undef
 }
 
 function resolveWikipediaTitle(name: string, rawTitle: string | undefined): string | undefined {
+  const fixed = CLIOPATRIA_WP_FIXES.get(name);
+  if (fixed !== undefined) return fixed;
   if (name === "Sumerian City-States" && (!rawTitle || rawTitle === "History of Sumer")) {
     return "Sumer";
   }
@@ -450,4 +532,215 @@ export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaS
   }
 
   return { featureCount, polities, cells: packCellStrata(cellIntervals) };
+}
+
+/**
+ * Verified non-Cliopatria polities closing African, Andean, Mesoamerican, Pacific,
+ * Arabian-Gulf, and Maritime Southeast Asian coverage gaps without duplicating Cliopatria entries.
+ */
+const SUPPLEMENTAL_CLIOPATRIA_POLITIES: readonly Omit<CliopatriaPolitySeed, "id">[] = [
+  {
+    name: "Kingdom of Benin",
+    from: 1180,
+    to: 1897,
+    peakYear: 1515,
+    coords: [5.622, 6.333],
+    maxAreaKm2: 120000,
+    qid: "Q171203",
+    wikipediaTitle: "Kingdom of Benin",
+  },
+  {
+    name: "Kilwa Sultanate",
+    from: 957,
+    to: 1513,
+    peakYear: 1331,
+    coords: [39.523, -8.958],
+    maxAreaKm2: 85000,
+    qid: "Q3107156",
+    wikipediaTitle: "Kilwa Sultanate",
+  },
+  {
+    name: "Kingdom of Zimbabwe",
+    from: 1000,
+    to: 1450,
+    peakYear: 1331,
+    coords: [30.933, -20.268],
+    maxAreaKm2: 150000,
+    qid: "Q596092",
+    wikipediaTitle: "Kingdom of Great Zimbabwe",
+  },
+  {
+    name: "Kingdom of Mutapa",
+    from: 1430,
+    to: 1760,
+    peakYear: 1550,
+    coords: [30.901, -20.306],
+    maxAreaKm2: 220000,
+    qid: "Q854468",
+    wikipediaTitle: "Mutapa Empire",
+  },
+  {
+    name: "Kingdom of Mapungubwe",
+    from: 1075,
+    to: 1220,
+    peakYear: 1220,
+    coords: [29.239, -22.192],
+    maxAreaKm2: 30000,
+    qid: "Q98085401",
+    wikipediaTitle: "Kingdom of Mapungubwe",
+  },
+  {
+    name: "Ife Empire",
+    from: 1000,
+    to: 1420,
+    peakYear: 1300,
+    coords: [4.567, 7.467],
+    maxAreaKm2: 45000,
+    qid: "Q110051642",
+    wikipediaTitle: "Ife Empire",
+  },
+  {
+    name: "Sultanate of Pate",
+    from: 1204,
+    to: 1895,
+    peakYear: 1700,
+    coords: [41.05, -2.1],
+    maxAreaKm2: 12000,
+    qid: "Q542168",
+    wikipediaTitle: "Pate Island",
+  },
+  {
+    name: "Tuʻi Tonga Empire",
+    from: 950,
+    to: 1865,
+    peakYear: 1200,
+    coords: [-175.116, -21.179],
+    maxAreaKm2: 80000,
+    qid: "Q842390",
+    wikipediaTitle: "Tuʻi Tonga Empire",
+  },
+  {
+    name: "Tiwanaku",
+    from: 300,
+    to: 1000,
+    peakYear: 750,
+    coords: [-68.673, -16.555],
+    maxAreaKm2: 200000,
+    qid: "Q61750",
+    wikipediaTitle: "Tiwanaku",
+  },
+  {
+    name: "Wari Empire",
+    from: 500,
+    to: 1000,
+    peakYear: 750,
+    coords: [-74.206, -13.061],
+    maxAreaKm2: 250000,
+    qid: "Q923516",
+    wikipediaTitle: "Wari Empire",
+  },
+  {
+    name: "Cahokia",
+    from: 1050,
+    to: 1350,
+    peakYear: 1150,
+    coords: [-90.064, 38.654],
+    maxAreaKm2: 40000,
+    qid: "Q333661",
+    wikipediaTitle: "Cahokia",
+  },
+  {
+    name: "Caral–Supe civilization",
+    from: -3000,
+    to: -1800,
+    peakYear: -2600,
+    coords: [-77.52, -10.89],
+    maxAreaKm2: 15000,
+    qid: "Q153836",
+    wikipediaTitle: "Caral–Supe civilization",
+  },
+  {
+    name: "Chavín culture",
+    from: -900,
+    to: -200,
+    peakYear: -700,
+    coords: [-77.177, -9.594],
+    maxAreaKm2: 60000,
+    qid: "Q13341477",
+    wikipediaTitle: "Chavín culture",
+  },
+  {
+    name: "Dilmun",
+    from: -3000,
+    to: -538,
+    peakYear: -2100,
+    coords: [50.52, 26.22],
+    maxAreaKm2: 25000,
+    qid: "Q748846",
+    wikipediaTitle: "Dilmun",
+  },
+  {
+    name: "Sultanate of Ternate",
+    from: 1257,
+    to: 1946,
+    peakYear: 1610,
+    coords: [127.367, 0.783],
+    maxAreaKm2: 45000,
+    qid: "Q2029522",
+    wikipediaTitle: "Sultanate of Ternate",
+  },
+  {
+    name: "Nok culture",
+    from: -1500,
+    to: -1,
+    peakYear: -400,
+    coords: [8.016, 9.503],
+    maxAreaKm2: 78000,
+    qid: "Q927291",
+    wikipediaTitle: "Nok culture",
+  },
+];
+
+function insertPolityIntoCell(
+  cells: Map<number, number[]>,
+  cellId: number,
+  polityId: number,
+  from: Year,
+  to: Year,
+): void {
+  const existing = cells.get(cellId) ?? [];
+  const entries: [number, number, number][] = [];
+  for (let i = 0; i < existing.length; i += 3) {
+    const pid = existing[i];
+    const pFrom = existing[i + 1];
+    const pTo = existing[i + 2];
+    if (pid !== undefined && pFrom !== undefined && pTo !== undefined) {
+      entries.push([pid, pFrom, pTo]);
+    }
+  }
+  entries.push([polityId, from, to]);
+  entries.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
+  const packed: number[] = [];
+  for (const [pid, pFrom, pTo] of entries) packed.push(pid, pFrom, pTo);
+  cells.set(cellId, packed);
+}
+
+/** Merge `SUPPLEMENTAL_CLIOPATRIA_POLITIES` into compiled stratigraphy without mutating input. */
+export function withSupplementalPolities(strat: CliopatriaStratigraphy): CliopatriaStratigraphy {
+  const polities = [...strat.polities];
+  const cells = new Map(strat.cells);
+  const existingNames = new Set(polities.map((p) => p.name.toLowerCase()));
+
+  for (const spec of SUPPLEMENTAL_CLIOPATRIA_POLITIES) {
+    if (existingNames.has(spec.name.toLowerCase())) continue;
+    const id = polities.length;
+    polities.push({ id, ...spec });
+    existingNames.add(spec.name.toLowerCase());
+
+    for (const cellId of neighborCellIds(spec.coords, 1)) {
+      insertPolityIntoCell(cells, cellId, id, spec.from, spec.to);
+    }
+  }
+
+  return { featureCount: strat.featureCount, polities, cells };
 }

@@ -1,3 +1,4 @@
+import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
 /** 15 ancient braided crossroads dossiers across all eight world regions (Part A). */
@@ -36,6 +37,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Omani Copper Ingot Maritime Lane",
         summary:
           "Coastal vessels carried smelted bun ingots north to Dilmun for transshipment to Mesopotamian workshops.",
+        dossierSlug: "uruk-indus-2100bce",
       },
       {
         id: "arc-dilmun-meluhha-beads",
@@ -46,6 +48,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Indus Carnelian, Ivory & Cube-Weight Link",
         summary:
           "Guajarati bead drills and Indus stone weights anchored shared commercial standards inside Gulf trading houses.",
+        dossierSlug: "uruk-indus-2100bce",
       },
     ],
     beacons: [
@@ -458,6 +461,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
       },
     ],
     lineageKind: "institutional",
+    hostPolitySlug: "olmec-civilization",
     rulers: [
       {
         name: "San Lorenzo Monarchs",
@@ -1452,8 +1456,8 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
       },
       {
         slug: "arzhan-tuva-kurgans",
-        qid: "Q131433735",
-        wpTitle: "Arzhan",
+        qid: "Q704240",
+        wpTitle: "Arzhan culture",
         kind: "event",
         facet: "rulers",
         name: "Arzhan Kurgans (Tuva)",
@@ -1526,6 +1530,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.5,
     primaryQid: "Q156093",
     wpTitle: "Taxila",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["taxila-gandhara-300bce"],
     headline:
       "Guard-gate to the Khyber Pass, Taxila hosted Achaemenid scribes, Mauryan princes, Greek kings, and Central Asian scholars on three shifting hills.",
     paragraphs: [
@@ -1546,6 +1551,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
         label: "Uttarapatha Northern Highway",
         summary:
           "Students, medical herbs, Mauryan imperial dispatches, and silver punch-marked coins traveled up the Grand Trunk corridor.",
+        dossierSlug: "magadha-axial-500bce",
       },
       {
         id: "arc-taxila-bactria-greece",
@@ -1894,6 +1900,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.7,
     primaryQid: "Q228405",
     wpTitle: "Madurai",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["madurai-sangam-literature-200"],
     headline:
       "By the Vaigai River, Sangam poets mapped human emotions onto coastal dunes, mountain forests, and Roman wine jars landing at Pandya harbors.",
     paragraphs: [
@@ -2089,6 +2096,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
     zoom: 4.3,
     primaryQid: "Q914898",
     wpTitle: "Kingdom of Khotan",
+    archivalTableSpec: CORE_ARCHIVAL_TABLES["khotan-turfan-oasis-400"],
     headline:
       "Encircling Asia's deadliest shifting sands, irrigated oases at Khotan and Turfan spoke Iranian, Tocharian, Tibetan, and Chinese while supplying imperial China's nephrite jade.",
     paragraphs: [
@@ -2589,7 +2597,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
         qid: "Q2384764",
         wpTitle: "Tonyukuk",
         kind: "person",
-        facet: "rulers",
+        facet: "conflict",
         name: "Bilge Tonyukuk",
         subtitle: "Soldier, strategist & autobiographer",
         dateLabel: "646–726 CE",

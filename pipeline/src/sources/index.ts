@@ -1,9 +1,11 @@
+export { SOURCE_ADAPTERS } from "./adapters.ts";
 export type { IndexedAksharaTable } from "./akshara.ts";
 export { parseChandler } from "./chandler.ts";
 export {
   type CliopatriaPolitySeed,
   type CliopatriaStratigraphy,
   compileCliopatriaStratigraphy,
+  withSupplementalPolities,
 } from "./cliopatria.ts";
 export { parseCommonsPage } from "./commons.ts";
 export {
@@ -22,6 +24,7 @@ export {
 export {
   type ArchiveExcerptBundle,
   loadLocalArchivesCorpus,
+  resolveArchivalTable,
   verifyArchiveClearance,
 } from "./local-archives.ts";
 export { harvestCommonsFilesIntoVault, harvestMuseumsIntoVault } from "./museum-fetch.ts";

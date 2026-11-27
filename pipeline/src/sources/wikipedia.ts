@@ -221,25 +221,78 @@ function formatInfoboxKey(rawKey: string, state: InfoboxParseState): string | un
   return `${state.groupLabel} (${cleanKey})`;
 }
 
-function processInfoboxRow(rowBody: string, state: InfoboxParseState): void {
-  const ths = collectTagElements(rowBody, "th");
+const INFOBOX_SKIP_TABLE_RE = /\b(?:navbox|vertical-navbox|nowraplinks)\b/i;
+const SUCCESSION_TEXT_RE = /\b(?:preceded\s+by|succeeded\s+by)\b/i;
+const SUCCESSION_ARROW_RE = /(?:^|\s)[←◄]\s*\S|\S\s*[→►](?:\s|$)/;
+
+function isSuccessionOrNavTable(attrs: string, body: string): boolean {
+  if (INFOBOX_SKIP_TABLE_RE.test(attrs)) return true;
+  const plain = decodeHtmlEntities(stripHtmlTags(body)).replace(/\s+/g, " ").trim();
+  return SUCCESSION_TEXT_RE.test(plain) || SUCCESSION_ARROW_RE.test(plain);
+}
+
+function unwrapInfoboxSubtables(
+  tdAttrs: string,
+  tdBody: string,
+  state: InfoboxParseState,
+  depth: number,
+): void {
+  if (depth >= 4) return;
+  for (const nested of collectTagElements(tdBody, "table")) {
+    if (state.facts.length >= INFOBOX_MAX_FACTS || state.totalChars >= INFOBOX_MAX_CHARS) break;
+    if (isSuccessionOrNavTable(nested.attrs, nested.body)) continue;
+    const isDataSubtable =
+      /\bcolspan\s*=\s*["']?[2-9]\b/i.test(tdAttrs) ||
+      /\binfobox(?:-subbox)?\b/i.test(nested.attrs) ||
+      /\binfobox-full-data\b/i.test(tdAttrs) ||
+      /<th[\s>]/i.test(nested.body);
+    if (!isDataSubtable) continue;
+    const prevGroup = state.groupLabel;
+    const prevFromHeader = state.groupFromHeader;
+    state.groupLabel = "";
+    state.groupFromHeader = false;
+    processInfoboxTableRows(nested.body, state, depth + 1);
+    state.groupLabel = prevGroup;
+    state.groupFromHeader = prevFromHeader;
+  }
+}
+
+function processSingleTdInfoboxRow(
+  tdAttrs: string,
+  tdBody: string,
+  state: InfoboxParseState,
+  depth: number,
+): void {
+  if (tdBody.includes("<table")) {
+    unwrapInfoboxSubtables(tdAttrs, tdBody, state, depth);
+    return;
+  }
+  if (!/\binfobox-subheader\b/i.test(tdAttrs)) return;
+  const val = cleanInfoboxCellText(tdBody);
+  if (isInfoboxNoiseValue(val) || val.length < 2 || val.length > 120) return;
+  state.totalChars = appendInfoboxFact(
+    state.facts,
+    state.seen,
+    state.totalChars,
+    `Span/Subtitle: ${val}`,
+  );
+}
+
+function updateInfoboxGroupHeader(thAttrs: string, rawKey: string, state: InfoboxParseState): void {
+  if (/\binfobox-above\b|\binfobox-title\b/i.test(thAttrs)) return;
+  if (rawKey.length < 2 || rawKey.length > 64) return;
+  state.groupLabel = rawKey.replace(/^•\s*/, "").trim();
+  state.groupFromHeader = /\binfobox-header\b/i.test(thAttrs);
+}
+
+function processInfoboxRow(rowBody: string, state: InfoboxParseState, depth: number): void {
   const tds = collectTagElements(rowBody, "td");
+  const ths = collectTagElements(rowBody, "th").filter(
+    (th) => !tds.some((td) => th.start >= td.start && th.end <= td.end),
+  );
   const firstTd = tds[0];
-  if (
-    ths.length === 0 &&
-    tds.length === 1 &&
-    firstTd &&
-    /\binfobox-subheader\b/i.test(firstTd.attrs)
-  ) {
-    const val = cleanInfoboxCellText(firstTd.body);
-    if (!isInfoboxNoiseValue(val) && val.length >= 2 && val.length <= 120) {
-      state.totalChars = appendInfoboxFact(
-        state.facts,
-        state.seen,
-        state.totalChars,
-        `Span/Subtitle: ${val}`,
-      );
-    }
+  if (ths.length === 0 && tds.length === 1 && firstTd) {
+    processSingleTdInfoboxRow(firstTd.attrs, firstTd.body, state, depth);
     return;
   }
   const firstTh = ths[0];
@@ -247,20 +300,20 @@ function processInfoboxRow(rowBody: string, state: InfoboxParseState): void {
   const rawKey = cleanInfoboxCellText(firstTh.body);
   const val = firstTd ? cleanInfoboxCellText(firstTd.body) : "";
   if (!firstTd || val === "") {
-    if (
-      !/\binfobox-above\b|\binfobox-title\b/i.test(firstTh.attrs) &&
-      rawKey.length >= 2 &&
-      rawKey.length <= 64
-    ) {
-      state.groupLabel = rawKey.replace(/^•\s*/, "").trim();
-      state.groupFromHeader = /\binfobox-header\b/i.test(firstTh.attrs);
-    }
+    updateInfoboxGroupHeader(firstTh.attrs, rawKey, state);
     return;
   }
   if (isInfoboxNoiseValue(val)) return;
   const key = formatInfoboxKey(rawKey, state);
   if (!key) return;
   state.totalChars = appendInfoboxFact(state.facts, state.seen, state.totalChars, `${key}: ${val}`);
+}
+
+function processInfoboxTableRows(tableBody: string, state: InfoboxParseState, depth = 0): void {
+  for (const row of collectTagElements(tableBody, "tr")) {
+    if (state.facts.length >= INFOBOX_MAX_FACTS || state.totalChars >= INFOBOX_MAX_CHARS) break;
+    processInfoboxRow(row.body, state, depth);
+  }
 }
 
 function extractInfoboxFacts(html: string): string[] {
@@ -280,10 +333,7 @@ function extractInfoboxFacts(html: string): string[] {
     groupLabel: "",
     groupFromHeader: false,
   };
-  for (const row of collectTagElements(stripInfoboxNoise(infobox.body), "tr")) {
-    if (state.facts.length >= INFOBOX_MAX_FACTS || state.totalChars >= INFOBOX_MAX_CHARS) break;
-    processInfoboxRow(row.body, state);
-  }
+  processInfoboxTableRows(stripInfoboxNoise(infobox.body), state);
   return state.facts;
 }
 

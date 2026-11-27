@@ -325,6 +325,9 @@ interface PolityCliOpts {
   force?: boolean | undefined;
   dryRun?: boolean | undefined;
   maxUsd?: number | undefined;
+  batch?: boolean | undefined;
+  batchId?: string | undefined;
+  batchSubmitOnly?: boolean | undefined;
 }
 
 function parseReasoningEffort(raw: string): "low" | "medium" | "high" | "max" {
@@ -342,12 +345,27 @@ function parsePositiveNum(raw: string, flag: string, integer: boolean): number {
   return n;
 }
 
+const BOOLEAN_POLITY_FLAGS: Readonly<Record<string, keyof PolityCliOpts>> = {
+  "--balanced": "balanced",
+  "--include-sparse": "includeSparse",
+  "--fill-missing": "fillMissing",
+  "--force": "force",
+  "--dry-run": "dryRun",
+  "--batch": "batch",
+  "--batch-submit-only": "batchSubmitOnly",
+};
+
 function applyPolityOption(
   arg: string,
   args: readonly string[],
   index: number,
   opts: PolityCliOpts,
 ): number {
+  const boolKey = BOOLEAN_POLITY_FLAGS[arg];
+  if (boolKey) {
+    (opts as Record<string, unknown>)[boolKey] = true;
+    return 0;
+  }
   if (arg === "--model") {
     opts.modelSpec = requireFlagValue(args, index, arg);
     return 1;
@@ -380,25 +398,9 @@ function applyPolityOption(
     opts.maxUsd = parsePositiveNum(requireFlagValue(args, index, arg), arg, false);
     return 1;
   }
-  if (arg === "--balanced") {
-    opts.balanced = true;
-    return 0;
-  }
-  if (arg === "--include-sparse") {
-    opts.includeSparse = true;
-    return 0;
-  }
-  if (arg === "--fill-missing") {
-    opts.fillMissing = true;
-    return 0;
-  }
-  if (arg === "--force") {
-    opts.force = true;
-    return 0;
-  }
-  if (arg === "--dry-run") {
-    opts.dryRun = true;
-    return 0;
+  if (arg === "--batch-id") {
+    opts.batchId = requireFlagValue(args, index, arg);
+    return 1;
   }
   console.error(`Unknown polity option "${arg}".`);
   process.exit(1);

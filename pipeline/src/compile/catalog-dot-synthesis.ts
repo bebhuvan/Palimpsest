@@ -23,6 +23,7 @@ import {
   generateAndRepairPassRecord,
   measureWikiEvidenceTier,
   resolveCleanWikiArticle,
+  runAnthropicVerifiedBatch,
   runBoundedConcurrency,
   selectBalancedBatch,
 } from "./llm-batch.ts";
@@ -170,6 +171,39 @@ export async function runCatalogDotSynthesis<
     }
 
     const state = createTelemetryState();
+    const toCall = (item: CatalogDotWorkItem<E>) => ({
+      slug: item.entry.slug,
+      targetKind: cfg.targetKind,
+      passId: cfg.passId,
+      domain: cfg.domain,
+      promptVersion: cfg.promptVersion,
+      evidenceSha256: item.evidenceSha256,
+      evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
+      allowedSourceIds: item.allowedSourceIds,
+      payloadSchema: cfg.payloadSchema,
+      systemPrompt: cfg.systemPrompt,
+      userPrompt: cfg.buildUserPrompt(item),
+      repairHint: cfg.repairHint,
+      ...models.pick(),
+      reasoningEffort,
+      maxTokens: 1300,
+      temperature: 0.4,
+      state,
+    });
+    if (opts.batch && models.primaryModels[0]?.startsWith("anthropic/")) {
+      console.log(
+        `Running ${cfg.passId} [${cfg.promptVersion}] via Anthropic Batches on ${models.summary}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned)`,
+      );
+      await runAnthropicVerifiedBatch(
+        queue.map(toCall),
+        maxUsd,
+        state,
+        (record) => vault.putEnrichmentPass(record),
+        { batchId: opts.batchId, submitOnly: opts.batchSubmitOnly },
+      );
+      return finishPassBatch(cfg.passId, skipped, state);
+    }
+
     console.log(
       `Running ${cfg.passId} [${cfg.promptVersion}] on ${models.summary}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned), workers=${concurrency}`,
     );
@@ -179,26 +213,7 @@ export async function runCatalogDotSynthesis<
       maxUsd,
       state,
       async (item) => {
-        const picked = models.pick();
-        const record = await generateAndRepairPassRecord({
-          slug: item.entry.slug,
-          targetKind: cfg.targetKind,
-          passId: cfg.passId,
-          domain: cfg.domain,
-          promptVersion: cfg.promptVersion,
-          evidenceSha256: item.evidenceSha256,
-          evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
-          allowedSourceIds: item.allowedSourceIds,
-          payloadSchema: cfg.payloadSchema,
-          systemPrompt: cfg.systemPrompt,
-          userPrompt: cfg.buildUserPrompt(item),
-          repairHint: cfg.repairHint,
-          ...picked,
-          reasoningEffort,
-          maxTokens: 1300,
-          temperature: 0.4,
-          state,
-        });
+        const record = await generateAndRepairPassRecord(toCall(item));
         await vault.putEnrichmentPass(record);
       },
       (item) => item.entry.slug,

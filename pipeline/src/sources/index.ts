@@ -1,5 +1,14 @@
 export { SOURCE_ADAPTERS } from "./adapters.ts";
 export type { IndexedAksharaTable } from "./akshara.ts";
+export {
+  type AnthropicBatchRequestItem,
+  type AnthropicBatchResultItem,
+  fetchAnthropicBatchResults,
+  pollAnthropicBatch,
+  resolveAnthropicBatchRates,
+  runAnthropicBatchJson,
+  submitAnthropicBatch,
+} from "./anthropic-batch.ts";
 export { parseChandler } from "./chandler.ts";
 export {
   type CliopatriaPolitySeed,

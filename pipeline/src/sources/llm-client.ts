@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 
 export const DEFAULT_SYNTHESIS_MODEL = "zai/glm-5.3-flash";
 
-type ProviderRoute = "zai" | "opencode-go" | "opencode" | "openrouter" | "openai" | "nvidia";
+type ProviderRoute =
+  | "zai"
+  | "opencode-go"
+  | "opencode"
+  | "openrouter"
+  | "openai"
+  | "nvidia"
+  | "anthropic";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -60,6 +67,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
     envVar: "NVIDIA_API_KEY",
   },
+  anthropic: {
+    endpoint: "https://api.anthropic.com/v1/messages",
+    envVar: "ANTHROPIC_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -69,7 +80,8 @@ function isProviderRoute(value: string): value is ProviderRoute {
     value === "opencode" ||
     value === "openrouter" ||
     value === "openai" ||
-    value === "nvidia"
+    value === "nvidia" ||
+    value === "anthropic"
   );
 }
 
@@ -81,14 +93,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, or nvidia.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, or anthropic.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic.`,
     );
   }
   if (!model) {
@@ -99,9 +111,9 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
 }
 
 /**
- * Scrub an API key and any `Bearer <token>` credentials from text before logging or throwing.
+ * Scrub an API key, `Bearer <token>`, `x-api-key`, and `sk-ant-*` credentials from text before logging or throwing.
  */
-function redactSecret(text: string, secret?: string): string {
+export function redactSecret(text: string, secret?: string): string {
   let out = text;
   if (secret && secret.length > 0) {
     out = out.split(secret).join("[REDACTED]");
@@ -110,7 +122,10 @@ function redactSecret(text: string, secret?: string): string {
       out = out.split(trimmed).join("[REDACTED]");
     }
   }
-  return out.replace(/Bearer\s+\S+/gi, "[REDACTED]");
+  return out
+    .replace(/Bearer\s+\S+/gi, "[REDACTED]")
+    .replace(/x-api-key\s*[:=]\s*\S+/gi, "x-api-key: [REDACTED]")
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]");
 }
 
 function stripMarkdownFence(raw: string): string {
@@ -167,7 +182,7 @@ function findBalancedObjectSlice(text: string, start: number): string | undefine
 /**
  * Extract and parse a JSON object from raw model output, stripping fences or surrounding prose.
  */
-function extractJsonObject(raw: string): unknown {
+export function extractJsonObject(raw: string): unknown {
   const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const cleaned = stripMarkdownFence(withoutThink);
   const direct = tryParseJsonObject(cleaned);
@@ -185,15 +200,60 @@ function extractJsonObject(raw: string): unknown {
   throw new Error("No valid JSON object found in LLM response");
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface AnthropicMessageParamsInput {
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
+}
+
+/** Build an Anthropic Messages API request payload with ephemeral prompt caching on the system prompt. */
+export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
+  return {
+    model: input.model,
+    max_tokens: input.maxTokens ?? 2800,
+    temperature: input.temperature ?? 0.35,
+    system: [
+      {
+        type: "text",
+        text: input.systemPrompt,
+        cache_control: { type: "ephemeral" },
+      },
+    ],
+    messages: [{ role: "user", content: input.userPrompt }],
+  };
+}
+
+/** Build required Anthropic Messages & Batches API request headers. */
+export function buildAnthropicHeaders(apiKey: string): Record<string, string> {
+  return {
+    "content-type": "application/json",
+    "x-api-key": apiKey,
+    "anthropic-version": "2023-06-01",
+  };
 }
 
 const NVIDIA_NEMOTRON_THINKING_RE = /^nvidia\/nemotron-3(?:\.5)?-/i;
 const NVIDIA_REASONING_LOW_MODELS = new Set(["minimaxai/minimax-m3.1-flash"]);
 
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
+  if (route.route === "anthropic") {
+    return JSON.stringify(
+      buildAnthropicMessageParams({
+        model: route.model,
+        systemPrompt: opts.systemPrompt,
+        userPrompt: opts.userPrompt,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+      }),
+    );
+  }
   const messages = [
     { role: "system", content: opts.systemPrompt },
     { role: "user", content: opts.userPrompt },
@@ -230,6 +290,9 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
 }
 
 function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<string, string> {
+  if (route.route === "anthropic") {
+    return buildAnthropicHeaders(apiKey);
+  }
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${apiKey}`,
@@ -241,6 +304,59 @@ function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<
     headers["X-Title"] = "Palimpsest";
   }
   return headers;
+}
+
+export interface AnthropicMessagePayload {
+  content?: Array<{ type?: unknown; text?: unknown }>;
+  usage?: {
+    input_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+    cache_creation_input_tokens?: unknown;
+    output_tokens?: unknown;
+  };
+  error?: { message?: string; type?: string };
+}
+
+export interface ParsedAnthropicUsage extends LlmUsage {
+  freshInputTokens: number;
+  cacheCreationTokens: number;
+}
+
+function extractAnthropicUsage(
+  u: AnthropicMessagePayload["usage"],
+): ParsedAnthropicUsage | undefined {
+  if (!u || typeof u.input_tokens !== "number" || typeof u.output_tokens !== "number") {
+    return undefined;
+  }
+  const cacheCreation =
+    typeof u.cache_creation_input_tokens === "number" ? u.cache_creation_input_tokens : 0;
+  const cacheRead = typeof u.cache_read_input_tokens === "number" ? u.cache_read_input_tokens : 0;
+  return {
+    promptTokens: u.input_tokens + cacheCreation + cacheRead,
+    cachedTokens: cacheRead,
+    completionTokens: u.output_tokens,
+    freshInputTokens: u.input_tokens,
+    cacheCreationTokens: cacheCreation,
+  };
+}
+
+/** Extract text blocks and cache-aware token usage from an Anthropic Messages payload. */
+export function extractAnthropicMessageContent(
+  payload: AnthropicMessagePayload,
+  modelSpec: string,
+  apiKey: string,
+): { content: string; usage?: ParsedAnthropicUsage | undefined } {
+  const parts = (payload.content ?? [])
+    .filter((b) => b?.type === "text" && typeof b.text === "string")
+    .map((b) => b.text as string);
+  const content = parts.join("\n").trim();
+  if (content.length > 0) {
+    const usage = extractAnthropicUsage(payload.usage);
+    return usage ? { content, usage } : { content };
+  }
+  const apiErr = payload.error?.message;
+  const detail = apiErr ? `: ${apiErr}` : "";
+  throw new Error(redactSecret(`Missing completion content from ${modelSpec}${detail}`, apiKey));
 }
 
 interface ChatCompletionPayload {
@@ -286,14 +402,32 @@ function extractCompletionResult(
   rawBody: string,
   modelSpec: string,
   apiKey: string,
+  route: ProviderRoute,
 ): { content: string; usage?: LlmUsage | undefined } {
-  let payload: ChatCompletionPayload;
+  let parsed: unknown;
   try {
-    payload = JSON.parse(rawBody) as ChatCompletionPayload;
+    parsed = JSON.parse(rawBody);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     throw new Error(redactSecret(`Invalid JSON payload from ${modelSpec}: ${msg}`, apiKey));
   }
+  if (route === "anthropic") {
+    const res = extractAnthropicMessageContent(
+      parsed as AnthropicMessagePayload,
+      modelSpec,
+      apiKey,
+    );
+    if (!res.usage) return { content: res.content };
+    return {
+      content: res.content,
+      usage: {
+        promptTokens: res.usage.promptTokens,
+        cachedTokens: res.usage.cachedTokens,
+        completionTokens: res.usage.completionTokens,
+      },
+    };
+  }
+  const payload = parsed as ChatCompletionPayload;
   const content = payload.choices?.[0]?.message?.content;
   if (typeof content === "string" && content.trim().length > 0) {
     const usage = extractUsage(payload);
@@ -526,7 +660,7 @@ export async function completeJsonObject(
     opts,
     apiKey,
   );
-  const { content, usage } = extractCompletionResult(rawBody, modelSpec, apiKey);
+  const { content, usage } = extractCompletionResult(rawBody, modelSpec, apiKey, route.route);
   return {
     modelSpec,
     parsed: extractJsonObject(content),

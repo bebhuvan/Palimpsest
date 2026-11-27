@@ -26,6 +26,7 @@ import {
   EntityRecordSchema,
   type EntitySummary,
   EvidenceTierSchema,
+  formatModelDisplayName,
   GroundManifestSchema,
   GroundTileSchema,
   type HistoricalCity,
@@ -52,6 +53,11 @@ import {
   ENTITY_PROMPT_VERSION,
   runSynthesizeEntities,
 } from "../src/compile/entity-synthesis.ts";
+import {
+  auditCandidateGrounding,
+  extractAttestedYears,
+  extractClaimedYears,
+} from "../src/compile/grounding-gate.ts";
 import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
 import {
@@ -110,6 +116,7 @@ import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
   extractSitelinksFast,
+  fetchAnthropicBatchResults,
   harvestQidsIntoVault,
   parseChandler,
   parseCommonsPage,
@@ -120,11 +127,13 @@ import {
   parseWikiquoteBundle,
   parseWikisourceBundle,
   resolveArchivalTable,
+  runAnthropicBatchJson,
   SOURCE_ADAPTERS,
   summarizeWikidataEntity,
   trimCleanSentences,
   verifyArchiveClearance,
 } from "../src/sources/index.ts";
+import { redactSecret } from "../src/sources/llm-client.ts";
 import {
   parseAicArtwork,
   parseCmaArtwork,
@@ -4483,5 +4492,251 @@ describe("deterministic live doors", () => {
     }
     expect(ids.has("wikipedia")).toBe(true);
     expect(ids.has("allmaps")).toBe(true);
+  });
+
+  it("supports Anthropic sync & Message Batches API, cache usage mapping, secret redaction, and display names", async () => {
+    expect(formatModelDisplayName("anthropic/claude-haiku-5-5")).toBe("Claude Haiku 5.5");
+    expect(formatModelDisplayName("anthropic/claude-haiku-4-5-20251001")).toBe("Claude Haiku 4.5");
+    expect(formatModelDisplayName("nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b")).toBe(
+      "Nemotron 3.5 Super VL",
+    );
+    expect(formatModelDisplayName("nvidia/minimaxai/minimax-m3.1-flash")).toBe(
+      "MiniMax M3.1 Flash",
+    );
+
+    const route = parseProviderModel("anthropic/claude-haiku-5-5");
+    expect(route).toEqual({
+      route: "anthropic",
+      model: "claude-haiku-5-5",
+      endpoint: "https://api.anthropic.com/v1/messages",
+      envVar: "ANTHROPIC_API_KEY",
+    });
+
+    const redacted = redactSecret(
+      "Failed with x-api-key: sk-ant-api03-secretToken123 and Bearer br-token",
+      "sk-ant-api03-secretToken123",
+    );
+    expect(redacted).not.toContain("sk-ant-");
+    expect(redacted).not.toContain("secretToken123");
+    expect(redacted).not.toContain("br-token");
+
+    let capturedUrl = "";
+    let capturedHeaders: Record<string, string> = {};
+    let capturedBody: Record<string, unknown> = {};
+    const syncRes = await completeJsonObject({
+      modelSpec: "anthropic/claude-haiku-5-5",
+      systemPrompt: "System prompt for caching",
+      userPrompt: "User prompt",
+      temperature: 0.2,
+      maxTokens: 900,
+      apiKey: "sk-ant-mock-key-123",
+      fetchImpl: async (url, init) => {
+        capturedUrl = String(url);
+        capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+        capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            content: [
+              { type: "thinking", thinking: "ignored" },
+              {
+                type: "text",
+                text: '<think>scratch</think>\n```json\n{"headline":"Baghdad Mints","ok":true}\n```',
+              },
+            ],
+            usage: {
+              input_tokens: 120,
+              cache_creation_input_tokens: 400,
+              cache_read_input_tokens: 1000,
+              output_tokens: 85,
+            },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(capturedUrl).toBe("https://api.anthropic.com/v1/messages");
+    expect(capturedHeaders["x-api-key"]).toBe("sk-ant-mock-key-123");
+    expect(capturedHeaders["anthropic-version"]).toBe("2023-06-01");
+    expect(capturedHeaders["content-type"]).toBe("application/json");
+    expect(capturedBody.system).toEqual([
+      {
+        type: "text",
+        text: "System prompt for caching",
+        cache_control: { type: "ephemeral" },
+      },
+    ]);
+    expect(capturedBody.messages).toEqual([{ role: "user", content: "User prompt" }]);
+    expect(syncRes.parsed).toEqual({ headline: "Baghdad Mints", ok: true });
+    expect(syncRes.usage).toEqual({
+      promptTokens: 1520,
+      cachedTokens: 1000,
+      completionTokens: 85,
+    });
+
+    const jsonl = [
+      JSON.stringify({
+        custom_id: "item-1",
+        result: {
+          type: "succeeded",
+          message: {
+            content: [{ type: "text", text: '{"year": 762, "city": "Baghdad"}' }],
+            usage: {
+              input_tokens: 1_000_000,
+              cache_creation_input_tokens: 1_000_000,
+              cache_read_input_tokens: 1_000_000,
+              output_tokens: 1_000_000,
+            },
+          },
+        },
+      }),
+      JSON.stringify({
+        custom_id: "item-2",
+        result: { type: "errored", error: { message: "Overloaded" } },
+      }),
+    ].join("\n");
+    const parsedLines = await fetchAnthropicBatchResults(
+      "https://api.anthropic.com/v1/messages/batches/msgbatch_0/results",
+      {
+        apiKey: "sk-ant-mock-fetch",
+        fetchImpl: async () => new Response(jsonl, { status: 200 }),
+      },
+    );
+    expect(parsedLines).toHaveLength(2);
+    expect(parsedLines[0]?.ok).toBe(true);
+    expect(parsedLines[0]?.data).toEqual({ year: 762, city: "Baghdad" });
+    expect(parsedLines[1]).toEqual({ customId: "item-2", ok: false, error: "Overloaded" });
+
+    let pollCount = 0;
+    const batchOut = await runAnthropicBatchJson(
+      [
+        {
+          customId: "item-1",
+          model: "anthropic/claude-haiku-5-5",
+          systemPrompt: "sys",
+          userPrompt: "usr",
+          maxTokens: 400,
+        },
+      ],
+      {
+        apiKey: "sk-ant-mock-batch",
+        maxUsd: 1,
+        pollIntervalMs: 0,
+        fetchImpl: async (url, init) => {
+          const target = String(url);
+          if (target.endsWith("/v1/messages/batches") && init?.method === "POST") {
+            return new Response(
+              JSON.stringify({ id: "msgbatch_1", processing_status: "in_progress" }),
+              { status: 200 },
+            );
+          }
+          if (target.endsWith("/v1/messages/batches/msgbatch_1")) {
+            pollCount += 1;
+            return new Response(
+              JSON.stringify({
+                id: "msgbatch_1",
+                processing_status: "ended",
+                results_url: "https://api.anthropic.com/v1/messages/batches/msgbatch_1/results",
+              }),
+              { status: 200 },
+            );
+          }
+          return new Response(jsonl.split("\n")[0], { status: 200 });
+        },
+      },
+    );
+    expect(pollCount).toBe(1);
+    expect(batchOut.totalUsd).toBeCloseTo(0.05 + 0.005 + 0.0625 + 0.25, 6);
+    expect(batchOut.budgetHalted).toBe(false);
+
+    await expect(
+      runAnthropicBatchJson(
+        [
+          {
+            customId: "over-budget",
+            model: "anthropic/claude-haiku-4-5-20251001",
+            systemPrompt: "sys",
+            userPrompt: "usr",
+            maxTokens: 4000,
+          },
+        ],
+        { apiKey: "sk-ant-mock", maxUsd: 0.001 },
+      ),
+    ).rejects.toThrow(/preflight estimate/i);
+  });
+
+  it("unwraps nested Wikipedia infobox subtables recursively while skipping succession boxes", () => {
+    const wp = parseWikipediaBundle(
+      new TextEncoder().encode(
+        JSON.stringify({
+          title: "Sasanian_Empire",
+          latest: { id: 888 },
+          html: [
+            '<section data-mw-section-id="0">',
+            '<table class="infobox ib-country"><tbody>',
+            '<tr><th scope="row">Capital</th><td>Ctesiphon</td></tr>',
+            '<tr><td colspan="2"><table class="infobox-subbox"><tbody>',
+            '<tr><th scope="row">Shahanshah</th><td></td></tr>',
+            '<tr><th scope="row">• 224–242</th><td>Ardashir I</td></tr>',
+            '<tr><th scope="row">• 531–579</th><td>Khosrow I</td></tr>',
+            "</tbody></table></td></tr>",
+            '<tr><td colspan="2"><table class="infobox-subbox"><tbody>',
+            '<tr><th colspan="2">Preceded by</th><th colspan="2">Succeeded by</th></tr>',
+            "<tr><td>← Parthian Empire</td><td>Rashidun Caliphate →</td></tr>",
+            "</tbody></table></td></tr>",
+            '<tr><td colspan="2"><table class="navbox"><tbody>',
+            '<tr><th scope="row">NavLink</th><td>Ignored Nav</td></tr>',
+            "</tbody></table></td></tr>",
+            "</tbody></table>",
+            "<p>The Sasanian Empire ruled Iran and Mesopotamia from Ctesiphon across four centuries.</p>",
+            "</section>",
+          ].join(""),
+        }),
+      ),
+      "en",
+    );
+    expect(wp.infoboxFacts).toEqual([
+      "Capital: Ctesiphon",
+      "Shahanshah (224–242): Ardashir I",
+      "Shahanshah (531–579): Khosrow I",
+    ]);
+  });
+
+  it("extracts attested years with abbreviated ranges and catches ungrounded synthesis years", () => {
+    const attested = extractAttestedYears([
+      "Napoleon crowned himself in 1804–08; later wars spanned 1914-18 and treaties ran 2024–25.",
+      "The Maurya Empire lasted 322–185 BC after Alexander died in 323 BCE, while Pliny wrote in AD 79.",
+      "Ignore URL years https://en.wikipedia.org/wiki/1999_war and QIDs Q1776.",
+    ]);
+    for (const y of [1804, 1808, 1914, 1918, 2024, 2025, -322, -185, -323, 79]) {
+      expect(attested.has(y), `expected attested year ${y}`).toBe(true);
+    }
+    expect(attested.has(1999)).toBe(false);
+    expect(attested.has(1776)).toBe(false);
+
+    const goodPayload = {
+      step: 1,
+      population: 1850,
+      reignStart: -322,
+      reignEnd: -185,
+      blurb: "Consolidated territory in 322–185 BC (Q1776, see https://example.org/1984).",
+      citations: ["wp-maurya-1995"],
+    };
+    expect(extractClaimedYears(goodPayload)).toEqual([-322, -185]);
+    expect(auditCandidateGrounding(goodPayload, attested)).toEqual({
+      ok: true,
+      ungroundedYears: [],
+      totalYears: 2,
+    });
+
+    const badPayload = {
+      reignStart: 1526,
+      blurb: "Reigned during 1804–08 and died in 1821.",
+      citations: ["wp-test"],
+    };
+    expect(auditCandidateGrounding(badPayload, attested)).toEqual({
+      ok: false,
+      ungroundedYears: [1526, 1821],
+      totalYears: 4,
+    });
   });
 });

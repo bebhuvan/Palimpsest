@@ -11,13 +11,25 @@ import {
 } from "@palimpsest/schema";
 import { z } from "zod";
 import {
+  type AnthropicBatchRequestItem,
+  type AnthropicBatchResultItem,
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
+  fetchAnthropicBatchResults,
   type LlmUsage,
   type ParsedWikipediaArticle,
   parseWikipediaBundle,
+  pollAnthropicBatch,
+  resolveAnthropicBatchRates,
+  runAnthropicBatchJson,
+  submitAnthropicBatch,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import {
+  auditCandidateGrounding,
+  extractAttestedYears,
+  extractClaimedYears,
+} from "./grounding-gate.ts";
 
 export interface BatchPassOptions {
   rootDir?: string | undefined;
@@ -34,6 +46,9 @@ export interface BatchPassOptions {
   concurrency?: number | undefined;
   force?: boolean | undefined;
   maxUsd?: number | undefined;
+  batch?: boolean | undefined;
+  batchId?: string | undefined;
+  batchSubmitOnly?: boolean | undefined;
 }
 
 /**
@@ -300,7 +315,7 @@ function findContainerAtlasLeak(text: string): string | null {
   return null;
 }
 
-function resolveModelRates(modelSpec: string): readonly [number, number, number] {
+function resolveModelRates(modelSpec: string, isBatch = false): readonly [number, number, number] {
   if (
     modelSpec.endsWith("-free") ||
     modelSpec.startsWith("opencode-go/") ||
@@ -310,6 +325,11 @@ function resolveModelRates(modelSpec: string): readonly [number, number, number]
   }
   if (modelSpec === "openai/gpt-6-luna") return [0.1, 0.01, 0.5];
   if (modelSpec === "openai/gpt-5.6-luna") return [0.2, 0.02, 1.2];
+  if (modelSpec.startsWith("anthropic/")) {
+    const r = resolveAnthropicBatchRates(modelSpec);
+    const mult = isBatch ? 1 : 2;
+    return [r.freshIn * mult, r.cachedRead * mult, r.out * mult];
+  }
   return [0.15, 0.03, 0.5];
 }
 
@@ -442,11 +462,12 @@ export function recordUsage(
   state: TelemetryState,
   usage: LlmUsage | undefined,
   modelSpec = DEFAULT_SYNTHESIS_MODEL,
+  isBatch = false,
 ): number {
   if (!usage) return 0;
   const cached = usage.cachedTokens ?? 0;
   const fresh = Math.max(0, usage.promptTokens - cached);
-  const [freshRate, cachedRate, outRate] = resolveModelRates(modelSpec);
+  const [freshRate, cachedRate, outRate] = resolveModelRates(modelSpec, isBatch);
   const callUsd =
     (fresh * freshRate + cached * cachedRate + usage.completionTokens * outRate) / 1_000_000;
   state.promptTokens += usage.promptTokens;
@@ -825,6 +846,7 @@ function validatePassDraft<T extends Record<string, unknown>>(
     evidenceSha256: string;
     evidenceTier: EvidenceTier;
     allowedSourceIds: ReadonlySet<string>;
+    attestedYears?: ReadonlySet<number> | undefined;
   },
 ): { ok: true; record: EnrichmentPassRecord } | { ok: false; error: string } {
   const cites = CitationsEnvelopeSchema.safeParse(rawParsed);
@@ -858,6 +880,17 @@ function validatePassDraft<T extends Record<string, unknown>>(
   collectPayloadLeaves(payload.data, leaves);
   checkProseStringsHygiene(leaves, hygiene);
   if (hygiene.length > 0) return { ok: false, error: hygiene.join("; ") };
+
+  if (meta.attestedYears) {
+    const claimed = extractClaimedYears(payload.data);
+    const grounding = auditCandidateGrounding(payload.data, meta.attestedYears, claimed);
+    if (!grounding.ok) {
+      return {
+        ok: false,
+        error: `ungrounded years (${grounding.ungroundedYears.join(", ")}) not attested in supplied evidence`,
+      };
+    }
+  }
   return { ok: true, record };
 }
 
@@ -870,6 +903,8 @@ export interface VerifiedPassCall<T extends Record<string, unknown>> {
   evidenceSha256: string;
   evidenceTier: EvidenceTier;
   allowedSourceIds: ReadonlySet<string>;
+  attestedYears?: ReadonlySet<number> | undefined;
+  attestedTexts?: readonly string[] | undefined;
   payloadSchema: z.ZodType<T>;
   systemPrompt: string;
   userPrompt: string;
@@ -921,6 +956,9 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
     firstFallback,
   );
   let callUsd = recordUsage(call.state, first.usage, first.modelSpec);
+  const attestedYears =
+    call.attestedYears ??
+    (call.attestedTexts ? extractAttestedYears(call.attestedTexts) : undefined);
   const v1 = validatePassDraft(first.parsed, call.payloadSchema, {
     slug: call.slug,
     targetKind: call.targetKind,
@@ -931,6 +969,7 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
     evidenceSha256: call.evidenceSha256,
     evidenceTier: call.evidenceTier,
     allowedSourceIds: call.allowedSourceIds,
+    attestedYears,
   });
   if (v1.ok) {
     logCallCost(call.slug, first.usage, callUsd);
@@ -962,8 +1001,87 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
     evidenceSha256: call.evidenceSha256,
     evidenceTier: call.evidenceTier,
     allowedSourceIds: call.allowedSourceIds,
+    attestedYears,
   });
   if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
   logCallCost(call.slug, second.usage, callUsd, true);
   return v2.record;
+}
+
+async function resolveBatchResults(
+  requestItems: readonly AnthropicBatchRequestItem[],
+  maxUsd: number,
+  state: TelemetryState,
+  opts?: { batchId?: string | undefined; submitOnly?: boolean | undefined },
+): Promise<readonly AnthropicBatchResultItem[] | undefined> {
+  if (opts?.submitOnly) {
+    const submitted = await submitAnthropicBatch(requestItems);
+    console.log(`Submitted Anthropic batch: ${submitted.id} (${requestItems.length} requests)`);
+    return undefined;
+  }
+  if (opts?.batchId) {
+    const ended = await pollAnthropicBatch(opts.batchId);
+    if (!ended.results_url)
+      throw new Error(`Anthropic batch ${ended.id} ended without results_url`);
+    return fetchAnthropicBatchResults(ended.results_url);
+  }
+  const outcome = await runAnthropicBatchJson(requestItems, { maxUsd });
+  state.totalUsd += outcome.totalUsd;
+  state.budgetHalted = outcome.budgetHalted;
+  return outcome.results;
+}
+
+/** Execute a verified enrichment pass via Anthropic Message Batches API with schema, hygiene, and grounding checks. */
+export async function runAnthropicVerifiedBatch<T extends Record<string, unknown>>(
+  calls: readonly VerifiedPassCall<T>[],
+  maxUsd: number,
+  state: TelemetryState,
+  onRecord: (record: EnrichmentPassRecord) => Promise<unknown>,
+  opts?: { batchId?: string | undefined; submitOnly?: boolean | undefined },
+): Promise<void> {
+  const requestItems: AnthropicBatchRequestItem[] = calls.map((c) => ({
+    customId: c.slug,
+    model: c.modelSpec,
+    systemPrompt: c.systemPrompt,
+    userPrompt: c.userPrompt,
+    maxTokens: c.maxTokens,
+    temperature: c.temperature,
+  }));
+  const results = await resolveBatchResults(requestItems, maxUsd, state, opts);
+  if (!results) return;
+  const bySlug = new Map(calls.map((c) => [c.slug, c]));
+  for (const res of results) {
+    const call = bySlug.get(res.customId);
+    if (!call) continue;
+    if (res.usage) {
+      state.promptTokens += res.usage.promptTokens;
+      state.cachedTokens += res.usage.cachedTokens;
+      state.completionTokens += res.usage.completionTokens;
+    }
+    if (!res.ok) {
+      state.failed.push(`${call.slug}: ${res.error ?? "batch error"}`);
+      continue;
+    }
+    const attestedYears =
+      call.attestedYears ??
+      (call.attestedTexts ? extractAttestedYears(call.attestedTexts) : undefined);
+    const validated = validatePassDraft(res.data, call.payloadSchema, {
+      slug: call.slug,
+      targetKind: call.targetKind,
+      passId: call.passId,
+      domain: call.domain,
+      promptVersion: call.promptVersion,
+      modelSpec: call.modelSpec,
+      evidenceSha256: call.evidenceSha256,
+      evidenceTier: call.evidenceTier,
+      allowedSourceIds: call.allowedSourceIds,
+      attestedYears,
+    });
+    if (!validated.ok) {
+      state.failed.push(`${call.slug}: ${validated.error}`);
+      continue;
+    }
+    await onRecord(validated.record);
+    state.synthesized += 1;
+  }
 }

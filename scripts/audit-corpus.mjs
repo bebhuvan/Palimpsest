@@ -929,6 +929,22 @@ function checkJsonDirBudgets(dir, limitBytes, prefix, defects) {
   return { maxBytes, filesCount, totalKeys };
 }
 
+function checkSitemapBuildParity(defects) {
+  const buildDir = join(ROOT, "apps/web/build");
+  const sitemapPath = join(buildDir, "sitemap.xml");
+  if (!existsSync(sitemapPath)) return;
+  const xml = readFileSync(sitemapPath, "utf8");
+  for (const match of xml.matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)) {
+    const pathname = match[1] === "/" ? "/index" : match[1].replace(/\/+$/, "");
+    const htmlPath = join(buildDir, `${pathname.slice(1)}.html`);
+    if (!existsSync(htmlPath)) {
+      defects.push(
+        `[seo] sitemap.xml <loc> "${match[1]}" missing built HTML apps/web/build${pathname}.html`,
+      );
+    }
+  }
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -1014,6 +1030,7 @@ function checkRuntimeAndBuild(defects, stats) {
       "  ! Note: loose apps/web/static/tiles/relief/ folder detected; next npm run seed will pack relief-<hash>.pmtiles.",
     );
   }
+  checkSitemapBuildParity(defects);
 }
 
 function median(values) {

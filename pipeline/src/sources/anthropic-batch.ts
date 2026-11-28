@@ -19,16 +19,16 @@ export interface AnthropicBatchRates {
   out: number;
 }
 
-/** Resolve Anthropic Message Batches API USD rates per 1M tokens for a model identifier. */
+/** Resolve Anthropic Message Batches API USD rates per 1M tokens (using 1h ephemeral cache write = 2x freshIn). */
 export function resolveAnthropicBatchRates(modelSpec: string): AnthropicBatchRates {
   const model = modelSpec.replace(/^anthropic\//, "").trim();
   if (model.startsWith("claude-haiku-5-5")) {
-    return { freshIn: 0.05, cachedRead: 0.005, cacheWrite: 0.0625, out: 0.25 };
+    return { freshIn: 0.05, cachedRead: 0.005, cacheWrite: 0.1, out: 0.25 };
   }
   if (model.startsWith("claude-haiku-4-5")) {
-    return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 0.625, out: 2.5 };
+    return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 1.0, out: 2.5 };
   }
-  return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 0.625, out: 2.5 };
+  return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 1.0, out: 2.5 };
 }
 
 /** Compute exact USD cost for one Anthropic Batch item including cache creation & cache read tokens. */
@@ -157,6 +157,7 @@ export async function submitAnthropicBatch(
         userPrompt: item.userPrompt,
         temperature: item.temperature,
         maxTokens: item.maxTokens,
+        cacheTtl: "1h",
       }),
     })),
   };

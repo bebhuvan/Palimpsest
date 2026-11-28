@@ -25,11 +25,15 @@ export {
   parseGlottolog,
 } from "./glottolog.ts";
 export { slugifyUnique } from "./html-clean.ts";
+/** @internal exported for tests */
 export {
   completeJsonObject,
+  computeRetryDelayMs,
   DEFAULT_SYNTHESIS_MODEL,
   type LlmUsage,
+  NIM_MODEL_TUNING,
   parseProviderModel,
+  parseSseCompletionText,
 } from "./llm-client.ts";
 export {
   type ArchiveExcerptBundle,

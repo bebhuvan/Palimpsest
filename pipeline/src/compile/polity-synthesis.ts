@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  formatYear,
   formatYearSpan,
   HISTORY_END,
   HISTORY_START,
@@ -13,11 +14,14 @@ import {
   WORLD_REGIONS,
 } from "@palimpsest/schema";
 import {
+  type AnthropicBatchRequestItem,
   DEFAULT_SYNTHESIS_MODEL,
+  estimateBatchWorstCaseUsd,
   fetchWikidataQidsIntoVault,
   fetchWikipediaTitlesIntoVault,
   harvestCommonsFilesIntoVault,
   loadLocalArchivesCorpus,
+  NIM_MODEL_TUNING,
   parseWikidataEntity,
   summarizeWikidataEntity,
   type WikidataSummary,
@@ -26,8 +30,10 @@ import { Vault } from "../vault/index.ts";
 import { buildArchivesIndexData, loadReferenceLayers } from "./build.ts";
 import { buildSeedContent } from "./catalogs/dossiers/seed-dossiers.ts";
 import { loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
+import { auditCandidateGrounding, extractAttestedYears } from "./grounding-gate.ts";
 import {
   type BatchPassOptions,
+  buildAnthropicBatchRequests,
   checkProseStringsHygiene,
   collectArticleSectionSlices,
   completeOverlayJson,
@@ -35,7 +41,9 @@ import {
   createTelemetryState,
   logCallCost,
   recordUsage,
+  resolveAnthropicBatchModelSpec,
   runBoundedConcurrency,
+  runTwoStageAnthropicBatch,
   selectPriorityWikiSections,
   type TelemetryState,
 } from "./llm-batch.ts";
@@ -49,7 +57,7 @@ import {
   wikidataEntityFitsSpan,
 } from "./polity-briefs.ts";
 
-export const POLITY_PROMPT_VERSION = "polity-v1.4";
+export const POLITY_PROMPT_VERSION = "polity-v1.5";
 
 /**
  * Keep the system prompt strictly static (>2,100 tokens) so Z.AI automatic prefix caching hits on calls 2..N.
@@ -61,9 +69,9 @@ NORTH STAR & EDITORIAL STANDARDS:
 - Write concrete, direct English built on active verbs and sharp nouns: specific rivers, mountain passes, ports, coins, grain taxes, military ranks, edicts, commodities, and social strata attested in the EVIDENCE packet. Every sentence should teach something tangible.
 - Explain institutional contradictions plainly when documented: how a state preaching cosmic justice still enforced forced resettlement and secret policing, or how a commercial republic funded civic hospitals and navigation charts through plantation slavery and naval blockades.
 - Depth calibration (CRITICAL):
-  * Rich polities (long Wikipedia excerpts or multiple substantive historical sections): write 4 rich paragraphs in "overview" (each 200-680 chars). Cover: (1) geography, capitals, origins, and military foundation; (2) governance, fiscal extraction, law, commerce, and religious/cultural institutions; (3) lived society and human cost—peasantry, women, slaves, guilds, conscripts, minorities, caste or status boundaries where documented; (4) internal cracks, revolts, succession bloodshed, plagues, external invasions, and dissolution. Include "closerLook" whenever an arresting, human-scale detail exists in EVIDENCE.
+  * Rich polities (long Wikipedia excerpts or multiple substantive historical sections): write 4 rich paragraphs in "overview" (each 200-680 chars). Cover: (1) geography, capitals, origins, and military foundation; (2) governance, fiscal extraction, law, commerce, trade links, customs, religious/intellectual cross-currents, philosophy, and science/craft guilds; (3) lived society, everyday life, non-elite voices, and human cost—peasantry, women, slaves, sailors, merchants, guilds, conscripts, minorities, caste or status boundaries where documented; (4) internal cracks, revolts, succession bloodshed, plagues, external invasions, and dissolution. Include "closerLook" whenever an arresting, human-scale detail exists in EVIDENCE.
   * Sparse polities (short summary, minimal sections, or mainly boundary/dynastic metadata): write 2 or 3 tight paragraphs stating strictly what territory, seats, rulers, tongues, and regional neighbors are verified. Never pad thin facts with generic filler to reach 4 paragraphs, and OMIT "closerLook" when evidence is thin.
-- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt".
+- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", "evidence packet", "this packet", "the packet".
 - No parenthetical academic citations: never drop raw Wikipedia inline references like "Kim (2015)", "Smith (1998)", or "et al." into prose—attribute naturally ("archaeologists estimate", "excavations indicate", "chroniclers recorded").
 - No comparative apologia or uncritical ideological clichés: never rank evils or soften one rule against another ("more oppressively than", "less brutal than", "far harsher than Dutch rule") and never repeat dated textbook labels ("state socialism", "first welfare state") uncritically—describe each regime's concrete taxes, laws, confiscations, and coercion directly.
 - Strict honesty: assert only claims supported by the supplied EVIDENCE packet. Never fabricate rulers, years, taxes, or casualties, and NEVER attribute events, rulers, or scholars from "Neighboring dossiers" (different polities/eras) to this polity.
@@ -71,14 +79,14 @@ NORTH STAR & EDITORIAL STANDARDS:
 
 RETURN STRICT JSON MATCHING THIS SCHEMA:
 {
-  "headline": "string (60-135 chars, STRICT max 160; crisp one-line historical portrait holding reach and tension)",
+  "headline": "string (60-160 chars, STRICT max 220; crisp one-line historical portrait holding reach and tension)",
   "overview": [
-    "paragraph 1 (200-680 chars, hard max 750): origins, seat of power, territory conquered or settled, core strategic base",
-    "paragraph 2 (200-680 chars, hard max 750): state machinery, revenue collection, coinage/trade routes, court scholarship or architecture",
-    "paragraph 3 (180-680 chars; include on rich polities): daily hierarchies—peasant burdens, forced/slave labor, gender/caste/religious policing, punitive justice",
-    "paragraph 4 (160-680 chars; omit if evidence is sparse): structural strains, succession bloodshed, mutinies, ecological shocks, wars, or collapse"
+    "paragraph 1 (200-850 chars, hard max 1200): origins, seat of power, territory conquered or settled, core strategic base",
+    "paragraph 2 (200-850 chars, hard max 1200): state machinery, revenue collection, coinage/trade links, customs, religious/intellectual cross-currents, philosophy, science/craft guilds, or architecture",
+    "paragraph 3 (180-850 chars, hard max 1200; include on rich polities): everyday life, non-elite voices, and daily hierarchies—peasants, artisans, women, merchants, sailors, forced/slave labor, gender/caste/religious policing, punitive justice",
+    "paragraph 4 (160-850 chars, hard max 1200; omit if evidence is sparse): structural strains, succession bloodshed, mutinies, ecological shocks, wars, or collapse"
   ],
-  "closerLook": "OPTIONAL string (70-310 chars, hard limits 40-340; omit on sparse packets): one vivid, documented ground-level vignette—a tax rate, market rule, inscription oath, travel observation, household burden, or siege ordeal—without trivia tone",
+  "closerLook": "OPTIONAL string (70-320 chars, hard limits 40-380; omit on sparse packets): one vivid, documented ground-level vignette of everyday life or non-elite experience—a tax rate, guild custom, market rule, inscription oath, travel observation, household burden, or siege ordeal—without trivia tone",
   "turningPoints": [
     {
       "year": 320,
@@ -88,14 +96,14 @@ RETURN STRICT JSON MATCHING THIS SCHEMA:
       "citations": ["exact-id-from-allowed-list"]
     }
   ],
-  "connectedWorld": "string (90-350 chars, hard limits 24-400; links this polity to predecessors, successors, rival courts, commercial routes, or shared tongues)",
+  "connectedWorld": "string (90-360 chars, hard limits 24-450; links this polity to predecessors, successors, rival courts, commercial routes, or shared tongues)",
   "citations": ["exact-id-from-allowed-list"]
 }
 
 RULES ON FIELDS:
-- "turningPoints": provide 3 to 5 milestones (schema bounds 2 to 5). Mix territorial shifts, legal/fiscal reforms, rebellions, and defeats. Every "year" MUST be a non-zero integer between -4000 and 2025 (omit "year" only when genuinely uncertain); never pass year 0. Always include "BCE" or "CE" on "dateLabel" (e.g. "1649 CE", "c. 1450 CE", "261 BCE"), unless writing a full day-month-year date ("8 March 1942").
+- "turningPoints": provide 3 to 5 milestones (schema bounds 2 to 5). Mix territorial shifts, legal/fiscal reforms, rebellions, and defeats. Every "year" MUST be a non-zero integer between -4000 and 2025 (omit "year" only when genuinely uncertain); never pass year 0. For BCE dates, "year" MUST be a NEGATIVE integer (e.g., -334 for "334 BCE"); never emit a positive integer with a BCE dateLabel. Always include "BCE" or "CE" on "dateLabel" (e.g. "1649 CE", "c. 1450 CE", "261 BCE"), unless writing a full day-month-year date ("8 March 1942").
 - Every citation ID in "citations" and in every turningPoint MUST appear verbatim in "Allowed citation IDs" from the user packet.
-- Total overview items: 2 to 4 paragraphs (hard schema limits 1 to 4; each string 40 to 750 chars).
+- Total overview items: 2 to 4 paragraphs (hard schema limits 1 to 4; each string 40 to 1200 chars).
 - Output raw JSON only—no markdown fences, no commentary outside the JSON object.
 
 EXEMPLAR 1 (RICH IMPERIAL POLITY):
@@ -440,6 +448,9 @@ function computePolityEvidenceHash(ctx: PolityEvidenceInput): string {
   const selectedHeadings = selectPriorityWikiSections(ctx.wp)
     .slice(0, 8)
     .map((s) => s.heading);
+  const sectionDigests = collectArticleSectionSlices(ctx.wp).map(
+    (s) => `${s.heading}:${s.body.length}`,
+  );
   const payload = {
     promptVersion: POLITY_PROMPT_VERSION,
     id: ctx.seed.id,
@@ -460,7 +471,9 @@ function computePolityEvidenceHash(ctx: PolityEvidenceInput): string {
     wpTitle: ctx.wpTitle ?? null,
     wpLead: ctx.wp?.leadSummary ?? null,
     wpLeads: ctx.wp?.leadParagraphs.slice(0, 3).map((p) => p.text) ?? [],
+    infoboxFacts: ctx.wp?.infoboxFacts ?? [],
     selectedHeadings,
+    sectionDigests,
     allowedSources: [...ctx.allowedSourceIds].sort(),
   };
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
@@ -616,21 +629,117 @@ function formatPolityUserPrompt(ctx: PolityEvidenceInput, tier: EvidenceTierSpec
   ].join("\n");
 }
 
-function normalizeTurningPointYear(raw: unknown): number | undefined {
-  if (typeof raw !== "number" || !Number.isInteger(raw)) return undefined;
-  if (raw === 0 || raw < HISTORY_START || raw > HISTORY_END) return undefined;
-  return raw;
+function applyEraSignFromLabel(
+  year: number,
+  rawLabel: string,
+  role: "single" | "start" | "end",
+): number {
+  const hasBce = /\b(?:BCE|BC)\b/i.test(rawLabel);
+  const hasCe = /\b(?:CE|AD)\b/i.test(rawLabel);
+  if (hasBce && !hasCe) return year > 0 ? -year : year;
+  if (!hasBce || !hasCe) return year;
+  if (role === "start" && year > 0) return -year;
+  if (role === "end" && year < 0) return -year;
+  return year;
 }
 
-function normalizeDateLabel(raw: unknown, year: number | undefined): unknown {
+export function normalizeSignedYearForLabel(
+  rawYear: unknown,
+  rawLabel: unknown,
+  role: "single" | "start" | "end" = "single",
+): number | undefined {
+  if (typeof rawYear !== "number" || !Number.isInteger(rawYear)) return undefined;
+  if (rawYear === 0 || rawYear < HISTORY_START || rawYear > HISTORY_END) return undefined;
+  return typeof rawLabel === "string" ? applyEraSignFromLabel(rawYear, rawLabel, role) : rawYear;
+}
+
+function normalizeDateLabel(
+  raw: unknown,
+  year: number | undefined,
+  seed?: Pick<SlottedPolitySeed, "from" | "to">,
+): unknown {
   if (typeof raw !== "string") return raw;
   const trimmed = raw.trim();
   if (!trimmed || /\b(?:BCE|CE)\b/i.test(trimmed)) return trimmed;
   if (/^(?:c\.\s*)?\d{1,4}(?:[–-]\d{1,4})?$/.test(trimmed)) {
-    const era = year !== undefined && year < 0 ? "BCE" : "CE";
+    const era = year !== undefined ? (year < 0 ? "BCE" : "CE") : seed && seed.to < 0 ? "BCE" : "CE";
     return `${trimmed} ${era}`;
   }
   return trimmed;
+}
+
+function collectPolityWikiTexts(wp: PolityEvidenceInput["wp"]): string[] {
+  if (!wp) return [];
+  return [
+    wp.title,
+    ...(wp.shortDescription ? [wp.shortDescription] : []),
+    ...(wp.leadSummary ? [wp.leadSummary] : []),
+    ...(wp.infoboxFacts ?? []),
+    ...wp.leadParagraphs.map((p) => p.text),
+    ...wp.sections.flatMap((s) => [s.heading, ...s.paragraphs]),
+  ];
+}
+
+/**
+ * Collect all attested evidence strings for a polity while excluding `relatedDossiers` to catch neighbor bleed.
+ * @internal exported for tests
+ */
+export function collectPolityAttestedTexts(ctx: PolityEvidenceInput): string[] {
+  const texts: string[] = [
+    ctx.seed.name,
+    formatYearSpan(ctx.seed.from, ctx.seed.to),
+    formatYear(ctx.seed.from),
+    formatYear(ctx.seed.to),
+    formatYear(ctx.seed.peakYear),
+    ...ctx.facts.map((f) => `${f.label}: ${f.value}`),
+    ...ctx.predecessors.map(
+      (p) => `${p.name} ${p.yearSpan ? formatYearSpan(p.yearSpan[0], p.yearSpan[1]) : ""}`,
+    ),
+    ...ctx.successors.map(
+      (s) => `${s.name} ${s.yearSpan ? formatYearSpan(s.yearSpan[0], s.yearSpan[1]) : ""}`,
+    ),
+    ...ctx.rulers.map((r) => `${r.name} ${r.role ?? ""} ${r.dateLabel ?? ""}`),
+    ...ctx.archives.map((a) => `${a.title} ${formatYearSpan(a.year, a.year)}`),
+  ];
+  for (const d of [ctx.wd?.birthOrStart, ctx.wd?.deathOrEnd, ctx.wd?.pointInTime]) {
+    if (!d) continue;
+    texts.push(formatYear(d.year));
+    if (d.between) texts.push(formatYearSpan(d.between.earliest, d.between.latest));
+  }
+  texts.push(...collectPolityWikiTexts(ctx.wp));
+  return texts;
+}
+
+/** Compute attested signed years for a polity, inferring negative BCE signs for 3-digit contextual years in purely BCE polities. */
+export function collectPolityAttestedYears(ctx: PolityEvidenceInput): Set<number> {
+  const years = extractAttestedYears(collectPolityAttestedTexts(ctx));
+  if (ctx.seed.to < 0 && ctx.wp) {
+    const bareWp = extractAttestedYears(collectPolityWikiTexts(ctx.wp));
+    const lo = Math.max(1, Math.abs(ctx.seed.to) - 80);
+    const hi = Math.min(999, Math.abs(ctx.seed.from) + 120);
+    for (const y of bareWp) {
+      if (y >= lo && y <= hi) years.add(-y);
+    }
+  }
+  return years;
+}
+
+export function checkPolityBriefByteBudget(
+  rootDir: string,
+  slug: string,
+  patch: Record<string, unknown>,
+  maxBytes = 56 * 1024 - 256,
+): { ok: true } | { ok: false; bytes: number } {
+  const briefPath = join(rootDir, "data/api/v1/polities", `${slug}.json`);
+  if (!existsSync(briefPath)) return { ok: true };
+  try {
+    const existing = JSON.parse(readFileSync(briefPath, "utf8")) as Record<string, unknown>;
+    const merged = { ...existing, ...patch };
+    const bytes = Buffer.byteLength(JSON.stringify(merged), "utf8");
+    return bytes <= maxBytes ? { ok: true } : { ok: false, bytes };
+  } catch {
+    return { ok: true };
+  }
 }
 
 function cleanOptionalCloserLook(raw: unknown): string | undefined {
@@ -665,13 +774,18 @@ function checkPolityDraftHygiene(overlay: PolityBriefOverlay, tier: EvidenceTier
   return errors;
 }
 
-function validateCandidateOverlay(
+/** @internal exported for tests */
+export function validatePolityCandidate(
   rawParsed: unknown,
-  seed: SlottedPolitySeed,
+  ctx: PolityEvidenceInput,
   modelSpec: string,
   evidenceSha256: string,
-  allowedSourceIds: ReadonlySet<string>,
   tier: EvidenceTierSpec,
+  opts?: {
+    rootDir?: string | undefined;
+    attestedYears?: ReadonlySet<number> | undefined;
+    maxBriefBytes?: number | undefined;
+  },
 ): { ok: true; overlay: PolityBriefOverlay } | { ok: false; error: string } {
   if (!rawParsed || typeof rawParsed !== "object" || Array.isArray(rawParsed)) {
     return { ok: false, error: "Response must be a JSON object." };
@@ -681,17 +795,17 @@ function validateCandidateOverlay(
   const cleanedTurns = rawTurns.map((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return item;
     const tp = { ...(item as Record<string, unknown>) };
-    const cleanYear = normalizeTurningPointYear(tp.year);
+    const cleanYear = normalizeSignedYearForLabel(tp.year, tp.dateLabel, "single");
     if (cleanYear === undefined) delete tp.year;
     else tp.year = cleanYear;
-    tp.dateLabel = normalizeDateLabel(tp.dateLabel, cleanYear);
+    tp.dateLabel = normalizeDateLabel(tp.dateLabel, cleanYear, ctx.seed);
     return tp;
   });
   const closerLook = cleanOptionalCloserLook(obj.closerLook);
 
   const candidate = {
     schemaVersion: 1,
-    slug: seed.slug,
+    slug: ctx.seed.slug,
     model: modelSpec,
     synthesizedAt: new Date().toISOString(),
     evidenceSha256,
@@ -710,10 +824,48 @@ function validateCandidateOverlay(
       error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
     };
   }
-  const checked = verifyPolityBriefOverlay(parsed.data, allowedSourceIds);
+  const checked = verifyPolityBriefOverlay(parsed.data, ctx.allowedSourceIds);
   if (!checked.ok) return { ok: false, error: checked.errors.join("; ") };
   const hygieneErrors = checkPolityDraftHygiene(parsed.data, tier);
   if (hygieneErrors.length > 0) return { ok: false, error: hygieneErrors.join("; ") };
+
+  const attestedYears = opts?.attestedYears ?? collectPolityAttestedYears(ctx);
+  const grounding = auditCandidateGrounding(
+    {
+      headline: parsed.data.headline,
+      overview: parsed.data.overview,
+      ...(parsed.data.closerLook ? { closerLook: parsed.data.closerLook } : {}),
+      turningPoints: parsed.data.turningPoints,
+      connectedWorld: parsed.data.connectedWorld,
+    },
+    attestedYears,
+  );
+  if (!grounding.ok) {
+    return {
+      ok: false,
+      error: `ungrounded years (${grounding.ungroundedYears.join(", ")}) not attested in supplied evidence for ${ctx.seed.name} (never copy Neighboring dossiers or invert BCE/CE signs)`,
+    };
+  }
+
+  const maxBytes = opts?.maxBriefBytes ?? 56 * 1024 - 256;
+  const budget = checkPolityBriefByteBudget(
+    opts?.rootDir ?? process.cwd(),
+    ctx.seed.slug,
+    {
+      headline: parsed.data.headline,
+      overview: parsed.data.overview,
+      ...(parsed.data.closerLook ? { closerLook: parsed.data.closerLook } : {}),
+      turningPoints: parsed.data.turningPoints,
+      connectedWorld: parsed.data.connectedWorld,
+    },
+    maxBytes,
+  );
+  if (!budget.ok) {
+    return {
+      ok: false,
+      error: `compiled PolityBrief would be ${budget.bytes} bytes (> ${maxBytes} byte limit for <= 56 KB cap) — tighten verbose fields`,
+    };
+  }
   return { ok: true, overlay: parsed.data };
 }
 
@@ -726,24 +878,25 @@ function formatRepairPrompt(userPrompt: string, rawParsed: unknown, error: strin
   const lengths: string[] = [];
   if (rawParsed && typeof rawParsed === "object" && !Array.isArray(rawParsed)) {
     const obj = rawParsed as Record<string, unknown>;
-    if (typeof obj.headline === "string") lengths.push(`headline=${obj.headline.length}/160`);
-    if (typeof obj.closerLook === "string") lengths.push(`closerLook=${obj.closerLook.length}/340`);
+    if (typeof obj.headline === "string") lengths.push(`headline=${obj.headline.length}/220`);
+    if (typeof obj.closerLook === "string") lengths.push(`closerLook=${obj.closerLook.length}/380`);
     if (typeof obj.connectedWorld === "string") {
-      lengths.push(`connectedWorld=${obj.connectedWorld.length}/400`);
+      lengths.push(`connectedWorld=${obj.connectedWorld.length}/450`);
     }
     if (Array.isArray(obj.overview)) {
       obj.overview.forEach((p, i) => {
-        if (typeof p === "string") lengths.push(`overview[${i}]=${p.length}/750`);
+        if (typeof p === "string") lengths.push(`overview[${i}]=${p.length}/1200`);
       });
     }
   }
   const diag = lengths.length ? `\nField char lengths: ${lengths.join(", ")}` : "";
   const draft = JSON.stringify(rawParsed ?? null);
-  return `${userPrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${error}${diag}\n\nPREVIOUS DRAFT JSON:\n${draft}\n\nRevise ONLY the failing parts (strictly obey allowed citation IDs, char limits, zero banned AI words, and no trailing "c."/"ca.") and return valid JSON.`;
+  return `${userPrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${error}${diag}\n\nPREVIOUS DRAFT JSON:\n${draft}\n\nReturn the COMPLETE revised JSON object (keep ALL required fields: headline, overview, turningPoints, connectedWorld, citations, and optional closerLook), fixing the failing parts (strictly obey allowed citation IDs, char limits, zero banned AI words, and no trailing "c."/"ca.") and return valid raw JSON.`;
 }
 
 async function generateAndRepairOverlay(
   item: SynthesisWorkItem,
+  rootDir: string,
   modelSpec: string,
   state: TelemetryState,
   fallback?: string | readonly string[],
@@ -751,20 +904,29 @@ async function generateAndRepairOverlay(
 ): Promise<PolityBriefOverlay> {
   const tier = measurePolityEvidenceTier(item.ctx);
   const userPrompt = formatPolityUserPrompt(item.ctx, tier);
-  const isPool = Array.isArray(fallback) && fallback.length > 0;
-  const retryOpts = isPool
+  const attestedYears = collectPolityAttestedYears(item.ctx);
+  const fallbackList = Array.isArray(fallback) ? fallback : fallback ? [fallback] : [];
+  const isOpencodePool = [modelSpec, ...fallbackList].every(
+    (m) => m.startsWith("opencode/") || m.startsWith("opencode-go/"),
+  );
+  const isNim = modelSpec.startsWith("nvidia/");
+  const streamIdleTimeoutMs = NIM_MODEL_TUNING["minimaxai/minimax-m3.1-flash"].streamIdleTimeoutMs;
+  const retryOpts = isOpencodePool
     ? { retries: 0, retryDelayMs: 0, timeoutMs: 150_000 }
-    : { retries: 3, retryDelayMs: 1200, timeoutMs: 90_000 };
-  const repairRetryOpts = isPool
-    ? retryOpts
-    : { retries: 2, retryDelayMs: 1200, timeoutMs: 90_000 };
+    : {
+        retries: 2,
+        streamIdleTimeoutMs,
+        timeoutMs: isNim
+          ? NIM_MODEL_TUNING["nvidia/nemotron-3.5-super-vl-120b-a12b"].timeoutMs
+          : 150_000,
+      };
   const first = await completeOverlayJson(
     {
       modelSpec,
       systemPrompt: POLITY_SYSTEM_PROMPT,
       userPrompt,
       temperature: 0.55,
-      maxTokens: 4000,
+      maxTokens: modelSpec.startsWith("fireworks/") ? 6000 : 4000,
       reasoningEffort,
       ...retryOpts,
     },
@@ -772,13 +934,13 @@ async function generateAndRepairOverlay(
     fallback,
   );
   let callUsd = recordUsage(state, first.usage, first.modelSpec);
-  const v1 = validateCandidateOverlay(
+  const v1 = validatePolityCandidate(
     first.parsed,
-    item.ctx.seed,
+    item.ctx,
     first.modelSpec,
     item.evidenceSha256,
-    item.ctx.allowedSourceIds,
     tier,
+    { rootDir, attestedYears },
   );
   if (v1.ok) {
     logCallCost(item.ctx.seed.slug, first.usage, callUsd);
@@ -786,34 +948,51 @@ async function generateAndRepairOverlay(
   }
 
   const repairPrompt = formatRepairPrompt(userPrompt, first.parsed, v1.error);
-  const repairFallback = isPool
-    ? [...new Set([modelSpec, ...fallback].filter((m) => m !== first.modelSpec))]
-    : fallback;
+  const repairCandidates = [modelSpec, ...fallbackList].filter((m) => m !== first.modelSpec);
+  const repairPrimary = repairCandidates[0] ?? first.modelSpec;
+  const repairFallback =
+    repairCandidates.length > 0
+      ? [first.modelSpec, ...repairCandidates.slice(1)].filter((m) => m !== repairPrimary)
+      : fallback;
   const second = await completeOverlayJson(
     {
-      modelSpec: first.modelSpec,
+      modelSpec: repairPrimary,
       systemPrompt: POLITY_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
       temperature: 0.35,
-      maxTokens: 4000,
+      maxTokens: repairPrimary.startsWith("fireworks/") ? 6000 : 4000,
       reasoningEffort,
-      ...repairRetryOpts,
+      ...retryOpts,
     },
     item.ctx.seed.slug,
     repairFallback,
   );
   callUsd += recordUsage(state, second.usage, second.modelSpec);
-  const v2 = validateCandidateOverlay(
+  const v2 = validatePolityCandidate(
     second.parsed,
-    item.ctx.seed,
+    item.ctx,
     second.modelSpec,
     item.evidenceSha256,
-    item.ctx.allowedSourceIds,
     tier,
+    { rootDir, attestedYears },
   );
   logCallCost(item.ctx.seed.slug, second.usage, callUsd, true);
   if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
   return v2.overlay;
+}
+
+/** @internal exported for tests */
+export function buildPolityBatchRequests(
+  items: readonly { slug: string; userPrompt: string }[],
+  modelSpec: string,
+  maxTokens = 4096,
+): AnthropicBatchRequestItem[] {
+  return buildAnthropicBatchRequests(items, {
+    modelSpec,
+    systemPrompt: POLITY_SYSTEM_PROMPT,
+    maxTokens,
+    temperature: 0.5,
+  });
 }
 
 /** Load Cliopatria, local archives, seed dossiers, and polity lookup env for batch synthesis passes. */
@@ -925,14 +1104,102 @@ async function prepareWorkQueue(
 
 async function runWorkItem(
   item: SynthesisWorkItem,
+  rootDir: string,
   vault: Vault,
   modelSpec: string,
   state: TelemetryState,
   fallback?: string | readonly string[],
   reasoningEffort: "low" | "medium" | "high" | "max" = "low",
 ): Promise<void> {
-  const overlay = await generateAndRepairOverlay(item, modelSpec, state, fallback, reasoningEffort);
+  const overlay = await generateAndRepairOverlay(
+    item,
+    rootDir,
+    modelSpec,
+    state,
+    fallback,
+    reasoningEffort,
+  );
   await vault.putPolitySynthesis(overlay);
+}
+
+async function runPolityAnthropicBatch(
+  rootDir: string,
+  vault: Vault,
+  queue: readonly SynthesisWorkItem[],
+  skipped: number,
+  opts: SynthesizePolitiesOptions,
+  batchCfg: { modelSpec: string; maxUsd: number },
+) {
+  const prepared = queue.map((item) => {
+    const tier = measurePolityEvidenceTier(item.ctx);
+    return {
+      item,
+      tier,
+      userPrompt: formatPolityUserPrompt(item.ctx, tier),
+      attestedYears: collectPolityAttestedYears(item.ctx),
+    };
+  });
+  if (opts.dryRun || prepared.length === 0) {
+    const preflight = estimateBatchWorstCaseUsd(
+      buildPolityBatchRequests(
+        prepared.map((p) => ({ slug: p.item.ctx.seed.slug, userPrompt: p.userPrompt })),
+        batchCfg.modelSpec,
+      ),
+    );
+    console.log(
+      `Polity synthesis${opts.dryRun ? " (dry-run)" : ""} [anthropic-batch]: pending=${prepared.length}, skipped=${skipped}, model=${batchCfg.modelSpec}, preflight<=$${preflight.toFixed(4)}, maxUsd=$${batchCfg.maxUsd.toFixed(2)}`,
+    );
+    return {
+      synthesized: 0,
+      skipped,
+      failed: [],
+      promptTokens: 0,
+      cachedTokens: 0,
+      completionTokens: 0,
+      estimatedUsd: 0,
+    };
+  }
+  console.log(
+    `Polity synthesis [${POLITY_PROMPT_VERSION}] -> anthropic-batch (${batchCfg.modelSpec}): pending=${prepared.length} (skipped=${skipped}), maxUsd=$${batchCfg.maxUsd.toFixed(2)}`,
+  );
+  const outcome = await runTwoStageAnthropicBatch({
+    label: "polity-synthesis",
+    items: prepared,
+    skipped,
+    modelSpec: batchCfg.modelSpec,
+    maxUsd: batchCfg.maxUsd,
+    systemPrompt: POLITY_SYSTEM_PROMPT,
+    maxTokens: 4096,
+    temperature: 0.5,
+    repairTemperature: 0.3,
+    batchId: opts.batchId,
+    submitOnly: opts.batchSubmitOnly,
+    getSlug: (p) => p.item.ctx.seed.slug,
+    getUserPrompt: (p) => p.userPrompt,
+    buildRepairPrompt: (p, prev, err) => formatRepairPrompt(p.userPrompt, prev, err),
+    validateAndCommit: async (p, rawParsed, usedModel) => {
+      const v = validatePolityCandidate(
+        rawParsed,
+        p.item.ctx,
+        usedModel,
+        p.item.evidenceSha256,
+        p.tier,
+        { rootDir, attestedYears: p.attestedYears },
+      );
+      if (!v.ok) return { ok: false, error: v.error };
+      await vault.putPolitySynthesis(v.overlay);
+      return { ok: true };
+    },
+  });
+  return {
+    synthesized: outcome.synthesized,
+    skipped: outcome.skipped,
+    failed: outcome.failed,
+    promptTokens: outcome.totals.freshIn + outcome.totals.cacheWrite + outcome.totals.cacheRead,
+    cachedTokens: outcome.totals.cacheRead,
+    completionTokens: outcome.totals.out,
+    estimatedUsd: outcome.totals.usd,
+  };
 }
 
 /**
@@ -949,14 +1216,20 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
   estimatedUsd: number;
 }> {
   const rootDir = opts.rootDir ?? process.cwd();
+  const batchCfg = opts.batch
+    ? resolveAnthropicBatchModelSpec(opts.modelSpec, opts.maxUsd ?? 4.5)
+    : undefined;
   const selector = createModelSelector(opts, DEFAULT_SYNTHESIS_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "low";
-  const concurrency = Math.max(1, Math.min(5, opts.concurrency ?? 3));
+  const concurrency = Math.max(1, Math.min(12, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 4.5;
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
     const { queue, skipped } = await prepareWorkQueue(rootDir, vault, opts);
+    if (batchCfg) {
+      return await runPolityAnthropicBatch(rootDir, vault, queue, skipped, opts, batchCfg);
+    }
     if (opts.dryRun || queue.length === 0) {
       console.log(
         `Polity synthesis${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped}, model=${selector.summary}`,
@@ -987,7 +1260,15 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
         const picked = selector.pick();
         const fallback =
           picked.fallbackModels.length > 0 ? picked.fallbackModels : opts.fallbackModelSpec;
-        return runWorkItem(item, vault, picked.modelSpec, state, fallback, reasoningEffort);
+        return runWorkItem(
+          item,
+          rootDir,
+          vault,
+          picked.modelSpec,
+          state,
+          fallback,
+          reasoningEffort,
+        );
       },
       (item) => item.ctx.seed.slug,
       selector.isOpencodePool,

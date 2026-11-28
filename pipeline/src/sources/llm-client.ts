@@ -10,7 +10,8 @@ type ProviderRoute =
   | "openrouter"
   | "openai"
   | "nvidia"
-  | "anthropic";
+  | "anthropic"
+  | "fireworks";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -35,6 +36,8 @@ export interface JsonCompletionOptions {
   retries?: number | undefined;
   retryDelayMs?: number | undefined;
   timeoutMs?: number | undefined;
+  stream?: boolean | undefined;
+  streamIdleTimeoutMs?: number | undefined;
   apiKey?: string | undefined;
   fetchImpl?: typeof fetch | undefined;
   cliRunner?:
@@ -71,6 +74,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.anthropic.com/v1/messages",
     envVar: "ANTHROPIC_API_KEY",
   },
+  fireworks: {
+    endpoint: "https://api.fireworks.ai/inference/v1/chat/completions",
+    envVar: "FIREWORKS_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -81,7 +88,8 @@ function isProviderRoute(value: string): value is ProviderRoute {
     value === "openrouter" ||
     value === "openai" ||
     value === "nvidia" ||
-    value === "anthropic"
+    value === "anthropic" ||
+    value === "fireworks"
   );
 }
 
@@ -93,14 +101,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, or anthropic.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, or fireworks.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks.`,
     );
   }
   if (!model) {
@@ -125,7 +133,9 @@ export function redactSecret(text: string, secret?: string): string {
   return out
     .replace(/Bearer\s+\S+/gi, "[REDACTED]")
     .replace(/x-api-key\s*[:=]\s*\S+/gi, "x-api-key: [REDACTED]")
-    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]");
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/nvapi-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]");
 }
 
 function stripMarkdownFence(raw: string): string {
@@ -211,12 +221,15 @@ export interface AnthropicMessageParamsInput {
   userPrompt: string;
   temperature?: number | undefined;
   maxTokens?: number | undefined;
+  cacheTtl?: "5m" | "1h" | undefined;
 }
 
 /** Build an Anthropic Messages API request payload with ephemeral prompt caching on the system prompt. */
 export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
   const isClaude5 = /claude-(?:[a-z]+-)?5(?:[.-]|$)/i.test(input.model);
   const supportsTemperature = !isClaude5;
+  const cacheControl =
+    input.cacheTtl === "1h" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
   return {
     model: input.model,
     max_tokens: input.maxTokens ?? 2800,
@@ -230,7 +243,7 @@ export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) 
       {
         type: "text",
         text: input.systemPrompt,
-        cache_control: { type: "ephemeral" },
+        cache_control: cacheControl,
       },
     ],
     messages: [{ role: "user", content: input.userPrompt }],
@@ -248,6 +261,30 @@ export function buildAnthropicHeaders(apiKey: string): Record<string, string> {
 
 const NVIDIA_NEMOTRON_THINKING_RE = /^nvidia\/nemotron-3(?:\.5)?-/i;
 const NVIDIA_REASONING_LOW_MODELS = new Set(["minimaxai/minimax-m3.1-flash"]);
+
+/** Tuned NVIDIA NIM request profiles based on live latency, token-budget, and concurrency benchmarks. */
+export const NIM_MODEL_TUNING = {
+  "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+    stream: false,
+    timeoutMs: 90_000,
+    recommendedConcurrency: 6,
+  },
+  "minimaxai/minimax-m3.1-flash": {
+    stream: true,
+    streamIdleTimeoutMs: 45_000,
+    timeoutMsCore: 90_000,
+    timeoutMsAlmanac: 240_000,
+    retries: 3,
+    retryBase429Ms: 4_000,
+    recommendedConcurrency: 3,
+  },
+} as const;
+
+function shouldStreamRequest(route: ResolvedModelRoute, opts: JsonCompletionOptions): boolean {
+  return (
+    opts.stream ?? (route.route === "nvidia" && route.model === "minimaxai/minimax-m3.1-flash")
+  );
+}
 
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
   if (route.route === "anthropic") {
@@ -281,6 +318,10 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     temperature: opts.temperature ?? 0.35,
     max_tokens: opts.maxTokens ?? 2800,
   };
+  if (shouldStreamRequest(route, opts)) {
+    payload.stream = true;
+    payload.stream_options = { include_usage: true };
+  }
   if (route.route === "openrouter") {
     payload.reasoning = { effort: "low" };
   } else if (route.route === "nvidia") {
@@ -289,7 +330,7 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     } else if (NVIDIA_REASONING_LOW_MODELS.has(route.model)) {
       payload.reasoning_effort = "low";
     }
-  } else {
+  } else if (route.route !== "fireworks") {
     // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
     payload.reasoning_effort = opts.reasoningEffort ?? "low";
   }
@@ -445,9 +486,169 @@ function extractCompletionResult(
   throw new Error(redactSecret(`Missing completion content from ${modelSpec}${detail}`, apiKey));
 }
 
+interface SseChunkPayload {
+  choices?: Array<{
+    delta?: { content?: unknown; reasoning_content?: unknown };
+    finish_reason?: unknown;
+  }>;
+  usage?: ChatCompletionPayload["usage"];
+  error?: { message?: string };
+}
+
+function parseSseDataLine(
+  line: string,
+  modelSpec: string,
+  apiKey: string,
+): { done?: boolean; chunk?: SseChunkPayload } {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith(":") || !trimmed.startsWith("data:")) return {};
+  const data = trimmed.slice(5).trim();
+  if (!data) return {};
+  if (data === "[DONE]") return { done: true };
+  let chunk: SseChunkPayload;
+  try {
+    chunk = JSON.parse(data) as SseChunkPayload;
+  } catch {
+    return {};
+  }
+  if (chunk.error?.message) {
+    throw new Error(
+      redactSecret(`LLM stream error from ${modelSpec}: ${chunk.error.message}`, apiKey),
+    );
+  }
+  return { chunk };
+}
+
+function applySseChunk(
+  chunk: SseChunkPayload,
+  state: { parts: string[]; usage: LlmUsage | undefined; finishReason: string | undefined },
+): void {
+  const chunkUsage = chunk.usage ? extractUsage({ usage: chunk.usage }) : undefined;
+  if (chunkUsage) state.usage = chunkUsage;
+  const choice = chunk.choices?.[0];
+  if (typeof choice?.finish_reason === "string" && choice.finish_reason.length > 0) {
+    state.finishReason = choice.finish_reason;
+  }
+  if (typeof choice?.delta?.content === "string") {
+    state.parts.push(choice.delta.content);
+  }
+}
+
+/** @internal exported for tests */
+export function parseSseCompletionText(
+  rawSse: string,
+  modelSpec: string,
+  apiKey: string,
+): { content: string; usage?: LlmUsage | undefined } {
+  const state: { parts: string[]; usage: LlmUsage | undefined; finishReason: string | undefined } =
+    {
+      parts: [],
+      usage: undefined,
+      finishReason: undefined,
+    };
+
+  for (const line of rawSse.split(/\r?\n/)) {
+    const parsed = parseSseDataLine(line, modelSpec, apiKey);
+    if (parsed.done) break;
+    if (parsed.chunk) applySseChunk(parsed.chunk, state);
+  }
+
+  const content = state.parts.join("");
+  if (content.trim().length > 0) {
+    return state.usage ? { content, usage: state.usage } : { content };
+  }
+  const detail = state.finishReason ? ` (finish_reason=${state.finishReason})` : "";
+  throw new Error(redactSecret(`Missing completion content from ${modelSpec}${detail}`, apiKey));
+}
+
+async function readWithSignalTimeout<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) throw signal.reason;
+  return await new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function readSseResponse(
+  res: Response,
+  modelSpec: string,
+  idleTimeoutMs: number,
+  idleAbort: AbortController,
+  signal: AbortSignal,
+): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return await res.text();
+  const decoder = new TextDecoder("utf-8");
+  const chunks: string[] = [];
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    while (true) {
+      idleTimer = setTimeout(() => {
+        idleAbort.abort(
+          new DOMException(
+            `LLM stream stalled after ${idleTimeoutMs}ms without data for ${modelSpec}`,
+            "TimeoutError",
+          ),
+        );
+        void reader.cancel().catch(() => {});
+      }, idleTimeoutMs);
+      let step: ReadableStreamReadResult<Uint8Array>;
+      try {
+        step = await readWithSignalTimeout(reader.read(), signal);
+      } finally {
+        clearTimeout(idleTimer);
+        idleTimer = undefined;
+      }
+      if (idleAbort.signal.aborted) throw idleAbort.signal.reason;
+      if (step.done) break;
+      chunks.push(decoder.decode(step.value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+  }
+}
+
 type FetchAttemptResult =
-  | { ok: true; body: string }
-  | { ok: false; retryable: boolean; retryAfterMs?: number; error: Error };
+  | { ok: true; kind: "json"; body: string }
+  | { ok: true; kind: "sse"; content: string; usage?: LlmUsage | undefined }
+  | { ok: false; retryable: boolean; status?: number; retryAfterMs?: number; error: Error };
+
+/** @internal exported for tests */
+export function computeRetryDelayMs(input: {
+  status?: number | undefined;
+  attempt: number;
+  retryDelayMs?: number | undefined;
+  retryAfterMs?: number | undefined;
+  randomFn?: (() => number) | undefined;
+}): number {
+  if (input.retryDelayMs === 0) {
+    return input.retryAfterMs ?? 0;
+  }
+  const isRateOrBusy = input.status === 429 || input.status === 503;
+  const baseDelay =
+    input.retryDelayMs !== undefined
+      ? isRateOrBusy
+        ? Math.max(input.retryDelayMs, 4_000)
+        : input.retryDelayMs
+      : isRateOrBusy
+        ? 4_000
+        : 1_200;
+  const jitterMax = isRateOrBusy ? 1_000 : 400;
+  const jitter = baseDelay > 0 ? Math.floor((input.randomFn ?? Math.random)() * jitterMax) : 0;
+  return Math.max(input.retryAfterMs ?? 0, baseDelay * 2 ** input.attempt + jitter);
+}
 
 function parseRetryAfterMs(header: string | null): number | undefined {
   if (!header) return undefined;
@@ -464,39 +665,36 @@ function parseRetryAfterMs(header: string | null): number | undefined {
   return undefined;
 }
 
-async function executeSingleFetch(
-  route: ResolvedModelRoute,
-  headers: Record<string, string>,
-  body: string,
+function buildFetchErrorResult(
+  error: unknown,
+  totalAborted: boolean,
+  idleAborted: boolean,
   timeoutMs: number,
-  fetchImpl: typeof fetch,
+  idleTimeoutMs: number,
+  modelSpec: string,
   apiKey: string,
-): Promise<FetchAttemptResult> {
-  const modelSpec = `${route.route}/${route.model}`;
-  let res: Response;
-  try {
-    res = await fetchImpl(route.endpoint, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "TimeoutError";
-    const msg = error instanceof Error ? error.message : String(error);
-    const label = isTimeout
+): Extract<FetchAttemptResult, { ok: false }> {
+  const isTimeout = totalAborted || (error instanceof Error && error.name === "TimeoutError");
+  const msg = error instanceof Error ? error.message : String(error);
+  const label = idleAborted
+    ? `LLM stream stalled after ${idleTimeoutMs}ms without data for ${modelSpec}`
+    : isTimeout
       ? `LLM request timed out after ${timeoutMs}ms for ${modelSpec}`
       : `LLM request failed for ${modelSpec}: ${msg}`;
-    return {
-      ok: false,
-      retryable: true,
-      error: new Error(redactSecret(label, apiKey)),
-    };
-  }
+  return {
+    ok: false,
+    retryable: true,
+    error: new Error(redactSecret(label, apiKey)),
+  };
+}
 
-  const rawText = await res.text().catch(() => "");
-  if (res.ok) return { ok: true, body: rawText };
-
+function buildHttpErrorResult(
+  route: ResolvedModelRoute,
+  res: Response,
+  rawText: string,
+  modelSpec: string,
+  apiKey: string,
+): Extract<FetchAttemptResult, { ok: false }> {
   const code = route.route === "zai" ? parseZaiErrorCode(rawText) : undefined;
   const retryable =
     code !== undefined && NON_RETRYABLE_ZAI_CODES.has(code)
@@ -505,16 +703,85 @@ async function executeSingleFetch(
         res.status === 429 ||
         res.status >= 500;
   const retryAfterMs =
-    res.status === 429 ? parseRetryAfterMs(res.headers.get("retry-after")) : undefined;
+    res.status === 429 || res.status === 503
+      ? parseRetryAfterMs(res.headers.get("retry-after"))
+      : undefined;
   const detail = rawText.trim() || res.statusText;
   return {
     ok: false,
     retryable,
+    status: res.status,
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
     error: new Error(
       redactSecret(`LLM HTTP ${res.status} for ${modelSpec}: ${detail.slice(0, 600)}`, apiKey),
     ),
   };
+}
+
+async function executeSingleFetch(
+  route: ResolvedModelRoute,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs: number,
+  idleTimeoutMs: number,
+  fetchImpl: typeof fetch,
+  apiKey: string,
+): Promise<FetchAttemptResult> {
+  const modelSpec = `${route.route}/${route.model}`;
+  const totalAbort = new AbortController();
+  const idleAbort = new AbortController();
+  const signal = AbortSignal.any([totalAbort.signal, idleAbort.signal]);
+  const totalTimer = setTimeout(() => {
+    totalAbort.abort(
+      new DOMException(
+        `LLM request timed out after ${timeoutMs}ms for ${modelSpec}`,
+        "TimeoutError",
+      ),
+    );
+  }, timeoutMs);
+
+  let res: Response;
+  let isSseHeader = false;
+  let rawText = "";
+  try {
+    res = await fetchImpl(route.endpoint, {
+      method: "POST",
+      headers,
+      body,
+      signal,
+    });
+    if (res.ok) {
+      isSseHeader = /text\/event-stream/i.test(res.headers.get("content-type") ?? "");
+      rawText = isSseHeader
+        ? await readSseResponse(res, modelSpec, idleTimeoutMs, idleAbort, signal)
+        : await readWithSignalTimeout(
+            res.text().catch(() => ""),
+            signal,
+          );
+    } else {
+      rawText = await res.text().catch(() => "");
+    }
+  } catch (error) {
+    return buildFetchErrorResult(
+      error,
+      totalAbort.signal.aborted,
+      idleAbort.signal.aborted,
+      timeoutMs,
+      idleTimeoutMs,
+      modelSpec,
+      apiKey,
+    );
+  } finally {
+    clearTimeout(totalTimer);
+  }
+
+  if (!res.ok) {
+    return buildHttpErrorResult(route, res, rawText, modelSpec, apiKey);
+  }
+  if (isSseHeader || rawText.trimStart().startsWith("data:")) {
+    return { ok: true, kind: "sse", ...parseSseCompletionText(rawText, modelSpec, apiKey) };
+  }
+  return { ok: true, kind: "json", body: rawText };
 }
 
 async function fetchCompletionWithRetry(
@@ -523,18 +790,33 @@ async function fetchCompletionWithRetry(
   body: string,
   opts: JsonCompletionOptions,
   apiKey: string,
-): Promise<string> {
+): Promise<Extract<FetchAttemptResult, { ok: true }>> {
   const retries = Math.max(0, opts.retries ?? 2);
-  const retryDelayMs = Math.max(0, opts.retryDelayMs ?? 1200);
   const timeoutMs = opts.timeoutMs ?? 60_000;
+  const idleTimeoutMs =
+    opts.streamIdleTimeoutMs ??
+    NIM_MODEL_TUNING["minimaxai/minimax-m3.1-flash"].streamIdleTimeoutMs;
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const result = await executeSingleFetch(route, headers, body, timeoutMs, fetchImpl, apiKey);
-    if (result.ok) return result.body;
+    const result = await executeSingleFetch(
+      route,
+      headers,
+      body,
+      timeoutMs,
+      idleTimeoutMs,
+      fetchImpl,
+      apiKey,
+    );
+    if (result.ok) return result;
     if (!result.retryable || attempt >= retries) throw result.error;
-    const jitter = retryDelayMs > 0 ? Math.floor(Math.random() * 400) : 0;
-    await sleep(Math.max(result.retryAfterMs ?? 0, retryDelayMs * 2 ** attempt + jitter));
+    const delayMs = computeRetryDelayMs({
+      status: result.status,
+      attempt,
+      retryDelayMs: opts.retryDelayMs,
+      retryAfterMs: result.retryAfterMs,
+    });
+    await sleep(delayMs);
   }
 
   throw new Error(`Exhausted LLM retries for ${route.route}/${route.model}`);
@@ -660,14 +942,17 @@ export async function completeJsonObject(
     throw new Error(`Missing ${route.envVar} in environment or .env for model ${modelSpec}`);
   }
 
-  const rawBody = await fetchCompletionWithRetry(
+  const fetched = await fetchCompletionWithRetry(
     route,
     buildRequestHeaders(route, apiKey),
     buildRequestBody(route, opts),
     opts,
     apiKey,
   );
-  const { content, usage } = extractCompletionResult(rawBody, modelSpec, apiKey, route.route);
+  const { content, usage } =
+    fetched.kind === "sse"
+      ? { content: fetched.content, usage: fetched.usage }
+      : extractCompletionResult(fetched.body, modelSpec, apiKey, route.route);
   return {
     modelSpec,
     parsed: extractJsonObject(content),

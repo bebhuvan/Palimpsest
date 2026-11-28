@@ -260,8 +260,8 @@ function applySynthesizeOption(
     opts.modelPool = parseCommaListFlag(requireFlagValue(args, index, "--models"), "--models");
     return 1;
   }
-  if (arg === "--fallback-model") {
-    opts.fallbackModelSpec = requireFlagValue(args, index, "--fallback-model");
+  if (arg === "--fallback-model" || arg === "--fallback") {
+    opts.fallbackModelSpec = requireFlagValue(args, index, arg);
     return 1;
   }
   if (arg === "--critique-model") {
@@ -362,6 +362,7 @@ const BOOLEAN_POLITY_FLAGS: Readonly<Record<string, keyof PolityCliOpts>> = {
   "--force": "force",
   "--dry-run": "dryRun",
   "--batch": "batch",
+  "--batch-anthropic": "batch",
   "--batch-submit-only": "batchSubmitOnly",
 };
 
@@ -384,7 +385,7 @@ function applyPolityOption(
     opts.modelPool = parseCommaListFlag(requireFlagValue(args, index, arg), arg);
     return 1;
   }
-  if (arg === "--fallback-model") {
+  if (arg === "--fallback-model" || arg === "--fallback") {
     opts.fallbackModelSpec = requireFlagValue(args, index, arg);
     return 1;
   }

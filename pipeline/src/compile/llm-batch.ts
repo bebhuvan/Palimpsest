@@ -15,9 +15,11 @@ import {
   type AnthropicBatchResultItem,
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
+  estimateBatchWorstCaseUsd,
   fetchAnthropicBatchResults,
   type LlmUsage,
   type ParsedWikipediaArticle,
+  parseProviderModel,
   parseWikipediaBundle,
   pollAnthropicBatch,
   resolveAnthropicBatchRates,
@@ -104,7 +106,7 @@ const SKIP_SECTION_RE =
 const CRITICAL_SECTION_RE =
   /\b(?:declin|fall|collapse|crisis|war|conquest|rebell|revolt|famine|slaver|servitud|caste|persecut|massacr|purg|atrocity|tax|labor|labour|peasants?|women|gender|law|justice)\b/i;
 const CORE_SECTION_RE =
-  /\b(?:econom|trade|commerc|administrat|govern|politic|societ|social|relig|cult|militar|army|navy|origin|histor|found|dynast|state|institution|diplomac|cultur|art|architect|scienc|literat|educat|language|script)\b/i;
+  /\b(?:econom|trade|commerc|administrat|govern|politic|societ|social|relig|cult|militar|army|navy|origin|histor|found|dynast|state|institution|diplomac|cultur|art|architect|scienc|literat|educat|language|script|philosoph|medicin|astronom|mathemat|custom|ritual|artisan|craft|daily)\b/i;
 
 const BEAT_SHORTHAND_RE = /\b(?:Trigger|Mechanism|Shockwave|Echo):/i;
 const NOT_JUST_CLICHE_RE = /\bnot\s+(?:just|merely|only)\b/i;
@@ -319,7 +321,8 @@ function resolveModelRates(modelSpec: string, isBatch = false): readonly [number
   if (
     modelSpec.endsWith("-free") ||
     modelSpec.startsWith("opencode-go/") ||
-    modelSpec.startsWith("nvidia/")
+    modelSpec.startsWith("nvidia/") ||
+    modelSpec.startsWith("fireworks/")
   ) {
     return [0, 0, 0];
   }
@@ -1084,4 +1087,335 @@ export async function runAnthropicVerifiedBatch<T extends Record<string, unknown
     await onRecord(validated.record);
     state.synthesized += 1;
   }
+}
+
+export const DEFAULT_ANTHROPIC_BATCH_MODEL = "anthropic/claude-haiku-5-5";
+
+export interface BatchUsageTotals {
+  freshIn: number;
+  cacheWrite: number;
+  cacheRead: number;
+  out: number;
+  usd: number;
+}
+
+export function createBatchUsageTotals(): BatchUsageTotals {
+  return { freshIn: 0, cacheWrite: 0, cacheRead: 0, out: 0, usd: 0 };
+}
+
+function addBatchResultUsage(
+  totals: BatchUsageTotals,
+  results: readonly AnthropicBatchResultItem[],
+  modelSpec: string,
+): BatchUsageTotals {
+  const rates = resolveAnthropicBatchRates(modelSpec);
+  const stage = createBatchUsageTotals();
+  for (const res of results) {
+    const u = res.parsedUsage;
+    if (!u) continue;
+    stage.freshIn += u.freshInputTokens;
+    stage.cacheWrite += u.cacheCreationTokens;
+    stage.cacheRead += u.cachedTokens;
+    stage.out += u.completionTokens;
+    stage.usd +=
+      (u.freshInputTokens * rates.freshIn +
+        u.cachedTokens * rates.cachedRead +
+        u.cacheCreationTokens * rates.cacheWrite +
+        u.completionTokens * rates.out) /
+      1_000_000;
+  }
+  totals.freshIn += stage.freshIn;
+  totals.cacheWrite += stage.cacheWrite;
+  totals.cacheRead += stage.cacheRead;
+  totals.out += stage.out;
+  totals.usd += stage.usd;
+  return stage;
+}
+
+/** Validate `--batch-anthropic` model route and positive `maxUsd` cap. */
+export function resolveAnthropicBatchModelSpec(
+  rawModel?: string,
+  maxUsd = 2.0,
+): { modelSpec: string; maxUsd: number } {
+  const chosen = rawModel ?? DEFAULT_ANTHROPIC_BATCH_MODEL;
+  const parsed = parseProviderModel(chosen);
+  if (parsed.route !== "anthropic") {
+    throw new Error(`--batch-anthropic requires an anthropic/* model (got "${chosen}")`);
+  }
+  if (!Number.isFinite(maxUsd) || maxUsd <= 0) {
+    throw new Error(`Anthropic batch requires positive maxUsd (got ${maxUsd})`);
+  }
+  return { modelSpec: `${parsed.route}/${parsed.model}`, maxUsd };
+}
+
+/** Execute, resume, or submit an Anthropic Message Batch stage and log token/USD telemetry. */
+export async function executeAnthropicBatchStage(
+  stageLabel: string,
+  requests: readonly AnthropicBatchRequestItem[],
+  maxUsd: number,
+  modelSpec: string,
+  totals: BatchUsageTotals,
+  resumeBatchId?: string,
+  submitOnly?: boolean,
+): Promise<{
+  batchId: string;
+  results: AnthropicBatchResultItem[];
+  stageUsd: number;
+  submittedOnly?: boolean;
+}> {
+  if (submitOnly) {
+    const submitted = await submitAnthropicBatch(requests);
+    console.log(
+      `Submitted Anthropic batch [${stageLabel}]: ${submitted.id} (${requests.length} requests)`,
+    );
+    return { batchId: submitted.id, results: [], stageUsd: 0, submittedOnly: true };
+  }
+  if (resumeBatchId) {
+    const ended = await pollAnthropicBatch(resumeBatchId, {
+      onPoll: (s) =>
+        console.log(
+          `  [${stageLabel}] batch=${s.id} status=${s.processing_status} counts=${JSON.stringify(s.request_counts ?? {})}`,
+        ),
+    });
+    if (!ended.results_url) {
+      throw new Error(`Anthropic batch ${ended.id} ended without results_url`);
+    }
+    const results = await fetchAnthropicBatchResults(ended.results_url);
+    const stage = addBatchResultUsage(totals, results, modelSpec);
+    console.log(
+      `[${stageLabel}] batchId=${ended.id} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
+    );
+    return { batchId: ended.id, results, stageUsd: stage.usd };
+  }
+
+  const outcome = await runAnthropicBatchJson(requests, {
+    maxUsd,
+    onPoll: (s) =>
+      console.log(
+        `  [${stageLabel}] batch=${s.id} status=${s.processing_status} counts=${JSON.stringify(s.request_counts ?? {})}`,
+      ),
+  });
+  const stage = addBatchResultUsage(totals, outcome.results, modelSpec);
+  console.log(
+    `[${stageLabel}] batchId=${outcome.batchId} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
+  );
+  return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
+}
+
+export interface BatchPromptRequestInput {
+  slug: string;
+  userPrompt: string;
+}
+
+/** Build Anthropic Message Batch items sharing a cached system prompt. */
+export function buildAnthropicBatchRequests(
+  items: readonly BatchPromptRequestInput[],
+  opts: {
+    modelSpec: string;
+    systemPrompt: string;
+    maxTokens: number;
+    temperature: number;
+  },
+): AnthropicBatchRequestItem[] {
+  return items.map((item) => ({
+    customId: item.slug,
+    model: opts.modelSpec,
+    systemPrompt: opts.systemPrompt,
+    userPrompt: item.userPrompt,
+    maxTokens: opts.maxTokens,
+    temperature: opts.temperature,
+  }));
+}
+
+export interface TwoStageAnthropicBatchResult {
+  synthesized: number;
+  skipped: number;
+  failed: string[];
+  totals: BatchUsageTotals;
+  batchIds: string[];
+}
+
+async function collectTwoStageVerdicts<TItem>(opts: {
+  items: readonly TItem[];
+  results: readonly AnthropicBatchResultItem[];
+  modelSpec: string;
+  missingLabel: string;
+  defaultError: string;
+  getSlug: (item: TItem) => string;
+  validateAndCommit: (
+    item: TItem,
+    rawParsed: unknown,
+    modelSpec: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+}): Promise<{
+  synthesized: number;
+  failures: Array<{ item: TItem; previousData: unknown; error: string }>;
+}> {
+  const resultBySlug = new Map(opts.results.map((res) => [res.customId, res]));
+  let synthesized = 0;
+  const failures: Array<{ item: TItem; previousData: unknown; error: string }> = [];
+  for (const item of opts.items) {
+    const res = resultBySlug.get(opts.getSlug(item));
+    if (!res) {
+      failures.push({ item, previousData: null, error: opts.missingLabel });
+      continue;
+    }
+    if (!res.ok) {
+      failures.push({
+        item,
+        previousData: res.data ?? null,
+        error: res.error ?? opts.defaultError,
+      });
+      continue;
+    }
+    const verdict = await opts.validateAndCommit(item, res.data, opts.modelSpec);
+    if (verdict.ok) {
+      synthesized += 1;
+    } else {
+      failures.push({ item, previousData: res.data ?? null, error: verdict.error });
+    }
+  }
+  return { synthesized, failures };
+}
+
+interface TwoStageBatchCallbacks<TItem> {
+  label: string;
+  modelSpec: string;
+  maxUsd: number;
+  systemPrompt: string;
+  maxTokens: number;
+  getSlug: (item: TItem) => string;
+  buildRepairPrompt: (item: TItem, previousData: unknown, error: string) => string;
+  validateAndCommit: (
+    item: TItem,
+    rawParsed: unknown,
+    modelSpec: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+}
+
+async function runTwoStageRepairPass<TItem>(
+  opts: TwoStageBatchCallbacks<TItem> & {
+    failures: ReadonlyArray<{ item: TItem; previousData: unknown; error: string }>;
+    repairTemperature: number;
+    totals: BatchUsageTotals;
+    batchIds: string[];
+  },
+): Promise<{ synthesized: number; unresolvedFailed: string[] }> {
+  if (opts.failures.length === 0) return { synthesized: 0, unresolvedFailed: [] };
+  const remaining = opts.maxUsd - opts.totals.usd;
+  const repairRequests = buildAnthropicBatchRequests(
+    opts.failures.map((f) => ({
+      slug: opts.getSlug(f.item),
+      userPrompt: opts.buildRepairPrompt(f.item, f.previousData, f.error),
+    })),
+    {
+      modelSpec: opts.modelSpec,
+      systemPrompt: opts.systemPrompt,
+      maxTokens: opts.maxTokens,
+      temperature: opts.repairTemperature,
+    },
+  );
+  const preflight = estimateBatchWorstCaseUsd(repairRequests);
+  if (remaining <= 0.005 || preflight > remaining) {
+    console.warn(
+      `[${opts.label}:repair] skipping ${opts.failures.length} items (remainingUsd=$${remaining.toFixed(4)}, preflight=$${preflight.toFixed(4)})`,
+    );
+    return {
+      synthesized: 0,
+      unresolvedFailed: opts.failures.map((f) => `${opts.getSlug(f.item)}: ${f.error}`),
+    };
+  }
+  console.log(
+    `[${opts.label}:repair] submitting ${repairRequests.length} items, remainingUsd=$${remaining.toFixed(4)}, preflight<=$${preflight.toFixed(4)}`,
+  );
+  const rep = await executeAnthropicBatchStage(
+    `${opts.label}:repair`,
+    repairRequests,
+    remaining,
+    opts.modelSpec,
+    opts.totals,
+  );
+  if (rep.batchId) opts.batchIds.push(`repair:${rep.batchId}`);
+  const repVerdicts = await collectTwoStageVerdicts({
+    items: opts.failures.map((f) => f.item),
+    results: rep.results,
+    modelSpec: opts.modelSpec,
+    missingLabel: "missing repair batch result",
+    defaultError: "repair batch error",
+    getSlug: opts.getSlug,
+    validateAndCommit: opts.validateAndCommit,
+  });
+  return {
+    synthesized: repVerdicts.synthesized,
+    unresolvedFailed: repVerdicts.failures.map((f) => `${opts.getSlug(f.item)}: ${f.error}`),
+  };
+}
+
+/** Run Pass 1 + 1 targeted Repair Batch for verified polity/almanac synthesis passes. */
+export async function runTwoStageAnthropicBatch<TItem>(
+  opts: TwoStageBatchCallbacks<TItem> & {
+    items: readonly TItem[];
+    skipped: number;
+    temperature: number;
+    repairTemperature: number;
+    batchId?: string | undefined;
+    submitOnly?: boolean | undefined;
+    getUserPrompt: (item: TItem) => string;
+  },
+): Promise<TwoStageAnthropicBatchResult> {
+  const totals = createBatchUsageTotals();
+  const batchIds: string[] = [];
+  const pass1Requests = buildAnthropicBatchRequests(
+    opts.items.map((item) => ({ slug: opts.getSlug(item), userPrompt: opts.getUserPrompt(item) })),
+    {
+      modelSpec: opts.modelSpec,
+      systemPrompt: opts.systemPrompt,
+      maxTokens: opts.maxTokens,
+      temperature: opts.temperature,
+    },
+  );
+  const p1 = await executeAnthropicBatchStage(
+    `${opts.label}:pass1`,
+    pass1Requests,
+    opts.maxUsd,
+    opts.modelSpec,
+    totals,
+    opts.batchId,
+    opts.submitOnly,
+  );
+  if (p1.batchId) batchIds.push(`pass1:${p1.batchId}`);
+  if (p1.submittedOnly) {
+    return { synthesized: 0, skipped: opts.skipped, failed: [], totals, batchIds };
+  }
+
+  const p1Verdicts = await collectTwoStageVerdicts({
+    items: opts.items,
+    results: p1.results,
+    modelSpec: opts.modelSpec,
+    missingLabel: "missing batch result",
+    defaultError: "batch error",
+    getSlug: opts.getSlug,
+    validateAndCommit: opts.validateAndCommit,
+  });
+  const repair = await runTwoStageRepairPass({
+    label: opts.label,
+    failures: p1Verdicts.failures,
+    modelSpec: opts.modelSpec,
+    maxUsd: opts.maxUsd,
+    systemPrompt: opts.systemPrompt,
+    maxTokens: opts.maxTokens,
+    repairTemperature: opts.repairTemperature,
+    totals,
+    batchIds,
+    getSlug: opts.getSlug,
+    buildRepairPrompt: opts.buildRepairPrompt,
+    validateAndCommit: opts.validateAndCommit,
+  });
+  const synthesized = p1Verdicts.synthesized + repair.synthesized;
+  const unresolvedFailed = repair.unresolvedFailed;
+
+  console.log(
+    `Anthropic Batch complete [${opts.label}] -> ${opts.modelSpec}: batchIds=${batchIds.join(", ") || "none"}, synthesized=${synthesized}/${opts.items.length}, skipped=${opts.skipped}, failed=${unresolvedFailed.length}, tokens(freshIn=${totals.freshIn}, cacheWrite=${totals.cacheWrite}, cacheRead=${totals.cacheRead}, out=${totals.out}), exactUsd=$${totals.usd.toFixed(6)}`,
+  );
+  return { synthesized, skipped: opts.skipped, failed: unresolvedFailed, totals, batchIds };
 }

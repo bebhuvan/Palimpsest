@@ -19,27 +19,27 @@ import {
   type AnthropicBatchResultItem,
   DEFAULT_SYNTHESIS_MODEL,
   estimateBatchWorstCaseUsd,
-  fetchAnthropicBatchResults,
   type ParsedWikipediaArticle,
   parseProviderModel,
   parseWikidataEntity,
   parseWikipediaBundle,
   parseWikiquoteBundle,
   parseWikisourceBundle,
-  pollAnthropicBatch,
-  resolveAnthropicBatchRates,
-  runAnthropicBatchJson,
   summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import { auditCandidateGrounding, extractAttestedYears } from "./grounding-gate.ts";
 import {
+  type BatchUsageTotals,
   checkDossierV5Prose,
   checkProseStringsHygiene,
   collectOverlayProseStrings,
   completeOverlayJson,
+  createBatchUsageTotals,
   createModelSelector,
   createTelemetryState,
+  DEFAULT_ANTHROPIC_BATCH_MODEL,
+  executeAnthropicBatchStage,
   logCallCost,
   recordUsage,
   runBoundedConcurrency,
@@ -49,7 +49,6 @@ import { scrubMetaLeakProse } from "./polity-briefs.ts";
 
 export const PROMPT_VERSION = "v7.0";
 const DEFAULT_CRITIQUE_MODEL = "opencode-go/hy4-flash-free";
-const DEFAULT_ANTHROPIC_BATCH_MODEL = "anthropic/claude-haiku-5-5";
 const MAX_ANTHROPIC_BATCH_USD = 2.5;
 const SIMULATED_DOSSIER_MAX_BYTES = 64_000;
 const SIMULATED_DOSSIER_SOFT_BYTES = 62 * 1024;
@@ -1995,14 +1994,6 @@ async function runFullDossierSynthesis(
   return { synthesized: state.synthesized, skipped: skippedSlugs.length, failed: state.failed };
 }
 
-interface BatchUsageTotals {
-  freshIn: number;
-  cacheWrite: number;
-  cacheRead: number;
-  out: number;
-  usd: number;
-}
-
 interface BatchFailureRecord {
   item: PendingSynthesis;
   systemPrompt: string;
@@ -2010,79 +2001,6 @@ interface BatchFailureRecord {
   previousData: unknown;
   errors: string[];
   hadPriorValidPass: boolean;
-}
-
-function createBatchUsageTotals(): BatchUsageTotals {
-  return { freshIn: 0, cacheWrite: 0, cacheRead: 0, out: 0, usd: 0 };
-}
-
-function addBatchResultUsage(
-  totals: BatchUsageTotals,
-  results: readonly AnthropicBatchResultItem[],
-  modelSpec: string,
-): BatchUsageTotals {
-  const rates = resolveAnthropicBatchRates(modelSpec);
-  const stage = createBatchUsageTotals();
-  for (const res of results) {
-    const u = res.parsedUsage;
-    if (!u) continue;
-    stage.freshIn += u.freshInputTokens;
-    stage.cacheWrite += u.cacheCreationTokens;
-    stage.cacheRead += u.cachedTokens;
-    stage.out += u.completionTokens;
-    stage.usd +=
-      (u.freshInputTokens * rates.freshIn +
-        u.cachedTokens * rates.cachedRead +
-        u.cacheCreationTokens * rates.cacheWrite +
-        u.completionTokens * rates.out) /
-      1_000_000;
-  }
-  totals.freshIn += stage.freshIn;
-  totals.cacheWrite += stage.cacheWrite;
-  totals.cacheRead += stage.cacheRead;
-  totals.out += stage.out;
-  totals.usd += stage.usd;
-  return stage;
-}
-
-async function executeAnthropicBatchStage(
-  stageLabel: string,
-  requests: readonly AnthropicBatchRequestItem[],
-  maxUsd: number,
-  modelSpec: string,
-  totals: BatchUsageTotals,
-  resumeBatchId?: string,
-): Promise<{ batchId: string; results: AnthropicBatchResultItem[]; stageUsd: number }> {
-  if (resumeBatchId) {
-    const ended = await pollAnthropicBatch(resumeBatchId, {
-      onPoll: (s) =>
-        console.log(
-          `  [${stageLabel}] batch=${s.id} status=${s.processing_status} counts=${JSON.stringify(s.request_counts ?? {})}`,
-        ),
-    });
-    if (!ended.results_url) {
-      throw new Error(`Anthropic batch ${ended.id} ended without results_url`);
-    }
-    const results = await fetchAnthropicBatchResults(ended.results_url);
-    const stage = addBatchResultUsage(totals, results, modelSpec);
-    console.log(
-      `[${stageLabel}] batchId=${ended.id} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
-    );
-    return { batchId: ended.id, results, stageUsd: stage.usd };
-  }
-
-  const outcome = await runAnthropicBatchJson(requests, {
-    maxUsd,
-    onPoll: (s) =>
-      console.log(
-        `  [${stageLabel}] batch=${s.id} status=${s.processing_status} counts=${JSON.stringify(s.request_counts ?? {})}`,
-      ),
-  });
-  const stage = addBatchResultUsage(totals, outcome.results, modelSpec);
-  console.log(
-    `[${stageLabel}] batchId=${outcome.batchId} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
-  );
-  return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
 }
 
 async function processBatchStageResults(opts: {

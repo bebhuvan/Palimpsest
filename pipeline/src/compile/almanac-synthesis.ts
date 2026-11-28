@@ -4,20 +4,29 @@ import {
   type EnrichmentPassRecord,
   EnrichmentPassRecordSchema,
   type EvidenceTier,
-  HISTORY_END,
-  HISTORY_START,
+  formatYear,
+  formatYearSpan,
   POLITY_CULTURAL_DOMAINS,
   type PolityAlmanac,
   PolityAlmanacSchema,
   type Qid,
   verifyEnrichmentPassRecord,
   type WikiLink,
+  type Year,
 } from "@palimpsest/schema";
 import { z } from "zod";
-import type { WikidataSummary } from "../sources/index.ts";
+import {
+  type AnthropicBatchRequestItem,
+  estimateBatchWorstCaseUsd,
+  NIM_MODEL_TUNING,
+  trimCleanSentences,
+  type WikidataSummary,
+} from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { auditCandidateGrounding } from "./grounding-gate.ts";
 import {
   type BatchPassOptions,
+  buildAnthropicBatchRequests,
   checkProseStringsHygiene,
   collectArticleSectionSlices,
   completeOverlayJson,
@@ -26,7 +35,9 @@ import {
   finishPassBatch,
   logCallCost,
   recordUsage,
+  resolveAnthropicBatchModelSpec,
   runBoundedConcurrency,
+  runTwoStageAnthropicBatch,
   type TelemetryState,
 } from "./llm-batch.ts";
 import {
@@ -36,16 +47,23 @@ import {
   type SlottedPolitySeed,
 } from "./polity-briefs.ts";
 import {
+  checkPolityBriefByteBudget,
+  collectPolityAttestedYears,
   formatPolityHeader,
   formatPolityLinksSummary,
   loadPolityEnvForSynthesis,
   measurePolityEvidenceTier,
+  normalizeSignedYearForLabel,
   type SynthesisWorkItem,
 } from "./polity-synthesis.ts";
 import { extractArticleVerifiedLinks } from "./rabbit-holes.ts";
 
 export const ALMANAC_PASS_ID = "polity.almanac";
-export const ALMANAC_PROMPT_VERSION = "almanac-v1.1";
+export const ALMANAC_PROMPT_VERSION = "almanac-v1.2";
+/** @internal exported for tests */
+export const ALMANAC_MAX_TOKENS = 12_000;
+/** @internal exported for tests */
+export const ALMANAC_BATCH_MAX_TOKENS = 8_192;
 const DEFAULT_ALMANAC_MODELS = ["opencode-go/hy4-flash-free", "opencode-go/hungerg-free"] as const;
 
 const AlmanacEnvelopeSchema = PolityAlmanacSchema.extend({
@@ -59,7 +77,7 @@ When a curious reader opens a place on the map, this Almanac is the VERY FIRST t
 
 7-POINT RUBRIC:
 1. Concrete mechanisms over adjectives: name real offices, tax rules, coins, canals, treatises, weapons, treaties, guilds, and excavations.
-2. When in doubt, go DEEPER on grounded evidence: culturalCuts essays should be rich, substantive mini-essays (260–950 chars)—never skimpy one-liners—and omit any domain lacking real facts rather than padding.
+2. When in doubt, go DEEPER on grounded evidence: culturalCuts essays should be rich, substantive mini-essays (260–820 chars)—never skimpy one-liners—explicitly pursuing philosophy and science cuts (astronomical tables, medical/mathematical treatises, jurists, schools of thought), customs & everyday life (marriage/inheritance rules, guild crafts, food/textiles, domestic labor), trade corridors, and non-elite voices (peasants, artisans, enslaved workers, women, sailors), while omitting any domain lacking real facts rather than padding so total brief size stays compact.
 3. Human scale & unsanitized honesty: give rulers what they built, what they broke, and one vivid human/eccentric detail (humanDetail). Pair achievements with honest costs (slavery, serfdom, purges, fiscal collapse).
 4. Plain, inviting prose: write smooth English a curious non-specialist enjoys reading aloud; briefly explain any technical term in plain words.
 5. Per-section verified rabbit holes: attach 1–3 relevant { "label": "...", "url": "..." } items to each ruler, war/shock, achievement, disachievement, cultural cut, and strange truth—choosing ONLY exact URLs from "Verified Rabbit-Hole Links" in the user packet. NEVER invent or guess URLs.
@@ -120,7 +138,7 @@ OUTPUT JSON SHAPE:
     {
       "domain": "science | religion | philosophy | literature | art | daily-life | trade",
       "title": "Compelling domain title (10-100 chars)",
-      "essay": "Deep, vivid mini-essay (260-950 chars) grounded in concrete works, scholars, artisans, rituals, markets, or households—NEVER skimpy.",
+      "essay": "Deep, vivid mini-essay (260-820 chars, hard limits 220-1050) grounded in concrete works, philosophers, scientists, artisans, customs, rituals, markets, or households—NEVER skimpy.",
       "signatureDetail": "OPTIONAL (50-300 chars): one arresting artifact, manuscript, measurement, or eyewitness detail.",
       "rabbitHoles": [{ "label": "Work, Thinker, or Tradition", "url": "exact-url-from-Verified-Rabbit-Hole-Links" }],
       "citations": ["exact-id-from-allowed-list"]
@@ -138,16 +156,18 @@ OUTPUT JSON SHAPE:
 }
 
 CALIBRATION:
-- "rulerProfiles": 0 to 10 attested rulers or defining leaders explicitly named in this polity's evidence (emit fewer—or [] for conceptual/collective polities lacking named rulers—rather than guessing). Include "reignStart"/"reignEnd" (non-zero integers between -4000 and 2025) ONLY when exact regnal years are stated in the evidence; OMIT them if uncertain while keeping "reignLabel" clear with BCE/CE.
-- "warsAndShocks": up to 8 attested wars, rebellions, sieges, treaties, or shocks explicitly documented for THIS polity with non-zero integer "year" (fewer if sparse; never invent or import from Neighboring dossiers).
-- "achievements": up to 4; "disachievements": up to 4; "culturalCuts": up to 6 UNIQUE domains from [${POLITY_CULTURAL_DOMAINS.join(", ")}] (omit any domain lacking grounded facts); "strangeTruths": up to 3.
+- "rulerProfiles": 0 to 10 attested rulers or defining leaders explicitly named in this polity's evidence (emit fewer—or [] for conceptual/collective polities lacking named rulers—rather than guessing). Include "reignStart"/"reignEnd" (non-zero integers between -4000 and 2025) ONLY when exact regnal years are stated in the evidence; OMIT them if uncertain while keeping "reignLabel" clear with BCE/CE. For BCE dates, "reignStart", "reignEnd", "year", and "endYear" MUST be NEGATIVE integers (e.g., -322 for "r. 322–298 BCE"); never emit positive integers for BCE dates.
+- "warsAndShocks": up to 8 attested wars, rebellions, sieges, treaties, or shocks explicitly documented for THIS polity with non-zero integer "year" (negative for BCE, positive for CE; fewer if sparse; never invent or import from Neighboring dossiers).
+- "achievements": up to 4; "disachievements": up to 4; "culturalCuts": up to 6 UNIQUE domains from [${POLITY_CULTURAL_DOMAINS.join(", ")}] (prioritize grounded philosophy, science, customs/daily-life, and trade where attested; omit any domain lacking grounded facts); "strangeTruths": up to 3.
 - Return strictly ONE raw JSON object—no markdown fences or commentary.`;
 
-interface AlmanacWorkItem {
+export interface AlmanacWorkItem {
   item: SynthesisWorkItem;
+  rootDir: string;
   evidenceTier: EvidenceTier;
   isDossierHost: boolean;
   verifiedUrls: ReadonlySet<string>;
+  attestedYears: ReadonlySet<number>;
   userPrompt: string;
 }
 
@@ -196,12 +216,6 @@ function buildAlmanacUserPrompt(
   ].join("\n");
 }
 
-function normalizeYear(raw: unknown): number | undefined {
-  if (typeof raw !== "number" || !Number.isInteger(raw)) return undefined;
-  if (raw === 0 || raw < HISTORY_START || raw > HISTORY_END) return undefined;
-  return raw;
-}
-
 function cleanRabbitHoles(
   raw: unknown,
   verifiedUrls: ReadonlySet<string>,
@@ -222,18 +236,175 @@ function cleanRabbitHoles(
   return out.length > 0 ? out : undefined;
 }
 
+const VALID_WAR_KINDS = new Set(["war", "civil-war", "rebellion", "siege", "treaty", "shock"]);
+const WAR_KIND_ALIASES: Readonly<Record<string, string>> = {
+  battle: "war",
+  conflict: "war",
+  campaign: "war",
+  invasion: "war",
+  expedition: "war",
+  conquest: "war",
+  skirmish: "war",
+  clash: "war",
+  warfare: "war",
+  uprising: "rebellion",
+  revolt: "rebellion",
+  insurrection: "rebellion",
+  mutiny: "rebellion",
+  coup: "rebellion",
+  revolution: "rebellion",
+  "civil war": "civil-war",
+  civil_war: "civil-war",
+  "dynastic war": "civil-war",
+  "succession war": "civil-war",
+  peace: "treaty",
+  pact: "treaty",
+  accord: "treaty",
+  armistice: "treaty",
+  truce: "treaty",
+  alliance: "treaty",
+  famine: "shock",
+  plague: "shock",
+  crisis: "shock",
+  collapse: "shock",
+  epidemic: "shock",
+  earthquake: "shock",
+  drought: "shock",
+  partition: "shock",
+  annexation: "shock",
+  sack: "shock",
+  massacre: "shock",
+  disaster: "shock",
+  blockade: "siege",
+};
+
+const VALID_CULTURAL_DOMAINS = new Set<string>(POLITY_CULTURAL_DOMAINS);
+const CULTURAL_DOMAIN_ALIASES: Readonly<Record<string, string>> = {
+  architecture: "art",
+  music: "art",
+  painting: "art",
+  sculpture: "art",
+  "visual-arts": "art",
+  crafts: "art",
+  craft: "art",
+  economy: "trade",
+  economics: "trade",
+  commerce: "trade",
+  agriculture: "trade",
+  maritime: "trade",
+  currency: "trade",
+  finance: "trade",
+  taxation: "trade",
+  medicine: "science",
+  astronomy: "science",
+  mathematics: "science",
+  math: "science",
+  engineering: "science",
+  technology: "science",
+  physics: "science",
+  chemistry: "science",
+  geography: "science",
+  cartography: "science",
+  poetry: "literature",
+  history: "literature",
+  historiography: "literature",
+  language: "literature",
+  writing: "literature",
+  linguistics: "literature",
+  letters: "literature",
+  faith: "religion",
+  spirituality: "religion",
+  theology: "religion",
+  mythology: "religion",
+  ritual: "religion",
+  thought: "philosophy",
+  ethics: "philosophy",
+  "political-thought": "philosophy",
+  jurisprudence: "philosophy",
+  society: "daily-life",
+  social: "daily-life",
+  customs: "daily-life",
+  "everyday-life": "daily-life",
+  daily_life: "daily-life",
+  "daily life": "daily-life",
+  gender: "daily-life",
+  food: "daily-life",
+  law: "daily-life",
+  governance: "daily-life",
+};
+
+function clampCleanText(raw: unknown, maxLen: number): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length <= maxLen ? trimmed : trimCleanSentences(trimmed, maxLen);
+}
+
+function normalizeWarKind(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const norm = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  if (VALID_WAR_KINDS.has(norm)) return norm;
+  return WAR_KIND_ALIASES[norm] ?? raw;
+}
+
+function normalizeCulturalDomain(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const norm = raw.trim().toLowerCase().replace(/\s+/g, "-");
+  if (VALID_CULTURAL_DOMAINS.has(norm)) return norm;
+  const spaced = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  return CULTURAL_DOMAIN_ALIASES[norm] ?? CULTURAL_DOMAIN_ALIASES[spaced] ?? raw;
+}
+
+function buildRulerLabelFallback(rs: number | undefined, re: number | undefined): string {
+  if (rs !== undefined && re !== undefined && rs <= re) {
+    return `r. ${formatYearSpan(rs as Year, re as Year)}`.slice(0, 48);
+  }
+  if (rs !== undefined) return `r. ${formatYear(rs as Year)}`.slice(0, 48);
+  return "dates unattested";
+}
+
+function normalizeRulerLabel(raw: unknown, rs: number | undefined, re: number | undefined): string {
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  if (trimmed.length >= 2 && trimmed.length <= 48) return trimmed;
+  if (trimmed.length > 48) {
+    const noParen = trimmed
+      .replace(/\s*\([^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (noParen.length >= 2 && noParen.length <= 48) return noParen;
+    if (rs !== undefined) return buildRulerLabelFallback(rs, re);
+    return trimmed.slice(0, 48).trim();
+  }
+  return buildRulerLabelFallback(rs, re);
+}
+
+function applyOptionalClampedText(
+  copy: Record<string, unknown>,
+  key: string,
+  maxLen: number,
+  minLen: number,
+): void {
+  const val = clampCleanText(copy[key], maxLen);
+  if (val && val.length >= minLen) copy[key] = val;
+  else delete copy[key];
+}
+
 function cleanRulerItem(raw: unknown, verifiedUrls: ReadonlySet<string>): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
   const copy = { ...(raw as Record<string, unknown>) };
-  const rs = normalizeYear(copy.reignStart);
-  const re = normalizeYear(copy.reignEnd);
+  const rs = normalizeSignedYearForLabel(copy.reignStart, copy.reignLabel, "start");
+  const re = normalizeSignedYearForLabel(copy.reignEnd, copy.reignLabel, "end");
   if (rs === undefined) delete copy.reignStart;
   else copy.reignStart = rs;
   if (re === undefined) delete copy.reignEnd;
   else copy.reignEnd = re;
-  if (typeof copy.humanDetail === "string" && !copy.humanDetail.trim()) delete copy.humanDetail;
-  if (typeof copy.dynastyBranch === "string" && !copy.dynastyBranch.trim())
-    delete copy.dynastyBranch;
+  copy.reignLabel = normalizeRulerLabel(copy.reignLabel, rs, re);
+  const role = clampCleanText(copy.role, 100);
+  if (role) copy.role = role;
+  const portrait = clampCleanText(copy.portrait, 520);
+  if (portrait) copy.portrait = portrait;
+  applyOptionalClampedText(copy, "humanDetail", 320, 40);
+  applyOptionalClampedText(copy, "dynastyBranch", 60, 2);
   delete copy.entitySlug;
   const rhs = cleanRabbitHoles(copy.rabbitHoles, verifiedUrls);
   if (rhs) copy.rabbitHoles = rhs;
@@ -244,12 +415,21 @@ function cleanRulerItem(raw: unknown, verifiedUrls: ReadonlySet<string>): unknow
 function cleanWarItem(raw: unknown, verifiedUrls: ReadonlySet<string>): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
   const copy = { ...(raw as Record<string, unknown>) };
-  const yr = normalizeYear(copy.year);
-  const ey = normalizeYear(copy.endYear);
+  const yr = normalizeSignedYearForLabel(copy.year, copy.dateLabel, "start");
+  const ey = normalizeSignedYearForLabel(copy.endYear, copy.dateLabel, "end");
   if (yr !== undefined) copy.year = yr;
   if (ey === undefined) delete copy.endYear;
   else copy.endYear = ey;
-  if (typeof copy.opponents === "string" && !copy.opponents.trim()) delete copy.opponents;
+  copy.kind = normalizeWarKind(copy.kind);
+  const dateLabel = clampCleanText(copy.dateLabel, 48);
+  if (dateLabel && dateLabel.length >= 2) copy.dateLabel = dateLabel;
+  const opponents = clampCleanText(copy.opponents, 160);
+  if (opponents && opponents.length >= 3) copy.opponents = opponents;
+  else delete copy.opponents;
+  const summary = clampCleanText(copy.summary, 520);
+  if (summary) copy.summary = summary;
+  const outcome = clampCleanText(copy.outcome, 240);
+  if (outcome) copy.outcome = outcome;
   const rhs = cleanRabbitHoles(copy.rabbitHoles, verifiedUrls);
   if (rhs) copy.rabbitHoles = rhs;
   else delete copy.rabbitHoles;
@@ -259,24 +439,81 @@ function cleanWarItem(raw: unknown, verifiedUrls: ReadonlySet<string>): unknown 
 function cleanEntryArray(
   raw: unknown,
   verifiedUrls: ReadonlySet<string>,
-  extraTrimField?: string,
+  maxItems: number,
 ): unknown {
   if (!Array.isArray(raw)) return raw;
-  return raw.map((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-    const copy = { ...(item as Record<string, unknown>) };
-    if (
-      extraTrimField &&
-      typeof copy[extraTrimField] === "string" &&
-      !String(copy[extraTrimField]).trim()
-    ) {
-      delete copy[extraTrimField];
+  const cleaned = raw
+    .map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
+      const copy = { ...(item as Record<string, unknown>) };
+      const detail = clampCleanText(copy.detail, 480);
+      if (detail) copy.detail = detail;
+      else delete copy.detail;
+      const rhs = cleanRabbitHoles(copy.rabbitHoles, verifiedUrls);
+      if (rhs) copy.rabbitHoles = rhs;
+      else delete copy.rabbitHoles;
+      return copy;
+    })
+    .filter((item): item is Record<string, unknown> => item !== undefined);
+  const valid = cleaned.filter(
+    (c) =>
+      typeof c.title === "string" &&
+      c.title.trim().length >= 6 &&
+      typeof c.detail === "string" &&
+      c.detail.trim().length >= 80,
+  );
+  return (valid.length > 0 ? valid : cleaned).slice(0, maxItems);
+}
+
+function cleanSingleCulturalCut(
+  item: unknown,
+  verifiedUrls: ReadonlySet<string>,
+): Record<string, unknown> | undefined {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
+  const copy = { ...(item as Record<string, unknown>) };
+  copy.domain = normalizeCulturalDomain(copy.domain);
+  const essay = clampCleanText(copy.essay, 1050);
+  if (essay) copy.essay = essay;
+  else delete copy.essay;
+  const sig = clampCleanText(copy.signatureDetail, 340);
+  if (sig && sig.length >= 40) copy.signatureDetail = sig;
+  else delete copy.signatureDetail;
+  const rhs = cleanRabbitHoles(copy.rabbitHoles, verifiedUrls);
+  if (rhs) copy.rabbitHoles = rhs;
+  else delete copy.rabbitHoles;
+  return copy;
+}
+
+function cleanCulturalCuts(raw: unknown, verifiedUrls: ReadonlySet<string>): unknown {
+  if (!Array.isArray(raw)) return raw;
+  const cleaned = raw
+    .map((item) => cleanSingleCulturalCut(item, verifiedUrls))
+    .filter((item): item is Record<string, unknown> => item !== undefined);
+  const withEssay = cleaned.filter(
+    (c) => typeof c.essay === "string" && c.essay.trim().length >= 220,
+  );
+  const pool = withEssay.length > 0 ? withEssay : cleaned;
+  const seen = new Set<string>();
+  const deduped: Record<string, unknown>[] = [];
+  for (const cut of pool) {
+    const dom = typeof cut.domain === "string" ? cut.domain : "";
+    if (dom && VALID_CULTURAL_DOMAINS.has(dom)) {
+      if (seen.has(dom)) continue;
+      seen.add(dom);
     }
-    const rhs = cleanRabbitHoles(copy.rabbitHoles, verifiedUrls);
-    if (rhs) copy.rabbitHoles = rhs;
-    else delete copy.rabbitHoles;
-    return copy;
-  });
+    deduped.push(cut);
+    if (deduped.length >= 6) break;
+  }
+  return deduped;
+}
+
+function cleanHistoryExpansion(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .map((p) => clampCleanText(p, 850))
+    .filter((p): p is string => typeof p === "string" && p.length >= 140)
+    .slice(0, 2);
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 function sanitizeOptionalFields(
@@ -285,18 +522,18 @@ function sanitizeOptionalFields(
 ): Record<string, unknown> {
   const out = { ...obj };
   if (Array.isArray(out.rulerProfiles)) {
-    out.rulerProfiles = out.rulerProfiles.map((r) => cleanRulerItem(r, verifiedUrls));
+    out.rulerProfiles = out.rulerProfiles.slice(0, 10).map((r) => cleanRulerItem(r, verifiedUrls));
   }
   if (Array.isArray(out.warsAndShocks)) {
-    out.warsAndShocks = out.warsAndShocks.map((w) => cleanWarItem(w, verifiedUrls));
+    out.warsAndShocks = out.warsAndShocks.slice(0, 8).map((w) => cleanWarItem(w, verifiedUrls));
   }
-  out.achievements = cleanEntryArray(out.achievements, verifiedUrls);
-  out.disachievements = cleanEntryArray(out.disachievements, verifiedUrls);
-  out.strangeTruths = cleanEntryArray(out.strangeTruths, verifiedUrls);
-  out.culturalCuts = cleanEntryArray(out.culturalCuts, verifiedUrls, "signatureDetail");
-  if (Array.isArray(out.historyExpansion) && out.historyExpansion.length === 0) {
-    delete out.historyExpansion;
-  }
+  out.achievements = cleanEntryArray(out.achievements, verifiedUrls, 4);
+  out.disachievements = cleanEntryArray(out.disachievements, verifiedUrls, 4);
+  out.strangeTruths = cleanEntryArray(out.strangeTruths, verifiedUrls, 3);
+  out.culturalCuts = cleanCulturalCuts(out.culturalCuts, verifiedUrls);
+  const hist = cleanHistoryExpansion(out.historyExpansion);
+  if (hist) out.historyExpansion = hist;
+  else delete out.historyExpansion;
   return out;
 }
 
@@ -375,10 +612,12 @@ function collectAlmanacCitationsAndLeaves(
   return leaves;
 }
 
-function validateAlmanacDraft(
+/** @internal exported for tests */
+export function validateAlmanacDraft(
   rawParsed: unknown,
   work: AlmanacWorkItem,
   modelSpec: string,
+  maxBriefBytes = 56 * 1024 - 256,
 ): { ok: true; record: EnrichmentPassRecord } | { ok: false; error: string } {
   if (!rawParsed || typeof rawParsed !== "object" || Array.isArray(rawParsed)) {
     return { ok: false, error: "Response must be a JSON object." };
@@ -420,10 +659,39 @@ function validateAlmanacDraft(
   const hygiene: string[] = [];
   checkProseStringsHygiene(leaves, hygiene);
   if (hygiene.length > 0) return { ok: false, error: hygiene.join("; ") };
+
+  const grounding = auditCandidateGrounding(almanacPayload, work.attestedYears);
+  if (!grounding.ok) {
+    return {
+      ok: false,
+      error: `ungrounded years (${grounding.ungroundedYears.join(", ")}) not attested in supplied evidence (never invent regnal/war years, invert BCE/CE signs, or copy Neighboring dossiers)`,
+    };
+  }
+
+  const budget = checkPolityBriefByteBudget(
+    work.rootDir,
+    work.item.ctx.seed.slug,
+    { almanac: almanacPayload },
+    maxBriefBytes,
+  );
+  if (!budget.ok) {
+    return {
+      ok: false,
+      error: `compiled PolityBrief would be ${budget.bytes} bytes (> ${maxBriefBytes} byte limit for <= 56 KB cap) — tighten verbose portraits or culturalCuts essays`,
+    };
+  }
+  const almanacBytes = Buffer.byteLength(JSON.stringify(almanacPayload), "utf8");
+  if (almanacBytes > 34_000) {
+    return {
+      ok: false,
+      error: `almanac payload is ${almanacBytes} bytes (> 34000 byte limit) — tighten verbose portraits or essays`,
+    };
+  }
   return { ok: true, record };
 }
 
-async function generateAndRepairAlmanac(
+/** @internal exported for tests */
+export async function generateAndRepairAlmanac(
   work: AlmanacWorkItem,
   pickModel: () => { modelSpec: string; fallbackModels: readonly string[] },
   state: TelemetryState,
@@ -431,17 +699,26 @@ async function generateAndRepairAlmanac(
 ): Promise<EnrichmentPassRecord> {
   const { modelSpec, fallbackModels } = pickModel();
   const slug = work.item.ctx.seed.slug;
+  const allModels = [modelSpec, ...fallbackModels];
+  const isOpencode = allModels.every(
+    (m) => m.startsWith("opencode/") || m.startsWith("opencode-go/"),
+  );
+  const minimaxTuning = NIM_MODEL_TUNING["minimaxai/minimax-m3.1-flash"];
+  const retryOpts = {
+    retries: isOpencode ? 0 : 2,
+    ...(isOpencode ? { retryDelayMs: 0 } : {}),
+    streamIdleTimeoutMs: minimaxTuning.streamIdleTimeoutMs,
+    timeoutMs: minimaxTuning.timeoutMsAlmanac,
+  };
   const first = await completeOverlayJson(
     {
       modelSpec,
       systemPrompt: ALMANAC_SYSTEM_PROMPT,
       userPrompt: work.userPrompt,
       temperature: 0.48,
-      maxTokens: 8192,
+      maxTokens: ALMANAC_MAX_TOKENS,
       reasoningEffort,
-      retries: 0,
-      retryDelayMs: 0,
-      timeoutMs: 240_000,
+      ...retryOpts,
     },
     slug,
     fallbackModels,
@@ -453,19 +730,22 @@ async function generateAndRepairAlmanac(
     return v1.record;
   }
 
-  const repairPrompt = `${work.userPrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${v1.error}\n\nPREVIOUS DRAFT:\n${JSON.stringify(first.parsed ?? null)}\n\nFix ALL validation issues (strictly obey schema char bounds, unique culturalCuts domains, non-zero integer years, exact Allowed citation IDs, exact Verified Rabbit-Hole Links URLs, zero AI clichés/meta-prompt leaks, and clean sentence endings) and return valid raw JSON.`;
-  const repairFallbacks = [modelSpec, ...fallbackModels].filter((m) => m !== first.modelSpec);
+  const repairPrompt = buildAlmanacRepairPrompt(work.userPrompt, first.parsed, v1.error);
+  const repairCandidates = [modelSpec, ...fallbackModels].filter((m) => m !== first.modelSpec);
+  const repairPrimary = repairCandidates[0] ?? first.modelSpec;
+  const repairFallbacks =
+    repairCandidates.length > 0
+      ? [first.modelSpec, ...repairCandidates.slice(1)].filter((m) => m !== repairPrimary)
+      : [];
   const second = await completeOverlayJson(
     {
-      modelSpec: first.modelSpec,
+      modelSpec: repairPrimary,
       systemPrompt: ALMANAC_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
       temperature: 0.25,
-      maxTokens: 8192,
+      maxTokens: ALMANAC_MAX_TOKENS,
       reasoningEffort,
-      retries: 0,
-      retryDelayMs: 0,
-      timeoutMs: 240_000,
+      ...retryOpts,
     },
     slug,
     repairFallbacks,
@@ -475,6 +755,29 @@ async function generateAndRepairAlmanac(
   if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
   logCallCost(slug, second.usage, callUsd, true);
   return v2.record;
+}
+
+/** @internal exported for tests */
+export function buildAlmanacRepairPrompt(
+  userPrompt: string,
+  parsed: unknown,
+  error: string,
+): string {
+  return `${userPrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${error}\n\nPREVIOUS DRAFT:\n${JSON.stringify(parsed ?? null)}\n\nFix ALL validation issues (strictly obey schema char bounds, unique culturalCuts domains, non-zero negative-BCE/positive-CE integer years, exact Allowed citation IDs, exact Verified Rabbit-Hole Links URLs, zero ungrounded years, compact byte budget, zero AI clichés/meta-prompt leaks, and clean sentence endings) and return valid raw JSON.`;
+}
+
+/** @internal exported for tests */
+export function buildAlmanacBatchRequests(
+  items: readonly { slug: string; userPrompt: string }[],
+  modelSpec: string,
+  maxTokens = ALMANAC_BATCH_MAX_TOKENS,
+): AnthropicBatchRequestItem[] {
+  return buildAnthropicBatchRequests(items, {
+    modelSpec,
+    systemPrompt: ALMANAC_SYSTEM_PROMPT,
+    maxTokens,
+    temperature: 0.45,
+  });
 }
 
 function scoreAlmanacPriority(seed: SlottedPolitySeed, isDossierHost: boolean): number {
@@ -496,6 +799,8 @@ function computeAlmanacEvidenceHash(ctx: PolityEvidenceInput): string {
         slug: ctx.seed.slug,
         span: [ctx.seed.from, ctx.seed.to],
         wpTitle: ctx.wpTitle ?? null,
+        wpLead: ctx.wp?.leadSummary ?? null,
+        infoboxFacts: ctx.wp?.infoboxFacts ?? [],
         headings: slices.map((s) => s.heading),
         rulersCount: ctx.rulers.length,
         sources: [...ctx.allowedSourceIds].sort(),
@@ -634,18 +939,76 @@ async function collectAlmanacQueue(
     });
     queue.push({
       item: { ctx, evidenceSha256 },
+      rootDir,
       evidenceTier: tierLabel,
       isDossierHost: dossierHostPolityIds.has(seed.id),
       verifiedUrls: new Set(verifiedLinks.map((l) => l.url)),
+      attestedYears: collectPolityAttestedYears(ctx),
       userPrompt: buildAlmanacUserPrompt(ctx, tierLabel, verifiedLinks),
     });
   }
   return { queue, skipped, skippedSparse };
 }
 
-/** Synthesize deep Realm Almanacs (`polity.almanac`) using free OpenCode models. */
+async function runAlmanacAnthropicBatch(
+  vault: Vault,
+  queue: readonly AlmanacWorkItem[],
+  skipped: number,
+  skippedSparse: number,
+  opts: BatchPassOptions,
+  batchCfg: { modelSpec: string; maxUsd: number },
+) {
+  if (opts.dryRun || queue.length === 0) {
+    const preflight = estimateBatchWorstCaseUsd(
+      buildAlmanacBatchRequests(
+        queue.map((w) => ({ slug: w.item.ctx.seed.slug, userPrompt: w.userPrompt })),
+        batchCfg.modelSpec,
+      ),
+    );
+    console.log(
+      `Pass "${ALMANAC_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""} [anthropic-batch]: pending=${queue.length}, skipped=${skipped} (sparse=${skippedSparse}), model=${batchCfg.modelSpec}, preflight<=$${preflight.toFixed(4)}, maxUsd=$${batchCfg.maxUsd.toFixed(2)}`,
+    );
+    return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
+  }
+  console.log(
+    `Pass "${ALMANAC_PASS_ID}" [${ALMANAC_PROMPT_VERSION}] -> anthropic-batch (${batchCfg.modelSpec}): pending=${queue.length}, skipped=${skipped} (sparse=${skippedSparse}), maxUsd=$${batchCfg.maxUsd.toFixed(2)}`,
+  );
+  const outcome = await runTwoStageAnthropicBatch({
+    label: ALMANAC_PASS_ID,
+    items: queue,
+    skipped,
+    modelSpec: batchCfg.modelSpec,
+    maxUsd: batchCfg.maxUsd,
+    systemPrompt: ALMANAC_SYSTEM_PROMPT,
+    maxTokens: ALMANAC_BATCH_MAX_TOKENS,
+    temperature: 0.45,
+    repairTemperature: 0.25,
+    batchId: opts.batchId,
+    submitOnly: opts.batchSubmitOnly,
+    getSlug: (w) => w.item.ctx.seed.slug,
+    getUserPrompt: (w) => w.userPrompt,
+    buildRepairPrompt: (w, prev, err) => buildAlmanacRepairPrompt(w.userPrompt, prev, err),
+    validateAndCommit: async (w, rawParsed, usedModel) => {
+      const v = validateAlmanacDraft(rawParsed, w, usedModel);
+      if (!v.ok) return { ok: false, error: v.error };
+      await vault.putEnrichmentPass(v.record);
+      return { ok: true };
+    },
+  });
+  return {
+    synthesized: outcome.synthesized,
+    skipped: outcome.skipped,
+    failed: outcome.failed,
+    estimatedUsd: outcome.totals.usd,
+  };
+}
+
+/** Synthesize deep Realm Almanacs (`polity.almanac`) using free OpenCode models or Anthropic Batches. */
 export async function runSynthesizeAlmanacs(opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
+  const batchCfg = opts.batch
+    ? resolveAnthropicBatchModelSpec(opts.modelSpec, opts.maxUsd ?? 2.0)
+    : undefined;
   const selector = createModelSelector(
     opts.modelSpec || opts.modelPool?.length
       ? opts
@@ -659,6 +1022,10 @@ export async function runSynthesizeAlmanacs(opts: BatchPassOptions = {}) {
 
   try {
     const { queue, skipped, skippedSparse } = await collectAlmanacQueue(rootDir, vault, opts);
+    if (batchCfg) {
+      return await runAlmanacAnthropicBatch(vault, queue, skipped, skippedSparse, opts, batchCfg);
+    }
+
     if (opts.dryRun || queue.length === 0) {
       console.log(
         `Pass "${ALMANAC_PASS_ID}"${opts.dryRun ? " (dry-run)" : ""}: pending=${queue.length}, skipped=${skipped} (sparse=${skippedSparse}), model=${selector.summary}`,

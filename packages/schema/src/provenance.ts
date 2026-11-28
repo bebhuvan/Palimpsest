@@ -105,6 +105,9 @@ export type ModelAttribution = z.infer<typeof ModelAttributionSchema>;
 const MODEL_DISPLAY_NAMES: Record<string, string> = {
   "anthropic/claude-haiku-5-5": "Claude Haiku 5.5",
   "anthropic/claude-haiku-4-5-20251001": "Claude Haiku 4.5",
+  "fireworks/firerouter": "Fireworks Firerouter",
+  "fireworks/nexus": "Fireworks Nexus",
+  "fireworks/auto": "Fireworks Auto",
   "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": "Nemotron 3.5 Super VL",
   "nvidia/minimaxai/minimax-m3.1-flash": "MiniMax M3.1 Flash",
   "openai/gpt-6-luna": "GPT-6 Luna",

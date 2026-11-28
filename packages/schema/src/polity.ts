@@ -182,11 +182,11 @@ export const PolityBriefOverlaySchema = z.object({
   synthesizedAt: z.string().min(1),
   evidenceSha256: z.string().regex(/^[0-9a-f]{64}$/),
   promptVersion: z.string().min(1),
-  headline: z.string().min(10).max(160),
-  overview: z.array(z.string().min(40).max(750)).min(1).max(4),
-  closerLook: z.string().min(40).max(340).optional(),
+  headline: z.string().min(10).max(220),
+  overview: z.array(z.string().min(40).max(1200)).min(1).max(4),
+  closerLook: z.string().min(40).max(380).optional(),
   turningPoints: z.array(PolityMilestoneSchema).min(2).max(5),
-  connectedWorld: z.string().min(24).max(400),
+  connectedWorld: z.string().min(24).max(450),
   citations: z.array(z.string().min(1)).min(1),
 });
 export type PolityBriefOverlay = z.infer<typeof PolityBriefOverlaySchema>;

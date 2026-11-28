@@ -46,6 +46,15 @@ import {
 } from "@palimpsest/schema";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import {
+  ALMANAC_BATCH_MAX_TOKENS,
+  ALMANAC_MAX_TOKENS,
+  type AlmanacWorkItem,
+  buildAlmanacBatchRequests,
+  buildAlmanacRepairPrompt,
+  generateAndRepairAlmanac,
+  validateAlmanacDraft,
+} from "../src/compile/almanac-synthesis.ts";
 import { harvestGraphIntoDossiers } from "../src/compile/catalogs/dossiers/harvest-graph.ts";
 import { assignCityLiveDoors } from "../src/compile/city-doors.ts";
 import {
@@ -72,9 +81,13 @@ import {
   checkProseStringsHygiene,
   completeOverlayJson,
   createModelSelector,
+  createTelemetryState,
   linkFitsChronologySpan,
   parseYearLabelSpan,
+  recordUsage,
+  resolveAnthropicBatchModelSpec,
   resolveCleanWikiArticle,
+  runTwoStageAnthropicBatch,
   SPECULATIVE_LINK_RE,
 } from "../src/compile/llm-batch.ts";
 import {
@@ -93,9 +106,12 @@ import {
   wikidataEntityFitsSpan,
 } from "../src/compile/polity-briefs.ts";
 import {
+  buildPolityBatchRequests,
+  collectPolityAttestedTexts,
   formatPolityLinksSummary,
   formatWikiExcerpts,
   measurePolityEvidenceTier,
+  validatePolityCandidate,
 } from "../src/compile/polity-synthesis.ts";
 import { compilePolityTones } from "../src/compile/polity-tones.ts";
 import { extractWikiRabbitHoles } from "../src/compile/rabbit-holes.ts";
@@ -117,13 +133,16 @@ import {
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
+  computeRetryDelayMs,
   extractSitelinksFast,
   fetchAnthropicBatchResults,
   harvestQidsIntoVault,
+  NIM_MODEL_TUNING,
   parseChandler,
   parseCommonsPage,
   parseGlottolog,
   parseProviderModel,
+  parseSseCompletionText,
   parseWikidataEntity,
   parseWikipediaBundle,
   parseWikiquoteBundle,
@@ -4667,6 +4686,7 @@ describe("deterministic live doors", () => {
     expect(parsedLines[1]).toEqual({ customId: "item-2", ok: false, error: "Overloaded" });
 
     let pollCount = 0;
+    let submittedSystemCacheControl: unknown;
     const batchOut = await runAnthropicBatchJson(
       [
         {
@@ -4684,6 +4704,10 @@ describe("deterministic live doors", () => {
         fetchImpl: async (url, init) => {
           const target = String(url);
           if (target.endsWith("/v1/messages/batches") && init?.method === "POST") {
+            const payload = JSON.parse(String(init.body ?? "{}")) as {
+              requests?: Array<{ params?: { system?: Array<{ cache_control?: unknown }> } }>;
+            };
+            submittedSystemCacheControl = payload.requests?.[0]?.params?.system?.[0]?.cache_control;
             return new Response(
               JSON.stringify({ id: "msgbatch_1", processing_status: "in_progress" }),
               { status: 200 },
@@ -4705,7 +4729,8 @@ describe("deterministic live doors", () => {
       },
     );
     expect(pollCount).toBe(1);
-    expect(batchOut.totalUsd).toBeCloseTo(0.05 + 0.005 + 0.0625 + 0.25, 6);
+    expect(submittedSystemCacheControl).toEqual({ type: "ephemeral", ttl: "1h" });
+    expect(batchOut.totalUsd).toBeCloseTo(0.05 + 0.005 + 0.1 + 0.25, 6);
     expect(batchOut.budgetHalted).toBe(false);
 
     await expect(
@@ -4969,6 +4994,755 @@ describe("deterministic live doors", () => {
     ] as const) {
       expect([...extractAttestedYears([sample])], sample).toEqual(expected);
       expect(extractClaimedYears({ summary: sample }), sample).toEqual(expected);
+    }
+  });
+
+  it("streams NIM MiniMax SSE responses, aborts stalled streams, and enforces 4s 429/503 backoff", async () => {
+    expect(NIM_MODEL_TUNING["minimaxai/minimax-m3.1-flash"].streamIdleTimeoutMs).toBe(45_000);
+
+    const parsedSse = parseSseCompletionText(
+      [
+        ": keep-alive",
+        'data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}',
+        'data: {"choices":[{"delta":{"content":"{\\"ok\\": "}}]}',
+        'data: {"choices":[{"delta":{"content":"true}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":120,"completion_tokens":14,"prompt_tokens_details":{"cached_tokens":80}}}',
+        "data: [DONE]",
+      ].join("\n"),
+      "nvidia/minimaxai/minimax-m3.1-flash",
+      "sk-test",
+    );
+    expect(parsedSse).toEqual({
+      content: '{"ok": true}',
+      usage: { promptTokens: 120, cachedTokens: 80, completionTokens: 14 },
+    });
+
+    const sseBodyParts = [
+      'data: {"choices":[{"delta":{"reasoning_content":"skip"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"{\\"city\\":"}}]}\n',
+      '\ndata: {"choices":[{"delta":{"content":" \\"Chang\'an\\"}"}}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":50,"completion_tokens":8}}\n\ndata: [DONE]\n',
+    ];
+    let seenMiniMaxBody: Record<string, unknown> = {};
+    const sseRes = await completeJsonObject({
+      modelSpec: "nvidia/minimaxai/minimax-m3.1-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nim",
+      fetchImpl: async (_url, init) => {
+        seenMiniMaxBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        const enc = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const part of sseBodyParts) controller.enqueue(enc.encode(part));
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      },
+    });
+    expect(seenMiniMaxBody.stream).toBe(true);
+    expect(seenMiniMaxBody.stream_options).toEqual({ include_usage: true });
+    expect(seenMiniMaxBody.reasoning_effort).toBe("low");
+    expect(seenMiniMaxBody.response_format).toEqual({ type: "json_object" });
+    expect(seenMiniMaxBody.reasoning_split).toBeUndefined();
+    expect(seenMiniMaxBody.thinking).toBeUndefined();
+    expect(seenMiniMaxBody.extra_body).toBeUndefined();
+    expect(sseRes.parsed).toEqual({ city: "Chang'an" });
+    expect(sseRes.usage).toEqual({ promptTokens: 50, cachedTokens: 0, completionTokens: 8 });
+
+    let seenNemotronBody: Record<string, unknown> = {};
+    await completeJsonObject({
+      modelSpec: "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nim",
+      fetchImpl: async (_url, init) => {
+        seenNemotronBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"fast":true}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(seenNemotronBody.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(seenNemotronBody.stream).toBeUndefined();
+
+    let stallCalls = 0;
+    const stallRes = await completeJsonObject({
+      modelSpec: "nvidia/minimaxai/minimax-m3.1-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nim",
+      retries: 1,
+      retryDelayMs: 0,
+      streamIdleTimeoutMs: 40,
+      fetchImpl: async () => {
+        stallCalls += 1;
+        const enc = new TextEncoder();
+        if (stallCalls === 1) {
+          const stalled = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"{"}}]}\n\n'));
+            },
+          });
+          return new Response(stalled, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        }
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"{\\"recovered\\":true}"}}]}\ndata: [DONE]\n',
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+    });
+    expect(stallCalls).toBe(2);
+    expect(stallRes.parsed).toEqual({ recovered: true });
+
+    expect(computeRetryDelayMs({ status: 429, attempt: 0, randomFn: () => 0.5 })).toBe(4500);
+    expect(computeRetryDelayMs({ status: 429, attempt: 1, randomFn: () => 0 })).toBe(8000);
+    expect(computeRetryDelayMs({ status: 503, attempt: 2, randomFn: () => 0 })).toBe(16000);
+    expect(
+      computeRetryDelayMs({ status: 429, attempt: 0, retryAfterMs: 12000, randomFn: () => 0 }),
+    ).toBe(12000);
+    expect(computeRetryDelayMs({ status: 500, attempt: 0, randomFn: () => 0 })).toBe(1200);
+    expect(computeRetryDelayMs({ status: 429, attempt: 0, retryDelayMs: 0 })).toBe(0);
+
+    let calls503 = 0;
+    const res503 = await completeJsonObject({
+      modelSpec: "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-test-nim",
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        calls503 += 1;
+        if (calls503 === 1) {
+          return new Response("busy", { status: 503, headers: { "Retry-After": "0" } });
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":503}' } }] }), {
+          status: 200,
+        });
+      },
+    });
+    expect(calls503).toBe(2);
+    expect(res503.parsed).toEqual({ ok: 503 });
+  });
+
+  it("extracts contextual 3-digit attested years while excluding unit counts and claimed bare 3-digit numbers", () => {
+    const attested = extractAttestedYears([
+      "Battle of Nahrawan in 658 settled succession.",
+      "Reforms began in May 686 after the drought.",
+      "By 780, the old grain tax collapsed; plague struck around 541; withdrawal about 410.",
+      "From 835 to 844, Sunyer I ruled; earliest ruler Oriol (807).",
+      "By the end of the year 851, forces withdrew after the 843 Treaty of Verdun.",
+      "In 25 B.C., Aelius Gallus marched south.",
+      "Shang dynasty in 1046/45 BC and Hugh I 989/91–1040.",
+      "History (Unification): c. 965",
+      "Established: 872",
+      "Tributary to Franks: 745",
+      "The town counted in 500 artisans and between 500 and 700 artisans.",
+    ]);
+    for (const y of [
+      658, 686, 780, 541, 410, 835, 844, 807, 851, 843, -25, -1046, -1045, 989, 991, 1040, 965, 872,
+      745,
+    ]) {
+      expect(attested.has(y), `expected attested year ${y}`).toBe(true);
+    }
+    expect(attested.has(500)).toBe(false);
+    expect(attested.has(700)).toBe(false);
+    expect(attested.has(-45)).toBe(false);
+    expect(extractClaimedYears({ summary: "By 780, the city counted in 500 artisans." })).toEqual(
+      [],
+    );
+  });
+
+  const makeMinyueCtx = () => ({
+    seed: {
+      id: 77,
+      name: "Minyue",
+      slug: "minyue",
+      from: -334,
+      to: -110,
+      peakYear: -202,
+      coords: [119.3, 26.1] as [number, number],
+      maxAreaKm2: 120_000,
+      region: "east-asia" as const,
+    },
+    wp: {
+      title: "Minyue",
+      url: "https://en.wikipedia.org/wiki/Minyue",
+      revision: 1,
+      lang: "en",
+      leadSummary: "Minyue emerged in 334 BCE and was annexed by Han in 111 BCE.",
+      infoboxFacts: ["Established: 334 BCE", "Disestablished: 111 BCE"],
+      leadParagraphs: [
+        {
+          text: "Wuzhu ruled as king from 202 BCE after supporting Liu Bang, while Yingchuan troops arrived in 138 BCE.",
+          links: [],
+        },
+      ],
+      sections: [
+        {
+          heading: "History",
+          paragraphs: [
+            "King Zou Ying reigned 190–160 BCE and fought maritime campaigns in 138 BCE.",
+          ],
+        },
+      ],
+    },
+    facts: [{ label: "Lifespan", value: "334–110 BCE" }],
+    predecessors: [],
+    successors: [],
+    rulers: [],
+    cities: [],
+    languages: [],
+    archives: [],
+    relatedDossiers: [
+      {
+        slug: "alexandria-maurya-250bce",
+        title: "Alexandria & Maurya",
+        subtitle: "Ashoka",
+        eraLabel: "250 BCE",
+        focalYear: -250,
+        region: "south-asia" as const,
+        coords: [85.1, 25.6] as [number, number],
+        distanceKm: 3500,
+      },
+    ],
+    sources: [],
+    allowedSourceIds: new Set(["wp-minyue", "cliopatria"]),
+  });
+
+  it("normalizes BCE signs, rejects ungrounded/neighbor-bleed years, and enforces 56 KB cap on polities", () => {
+    const ctx = makeMinyueCtx();
+    const attestedYears = extractAttestedYears(collectPolityAttestedTexts(ctx));
+    expect(attestedYears.has(-250)).toBe(false);
+    const tier = measurePolityEvidenceTier(ctx);
+
+    const validPolityDraft = {
+      headline: "Coastal Yue kingdom of Fujian that balanced Han alliances with maritime autonomy.",
+      overview: [
+        "Founded along the Min River basin after 334 BCE, Minyue united coastal Yue towns around Ye and fortified mountain passes.",
+        "Bronze foundries, river shipyards, and ceramic kilns supplied coastal trade while kings negotiated tribute terms with Han envoys.",
+      ],
+      turningPoints: [
+        {
+          year: 334,
+          dateLabel: "334 BCE",
+          title: "Foundation of Minyue",
+          detail: "Yue nobles established an autonomous kingdom along the Fujian coast in 334 BCE.",
+          citations: ["wp-minyue"],
+        },
+        {
+          year: 111,
+          dateLabel: "111 BCE",
+          title: "Han annexation",
+          detail:
+            "Han naval and overland columns dissolved the kingdom and resettled households in 111 BCE.",
+          citations: ["wp-minyue", "cliopatria"],
+        },
+      ],
+      connectedWorld: "Linked Fujian coastal shipyards to Nanyue ports and Han frontier garrisons.",
+      citations: ["wp-minyue", "cliopatria"],
+    };
+    const okPolity = validatePolityCandidate(
+      validPolityDraft,
+      ctx,
+      "nvidia/minimaxai/minimax-m3.1-flash",
+      "a".repeat(64),
+      tier,
+      { attestedYears },
+    );
+    expect(okPolity.ok).toBe(true);
+    if (okPolity.ok) {
+      expect(okPolity.overlay.turningPoints.map((t) => t.year)).toEqual([-334, -111]);
+    }
+
+    const bleedPolity = validatePolityCandidate(
+      {
+        ...validPolityDraft,
+        turningPoints: [
+          ...validPolityDraft.turningPoints,
+          {
+            year: 250,
+            dateLabel: "250 BCE",
+            title: "Mauryan neighbor bleed",
+            detail: "Borrowed neighbor dossier year 250 BCE.",
+            citations: ["wp-minyue"],
+          },
+        ],
+      },
+      ctx,
+      "nvidia/minimaxai/minimax-m3.1-flash",
+      "a".repeat(64),
+      tier,
+      { attestedYears },
+    );
+    expect(bleedPolity.ok).toBe(false);
+    if (!bleedPolity.ok) expect(bleedPolity.error).toContain("-250");
+
+    const tmpRoot = mkdtempSync(join(tmpdir(), "palimpsest-brief-cap-"));
+    try {
+      mkdirSync(join(tmpRoot, "data/api/v1/polities"), { recursive: true });
+      writeFileSync(
+        join(tmpRoot, "data/api/v1/polities/minyue.json"),
+        JSON.stringify({ slug: "minyue", pad: "x".repeat(56_500) }),
+      );
+      const overCapPolity = validatePolityCandidate(
+        validPolityDraft,
+        ctx,
+        "nvidia/minimaxai/minimax-m3.1-flash",
+        "a".repeat(64),
+        tier,
+        { rootDir: tmpRoot, attestedYears },
+      );
+      expect(overCapPolity.ok).toBe(false);
+      if (!overCapPolity.ok) expect(overCapPolity.error).toContain("56 KB cap");
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("validates almanac BCE signs, grounding, 56 KB cap, and 12k tokens with MiniMax streaming", async () => {
+    expect(ALMANAC_MAX_TOKENS).toBe(12_000);
+    const ctx = makeMinyueCtx();
+    const attestedYears = extractAttestedYears(collectPolityAttestedTexts(ctx));
+    const tmpRoot = mkdtempSync(join(tmpdir(), "palimpsest-almanac-cap-"));
+    try {
+      mkdirSync(join(tmpRoot, "data/api/v1/polities"), { recursive: true });
+      writeFileSync(
+        join(tmpRoot, "data/api/v1/polities/minyue.json"),
+        JSON.stringify({ slug: "minyue", pad: "x".repeat(55_500) }),
+      );
+
+      const work: AlmanacWorkItem = {
+        item: { ctx, evidenceSha256: "b".repeat(64) },
+        rootDir: tmpRoot,
+        evidenceTier: "medium",
+        isDossierHost: false,
+        verifiedUrls: new Set(["https://en.wikipedia.org/wiki/Han_dynasty"]),
+        attestedYears,
+        userPrompt: "almanac prompt",
+      };
+      const goodAlmanac = {
+        rulerProfiles: [
+          {
+            name: "Zou Ying",
+            role: "King of Minyue",
+            reignStart: 190,
+            reignEnd: 160,
+            reignLabel: "r. 190–160 BCE",
+            portrait:
+              "Consolidated coastal Min River shipyards and mountain forts while managing diplomatic friction with neighboring Han commanderies.",
+            citations: ["wp-minyue"],
+          },
+        ],
+        warsAndShocks: [
+          {
+            year: 138,
+            dateLabel: "138 BCE",
+            kind: "war",
+            title: "Intervention in Dongou",
+            summary:
+              "Minyue troops besieged Dongou along the Zhejiang coast, prompting Han naval intervention in 138 BCE.",
+            outcome: "Han fleet relieved Dongou and forced Minyue forces to withdraw south.",
+            citations: ["wp-minyue"],
+          },
+        ],
+        achievements: [
+          {
+            title: "Coastal shipyard networks",
+            detail:
+              "Timbered river ports along the Min estuary built oared coastal galleys linking Fujian harbors with southern Yue markets.",
+            citations: ["wp-minyue"],
+          },
+        ],
+        disachievements: [
+          {
+            title: "Forced Han resettlement",
+            detail:
+              "Dynastic factionalism and repeated raids triggered Han armies to annex the valley and deport Yue populations north.",
+            citations: ["cliopatria"],
+          },
+        ],
+        culturalCuts: [
+          {
+            domain: "trade",
+            title: "Maritime Yue pottery and timber routes",
+            essay:
+              "Coastal towns along the Min estuary traded stamped stoneware, bamboo timber, and dried marine goods along sheltered shoals between Zhejiang and Nanyue, sustaining multilingual port neighborhoods that later Han garrisons struggled to tax directly.",
+            citations: ["wp-minyue"],
+          },
+        ],
+        strangeTruths: [
+          {
+            title: "Relocated kingdom population",
+            detail:
+              "After the 111 BCE conquest, Han commanders ordered mass migration of Minyue households to the Huai and Yangtze valleys.",
+            citations: ["wp-minyue"],
+          },
+        ],
+        citations: ["wp-minyue", "cliopatria"],
+      };
+      const overCapAlmanac = validateAlmanacDraft(
+        goodAlmanac,
+        work,
+        "nvidia/minimaxai/minimax-m3.1-flash",
+      );
+      expect(overCapAlmanac.ok).toBe(false);
+      if (!overCapAlmanac.ok) expect(overCapAlmanac.error).toContain("56 KB cap");
+
+      rmSync(join(tmpRoot, "data/api/v1/polities/minyue.json"));
+      const okAlmanac = validateAlmanacDraft(
+        goodAlmanac,
+        work,
+        "nvidia/minimaxai/minimax-m3.1-flash",
+      );
+      expect(okAlmanac.ok).toBe(true);
+      if (okAlmanac.ok) {
+        const payload = okAlmanac.record.payload as {
+          rulerProfiles: Array<{ reignStart?: number; reignEnd?: number }>;
+          warsAndShocks: Array<{ year: number }>;
+        };
+        expect(payload.rulerProfiles[0]?.reignStart).toBe(-190);
+        expect(payload.rulerProfiles[0]?.reignEnd).toBe(-160);
+        expect(payload.warsAndShocks[0]?.year).toBe(-138);
+      }
+
+      const badYearAlmanac = validateAlmanacDraft(
+        {
+          ...goodAlmanac,
+          warsAndShocks: [
+            {
+              ...goodAlmanac.warsAndShocks[0],
+              year: 777,
+              dateLabel: "777 CE",
+            },
+          ],
+        },
+        work,
+        "nvidia/minimaxai/minimax-m3.1-flash",
+      );
+      expect(badYearAlmanac.ok).toBe(false);
+      if (!badYearAlmanac.ok) expect(badYearAlmanac.error).toContain("777");
+
+      const sanitizedAlmanac = validateAlmanacDraft(
+        {
+          ...goodAlmanac,
+          rulerProfiles: [
+            {
+              ...goodAlmanac.rulerProfiles[0],
+              reignStart: -190,
+              reignEnd: -160,
+              reignLabel: undefined,
+              humanDetail: "Too short",
+            },
+          ],
+          warsAndShocks: Array.from({ length: 10 }, () => ({
+            ...goodAlmanac.warsAndShocks[0],
+            kind: "battle",
+          })),
+          culturalCuts: [
+            {
+              ...goodAlmanac.culturalCuts[0],
+              domain: "architecture",
+              signatureDetail: "Tiny note",
+            },
+            {
+              ...goodAlmanac.culturalCuts[0],
+              domain: "art",
+              title: "Duplicate art entry",
+            },
+          ],
+        },
+        work,
+        "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      );
+      expect(sanitizedAlmanac.ok).toBe(true);
+      if (sanitizedAlmanac.ok) {
+        const p = sanitizedAlmanac.record.payload as {
+          rulerProfiles: Array<{ reignLabel: string; humanDetail?: string }>;
+          warsAndShocks: Array<{ kind: string }>;
+          culturalCuts: Array<{ domain: string; signatureDetail?: string }>;
+        };
+        expect(p.rulerProfiles[0]?.reignLabel).toBe("r. 190–160 BCE");
+        expect(p.rulerProfiles[0]?.humanDetail).toBeUndefined();
+        expect(p.warsAndShocks).toHaveLength(8);
+        expect(p.warsAndShocks[0]?.kind).toBe("war");
+        expect(p.culturalCuts).toHaveLength(1);
+        expect(p.culturalCuts[0]?.domain).toBe("art");
+        expect(p.culturalCuts[0]?.signatureDetail).toBeUndefined();
+      }
+
+      const prevFetch = globalThis.fetch;
+      let capturedMaxTokens = 0;
+      let capturedStream: unknown;
+      const seenRepairModels: string[] = [];
+      globalThis.fetch = (async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        seenRepairModels.push(String(body.model));
+        capturedMaxTokens = Number(body.max_tokens);
+        capturedStream = body.stream;
+        if (seenRepairModels.length === 1 && String(body.model).includes("nemotron")) {
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      ...goodAlmanac,
+                      warsAndShocks: [{ ...goodAlmanac.warsAndShocks[0], year: 777 }],
+                    }),
+                  },
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(goodAlmanac) } }] })}\ndata: [DONE]\n`,
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        );
+      }) as typeof fetch;
+      const prevNimKey = process.env.NVIDIA_API_KEY;
+      process.env.NVIDIA_API_KEY = "sk-test-almanac";
+      try {
+        const gen = await generateAndRepairAlmanac(
+          work,
+          () => ({
+            modelSpec: "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+            fallbackModels: ["nvidia/minimaxai/minimax-m3.1-flash"],
+          }),
+          createTelemetryState(),
+          "low",
+        );
+        expect(seenRepairModels).toEqual([
+          "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "minimaxai/minimax-m3.1-flash",
+        ]);
+        expect(capturedMaxTokens).toBe(12_000);
+        expect(capturedStream).toBe(true);
+        expect(gen.model).toBe("nvidia/minimaxai/minimax-m3.1-flash");
+        expect(gen.slug).toBe("minyue");
+      } finally {
+        globalThis.fetch = prevFetch;
+        if (prevNimKey === undefined) delete process.env.NVIDIA_API_KEY;
+        else process.env.NVIDIA_API_KEY = prevNimKey;
+      }
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("routes Fireworks Nexus requests, redacts fw_/nvapi- keys, resolves display names and $0 rates", async () => {
+    expect(formatModelDisplayName("fireworks/firerouter")).toBe("Fireworks Firerouter");
+    expect(formatModelDisplayName("fireworks/nexus")).toBe("Fireworks Nexus");
+    expect(formatModelDisplayName("fireworks/auto")).toBe("Fireworks Auto");
+
+    expect(parseProviderModel("fireworks/firerouter")).toEqual({
+      route: "fireworks",
+      model: "firerouter",
+      endpoint: "https://api.fireworks.ai/inference/v1/chat/completions",
+      envVar: "FIREWORKS_API_KEY",
+    });
+
+    const scrubbed = redactSecret("Error fw_secret12345 and nvapi-secret67890 failed");
+    expect(scrubbed).not.toContain("fw_secret12345");
+    expect(scrubbed).not.toContain("nvapi-secret67890");
+    expect(scrubbed).toContain("[REDACTED]");
+
+    let fwBody: Record<string, unknown> = {};
+    let fwUrl = "";
+    const fwRes = await completeJsonObject({
+      modelSpec: "fireworks/firerouter",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      maxTokens: 6000,
+      apiKey: "fw_test_secret_abc",
+      fetchImpl: async (url, init) => {
+        fwUrl = String(url);
+        fwBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: '{"routed":"firerouter"}' } }],
+            usage: { prompt_tokens: 400, completion_tokens: 120 },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(fwUrl).toBe("https://api.fireworks.ai/inference/v1/chat/completions");
+    expect(fwBody.model).toBe("firerouter");
+    expect(fwBody.response_format).toEqual({ type: "json_object" });
+    expect(fwBody.max_tokens).toBe(6000);
+    expect(fwBody.reasoning_effort).toBeUndefined();
+    expect(fwRes.parsed).toEqual({ routed: "firerouter" });
+
+    const state = createTelemetryState();
+    const usd = recordUsage(state, fwRes.usage, "fireworks/firerouter");
+    expect(usd).toBe(0);
+    expect(state.totalUsd).toBe(0);
+  });
+
+  it("builds cached Haiku batch requests, validates pre-commit, and runs targeted repair batches", async () => {
+    expect(resolveAnthropicBatchModelSpec(undefined, 1.6)).toEqual({
+      modelSpec: "anthropic/claude-haiku-5-5",
+      maxUsd: 1.6,
+    });
+    expect(() => resolveAnthropicBatchModelSpec("fireworks/firerouter", 1.6)).toThrow(
+      /anthropic\/\* model/i,
+    );
+    expect(() => resolveAnthropicBatchModelSpec("anthropic/claude-haiku-5-5", 0)).toThrow(
+      /positive maxUsd/i,
+    );
+
+    const almanacReqs = buildAlmanacBatchRequests(
+      [{ slug: "minyue", userPrompt: "EVIDENCE A" }],
+      "anthropic/claude-haiku-5-5",
+    );
+    expect(almanacReqs[0]?.customId).toBe("minyue");
+    expect(almanacReqs[0]?.maxTokens).toBe(ALMANAC_BATCH_MAX_TOKENS);
+    const polityReqs = buildPolityBatchRequests(
+      [{ slug: "minyue", userPrompt: "EVIDENCE B" }],
+      "anthropic/claude-haiku-5-5",
+    );
+    expect(polityReqs[0]?.customId).toBe("minyue");
+    expect(polityReqs[0]?.maxTokens).toBe(4096);
+
+    const haikuPayload = buildAnthropicMessageParams({
+      model: "claude-haiku-5-5",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      temperature: 0.45,
+      cacheTtl: "1h",
+    });
+    expect(haikuPayload.thinking).toEqual({ type: "disabled" });
+    expect("temperature" in haikuPayload).toBe(false);
+    expect(haikuPayload.system[0]?.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+
+    const committed: string[] = [];
+    const seenBatchBodies: string[] = [];
+    const prevFetch = globalThis.fetch;
+    const prevKey = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "sk-ant-unit-test";
+    let batchSeq = 0;
+    globalThis.fetch = (async (url, init) => {
+      const target = String(url);
+      if (target.endsWith("/v1/messages/batches") && init?.method === "POST") {
+        batchSeq += 1;
+        seenBatchBodies.push(String(init.body ?? ""));
+        return new Response(
+          JSON.stringify({
+            id: `msgbatch_test_${batchSeq}`,
+            processing_status: "ended",
+            results_url: `https://api.anthropic.com/v1/messages/batches/msgbatch_test_${batchSeq}/results`,
+          }),
+          { status: 200 },
+        );
+      }
+      if (target.includes("/msgbatch_test_1/results")) {
+        return new Response(
+          [
+            JSON.stringify({
+              custom_id: "good-slug",
+              result: {
+                type: "succeeded",
+                message: {
+                  content: [{ type: "text", text: '{"valid":true}' }],
+                  usage: {
+                    input_tokens: 1000,
+                    cache_creation_input_tokens: 2000,
+                    cache_read_input_tokens: 0,
+                    output_tokens: 300,
+                  },
+                },
+              },
+            }),
+            JSON.stringify({
+              custom_id: "needs-repair",
+              result: {
+                type: "succeeded",
+                message: {
+                  content: [{ type: "text", text: '{"valid":false,"year":9999}' }],
+                  usage: {
+                    input_tokens: 1000,
+                    cache_creation_input_tokens: 0,
+                    cache_read_input_tokens: 2000,
+                    output_tokens: 200,
+                  },
+                },
+              },
+            }),
+          ].join("\n"),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          custom_id: "needs-repair",
+          result: {
+            type: "succeeded",
+            message: {
+              content: [{ type: "text", text: '{"valid":true,"year":1200}' }],
+              usage: {
+                input_tokens: 1200,
+                cache_creation_input_tokens: 0,
+                cache_read_input_tokens: 2000,
+                output_tokens: 250,
+              },
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    try {
+      const outcome = await runTwoStageAnthropicBatch({
+        label: "polity.almanac",
+        items: [
+          { slug: "good-slug", userPrompt: "EVIDENCE GOOD" },
+          { slug: "needs-repair", userPrompt: "EVIDENCE REPAIR" },
+        ],
+        skipped: 5,
+        modelSpec: "anthropic/claude-haiku-5-5",
+        maxUsd: 1.6,
+        systemPrompt: "STATIC SYSTEM",
+        maxTokens: ALMANAC_BATCH_MAX_TOKENS,
+        temperature: 0.45,
+        repairTemperature: 0.25,
+        getSlug: (item) => item.slug,
+        getUserPrompt: (item) => item.userPrompt,
+        buildRepairPrompt: (item, prev, err) =>
+          buildAlmanacRepairPrompt(item.userPrompt, prev, err),
+        validateAndCommit: async (item, rawParsed) => {
+          const obj = rawParsed as { valid?: boolean } | null;
+          if (!obj?.valid) return { ok: false, error: "Ungrounded year 9999" };
+          committed.push(item.slug);
+          return { ok: true };
+        },
+      });
+      expect(committed).toEqual(["good-slug", "needs-repair"]);
+      expect(outcome.synthesized).toBe(2);
+      expect(outcome.skipped).toBe(5);
+      expect(outcome.failed).toEqual([]);
+      expect(outcome.batchIds).toEqual(["pass1:msgbatch_test_1", "repair:msgbatch_test_2"]);
+      expect(seenBatchBodies).toHaveLength(2);
+      expect(seenBatchBodies[1]).toContain("Ungrounded year 9999");
+      expect(outcome.totals.cacheWrite).toBe(2000);
+      expect(outcome.totals.cacheRead).toBe(4000);
+      expect(outcome.totals.usd).toBeCloseTo(
+        (3200 * 0.05 + 2000 * 0.1 + 4000 * 0.005 + 750 * 0.25) / 1_000_000,
+        8,
+      );
+    } finally {
+      globalThis.fetch = prevFetch;
+      if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = prevKey;
     }
   });
 });

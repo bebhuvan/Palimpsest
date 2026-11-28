@@ -215,7 +215,7 @@ export interface AnthropicMessageParamsInput {
 
 /** Build an Anthropic Messages API request payload with ephemeral prompt caching on the system prompt. */
 export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
-  const isClaude5 = /claude-[a-z-]+-5-/i.test(input.model);
+  const isClaude5 = /claude-(?:[a-z]+-)?5(?:[.-]|$)/i.test(input.model);
   const supportsTemperature = !isClaude5;
   return {
     model: input.model,

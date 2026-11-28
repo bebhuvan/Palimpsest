@@ -3,12 +3,20 @@ const QID_RE = /\bQ[1-9]\d*\b/g;
 const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b/gi;
 
 const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
-const ERA_RANGE_RE = /\b(\d{1,4})\s*(?:[–-]|to|and)\s*(\d{1,4})\s*(BCE|BC|CE|AD)\b/gi;
+const ERA_RANGE_RE =
+  /\b(\d{1,4})\s*(?:[–-]|to|and)\s*(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
+const BETWEEN_TEMPORAL_CUE_RE =
+  /\b(?:built|carved|founded|dated|reigned|lived|ruled|written|minted|composed|struck|flourished|active|occupied|settled|established|era|period|years|circa)\b|\bc\./i;
+const UNIT_COUNT_NOUN_RE =
+  /^(?:artisans|soldiers|workers|people|men|women|troops|ships|tons|tonnes|kilometres|kilometers|km|meters|metres|m|centimeters|cm|millimeters|mm|miles|feet|ft|inches|years|days|months|weeks|hours|pages|lines|percent|%|coins|vessels|horses|cattle|families|households|villages|cities|books|volumes|scrolls|manuscripts|items|pieces|objects|fragments|verses|grams|kg|pounds|lbs)\b/i;
+const NON_YEAR_RANGE_PREFIX_RE =
+  /(?:no|nos|vol|vols|p|pp|fig|cat|inv|ms|folio|box|lot|item)\s*\.?\s*$|#\s*$/i;
 const BETWEEN_YEARS_RE =
-  /\bbetween\s+(\d{3,4})\s+and\s+(\d{3,4})(?=\s*(?:,|during\b|in\s+the\b|CE\b|AD\b|$))/gi;
+  /\bbetween\s+(\d{3,4})\s+and\s+(\d{3,4})(?=\s*(?:[.,;)\]]|\b(?:during|in\s+the|CE|AD|by|for|under|to|before|after|from)\b|$))/gi;
 const ERA_SUFFIX_RE = /\b(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
 const ERA_PREFIX_AD_RE = /\bAD\s*(\d{1,4})\b/gi;
 const ABBR_CE_RANGE_RE = /\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9])/g;
+const BARE_CE_RANGE_RE = /\b(\d{3,4})\s*[–-]\s*(\d{3,4})\b(?![a-zA-Z0-9])/g;
 const BARE_CE_YEAR_RE = /\b(1\d{3}|20[0-2]\d)\b/g;
 
 const NAMED_YEAR_KEYS = new Set([
@@ -51,29 +59,48 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
     return " ";
   });
 
-  text = text.replace(ERA_RANGE_RE, (_, aStr: string, bStr: string, era: string) => {
-    const isBce = /^BC/i.test(era);
-    const a = Number(aStr);
-    let b = Number(bStr);
-    if (bStr.length < aStr.length) {
-      const expanded = Number(`${aStr.slice(0, aStr.length - bStr.length)}${bStr}`);
-      if ((isBce && expanded < a) || (!isBce && expanded > a)) b = expanded;
-    }
-    addSignedYear(target, a, isBce);
-    addSignedYear(target, b, isBce);
-    return " ";
-  });
-
-  text = text.replace(BETWEEN_YEARS_RE, (full, aStr: string, bStr: string) => {
-    const a = Number(aStr);
-    const b = Number(bStr);
-    if (a >= 100 && b > a && b <= 2029) {
-      target.add(a);
-      target.add(b);
+  text = text.replace(
+    ERA_RANGE_RE,
+    (_, aStr: string, bStr: string, enEra?: string, mlBce?: string) => {
+      const isBce = Boolean(mlBce) || /^BC/i.test(enEra ?? "");
+      const a = Number(aStr);
+      let b = Number(bStr);
+      if (bStr.length < aStr.length) {
+        const expanded = Number(`${aStr.slice(0, aStr.length - bStr.length)}${bStr}`);
+        if ((isBce && expanded < a) || (!isBce && expanded > a)) b = expanded;
+      }
+      addSignedYear(target, a, isBce);
+      addSignedYear(target, b, isBce);
       return " ";
-    }
-    return full;
-  });
+    },
+  );
+
+  text = text.replace(
+    BETWEEN_YEARS_RE,
+    (full, aStr: string, bStr: string, offset: number, source: string) => {
+      const after = source.slice(offset + full.length);
+      if (/^\s*,\s*during\b/i.test(after)) {
+        const sentenceStart = Math.max(
+          source.lastIndexOf(".", offset),
+          source.lastIndexOf(";", offset),
+          source.lastIndexOf("\n", offset),
+        );
+        const beforeInSentence = source.slice(sentenceStart + 1, offset);
+        if (!BETWEEN_TEMPORAL_CUE_RE.test(beforeInSentence)) return full;
+      } else if (/^\s*,/.test(after)) {
+        const afterComma = after.replace(/^\s*,\s*/, "");
+        if (UNIT_COUNT_NOUN_RE.test(afterComma)) return full;
+      }
+      const a = Number(aStr);
+      const b = Number(bStr);
+      if (a >= 100 && b > a && b <= 2029) {
+        target.add(a);
+        target.add(b);
+        return " ";
+      }
+      return full;
+    },
+  );
 
   text = text.replace(ERA_SUFFIX_RE, (_, yStr: string, enEra?: string, mlBce?: string) => {
     addSignedYear(target, Number(yStr), Boolean(mlBce) || /^BC/i.test(enEra ?? ""));
@@ -95,6 +122,23 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
     }
     return full;
   });
+
+  text = text.replace(
+    BARE_CE_RANGE_RE,
+    (full, aStr: string, bStr: string, offset: number, source: string) => {
+      const before = source.slice(Math.max(0, offset - 16), offset);
+      const after = source.slice(offset + full.length).trimStart();
+      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_NOUN_RE.test(after)) return full;
+      const a = Number(aStr);
+      const b = Number(bStr);
+      if (a >= 100 && b > a && b <= 2029) {
+        target.add(a);
+        target.add(b);
+        return " ";
+      }
+      return full;
+    },
+  );
 
   for (const match of text.matchAll(BARE_CE_YEAR_RE)) {
     const y = Number(match[1]);

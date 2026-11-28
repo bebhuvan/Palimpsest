@@ -135,7 +135,7 @@ import {
   trimCleanSentences,
   verifyArchiveClearance,
 } from "../src/sources/index.ts";
-import { redactSecret } from "../src/sources/llm-client.ts";
+import { buildAnthropicMessageParams, redactSecret } from "../src/sources/llm-client.ts";
 import {
   parseAicArtwork,
   parseCmaArtwork,
@@ -4808,5 +4808,63 @@ describe("deterministic live doors", () => {
       ungroundedYears: [1526, 1821],
       totalYears: 4,
     });
+  });
+
+  it("parses multilingual BCE ranges, bare between-year clauses, and Claude 5.x model variants", () => {
+    const mlAttested = extractAttestedYears([
+      "Fundada em 1450–1400 a.C. em Napata.",
+      "Échanges entre 1200–1150 av. J.-C. et 1050–900 v. Chr., puis 1069 to 945 a.C.",
+      "The workshop employed between 500 and 700, during peak harvest, and between 500 and 700 artisans.",
+      "Counted between 500 and 700, artisans working 500-700 hours (pp. 120-145).",
+      "Ceremonial vessel dated 770–890 (radiocarbon date, 95% probability).",
+      "Lalibela flourished in 1201 CE.",
+    ]);
+    for (const y of [-1450, -1400, -1200, -1150, -1050, -900, -1069, -945, 770, 890, 1201]) {
+      expect(mlAttested.has(y), `expected attested year ${y}`).toBe(true);
+    }
+    for (const y of [1450, 1400, 1200, 1150, 1050, 900, 1069, 945, 500, 700, 120, 145]) {
+      expect(mlAttested.has(y), `unexpected year ${y}`).toBe(false);
+    }
+
+    expect(
+      auditCandidateGrounding(
+        { summary: "Founded around 1450 BCE and active by 1400 BCE." },
+        mlAttested,
+      ),
+    ).toEqual({ ok: true, ungroundedYears: [], totalYears: 2 });
+    expect(auditCandidateGrounding({ summary: "Rebuilt in 1450 CE." }, mlAttested)).toEqual({
+      ok: false,
+      ungroundedYears: [1450],
+      totalYears: 1,
+    });
+    expect(
+      auditCandidateGrounding({ summary: "Churches were carved between 600 and 800." }, mlAttested),
+    ).toEqual({ ok: false, ungroundedYears: [600, 800], totalYears: 2 });
+    expect(
+      auditCandidateGrounding(
+        { summary: "Churches were carved between 600 and 800 by local masons." },
+        mlAttested,
+      ),
+    ).toEqual({ ok: false, ungroundedYears: [600, 800], totalYears: 2 });
+
+    for (const model5 of ["claude-haiku-5", "claude-5-sonnet", "claude-5.5-sonnet"]) {
+      const params = buildAnthropicMessageParams({
+        model: model5,
+        systemPrompt: "sys",
+        userPrompt: "usr",
+        temperature: 0.4,
+      });
+      expect(params.thinking).toEqual({ type: "disabled" });
+      expect("temperature" in params).toBe(false);
+    }
+
+    const claude4 = buildAnthropicMessageParams({
+      model: "claude-haiku-4-5-20251001",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      temperature: 0.4,
+    });
+    expect("thinking" in claude4).toBe(false);
+    expect(claude4.temperature).toBe(0.4);
   });
 });

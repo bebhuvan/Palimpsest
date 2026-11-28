@@ -12,6 +12,7 @@ import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts
 import { REGION_TONE } from "#lib/glaze.ts";
 import CitySpark from "./CitySpark.svelte";
 import Icon from "./Icon.svelte";
+import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
@@ -115,6 +116,7 @@ const toc = $derived(
       label: "Archives & dossiers",
       show: brief.archives.length > 0 || brief.relatedDossiers.length > 0,
     },
+    { id: "culture", label: "Culture & letters", show: true },
     { id: "polity-sources", label: "Sources", show: true },
   ].filter((t) => t.show),
 );
@@ -360,6 +362,18 @@ async function copyCitation(kind: "cite" | "share") {
           {/if}
         </section>
       {/if}
+
+      <section id="culture" class="broad-sec">
+        <h2><span class="broad-n">{numeral("culture")}</span>Culture &amp; letters</h2>
+        <LiteratureShelf
+          politySlug={brief.slug}
+          region={brief.region}
+          from={brief.from}
+          to={brief.to}
+          quotes={brief.furtherReadingQuotes}
+          limit={8}
+        />
+      </section>
 
       <div class="broad-ornament"><Ornament /></div>
       <section id="polity-sources" class="broad-sec">

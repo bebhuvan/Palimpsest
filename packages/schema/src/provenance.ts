@@ -22,6 +22,9 @@ const SourceKindSchema = z.enum([
   "wikisource",
   "wikiquote",
   "museum-cc0",
+  "gutenberg",
+  "standard-ebooks",
+  "internet-archive",
 ]);
 export type SourceKind = z.infer<typeof SourceKindSchema>;
 
@@ -152,3 +155,15 @@ export const BacklinkSchema = z.object({
   relation: z.string().min(1).max(80).optional(),
 });
 export type Backlink = z.infer<typeof BacklinkSchema>;
+
+export const CuratedFairUseQuoteSchema = z.object({
+  id: z.string().min(1),
+  quote: z.string().min(40).max(420),
+  author: z.string().min(1).max(120),
+  workTitle: z.string().min(1).max(160),
+  sourceLabel: z.string().min(1).max(80),
+  url: HttpUrlSchema,
+  yearLabel: z.string().min(1).max(48).optional(),
+  note: z.string().min(1).max(200).optional(),
+});
+export type CuratedFairUseQuote = z.infer<typeof CuratedFairUseQuoteSchema>;

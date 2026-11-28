@@ -6,6 +6,7 @@ import {
   type EntitySummary,
   formatYear,
   formatYearSpan,
+  type LiteratureWork,
   ORIGIN_TRAIL_THEMES,
   type OriginTrailTheme,
   REGION_LABELS,
@@ -28,6 +29,7 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { LITERATURE_REPO_LABELS, loadLiteratureArchives } from "#lib/literature-client.ts";
 import {
   eraBounds,
   queryGlobalSearch,
@@ -231,6 +233,35 @@ const ERA_KEY = [
   { label: "Modern", from: 1800 },
 ] as const;
 let hoverDossier = $state<string | null>(null);
+let showLiterature = $state(false);
+let litWorks = $state<LiteratureWork[]>([]);
+let litLoading = $state(false);
+let litRegion = $state<WorldRegion | "all">("all");
+let litRepo = $state<LiteratureWork["repository"] | "all">("all");
+let litKind = $state<LiteratureWork["kind"] | "all">("all");
+
+async function openLiteratureView() {
+  showLiterature = !showLiterature;
+  if (!showLiterature || litWorks.length > 0 || litLoading) return;
+  litLoading = true;
+  try {
+    const shard = await loadLiteratureArchives();
+    litWorks = shard.works;
+  } finally {
+    litLoading = false;
+  }
+}
+
+const filteredLitWorks = $derived(
+  litWorks.filter(
+    (w) =>
+      (litRegion === "all" || w.region === litRegion) &&
+      (litRepo === "all" || w.repository === litRepo) &&
+      (litKind === "all" || w.kind === litKind),
+  ),
+);
+const litRepos = $derived([...new Set(litWorks.map((w) => w.repository))]);
+const litKinds = $derived([...new Set(litWorks.map((w) => w.kind))].sort());
 
 const jsonLd = $derived({
   "@context": "https://schema.org",
@@ -509,6 +540,65 @@ const jsonLd = $derived({
           </ol>
         </div>
       {/each}
+    </section>
+
+    <section id="literature" class="dir-block">
+      <div class="lit-dir-head">
+        <div>
+          <h2>Literature &amp; Primary Works</h2>
+          <p class="gz-intro">Vetted primary texts, chronicles, poetry, treatises, letters, and economic books across Gutenberg, Wikisource, Standard Ebooks, Internet Archive, Paper Lanterns, and Akshara.</p>
+        </div>
+        <button type="button" class="gz-action" onclick={openLiteratureView}>
+          <span class="gz-medal"><Icon name="arrow" size={16} /></span>
+          {showLiterature ? "Hide primary library" : "Browse primary library"}
+        </button>
+      </div>
+      {#if showLiterature}
+        <div class="filters">
+          <div class="selects">
+            <label>
+              <span class="visually-hidden">Region</span>
+              <select bind:value={litRegion}>
+                <option value="all">All regions</option>
+                {#each WORLD_REGIONS as r (r)}<option value={r}>{REGION_LABELS[r]}</option>{/each}
+              </select>
+            </label>
+            <label>
+              <span class="visually-hidden">Repository</span>
+              <select bind:value={litRepo}>
+                <option value="all">All repositories</option>
+                {#each litRepos as repo (repo)}<option value={repo}>{LITERATURE_REPO_LABELS[repo]}</option>{/each}
+              </select>
+            </label>
+            <label>
+              <span class="visually-hidden">Kind</span>
+              <select bind:value={litKind}>
+                <option value="all">All genres</option>
+                {#each litKinds as kind (kind)}<option value={kind}>{kind}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <span class="gz-aside tabular">{filteredLitWorks.length} works</span>
+        </div>
+        {#if litLoading}
+          <p class="gz-intro">Loading primary works archive…</p>
+        {:else}
+          <ol class="hits">
+            {#each filteredLitWorks.slice(0, 80) as w (w.id)}
+              <li>
+                <a href={w.url} target="_blank" rel="noopener noreferrer" class="hit">
+                  <span class="hit-date">{w.dateLabel}</span>
+                  <span class="hit-main">
+                    <span class="hit-title">{w.title} ↗</span>
+                    <span class="hit-what">{w.author} · {LITERATURE_REPO_LABELS[w.repository]} · {REGION_LABELS[w.region]}</span>
+                    <span class="hit-blurb">{w.excerpt}</span>
+                  </span>
+                </a>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      {/if}
     </section>
 
   {/if}
@@ -1035,5 +1125,19 @@ const jsonLd = $derived({
     .dir-head {
       margin-top: 24px;
     }
+  }
+  .lit-dir-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 24px;
+    margin-bottom: 14px;
+  }
+  .lit-dir-head h2 {
+    margin: 0 0 6px;
+  }
+  .lit-dir-head .gz-intro {
+    margin: 0;
   }
 </style>

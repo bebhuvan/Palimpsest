@@ -4,6 +4,7 @@ import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import {
   BacklinkSchema,
+  CuratedFairUseQuoteSchema,
   HttpUrlSchema,
   MediaAssetSchema,
   ModelAttributionSchema,
@@ -381,6 +382,7 @@ export const DossierSchema = z
       .optional(),
     wikiLinks: z.array(WikiLinkSchema).max(8).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
+    furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
     synthesisMeta: SynthesisMetaSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
@@ -639,6 +641,7 @@ export const ApiManifestSchema = z.object({
     trailPattern: z.string().min(1),
     entityPattern: z.string().min(1),
     archives: z.string().min(1),
+    literatureArchives: z.string().min(1).optional(),
     politiesIndex: z.string().min(1),
     polityPattern: z.string().min(1),
     groundManifest: z.string().min(1),

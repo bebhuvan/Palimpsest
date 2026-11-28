@@ -25,6 +25,7 @@ import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import Icon from "./Icon.svelte";
+import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
@@ -143,6 +144,7 @@ const toc = $derived(
     { id: "sky", label: "Same sky", show: dossier.contemporaries.length > 0 },
     { id: "things", label: "People, events, objects", show: dossier.entities.length > 0 },
     { id: "perspectives", label: "In other languages", show: (dossier.multilingualPerspectives?.length ?? 0) > 0 },
+    { id: "literature", label: "Primary works", show: true },
     { id: "sources", label: "Sources", show: true },
   ].filter((t) => t.show),
 );
@@ -700,6 +702,18 @@ async function copyText(kind: "cite" | "share") {
         <p>{dossier.historiographicalNote}</p>
       </section>
     {/if}
+
+    <section id="literature" class="block">
+      <h2><span class="sec-n">{numeral("literature")}</span>Primary works &amp; reading</h2>
+      <LiteratureShelf
+        dossierSlug={dossier.slug}
+        region={dossier.region}
+        from={dossier.yearSpan[0]}
+        to={dossier.yearSpan[1]}
+        quotes={dossier.furtherReadingQuotes}
+        limit={6}
+      />
+    </section>
 
     <RabbitHoleStrip wikiLinks={dossier.wikiLinks} backlinks={dossier.backlinks} {onPeekEntity} />
     <div class="sources-ornament"><Ornament /></div>

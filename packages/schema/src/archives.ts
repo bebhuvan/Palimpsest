@@ -188,3 +188,71 @@ export const VoicesArchivesShardSchema = z
     }
   });
 export type VoicesArchivesShard = z.infer<typeof VoicesArchivesShardSchema>;
+
+export const LiteratureWorkKindSchema = z.enum([
+  "epic",
+  "poetry",
+  "chronicle",
+  "treatise",
+  "drama",
+  "letters",
+  "travelogue",
+  "folklore",
+  "law",
+  "science",
+  "memoir",
+  "novel",
+  "essay",
+]);
+export type LiteratureWorkKind = z.infer<typeof LiteratureWorkKindSchema>;
+
+export const LiteratureRepositorySchema = z.enum([
+  "gutenberg",
+  "standard-ebooks",
+  "internet-archive",
+  "wikisource",
+  "paper-lanterns",
+  "akshara",
+]);
+export type LiteratureRepository = z.infer<typeof LiteratureRepositorySchema>;
+
+const SlugListSchema = z.array(z.string().regex(/^[a-z0-9-]+$/)).optional();
+
+export const LiteratureWorkSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  author: z.string().min(1),
+  year: YearSchema,
+  dateLabel: z.string().min(1),
+  region: WorldRegionSchema,
+  kind: LiteratureWorkKindSchema,
+  repository: LiteratureRepositorySchema,
+  lang: z.string().min(2).max(12),
+  excerpt: z.string().min(30).max(700),
+  editorialHook: z.string().min(20).max(260),
+  url: HttpUrlSchema,
+  pdBasis: PdBasisSchema,
+  dossierSlugs: SlugListSchema,
+  politySlugs: SlugListSchema,
+  entitySlugs: SlugListSchema,
+  citationId: z.string().min(1),
+});
+export type LiteratureWork = z.infer<typeof LiteratureWorkSchema>;
+
+export const LiteratureArchivesShardSchema = z
+  .object({
+    ...archiveShardHeader,
+    totals: z.object({
+      works: z.number().int().nonnegative(),
+      repositories: z.number().int().nonnegative(),
+      regions: z.number().int().nonnegative(),
+    }),
+    works: z.array(LiteratureWorkSchema).min(1),
+  })
+  .superRefine((shard, ctx) => {
+    const sourceIds = new Set(shard.sources.map((s) => s.id));
+    for (const [i, w] of shard.works.entries()) {
+      verifyCitationIds(sourceIds, [w.citationId], ["works", i, "citationId"], ctx);
+    }
+  });
+export type LiteratureArchivesShard = z.infer<typeof LiteratureArchivesShardSchema>;

@@ -31,6 +31,7 @@ import {
   GroundTileSchema,
   type HistoricalCity,
   HistoricalDiscoveriesSchema,
+  LiteratureArchivesShardSchema,
   MuseumArchivesShardSchema,
   PdBasisSchema,
   PlaceCorePayloadSchema,
@@ -137,6 +138,7 @@ import {
   extractSitelinksFast,
   fetchAnthropicBatchResults,
   harvestQidsIntoVault,
+  isBannedTierDWork,
   NIM_MODEL_TUNING,
   parseChandler,
   parseCommonsPage,
@@ -150,6 +152,8 @@ import {
   resolveArchivalTable,
   runAnthropicBatchJson,
   SOURCE_ADAPTERS,
+  stripGutenbergBoilerplate,
+  stripVictorianPreface,
   summarizeWikidataEntity,
   trimCleanSentences,
   verifyArchiveClearance,
@@ -5744,5 +5748,55 @@ describe("deterministic live doors", () => {
       if (prevKey === undefined) delete process.env.ANTHROPIC_API_KEY;
       else process.env.ANTHROPIC_API_KEY = prevKey;
     }
+  });
+
+  it("enforces M3 Anti-Bastardization Tier D ban, boilerplate/preface stripping, and LiteratureArchivesShard citations", () => {
+    const rawPg =
+      "Project Gutenberg Header\n*** START OF THE PROJECT GUTENBERG EBOOK TEST ***\nProduced by Volunteers\n\nChapter 1. Real primary opening sentence.\n*** END OF THE PROJECT GUTENBERG EBOOK TEST ***\nEnd trademark";
+    expect(stripGutenbergBoilerplate(rawPg)).toBe("Chapter 1. Real primary opening sentence.");
+
+    expect(isBannedTierDWork("The History of British India", "James Mill")).toBe(true);
+    expect(isBannedTierDWork("Early History of India", "Vincent A. Smith")).toBe(true);
+    expect(isBannedTierDWork("Castes and Tribes of Southern India", "Edgar Thurston")).toBe(true);
+    expect(isBannedTierDWork("Ain-i-Akbari", "Abu'l-Fazl")).toBe(false);
+
+    const rawIa =
+      "TRANSLATOR'S PREFACE\n\nThis translation was printed in 1899 for the colonial office.\n\nCHAPTER I\n\nWhen the caravans reached Samarkand in autumn, the silk scales stood in the square.";
+    expect(stripVictorianPreface(rawIa)).toContain("When the caravans reached Samarkand");
+    expect(stripVictorianPreface(rawIa)).not.toContain("TRANSLATOR'S PREFACE");
+
+    const invalidLit = LiteratureArchivesShardSchema.safeParse({
+      schemaVersion: 1,
+      generatedAt: "2026-11-28T00:00:00Z",
+      sourceMode: "pinned-fallback",
+      totals: { works: 1, repositories: 1, regions: 1 },
+      works: [
+        {
+          id: "sample-work",
+          title: "Sample Treatise",
+          author: "Zera Yacob",
+          year: 1667,
+          dateLabel: "1667 CE",
+          region: "africa",
+          kind: "treatise",
+          repository: "wikisource",
+          lang: "en",
+          excerpt: "Reason examines every inherited rule across customs and faiths.",
+          editorialHook: "17th-century Ge'ez philosophical inquiry on reason.",
+          url: "https://en.wikisource.org/wiki/Sample",
+          pdBasis: "cc-by-sa",
+          citationId: "missing-citation",
+        },
+      ],
+      sources: [
+        {
+          id: "lit-wikisource",
+          source: "wikisource",
+          title: "Wikisource",
+          license: "CC BY-SA 4.0",
+        },
+      ],
+    });
+    expect(invalidLit.success).toBe(false);
   });
 });

@@ -35,6 +35,7 @@ export interface ParseWikisourceOptions {
   keyword?: string | undefined;
   maxChars?: number | undefined;
   minKeywordChars?: number | undefined;
+  lang?: string | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -97,12 +98,16 @@ function normalizeWsParagraph(body: string): string {
   return stripUnmatchedLeadingQuote(plain);
 }
 
-function isSubstantivePrimaryParagraph(p: string): boolean {
+function isSubstantivePrimaryParagraph(p: string, allowNonLatin = false): boolean {
+  const validStart = allowNonLatin ? /^[\p{L}\p{N}"“‘'«《「『]/u.test(p) : /^[A-Z0-9"“‘']/.test(p);
+  const validEnd = allowNonLatin
+    ? p.length > 520 || /[.!?…"”'\]。！？»》」』।॥]$/u.test(p)
+    : p.length > 520 || /[.!?…"”'\]]$/.test(p);
   return (
     !/\.{5,}/.test(p) &&
     !WS_STUB_OR_COPYRIGHT_RE.test(p) &&
-    /^[A-Z0-9"“‘']/.test(p) &&
-    (p.length > 520 || /[.!?…"”'\]]$/.test(p)) &&
+    validStart &&
+    validEnd &&
     !WS_PREFACE_NOISE_RE.test(p)
   );
 }
@@ -111,8 +116,9 @@ function selectBestExcerpt(
   paragraphs: readonly string[],
   keyword?: string,
   options?: Pick<ParseWikisourceOptions, "maxChars" | "minKeywordChars">,
+  allowNonLatin = false,
 ): string {
-  const valid = paragraphs.filter(isSubstantivePrimaryParagraph);
+  const valid = paragraphs.filter((p) => isSubstantivePrimaryParagraph(p, allowNonLatin));
   if (valid.length === 0) return "";
   const maxChars = options?.maxChars;
   const minKeywordChars = options?.minKeywordChars ?? 0;
@@ -168,24 +174,24 @@ function collectPoemStanzas(cleaned: string, limit = 320): string[] {
   return stanzas;
 }
 
-function extractPrimaryParagraphs(cleaned: string): string[] {
-  const paragraphs: string[] = [];
-  for (const el of collectTagElements(cleaned, "p")) {
-    const plain = normalizeWsParagraph(el.body);
-    if (plain.length < 50 || WS_BOILERPLATE_TEXT_RE.test(plain)) continue;
-    paragraphs.push(plain);
-    if (paragraphs.length >= 320) break;
-  }
-  const validProse = paragraphs.filter(isSubstantivePrimaryParagraph);
-  const maxProseLen = validProse.reduce((max, p) => Math.max(max, p.length), 0);
-  if (validProse.length === 0 || maxProseLen < 160) {
-    const poemStanzas = collectPoemStanzas(cleaned);
-    const maxPoemLen = poemStanzas
-      .filter(isSubstantivePrimaryParagraph)
-      .reduce((max, p) => Math.max(max, p.length), 0);
-    if (validProse.length === 0 || maxPoemLen >= 160) return poemStanzas;
-  }
-  return paragraphs;
+function maxSubstantiveLen(items: readonly string[], allowNonLatin: boolean): number {
+  return items
+    .filter((p) => isSubstantivePrimaryParagraph(p, allowNonLatin))
+    .reduce((max, p) => Math.max(max, p.length), 0);
+}
+
+function extractPrimaryParagraphs(cleaned: string, allowNonLatin = false): string[] {
+  const minLen = allowNonLatin ? 24 : 50;
+  const paragraphs = collectTagElements(cleaned, "p")
+    .map((el) => normalizeWsParagraph(el.body))
+    .filter((plain) => plain.length >= minLen && !WS_BOILERPLATE_TEXT_RE.test(plain))
+    .slice(0, 320);
+  const threshold = allowNonLatin ? 60 : 160;
+  if (maxSubstantiveLen(paragraphs, allowNonLatin) >= threshold) return paragraphs;
+  const poemStanzas = collectPoemStanzas(cleaned);
+  return maxSubstantiveLen(poemStanzas, allowNonLatin) >= threshold || paragraphs.length === 0
+    ? poemStanzas
+    : paragraphs;
 }
 
 /** Parse a SHA-256-pinned Wikisource bundle into clean paragraphs and a citation-ready excerpt. */
@@ -207,21 +213,26 @@ export function parseWikisourceBundle(
   ) {
     throw new Error("Invalid Wikisource bundle: missing title or html");
   }
+  const lang = opts.lang ?? "en";
+  const allowNonLatin = lang !== "en";
   const revision = typeof raw.revid === "number" && raw.revid > 0 ? raw.revid : 1;
   const url =
     typeof raw.url === "string" && raw.url.startsWith("http")
       ? raw.url
-      : `https://en.wikisource.org/w/index.php?title=${encodeURIComponent(raw.title.replace(/ /g, "_"))}&oldid=${revision}`;
+      : `https://${lang}.wikisource.org/w/index.php?title=${encodeURIComponent(raw.title.replace(/ /g, "_"))}&oldid=${revision}`;
 
-  const paragraphs = extractPrimaryParagraphs(cleanWikisourceHtml(raw.html));
+  const paragraphs = extractPrimaryParagraphs(cleanWikisourceHtml(raw.html), allowNonLatin);
   return {
     title: raw.title.replace(/_/g, " "),
     revision,
     url,
     paragraphs,
-    excerpt: selectBestExcerpt(paragraphs, opts.keyword, opts),
+    excerpt: selectBestExcerpt(paragraphs, opts.keyword, opts, allowNonLatin),
   };
 }
+
+const WIKISOURCE_LANGS = ["en", "zh", "ar", "fr", "es", "sa", "fa", "hi", "ta"] as const;
+type WikisourceLang = (typeof WIKISOURCE_LANGS)[number];
 
 /**
  * Fetch and SHA-256-pin English Wikisource texts into `data/vault` by exact page title.
@@ -235,8 +246,37 @@ export async function harvestWikisourceIntoVault(
     host: "en.wikisource.org",
     gapMs: WS_REQUEST_GAP_MS,
     validate: (bytes) =>
-      parseWikisourceBundle(bytes).paragraphs.filter(isSubstantivePrimaryParagraph).length === 0
+      parseWikisourceBundle(bytes).paragraphs.filter((p) => isSubstantivePrimaryParagraph(p))
+        .length === 0
         ? "no substantive primary prose paragraphs found"
         : undefined,
   });
+}
+
+/**
+ * Fetch and SHA-256-pin multilingual Wikisource primary texts (`en`, `zh`, `ar`, `fr`, `es`, `sa`, `fa`, `hi`, `ta`).
+ */
+export async function harvestMultilingualWikisourceIntoVault(
+  vault: Vault,
+  entries: readonly { lang: WikisourceLang; title: string }[],
+): Promise<{ pinned: number; skipped: number; failed: string[] }> {
+  const totals = { pinned: 0, skipped: 0, failed: [] as string[] };
+  for (const entry of entries) {
+    const res = await harvestWikimediaParsePages(vault, [entry.title], {
+      source: "wikisource",
+      host: `${entry.lang}.wikisource.org`,
+      gapMs: WS_REQUEST_GAP_MS,
+      vaultKey: entry.lang === "en" ? entry.title : `${entry.lang}:${entry.title}`,
+      validate: (bytes) =>
+        parseWikisourceBundle(bytes, { lang: entry.lang }).paragraphs.filter((p) =>
+          isSubstantivePrimaryParagraph(p, entry.lang !== "en"),
+        ).length === 0
+          ? `no substantive ${entry.lang}.wikisource paragraphs found`
+          : undefined,
+    });
+    totals.pinned += res.pinned;
+    totals.skipped += res.skipped;
+    totals.failed.push(...res.failed);
+  }
+  return totals;
 }

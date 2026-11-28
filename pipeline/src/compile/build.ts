@@ -69,6 +69,7 @@ import {
   writeJsonDual,
 } from "./ground-and-d1.ts";
 import { compileLandOutline } from "./land-outline.ts";
+import { attachFurtherReadingQuotes, buildLiteratureArchivesShard } from "./literature-archives.ts";
 import { resolveCleanWikiArticle } from "./llm-batch.ts";
 import {
   assignDossierHostPolities,
@@ -364,7 +365,7 @@ function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
     `- Polities Index & Tones: ${siteUrl}/api/v1/polities-index.json, ${siteUrl}/api/v1/polity-tones.json`,
     `- Cities, Languages & Global Arcs: ${siteUrl}/api/v1/cities.json, ${siteUrl}/api/v1/peoples.json, ${siteUrl}/api/v1/global-arcs.json`,
     `- Land Outlines: ${siteUrl}/api/v1/land.json`,
-    `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json`,
+    `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json, ${siteUrl}/api/v1/archives/literature.json`,
     `- Thematic Layers: ${siteUrl}/api/v1/conflicts.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
     `- Discoveries Shards: ${siteUrl}/api/v1/discoveries/stem.json, ${siteUrl}/api/v1/discoveries/humanities.json`,
     `- Per-Record Shards: ${siteUrl}/api/v1/dossiers/{slug}.json, ${siteUrl}/api/v1/trails/{slug}.json, ${siteUrl}/api/v1/entities/{slug}.json, ${siteUrl}/api/v1/polities/{slug}.json`,
@@ -559,6 +560,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   let beliefs = HistoricalBeliefSitesSchema.parse([]);
   let voices = HistoricalVoicesSchema.parse([]);
   let discoveries = HistoricalDiscoveriesSchema.parse([]);
+  let literatureShard: Awaited<ReturnType<typeof buildLiteratureArchivesShard>>;
   try {
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
@@ -597,6 +599,14 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       dossiers: seedContent.dossiers,
       trails: seedContent.trails,
       entities: seedContent.entities,
+      briefs: polityResult.briefs,
+    });
+    attachFurtherReadingQuotes(seedContent.dossiers, polityResult.briefs);
+    literatureShard = await buildLiteratureArchivesShard({
+      generatedAt,
+      sourceMode: localCorpus.sourceMode,
+      vault,
+      dossiers: seedContent.dossiers,
       briefs: polityResult.briefs,
     });
     noteShards = await compileDotNotesShards({
@@ -692,6 +702,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeJsonDual(apiOutData, apiOutWeb, "trails.json", validatedTrails);
 
   writeArchivesArtifacts(apiOutData, bulkTargetWeb, archivesIndex);
+  writeJsonDual(apiOutData, apiOutWeb, "archives/literature.json", literatureShard);
 
   const stats: AtlasIndex["stats"] = {
     politiesCount,
@@ -779,6 +790,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       trailPattern: "/api/v1/trails/{slug}.json",
       entityPattern: "/api/v1/entities/{slug}.json",
       archives: "/api/v1/archives.json",
+      literatureArchives: "/api/v1/archives/literature.json",
       politiesIndex: "/api/v1/polities-index.json",
       polityPattern: "/api/v1/polities/{slug}.json",
       groundManifest: "/api/v1/ground/manifest.json",

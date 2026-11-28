@@ -16,6 +16,7 @@ interface ParseHarvestOpts {
   source: "wikisource" | "wikiquote";
   host: string;
   gapMs: number;
+  vaultKey?: string | undefined;
   validate: (bytes: Uint8Array) => string | undefined;
 }
 
@@ -25,7 +26,8 @@ async function harvestSingleParsePage(
   today: string,
   opts: ParseHarvestOpts,
 ): Promise<"pinned" | "skipped" | string> {
-  if ((await vault.get(opts.source, title)).status === "hit") return "skipped";
+  const key = opts.vaultKey ?? title;
+  if ((await vault.get(opts.source, key)).status === "hit") return "skipped";
   await sleep(opts.gapMs);
   const enc = encodeURIComponent(title.replace(/ /g, "_"));
   const apiUrl = `https://${opts.host}/w/api.php?action=parse&page=${enc}&prop=text|revid|displaytitle&redirects=1&format=json`;
@@ -44,7 +46,7 @@ async function harvestSingleParsePage(
     await vault.put(
       {
         source: opts.source,
-        key: title,
+        key,
         revision: String(revid),
         retrieved: today,
         licence: "CC-BY-SA-4.0",

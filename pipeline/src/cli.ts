@@ -8,6 +8,7 @@ import {
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
   type EnrichOptions,
+  harvestLiteratureIntoVault,
   type R2SyncOptions,
   runBuild,
   runEnrich,
@@ -492,6 +493,14 @@ if (command === "build") {
   } finally {
     vault.close();
   }
+} else if (command === "harvest-literature") {
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    const result = await harvestLiteratureIntoVault(vault);
+    console.log("Harvested literature:", JSON.stringify(result));
+  } finally {
+    vault.close();
+  }
 } else if (command === "relief") {
   const levels = buildReliefTiles(
     join(process.cwd(), "data/raw/SR_50M.zip"),
@@ -510,7 +519,7 @@ if (command === "build") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
   );
   process.exit(1);
 }

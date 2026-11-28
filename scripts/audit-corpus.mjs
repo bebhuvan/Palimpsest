@@ -56,6 +56,7 @@ const AI_META_RE =
 const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+const INDEX_HTML_MAX_BYTES = 275 * 1024;
 const EXPLORE_MAX_BYTES = 280 * 1024;
 const PALIMPSEST_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
@@ -346,6 +347,9 @@ function checkDossierTextFields(dossier, defects, stats) {
   for (const card of dossier.entities) {
     checkTextHygiene(card.shortBlurb, `${prefix}.entity[${card.id}].shortBlurb`, defects);
     checkTextHygiene(card.longBlurb, `${prefix}.entity[${card.id}].longBlurb`, defects);
+  }
+  for (const q of dossier.furtherReadingQuotes ?? []) {
+    checkTextHygiene(q.quote, `${prefix}.furtherReadingQuotes[${q.id}]`, defects);
   }
 }
 
@@ -785,6 +789,9 @@ function checkPolityBrief(polity, polityBySlug, defects, stats) {
   }
   checkPolityDeepLenses(brief, loc, checkFn, defects, stats);
   checkPolityAlmanac(brief, loc, defects, stats);
+  for (const q of brief.furtherReadingQuotes ?? []) {
+    checkTextHygiene(q.quote, `${loc}.furtherReadingQuotes[${q.id}]`, defects);
+  }
 }
 
 function checkPolitiesIndex(entitySlugs, dossierSlugs, dossiers, defects, stats) {
@@ -945,6 +952,17 @@ function checkSitemapBuildParity(defects) {
   }
 }
 
+function checkLiteratureShard(defects, stats) {
+  const litPath = join(API_DIR, "archives/literature.json");
+  if (!existsSync(litPath)) return;
+  const lit = readJson(litPath);
+  stats.literatureWorksCount = (lit.works ?? []).length;
+  for (const w of lit.works ?? []) {
+    checkTextHygiene(w.excerpt, `literature:${w.id}.excerpt`, defects);
+    checkTextHygiene(w.editorialHook, `literature:${w.id}.editorialHook`, defects);
+  }
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -974,6 +992,12 @@ function checkRuntimeAndBuild(defects, stats) {
     "apps/web/build/explore.html",
     defects,
   );
+  stats.indexHtmlBytes = checkByteBudget(
+    join(ROOT, "apps/web/build/index.html"),
+    INDEX_HTML_MAX_BYTES,
+    "apps/web/build/index.html",
+    defects,
+  );
   stats.maxDossierBytes = checkJsonDirBudgets(
     join(API_DIR, "dossiers"),
     DOSSIER_MAX_BYTES,
@@ -997,6 +1021,7 @@ function checkRuntimeAndBuild(defects, stats) {
   );
   stats.archiveShardsCount = archiveStats.filesCount;
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
+  checkLiteratureShard(defects, stats);
 
   const discoveriesDir = join(API_DIR, "discoveries");
   const discStats = checkJsonDirBudgets(
@@ -1085,7 +1110,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -1139,6 +1164,7 @@ function createStats() {
     archivesIndexBytes: null,
     archiveShardsCount: 0,
     maxArchiveShardBytes: 0,
+    literatureWorksCount: 0,
     discoveriesShardsCount: 0,
     discoveriesTotal: 0,
     maxDiscoveriesShardBytes: 0,
@@ -1146,6 +1172,7 @@ function createStats() {
     noteShardsCount: 0,
     dotNotesTotal: 0,
     maxNoteShardBytes: 0,
+    indexHtmlBytes: null,
     exploreHtmlBytes: null,
   };
 }

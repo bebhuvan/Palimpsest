@@ -24,7 +24,15 @@ export {
   type ParsedGlottolog,
   parseGlottolog,
 } from "./glottolog.ts";
+/** @internal exported for tests */
+export { harvestGutendexIntoVault, stripGutenbergBoilerplate } from "./gutendex.ts";
 export { slugifyUnique } from "./html-clean.ts";
+/** @internal exported for tests */
+export {
+  harvestInternetArchiveWhitelistIntoVault,
+  isBannedTierDWork,
+  stripVictorianPreface,
+} from "./internet-archive.ts";
 /** @internal exported for tests */
 export {
   completeJsonObject,
@@ -44,6 +52,7 @@ export {
 export { harvestCommonsFilesIntoVault, harvestMuseumsIntoVault } from "./museum-fetch.ts";
 export { resolvePinnedMuseumArtifacts } from "./museums.ts";
 export type { IndexedLetter } from "./paper-lanterns.ts";
+export { harvestStandardEbooksIntoVault } from "./standard-ebooks.ts";
 export {
   extractSitelinksFast,
   parseWikidataEntity,
@@ -62,4 +71,8 @@ export {
   type WikipediaSection,
 } from "./wikipedia.ts";
 export { harvestWikiquoteIntoVault, parseWikiquoteBundle } from "./wikiquote.ts";
-export { harvestWikisourceIntoVault, parseWikisourceBundle } from "./wikisource.ts";
+export {
+  harvestMultilingualWikisourceIntoVault,
+  harvestWikisourceIntoVault,
+  parseWikisourceBundle,
+} from "./wikisource.ts";

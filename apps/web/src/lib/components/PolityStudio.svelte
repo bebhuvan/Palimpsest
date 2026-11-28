@@ -18,6 +18,7 @@ import {
 import CitySpark from "./CitySpark.svelte";
 import GroundDrillPanel from "./GroundDrillPanel.svelte";
 import Icon from "./Icon.svelte";
+import LiteratureShelf from "./LiteratureShelf.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 
 interface Props {
@@ -60,7 +61,7 @@ const {
   onSelectTrail,
 }: Props = $props();
 
-type Tab = "overview" | "rulers" | "places" | "archives" | "ground";
+type Tab = "overview" | "rulers" | "places" | "culture" | "archives" | "ground";
 let tab = $state<Tab>("overview");
 let plateBroken = $state(false);
 
@@ -76,6 +77,7 @@ const tabs = $derived.by((): Array<[Tab, string]> => {
   if (brief && (brief.cities.length > 0 || brief.languages.length > 0)) {
     list.push(["places", "Places"]);
   }
+  if (brief) list.push(["culture", "Culture & Letters"]);
   if (brief && (brief.archives.length > 0 || brief.relatedDossiers.length > 0)) {
     list.push(["archives", "Stories"]);
   }
@@ -311,6 +313,16 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
             </ul>
           </section>
         {/if}
+      {:else if tab === "culture"}
+        <p class="tab-intro">Primary books, treatises, poetry, and epistles from {REGION_LABELS[brief.region]} overlapping {brief.name}.</p>
+        <LiteratureShelf
+          politySlug={brief.slug}
+          region={brief.region}
+          from={brief.from}
+          to={brief.to}
+          quotes={brief.furtherReadingQuotes}
+          limit={8}
+        />
       {:else if tab === "archives"}
         {#if brief.relatedDossiers.length > 0}
           <section class="sec" aria-label="Related dossiers">

@@ -29,6 +29,7 @@ import { pickLensHighlight } from "#lib/lens-focus.ts";
 import { buildLineageTimeline } from "#lib/realm-timeline.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
+import LiteratureShelf from "./LiteratureShelf.svelte";
 import WatchList from "./WatchList.svelte";
 
 interface Props {
@@ -475,6 +476,14 @@ function peek(ev: MouseEvent, slug: string) {
           </div>
         </section>
       {/if}
+      <LiteratureShelf
+        dossierSlug={dossier.slug}
+        region={dossier.region}
+        from={dossier.yearSpan[0]}
+        to={dossier.yearSpan[1]}
+        quotes={dossier.furtherReadingQuotes}
+        limit={5}
+      />
     {:else if tab === "conn"}
       <p class="tab-intro">No pure people. Each thread is drawn on the globe; choose one to follow it.</p>
       <div class="conns">

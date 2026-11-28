@@ -1,23 +1,16 @@
 # PROGRESS — Palimpsest (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State (`2026-11-28`):** **`master` at Phase 2 (M2) Complete — Flagship Dossiers + Full Polity Refresh Verified & Committed Locally.**
-- **Phase 0 (`c617f83`) & M1 (`ed3f0d2`, `$1.286613` Anthropic):**
-  - Rebuilt Vault backup, recursive nested-`<table>` infobox extraction (`wikipedia.ts`), and Verify-Before-Commit `grounding-gate.ts`.
-  - Rewrote `156/156` flagship dossiers (`v7.0`, `anthropic/claude-haiku-5-5` Batch, `thinking` disabled) for `$1.286613`, `0` grounding/audit defects.
-- **M2 — Full Polity Refresh (`$2.396405` Anthropic + `$0` NIM/Fireworks, clean local commit):**
-  - **Code Hardening:** Wired NIM SSE streaming + 4s backoff (`llm-client.ts`), `fireworks/firerouter` `$0` route (`provenance.ts`, `llm-batch.ts`), `1h` Anthropic batch cache TTL (`anthropic-batch.ts`), BCE sign normalization, pre-commit `grounding-gate.ts` + `<= 56 KB` guards, and `--batch-anthropic` in `almanac-synthesis.ts` & `polity-synthesis.ts` (`PolityBriefOverlaySchema` `220/1200/380/450`).
-  - **`polity_syntheses` (`1,548/1,556` M2):** `1,470/1,478` (`99.5%`) pre-M2 refreshed + `5/5` M2 BCE-inverted fixes (`867` Haiku 5.5, `439` Fireworks, `202` MiniMax, `40` Nemotron). `flaggedFullClean`: `289 -> 36` (`-87.5%`); `flaggedPacket`: `457 -> 85` (`-81.4%`); `bceSignInversions`: `9 -> 0`.
-  - **`polity.almanac` (`1,381/1,508` M2):** `888/1,015` (`87.5%`) pre-M2 refreshed (`434` Haiku 5.5, `255` Nemotron, `119` MiniMax, `80` Fireworks; total `1,508`: `666` Nemotron, `434` Haiku, `193` MiniMax, `80` Fireworks, `135` pre-M2 OpenCode). `flaggedFullClean`: `931 -> 362` (`-61.1%`); `flaggedPacket`: `1,206 -> 544`; `philosophy`: `271 -> 333` (`+22.9%`; `195 -> 257` in `1,015` cohort), `science`: `501 -> 449` (ungrounded cuts pruned).
-  - **Blind 25-Record MiniMax Spot-Audit & Remediation:** Audited 13 almanacs + 12 briefs against 120K-char full WP; remediated 6 flagged records (`arab-republic-of-egypt`, `ahmadnagar-sultanate`, `later-zhou`, `han-dynasty`, `xiongnu`, `indo-greeks`) at `$0.00` + re-seeded.
-  - **M2 Residual / M4 Carry-Forward (`$0` Cleanup):** `20` pre-gate `almanac-v1.1` BCE inversions (`0/888` in `v1.2`, `0/1,556` in `polity_syntheses`), `arab-republic-of-egypt` Sisi `reignEnd: 2024`, `3` un-remediated spot-audit tails (`athenian-coalition`, `ai-viet`, `assyria`), and `8`/`127` pre-M2 rows.
-- **Spend Ledger & Reserve:**
-  - M1 (`$1.286613`) + M2 (`$1.522708` Step A + `$0.873697` Step B = `$2.396405`; live unrounded `$2.396404`) = **`$3.683018`** (`+$0.020788` Phase 0 canaries = **`$3.703805 / $4.25`**; `$0.546195`–`$0.566982` remaining for M4; `MOONSHOT_API_KEY` untouched).
-- **Verified Gates & Payloads:**
-  - `PRAGMA quick_check = ok` (`data/vault/pins.sqlite`), `npm run seed` (`1,556` briefs, `1,508` almanacs, `156` dossiers, `1,812` entities, `50` trails).
-  - `npm run audit:corpus -- --strict`: `0` hard truth defects · `maxPolityBrief=51.3 KB <= 56 KB` · `maxDossier=56.2 KB <= 65 KB` · `atlas-index=183.2 KB <= 250 KB` · `archives=356.1 KB <= 360 KB` · `explore.html=238.6 KB <= 280 KB`.
-  - `npm run check`: `7/7` PASS (`5/5` docs · `test=7.0% <= 35%` · `0` lint/type/dep/dead/dup · `67/67` tests); secret scan `0` hits (`nvapi-`, `sk-ant-`, `fw_`, `sk-ms-`).
-- **Next Sessions:**
-  - **M3:** Culture & Literature Engine (`gutendex.ts`, `standard-ebooks.ts`, whitelist-only `internet-archive.ts`, multilingual `wikisource.ts`, `curated-external-quotes.ts`, lazy `/api/v1/archives/literature.json <= 260 KB` + zero-WebGL Culture & Letters UI).
-  - **M4:** `6–8` untold-history dossiers (Haiku Batch inside `$0.546195`–`$0.566982` reserve) + `5` Everyday Origin Trails (`50 -> 55`) + thin `place.core`/`work`/`artifact` lifts + M2 residual `$0` cleanup (`$0` NIM).
-  - **M5 & S5d:** Final E2E (`50/50`), `wrangler deploy --dry-run`, 30-record blind MiniMax audit, then live R2/D1/Workers deploy.
+- **Current State (`2026-11-28`):** **`master` at Milestone M3 Complete — Culture & Literature Engine + Lazy Zero-WebGL UI Verified & Committed Locally.**
+- **Phase 0 (`c617f83`), M1 (`ed3f0d2`, `$1.286613`) & M2 (`990e1c8`, `$2.396405`):**
+  - Rebuilt Vault backup, nested-`<table>` infobox extraction, `grounding-gate.ts`, `156/156` flagship dossiers (`v7.0`), `1,548/1,556` `polity_syntheses`, and `1,381/1,508` `polity.almanac`.
+  - Spend so far: **`$3.703805 / $4.25`** Anthropic (`~$6.29` remaining of `$10`; `$10.00` `MOONSHOT_API_KEY` untouched).
+- **M3 — Culture & Literature Engine + Lazy Zero-WebGL UI (`$0.00`):**
+  - **Schemas:** Added `"gutenberg"`, `"standard-ebooks"`, `"internet-archive"` to `SourceKindSchema`, `CuratedFairUseQuoteSchema` (`furtherReadingQuotes` on `DossierSchema` & `PolityBriefSchema`), and `LiteratureWorkSchema` / `LiteratureArchivesShardSchema` (`packages/schema/src/`).
+  - **Adapters & Anti-Bastardization:** Built `gutendex.ts` (PG boilerplate strip), `standard-ebooks.ts` (`api.github.com/orgs/standardebooks/repos`), `internet-archive.ts` (Tier D pre-1930 colonial hard-ban + Victorian preface strip), multilingual `wikisource.ts` (`en/zh/ar/fr/es/sa/fa/hi/ta`), `curated-external-quotes.ts` (30 non-scraped `worldhistory.org` fair-use quotes), and `literature-archives.ts` (vetted Tier B canon + `Paper Lanterns` curated + Tier B `Akshara` books).
+  - **Vault Pins & Lazy Shard:** Pinned `37` Standard Ebooks + `6` multilingual Wikisource + `1` IA primary text into `pins.sqlite`; emitted `/api/v1/archives/literature.json` (`259` works, `<= 260 KB` shard cap; `archives.json` untouched at `356.1 KB`).
+  - **Lazy Zero-WebGL UI & Audit:** Added `literature-client.ts`, shared `LiteratureShelf.svelte` (lazy-loaded & cached in `PolityStudio` Culture & Letters tab, `DossierStudio`, `PolityPage`, `DossierPage`), zero-WebGL Literature view in `/explore`, and `index.html <= 275 KB` enforcement in `audit-corpus.mjs`.
+- **Verified Gates & Payloads (M3):**
+  - `PRAGMA quick_check = ok` · `npm run build` (`156` dossiers, `1,556` briefs, `1,812` entities, `50` trails, `259` lit works) · `npm run audit:corpus -- --strict`: `0` hard truth defects · `index.html=261.2 KB <= 275 KB` · `explore.html=239.3 KB <= 280 KB` · `atlas-index=183.2 KB <= 250 KB` · `archives=356.1 KB <= 360 KB` · `archiveShards<=228.6 KB <= 260 KB`.
+  - `npm run check`: `7/7` PASS (`5/5` docs · `test=6.9% <= 35%` · `0` lint/type/dep/dead/dup · `68/68` tests); secret scan `0` hits.
+- **Next:** **M4** (`6–8` untold-history dossiers via Haiku Batch `<= $0.54`, `5` origin trails `50 -> 55`, thin entity/place lifts & M2 residual `$0` cleanup) → **M5** → **Phase 6**.

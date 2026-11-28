@@ -9,6 +9,7 @@ import {
 import { WorldRegionSchema } from "./lenses.ts";
 import {
   BacklinkSchema,
+  CuratedFairUseQuoteSchema,
   HttpUrlSchema,
   MediaAssetSchema,
   ModelAttributionSchema,
@@ -261,6 +262,7 @@ export const PolityBriefSchema = z
     almanacMeta: ModelAttributionSchema.optional(),
     wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
+    furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((brief, ctx) => {

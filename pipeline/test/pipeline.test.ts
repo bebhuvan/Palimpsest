@@ -108,8 +108,10 @@ import {
 import { resolveCityWikiTitle } from "../src/compile/seed-data-tables.ts";
 import { wireArcDossierDoors } from "../src/compile/serendipity-graph.ts";
 import {
+  collectMultilingualSectionExcerpt,
   mergeContrastFillOverlay,
   synthesizeDossiers,
+  validateDossierCandidate,
   validateParsedOverlay,
 } from "../src/compile/synthesis.ts";
 import {
@@ -4233,6 +4235,62 @@ describe("deterministic live doors", () => {
         rmSync(tmpVaultDir, { recursive: true, force: true });
       }
     }
+
+    const attested = new Set([1012, 1009]);
+    const groundedOk = validateDossierCandidate(
+      validBody,
+      baseDossier,
+      "anthropic/claude-haiku-5-5",
+      sha,
+      attested,
+      64_000,
+    );
+    expect(groundedOk.ok).toBe(true);
+    if (groundedOk.ok) {
+      expect(groundedOk.compiledBytes).toBeLessThan(64_000);
+      const tooBig = validateDossierCandidate(
+        validBody,
+        baseDossier,
+        "anthropic/claude-haiku-5-5",
+        sha,
+        attested,
+        groundedOk.compiledBytes - 10,
+      );
+      expect(tooBig.ok).toBe(false);
+    }
+
+    const badYear = validateDossierCandidate(
+      {
+        ...validBody,
+        historiographicalNote:
+          "Japanese archaeology in 1492 shifted focus across maritime ceramic stratigraphy.",
+      },
+      baseDossier,
+      "anthropic/claude-haiku-5-5",
+      sha,
+      attested,
+      64_000,
+    );
+    expect(badYear.ok).toBe(false);
+    if (!badYear.ok) {
+      expect(badYear.errors.some((e) => e.includes("1492"))).toBe(true);
+    }
+
+    const mlHtml = [
+      '<section data-mw-section-id="1"><h2>Bibliographie</h2><p>Ouvrage de référence sur les ports maritimes anciens et leurs archives.</p></section>',
+      '<section data-mw-section-id="2"><h2>Étymologie</h2><p>Le nom ancien provient des chroniques côtières médiévales et des inscriptions.</p></section>',
+      '<section data-mw-section-id="3"><h2>Histoire et commerce maritime</h2><p>Les marchands chams exportaient céramiques, bois aromatique et riz précoce vers la Chine Song dès le XIe siècle.</p></section>',
+      '<section data-mw-section-id="4"><h2>Société et artisanat</h2><p>Les potiers côtiers cuisaient des jarres de stockage pour les traversées de mousson.</p></section>',
+    ].join("");
+    const mlBytes = new TextEncoder().encode(
+      JSON.stringify({ title: "Champa", latest: { id: 1 }, html: mlHtml }),
+    );
+    const mlExcerpt = collectMultilingualSectionExcerpt(mlBytes, "fr");
+    expect(mlExcerpt).toBeDefined();
+    expect(mlExcerpt).not.toContain("Bibliographie");
+    expect(mlExcerpt?.indexOf("Histoire et commerce maritime")).toBeLessThan(
+      mlExcerpt?.indexOf("Étymologie") ?? 9999,
+    );
   });
 
   it("fills missing lens.deep domains without overwriting existing ones and guards 56 KB brief cap", () => {
@@ -4558,6 +4616,8 @@ describe("deterministic live doors", () => {
     expect(capturedHeaders["x-api-key"]).toBe("sk-ant-mock-key-123");
     expect(capturedHeaders["anthropic-version"]).toBe("2023-06-01");
     expect(capturedHeaders["content-type"]).toBe("application/json");
+    expect(capturedBody.thinking).toEqual({ type: "disabled" });
+    expect(capturedBody.temperature).toBeUndefined();
     expect(capturedBody.system).toEqual([
       {
         type: "text",
@@ -4705,11 +4765,19 @@ describe("deterministic live doors", () => {
     const attested = extractAttestedYears([
       "Napoleon crowned himself in 1804–08; later wars spanned 1914-18 and treaties ran 2024–25.",
       "The Maurya Empire lasted 322–185 BC after Alexander died in 323 BCE, while Pliny wrote in AD 79.",
+      "Napata foi construída por volta de 1450 a.C. (see also 1200 av. J.-C. and 1069 to 945 BCE).",
+      "Carved as fortifications between 600 and 800, during Aksum, by between 500 and 700 artisans.",
       "Ignore URL years https://en.wikipedia.org/wiki/1999_war and QIDs Q1776.",
     ]);
-    for (const y of [1804, 1808, 1914, 1918, 2024, 2025, -322, -185, -323, 79]) {
+    for (const y of [
+      1804, 1808, 1914, 1918, 2024, 2025, 600, 800, -322, -185, -323, -1450, -1200, -1069, -945, 79,
+    ]) {
       expect(attested.has(y), `expected attested year ${y}`).toBe(true);
     }
+    expect(attested.has(500)).toBe(false);
+    expect(attested.has(700)).toBe(false);
+    expect(attested.has(1069)).toBe(false);
+    expect(attested.has(1450)).toBe(false);
     expect(attested.has(1999)).toBe(false);
     expect(attested.has(1776)).toBe(false);
 
@@ -4718,6 +4786,8 @@ describe("deterministic live doors", () => {
       population: 1850,
       reignStart: -322,
       reignEnd: -185,
+      entityId: "e-cma-1917.1043",
+      arcId: "arc-hattusa-ugarit-nile-1177",
       blurb: "Consolidated territory in 322–185 BC (Q1776, see https://example.org/1984).",
       citations: ["wp-maurya-1995"],
     };

@@ -195,7 +195,7 @@ async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void
 }
 
 const SYNTHESIZE_USAGE =
-  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>|--models <a,b>] [--fallback-model <spec>] [--critique-model <spec>|--no-critique] [--fill-contrasts] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
+  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>|--models <a,b>] [--fallback-model <spec>] [--critique-model <spec>|--no-critique] [--fill-contrasts] [--batch-anthropic] [--batch-id <id>] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
 
 function requireFlagValue(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
@@ -236,6 +236,8 @@ interface SynthesizeCliOpts {
   critiqueModelSpec?: string;
   noCritique?: boolean;
   fillContrasts?: boolean;
+  batchAnthropic?: boolean;
+  batchId?: string;
   reasoningEffort?: "low" | "medium" | "high" | "max";
   maxUsd?: number;
   slugs?: readonly string[];
@@ -273,6 +275,14 @@ function applySynthesizeOption(
   if (arg === "--fill-contrasts") {
     opts.fillContrasts = true;
     return 0;
+  }
+  if (arg === "--batch-anthropic") {
+    opts.batchAnthropic = true;
+    return 0;
+  }
+  if (arg === "--batch-id") {
+    opts.batchId = requireFlagValue(args, index, arg);
+    return 1;
   }
   if (arg === "--reasoning-effort") {
     opts.reasoningEffort = parseReasoningEffort(requireFlagValue(args, index, arg));

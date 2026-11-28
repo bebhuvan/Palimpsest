@@ -3,8 +3,10 @@ const QID_RE = /\bQ[1-9]\d*\b/g;
 const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b/gi;
 
 const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
-const ERA_RANGE_RE = /\b(\d{1,4})\s*[–-]\s*(\d{1,4})\s*(BCE|BC|CE|AD)\b/gi;
-const ERA_SUFFIX_RE = /\b(\d{1,4})\s*(BCE|BC|CE|AD)\b/gi;
+const ERA_RANGE_RE = /\b(\d{1,4})\s*(?:[–-]|to|and)\s*(\d{1,4})\s*(BCE|BC|CE|AD)\b/gi;
+const BETWEEN_YEARS_RE =
+  /\bbetween\s+(\d{3,4})\s+and\s+(\d{3,4})(?=\s*(?:,|during\b|in\s+the\b|CE\b|AD\b|$))/gi;
+const ERA_SUFFIX_RE = /\b(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
 const ERA_PREFIX_AD_RE = /\bAD\s*(\d{1,4})\b/gi;
 const ABBR_CE_RANGE_RE = /\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9])/g;
 const BARE_CE_YEAR_RE = /\b(1\d{3}|20[0-2]\d)\b/g;
@@ -24,6 +26,8 @@ const SKIP_OBJECT_KEYS = new Set([
   "url",
   "sourceUrl",
   "id",
+  "entityId",
+  "arcId",
   "qid",
   "slug",
   "targetSlug",
@@ -60,8 +64,19 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
     return " ";
   });
 
-  text = text.replace(ERA_SUFFIX_RE, (_, yStr: string, era: string) => {
-    addSignedYear(target, Number(yStr), /^BC/i.test(era));
+  text = text.replace(BETWEEN_YEARS_RE, (full, aStr: string, bStr: string) => {
+    const a = Number(aStr);
+    const b = Number(bStr);
+    if (a >= 100 && b > a && b <= 2029) {
+      target.add(a);
+      target.add(b);
+      return " ";
+    }
+    return full;
+  });
+
+  text = text.replace(ERA_SUFFIX_RE, (_, yStr: string, enEra?: string, mlBce?: string) => {
+    addSignedYear(target, Number(yStr), Boolean(mlBce) || /^BC/i.test(enEra ?? ""));
     return " ";
   });
 

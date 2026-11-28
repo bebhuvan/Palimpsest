@@ -3,6 +3,7 @@ export type { IndexedAksharaTable } from "./akshara.ts";
 export {
   type AnthropicBatchRequestItem,
   type AnthropicBatchResultItem,
+  estimateBatchWorstCaseUsd,
   fetchAnthropicBatchResults,
   pollAnthropicBatch,
   resolveAnthropicBatchRates,

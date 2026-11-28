@@ -215,10 +215,17 @@ export interface AnthropicMessageParamsInput {
 
 /** Build an Anthropic Messages API request payload with ephemeral prompt caching on the system prompt. */
 export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
+  const isClaude5 = /claude-[a-z-]+-5-/i.test(input.model);
+  const supportsTemperature = !isClaude5;
   return {
     model: input.model,
     max_tokens: input.maxTokens ?? 2800,
-    temperature: input.temperature ?? 0.35,
+    ...(isClaude5 ? { thinking: { type: "disabled" as const } } : {}),
+    ...(supportsTemperature && input.temperature !== undefined
+      ? { temperature: input.temperature }
+      : supportsTemperature
+        ? { temperature: 0.35 }
+        : {}),
     system: [
       {
         type: "text",

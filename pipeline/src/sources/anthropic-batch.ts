@@ -327,7 +327,7 @@ export async function fetchAnthropicBatchResults(
   return parseAnthropicBatchJsonl(rawText, apiKey);
 }
 
-function estimateBatchWorstCaseUsd(requests: readonly AnthropicBatchRequestItem[]): number {
+export function estimateBatchWorstCaseUsd(requests: readonly AnthropicBatchRequestItem[]): number {
   let total = 0;
   for (const item of requests) {
     const r = resolveAnthropicBatchRates(item.model);

@@ -11,7 +11,8 @@ type ProviderRoute =
   | "openai"
   | "nvidia"
   | "anthropic"
-  | "fireworks";
+  | "fireworks"
+  | "moonshot";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -78,6 +79,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.fireworks.ai/inference/v1/chat/completions",
     envVar: "FIREWORKS_API_KEY",
   },
+  moonshot: {
+    endpoint: "https://api.moonshot.ai/v1/chat/completions",
+    envVar: "MOONSHOT_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -89,7 +94,8 @@ function isProviderRoute(value: string): value is ProviderRoute {
     value === "openai" ||
     value === "nvidia" ||
     value === "anthropic" ||
-    value === "fireworks"
+    value === "fireworks" ||
+    value === "moonshot"
   );
 }
 
@@ -101,14 +107,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, or fireworks.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, or moonshot.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot.`,
     );
   }
   if (!model) {
@@ -134,6 +140,7 @@ export function redactSecret(text: string, secret?: string): string {
     .replace(/Bearer\s+\S+/gi, "[REDACTED]")
     .replace(/x-api-key\s*[:=]\s*\S+/gi, "x-api-key: [REDACTED]")
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/sk-ms-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/nvapi-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]");
 }
@@ -219,17 +226,35 @@ export interface AnthropicMessageParamsInput {
   model: string;
   systemPrompt: string;
   userPrompt: string;
+  cachedContextBlock?: string | undefined;
+  outputSchema?: Record<string, unknown> | undefined;
   temperature?: number | undefined;
   maxTokens?: number | undefined;
   cacheTtl?: "5m" | "1h" | undefined;
 }
 
-/** Build an Anthropic Messages API request payload with ephemeral prompt caching on the system prompt. */
+/** Build an Anthropic Messages API request payload with ephemeral prompt caching and optional JSON schema output_config. */
 export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
   const isClaude5 = /claude-(?:[a-z]+-)?5(?:[.-]|$)/i.test(input.model);
   const supportsTemperature = !isClaude5;
   const cacheControl =
     input.cacheTtl === "1h" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
+  const systemBlocks = [
+    {
+      type: "text",
+      text: input.systemPrompt,
+      cache_control: cacheControl,
+    },
+    ...(input.cachedContextBlock && input.cachedContextBlock.trim().length > 0
+      ? [
+          {
+            type: "text",
+            text: input.cachedContextBlock,
+            cache_control: cacheControl,
+          },
+        ]
+      : []),
+  ];
   return {
     model: input.model,
     max_tokens: input.maxTokens ?? 2800,
@@ -239,13 +264,10 @@ export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) 
       : supportsTemperature
         ? { temperature: 0.35 }
         : {}),
-    system: [
-      {
-        type: "text",
-        text: input.systemPrompt,
-        cache_control: cacheControl,
-      },
-    ],
+    ...(input.outputSchema
+      ? { output_config: { format: { type: "json_schema", schema: input.outputSchema } } }
+      : {}),
+    system: systemBlocks,
     messages: [{ role: "user", content: input.userPrompt }],
   };
 }
@@ -286,6 +308,29 @@ function shouldStreamRequest(route: ResolvedModelRoute, opts: JsonCompletionOpti
   );
 }
 
+function applyProviderRoutingFields(
+  payload: Record<string, unknown>,
+  route: ResolvedModelRoute,
+  opts: JsonCompletionOptions,
+): void {
+  if (route.route === "openrouter") {
+    payload.reasoning = { effort: "low" };
+    return;
+  }
+  if (route.route === "nvidia") {
+    if (NVIDIA_NEMOTRON_THINKING_RE.test(route.model)) {
+      payload.chat_template_kwargs = { enable_thinking: false };
+    } else if (NVIDIA_REASONING_LOW_MODELS.has(route.model)) {
+      payload.reasoning_effort = "low";
+    }
+    return;
+  }
+  if (route.route !== "fireworks" && route.route !== "moonshot") {
+    // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
+    payload.reasoning_effort = opts.reasoningEffort ?? "low";
+  }
+}
+
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
   if (route.route === "anthropic") {
     return JSON.stringify(
@@ -322,18 +367,7 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     payload.stream = true;
     payload.stream_options = { include_usage: true };
   }
-  if (route.route === "openrouter") {
-    payload.reasoning = { effort: "low" };
-  } else if (route.route === "nvidia") {
-    if (NVIDIA_NEMOTRON_THINKING_RE.test(route.model)) {
-      payload.chat_template_kwargs = { enable_thinking: false };
-    } else if (NVIDIA_REASONING_LOW_MODELS.has(route.model)) {
-      payload.reasoning_effort = "low";
-    }
-  } else if (route.route !== "fireworks") {
-    // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
-    payload.reasoning_effort = opts.reasoningEffort ?? "low";
-  }
+  applyProviderRoutingFields(payload, route, opts);
   return JSON.stringify(payload);
 }
 

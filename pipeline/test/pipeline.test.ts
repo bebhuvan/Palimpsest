@@ -68,7 +68,11 @@ import {
   extractAttestedYears,
   extractClaimedYears,
 } from "../src/compile/grounding-gate.ts";
-import { runBuild } from "../src/compile/index.ts";
+import {
+  buildMultiArticleEvidencePacket,
+  formatEvidencePacketPrompt,
+  runBuild,
+} from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
 import {
   computeMissingLensDomains,
@@ -5798,5 +5802,110 @@ describe("deterministic live doors", () => {
       ],
     });
     expect(invalidLit.success).toBe(false);
+  });
+
+  it("supports moonshot routing, Anthropic output_config + 2nd cache breakpoint, and Blocks A-F evidence packets", async () => {
+    expect(formatModelDisplayName("moonshot/kimi-k2.6")).toBe("Kimi K2.6");
+    expect(parseProviderModel("moonshot/kimi-k2.6")).toEqual({
+      route: "moonshot",
+      model: "kimi-k2.6",
+      endpoint: "https://api.moonshot.ai/v1/chat/completions",
+      envVar: "MOONSHOT_API_KEY",
+    });
+    expect(redactSecret("Auth failed with sk-ms-secret9876")).not.toContain("sk-ms-secret9876");
+
+    let msUrl = "";
+    let msBody: Record<string, unknown> = {};
+    const msRes = await completeJsonObject({
+      modelSpec: "moonshot/kimi-k2.6",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-ms-unit-test",
+      fetchImpl: async (url, init) => {
+        msUrl = String(url);
+        msBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: '{"extracted":true}' } }],
+            usage: { prompt_tokens: 1000, completion_tokens: 200 },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(msUrl).toBe("https://api.moonshot.ai/v1/chat/completions");
+    expect(msBody.reasoning_effort).toBeUndefined();
+    expect(msRes.parsed).toEqual({ extracted: true });
+
+    const batchPayload = buildAnthropicMessageParams({
+      model: "claude-haiku-5-5",
+      systemPrompt: "SYS_RULES",
+      cachedContextBlock: "SHARED_CORPUS_INDEX",
+      userPrompt: "ITEM_1",
+      cacheTtl: "1h",
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    });
+    expect(batchPayload.system).toHaveLength(2);
+    expect(batchPayload.system[1]).toEqual({
+      type: "text",
+      text: "SHARED_CORPUS_INDEX",
+      cache_control: { type: "ephemeral", ttl: "1h" },
+    });
+    expect(batchPayload.output_config).toEqual({
+      format: {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          properties: { ok: { type: "boolean" } },
+          required: ["ok"],
+          additionalProperties: false,
+        },
+      },
+    });
+
+    const tmpRoot = mkdtempSync(join(tmpdir(), "palimpsest-pkt-"));
+    const vault = new Vault(tmpRoot);
+    try {
+      await vault.put(
+        {
+          source: "gutenberg",
+          key: "pg:42",
+          revision: "1",
+          retrieved: "2026-11-28T00:00:00Z",
+          licence: "pd-us",
+        },
+        Buffer.from(
+          JSON.stringify({
+            title: "Accounts of Pepper & Indigo",
+            url: "https://www.gutenberg.org/ebooks/42",
+            excerpt:
+              "Caravan merchants weighed Malabar pepper against bronze weights and silver coin before monsoon sails departed Calicut harbor every winter.",
+          }),
+        ),
+      );
+      const thinPkt = await buildMultiArticleEvidencePacket(vault, {
+        gutenbergIds: [42],
+        minWords: 200,
+      });
+      expect(thinPkt.blockF.ok).toBe(false);
+      expect(thinPkt.blockF.blocksPresent).toContain("D");
+
+      const okPkt = await buildMultiArticleEvidencePacket(vault, {
+        gutenbergIds: [42],
+        extraLinks: [{ label: "Calicut", url: "https://en.wikipedia.org/wiki/Kozhikode" }],
+        minWords: 10,
+        minSources: 1,
+      });
+      expect(okPkt.blockF.ok).toBe(true);
+      expect(formatEvidencePacketPrompt(okPkt)).toContain("BLOCK D — PRIMARY ARCHIVE EXCERPTS");
+    } finally {
+      vault.close();
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

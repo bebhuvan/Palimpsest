@@ -328,6 +328,7 @@ function resolveModelRates(modelSpec: string, isBatch = false): readonly [number
   }
   if (modelSpec === "openai/gpt-6-luna") return [0.1, 0.01, 0.5];
   if (modelSpec === "openai/gpt-5.6-luna") return [0.2, 0.02, 1.2];
+  if (modelSpec.startsWith("moonshot/")) return [0.6, 0.15, 2.5];
   if (modelSpec.startsWith("anthropic/")) {
     const r = resolveAnthropicBatchRates(modelSpec);
     const mult = isBatch ? 1 : 2;

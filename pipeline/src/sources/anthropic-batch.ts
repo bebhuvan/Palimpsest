@@ -48,6 +48,8 @@ export interface AnthropicBatchRequestItem {
   model: string;
   systemPrompt: string;
   userPrompt: string;
+  cachedContextBlock?: string | undefined;
+  outputSchema?: Record<string, unknown> | undefined;
   maxTokens?: number | undefined;
   temperature?: number | undefined;
 }
@@ -155,6 +157,8 @@ export async function submitAnthropicBatch(
         model: item.model.replace(/^anthropic\//, "").trim(),
         systemPrompt: item.systemPrompt,
         userPrompt: item.userPrompt,
+        cachedContextBlock: item.cachedContextBlock,
+        outputSchema: item.outputSchema,
         temperature: item.temperature,
         maxTokens: item.maxTokens,
         cacheTtl: "1h",

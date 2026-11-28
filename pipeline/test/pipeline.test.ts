@@ -4867,4 +4867,47 @@ describe("deterministic live doors", () => {
     expect("thinking" in claude4).toBe(false);
     expect(claude4.temperature).toBe(0.4);
   });
+
+  it("handles multilingual BCE connectors, prefix word boundaries, and quantity/numeric guards", () => {
+    const mlConnectors = extractAttestedYears([
+      "Ocupado entre 1500 y 300 a.C., y reconstruido 1479 a 1458 a.C.",
+      "Olmèques 1450 à 400 av. J.-C. et 1200 et 1150 av. J.-C.",
+      "Zwischen 1050 und 900 v. Chr. sowie von 1050 bis 900 v. Chr.",
+      "Compact 1450–400 a.C. and 322–15 BC.",
+    ]);
+    for (const y of [
+      -1500, -300, -1479, -1458, -1450, -400, -1200, -1150, -1050, -900, -322, -315,
+    ]) {
+      expect(mlConnectors.has(y), `expected attested year ${y}`).toBe(true);
+    }
+    for (const bad of [-1400, 1500, 1479, 1450, 1200, 1050]) {
+      expect(mlConnectors.has(bad), `unexpected year ${bad}`).toBe(false);
+    }
+
+    for (const sentence of [
+      "Buddhist realms 700–800 flourished.",
+      "Tang poems 700–800 circulated.",
+      "Medieval pilgrims 700–800 traveled.",
+      "Imported guano 700–800 arrived.",
+      "Active 700–800 in coastal cities.",
+    ]) {
+      expect(extractClaimedYears({ summary: sentence })).toEqual([700, 800]);
+    }
+
+    for (const nonYear of [
+      "See folios 120-145 and plates 120-145 (inv. 120-145, pp. 120-145).",
+      "Employed between 500 and 700 during peak harvest and between 500 and 700 in the harvest.",
+      "Employed between 500 and 700, skilled artisans shaped 300–400 bronze vessels and 500–700 skilled artisans.",
+      "Catalog IDs 199-200-450, population 500-700,000, ratio 100-200.5.",
+    ]) {
+      expect(extractClaimedYears({ summary: nonYear }), nonYear).toEqual([]);
+    }
+
+    expect(extractClaimedYears({ summary: "Built between 500 and 700 during the reign." })).toEqual(
+      [500, 700],
+    );
+    expect(
+      extractClaimedYears({ summary: "Carved between 600 and 800 in the dry season." }),
+    ).toEqual([600, 800]);
+  });
 });

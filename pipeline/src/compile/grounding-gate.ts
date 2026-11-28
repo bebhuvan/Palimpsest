@@ -4,19 +4,22 @@ const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b
 
 const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
 const ERA_RANGE_RE =
-  /\b(\d{1,4})\s*(?:[–-]|to|and)\s*(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
+  /\b(\d{1,4})(?:\s*[–-]\s*|\s+(?:to|and|y|a|et|à|und|bis)\s+)(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
 const BETWEEN_TEMPORAL_CUE_RE =
   /\b(?:built|carved|founded|dated|reigned|lived|ruled|written|minted|composed|struck|flourished|active|occupied|settled|established|era|period|years|circa)\b|\bc\./i;
-const UNIT_COUNT_NOUN_RE =
-  /^(?:artisans|soldiers|workers|people|men|women|troops|ships|tons|tonnes|kilometres|kilometers|km|meters|metres|m|centimeters|cm|millimeters|mm|miles|feet|ft|inches|years|days|months|weeks|hours|pages|lines|percent|%|coins|vessels|horses|cattle|families|households|villages|cities|books|volumes|scrolls|manuscripts|items|pieces|objects|fragments|verses|grams|kg|pounds|lbs)\b/i;
+const UNIT_COUNT_NOUN_BODY =
+  "(?:artisans|soldiers|workers|people|men|women|troops|ships|tons|tonnes|kilometres|kilometers|km|meters|metres|m|centimeters|cm|millimeters|mm|miles|feet|ft|inches|years|days|months|weeks|hours|pages|lines|percent|%|coins|vessels|horses|cattle|families|households|villages|cities|books|volumes|scrolls|manuscripts|items|pieces|objects|fragments|verses|grams|kg|pounds|lbs)\\b";
+const ADJ_MODIFIER_RE =
+  "(?!(?:in|on|at|by|for|with|from|to|of|as|into|onto|upon|near|across|around|through|between|among|during|before|after|since|until|till|when|while|where|and|or|but|nor|so|yet|that|which|who|whom|whose|the|a|an|this|these|those|its|their|his|her|our|my|your)\\b)[a-z]+\\s+";
+const UNIT_COUNT_PHRASE_RE = new RegExp(`^(?:${ADJ_MODIFIER_RE}){0,2}${UNIT_COUNT_NOUN_BODY}`, "i");
 const NON_YEAR_RANGE_PREFIX_RE =
-  /(?:no|nos|vol|vols|p|pp|fig|cat|inv|ms|folio|box|lot|item)\s*\.?\s*$|#\s*$/i;
+  /\b(?:no|nos|vol|vols|p|pp|fig|cat|inv|ms|folio|folios|plate|plates|line|lines|verse|verses|ch|sec|box|lot|item)\s*\.?\s*$|#\s*$/i;
 const BETWEEN_YEARS_RE =
   /\bbetween\s+(\d{3,4})\s+and\s+(\d{3,4})(?=\s*(?:[.,;)\]]|\b(?:during|in\s+the|CE|AD|by|for|under|to|before|after|from)\b|$))/gi;
 const ERA_SUFFIX_RE = /\b(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
 const ERA_PREFIX_AD_RE = /\bAD\s*(\d{1,4})\b/gi;
 const ABBR_CE_RANGE_RE = /\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9])/g;
-const BARE_CE_RANGE_RE = /\b(\d{3,4})\s*[–-]\s*(\d{3,4})\b(?![a-zA-Z0-9])/g;
+const BARE_CE_RANGE_RE = /(?<![–-])\b(\d{3,4})\s*[–-]\s*(\d{3,4})\b(?![a-zA-Z0-9–-]|[.,]\d)/g;
 const BARE_CE_YEAR_RE = /\b(1\d{3}|20[0-2]\d)\b/g;
 
 const NAMED_YEAR_KEYS = new Set([
@@ -65,8 +68,8 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
       const isBce = Boolean(mlBce) || /^BC/i.test(enEra ?? "");
       const a = Number(aStr);
       let b = Number(bStr);
-      if (bStr.length < aStr.length) {
-        const expanded = Number(`${aStr.slice(0, aStr.length - bStr.length)}${bStr}`);
+      if (bStr.length === 2 && aStr.length >= 3) {
+        const expanded = Number(`${aStr.slice(0, aStr.length - 2)}${bStr}`);
         if ((isBce && expanded < a) || (!isBce && expanded > a)) b = expanded;
       }
       addSignedYear(target, a, isBce);
@@ -79,7 +82,7 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
     BETWEEN_YEARS_RE,
     (full, aStr: string, bStr: string, offset: number, source: string) => {
       const after = source.slice(offset + full.length);
-      if (/^\s*,\s*during\b/i.test(after)) {
+      if (/^\s*(?:,\s*)?(?:during|in\s+the)\b/i.test(after)) {
         const sentenceStart = Math.max(
           source.lastIndexOf(".", offset),
           source.lastIndexOf(";", offset),
@@ -89,7 +92,7 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
         if (!BETWEEN_TEMPORAL_CUE_RE.test(beforeInSentence)) return full;
       } else if (/^\s*,/.test(after)) {
         const afterComma = after.replace(/^\s*,\s*/, "");
-        if (UNIT_COUNT_NOUN_RE.test(afterComma)) return full;
+        if (UNIT_COUNT_PHRASE_RE.test(afterComma)) return full;
       }
       const a = Number(aStr);
       const b = Number(bStr);
@@ -126,9 +129,9 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
   text = text.replace(
     BARE_CE_RANGE_RE,
     (full, aStr: string, bStr: string, offset: number, source: string) => {
-      const before = source.slice(Math.max(0, offset - 16), offset);
+      const before = source.slice(Math.max(0, offset - 24), offset);
       const after = source.slice(offset + full.length).trimStart();
-      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_NOUN_RE.test(after)) return full;
+      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_PHRASE_RE.test(after)) return full;
       const a = Number(aStr);
       const b = Number(bStr);
       if (a >= 100 && b > a && b <= 2029) {

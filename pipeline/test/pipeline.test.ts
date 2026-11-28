@@ -4876,11 +4876,11 @@ describe("deterministic live doors", () => {
       "Compact 1450–400 a.C. and 322–15 BC.",
     ]);
     for (const y of [
-      -1500, -300, -1479, -1458, -1450, -400, -1200, -1150, -1050, -900, -322, -315,
+      -1500, -300, -1479, -1458, -1450, -400, -1200, -1150, -1050, -900, -322, -15,
     ]) {
       expect(mlConnectors.has(y), `expected attested year ${y}`).toBe(true);
     }
-    for (const bad of [-1400, 1500, 1479, 1450, 1200, 1050]) {
+    for (const bad of [-1400, -315, 1500, 1479, 1450, 1200, 1050]) {
       expect(mlConnectors.has(bad), `unexpected year ${bad}`).toBe(false);
     }
 
@@ -4954,5 +4954,21 @@ describe("deterministic live doors", () => {
     expect(extractClaimedYears({ summary: "Occupied 1000–1460s in pre-1914 records." })).toEqual([
       1000, 1914,
     ]);
+
+    for (const [sample, expected] of [
+      ["entre los años 185 a 73 a. C.", [-185, -73]],
+      ["around 187 to 75 BCE", [-187, -75]],
+      ["185–73 BCE", [-185, -73]],
+      ["280–64 BC", [-280, -64]],
+      ["281 – 63 BC", [-281, -63]],
+      ["332-30 a. C.", [-332, -30]],
+      ["2686–81 BCE", [-2686, -2681]],
+      ["1804–08 CE", [1804, 1808]],
+      ["lower elevations (1300-1400m)", []],
+      ["Size 1910-20m.", []],
+    ] as const) {
+      expect([...extractAttestedYears([sample])], sample).toEqual(expected);
+      expect(extractClaimedYears({ summary: sample }), sample).toEqual(expected);
+    }
   });
 });

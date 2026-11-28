@@ -4,7 +4,7 @@ const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b
 
 const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
 const ERA_RANGE_RE =
-  /\b(\d{1,4})(?:\s*[–-]\s*|\s+(?:to|and|y|a|et|à|und|bis)\s+)(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.\s*-\s*C\.|v\.\s*Chr\.))/gi;
+  /\b(\d{1,4})(\s*[–-]\s*|\s+(?:to|and|y|a|et|à|und|bis)\s+)(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.\s*-\s*C\.|v\.\s*Chr\.))/gi;
 const BETWEEN_TEMPORAL_CUE_RE =
   /\b(?:built|carved|founded|dated|reigned|lived|ruled|written|minted|composed|struck|flourished|active|occupied|settled|established|era|period|years|circa)\b|\bc\./i;
 const UNIT_COUNT_NOUN_BODY =
@@ -23,7 +23,7 @@ const ABBR_CE_RANGE_RE =
   /(?<![–-])\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9–-]|[.,]\d)/g;
 const BARE_CE_RANGE_RE = /(?<![–-])\b(\d{3,4})\s*[–-]\s*(\d{3,4})\b(?![a-zA-Z0-9–-]|[.,]\d)/g;
 const BARE_CE_YEAR_RE =
-  /(?<!\d[–-])\b(1\d{3}|20[0-2]\d)\b(?![.,]\d|\s*[–-]\s*\d+(?:\s*[–-]\s*\d|[.,]\d))/g;
+  /(?<!\d[–-])\b(1\d{3}|20[0-2]\d)\b(?![.,]\d|\s*[–-]\s*\d+(?:\s*[–-]\s*\d|[.,]\d|(?!s\b)[a-zA-Z%]))/g;
 
 const NAMED_YEAR_KEYS = new Set([
   "reignStart",
@@ -92,12 +92,13 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
 
   text = text.replace(
     ERA_RANGE_RE,
-    (_, aStr: string, bStr: string, enEra?: string, mlBce?: string) => {
+    (_, aStr: string, connector: string, bStr: string, enEra?: string, mlBce?: string) => {
       const isBce = Boolean(mlBce) || /^BC/i.test(enEra ?? "");
+      const isDashConnector = /^[–-]$/.test(connector.trim());
       const a = Number(aStr);
       let b = Number(bStr);
-      if (bStr.length === 2 && aStr.length >= 3) {
-        const expanded = Number(`${aStr.slice(0, aStr.length - 2)}${bStr}`);
+      if (isDashConnector && aStr.length === 4 && bStr.length === 2) {
+        const expanded = Number(`${aStr.slice(0, 2)}${bStr}`);
         if ((isBce && expanded < a) || (!isBce && expanded > a)) b = expanded;
       }
       addSignedYear(target, a, isBce);

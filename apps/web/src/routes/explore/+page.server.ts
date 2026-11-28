@@ -9,7 +9,16 @@ export const load: PageServerLoad = async ({ fetch }) => {
 
   return {
     stats: index.stats,
-    dossiers: index.dossiers,
-    trails: index.trails,
+    dossiers: index.dossiers.map((d) => ({
+      ...d,
+      headline: "",
+      subtitle: "",
+      eraLabel: "",
+      thumbnail: undefined,
+    })),
+    trails: index.trails.map((t) => ({
+      ...t,
+      hook: "",
+    })),
   };
 };

@@ -1,15 +1,14 @@
 # PROGRESS — Palimpsest (V3)
 
 - **Source of truth:** `BUILD_PLAN.md` §7 (Session Ledger). Prior V2 archive tag: `v2-reshape-archive`.
-- **Current State (`2026-11-29`):** **`master` at Milestone M5 Complete — 50/50 E2E, Blind Factual Audit & Edge Dry-Run Verified & Committed Locally.**
-- **Spend Ledger:** Anthropic cumulative **`$3.789847 / $10.00`** (`$3.703805` M0–M2 · `$0.00` M3 · `$0.086042` M4 · `$0.00` M5; **`~$6.21` remaining**). `MOONSHOT_API_KEY` (`$10.00`) untouched. NIM & OpenCode passes: `$0.00`.
-- **M4 (`6c74ba0`, `$0.086042`):** Added `8` untold-history dossiers (`164`), `5` Origin Trails (`55`), pinned `280` WP bundles + `37` Commons thumbs, `1,508` almanacs, `1,836/1,836` enriched entities.
-- **M5 — E2E, Blind Factual Spot-Audit & Wrangler Edge Dry-Run (`$0.00`):**
-  - **E2E Fixes (`50/50 PASS`):** Removed `dossierSlug` from 3 heritage arcs with `>75y` gaps (`core-catalog-m4.ts`, `T1.6b` fixed), wired live `dossierSlug`/`entitySlug` doors on all 17 stops of the 5 M4 Origin Trails (`seed-trails-m4.ts`, `T1.9a` & `J4.3` fixed).
-  - **Blind Spot-Audit Remediations (`30/30` checked, `error=0`):** Fixed `parseValidYear` in `literature-archives.ts` so `"AD 62"`–`"AD 64"` & `"BCE"` parse accurately instead of defaulting to `1900` (fixing all 9 Seneca letters' dates & polity/dossier links), added lexical keyword ranking in `matchRelatedSlugs`, and corrected Toussaint Louverture's 1802 Fort de Joux hook (`literature-canon.ts`).
-- **Verified Gates & Payloads (M5):**
-  - `npm run build` (`12,043` polities, `1,556` briefs, `1,599` cities, `164` dossiers, `1,836` entities, `55` trails, `259` lit works, `13,616` D1 search docs, `62,740` ground cells).
-  - `npm run audit:corpus -- --strict`: **`0` hard truth defects** · `index.html=272.1 KB <= 275 KB` · `explore.html=253.3 KB <= 280 KB` · `atlas-index=192.8 KB <= 250 KB` · `archives=356.1 KB <= 360 KB` · `archiveShards<=228.6 KB <= 260 KB`.
-  - `e2e_verify.mjs --tier all --skip-repo-scripts`: **`50/50 PASS, 0 FAIL`** · `npm run check`: **`7/7` PASS** (`4/4` test files, `68/68` tests, `test=6.8%`).
-  - `npx wrangler deploy --dry-run`: **`5,899` assets (`855.59 KiB` / `gzip: 138.05 KiB`)** · `PRAGMA quick_check = ok` · secret scan `0` hits.
-- **Next:** **Phase 6A** (`llm-client.ts` `"moonshot"` + Anthropic `output_config` / 2nd `1h` cache breakpoint + `evidence-packet.ts`) → re-plan payload headroom (`index.html <= 275 KB`) → **Phase 6B–6E**.
+- **Current State (`2026-11-29`):** **`master` at Phase 6B Complete — `188` Dossiers (`24` Balanced New), `68` Origin Trails (`13` New), `1,850` Enriched Entities, & `50/50` E2E Verified Locally.**
+- **Spend Ledger:** Anthropic cumulative **`$3.907345 / $10.00`** (`$3.789847` M0–M5 · `$0.117498` Phase 6B; **`~$6.09` remaining**). `MOONSHOT_API_KEY` (`$10.00`) untouched. NIM & OpenCode passes: `$0.00`.
+- **Phase 6A (`3147da3`):** Added `"moonshot"` routing + `sk-ms-` redaction + Anthropic `output_config` / 2nd `ttl: "1h"` cache breakpoint (`llm-client.ts`, `anthropic-batch.ts`), `resolveModelRates` (`llm-batch.ts`), and `evidence-packet.ts` (Blocks A–F + `checkEvidenceRichness`).
+- **Phase 6B (Current):**
+  - **Catalog Expansion (`164 -> 188` Dossiers, `55 -> 68` Trails):** Harvested `99` QIDs across 8 languages (`463` WP bundles, `66` Commons thumbs), added `24` balanced dossiers (`3`/region, `core-catalog-p6.ts` + Modu Chanyu & Miwnay primary voices) and `13` Origin Trails (`seed-trails-p6.ts`). Synthesized `20` dossiers via Haiku Batch (`$0.117498`) + `4` via `$0` MiniMax; enriched all `1,850/1,850` entities via `$0` Nemotron (`64`) + `hy4-flash-free` (`8`).
+  - **SSR Payload Headroom:** Switched `/` to `+page.server.ts` (avoiding `244.3 KB` inline fetch script) and stripped SSR-unused prose in `explore/+page.server.ts`.
+- **Verified Gates & Payloads (Phase 6B):**
+  - `npm run build`: `12,043` polities (`1,556` briefs), `1,599` cities, `188` dossiers, `1,850` entities (`1,850` enriched), `200` beacons, `68` trails, `13,667` search docs, `62,740` ground cells.
+  - `npm run audit:corpus -- --strict`: **`0` hard truth defects** · `index.html=127.7 KB <= 275 KB` · `explore.html=262.3 KB <= 280 KB` · `atlas-index=222.1 KB <= 250 KB` · `archives=356.1 KB <= 360 KB` · `maxDossier=56.4 KB <= 65 KB`.
+  - `e2e_verify.mjs --tier all --skip-repo-scripts`: **`50/50 PASS, 0 FAIL`** · `npm run check`: **`7/7` PASS** (`4/4` files, `69/69` tests) · `PRAGMA quick_check = ok` · secret scan clean.
+- **Next:** **Phase 6C** (4 lazy Thematic Insight shards `<= 260 KB` each via `evidence-packet.ts` + `moonshot/kimi-k2.6` + Haiku Batch `output_config`, `/explore` Deep Themes UI, and strict byte/hygiene audit) -> **Phase 6D & 6E**.

@@ -22,6 +22,7 @@ import {
   MODERN_SCIENCE_BRIDGE_WHY,
   MODERN_SCIENCE_DOSSIER_SPECS,
 } from "./core-catalog-modern-science.ts";
+import { P6_BRIDGE_WHY, P6_DOSSIER_SPECS } from "./core-catalog-p6.ts";
 import { CORE_ARCHIVAL_TABLES } from "./core-catalog-tables.ts";
 import type { CoreDossierSpec } from "./core-catalog-types.ts";
 
@@ -4562,6 +4563,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   ...BRAIDED_MODERN_B_SPECS,
   ...M5_DOSSIER_SPECS,
   ...M4_DOSSIER_SPECS,
+  ...P6_DOSSIER_SPECS,
 ];
 
 export const CORE_HARVEST_QIDS: readonly Qid[] = [
@@ -4814,4 +4816,5 @@ export const CORE_BRIDGE_WHY: Record<string, Record<string, string>> = {
   ...BRAIDED_MODERN_B_BRIDGE_WHY,
   ...M5_BRIDGE_WHY,
   ...M4_BRIDGE_WHY,
+  ...P6_BRIDGE_WHY,
 };

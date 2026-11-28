@@ -2,6 +2,8 @@
 import Icon from "#lib/components/Icon.svelte";
 import {
   type ArchivesIndex,
+  type AtlasIndex,
+  AtlasIndexSchema,
   type ConnectionArc,
   type Coords,
   CoordsSchema,
@@ -82,10 +84,12 @@ let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(n
 let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
 let fetchedGlobalArcs = $state<ConnectionArc[] | null>(null);
-const globalArcs = $derived(fetchedGlobalArcs ?? data.index.globalArcs);
-const hydratedIndex = $derived(
-  fetchedGlobalArcs === null ? data.index : { ...data.index, globalArcs: fetchedGlobalArcs },
-);
+let fetchedIndex = $state<AtlasIndex | null>(null);
+const hydratedIndex = $derived.by(() => {
+  const base = fetchedIndex ?? data.index;
+  return fetchedGlobalArcs === null ? base : { ...base, globalArcs: fetchedGlobalArcs };
+});
+const globalArcs = $derived(hydratedIndex.globalArcs);
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
 let conflicts = $state<HistoricalConflict[]>([]);
@@ -363,15 +367,15 @@ function clearTrailState() {
  * every turn of the timeline reprints the news from another century.
  */
 const nearYear = $derived(
-  [...data.index.dossiers]
+  [...hydratedIndex.dossiers]
     .sort((a, b) => scoreDossierForYearAndLens(a, year, lens) - scoreDossierForYearAndLens(b, year, lens))
     .slice(0, 5)
     .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
 );
 const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
 const featuredTrails = $derived.by(() => {
-  const matched = data.index.trails.filter((t) => t.lenses.includes(lens));
-  const rest = data.index.trails.filter((t) => !t.lenses.includes(lens));
+  const matched = hydratedIndex.trails.filter((t) => t.lenses.includes(lens));
+  const rest = hydratedIndex.trails.filter((t) => !t.lenses.includes(lens));
   return [...matched, ...rest].slice(0, 8);
 });
 const gapLabel = (gap: number) =>
@@ -379,7 +383,7 @@ const gapLabel = (gap: number) =>
 
 const lensCounts = $derived.by(() => {
   const counts = Object.fromEntries(MAP_LENSES.map((l) => [l, 0])) as Record<MapLens, number>;
-  for (const b of data.index.beacons) {
+  for (const b of hydratedIndex.beacons) {
     if (!isYearInSpan(year, b.yearSpan, 80)) continue;
     for (const l of b.lenses) counts[l] += 1;
   }
@@ -499,13 +503,13 @@ async function drillGround(
         : await ensureArchivesLoaded("all");
     if (seq !== groundSeq) return;
     const result = await queryGround(coords, targetYear, {
-      index: data.index,
-      trails: data.index.trails,
+      index: hydratedIndex,
+      trails: hydratedIndex.trails,
       entities,
       cities,
       languages: peoples,
       archives: loadedArchives,
-      dossiers: data.index.dossiers,
+      dossiers: hydratedIndex.dossiers,
     });
     if (seq !== groundSeq) return;
     activeGround = result;
@@ -622,7 +626,7 @@ function handleSelectCity(city: HistoricalCity) {
 }
 
 function handleSurpriseMe() {
-  const pick = pickSurpriseBeacon(data.index.beacons, lens, activeDossier?.slug, recentSurprises);
+  const pick = pickSurpriseBeacon(hydratedIndex.beacons, lens, activeDossier?.slug, recentSurprises);
   if (!pick) return;
   recentSurprises = [pick.dossierSlug, ...recentSurprises.filter((s) => s !== pick.dossierSlug)].slice(0, 8);
   handleSelectBeacon(pick);
@@ -836,7 +840,17 @@ onMount(() => {
     if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 3000 });
     else setTimeout(resolve, 1500);
   });
+  const qTrailInitial = new URLSearchParams(window.location.search).get("trail");
   void Promise.all([
+    ...(data.index.beacons.length === 0
+      ? [
+          fetch(dataUrl("/api/v1/atlas-index.json")).then(async (res) => {
+            if (!res.ok) return;
+            fetchedIndex = AtlasIndexSchema.parse(await res.json());
+            if (qTrailInitial && !activeTrail) applyUrlState(window.location.search);
+          }),
+        ]
+      : []),
     fetch(dataUrl("/api/v1/global-arcs.json")).then(async (res) => {
       if (res.ok) fetchedGlobalArcs = GlobalArcsSchema.parse(await res.json());
     }),
@@ -895,7 +909,7 @@ onMount(() => {
     {cities}
     {peoples}
     {entities}
-    trails={data.index.trails}
+    trails={hydratedIndex.trails}
     {archives}
     activeSlug={activeDossier?.slug ?? null}
     onSelectSearchHit={handleSelectSearchHit}
@@ -1055,7 +1069,7 @@ onMount(() => {
           activeLens={lens}
           ground={activeGround}
           {groundLoading}
-          trails={data.index.trails}
+          trails={hydratedIndex.trails}
           {conflicts}
           {entities}
           onClose={() => {
@@ -1092,7 +1106,7 @@ onMount(() => {
           ground={activeGround}
           loading={groundLoading}
           {year}
-          trails={data.index.trails}
+          trails={hydratedIndex.trails}
           onClose={() => {
             clearGroundState();
             clearPolityState();
@@ -1170,7 +1184,7 @@ onMount(() => {
             {/each}
           </ul>
           <p class="all-trails-row">
-            <a href="/explore#trails" class="all-trails-link">Explore all {data.index.trails.length} braided trails →</a>
+            <a href="/explore#trails" class="all-trails-link">Explore all {hydratedIndex.stats.trailsCount} braided trails →</a>
           </p>
 
           <a href="/explore" class="gz-action primary">
@@ -1184,7 +1198,7 @@ onMount(() => {
   <TimeScrubber
     {year}
     {lens}
-    beacons={data.index.beacons}
+    beacons={hydratedIndex.beacons}
     activeSlug={activeDossier?.slug ?? null}
     onSelectBeacon={handleSelectBeacon}
     onInputYear={(next) => (year = next)}

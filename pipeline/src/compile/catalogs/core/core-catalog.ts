@@ -16,6 +16,7 @@ import {
   BRAIDED_MODERN_B_SPECS,
 } from "./core-catalog-braided-modern-b.ts";
 import { EXPANSION_BRIDGE_WHY, EXPANSION_DOSSIER_SPECS } from "./core-catalog-expansion.ts";
+import { M4_BRIDGE_WHY, M4_DOSSIER_SPECS } from "./core-catalog-m4.ts";
 import { M5_BRIDGE_WHY, M5_DOSSIER_SPECS } from "./core-catalog-m5.ts";
 import {
   MODERN_SCIENCE_BRIDGE_WHY,
@@ -4560,6 +4561,7 @@ export const CORE_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
   ...BRAIDED_MODERN_A_SPECS,
   ...BRAIDED_MODERN_B_SPECS,
   ...M5_DOSSIER_SPECS,
+  ...M4_DOSSIER_SPECS,
 ];
 
 export const CORE_HARVEST_QIDS: readonly Qid[] = [
@@ -4811,4 +4813,5 @@ export const CORE_BRIDGE_WHY: Record<string, Record<string, string>> = {
   ...BRAIDED_MODERN_A_BRIDGE_WHY,
   ...BRAIDED_MODERN_B_BRIDGE_WHY,
   ...M5_BRIDGE_WHY,
+  ...M4_BRIDGE_WHY,
 };

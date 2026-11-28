@@ -33,7 +33,7 @@ interface BraidedStopSpec {
   };
 }
 
-interface BraidedTrailSpec {
+export interface BraidedTrailSpec {
   slug: string;
   title: string;
   everydayItem: string;
@@ -46,7 +46,7 @@ interface BraidedTrailSpec {
   stops: readonly [BraidedStopSpec, BraidedStopSpec, BraidedStopSpec, ...BraidedStopSpec[]];
 }
 
-function buildBraidedTrail(spec: BraidedTrailSpec): OriginTrail {
+export function buildBraidedTrail(spec: BraidedTrailSpec): OriginTrail {
   const usedIds = new Set<SourceId>();
   const stops = spec.stops.map((stop, idx) => {
     for (const id of stop.citations) usedIds.add(id);

@@ -642,6 +642,8 @@ export const ApiManifestSchema = z.object({
     entityPattern: z.string().min(1),
     archives: z.string().min(1),
     literatureArchives: z.string().min(1).optional(),
+    insightsPattern: z.string().min(1).optional(),
+    insights: z.record(z.string().min(1), z.string().min(1)).optional(),
     politiesIndex: z.string().min(1),
     polityPattern: z.string().min(1),
     groundManifest: z.string().min(1),

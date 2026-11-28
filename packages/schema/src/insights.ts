@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { InsightDisciplineSchema } from "./lenses.ts";
-import { verifyCitationIds } from "./provenance.ts";
+import { InsightDisciplineSchema, WorldRegionSchema } from "./lenses.ts";
+import { ModelAttributionSchema, SourceCitationSchema, verifyCitationIds } from "./provenance.ts";
+import { YearSchema } from "./time.ts";
 
 const CausalStepSchema = z.object({
   step: z.number().int().positive(),
@@ -53,3 +54,94 @@ export function verifyInsightCitations(
     verifyCitationIds(sourceIds, item.citations, ["mythVsEvidence", i, "citations"], ctx);
   }
 }
+
+export const THEMATIC_INSIGHT_THEMES = [
+  "multilingual-contrasts",
+  "blood-wars-shocks",
+  "money-economics",
+  "mind-science-folklore",
+] as const;
+export const ThematicInsightThemeSchema = z.enum(THEMATIC_INSIGHT_THEMES);
+export type ThematicInsightTheme = z.infer<typeof ThematicInsightThemeSchema>;
+
+export const THEMATIC_INSIGHT_META: Record<
+  ThematicInsightTheme,
+  { label: string; subtitle: string; lens: string }
+> = {
+  "multilingual-contrasts": {
+    label: "How Other Languages Remember It",
+    subtitle:
+      "Historiographical contrasts comparing Arabic, Chinese, Spanish, French, Hindi, Tamil, and Persian perspectives against English narratives.",
+    lens: "Voices & Lenses",
+  },
+  "blood-wars-shocks": {
+    label: "Blood, Wars & Shocks",
+    subtitle:
+      "Sieges, rebellions, forced labor, epidemics, and succession crises examined structurally without triumphalism.",
+    lens: "Shocks",
+  },
+  "money-economics": {
+    label: "Money, Markets & Daily Bread",
+    subtitle:
+      "Mints, coinage debasement, bill-of-exchange networks, guild taxes, irrigation commons, and household livelihoods.",
+    lens: "Routes & Craft",
+  },
+  "mind-science-folklore": {
+    label: "Mind, Science & Folklore",
+    subtitle:
+      "Observatories, mathematical treatises, heterodox cave rationalists, healing traditions, and folk epics across regions.",
+    lens: "Beliefs & Craft",
+  },
+};
+
+export const ThematicInsightPayloadSchema = z.object({
+  angle: z.string().min(8).max(160),
+  insight: z.string().min(50).max(900),
+  primaryHook: z.string().min(12).max(280).optional(),
+  contrastLangs: z.array(z.string().min(2).max(12)).max(6).optional(),
+});
+export type ThematicInsightPayload = z.infer<typeof ThematicInsightPayloadSchema>;
+
+export const ThematicInsightEntrySchema = z.object({
+  id: z.string().min(1),
+  theme: ThematicInsightThemeSchema,
+  targetKind: z.enum(["dossier", "entity", "polity", "conflict", "belief", "voice", "discovery"]),
+  slug: z.string().min(1),
+  title: z.string().min(3).max(160),
+  region: WorldRegionSchema,
+  year: YearSchema,
+  dateLabel: z.string().min(1),
+  angle: z.string().min(8).max(160),
+  insight: z.string().min(50).max(900),
+  primaryHook: z.string().min(12).max(280).optional(),
+  contrastLangs: z.array(z.string().min(2).max(12)).max(6).optional(),
+  dossierSlug: z.string().min(1).optional(),
+  entitySlug: z.string().min(1).optional(),
+  politySlug: z.string().min(1).optional(),
+  citations: z.array(z.string().min(1)).min(1),
+  modelMeta: ModelAttributionSchema.optional(),
+});
+export type ThematicInsightEntry = z.infer<typeof ThematicInsightEntrySchema>;
+
+export const ThematicInsightShardSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    generatedAt: z.string().min(1),
+    theme: ThematicInsightThemeSchema,
+    label: z.string().min(1),
+    subtitle: z.string().min(1),
+    sourceMode: z.enum(["live-local-archives", "pinned-fallback"]),
+    totals: z.object({
+      entries: z.number().int().nonnegative(),
+      regions: z.number().int().nonnegative(),
+    }),
+    entries: z.array(ThematicInsightEntrySchema),
+    sources: z.array(SourceCitationSchema),
+  })
+  .superRefine((shard, ctx) => {
+    const ids = new Set(shard.sources.map((s) => s.id));
+    for (const [i, entry] of shard.entries.entries()) {
+      verifyCitationIds(ids, entry.citations, ["entries", i, "citations"], ctx);
+    }
+  });
+export type ThematicInsightShard = z.infer<typeof ThematicInsightShardSchema>;

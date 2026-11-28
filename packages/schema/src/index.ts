@@ -151,7 +151,21 @@ export {
   roundCoordToGrid,
   unpackGroundStrata,
 } from "./ground.ts";
-export type { CausalStep, DeepInsight, MythCheck } from "./insights.ts";
+export {
+  type CausalStep,
+  type DeepInsight,
+  type MythCheck,
+  THEMATIC_INSIGHT_META,
+  THEMATIC_INSIGHT_THEMES,
+  type ThematicInsightEntry,
+  ThematicInsightEntrySchema,
+  type ThematicInsightPayload,
+  ThematicInsightPayloadSchema,
+  type ThematicInsightShard,
+  ThematicInsightShardSchema,
+  type ThematicInsightTheme,
+  ThematicInsightThemeSchema,
+} from "./insights.ts";
 export {
   DOSSIER_FACETS,
   type DossierFacet,

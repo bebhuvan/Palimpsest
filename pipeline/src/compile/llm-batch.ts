@@ -1206,9 +1206,10 @@ export async function executeAnthropicBatchStage(
 export interface BatchPromptRequestInput {
   slug: string;
   userPrompt: string;
+  cachedContextBlock?: string | undefined;
 }
 
-/** Build Anthropic Message Batch items sharing a cached system prompt. */
+/** Build Anthropic Message Batch items sharing a cached system prompt and optional schema/context block. */
 export function buildAnthropicBatchRequests(
   items: readonly BatchPromptRequestInput[],
   opts: {
@@ -1216,13 +1217,16 @@ export function buildAnthropicBatchRequests(
     systemPrompt: string;
     maxTokens: number;
     temperature: number;
+    outputSchema?: Record<string, unknown> | undefined;
   },
 ): AnthropicBatchRequestItem[] {
   return items.map((item) => ({
     customId: item.slug,
     model: opts.modelSpec,
     systemPrompt: opts.systemPrompt,
+    cachedContextBlock: item.cachedContextBlock,
     userPrompt: item.userPrompt,
+    outputSchema: opts.outputSchema,
     maxTokens: opts.maxTokens,
     temperature: opts.temperature,
   }));
@@ -1284,6 +1288,8 @@ interface TwoStageBatchCallbacks<TItem> {
   modelSpec: string;
   maxUsd: number;
   systemPrompt: string;
+  cachedContextBlock?: string | undefined;
+  outputSchema?: Record<string, unknown> | undefined;
   maxTokens: number;
   getSlug: (item: TItem) => string;
   buildRepairPrompt: (item: TItem, previousData: unknown, error: string) => string;
@@ -1308,12 +1314,14 @@ async function runTwoStageRepairPass<TItem>(
     opts.failures.map((f) => ({
       slug: opts.getSlug(f.item),
       userPrompt: opts.buildRepairPrompt(f.item, f.previousData, f.error),
+      cachedContextBlock: opts.cachedContextBlock,
     })),
     {
       modelSpec: opts.modelSpec,
       systemPrompt: opts.systemPrompt,
       maxTokens: opts.maxTokens,
       temperature: opts.repairTemperature,
+      outputSchema: opts.outputSchema,
     },
   );
   const preflight = estimateBatchWorstCaseUsd(repairRequests);
@@ -1367,12 +1375,17 @@ export async function runTwoStageAnthropicBatch<TItem>(
   const totals = createBatchUsageTotals();
   const batchIds: string[] = [];
   const pass1Requests = buildAnthropicBatchRequests(
-    opts.items.map((item) => ({ slug: opts.getSlug(item), userPrompt: opts.getUserPrompt(item) })),
+    opts.items.map((item) => ({
+      slug: opts.getSlug(item),
+      userPrompt: opts.getUserPrompt(item),
+      cachedContextBlock: opts.cachedContextBlock,
+    })),
     {
       modelSpec: opts.modelSpec,
       systemPrompt: opts.systemPrompt,
       maxTokens: opts.maxTokens,
       temperature: opts.temperature,
+      outputSchema: opts.outputSchema,
     },
   );
   const p1 = await executeAnthropicBatchStage(

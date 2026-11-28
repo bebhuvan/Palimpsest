@@ -39,6 +39,9 @@ import {
   PolityTonesSchema,
   RuntimeCapabilitiesSchema,
   type SourceCitation,
+  THEMATIC_INSIGHT_THEMES,
+  type ThematicInsightShard,
+  type ThematicInsightTheme,
   VoicesArchivesShardSchema,
   WORLD_REGIONS,
 } from "@palimpsest/schema";
@@ -68,6 +71,7 @@ import {
   writeGroundStaticArtifacts,
   writeJsonDual,
 } from "./ground-and-d1.ts";
+import { compileAllThematicInsightShards } from "./insight-shards.ts";
 import { compileLandOutline } from "./land-outline.ts";
 import { attachFurtherReadingQuotes, buildLiteratureArchivesShard } from "./literature-archives.ts";
 import { resolveCleanWikiArticle } from "./llm-batch.ts";
@@ -510,6 +514,16 @@ function writeArchivesArtifacts(
   writeJsonDual(apiOutData, apiOutWeb, "archives/voices.json", voicesShard);
 }
 
+function writeInsightShardFiles(
+  apiOutData: string,
+  apiOutWeb: string,
+  insightShards: ReadonlyMap<ThematicInsightTheme, ThematicInsightShard>,
+): void {
+  for (const [theme, shard] of insightShards) {
+    writeJsonDual(apiOutData, apiOutWeb, `insights/${theme}.json`, shard);
+  }
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
@@ -532,6 +546,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     "notes",
     "archives",
     "discoveries",
+    "insights",
   ]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
@@ -561,6 +576,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   let voices = HistoricalVoicesSchema.parse([]);
   let discoveries = HistoricalDiscoveriesSchema.parse([]);
   let literatureShard: Awaited<ReturnType<typeof buildLiteratureArchivesShard>>;
+  let insightShards = new Map<ThematicInsightTheme, ThematicInsightShard>();
   try {
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
@@ -620,6 +636,17 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     beliefs = HistoricalBeliefSitesSchema.parse(await compileBeliefsList(vault));
     voices = HistoricalVoicesSchema.parse(await compileVoicesList(vault));
     discoveries = HistoricalDiscoveriesSchema.parse(await compileDiscoveriesList(vault));
+    insightShards = await compileAllThematicInsightShards({
+      vault,
+      generatedAt,
+      sourceMode: localCorpus.sourceMode,
+      dossiers: seedContent.dossiers,
+      entities: seedContent.entities,
+      conflicts,
+      beliefs,
+      discoveries,
+      voices,
+    });
   } finally {
     vault?.close();
   }
@@ -703,6 +730,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
 
   writeArchivesArtifacts(apiOutData, bulkTargetWeb, archivesIndex);
   writeJsonDual(apiOutData, apiOutWeb, "archives/literature.json", literatureShard);
+  writeInsightShardFiles(apiOutData, apiOutWeb, insightShards);
 
   const stats: AtlasIndex["stats"] = {
     politiesCount,
@@ -791,6 +819,10 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       entityPattern: "/api/v1/entities/{slug}.json",
       archives: "/api/v1/archives.json",
       literatureArchives: "/api/v1/archives/literature.json",
+      insightsPattern: "/api/v1/insights/{theme}.json",
+      insights: Object.fromEntries(
+        THEMATIC_INSIGHT_THEMES.map((theme) => [theme, `/api/v1/insights/${theme}.json`]),
+      ),
       politiesIndex: "/api/v1/polities-index.json",
       polityPattern: "/api/v1/polities/{slug}.json",
       groundManifest: "/api/v1/ground/manifest.json",

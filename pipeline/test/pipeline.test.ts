@@ -41,6 +41,7 @@ import {
   RuntimeCapabilitiesSchema,
   type StoryBeacon,
   SynthesisOverlaySchema,
+  ThematicInsightShardSchema,
   VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
   WORLD_REGIONS,
@@ -64,15 +65,15 @@ import {
   runSynthesizeEntities,
 } from "../src/compile/entity-synthesis.ts";
 import {
+  buildMultiArticleEvidencePacket,
+  formatEvidencePacketPrompt,
+} from "../src/compile/evidence-packet.ts";
+import {
   auditCandidateGrounding,
   extractAttestedYears,
   extractClaimedYears,
 } from "../src/compile/grounding-gate.ts";
-import {
-  buildMultiArticleEvidencePacket,
-  formatEvidencePacketPrompt,
-  runBuild,
-} from "../src/compile/index.ts";
+import { runBuild } from "../src/compile/index.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
 import {
   computeMissingLensDomains,
@@ -678,6 +679,37 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         ),
       );
       expect(voicesShard.postmarkDispatches.length).toBe(archivesJson.postmarkDispatches.length);
+      const insightShard = ThematicInsightShardSchema.parse(
+        JSON.parse(
+          readFileSync(
+            join(tempRoot, "apps/web/static/api/v1/insights/multilingual-contrasts.json"),
+            "utf8",
+          ),
+        ),
+      );
+      expect(insightShard.theme).toBe("multilingual-contrasts");
+      expect(() =>
+        ThematicInsightShardSchema.parse({
+          ...insightShard,
+          entries: [
+            {
+              id: "bad:entry",
+              theme: "multilingual-contrasts",
+              targetKind: "dossier",
+              slug: "bad-entry",
+              title: "Invalid Entry",
+              region: "africa",
+              year: 750,
+              dateLabel: "750 CE",
+              angle: "Missing citation must fail closed",
+              insight:
+                "Validating that ThematicInsightShardSchema rejects any entry referencing an absent citation ID.",
+              citations: ["missing-cite"],
+            },
+          ],
+          sources: [],
+        }),
+      ).toThrow(/Dangling citation/);
       const discStemPath = join(tempRoot, "apps/web/static/api/v1/discoveries/stem.json");
       const discHumPath = join(tempRoot, "apps/web/static/api/v1/discoveries/humanities.json");
       expect(readFileSync(discStemPath).length).toBeLessThanOrEqual(260 * 1024);

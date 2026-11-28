@@ -65,6 +65,7 @@ const DOSSIER_MAX_BYTES = 65 * 1024;
 const POLITY_BRIEF_MAX_BYTES = 56 * 1024;
 const NOTE_SHARD_MAX_BYTES = 260 * 1024;
 const CATALOG_DOTS_MAX_BYTES = 260 * 1024;
+const INSIGHT_SHARD_MAX_BYTES = 260 * 1024;
 const MUSEUM_GAP_MAX_YEARS = 150;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
@@ -963,6 +964,29 @@ function checkLiteratureShard(defects, stats) {
   }
 }
 
+function checkInsightShards(defects, stats) {
+  const insightsDir = join(API_DIR, "insights");
+  const insStats = checkJsonDirBudgets(
+    insightsDir,
+    INSIGHT_SHARD_MAX_BYTES,
+    "data/api/v1/insights",
+    defects,
+  );
+  stats.insightShardsCount = insStats.filesCount;
+  stats.maxInsightShardBytes = insStats.maxBytes;
+  if (!existsSync(insightsDir)) return;
+  for (const file of readdirSync(insightsDir).filter((f) => f.endsWith(".json"))) {
+    const shard = readJson(join(insightsDir, file));
+    for (const entry of shard.entries ?? []) {
+      stats.insightEntriesTotal += 1;
+      const loc = `insight:${entry.id}`;
+      checkTextHygiene(entry.angle, `${loc}.angle`, defects);
+      checkTextHygiene(entry.insight, `${loc}.insight`, defects);
+      checkTextHygiene(entry.primaryHook, `${loc}.primaryHook`, defects);
+    }
+  }
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -1022,6 +1046,7 @@ function checkRuntimeAndBuild(defects, stats) {
   stats.archiveShardsCount = archiveStats.filesCount;
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
   checkLiteratureShard(defects, stats);
+  checkInsightShards(defects, stats);
 
   const discoveriesDir = join(API_DIR, "discoveries");
   const discStats = checkJsonDirBudgets(
@@ -1110,7 +1135,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
 }
 
@@ -1168,6 +1193,9 @@ function createStats() {
     discoveriesShardsCount: 0,
     discoveriesTotal: 0,
     maxDiscoveriesShardBytes: 0,
+    insightShardsCount: 0,
+    insightEntriesTotal: 0,
+    maxInsightShardBytes: 0,
     maxDossierBytes: 0,
     noteShardsCount: 0,
     dotNotesTotal: 0,

@@ -30,6 +30,7 @@ import {
   ENTITY_PROMPT_VERSION,
   runSynthesizeEntities,
 } from "./entity-synthesis.ts";
+import { INSIGHT_PASS_SPECS, runSynthesizeInsightTheme } from "./insight-shards.ts";
 import {
   LANGUAGE_PASS_ID,
   LANGUAGE_PROMPT_VERSION,
@@ -181,6 +182,14 @@ const ENRICHMENT_PASS_SPECS: readonly EnrichmentPassSpec[] = [
     description:
       "Canonical slug-verified cross-polity edges (trade, war, diplomacy, vassalage, faith, science).",
   },
+  ...INSIGHT_PASS_SPECS.map((spec) => ({
+    passId: spec.passId,
+    targetKind: spec.targetKind,
+    domain: spec.domain,
+    promptVersion: spec.promptVersion,
+    status: "active" as const,
+    description: spec.description,
+  })),
   {
     passId: "lens.society",
     targetKind: "polity",
@@ -282,6 +291,12 @@ const PASS_RUNNERS: Readonly<Record<string, (opts: EnrichOptions) => Promise<unk
   [VOICE_PASS_ID]: (opts) => runSynthesizeVoices(opts),
   [DISCOVERY_PASS_ID]: (opts) => runSynthesizeDiscoveries(opts),
   [LINKS_PASS_ID]: (opts) => runSynthesizeLinksGraph(opts),
+  ...Object.fromEntries(
+    INSIGHT_PASS_SPECS.map((spec) => [
+      spec.passId,
+      (opts: EnrichOptions) => runSynthesizeInsightTheme(spec.theme, opts),
+    ]),
+  ),
   "dossier.insights": (opts) => runSynthesize(toDossierSynthesizeOpts(opts)),
 };
 

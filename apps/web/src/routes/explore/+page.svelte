@@ -11,6 +11,10 @@ import {
   type OriginTrailTheme,
   REGION_LABELS,
   SLIDER_MAX,
+  THEMATIC_INSIGHT_META,
+  THEMATIC_INSIGHT_THEMES,
+  type ThematicInsightEntry,
+  type ThematicInsightTheme,
   yearToWarpedSlider,
   type SearchHit,
   type SearchResponse,
@@ -29,6 +33,7 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { loadThematicInsightShard } from "#lib/insights-client.ts";
 import { LITERATURE_REPO_LABELS, loadLiteratureArchives } from "#lib/literature-client.ts";
 import {
   eraBounds,
@@ -262,6 +267,37 @@ const filteredLitWorks = $derived(
 );
 const litRepos = $derived([...new Set(litWorks.map((w) => w.repository))]);
 const litKinds = $derived([...new Set(litWorks.map((w) => w.kind))].sort());
+
+let activeInsightTheme = $state<ThematicInsightTheme | null>(null);
+let insightEntries = $state<ThematicInsightEntry[]>([]);
+let insightLoading = $state(false);
+let insightRegion = $state<WorldRegion | "all">("all");
+
+async function openInsightTheme(theme: ThematicInsightTheme) {
+  if (activeInsightTheme === theme) {
+    activeInsightTheme = null;
+    return;
+  }
+  activeInsightTheme = theme;
+  insightLoading = true;
+  try {
+    const shard = await loadThematicInsightShard(theme);
+    if (activeInsightTheme === theme) insightEntries = shard.entries;
+  } finally {
+    insightLoading = false;
+  }
+}
+
+const filteredInsightEntries = $derived(
+  insightEntries.filter((e) => insightRegion === "all" || e.region === insightRegion),
+);
+
+function insightHref(e: ThematicInsightEntry): string {
+  if (e.dossierSlug) return `/dossier/${e.dossierSlug}`;
+  if (e.entitySlug) return `/entity/${e.entitySlug}`;
+  if (e.politySlug) return `/?polity=${e.politySlug}`;
+  return `/explore?q=${encodeURIComponent(e.title)}`;
+}
 
 const jsonLd = $derived({
   "@context": "https://schema.org",
@@ -592,6 +628,59 @@ const jsonLd = $derived({
                     <span class="hit-title">{w.title} ↗</span>
                     <span class="hit-what">{w.author} · {LITERATURE_REPO_LABELS[w.repository]} · {REGION_LABELS[w.region]}</span>
                     <span class="hit-blurb">{w.excerpt}</span>
+                  </span>
+                </a>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      {/if}
+    </section>
+
+    <section id="insights" class="dir-block">
+      <h2>Deep Themes — Cross-Regional Synthesis</h2>
+      <p class="gz-intro">Lazy-loaded dossiers across non-English historiographies, structural shocks, daily economics, and natural philosophy.</p>
+      <div class="filters">
+        <nav class="types" aria-label="Select thematic insight archive">
+          {#each THEMATIC_INSIGHT_THEMES as theme (theme)}
+            <button
+              type="button"
+              class="gz-tab"
+              aria-pressed={activeInsightTheme === theme}
+              onclick={() => openInsightTheme(theme)}
+            >
+              {THEMATIC_INSIGHT_META[theme].label}
+            </button>
+          {/each}
+        </nav>
+        {#if activeInsightTheme}
+          <div class="selects">
+            <label>
+              <span class="visually-hidden">Region</span>
+              <select bind:value={insightRegion}>
+                <option value="all">All regions</option>
+                {#each WORLD_REGIONS as r (r)}<option value={r}>{REGION_LABELS[r]}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <span class="gz-aside tabular">{filteredInsightEntries.length} insights</span>
+        {/if}
+      </div>
+      {#if activeInsightTheme}
+        {#if insightLoading}
+          <p class="gz-intro">Loading {THEMATIC_INSIGHT_META[activeInsightTheme].label}…</p>
+        {:else if filteredInsightEntries.length === 0}
+          <p class="gz-intro">No thematic briefs compiled for this selection yet.</p>
+        {:else}
+          <ol class="hits">
+            {#each filteredInsightEntries.slice(0, 72) as e (e.id)}
+              <li>
+                <a href={insightHref(e)} class="hit">
+                  <span class="hit-date">{e.dateLabel}</span>
+                  <span class="hit-main">
+                    <span class="hit-title">{e.angle}</span>
+                    <span class="hit-what">{e.title} · {REGION_LABELS[e.region]}{e.contrastLangs?.length ? ` · ${e.contrastLangs.join("/")}` : ""}</span>
+                    <span class="hit-blurb">{e.insight}</span>
                   </span>
                 </a>
               </li>

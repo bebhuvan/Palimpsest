@@ -12,7 +12,6 @@ import { extractArticleVerifiedLinks } from "./rabbit-holes.ts";
 const DECODER = new TextDecoder();
 const DEFAULT_MULTILINGUAL_LANGS = ["zh", "ar", "es", "fr", "hi", "ta", "fa"] as const;
 
-/** @internal */
 export interface EvidencePacketInput {
   primaryQid?: Qid | undefined;
   primaryWpTitle?: string | undefined;
@@ -43,7 +42,6 @@ interface EvidenceRichnessVerdict {
   reason?: string | undefined;
 }
 
-/** @internal */
 export interface MultiArticleEvidencePacket {
   blockA: {
     qid?: Qid | undefined;
@@ -301,7 +299,6 @@ function checkEvidenceRichness(
 
 /**
  * Assemble a Blocks A–F multi-article evidence packet from pinned Vault records.
- * @internal exported for tests
  */
 export async function buildMultiArticleEvidencePacket(
   vault: Vault,
@@ -366,7 +363,6 @@ function appendPromptSection(lines: string[], header: string, entries: readonly 
 
 /**
  * Format a MultiArticleEvidencePacket into Blocks A–E prompt text for grounded synthesis.
- * @internal exported for tests
  */
 export function formatEvidencePacketPrompt(packet: MultiArticleEvidencePacket): string {
   const title = packet.blockA.wpTitle ?? packet.blockA.label ?? "Primary Topic";

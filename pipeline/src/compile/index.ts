@@ -1,11 +1,6 @@
 export { runBuild } from "./build.ts";
 export { CORE_HARVEST_QIDS, CORE_WIKISOURCE_TITLES } from "./catalogs/core/core-catalog.ts";
 export { type EnrichOptions, runEnrich } from "./enrichment.ts";
-/** @internal exported for tests until Phase 6B/6C synthesis wiring */
-export {
-  buildMultiArticleEvidencePacket,
-  formatEvidencePacketPrompt,
-} from "./evidence-packet.ts";
 export { harvestLiteratureIntoVault } from "./literature-archives.ts";
 export { runHarvestPolities, runSynthesizePolities } from "./polity-synthesis.ts";
 export { type R2SyncOptions, runR2Sync } from "./r2-sync.ts";

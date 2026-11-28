@@ -356,11 +356,13 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
       reasoning_effort: opts.reasoningEffort ?? "low",
     });
   }
+  const temperature =
+    route.route === "moonshot" && /^kimi-k[23]/i.test(route.model) ? 1 : (opts.temperature ?? 0.35);
   const payload: Record<string, unknown> = {
     model: route.model,
     messages,
     response_format: { type: "json_object" },
-    temperature: opts.temperature ?? 0.35,
+    temperature,
     max_tokens: opts.maxTokens ?? 2800,
   };
   if (shouldStreamRequest(route, opts)) {

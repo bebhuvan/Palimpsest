@@ -4,23 +4,26 @@ const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b
 
 const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
 const ERA_RANGE_RE =
-  /\b(\d{1,4})(?:\s*[–-]\s*|\s+(?:to|and|y|a|et|à|und|bis)\s+)(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
+  /\b(\d{1,4})(?:\s*[–-]\s*|\s+(?:to|and|y|a|et|à|und|bis)\s+)(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.\s*-\s*C\.|v\.\s*Chr\.))/gi;
 const BETWEEN_TEMPORAL_CUE_RE =
   /\b(?:built|carved|founded|dated|reigned|lived|ruled|written|minted|composed|struck|flourished|active|occupied|settled|established|era|period|years|circa)\b|\bc\./i;
 const UNIT_COUNT_NOUN_BODY =
-  "(?:artisans|soldiers|workers|people|men|women|troops|ships|tons|tonnes|kilometres|kilometers|km|meters|metres|m|centimeters|cm|millimeters|mm|miles|feet|ft|inches|years|days|months|weeks|hours|pages|lines|percent|%|coins|vessels|horses|cattle|families|households|villages|cities|books|volumes|scrolls|manuscripts|items|pieces|objects|fragments|verses|grams|kg|pounds|lbs)\\b";
+  "(?:(?:artisans|soldiers|workers|people|men|women|troops|ships|tons|tonnes|kilometres|kilometers|km|meters|metres|m|centimeters|cm|millimeters|mm|miles|feet|ft|inches|years|days|months|weeks|hours|pages|lines|percent|coins|vessels|horses|cattle|families|households|villages|cities|books|volumes|scrolls|manuscripts|items|pieces|objects|fragments|verses|grams|kg|pounds|lbs)\\b|%)";
 const ADJ_MODIFIER_RE =
-  "(?!(?:in|on|at|by|for|with|from|to|of|as|into|onto|upon|near|across|around|through|between|among|during|before|after|since|until|till|when|while|where|and|or|but|nor|so|yet|that|which|who|whom|whose|the|a|an|this|these|those|its|their|his|her|our|my|your)\\b)[a-z]+\\s+";
+  "(?:approximate|approx|estimated|roughly|nearly|about|around|some|total|extra|additional|skilled|unskilled|highly|local|foreign|armed|mounted|nomadic|coastal|inland|stone|bronze|silver|gold|copper|iron|wooden|ceramic|clay|painted|glazed|illuminated|printed|hand-[a-z]+|well-[a-z]+|fine|coarse|raw|dried|salted|fermented|woven|carved|engraved|cast|minted|surviving|extant|known|recorded|documented|remaining|metric|nautical|square|cubic|royal|imperial|sacred|monumental|rock-cut|ancient|medieval|early|late|different|distinct|separate|major|minor|large|small|tall|long|wide|deep|heavy|light|fresh|new|old|male|female|adult|young|full|half|double|single|multiple|various|several|hundred|thousand|million|billion|short)\\b\\s+";
 const UNIT_COUNT_PHRASE_RE = new RegExp(`^(?:${ADJ_MODIFIER_RE}){0,2}${UNIT_COUNT_NOUN_BODY}`, "i");
 const NON_YEAR_RANGE_PREFIX_RE =
   /\b(?:no|nos|vol|vols|p|pp|fig|cat|inv|ms|folio|folios|plate|plates|line|lines|verse|verses|ch|sec|box|lot|item)\s*\.?\s*$|#\s*$/i;
 const BETWEEN_YEARS_RE =
   /\bbetween\s+(\d{3,4})\s+and\s+(\d{3,4})(?=\s*(?:[.,;)\]]|\b(?:during|in\s+the|CE|AD|by|for|under|to|before|after|from)\b|$))/gi;
-const ERA_SUFFIX_RE = /\b(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.-C\.|v\.\s*Chr\.))/gi;
+const ERA_SUFFIX_RE =
+  /\b(\d{1,4})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.\s*-\s*C\.|v\.\s*Chr\.))/gi;
 const ERA_PREFIX_AD_RE = /\bAD\s*(\d{1,4})\b/gi;
-const ABBR_CE_RANGE_RE = /\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9])/g;
+const ABBR_CE_RANGE_RE =
+  /(?<![–-])\b(1\d{3}|20[0-2]\d)\s*[–-]\s*(\d{2})\b(?![a-zA-Z0-9–-]|[.,]\d)/g;
 const BARE_CE_RANGE_RE = /(?<![–-])\b(\d{3,4})\s*[–-]\s*(\d{3,4})\b(?![a-zA-Z0-9–-]|[.,]\d)/g;
-const BARE_CE_YEAR_RE = /\b(1\d{3}|20[0-2]\d)\b/g;
+const BARE_CE_YEAR_RE =
+  /(?<!\d[–-])\b(1\d{3}|20[0-2]\d)\b(?![.,]\d|\s*[–-]\s*\d+(?:\s*[–-]\s*\d|[.,]\d))/g;
 
 const NAMED_YEAR_KEYS = new Set([
   "reignStart",
@@ -45,12 +48,37 @@ const SKIP_OBJECT_KEYS = new Set([
 ]);
 
 function addSignedYear(target: Set<number>, year: number, isBce: boolean): void {
-  if (!Number.isInteger(year) || year < 1 || year > 2029) return;
+  const maxYear = isBce ? 4000 : 2029;
+  if (!Number.isInteger(year) || year < 1 || year > maxYear) return;
   target.add(isBce ? -year : year);
 }
 
 function sanitizeTextForYears(raw: string): string {
   return raw.replace(URL_RE, " ").replace(QID_RE, " ").replace(CITATION_ID_RE, " ");
+}
+
+function replaceBareRange(
+  text: string,
+  pattern: RegExp,
+  target: Set<number>,
+  abbreviated: boolean,
+): string {
+  return text.replace(
+    pattern,
+    (full, aStr: string, bStr: string, offset: number, source: string) => {
+      const before = source.slice(Math.max(0, offset - 24), offset);
+      const after = source.slice(offset + full.length).trimStart();
+      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_PHRASE_RE.test(after)) return " ";
+      const a = Number(aStr);
+      const b = abbreviated ? Number(`${aStr.slice(0, 2)}${bStr}`) : Number(bStr);
+      if (a >= 100 && b > a && b <= 2029) {
+        target.add(a);
+        target.add(b);
+        return " ";
+      }
+      return full;
+    },
+  );
 }
 
 function extractYearsFromText(raw: string, target: Set<number>): void {
@@ -115,33 +143,8 @@ function extractYearsFromText(raw: string, target: Set<number>): void {
     return " ";
   });
 
-  text = text.replace(ABBR_CE_RANGE_RE, (full, aStr: string, bStr: string) => {
-    const a = Number(aStr);
-    const b = Number(`${aStr.slice(0, 2)}${bStr}`);
-    if (b > a && b <= 2029) {
-      target.add(a);
-      target.add(b);
-      return " ";
-    }
-    return full;
-  });
-
-  text = text.replace(
-    BARE_CE_RANGE_RE,
-    (full, aStr: string, bStr: string, offset: number, source: string) => {
-      const before = source.slice(Math.max(0, offset - 24), offset);
-      const after = source.slice(offset + full.length).trimStart();
-      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_PHRASE_RE.test(after)) return full;
-      const a = Number(aStr);
-      const b = Number(bStr);
-      if (a >= 100 && b > a && b <= 2029) {
-        target.add(a);
-        target.add(b);
-        return " ";
-      }
-      return full;
-    },
-  );
+  text = replaceBareRange(text, ABBR_CE_RANGE_RE, target, true);
+  text = replaceBareRange(text, BARE_CE_RANGE_RE, target, false);
 
   for (const match of text.matchAll(BARE_CE_YEAR_RE)) {
     const y = Number(match[1]);

@@ -4910,4 +4910,49 @@ describe("deterministic live doors", () => {
       extractClaimedYears({ summary: "Carved between 600 and 800 in the dry season." }),
     ).toEqual([600, 800]);
   });
+
+  it("extracts 2030-4000 BCE and av.J.-C., closes ADJ_MODIFIER_RE verb/prep bypasses, and guards % and ABBR_CE_RANGE_RE", () => {
+    const oldKingdomAttested = extractAttestedYears([
+      "Old Kingdom spanned 2686–2181 BCE, 2686 y 2181 a. C., and Djoser reigned 2686–2667 BCE.",
+      "En Syrie, période 2500 à 2400 av.J.-C.",
+    ]);
+    for (const y of [-2686, -2181, -2667, -2500, -2400]) {
+      expect(oldKingdomAttested.has(y), `expected attested year ${y}`).toBe(true);
+    }
+    expect(
+      auditCandidateGrounding(
+        { rulerProfiles: [{ name: "Djoser", reignStart: -2686, reignEnd: -2667 }] },
+        oldKingdomAttested,
+      ),
+    ).toEqual({ ok: true, ungroundedYears: [], totalYears: 2 });
+
+    for (const verbOrPrep of [
+      "The dynasty flourished 700–800 minting gold coins.",
+      "The period 700–800 saw coastal cities expand.",
+      "Active 700–800 under local cities.",
+      "Fought 700–800 against nomadic troops.",
+      "Thrived 700–800 within walled cities.",
+      "Ruled 700–800 over coastal villages.",
+    ]) {
+      expect(extractClaimedYears({ summary: verbOrPrep }), verbOrPrep).toEqual([700, 800]);
+    }
+
+    for (const nonYear of [
+      "Found 300–400 hand-carved vessels and between 500 and 700, highly skilled artisans.",
+      "Grew 500–700% over the decade and rose 500–700 % later.",
+      "Index 1910-20.5 rose.",
+      "See pp. 1910-20.",
+      "Catalog 1910-20-30.",
+      "Population 1000-1200,000.",
+    ]) {
+      expect(extractClaimedYears({ summary: nonYear }), nonYear).toEqual([]);
+    }
+
+    expect(extractClaimedYears({ summary: "Crowned 1804–08 and rebuilt 1910–20." })).toEqual([
+      1804, 1808, 1910, 1920,
+    ]);
+    expect(extractClaimedYears({ summary: "Occupied 1000–1460s in pre-1914 records." })).toEqual([
+      1000, 1914,
+    ]);
+  });
 });

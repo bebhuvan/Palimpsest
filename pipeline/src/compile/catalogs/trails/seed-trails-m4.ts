@@ -23,6 +23,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Han stone reliefs and texts record salted soybean jiang sauces fermenting in Shandong courtyards",
         detail:
           "Han households fermented steamed soybeans and roasted grains with brine in earthenware crocks, turning seasonal harvests into savory paste and early liquid soy.",
+        dossierSlug: "changan-silk-road-126bce",
         citations: ["wpSpices"],
         arcToNext: {
           id: "trail-umami-1",
@@ -46,6 +47,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Industrial stone-lined vats at Gibraltar fermented tuna viscera and sea salt into imperial exports",
         detail:
           "Excavated cetariae salting tanks at Baelo Claudia supplied sealed clay amphorae of garum to Roman camps from Pompeii to Britain.",
+        dossierSlug: "rome-kushan-han-150",
         citations: ["wpSpices"],
         arcToNext: {
           id: "trail-umami-2",
@@ -69,6 +71,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Monk Kakushin refined miso liquid runoff into clear brewed soy sauce in Wakayama",
         detail:
           "Returning from Song China, Kakushin introduced Kinzanji miso whose cedar-vat pressings launched commercial Japanese shoyu brewing.",
+        dossierSlug: "hangzhou-song-printing-1200",
         citations: ["wpHistoryOfScience"],
         arcToNext: {
           id: "trail-umami-3",
@@ -92,6 +95,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Hooped tropical hardwood barrels pressed layered anchovies and sea salt into amber nước mắm",
         detail:
           "Carefully drained first-press liquid turned coastal Gulf catches into Vietnam's essential culinary seasoning traded across Indochina ports.",
+        entitySlug: "vietnamese-kiln-ceramics",
         citations: ["wpSpices"],
         arcToNext: {
           id: "trail-umami-4",
@@ -115,6 +119,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Chemists John Wheeley Lea and William Perrins bottled fermented tamarind-anchovy vinegar",
         detail:
           "Initially too pungent to drink fresh, the spiced Bengal-inspired mash mellowed after eighteen months in cellar casks—becoming a global bottled condiment.",
+        entitySlug: "cottonara-black-pepper-kitchen-globalization",
         citations: ["wpSpices"],
       },
     ],
@@ -140,6 +145,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Nile temple astronomers anchored a 365-day civic year to the heliacal rising of Sirius",
         detail:
           "Twelve thirty-day months plus five epagomenal festival days aligned irrigation accounting with the annual Nile inundation.",
+        entitySlug: "alexandreia-egypt-mint",
         citations: ["wpCalendarClock"],
         arcToNext: {
           id: "trail-cal-1",
@@ -163,6 +169,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Mesoamerican day-keepers interlocked 260-day and 365-day cycles into 52-year rounds",
         detail:
           "Stone monuments at Izapa bridged Olmec ritual timekeeping and Classic Maya astronomical stelae accurate across millennia.",
+        entitySlug: "maya-shell-numerals",
         citations: ["wpCalendarClock"],
         arcToNext: {
           id: "trail-cal-2",
@@ -210,6 +217,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Astronomer Aloysius Lilius and Pope Gregory XIII skipped ten October days to realign Easter",
         detail:
           "Dropping century leap years unless divisible by 400 cut seasonal drift, though Protestant, Orthodox, and Asian states adopted the rule across three centuries.",
+        dossierSlug: "year-1543",
         citations: ["wpCalendarClock"],
         arcToNext: {
           id: "trail-cal-4",
@@ -259,6 +267,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Mudbrick yakhchāl domes froze desert winter water via nocturnal radiation and wind-catchers",
         detail:
           "Thick lime-ash mortar walls insulated subterranean ice pits fed by gravity qanat channels, storing winter ice through blistering summers.",
+        entitySlug: "qanat-desert-engineering",
         citations: ["wpQanat", "wpHistoryOfScience"],
         arcToNext: {
           id: "trail-ice-1",
@@ -282,6 +291,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Mamluk relay runners and snow-ships hauled Lebanon snow to cool syrups and hospital wards",
         detail:
           "State-funded barid postal relays insulated mountain snow in felt and straw for royal kitchens and Cairo's Mansuri bimaristan pharmacy.",
+        entitySlug: "bimaristan-hospital-model",
         citations: ["wpBimaristan"],
         arcToNext: {
           id: "trail-ice-2",
@@ -305,6 +315,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Abul-Fazl recorded saltpeter-water swirling chilling imperial sherbets on the Ganges plain",
         detail:
           "Spinning metal flasks inside brine-and-saltpeter baths drew heat out chemically, pairing chemical cooling with winter ice harvested in earthen pans near Lahore.",
+        dossierSlug: "fatehpur-sikri-ibadat-1578",
         citations: ["wpHistoryOfScience"],
         arcToNext: {
           id: "trail-ice-3",
@@ -328,6 +339,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Sawdust-packed New England pond ice reached Calcutta's Ice House after four months at sea",
         detail:
           "Residents built a vaulted masonry Ice House on Hare Street, turning frozen American lakes into an Indian Ocean summer staple until mechanical ice plants arrived.",
+        entitySlug: "calcutta-presses-periodicals-universities",
         citations: ["wpHistoryOfScience"],
       },
     ],
@@ -377,6 +389,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Earliest surviving wooden pin-tumbler lock used falling pins lifted by a peg-toothed key",
         detail:
           "Inserting the toothbrush-like wooden key raised loose interior pins clear of the bolt shear line—the exact ancestor of modern Yale cylinders.",
+        entitySlug: "neo-assyrian-empire",
         citations: ["wpHistoryOfScience"],
         arcToNext: {
           id: "trail-lock-2",
@@ -400,6 +413,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Bronze and iron warded locks paired internal metal obstacles with wearable finger-ring keys",
         detail:
           "Ash-buried Pompeian strongboxes preserve spring bolts and intricate keyhole wards protecting household ledgers and coin chests.",
+        entitySlug: "rome-mint",
         citations: ["wpHistoryOfScience"],
         arcToNext: {
           id: "trail-lock-3",
@@ -423,6 +437,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Ming locksmiths forged brass fish and dragon spring padlocks with concealed puzzle slides",
         detail:
           "Even holding the right key could not open a Suzhou trick lock without pressing hidden fins or sliding false belly plates in exact sequence.",
+        dossierSlug: "beijing-grand-canal-1449",
         citations: ["wpHistoryOfScience"],
         arcToNext: {
           id: "trail-lock-4",
@@ -446,6 +461,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Jeremiah Chubb's lever lock jammed deliberately on pick attempts, launching modern safes",
         detail:
           "An internal detector spring trapped any false probe while signaling the rightful owner—standing unbeaten at Portsmouth naval trials.",
+        entitySlug: "clockwork-celestial-globe-by-emmoser",
         citations: ["wpHistoryOfScience"],
       },
     ],
@@ -543,6 +559,7 @@ const M4_TRAIL_SPECS: readonly BraidedTrailSpec[] = [
           "Foreign student corporations hired law professors and coined the corporate term universitas",
         detail:
           "Fining teachers who arrived late or skipped hard statutes, Bologna's student-led law school granted degrees recognized across Latin Christendom.",
+        dossierSlug: "salerno-trotula-medicine-1120",
         citations: ["wpConstitutionLaw", "wpLibrariesHistory"],
       },
     ],

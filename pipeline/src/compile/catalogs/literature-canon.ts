@@ -1196,7 +1196,7 @@ export const TIER_B_LITERATURE_CANON: readonly LiteratureCanonSeed[] = [
     url: "https://fr.wikisource.org/wiki/Special:Search/Memoir_%26_Constitutional_Proclamations_of_Toussaint_Louverture",
     pdBasis: "cc-by-sa",
     editorialHook:
-      "Dictated in Fort de Joux prison alongside the 1801 Saint-Domingue abolitionist constitution.",
+      "Prison memoir dictated at Fort de Joux (1802) defending his governance and 1801 Saint-Domingue constitution against Napoleonic re-enslavement.",
     stripVictorianPreface: false,
   },
   {

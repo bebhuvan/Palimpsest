@@ -46,7 +46,6 @@ export const M4_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "West African Lost-Wax Casting Heritage",
         summary:
           "Lower Niger bronze workshops preceded Ile-Ife's twelfth-to-fourteenth-century brass portrait casting tradition.",
-        dossierSlug: "ile-ife-oyo-yoruba-1300",
       },
     ],
     beacons: [
@@ -452,7 +451,6 @@ export const M4_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Shang Bronze Piece-Molds to Zhou Script",
         summary:
           "Shang ceramic piece-mold bronze foundries and oracle scripts shaped Western Zhou ritual vessels and annals.",
-        dossierSlug: "zhou-iron-chariots-650bce",
       },
     ],
     beacons: [
@@ -733,7 +731,6 @@ export const M4_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Frankincense & Myrrh Caravan Corridor",
         summary:
           "Camel caravans carried South Arabian incense past Nabataean cistern stations to Mediterranean ports.",
-        dossierSlug: "aksum-red-sea-350",
       },
       {
         id: "arc-m4-petra-rome-50",

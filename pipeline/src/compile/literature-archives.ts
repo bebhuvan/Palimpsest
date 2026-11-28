@@ -93,7 +93,18 @@ const REPO_CITATION_MAP: Record<LiteratureWork["repository"], SourceCitation> = 
 };
 
 function parseValidYear(raw: unknown, fallback: Year = 1900): Year {
-  const num = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? ""), 10);
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) && raw !== 0 && raw >= -3400 && raw <= 2024
+      ? (raw as Year)
+      : fallback;
+  }
+  const str = String(raw ?? "").trim();
+  const match = /\b(\d{1,4})\b/.exec(str);
+  if (!match?.[1]) return fallback;
+  let num = Number.parseInt(match[1], 10);
+  if (/\b(?:bce?|before\s+common\s+era)\b/i.test(str) || /^\s*-/.test(str)) {
+    num = -Math.abs(num);
+  }
   if (!Number.isInteger(num) || num === 0 || num < -3400 || num > 2024) return fallback;
   return num as Year;
 }
@@ -141,14 +152,18 @@ function inferRegionFromMeta(text: string): WorldRegion {
 }
 
 function matchRelatedSlugs(
-  work: { region: WorldRegion; year: Year; title: string; author: string },
+  work: { region: WorldRegion; year: Year; title: string; author: string; editorialHook?: string },
   dossiers: readonly Dossier[],
   briefs: readonly PolityBrief[],
 ): { dossierSlugs: string[]; politySlugs: string[] } {
-  const words = `${work.title} ${work.author}`
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 4);
+  const haystack = `${work.title} ${work.author} ${work.editorialHook ?? ""}`.toLowerCase();
+  const words = haystack.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+
+  const scoreDossier = (d: Dossier): number => {
+    const t = `${d.slug} ${d.title}`.toLowerCase();
+    const hits = words.filter((w) => t.includes(w)).length;
+    return hits * 10_000 - Math.abs(d.focalYear - work.year);
+  };
 
   const dossierSlugs = dossiers
     .filter((d) => {
@@ -157,16 +172,21 @@ function matchRelatedSlugs(
       const titleHit = words.some((w) => d.title.toLowerCase().includes(w));
       return inSpan || titleHit;
     })
-    .sort((a, b) => Math.abs(a.focalYear - work.year) - Math.abs(b.focalYear - work.year))
+    .sort((a, b) => scoreDossier(b) - scoreDossier(a))
     .slice(0, 3)
     .map((d) => d.slug);
+
+  const polityHits = (b: PolityBrief): number => {
+    const pText = `${b.slug} ${b.name}`.toLowerCase();
+    return words.filter((w) => w.length >= 5 && pText.includes(w)).length;
+  };
 
   const politySlugs = briefs
     .filter((b) => {
       if (b.region !== work.region) return false;
       return work.year >= b.from - 60 && work.year <= b.to + 60;
     })
-    .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2)
+    .sort((a, b) => polityHits(b) - polityHits(a) || b.maxAreaKm2 - a.maxAreaKm2)
     .slice(0, 3)
     .map((b) => b.slug);
 

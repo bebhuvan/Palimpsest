@@ -44,6 +44,14 @@ import {
   runSynthesizePolities,
   type SynthesizePolitiesOptions,
 } from "./polity-synthesis.ts";
+import {
+  runSynthesizePrimarySourceBriefings,
+  runSynthesizeYearZeitgeists,
+  SOURCE_BRIEFING_PASS_ID,
+  SOURCE_BRIEFING_PROMPT_VERSION,
+  ZEITGEIST_PASS_ID,
+  ZEITGEIST_PROMPT_VERSION,
+} from "./primary-source-synthesis.ts";
 import { runSynthesize } from "./run-synthesize.ts";
 import { PROMPT_VERSION } from "./synthesis.ts";
 import { runSynthesizeVoices, VOICE_PASS_ID, VOICE_PROMPT_VERSION } from "./voice-synthesis.ts";
@@ -182,6 +190,24 @@ const ENRICHMENT_PASS_SPECS: readonly EnrichmentPassSpec[] = [
     description:
       "Canonical slug-verified cross-polity edges (trade, war, diplomacy, vassalage, faith, science).",
   },
+  {
+    passId: SOURCE_BRIEFING_PASS_ID,
+    targetKind: "dossier",
+    domain: "mind",
+    promptVersion: SOURCE_BRIEFING_PROMPT_VERSION,
+    status: "active",
+    description:
+      "Primary-source reading notes (fromTheSource) across dossiers, polities, and landmark Culture works.",
+  },
+  {
+    passId: ZEITGEIST_PASS_ID,
+    targetKind: "zeitgeist",
+    domain: "mind",
+    promptVersion: ZEITGEIST_PROMPT_VERSION,
+    status: "active",
+    description:
+      "Cross-continental Year Zeitgeist cultural syntheses spanning BCE to 20th-century pivotal years.",
+  },
   ...INSIGHT_PASS_SPECS.map((spec) => ({
     passId: spec.passId,
     targetKind: spec.targetKind,
@@ -227,6 +253,7 @@ const ENRICHMENT_PASS_SPECS: readonly EnrichmentPassSpec[] = [
 export interface EnrichOptions extends SynthesizePolitiesOptions {
   passId?: string | undefined;
   list?: boolean | undefined;
+  scope?: readonly string[] | undefined;
 }
 
 function resolvePinnedCount(
@@ -235,6 +262,11 @@ function resolvePinnedCount(
 ): number {
   if (spec.passId === "polity.core") return counts.polities;
   if (spec.passId === "dossier.insights") return counts.dossiers;
+  if (spec.passId === SOURCE_BRIEFING_PASS_ID) {
+    return counts.passes
+      .filter((p) => p.passId === spec.passId && p.promptVersion === spec.promptVersion)
+      .reduce((sum, p) => sum + p.count, 0);
+  }
   const hit = counts.passes.find(
     (p) => p.passId === spec.passId && p.promptVersion === spec.promptVersion,
   );
@@ -291,6 +323,8 @@ const PASS_RUNNERS: Readonly<Record<string, (opts: EnrichOptions) => Promise<unk
   [VOICE_PASS_ID]: (opts) => runSynthesizeVoices(opts),
   [DISCOVERY_PASS_ID]: (opts) => runSynthesizeDiscoveries(opts),
   [LINKS_PASS_ID]: (opts) => runSynthesizeLinksGraph(opts),
+  [SOURCE_BRIEFING_PASS_ID]: (opts) => runSynthesizePrimarySourceBriefings(opts),
+  [ZEITGEIST_PASS_ID]: (opts) => runSynthesizeYearZeitgeists(opts),
   ...Object.fromEntries(
     INSIGHT_PASS_SPECS.map((spec) => [
       spec.passId,

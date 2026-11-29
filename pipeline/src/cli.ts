@@ -22,6 +22,7 @@ import {
   harvestArchiveOcrBookIntoVault,
   harvestCommonsFilesIntoVault,
   harvestCultureCatalogsIntoVault,
+  harvestCuratedArchiveOcrCatalog,
   harvestMuseumsIntoVault,
   harvestQidsIntoVault,
   harvestWikiquoteIntoVault,
@@ -437,6 +438,9 @@ function parseEnrichArgs(args: readonly string[]): EnrichOptions {
     if (arg === "--pass") {
       opts.passId = requireFlagValue(args, i, arg);
       i += 1;
+    } else if (arg === "--scope") {
+      opts.scope = parseCommaListFlag(requireFlagValue(args, i, arg), arg);
+      i += 1;
     } else if (arg === "--list") {
       opts.list = true;
     } else {
@@ -444,6 +448,68 @@ function parseEnrichArgs(args: readonly string[]): EnrichOptions {
     }
   }
   return opts;
+}
+
+function parseHarvestArchiveOcrArgs(args: readonly string[]): {
+  useCatalog: boolean;
+  limit: number | undefined;
+  ids: string[];
+} {
+  let useCatalog = false;
+  let limit: number | undefined;
+  const ids: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (!arg) continue;
+    if (arg === "--catalog") {
+      useCatalog = true;
+    } else if (arg === "--limit") {
+      limit = parsePositiveNum(requireFlagValue(args, i, arg), arg, true);
+      i += 1;
+    } else if (!arg.startsWith("--")) {
+      ids.push(arg);
+    }
+  }
+  return { useCatalog, limit, ids };
+}
+
+async function harvestExplicitIaIds(vault: Vault, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const outcome = await harvestArchiveOcrBookIntoVault(vault, id);
+    const chapInfo = outcome.payload
+      ? ` [${outcome.payload.chapters.length} chapters, score=${outcome.payload.readabilityScore}]`
+      : "";
+    console.log(
+      `OCR ${id}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ""}${chapInfo}`,
+    );
+  }
+}
+
+async function runHarvestArchiveOcrCommand(args: readonly string[]): Promise<void> {
+  const { useCatalog, limit, ids } = parseHarvestArchiveOcrArgs(args);
+  if (!useCatalog && ids.length === 0) {
+    console.error(
+      "Usage: node pipeline/src/cli.ts harvest-archive-ocr <--catalog | iaId...> [--limit N]",
+    );
+    process.exit(1);
+  }
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    if (useCatalog) {
+      const res = await harvestCuratedArchiveOcrCatalog(vault, {
+        ...(limit !== undefined ? { limit } : {}),
+        ...(ids.length > 0 ? { iaIds: ids } : {}),
+      });
+      console.log(
+        `OCR catalog: pinned=${res.pinned}, skipped=${res.skipped}, rejected=${res.rejected}, failed=${res.failed.length}`,
+      );
+      if (res.failed.length > 0) console.error(res.failed.slice(0, 15).join("\n"));
+      return;
+    }
+    await harvestExplicitIaIds(vault, limit !== undefined ? ids.slice(0, limit) : ids);
+  } finally {
+    vault.close();
+  }
 }
 
 function parseR2SyncArgs(args: readonly string[]): R2SyncOptions {
@@ -513,22 +579,7 @@ if (command === "build") {
     vault.close();
   }
 } else if (command === "harvest-archive-ocr") {
-  const ids = process.argv.slice(3).filter((arg) => arg && !arg.startsWith("--"));
-  if (ids.length === 0) {
-    console.error("Usage: node pipeline/src/cli.ts harvest-archive-ocr <iaId...>");
-    process.exit(1);
-  }
-  const vault = new Vault(join(process.cwd(), "data/vault"));
-  try {
-    for (const id of ids) {
-      const outcome = await harvestArchiveOcrBookIntoVault(vault, id);
-      console.log(
-        `OCR ${id}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ""}${outcome.payload ? ` [${outcome.payload.chapters.length} chapters, score=${outcome.payload.readabilityScore}]` : ""}`,
-      );
-    }
-  } finally {
-    vault.close();
-  }
+  await runHarvestArchiveOcrCommand(process.argv.slice(3));
 } else if (command === "relief") {
   const levels = buildReliefTiles(
     join(process.cwd(), "data/raw/SR_50M.zip"),

@@ -48,7 +48,7 @@ const MAX_DENSITY_BYTES = 16 * 1024;
 const MAX_SHARD_BYTES = 240 * 1024;
 const MAX_SHARD_CANDIDATE_WORKS = 450;
 
-const VAULT_CULTURE_PINS: ReadonlyArray<{ source: SourceKind; key: string }> = [
+export const VAULT_CULTURE_PINS: ReadonlyArray<{ source: SourceKind; key: string }> = [
   { source: "wikisource", key: "culture:wikisource-catalog" },
   { source: "gutenberg", key: "culture:gutenberg-catalog" },
   { source: "standard-ebooks", key: "culture:standard-ebooks-catalog" },

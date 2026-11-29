@@ -111,7 +111,10 @@ function parseValidYear(raw: unknown, fallback: Year = 1900): Year {
 
 function normalizePaperLanternsUrl(rawUrl: string): string {
   const cleaned = rawUrl.replace(/^https?:\/\/localhost:\d+/i, "https://paperlanterns.ink");
-  return /^https?:\/\//i.test(cleaned) ? cleaned : "https://paperlanterns.ink/";
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  return cleaned.startsWith("/")
+    ? `https://paperlanterns.ink${cleaned}`
+    : "https://paperlanterns.ink/";
 }
 
 function mapPaperLanternsKind(form: string): LiteratureWorkKind {
@@ -307,6 +310,13 @@ function formatAkExcerpt(
   return trimCleanSentences(raw, 340);
 }
 
+function resolveAkBookUrl(book: RawAkBookItem): string {
+  if (book.url?.startsWith("http")) return book.url;
+  if (book.id) return `https://akshara.ink/books/${encodeURIComponent(book.id)}/`;
+  if (book.url?.startsWith("/")) return `https://akshara.ink${book.url}`;
+  return "https://akshara.ink/";
+}
+
 function toAkSiteWork(
   book: RawAkBookItem,
   usedIds: Set<string>,
@@ -338,7 +348,7 @@ function toAkSiteWork(
       `${book.shelf || "Project Akshara"} digitized edition by ${author} (${statsNote}).`,
       220,
     ),
-    url: book.url?.startsWith("http") ? book.url : "https://akshara.ink/",
+    url: resolveAkBookUrl(book),
     pdBasis: "cc0",
     citationId: REPO_CITATION_MAP.akshara.id,
   };

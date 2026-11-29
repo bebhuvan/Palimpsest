@@ -951,7 +951,7 @@ function buildVolumeCitation(
   title: string,
   pubYear: number,
   pdBasis: PdBasis,
-  archiveUrl: string | undefined,
+  _archiveUrl: string | undefined,
 ): SourceCitation {
   const license =
     pdBasis === "pd-worldwide"
@@ -963,7 +963,7 @@ function buildVolumeCitation(
     id: `pl-vol-${bookId}`,
     source: "paper-lanterns",
     title: `Paper Lanterns — ${title} (${pubYear})`,
-    ...(archiveUrl ? { url: archiveUrl } : {}),
+    url: `https://paperlanterns.ink/collections/${encodeURIComponent(bookId)}/`,
     license,
     pdBasis,
   };

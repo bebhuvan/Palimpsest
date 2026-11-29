@@ -115,8 +115,8 @@ const PROMISES = [
       things. Beneath them, <strong>{n(data.stats.politiesCount)}</strong> borders through time,
       <strong>{n(data.stats.citiesCount)}</strong> historical cities and
       <strong>{n(data.stats.languagesCount)}</strong> languages. From the archives,
-      <strong>{n(data.stats.lettersCount)}</strong> letters in their writers' own words,
-      <strong>{n(data.stats.aksharaBooksCount)}</strong> rare books with
+      <strong>{n(data.stats.lettersCount)}</strong> <a class="text-link" href="https://paperlanterns.ink/" target="_blank" rel="noreferrer">letters (Paper Lanterns)</a> in their writers' own words,
+      <strong>{n(data.stats.aksharaBooksCount)}</strong> <a class="text-link" href="https://akshara.ink/" target="_blank" rel="noreferrer">rare books (Project Akshara)</a> with
       <strong>{n(data.stats.aksharaTablesCount)}</strong> tables drawn from them, and
       <strong>{n(data.stats.museumCount)}</strong> museum objects and coins.
     </p>

@@ -574,9 +574,6 @@ function buildAksharaBookEntry(
     coords: COORD_PINS.delhi,
   };
   const subtitle = entry.subtitle?.trim();
-  const archiveUrl = entry.archive_id
-    ? `https://archive.org/details/${entry.archive_id}`
-    : undefined;
 
   const summary = AksharaBookSummarySchema.parse({
     bookId: entry.book_id,
@@ -619,7 +616,7 @@ function buildAksharaBookEntry(
     id: `ak-book-${entry.book_id}`,
     source: "akshara",
     title: `Project Akshara — ${entry.authors.join(", ")}, ${entry.title} (${entry.publication_year})`,
-    ...(archiveUrl ? { url: archiveUrl } : {}),
+    url: `https://akshara.ink/books/${encodeURIComponent(entry.book_id)}/`,
     license: "CC0 1.0 Universal (Public Domain Dedication; Project Akshara)",
     pdBasis,
   };

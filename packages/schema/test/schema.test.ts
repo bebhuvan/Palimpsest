@@ -1256,8 +1256,12 @@ describe("historical time, spherical geo & schema invariants", () => {
     ).toBe(false);
   });
 
-  it("registers all 7 thematic insight themes and fails closed on dangling shard citations", () => {
-    expect(THEMATIC_INSIGHT_THEMES).toHaveLength(7);
+  it("registers all 11 thematic insight themes and fails closed on dangling shard citations", () => {
+    expect(THEMATIC_INSIGHT_THEMES).toHaveLength(11);
+    expect(THEMATIC_INSIGHT_THEMES).toContain("love-grief-private-life");
+    expect(THEMATIC_INSIGHT_THEMES).toContain("food-medicine-chemistry");
+    expect(THEMATIC_INSIGHT_THEMES).toContain("laws-trials-dissent");
+    expect(THEMATIC_INSIGHT_THEMES).toContain("inventions-everyday-objects");
     for (const theme of THEMATIC_INSIGHT_THEMES) {
       const meta = THEMATIC_INSIGHT_META[theme];
       expect(meta.label.length).toBeGreaterThan(5);

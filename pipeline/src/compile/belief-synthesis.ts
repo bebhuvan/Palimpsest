@@ -5,7 +5,7 @@ import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
 
 export const BELIEF_PASS_ID = "belief.core";
 export const BELIEF_PROMPT_VERSION = "belief-v1.0";
-const DEFAULT_BELIEF_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_BELIEF_MODEL = "gemini/gemini-3.8-flash";
 
 const BELIEF_SYSTEM_PROMPT = `You write lucid, concrete, non-devotional histories of sacred sites, script birthplaces, libraries, monasteries, universities, and pilgrimage centers for Palimpsest.
 

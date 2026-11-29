@@ -38,7 +38,12 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
-import { loadThematicInsightShard } from "#lib/insights-client.ts";
+import {
+  findNextCrossThemeHop,
+  type InsightTrailHop,
+  loadThematicInsightShard,
+  recordInsightTrailHop,
+} from "#lib/insights-client.ts";
 import { LITERATURE_REPO_LABELS, loadLiteratureArchives } from "#lib/literature-client.ts";
 import {
   eraBounds,
@@ -318,19 +323,23 @@ let insightError = $state<string | null>(null);
 let insightRegion = $state<WorldRegion | "all">("all");
 let insightEra = $state<SearchEraId>("all");
 let insightQuery = $state("");
-let surpriseInsight = $state<{ theme: ThematicInsightTheme; entry: ThematicInsightEntry } | null>(null);
+let surpriseInsight = $state<InsightTrailHop | null>(null);
 let surpriseLoading = $state(false);
+let threadLoading = $state(false);
+let sessionTrail = $state<InsightTrailHop[]>([]);
+let spotlightEl = $state<HTMLElement | null>(null);
 const INSIGHT_REGION_OPTIONS: ReadonlyArray<{ id: WorldRegion | "all"; label: string }> = [
   { id: "all", label: "All regions" },
   ...WORLD_REGIONS.map((r) => ({ id: r, label: REGION_LABELS[r] })),
 ];
 
-async function openInsightTheme(theme: ThematicInsightTheme) {
-  if (activeInsightTheme === theme) {
-    activeInsightTheme = null;
-    return;
-  }
-  activeInsightTheme = theme;
+function resetInsightFilters() {
+  insightRegion = "all";
+  insightEra = "all";
+  insightQuery = "";
+}
+
+async function loadActiveThemeEntries(theme: ThematicInsightTheme) {
   insightLoading = true;
   insightError = null;
   try {
@@ -346,27 +355,102 @@ async function openInsightTheme(theme: ThematicInsightTheme) {
   }
 }
 
+async function openInsightTheme(theme: ThematicInsightTheme) {
+  if (activeInsightTheme === theme) {
+    activeInsightTheme = null;
+    return;
+  }
+  activeInsightTheme = theme;
+  await loadActiveThemeEntries(theme);
+}
+
 async function pickSurpriseInsight() {
-  if (surpriseLoading) return;
+  if (surpriseLoading || threadLoading) return;
   surpriseLoading = true;
   try {
     const pool = [...THEMATIC_INSIGHT_THEMES];
-    const pickedTheme =
-      pool[Math.floor(Math.random() * pool.length)] ?? "follies-satire-absurdities";
+    const visitedIds = new Set(sessionTrail.map((h) => h.entry.id));
+    const pickedTheme = pool[Math.floor(Math.random() * pool.length)] ?? THEMATIC_INSIGHT_THEMES[0];
     const shard = await loadThematicInsightShard(pickedTheme);
-    const candidates = shard.entries.filter((e) => e.id !== surpriseInsight?.entry.id);
-    const entry =
-      candidates[Math.floor(Math.random() * candidates.length)] ?? shard.entries[0];
+    const unseen = shard.entries.filter(
+      (e) => e.id !== surpriseInsight?.entry.id && !visitedIds.has(e.id),
+    );
+    const candidates =
+      unseen.length > 0 ? unseen : shard.entries.filter((e) => e.id !== surpriseInsight?.entry.id);
+    const entry = candidates[Math.floor(Math.random() * candidates.length)] ?? shard.entries[0];
     if (entry) {
-      surpriseInsight = { theme: pickedTheme, entry };
+      const hop: InsightTrailHop = {
+        theme: pickedTheme,
+        entry,
+        reason: "Surprise Rabbit Hole",
+      };
+      surpriseInsight = hop;
+      sessionTrail = recordInsightTrailHop(sessionTrail, hop);
       activeInsightTheme = pickedTheme;
       insightEntries = shard.entries;
       insightError = null;
+      resetInsightFilters();
     }
   } catch {
     insightError = "Could not load a surprise insight shard right now.";
   } finally {
     surpriseLoading = false;
+  }
+}
+
+async function pullNextThread(
+  sourceTheme: ThematicInsightTheme,
+  sourceEntry: ThematicInsightEntry,
+  scrollToSpotlight = false,
+) {
+  if (threadLoading || surpriseLoading) return;
+  threadLoading = true;
+  insightError = null;
+  try {
+    const baseTrail = sessionTrail.some((h) => h.entry.id === sourceEntry.id)
+      ? sessionTrail
+      : recordInsightTrailHop(sessionTrail, { theme: sourceTheme, entry: sourceEntry });
+    const match = await findNextCrossThemeHop({
+      currentTheme: sourceTheme,
+      currentEntry: sourceEntry,
+      trail: baseTrail,
+    });
+    if (!match) {
+      insightError = "No additional thematic archives are available to hop to yet.";
+      return;
+    }
+    const hop: InsightTrailHop = {
+      theme: match.theme,
+      entry: match.entry,
+      reason: match.reason,
+    };
+    sessionTrail = recordInsightTrailHop(baseTrail, hop);
+    surpriseInsight = hop;
+    activeInsightTheme = match.theme;
+    insightEntries = match.shard.entries;
+    insightLoading = false;
+    resetInsightFilters();
+    if (scrollToSpotlight && spotlightEl && spotlightEl.getBoundingClientRect().top < 0) {
+      spotlightEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  } catch {
+    insightError = "Could not follow the next thematic thread right now.";
+  } finally {
+    threadLoading = false;
+  }
+}
+
+async function jumpToTrailHop(hop: InsightTrailHop) {
+  surpriseInsight = hop;
+  activeInsightTheme = hop.theme;
+  resetInsightFilters();
+  await loadActiveThemeEntries(hop.theme);
+}
+
+function clearSessionTrail() {
+  sessionTrail = [];
+  if (surpriseInsight) {
+    surpriseInsight = { theme: surpriseInsight.theme, entry: surpriseInsight.entry };
   }
 }
 
@@ -743,18 +827,52 @@ const jsonLd = $derived({
       <div class="lit-dir-head">
         <div>
           <h2>Deep Themes — Cross-Regional Synthesis</h2>
-          <p class="gz-intro">Seven lazy-loaded thematic archives across non-English historiographies, follies and satire, philosophical ruptures, daily economics, natural philosophy, and moral reckonings.</p>
+          <p class="gz-intro">Eleven lazy-loaded thematic archives across non-English historiographies, love and private life, food and chemistry, law and dissent, everyday inventions, follies and satire, philosophical ruptures, economics, and moral reckonings.</p>
         </div>
-        <button type="button" class="gz-action" onclick={pickSurpriseInsight} disabled={surpriseLoading}>
+        <button type="button" class="gz-action" onclick={pickSurpriseInsight} disabled={surpriseLoading || threadLoading}>
           <span class="gz-medal"><Icon name="wander" size={16} /></span>
           {surpriseLoading ? "Pulling a thread…" : "Surprise Rabbit Hole"}
         </button>
       </div>
+      {#if sessionTrail.length > 0}
+        <nav class="trail-crumbs" aria-label="Session discovery trail">
+          <span class="gz-label crumbs-label">Session thread</span>
+          <ol class="crumbs-list">
+            {#each sessionTrail as hop, i (hop.entry.id)}
+              {@const active = surpriseInsight?.entry.id === hop.entry.id}
+              <li class="crumb-item">
+                {#if i > 0}<span class="crumb-sep" aria-hidden="true">→</span>{/if}
+                <button
+                  type="button"
+                  class="crumb-btn"
+                  class:active
+                  aria-current={active ? "step" : undefined}
+                  title={`${hop.entry.angle} — ${hop.entry.title}`}
+                  onclick={() => void jumpToTrailHop(hop)}
+                >
+                  <span class="crumb-num">{roman(i + 1)}.</span>
+                  <span>{THEMATIC_INSIGHT_META[hop.theme].label}</span>
+                  <span class="crumb-year">({hop.entry.dateLabel})</span>
+                </button>
+              </li>
+            {/each}
+          </ol>
+          <button type="button" class="text-link crumbs-clear" onclick={clearSessionTrail}>
+            Clear trail
+          </button>
+        </nav>
+      {/if}
       {#if surpriseInsight}
         {@const se = surpriseInsight.entry}
-        <div class="surprise-spotlight">
+        {@const st = surpriseInsight.theme}
+        <div class="surprise-spotlight" bind:this={spotlightEl}>
           <div class="hit-title-row">
-            <span class="insight-lens">{THEMATIC_INSIGHT_META[surpriseInsight.theme].label} · {se.dateLabel}</span>
+            <span class="spotlight-meta">
+              <span class="insight-lens">{THEMATIC_INSIGHT_META[st].label} · {se.dateLabel}</span>
+              {#if surpriseInsight.reason}
+                <span class="hop-reason">{surpriseInsight.reason}</span>
+              {/if}
+            </span>
             <div class="insight-doors">
               <a href={insightHref(se)} class="door-badge">{insightDoorLabel(se)}</a>
               <a href={`/?year=${se.year}`} class="door-badge globe-door">Globe ({se.dateLabel}) →</a>
@@ -764,6 +882,17 @@ const jsonLd = $derived({
           <p class="hit-what">{se.title} · {REGION_LABELS[se.region]}</p>
           <p class="hit-blurb">{se.insight}</p>
           {#if se.primaryHook}<p class="hit-hook">Primary: {se.primaryHook}</p>{/if}
+          <div class="spotlight-foot">
+            <button
+              type="button"
+              class="thread-pull-btn"
+              onclick={() => void pullNextThread(st, se)}
+              disabled={threadLoading || surpriseLoading}
+            >
+              <Icon name="wander" size={14} />
+              <span>{threadLoading ? "Pulling next thread…" : "Pull next thread →"}</span>
+            </button>
+          </div>
         </div>
       {/if}
       <div class="insight-grid" role="group" aria-label="Select thematic insight archive">
@@ -833,7 +962,7 @@ const jsonLd = $derived({
             <ol class="hits insight-hits">
               {#each filteredInsightEntries.slice(0, 72) as e (e.id)}
                 <li>
-                  <div class="hit insight-hit">
+                  <div class="hit insight-hit" class:focused={surpriseInsight?.entry.id === e.id}>
                     <span class="hit-date">{e.dateLabel}</span>
                     <span class="hit-main">
                       <span class="hit-title-row">
@@ -841,6 +970,17 @@ const jsonLd = $derived({
                         <span class="insight-doors">
                           <a href={insightHref(e)} class="door-badge">{insightDoorLabel(e)}</a>
                           <a href={`/?year=${e.year}`} class="door-badge globe-door">Globe ({e.dateLabel}) →</a>
+                          {#if activeInsightTheme}
+                            {@const currentTheme = activeInsightTheme}
+                            <button
+                              type="button"
+                              class="door-badge thread-door"
+                              onclick={() => void pullNextThread(currentTheme, e, true)}
+                              disabled={threadLoading || surpriseLoading}
+                            >
+                              Pull next thread →
+                            </button>
+                          {/if}
                         </span>
                       </span>
                       <span class="hit-what">{e.title} · {REGION_LABELS[e.region]}{e.contrastLangs?.length ? ` · ${e.contrastLangs.join(" / ").toUpperCase()}` : ""}</span>
@@ -1535,6 +1675,131 @@ const jsonLd = $derived({
     border: 1px solid var(--rubric);
     border-left: 4px solid var(--rubric);
     background: color-mix(in srgb, var(--rubric) 4%, transparent);
+    scroll-margin-top: 24px;
+  }
+  .spotlight-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+  }
+  .hop-reason {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+  .spotlight-foot {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--rubric) 25%, transparent);
+    display: flex;
+    justify-content: flex-end;
+  }
+  .thread-pull-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border: 1px solid var(--rubric);
+    border-radius: 2px;
+    background: transparent;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--rubric);
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+  .thread-pull-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rubric) 10%, transparent);
+  }
+  .thread-pull-btn:disabled,
+  .thread-door:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .thread-door {
+    background: transparent;
+    color: var(--rubric);
+    border-color: color-mix(in srgb, var(--rubric) 45%, transparent);
+    cursor: pointer;
+  }
+  .thread-door:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rubric) 8%, transparent);
+    border-color: var(--rubric);
+  }
+  .trail-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 14px;
+    margin: 14px 0 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .crumbs-label {
+    flex: none;
+  }
+  .crumbs-list {
+    flex: 1 1 320px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+  }
+  .crumb-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .crumb-sep {
+    font-family: var(--serif);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .crumb-btn {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 2px 0;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    text-align: left;
+    font-family: var(--serif);
+    font-size: 14.5px;
+    color: var(--ink-2);
+    transition: color 160ms ease, border-color 160ms ease;
+  }
+  .crumb-num {
+    font-size: 12.5px;
+    color: var(--rubric);
+  }
+  .crumb-year {
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .crumb-btn:hover,
+  .crumb-btn.active {
+    color: var(--ink);
+    border-bottom-color: var(--rubric);
+  }
+  .crumb-btn.active {
+    font-weight: 500;
+  }
+  .crumbs-clear {
+    flex: none;
+    font-size: 12px;
+  }
+  .insight-hit.focused {
+    border-left: 3px solid var(--rubric);
+    padding-left: 14px;
   }
   .surprise-angle {
     margin: 6px 0 4px;

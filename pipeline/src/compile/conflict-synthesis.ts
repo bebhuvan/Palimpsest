@@ -7,25 +7,22 @@ import {
   type ParsedWikipediaArticle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { executeDotPassQueue, shouldSkipExistingPass } from "./catalog-dot-synthesis.ts";
 import { CONFLICT_CATALOG, type ConflictCatalogEntry } from "./catalogs/layers/conflict-catalog.ts";
 import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
   createModelSelector,
-  createTelemetryState,
-  finishPassBatch,
   formatWikiPromptLines,
-  generateAndRepairPassRecord,
   measureWikiEvidenceTier,
   resolveCleanWikiArticle,
-  runBoundedConcurrency,
   selectBalancedBatch,
 } from "./llm-batch.ts";
 
 export const CONFLICT_PASS_ID = "conflict.core";
 export const CONFLICT_PROMPT_VERSION = "conflict-v1.0";
-const DEFAULT_CONFLICT_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_CONFLICT_MODEL = "gemini/gemini-3.8-flash";
 
 interface ConflictWorkItem {
   entry: ConflictCatalogEntry;
@@ -154,19 +151,20 @@ async function collectConflictQueue(
   vault: Vault,
   cells: ReadonlyMap<number, number[]>,
   politiesById: ReadonlyMap<number, CliopatriaPolitySeed>,
-  force: boolean,
+  opts: BatchPassOptions,
 ): Promise<{ queue: ConflictWorkItem[]; skipped: number }> {
   const queue: ConflictWorkItem[] = [];
   let skipped = 0;
   for (const entry of batch) {
     const item = await prepareConflictItem(entry, vault, cells, politiesById);
-    const existing = await vault.getEnrichmentPass("conflict", entry.slug, CONFLICT_PASS_ID);
-    const fresh =
-      !force &&
-      existing?.evidenceSha256 === item.evidenceSha256 &&
-      existing.promptVersion === CONFLICT_PROMPT_VERSION;
-    if (fresh) skipped += 1;
-    else queue.push(item);
+    const existing = opts.force
+      ? undefined
+      : await vault.getEnrichmentPass("conflict", entry.slug, CONFLICT_PASS_ID);
+    if (shouldSkipExistingPass(existing, item.evidenceSha256, CONFLICT_PROMPT_VERSION, opts)) {
+      skipped += 1;
+    } else {
+      queue.push(item);
+    }
   }
   return { queue, skipped };
 }
@@ -195,7 +193,7 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
       vault,
       strat.cells,
       politiesById,
-      Boolean(opts.force),
+      opts,
     );
 
     if (opts.dryRun || queue.length === 0) {
@@ -205,44 +203,39 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    const state = createTelemetryState();
-    console.log(
-      `Pass "${CONFLICT_PASS_ID}" [${CONFLICT_PROMPT_VERSION}] -> ${models.summary} (reasoning=${reasoningEffort}): running ${queue.length} (skipped=${skipped}), ${models.isOpencodePool ? `concurrency=${concurrency}` : `warmup #1 solo then concurrency=${concurrency}`}`,
-    );
-    await runBoundedConcurrency(
+    return executeDotPassQueue({
+      passId: CONFLICT_PASS_ID,
+      promptVersion: CONFLICT_PROMPT_VERSION,
+      unitNoun: "conflicts",
       queue,
+      skipped,
       concurrency,
       maxUsd,
-      state,
-      async (item) => {
-        const picked = models.pick();
-        const record = await generateAndRepairPassRecord({
-          slug: item.entry.slug,
-          targetKind: "conflict",
-          passId: CONFLICT_PASS_ID,
-          domain: "core",
-          promptVersion: CONFLICT_PROMPT_VERSION,
-          evidenceSha256: item.evidenceSha256,
-          evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
-          allowedSourceIds: item.allowedSourceIds,
-          payloadSchema: ConflictCorePayloadSchema,
-          systemPrompt: CONFLICT_SYSTEM_PROMPT,
-          userPrompt: formatConflictPrompt(item),
-          repairHint:
-            "Return valid raw JSON matching {belligerents (6-160 chars), outcome (12-180 chars), blurb (40-310 chars), optional detail (25-295 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
-          ...picked,
-          reasoningEffort,
-          maxTokens: 1300,
-          temperature: 0.4,
-          state,
-        });
-        await vault.putEnrichmentPass(record);
-      },
-      (item) => item.entry.slug,
-      models.isOpencodePool,
-    );
-
-    return finishPassBatch(CONFLICT_PASS_ID, skipped, state);
+      models,
+      opts,
+      vault,
+      getSlug: (item) => item.entry.slug,
+      toCall: (item, state) => ({
+        slug: item.entry.slug,
+        targetKind: "conflict",
+        passId: CONFLICT_PASS_ID,
+        domain: "core",
+        promptVersion: CONFLICT_PROMPT_VERSION,
+        evidenceSha256: item.evidenceSha256,
+        evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
+        allowedSourceIds: item.allowedSourceIds,
+        payloadSchema: ConflictCorePayloadSchema,
+        systemPrompt: CONFLICT_SYSTEM_PROMPT,
+        userPrompt: formatConflictPrompt(item),
+        repairHint:
+          "Return valid raw JSON matching {belligerents (6-160 chars), outcome (12-180 chars), blurb (40-310 chars), optional detail (25-295 chars), citations (exact IDs from Allowed citation IDs)} with zero AI clichés or meta-prompt words.",
+        ...models.pick(),
+        reasoningEffort,
+        maxTokens: 1300,
+        temperature: 0.4,
+        state,
+      }),
+    });
   } finally {
     vault.close();
   }

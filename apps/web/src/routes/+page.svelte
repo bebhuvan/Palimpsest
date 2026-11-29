@@ -87,6 +87,7 @@ let peoples = $state<LanguagePoint[]>([]);
 let fetchedGlobalArcs = $state<ConnectionArc[] | null>(null);
 let fetchedBeacons = $state<StoryBeacon[] | null>(null);
 let fetchedTrails = $state<OriginTrailSummary[] | null>(null);
+let trailsLoaded = $state(false);
 const hydratedIndex = $derived.by(() => ({
   ...data.index,
   ...(fetchedBeacons !== null ? { beacons: fetchedBeacons } : {}),
@@ -377,9 +378,30 @@ const nearYear = $derived(
     .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
 );
 const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
+const TABLE_OBJECTS: ReadonlyArray<{ slug: string; label: string }> = [
+  { slug: "coffee-and-sugar", label: "Coffee" },
+  { slug: "salt-caravans-and-monopolies", label: "Pinch of Salt" },
+  { slug: "paper-and-print", label: "Sheet of Paper" },
+  { slug: "glass-sand-cristallo-mirrors", label: "Mirror" },
+  { slug: "soap-alkali-aleppo-castile", label: "Soap" },
+  { slug: "chili-pepper-plot", label: "Chili Pepper" },
+  { slug: "eyeglasses-optics-and-lenses", label: "Spectacles" },
+  { slug: "how-zero-reached-you", label: "Digit Zero" },
+];
+const TABLE_OBJECT_SLUGS = new Set(TABLE_OBJECTS.map((o) => o.slug));
+
+const trailBySlug = $derived(new Map(hydratedIndex.trails.map((t) => [t.slug, t])));
+const tableObjects = $derived(
+  TABLE_OBJECTS.flatMap((obj) => {
+    const trail = trailBySlug.get(obj.slug);
+    return trail ? [{ ...obj, trail }] : [];
+  }),
+);
 const featuredTrails = $derived.by(() => {
-  const matched = hydratedIndex.trails.filter((t) => t.lenses.includes(lens));
-  const rest = hydratedIndex.trails.filter((t) => !t.lenses.includes(lens));
+  const nonTable = hydratedIndex.trails.filter((t) => !TABLE_OBJECT_SLUGS.has(t.slug));
+  const pool = nonTable.length >= 8 ? nonTable : hydratedIndex.trails;
+  const matched = pool.filter((t) => t.lenses.includes(lens));
+  const rest = pool.filter((t) => !t.lenses.includes(lens));
   return [...matched, ...rest].slice(0, 8);
 });
 const gapLabel = (gap: number) =>
@@ -856,11 +878,15 @@ onMount(() => {
       : []),
     ...(data.index.trails.length === 0
       ? [
-          fetch(dataUrl("/api/v1/trails-index.json")).then(async (res) => {
-            if (!res.ok) return;
-            fetchedTrails = TrailsIndexSchema.parse(await res.json()).trails;
-            if (qTrailInitial && !activeTrail) applyUrlState(window.location.search);
-          }),
+          fetch(dataUrl("/api/v1/trails-index.json"))
+            .then(async (res) => {
+              if (!res.ok) return;
+              fetchedTrails = TrailsIndexSchema.parse(await res.json()).trails;
+              if (qTrailInitial && !activeTrail) applyUrlState(window.location.search);
+            })
+            .finally(() => {
+              trailsLoaded = true;
+            }),
         ]
       : []),
     fetch(dataUrl("/api/v1/global-arcs.json")).then(async (res) => {
@@ -1184,6 +1210,32 @@ onMount(() => {
             {/each}
           </ol>
 
+          {#if !trailsLoaded && data.index.trails.length === 0 || tableObjects.length > 0}
+            <div class="touch-table">
+              <h2 class="gz-label start-label">Touch the table</h2>
+              <p class="table-prompt">
+                Pick one object on your desk or table to trace how four continents made it:
+              </p>
+              {#if tableObjects.length > 0}
+                <div class="table-shelf" role="group" aria-label="Touch the table origin trails">
+                  {#each tableObjects as item (item.slug)}
+                    <button
+                      type="button"
+                      class="table-object"
+                      title={`${item.trail.title} (${countWord(item.trail.stopCount)} stops)`}
+                      onclick={() => void startTrail(item.trail.slug)}
+                    >
+                      <span class="table-name">{item.label}</span>
+                      <span class="table-stops gz-aside">{item.trail.stopCount} stops</span>
+                    </button>
+                  {/each}
+                </div>
+              {:else}
+                <p class="gz-aside table-fallback">Setting the table…</p>
+              {/if}
+            </div>
+          {/if}
+
           <h2 class="gz-label start-label">Where did your morning come from?</h2>
           <ul class="trail-list">
             {#each featuredTrails as trail (trail.slug)}
@@ -1298,6 +1350,67 @@ onMount(() => {
     font-weight: 400;
     line-height: 1.55;
     color: var(--reading);
+  }
+  .touch-table {
+    margin: 0 0 26px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table-prompt {
+    margin: 6px 0 12px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .table-shelf {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    border-top: 1px solid var(--ink);
+  }
+  .table-object {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+    transition: border-color 160ms ease;
+  }
+  .table-name {
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 400;
+    color: var(--ink);
+    transition: color 160ms ease;
+  }
+  .table-stops {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .table-object:hover,
+  .table-object:focus-visible {
+    border-bottom-color: var(--rubric);
+  }
+  .table-object:hover .table-name,
+  .table-object:focus-visible .table-name {
+    color: var(--rubric);
+  }
+  .table-fallback {
+    margin: 6px 0 0;
+    font-size: 14px;
+  }
+  @media (max-width: 420px) {
+    .table-shelf {
+      grid-template-columns: 1fr;
+    }
   }
   .trail-list {
     list-style: none;

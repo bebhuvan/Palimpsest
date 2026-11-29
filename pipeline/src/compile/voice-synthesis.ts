@@ -5,7 +5,7 @@ import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
 
 export const VOICE_PASS_ID = "voice.core";
 export const VOICE_PROMPT_VERSION = "voice-v1.0";
-const DEFAULT_VOICE_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_VOICE_MODEL = "gemini/gemini-3.8-flash";
 
 const VOICE_SYSTEM_PROMPT = `You write lucid, vivid, human-scaled introductions to primary historical writings—inscriptions, letters, travelogues, chronicles, poems, and treatises—for Palimpsest.
 

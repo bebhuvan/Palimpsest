@@ -16,15 +16,12 @@ import {
 } from "@palimpsest/schema";
 import type { ParsedWikipediaArticle } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { executeDotPassQueue, shouldSkipExistingPass } from "./catalog-dot-synthesis.ts";
 import {
   type BatchPassOptions,
   collectArticleSectionSlices,
   createModelSelector,
-  createTelemetryState,
-  finishPassBatch,
-  generateAndRepairPassRecord,
   resolveCleanWikiArticle,
-  runBoundedConcurrency,
   selectBalancedBatch,
 } from "./llm-batch.ts";
 import { extractEnWikiTitleFromUrl } from "./rabbit-holes.ts";
@@ -33,7 +30,7 @@ export const ARTIFACT_PASS_ID = "artifact.core";
 export const POSTMARK_PASS_ID = "postmark.core";
 export const ARCHIVE_PROMPT_VERSION = "archive-v1.0";
 
-const DEFAULT_ARTIFACT_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_ARTIFACT_MODEL = "gemini/gemini-3.8-flash";
 const DEFAULT_POSTMARK_MODEL = "opencode-go/deepseek-v4.1-flash";
 
 interface ArchiveWorkItem<T> {
@@ -263,13 +260,14 @@ async function runArchiveBatch<T>(cfg: {
     const queue: ArchiveWorkItem<T>[] = [];
     let skipped = 0;
     for (const item of selected) {
-      const existing = await vault.getEnrichmentPass("archive", item.slug, cfg.passId);
-      const fresh =
-        !cfg.opts.force &&
-        existing?.evidenceSha256 === item.evidenceSha256 &&
-        existing.promptVersion === ARCHIVE_PROMPT_VERSION;
-      if (fresh) skipped += 1;
-      else queue.push(item);
+      const existing = cfg.opts.force
+        ? undefined
+        : await vault.getEnrichmentPass("archive", item.slug, cfg.passId);
+      if (shouldSkipExistingPass(existing, item.evidenceSha256, ARCHIVE_PROMPT_VERSION, cfg.opts)) {
+        skipped += 1;
+      } else {
+        queue.push(item);
+      }
     }
 
     if (cfg.opts.dryRun || queue.length === 0) {
@@ -279,43 +277,38 @@ async function runArchiveBatch<T>(cfg: {
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    const state = createTelemetryState();
-    console.log(
-      `Pass "${cfg.passId}" [${ARCHIVE_PROMPT_VERSION}] -> ${models.summary}: running ${queue.length} (skipped=${skipped}), concurrency=${concurrency}`,
-    );
-    await runBoundedConcurrency(
+    return executeDotPassQueue({
+      passId: cfg.passId,
+      promptVersion: ARCHIVE_PROMPT_VERSION,
+      unitNoun: "items",
       queue,
+      skipped,
       concurrency,
       maxUsd,
-      state,
-      async (item) => {
-        const picked = models.pick();
-        const record = await generateAndRepairPassRecord({
-          slug: item.slug,
-          targetKind: "archive",
-          passId: cfg.passId,
-          domain: cfg.domain,
-          promptVersion: ARCHIVE_PROMPT_VERSION,
-          evidenceSha256: item.evidenceSha256,
-          evidenceTier: item.wp ? "medium" : "sparse",
-          allowedSourceIds: item.allowedSourceIds,
-          payloadSchema: ArchiveContextPayloadSchema,
-          systemPrompt: cfg.systemPrompt,
-          userPrompt: item.userPrompt,
-          repairHint: cfg.repairHint,
-          ...picked,
-          reasoningEffort,
-          maxTokens: 1100,
-          temperature: 0.45,
-          state,
-        });
-        await vault.putEnrichmentPass(record);
-      },
-      (item) => item.slug,
-      models.isOpencodePool,
-    );
-
-    return finishPassBatch(cfg.passId, skipped, state);
+      models,
+      opts: cfg.opts,
+      vault,
+      getSlug: (item) => item.slug,
+      toCall: (item, state) => ({
+        slug: item.slug,
+        targetKind: "archive",
+        passId: cfg.passId,
+        domain: cfg.domain,
+        promptVersion: ARCHIVE_PROMPT_VERSION,
+        evidenceSha256: item.evidenceSha256,
+        evidenceTier: item.wp ? "medium" : "sparse",
+        allowedSourceIds: item.allowedSourceIds,
+        payloadSchema: ArchiveContextPayloadSchema,
+        systemPrompt: cfg.systemPrompt,
+        userPrompt: item.userPrompt,
+        repairHint: cfg.repairHint,
+        ...models.pick(),
+        reasoningEffort,
+        maxTokens: 1100,
+        temperature: 0.45,
+        state,
+      }),
+    });
   } finally {
     vault.close();
   }

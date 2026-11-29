@@ -16,15 +16,23 @@ import {
   completeJsonObject,
   DEFAULT_SYNTHESIS_MODEL,
   estimateBatchWorstCaseUsd,
+  estimateGeminiBatchWorstCaseUsd,
   fetchAnthropicBatchResults,
+  fetchGeminiBatchResults,
+  type GeminiBatchRequestItem,
+  type GeminiBatchResultItem,
   type LlmUsage,
   type ParsedWikipediaArticle,
   parseProviderModel,
   parseWikipediaBundle,
   pollAnthropicBatch,
+  pollGeminiBatch,
   resolveAnthropicBatchRates,
+  resolveGeminiBatchRates,
   runAnthropicBatchJson,
+  runGeminiBatchJson,
   submitAnthropicBatch,
+  submitGeminiBatch,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import {
@@ -47,10 +55,21 @@ export interface BatchPassOptions {
   reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
   concurrency?: number | undefined;
   force?: boolean | undefined;
+  replaceBanned?: boolean | undefined;
   maxUsd?: number | undefined;
   batch?: boolean | undefined;
   batchId?: string | undefined;
   batchSubmitOnly?: boolean | undefined;
+}
+
+const BANNED_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
+
+/**
+ * Return true if `model` belongs to a banned legacy family (`claude-haiku-*`, `kimi-*`, `minimax-*`, `nemotron-*`, `hy4-flash-*`).
+ * @internal exported for tests and Track B passes
+ */
+export function isBannedModel(model: string): boolean {
+  return BANNED_MODEL_RE.test(model);
 }
 
 /**
@@ -329,8 +348,10 @@ function resolveModelRates(modelSpec: string, isBatch = false): readonly [number
   if (modelSpec === "openai/gpt-6-luna") return [0.1, 0.01, 0.5];
   if (modelSpec === "openai/gpt-5.6-luna") return [0.2, 0.02, 1.2];
   if (modelSpec.startsWith("moonshot/")) return [0.6, 0.15, 2.5];
-  if (modelSpec.startsWith("anthropic/")) {
-    const r = resolveAnthropicBatchRates(modelSpec);
+  if (modelSpec.startsWith("anthropic/") || modelSpec.startsWith("gemini/")) {
+    const r = modelSpec.startsWith("anthropic/")
+      ? resolveAnthropicBatchRates(modelSpec)
+      : resolveGeminiBatchRates(modelSpec);
     const mult = isBatch ? 1 : 2;
     return [r.freshIn * mult, r.cachedRead * mult, r.out * mult];
   }
@@ -1012,37 +1033,21 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
   return v2.record;
 }
 
-async function resolveBatchResults(
-  requestItems: readonly AnthropicBatchRequestItem[],
-  maxUsd: number,
-  state: TelemetryState,
-  opts?: { batchId?: string | undefined; submitOnly?: boolean | undefined },
-): Promise<readonly AnthropicBatchResultItem[] | undefined> {
-  if (opts?.submitOnly) {
-    const submitted = await submitAnthropicBatch(requestItems);
-    console.log(`Submitted Anthropic batch: ${submitted.id} (${requestItems.length} requests)`);
-    return undefined;
-  }
-  if (opts?.batchId) {
-    const ended = await pollAnthropicBatch(opts.batchId);
-    if (!ended.results_url)
-      throw new Error(`Anthropic batch ${ended.id} ended without results_url`);
-    return fetchAnthropicBatchResults(ended.results_url);
-  }
-  const outcome = await runAnthropicBatchJson(requestItems, { maxUsd });
-  state.totalUsd += outcome.totalUsd;
-  state.budgetHalted = outcome.budgetHalted;
-  return outcome.results;
+type BatchResultItem = AnthropicBatchResultItem | GeminiBatchResultItem;
+
+interface VerifiedBatchRunOptions {
+  batchId?: string | undefined;
+  submitOnly?: boolean | undefined;
 }
 
-/** Execute a verified enrichment pass via Anthropic Message Batches API with schema, hygiene, and grounding checks. */
-export async function runAnthropicVerifiedBatch<T extends Record<string, unknown>>(
-  calls: readonly VerifiedPassCall<T>[],
+type VerifiedBatchCommitFn = (record: EnrichmentPassRecord) => Promise<unknown>;
+
+async function resolveAnthropicVerifiedResults(
+  calls: readonly VerifiedPassCall<Record<string, unknown>>[],
   maxUsd: number,
   state: TelemetryState,
-  onRecord: (record: EnrichmentPassRecord) => Promise<unknown>,
-  opts?: { batchId?: string | undefined; submitOnly?: boolean | undefined },
-): Promise<void> {
+  opts?: VerifiedBatchRunOptions,
+): Promise<readonly BatchResultItem[] | undefined> {
   const requestItems: AnthropicBatchRequestItem[] = calls.map((c) => ({
     customId: c.slug,
     model: c.modelSpec,
@@ -1051,46 +1056,118 @@ export async function runAnthropicVerifiedBatch<T extends Record<string, unknown
     maxTokens: c.maxTokens,
     temperature: c.temperature,
   }));
-  const results = await resolveBatchResults(requestItems, maxUsd, state, opts);
+  if (opts?.submitOnly) {
+    const submitted = await submitAnthropicBatch(requestItems);
+    console.log(`Submitted Anthropic batch: ${submitted.id} (${requestItems.length} requests)`);
+    return undefined;
+  }
+  if (opts?.batchId) {
+    const ended = await pollAnthropicBatch(opts.batchId);
+    if (!ended.results_url) {
+      throw new Error(`Anthropic batch ${ended.id} ended without results_url`);
+    }
+    return fetchAnthropicBatchResults(ended.results_url);
+  }
+  const outcome = await runAnthropicBatchJson(requestItems, { maxUsd });
+  state.totalUsd += outcome.totalUsd;
+  state.budgetHalted = outcome.budgetHalted;
+  return outcome.results;
+}
+
+async function resolveGeminiVerifiedResults(
+  calls: readonly VerifiedPassCall<Record<string, unknown>>[],
+  maxUsd: number,
+  state: TelemetryState,
+  opts?: VerifiedBatchRunOptions,
+): Promise<readonly BatchResultItem[] | undefined> {
+  const requestItems: GeminiBatchRequestItem[] = calls.map((c) => ({
+    customId: c.slug,
+    model: c.modelSpec,
+    systemPrompt: c.systemPrompt,
+    userPrompt: c.userPrompt,
+    maxTokens: c.maxTokens,
+    temperature: c.temperature,
+    reasoningEffort: c.reasoningEffort,
+  }));
+  if (opts?.submitOnly) {
+    const submitted = await submitGeminiBatch(requestItems);
+    console.log(`Submitted Gemini batch: ${submitted.name} (${requestItems.length} requests)`);
+    return undefined;
+  }
+  if (opts?.batchId) {
+    const ended = await pollGeminiBatch(opts.batchId);
+    return fetchGeminiBatchResults(ended, { fallbackIds: requestItems.map((r) => r.customId) });
+  }
+  const outcome = await runGeminiBatchJson(requestItems, { maxUsd });
+  state.totalUsd += outcome.totalUsd;
+  state.budgetHalted = outcome.budgetHalted;
+  return outcome.results;
+}
+
+async function commitVerifiedBatchResult<T extends Record<string, unknown>>(
+  call: VerifiedPassCall<T>,
+  res: BatchResultItem,
+  state: TelemetryState,
+  onRecord: (record: EnrichmentPassRecord) => Promise<unknown>,
+): Promise<void> {
+  if (res.usage) {
+    state.promptTokens += res.usage.promptTokens;
+    state.cachedTokens += res.usage.cachedTokens;
+    state.completionTokens += res.usage.completionTokens;
+  }
+  if (!res.ok) {
+    state.failed.push(`${call.slug}: ${res.error ?? "batch error"}`);
+    return;
+  }
+  const attestedYears =
+    call.attestedYears ??
+    (call.attestedTexts ? extractAttestedYears(call.attestedTexts) : undefined);
+  const validated = validatePassDraft(res.data, call.payloadSchema, {
+    slug: call.slug,
+    targetKind: call.targetKind,
+    passId: call.passId,
+    domain: call.domain,
+    promptVersion: call.promptVersion,
+    modelSpec: call.modelSpec,
+    evidenceSha256: call.evidenceSha256,
+    evidenceTier: call.evidenceTier,
+    allowedSourceIds: call.allowedSourceIds,
+    attestedYears,
+  });
+  if (!validated.ok) {
+    state.failed.push(`${call.slug}: ${validated.error}`);
+    return;
+  }
+  await onRecord(validated.record);
+  state.synthesized += 1;
+}
+
+/**
+ * Execute a verified enrichment pass via Anthropic or Gemini Batch API with schema, hygiene, and grounding checks.
+ * @internal exported for Track B callers and tests
+ */
+export async function runVerifiedBatch<T extends Record<string, unknown>>(
+  calls: readonly VerifiedPassCall<T>[],
+  maxUsd: number,
+  state: TelemetryState,
+  onRecord: VerifiedBatchCommitFn,
+  opts?: VerifiedBatchRunOptions,
+): Promise<void> {
+  if (calls.length === 0) return;
+  const typedCalls = calls as readonly VerifiedPassCall<Record<string, unknown>>[];
+  const isGemini = typedCalls[0]?.modelSpec.startsWith("gemini/") ?? false;
+  const results = isGemini
+    ? await resolveGeminiVerifiedResults(typedCalls, maxUsd, state, opts)
+    : await resolveAnthropicVerifiedResults(typedCalls, maxUsd, state, opts);
   if (!results) return;
   const bySlug = new Map(calls.map((c) => [c.slug, c]));
   for (const res of results) {
     const call = bySlug.get(res.customId);
-    if (!call) continue;
-    if (res.usage) {
-      state.promptTokens += res.usage.promptTokens;
-      state.cachedTokens += res.usage.cachedTokens;
-      state.completionTokens += res.usage.completionTokens;
-    }
-    if (!res.ok) {
-      state.failed.push(`${call.slug}: ${res.error ?? "batch error"}`);
-      continue;
-    }
-    const attestedYears =
-      call.attestedYears ??
-      (call.attestedTexts ? extractAttestedYears(call.attestedTexts) : undefined);
-    const validated = validatePassDraft(res.data, call.payloadSchema, {
-      slug: call.slug,
-      targetKind: call.targetKind,
-      passId: call.passId,
-      domain: call.domain,
-      promptVersion: call.promptVersion,
-      modelSpec: call.modelSpec,
-      evidenceSha256: call.evidenceSha256,
-      evidenceTier: call.evidenceTier,
-      allowedSourceIds: call.allowedSourceIds,
-      attestedYears,
-    });
-    if (!validated.ok) {
-      state.failed.push(`${call.slug}: ${validated.error}`);
-      continue;
-    }
-    await onRecord(validated.record);
-    state.synthesized += 1;
+    if (call) await commitVerifiedBatchResult(call, res, state, onRecord);
   }
 }
 
-export const DEFAULT_ANTHROPIC_BATCH_MODEL = "anthropic/claude-haiku-5-5";
+export const DEFAULT_ANTHROPIC_BATCH_MODEL = "anthropic/claude-sonnet-5-5";
 
 export interface BatchUsageTotals {
   freshIn: number;
@@ -1104,16 +1181,14 @@ export function createBatchUsageTotals(): BatchUsageTotals {
   return { freshIn: 0, cacheWrite: 0, cacheRead: 0, out: 0, usd: 0 };
 }
 
-function addBatchResultUsage(
-  totals: BatchUsageTotals,
-  results: readonly AnthropicBatchResultItem[],
+function accumulateSingleItemUsage(
+  stage: BatchUsageTotals,
+  res: BatchResultItem,
   modelSpec: string,
-): BatchUsageTotals {
-  const rates = resolveAnthropicBatchRates(modelSpec);
-  const stage = createBatchUsageTotals();
-  for (const res of results) {
+): void {
+  if ("parsedUsage" in res && res.parsedUsage) {
     const u = res.parsedUsage;
-    if (!u) continue;
+    const rates = resolveAnthropicBatchRates(modelSpec);
     stage.freshIn += u.freshInputTokens;
     stage.cacheWrite += u.cacheCreationTokens;
     stage.cacheRead += u.cachedTokens;
@@ -1124,6 +1199,30 @@ function addBatchResultUsage(
         u.cacheCreationTokens * rates.cacheWrite +
         u.completionTokens * rates.out) /
       1_000_000;
+    return;
+  }
+  if (res.usage) {
+    const rates = resolveGeminiBatchRates(modelSpec);
+    const freshIn = Math.max(0, res.usage.promptTokens - res.usage.cachedTokens);
+    stage.freshIn += freshIn;
+    stage.cacheRead += res.usage.cachedTokens;
+    stage.out += res.usage.completionTokens;
+    stage.usd +=
+      (freshIn * rates.freshIn +
+        res.usage.cachedTokens * rates.cachedRead +
+        res.usage.completionTokens * rates.out) /
+      1_000_000;
+  }
+}
+
+function addBatchResultUsage(
+  totals: BatchUsageTotals,
+  results: readonly BatchResultItem[],
+  modelSpec: string,
+): BatchUsageTotals {
+  const stage = createBatchUsageTotals();
+  for (const res of results) {
+    accumulateSingleItemUsage(stage, res, modelSpec);
   }
   totals.freshIn += stage.freshIn;
   totals.cacheWrite += stage.cacheWrite;
@@ -1133,23 +1232,88 @@ function addBatchResultUsage(
   return stage;
 }
 
-/** Validate `--batch-anthropic` model route and positive `maxUsd` cap. */
-export function resolveAnthropicBatchModelSpec(
+/**
+ * Validate `--batch` model route (`anthropic/*` or `gemini/*`) and positive `maxUsd` cap.
+ * @internal exported for Track B callers and tests
+ */
+export function resolveBatchModelSpec(
   rawModel?: string,
   maxUsd = 2.0,
 ): { modelSpec: string; maxUsd: number } {
   const chosen = rawModel ?? DEFAULT_ANTHROPIC_BATCH_MODEL;
   const parsed = parseProviderModel(chosen);
-  if (parsed.route !== "anthropic") {
-    throw new Error(`--batch-anthropic requires an anthropic/* model (got "${chosen}")`);
+  if (parsed.route !== "anthropic" && parsed.route !== "gemini") {
+    throw new Error(`--batch requires an anthropic/* model or gemini/* model (got "${chosen}")`);
   }
   if (!Number.isFinite(maxUsd) || maxUsd <= 0) {
-    throw new Error(`Anthropic batch requires positive maxUsd (got ${maxUsd})`);
+    throw new Error(`Batch requires positive maxUsd (got ${maxUsd})`);
   }
   return { modelSpec: `${parsed.route}/${parsed.model}`, maxUsd };
 }
 
-/** Execute, resume, or submit an Anthropic Message Batch stage and log token/USD telemetry. */
+/** Validate `--batch` / `--batch-anthropic` model route and positive `maxUsd` cap. */
+export function resolveAnthropicBatchModelSpec(
+  rawModel?: string,
+  maxUsd = 2.0,
+): { modelSpec: string; maxUsd: number } {
+  return resolveBatchModelSpec(rawModel, maxUsd);
+}
+
+interface StageExecutionResult {
+  batchId: string;
+  results: BatchResultItem[];
+  stageUsd: number;
+  submittedOnly?: boolean;
+}
+
+function logStageUsage(
+  stageLabel: string,
+  batchId: string,
+  stage: BatchUsageTotals,
+  totals: BatchUsageTotals,
+): void {
+  console.log(
+    `[${stageLabel}] batchId=${batchId} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
+  );
+}
+
+async function executeGeminiBatchStage(
+  stageLabel: string,
+  requests: readonly AnthropicBatchRequestItem[],
+  maxUsd: number,
+  modelSpec: string,
+  totals: BatchUsageTotals,
+  resumeBatchId?: string,
+  submitOnly?: boolean,
+): Promise<StageExecutionResult> {
+  const geminiRequests: GeminiBatchRequestItem[] = requests.map((r) => ({ ...r }));
+  if (submitOnly) {
+    const submitted = await submitGeminiBatch(geminiRequests);
+    console.log(
+      `Submitted Gemini batch [${stageLabel}]: ${submitted.name} (${requests.length} requests)`,
+    );
+    return { batchId: submitted.name, results: [], stageUsd: 0, submittedOnly: true };
+  }
+  const onPoll = (s: { name: string; state?: string; metadata?: { state?: string } }) =>
+    console.log(
+      `  [${stageLabel}] batch=${s.name} state=${s.metadata?.state ?? s.state ?? "unknown"}`,
+    );
+  if (resumeBatchId) {
+    const ended = await pollGeminiBatch(resumeBatchId, { onPoll });
+    const results = await fetchGeminiBatchResults(ended, {
+      fallbackIds: requests.map((r) => r.customId),
+    });
+    const stage = addBatchResultUsage(totals, results, modelSpec);
+    logStageUsage(stageLabel, ended.name, stage, totals);
+    return { batchId: ended.name, results, stageUsd: stage.usd };
+  }
+  const outcome = await runGeminiBatchJson(geminiRequests, { maxUsd, onPoll });
+  const stage = addBatchResultUsage(totals, outcome.results, modelSpec);
+  logStageUsage(stageLabel, outcome.batchId, stage, totals);
+  return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
+}
+
+/** Execute, resume, or submit an Anthropic or Gemini Batch stage and log token/USD telemetry. */
 export async function executeAnthropicBatchStage(
   stageLabel: string,
   requests: readonly AnthropicBatchRequestItem[],
@@ -1158,12 +1322,18 @@ export async function executeAnthropicBatchStage(
   totals: BatchUsageTotals,
   resumeBatchId?: string,
   submitOnly?: boolean,
-): Promise<{
-  batchId: string;
-  results: AnthropicBatchResultItem[];
-  stageUsd: number;
-  submittedOnly?: boolean;
-}> {
+): Promise<StageExecutionResult> {
+  if (modelSpec.startsWith("gemini/")) {
+    return executeGeminiBatchStage(
+      stageLabel,
+      requests,
+      maxUsd,
+      modelSpec,
+      totals,
+      resumeBatchId,
+      submitOnly,
+    );
+  }
   if (submitOnly) {
     const submitted = await submitAnthropicBatch(requests);
     console.log(
@@ -1183,9 +1353,7 @@ export async function executeAnthropicBatchStage(
     }
     const results = await fetchAnthropicBatchResults(ended.results_url);
     const stage = addBatchResultUsage(totals, results, modelSpec);
-    console.log(
-      `[${stageLabel}] batchId=${ended.id} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
-    );
+    logStageUsage(stageLabel, ended.id, stage, totals);
     return { batchId: ended.id, results, stageUsd: stage.usd };
   }
 
@@ -1197,9 +1365,7 @@ export async function executeAnthropicBatchStage(
       ),
   });
   const stage = addBatchResultUsage(totals, outcome.results, modelSpec);
-  console.log(
-    `[${stageLabel}] batchId=${outcome.batchId} · freshIn=${stage.freshIn} cacheWrite=${stage.cacheWrite} cacheRead=${stage.cacheRead} out=${stage.out} · stageUsd=$${stage.usd.toFixed(4)} · cumUsd=$${totals.usd.toFixed(4)}`,
-  );
+  logStageUsage(stageLabel, outcome.batchId, stage, totals);
   return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
 }
 
@@ -1209,7 +1375,7 @@ export interface BatchPromptRequestInput {
   cachedContextBlock?: string | undefined;
 }
 
-/** Build Anthropic Message Batch items sharing a cached system prompt and optional schema/context block. */
+/** Build Anthropic/Gemini Batch items sharing a system prompt and optional schema/context block. */
 export function buildAnthropicBatchRequests(
   items: readonly BatchPromptRequestInput[],
   opts: {
@@ -1242,7 +1408,7 @@ export interface TwoStageAnthropicBatchResult {
 
 async function collectTwoStageVerdicts<TItem>(opts: {
   items: readonly TItem[];
-  results: readonly AnthropicBatchResultItem[];
+  results: readonly BatchResultItem[];
   modelSpec: string;
   missingLabel: string;
   defaultError: string;
@@ -1324,7 +1490,9 @@ async function runTwoStageRepairPass<TItem>(
       outputSchema: opts.outputSchema,
     },
   );
-  const preflight = estimateBatchWorstCaseUsd(repairRequests);
+  const preflight = opts.modelSpec.startsWith("gemini/")
+    ? estimateGeminiBatchWorstCaseUsd(repairRequests)
+    : estimateBatchWorstCaseUsd(repairRequests);
   if (remaining <= 0.005 || preflight > remaining) {
     console.warn(
       `[${opts.label}:repair] skipping ${opts.failures.length} items (remainingUsd=$${remaining.toFixed(4)}, preflight=$${preflight.toFixed(4)})`,
@@ -1360,8 +1528,11 @@ async function runTwoStageRepairPass<TItem>(
   };
 }
 
-/** Run Pass 1 + 1 targeted Repair Batch for verified polity/almanac synthesis passes. */
-export async function runTwoStageAnthropicBatch<TItem>(
+/**
+ * Run Pass 1 + 1 targeted Repair Batch for verified polity/almanac/insight synthesis passes (Anthropic or Gemini).
+ * @internal exported for Track B callers and tests
+ */
+export async function runTwoStageBatch<TItem>(
   opts: TwoStageBatchCallbacks<TItem> & {
     items: readonly TItem[];
     skipped: number;
@@ -1417,6 +1588,8 @@ export async function runTwoStageAnthropicBatch<TItem>(
     modelSpec: opts.modelSpec,
     maxUsd: opts.maxUsd,
     systemPrompt: opts.systemPrompt,
+    cachedContextBlock: opts.cachedContextBlock,
+    outputSchema: opts.outputSchema,
     maxTokens: opts.maxTokens,
     repairTemperature: opts.repairTemperature,
     totals,
@@ -1427,9 +1600,17 @@ export async function runTwoStageAnthropicBatch<TItem>(
   });
   const synthesized = p1Verdicts.synthesized + repair.synthesized;
   const unresolvedFailed = repair.unresolvedFailed;
+  const providerLabel = opts.modelSpec.startsWith("gemini/") ? "Gemini" : "Anthropic";
 
   console.log(
-    `Anthropic Batch complete [${opts.label}] -> ${opts.modelSpec}: batchIds=${batchIds.join(", ") || "none"}, synthesized=${synthesized}/${opts.items.length}, skipped=${opts.skipped}, failed=${unresolvedFailed.length}, tokens(freshIn=${totals.freshIn}, cacheWrite=${totals.cacheWrite}, cacheRead=${totals.cacheRead}, out=${totals.out}), exactUsd=$${totals.usd.toFixed(6)}`,
+    `${providerLabel} Batch complete [${opts.label}] -> ${opts.modelSpec}: batchIds=${batchIds.join(", ") || "none"}, synthesized=${synthesized}/${opts.items.length}, skipped=${opts.skipped}, failed=${unresolvedFailed.length}, tokens(freshIn=${totals.freshIn}, cacheWrite=${totals.cacheWrite}, cacheRead=${totals.cacheRead}, out=${totals.out}), exactUsd=$${totals.usd.toFixed(6)}`,
   );
   return { synthesized, skipped: opts.skipped, failed: unresolvedFailed, totals, batchIds };
+}
+
+/** Run Pass 1 + 1 targeted Repair Batch for verified polity/almanac/insight synthesis passes. */
+export async function runTwoStageAnthropicBatch<TItem>(
+  opts: Parameters<typeof runTwoStageBatch<TItem>>[0],
+): Promise<TwoStageAnthropicBatchResult> {
+  return runTwoStageBatch(opts);
 }

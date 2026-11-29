@@ -305,6 +305,9 @@ function toDossierSynthesizeOpts(opts: EnrichOptions) {
     slugs: opts.slugs,
     concurrency: opts.concurrency,
     force: opts.force,
+    replaceBanned: opts.replaceBanned,
+    batchAnthropic: opts.batch,
+    batchId: opts.batchId,
     dryRun: opts.dryRun,
   };
 }

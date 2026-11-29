@@ -93,12 +93,16 @@ import {
   completeOverlayJson,
   createModelSelector,
   createTelemetryState,
+  isBannedModel,
   linkFitsChronologySpan,
   parseYearLabelSpan,
   recordUsage,
   resolveAnthropicBatchModelSpec,
+  resolveBatchModelSpec,
   resolveCleanWikiArticle,
   runTwoStageAnthropicBatch,
+  runTwoStageBatch,
+  runVerifiedBatch,
   SPECULATIVE_LINK_RE,
 } from "../src/compile/llm-batch.ts";
 import {
@@ -161,6 +165,7 @@ import {
   parseWikisourceBundle,
   resolveArchivalTable,
   runAnthropicBatchJson,
+  runGeminiBatchJson,
   SOURCE_ADAPTERS,
   stripGutenbergBoilerplate,
   stripVictorianPreface,
@@ -168,7 +173,11 @@ import {
   trimCleanSentences,
   verifyArchiveClearance,
 } from "../src/sources/index.ts";
-import { buildAnthropicMessageParams, redactSecret } from "../src/sources/llm-client.ts";
+import {
+  buildAnthropicMessageParams,
+  buildGeminiGenerateParams,
+  redactSecret,
+} from "../src/sources/llm-client.ts";
 import {
   parseAicArtwork,
   parseCmaArtwork,
@@ -5700,7 +5709,7 @@ describe("deterministic live doors", () => {
 
   it("builds cached Haiku batch requests, validates pre-commit, and runs targeted repair batches", async () => {
     expect(resolveAnthropicBatchModelSpec(undefined, 1.6)).toEqual({
-      modelSpec: "anthropic/claude-haiku-5-5",
+      modelSpec: "anthropic/claude-sonnet-5-5",
       maxUsd: 1.6,
     });
     expect(() => resolveAnthropicBatchModelSpec("fireworks/firerouter", 1.6)).toThrow(
@@ -6112,7 +6121,7 @@ describe("deterministic live doors", () => {
         voices: [],
       });
 
-      expect(shards.size).toBe(7);
+      expect(shards.size).toBe(11);
       const follies = shards.get("follies-satire-absurdities");
       const philosophy = shards.get("great-minds-philosophy");
       const reckonings = shards.get("frightful-wars-reckonings");
@@ -6129,5 +6138,175 @@ describe("deterministic live doors", () => {
       vault.close();
       rmSync(tmpRoot, { recursive: true, force: true });
     }
+  });
+
+  it("supports Gemini direct routing, Batch API inline submit/poll/parse, display names, and --replace-banned model check", async () => {
+    expect(formatModelDisplayName("gemini/gemini-3.8-flash")).toBe("Gemini 3.8 Flash");
+    expect(formatModelDisplayName("gemini/gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
+    expect(formatModelDisplayName("anthropic/claude-sonnet-5-5")).toBe("Claude Sonnet 5.5");
+    expect(formatModelDisplayName("anthropic/claude-opus-5-5")).toBe("Claude Opus 5.5");
+    expect(isBannedModel("anthropic/claude-haiku-5-5")).toBe(true);
+    expect(isBannedModel("gemini/gemini-3.8-flash")).toBe(false);
+    expect(resolveBatchModelSpec("gemini/gemini-3.8-flash", 1.5)).toEqual({
+      modelSpec: "gemini/gemini-3.8-flash",
+      maxUsd: 1.5,
+    });
+    const scrubbed = redactSecret("Fail x-goog-api-key: AIzaSyMockKey_12345 in url");
+    expect(scrubbed).not.toContain("AIzaSyMockKey_12345");
+    expect(scrubbed).toContain("x-goog-api-key: [REDACTED]");
+    const gemParams = buildGeminiGenerateParams({
+      model: "gemini-3.8-flash",
+      systemPrompt: "SYS",
+      userPrompt: "USR",
+      temperature: 0.4,
+      reasoningEffort: "max",
+      outputSchema: { type: "object", properties: { ok: { type: "boolean" } } },
+    });
+    expect(gemParams.generationConfig.temperature).toBeUndefined();
+    expect(gemParams.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "high" });
+    expect(gemParams.generationConfig.responseJsonSchema).toBeDefined();
+
+    let syncUrl = "";
+    let syncHdrs: Record<string, string> = {};
+    const syncRes = await completeJsonObject({
+      modelSpec: "gemini/gemini-3.8-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "AIzaSyTestSyncKey",
+      fetchImpl: async (url, init) => {
+        syncUrl = String(url);
+        syncHdrs = (init?.headers ?? {}) as Record<string, string>;
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: "internal reasoning", thought: true },
+                    { text: '{"city":"Quanzhou"}' },
+                  ],
+                },
+              },
+            ],
+            usageMetadata: {
+              promptTokenCount: 1200,
+              cachedContentTokenCount: 1000,
+              candidatesTokenCount: 100,
+              thoughtsTokenCount: 50,
+            },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(syncUrl).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    );
+    expect(syncHdrs["x-goog-api-key"]).toBe("AIzaSyTestSyncKey");
+    expect(syncRes.parsed).toEqual({ city: "Quanzhou" });
+    expect(syncRes.usage).toEqual({
+      promptTokens: 1200,
+      cachedTokens: 1000,
+      completionTokens: 150,
+    });
+    const state = createTelemetryState();
+    expect(recordUsage(state, syncRes.usage, "gemini/gemini-3.8-flash")).toBeCloseTo(
+      (200 * 0.75 + 1000 * 0.075 + 150 * 3.75) / 1_000_000,
+      8,
+    );
+
+    let polls = 0;
+    let submittedKey = "";
+    const batchOut = await runGeminiBatchJson(
+      [
+        {
+          customId: "slug:alpha",
+          model: "gemini/gemini-3.8-flash",
+          systemPrompt: "s",
+          userPrompt: "u",
+          maxTokens: 500,
+        },
+      ],
+      {
+        apiKey: "AIzaSyBatchKey",
+        maxUsd: 1,
+        pollIntervalMs: 0,
+        fetchImpl: async (url, init) => {
+          if (String(url).endsWith(":batchGenerateContent") && init?.method === "POST") {
+            const sent = JSON.parse(String(init.body ?? "{}")) as {
+              batch?: {
+                input_config?: { requests?: { requests?: Array<{ metadata?: { key?: string } }> } };
+              };
+            };
+            submittedKey = sent.batch?.input_config?.requests?.requests?.[0]?.metadata?.key ?? "";
+            return new Response(
+              JSON.stringify({ name: "batches/gem_1", metadata: { state: "JOB_STATE_RUNNING" } }),
+              { status: 200 },
+            );
+          }
+          polls += 1;
+          return new Response(
+            JSON.stringify({
+              name: "batches/gem_1",
+              done: true,
+              metadata: { state: "JOB_STATE_SUCCEEDED" },
+              response: {
+                inlinedResponses: {
+                  inlinedResponses: [
+                    {
+                      metadata: { key: submittedKey },
+                      response: {
+                        candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
+                        usageMetadata: {
+                          promptTokenCount: 1_000_000,
+                          cachedContentTokenCount: 0,
+                          candidatesTokenCount: 1_000_000,
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+            { status: 200 },
+          );
+        },
+      },
+    );
+    expect(polls).toBe(1);
+    expect(batchOut.results[0]?.customId).toBe("slug:alpha");
+    expect(batchOut.results[0]?.data).toEqual({ ok: true });
+    expect(batchOut.totalUsd).toBeCloseTo(0.375 + 1.875, 6);
+    await expect(
+      runGeminiBatchJson(
+        [
+          {
+            customId: "over",
+            model: "gemini/gemini-4-neon",
+            systemPrompt: "s",
+            userPrompt: "u",
+            maxTokens: 4000,
+          },
+        ],
+        { apiKey: "AIzaSyBudget", maxUsd: 0.001 },
+      ),
+    ).rejects.toThrow(/preflight estimate/i);
+    await runVerifiedBatch([], 1, state, async () => {});
+    const emptyTwoStage = await runTwoStageBatch({
+      label: "gemini.empty",
+      modelSpec: "gemini/gemini-3.8-flash",
+      maxUsd: 1,
+      systemPrompt: "s",
+      maxTokens: 500,
+      items: [],
+      skipped: 2,
+      temperature: 0.3,
+      repairTemperature: 0.2,
+      getSlug: () => "x",
+      getUserPrompt: () => "u",
+      buildRepairPrompt: () => "r",
+      validateAndCommit: async () => ({ ok: true }),
+    });
+    expect(emptyTwoStage.skipped).toBe(2);
   });
 });

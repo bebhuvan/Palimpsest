@@ -23,9 +23,11 @@ import {
   generateAndRepairPassRecord,
   measureWikiEvidenceTier,
   resolveCleanWikiArticle,
-  runAnthropicVerifiedBatch,
   runBoundedConcurrency,
+  runVerifiedBatch,
   selectBalancedBatch,
+  type TelemetryState,
+  type VerifiedPassCall,
 } from "./llm-batch.ts";
 
 export interface CatalogDotBaseEntry {
@@ -83,6 +85,22 @@ async function harvestMissingCatalogWikis<E extends CatalogDotBaseEntry>(
   );
 }
 
+const BANNED_LEGACY_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
+
+export function shouldSkipExistingPass(
+  existing: { evidenceSha256: string; promptVersion: string; model: string } | undefined,
+  evidenceSha256: string,
+  promptVersion: string,
+  opts: BatchPassOptions,
+): boolean {
+  if (opts.force || !existing) return false;
+  if (existing.evidenceSha256 !== evidenceSha256 || existing.promptVersion !== promptVersion) {
+    return false;
+  }
+  const replaceBanned = Boolean((opts as { replaceBanned?: boolean }).replaceBanned);
+  return !(replaceBanned && BANNED_LEGACY_MODEL_RE.test(existing.model));
+}
+
 async function prepareCatalogDotQueue<E extends CatalogDotBaseEntry>(
   batch: readonly E[],
   vault: Vault,
@@ -91,7 +109,7 @@ async function prepareCatalogDotQueue<E extends CatalogDotBaseEntry>(
   targetKind: EnrichmentTargetKind,
   passId: string,
   promptVersion: string,
-  force: boolean,
+  opts: BatchPassOptions,
 ): Promise<{ queue: CatalogDotWorkItem<E>[]; skipped: number }> {
   const queue: CatalogDotWorkItem<E>[] = [];
   let skipped = 0;
@@ -113,20 +131,83 @@ async function prepareCatalogDotQueue<E extends CatalogDotBaseEntry>(
         }),
       )
       .digest("hex");
-    if (!force) {
-      const existing = await vault.getEnrichmentPass(targetKind, entry.slug, passId);
-      if (
-        existing &&
-        existing.evidenceSha256 === evidenceSha256 &&
-        existing.promptVersion === promptVersion
-      ) {
-        skipped += 1;
-        continue;
-      }
+    const existing = opts.force
+      ? undefined
+      : await vault.getEnrichmentPass(targetKind, entry.slug, passId);
+    if (shouldSkipExistingPass(existing, evidenceSha256, promptVersion, opts)) {
+      skipped += 1;
+      continue;
     }
     queue.push({ entry, wp, slices, strata, allowedSourceIds, evidenceSha256 });
   }
   return { queue, skipped };
+}
+
+/** Shared batch/concurrency executor for verified dot enrichment passes. */
+export async function executeDotPassQueue<T, P extends Record<string, unknown>>(params: {
+  passId: string;
+  promptVersion: string;
+  unitNoun: string;
+  queue: readonly T[];
+  skipped: number;
+  concurrency: number;
+  maxUsd: number;
+  models: ReturnType<typeof createModelSelector>;
+  opts: BatchPassOptions;
+  vault: Vault;
+  getSlug: (item: T) => string;
+  toCall: (item: T, state: TelemetryState) => VerifiedPassCall<P>;
+}): Promise<{ synthesized: number; skipped: number; failed: string[]; estimatedUsd: number }> {
+  const {
+    passId,
+    promptVersion,
+    unitNoun,
+    queue,
+    skipped,
+    concurrency,
+    maxUsd,
+    models,
+    opts,
+    vault,
+    getSlug,
+    toCall,
+  } = params;
+  const state = createTelemetryState();
+  const primaryModel = models.primaryModels[0];
+  if (
+    opts.batch &&
+    (primaryModel?.startsWith("anthropic/") || primaryModel?.startsWith("gemini/"))
+  ) {
+    const providerLabel = primaryModel.startsWith("gemini/") ? "Gemini" : "Anthropic";
+    console.log(
+      `Running ${passId} [${promptVersion}] via ${providerLabel} Batches on ${models.summary}: ${queue.length} ${unitNoun} (${skipped} pinned)`,
+    );
+    await runVerifiedBatch(
+      queue.map((item) => toCall(item, state)),
+      maxUsd,
+      state,
+      (record) => vault.putEnrichmentPass(record),
+      { batchId: opts.batchId, submitOnly: opts.batchSubmitOnly },
+    );
+    return finishPassBatch(passId, skipped, state);
+  }
+
+  console.log(
+    `Running ${passId} [${promptVersion}] on ${models.summary}: ${queue.length} ${unitNoun} (${skipped} pinned), workers=${concurrency}`,
+  );
+  await runBoundedConcurrency(
+    queue,
+    concurrency,
+    maxUsd,
+    state,
+    async (item) => {
+      const record = await generateAndRepairPassRecord(toCall(item, state));
+      await vault.putEnrichmentPass(record);
+    },
+    getSlug,
+    models.isOpencodePool,
+  );
+  return finishPassBatch(passId, skipped, state);
 }
 
 /** Shared runner for curated globe-dot synthesis passes (e.g. `belief.core`, `voice.core`). */
@@ -159,7 +240,7 @@ export async function runCatalogDotSynthesis<
       cfg.targetKind,
       cfg.passId,
       cfg.promptVersion,
-      Boolean(opts.force),
+      opts,
     );
 
     if (opts.dryRun || queue.length === 0) {
@@ -170,57 +251,38 @@ export async function runCatalogDotSynthesis<
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    const state = createTelemetryState();
-    const toCall = (item: CatalogDotWorkItem<E>) => ({
-      slug: item.entry.slug,
-      targetKind: cfg.targetKind,
+    return executeDotPassQueue({
       passId: cfg.passId,
-      domain: cfg.domain,
       promptVersion: cfg.promptVersion,
-      evidenceSha256: item.evidenceSha256,
-      evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
-      allowedSourceIds: item.allowedSourceIds,
-      payloadSchema: cfg.payloadSchema,
-      systemPrompt: cfg.systemPrompt,
-      userPrompt: cfg.buildUserPrompt(item),
-      repairHint: cfg.repairHint,
-      ...models.pick(),
-      reasoningEffort,
-      maxTokens: 1300,
-      temperature: 0.4,
-      state,
-    });
-    if (opts.batch && models.primaryModels[0]?.startsWith("anthropic/")) {
-      console.log(
-        `Running ${cfg.passId} [${cfg.promptVersion}] via Anthropic Batches on ${models.summary}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned)`,
-      );
-      await runAnthropicVerifiedBatch(
-        queue.map(toCall),
-        maxUsd,
-        state,
-        (record) => vault.putEnrichmentPass(record),
-        { batchId: opts.batchId, submitOnly: opts.batchSubmitOnly },
-      );
-      return finishPassBatch(cfg.passId, skipped, state);
-    }
-
-    console.log(
-      `Running ${cfg.passId} [${cfg.promptVersion}] on ${models.summary}: ${queue.length} ${cfg.unitNoun} (${skipped} pinned), workers=${concurrency}`,
-    );
-    await runBoundedConcurrency(
+      unitNoun: cfg.unitNoun,
       queue,
+      skipped,
       concurrency,
       maxUsd,
-      state,
-      async (item) => {
-        const record = await generateAndRepairPassRecord(toCall(item));
-        await vault.putEnrichmentPass(record);
-      },
-      (item) => item.entry.slug,
-      models.isOpencodePool,
-    );
-
-    return finishPassBatch(cfg.passId, skipped, state);
+      models,
+      opts,
+      vault,
+      getSlug: (item) => item.entry.slug,
+      toCall: (item, state) => ({
+        slug: item.entry.slug,
+        targetKind: cfg.targetKind,
+        passId: cfg.passId,
+        domain: cfg.domain,
+        promptVersion: cfg.promptVersion,
+        evidenceSha256: item.evidenceSha256,
+        evidenceTier: measureWikiEvidenceTier(item.wp, item.slices, 2400, 2),
+        allowedSourceIds: item.allowedSourceIds,
+        payloadSchema: cfg.payloadSchema,
+        systemPrompt: cfg.systemPrompt,
+        userPrompt: cfg.buildUserPrompt(item),
+        repairHint: cfg.repairHint,
+        ...models.pick(),
+        reasoningEffort,
+        maxTokens: 1300,
+        temperature: 0.4,
+        state,
+      }),
+    });
   } finally {
     vault.close();
   }

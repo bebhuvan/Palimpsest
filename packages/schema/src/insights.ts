@@ -63,6 +63,10 @@ export const THEMATIC_INSIGHT_THEMES = [
   "follies-satire-absurdities",
   "great-minds-philosophy",
   "frightful-wars-reckonings",
+  "love-grief-private-life",
+  "food-medicine-chemistry",
+  "laws-trials-dissent",
+  "inventions-everyday-objects",
 ] as const;
 export const ThematicInsightThemeSchema = z.enum(THEMATIC_INSIGHT_THEMES);
 export type ThematicInsightTheme = z.infer<typeof ThematicInsightThemeSchema>;
@@ -112,6 +116,30 @@ export const THEMATIC_INSIGHT_META: Record<
     subtitle:
       "Unflinching structural accounts of catastrophic wars, famines, forced labor, and moral reckonings grounded in logistics and primary testimonies without triumphalism or sensationalism.",
     lens: "Shocks & Reckonings",
+  },
+  "love-grief-private-life": {
+    label: "Love, Grief & Private Life",
+    subtitle:
+      "Intimate letters home, marriage deeds, elegies, lullabies, exile diaries, and family budgets revealing private emotion inside public history.",
+    lens: "Voices & Lives",
+  },
+  "food-medicine-chemistry": {
+    label: "Food, Medicine & Kitchen Alchemy",
+    subtitle:
+      "Domesticated crops, everyday kitchens, fermentation, alchemy turning into chemistry, plagues, quarantine hospitals, and surgical handbooks.",
+    lens: "Craft & Earth",
+  },
+  "laws-trials-dissent": {
+    label: "Laws, Trials & Dissent",
+    subtitle:
+      "Landmark courtroom trials, civic charters, tax revolts, heretics under interrogation, whistleblowers, and organized labor strikes.",
+    lens: "States & Law",
+  },
+  "inventions-everyday-objects": {
+    label: "Inventions & Everyday Objects",
+    subtitle:
+      "Mirrors, soap, optical spectacles, rag paper, mechanical clocks, drawlooms, and suspension bridges traced from workshop to daily use.",
+    lens: "Craft & Science",
   },
 };
 

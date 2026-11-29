@@ -62,6 +62,16 @@ export {
   readCultureCatalog,
 } from "./culture-wikisource.ts";
 export {
+  estimateGeminiBatchWorstCaseUsd,
+  fetchGeminiBatchResults,
+  type GeminiBatchRequestItem,
+  type GeminiBatchResultItem,
+  pollGeminiBatch,
+  resolveGeminiBatchRates,
+  runGeminiBatchJson,
+  submitGeminiBatch,
+} from "./gemini-batch.ts";
+export {
   type GlottologFamily,
   type GlottologLanguage,
   type ParsedGlottolog,

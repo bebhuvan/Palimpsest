@@ -199,7 +199,7 @@ async function runHarvestWikiquoteCommand(args: readonly string[]): Promise<void
 }
 
 const SYNTHESIZE_USAGE =
-  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>|--models <a,b>] [--fallback-model <spec>] [--critique-model <spec>|--no-critique] [--fill-contrasts] [--batch-anthropic] [--batch-id <id>] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--dry-run]";
+  "Usage: node pipeline/src/cli.ts synthesize [--model <spec>|--models <a,b>] [--fallback-model <spec>] [--critique-model <spec>|--no-critique] [--fill-contrasts] [--batch-anthropic] [--batch-id <id>] [--reasoning-effort low|medium|high|max] [--max-usd X] [--slugs <a,b>] [--concurrency <N>] [--force] [--replace-banned] [--dry-run]";
 
 function requireFlagValue(args: readonly string[], index: number, flag: string): string {
   const value = args[index + 1];
@@ -247,8 +247,18 @@ interface SynthesizeCliOpts {
   slugs?: readonly string[];
   concurrency?: number;
   force?: boolean;
+  replaceBanned?: boolean;
   dryRun?: boolean;
 }
+
+const BOOLEAN_SYNTHESIZE_FLAGS: Readonly<Record<string, keyof SynthesizeCliOpts>> = {
+  "--no-critique": "noCritique",
+  "--fill-contrasts": "fillContrasts",
+  "--batch-anthropic": "batchAnthropic",
+  "--force": "force",
+  "--replace-banned": "replaceBanned",
+  "--dry-run": "dryRun",
+};
 
 function applySynthesizeOption(
   arg: string,
@@ -256,6 +266,11 @@ function applySynthesizeOption(
   index: number,
   opts: SynthesizeCliOpts,
 ): number {
+  const boolKey = BOOLEAN_SYNTHESIZE_FLAGS[arg];
+  if (boolKey) {
+    (opts as Record<string, unknown>)[boolKey] = true;
+    return 0;
+  }
   if (arg === "--model") {
     opts.modelSpec = requireFlagValue(args, index, "--model");
     return 1;
@@ -271,18 +286,6 @@ function applySynthesizeOption(
   if (arg === "--critique-model") {
     opts.critiqueModelSpec = requireFlagValue(args, index, "--critique-model");
     return 1;
-  }
-  if (arg === "--no-critique") {
-    opts.noCritique = true;
-    return 0;
-  }
-  if (arg === "--fill-contrasts") {
-    opts.fillContrasts = true;
-    return 0;
-  }
-  if (arg === "--batch-anthropic") {
-    opts.batchAnthropic = true;
-    return 0;
   }
   if (arg === "--batch-id") {
     opts.batchId = requireFlagValue(args, index, arg);
@@ -303,14 +306,6 @@ function applySynthesizeOption(
   if (arg === "--concurrency") {
     opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, index, "--concurrency"));
     return 1;
-  }
-  if (arg === "--force") {
-    opts.force = true;
-    return 0;
-  }
-  if (arg === "--dry-run") {
-    opts.dryRun = true;
-    return 0;
   }
   console.error(`Unknown synthesize option "${arg}".\n${SYNTHESIZE_USAGE}`);
   process.exit(1);
@@ -337,6 +332,7 @@ interface PolityCliOpts {
   fillMissing?: boolean | undefined;
   concurrency?: number | undefined;
   force?: boolean | undefined;
+  replaceBanned?: boolean | undefined;
   dryRun?: boolean | undefined;
   maxUsd?: number | undefined;
   batch?: boolean | undefined;
@@ -364,9 +360,11 @@ const BOOLEAN_POLITY_FLAGS: Readonly<Record<string, keyof PolityCliOpts>> = {
   "--include-sparse": "includeSparse",
   "--fill-missing": "fillMissing",
   "--force": "force",
+  "--replace-banned": "replaceBanned",
   "--dry-run": "dryRun",
   "--batch": "batch",
   "--batch-anthropic": "batch",
+  "--batch-gemini": "batch",
   "--batch-submit-only": "batchSubmitOnly",
 };
 

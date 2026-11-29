@@ -29,6 +29,17 @@ import {
 import { trimCleanSentences } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import { CORE_DOSSIER_SPECS } from "./catalogs/core/core-catalog.ts";
+import {
+  type CatalogSeedRef,
+  type CuratedSeedEntry,
+  cur,
+  FOOD_MEDICINE_SEEDS,
+  INVENTIONS_OBJECTS_SEEDS,
+  LAWS_TRIALS_SEEDS,
+  LOVE_GRIEF_SEEDS,
+  ref,
+  type ThemeSeedEntry,
+} from "./catalogs/core/insight-seeds-p9.ts";
 import { BELIEF_CATALOG } from "./catalogs/layers/belief-catalog.ts";
 import { CONFLICT_CATALOG } from "./catalogs/layers/conflict-catalog.ts";
 import { DISCOVERY_CATALOG } from "./catalogs/layers/discovery-catalog.ts";
@@ -52,8 +63,10 @@ import {
 } from "./llm-batch.ts";
 
 const INSIGHT_PROMPT_VERSION = "insight-v1.0";
-const DEFAULT_INSIGHT_MODEL = "anthropic/claude-haiku-5-5";
+const DEFAULT_INSIGHT_MODEL = "anthropic/claude-sonnet-5-5";
 const INSIGHT_MAX_BYTES = 245 * 1024;
+const LEGACY_BANNED_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
+const isLegacyBannedModel = (model: string): boolean => LEGACY_BANNED_MODEL_RE.test(model);
 const MULTILINGUAL_LANGS = ["zh", "ar", "es", "fr", "hi", "ta", "fa"] as const;
 
 interface ThemeSpec {
@@ -105,6 +118,30 @@ const INSIGHT_THEME_CONFIG: Readonly<Record<ThematicInsightTheme, ThemeSpec>> = 
     promptFocus:
       "Deliver an unflinching structural accounting of logistics, civilian toll, famine policy, coerced extraction, and primary survivor or dissenting testimonies—zero glorification, zero melodrama, and zero ranking of suffering.",
   },
+  "love-grief-private-life": {
+    passId: "insights.love-grief-private-life",
+    domain: "society",
+    promptFocus:
+      "Center private human experience attested in letters home, marriage contracts, elegies, lullabies, exile diaries, or family budgets—highlight concrete personal stakes, household economics, and lived emotion without melodrama.",
+  },
+  "food-medicine-chemistry": {
+    passId: "insights.food-medicine-chemistry",
+    domain: "material",
+    promptFocus:
+      "Trace concrete biological, culinary, pharmacological, or chemical mechanisms: domesticated crops, fermentation microbes, refining vessels, surgical instruments, quarantine wards, or alchemy becoming quantitative chemistry.",
+  },
+  "laws-trials-dissent": {
+    passId: "insights.laws-trials-dissent",
+    domain: "critique",
+    promptFocus:
+      "Pinpoint the exact statutory clause, courtroom clash, tax burden, petition demand, or strike action—name specific defendants, jurists, charters, or guilds attested in the record.",
+  },
+  "inventions-everyday-objects": {
+    passId: "insights.inventions-everyday-objects",
+    domain: "material",
+    promptFocus:
+      "Explain how the object actually worked—raw materials, mechanical or chemical leap, workshop lineage, and the practical barrier it broke when moving into everyday household or civic hands.",
+  },
 };
 
 const THEME_TARGET_KIND: Readonly<Record<ThematicInsightTheme, EnrichmentTargetKind>> = {
@@ -115,6 +152,10 @@ const THEME_TARGET_KIND: Readonly<Record<ThematicInsightTheme, EnrichmentTargetK
   "follies-satire-absurdities": "voice",
   "great-minds-philosophy": "discovery",
   "frightful-wars-reckonings": "conflict",
+  "love-grief-private-life": "voice",
+  "food-medicine-chemistry": "discovery",
+  "laws-trials-dissent": "voice",
+  "inventions-everyday-objects": "discovery",
 };
 
 export interface InsightPassRegistrySpec {
@@ -277,66 +318,6 @@ function collectDossierTargets(
     toDossierInsightTarget(theme, d, langs, scoreFn(d)),
   );
 }
-
-type CatalogSeedRef = {
-  source: "dossier" | "entity" | "conflict" | "belief" | "discovery" | "voice";
-  slug: string;
-  langs?: readonly string[] | undefined;
-  score?: number | undefined;
-};
-
-type CuratedSeedEntry = {
-  source: "curated";
-  targetKind: InsightTarget["targetKind"];
-  slug: string;
-  title: string;
-  region: WorldRegion;
-  year: number;
-  qid: Qid;
-  wpTitle: string;
-  langs?: readonly string[] | undefined;
-  dossierSlug?: string | undefined;
-  entitySlug?: string | undefined;
-  seedSummary: string;
-  score?: number | undefined;
-};
-
-type ThemeSeedEntry = CatalogSeedRef | CuratedSeedEntry;
-
-const ref = (
-  source: CatalogSeedRef["source"],
-  slug: string,
-  score = 18,
-  langs?: readonly string[],
-): CatalogSeedRef => ({ source, slug, score, ...(langs ? { langs } : {}) });
-
-const cur = (
-  targetKind: InsightTarget["targetKind"],
-  slug: string,
-  title: string,
-  region: WorldRegion,
-  year: number,
-  qid: Qid,
-  wpTitle: string,
-  seedSummary: string,
-  opts: {
-    langs?: readonly string[];
-    dossierSlug?: string;
-    entitySlug?: string;
-    score?: number;
-  } = {},
-): CuratedSeedEntry => ({
-  source: "curated",
-  targetKind,
-  slug,
-  title,
-  region,
-  year,
-  qid,
-  wpTitle,
-  seedSummary,
-  ...opts,
-});
 
 const FOLLIES_SEEDS: readonly ThemeSeedEntry[] = [
   // South Asia (8)
@@ -1419,6 +1400,10 @@ const THEME_SEED_LISTS: Partial<Record<ThematicInsightTheme, readonly ThemeSeedE
   "follies-satire-absurdities": FOLLIES_SEEDS,
   "great-minds-philosophy": PHILOSOPHY_SEEDS,
   "frightful-wars-reckonings": RECKONINGS_SEEDS,
+  "love-grief-private-life": LOVE_GRIEF_SEEDS,
+  "food-medicine-chemistry": FOOD_MEDICINE_SEEDS,
+  "laws-trials-dissent": LAWS_TRIALS_SEEDS,
+  "inventions-everyday-objects": INVENTIONS_OBJECTS_SEEDS,
 };
 
 function collectSeedTargets(theme: ThematicInsightTheme): InsightTarget[] {
@@ -1743,13 +1728,17 @@ async function preparePendingInsightItems(
   selected: readonly InsightTarget[],
   passId: string,
   force?: boolean,
+  replaceBanned?: boolean,
 ): Promise<{ prepared: PreparedInsightItem[]; skipped: number }> {
   const prepared: PreparedInsightItem[] = [];
   let skipped = 0;
   for (const target of selected) {
     if (!force) {
       const existing = await vault.getEnrichmentPass(target.targetKind, target.slug, passId);
-      if (existing?.promptVersion === INSIGHT_PROMPT_VERSION) {
+      const upgradeBanned = Boolean(
+        replaceBanned && existing && isLegacyBannedModel(existing.model),
+      );
+      if (existing?.promptVersion === INSIGHT_PROMPT_VERSION && !upgradeBanned) {
         skipped += 1;
         continue;
       }
@@ -1769,10 +1758,14 @@ async function runInsightAnthropicBatch(
   modelSpec: string,
   opts: BatchPassOptions,
 ): Promise<void> {
+  if (prepared.length === 0) {
+    console.log(`Pass "${passId}": 0 pending items (skipped=${skipped}).`);
+    return;
+  }
   const outcome = await runTwoStageAnthropicBatch({
     label: passId,
     modelSpec,
-    maxUsd: opts.maxUsd ?? 0.65,
+    maxUsd: opts.maxUsd ?? 2.5,
     systemPrompt: INSIGHT_BASE_SYSTEM_PROMPT,
     cachedContextBlock: buildThemeContextBlock(theme),
     outputSchema: INSIGHT_JSON_SCHEMA,
@@ -1817,11 +1810,13 @@ export async function runSynthesizeInsightTheme(
       getBucket: (t) => t.region,
       label: cfg.passId,
     });
+    const replaceBanned = (opts as { replaceBanned?: boolean }).replaceBanned;
     const { prepared, skipped } = await preparePendingInsightItems(
       vault,
       selected,
       cfg.passId,
       opts.force,
+      replaceBanned,
     );
     if (opts.dryRun) {
       console.log(
@@ -1846,7 +1841,7 @@ export async function runSynthesizeInsightTheme(
 
     const state = createTelemetryState();
     const concurrency = opts.concurrency ?? 4;
-    const maxUsd = opts.maxUsd ?? 2.0;
+    const maxUsd = opts.maxUsd ?? 2.5;
     const combinedSystemPrompt = `${INSIGHT_BASE_SYSTEM_PROMPT}\n\n${buildThemeContextBlock(theme)}`;
     console.log(
       `Pass "${cfg.passId}" [${INSIGHT_PROMPT_VERSION}] -> ${selector.summary}: running ${prepared.length} (skipped=${skipped}), concurrency=${concurrency}`,
@@ -1876,7 +1871,7 @@ export async function runSynthesizeInsightTheme(
           modelSpec,
           fallbackModels,
           reasoningEffort: opts.reasoningEffort ?? "low",
-          maxTokens: modelSpec.startsWith("moonshot/") ? 4096 : 1200,
+          maxTokens: 1200,
           temperature: 0.3,
           state,
         });

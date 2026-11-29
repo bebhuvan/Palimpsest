@@ -12,7 +12,8 @@ type ProviderRoute =
   | "nvidia"
   | "anthropic"
   | "fireworks"
-  | "moonshot";
+  | "moonshot"
+  | "gemini";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -83,21 +84,18 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.moonshot.ai/v1/chat/completions",
     envVar: "MOONSHOT_API_KEY",
   },
+  gemini: {
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+    envVar: "GEMINI_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
-  return (
-    value === "zai" ||
-    value === "opencode-go" ||
-    value === "opencode" ||
-    value === "openrouter" ||
-    value === "openai" ||
-    value === "nvidia" ||
-    value === "anthropic" ||
-    value === "fireworks" ||
-    value === "moonshot"
-  );
+  return Object.hasOwn(ROUTE_CONFIG, value);
 }
+
+const SUPPORTED_ROUTES_TEXT =
+  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, or gemini";
 
 /**
  * Parse a `<route>/<model>` specification into its upstream endpoint and credential variable.
@@ -107,14 +105,14 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
   const slash = trimmed.indexOf("/");
   if (slash <= 0 || slash === trimmed.length - 1) {
     throw new Error(
-      `Invalid model spec "${spec}". Expected <route>/<model> with route zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, or moonshot.`,
+      `Invalid model spec "${spec}". Expected <route>/<model> with route ${SUPPORTED_ROUTES_TEXT}.`,
     );
   }
   const route = trimmed.slice(0, slash);
   const model = trimmed.slice(slash + 1).trim();
   if (!isProviderRoute(route)) {
     throw new Error(
-      `Unsupported provider route "${route}" in "${spec}". Supported routes: zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot.`,
+      `Unsupported provider route "${route}" in "${spec}". Supported routes: ${SUPPORTED_ROUTES_TEXT}.`,
     );
   }
   if (!model) {
@@ -125,7 +123,7 @@ export function parseProviderModel(spec = DEFAULT_SYNTHESIS_MODEL): ResolvedMode
 }
 
 /**
- * Scrub an API key, `Bearer <token>`, `x-api-key`, and `sk-ant-*` credentials from text before logging or throwing.
+ * Scrub an API key, `Bearer <token>`, `x-api-key`, `x-goog-api-key`, and provider credentials from text before logging or throwing.
  */
 export function redactSecret(text: string, secret?: string): string {
   let out = text;
@@ -139,10 +137,12 @@ export function redactSecret(text: string, secret?: string): string {
   return out
     .replace(/Bearer\s+\S+/gi, "[REDACTED]")
     .replace(/x-api-key\s*[:=]\s*\S+/gi, "x-api-key: [REDACTED]")
+    .replace(/x-goog-api-key\s*[:=]\s*\S+/gi, "x-goog-api-key: [REDACTED]")
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/sk-ms-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/nvapi-[A-Za-z0-9_-]+/g, "[REDACTED]")
-    .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]");
+    .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]");
 }
 
 function stripMarkdownFence(raw: string): string {
@@ -290,6 +290,51 @@ export function buildAnthropicHeaders(apiKey: string): Record<string, string> {
   };
 }
 
+export interface GeminiGenerateParamsInput {
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  outputSchema?: Record<string, unknown> | undefined;
+  temperature?: number | undefined;
+  maxTokens?: number | undefined;
+  reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
+}
+
+function resolveGeminiThinkingConfig(
+  model: string,
+  reasoningEffort?: "low" | "medium" | "high" | "max",
+): { thinkingLevel: "low" | "medium" | "high" } | undefined {
+  if (!/^gemini-[34]/i.test(model)) return undefined;
+  const thinkingLevel = reasoningEffort === "max" ? "high" : (reasoningEffort ?? "low");
+  return { thinkingLevel };
+}
+
+/** Build a Gemini v1beta `generateContent` payload with JSON output and optional schema/thinking config. */
+export function buildGeminiGenerateParams(input: GeminiGenerateParamsInput) {
+  const cleanModel = input.model.replace(/^gemini\//, "").trim();
+  const thinkingConfig = resolveGeminiThinkingConfig(cleanModel, input.reasoningEffort);
+  const supportsTemperature = !/^gemini-(?:3\.(?:[6-9]|\d{2,})|[4-9])/i.test(cleanModel);
+  return {
+    systemInstruction: { parts: [{ text: input.systemPrompt }] },
+    contents: [{ role: "user", parts: [{ text: input.userPrompt }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      ...(input.outputSchema ? { responseJsonSchema: input.outputSchema } : {}),
+      maxOutputTokens: input.maxTokens ?? 2800,
+      ...(supportsTemperature ? { temperature: input.temperature ?? 0.35 } : {}),
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    },
+  };
+}
+
+/** Build required Gemini REST & Batch API request headers. */
+export function buildGeminiHeaders(apiKey: string): Record<string, string> {
+  return {
+    "content-type": "application/json",
+    "x-goog-api-key": apiKey,
+  };
+}
+
 const NVIDIA_NEMOTRON_THINKING_RE = /^nvidia\/nemotron-3(?:\.5)?-/i;
 const NVIDIA_REASONING_LOW_MODELS = new Set(["minimaxai/minimax-m3.1-flash"]);
 
@@ -377,6 +422,18 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
       }),
     );
   }
+  if (route.route === "gemini") {
+    return JSON.stringify(
+      buildGeminiGenerateParams({
+        model: route.model,
+        systemPrompt: opts.systemPrompt,
+        userPrompt: opts.userPrompt,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+        reasoningEffort: opts.reasoningEffort,
+      }),
+    );
+  }
   const messages = [
     { role: "system", content: opts.systemPrompt },
     { role: "user", content: opts.userPrompt },
@@ -413,6 +470,9 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
 function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<string, string> {
   if (route.route === "anthropic") {
     return buildAnthropicHeaders(apiKey);
+  }
+  if (route.route === "gemini") {
+    return buildGeminiHeaders(apiKey);
   }
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -477,6 +537,70 @@ export function extractAnthropicMessageContent(
   }
   const apiErr = payload.error?.message;
   const detail = apiErr ? `: ${apiErr}` : "";
+  throw new Error(redactSecret(`Missing completion content from ${modelSpec}${detail}`, apiKey));
+}
+
+export interface GeminiGenerateResponsePayload {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: unknown; thought?: unknown }>;
+    };
+    finishReason?: unknown;
+  }>;
+  usageMetadata?: {
+    promptTokenCount?: unknown;
+    cachedContentTokenCount?: unknown;
+    candidatesTokenCount?: unknown;
+    thoughtsTokenCount?: unknown;
+  };
+  promptFeedback?: {
+    blockReason?: unknown;
+    blockReasonMessage?: unknown;
+  };
+  error?: { message?: string; code?: number; status?: string };
+}
+
+function extractGeminiUsage(
+  u: GeminiGenerateResponsePayload["usageMetadata"],
+): LlmUsage | undefined {
+  if (!u || typeof u.promptTokenCount !== "number") return undefined;
+  const hasOut =
+    typeof u.candidatesTokenCount === "number" || typeof u.thoughtsTokenCount === "number";
+  if (!hasOut) return undefined;
+  const candidates = typeof u.candidatesTokenCount === "number" ? u.candidatesTokenCount : 0;
+  const thoughts = typeof u.thoughtsTokenCount === "number" ? u.thoughtsTokenCount : 0;
+  const cached = typeof u.cachedContentTokenCount === "number" ? u.cachedContentTokenCount : 0;
+  return {
+    promptTokens: u.promptTokenCount,
+    cachedTokens: cached,
+    completionTokens: candidates + thoughts,
+  };
+}
+
+/** Extract non-thought text parts and token usage from a Gemini `GenerateContentResponse` payload. */
+export function extractGeminiGenerateContent(
+  payload: GeminiGenerateResponsePayload,
+  modelSpec: string,
+  apiKey: string,
+): { content: string; usage?: LlmUsage | undefined } {
+  const parts = (payload.candidates?.[0]?.content?.parts ?? [])
+    .filter((p) => p?.thought !== true && typeof p.text === "string")
+    .map((p) => p.text as string);
+  const content = parts.join("").trim();
+  if (content.length > 0) {
+    const usage = extractGeminiUsage(payload.usageMetadata);
+    return usage ? { content, usage } : { content };
+  }
+  const blockReason =
+    typeof payload.promptFeedback?.blockReason === "string"
+      ? payload.promptFeedback.blockReason
+      : undefined;
+  const apiErr = payload.error?.message;
+  const detail = apiErr
+    ? `: ${apiErr}`
+    : blockReason
+      ? `: promptFeedback.blockReason=${blockReason}`
+      : "";
   throw new Error(redactSecret(`Missing completion content from ${modelSpec}${detail}`, apiKey));
 }
 
@@ -547,6 +671,9 @@ function extractCompletionResult(
         completionTokens: res.usage.completionTokens,
       },
     };
+  }
+  if (route === "gemini") {
+    return extractGeminiGenerateContent(parsed as GeminiGenerateResponsePayload, modelSpec, apiKey);
   }
   const payload = parsed as ChatCompletionPayload;
   const content = payload.choices?.[0]?.message?.content;
@@ -791,6 +918,12 @@ function buildHttpErrorResult(
   };
 }
 
+function resolveRequestUrl(route: ResolvedModelRoute): string {
+  return route.route === "gemini"
+    ? `${route.endpoint}/${encodeURIComponent(route.model)}:generateContent`
+    : route.endpoint;
+}
+
 async function executeSingleFetch(
   route: ResolvedModelRoute,
   headers: Record<string, string>,
@@ -817,7 +950,7 @@ async function executeSingleFetch(
   let isSseHeader = false;
   let rawText = "";
   try {
-    res = await fetchImpl(route.endpoint, {
+    res = await fetchImpl(resolveRequestUrl(route), {
       method: "POST",
       headers,
       body,

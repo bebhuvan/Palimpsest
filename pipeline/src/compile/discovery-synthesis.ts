@@ -6,7 +6,7 @@ import { type BatchPassOptions, formatWikiPromptLines } from "./llm-batch.ts";
 
 export const DISCOVERY_PASS_ID = "discovery.core";
 export const DISCOVERY_PROMPT_VERSION = "discovery-v1.0";
-const DEFAULT_DISCOVERY_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_DISCOVERY_MODEL = "gemini/gemini-3.8-flash";
 
 const DISCOVERY_SYSTEM_PROMPT = `You write lucid, rigorous, cross-cultural introductions to global breakthroughs in mathematics, science, medicine, invention, art, literature, philosophy, and heterodox mavericks for Palimpsest.
 

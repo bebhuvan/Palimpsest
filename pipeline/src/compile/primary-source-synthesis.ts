@@ -1,22 +1,28 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
+  type AksharaBookSummary,
+  type Coords,
   type CultureWork,
   CultureWorkSchema,
   type Dossier,
+  DossierSchema,
   type EnrichmentDomain,
   type EnrichmentPassRecord,
   EnrichmentPassRecordSchema,
   type EnrichmentTargetKind,
   type EvidenceTier,
   formatYear,
+  haversineKm,
   type PdBasis,
   type PolityBrief,
   type PrimarySourceBriefingPayload,
   PrimarySourceBriefingPayloadSchema,
   type PrimarySourceNote,
   PrimarySourceNoteSchema,
+  type Qid,
   REGION_LABELS,
   type SourceCitation,
   type SourceKind,
@@ -27,9 +33,21 @@ import {
   YearZeitgeistPayloadSchema,
 } from "@palimpsest/schema";
 import type { z } from "zod";
-import { CURATED_ARCHIVE_OCR_CATALOG, trimCleanSentences } from "../sources/index.ts";
+import {
+  CURATED_ARCHIVE_OCR_CATALOG,
+  type IndexedAksharaTable,
+  type IndexedLetter,
+  isBannedTierDWork,
+  loadLocalArchivesCorpus,
+  parseWikisourceBundle,
+  trimCleanSentences,
+} from "../sources/index.ts";
+
+type LocalArchivesCorpus = ReturnType<typeof loadLocalArchivesCorpus>;
+
 import { Vault } from "../vault/index.ts";
 import { CORE_DOSSIER_SPECS, type CoreDossierSpec } from "./catalogs/core/core-catalog.ts";
+import { buildSeedContent } from "./catalogs/dossiers/seed-dossiers.ts";
 import {
   deduplicateWorks,
   loadCuratedOcrCultureWorks,
@@ -54,24 +72,30 @@ import {
   finishPassBatch,
   logCallCost,
   recordUsage,
-  resolveAnthropicBatchModelSpec,
+  resolveBatchModelSpec,
   runBoundedConcurrency,
-  runTwoStageAnthropicBatch,
+  runTwoStageBatch,
   selectBalancedBatch,
 } from "./llm-batch.ts";
 import { assignPolitySlugs } from "./polity-briefs.ts";
+import { extractEnWikiTitleFromUrl } from "./rabbit-holes.ts";
+import { PHASE9_FLAGSHIP_DOSSIER_SLUGS } from "./synthesis.ts";
 
 export const SOURCE_BRIEFING_PASS_ID = "source.briefing";
 export const SOURCE_BRIEFING_PROMPT_VERSION = "source-v1.0";
 export const ZEITGEIST_PASS_ID = "culture.zeitgeist";
 export const ZEITGEIST_PROMPT_VERSION = "zeitgeist-v1.0";
 
-const DEFAULT_BRIEFING_MAX_USD = 0.5;
+const DEFAULT_BRIEFING_MAX_USD = 2.0;
+const BANNED_LEGACY_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
 const DECODER = new TextDecoder();
+const FLAGSHIP_SLUG_SET = new Set(PHASE9_FLAGSHIP_DOSSIER_SLUGS);
 
 const ZEITGEIST_TARGET_YEARS: readonly Year[] = [
-  -2100, -1750, -1200, -700, -500, -323, -44, 100, 350, 645, 750, 830, 1000, 1150, 1258, 1348, 1450,
-  1492, 1526, 1605, 1690, 1776, 1815, 1848, 1868, 1919, 1929, 1947, 1960, 1991,
+  -3000, -2600, -2100, -1750, -1500, -1200, -1000, -700, -500, -480, -323, -250, -100, -44, 100,
+  200, 350, 500, 645, 750, 780, 830, 900, 1000, 1066, 1150, 1200, 1258, 1300, 1348, 1380, 1450,
+  1492, 1519, 1526, 1543, 1580, 1605, 1648, 1690, 1750, 1776, 1789, 1815, 1839, 1848, 1857, 1868,
+  1884, 1905, 1919, 1929, 1939, 1947, 1955, 1960, 1969, 1989, 1991, 2020,
 ];
 
 type SourceBriefingScope = "dossier" | "polity" | "culture";
@@ -442,7 +466,96 @@ async function loadVaultCatalogPinWorks(
   }
 }
 
-async function loadVaultCultureWorks(vault: Vault): Promise<{
+function pushIndexedItem<K, V>(map: Map<K, V[]>, key: K, item: V): void {
+  const list = map.get(key);
+  if (list) list.push(item);
+  else map.set(key, [item]);
+}
+
+function parseLocalCultureRecord(
+  fields: Record<string, unknown>,
+  importance: number,
+  citationId: string,
+): CultureWork | undefined {
+  const parsed = CultureWorkSchema.safeParse({
+    ...fields,
+    datePrecision: "exact",
+    lang: "en",
+    importance,
+    citationId,
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
+function letterToCultureItem(letter: IndexedLetter): CultureWork | undefined {
+  if (letter.year === undefined || isBannedTierDWork(letter.volumeTitle, letter.sender)) {
+    return undefined;
+  }
+  const excerpt = trimCleanSentences(letter.incipit, 1180);
+  const title = letter.recipient
+    ? `${letter.sender} → ${letter.recipient}`
+    : `Letter from ${letter.sender} (${letter.dateline})`;
+  return parseLocalCultureRecord(
+    {
+      id: `pl-letter:${letter.id}`,
+      title,
+      creator: letter.sender,
+      year: letter.year,
+      dateLabel: letter.dateline || formatYear(letter.year),
+      medium: "letter",
+      form: "Letter",
+      region: letter.region,
+      repository: "paper-lanterns",
+      pdBasis: letter.year <= 1928 ? "pd-us" : "pd-india",
+      license: "Public Domain / Paper Lanterns Diplomatic Edition",
+      sourceUrl: `https://paperlanterns.ink/collections/${encodeURIComponent(letter.bookId)}/`,
+      ...(excerpt ? { excerpt } : {}),
+      ...(letter.origin ? { coords: letter.origin.coords, placeLabel: letter.origin.name } : {}),
+      ...(letter.dossierSlug ? { dossierSlugs: [letter.dossierSlug] } : {}),
+    },
+    60 + (letter.dossierSlug ? 10 : 0) + (excerpt.length > 80 ? 4 : 0),
+    `pl-vol-${letter.bookId}`,
+  );
+}
+
+function aksharaToCultureItem(book: AksharaBookSummary): CultureWork | undefined {
+  const creator = book.authors.join(", ");
+  if (isBannedTierDWork(book.title, creator)) return undefined;
+  const year = book.publicationYear ?? book.focalYear;
+  const excerpt =
+    book.sampleTableCaptions.length > 0
+      ? trimCleanSentences(
+          `Archival tables: ${book.sampleTableCaptions.slice(0, 4).join("; ")}.`,
+          1180,
+        )
+      : undefined;
+  return parseLocalCultureRecord(
+    {
+      id: `akshara:${book.bookId}`,
+      title: book.title,
+      creator,
+      year,
+      dateLabel: formatYear(year),
+      medium: "book",
+      form: book.tablesCount > 0 ? "Archival Treatise & Tables" : "Digitized Book",
+      region: book.region,
+      repository: "akshara",
+      pdBasis: book.pdBasis,
+      license: book.pdBasis === "cc0" ? "CC0 1.0" : "Public Domain / Project Akshara",
+      sourceUrl: `https://akshara.ink/books/${encodeURIComponent(book.bookId)}/`,
+      ...(excerpt ? { excerpt } : {}),
+      coords: book.coords,
+      ...(book.linkedDossierSlug ? { dossierSlugs: [book.linkedDossierSlug] } : {}),
+    },
+    60 + Math.min(20, Math.round(book.rubricScore * 0.2)),
+    `ak-${book.bookId}`,
+  );
+}
+
+async function loadVaultCultureWorks(
+  vault: Vault,
+  localCorpus: LocalArchivesCorpus = loadLocalArchivesCorpus(),
+): Promise<{
   works: CultureWork[];
   sourceMap: Map<string, SourceCitation>;
 }> {
@@ -451,7 +564,18 @@ async function loadVaultCultureWorks(vault: Vault): Promise<{
   for (const pin of VAULT_CULTURE_PINS) {
     await loadVaultCatalogPinWorks(vault, pin, rawWorks);
   }
+  const hasVaultCatalog = rawWorks.length > 0;
   rawWorks.push(...(await loadCuratedOcrCultureWorks(vault, sourceMap)));
+  if (hasVaultCatalog) {
+    for (const letter of localCorpus.allLetters) {
+      const item = letterToCultureItem(letter);
+      if (item) rawWorks.push(item);
+    }
+    for (const book of localCorpus.aksharaBooks) {
+      const item = aksharaToCultureItem(book);
+      if (item) rawWorks.push(item);
+    }
+  }
   return { works: deduplicateWorks(rawWorks), sourceMap };
 }
 
@@ -462,78 +586,517 @@ function formatOcrSlicesLines(slices: readonly ArchiveOcrSliceResult[]): string[
   );
 }
 
-function collectDossierAllowedEvidence(
-  spec: CoreDossierSpec,
+interface PrimaryPoolSlice {
+  pool: "wikisource" | "paper-lanterns" | "akshara" | "museum-cc0";
+  citationId: string;
+  url: string;
+  title: string;
+  author: string;
+  yearLabel: string;
+  historicalYear: Year;
+  text: string;
+  directHit: boolean;
+}
+
+interface PrimaryPoolsIndex {
+  wsCatalog: readonly CultureWork[];
+  wsPinKeys: readonly string[];
+  wsPinTokens: ReadonlyMap<string, string[]>;
+  lettersByDossier: ReadonlyMap<string, IndexedLetter[]>;
+  lettersByRegion: ReadonlyMap<WorldRegion, IndexedLetter[]>;
+  aksharaByDossier: ReadonlyMap<string, AksharaBookSummary[]>;
+  aksharaByRegion: ReadonlyMap<WorldRegion, AksharaBookSummary[]>;
+  tablesByBook: ReadonlyMap<string, IndexedAksharaTable[]>;
+}
+
+const GENERIC_POOL_TOKENS = new Set([
+  "empire",
+  "kingdom",
+  "state",
+  "states",
+  "dynasty",
+  "republic",
+  "caliphate",
+  "sultanate",
+  "history",
+  "world",
+  "treaty",
+  "trade",
+  "chronicle",
+  "letters",
+]);
+
+function extractMatchTokens(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 5 && !GENERIC_POOL_TOKENS.has(t)),
+    ),
+  ];
+}
+
+function readIndividualWikisourceKeys(rootDir: string): string[] {
+  const dbPath = join(rootDir, "data/vault/pins.sqlite");
+  if (!existsSync(dbPath)) return [];
+  try {
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+      const rows = db
+        .prepare(
+          "SELECT key FROM pins WHERE source = 'wikisource' AND key != 'culture:wikisource-catalog' ORDER BY key",
+        )
+        .all() as Array<{ key: string }>;
+      return rows.map((r) => r.key);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+async function buildPrimaryPoolsIndex(
+  vault: Vault,
+  rootDir: string,
+  localCorpus: LocalArchivesCorpus,
+): Promise<PrimaryPoolsIndex> {
+  const wsCatalog: CultureWork[] = [];
+  await loadVaultCatalogPinWorks(
+    vault,
+    { source: "wikisource", key: "culture:wikisource-catalog" },
+    wsCatalog,
+  );
+  const wsPinKeys = readIndividualWikisourceKeys(rootDir);
+  const wsPinTokens = new Map<string, string[]>();
+  for (const key of wsPinKeys) {
+    for (const tok of extractMatchTokens(key)) pushIndexedItem(wsPinTokens, tok, key);
+  }
+
+  const lettersByDossier = new Map<string, IndexedLetter[]>();
+  const lettersByRegion = new Map<WorldRegion, IndexedLetter[]>();
+  for (const l of localCorpus.allLetters) {
+    if (l.incipit.trim().length < 40) continue;
+    if (l.dossierSlug) pushIndexedItem(lettersByDossier, l.dossierSlug, l);
+    pushIndexedItem(lettersByRegion, l.region, l);
+  }
+
+  const aksharaByDossier = new Map<string, AksharaBookSummary[]>();
+  const aksharaByRegion = new Map<WorldRegion, AksharaBookSummary[]>();
+  for (const b of localCorpus.aksharaBooks) {
+    if (b.linkedDossierSlug) pushIndexedItem(aksharaByDossier, b.linkedDossierSlug, b);
+    pushIndexedItem(aksharaByRegion, b.region, b);
+  }
+
+  const tablesByBook = new Map<string, IndexedAksharaTable[]>();
+  for (const t of localCorpus.allTables) pushIndexedItem(tablesByBook, t.bookId, t);
+
+  return {
+    wsCatalog,
+    wsPinKeys,
+    wsPinTokens,
+    lettersByDossier,
+    lettersByRegion,
+    aksharaByDossier,
+    aksharaByRegion,
+    tablesByBook,
+  };
+}
+
+interface PoolMatchQuery {
+  slug: string;
+  name: string;
+  region: WorldRegion;
+  span: readonly [Year, Year];
+  coords?: Coords | undefined;
+  qids?: ReadonlySet<Qid>;
+  tokens: readonly string[];
+  explicitWsTitles?: readonly string[];
+}
+
+function inSpanMargin(year: Year, span: readonly [Year, Year], margin: number): boolean {
+  const lo = Math.min(span[0], span[1]) - margin;
+  const hi = Math.max(span[0], span[1]) + margin;
+  return year >= lo && year <= hi;
+}
+
+function scoreRegionalLetter(
+  letter: IndexedLetter,
+  q: PoolMatchQuery,
+  mid: number,
+): number | undefined {
+  if (letter.year === undefined) return undefined;
+  const dist =
+    q.coords && letter.origin
+      ? haversineKm(q.coords, letter.origin.coords)
+      : Number.POSITIVE_INFINITY;
+  const nearMatch = dist <= 600 && inSpanMargin(letter.year, q.span, 80);
+  const regionMatch = inSpanMargin(letter.year, q.span, 60);
+  if (!nearMatch && !regionMatch) return undefined;
+  return (nearMatch ? 80 - Math.round(dist / 25) : 35) - Math.abs(letter.year - mid) * 0.15;
+}
+
+function pickMatchingLetters(pools: PrimaryPoolsIndex, q: PoolMatchQuery): PrimaryPoolSlice[] {
+  const direct = pools.lettersByDossier.get(q.slug) ?? [];
+  const scored: Array<{ letter: IndexedLetter; score: number; directHit: boolean }> = direct.map(
+    (letter) => ({ letter, score: 200, directHit: true }),
+  );
+  const seen = new Set<string>(direct.map((l) => l.id));
+  const mid = (q.span[0] + q.span[1]) / 2;
+  for (const letter of pools.lettersByRegion.get(q.region) ?? []) {
+    if (seen.has(letter.id)) continue;
+    const score = scoreRegionalLetter(letter, q, mid);
+    if (score !== undefined) scored.push({ letter, score, directHit: false });
+  }
+  scored.sort((a, b) => b.score - a.score || a.letter.id.localeCompare(b.letter.id));
+  return scored.slice(0, 2).map(({ letter, directHit }) => {
+    const year = letter.year ?? q.span[0];
+    return {
+      pool: "paper-lanterns",
+      citationId: `pl-vol-${letter.bookId}`,
+      url: `https://paperlanterns.ink/collections/${encodeURIComponent(letter.bookId)}/`,
+      title: letter.volumeTitle,
+      author: letter.sender,
+      yearLabel: letter.dateline || formatYear(year),
+      historicalYear: year,
+      text: `${letter.recipient ? `To ${letter.recipient} · ` : ""}${letter.dateline}: ${trimCleanSentences(letter.incipit, 900)}`,
+      directHit,
+    };
+  });
+}
+
+function buildAksharaExcerpt(
+  book: AksharaBookSummary,
+  tablesByBook: ReadonlyMap<string, IndexedAksharaTable[]>,
+): string {
+  const captions = [
+    ...book.sampleTableCaptions,
+    ...(tablesByBook.get(book.bookId) ?? []).map((t) => t.caption),
+  ].filter((c) => c.length >= 8 && !/^Table \d+$/i.test(c));
+  const uniqueCaps = [...new Set(captions)].slice(0, 4);
+  const base = book.subtitle
+    ? `${book.subtitle} (${book.pages} pages, ${book.tablesCount} statistical tables)`
+    : `${book.collection} · ${book.pages} pages, ${book.tablesCount} statistical tables`;
+  return uniqueCaps.length > 0 ? `${base}. Tables: ${uniqueCaps.join("; ")}.` : base;
+}
+
+function pickMatchingAkshara(pools: PrimaryPoolsIndex, q: PoolMatchQuery): PrimaryPoolSlice[] {
+  const direct = pools.aksharaByDossier.get(q.slug) ?? [];
+  const scored: Array<{ book: AksharaBookSummary; score: number; directHit: boolean }> = [];
+  const seen = new Set<string>();
+  for (const b of direct) {
+    seen.add(b.bookId);
+    scored.push({ book: b, score: 200, directHit: true });
+  }
+  const mid = (q.span[0] + q.span[1]) / 2;
+  for (const b of pools.aksharaByRegion.get(q.region) ?? []) {
+    if (seen.has(b.bookId)) continue;
+    const dist = q.coords ? haversineKm(q.coords, b.coords) : Number.POSITIVE_INFINITY;
+    const nearMatch = dist <= 800 && inSpanMargin(b.focalYear, q.span, 100);
+    const regionMatch = inSpanMargin(b.focalYear, q.span, 80);
+    if (!nearMatch && !regionMatch) continue;
+    const score =
+      (nearMatch ? 80 - Math.round(dist / 30) : 35) - Math.abs(b.focalYear - mid) * 0.15;
+    scored.push({ book: b, score, directHit: false });
+  }
+  scored.sort((a, b) => b.score - a.score || a.book.bookId.localeCompare(b.book.bookId));
+  return scored.slice(0, 2).map(({ book, directHit }) => {
+    const year = (book.publicationYear ?? book.focalYear) as Year;
+    return {
+      pool: "akshara",
+      citationId: `ak-${book.bookId}`,
+      url: `https://akshara.ink/books/${encodeURIComponent(book.bookId)}/`,
+      title: book.title,
+      author: book.authors.join(", ") || "Archival Compiler",
+      yearLabel: formatYear(year),
+      historicalYear: year,
+      text: trimCleanSentences(buildAksharaExcerpt(book, pools.tablesByBook), 950),
+      directHit,
+    };
+  });
+}
+
+function scoreWsCatalogMatch(work: CultureWork, q: PoolMatchQuery): number {
+  if (work.dossierSlugs?.includes(q.slug) || work.politySlugs?.includes(q.slug)) return 220;
+  if (work.qid && q.qids?.has(work.qid)) return 190;
+  const hasContent =
+    (work.excerpt?.trim().length ?? 0) >= 40 ||
+    ((work.description?.trim().length ?? 0) >= 45 &&
+      !/^\d{4}\s+edition\s+of/i.test(work.description ?? ""));
+  if (!hasContent) return 0;
+  if (work.region !== q.region || !inSpanMargin(work.year, q.span, 120)) return 0;
+  const hay = `${work.title} ${work.creator}`.toLowerCase();
+  const tokHits = q.tokens.filter((t) => hay.includes(t)).length;
+  return tokHits * 40 + (work.excerpt ? 30 : 10);
+}
+
+async function loadPinnedWikisourceSlices(
+  vault: Vault,
+  pools: PrimaryPoolsIndex,
+  q: PoolMatchQuery,
+): Promise<PrimaryPoolSlice[]> {
+  const keyScores = new Map<string, number>();
+  for (const title of q.explicitWsTitles ?? []) keyScores.set(title, 300);
+  for (const tok of q.tokens) {
+    for (const key of pools.wsPinTokens.get(tok) ?? []) {
+      keyScores.set(key, (keyScores.get(key) ?? 0) + 40);
+    }
+  }
+  const rankedPins = [...keyScores.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const out: PrimaryPoolSlice[] = [];
+  for (const [key, score] of rankedPins) {
+    if (out.length >= 2) break;
+    const hit = await vault.get("wikisource", key);
+    if (hit.status !== "hit") continue;
+    const parsed = parseWikisourceBundle(hit.bytes, { lang: "en", maxChars: 1100 });
+    if (parsed.excerpt.trim().length < 40) continue;
+    out.push({
+      pool: "wikisource",
+      citationId: `ws-en-${toPassSlug(key)}`,
+      url: parsed.url,
+      title: parsed.title,
+      author: q.name,
+      yearLabel: formatYear(q.span[0]),
+      historicalYear: q.span[0],
+      text: parsed.excerpt,
+      directHit: score >= 100,
+    });
+  }
+  return out;
+}
+
+function pickCatalogWikisourceSlices(
+  pools: PrimaryPoolsIndex,
+  q: PoolMatchQuery,
+  limit: number,
+): PrimaryPoolSlice[] {
+  if (limit <= 0) return [];
+  const catMatches = pools.wsCatalog
+    .map((w) => ({ work: w, score: scoreWsCatalogMatch(w, q) }))
+    .filter((m) => m.score > 0)
+    .sort((a, b) => b.score - a.score || a.work.id.localeCompare(b.work.id));
+  const out: PrimaryPoolSlice[] = [];
+  for (const { work, score } of catMatches) {
+    if (out.length >= limit) break;
+    const text = trimCleanSentences(work.excerpt ?? work.description ?? "", 900);
+    if (text.length < 40) continue;
+    out.push({
+      pool: "wikisource",
+      citationId: `ws-${toPassSlug(work.id)}`,
+      url: work.sourceUrl,
+      title: work.title,
+      author: work.creator,
+      yearLabel: work.dateLabel,
+      historicalYear: work.year,
+      text,
+      directHit: score >= 120,
+    });
+  }
+  return out;
+}
+
+async function pickMatchingWikisource(
+  vault: Vault,
+  pools: PrimaryPoolsIndex,
+  q: PoolMatchQuery,
+): Promise<PrimaryPoolSlice[]> {
+  const pinned = await loadPinnedWikisourceSlices(vault, pools, q);
+  return [...pinned, ...pickCatalogWikisourceSlices(pools, q, 2 - pinned.length)];
+}
+
+function formatPrimaryPoolSlicesLines(slices: readonly PrimaryPoolSlice[]): string[] {
+  return slices.map(
+    (s) =>
+      `- [${s.pool} · ${s.citationId}] ${s.title} by ${s.author} (${s.yearLabel}) · URL: ${s.url}\n  EXCERPT: ${s.text}`,
+  );
+}
+
+interface DossierBriefingTarget {
+  dossier: Dossier;
+  coreSpec?: CoreDossierSpec | undefined;
+  primaryQid?: Qid | undefined;
+  wpTitle?: string | undefined;
+  qids: ReadonlySet<Qid>;
+  hostPolitySlug?: string | undefined;
+}
+
+function toDossierTarget(
+  dossier: Dossier,
+  coreBySlug: ReadonlyMap<string, CoreDossierSpec>,
+): DossierBriefingTarget {
+  const coreSpec = coreBySlug.get(dossier.slug);
+  const qids = new Set<Qid>();
+  if (coreSpec?.primaryQid) qids.add(coreSpec.primaryQid);
+  for (const e of dossier.entities) {
+    if (e.qid) qids.add(e.qid);
+  }
+  for (const r of dossier.dynastyTree) {
+    if (r.qid) qids.add(r.qid);
+  }
+  const wpFromSources = dossier.sources
+    .map((s) => extractEnWikiTitleFromUrl(s.url))
+    .find((t): t is string => Boolean(t));
+  return {
+    dossier,
+    coreSpec,
+    primaryQid: coreSpec?.primaryQid ?? dossier.entities.find((e) => e.qid)?.qid,
+    wpTitle: coreSpec?.wpTitle ?? wpFromSources,
+    qids,
+    hostPolitySlug: coreSpec?.hostPolitySlug,
+  };
+}
+
+async function loadAllDossierTargets(
+  rootDir: string,
+  localCorpus: LocalArchivesCorpus,
+): Promise<DossierBriefingTarget[]> {
+  const coreBySlug = new Map(CORE_DOSSIER_SPECS.map((s) => [s.slug, s]));
+  const dossierDir = join(rootDir, "data/api/v1/dossiers");
+  if (existsSync(dossierDir)) {
+    const files = readdirSync(dossierDir)
+      .filter((f) => f.endsWith(".json"))
+      .sort();
+    if (files.length > 0) {
+      return files.map((file) => {
+        const parsed = DossierSchema.parse(
+          JSON.parse(readFileSync(join(dossierDir, file), "utf8")),
+        );
+        return toDossierTarget(parsed, coreBySlug);
+      });
+    }
+  }
+  const seed = await buildSeedContent(null, localCorpus.excerpts, { applySynthesis: false });
+  return seed.dossiers.map((d) => toDossierTarget(d, coreBySlug));
+}
+
+function collectTargetEvidenceEntries(
+  baseTexts: string[],
   ocrSlices: readonly ArchiveOcrSliceResult[],
+  poolSlices: readonly PrimaryPoolSlice[],
   packet: Awaited<ReturnType<typeof buildMultiArticleEvidencePacket>>,
 ): {
   allowedSourceIds: Set<string>;
   allowedUrls: Set<string>;
   evidenceTexts: string[];
-  voiceLine?: string;
 } {
   const allowedSourceIds = new Set<string>(packet.citationIds);
   const allowedUrls = new Set<string>();
-  const evidenceTexts: string[] = [
-    spec.title,
-    spec.headline,
-    ...spec.paragraphs,
-    formatEvidencePacketPrompt(packet),
-  ];
+  const evidenceTexts = [...baseTexts, formatEvidencePacketPrompt(packet)];
   for (const s of ocrSlices) {
     allowedSourceIds.add(s.citationId);
     allowedUrls.add(s.url);
     evidenceTexts.push(s.text, String(s.year), formatYear(s.historicalYear));
+  }
+  for (const p of poolSlices) {
+    allowedSourceIds.add(p.citationId);
+    allowedUrls.add(p.url);
+    evidenceTexts.push(p.title, p.author, p.yearLabel, formatYear(p.historicalYear), p.text);
   }
   for (const d of packet.blockD) {
     if (d.citationId) allowedSourceIds.add(d.citationId);
     allowedUrls.add(d.url);
     evidenceTexts.push(d.text);
   }
-  if (!spec.voice) return { allowedSourceIds, allowedUrls, evidenceTexts };
+  return { allowedSourceIds, allowedUrls, evidenceTexts };
+}
 
-  const wsCit = spec.voice.citationId ?? `ws-${spec.slug}`;
-  const wsUrl = spec.voice.wikisourceTitle
-    ? `https://en.wikisource.org/wiki/${encodeURIComponent(spec.voice.wikisourceTitle.replace(/ /g, "_"))}`
-    : "https://en.wikisource.org/";
-  allowedSourceIds.add(wsCit);
-  allowedUrls.add(wsUrl);
-  evidenceTexts.push(
-    spec.voice.title,
-    spec.voice.author,
-    spec.voice.fallbackExcerpt,
-    formatYear(spec.voice.year),
+function extractDossierVoiceSlices(target: DossierBriefingTarget): PrimaryPoolSlice[] {
+  const out: PrimaryPoolSlice[] = [];
+  const sourceUrlById = new Map(
+    target.dossier.sources.flatMap((s) => (s.url ? [[s.id, s.url] as const] : [])),
   );
-  const voiceLine = `PINNED PRIMARY VOICE [${wsCit}]: ${spec.voice.title} by ${spec.voice.author} (${formatYear(spec.voice.year)}) · URL: ${wsUrl}\n  EXCERPT: ${spec.voice.fallbackExcerpt}`;
-  return { allowedSourceIds, allowedUrls, evidenceTexts, voiceLine };
+  for (const v of target.dossier.voices) {
+    const url =
+      sourceUrlById.get(v.citationId) ??
+      (v.archive === "paper-lanterns"
+        ? "https://paperlanterns.ink/"
+        : v.archive === "akshara"
+          ? "https://akshara.ink/"
+          : "https://en.wikisource.org/");
+    out.push({
+      pool: v.archive,
+      citationId: v.citationId,
+      url,
+      title: v.title,
+      author: v.author,
+      yearLabel: v.dateline || formatYear(v.year),
+      historicalYear: v.year,
+      text: v.excerpt,
+      directHit: true,
+    });
+  }
+  if (out.length === 0 && target.coreSpec?.voice) {
+    const cv = target.coreSpec.voice;
+    const wsUrl = cv.wikisourceTitle
+      ? `https://en.wikisource.org/wiki/${encodeURIComponent(cv.wikisourceTitle.replace(/ /g, "_"))}`
+      : "https://en.wikisource.org/";
+    out.push({
+      pool: cv.archive,
+      citationId: cv.citationId ?? `ws-${target.dossier.slug}`,
+      url: wsUrl,
+      title: cv.title,
+      author: cv.author,
+      yearLabel: cv.dateline || formatYear(cv.year),
+      historicalYear: cv.year,
+      text: cv.fallbackExcerpt,
+      directHit: true,
+    });
+  }
+  return out;
+}
+
+function buildBriefingPrompt(
+  headerLines: readonly string[],
+  ocrSlices: readonly ArchiveOcrSliceResult[],
+  poolSlices: readonly PrimaryPoolSlice[],
+  packet: Awaited<ReturnType<typeof buildMultiArticleEvidencePacket>>,
+  allowedUrls: ReadonlySet<string>,
+  allowedSourceIds: ReadonlySet<string>,
+): string {
+  return [
+    ...headerLines,
+    ...(ocrSlices.length > 0
+      ? ["CURATED ARCHIVE.ORG OCR CHAPTER SLICES:", ...formatOcrSlicesLines(ocrSlices)]
+      : []),
+    ...(poolSlices.length > 0
+      ? [
+          "PINNED PRIMARY ARCHIVES (WIKISOURCE / PAPER LANTERNS / AKSHARA):",
+          ...formatPrimaryPoolSlicesLines(poolSlices),
+        ]
+      : []),
+    "",
+    formatEvidencePacketPrompt(packet),
+    `ALLOWED SOURCE URLS: ${[...allowedUrls].join(", ")}`,
+    `ALLOWED CITATION IDS: ${[...allowedSourceIds].join(", ")}`,
+  ].join("\n");
 }
 
 async function prepareDossierBriefingItem(
   vault: Vault,
-  spec: CoreDossierSpec,
+  target: DossierBriefingTarget,
+  pools: PrimaryPoolsIndex,
 ): Promise<PreparedWorkItem<typeof PrimarySourceBriefingPayloadSchema> | undefined> {
-  const ocrSlices = await resolveArchiveOcrSlicesForSlug(
-    vault,
-    spec.slug,
-    spec.region,
-    spec.yearSpan,
-    {
-      maxBooks: 2,
-      chaptersPerBook: 3,
-      maxChars: 1400,
-    },
-  );
+  const d = target.dossier;
+  const ocrSlices = await resolveArchiveOcrSlicesForSlug(vault, d.slug, d.region, d.yearSpan, {
+    maxBooks: 2,
+    chaptersPerBook: 3,
+    maxChars: 1400,
+  });
   const matchedCatalog = CURATED_ARCHIVE_OCR_CATALOG.filter((e) =>
-    e.dossierSlugs?.includes(spec.slug),
+    e.dossierSlugs?.includes(d.slug),
   );
   const iaIds = [
     ...new Set([...ocrSlices.map((s) => s.iaId), ...matchedCatalog.map((e) => e.iaId)]),
   ];
+  const explicitWsTitles = target.coreSpec?.voice?.wikisourceTitle
+    ? [target.coreSpec.voice.wikisourceTitle]
+    : [];
   const packet = await buildMultiArticleEvidencePacket(vault, {
-    primaryQid: spec.primaryQid,
-    primaryWpTitle: spec.wpTitle,
-    ...(spec.voice?.wikisourceTitle
-      ? { wikisourceTitles: [{ lang: "en", title: spec.voice.wikisourceTitle }] }
+    primaryQid: target.primaryQid,
+    primaryWpTitle: target.wpTitle,
+    ...(explicitWsTitles[0]
+      ? { wikisourceTitles: [{ lang: "en", title: explicitWsTitles[0] }] }
       : {}),
     ...(iaIds.length > 0 ? { iaIds } : {}),
     maxArticleChars: 1800,
@@ -541,40 +1104,59 @@ async function prepareDossierBriefingItem(
     minSources: 1,
   });
 
-  const { allowedSourceIds, allowedUrls, evidenceTexts, voiceLine } = collectDossierAllowedEvidence(
-    spec,
+  const query: PoolMatchQuery = {
+    slug: d.slug,
+    name: d.title,
+    region: d.region,
+    span: d.yearSpan,
+    coords: d.coords,
+    qids: target.qids,
+    tokens: extractMatchTokens(`${d.title} ${d.entities.map((e) => e.name).join(" ")}`),
+    explicitWsTitles,
+  };
+  const poolSlices = [
+    ...extractDossierVoiceSlices(target),
+    ...(await pickMatchingWikisource(vault, pools, query)),
+    ...pickMatchingLetters(pools, query),
+    ...pickMatchingAkshara(pools, query),
+  ];
+  const { allowedSourceIds, allowedUrls, evidenceTexts } = collectTargetEvidenceEntries(
+    [d.title, d.historianIntro.headline, ...d.historianIntro.paragraphs],
     ocrSlices,
+    poolSlices,
     packet,
   );
   if (allowedUrls.size === 0 || allowedSourceIds.size === 0) return undefined;
 
-  const lines = [
-    `DOSSIER TARGET: ${spec.title} (${spec.eraLabel} · ${REGION_LABELS[spec.region]})`,
-    `Slug: ${spec.slug} · Focal Year: ${formatYear(spec.focalYear)}`,
-    ...(ocrSlices.length > 0
-      ? ["CURATED ARCHIVE.ORG OCR CHAPTER SLICES:", ...formatOcrSlicesLines(ocrSlices)]
-      : []),
-    ...(voiceLine ? [voiceLine] : []),
-    "",
-    formatEvidencePacketPrompt(packet),
-    `ALLOWED SOURCE URLS: ${[...allowedUrls].join(", ")}`,
-    `ALLOWED CITATION IDS: ${[...allowedSourceIds].join(", ")}`,
-  ];
-  const userPrompt = lines.join("\n");
+  const userPrompt = buildBriefingPrompt(
+    [
+      `DOSSIER TARGET: ${d.title} (${d.eraLabel} · ${REGION_LABELS[d.region]})`,
+      `Slug: ${d.slug} · Focal Year: ${formatYear(d.focalYear)}`,
+    ],
+    ocrSlices,
+    poolSlices,
+    packet,
+    allowedUrls,
+    allowedSourceIds,
+  );
   const attestedYears = extractAttestedYears(evidenceTexts);
-  attestedYears.add(spec.focalYear);
-  attestedYears.add(spec.yearSpan[0]);
-  attestedYears.add(spec.yearSpan[1]);
+  attestedYears.add(d.focalYear);
+  attestedYears.add(d.yearSpan[0]);
+  attestedYears.add(d.yearSpan[1]);
 
   return {
-    slug: spec.slug,
+    slug: d.slug,
     targetKind: "dossier",
     passId: SOURCE_BRIEFING_PASS_ID,
     domain: "mind",
     promptVersion: SOURCE_BRIEFING_PROMPT_VERSION,
-    region: spec.region,
-    score: (ocrSlices.length > 0 ? 50 : 0) + (spec.voice ? 25 : 0) + packet.blockD.length * 10,
-    evidenceTier: ocrSlices.length > 0 || packet.blockD.length > 0 ? "rich" : "medium",
+    region: d.region,
+    score:
+      (ocrSlices.length > 0 ? 50 : 0) +
+      poolSlices.filter((p) => p.directHit).length * 25 +
+      poolSlices.length * 10 +
+      packet.blockD.length * 10,
+    evidenceTier: ocrSlices.length > 0 || poolSlices.length > 0 ? "rich" : "medium",
     evidenceSha256: digestSha256(userPrompt),
     allowedSourceIds,
     allowedUrls,
@@ -590,10 +1172,15 @@ interface PolityTargetSeed {
   region: WorldRegion;
   from: Year;
   to: Year;
-  qid?: import("@palimpsest/schema").Qid | undefined;
+  coords?: Coords | undefined;
+  qid?: Qid | undefined;
+  wikipediaTitle?: string | undefined;
 }
 
-function collectPolityTargets(rootDir: string): PolityTargetSeed[] {
+function collectPolityTargets(
+  rootDir: string,
+  dossiers: readonly DossierBriefingTarget[],
+): PolityTargetSeed[] {
   const clioZip = join(rootDir, "data/raw/cliopatria-v0.2.0.zip");
   if (existsSync(clioZip)) {
     const strat = loadCliopatriaStratigraphy(clioZip);
@@ -603,18 +1190,21 @@ function collectPolityTargets(rootDir: string): PolityTargetSeed[] {
       region: p.region,
       from: p.from,
       to: p.to,
+      coords: p.coords,
       qid: p.qid,
+      wikipediaTitle: p.wikipediaTitle,
     }));
   }
   const bySlug = new Map<string, PolityTargetSeed>();
-  for (const spec of CORE_DOSSIER_SPECS) {
-    if (!spec.hostPolitySlug || bySlug.has(spec.hostPolitySlug)) continue;
-    bySlug.set(spec.hostPolitySlug, {
-      slug: spec.hostPolitySlug,
-      name: spec.hostPolitySlug.replace(/-/g, " "),
-      region: spec.region,
-      from: spec.yearSpan[0],
-      to: spec.yearSpan[1],
+  for (const target of dossiers) {
+    if (!target.hostPolitySlug || bySlug.has(target.hostPolitySlug)) continue;
+    bySlug.set(target.hostPolitySlug, {
+      slug: target.hostPolitySlug,
+      name: target.hostPolitySlug.replace(/-/g, " "),
+      region: target.dossier.region,
+      from: target.dossier.yearSpan[0],
+      to: target.dossier.yearSpan[1],
+      coords: target.dossier.coords,
     });
   }
   for (const entry of CURATED_ARCHIVE_OCR_CATALOG) {
@@ -635,47 +1225,63 @@ function collectPolityTargets(rootDir: string): PolityTargetSeed[] {
 async function preparePolityBriefingItem(
   vault: Vault,
   polity: PolityTargetSeed,
+  pools: PrimaryPoolsIndex,
 ): Promise<PreparedWorkItem<typeof PrimarySourceBriefingPayloadSchema> | undefined> {
-  const ocrSlices = await resolveArchiveOcrSlicesForSlug(
-    vault,
-    polity.slug,
-    polity.region,
-    [polity.from, polity.to],
-    { maxBooks: 2, chaptersPerBook: 3, maxChars: 1400 },
-  );
-  if (ocrSlices.length === 0) return undefined;
+  const span: readonly [Year, Year] = [polity.from, polity.to];
+  const ocrSlices = await resolveArchiveOcrSlicesForSlug(vault, polity.slug, polity.region, span, {
+    maxBooks: 2,
+    chaptersPerBook: 3,
+    maxChars: 1400,
+  });
+  const qids = new Set<Qid>(polity.qid ? [polity.qid] : []);
+  const query: PoolMatchQuery = {
+    slug: polity.slug,
+    name: polity.name,
+    region: polity.region,
+    span,
+    coords: polity.coords,
+    qids,
+    tokens: extractMatchTokens(`${polity.name} ${polity.slug}`),
+  };
+  const poolSlices = [
+    ...(await pickMatchingWikisource(vault, pools, query)),
+    ...pickMatchingLetters(pools, query),
+    ...pickMatchingAkshara(pools, query),
+  ];
+  if (ocrSlices.length === 0 && poolSlices.length === 0) return undefined;
 
   const packet = await buildMultiArticleEvidencePacket(vault, {
     primaryQid: polity.qid,
+    primaryWpTitle: polity.wikipediaTitle,
     iaIds: [...new Set(ocrSlices.map((s) => s.iaId))],
     maxArticleChars: 1600,
     minWords: 20,
     minSources: 1,
   });
-  const allowedSourceIds = new Set<string>(packet.citationIds);
-  const allowedUrls = new Set<string>();
-  const evidenceTexts: string[] = [polity.name, formatEvidencePacketPrompt(packet)];
+  const { allowedSourceIds, allowedUrls, evidenceTexts } = collectTargetEvidenceEntries(
+    [polity.name],
+    ocrSlices,
+    poolSlices,
+    packet,
+  );
+  if (allowedUrls.size === 0 || allowedSourceIds.size === 0) return undefined;
 
-  for (const s of ocrSlices) {
-    allowedSourceIds.add(s.citationId);
-    allowedUrls.add(s.url);
-    evidenceTexts.push(s.text, String(s.year), formatYear(s.historicalYear));
-  }
-  const userPrompt = [
-    `POLITY TARGET: ${polity.name} (${formatYear(polity.from)}–${formatYear(polity.to)} · ${REGION_LABELS[polity.region]})`,
-    `Slug: ${polity.slug}`,
-    "CURATED ARCHIVE.ORG OCR CHAPTER SLICES:",
-    ...formatOcrSlicesLines(ocrSlices),
-    "",
-    formatEvidencePacketPrompt(packet),
-    `ALLOWED SOURCE URLS: ${[...allowedUrls].join(", ")}`,
-    `ALLOWED CITATION IDS: ${[...allowedSourceIds].join(", ")}`,
-  ].join("\n");
+  const userPrompt = buildBriefingPrompt(
+    [
+      `POLITY TARGET: ${polity.name} (${formatYear(polity.from)}–${formatYear(polity.to)} · ${REGION_LABELS[polity.region]})`,
+      `Slug: ${polity.slug}`,
+    ],
+    ocrSlices,
+    poolSlices,
+    packet,
+    allowedUrls,
+    allowedSourceIds,
+  );
   const attestedYears = extractAttestedYears(evidenceTexts);
   attestedYears.add(polity.from);
   attestedYears.add(polity.to);
 
-  const directMatch = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(polity.slug));
+  const directOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(polity.slug));
   return {
     slug: polity.slug,
     targetKind: "polity",
@@ -683,8 +1289,8 @@ async function preparePolityBriefingItem(
     domain: "mind",
     promptVersion: SOURCE_BRIEFING_PROMPT_VERSION,
     region: polity.region,
-    score: (directMatch ? 60 : 20) + ocrSlices.length * 10,
-    evidenceTier: "rich",
+    score: (directOcr ? 60 : 15) + ocrSlices.length * 10 + poolSlices.length * 12,
+    evidenceTier: ocrSlices.length > 0 || poolSlices.some((p) => p.directHit) ? "rich" : "medium",
     evidenceSha256: digestSha256(userPrompt),
     allowedSourceIds,
     allowedUrls,
@@ -734,7 +1340,7 @@ function prepareCultureBriefingItem(
 
 function formatZeitgeistWorkLines(
   matchedWorks: readonly CultureWork[],
-  matchedDossiers: readonly CoreDossierSpec[],
+  matchedDossiers: readonly Dossier[],
 ): string[] {
   if (matchedWorks.length > 0) {
     return matchedWorks.map(
@@ -744,38 +1350,24 @@ function formatZeitgeistWorkLines(
   }
   return matchedDossiers.map(
     (d) =>
-      `- [wp-${d.slug}] (${d.region}, dossier, ${formatYear(d.focalYear)}) "${d.title}" [cit:wp-${d.slug}]: ${d.headline}`,
+      `- [wp-${d.slug}] (${d.region}, dossier, ${formatYear(d.focalYear)}) "${d.title}" [cit:wp-${d.slug}]: ${d.historianIntro.headline}`,
   );
 }
 
-async function prepareZeitgeistItem(
+function resolveZeitgeistWindows(year: Year): { window: number; dossierMargin: number } {
+  if (year <= -2400) return { window: 500, dossierMargin: 500 };
+  if (year <= -1000) return { window: 120, dossierMargin: 120 };
+  if (year >= 1800) return { window: 6, dossierMargin: 35 };
+  if (year >= 1500) return { window: 15, dossierMargin: 35 };
+  return { window: 40, dossierMargin: 35 };
+}
+
+async function collectZeitgeistEvidence(
   vault: Vault,
   year: Year,
-  allWorks: readonly CultureWork[],
-): Promise<PreparedWorkItem<typeof YearZeitgeistPayloadSchema> | undefined> {
-  const slug = toZeitgeistSlug(year);
-  const window = year >= 1800 ? 6 : year >= 1500 ? 15 : 40;
-  const matchedWorks = selectBalancedBatch(
-    allWorks.filter((w) => Math.abs(w.year - year) <= window),
-    { balanced: true, limit: 14 },
-    {
-      getSlug: (w) => w.id,
-      score: (w) => w.importance - Math.abs(w.year - year),
-      getBucket: (w) => w.region,
-      label: "zeitgeist-work",
-    },
-  );
-  const matchedDossiers = selectBalancedBatch(
-    CORE_DOSSIER_SPECS.filter((d) => year >= d.yearSpan[0] - 35 && year <= d.yearSpan[1] + 35),
-    { balanced: true, limit: 6 },
-    {
-      getSlug: (d) => d.slug,
-      score: (d) => 100 - Math.abs(d.focalYear - year),
-      getBucket: (d) => d.region,
-      label: "zeitgeist-dossier",
-    },
-  );
-
+  matchedWorks: readonly CultureWork[],
+  matchedDossiers: readonly Dossier[],
+) {
   const ocrLines: string[] = [];
   const allowedSourceIds = new Set<string>();
   const allowedWorkIds = new Set<string>();
@@ -789,7 +1381,13 @@ async function prepareZeitgeistItem(
   for (const d of matchedDossiers) {
     const wpCit = `wp-${d.slug}`;
     allowedSourceIds.add(wpCit);
-    evidenceTexts.push(d.title, d.headline, ...d.paragraphs, formatYear(d.focalYear));
+    if (matchedWorks.length > 0) allowedWorkIds.add(wpCit);
+    evidenceTexts.push(
+      d.title,
+      d.historianIntro.headline,
+      ...d.historianIntro.paragraphs,
+      formatYear(d.focalYear),
+    );
     const slices = await resolveArchiveOcrSlicesForSlug(vault, d.slug, d.region, d.yearSpan, {
       maxBooks: 1,
       chaptersPerBook: 1,
@@ -801,23 +1399,53 @@ async function prepareZeitgeistItem(
       evidenceTexts.push(s.text, String(s.year), formatYear(s.historicalYear));
     }
   }
-  if (matchedWorks.length === 0 && matchedDossiers.length === 0) return undefined;
-  const workLines = formatZeitgeistWorkLines(matchedWorks, matchedDossiers);
+  return { ocrLines, allowedSourceIds, allowedWorkIds, evidenceTexts };
+}
 
+async function prepareZeitgeistItem(
+  vault: Vault,
+  year: Year,
+  allWorks: readonly CultureWork[],
+  allDossiers: readonly Dossier[],
+): Promise<PreparedWorkItem<typeof YearZeitgeistPayloadSchema> | undefined> {
+  const slug = toZeitgeistSlug(year);
+  const { window, dossierMargin } = resolveZeitgeistWindows(year);
+  const matchedWorks = selectBalancedBatch(
+    allWorks.filter((w) => Math.abs(w.year - year) <= window),
+    { balanced: true, limit: 14 },
+    {
+      getSlug: (w) => w.id,
+      score: (w) => w.importance - Math.abs(w.year - year),
+      getBucket: (w) => w.region,
+      label: "zeitgeist-work",
+    },
+  );
+  const matchedDossiers = selectBalancedBatch(
+    allDossiers.filter(
+      (d) => year >= d.yearSpan[0] - dossierMargin && year <= d.yearSpan[1] + dossierMargin,
+    ),
+    { balanced: true, limit: 6 },
+    {
+      getSlug: (d) => d.slug,
+      score: (d) => 100 - Math.abs(d.focalYear - year),
+      getBucket: (d) => d.region,
+      label: "zeitgeist-dossier",
+    },
+  );
+  if (matchedWorks.length === 0 && matchedDossiers.length === 0) return undefined;
+
+  const { ocrLines, allowedSourceIds, allowedWorkIds, evidenceTexts } =
+    await collectZeitgeistEvidence(vault, year, matchedWorks, matchedDossiers);
+  const workLines = formatZeitgeistWorkLines(matchedWorks, matchedDossiers);
+  const dossierLines = matchedDossiers.map(
+    (d) =>
+      `- [wp-${d.slug}] (${d.region}, ${formatYear(d.focalYear)}) ${d.title}: ${d.historianIntro.headline}`,
+  );
   const userPrompt = [
     `YEAR ZEITGEIST TARGET: ${formatYear(year)} (window ±${window}y)`,
     "CULTURAL WORKS IN WINDOW:",
     ...workLines,
-    ...(matchedDossiers.length > 0
-      ? [
-          "",
-          "CONTEMPORARY HISTORICAL DOSSIERS:",
-          ...matchedDossiers.map(
-            (d) =>
-              `- [wp-${d.slug}] (${d.region}, ${formatYear(d.focalYear)}) ${d.title}: ${d.headline}`,
-          ),
-        ]
-      : []),
+    ...(dossierLines.length > 0 ? ["", "CONTEMPORARY HISTORICAL DOSSIERS:", ...dossierLines] : []),
     ...(ocrLines.length > 0 ? ["", "ARCHIVE.ORG OCR PRIMARY SLICES:", ...ocrLines] : []),
     "",
     `ALLOWED WORK IDS: ${[...allowedWorkIds].join(", ")}`,
@@ -861,7 +1489,7 @@ async function runPreparedBatch<TSchema extends z.ZodType<Record<string, unknown
     );
     return;
   }
-  const maxUsd = Math.min(opts.maxUsd ?? DEFAULT_BRIEFING_MAX_USD, DEFAULT_BRIEFING_MAX_USD);
+  const maxUsd = opts.maxUsd ?? DEFAULT_BRIEFING_MAX_USD;
   const normOpts: BatchPassOptions = {
     ...opts,
     modelSpec: normalizeModelSpec(opts.modelSpec),
@@ -871,9 +1499,13 @@ async function runPreparedBatch<TSchema extends z.ZodType<Record<string, unknown
   };
   const selector = createModelSelector(normOpts, DEFAULT_ANTHROPIC_BATCH_MODEL);
 
-  if (opts.batch) {
-    const { modelSpec } = resolveAnthropicBatchModelSpec(selector.primaryModels[0], maxUsd);
-    await runTwoStageAnthropicBatch({
+  if (
+    opts.batch &&
+    (selector.primaryModels[0]?.startsWith("anthropic/") ||
+      selector.primaryModels[0]?.startsWith("gemini/"))
+  ) {
+    const { modelSpec } = resolveBatchModelSpec(selector.primaryModels[0], maxUsd);
+    await runTwoStageBatch({
       label: passId,
       modelSpec,
       maxUsd,
@@ -955,15 +1587,19 @@ async function runPreparedBatch<TSchema extends z.ZodType<Record<string, unknown
 async function filterPendingItems<TSchema extends z.ZodType<Record<string, unknown>>>(
   vault: Vault,
   candidates: ReadonlyArray<PreparedWorkItem<TSchema> | undefined>,
-  force?: boolean,
+  opts: BatchPassOptions,
 ): Promise<{ prepared: PreparedWorkItem<TSchema>[]; skipped: number }> {
   const prepared: PreparedWorkItem<TSchema>[] = [];
   let skipped = 0;
+  const replaceBanned = Boolean((opts as { replaceBanned?: boolean }).replaceBanned);
   for (const item of candidates) {
     if (!item) continue;
-    if (!force) {
+    if (!opts.force) {
       const existing = await vault.getEnrichmentPass(item.targetKind, item.slug, item.passId);
-      if (existing?.promptVersion === item.promptVersion) {
+      if (
+        existing?.promptVersion === item.promptVersion &&
+        !(replaceBanned && BANNED_LEGACY_MODEL_RE.test(existing.model))
+      ) {
         skipped += 1;
         continue;
       }
@@ -973,30 +1609,101 @@ async function filterPendingItems<TSchema extends z.ZodType<Record<string, unkno
   return { prepared, skipped };
 }
 
-function scoreDossierForBriefing(spec: CoreDossierSpec): number {
-  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(spec.slug));
-  const hasVoice = Boolean(spec.voice);
-  const hasWikisource =
-    spec.voice?.archive === "wikisource" || Boolean(spec.voice?.wikisourceTitle);
-  return (hasOcr ? 60 : 0) + (hasVoice ? 25 : 0) + (hasWikisource ? 15 : 0);
+function scoreDossierForBriefing(target: DossierBriefingTarget, pools: PrimaryPoolsIndex): number {
+  const d = target.dossier;
+  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(d.slug));
+  const hasVoice = d.voices.length > 0;
+  const hasPl = (pools.lettersByDossier.get(d.slug)?.length ?? 0) > 0;
+  const hasAk = (pools.aksharaByDossier.get(d.slug)?.length ?? 0) > 0;
+  const flagship = FLAGSHIP_SLUG_SET.has(d.slug) ? 10 : 0;
+  return (hasOcr ? 60 : 0) + (hasVoice ? 25 : 0) + (hasPl ? 20 : 0) + (hasAk ? 20 : 0) + flagship;
 }
 
-function scorePolityForBriefing(slug: string): number {
-  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(slug));
-  const linkedDossiers = CORE_DOSSIER_SPECS.filter((d) => d.hostPolitySlug === slug);
-  const hasLinkedPrimary = linkedDossiers.some(
-    (d) =>
-      Boolean(d.voice) || CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(d.slug)),
+function scorePolityForBriefing(
+  polity: PolityTargetSeed,
+  dossiers: readonly DossierBriefingTarget[],
+  pools: PrimaryPoolsIndex,
+): number {
+  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(polity.slug));
+  const hasLinkedDossier = dossiers.some((t) => t.hostPolitySlug === polity.slug);
+  const span: readonly [Year, Year] = [polity.from, polity.to];
+  const hasPl = (pools.lettersByRegion.get(polity.region) ?? []).some(
+    (l) => l.year !== undefined && inSpanMargin(l.year, span, 60),
   );
-  const hasLinkedWikisource = linkedDossiers.some(
-    (d) => d.voice?.archive === "wikisource" || Boolean(d.voice?.wikisourceTitle),
+  const hasAk = (pools.aksharaByRegion.get(polity.region) ?? []).some((b) =>
+    inSpanMargin(b.focalYear, span, 80),
   );
-  return (hasOcr ? 80 : 10) + (hasLinkedPrimary ? 25 : 0) + (hasLinkedWikisource ? 15 : 0);
+  return (hasOcr ? 80 : 10) + (hasLinkedDossier ? 25 : 0) + (hasPl ? 15 : 0) + (hasAk ? 15 : 0);
+}
+
+async function collectBriefingCandidates(
+  vault: Vault,
+  rootDir: string,
+  scopes: readonly SourceBriefingScope[],
+  opts: PrimarySourceSynthesisOptions,
+): Promise<Array<PreparedWorkItem<typeof PrimarySourceBriefingPayloadSchema> | undefined>> {
+  const localCorpus = loadLocalArchivesCorpus();
+  const pools = await buildPrimaryPoolsIndex(vault, rootDir, localCorpus);
+  const allDossierTargets =
+    scopes.includes("dossier") || scopes.includes("polity")
+      ? await loadAllDossierTargets(rootDir, localCorpus)
+      : [];
+  const candidates: Array<PreparedWorkItem<typeof PrimarySourceBriefingPayloadSchema> | undefined> =
+    [];
+
+  if (scopes.includes("dossier")) {
+    const dossierBatch = selectBalancedBatch(
+      allDossierTargets,
+      { slugs: opts.slugs, limit: opts.limit ?? 220, balanced: true },
+      {
+        getSlug: (t) => t.dossier.slug,
+        score: (t) => scoreDossierForBriefing(t, pools),
+        getBucket: (t) => t.dossier.region,
+        label: "dossier",
+      },
+    );
+    for (const target of dossierBatch) {
+      candidates.push(await prepareDossierBriefingItem(vault, target, pools));
+    }
+  }
+  if (scopes.includes("polity")) {
+    const polities = collectPolityTargets(rootDir, allDossierTargets);
+    const polityBatch = selectBalancedBatch(
+      polities,
+      { slugs: opts.slugs, limit: opts.limit ?? 240, balanced: true },
+      {
+        getSlug: (p) => p.slug,
+        score: (p) => scorePolityForBriefing(p, allDossierTargets, pools),
+        getBucket: (p) => p.region,
+        label: "polity",
+      },
+    );
+    for (const p of polityBatch) {
+      candidates.push(await preparePolityBriefingItem(vault, p, pools));
+    }
+  }
+  if (scopes.includes("culture")) {
+    const { works } = await loadVaultCultureWorks(vault, localCorpus);
+    const cultureBatch = selectBalancedBatch(
+      works,
+      { slugs: opts.slugs, limit: opts.limit ?? 60, balanced: true },
+      {
+        getSlug: (w) => toCulturePassSlug(w.id),
+        score: (w) => w.importance + (w.excerpt || w.stanzas?.length ? 25 : 0),
+        getBucket: (w) => w.region,
+        label: "culture",
+      },
+    );
+    for (const w of cultureBatch) {
+      candidates.push(prepareCultureBriefingItem(w));
+    }
+  }
+  return candidates;
 }
 
 /**
- * Synthesize `source.briefing` ("From the Source") enrichment passes across dossiers (64),
- * polities (44), and landmark Culture works (36).
+ * Synthesize `source.briefing` ("From the Source") enrichment passes across dossiers (220),
+ * polities (240), and landmark Culture works (60) drawing from all 4 pinned primary pools.
  */
 export async function runSynthesizePrimarySourceBriefings(
   opts: PrimarySourceSynthesisOptions = {},
@@ -1005,57 +1712,8 @@ export async function runSynthesizePrimarySourceBriefings(
   const scopes = parseScopes(opts.scope);
   const vault = new Vault(join(rootDir, "data/vault"));
   try {
-    const candidates: Array<
-      PreparedWorkItem<typeof PrimarySourceBriefingPayloadSchema> | undefined
-    > = [];
-    if (scopes.includes("dossier")) {
-      const dossierBatch = selectBalancedBatch(
-        CORE_DOSSIER_SPECS,
-        { slugs: opts.slugs, limit: opts.limit ?? 64, balanced: true },
-        {
-          getSlug: (d) => d.slug,
-          score: scoreDossierForBriefing,
-          getBucket: (d) => d.region,
-          label: "dossier",
-        },
-      );
-      for (const spec of dossierBatch) {
-        candidates.push(await prepareDossierBriefingItem(vault, spec));
-      }
-    }
-    if (scopes.includes("polity")) {
-      const polities = collectPolityTargets(rootDir);
-      const polityBatch = selectBalancedBatch(
-        polities,
-        { slugs: opts.slugs, limit: opts.limit ?? 44, balanced: true },
-        {
-          getSlug: (p) => p.slug,
-          score: (p) => scorePolityForBriefing(p.slug),
-          getBucket: (p) => p.region,
-          label: "polity",
-        },
-      );
-      for (const p of polityBatch) {
-        candidates.push(await preparePolityBriefingItem(vault, p));
-      }
-    }
-    if (scopes.includes("culture")) {
-      const { works } = await loadVaultCultureWorks(vault);
-      const cultureBatch = selectBalancedBatch(
-        works,
-        { slugs: opts.slugs, limit: opts.limit ?? 36, balanced: true },
-        {
-          getSlug: (w) => toCulturePassSlug(w.id),
-          score: (w) => w.importance + (w.excerpt || w.stanzas?.length ? 25 : 0),
-          getBucket: (w) => w.region,
-          label: "culture",
-        },
-      );
-      for (const w of cultureBatch) {
-        candidates.push(prepareCultureBriefingItem(w));
-      }
-    }
-    const { prepared, skipped } = await filterPendingItems(vault, candidates, opts.force);
+    const candidates = await collectBriefingCandidates(vault, rootDir, scopes, opts);
+    const { prepared, skipped } = await filterPendingItems(vault, candidates, opts);
     await runPreparedBatch(
       vault,
       SOURCE_BRIEFING_PASS_ID,
@@ -1072,22 +1730,24 @@ export async function runSynthesizePrimarySourceBriefings(
 }
 
 /**
- * Synthesize `culture.zeitgeist` Year Zeitgeist passes across 30 pivotal world-historical years
- * (`-2100` to `1991`) grounded in pinned Culture works, Block D OCR slices, and dossiers.
+ * Synthesize `culture.zeitgeist` Year Zeitgeist passes across 60 pivotal world-historical years
+ * (`-3000` to `2020`) grounded in pinned Culture works, Paper Lanterns, Akshara, OCR slices, and dossiers.
  */
 export async function runSynthesizeYearZeitgeists(opts: BatchPassOptions = {}): Promise<void> {
   const rootDir = opts.rootDir ?? process.cwd();
   const vault = new Vault(join(rootDir, "data/vault"));
   try {
-    const { works } = await loadVaultCultureWorks(vault);
+    const localCorpus = loadLocalArchivesCorpus();
+    const { works } = await loadVaultCultureWorks(vault, localCorpus);
+    const allDossiers = (await loadAllDossierTargets(rootDir, localCorpus)).map((t) => t.dossier);
     const years = opts.slugs?.length
       ? ZEITGEIST_TARGET_YEARS.filter((y) => opts.slugs?.includes(toZeitgeistSlug(y)))
       : ZEITGEIST_TARGET_YEARS.slice(0, opts.limit ?? ZEITGEIST_TARGET_YEARS.length);
     const candidates: Array<PreparedWorkItem<typeof YearZeitgeistPayloadSchema> | undefined> = [];
     for (const year of years) {
-      candidates.push(await prepareZeitgeistItem(vault, year, works));
+      candidates.push(await prepareZeitgeistItem(vault, year, works, allDossiers));
     }
-    const { prepared, skipped } = await filterPendingItems(vault, candidates, opts.force);
+    const { prepared, skipped } = await filterPendingItems(vault, candidates, opts);
     await runPreparedBatch(
       vault,
       ZEITGEIST_PASS_ID,

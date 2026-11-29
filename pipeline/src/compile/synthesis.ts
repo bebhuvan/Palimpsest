@@ -48,8 +48,95 @@ import {
 import { scrubMetaLeakProse } from "./polity-briefs.ts";
 
 export const PROMPT_VERSION = "v7.0";
-const DEFAULT_CRITIQUE_MODEL = "opencode-go/hy4-flash-free";
-const MAX_ANTHROPIC_BATCH_USD = 2.5;
+const DEFAULT_CRITIQUE_MODEL = "zai/glm-5.3-flash";
+const MAX_ANTHROPIC_BATCH_USD = 8.0;
+
+/**
+ * Curated Phase 9 flagship dossiers (~75 non-Sonnet anchors across 7 legacy minimax/hy4-flash
+ * dossiers, 14 non-Sonnet featured /explore dossiers, all 32 S1-S4 iconic dossiers, and 22
+ * Era x Region landmarks) targeted for Anthropic Sonnet Batch upgrade.
+ */
+export const PHASE9_FLAGSHIP_DOSSIER_SLUGS: readonly string[] = [
+  // 7 legacy minimax / hy4-flash dossiers
+  "arthashastra-ashoka-edicts-260bce",
+  "cape-coast-fanti-law-1897",
+  "changan-xuanzang-pilgrimage-645",
+  "haudenosaunee-great-law-1450",
+  "makuria-dongola-baqt-750",
+  "novgorod-birchbark-onfim-1250",
+  "vikramashila-atisa-pala-1040",
+  // 14 non-Sonnet featured /explore dossiers
+  "hatshepsut-punt-1470bce",
+  "accra-dakar-independence-1960",
+  "dilmun-magan-gulf-2100bce",
+  "caral-supe-2600bce",
+  "silicon-internet-1991",
+  "dholavira-lothal-indus-2200bce",
+  "smallpox-eradication-1977",
+  "knossos-minoan-sea-1600bce",
+  "dna-penicillin-1953",
+  "anyang-yinxu-fu-hao-1200bce",
+  "deng-shenzhen-globalization-1980",
+  "budj-bim-eel-aquaculture-1500bce",
+  "hokulea-pacific-revival-1976",
+  "bmac-gonur-oxus-2000bce",
+  // 32 iconic S1-S4 dossiers
+  "alexandria-maurya-250bce",
+  "angkor-khmer-1190",
+  "baghdad-house-of-wisdom-830",
+  "bengal-cosmopolis-1913",
+  "benin-west-africa-1515",
+  "cahokia-mississippi-1150",
+  "cairo-mamluk-1450",
+  "cambridge-1692",
+  "changan-sogdiana-750",
+  "constantinople-1425",
+  "cordoba-al-andalus-965",
+  "cusco-andes-1532",
+  "deccan-surat-1665",
+  "hirado-ayutthaya-1615",
+  "indian-ocean-1607",
+  "isfahan-silk-1615",
+  "karakorum-pax-mongolica-1254",
+  "kilwa-zimbabwe-1331",
+  "kongo-atlantic-1526",
+  "muziris-red-sea-60",
+  "mysore-malabar-1792",
+  "panipat-mohacs-1526",
+  "ryukyu-ming-1453",
+  "samarkand-herat-1445",
+  "srivijaya-chola-1025",
+  "tenochtitlan-1519",
+  "timbuktu-1325",
+  "uruk-indus-2100bce",
+  "vijayanagara-1520",
+  "year-1453",
+  "year-1543",
+  "year-1857",
+  // 22 Era x Region flagship anchors
+  "heian-kyoto-1008",
+  "babylon-hammurabi-1750bce",
+  "athens-persia-480bce",
+  "black-death-1348",
+  "galileo-scientific-revolution-1610",
+  "potosi-manila-1580",
+  "nalanda-gupta-420",
+  "borobudur-sailendra-java-800",
+  "aksum-red-sea-350",
+  "silla-gyeongju-seondeok-640",
+  "seoul-joseon-hangul-1446",
+  "quanzhou-zaytun-port-1280",
+  "salerno-trotula-medicine-1120",
+  "palenque-maya-science-680",
+  "fustat-maimonides-geniza-1190",
+  "fatehpur-sikri-ibadat-1578",
+  "gondar-zara-yaqob-hatata-1667",
+  "ghazna-nandana-al-biruni-1030",
+  "sokoto-asmau-schools-1838",
+  "persepolis-cyrus-539bce",
+  "world-1918-influenza",
+  "bandung-decolonization-1955",
+];
 const SIMULATED_DOSSIER_MAX_BYTES = 64_000;
 const SIMULATED_DOSSIER_SOFT_BYTES = 62 * 1024;
 const SYNTH_TIMEOUT_MS = 180_000;
@@ -1034,10 +1121,13 @@ export async function applyVaultSyntheses(
 
 function selectTargetDossiers(dossiers: readonly Dossier[], slugs?: readonly string[]): Dossier[] {
   if (!slugs || slugs.length === 0) return [...dossiers];
+  const expanded = slugs.flatMap((raw) =>
+    raw.trim() === "flagship" ? PHASE9_FLAGSHIP_DOSSIER_SLUGS : [raw],
+  );
   const bySlug = new Map(dossiers.map((d) => [d.slug, d]));
   const selected: Dossier[] = [];
   const seen = new Set<string>();
-  for (const raw of slugs) {
+  for (const raw of expanded) {
     const slug = raw.trim();
     if (!slug) continue;
     const dossier = bySlug.get(slug);
@@ -1617,14 +1707,19 @@ async function collectPendingSyntheses(
   vault: Vault,
   targets: readonly Dossier[],
   force?: boolean,
+  replaceBanned?: boolean,
 ): Promise<{ pending: PendingSynthesis[]; skippedSlugs: string[] }> {
   const pending: PendingSynthesis[] = [];
   const skippedSlugs: string[] = [];
   for (const dossier of targets) {
     const { pack, evidenceSha256, attestedYears } = await buildEvidencePack(dossier, vault);
     const existing = await vault.getSynthesis(dossier.slug);
+    const isBanned =
+      Boolean(replaceBanned) &&
+      Boolean(existing && /haiku|kimi|minimax|nemotron|hy4-flash/i.test(existing.model));
     const cacheHit =
       !force &&
+      !isBanned &&
       existing?.evidenceSha256 === evidenceSha256 &&
       existing.promptVersion === PROMPT_VERSION;
     if (cacheHit) skippedSlugs.push(dossier.slug);
@@ -1659,6 +1754,7 @@ export interface SynthesizeDossiersOptions {
   slugs?: readonly string[] | undefined;
   concurrency?: number | undefined;
   force?: boolean | undefined;
+  replaceBanned?: boolean | undefined;
   dryRun?: boolean | undefined;
 }
 
@@ -1943,7 +2039,12 @@ async function runFullDossierSynthesis(
   selector: ReturnType<typeof createModelSelector>,
 ): Promise<{ synthesized: number; skipped: number; failed: string[] }> {
   const critiqueSpec = resolveCritiqueModel(opts);
-  const { pending, skippedSlugs } = await collectPendingSyntheses(vault, targets, opts.force);
+  const { pending, skippedSlugs } = await collectPendingSyntheses(
+    vault,
+    targets,
+    opts.force,
+    opts.replaceBanned,
+  );
   const modelTag = `${selector.summary}${critiqueSpec ? `+${critiqueSpec}` : ""}`;
   const early = handleDryRunOrEmpty(
     opts,
@@ -2229,7 +2330,12 @@ async function runDossierAnthropicBatch(
   opts: SynthesizeDossiersOptions,
 ): Promise<{ synthesized: number; skipped: number; failed: string[] }> {
   const { modelSpec, maxUsd } = resolveAnthropicBatchConfig(opts);
-  const { pending, skippedSlugs } = await collectPendingSyntheses(vault, targets, opts.force);
+  const { pending, skippedSlugs } = await collectPendingSyntheses(
+    vault,
+    targets,
+    opts.force,
+    opts.replaceBanned,
+  );
   const early = handleDryRunOrEmpty(
     opts,
     `anthropic-batch model=${modelSpec} prompt=${PROMPT_VERSION} maxUsd=$${maxUsd.toFixed(2)}`,

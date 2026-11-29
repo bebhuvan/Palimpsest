@@ -593,6 +593,17 @@ const AtlasStatsSchema = z.object({
   museumCount: z.number().int().nonnegative(),
 });
 
+function verifyBeaconCitations(
+  index: { beacons: readonly StoryBeacon[]; sources: readonly { id: string }[] },
+  ctx: z.RefinementCtx,
+): Set<string> {
+  const sourceIds = new Set(index.sources.map((s) => s.id));
+  for (const [i, beacon] of index.beacons.entries()) {
+    verifyCitationIds(sourceIds, beacon.citations, ["beacons", i, "citations"], ctx);
+  }
+  return sourceIds;
+}
+
 export const AtlasIndexSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -607,23 +618,39 @@ export const AtlasIndexSchema = z
       reliefTemplate: z.string().min(1).optional(),
       eras: z.array(EraTileEntrySchema).min(1),
     }),
-    beacons: z.array(StoryBeaconSchema).min(1),
+    beacons: z.array(StoryBeaconSchema).default([]),
     globalArcs: z.array(ConnectionArcSchema),
-    trails: z.array(OriginTrailSummarySchema).min(1),
+    trails: z.array(OriginTrailSummarySchema).default([]),
     dossiers: z.array(DossierSummarySchema).min(1),
-    sources: z.array(SourceCitationSchema).min(1),
+    sources: z.array(SourceCitationSchema).default([]),
   })
   .superRefine((index, ctx) => {
-    const sourceIds = new Set(index.sources.map((s) => s.id));
-    for (const [i, beacon] of index.beacons.entries()) {
-      verifyCitationIds(sourceIds, beacon.citations, ["beacons", i, "citations"], ctx);
-    }
+    const sourceIds = verifyBeaconCitations(index, ctx);
     for (const [i, arc] of index.globalArcs.entries()) {
       verifyCitationIds(sourceIds, arc.citations, ["globalArcs", i, "citations"], ctx);
     }
   });
 export const GlobalArcsSchema = z.array(ConnectionArcSchema);
 export type AtlasIndex = z.infer<typeof AtlasIndexSchema>;
+
+export const BeaconsIndexSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    generatedAt: z.string().min(1),
+    beacons: z.array(StoryBeaconSchema).min(1),
+    sources: z.array(SourceCitationSchema),
+  })
+  .superRefine((index, ctx) => {
+    verifyBeaconCitations(index, ctx);
+  });
+export type BeaconsIndex = z.infer<typeof BeaconsIndexSchema>;
+
+export const TrailsIndexSchema = z.object({
+  schemaVersion: z.literal(1),
+  generatedAt: z.string().min(1),
+  trails: z.array(OriginTrailSummarySchema).min(1),
+});
+export type TrailsIndex = z.infer<typeof TrailsIndexSchema>;
 
 export const ApiManifestSchema = z.object({
   schemaVersion: z.literal(1),
@@ -638,6 +665,8 @@ export const ApiManifestSchema = z.object({
   entitySlugs: z.array(z.string().min(1)),
   endpoints: z.object({
     index: z.string().min(1),
+    beacons: z.string().min(1),
+    trailsIndex: z.string().min(1),
     trails: z.string().min(1),
     cities: z.string().min(1),
     peoples: z.string().min(1),

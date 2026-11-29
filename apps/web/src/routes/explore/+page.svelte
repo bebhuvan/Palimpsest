@@ -2,12 +2,15 @@
 import {
   type ArchivesIndex,
   ArchivesIndexSchema,
+  AtlasIndexSchema,
+  type DossierSummary,
   EntitySummariesSchema,
   type EntitySummary,
   formatYear,
   formatYearSpan,
   type LiteratureWork,
   ORIGIN_TRAIL_THEMES,
+  type OriginTrailSummary,
   type OriginTrailTheme,
   REGION_LABELS,
   SLIDER_MAX,
@@ -15,6 +18,7 @@ import {
   THEMATIC_INSIGHT_THEMES,
   type ThematicInsightEntry,
   type ThematicInsightTheme,
+  TrailsIndexSchema,
   yearToWarpedSlider,
   type SearchHit,
   type SearchResponse,
@@ -23,6 +27,7 @@ import {
   type WorldRegion,
   type Year,
 } from "@palimpsest/schema";
+import { onMount } from "svelte";
 import { afterNavigate, goto } from "$app/navigation";
 import { breadcrumbLd, dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
@@ -71,9 +76,42 @@ let era = $state<SearchEraId>("all");
 let sort = $state<"best" | "early" | "late">("best");
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
+let fetchedDossiers = $state<DossierSummary[] | null>(null);
+let fetchedTrails = $state<OriginTrailSummary[] | null>(null);
+const allDossiers = $derived(fetchedDossiers ?? data.featuredDossiers);
+const allTrails = $derived(fetchedTrails ?? data.featuredTrails);
+let catalogLoaded = $state(false);
+let catalogPromise: Promise<void> | null = null;
 let response = $state<SearchResponse | null>(null);
 let loading = $state(false);
 let seq = 0;
+
+function ensureCatalog(): Promise<void> {
+  if (catalogLoaded) return Promise.resolve();
+  if (catalogPromise) return catalogPromise;
+  catalogPromise = Promise.all([
+    fetch(dataUrl("/api/v1/atlas-index.json")).then(async (res) => {
+      if (!res.ok) throw new Error(`atlas-index.json ${res.status}`);
+      fetchedDossiers = AtlasIndexSchema.parse(await res.json()).dossiers;
+    }),
+    fetch(dataUrl("/api/v1/trails-index.json")).then(async (res) => {
+      if (!res.ok) throw new Error(`trails-index.json ${res.status}`);
+      fetchedTrails = TrailsIndexSchema.parse(await res.json()).trails;
+    }),
+  ])
+    .then(() => {
+      catalogLoaded = true;
+    })
+    .catch((err) => {
+      catalogPromise = null;
+      throw err;
+    });
+  return catalogPromise;
+}
+
+onMount(() => {
+  void ensureCatalog();
+});
 
 const entityBySlug = $derived(new Map(entities.map((e) => [e.slug, e])));
 
@@ -107,6 +145,7 @@ function submit(ev: SubmitEvent) {
 }
 
 async function ensureCorpus() {
+  await ensureCatalog();
   if (entities.length === 0) {
     const res = await fetch(dataUrl("/api/v1/entities-index.json"));
     if (!res.ok) throw new Error(`entities-index.json ${res.status}`);
@@ -127,8 +166,8 @@ async function runSearch(q: string) {
     const res = await queryGlobalSearch(
       { query: q, ...eraBounds(era), limit: 80 },
       {
-        index: { dossiers: data.dossiers },
-        trails: data.trails,
+        index: { dossiers: allDossiers },
+        trails: allTrails,
         entities,
         cities: [],
         languages: [],
@@ -213,16 +252,16 @@ let trailTheme = $state<OriginTrailTheme | "all">("all");
 const trailThemeCounts = $derived(
   ORIGIN_TRAIL_THEMES.map((theme) => ({
     theme,
-    n: data.trails.filter((item) => item.theme === theme).length,
+    n: allTrails.filter((item) => item.theme === theme).length,
   })).filter((entry) => entry.n > 0),
 );
 const filteredTrails = $derived(
-  trailTheme === "all" ? data.trails : data.trails.filter((item) => item.theme === trailTheme),
+  trailTheme === "all" ? allTrails : allTrails.filter((item) => item.theme === trailTheme),
 );
 
 const dossiersByRegion = $derived(
   WORLD_REGIONS.map((r) => {
-    const items = data.dossiers.filter((d) => d.region === r).sort((a, b) => a.focalYear - b.focalYear);
+    const items = allDossiers.filter((d) => d.region === r).sort((a, b) => a.focalYear - b.focalYear);
     // The globe turns to the middle of the region's stories; a plain mean is fine within one region.
     const lon = items.reduce((sum, d) => sum + d.coords[0], 0) / Math.max(1, items.length);
     const lat = items.reduce((sum, d) => sum + d.coords[1], 0) / Math.max(1, items.length);
@@ -484,7 +523,7 @@ const jsonLd = $derived({
       <div class="filters trail-filters">
         <nav class="types" aria-label="Filter braided origin trails by theme">
           <button type="button" class="gz-tab" aria-pressed={trailTheme === "all"} onclick={() => (trailTheme = "all")}>
-            All <span class="n tabular">{data.trails.length}</span>
+            All <span class="n tabular">{catalogLoaded ? allTrails.length : data.stats.trailsCount}</span>
           </button>
           {#each trailThemeCounts as entry (entry.theme)}
             <button type="button" class="gz-tab" aria-pressed={trailTheme === entry.theme} onclick={() => (trailTheme = entry.theme)}>

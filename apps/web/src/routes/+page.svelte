@@ -2,8 +2,7 @@
 import Icon from "#lib/components/Icon.svelte";
 import {
   type ArchivesIndex,
-  type AtlasIndex,
-  AtlasIndexSchema,
+  BeaconsIndexSchema,
   type ConnectionArc,
   type Coords,
   CoordsSchema,
@@ -36,6 +35,7 @@ import {
   MuseumArchivesShardSchema,
   type OriginTrail,
   OriginTrailSchema,
+  type OriginTrailSummary,
   type PolityBrief,
   type PolityIndexEntry,
   REGION_LABELS,
@@ -43,6 +43,7 @@ import {
   type VoicesArchivesShard,
   VoicesArchivesShardSchema,
   type StoryBeacon,
+  TrailsIndexSchema,
   type Year,
   YearSchema,
 } from "@palimpsest/schema";
@@ -84,11 +85,14 @@ let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(n
 let cities = $state<HistoricalCity[]>([]);
 let peoples = $state<LanguagePoint[]>([]);
 let fetchedGlobalArcs = $state<ConnectionArc[] | null>(null);
-let fetchedIndex = $state<AtlasIndex | null>(null);
-const hydratedIndex = $derived.by(() => {
-  const base = fetchedIndex ?? data.index;
-  return fetchedGlobalArcs === null ? base : { ...base, globalArcs: fetchedGlobalArcs };
-});
+let fetchedBeacons = $state<StoryBeacon[] | null>(null);
+let fetchedTrails = $state<OriginTrailSummary[] | null>(null);
+const hydratedIndex = $derived.by(() => ({
+  ...data.index,
+  ...(fetchedBeacons !== null ? { beacons: fetchedBeacons } : {}),
+  ...(fetchedTrails !== null ? { trails: fetchedTrails } : {}),
+  ...(fetchedGlobalArcs !== null ? { globalArcs: fetchedGlobalArcs } : {}),
+}));
 const globalArcs = $derived(hydratedIndex.globalArcs);
 let entities = $state<EntitySummary[]>([]);
 let archives = $state<ArchivesIndex | null>(null);
@@ -844,9 +848,17 @@ onMount(() => {
   void Promise.all([
     ...(data.index.beacons.length === 0
       ? [
-          fetch(dataUrl("/api/v1/atlas-index.json")).then(async (res) => {
+          fetch(dataUrl("/api/v1/beacons.json")).then(async (res) => {
             if (!res.ok) return;
-            fetchedIndex = AtlasIndexSchema.parse(await res.json());
+            fetchedBeacons = BeaconsIndexSchema.parse(await res.json()).beacons;
+          }),
+        ]
+      : []),
+    ...(data.index.trails.length === 0
+      ? [
+          fetch(dataUrl("/api/v1/trails-index.json")).then(async (res) => {
+            if (!res.ok) return;
+            fetchedTrails = TrailsIndexSchema.parse(await res.json()).trails;
             if (qTrailInitial && !activeTrail) applyUrlState(window.location.search);
           }),
         ]

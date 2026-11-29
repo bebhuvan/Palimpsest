@@ -57,8 +57,10 @@ const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const INDEX_HTML_MAX_BYTES = 275 * 1024;
-const EXPLORE_MAX_BYTES = 280 * 1024;
-const PALIMPSEST_INDEX_MAX_BYTES = 250 * 1024;
+const EXPLORE_MAX_BYTES = 140 * 1024;
+const PALIMPSEST_INDEX_MAX_BYTES = 140 * 1024;
+const BEACONS_INDEX_MAX_BYTES = 250 * 1024;
+const TRAILS_INDEX_MAX_BYTES = 250 * 1024;
 const ARCHIVES_MAX_BYTES = 360 * 1024;
 const ARCHIVE_SHARD_MAX_BYTES = 260 * 1024;
 const DOSSIER_MAX_BYTES = 65 * 1024;
@@ -1009,6 +1011,18 @@ function checkRuntimeAndBuild(defects, stats) {
     "data/api/v1/atlas-index.json",
     defects,
   );
+  stats.beaconsIndexBytes = checkByteBudget(
+    join(API_DIR, "beacons.json"),
+    BEACONS_INDEX_MAX_BYTES,
+    "data/api/v1/beacons.json",
+    defects,
+  );
+  stats.trailsIndexBytes = checkByteBudget(
+    join(API_DIR, "trails-index.json"),
+    TRAILS_INDEX_MAX_BYTES,
+    "data/api/v1/trails-index.json",
+    defects,
+  );
   stats.archivesIndexBytes = checkByteBudget(
     join(API_DIR, "archives.json"),
     ARCHIVES_MAX_BYTES,
@@ -1141,7 +1155,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=140 KB) · beacons=${kb(stats.beaconsIndexBytes)} (<=250 KB) · trails-index=${kb(stats.trailsIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=140 KB)`,
   );
 }
 
@@ -1259,6 +1273,8 @@ function createStats() {
     trailStopsWithEntity: 0,
     maxPolityBriefBytes: 0,
     atlasIndexBytes: null,
+    beaconsIndexBytes: null,
+    trailsIndexBytes: null,
     archivesIndexBytes: null,
     archiveShardsCount: 0,
     maxArchiveShardBytes: 0,

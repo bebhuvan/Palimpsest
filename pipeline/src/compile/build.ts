@@ -15,6 +15,7 @@ import {
   ArchivesIndexSchema,
   type AtlasIndex,
   AtlasIndexSchema,
+  BeaconsIndexSchema,
   cityToPlaceSlug,
   DOSSIER_FACETS,
   DossierSchema,
@@ -42,6 +43,7 @@ import {
   THEMATIC_INSIGHT_THEMES,
   type ThematicInsightShard,
   type ThematicInsightTheme,
+  TrailsIndexSchema,
   VoicesArchivesShardSchema,
   WORLD_REGIONS,
 } from "@palimpsest/schema";
@@ -792,27 +794,43 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeJsonDual(apiOutData, apiOutWeb, "global-arcs.json", validatedGlobalArcs);
 
   const indexReferencedIds = new Set<string>(beacons.flatMap((b) => b.citations));
+  const beaconsIndex = BeaconsIndexSchema.parse({
+    schemaVersion: 1,
+    generatedAt,
+    beacons,
+    sources: pruneSources(sources, indexReferencedIds),
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "beacons.json", beaconsIndex);
+
+  const trailSummaries = validatedTrails.map((t) => ({
+    slug: t.slug,
+    title: t.title,
+    everydayItem: t.everydayItem,
+    hook: t.hook,
+    accentColor: t.accentColor,
+    ...(t.theme ? { theme: t.theme } : {}),
+    lenses: t.lenses,
+    yearSpan: t.yearSpan,
+    stopCount: t.stops.length,
+    stopCoords: t.stops.map((s) => s.coords),
+  }));
+  const trailsIndex = TrailsIndexSchema.parse({
+    schemaVersion: 1,
+    generatedAt,
+    trails: trailSummaries,
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "trails-index.json", trailsIndex);
+
   const index = AtlasIndexSchema.parse({
     schemaVersion: 1,
     generatedAt,
     stats,
     tiles,
-    beacons,
+    beacons: [],
     globalArcs: [],
-    trails: validatedTrails.map((t) => ({
-      slug: t.slug,
-      title: t.title,
-      everydayItem: t.everydayItem,
-      hook: t.hook,
-      accentColor: t.accentColor,
-      ...(t.theme ? { theme: t.theme } : {}),
-      lenses: t.lenses,
-      yearSpan: t.yearSpan,
-      stopCount: t.stops.length,
-      stopCoords: t.stops.map((s) => s.coords),
-    })),
+    trails: [],
     dossiers: dossiers.map(summarizeDossier),
-    sources: pruneSources(sources, indexReferencedIds),
+    sources: [],
   });
   writeJsonDual(apiOutData, apiOutWeb, "atlas-index.json", index);
 
@@ -854,6 +872,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     entitySlugs,
     endpoints: {
       index: "/api/v1/atlas-index.json",
+      beacons: "/api/v1/beacons.json",
+      trailsIndex: "/api/v1/trails-index.json",
       trails: "/api/v1/trails.json",
       cities: "/api/v1/cities.json",
       peoples: "/api/v1/peoples.json",

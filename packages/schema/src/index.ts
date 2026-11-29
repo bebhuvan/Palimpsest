@@ -35,6 +35,8 @@ export {
   type ArcKind,
   type AtlasIndex,
   AtlasIndexSchema,
+  type BeaconsIndex,
+  BeaconsIndexSchema,
   type BridgeCard,
   type ConnectionArc,
   type Contemporary,
@@ -64,6 +66,8 @@ export {
   type OriginTrailTheme,
   type StoryBeacon,
   TRAIL_THEME_LABELS,
+  type TrailsIndex,
+  TrailsIndexSchema,
 } from "./atlas.ts";
 export {
   CULTURE_DATE_PRECISIONS,

@@ -984,6 +984,11 @@ function checkInsightShards(defects, stats) {
   if (!existsSync(insightsDir)) return;
   for (const file of readdirSync(insightsDir).filter((f) => f.endsWith(".json"))) {
     const shard = readJson(join(insightsDir, file));
+    for (const src of shard.sources ?? []) {
+      if (/^wp-[a-z-]+-article$/i.test(src.id ?? "")) {
+        defects.push(`[citation] insights/${file} has colliding generic citation id "${src.id}"`);
+      }
+    }
     for (const entry of shard.entries ?? []) {
       stats.insightEntriesTotal += 1;
       const loc = `insight:${entry.id}`;

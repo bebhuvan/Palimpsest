@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   formatYear,
   type PdBasis,
@@ -101,12 +102,15 @@ interface WikiSliceResult {
   citationId: string;
 }
 
-function toWikiCitationId(lang: string, title: string): string {
+/** Build a stable, ASCII-safe Wikipedia citation ID without collapsing non-Latin titles. */
+export function toWikiCitationId(lang: string, title: string): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return `wp-${lang}-${slug || "article"}`;
+  if (slug) return `wp-${lang}-${slug}`;
+  const hash = createHash("sha256").update(`${lang}:${title}`).digest("hex").slice(0, 10);
+  return `wp-${lang}-${hash}`;
 }
 
 async function loadWikiSlice(

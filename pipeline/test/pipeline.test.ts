@@ -68,6 +68,7 @@ import {
 import {
   buildMultiArticleEvidencePacket,
   formatEvidencePacketPrompt,
+  toWikiCitationId,
 } from "../src/compile/evidence-packet.ts";
 import {
   auditCandidateGrounding,
@@ -6404,5 +6405,21 @@ describe("deterministic live doors", () => {
     expect(bodyObj.body.response_format).toEqual({ type: "json_object" });
     expect(out.results[0]?.data).toEqual({ ok: true });
     expect(out.totalUsd).toBeCloseTo(1.2 + 3.0, 6);
+  });
+
+  it("hashes non-Latin Wikipedia citation IDs deterministically without colliding on generic -article", () => {
+    expect(toWikiCitationId("en", "Hatshepsut")).toBe("wp-en-hatshepsut");
+    const zhBabylon = toWikiCitationId("zh", "巴比伦");
+    const zhMedicine = toWikiCitationId("zh", "藏医");
+    const arBabylon = toWikiCitationId("ar", "بابل");
+    const faCyrus = toWikiCitationId("fa", "کوروش بزرگ");
+    const hiAthens = toWikiCitationId("hi", "एथेंस");
+
+    for (const id of [zhBabylon, zhMedicine, arBabylon, faCyrus, hiAthens]) {
+      expect(id).not.toMatch(/-article$/);
+      expect(id).toMatch(/^wp-[a-z]{2}-[0-9a-f]{10}$/);
+    }
+    expect(zhBabylon).toBe(toWikiCitationId("zh", "巴比伦"));
+    expect(new Set([zhBabylon, zhMedicine, arBabylon, faCyrus, hiAthens]).size).toBe(5);
   });
 });

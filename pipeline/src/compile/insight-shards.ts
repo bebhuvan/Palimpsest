@@ -48,6 +48,7 @@ import {
   buildMultiArticleEvidencePacket,
   formatEvidencePacketPrompt,
   type MultiArticleEvidencePacket,
+  toWikiCitationId,
 } from "./evidence-packet.ts";
 import { extractAttestedYears } from "./grounding-gate.ts";
 import {
@@ -1560,6 +1561,8 @@ function toWikiFallbackUrl(lang: string, wpTitle: string): string {
   return `https://${lang}.wikipedia.org/wiki/${slug}`;
 }
 
+const GENERIC_WIKI_ID_RE = /^wp-([a-z-]+)-article$/i;
+
 function addDotWikiSources(
   dots: ReadonlyArray<
     HistoricalConflict | HistoricalBeliefSite | HistoricalDiscovery | HistoricalVoice
@@ -1571,11 +1574,7 @@ function addDotWikiSources(
     const titleMatch = /\/wiki\/(.+)$/.exec(dot.wikipediaUrl)?.[1];
     if (!titleMatch) continue;
     const title = decodeURIComponent(titleMatch).replace(/_/g, " ");
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    const cid = `wp-en-${slug || "article"}`;
+    const cid = toWikiCitationId("en", title);
     if (!map.has(cid)) map.set(cid, toWikiCitation(cid, title, dot.wikipediaUrl, "en"));
   }
 }
@@ -1599,11 +1598,7 @@ function addTargetSources(
       }
     }
     if (!t.wpTitle?.trim()) continue;
-    const slug = t.wpTitle
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    const enId = `wp-en-${slug || "article"}`;
+    const enId = toWikiCitationId("en", t.wpTitle);
     if (!map.has(enId)) {
       map.set(enId, toWikiCitation(enId, t.wpTitle, toWikiFallbackUrl("en", t.wpTitle), "en"));
     }
@@ -1619,20 +1614,66 @@ function collectCandidateSourcesMap(
   >,
 ): Map<string, SourceCitation> {
   const map = new Map<string, SourceCitation>();
-  for (const d of dossiers) for (const s of d.sources) map.set(s.id, s);
-  for (const e of entities) for (const s of e.sources) map.set(s.id, s);
+  for (const d of dossiers) {
+    for (const s of d.sources) if (!GENERIC_WIKI_ID_RE.test(s.id)) map.set(s.id, s);
+  }
+  for (const e of entities) {
+    for (const s of e.sources) if (!GENERIC_WIKI_ID_RE.test(s.id)) map.set(s.id, s);
+  }
   addDotWikiSources(dots, map);
   addTargetSources(targets, map);
   return map;
 }
 
-async function resolvePacketSourcesIntoMap(
+function indexPacketCitations(packet: MultiArticleEvidencePacket): {
+  byId: Map<string, SourceCitation>;
+  byLang: Map<string, SourceCitation>;
+} {
+  const byId = new Map<string, SourceCitation>();
+  const byLang = new Map<string, SourceCitation>();
+  const record = (lang: string, title: string, url: string) => {
+    const cid = toWikiCitationId(lang, title);
+    const citation = toWikiCitation(cid, title, url, lang);
+    if (!byId.has(cid)) byId.set(cid, citation);
+    if (!byLang.has(lang)) byLang.set(lang, citation);
+  };
+  if (packet.blockA.wpTitle && packet.blockA.url) {
+    record("en", packet.blockA.wpTitle, packet.blockA.url);
+  }
+  for (const rel of packet.blockB) record("en", rel.title, rel.url);
+  for (const ml of packet.blockC) record(ml.lang, ml.title, ml.url);
+  return { byId, byLang };
+}
+
+function resolveSingleCitationId(
+  cid: string,
+  sourceMap: Map<string, SourceCitation>,
+  byId: ReadonlyMap<string, SourceCitation>,
+  byLang: ReadonlyMap<string, SourceCitation>,
+): string | undefined {
+  const genericMatch = GENERIC_WIKI_ID_RE.exec(cid);
+  if (genericMatch?.[1]) {
+    const hit = byLang.get(genericMatch[1].toLowerCase());
+    if (!hit) return undefined;
+    if (!sourceMap.has(hit.id)) sourceMap.set(hit.id, hit);
+    return hit.id;
+  }
+  if (sourceMap.has(cid)) return cid;
+  const packetHit = byId.get(cid);
+  if (!packetHit) return undefined;
+  sourceMap.set(cid, packetHit);
+  return cid;
+}
+
+async function resolveEntryCitations(
   vault: Vault,
   target: InsightTarget,
-  missingIds: ReadonlySet<string>,
+  passCitations: readonly string[],
   sourceMap: Map<string, SourceCitation>,
-): Promise<void> {
-  if (missingIds.size === 0) return;
+): Promise<string[]> {
+  if (!passCitations.some((c) => GENERIC_WIKI_ID_RE.test(c) || !sourceMap.has(c))) {
+    return [...new Set(passCitations)];
+  }
   const packet = await buildMultiArticleEvidencePacket(vault, {
     primaryQid: target.qid,
     primaryWpTitle: target.wpTitle,
@@ -1642,21 +1683,13 @@ async function resolvePacketSourcesIntoMap(
     minWords: 20,
     minSources: 1,
   });
-  const addWiki = (lang: string, title: string, url: string) => {
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    const cid = `wp-${lang}-${slug || "article"}`;
-    if (missingIds.has(cid) && !sourceMap.has(cid)) {
-      sourceMap.set(cid, toWikiCitation(cid, title, url, lang));
-    }
-  };
-  if (packet.blockA.wpTitle && packet.blockA.url) {
-    addWiki("en", packet.blockA.wpTitle, packet.blockA.url);
+  const { byId, byLang } = indexPacketCitations(packet);
+  const resolved: string[] = [];
+  for (const cid of passCitations) {
+    const nextId = resolveSingleCitationId(cid, sourceMap, byId, byLang);
+    if (nextId) resolved.push(nextId);
   }
-  for (const rel of packet.blockB) addWiki("en", rel.title, rel.url);
-  for (const ml of packet.blockC) addWiki(ml.lang, ml.title, ml.url);
+  return [...new Set(resolved)];
 }
 
 function buildModelAttribution(modelSpec: string, generatedAt: string): ModelAttribution {
@@ -1893,9 +1926,7 @@ async function compileSingleInsightEntry(
   if (!pass) return undefined;
   const parsed = ThematicInsightPayloadSchema.safeParse(pass.payload);
   if (!parsed.success) return undefined;
-  const missing = new Set(pass.citations.filter((c) => !sourceMap.has(c)));
-  await resolvePacketSourcesIntoMap(vault, target, missing, sourceMap);
-  const resolvedCitations = pass.citations.filter((c) => sourceMap.has(c));
+  const resolvedCitations = await resolveEntryCitations(vault, target, pass.citations, sourceMap);
   if (resolvedCitations.length === 0) return undefined;
   return {
     id: `${theme}:${target.slug}`,

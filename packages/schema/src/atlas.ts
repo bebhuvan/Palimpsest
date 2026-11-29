@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PrimarySourceNoteSchema } from "./culture.ts";
 import { CoordsSchema } from "./geo.ts";
 import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
@@ -383,6 +384,7 @@ export const DossierSchema = z
     wikiLinks: z.array(WikiLinkSchema).max(8).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
     furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
+    fromTheSource: z.array(PrimarySourceNoteSchema).max(4).optional(),
     synthesisMeta: SynthesisMetaSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
@@ -430,6 +432,9 @@ export const DossierSchema = z
         ["multilingualPerspectives", i, "citationId"],
         ctx,
       );
+    }
+    for (const [i, note] of (dossier.fromTheSource ?? []).entries()) {
+      verifyCitationIds(sourceIds, [note.citationId], ["fromTheSource", i, "citationId"], ctx);
     }
   });
 export type Dossier = z.infer<typeof DossierSchema>;
@@ -644,6 +649,9 @@ export const ApiManifestSchema = z.object({
     literatureArchives: z.string().min(1).optional(),
     insightsPattern: z.string().min(1).optional(),
     insights: z.record(z.string().min(1), z.string().min(1)).optional(),
+    culture: z.string().min(1).optional(),
+    cultureDensity: z.string().min(1).optional(),
+    cultureShardPattern: z.string().min(1).optional(),
     politiesIndex: z.string().min(1),
     polityPattern: z.string().min(1),
     groundManifest: z.string().min(1),

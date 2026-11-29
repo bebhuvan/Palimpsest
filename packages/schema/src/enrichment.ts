@@ -16,6 +16,8 @@ export const EnrichmentTargetKindSchema = z.enum([
   "belief",
   "voice",
   "discovery",
+  "culture",
+  "zeitgeist",
 ]);
 export type EnrichmentTargetKind = z.infer<typeof EnrichmentTargetKindSchema>;
 
@@ -224,6 +226,33 @@ export function languageNoteShard(langId: string): string {
 export function archiveNoteShard(noteKey: string): string {
   return `archives-${fnv1aBucketHex(noteKey, 4)}`;
 }
+
+export const PrimarySourceBriefingPayloadSchema = z.object({
+  workTitle: z.string().min(2).max(200),
+  author: z.string().min(2).max(160),
+  yearLabel: z.string().min(1).max(48),
+  passage: z.string().min(40).max(650),
+  insight: z.string().min(40).max(520),
+  sourceUrl: HttpUrlSchema,
+});
+export type PrimarySourceBriefingPayload = z.infer<typeof PrimarySourceBriefingPayloadSchema>;
+
+export const YearZeitgeistPayloadSchema = z.object({
+  headline: z.string().min(10).max(200),
+  summary: z.string().min(60).max(800),
+  crossContinentalThreads: z
+    .array(
+      z.object({
+        regions: z.array(WorldRegionSchema).min(2).max(4),
+        title: z.string().min(6).max(120),
+        insight: z.string().min(40).max(450),
+        workIds: z.array(z.string().min(1)).min(1).max(6),
+      }),
+    )
+    .min(2)
+    .max(4),
+});
+export type YearZeitgeistPayload = z.infer<typeof YearZeitgeistPayloadSchema>;
 
 export const EnrichmentPassRecordSchema = z.object({
   schemaVersion: z.literal(1),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PrimarySourceNoteSchema } from "./culture.ts";
 import { CoordsSchema } from "./geo.ts";
 import {
   GroundNearbyArchiveSchema,
@@ -263,6 +264,7 @@ export const PolityBriefSchema = z
     wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
     furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
+    fromTheSource: z.array(PrimarySourceNoteSchema).max(4).optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((brief, ctx) => {
@@ -275,6 +277,9 @@ export const PolityBriefSchema = z
     }
     for (const [i, link] of (brief.graphLinks ?? []).entries()) {
       verifyCitationIds(sourceIds, link.citations, ["graphLinks", i, "citations"], ctx);
+    }
+    for (const [i, note] of (brief.fromTheSource ?? []).entries()) {
+      verifyCitationIds(sourceIds, [note.citationId], ["fromTheSource", i, "citationId"], ctx);
     }
     if ((brief.graphLinks?.length ?? 0) > 0 && brief.noDocumentedLinksReason) {
       ctx.addIssue({

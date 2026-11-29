@@ -25,6 +25,7 @@ const SourceKindSchema = z.enum([
   "gutenberg",
   "standard-ebooks",
   "internet-archive",
+  "librivox",
 ]);
 export type SourceKind = z.infer<typeof SourceKindSchema>;
 

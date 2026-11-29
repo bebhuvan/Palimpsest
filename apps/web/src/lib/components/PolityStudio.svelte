@@ -16,6 +16,7 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import CitySpark from "./CitySpark.svelte";
+import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import GroundDrillPanel from "./GroundDrillPanel.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
@@ -315,6 +316,15 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
         {/if}
       {:else if tab === "culture"}
         <p class="tab-intro">Primary books, treatises, poetry, and epistles from {REGION_LABELS[brief.region]} overlapping {brief.name}.</p>
+        {#if brief.fromTheSource && brief.fromTheSource.length > 0}
+          <FromTheSourceShelf
+            notes={brief.fromTheSource}
+            focalYear={brief.peakYear}
+            sources={brief.sources}
+            sourcesHref={`/polity?slug=${brief.slug}#polity-sources`}
+            compact
+          />
+        {/if}
         <LiteratureShelf
           politySlug={brief.slug}
           region={brief.region}

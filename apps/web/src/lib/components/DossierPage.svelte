@@ -24,6 +24,7 @@ import {
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
+import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
@@ -705,6 +706,14 @@ async function copyText(kind: "cite" | "share") {
 
     <section id="literature" class="block">
       <h2><span class="sec-n">{numeral("literature")}</span>Primary works &amp; reading</h2>
+      {#if dossier.fromTheSource && dossier.fromTheSource.length > 0}
+        <FromTheSourceShelf
+          notes={dossier.fromTheSource}
+          focalYear={dossier.focalYear}
+          sources={dossier.sources}
+          sourcesHref="#sources"
+        />
+      {/if}
       <LiteratureShelf
         dossierSlug={dossier.slug}
         region={dossier.region}

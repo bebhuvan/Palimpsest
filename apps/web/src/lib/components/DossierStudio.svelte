@@ -29,6 +29,7 @@ import { pickLensHighlight } from "#lib/lens-focus.ts";
 import { buildLineageTimeline } from "#lib/realm-timeline.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
+import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import WatchList from "./WatchList.svelte";
 
@@ -107,6 +108,7 @@ const hasDeep = $derived(
     entityCount +
     facetEntries.length +
     perspectives.length +
+    (dossier.fromTheSource?.length ?? 0) +
     (dossier.historiographicalNote ? 1 : 0) +
     (dossier.archivalTable ? 1 : 0) >
     0,
@@ -475,6 +477,15 @@ function peek(ev: MouseEvent, slug: string) {
             {/each}
           </div>
         </section>
+      {/if}
+      {#if dossier.fromTheSource && dossier.fromTheSource.length > 0}
+        <FromTheSourceShelf
+          notes={dossier.fromTheSource}
+          focalYear={dossier.focalYear}
+          sources={dossier.sources}
+          sourcesHref={`/dossier/${dossier.slug}#sources`}
+          compact
+        />
       {/if}
       <LiteratureShelf
         dossierSlug={dossier.slug}

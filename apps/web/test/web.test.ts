@@ -1,6 +1,12 @@
-import type { BridgeCard, Dossier, PolityBrief } from "@palimpsest/schema";
+import {
+  type BridgeCard,
+  CultureQueryResponseSchema,
+  type Dossier,
+  type PolityBrief,
+  PrimarySourceNoteSchema,
+} from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
-import { ageIn, bridgeNote, splitCausalBeats } from "../src/lib/dossier-view.ts";
+import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
@@ -130,5 +136,60 @@ describe("Glaze reading rules", () => {
       ["Gulbadan Begum", false],
       ["Akbar", true],
     ]);
+  });
+
+  it("parses primary-source year labels across BCE/CE and falls back on ordinals or invalid years", () => {
+    expect(parseNoteYear("1605 CE", 1600)).toBe(1605);
+    expect(parseNoteYear("c. 44 BCE", 100)).toBe(-44);
+    expect(parseNoteYear("44–30 BCE", 100)).toBe(-44);
+    expect(parseNoteYear("16th century BCE", 1550)).toBe(1550);
+    expect(parseNoteYear("5000 BCE", 1550)).toBe(1550);
+    expect(parseNoteYear("0 CE", 1550)).toBe(1550);
+
+    expect(
+      PrimarySourceNoteSchema.safeParse({
+        id: "n1",
+        workTitle: "Baburnama",
+        author: "Zahir al-Din Babur",
+        yearLabel: "1526 CE",
+        passage:
+          "In the month of Ramadan we set out from Kabul toward Hindustan across the passes.",
+        insight: "First-person Turko-Persian memoir anchoring the early Mughal campaign narrative.",
+        sourceUrl: "https://en.wikisource.org/wiki/Baburnama",
+        citationId: "src-1",
+      }).success,
+    ).toBe(true);
+    expect(
+      CultureQueryResponseSchema.safeParse({
+        schemaVersion: 1,
+        source: "static-shard",
+        year: 1605,
+        window: 2,
+        total: 0,
+        facets: {
+          media: {
+            book: 0,
+            letter: 0,
+            "poem-essay-speech": 0,
+            "art-architecture": 0,
+            "music-audio": 0,
+            cinema: 0,
+            "map-science": 0,
+          },
+          regions: {
+            europe: 0,
+            americas: 0,
+            "south-asia": 0,
+            "central-asia-steppe": 0,
+            "east-asia": 0,
+            "southeast-asia-oceania": 0,
+            "west-asia-north-africa": 0,
+            africa: 0,
+          },
+        },
+        works: [],
+        sources: [],
+      }).success,
+    ).toBe(true);
   });
 });

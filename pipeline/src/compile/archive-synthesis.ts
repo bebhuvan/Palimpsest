@@ -277,7 +277,7 @@ async function runArchiveBatch<T>(cfg: {
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    return executeDotPassQueue({
+    return await executeDotPassQueue({
       passId: cfg.passId,
       promptVersion: ARCHIVE_PROMPT_VERSION,
       unitNoun: "items",

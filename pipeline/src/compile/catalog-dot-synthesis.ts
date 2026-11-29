@@ -256,7 +256,7 @@ export async function runCatalogDotSynthesis<
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    return executeDotPassQueue({
+    return await executeDotPassQueue({
       passId: cfg.passId,
       promptVersion: cfg.promptVersion,
       unitNoun: cfg.unitNoun,

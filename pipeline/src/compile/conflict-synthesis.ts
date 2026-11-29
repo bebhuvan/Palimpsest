@@ -203,7 +203,7 @@ export async function runSynthesizeConflicts(opts: BatchPassOptions = {}) {
       return { synthesized: 0, skipped, failed: [], estimatedUsd: 0 };
     }
 
-    return executeDotPassQueue({
+    return await executeDotPassQueue({
       passId: CONFLICT_PASS_ID,
       promptVersion: CONFLICT_PROMPT_VERSION,
       unitNoun: "conflicts",

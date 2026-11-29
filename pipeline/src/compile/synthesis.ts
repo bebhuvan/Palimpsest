@@ -1755,6 +1755,7 @@ export interface SynthesizeDossiersOptions {
   fillContrasts?: boolean | undefined;
   batchAnthropic?: boolean | undefined;
   batchId?: string | undefined;
+  batchSubmitOnly?: boolean | undefined;
   reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
   maxUsd?: number | undefined;
   slugs?: readonly string[] | undefined;
@@ -2383,8 +2384,12 @@ async function runDossierAnthropicBatch(
     modelSpec,
     totals,
     opts.batchId,
+    opts.batchSubmitOnly,
   );
   if (p1.batchId) batchIds.push(`pass1:${p1.batchId}`);
+  if (p1.submittedOnly) {
+    return { synthesized: 0, skipped: skippedSlugs.length, failed: [] };
+  }
 
   const pass1Failures: BatchFailureRecord[] = [];
   const p1Stats = await processBatchStageResults({

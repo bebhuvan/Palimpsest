@@ -212,7 +212,7 @@ export async function pollMoonshotBatch(
   const fetchImpl = opts?.fetchImpl ?? fetch;
   const timeoutMs = opts?.timeoutMs ?? 45_000;
   const pollIntervalMs = opts?.pollIntervalMs ?? 12_000;
-  const maxWaitMs = opts?.maxWaitMs ?? 60 * 60 * 1000;
+  const maxWaitMs = opts?.maxWaitMs ?? 4 * 60 * 60 * 1000;
   const deadline = Date.now() + maxWaitMs;
 
   while (true) {

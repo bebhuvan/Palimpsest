@@ -242,6 +242,7 @@ interface SynthesizeCliOpts {
   fillContrasts?: boolean;
   batchAnthropic?: boolean;
   batchId?: string;
+  batchSubmitOnly?: boolean;
   reasoningEffort?: "low" | "medium" | "high" | "max";
   maxUsd?: number;
   slugs?: readonly string[];
@@ -257,6 +258,7 @@ const BOOLEAN_SYNTHESIZE_FLAGS: Readonly<Record<string, keyof SynthesizeCliOpts>
   "--batch": "batchAnthropic",
   "--batch-anthropic": "batchAnthropic",
   "--batch-moonshot": "batchAnthropic",
+  "--batch-submit-only": "batchSubmitOnly",
   "--force": "force",
   "--replace-banned": "replaceBanned",
   "--dry-run": "dryRun",

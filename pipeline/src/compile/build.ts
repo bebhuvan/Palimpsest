@@ -82,6 +82,7 @@ import {
   scrubMetaLeakProse,
 } from "./polity-briefs.ts";
 import { compilePolityTones } from "./polity-tones.ts";
+import { attachPrimarySourceBriefings } from "./primary-source-synthesis.ts";
 import { enrichRabbitHolesAndBacklinks } from "./rabbit-holes.ts";
 import { packReliefDirToPmtiles } from "./relief-tiles.ts";
 import {
@@ -635,6 +636,12 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       briefs: polityResult.briefs,
     });
     attachFurtherReadingQuotes(seedContent.dossiers, polityResult.briefs);
+    await attachPrimarySourceBriefings(
+      vault,
+      seedContent.dossiers,
+      polityResult.briefs,
+      seedContent.sources,
+    );
     literatureShard = await buildLiteratureArchivesShard({
       generatedAt,
       sourceMode: localCorpus.sourceMode,

@@ -1,5 +1,17 @@
-import { formatYear, type Qid, type WikiLink } from "@palimpsest/schema";
 import {
+  formatYear,
+  type PdBasis,
+  type Qid,
+  type SourceCitation,
+  type WikiLink,
+  type WorldRegion,
+  type Year,
+} from "@palimpsest/schema";
+import {
+  CURATED_ARCHIVE_OCR_CATALOG,
+  type CuratedArchiveOcrEntry,
+  type OcrBookPayload,
+  type OcrChapterSlice,
   parseWikidataEntity,
   parseWikipediaBundle,
   parseWikisourceBundle,
@@ -31,6 +43,27 @@ interface PrimaryWorkSlice {
   id: string;
   title: string;
   url: string;
+  text: string;
+  author?: string | undefined;
+  year?: number | undefined;
+  chapterIndex?: number | undefined;
+  heading?: string | undefined;
+  pageHint?: string | undefined;
+  citationId?: string | undefined;
+}
+
+export interface ArchiveOcrSliceResult {
+  iaId: string;
+  citationId: string;
+  citation: SourceCitation;
+  title: string;
+  author: string;
+  year: number;
+  historicalYear: Year;
+  url: string;
+  chapterIndex: number;
+  heading: string;
+  pageHint?: string | undefined;
   text: string;
 }
 
@@ -208,6 +241,109 @@ async function appendJsonPrimarySlices(
   }
 }
 
+function parseOcrBookPayload(bytes: Uint8Array): OcrBookPayload | undefined {
+  try {
+    const raw = JSON.parse(DECODER.decode(bytes)) as Partial<OcrBookPayload>;
+    if (!raw || typeof raw.iaId !== "string" || !Array.isArray(raw.chapters)) return undefined;
+    return {
+      iaId: raw.iaId,
+      title: typeof raw.title === "string" ? raw.title : raw.iaId,
+      author: typeof raw.author === "string" ? raw.author : "Unknown",
+      year: typeof raw.year === "number" ? raw.year : 1900,
+      url:
+        typeof raw.url === "string"
+          ? raw.url
+          : `https://archive.org/details/${encodeURIComponent(raw.iaId)}`,
+      readabilityScore: typeof raw.readabilityScore === "number" ? raw.readabilityScore : 0.8,
+      chapters: raw.chapters,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function selectOcrChapterSlices(
+  chapters: readonly OcrChapterSlice[],
+  maxChapters = 3,
+): OcrChapterSlice[] {
+  const substantive = chapters.filter((ch) => ch.text.trim().length >= 80);
+  const pool = substantive.length > 0 ? substantive : [...chapters];
+  if (pool.length <= maxChapters) return pool.slice(0, maxChapters);
+
+  const usable = pool.length > 5 ? pool.slice(1) : pool;
+  const picked: OcrChapterSlice[] = [];
+  const seenIdx = new Set<number>();
+  for (let slot = 0; slot < maxChapters; slot += 1) {
+    const idx = Math.min(
+      usable.length - 1,
+      Math.floor((slot * usable.length) / Math.max(1, maxChapters)),
+    );
+    const ch = usable[idx];
+    if (ch && !seenIdx.has(ch.chapterIndex)) {
+      seenIdx.add(ch.chapterIndex);
+      picked.push(ch);
+    }
+  }
+  return picked;
+}
+
+/** Build a canonical `SourceCitation` for an Internet Archive OCR primary book (`ia-<iaId>`). */
+export function buildArchiveOcrCitation(
+  iaId: string,
+  meta?: { title?: string; creator?: string; year?: number; url?: string; pdBasis?: PdBasis },
+): SourceCitation {
+  const catalog = CURATED_ARCHIVE_OCR_CATALOG.find((e) => e.iaId === iaId);
+  const title = catalog?.title ?? meta?.title ?? iaId;
+  const creator = catalog?.creator ?? meta?.creator;
+  const year = catalog?.year ?? meta?.year;
+  const label = creator && year ? `${title} (${creator}, ${year})` : title;
+  return {
+    id: `ia-${iaId}`,
+    source: "internet-archive",
+    title: `Internet Archive — ${label}`,
+    url: meta?.url ?? `https://archive.org/details/${encodeURIComponent(iaId)}`,
+    license: "Public Domain (Internet Archive)",
+    pdBasis: catalog?.sourceBasis ?? meta?.pdBasis ?? "pd-us",
+  };
+}
+
+async function appendSingleIaOcrSlices(
+  vault: Vault,
+  id: string,
+  maxChars: number,
+  works: PrimaryWorkSlice[],
+  citations: string[],
+): Promise<boolean> {
+  const ocrHit = await vault.get("internet-archive", `ocr:${id}`);
+  if (ocrHit.status !== "hit") return false;
+  const book = parseOcrBookPayload(ocrHit.bytes);
+  if (!book || book.chapters.length === 0) return false;
+  const picked = selectOcrChapterSlices(book.chapters, 3);
+  const citId = `ia-${id}`;
+  let added = 0;
+  for (const ch of picked) {
+    const text = trimCleanSentences(ch.text, maxChars);
+    if (!text) continue;
+    added += 1;
+    works.push({
+      source: "internet-archive",
+      id: `${citId}-ch${ch.chapterIndex}`,
+      title: `${book.title} — ${ch.heading}`,
+      url: book.url,
+      text,
+      author: book.author,
+      year: book.year,
+      chapterIndex: ch.chapterIndex,
+      heading: ch.heading,
+      ...(ch.pageHint ? { pageHint: ch.pageHint } : {}),
+      citationId: citId,
+    });
+  }
+  if (added === 0) return false;
+  citations.push(citId);
+  return true;
+}
+
 async function loadPrimaryWorksBlock(
   vault: Vault,
   input: EvidencePacketInput,
@@ -224,7 +360,12 @@ async function loadPrimaryWorksBlock(
     fallbackTitle: `Project Gutenberg #${id}`,
     fallbackUrl: `https://www.gutenberg.org/ebooks/${id}`,
   }));
-  const iaSpecs = (input.iaIds ?? []).map((id) => ({
+  const missingOcrIds: string[] = [];
+  for (const id of input.iaIds ?? []) {
+    const ok = await appendSingleIaOcrSlices(vault, id, maxChars, works, citations);
+    if (!ok) missingOcrIds.push(id);
+  }
+  const iaFallbackSpecs = missingOcrIds.map((id) => ({
     source: "internet-archive" as const,
     vaultSource: "internet-archive" as const,
     key: id,
@@ -232,8 +373,139 @@ async function loadPrimaryWorksBlock(
     fallbackTitle: id,
     fallbackUrl: `https://archive.org/details/${encodeURIComponent(id)}`,
   }));
-  await appendJsonPrimarySlices(vault, [...pgSpecs, ...iaSpecs], maxChars, works, citations);
+  await appendJsonPrimarySlices(
+    vault,
+    [...pgSpecs, ...iaFallbackSpecs],
+    maxChars,
+    works,
+    citations,
+  );
   return { works, citations };
+}
+
+function rankCatalogMatchesForSlug(
+  slug: string,
+  region: WorldRegion,
+  yearSpan: readonly [number, number],
+): CuratedArchiveOcrEntry[] {
+  const direct = CURATED_ARCHIVE_OCR_CATALOG.filter(
+    (e) => e.dossierSlugs?.includes(slug) || e.politySlugs?.includes(slug),
+  );
+  const directIds = new Set(direct.map((e) => e.iaId));
+  const lo = Math.min(yearSpan[0], yearSpan[1]) - 120;
+  const hi = Math.max(yearSpan[0], yearSpan[1]) + 120;
+  const mid = (yearSpan[0] + yearSpan[1]) / 2;
+  const regional = CURATED_ARCHIVE_OCR_CATALOG.filter(
+    (e) =>
+      !directIds.has(e.iaId) &&
+      e.region === region &&
+      e.historicalYear >= lo &&
+      e.historicalYear <= hi,
+  ).sort((a, b) => Math.abs(a.historicalYear - mid) - Math.abs(b.historicalYear - mid));
+  return [...direct, ...regional];
+}
+
+function bookToArchiveSlices(
+  entry: CuratedArchiveOcrEntry,
+  book: OcrBookPayload,
+  chaptersPerBook: number,
+  maxChars: number,
+): ArchiveOcrSliceResult[] {
+  const citation = buildArchiveOcrCitation(entry.iaId, {
+    title: book.title,
+    creator: book.author,
+    year: book.year,
+    url: book.url,
+    pdBasis: entry.sourceBasis,
+  });
+  return selectOcrChapterSlices(book.chapters, chaptersPerBook).flatMap((ch) => {
+    const text = trimCleanSentences(ch.text, maxChars);
+    if (!text) return [];
+    return [
+      {
+        iaId: entry.iaId,
+        citationId: citation.id,
+        citation,
+        title: entry.title,
+        author: entry.creator,
+        year: entry.year,
+        historicalYear: entry.historicalYear,
+        url: book.url,
+        chapterIndex: ch.chapterIndex,
+        heading: ch.heading,
+        ...(ch.pageHint ? { pageHint: ch.pageHint } : {}),
+        text,
+      },
+    ];
+  });
+}
+
+async function loadCatalogEntryOcrSlices(
+  vault: Vault,
+  entry: CuratedArchiveOcrEntry,
+  chaptersPerBook: number,
+  maxChars: number,
+): Promise<ArchiveOcrSliceResult[]> {
+  const ocrHit = await vault.get("internet-archive", `ocr:${entry.iaId}`);
+  if (ocrHit.status === "hit") {
+    const book = parseOcrBookPayload(ocrHit.bytes);
+    if (book && book.chapters.length > 0) {
+      const slices = bookToArchiveSlices(entry, book, chaptersPerBook, maxChars);
+      if (slices.length > 0) return slices;
+    }
+  }
+  const bareHit = await vault.get("internet-archive", entry.iaId);
+  if (bareHit.status !== "hit") return [];
+  const bare = parseJsonSlice(bareHit.bytes);
+  if (!bare.excerpt) return [];
+  const citation = buildArchiveOcrCitation(entry.iaId, {
+    ...(bare.title ? { title: bare.title } : {}),
+    ...(bare.url ? { url: bare.url } : {}),
+    pdBasis: entry.sourceBasis,
+  });
+  return [
+    {
+      iaId: entry.iaId,
+      citationId: citation.id,
+      citation,
+      title: entry.title,
+      author: entry.creator,
+      year: entry.year,
+      historicalYear: entry.historicalYear,
+      url: bare.url ?? `https://archive.org/details/${encodeURIComponent(entry.iaId)}`,
+      chapterIndex: 1,
+      heading: "Opening Excerpt",
+      text: trimCleanSentences(bare.excerpt, maxChars),
+    },
+  ];
+}
+
+/**
+ * Resolve curated Archive.org OCR chapter slices matching a dossier/polity slug (direct catalog link
+ * first, then same-region historical-year overlap) from pinned Vault records.
+ */
+export async function resolveArchiveOcrSlicesForSlug(
+  vault: Vault,
+  slug: string,
+  region: WorldRegion,
+  yearSpan: readonly [number, number],
+  options?: { maxBooks?: number; chaptersPerBook?: number; maxChars?: number },
+): Promise<ArchiveOcrSliceResult[]> {
+  const maxBooks = options?.maxBooks ?? 2;
+  const chaptersPerBook = options?.chaptersPerBook ?? 3;
+  const maxChars = options?.maxChars ?? 1600;
+  const candidates = rankCatalogMatchesForSlug(slug, region, yearSpan);
+  const out: ArchiveOcrSliceResult[] = [];
+  let matchedBooks = 0;
+
+  for (const entry of candidates) {
+    if (matchedBooks >= maxBooks) break;
+    const slices = await loadCatalogEntryOcrSlices(vault, entry, chaptersPerBook, maxChars);
+    if (slices.length === 0) continue;
+    out.push(...slices);
+    matchedBooks += 1;
+  }
+  return out;
 }
 
 async function loadRelatedAndLangBlocks(
@@ -384,7 +656,11 @@ export function formatEvidencePacketPrompt(packet: MultiArticleEvidencePacket): 
   appendPromptSection(
     lines,
     "BLOCK D — PRIMARY ARCHIVE EXCERPTS:",
-    packet.blockD.map((work) => `- [${work.source}] ${work.title}: ${work.text}`),
+    packet.blockD.map((work) => {
+      const hint = work.pageHint ? ` (${work.pageHint})` : "";
+      const cit = work.citationId ? ` [${work.citationId}]` : "";
+      return `- [${work.source}] ${work.title}${hint}${cit}: ${work.text}`;
+    }),
   );
   appendPromptSection(
     lines,

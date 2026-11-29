@@ -8,14 +8,14 @@ const USER_AGENT =
   "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
 const ENCODER = new TextEncoder();
 
-interface OcrChapterSlice {
+export interface OcrChapterSlice {
   chapterIndex: number;
   heading: string;
   pageHint?: string;
   text: string;
 }
 
-interface OcrBookPayload {
+export interface OcrBookPayload {
   iaId: string;
   title: string;
   author: string;

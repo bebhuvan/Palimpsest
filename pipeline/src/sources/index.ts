@@ -10,6 +10,13 @@ export {
   runAnthropicBatchJson,
   submitAnthropicBatch,
 } from "./anthropic-batch.ts";
+export {
+  CURATED_ARCHIVE_OCR_CATALOG,
+  type CuratedArchiveOcrEntry,
+  harvestCuratedArchiveOcrCatalog,
+  /** @internal exported for tests */
+  validateCuratedArchiveOcrCatalog,
+} from "./archive-ocr-catalog.ts";
 export { parseChandler } from "./chandler.ts";
 export {
   type CliopatriaPolitySeed,
@@ -37,6 +44,8 @@ export {
   /** @internal exported for tests */
   cleanArchiveOcrText,
   harvestArchiveOcrBookIntoVault,
+  type OcrBookPayload,
+  type OcrChapterSlice,
   /** @internal exported for tests */
   scoreOcrReadability,
   /** @internal exported for tests */

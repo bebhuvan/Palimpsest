@@ -11,6 +11,7 @@ import {
 import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import CitySpark from "./CitySpark.svelte";
+import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
@@ -365,6 +366,14 @@ async function copyCitation(kind: "cite" | "share") {
 
       <section id="culture" class="broad-sec">
         <h2><span class="broad-n">{numeral("culture")}</span>Culture &amp; letters</h2>
+        {#if brief.fromTheSource && brief.fromTheSource.length > 0}
+          <FromTheSourceShelf
+            notes={brief.fromTheSource}
+            focalYear={brief.peakYear}
+            sources={brief.sources}
+            sourcesHref="#polity-sources"
+          />
+        {/if}
         <LiteratureShelf
           politySlug={brief.slug}
           region={brief.region}

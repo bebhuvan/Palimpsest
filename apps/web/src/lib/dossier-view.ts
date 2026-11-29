@@ -1,5 +1,11 @@
 /** Pure reading logic for dossier pages: no DOM, no fetching. */
-import type { BridgeCard, Dossier, SourceCitation, Year } from "@palimpsest/schema";
+import {
+  type BridgeCard,
+  type Dossier,
+  type SourceCitation,
+  type Year,
+  YearSchema,
+} from "@palimpsest/schema";
 
 const BEATS = [
   ["Trigger:", "Trigger"],
@@ -163,4 +169,17 @@ export function observeSectionToc(
     if (el) observer.observe(el);
   }
   return () => observer.disconnect();
+}
+
+/** Parse a primary source `yearLabel` (e.g. `"44 BCE"`, `"c. 1605 CE"`) into a valid `Year`, or `fallbackYear`. */
+export function parseNoteYear(yearLabel: string, fallbackYear: Year): Year {
+  const hasBceMarker = /\b(?:BCE|BC)\b/i.test(yearLabel);
+  const numMatch = /(?<![\d-])(-?\d{1,4})(?!\d|\s*(?:st|nd|rd|th)\b)/i.exec(yearLabel);
+  if (numMatch?.[1]) {
+    const raw = Number.parseInt(numMatch[1], 10);
+    const signed = hasBceMarker && raw > 0 ? -raw : raw;
+    const parsed = YearSchema.safeParse(signed);
+    if (parsed.success) return parsed.data;
+  }
+  return fallbackYear;
 }

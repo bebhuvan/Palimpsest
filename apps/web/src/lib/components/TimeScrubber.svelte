@@ -275,6 +275,7 @@ const stop = (e: Event) => e.stopPropagation();
       <p class="caption">
         {eraLabel}{#if polityCount !== null}<span class="count">, {polityCount.toLocaleString("en")} realms</span>{/if}
       </p>
+      <a class="culture-jump" href={"/culture?year=" + year} onpointerdown={stop}>Culture in {formatYear(year)} ↗</a>
     </div>
     <div class="ruler" bind:clientWidth={width}>
     <svg
@@ -586,6 +587,26 @@ const stop = (e: Event) => e.stopPropagation();
     line-height: 1.35;
     color: var(--ink-2);
   }
+  .culture-jump {
+    display: inline-block;
+    margin-top: 3px;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition:
+      color 160ms ease,
+      text-decoration-color 160ms ease;
+  }
+  .culture-jump:hover {
+    color: var(--rubric);
+    text-decoration-color: currentColor;
+  }
   .play {
     display: grid;
     place-items: center;
@@ -640,6 +661,10 @@ const stop = (e: Event) => e.stopPropagation();
     }
     .caption {
       margin: 0;
+    }
+    .culture-jump {
+      margin-top: 2px;
+      font-size: 11px;
     }
     .count {
       display: none;

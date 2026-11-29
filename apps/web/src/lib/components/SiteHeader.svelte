@@ -7,7 +7,7 @@ import Icon from "./Icon.svelte";
 interface Props {
   /** Right-hand side: the home page passes its live search; other pages get a search link. */
   actions?: Snippet;
-  current?: "explore" | "realms" | "trails" | "dossiers" | "about";
+  current?: "explore" | "culture" | "realms" | "trails" | "dossiers" | "about";
   query?: string;
 }
 
@@ -41,6 +41,7 @@ function toggleTheme() {
 
 const NAV = [
   { id: "explore", label: "Explore", href: "/explore" },
+  { id: "culture", label: "Culture", href: "/culture" },
   { id: "realms", label: "Realms", href: "/polity" },
   { id: "trails", label: "Trails", href: "/explore#trails" },
   { id: "dossiers", label: "Dossiers", href: "/explore#dossiers" },

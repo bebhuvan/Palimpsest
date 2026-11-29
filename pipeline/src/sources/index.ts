@@ -19,6 +19,40 @@ export {
 } from "./cliopatria.ts";
 export { parseCommonsPage } from "./commons.ts";
 export {
+  buildGutenbergYearLookup,
+  type HarvestCultureGutenbergOptions,
+  harvestCultureGutenbergIntoVault,
+} from "./culture-gutenberg.ts";
+export {
+  type HarvestCultureLibriVoxOptions,
+  harvestCultureLibriVoxIntoVault,
+} from "./culture-librivox.ts";
+export {
+  type HarvestCultureMediaOptions,
+  harvestCultureArtArchitectureIntoVault,
+  harvestCultureCatalogsIntoVault,
+  harvestCultureMusicCinemaScienceIntoVault,
+} from "./culture-media.ts";
+export {
+  cleanArchiveOcrText,
+  type HarvestOcrOptions,
+  harvestArchiveOcrBookIntoVault,
+  type OcrBookPayload,
+  type OcrChapterSlice,
+  scoreOcrReadability,
+  sliceOcrChapters,
+} from "./culture-ocr.ts";
+export {
+  buildStandardEbooksYearLookup,
+  type HarvestStandardEbooksCultureOptions,
+  harvestCultureStandardEbooksIntoVault,
+} from "./culture-standard-ebooks.ts";
+export {
+  type HarvestCultureWikisourceOptions,
+  harvestCultureWikisourceIntoVault,
+  readCultureCatalog,
+} from "./culture-wikisource.ts";
+export {
   type GlottologFamily,
   type GlottologLanguage,
   type ParsedGlottolog,
@@ -72,7 +106,9 @@ export {
 } from "./wikipedia.ts";
 export { harvestWikiquoteIntoVault, parseWikiquoteBundle } from "./wikiquote.ts";
 export {
+  collectPoemStanzas,
   harvestMultilingualWikisourceIntoVault,
   harvestWikisourceIntoVault,
+  isSubstantivePrimaryParagraph,
   parseWikisourceBundle,
 } from "./wikisource.ts";

@@ -98,7 +98,7 @@ function normalizeWsParagraph(body: string): string {
   return stripUnmatchedLeadingQuote(plain);
 }
 
-function isSubstantivePrimaryParagraph(p: string, allowNonLatin = false): boolean {
+export function isSubstantivePrimaryParagraph(p: string, allowNonLatin = false): boolean {
   const validStart = allowNonLatin ? /^[\p{L}\p{N}"“‘'«《「『]/u.test(p) : /^[A-Z0-9"“‘']/.test(p);
   const validEnd = allowNonLatin
     ? p.length > 520 || /[.!?…"”'\]。！？»》」』।॥]$/u.test(p)
@@ -148,7 +148,7 @@ function replaceWstCenterWithBreak(html: string, marker: string): string {
   return out;
 }
 
-function collectPoemStanzas(cleaned: string, limit = 320): string[] {
+export function collectPoemStanzas(cleaned: string, limit = 320): string[] {
   const stanzas: string[] = [];
   const seen = new Set<string>();
   const STANZA_BREAK = "\u0000";

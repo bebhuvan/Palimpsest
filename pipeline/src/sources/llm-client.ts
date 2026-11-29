@@ -1165,3 +1165,49 @@ export async function completeJsonObject(
     ...(usage ? { usage } : {}),
   };
 }
+
+/** Perform a fetch expecting text, validating HTTP status and redacting `apiKey` on failure. */
+export async function fetchCheckedText(
+  url: string,
+  init: RequestInit,
+  apiKey: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+  label: string,
+): Promise<{ res: Response; rawText: string }> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(redactSecret(`${label} failed: ${detail}`, apiKey));
+  }
+  const rawText = await res.text().catch(() => "");
+  if (!res.ok) {
+    const excerpt = (rawText.trim() || res.statusText).slice(0, 600);
+    throw new Error(redactSecret(`${label} HTTP ${res.status}: ${excerpt}`, apiKey));
+  }
+  return { res, rawText };
+}
+
+/** Sum USD cost across batch result items given per-model token rates (`freshIn`, `cachedRead`, `out`). */
+export function sumBatchResultsUsd(
+  items: ReadonlyArray<{ customId: string; model: string }>,
+  results: ReadonlyArray<{ customId: string; usage?: LlmUsage | undefined }>,
+  fallbackModel: string,
+  resolveRates: (model: string) => { freshIn: number; cachedRead: number; out: number },
+): number {
+  const modelByCustomId = new Map(items.map((item) => [item.customId, item.model]));
+  let totalUsd = 0;
+  for (const res of results) {
+    if (!res.usage) continue;
+    const r = resolveRates(modelByCustomId.get(res.customId) ?? fallbackModel);
+    const freshIn = Math.max(0, res.usage.promptTokens - res.usage.cachedTokens);
+    totalUsd +=
+      (freshIn * r.freshIn +
+        res.usage.cachedTokens * r.cachedRead +
+        res.usage.completionTokens * r.out) /
+      1_000_000;
+  }
+  return totalUsd;
+}

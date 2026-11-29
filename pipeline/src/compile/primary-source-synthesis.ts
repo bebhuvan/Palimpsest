@@ -70,6 +70,7 @@ import {
   createTelemetryState,
   DEFAULT_ANTHROPIC_BATCH_MODEL,
   finishPassBatch,
+  isBannedModel,
   logCallCost,
   recordUsage,
   resolveBatchModelSpec,
@@ -87,7 +88,6 @@ export const ZEITGEIST_PASS_ID = "culture.zeitgeist";
 export const ZEITGEIST_PROMPT_VERSION = "zeitgeist-v1.0";
 
 const DEFAULT_BRIEFING_MAX_USD = 2.0;
-const BANNED_LEGACY_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
 const DECODER = new TextDecoder();
 const FLAGSHIP_SLUG_SET = new Set(PHASE9_FLAGSHIP_DOSSIER_SLUGS);
 
@@ -1502,7 +1502,8 @@ async function runPreparedBatch<TSchema extends z.ZodType<Record<string, unknown
   if (
     opts.batch &&
     (selector.primaryModels[0]?.startsWith("anthropic/") ||
-      selector.primaryModels[0]?.startsWith("gemini/"))
+      selector.primaryModels[0]?.startsWith("gemini/") ||
+      selector.primaryModels[0]?.startsWith("moonshot/"))
   ) {
     const { modelSpec } = resolveBatchModelSpec(selector.primaryModels[0], maxUsd);
     await runTwoStageBatch({
@@ -1598,7 +1599,7 @@ async function filterPendingItems<TSchema extends z.ZodType<Record<string, unkno
       const existing = await vault.getEnrichmentPass(item.targetKind, item.slug, item.passId);
       if (
         existing?.promptVersion === item.promptVersion &&
-        !(replaceBanned && BANNED_LEGACY_MODEL_RE.test(existing.model))
+        !(replaceBanned && isBannedModel(existing.model))
       ) {
         skipped += 1;
         continue;

@@ -4,10 +4,12 @@ import {
   buildGeminiHeaders,
   extractGeminiGenerateContent,
   extractJsonObject,
+  fetchCheckedText,
   type GeminiGenerateResponsePayload,
   type LlmUsage,
   redactSecret,
   sleep,
+  sumBatchResultsUsd,
 } from "./llm-client.ts";
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -157,19 +159,7 @@ async function geminiRequest(
   timeoutMs: number,
   label: string,
 ): Promise<{ res: Response; rawText: string }> {
-  let res: Response;
-  try {
-    res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(redactSecret(`${label} failed: ${detail}`, apiKey));
-  }
-  const rawText = await res.text().catch(() => "");
-  if (!res.ok) {
-    const excerpt = (rawText.trim() || res.statusText).slice(0, 600);
-    throw new Error(redactSecret(`${label} HTTP ${res.status}: ${excerpt}`, apiKey));
-  }
-  return { res, rawText };
+  return fetchCheckedText(url, init, apiKey, fetchImpl, timeoutMs, label);
 }
 
 function parseJsonResponse<T>(rawText: string, apiKey: string, label: string): T {
@@ -589,19 +579,8 @@ export async function runGeminiBatchJson(
     customId: originalBySafe.get(res.customId) ?? res.customId,
   }));
 
-  const modelByCustomId = new Map(items.map((item) => [item.customId, item.model]));
   const fallbackModel = opts.model ?? items[0]?.model ?? "gemini-3.8-flash";
-  let totalUsd = 0;
-  for (const res of results) {
-    if (!res.usage) continue;
-    const r = resolveGeminiBatchRates(modelByCustomId.get(res.customId) ?? fallbackModel);
-    const freshIn = Math.max(0, res.usage.promptTokens - res.usage.cachedTokens);
-    totalUsd +=
-      (freshIn * r.freshIn +
-        res.usage.cachedTokens * r.cachedRead +
-        res.usage.completionTokens * r.out) /
-      1_000_000;
-  }
+  const totalUsd = sumBatchResultsUsd(items, results, fallbackModel, resolveGeminiBatchRates);
   return {
     batchId: status.name,
     status,

@@ -17,22 +17,30 @@ import {
   DEFAULT_SYNTHESIS_MODEL,
   estimateBatchWorstCaseUsd,
   estimateGeminiBatchWorstCaseUsd,
+  estimateMoonshotBatchWorstCaseUsd,
   fetchAnthropicBatchResults,
   fetchGeminiBatchResults,
+  fetchMoonshotBatchResults,
   type GeminiBatchRequestItem,
   type GeminiBatchResultItem,
   type LlmUsage,
+  type MoonshotBatchRequestItem,
+  type MoonshotBatchResultItem,
   type ParsedWikipediaArticle,
   parseProviderModel,
   parseWikipediaBundle,
   pollAnthropicBatch,
   pollGeminiBatch,
+  pollMoonshotBatch,
   resolveAnthropicBatchRates,
   resolveGeminiBatchRates,
+  resolveMoonshotBatchRates,
   runAnthropicBatchJson,
   runGeminiBatchJson,
+  runMoonshotBatchJson,
   submitAnthropicBatch,
   submitGeminiBatch,
+  submitMoonshotBatch,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import {
@@ -62,10 +70,11 @@ export interface BatchPassOptions {
   batchSubmitOnly?: boolean | undefined;
 }
 
-const BANNED_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
+const BANNED_MODEL_RE = /haiku|kimi-k2|minimax|nemotron|hy4-flash/i;
 
 /**
- * Return true if `model` belongs to a banned legacy family (`claude-haiku-*`, `kimi-*`, `minimax-*`, `nemotron-*`, `hy4-flash-*`).
+ * Return true if `model` belongs to a banned legacy family (`claude-haiku-*`, `kimi-k2*`, `minimax-*`, `nemotron-*`, `hy4-flash-*`).
+ * Frontier `moonshot/kimi-k3.1-pro` and `moonshot/kimi-k3` are explicitly permitted.
  * @internal exported for tests and Track B passes
  */
 export function isBannedModel(model: string): boolean {
@@ -347,7 +356,11 @@ function resolveModelRates(modelSpec: string, isBatch = false): readonly [number
   }
   if (modelSpec === "openai/gpt-6-luna") return [0.1, 0.01, 0.5];
   if (modelSpec === "openai/gpt-5.6-luna") return [0.2, 0.02, 1.2];
-  if (modelSpec.startsWith("moonshot/")) return [0.6, 0.15, 2.5];
+  if (modelSpec.startsWith("moonshot/")) {
+    const r = resolveMoonshotBatchRates(modelSpec);
+    const mult = isBatch ? 1 : 5 / 3;
+    return [r.freshIn * mult, r.cachedRead * mult, r.out * mult];
+  }
   if (modelSpec.startsWith("anthropic/") || modelSpec.startsWith("gemini/")) {
     const r = modelSpec.startsWith("anthropic/")
       ? resolveAnthropicBatchRates(modelSpec)
@@ -1033,7 +1046,10 @@ export async function generateAndRepairPassRecord<T extends Record<string, unkno
   return v2.record;
 }
 
-type BatchResultItem = AnthropicBatchResultItem | GeminiBatchResultItem;
+export type BatchResultItem =
+  | AnthropicBatchResultItem
+  | GeminiBatchResultItem
+  | MoonshotBatchResultItem;
 
 interface VerifiedBatchRunOptions {
   batchId?: string | undefined;
@@ -1104,6 +1120,35 @@ async function resolveGeminiVerifiedResults(
   return outcome.results;
 }
 
+async function resolveMoonshotVerifiedResults(
+  calls: readonly VerifiedPassCall<Record<string, unknown>>[],
+  maxUsd: number,
+  state: TelemetryState,
+  opts?: VerifiedBatchRunOptions,
+): Promise<readonly BatchResultItem[] | undefined> {
+  const requestItems: MoonshotBatchRequestItem[] = calls.map((c) => ({
+    customId: c.slug,
+    model: c.modelSpec,
+    systemPrompt: c.systemPrompt,
+    userPrompt: c.userPrompt,
+    maxTokens: c.maxTokens,
+    reasoningEffort: c.reasoningEffort,
+  }));
+  if (opts?.submitOnly) {
+    const submitted = await submitMoonshotBatch(requestItems);
+    console.log(`Submitted Moonshot batch: ${submitted.id} (${requestItems.length} requests)`);
+    return undefined;
+  }
+  if (opts?.batchId) {
+    const ended = await pollMoonshotBatch(opts.batchId);
+    return fetchMoonshotBatchResults(ended);
+  }
+  const outcome = await runMoonshotBatchJson(requestItems, { maxUsd });
+  state.totalUsd += outcome.totalUsd;
+  state.budgetHalted = outcome.budgetHalted;
+  return outcome.results;
+}
+
 async function commitVerifiedBatchResult<T extends Record<string, unknown>>(
   call: VerifiedPassCall<T>,
   res: BatchResultItem,
@@ -1155,10 +1200,12 @@ export async function runVerifiedBatch<T extends Record<string, unknown>>(
 ): Promise<void> {
   if (calls.length === 0) return;
   const typedCalls = calls as readonly VerifiedPassCall<Record<string, unknown>>[];
-  const isGemini = typedCalls[0]?.modelSpec.startsWith("gemini/") ?? false;
-  const results = isGemini
+  const headModel = typedCalls[0]?.modelSpec ?? "";
+  const results = headModel.startsWith("gemini/")
     ? await resolveGeminiVerifiedResults(typedCalls, maxUsd, state, opts)
-    : await resolveAnthropicVerifiedResults(typedCalls, maxUsd, state, opts);
+    : headModel.startsWith("moonshot/")
+      ? await resolveMoonshotVerifiedResults(typedCalls, maxUsd, state, opts)
+      : await resolveAnthropicVerifiedResults(typedCalls, maxUsd, state, opts);
   if (!results) return;
   const bySlug = new Map(calls.map((c) => [c.slug, c]));
   for (const res of results) {
@@ -1202,7 +1249,9 @@ function accumulateSingleItemUsage(
     return;
   }
   if (res.usage) {
-    const rates = resolveGeminiBatchRates(modelSpec);
+    const rates = modelSpec.startsWith("moonshot/")
+      ? resolveMoonshotBatchRates(modelSpec)
+      : resolveGeminiBatchRates(modelSpec);
     const freshIn = Math.max(0, res.usage.promptTokens - res.usage.cachedTokens);
     stage.freshIn += freshIn;
     stage.cacheRead += res.usage.cachedTokens;
@@ -1242,8 +1291,10 @@ export function resolveBatchModelSpec(
 ): { modelSpec: string; maxUsd: number } {
   const chosen = rawModel ?? DEFAULT_ANTHROPIC_BATCH_MODEL;
   const parsed = parseProviderModel(chosen);
-  if (parsed.route !== "anthropic" && parsed.route !== "gemini") {
-    throw new Error(`--batch requires an anthropic/* model or gemini/* model (got "${chosen}")`);
+  if (parsed.route !== "anthropic" && parsed.route !== "gemini" && parsed.route !== "moonshot") {
+    throw new Error(
+      `--batch requires an anthropic/* model, gemini/* model, or moonshot/* model (got "${chosen}")`,
+    );
   }
   if (!Number.isFinite(maxUsd) || maxUsd <= 0) {
     throw new Error(`Batch requires positive maxUsd (got ${maxUsd})`);
@@ -1313,7 +1364,45 @@ async function executeGeminiBatchStage(
   return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
 }
 
-/** Execute, resume, or submit an Anthropic or Gemini Batch stage and log token/USD telemetry. */
+async function executeMoonshotBatchStage(
+  stageLabel: string,
+  requests: readonly AnthropicBatchRequestItem[],
+  maxUsd: number,
+  modelSpec: string,
+  totals: BatchUsageTotals,
+  resumeBatchId?: string,
+  submitOnly?: boolean,
+): Promise<StageExecutionResult> {
+  const moonshotRequests: MoonshotBatchRequestItem[] = requests.map((r) => ({ ...r }));
+  if (submitOnly) {
+    const submitted = await submitMoonshotBatch(moonshotRequests);
+    console.log(
+      `Submitted Moonshot batch [${stageLabel}]: ${submitted.id} (${requests.length} requests)`,
+    );
+    return { batchId: submitted.id, results: [], stageUsd: 0, submittedOnly: true };
+  }
+  const onPoll = (s: {
+    id: string;
+    status: string;
+    request_counts?: { total?: number; completed?: number; failed?: number } | undefined;
+  }) =>
+    console.log(
+      `  [${stageLabel}] batch=${s.id} status=${s.status} counts=${JSON.stringify(s.request_counts ?? {})}`,
+    );
+  if (resumeBatchId) {
+    const ended = await pollMoonshotBatch(resumeBatchId, { onPoll });
+    const results = await fetchMoonshotBatchResults(ended);
+    const stage = addBatchResultUsage(totals, results, modelSpec);
+    logStageUsage(stageLabel, ended.id, stage, totals);
+    return { batchId: ended.id, results, stageUsd: stage.usd };
+  }
+  const outcome = await runMoonshotBatchJson(moonshotRequests, { maxUsd, onPoll });
+  const stage = addBatchResultUsage(totals, outcome.results, modelSpec);
+  logStageUsage(stageLabel, outcome.batchId, stage, totals);
+  return { batchId: outcome.batchId, results: outcome.results, stageUsd: stage.usd };
+}
+
+/** Execute, resume, or submit an Anthropic, Gemini, or Moonshot Batch stage and log token/USD telemetry. */
 export async function executeAnthropicBatchStage(
   stageLabel: string,
   requests: readonly AnthropicBatchRequestItem[],
@@ -1325,6 +1414,17 @@ export async function executeAnthropicBatchStage(
 ): Promise<StageExecutionResult> {
   if (modelSpec.startsWith("gemini/")) {
     return executeGeminiBatchStage(
+      stageLabel,
+      requests,
+      maxUsd,
+      modelSpec,
+      totals,
+      resumeBatchId,
+      submitOnly,
+    );
+  }
+  if (modelSpec.startsWith("moonshot/")) {
+    return executeMoonshotBatchStage(
       stageLabel,
       requests,
       maxUsd,
@@ -1492,7 +1592,9 @@ async function runTwoStageRepairPass<TItem>(
   );
   const preflight = opts.modelSpec.startsWith("gemini/")
     ? estimateGeminiBatchWorstCaseUsd(repairRequests)
-    : estimateBatchWorstCaseUsd(repairRequests);
+    : opts.modelSpec.startsWith("moonshot/")
+      ? estimateMoonshotBatchWorstCaseUsd(repairRequests)
+      : estimateBatchWorstCaseUsd(repairRequests);
   if (remaining <= 0.005 || preflight > remaining) {
     console.warn(
       `[${opts.label}:repair] skipping ${opts.failures.length} items (remainingUsd=$${remaining.toFixed(4)}, preflight=$${preflight.toFixed(4)})`,
@@ -1600,7 +1702,11 @@ export async function runTwoStageBatch<TItem>(
   });
   const synthesized = p1Verdicts.synthesized + repair.synthesized;
   const unresolvedFailed = repair.unresolvedFailed;
-  const providerLabel = opts.modelSpec.startsWith("gemini/") ? "Gemini" : "Anthropic";
+  const providerLabel = opts.modelSpec.startsWith("gemini/")
+    ? "Gemini"
+    : opts.modelSpec.startsWith("moonshot/")
+      ? "Moonshot"
+      : "Anthropic";
 
   console.log(
     `${providerLabel} Batch complete [${opts.label}] -> ${opts.modelSpec}: batchIds=${batchIds.join(", ") || "none"}, synthesized=${synthesized}/${opts.items.length}, skipped=${opts.skipped}, failed=${unresolvedFailed.length}, tokens(freshIn=${totals.freshIn}, cacheWrite=${totals.cacheWrite}, cacheRead=${totals.cacheRead}, out=${totals.out}), exactUsd=$${totals.usd.toFixed(6)}`,

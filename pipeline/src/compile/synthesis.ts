@@ -16,9 +16,9 @@ import {
 import { z } from "zod";
 import {
   type AnthropicBatchRequestItem,
-  type AnthropicBatchResultItem,
   DEFAULT_SYNTHESIS_MODEL,
   estimateBatchWorstCaseUsd,
+  estimateMoonshotBatchWorstCaseUsd,
   type ParsedWikipediaArticle,
   parseProviderModel,
   parseWikidataEntity,
@@ -30,6 +30,7 @@ import {
 import type { Vault } from "../vault/index.ts";
 import { auditCandidateGrounding, extractAttestedYears } from "./grounding-gate.ts";
 import {
+  type BatchResultItem,
   type BatchUsageTotals,
   checkDossierV5Prose,
   checkProseStringsHygiene,
@@ -40,6 +41,7 @@ import {
   createTelemetryState,
   DEFAULT_ANTHROPIC_BATCH_MODEL,
   executeAnthropicBatchStage,
+  isBannedModel,
   logCallCost,
   recordUsage,
   runBoundedConcurrency,
@@ -1119,11 +1121,17 @@ export async function applyVaultSyntheses(
   return applied;
 }
 
+function expandDossierSlugAlias(raw: string): readonly string[] {
+  const token = raw.trim();
+  if (token === "flagship") return PHASE9_FLAGSHIP_DOSSIER_SLUGS;
+  if (token === "flagship-top21") return PHASE9_FLAGSHIP_DOSSIER_SLUGS.slice(0, 21);
+  if (token === "flagship-rest54") return PHASE9_FLAGSHIP_DOSSIER_SLUGS.slice(21);
+  return [raw];
+}
+
 function selectTargetDossiers(dossiers: readonly Dossier[], slugs?: readonly string[]): Dossier[] {
   if (!slugs || slugs.length === 0) return [...dossiers];
-  const expanded = slugs.flatMap((raw) =>
-    raw.trim() === "flagship" ? PHASE9_FLAGSHIP_DOSSIER_SLUGS : [raw],
-  );
+  const expanded = slugs.flatMap(expandDossierSlugAlias);
   const bySlug = new Map(dossiers.map((d) => [d.slug, d]));
   const selected: Dossier[] = [];
   const seen = new Set<string>();
@@ -1714,9 +1722,7 @@ async function collectPendingSyntheses(
   for (const dossier of targets) {
     const { pack, evidenceSha256, attestedYears } = await buildEvidencePack(dossier, vault);
     const existing = await vault.getSynthesis(dossier.slug);
-    const isBanned =
-      Boolean(replaceBanned) &&
-      Boolean(existing && /haiku|kimi|minimax|nemotron|hy4-flash/i.test(existing.model));
+    const isBanned = Boolean(replaceBanned) && Boolean(existing && isBannedModel(existing.model));
     const cacheHit =
       !force &&
       !isBanned &&
@@ -2109,7 +2115,7 @@ async function processBatchStageResults(opts: {
   vault: Vault;
   itemsBySlug: ReadonlyMap<string, PendingSynthesis>;
   promptsBySlug: ReadonlyMap<string, { systemPrompt: string; basePrompt: string }>;
-  results: readonly AnthropicBatchResultItem[];
+  results: readonly BatchResultItem[];
   modelSpec: string;
   validOverlays: Map<string, SynthesisOverlay>;
   failures: BatchFailureRecord[];
@@ -2179,13 +2185,15 @@ function resolveAnthropicBatchConfig(opts: SynthesizeDossiersOptions): {
 } {
   const rawModel = opts.modelSpec ?? DEFAULT_ANTHROPIC_BATCH_MODEL;
   const parsed = parseProviderModel(rawModel);
-  if (parsed.route !== "anthropic") {
-    throw new Error(`--batch-anthropic requires an anthropic/* model (got "${rawModel}")`);
+  if (parsed.route !== "anthropic" && parsed.route !== "moonshot") {
+    throw new Error(
+      `Dossier batch requires an anthropic/* or moonshot/* model (got "${rawModel}")`,
+    );
   }
   const maxUsd = opts.maxUsd ?? MAX_ANTHROPIC_BATCH_USD;
   if (!Number.isFinite(maxUsd) || maxUsd <= 0 || maxUsd > MAX_ANTHROPIC_BATCH_USD) {
     throw new Error(
-      `Anthropic dossier batch requires 0 < maxUsd <= $${MAX_ANTHROPIC_BATCH_USD.toFixed(2)} (got ${maxUsd})`,
+      `Dossier batch requires 0 < maxUsd <= $${MAX_ANTHROPIC_BATCH_USD.toFixed(2)} (got ${maxUsd})`,
     );
   }
   return { modelSpec: `${parsed.route}/${parsed.model}`, maxUsd };
@@ -2221,7 +2229,9 @@ async function runBatchPass2Stage(opts: {
       temperature: 0.3,
     });
   }
-  const preflight = estimateBatchWorstCaseUsd(requests);
+  const preflight = opts.modelSpec.startsWith("moonshot/")
+    ? estimateMoonshotBatchWorstCaseUsd(requests)
+    : estimateBatchWorstCaseUsd(requests);
   if (preflight > remaining) {
     console.warn(
       `[pass2] Skipping Pass 2: worst-case preflight ($${preflight.toFixed(4)}) exceeds remaining budget ($${remaining.toFixed(4)}).`,
@@ -2338,7 +2348,7 @@ async function runDossierAnthropicBatch(
   );
   const early = handleDryRunOrEmpty(
     opts,
-    `anthropic-batch model=${modelSpec} prompt=${PROMPT_VERSION} maxUsd=$${maxUsd.toFixed(2)}`,
+    `${modelSpec.startsWith("moonshot/") ? "moonshot-batch" : "anthropic-batch"} model=${modelSpec} prompt=${PROMPT_VERSION} maxUsd=$${maxUsd.toFixed(2)}`,
     pending.map((p) => p.dossier.slug),
     skippedSlugs.length,
   );

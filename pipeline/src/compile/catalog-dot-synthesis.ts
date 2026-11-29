@@ -21,6 +21,7 @@ import {
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
+  isBannedModel,
   measureWikiEvidenceTier,
   resolveCleanWikiArticle,
   runBoundedConcurrency,
@@ -85,8 +86,6 @@ async function harvestMissingCatalogWikis<E extends CatalogDotBaseEntry>(
   );
 }
 
-const BANNED_LEGACY_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
-
 export function shouldSkipExistingPass(
   existing: { evidenceSha256: string; promptVersion: string; model: string } | undefined,
   evidenceSha256: string,
@@ -98,7 +97,7 @@ export function shouldSkipExistingPass(
     return false;
   }
   const replaceBanned = Boolean((opts as { replaceBanned?: boolean }).replaceBanned);
-  return !(replaceBanned && BANNED_LEGACY_MODEL_RE.test(existing.model));
+  return !(replaceBanned && isBannedModel(existing.model));
 }
 
 async function prepareCatalogDotQueue<E extends CatalogDotBaseEntry>(
@@ -176,9 +175,15 @@ export async function executeDotPassQueue<T, P extends Record<string, unknown>>(
   const primaryModel = models.primaryModels[0];
   if (
     opts.batch &&
-    (primaryModel?.startsWith("anthropic/") || primaryModel?.startsWith("gemini/"))
+    (primaryModel?.startsWith("anthropic/") ||
+      primaryModel?.startsWith("gemini/") ||
+      primaryModel?.startsWith("moonshot/"))
   ) {
-    const providerLabel = primaryModel.startsWith("gemini/") ? "Gemini" : "Anthropic";
+    const providerLabel = primaryModel.startsWith("gemini/")
+      ? "Gemini"
+      : primaryModel.startsWith("moonshot/")
+        ? "Moonshot"
+        : "Anthropic";
     console.log(
       `Running ${passId} [${promptVersion}] via ${providerLabel} Batches on ${models.summary}: ${queue.length} ${unitNoun} (${skipped} pinned)`,
     );

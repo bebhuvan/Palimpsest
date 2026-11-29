@@ -254,7 +254,9 @@ interface SynthesizeCliOpts {
 const BOOLEAN_SYNTHESIZE_FLAGS: Readonly<Record<string, keyof SynthesizeCliOpts>> = {
   "--no-critique": "noCritique",
   "--fill-contrasts": "fillContrasts",
+  "--batch": "batchAnthropic",
   "--batch-anthropic": "batchAnthropic",
+  "--batch-moonshot": "batchAnthropic",
   "--force": "force",
   "--replace-banned": "replaceBanned",
   "--dry-run": "dryRun",
@@ -365,6 +367,7 @@ const BOOLEAN_POLITY_FLAGS: Readonly<Record<string, keyof PolityCliOpts>> = {
   "--batch": "batch",
   "--batch-anthropic": "batch",
   "--batch-gemini": "batch",
+  "--batch-moonshot": "batch",
   "--batch-submit-only": "batchSubmitOnly",
 };
 

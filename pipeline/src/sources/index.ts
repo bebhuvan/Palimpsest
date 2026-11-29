@@ -102,6 +102,16 @@ export {
   resolveArchivalTable,
   verifyArchiveClearance,
 } from "./local-archives.ts";
+export {
+  estimateMoonshotBatchWorstCaseUsd,
+  fetchMoonshotBatchResults,
+  type MoonshotBatchRequestItem,
+  type MoonshotBatchResultItem,
+  pollMoonshotBatch,
+  resolveMoonshotBatchRates,
+  runMoonshotBatchJson,
+  submitMoonshotBatch,
+} from "./moonshot-batch.ts";
 export { harvestCommonsFilesIntoVault, harvestMuseumsIntoVault } from "./museum-fetch.ts";
 export { resolvePinnedMuseumArtifacts } from "./museums.ts";
 export type { IndexedLetter } from "./paper-lanterns.ts";

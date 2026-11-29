@@ -57,6 +57,7 @@ import {
   createTelemetryState,
   finishPassBatch,
   generateAndRepairPassRecord,
+  isBannedModel,
   runBoundedConcurrency,
   runTwoStageAnthropicBatch,
   selectBalancedBatch,
@@ -65,8 +66,6 @@ import {
 const INSIGHT_PROMPT_VERSION = "insight-v1.0";
 const DEFAULT_INSIGHT_MODEL = "anthropic/claude-sonnet-5-5";
 const INSIGHT_MAX_BYTES = 245 * 1024;
-const LEGACY_BANNED_MODEL_RE = /haiku|kimi|minimax|nemotron|hy4-flash/i;
-const isLegacyBannedModel = (model: string): boolean => LEGACY_BANNED_MODEL_RE.test(model);
 const MULTILINGUAL_LANGS = ["zh", "ar", "es", "fr", "hi", "ta", "fa"] as const;
 
 interface ThemeSpec {
@@ -1735,9 +1734,7 @@ async function preparePendingInsightItems(
   for (const target of selected) {
     if (!force) {
       const existing = await vault.getEnrichmentPass(target.targetKind, target.slug, passId);
-      const upgradeBanned = Boolean(
-        replaceBanned && existing && isLegacyBannedModel(existing.model),
-      );
+      const upgradeBanned = Boolean(replaceBanned && existing && isBannedModel(existing.model));
       if (existing?.promptVersion === INSIGHT_PROMPT_VERSION && !upgradeBanned) {
         skipped += 1;
         continue;

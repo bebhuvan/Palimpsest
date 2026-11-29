@@ -149,6 +149,7 @@ import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
   computeRetryDelayMs,
+  estimateMoonshotBatchWorstCaseUsd,
   extractSitelinksFast,
   fetchAnthropicBatchResults,
   harvestQidsIntoVault,
@@ -164,8 +165,10 @@ import {
   parseWikiquoteBundle,
   parseWikisourceBundle,
   resolveArchivalTable,
+  resolveMoonshotBatchRates,
   runAnthropicBatchJson,
   runGeminiBatchJson,
+  runMoonshotBatchJson,
   SOURCE_ADAPTERS,
   stripGutenbergBoilerplate,
   stripVictorianPreface,
@@ -6308,5 +6311,98 @@ describe("deterministic live doors", () => {
       validateAndCommit: async () => ({ ok: true }),
     });
     expect(emptyTwoStage.skipped).toBe(2);
+  });
+
+  it("supports Moonshot kimi-k3.1-pro Batch API upload/poll/download/rates and keeps kimi-k2 banned", async () => {
+    expect(isBannedModel("moonshot/kimi-k2.6")).toBe(true);
+    expect(isBannedModel("moonshot/kimi-k3.1-pro")).toBe(false);
+    expect(resolveMoonshotBatchRates("moonshot/kimi-k3.1-pro")).toEqual({
+      freshIn: 1.2,
+      cachedRead: 0.12,
+      out: 6.0,
+    });
+    expect(resolveBatchModelSpec("moonshot/kimi-k3.1-pro", 2.0)).toEqual({
+      modelSpec: "moonshot/kimi-k3.1-pro",
+      maxUsd: 2.0,
+    });
+    const worstCase = estimateMoonshotBatchWorstCaseUsd([
+      {
+        customId: "s1",
+        model: "moonshot/kimi-k3.1-pro",
+        systemPrompt: "SYS",
+        userPrompt: "USR",
+        maxTokens: 1000,
+      },
+    ]);
+    expect(worstCase).toBeGreaterThan(0);
+
+    let uploadedPurpose = "";
+    let submittedJsonl = "";
+    const out = await runMoonshotBatchJson(
+      [
+        {
+          customId: "zeitgeist:1526",
+          model: "moonshot/kimi-k3.1-pro",
+          systemPrompt: "Return JSON",
+          userPrompt: "Test",
+          maxTokens: 900,
+          reasoningEffort: "low",
+        },
+      ],
+      {
+        apiKey: "sk-kimi-mock-secret-999",
+        maxUsd: 1.0,
+        pollIntervalMs: 1,
+        fetchImpl: async (url, init) => {
+          const u = String(url);
+          if (u.endsWith("/files")) {
+            const fd = init?.body as FormData;
+            uploadedPurpose = String(fd.get("purpose") ?? "");
+            const file = fd.get("file") as Blob;
+            submittedJsonl = await file.text();
+            return new Response(JSON.stringify({ id: "file_ms_1" }), { status: 200 });
+          }
+          if (u.endsWith("/batches") && init?.method === "POST") {
+            return new Response(JSON.stringify({ id: "batch_ms_1", status: "validating" }), {
+              status: 200,
+            });
+          }
+          if (u.endsWith("/batches/batch_ms_1")) {
+            return new Response(
+              JSON.stringify({
+                id: "batch_ms_1",
+                status: "completed",
+                output_file_id: "file_out_1",
+              }),
+              { status: 200 },
+            );
+          }
+          if (u.endsWith("/files/file_out_1/content")) {
+            const row = JSON.stringify({
+              custom_id: "zeitgeist:1526",
+              response: {
+                status_code: 200,
+                body: {
+                  choices: [{ message: { content: '{"ok":true}' } }],
+                  usage: { prompt_tokens: 1_000_000, cached_tokens: 0, completion_tokens: 500_000 },
+                },
+              },
+            });
+            return new Response(`${row}\n`, { status: 200 });
+          }
+          return new Response("not found", { status: 404 });
+        },
+      },
+    );
+
+    expect(uploadedPurpose).toBe("batch");
+    const bodyObj = JSON.parse(submittedJsonl.trim()) as {
+      body: Record<string, unknown>;
+    };
+    expect(bodyObj.body.temperature).toBeUndefined();
+    expect(bodyObj.body.reasoning_effort).toBe("low");
+    expect(bodyObj.body.response_format).toEqual({ type: "json_object" });
+    expect(out.results[0]?.data).toEqual({ ok: true });
+    expect(out.totalUsd).toBeCloseTo(1.2 + 3.0, 6);
   });
 });

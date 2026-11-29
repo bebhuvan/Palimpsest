@@ -1,4 +1,5 @@
 import { RuntimeCapabilitiesSchema } from "@palimpsest/schema";
+import { handleCultureRequest } from "./culture.ts";
 import { handleGroundRequest } from "./ground.ts";
 import { CORS_HEADERS, errorResponse, extractSafeR2Key, jsonResponse } from "./http.ts";
 import { handleNearbyWikiRequest } from "./nearby-wiki.ts";
@@ -8,7 +9,13 @@ import { handleTileRequest } from "./tiles.ts";
 const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
 
 async function runApiRoute(
-  event: "search_error" | "ground_error" | "tile_error" | "data_error" | "nearby_wiki_error",
+  event:
+    | "search_error"
+    | "ground_error"
+    | "culture_error"
+    | "tile_error"
+    | "data_error"
+    | "nearby_wiki_error",
   handler: () => Promise<Response>,
 ): Promise<Response> {
   try {
@@ -141,6 +148,12 @@ export default {
 
     if (url.pathname === "/api/v1/ground") {
       return runApiRoute("ground_error", () => handleGroundRequest(url, env.PALIMPSEST_DB));
+    }
+
+    if (url.pathname === "/api/v1/culture") {
+      return runApiRoute("culture_error", () =>
+        handleCultureRequest(url, env.PALIMPSEST_DB, request, ctx),
+      );
     }
 
     if (url.pathname === "/api/v1/nearby-wiki") {

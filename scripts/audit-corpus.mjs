@@ -66,6 +66,11 @@ const POLITY_BRIEF_MAX_BYTES = 56 * 1024;
 const NOTE_SHARD_MAX_BYTES = 260 * 1024;
 const CATALOG_DOTS_MAX_BYTES = 260 * 1024;
 const INSIGHT_SHARD_MAX_BYTES = 260 * 1024;
+const CULTURE_DENSITY_MAX_BYTES = 20 * 1024;
+const CULTURE_SHARD_MAX_BYTES = 250 * 1024;
+const CULTURE_HTML_MAX_BYTES = 250 * 1024;
+const BANNED_TIER_D_AUDIT_RE =
+  /\b(?:history of british india|history of england from the accession of james|early history of india|oxford history of india|castes and tribes of|tribes and castes of|peoples of india|native races of|savage life|mutiny of the bengal army|sepoy mutiny|indian mutiny|history of the sepoy war|james mill|thomas babington macaulay|vincent a\.?\s*smith|herbert hope risley|edgar thurston|william crooke)\b/i;
 const MUSEUM_GAP_MAX_YEARS = 150;
 const GLUED_NON_LATIN_RE =
   /[A-Za-z][\u4e00-\u9fff\u0600-\u06ff]|[\u4e00-\u9fff\u0600-\u06ff][A-Za-z]/;
@@ -1047,6 +1052,7 @@ function checkRuntimeAndBuild(defects, stats) {
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
   checkLiteratureShard(defects, stats);
   checkInsightShards(defects, stats);
+  checkCultureShardsAndBuild(defects, stats);
 
   const discoveriesDir = join(API_DIR, "discoveries");
   const discStats = checkJsonDirBudgets(
@@ -1135,8 +1141,75 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=280 KB)`,
   );
+}
+
+function checkCultureShardWorks(shardsDir, defects) {
+  if (!existsSync(shardsDir)) return;
+  for (const file of readdirSync(shardsDir).filter((f) => f.endsWith(".json"))) {
+    const shard = readJson(join(shardsDir, file));
+    for (const work of shard.works ?? []) {
+      if (BANNED_TIER_D_AUDIT_RE.test(`${work.title} ${work.creator}`)) {
+        defects.push(`[culture] banned Tier D work in ${file}: "${work.title}" by ${work.creator}`);
+      }
+    }
+  }
+}
+
+function checkCultureBuildHtml(defects, stats) {
+  const cultureHtmlPath = join(ROOT, "apps/web/build/culture.html");
+  stats.cultureHtmlBytes = checkByteBudget(
+    cultureHtmlPath,
+    CULTURE_HTML_MAX_BYTES,
+    "apps/web/build/culture.html",
+    defects,
+  );
+  if (!existsSync(cultureHtmlPath)) return;
+  const html = readFileSync(cultureHtmlPath, "utf8");
+  if (/maplibre-gl/i.test(html)) {
+    defects.push(
+      "[culture] apps/web/build/culture.html references maplibre-gl (must be zero-WebGL)",
+    );
+  }
+  for (const m of html.matchAll(/(?:href|src)="(\/_app\/immutable\/[^"]+\.js)"/g)) {
+    const chunkPath = join(ROOT, "apps/web/build", m[1].slice(1));
+    if (existsSync(chunkPath) && /maplibre-gl/i.test(readFileSync(chunkPath, "utf8"))) {
+      defects.push(`[culture] preloaded JS chunk ${m[1]} references maplibre-gl`);
+    }
+  }
+}
+
+function checkCultureShardsAndBuild(defects, stats) {
+  const densityPath = join(API_DIR, "culture/density.json");
+  if (existsSync(densityPath)) {
+    stats.cultureDensityBytes = checkByteBudget(
+      densityPath,
+      CULTURE_DENSITY_MAX_BYTES,
+      "data/api/v1/culture/density.json",
+      defects,
+    );
+    const density = readJson(densityPath);
+    stats.cultureTotalWorks = density.totalWorks ?? 0;
+  } else {
+    defects.push("[culture] missing data/api/v1/culture/density.json");
+  }
+  const shardsDir = join(API_DIR, "culture/shards");
+  const shardStats = checkJsonDirBudgets(
+    shardsDir,
+    CULTURE_SHARD_MAX_BYTES,
+    "data/api/v1/culture/shards",
+    defects,
+  );
+  stats.cultureShardsCount = shardStats.filesCount;
+  stats.maxCultureShardBytes = shardStats.maxBytes;
+  if (shardStats.filesCount < 8) {
+    defects.push(
+      `[culture] expected 8 era shards under data/api/v1/culture/shards (found ${shardStats.filesCount})`,
+    );
+  }
+  checkCultureShardWorks(shardsDir, defects);
+  checkCultureBuildHtml(defects, stats);
 }
 
 function createStats() {
@@ -1196,6 +1269,11 @@ function createStats() {
     insightShardsCount: 0,
     insightEntriesTotal: 0,
     maxInsightShardBytes: 0,
+    cultureTotalWorks: 0,
+    cultureShardsCount: 0,
+    cultureDensityBytes: null,
+    maxCultureShardBytes: 0,
+    cultureHtmlBytes: null,
     maxDossierBytes: 0,
     noteShardsCount: 0,
     dotNotesTotal: 0,

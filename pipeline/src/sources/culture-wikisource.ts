@@ -28,12 +28,12 @@ import {
   parseWikisourceBundle,
 } from "./wikisource.ts";
 
-export const CULTURE_USER_AGENT =
+const CULTURE_USER_AGENT =
   "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
-export const WIKISOURCE_LANGS = [
+const WIKISOURCE_LANGS = [
   "en",
   "fr",
   "de",
@@ -127,7 +127,7 @@ export function toValidYear(raw: number): Year | undefined {
   return YearSchema.parse(y);
 }
 
-export function clampNonZeroYear(raw: number): Year | undefined {
+function clampNonZeroYear(raw: number): Year | undefined {
   let y = Math.round(raw);
   if (y === 0) y = -1;
   return toValidYear(y);
@@ -224,6 +224,9 @@ const LANG_REGION_HINTS: Record<string, WorldRegion> = {
 
 export function inferCultureRegion(text: string, lang = "en", coords?: Coords): WorldRegion {
   if (coords) return classifyRegionFromCoords(coords);
+  if (/\b(?:west indies|indian drinke|american indian|chocolate|cacao)\b/i.test(text)) {
+    return "americas";
+  }
   for (const [region, re] of REGION_RULES) {
     if (re.test(text)) return region;
   }
@@ -321,7 +324,7 @@ export function computeLifespanWorkYear(
   return year !== undefined ? { year, precision: "circa" } : undefined;
 }
 
-export function validateCultureWorks(candidates: readonly unknown[]): CultureWork[] {
+function validateCultureWorks(candidates: readonly unknown[]): CultureWork[] {
   const valid: CultureWork[] = [];
   const seenIds = new Set<string>();
   const seenKeys = new Set<string>();
@@ -397,7 +400,11 @@ export function inferTextMedium(formHint: string, hasStanzas = false): CultureMe
   return "book";
 }
 
-function extractCleanStanzas(rawHtml: string, lang: string): string[] {
+const STATUTE_OR_TREATY_TITLE_RE =
+  /\b(?:act|acts|statute|treaty|agreement|constitution|charter|code of|bill of rights|edict|ordinance|proclamation|convention|covenant|declaration)\b/i;
+
+function extractCleanStanzas(rawHtml: string, lang: string, title = ""): string[] {
+  if (STATUTE_OR_TREATY_TITLE_RE.test(title)) return [];
   const cleaned = stripWikimediaBoilerplate(rawHtml, WS_NOEXPORT_DIV_RE, WS_NOISE_SPAN_RE);
   const rawStanzas = collectPoemStanzas(cleaned, 12);
   const allowNonLatin = lang !== "en";
@@ -440,7 +447,8 @@ async function enrichWorkFromPinnedBundle(
   try {
     const parsed = parseWikisourceBundle(hit.bytes, { lang, maxChars: 1150 });
     const raw = JSON.parse(DECODER.decode(hit.bytes)) as { html?: string };
-    const stanzas = typeof raw.html === "string" ? extractCleanStanzas(raw.html, lang) : [];
+    const stanzas =
+      typeof raw.html === "string" ? extractCleanStanzas(raw.html, lang, parsed.title) : [];
     const excerpt =
       parsed.excerpt.length > 0 ? trimCleanSentences(parsed.excerpt, 1180) : undefined;
     return {
@@ -496,6 +504,20 @@ function assembleVaultWikisourceWork(
   };
 }
 
+const NON_WORK_DESC_RE =
+  /\b(?:capital(?:\s+city)?|municipality|sovereign state|country in|island country|city in|town in|village in|commune in|province of|empire in|kingdom of|republic in|historical region|river in)\b/i;
+
+function isEligibleVaultWikisourceSummary(
+  summary: ReturnType<typeof summarizeWikidataEntity>,
+): boolean {
+  if (summary.kind === "person" || summary.kind === "place" || summary.kind === "polity") {
+    return false;
+  }
+  if (summary.description && NON_WORK_DESC_RE.test(summary.description)) return false;
+  const hasAuthor = (summary.authorQids?.length ?? 0) > 0 || (summary.creatorQids?.length ?? 0) > 0;
+  return summary.kind === "work" || hasAuthor || summary.pointInTime !== undefined;
+}
+
 async function buildVaultWikisourceWork(
   vault: Vault,
   lang: string,
@@ -511,8 +533,9 @@ async function buildVaultWikisourceWork(
   } catch {
     return null;
   }
+  if (!isEligibleVaultWikisourceSummary(summary)) return null;
   const dateObj = summary.pointInTime ?? summary.birthOrStart;
-  if (summary.kind === "person" || !dateObj || dateObj.year > 1930) return null;
+  if (!dateObj || dateObj.year > 1930) return null;
   const creator = await resolveVaultAuthorName(vault, summary.authorQids ?? summary.creatorQids);
   const workTitle = summary.label ?? title.replace(/_/g, " ");
   if (isBannedTierDWork(workTitle, creator)) return null;
@@ -731,7 +754,7 @@ async function fetchAndPinFlagshipBundle(
     const url = `https://${lang}.wikisource.org/w/index.php?title=${encodeURIComponent(resolvedTitle.replace(/ /g, "_"))}&oldid=${revid}`;
     const bytes = ENCODER.encode(JSON.stringify({ title: resolvedTitle, revid, url, html }));
     const parsed = parseWikisourceBundle(bytes, { lang, maxChars: 1150 });
-    const stanzas = extractCleanStanzas(html, lang);
+    const stanzas = extractCleanStanzas(html, lang, resolvedTitle);
     if (parsed.excerpt === "" && stanzas.length === 0) return {};
 
     const vaultKey = lang === "en" ? title : `${lang}:${title}`;
@@ -767,13 +790,16 @@ function applyBundleToWork(
   work: CultureWork,
   bundle: { excerpt?: string; stanzas?: string[]; url?: string },
 ): CultureWork {
-  const hasStanzas = (bundle.stanzas?.length ?? 0) > 0;
+  const isStatute = STATUTE_OR_TREATY_TITLE_RE.test(work.title);
+  const stanzas = isStatute ? undefined : bundle.stanzas;
+  const hasStanzas = (stanzas?.length ?? 0) > 0;
   return {
     ...work,
     medium: hasStanzas ? "poem-essay-speech" : work.medium,
+    ...(hasStanzas ? { form: "Verse / Essay" } : {}),
     ...(bundle.url ? { sourceUrl: bundle.url } : {}),
     ...(bundle.excerpt ? { excerpt: bundle.excerpt } : {}),
-    ...(bundle.stanzas && bundle.stanzas.length > 0 ? { stanzas: bundle.stanzas } : {}),
+    ...(stanzas && stanzas.length > 0 ? { stanzas } : {}),
     importance: Math.max(work.importance, 80),
   };
 }

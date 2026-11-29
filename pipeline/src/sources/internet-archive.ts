@@ -11,7 +11,7 @@ const ENCODER = new TextEncoder();
  * (James Mill, Macaulay, Vincent Smith, colonial "tribes & castes" manuals, etc.).
  */
 const BANNED_TIER_D_TITLE_RE =
-  /\b(?:history of british india|history of england from the accession of james|early history of india|oxford history of india|castes and tribes of|tribes and castes of|peoples of india|native races of|savage life)\b/i;
+  /\b(?:history of british india|history of england from the accession of james|early history of india|oxford history of india|castes and tribes of|tribes and castes of|peoples of india|native races of|savage life|mutiny of the bengal army|sepoy mutiny|indian mutiny|history of the sepoy war)\b/i;
 
 const BANNED_TIER_D_AUTHOR_RE =
   /\b(?:james mill|thomas babington macaulay|vincent a\.?\s*smith|henry beveridge|mountstuart elphinstone|john clark marshman|herbert hope risley|edgar thurston|william crooke|denzil ibbetson|r\.\s*v\.\s*russell)\b/i;

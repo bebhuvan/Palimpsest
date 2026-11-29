@@ -5,10 +5,17 @@ import {
   type EntityRecord,
   type OriginTrail,
   type PolityBrief,
+  type Qid,
+  QidSchema,
   type WikiLink,
   WikiLinkSchema,
 } from "@palimpsest/schema";
-import { type ParsedWikipediaArticle, parseWikipediaBundle } from "../sources/index.ts";
+import {
+  type ParsedWikipediaArticle,
+  parseWikidataEntity,
+  parseWikipediaBundle,
+  summarizeWikidataEntity,
+} from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 
 const SKIP_NS_RE =
@@ -370,6 +377,48 @@ function buildEntityBacklinkMap(
   return map;
 }
 
+async function resolveWheLink(vault: Vault, qid: Qid | undefined): Promise<WikiLink | undefined> {
+  if (!qid) return undefined;
+  const hit = await vault.get("wikidata", qid);
+  if (hit.status !== "hit") return undefined;
+  try {
+    const wheId = summarizeWikidataEntity(parseWikidataEntity(hit.bytes)).wheId;
+    if (!wheId) return undefined;
+    const slugPath = wheId
+      .split("/")
+      .map((part) => encodeURIComponent(part))
+      .join("/");
+    const parsed = WikiLinkSchema.safeParse({
+      label: "World History Encyclopedia",
+      url: `https://www.worldhistory.org/${slugPath}/`,
+    });
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function mergeWheLink(
+  existing: readonly WikiLink[] | undefined,
+  wheLink: WikiLink | undefined,
+  maxLinks: number,
+): WikiLink[] {
+  const base = [...(existing ?? [])];
+  if (!wheLink || base.some((l) => l.url === wheLink.url)) return base.slice(0, maxLinks);
+  if (base.length < maxLinks) return [...base, wheLink];
+  return [...base.slice(0, maxLinks - 1), wheLink];
+}
+
+function extractDossierPrimaryQid(dossier: Dossier): Qid | undefined {
+  for (const src of dossier.sources) {
+    if (src.source !== "wikidata") continue;
+    const m = /Q[1-9]\d*/i.exec(`${src.id} ${src.url ?? ""}`);
+    const parsed = m ? QidSchema.safeParse(m[0].toUpperCase()) : undefined;
+    if (parsed?.success) return parsed.data;
+  }
+  return dossier.entities.find((e) => e.qid !== undefined)?.qid;
+}
+
 async function attachEntityWikiLinks(
   vault: Vault,
   entities: EntityRecord[],
@@ -377,16 +426,19 @@ async function attachEntityWikiLinks(
 ): Promise<void> {
   for (const entity of entities) {
     const title = extractEnWikiTitleFromUrl(entity.wikipediaUrl);
-    if (!title) continue;
-    const links = await collectLinksFromTitles(
-      [title],
-      [title, entity.name],
-      [entity.name, ...entity.relatedEntities.map((r) => r.name)],
-      5,
-      vault,
-      wpCache,
-    );
-    if (links.length > 0) entity.wikiLinks = links;
+    const links = title
+      ? await collectLinksFromTitles(
+          [title],
+          [title, entity.name],
+          [entity.name, ...entity.relatedEntities.map((r) => r.name)],
+          5,
+          vault,
+          wpCache,
+        )
+      : [];
+    const wheLink = await resolveWheLink(vault, entity.qid);
+    const merged = mergeWheLink(links, wheLink, 6);
+    if (merged.length > 0) entity.wikiLinks = merged;
   }
 }
 
@@ -422,7 +474,18 @@ async function attachDossierWikiLinks(
       vault,
       wpCache,
     );
-    if (links.length > 0) dossier.wikiLinks = links;
+    const wheLink = await resolveWheLink(vault, extractDossierPrimaryQid(dossier));
+    const merged = mergeWheLink(links, wheLink, 8);
+    if (merged.length > 0) dossier.wikiLinks = merged;
+  }
+}
+
+async function attachPolityWikiLinks(vault: Vault, briefs: PolityBrief[]): Promise<void> {
+  for (const brief of briefs) {
+    const wheLink = await resolveWheLink(vault, brief.qid);
+    if (!wheLink) continue;
+    const merged = mergeWheLink(brief.wikiLinks, wheLink, 6);
+    if (merged.length > 0) brief.wikiLinks = merged;
   }
 }
 
@@ -454,17 +517,20 @@ async function attachWikiRabbitHoles(input: {
   dossiers: Dossier[];
   trails: OriginTrail[];
   entities: EntityRecord[];
+  briefs: PolityBrief[];
 }): Promise<void> {
   const wpCache = new Map<string, ParsedWikipediaArticle | null>();
   const entityBySlug = new Map(input.entities.map((e) => [e.slug, e]));
   await attachEntityWikiLinks(input.vault, input.entities, wpCache);
   await attachDossierWikiLinks(input.vault, input.dossiers, entityBySlug, wpCache);
+  await attachPolityWikiLinks(input.vault, input.briefs);
   attachTrailWikiLinks(input.trails, input.dossiers);
 }
 
 /**
- * Populate deterministic Parsoid Wikipedia rabbit-hole chips (`wikiLinks`) and Obsidian-style
- * bidirectional `backlinks` across dossiers, trails, entities, and polity briefs.
+ * Populate deterministic Parsoid Wikipedia rabbit-hole chips (`wikiLinks`), Wikidata `P9000`
+ * World History Encyclopedia links, and Obsidian-style bidirectional `backlinks` across dossiers,
+ * trails, entities, and polity briefs.
  */
 export async function enrichRabbitHolesAndBacklinks(input: {
   vault: Vault | null;
@@ -479,6 +545,7 @@ export async function enrichRabbitHolesAndBacklinks(input: {
       dossiers: input.dossiers,
       trails: input.trails,
       entities: input.entities,
+      briefs: input.briefs,
     });
   }
 

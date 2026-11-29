@@ -12,6 +12,7 @@ import {
   type AtlasIndex,
   buildStaticSearchCorpus,
   type Coords,
+  type CultureWork,
   cellToTileKey,
   coordsToCell,
   type EntitySummary,
@@ -30,6 +31,7 @@ import {
   PolitiesIndexSchema,
   type PolityIndexEntry,
   type StaticSearchDoc,
+  type YearZeitgeist,
 } from "@palimpsest/schema";
 import {
   type CliopatriaPolitySeed,
@@ -39,6 +41,7 @@ import {
   type IndexedLetter,
   withSupplementalPolities,
 } from "../sources/index.ts";
+import { CULTURE_SCHEMA_SQL, writeCultureD1Chunks } from "./culture-d1.ts";
 
 const FALLBACK_POLITIES: readonly CliopatriaPolitySeed[] = [
   {
@@ -323,6 +326,8 @@ export interface D1BundleInput {
   allLetters: readonly IndexedLetter[];
   allTables: readonly IndexedAksharaTable[];
   cells: ReadonlyMap<number, number[]>;
+  cultureWorks?: readonly CultureWork[] | undefined;
+  cultureZeitgeists?: readonly YearZeitgeist[] | undefined;
 }
 
 function buildArchiveGeoRows(archives: ArchivesIndex): string[] {
@@ -515,13 +520,18 @@ export function writeD1SqlBundle(
   input: D1BundleInput,
 ): { indexedDocs: number; groundCells: number } {
   clearDirectoryFiles(d1Dir, ".sql");
-  writeFileSync(join(d1Dir, "schema.sql"), `${SCHEMA_SQL}\n`, "utf8");
+  writeFileSync(join(d1Dir, "schema.sql"), `${SCHEMA_SQL}\n${CULTURE_SCHEMA_SQL}\n`, "utf8");
 
   const meta = buildMetaSql(input);
   writeFileSync(join(d1Dir, "seed-meta.sql"), meta.sql, "utf8");
   const groundFiles = writeGroundSqlChunks(d1Dir, input.cells);
+  const cultureFiles = writeCultureD1Chunks(
+    d1Dir,
+    input.cultureWorks ?? [],
+    input.cultureZeitgeists ?? [],
+  );
 
-  const files = ["schema.sql", "seed-meta.sql", ...groundFiles];
+  const files = ["schema.sql", "seed-meta.sql", ...groundFiles, ...cultureFiles];
   const manifest = {
     files,
     indexedDocs: meta.indexedDocs,

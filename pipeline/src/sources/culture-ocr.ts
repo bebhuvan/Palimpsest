@@ -8,14 +8,14 @@ const USER_AGENT =
   "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
 const ENCODER = new TextEncoder();
 
-export interface OcrChapterSlice {
+interface OcrChapterSlice {
   chapterIndex: number;
   heading: string;
   pageHint?: string;
   text: string;
 }
 
-export interface OcrBookPayload {
+interface OcrBookPayload {
   iaId: string;
   title: string;
   author: string;
@@ -25,7 +25,7 @@ export interface OcrBookPayload {
   chapters: OcrChapterSlice[];
 }
 
-export interface HarvestOcrOptions {
+interface HarvestOcrOptions {
   fetchImpl?: typeof fetch;
   minReadability?: number;
   maxChapters?: number;
@@ -105,6 +105,7 @@ function unwrapParagraphs(text: string): string {
 }
 
 /**
+ * @internal exported for tests
  * Strip Internet Archive scanning covers, library stamps, Victorian prefaces, and running
  * headers/footers while rejoining hyphenated line-breaks and preserving `[[PAGE:N]]` markers.
  */
@@ -114,6 +115,7 @@ export function cleanArchiveOcrText(raw: string): string {
 }
 
 /**
+ * @internal exported for tests
  * Score OCR readability in `[0, 1]`. Rejects short, non-alphabetic, or symbol-garbled OCR (`< 0.72`).
  */
 export function scoreOcrReadability(text: string): number {
@@ -202,6 +204,7 @@ function pushSliceIfValid(
 }
 
 /**
+ * @internal exported for tests
  * Slice cleaned OCR text into chapter-bounded segments with optional `pageHint`.
  */
 export function sliceOcrChapters(cleanedText: string, maxChapters = 40): OcrChapterSlice[] {

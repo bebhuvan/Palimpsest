@@ -19,37 +19,37 @@ export {
 } from "./cliopatria.ts";
 export { parseCommonsPage } from "./commons.ts";
 export {
-  buildGutenbergYearLookup,
-  type HarvestCultureGutenbergOptions,
+  /** @internal exported for tests */
   harvestCultureGutenbergIntoVault,
 } from "./culture-gutenberg.ts";
 export {
-  type HarvestCultureLibriVoxOptions,
+  /** @internal exported for tests */
   harvestCultureLibriVoxIntoVault,
 } from "./culture-librivox.ts";
 export {
-  type HarvestCultureMediaOptions,
+  /** @internal exported for tests */
   harvestCultureArtArchitectureIntoVault,
   harvestCultureCatalogsIntoVault,
+  /** @internal exported for tests */
   harvestCultureMusicCinemaScienceIntoVault,
 } from "./culture-media.ts";
 export {
+  /** @internal exported for tests */
   cleanArchiveOcrText,
-  type HarvestOcrOptions,
   harvestArchiveOcrBookIntoVault,
-  type OcrBookPayload,
-  type OcrChapterSlice,
+  /** @internal exported for tests */
   scoreOcrReadability,
+  /** @internal exported for tests */
   sliceOcrChapters,
 } from "./culture-ocr.ts";
 export {
-  buildStandardEbooksYearLookup,
-  type HarvestStandardEbooksCultureOptions,
+  /** @internal exported for tests */
   harvestCultureStandardEbooksIntoVault,
 } from "./culture-standard-ebooks.ts";
 export {
-  type HarvestCultureWikisourceOptions,
+  /** @internal exported for tests */
   harvestCultureWikisourceIntoVault,
+  /** @internal exported for tests */
   readCultureCatalog,
 } from "./culture-wikisource.ts";
 export {
@@ -106,9 +106,7 @@ export {
 } from "./wikipedia.ts";
 export { harvestWikiquoteIntoVault, parseWikiquoteBundle } from "./wikiquote.ts";
 export {
-  collectPoemStanzas,
   harvestMultilingualWikisourceIntoVault,
   harvestWikisourceIntoVault,
-  isSubstantivePrimaryParagraph,
   parseWikisourceBundle,
 } from "./wikisource.ts";

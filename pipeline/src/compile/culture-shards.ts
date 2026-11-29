@@ -278,13 +278,15 @@ function aksharaToCultureWork(
     ? `${book.subtitle} (${book.pages} pages, ${book.tablesCount} statistical tables)`
     : `${book.collection} · ${book.pages} digitized pages, ${book.tablesCount} statistical tables`;
   const description = trimCleanSentences(descRaw, 390);
+  const pubYear = YearSchema.safeParse(book.publicationYear);
+  const workYear = pubYear.success ? pubYear.data : book.focalYear;
   return validateAndRegisterWork(
     {
       id: `akshara:${book.bookId}`,
       title: book.title,
       creator,
-      year: book.focalYear,
-      dateLabel: formatYear(book.focalYear),
+      year: workYear,
+      dateLabel: formatYear(workYear),
       datePrecision: "exact",
       medium: "book",
       form: book.tablesCount > 0 ? "Archival Treatise & Tables" : "Digitized Book",

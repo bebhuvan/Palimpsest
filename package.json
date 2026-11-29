@@ -19,6 +19,8 @@
     "harvest:wikisource": "node pipeline/src/cli.ts harvest-wikisource",
     "harvest:wikiquote": "node pipeline/src/cli.ts harvest-wikiquote",
     "harvest:museums": "node pipeline/src/cli.ts harvest-museums",
+    "harvest:culture": "node pipeline/src/cli.ts harvest-culture",
+    "harvest:archive-ocr": "node pipeline/src/cli.ts harvest-archive-ocr",
     "synthesize": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize",
     "synthesize:polities": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize-polities",
     "enrich": "node --env-file-if-exists=.env pipeline/src/cli.ts enrich",

@@ -91,11 +91,14 @@ function formatAuthorNames(authors: readonly LibriVoxAuthor[] | undefined): stri
 function parseEndpointYear(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed === "0") return undefined;
-  const m = /^(-?\d{1,4})/.exec(trimmed);
+  if (!trimmed || trimmed === "0" || /\?/.test(trimmed)) return undefined;
+  const m = /^(-?\d{1,4})(?:\s*(?:BCE|BC|CE|AD))?$/i.exec(trimmed);
   if (!m?.[1]) return undefined;
   const n = Number(m[1]);
-  return Number.isInteger(n) && n !== 0 ? n : undefined;
+  if (!Number.isInteger(n) || n === 0) return undefined;
+  const hasEra = /(?:BCE|BC|CE|AD)/i.test(trimmed);
+  if (!hasEra && n > 0 && n < 100) return undefined;
+  return /BCE|BC/i.test(trimmed) ? -Math.abs(n) : n;
 }
 
 function resolveLibriVoxYear(

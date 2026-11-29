@@ -19,7 +19,9 @@ const WS_NOISE_SPAN_RE = /\bclass="[^"]*\b(?:mw-editsection|pagenum|ws-pagenum|w
 const WS_BOILERPLATE_TEXT_RE =
   /^(?:←|→|versions of\b|for works with similar titles|this work is in the public domain|this edition was translated)/i;
 const WS_STUB_OR_COPYRIGHT_RE =
-  /^(?:English-language translations of\b|ALL RIGHTS RESERVED\b|NO PART OF THIS BOOK\b|NOW FIRST PUBLISHED WITH\b)/i;
+  /^(?:English-language translations of\b|ALL RIGHTS RESERVED\b|NO PART OF THIS BOOK\b|NOW FIRST PUBLISHED WITH\b|(?:LONDON|NEW YORK|EDINBURGH|CALCUTTA|BOMBAY|MADRAS|OXFORD|CAMBRIDGE|PARIS)\s*:\s*[A-Z0-9\s,&.'-]+(?:MDCC|MDCCC|MCM|\d{4})\.?$)/i;
+const WS_IMPRINT_NOISE_RE =
+  /\b(?:REGENT STREET|FLEET STREET|PATERNOSTER ROW|PRINTED FOR|PUBLISHED BY)\b/i;
 const WS_PREFACE_NOISE_RE =
   /(?:was not at .* is certain|\b(?:this (?:translation|edition|volume|work) (?:was|is)|translated (?:by|from)|edited by|facsimile|Ep\.\s*(?:Ind|Carn))\b|Madame Curie conferred a special honor|The discovery of radium gave Madame Curie|It is therefore fitting that this address)|^(?:\(|In (?:his|her|their)\b|(?:The )?(?:author|translator|editor(?!:)|introduction|preface)\b|(?:Son|Daughter) of a\b|English-language translations of\b|The object of the Editors of this series\b|This (?:story|essay|pamphlet|book)(?:, which|\s+(?:is reprinted|was written|presents))\b|The following pages present\b|Compared with the mass of manuscript\b|Leonardo's eminent place\b|VASARI expressly mentions\b|(?:With some hesitation|One Spring day in \d{4}|Since the appearance of this modest book|A soiled and penciled copy|For the convenience of the reader|ALL RIGHTS RESERVED|NO PART OF THIS BOOK|NOW FIRST PUBLISHED WITH|LONDON\s*[&:.]|The Classic Etexts Series)\b|The\s+["'“]Record of the Buddhistic Kingdoms["'”]\s+is a meagre narrative\b)/i;
 
@@ -106,6 +108,7 @@ export function isSubstantivePrimaryParagraph(p: string, allowNonLatin = false):
   return (
     !/\.{5,}/.test(p) &&
     !WS_STUB_OR_COPYRIGHT_RE.test(p) &&
+    !WS_IMPRINT_NOISE_RE.test(p) &&
     validStart &&
     validEnd &&
     !WS_PREFACE_NOISE_RE.test(p)

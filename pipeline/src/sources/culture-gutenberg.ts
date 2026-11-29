@@ -10,7 +10,6 @@ import { buildStandardEbooksYearLookup } from "./culture-standard-ebooks.ts";
 import {
   computeLifespanWorkYear,
   fetchJsonWithRetry,
-  fetchWithRetry,
   formatCultureDateLabel,
   inferCultureRegion,
   inferTextMedium,
@@ -27,10 +26,37 @@ import { isBannedTierDWork } from "./internet-archive.ts";
 import { extractSitelinksFast, parseWikidataEntity, summarizeWikidataEntity } from "./wikidata.ts";
 
 const PG_CATALOG_URLS = [
-  "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv",
+  "https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv.gz",
+  "http://aleph.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
   "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
+  "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv",
 ] as const;
 
+const GUTINDEX_ALL_URL = "https://mirrors.xmission.com/gutenberg/GUTINDEX.ALL";
+const GUTINDEX_LANG_MAP: Readonly<Record<string, string>> = {
+  english: "en",
+  french: "fr",
+  german: "de",
+  spanish: "es",
+  italian: "it",
+  portuguese: "pt",
+  latin: "la",
+  greek: "el",
+  russian: "ru",
+  dutch: "nl",
+  chinese: "zh",
+  japanese: "ja",
+  arabic: "ar",
+  sanskrit: "sa",
+  finnish: "fi",
+  swedish: "sv",
+  danish: "da",
+  polish: "pl",
+  esperanto: "eo",
+  tagalog: "tl",
+  hungarian: "hu",
+  catalan: "ca",
+};
 const DECODER = new TextDecoder();
 const WIKI_SITES = [
   "enwiki",
@@ -92,14 +118,18 @@ function indexAuthorClaims(
   summary: ReturnType<typeof summarizeWikidataEntity>,
   index: WikidataJoinIndex,
 ): void {
-  for (const pgAuthorId of readRawStringClaims(bytes, "P1938")) {
-    const anchor: WikidataAuthorAnchor = {
-      qid,
-      ...(summary.birthOrStart ? { birthYear: summary.birthOrStart.year } : {}),
-      ...(summary.deathOrEnd ? { deathYear: summary.deathOrEnd.year } : {}),
-    };
+  const anchor: WikidataAuthorAnchor = {
+    qid,
+    ...(summary.birthOrStart ? { birthYear: summary.birthOrStart.year } : {}),
+    ...(summary.deathOrEnd ? { deathYear: summary.deathOrEnd.year } : {}),
+  };
+  const pgAuthorIds = readRawStringClaims(bytes, "P1938");
+  for (const pgAuthorId of pgAuthorIds) {
     index.byPgAuthorId.set(pgAuthorId, anchor);
-    if (summary.label) index.byAuthorName.set(normalizeCultureKey(summary.label, ""), anchor);
+  }
+  const hasDates = anchor.birthYear !== undefined || anchor.deathYear !== undefined;
+  if ((pgAuthorIds.length > 0 || summary.kind === "person") && summary.label && hasDates) {
+    index.byAuthorName.set(normalizeCultureKey(summary.label, ""), anchor);
   }
 }
 
@@ -173,8 +203,8 @@ async function loadVaultWikidataJoinIndex(
 interface GutenbergSparqlRow {
   item?: { value?: string };
   ebookId?: { value?: string };
-  itemLabel?: { value?: string };
-  authorLabel?: { value?: string };
+  lbl?: { value?: string };
+  albl?: { value?: string };
   date?: { value?: string };
   coord?: { value?: string };
 }
@@ -182,7 +212,9 @@ interface GutenbergSparqlRow {
 function applySparqlAnchor(index: WikidataJoinIndex, row: GutenbergSparqlRow): void {
   const ebookId = Number(row.ebookId?.value);
   const parsedDate = parseDateYearWithPrecision(row.date?.value);
-  if (!Number.isInteger(ebookId) || ebookId <= 0 || !parsedDate) return;
+  if (!Number.isInteger(ebookId) || ebookId <= 0 || !parsedDate || parsedDate.year > 1930) {
+    return;
+  }
   const qidMatch = /\/(Q[1-9]\d*)$/.exec(row.item?.value ?? "");
   const qidParsed = QidSchema.safeParse(qidMatch?.[1]);
   const coords = parseSparqlPoint(row.coord?.value);
@@ -193,26 +225,22 @@ function applySparqlAnchor(index: WikidataJoinIndex, row: GutenbergSparqlRow): v
     ...(coords ? { coords } : {}),
   };
   if (!index.byEbookId.has(ebookId)) index.byEbookId.set(ebookId, anchor);
-  if (row.itemLabel?.value) {
-    index.byTitleCreator.set(
-      normalizeCultureKey(row.itemLabel.value, row.authorLabel?.value ?? ""),
-      anchor,
-    );
+  if (row.lbl?.value) {
+    index.byTitleCreator.set(normalizeCultureKey(row.lbl.value, row.albl?.value ?? ""), anchor);
   }
 }
 
 async function mergeGutenbergSparql(
   index: WikidataJoinIndex,
   fetchImpl: typeof fetch,
-  limit = 1500,
+  limit = 6000,
 ): Promise<void> {
-  const sparql = `SELECT ?item ?ebookId ?itemLabel ?authorLabel ?date ?coord WHERE {
-  ?item wdt:P2034 ?ebookId .
+  const sparql = `SELECT ?item ?ebookId ?lbl ?albl ?date WHERE {
+  ?item wdt:P2034 ?ebookId ;
+        rdfs:label ?lbl .
+  FILTER(LANG(?lbl) = "en")
   { ?item wdt:P577 ?date . } UNION { ?item wdt:P571 ?date . }
-  FILTER(YEAR(?date) <= 1930)
-  OPTIONAL { ?item wdt:P50 ?author . }
-  OPTIONAL { ?item wdt:P625 ?coord . }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  OPTIONAL { ?item wdt:P50 ?a . ?a rdfs:label ?albl . FILTER(LANG(?albl) = "en") }
 } LIMIT ${limit}`;
   const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`;
   try {
@@ -236,22 +264,249 @@ function isGzipBuffer(bytes: Uint8Array): boolean {
 async function loadOrDownloadPgCatalogCsv(
   rawDir: string,
   fetchImpl: typeof fetch,
-): Promise<string> {
+): Promise<string | null> {
   const csvPath = join(rawDir, "pg_catalog.csv");
   if (existsSync(csvPath)) {
     return readFileSync(csvPath, "utf8");
   }
   mkdirSync(rawDir, { recursive: true });
   for (const url of PG_CATALOG_URLS) {
-    const res = await fetchWithRetry(url, {}, fetchImpl, 2).catch(() => undefined);
+    const res = await fetchImpl(url, {
+      headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest-beta.workers.dev)" },
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => undefined);
     if (!res?.ok) continue;
-    const rawBytes = new Uint8Array(await res.arrayBuffer());
-    const textBytes = isGzipBuffer(rawBytes) ? gunzipSync(rawBytes) : rawBytes;
-    const csvText = DECODER.decode(textBytes);
-    writeFileSync(csvPath, csvText, "utf8");
-    return csvText;
+    try {
+      const rawBytes = new Uint8Array(await res.arrayBuffer());
+      const textBytes = isGzipBuffer(rawBytes) ? gunzipSync(rawBytes) : rawBytes;
+      const csvText = DECODER.decode(textBytes);
+      if (csvText.includes("Text#") && csvText.length > 500) {
+        writeFileSync(csvPath, csvText, "utf8");
+        return csvText;
+      }
+    } catch {
+      // truncated mirror stream; try next URL or Gutendex fallback
+    }
   }
-  throw new Error("Failed to download pg_catalog.csv from Project Gutenberg");
+  return null;
+}
+
+interface GutendexApiBook {
+  id?: number;
+  title?: string;
+  authors?: Array<{ name?: string; birth_year?: number | null; death_year?: number | null }>;
+  languages?: string[];
+  subjects?: string[];
+  copyright?: boolean | null;
+}
+
+function gutendexAuthorToCsvField(authors: GutendexApiBook["authors"] | undefined): string {
+  return (authors ?? [])
+    .map((a) => {
+      const name = a.name?.trim();
+      if (!name) return "";
+      const b = a.birth_year ?? "";
+      const d = a.death_year ?? "";
+      return b !== "" || d !== "" ? `${name}, ${b}-${d}` : name;
+    })
+    .filter(Boolean)
+    .join("; ");
+}
+
+function toGutendexAuthorAnchor(
+  author: NonNullable<GutendexApiBook["authors"]>[number],
+): { key: string; anchor: WikidataAuthorAnchor } | null {
+  const name = author.name?.trim();
+  const birth = author.birth_year ?? undefined;
+  const death = author.death_year ?? undefined;
+  if (!name || (birth === undefined && death === undefined)) return null;
+  const parsed = parseGutenbergAuthorField(name);
+  return {
+    key: normalizeCultureKey(parsed.creator, ""),
+    anchor: {
+      qid: "Q1",
+      ...(birth !== undefined && birth !== 0 ? { birthYear: birth } : {}),
+      ...(death !== undefined && death !== 0 ? { deathYear: death } : {}),
+    },
+  };
+}
+
+function indexGutendexAuthorAnchors(
+  authors: GutendexApiBook["authors"] | undefined,
+  wdIndex: WikidataJoinIndex,
+): void {
+  for (const author of authors ?? []) {
+    const entry = toGutendexAuthorAnchor(author);
+    if (entry && !wdIndex.byAuthorName.has(entry.key)) {
+      wdIndex.byAuthorName.set(entry.key, entry.anchor);
+    }
+  }
+}
+
+function appendGutendexBooks(
+  payloads: ReadonlyArray<{ results?: GutendexApiBook[] } | undefined>,
+  rows: string[][],
+  wdIndex?: WikidataJoinIndex,
+): boolean {
+  let added = false;
+  for (const data of payloads) {
+    for (const b of data?.results ?? []) {
+      if (!b.id || !b.title || b.copyright === true) continue;
+      added = true;
+      if (wdIndex) indexGutendexAuthorAnchors(b.authors, wdIndex);
+      rows.push([
+        String(b.id),
+        "Text",
+        b.title,
+        b.languages?.[0] ?? "en",
+        gutendexAuthorToCsvField(b.authors),
+        (b.subjects ?? []).join("; "),
+      ]);
+    }
+  }
+  return added;
+}
+
+async function fetchGutendexFallbackCsvRows(
+  fetchImpl: typeof fetch,
+  maxPages = 45,
+  wdIndex?: WikidataJoinIndex,
+): Promise<string[][]> {
+  const header = ["Text#", "Type", "Title", "Language", "Authors", "Subjects"];
+  const rows: string[][] = [header];
+  const BATCH = 8;
+  for (let start = 1; start <= maxPages; start += BATCH) {
+    const pages = Array.from(
+      { length: Math.min(BATCH, maxPages - start + 1) },
+      (_, i) => start + i,
+    );
+    const payloads = await Promise.all(
+      pages.map((p) =>
+        fetchJsonWithRetry<{ results?: GutendexApiBook[] }>(
+          `https://gutendex.com/books/?page=${p}`,
+          {},
+          fetchImpl,
+        ).catch(() => undefined),
+      ),
+    );
+    if (!appendGutendexBooks(payloads, rows, wdIndex)) break;
+  }
+  return rows;
+}
+
+async function loadOrDownloadGutindexAll(
+  rawDir: string,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  const idxPath = join(rawDir, "GUTINDEX.ALL");
+  if (existsSync(idxPath)) return readFileSync(idxPath, "utf8");
+  const res = await fetchImpl(GUTINDEX_ALL_URL, {
+    headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest-beta.workers.dev)" },
+    signal: AbortSignal.timeout(45_000),
+  }).catch(() => undefined);
+  if (!res?.ok) return null;
+  const text = await res.text();
+  if (!text.includes("<===LISTINGS===>")) return null;
+  mkdirSync(rawDir, { recursive: true });
+  writeFileSync(idxPath, text, "utf8");
+  return text;
+}
+
+function splitGutindexTitleAndAuthor(
+  head: string,
+  authorTag: string | undefined,
+): {
+  title: string;
+  author: string;
+} {
+  if (authorTag) return { title: head.trim(), author: authorTag.trim() };
+  const idx = head.lastIndexOf(", by ");
+  if (idx > 0) return { title: head.slice(0, idx).trim(), author: head.slice(idx + 5).trim() };
+  return { title: head.trim(), author: "" };
+}
+
+function finalizeGutindexEntry(
+  ebookId: string,
+  headParts: readonly string[],
+  metaLines: readonly string[],
+  seenIds: Set<string>,
+  rows: string[][],
+): void {
+  if (seenIds.has(ebookId)) return;
+  const metaJoined = metaLines.join(" ");
+  if (/\[Audio:/i.test(metaJoined)) return;
+  seenIds.add(ebookId);
+  const langMatch = /\[Language:\s*([^\]]+)\]/i.exec(metaJoined)?.[1]?.trim().toLowerCase();
+  const lang = (langMatch ? GUTINDEX_LANG_MAP[langMatch] : undefined) ?? "en";
+  const authorTag = /\[Author:\s*([^\]]+)\]/i.exec(metaJoined)?.[1];
+  const subtitle = /\[Subtitle:\s*([^\]]+)\]/i.exec(metaJoined)?.[1]?.trim() ?? "";
+  const { title, author } = splitGutindexTitleAndAuthor(headParts.join(" "), authorTag);
+  if (!title || /^Audio:/i.test(title)) return;
+  rows.push([ebookId, "Text", title, lang, author, subtitle]);
+}
+
+interface GutindexEntryBuffer {
+  id: string;
+  head: string[];
+  meta: string[];
+}
+
+function sliceGutindexListingsLines(text: string): string[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const startIdx = lines.findIndex((line) => line.includes("<===LISTINGS===>"));
+  if (startIdx < 0) return [];
+  const afterStart = lines.slice(startIdx + 1);
+  const endIdx = afterStart.findIndex((line) => {
+    const t = line.trim();
+    return t.startsWith("<==End") || t.startsWith("<===End");
+  });
+  return endIdx >= 0 ? afterStart.slice(0, endIdx) : afterStart;
+}
+
+function isGutindexHeaderLine(trimmed: string): boolean {
+  return (
+    !trimmed ||
+    /^TITLE and AUTHOR\s+EBOOK NO\./.test(trimmed) ||
+    /^[=~]{4}/.test(trimmed) ||
+    /^\*{3,}/.test(trimmed) ||
+    /^~ ~ ~/.test(trimmed) ||
+    /^GUTINDEX\./.test(trimmed)
+  );
+}
+
+function feedGutindexLine(
+  line: string,
+  active: GutindexEntryBuffer | null,
+  flush: () => void,
+): GutindexEntryBuffer | null {
+  if (isGutindexHeaderLine(line.trim())) {
+    flush();
+    return null;
+  }
+  const start = /^(\S.*?)\s{2,}(\d{1,6})(C)?\s*$/.exec(line);
+  if (start?.[1] && start[2]) {
+    flush();
+    return start[3] === "C" ? null : { id: start[2], head: [start[1].trim()], meta: [] };
+  }
+  if (!active) return null;
+  if (line.startsWith(" ")) active.meta.push(line.trim());
+  else active.head.push(line.trim());
+  return active;
+}
+
+function parseGutindexAllToRows(text: string): string[][] {
+  const rows: string[][] = [["Text#", "Type", "Title", "Language", "Authors", "Subjects"]];
+  const seenIds = new Set<string>();
+  let active: GutindexEntryBuffer | null = null;
+  const flush = () => {
+    if (active) finalizeGutindexEntry(active.id, active.head, active.meta, seenIds, rows);
+    active = null;
+  };
+  for (const line of sliceGutindexListingsLines(text)) {
+    active = feedGutindexLine(line, active, flush);
+  }
+  flush();
+  return rows;
 }
 
 function parseGutenbergAuthorField(rawAuthors: string): {
@@ -281,12 +536,14 @@ function parseGutenbergAuthorField(rawAuthors: string): {
       : nameRaw || "Anonymous";
 
   const parseEndpoint = (s: string | undefined): number | undefined => {
-    if (!s) return undefined;
+    if (!s || /\?/.test(s)) return undefined;
     const bce = /BCE|BC/i.test(s);
-    const numMatch = /\d{1,4}/.exec(s);
+    const numMatch = /-?\d{1,4}/.exec(s);
     if (!numMatch) return undefined;
     const val = Number(numMatch[0]);
-    return bce ? -val : val;
+    if (!Number.isInteger(val) || val === 0) return undefined;
+    if (!bce && val > 0 && val < 100) return undefined;
+    return bce || val < 0 ? -Math.abs(val) : val;
   };
   const birthYear = parseEndpoint(lifespanMatch?.[1]);
   const deathYear = parseEndpoint(lifespanMatch?.[2]);
@@ -324,8 +581,9 @@ function resolveGutenbergWorkYear(
   const wdAuthor = wdIndex.byAuthorName.get(normalizeCultureKey(creator, ""));
   const birthYear = authorMeta.birthYear ?? wdAuthor?.birthYear;
   const deathYear = authorMeta.deathYear ?? wdAuthor?.deathYear;
+  if (deathYear !== undefined && deathYear > 1955) return null;
   const lifespan = computeLifespanWorkYear(birthYear, deathYear);
-  if (lifespan) return lifespan;
+  if (lifespan && lifespan.year <= 1930) return lifespan;
   return null;
 }
 
@@ -390,7 +648,11 @@ async function processGutenbergCsvRow(
   const type = cellAt(row, cols.colType);
   if (type !== "" && type !== "Text") return { kind: "skip" };
   const ebookId = Number(cellAt(row, cols.colId));
-  const title = cellAt(row, cols.colTitle).replace(/\s+/g, " ").trim();
+  const title = cellAt(row, cols.colTitle)
+    .replace(/\s*:\s*\$[a-z]\s+/gi, ": ")
+    .replace(/\s*\$[a-z]\s+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!Number.isInteger(ebookId) || ebookId <= 0 || !title) return { kind: "skip" };
 
   const authorMeta = parseGutenbergAuthorField(cellAt(row, cols.colAuthors));
@@ -450,15 +712,43 @@ async function processGutenbergCsvRow(
  * Gutenberg's `Issued` upload date!), enforce PD + Tier D ban, and pin at
  * `("gutenberg", "culture:gutenberg-catalog")`.
  */
+async function loadGutenbergCatalogRows(
+  rawDir: string,
+  fetchImpl: typeof fetch,
+  skipSparql: boolean,
+  wdIndex: WikidataJoinIndex,
+): Promise<string[][]> {
+  const csvText = await loadOrDownloadPgCatalogCsv(rawDir, fetchImpl);
+  const csvRows = csvText ? parseCsv(csvText) : null;
+  if (csvRows && csvRows.length >= 2) return csvRows;
+
+  const gutindex = await loadOrDownloadGutindexAll(rawDir, fetchImpl);
+  if (gutindex) {
+    const gutindexRows = parseGutindexAllToRows(gutindex);
+    if (gutindexRows.length >= 2) {
+      if (!skipSparql) await fetchGutendexFallbackCsvRows(fetchImpl, 45, wdIndex);
+      return gutindexRows;
+    }
+  }
+  return fetchGutendexFallbackCsvRows(fetchImpl, 45, wdIndex);
+}
+
 export async function harvestCultureGutenbergIntoVault(
   vault: Vault,
   rawDir: string,
   options?: HarvestCultureGutenbergOptions,
 ): Promise<{ total: number; skippedNoHistoricalYear: number }> {
   const fetchImpl = options?.fetchImpl ?? globalThis.fetch;
-  const maxWorks = options?.maxWorks ?? 5000;
-  const csvText = await loadOrDownloadPgCatalogCsv(rawDir, fetchImpl);
-  const rows = parseCsv(csvText);
+  const maxWorks = options?.maxWorks ?? 40_000;
+  const wdIndex = await loadVaultWikidataJoinIndex(vault, options?.extraQids ?? []);
+  if (!options?.skipSparql) await mergeGutenbergSparql(wdIndex, fetchImpl);
+
+  const rows = await loadGutenbergCatalogRows(
+    rawDir,
+    fetchImpl,
+    options?.skipSparql ?? false,
+    wdIndex,
+  );
   if (rows.length < 2) return { total: 0, skippedNoHistoricalYear: 0 };
 
   const header = rows[0] ?? [];
@@ -471,8 +761,6 @@ export async function harvestCultureGutenbergIntoVault(
     colSubjects: findColumn(header, ["subjects", "bookshelves"]),
   };
 
-  const wdIndex = await loadVaultWikidataJoinIndex(vault, options?.extraQids ?? []);
-  if (!options?.skipSparql) await mergeGutenbergSparql(wdIndex, fetchImpl);
   const seWorks = await readCultureCatalog(
     vault,
     "standard-ebooks",

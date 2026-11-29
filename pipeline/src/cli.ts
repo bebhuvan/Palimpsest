@@ -19,7 +19,9 @@ import {
 } from "./compile/index.ts";
 import {
   extractSitelinksFast,
+  harvestArchiveOcrBookIntoVault,
   harvestCommonsFilesIntoVault,
+  harvestCultureCatalogsIntoVault,
   harvestMuseumsIntoVault,
   harvestQidsIntoVault,
   harvestWikiquoteIntoVault,
@@ -501,6 +503,32 @@ if (command === "build") {
   } finally {
     vault.close();
   }
+} else if (command === "harvest-culture") {
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    const result = await harvestCultureCatalogsIntoVault(vault, join(process.cwd(), "data/raw"));
+    console.log("Harvested culture catalogs:", JSON.stringify(result.results));
+    if (result.errors.length > 0) console.error("Culture errors:", JSON.stringify(result.errors));
+  } finally {
+    vault.close();
+  }
+} else if (command === "harvest-archive-ocr") {
+  const ids = process.argv.slice(3).filter((arg) => arg && !arg.startsWith("--"));
+  if (ids.length === 0) {
+    console.error("Usage: node pipeline/src/cli.ts harvest-archive-ocr <iaId...>");
+    process.exit(1);
+  }
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    for (const id of ids) {
+      const outcome = await harvestArchiveOcrBookIntoVault(vault, id);
+      console.log(
+        `OCR ${id}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ""}${outcome.payload ? ` [${outcome.payload.chapters.length} chapters, score=${outcome.payload.readabilityScore}]` : ""}`,
+      );
+    }
+  } finally {
+    vault.close();
+  }
 } else if (command === "relief") {
   const levels = buildReliefTiles(
     join(process.cwd(), "data/raw/SR_50M.zip"),
@@ -519,7 +547,7 @@ if (command === "build") {
   runD1SeedLocal();
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
   );
   process.exit(1);
 }

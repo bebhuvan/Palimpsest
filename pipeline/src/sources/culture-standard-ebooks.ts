@@ -92,6 +92,20 @@ function pickOriginalPre1930Year(rawDate: string, fallbackText?: string): number
   return fallbackText ? extractOriginalYearFromText(fallbackText) : undefined;
 }
 
+function resolveOpfOriginalYear(
+  dcDate: string,
+  candidates: readonly (string | undefined)[],
+): number | undefined {
+  const fromDate = parseDateYearWithPrecision(dcDate);
+  if (fromDate && fromDate.year <= 1930) return fromDate.year;
+  for (const text of candidates) {
+    if (!text) continue;
+    const found = extractOriginalYearFromText(text);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 function parseOpfOriginalMeta(opfXml: string): {
   title?: string;
   creator?: string;
@@ -106,8 +120,15 @@ function parseOpfOriginalMeta(opfXml: string): {
   const rawLong = /<meta[^>]*property=["']se:long-description["'][^>]*>([\s\S]*?)<\/meta>/i.exec(
     opfXml,
   )?.[1];
-  const cleanDesc = cleanOptionalText(extractXmlTag(opfXml, "dc:description") || rawLong);
-  const year = pickOriginalPre1930Year(extractXmlTag(opfXml, "dc:date"), cleanDesc);
+  const dcDesc = cleanOptionalText(extractXmlTag(opfXml, "dc:description"));
+  const longDesc = cleanOptionalText(rawLong);
+  const dcSource = cleanOptionalText(extractXmlTag(opfXml, "dc:source"));
+  const cleanDesc = dcDesc ?? longDesc;
+  const year = resolveOpfOriginalYear(extractXmlTag(opfXml, "dc:date"), [
+    longDesc,
+    dcSource,
+    dcDesc,
+  ]);
   const lang = extractXmlTag(opfXml, "dc:language") || undefined;
   const subject = extractXmlTag(opfXml, "dc:subject") || undefined;
   const gutenbergId = extractGutenbergIdFromText(opfXml);
@@ -277,6 +298,31 @@ async function buildGithubRepoWork(
   });
 }
 
+async function buildGithubRepoBatch(
+  repos: readonly GithubRepoRow[],
+  fetchImpl: typeof fetch,
+  opfAllowance: number,
+): Promise<CultureWork[]> {
+  const BATCH_SIZE = 12;
+  const works: CultureWork[] = [];
+  let remaining = opfAllowance;
+  for (let i = 0; i < repos.length; i += BATCH_SIZE) {
+    const slice = repos.slice(i, i + BATCH_SIZE);
+    const flags = slice.map(() => {
+      if (remaining <= 0) return false;
+      remaining -= 1;
+      return true;
+    });
+    const built = await Promise.all(
+      slice.map((repo, idx) => buildGithubRepoWork(repo, fetchImpl, Boolean(flags[idx]))),
+    );
+    for (const work of built) {
+      if (work) works.push(work);
+    }
+  }
+  return works;
+}
+
 async function fetchGithubStandardEbooks(
   fetchImpl: typeof fetch,
   maxPages: number,
@@ -294,11 +340,8 @@ async function fetchGithubStandardEbooks(
       fetchImpl,
     );
     if (!Array.isArray(repos) || repos.length === 0) break;
-    for (const repo of repos) {
-      const work = await buildGithubRepoWork(repo, fetchImpl, opfRemaining > 0);
-      opfRemaining = Math.max(0, opfRemaining - 1);
-      if (work) works.push(work);
-    }
+    works.push(...(await buildGithubRepoBatch(repos, fetchImpl, opfRemaining)));
+    opfRemaining = Math.max(0, opfRemaining - repos.length);
     if (repos.length < 100) break;
   }
   return works;

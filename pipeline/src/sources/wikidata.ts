@@ -86,6 +86,7 @@ export interface WikidataSummary {
   followedByQids?: Qid[];
   wikisourceTitle?: string;
   wikiquoteTitle?: string;
+  wheId?: string;
 }
 
 const DECODER = new TextDecoder();
@@ -443,10 +444,16 @@ function extractRelationalClaims(entity: WikidataEntity): Partial<WikidataSummar
   }
   const wikisourceTitle = entity.sitelinks.enwikisource;
   const wikiquoteTitle = entity.sitelinks.enwikiquote;
+  const wheStmt = preferredFirst(entity.claims.P9000);
+  const wheId =
+    wheStmt?.value.kind === "string" && wheStmt.value.value.trim() !== ""
+      ? wheStmt.value.value.trim()
+      : undefined;
   return {
     ...out,
     ...(wikisourceTitle ? { wikisourceTitle } : {}),
     ...(wikiquoteTitle ? { wikiquoteTitle } : {}),
+    ...(wheId ? { wheId } : {}),
   };
 }
 

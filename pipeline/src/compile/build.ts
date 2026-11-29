@@ -56,6 +56,7 @@ import { Vault } from "../vault/index.ts";
 import { syncIntroPeekDoors } from "./catalogs/dossiers/harvest-graph.ts";
 import { buildSeedContent, summarizeDossier } from "./catalogs/dossiers/seed-dossiers.ts";
 import { assignCityLiveDoors } from "./city-doors.ts";
+import { compileCultureArtifacts } from "./culture-shards.ts";
 import {
   compileBeliefsList,
   compileConflictsList,
@@ -349,6 +350,7 @@ function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
     "",
     "## Canonical Routes",
     `- Globe Workbench: ${siteUrl}/`,
+    `- Cultural Almanac: ${siteUrl}/culture`,
     `- Search & Directory: ${siteUrl}/explore`,
     `- Search Query Template: ${siteUrl}/explore?q={query}`,
     `- Realm Almanac Directory: ${siteUrl}/polity`,
@@ -370,12 +372,13 @@ function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
     `- Cities, Languages & Global Arcs: ${siteUrl}/api/v1/cities.json, ${siteUrl}/api/v1/peoples.json, ${siteUrl}/api/v1/global-arcs.json`,
     `- Land Outlines: ${siteUrl}/api/v1/land.json`,
     `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json, ${siteUrl}/api/v1/archives/literature.json`,
+    `- Cultural Heritage Shards: ${siteUrl}/api/v1/culture/density.json, ${siteUrl}/api/v1/culture/shards/{era}.json`,
     `- Thematic Layers: ${siteUrl}/api/v1/conflicts.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
     `- Discoveries Shards: ${siteUrl}/api/v1/discoveries/stem.json, ${siteUrl}/api/v1/discoveries/humanities.json`,
     `- Per-Record Shards: ${siteUrl}/api/v1/dossiers/{slug}.json, ${siteUrl}/api/v1/trails/{slug}.json, ${siteUrl}/api/v1/entities/{slug}.json, ${siteUrl}/api/v1/polities/{slug}.json`,
     `- Dot-Notes Shards: ${siteUrl}/api/v1/notes/{places|languages|archives}-{0..f}.json (archives-0..3, languages-0..f, places-0..f)`,
     `- Ground Drill Spatial Shards: ${siteUrl}/api/v1/ground/manifest.json, ${siteUrl}/api/v1/ground/{tileKey}.json`,
-    `- Live Worker D1 Endpoints (active when runtime.json has "mode": "worker-d1"): ${siteUrl}/api/v1/search?q={query}, ${siteUrl}/api/v1/ground?lat={lat}&lon={lon}&year={year}, ${siteUrl}/api/v1/nearby-wiki?lat={lat}&lon={lon}`,
+    `- Live Worker D1 Endpoints (active when runtime.json has "mode": "worker-d1"): ${siteUrl}/api/v1/search?q={query}, ${siteUrl}/api/v1/culture?year={year}, ${siteUrl}/api/v1/ground?lat={lat}&lon={lon}&year={year}, ${siteUrl}/api/v1/nearby-wiki?lat={lat}&lon={lon}`,
     "",
     "## Provenance & Open Licensing",
     "- Every historical claim, link, and primary voice carries a structured `SourceCitation` verified against pinned sources at build time.",
@@ -396,6 +399,7 @@ function emitEdgeAndSeoFiles(
 ): void {
   const urls = [
     `${siteUrl}/`,
+    `${siteUrl}/culture`,
     `${siteUrl}/explore`,
     `${siteUrl}/polity`,
     `${siteUrl}/about`,
@@ -524,6 +528,17 @@ function writeInsightShardFiles(
   }
 }
 
+function writeCultureFiles(
+  apiOutData: string,
+  apiOutWeb: string,
+  cultureBundle: Awaited<ReturnType<typeof compileCultureArtifacts>>,
+): void {
+  writeJsonDual(apiOutData, apiOutWeb, "culture/density.json", cultureBundle.density);
+  for (const [era, shard] of cultureBundle.eraShards) {
+    writeJsonDual(apiOutData, apiOutWeb, `culture/shards/${era}.json`, shard);
+  }
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
@@ -547,6 +562,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     "archives",
     "discoveries",
     "insights",
+    "culture/shards",
   ]) {
     clearDirectoryFiles(join(apiOutData, sub), ".json");
     clearDirectoryFiles(join(apiOutWeb, sub), ".json");
@@ -577,6 +593,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   let discoveries = HistoricalDiscoveriesSchema.parse([]);
   let literatureShard: Awaited<ReturnType<typeof buildLiteratureArchivesShard>>;
   let insightShards = new Map<ThematicInsightTheme, ThematicInsightShard>();
+  let cultureBundle: Awaited<ReturnType<typeof compileCultureArtifacts>>;
   try {
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
@@ -646,6 +663,23 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       beliefs,
       discoveries,
       voices,
+    });
+    cultureBundle = await compileCultureArtifacts({
+      generatedAt,
+      vault,
+      allLetters: localCorpus.allLetters,
+      aksharaBooks: localCorpus.aksharaBooks,
+      museumArtifacts: seedContent.museumArtifacts,
+      literatureWorks: literatureShard.works,
+      dossiers: seedContent.dossiers,
+      briefs: polityResult.briefs,
+      entitySummaries: validatedEntitySummaries,
+      sources: [
+        ...seedContent.sources,
+        ...seedContent.museumSources,
+        ...localCorpus.sources,
+        ...literatureShard.sources,
+      ],
     });
   } finally {
     vault?.close();
@@ -731,6 +765,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeArchivesArtifacts(apiOutData, bulkTargetWeb, archivesIndex);
   writeJsonDual(apiOutData, apiOutWeb, "archives/literature.json", literatureShard);
   writeInsightShardFiles(apiOutData, apiOutWeb, insightShards);
+  writeCultureFiles(apiOutData, apiOutWeb, cultureBundle);
 
   const stats: AtlasIndex["stats"] = {
     politiesCount,
@@ -785,6 +820,8 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     allLetters: localCorpus.allLetters,
     allTables: localCorpus.allTables,
     cells: strat.cells,
+    cultureWorks: cultureBundle.allWorks,
+    cultureZeitgeists: cultureBundle.zeitgeists,
   });
 
   const runtime = RuntimeCapabilitiesSchema.parse({
@@ -823,6 +860,9 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       insights: Object.fromEntries(
         THEMATIC_INSIGHT_THEMES.map((theme) => [theme, `/api/v1/insights/${theme}.json`]),
       ),
+      culture: "/api/v1/culture",
+      cultureDensity: "/api/v1/culture/density.json",
+      cultureShardPattern: "/api/v1/culture/shards/{era}.json",
       politiesIndex: "/api/v1/polities-index.json",
       polityPattern: "/api/v1/polities/{slug}.json",
       groundManifest: "/api/v1/ground/manifest.json",
@@ -844,7 +884,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   );
 
   console.log(
-    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${discoveries.length} discoveries · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${indexedDocs} search docs · ${groundCells} ground cells`,
+    `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${discoveries.length} discoveries · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${cultureBundle.allWorks.length} culture works (${cultureBundle.eraShards.size} era shards) · ${indexedDocs} search docs · ${groundCells} ground cells`,
   );
   return index.stats;
 }

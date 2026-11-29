@@ -106,7 +106,7 @@ async function fetchMetCatalogWorks(
   const seenIds = new Set<number>();
   for (const q of MET_QUERIES) {
     await sleepMs(gapMs);
-    const searchUrl = `https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&isPublicDomain=true&q=${encodeURIComponent(q)}`;
+    const searchUrl = `https://collectionapi.metmuseum.org/public/collection/v1.1/search?hasImages=true&isPublicDomain=true&q=${encodeURIComponent(q)}`;
     try {
       const search = await fetchJsonWithRetry<{ objectIDs?: number[] | null }>(
         searchUrl,
@@ -390,11 +390,12 @@ async function fetchWikidataCommonsMedia(
 
 async function fetchWorldArtAndArchitectureCommons(
   fetchImpl: typeof fetch,
-  limit = 60,
+  limit = 100,
 ): Promise<CultureWork[]> {
   const sparql = `SELECT ?item ?itemLabel ?creatorLabel ?date ?media ?placeLabel ?coord WHERE {
-  { ?item wdt:P31/wdt:P279* wd:Q838948 . } UNION { ?item wdt:P31/wdt:P279* wd:Q811979 . }
-  ?item wdt:P571 ?date ;
+  VALUES ?class { wd:Q3305213 wd:Q860861 wd:Q12280 wd:Q44539 wd:Q16560 wd:Q839954 wd:Q23413 wd:Q32815 }
+  ?item wdt:P31 ?class ;
+        wdt:P571 ?date ;
         wdt:P18 ?media .
   FILTER(YEAR(?date) <= 1930)
   OPTIONAL { ?item wdt:P170 ?creator . }
@@ -519,7 +520,7 @@ async function fetchIaMediaItems(
   return works;
 }
 
-export interface HarvestCultureMediaOptions {
+interface HarvestCultureMediaOptions {
   fetchImpl?: typeof fetch;
   metPerQuery?: number;
   cmaLimit?: number;
@@ -530,6 +531,7 @@ export interface HarvestCultureMediaOptions {
 }
 
 /**
+ * @internal exported for tests
  * Harvest CC0 visual art & architecture (Met, CMA, AIC with graceful fallback, Wikidata+Commons)
  * and pin at `("museum-cc0", "culture:art-architecture-catalog")`.
  */
@@ -540,10 +542,10 @@ export async function harvestCultureArtArchitectureIntoVault(
   const fetchImpl = options?.fetchImpl ?? globalThis.fetch;
   const gapMs = options?.requestGapMs ?? 150;
   const [met, cma, aic, commons] = await Promise.all([
-    fetchMetCatalogWorks(fetchImpl, options?.metPerQuery ?? 5, gapMs),
-    fetchCmaCatalogWorks(fetchImpl, options?.cmaLimit ?? 40),
+    fetchMetCatalogWorks(fetchImpl, options?.metPerQuery ?? 10, gapMs),
+    fetchCmaCatalogWorks(fetchImpl, options?.cmaLimit ?? 120),
     fetchAicCatalogWorks(fetchImpl, options?.aicLimit ?? 40),
-    fetchWorldArtAndArchitectureCommons(fetchImpl, options?.sparqlLimit ?? 60),
+    fetchWorldArtAndArchitectureCommons(fetchImpl, options?.sparqlLimit ?? 100),
   ]);
   const combined = [...met, ...cma, ...aic, ...commons];
   const pinned = await pinCultureCatalog(
@@ -563,6 +565,7 @@ export async function harvestCultureArtArchitectureIntoVault(
 }
 
 /**
+ * @internal exported for tests
  * Harvest pre-1926 music/audio, 1895–1930 early PD cinema, and dated historic maps/scientific
  * papers from Commons + Wikidata + Internet Archive, and pin at
  * `("commons", "culture:music-cinema-science-catalog")`.
@@ -673,12 +676,13 @@ export async function harvestCultureCatalogsIntoVault(
 
   const runIsolated = async (name: string, fn: () => Promise<unknown>): Promise<void> => {
     try {
-      results[name] = await fn();
+      const res = await fn();
+      results[name] = res;
+      console.log(`[culture-harvest] ${name}:`, JSON.stringify(res));
     } catch (error) {
-      errors.push({
-        source: name,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      const msg = error instanceof Error ? error.message : String(error);
+      errors.push({ source: name, message: msg });
+      console.warn(`[culture-harvest] ${name} error: ${msg}`);
     }
   };
 

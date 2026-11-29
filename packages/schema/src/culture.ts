@@ -213,6 +213,23 @@ export const CultureDensitySchema = z.object({
 });
 export type CultureDensity = z.infer<typeof CultureDensitySchema>;
 
+function verifyCultureShardCitations(
+  shard: {
+    works: ReadonlyArray<{ citationId: string }>;
+    zeitgeists?: ReadonlyArray<{ citations: readonly string[] }> | undefined;
+    sources: ReadonlyArray<{ id: string }>;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const sourceIds = new Set(shard.sources.map((s) => s.id));
+  shard.works.forEach((w, i) => {
+    verifyCitationIds(sourceIds, [w.citationId], ["works", i, "citationId"], ctx);
+  });
+  shard.zeitgeists?.forEach((zItem, i) => {
+    verifyCitationIds(sourceIds, zItem.citations, ["zeitgeists", i, "citations"], ctx);
+  });
+}
+
 export const CultureEraShardSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -225,15 +242,7 @@ export const CultureEraShardSchema = z
     zeitgeists: z.array(YearZeitgeistSchema).optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
-  .superRefine((shard, ctx) => {
-    const sourceIds = new Set(shard.sources.map((s) => s.id));
-    for (const [i, w] of shard.works.entries()) {
-      verifyCitationIds(sourceIds, [w.citationId], ["works", i, "citationId"], ctx);
-    }
-    for (const [i, zItem] of (shard.zeitgeists ?? []).entries()) {
-      verifyCitationIds(sourceIds, zItem.citations, ["zeitgeists", i, "citations"], ctx);
-    }
-  });
+  .superRefine(verifyCultureShardCitations);
 export type CultureEraShard = z.infer<typeof CultureEraShardSchema>;
 
 export const CultureQueryResponseSchema = z.object({

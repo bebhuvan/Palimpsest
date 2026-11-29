@@ -317,7 +317,7 @@ describe("culture-media & culture-ocr", () => {
     const routes: ReadonlyArray<[string, (url: string) => Response]> = [
       ["api.artic.edu", () => new Response("Cloudflare", { status: 403 })],
       [
-        "metmuseum.org/public/collection/v1/search",
+        "metmuseum.org/public/collection/v1.1/search",
         (url) => jsonResponse(url.includes("ukiyo-e") ? { objectIDs: [45434] } : { objectIDs: [] }),
       ],
       [
@@ -493,6 +493,127 @@ describe("culture-media & culture-ocr", () => {
     expect(good.status).toBe("pinned");
     expect(good.payload?.chapters.length).toBe(2);
     expect((await vault.get("internet-archive", "ocr:good_ocr")).status).toBe("hit");
+    vault.close();
+  });
+
+  it("parses GUTINDEX.ALL fallback, preserves negative BCE lifespans, and strips MARC $b", async () => {
+    const { vault, rawDir } = createTempEnv();
+    const gutindex = [
+      "Header text before listings",
+      "<===LISTINGS===>",
+      "TITLE and AUTHOR                                                     EBOOK NO.",
+      "",
+      "The Republic $b On Justice, by Plato                                      1497",
+      "  [Language: English]",
+      "Analects of Confucius, by Confucius                                       3330",
+      "Copyrighted Contemporary Text, by Modern Author                           9999C",
+      "<===End of listings===>",
+    ].join("\n");
+
+    await vault.put(
+      {
+        source: "wikidata",
+        key: "Q859",
+        revision: "1",
+        retrieved: "2026-11-29",
+        licence: "CC0-1.0",
+      },
+      ENCODER.encode(
+        JSON.stringify({
+          id: "Q859",
+          lastrevid: 10,
+          labels: { en: { value: "Plato" } },
+          descriptions: { en: { value: "classical Greek philosopher" } },
+          sitelinks: { enwiki: { title: "Plato" } },
+          claims: {
+            P31: [
+              {
+                rank: "normal",
+                mainsnak: {
+                  snaktype: "value",
+                  datatype: "wikibase-item",
+                  datavalue: {
+                    type: "wikibase-entityid",
+                    value: { "entity-type": "item", id: "Q5" },
+                  },
+                },
+              },
+            ],
+            P569: [
+              {
+                rank: "normal",
+                mainsnak: {
+                  snaktype: "value",
+                  datatype: "time",
+                  datavalue: {
+                    type: "time",
+                    value: {
+                      time: "-0428-00-00T00:00:00Z",
+                      precision: 9,
+                      calendarmodel: "http://www.wikidata.org/entity/Q1985727",
+                    },
+                  },
+                },
+              },
+            ],
+            P570: [
+              {
+                rank: "normal",
+                mainsnak: {
+                  snaktype: "value",
+                  datatype: "time",
+                  datavalue: {
+                    type: "time",
+                    value: {
+                      time: "-0348-00-00T00:00:00Z",
+                      precision: 9,
+                      calendarmodel: "http://www.wikidata.org/entity/Q1985727",
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("query.wikidata.org")) return jsonResponse({ results: { bindings: [] } });
+      if (url.includes("GUTINDEX.ALL")) return new Response(gutindex, { status: 200 });
+      if (url.includes("gutendex.com/books")) {
+        return jsonResponse({
+          next: null,
+          results: [
+            {
+              id: 3330,
+              title: "Analects",
+              languages: ["en"],
+              authors: [{ name: "Confucius", birth_year: -551, death_year: -479 }],
+              subjects: ["Philosophy"],
+              bookshelves: [],
+            },
+          ],
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const res = await harvestCultureGutenbergIntoVault(vault, rawDir, {
+      fetchImpl: mockFetch,
+      extraQids: ["Q859"],
+    });
+    expect(res.total).toBe(2);
+    const works = await readCultureCatalog(vault, "gutenberg", "culture:gutenberg-catalog");
+    const republic = works.find((w) => w.gutenbergId === 1497);
+    const analects = works.find((w) => w.gutenbergId === 3330);
+    expect(republic?.title).toBe("The Republic On Justice");
+    expect(republic?.year).toBeLessThan(0);
+    expect(republic?.year).toBeGreaterThanOrEqual(-428);
+    expect(analects?.year).toBeLessThan(0);
+    expect(analects?.year).toBeGreaterThanOrEqual(-551);
+    expect(works.some((w) => w.gutenbergId === 9999)).toBe(false);
     vault.close();
   });
 });

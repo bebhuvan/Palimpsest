@@ -5866,8 +5866,34 @@ describe("deterministic live doors", () => {
       },
     });
     expect(msUrl).toBe("https://api.moonshot.ai/v1/chat/completions");
+    expect(msBody.thinking).toEqual({ type: "disabled" });
+    expect(msBody.temperature).toBeUndefined();
+    expect(msBody.stream).toBe(true);
+    expect(msBody.stream_options).toEqual({ include_usage: true });
     expect(msBody.reasoning_effort).toBeUndefined();
     expect(msRes.parsed).toEqual({ extracted: true });
+
+    let k3Body: Record<string, unknown> = {};
+    await completeJsonObject({
+      modelSpec: "moonshot/kimi-k3.1-pro-highspeed",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-ms-unit-test",
+      fetchImpl: async (_url, init) => {
+        k3Body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: '{"extracted":true}' } }],
+            usage: { prompt_tokens: 100, completion_tokens: 20 },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(k3Body.reasoning_effort).toBe("low");
+    expect(k3Body.temperature).toBeUndefined();
+    expect(k3Body.thinking).toBeUndefined();
+    expect(k3Body.stream).toBe(true);
 
     const batchPayload = buildAnthropicMessageParams({
       model: "claude-haiku-5-5",

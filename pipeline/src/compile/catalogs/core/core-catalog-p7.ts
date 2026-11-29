@@ -212,7 +212,6 @@ export const P7_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Sixteen-Year Overland Manuscript Odyssey",
         summary:
           "Xuanzang carried Sanskrit logic, monastic law, and eyewitness notes from Nalanda across the Pamirs back to Tang Chang'an.",
-        dossierSlug: "nalanda-gupta-420",
       },
       {
         id: "arc-p7-xuanzang-sogdiana",
@@ -391,7 +390,6 @@ export const P7_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Andalusi-Maghrebi Scholarly Exile",
         summary:
           "Maimonides carried Cordoban and Fez philosophical training across North Africa into Ayyubid Fustat.",
-        dossierSlug: "cordoba-al-andalus-965",
       },
       {
         id: "arc-p7-fustat-muziris",
@@ -402,7 +400,6 @@ export const P7_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "Cairo Geniza Indian Ocean Spice Ledger",
         summary:
           "Judeo-Arabic letters archived in Fustat tracked bronze goods, silk, lacquer, and pepper shipments across the Red Sea to Kerala.",
-        dossierSlug: "muziris-red-sea-60",
       },
     ],
     beacons: [
@@ -1293,7 +1290,6 @@ export const P7_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         label: "North-Coast Javanese Batik & Teak Craft",
         summary:
           "Jepara artisans exported hand-carved teak furniture and wax-resist batik textiles along the Java Sea.",
-        dossierSlug: "bali-subak-temples-1071",
       },
     ],
     beacons: [

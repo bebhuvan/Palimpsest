@@ -304,8 +304,29 @@ export const NIM_MODEL_TUNING = {
 
 function shouldStreamRequest(route: ResolvedModelRoute, opts: JsonCompletionOptions): boolean {
   return (
-    opts.stream ?? (route.route === "nvidia" && route.model === "minimaxai/minimax-m3.1-flash")
+    opts.stream ??
+    (route.route === "moonshot" ||
+      (route.route === "nvidia" && route.model === "minimaxai/minimax-m3.1-flash"))
   );
+}
+
+function applyMoonshotRoutingFields(
+  payload: Record<string, unknown>,
+  model: string,
+  opts: JsonCompletionOptions,
+): void {
+  if (/^kimi-k2\.6\b/i.test(model)) {
+    if (opts.reasoningEffort !== "high" && opts.reasoningEffort !== "max") {
+      payload.thinking = { type: "disabled" };
+    }
+    return;
+  }
+  if (/^kimi-k3/i.test(model)) {
+    payload.reasoning_effort =
+      opts.reasoningEffort === "high" || opts.reasoningEffort === "max"
+        ? opts.reasoningEffort
+        : "low";
+  }
 }
 
 function applyProviderRoutingFields(
@@ -325,7 +346,11 @@ function applyProviderRoutingFields(
     }
     return;
   }
-  if (route.route !== "fireworks" && route.route !== "moonshot") {
+  if (route.route === "moonshot") {
+    applyMoonshotRoutingFields(payload, route.model, opts);
+    return;
+  }
+  if (route.route !== "fireworks") {
     // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
     payload.reasoning_effort = opts.reasoningEffort ?? "low";
   }
@@ -356,13 +381,13 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
       reasoning_effort: opts.reasoningEffort ?? "low",
     });
   }
-  const temperature =
-    route.route === "moonshot" && /^kimi-k[23]/i.test(route.model) ? 1 : (opts.temperature ?? 0.35);
+  // Kimi K2/K3 models fix temperature per thinking mode (passing a mismatched value returns HTTP 400).
+  const omitTemperature = route.route === "moonshot" && /^kimi-k[23]/i.test(route.model);
   const payload: Record<string, unknown> = {
     model: route.model,
     messages,
     response_format: { type: "json_object" },
-    temperature,
+    ...(omitTemperature ? {} : { temperature: opts.temperature ?? 0.35 }),
     max_tokens: opts.maxTokens ?? 2800,
   };
   if (shouldStreamRequest(route, opts)) {

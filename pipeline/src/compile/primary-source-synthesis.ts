@@ -27,14 +27,14 @@ import {
   YearZeitgeistPayloadSchema,
 } from "@palimpsest/schema";
 import type { z } from "zod";
-import {
-  CURATED_ARCHIVE_OCR_CATALOG,
-  type OcrBookPayload,
-  trimCleanSentences,
-} from "../sources/index.ts";
+import { CURATED_ARCHIVE_OCR_CATALOG, trimCleanSentences } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
 import { CORE_DOSSIER_SPECS, type CoreDossierSpec } from "./catalogs/core/core-catalog.ts";
-import { VAULT_CULTURE_PINS } from "./culture-shards.ts";
+import {
+  deduplicateWorks,
+  loadCuratedOcrCultureWorks,
+  VAULT_CULTURE_PINS,
+} from "./culture-shards.ts";
 import {
   type ArchiveOcrSliceResult,
   buildArchiveOcrCitation,
@@ -160,18 +160,18 @@ const ZEITGEIST_SYSTEM_PROMPT = `You synthesize cross-continental Year Zeitgeist
 Connect simultaneous literary, scientific, legal, artistic, and civic currents across multiple world regions in ONE historical moment using ONLY works and dossiers supplied in the prompt.
 
 OUTPUT FIELDS (strict JSON):
-- "headline": 10-200 chars. Crisp thematic headline capturing the global cultural horizon around the target year.
-- "summary": 60-800 chars. Concrete, flowing overview linking events and works across regions without clichés.
-- "crossContinentalThreads": 2-4 objects, each with:
+- "headline": 10-160 chars. Crisp thematic headline capturing the global cultural horizon around the target year.
+- "summary": STRICTLY 140-640 chars (2-3 crisp sentences, NEVER exceed 700 chars). Concrete, flowing overview linking events and works across regions without clichés.
+- "crossContinentalThreads": 2-3 objects, each with:
   - "regions": 2-4 region IDs from the supplied items.
-  - "title": 6-120 chars.
-  - "insight": 40-450 chars comparing the regions concretely.
-  - "workIds": 1-6 exact IDs copied verbatim from ALLOWED WORK IDS (when non-empty).
+  - "title": 6-100 chars.
+  - "insight": STRICTLY 60-360 chars (NEVER exceed 400 chars) comparing the regions concretely.
+  - "workIds": REQUIRED non-empty array of 1-4 exact IDs copied verbatim from ALLOWED WORK IDS.
 - "citations": Array of >=1 exact string IDs copied verbatim from ALLOWED CITATION IDS.
 
 GUARDRAILS:
 - Zero AI clichés, zero meta-prompt words, zero year-zero phrasing, zero parenthetical academic citations.
-- Mention ONLY years explicitly attested in the supplied evidence.
+- Mention ONLY years explicitly written in CULTURAL WORKS IN WINDOW, CONTEMPORARY HISTORICAL DOSSIERS, or ARCHIVE.ORG OCR PRIMARY SLICES (never cite external/mythical/modern edition years not printed there).
 - Return strictly ONE raw JSON object.`;
 
 function digestSha256(text: string): string {
@@ -313,6 +313,19 @@ function applyUrlAndWorkIdChecks<TSchema extends z.ZodType<Record<string, unknow
   return null;
 }
 
+function stripNonProseGroundingFields(data: Record<string, unknown>): Record<string, unknown> {
+  const { citations: _citations, sourceUrl: _sourceUrl, ...rest } = data;
+  if (!Array.isArray(rest.crossContinentalThreads)) return rest;
+  return {
+    ...rest,
+    crossContinentalThreads: rest.crossContinentalThreads.map((t) => {
+      if (!t || typeof t !== "object") return t;
+      const { workIds: _workIds, ...threadProse } = t as Record<string, unknown>;
+      return threadProse;
+    }),
+  };
+}
+
 function validateBriefingDraft<TSchema extends z.ZodType<Record<string, unknown>>>(
   item: PreparedWorkItem<TSchema>,
   rawParsed: unknown,
@@ -366,7 +379,8 @@ function validateBriefingDraft<TSchema extends z.ZodType<Record<string, unknown>
   checkProseStringsHygiene(proseStrings, hygiene);
   if (hygiene.length > 0) return { ok: false, error: hygiene.join("; ") };
 
-  const grounding = auditCandidateGrounding(parsed.data, item.attestedYears);
+  const groundingTarget = stripNonProseGroundingFields(parsed.data);
+  const grounding = auditCandidateGrounding(groundingTarget, item.attestedYears);
   if (!grounding.ok) {
     return {
       ok: false,
@@ -411,67 +425,17 @@ async function loadVaultCatalogPinWorks(
   }
 }
 
-async function loadCuratedOcrCultureWork(
-  vault: Vault,
-  entry: (typeof CURATED_ARCHIVE_OCR_CATALOG)[number],
-): Promise<{ work: CultureWork; cit: SourceCitation } | undefined> {
-  const ocrHit = await vault.get("internet-archive", `ocr:${entry.iaId}`);
-  if (ocrHit.status !== "hit") return undefined;
-  try {
-    const book = JSON.parse(DECODER.decode(ocrHit.bytes)) as Partial<OcrBookPayload>;
-    const firstText = book.chapters?.find((c) => c.text.trim().length >= 80)?.text;
-    if (!firstText) return undefined;
-    const cit = buildArchiveOcrCitation(entry.iaId, {
-      ...(book.title ? { title: book.title } : {}),
-      ...(book.author ? { creator: book.author } : {}),
-      ...(book.year !== undefined ? { year: book.year } : {}),
-      ...(book.url ? { url: book.url } : {}),
-      pdBasis: entry.sourceBasis,
-    });
-    const work = CultureWorkSchema.parse({
-      id: `ia-ocr-${entry.iaId}`,
-      title: entry.title,
-      creator: entry.creator,
-      year: entry.historicalYear,
-      dateLabel: formatYear(entry.historicalYear),
-      datePrecision: "exact",
-      medium: "book",
-      form: "Primary Archive",
-      region: entry.region,
-      lang: "en",
-      repository: "internet-archive",
-      pdBasis: entry.sourceBasis,
-      license: "Public Domain",
-      sourceUrl: book.url ?? `https://archive.org/details/${encodeURIComponent(entry.iaId)}`,
-      excerpt: trimCleanSentences(firstText, 1100),
-      iaId: entry.iaId,
-      ...(entry.dossierSlugs ? { dossierSlugs: [...entry.dossierSlugs] } : {}),
-      ...(entry.politySlugs ? { politySlugs: [...entry.politySlugs] } : {}),
-      importance: 88,
-      citationId: cit.id,
-    });
-    return { work, cit };
-  } catch {
-    return undefined;
-  }
-}
-
 async function loadVaultCultureWorks(vault: Vault): Promise<{
   works: CultureWork[];
   sourceMap: Map<string, SourceCitation>;
 }> {
-  const works: CultureWork[] = [];
+  const rawWorks: CultureWork[] = [];
   const sourceMap = new Map<string, SourceCitation>();
   for (const pin of VAULT_CULTURE_PINS) {
-    await loadVaultCatalogPinWorks(vault, pin, works);
+    await loadVaultCatalogPinWorks(vault, pin, rawWorks);
   }
-  for (const entry of CURATED_ARCHIVE_OCR_CATALOG) {
-    const item = await loadCuratedOcrCultureWork(vault, entry);
-    if (!item) continue;
-    sourceMap.set(item.cit.id, item.cit);
-    works.push(item.work);
-  }
-  return { works, sourceMap };
+  rawWorks.push(...(await loadCuratedOcrCultureWorks(vault, sourceMap)));
+  return { works: deduplicateWorks(rawWorks), sourceMap };
 }
 
 function formatOcrSlicesLines(slices: readonly ArchiveOcrSliceResult[]): string[] {

@@ -4,6 +4,7 @@ import type { CultureWork, YearZeitgeist } from "@palimpsest/schema";
 
 const MAX_ROWS_PER_FILE = 4000;
 const INSERT_BATCH_SIZE = 50;
+const MAX_STATEMENT_BYTES = 64 * 1024;
 
 const WORK_INSERT_PREFIX =
   "INSERT INTO culture_works (id, title, creator, year, year_end, medium, region, lang, repository, importance, excerpt, description, form, place_label, payload_json) VALUES\n";
@@ -59,9 +60,22 @@ interface SqlRowGroup {
 }
 
 function pushChunkStatements(lines: string[], prefix: string, tuples: readonly string[]): void {
-  for (let i = 0; i < tuples.length; i += INSERT_BATCH_SIZE) {
-    lines.push(`${prefix}${tuples.slice(i, i + INSERT_BATCH_SIZE).join(",\n")};`);
+  let batch: string[] = [];
+  let bytes = Buffer.byteLength(prefix, "utf8") + 4;
+  for (const tuple of tuples) {
+    const tupleBytes = Buffer.byteLength(tuple, "utf8") + 2;
+    if (
+      batch.length > 0 &&
+      (batch.length >= INSERT_BATCH_SIZE || bytes + tupleBytes > MAX_STATEMENT_BYTES)
+    ) {
+      lines.push(`${prefix}${batch.join(",\n")};`);
+      batch = [];
+      bytes = Buffer.byteLength(prefix, "utf8") + 4;
+    }
+    batch.push(tuple);
+    bytes += tupleBytes;
   }
+  if (batch.length > 0) lines.push(`${prefix}${batch.join(",\n")};`);
 }
 
 function clearCultureChunks(d1Dir: string): void {

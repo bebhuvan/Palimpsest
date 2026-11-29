@@ -39,8 +39,15 @@ import {
   YearZeitgeistPayloadSchema,
   YearZeitgeistSchema,
 } from "@palimpsest/schema";
-import { type IndexedLetter, isBannedTierDWork, trimCleanSentences } from "../sources/index.ts";
+import {
+  CURATED_ARCHIVE_OCR_CATALOG,
+  type IndexedLetter,
+  isBannedTierDWork,
+  type OcrBookPayload,
+  trimCleanSentences,
+} from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import { buildArchiveOcrCitation } from "./evidence-packet.ts";
 
 const DECODER = new TextDecoder();
 const ENCODER = new TextEncoder();
@@ -433,6 +440,64 @@ async function readSingleVaultCatalog(
   return works;
 }
 
+async function loadSingleCuratedOcrWork(
+  vault: Vault,
+  entry: (typeof CURATED_ARCHIVE_OCR_CATALOG)[number],
+  sourceMap: Map<string, SourceCitation>,
+): Promise<CultureWork | undefined> {
+  const ocrHit = await vault.get("internet-archive", `ocr:${entry.iaId}`);
+  if (ocrHit.status !== "hit") return undefined;
+  try {
+    const book = JSON.parse(DECODER.decode(ocrHit.bytes)) as Partial<OcrBookPayload>;
+    const firstText = book.chapters?.find((c) => c.text.trim().length >= 80)?.text;
+    if (!firstText) return undefined;
+    const cit = buildArchiveOcrCitation(entry.iaId, {
+      ...(book.title ? { title: book.title } : {}),
+      ...(book.author ? { creator: book.author } : {}),
+      ...(book.year !== undefined ? { year: book.year } : {}),
+      ...(book.url ? { url: book.url } : {}),
+      pdBasis: entry.sourceBasis,
+    });
+    if (!sourceMap.has(cit.id)) sourceMap.set(cit.id, cit);
+    return CultureWorkSchema.parse({
+      id: `ia-ocr-${entry.iaId}`,
+      title: entry.title,
+      creator: entry.creator,
+      year: entry.historicalYear,
+      dateLabel: formatYear(entry.historicalYear),
+      datePrecision: "exact",
+      medium: "book",
+      form: "Primary Archive",
+      region: entry.region,
+      lang: "en",
+      repository: "internet-archive",
+      pdBasis: entry.sourceBasis,
+      license: "Public Domain",
+      sourceUrl: book.url ?? `https://archive.org/details/${encodeURIComponent(entry.iaId)}`,
+      excerpt: trimCleanSentences(firstText, 1100),
+      iaId: entry.iaId,
+      ...(entry.dossierSlugs ? { dossierSlugs: [...entry.dossierSlugs] } : {}),
+      ...(entry.politySlugs ? { politySlugs: [...entry.politySlugs] } : {}),
+      importance: 88,
+      citationId: cit.id,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export async function loadCuratedOcrCultureWorks(
+  vault: Vault,
+  sourceMap: Map<string, SourceCitation>,
+): Promise<CultureWork[]> {
+  const works: CultureWork[] = [];
+  for (const entry of CURATED_ARCHIVE_OCR_CATALOG) {
+    const work = await loadSingleCuratedOcrWork(vault, entry, sourceMap);
+    if (work) works.push(work);
+  }
+  return works;
+}
+
 async function loadVaultCultureCatalogs(
   vault: Vault,
   sourceMap: Map<string, SourceCitation>,
@@ -441,6 +506,7 @@ async function loadVaultCultureCatalogs(
   for (const pinSpec of VAULT_CULTURE_PINS) {
     works.push(...(await readSingleVaultCatalog(vault, pinSpec, sourceMap)));
   }
+  works.push(...(await loadCuratedOcrCultureWorks(vault, sourceMap)));
   return works;
 }
 
@@ -634,7 +700,21 @@ function mergeWorkPair(existing: CultureWork, incoming: CultureWork): CultureWor
   return merged as CultureWork;
 }
 
-function deduplicateWorks(works: readonly CultureWork[]): CultureWork[] {
+function attachNotesBeforeDedup(
+  works: readonly CultureWork[],
+  sourceNotes: ReadonlyMap<string, string>,
+): CultureWork[] {
+  return works.map((work) => {
+    const note =
+      work.fromTheSourceNote ??
+      sourceNotes.get(work.id) ??
+      sourceNotes.get(toPassSlug(work.id)) ??
+      sourceNotes.get(toPassSlug(work.title));
+    return note ? { ...work, fromTheSourceNote: note } : work;
+  });
+}
+
+export function deduplicateWorks(works: readonly CultureWork[]): CultureWork[] {
   const byKey = new Map<string, CultureWork>();
   for (const work of works) {
     const key = workDedupeKey(work);
@@ -1102,7 +1182,7 @@ export async function compileCultureArtifacts(
 
   const zeitgeists = input.vault ? await loadVaultZeitgeists(input.vault, sourceMap) : [];
   const sourceNotes = input.vault ? await loadVaultCultureSourceNotes(input.vault) : new Map();
-  const deduped = deduplicateWorks(rawWorks);
+  const deduped = deduplicateWorks(attachNotesBeforeDedup(rawWorks, sourceNotes));
   const linkIndex = buildCrossLinkIndex(input.dossiers, input.briefs, input.entitySummaries);
   const linked = crossLinkAndAttachNotes(deduped, linkIndex, sourceNotes);
   const allWorks = linked.sort(

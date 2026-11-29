@@ -32,7 +32,7 @@ export const INSIGHT_OVERLAY_SHAPE = {
   causalChain: z.array(CausalStepSchema).min(3).max(5).optional(),
   deepInsights: z.array(DeepInsightSchema).min(1).max(4).optional(),
   mythVsEvidence: z.array(MythCheckSchema).min(1).max(2).optional(),
-  archivalSilences: z.string().min(24).max(880).optional(),
+  archivalSilences: z.string().min(24).max(1100).optional(),
 } as const;
 
 export function verifyInsightCitations(
@@ -60,6 +60,9 @@ export const THEMATIC_INSIGHT_THEMES = [
   "blood-wars-shocks",
   "money-economics",
   "mind-science-folklore",
+  "follies-satire-absurdities",
+  "great-minds-philosophy",
+  "frightful-wars-reckonings",
 ] as const;
 export const ThematicInsightThemeSchema = z.enum(THEMATIC_INSIGHT_THEMES);
 export type ThematicInsightTheme = z.infer<typeof ThematicInsightThemeSchema>;
@@ -91,6 +94,24 @@ export const THEMATIC_INSIGHT_META: Record<
     subtitle:
       "Observatories, mathematical treatises, heterodox cave rationalists, healing traditions, and folk epics across regions.",
     lens: "Beliefs & Craft",
+  },
+  "follies-satire-absurdities": {
+    label: "Follies, Satire & Grand Absurdities",
+    subtitle:
+      "Financial manias (Tulip, South Sea), court jesters and folk wits (Nasreddin Hodja, Birbal, Tenali Rama, Erasmus), Pompeii graffiti, Emperor Norton, War of the Bucket, Great Emu War, 1904 Olympic Marathon, and Edo comic manuals.",
+    lens: "Voices & Craft",
+  },
+  "great-minds-philosophy": {
+    label: "Great Minds & Philosophical Ruptures",
+    subtitle:
+      "Rival schools of logic, skepticism, ethics, and dissent from Laozi, Nagarjuna, Carvaka, Epicurus, and Stoics through Ibn Rushd, Maimonides, Spinoza, Kant, Wollstonecraft, Ambedkar, and Arendt.",
+    lens: "Beliefs & Mind",
+  },
+  "frightful-wars-reckonings": {
+    label: "Frightful Wars & Moral Reckonings",
+    subtitle:
+      "Unflinching structural accounts of catastrophic wars, famines, forced labor, and moral reckonings grounded in logistics and primary testimonies without triumphalism or sensationalism.",
+    lens: "Shocks & Reckonings",
   },
 };
 

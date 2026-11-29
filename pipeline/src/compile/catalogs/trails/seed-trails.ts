@@ -4,6 +4,7 @@ import { buildBraidedOriginTrails } from "./seed-trails-braided.ts";
 import { buildExpansionOriginTrails } from "./seed-trails-expansion.ts";
 import { buildM4OriginTrails } from "./seed-trails-m4.ts";
 import { buildP6OriginTrails } from "./seed-trails-p6.ts";
+import { buildP8OriginTrails } from "./seed-trails-p8.ts";
 
 export function buildOriginTrails(): OriginTrail[] {
   return [
@@ -976,5 +977,6 @@ export function buildOriginTrails(): OriginTrail[] {
     ...buildBraidedOriginTrails(),
     ...buildM4OriginTrails(),
     ...buildP6OriginTrails(),
+    ...buildP8OriginTrails(),
   ];
 }

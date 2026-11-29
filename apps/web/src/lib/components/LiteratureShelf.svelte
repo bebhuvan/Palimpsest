@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { CuratedFairUseQuote, LiteratureWork, WorldRegion, Year } from "@palimpsest/schema";
-import { onMount } from "svelte";
+import { untrack } from "svelte";
 import {
   LITERATURE_REPO_LABELS,
   loadLiteratureArchives,
@@ -32,13 +32,14 @@ const {
 let works = $state<LiteratureWork[]>([]);
 let loading = $state(false);
 let loadError = $state(false);
+let loadSeq = 0;
 
-async function fetchWorks() {
-  if (works.length > 0 || loading) return;
+async function fetchWorks(seq: number) {
   loading = true;
   loadError = false;
   try {
     const shard = await loadLiteratureArchives();
+    if (seq !== loadSeq) return;
     works = selectRelevantLiterature(shard.works, {
       dossierSlug,
       politySlug,
@@ -48,9 +49,9 @@ async function fetchWorks() {
       limit,
     });
   } catch {
-    loadError = true;
+    if (seq === loadSeq) loadError = true;
   } finally {
-    loading = false;
+    if (seq === loadSeq) loading = false;
   }
 }
 
@@ -60,14 +61,13 @@ $effect(() => {
   region;
   from;
   to;
-  works = [];
-  if (lazyLoad && typeof window !== "undefined") {
-    void fetchWorks();
-  }
-});
-
-onMount(() => {
-  if (lazyLoad) void fetchWorks();
+  limit;
+  if (!lazyLoad || typeof window === "undefined") return;
+  untrack(() => {
+    const seq = ++loadSeq;
+    works = [];
+    void fetchWorks(seq);
+  });
 });
 </script>
 

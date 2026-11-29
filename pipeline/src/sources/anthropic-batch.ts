@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type AnthropicMessagePayload,
   buildAnthropicHeaders,
@@ -25,10 +26,16 @@ export function resolveAnthropicBatchRates(modelSpec: string): AnthropicBatchRat
   if (model.startsWith("claude-haiku-5-5")) {
     return { freshIn: 0.05, cachedRead: 0.005, cacheWrite: 0.1, out: 0.25 };
   }
+  if (model.startsWith("claude-opus")) {
+    return { freshIn: 2.5, cachedRead: 0.25, cacheWrite: 5.0, out: 12.5 };
+  }
+  if (model.startsWith("claude-sonnet") || model.startsWith("claude-fable")) {
+    return { freshIn: 1.5, cachedRead: 0.15, cacheWrite: 3.0, out: 7.5 };
+  }
   if (model.startsWith("claude-haiku-4-5")) {
     return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 1.0, out: 2.5 };
   }
-  return { freshIn: 0.5, cachedRead: 0.05, cacheWrite: 1.0, out: 2.5 };
+  return { freshIn: 1.5, cachedRead: 0.15, cacheWrite: 3.0, out: 7.5 };
 }
 
 /** Compute exact USD cost for one Anthropic Batch item including cache creation & cache read tokens. */
@@ -150,8 +157,9 @@ export async function submitAnthropicBatch(
   const apiKey = resolveApiKey(opts.apiKey);
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
   const timeoutMs = opts.timeoutMs ?? 60_000;
+  const { sanitizedItems } = sanitizeBatchCustomIds(requests);
   const payload = {
-    requests: requests.map((item) => ({
+    requests: sanitizedItems.map((item) => ({
       custom_id: item.customId,
       params: buildAnthropicMessageParams({
         model: item.model.replace(/^anthropic\//, "").trim(),
@@ -343,6 +351,33 @@ export function estimateBatchWorstCaseUsd(requests: readonly AnthropicBatchReque
   return total;
 }
 
+const VALID_CUSTOM_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+/**
+ * Sanitize arbitrary caller IDs (e.g. `culture:ia-ocr-...` or >64-char slugs) into Anthropic
+ * Batch's strict `^[a-zA-Z0-9_-]{1,64}$` pattern, returning a bidirectional lookup map.
+ */
+function sanitizeBatchCustomIds(items: readonly AnthropicBatchRequestItem[]): {
+  sanitizedItems: AnthropicBatchRequestItem[];
+  originalBySafeId: Map<string, string>;
+} {
+  const originalBySafeId = new Map<string, string>();
+  const used = new Set<string>();
+  const sanitizedItems = items.map((item) => {
+    let safeId = VALID_CUSTOM_ID_RE.test(item.customId) ? item.customId : "";
+    if (!safeId || used.has(safeId)) {
+      const hash = createHash("sha256").update(item.customId).digest("hex").slice(0, 10);
+      const stem = item.customId.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+      const prefix = stem.slice(0, 53) || "item";
+      safeId = `${prefix}_${hash}`;
+    }
+    used.add(safeId);
+    originalBySafeId.set(safeId, item.customId);
+    return safeId === item.customId ? item : { ...item, customId: safeId };
+  });
+  return { sanitizedItems, originalBySafeId };
+}
+
 /**
  * Submit an Anthropic Message Batch, poll until completion, parse JSON responses, and enforce `maxUsd`.
  */
@@ -363,7 +398,8 @@ export async function runAnthropicBatchJson(
     );
   }
 
-  const submitted = await submitAnthropicBatch(items, opts);
+  const { sanitizedItems, originalBySafeId } = sanitizeBatchCustomIds(items);
+  const submitted = await submitAnthropicBatch(sanitizedItems, opts);
   const status =
     submitted.processing_status === "ended"
       ? submitted
@@ -371,9 +407,13 @@ export async function runAnthropicBatchJson(
   if (!status.results_url) {
     throw new Error(`Anthropic batch ${status.id} ended without results_url`);
   }
-  const results = await fetchAnthropicBatchResults(status.results_url, opts);
+  const rawResults = await fetchAnthropicBatchResults(status.results_url, opts);
+  const results = rawResults.map((res) => ({
+    ...res,
+    customId: originalBySafeId.get(res.customId) ?? res.customId,
+  }));
   const modelByCustomId = new Map(items.map((item) => [item.customId, item.model]));
-  const fallbackModel = opts.model ?? items[0]?.model ?? "claude-haiku-5-5";
+  const fallbackModel = opts.model ?? items[0]?.model ?? "claude-sonnet-5-5";
   let totalUsd = 0;
   for (const res of results) {
     if (!res.parsedUsage) continue;

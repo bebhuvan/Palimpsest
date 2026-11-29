@@ -79,9 +79,8 @@ afterEach(() => {
 describe("Stage 2 primary-source pipeline", () => {
   it("balances Archive.org OCR catalog across 8 regions, rejects Tier D, and harvests via mocked fetch", async () => {
     const { regionCounts } = validateCuratedArchiveOcrCatalog(CURATED_ARCHIVE_OCR_CATALOG);
-    expect(CURATED_ARCHIVE_OCR_CATALOG.length).toBeGreaterThanOrEqual(28);
-    expect(CURATED_ARCHIVE_OCR_CATALOG.length).toBeLessThanOrEqual(32);
-    for (const r of WORLD_REGIONS) expect(regionCounts[r]).toBeGreaterThanOrEqual(3);
+    expect(CURATED_ARCHIVE_OCR_CATALOG.length).toBeGreaterThanOrEqual(48);
+    for (const r of WORLD_REGIONS) expect(regionCounts[r]).toBeGreaterThanOrEqual(5);
     expect(() =>
       validateCuratedArchiveOcrCatalog([
         {

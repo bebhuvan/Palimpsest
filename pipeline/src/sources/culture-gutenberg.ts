@@ -27,7 +27,9 @@ import { extractSitelinksFast, parseWikidataEntity, summarizeWikidataEntity } fr
 
 const PG_CATALOG_URLS = [
   "https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv.gz",
+  "https://aleph.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
   "http://aleph.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
+  "https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv",
   "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz",
   "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv",
 ] as const;
@@ -209,6 +211,14 @@ interface GutenbergSparqlRow {
   coord?: { value?: string };
 }
 
+interface GutenbergAuthorSparqlRow {
+  author?: { value?: string };
+  pgAuthorId?: { value?: string };
+  authorLabel?: { value?: string };
+  birth?: { value?: string };
+  death?: { value?: string };
+}
+
 function applySparqlAnchor(index: WikidataJoinIndex, row: GutenbergSparqlRow): void {
   const ebookId = Number(row.ebookId?.value);
   const parsedDate = parseDateYearWithPrecision(row.date?.value);
@@ -230,31 +240,85 @@ function applySparqlAnchor(index: WikidataJoinIndex, row: GutenbergSparqlRow): v
   }
 }
 
+function applySparqlAuthorAnchor(index: WikidataJoinIndex, row: GutenbergAuthorSparqlRow): void {
+  const qidMatch = /\/(Q[1-9]\d*)$/.exec(row.author?.value ?? "");
+  const qidParsed = QidSchema.safeParse(qidMatch?.[1]);
+  if (!qidParsed.success) return;
+  const birthYear = parseDateYearWithPrecision(row.birth?.value)?.year;
+  const deathYear = parseDateYearWithPrecision(row.death?.value)?.year;
+  if (birthYear === undefined && deathYear === undefined) return;
+  const anchor: WikidataAuthorAnchor = {
+    qid: qidParsed.data,
+    ...(birthYear !== undefined ? { birthYear } : {}),
+    ...(deathYear !== undefined ? { deathYear } : {}),
+  };
+  const pgAuthorId = row.pgAuthorId?.value?.trim();
+  if (pgAuthorId && !index.byPgAuthorId.has(pgAuthorId)) {
+    index.byPgAuthorId.set(pgAuthorId, anchor);
+  }
+  const label = row.authorLabel?.value?.trim();
+  if (label) {
+    const key = normalizeCultureKey(label, "");
+    if (!index.byAuthorName.has(key)) index.byAuthorName.set(key, anchor);
+  }
+}
+
+async function fetchPaginatedSparql<TRow>(
+  buildQuery: (limit: number, offset: number) => string,
+  onRow: (row: TRow) => void,
+  fetchImpl: typeof fetch,
+  pageSize: number,
+  maxPages: number,
+): Promise<void> {
+  for (let page = 0; page < maxPages; page += 1) {
+    const sparql = buildQuery(pageSize, page * pageSize);
+    const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`;
+    try {
+      const data = await fetchJsonWithRetry<{ results?: { bindings?: TRow[] } }>(
+        url,
+        { headers: { Accept: "application/sparql-results+json" } },
+        fetchImpl,
+      );
+      const rows = data.results?.bindings ?? [];
+      for (const row of rows) onRow(row);
+      if (rows.length < pageSize) break;
+    } catch {
+      // offline or rate-limited SPARQL: rely cleanly on Vault + Standard Ebooks + lifespan anchors
+      break;
+    }
+  }
+}
+
 async function mergeGutenbergSparql(
   index: WikidataJoinIndex,
   fetchImpl: typeof fetch,
-  limit = 6000,
+  pageSize = 4000,
 ): Promise<void> {
-  const sparql = `SELECT ?item ?ebookId ?lbl ?albl ?date WHERE {
+  await fetchPaginatedSparql<GutenbergSparqlRow>(
+    (limit, offset) => `SELECT ?item ?ebookId ?lbl ?albl ?date WHERE {
   ?item wdt:P2034 ?ebookId ;
         rdfs:label ?lbl .
   FILTER(LANG(?lbl) = "en")
   { ?item wdt:P577 ?date . } UNION { ?item wdt:P571 ?date . }
   OPTIONAL { ?item wdt:P50 ?a . ?a rdfs:label ?albl . FILTER(LANG(?albl) = "en") }
-} LIMIT ${limit}`;
-  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`;
-  try {
-    const data = await fetchJsonWithRetry<{ results?: { bindings?: GutenbergSparqlRow[] } }>(
-      url,
-      { headers: { Accept: "application/sparql-results+json" } },
-      fetchImpl,
-    );
-    for (const row of data.results?.bindings ?? []) {
-      applySparqlAnchor(index, row);
-    }
-  } catch {
-    // offline or rate-limited SPARQL: rely cleanly on Vault + Standard Ebooks + lifespan anchors
-  }
+} LIMIT ${limit} OFFSET ${offset}`,
+    (row) => applySparqlAnchor(index, row),
+    fetchImpl,
+    pageSize,
+    4,
+  );
+  await fetchPaginatedSparql<GutenbergAuthorSparqlRow>(
+    (limit, offset) => `SELECT ?author ?pgAuthorId ?authorLabel ?birth ?death WHERE {
+  ?author wdt:P1938 ?pgAuthorId .
+  OPTIONAL { ?author rdfs:label ?authorLabel . FILTER(LANG(?authorLabel) = "en") }
+  OPTIONAL { ?author wdt:P569 ?birth . }
+  OPTIONAL { ?author wdt:P570 ?death . }
+} LIMIT ${limit} OFFSET ${offset}`,
+    (row) => applySparqlAuthorAnchor(index, row),
+    fetchImpl,
+    3000,
+    5,
+  );
 }
 
 function isGzipBuffer(bytes: Uint8Array): boolean {
@@ -273,7 +337,7 @@ async function loadOrDownloadPgCatalogCsv(
   for (const url of PG_CATALOG_URLS) {
     const res = await fetchImpl(url, {
       headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest-beta.workers.dev)" },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(45_000),
     }).catch(() => undefined);
     if (!res?.ok) continue;
     try {
@@ -638,6 +702,14 @@ interface PgCsvColumns {
   colSubjects: number;
 }
 
+function cleanMarcSubfields(raw: string): string {
+  return raw
+    .replace(/\s*:\s*\$[a-z](?:\s+|$)/gi, ": ")
+    .replace(/\s*\$[a-z](?:\s+|$)/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function processGutenbergCsvRow(
   vault: Vault,
   row: string[],
@@ -648,11 +720,7 @@ async function processGutenbergCsvRow(
   const type = cellAt(row, cols.colType);
   if (type !== "" && type !== "Text") return { kind: "skip" };
   const ebookId = Number(cellAt(row, cols.colId));
-  const title = cellAt(row, cols.colTitle)
-    .replace(/\s*:\s*\$[a-z]\s+/gi, ": ")
-    .replace(/\s*\$[a-z]\s+/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const title = cleanMarcSubfields(cellAt(row, cols.colTitle));
   if (!Number.isInteger(ebookId) || ebookId <= 0 || !title) return { kind: "skip" };
 
   const authorMeta = parseGutenbergAuthorField(cellAt(row, cols.colAuthors));
@@ -671,7 +739,7 @@ async function processGutenbergCsvRow(
     return { kind: "skip" };
 
   const lang = (cellAt(row, cols.colLang).split(/[;,]/)[0] ?? "en").trim() || "en";
-  const subjects = cellAt(row, cols.colSubjects);
+  const subjects = cleanMarcSubfields(cellAt(row, cols.colSubjects));
   const medium = inferTextMedium(`${subjects} ${title}`);
   const excerpt = await readPinnedGutenbergExcerpt(vault, ebookId);
   return {

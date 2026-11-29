@@ -20,7 +20,7 @@ import {
   type YearZeitgeist,
   YearZeitgeistSchema,
 } from "@palimpsest/schema";
-import { errorResponse, jsonResponse } from "./http.ts";
+import { errorResponse, jsonResponse, readEdgeCache, writeEdgeCache } from "./http.ts";
 
 interface FacetRow {
   key: string;
@@ -194,23 +194,6 @@ function buildResponseSources(
     });
   }
   return [...map.values()];
-}
-
-function readEdgeCache(): Cache | undefined {
-  if (typeof caches === "undefined") return undefined;
-  return (caches as CacheStorage & { default?: Cache }).default;
-}
-
-async function writeEdgeCache(
-  cache: Cache | undefined,
-  request: Request | undefined,
-  response: Response,
-  ctx: ExecutionContext | undefined,
-): Promise<void> {
-  if (!cache || request?.method !== "GET") return;
-  const putPromise = cache.put(request, response.clone());
-  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
-  else await putPromise;
 }
 
 function parseFacetResults(

@@ -24,6 +24,38 @@ export function errorResponse(status: number, error: string): Response {
   return jsonResponse({ error }, status, "no-store");
 }
 
+export function readEdgeCache(): Cache | undefined {
+  if (typeof caches === "undefined") return undefined;
+  return (caches as CacheStorage & { default?: Cache }).default;
+}
+
+export async function writeEdgeCache(
+  cache: Cache | undefined,
+  request: Request | undefined,
+  response: Response,
+  ctx: ExecutionContext | undefined,
+): Promise<void> {
+  if (!cache || request?.method !== "GET" || !response.ok) return;
+  const putPromise = cache.put(request, response.clone());
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+  else await putPromise;
+}
+
+export async function withEdgeCache(
+  request: Request,
+  ctx: ExecutionContext | undefined,
+  compute: () => Promise<Response>,
+): Promise<Response> {
+  const cache = request.method === "GET" ? readEdgeCache() : undefined;
+  if (cache) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  }
+  const response = await compute();
+  await writeEdgeCache(cache, request, response, ctx);
+  return response;
+}
+
 /** Extract and validate a relative R2 object key under `prefix`, rejecting path traversal. */
 export function extractSafeR2Key(pathname: string, prefix: string): string | null {
   if (!pathname.startsWith(prefix)) return null;

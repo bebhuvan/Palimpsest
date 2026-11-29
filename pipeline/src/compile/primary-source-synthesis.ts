@@ -70,7 +70,8 @@ const DEFAULT_BRIEFING_MAX_USD = 0.5;
 const DECODER = new TextDecoder();
 
 const ZEITGEIST_TARGET_YEARS: readonly Year[] = [
-  -500, -323, -44, 100, 750, 1000, 1258, 1492, 1605, 1776, 1848, 1868, 1919, 1929, 1947,
+  -2100, -1750, -1200, -700, -500, -323, -44, 100, 350, 645, 750, 830, 1000, 1150, 1258, 1348, 1450,
+  1492, 1526, 1605, 1690, 1776, 1815, 1848, 1868, 1919, 1929, 1947, 1960, 1991,
 ];
 
 type SourceBriefingScope = "dossier" | "polity" | "culture";
@@ -151,8 +152,9 @@ OUTPUT FIELDS (strict JSON):
 - "citations": Array of >=1 exact string IDs copied verbatim from ALLOWED CITATION IDS.
 
 GUARDRAILS:
+- Extract substantive historical narrative, testimony, decree, dialogue, or description — NEVER Table of Contents listings, dot-leaders ("....."), section outlines, or modern editor/translator prefaces.
 - Zero AI clichés ("tapestry", "testament", "beacon", "vibrant", "pivotal", "not just", "not only", "not merely").
-- Zero meta-prompt words ("evidence packet", "supplied notes", "the dossier", "Wikipedia article").
+- Zero meta-prompt words ("evidence packet", "supplied notes", "dossier", "Wikipedia article", "source materials", "Note:").
 - Zero ungrounded years: mention ONLY years attested in the supplied evidence.
 - Return strictly ONE raw JSON object.`;
 
@@ -170,7 +172,8 @@ OUTPUT FIELDS (strict JSON):
 - "citations": Array of >=1 exact string IDs copied verbatim from ALLOWED CITATION IDS.
 
 GUARDRAILS:
-- Zero AI clichés, zero meta-prompt words, zero year-zero phrasing, zero parenthetical academic citations.
+- Zero AI clichés, zero meta-prompt words (NEVER write "dossier", "Note:", "source materials", "evidence packet", or cite a window label as a work), zero year-zero phrasing, zero parenthetical academic citations.
+- Every region listed in crossContinentalThreads[].regions must correspond cleanly to the regions of the works cited in that thread's workIds.
 - Mention ONLY years explicitly written in CULTURAL WORKS IN WINDOW, CONTEMPORARY HISTORICAL DOSSIERS, or ARCHIVE.ORG OCR PRIMARY SLICES (never cite external/mythical/modern edition years not printed there).
 - Return strictly ONE raw JSON object.`;
 
@@ -377,6 +380,20 @@ function validateBriefingDraft<TSchema extends z.ZodType<Record<string, unknown>
   collectPayloadStrings(parsed.data, proseStrings);
   const hygiene: string[] = [];
   checkProseStringsHygiene(proseStrings, hygiene);
+  if (
+    typeof data.passage === "string" &&
+    /(?:\.{4,}|(?:\.\s){4,}|§\s*\([a-z0-9]\))/i.test(data.passage)
+  ) {
+    hygiene.push(
+      "passage looks like a Table of Contents or section outline rather than primary narrative",
+    );
+  }
+  for (const text of proseStrings) {
+    if (/\b(?:dossier|source materials)\b|(?:-\s*)?Note:/i.test(text)) {
+      hygiene.push("meta-prompt leak (dossier/Note:/source materials) in public text");
+      break;
+    }
+  }
   if (hygiene.length > 0) return { ok: false, error: hygiene.join("; ") };
 
   const groundingTarget = stripNonProseGroundingFields(parsed.data);
@@ -715,6 +732,22 @@ function prepareCultureBriefingItem(
   };
 }
 
+function formatZeitgeistWorkLines(
+  matchedWorks: readonly CultureWork[],
+  matchedDossiers: readonly CoreDossierSpec[],
+): string[] {
+  if (matchedWorks.length > 0) {
+    return matchedWorks.map(
+      (w) =>
+        `- [${w.id}] (${w.region}, ${w.medium}, ${formatYear(w.year)}) "${w.title}" by ${w.creator} [cit:${w.citationId}]: ${trimCleanSentences(w.excerpt ?? w.stanzas?.join(" / ") ?? w.description ?? "", 260)}`,
+    );
+  }
+  return matchedDossiers.map(
+    (d) =>
+      `- [wp-${d.slug}] (${d.region}, dossier, ${formatYear(d.focalYear)}) "${d.title}" [cit:wp-${d.slug}]: ${d.headline}`,
+  );
+}
+
 async function prepareZeitgeistItem(
   vault: Vault,
   year: Year,
@@ -769,14 +802,12 @@ async function prepareZeitgeistItem(
     }
   }
   if (matchedWorks.length === 0 && matchedDossiers.length === 0) return undefined;
+  const workLines = formatZeitgeistWorkLines(matchedWorks, matchedDossiers);
 
   const userPrompt = [
     `YEAR ZEITGEIST TARGET: ${formatYear(year)} (window ±${window}y)`,
     "CULTURAL WORKS IN WINDOW:",
-    ...matchedWorks.map(
-      (w) =>
-        `- [${w.id}] (${w.region}, ${w.medium}, ${formatYear(w.year)}) "${w.title}" by ${w.creator} [cit:${w.citationId}]: ${trimCleanSentences(w.excerpt ?? w.stanzas?.join(" / ") ?? w.description ?? "", 260)}`,
-    ),
+    ...workLines,
     ...(matchedDossiers.length > 0
       ? [
           "",
@@ -942,9 +973,30 @@ async function filterPendingItems<TSchema extends z.ZodType<Record<string, unkno
   return { prepared, skipped };
 }
 
+function scoreDossierForBriefing(spec: CoreDossierSpec): number {
+  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(spec.slug));
+  const hasVoice = Boolean(spec.voice);
+  const hasWikisource =
+    spec.voice?.archive === "wikisource" || Boolean(spec.voice?.wikisourceTitle);
+  return (hasOcr ? 60 : 0) + (hasVoice ? 25 : 0) + (hasWikisource ? 15 : 0);
+}
+
+function scorePolityForBriefing(slug: string): number {
+  const hasOcr = CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(slug));
+  const linkedDossiers = CORE_DOSSIER_SPECS.filter((d) => d.hostPolitySlug === slug);
+  const hasLinkedPrimary = linkedDossiers.some(
+    (d) =>
+      Boolean(d.voice) || CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(d.slug)),
+  );
+  const hasLinkedWikisource = linkedDossiers.some(
+    (d) => d.voice?.archive === "wikisource" || Boolean(d.voice?.wikisourceTitle),
+  );
+  return (hasOcr ? 80 : 10) + (hasLinkedPrimary ? 25 : 0) + (hasLinkedWikisource ? 15 : 0);
+}
+
 /**
- * Synthesize `source.briefing` ("From the Source") enrichment passes across dossiers (24–32),
- * polities (16–24), and landmark Culture works (30+).
+ * Synthesize `source.briefing` ("From the Source") enrichment passes across dossiers (64),
+ * polities (44), and landmark Culture works (36).
  */
 export async function runSynthesizePrimarySourceBriefings(
   opts: PrimarySourceSynthesisOptions = {},
@@ -959,12 +1011,10 @@ export async function runSynthesizePrimarySourceBriefings(
     if (scopes.includes("dossier")) {
       const dossierBatch = selectBalancedBatch(
         CORE_DOSSIER_SPECS,
-        { slugs: opts.slugs, limit: opts.limit ?? 28, balanced: true },
+        { slugs: opts.slugs, limit: opts.limit ?? 64, balanced: true },
         {
           getSlug: (d) => d.slug,
-          score: (d) =>
-            (CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.dossierSlugs?.includes(d.slug)) ? 60 : 0) +
-            (d.voice ? 25 : 0),
+          score: scoreDossierForBriefing,
           getBucket: (d) => d.region,
           label: "dossier",
         },
@@ -977,11 +1027,10 @@ export async function runSynthesizePrimarySourceBriefings(
       const polities = collectPolityTargets(rootDir);
       const polityBatch = selectBalancedBatch(
         polities,
-        { slugs: opts.slugs, limit: opts.limit ?? 20, balanced: true },
+        { slugs: opts.slugs, limit: opts.limit ?? 44, balanced: true },
         {
           getSlug: (p) => p.slug,
-          score: (p) =>
-            CURATED_ARCHIVE_OCR_CATALOG.some((e) => e.politySlugs?.includes(p.slug)) ? 80 : 10,
+          score: (p) => scorePolityForBriefing(p.slug),
           getBucket: (p) => p.region,
           label: "polity",
         },
@@ -1023,8 +1072,8 @@ export async function runSynthesizePrimarySourceBriefings(
 }
 
 /**
- * Synthesize `culture.zeitgeist` Year Zeitgeist passes across 15 pivotal world-historical years
- * (`-500` to `1947`) grounded in pinned Culture works, Block D OCR slices, and dossiers.
+ * Synthesize `culture.zeitgeist` Year Zeitgeist passes across 30 pivotal world-historical years
+ * (`-2100` to `1991`) grounded in pinned Culture works, Block D OCR slices, and dossiers.
  */
 export async function runSynthesizeYearZeitgeists(opts: BatchPassOptions = {}): Promise<void> {
   const rootDir = opts.rootDir ?? process.cwd();

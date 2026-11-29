@@ -41,6 +41,7 @@ import {
   RuntimeCapabilitiesSchema,
   type StoryBeacon,
   SynthesisOverlaySchema,
+  THEMATIC_INSIGHT_THEMES,
   ThematicInsightShardSchema,
   VoicesArchivesShardSchema,
   verifyEnrichmentPassRecord,
@@ -74,6 +75,10 @@ import {
   extractClaimedYears,
 } from "../src/compile/grounding-gate.ts";
 import { runBuild } from "../src/compile/index.ts";
+import {
+  compileAllThematicInsightShards,
+  INSIGHT_PASS_SPECS,
+} from "../src/compile/insight-shards.ts";
 import { compileLandOutline } from "../src/compile/land-outline.ts";
 import {
   computeMissingLensDomains,
@@ -688,6 +693,14 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
         ),
       );
       expect(insightShard.theme).toBe("multilingual-contrasts");
+      for (const theme of THEMATIC_INSIGHT_THEMES) {
+        const p = join(tempRoot, `apps/web/static/api/v1/insights/${theme}.json`);
+        expect(existsSync(p)).toBe(true);
+        expect(readFileSync(p).length).toBeLessThanOrEqual(260 * 1024);
+        expect(ThematicInsightShardSchema.parse(JSON.parse(readFileSync(p, "utf8"))).theme).toBe(
+          theme,
+        );
+      }
       expect(() =>
         ThematicInsightShardSchema.parse({
           ...insightShard,
@@ -4875,7 +4888,7 @@ describe("deterministic live doors", () => {
     });
   });
 
-  it("parses multilingual BCE ranges, bare between-year clauses, and Claude 5.x model variants", () => {
+  it("parses multilingual BCE ranges, bare between-year clauses, and Claude 5.x model variants", async () => {
     const mlAttested = extractAttestedYears([
       "Fundada em 1450–1400 a.C. em Napata.",
       "Échanges entre 1200–1150 av. J.-C. et 1050–900 v. Chr., puis 1069 to 945 a.C.",
@@ -4912,16 +4925,73 @@ describe("deterministic live doors", () => {
       ),
     ).toEqual({ ok: false, ungroundedYears: [600, 800], totalYears: 2 });
 
-    for (const model5 of ["claude-haiku-5", "claude-5-sonnet", "claude-5.5-sonnet"]) {
+    const claudeCases: Array<[string, { type: string }]> = [
+      ["claude-haiku-5-5", { type: "disabled" }],
+      ["claude-sonnet-5-5", { type: "between_tools" }],
+      ["claude-opus-5-5", { type: "between_tools" }],
+      ["claude-fable-5-2", { type: "adaptive" }],
+    ];
+    for (const [model5, expectedThinking] of claudeCases) {
       const params = buildAnthropicMessageParams({
         model: model5,
         systemPrompt: "sys",
         userPrompt: "usr",
         temperature: 0.4,
       });
-      expect(params.thinking).toEqual({ type: "disabled" });
+      expect(params.thinking).toEqual(expectedThinking);
       expect("temperature" in params).toBe(false);
     }
+
+    const sanitizedBatch = await runAnthropicBatchJson(
+      [
+        {
+          customId: `culture:ia-ocr-${"a".repeat(60)}`,
+          model: "anthropic/claude-sonnet-5-5",
+          systemPrompt: "sys",
+          userPrompt: "usr",
+          maxTokens: 200,
+        },
+      ],
+      {
+        apiKey: "sk-ant-mock-batch",
+        maxUsd: 1,
+        pollIntervalMs: 0,
+        fetchImpl: async (url, init) => {
+          const target = String(url);
+          if (target.endsWith("/v1/messages/batches") && init?.method === "POST") {
+            const payload = JSON.parse(String(init.body ?? "{}")) as {
+              requests: Array<{ custom_id: string }>;
+            };
+            const submittedId = payload.requests[0]?.custom_id ?? "";
+            expect(submittedId).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+            return new Response(
+              JSON.stringify({
+                id: "msgbatch_sanitized",
+                processing_status: "ended",
+                results_url: `https://api.anthropic.com/v1/messages/batches/msgbatch_sanitized/results?id=${encodeURIComponent(submittedId)}`,
+              }),
+              { status: 200 },
+            );
+          }
+          const submittedId = new URL(target).searchParams.get("id") ?? "";
+          return new Response(
+            JSON.stringify({
+              custom_id: submittedId,
+              result: {
+                type: "succeeded",
+                message: {
+                  content: [{ type: "text", text: '{"ok":true}' }],
+                  usage: { input_tokens: 10, output_tokens: 5 },
+                },
+              },
+            }),
+            { status: 200 },
+          );
+        },
+      },
+    );
+    expect(sanitizedBatch.results[0]?.customId).toBe(`culture:ia-ocr-${"a".repeat(60)}`);
+    expect(sanitizedBatch.results[0]?.ok).toBe(true);
 
     const claude4 = buildAnthropicMessageParams({
       model: "claude-haiku-4-5-20251001",
@@ -5961,6 +6031,100 @@ describe("deterministic live doors", () => {
       });
       expect(okPkt.blockF.ok).toBe(true);
       expect(formatEvidencePacketPrompt(okPkt)).toContain("BLOCK D — PRIMARY ARCHIVE EXCERPTS");
+    } finally {
+      vault.close();
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("compiles the 3 new thematic insight shards with real citations and byte caps from Vault passes", async () => {
+    expect(INSIGHT_PASS_SPECS.map((s) => s.theme)).toEqual([...THEMATIC_INSIGHT_THEMES]);
+    const tmpRoot = mkdtempSync(join(tmpdir(), "palimpsest-insights-"));
+    const vault = new Vault(tmpRoot);
+    try {
+      await vault.putEnrichmentPass({
+        schemaVersion: 1,
+        targetKind: "entity",
+        slug: "tulip-mania-1637",
+        passId: "insights.follies-satire-absurdities",
+        domain: "critique",
+        promptVersion: "insight-v1.0",
+        model: "anthropic/claude-haiku-5-5",
+        synthesizedAt: "2026-11-29T00:00:00.000Z",
+        evidenceSha256: "a".repeat(64),
+        evidenceTier: "rich",
+        citations: ["wd-q219217"],
+        payload: {
+          angle: "Haarlem tavern futures collapsed before bulbs bloomed",
+          insight:
+            "Contract books in Haarlem taverns priced single Semper Augustus bulbs above canal houses until February 1637 buyers simply declined to appear.",
+          primaryHook: "1637 Haarlem guild pamphlet dialogues (Waermondt ende Gaergoedt)",
+        },
+      });
+      await vault.putEnrichmentPass({
+        schemaVersion: 1,
+        targetKind: "discovery",
+        slug: "epicurus-garden-athens",
+        passId: "insights.great-minds-philosophy",
+        domain: "mind",
+        promptVersion: "insight-v1.0",
+        model: "anthropic/claude-haiku-5-5",
+        synthesizedAt: "2026-11-29T00:00:00.000Z",
+        evidenceSha256: "b".repeat(64),
+        evidenceTier: "rich",
+        citations: ["wd-q43216"],
+        payload: {
+          angle: "Atomist physics dissolved civic fear of afterlife torment",
+          insight:
+            "Epicurus grounded ethics in sensory pleasure and mortal atoms, admitting women and enslaved students into his Athenian walled garden.",
+          primaryHook: "Letter to Menoeceus preserved in Diogenes Laertius",
+        },
+      });
+      await vault.putEnrichmentPass({
+        schemaVersion: 1,
+        targetKind: "conflict",
+        slug: "congo-free-state-1885",
+        passId: "insights.frightful-wars-reckonings",
+        domain: "society",
+        promptVersion: "insight-v1.0",
+        model: "anthropic/claude-haiku-5-5",
+        synthesizedAt: "2026-11-29T00:00:00.000Z",
+        evidenceSha256: "c".repeat(64),
+        evidenceTier: "rich",
+        citations: ["wd-q76048"],
+        payload: {
+          angle: "Force Publique rubber quotas enforced village hostage-taking",
+          insight:
+            "Leopold II's concession companies extracted wild rubber through armed hostage compounds until Roger Casement and E. D. Morel published consular depositions.",
+          primaryHook: "1904 Casement Report to the British Foreign Office",
+        },
+      });
+
+      const shards = await compileAllThematicInsightShards({
+        vault,
+        generatedAt: "2026-11-29T00:00:00.000Z",
+        sourceMode: "pinned-fallback",
+        dossiers: [],
+        entities: [],
+        conflicts: [],
+        beliefs: [],
+        discoveries: [],
+        voices: [],
+      });
+
+      expect(shards.size).toBe(7);
+      const follies = shards.get("follies-satire-absurdities");
+      const philosophy = shards.get("great-minds-philosophy");
+      const reckonings = shards.get("frightful-wars-reckonings");
+      expect(follies?.entries).toHaveLength(1);
+      expect(follies?.entries[0]?.citations).toEqual(["wd-q219217"]);
+      expect(philosophy?.entries).toHaveLength(1);
+      expect(philosophy?.entries[0]?.citations).toEqual(["wd-q43216"]);
+      expect(reckonings?.entries).toHaveLength(1);
+      expect(reckonings?.entries[0]?.citations).toEqual(["wd-q76048"]);
+      for (const shard of shards.values()) {
+        expect(Buffer.byteLength(JSON.stringify(shard), "utf8")).toBeLessThanOrEqual(260 * 1024);
+      }
     } finally {
       vault.close();
       rmSync(tmpRoot, { recursive: true, force: true });

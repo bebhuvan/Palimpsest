@@ -111,6 +111,10 @@ function ensureCatalog(): Promise<void> {
 
 onMount(() => {
   void ensureCatalog();
+  const themeParam = new URL(window.location.href).searchParams.get("theme");
+  if (themeParam && (THEMATIC_INSIGHT_THEMES as readonly string[]).includes(themeParam)) {
+    void openInsightTheme(themeParam as ThematicInsightTheme);
+  }
 });
 
 const entityBySlug = $derived(new Map(entities.map((e) => [e.slug, e])));
@@ -310,7 +314,16 @@ const litKinds = $derived([...new Set(litWorks.map((w) => w.kind))].sort());
 let activeInsightTheme = $state<ThematicInsightTheme | null>(null);
 let insightEntries = $state<ThematicInsightEntry[]>([]);
 let insightLoading = $state(false);
+let insightError = $state<string | null>(null);
 let insightRegion = $state<WorldRegion | "all">("all");
+let insightEra = $state<SearchEraId>("all");
+let insightQuery = $state("");
+let surpriseInsight = $state<{ theme: ThematicInsightTheme; entry: ThematicInsightEntry } | null>(null);
+let surpriseLoading = $state(false);
+const INSIGHT_REGION_OPTIONS: ReadonlyArray<{ id: WorldRegion | "all"; label: string }> = [
+  { id: "all", label: "All regions" },
+  ...WORLD_REGIONS.map((r) => ({ id: r, label: REGION_LABELS[r] })),
+];
 
 async function openInsightTheme(theme: ThematicInsightTheme) {
   if (activeInsightTheme === theme) {
@@ -319,23 +332,73 @@ async function openInsightTheme(theme: ThematicInsightTheme) {
   }
   activeInsightTheme = theme;
   insightLoading = true;
+  insightError = null;
   try {
     const shard = await loadThematicInsightShard(theme);
     if (activeInsightTheme === theme) insightEntries = shard.entries;
+  } catch {
+    if (activeInsightTheme === theme) {
+      insightEntries = [];
+      insightError = "This thematic archive has not been compiled yet.";
+    }
   } finally {
-    insightLoading = false;
+    if (activeInsightTheme === theme) insightLoading = false;
   }
 }
 
-const filteredInsightEntries = $derived(
-  insightEntries.filter((e) => insightRegion === "all" || e.region === insightRegion),
-);
+async function pickSurpriseInsight() {
+  if (surpriseLoading) return;
+  surpriseLoading = true;
+  try {
+    const pool = [...THEMATIC_INSIGHT_THEMES];
+    const pickedTheme =
+      pool[Math.floor(Math.random() * pool.length)] ?? "follies-satire-absurdities";
+    const shard = await loadThematicInsightShard(pickedTheme);
+    const candidates = shard.entries.filter((e) => e.id !== surpriseInsight?.entry.id);
+    const entry =
+      candidates[Math.floor(Math.random() * candidates.length)] ?? shard.entries[0];
+    if (entry) {
+      surpriseInsight = { theme: pickedTheme, entry };
+      activeInsightTheme = pickedTheme;
+      insightEntries = shard.entries;
+      insightError = null;
+    }
+  } catch {
+    insightError = "Could not load a surprise insight shard right now.";
+  } finally {
+    surpriseLoading = false;
+  }
+}
+
+const filteredInsightEntries = $derived.by(() => {
+  const { yearFrom, yearTo } = eraBounds(insightEra);
+  const needle = insightQuery.trim().toLowerCase();
+  return insightEntries.filter((e) => {
+    if (insightRegion !== "all" && e.region !== insightRegion) return false;
+    if (yearFrom !== undefined && e.year < yearFrom) return false;
+    if (yearTo !== undefined && e.year > yearTo) return false;
+    if (!needle) return true;
+    return (
+      e.angle.toLowerCase().includes(needle) ||
+      e.title.toLowerCase().includes(needle) ||
+      e.insight.toLowerCase().includes(needle) ||
+      (e.primaryHook?.toLowerCase().includes(needle) ?? false)
+    );
+  });
+});
 
 function insightHref(e: ThematicInsightEntry): string {
   if (e.dossierSlug) return `/dossier/${e.dossierSlug}`;
   if (e.entitySlug) return `/entity/${e.entitySlug}`;
   if (e.politySlug) return `/?polity=${e.politySlug}`;
   return `/explore?q=${encodeURIComponent(e.title)}`;
+}
+
+function insightDoorLabel(e: ThematicInsightEntry): string {
+  if (e.dossierSlug) return "Open Dossier →";
+  if (e.entitySlug) return "Open Entity →";
+  if (e.politySlug) return "Open on Globe →";
+  return "Search Atlas →";
 }
 
 const jsonLd = $derived({
@@ -677,55 +740,119 @@ const jsonLd = $derived({
     </section>
 
     <section id="insights" class="dir-block">
-      <h2>Deep Themes — Cross-Regional Synthesis</h2>
-      <p class="gz-intro">Lazy-loaded dossiers across non-English historiographies, structural shocks, daily economics, and natural philosophy.</p>
-      <div class="filters">
-        <nav class="types" aria-label="Select thematic insight archive">
-          {#each THEMATIC_INSIGHT_THEMES as theme (theme)}
-            <button
-              type="button"
-              class="gz-tab"
-              aria-pressed={activeInsightTheme === theme}
-              onclick={() => openInsightTheme(theme)}
-            >
-              {THEMATIC_INSIGHT_META[theme].label}
-            </button>
-          {/each}
-        </nav>
-        {#if activeInsightTheme}
-          <div class="selects">
-            <label>
-              <span class="visually-hidden">Region</span>
-              <select bind:value={insightRegion}>
-                <option value="all">All regions</option>
-                {#each WORLD_REGIONS as r (r)}<option value={r}>{REGION_LABELS[r]}</option>{/each}
-              </select>
-            </label>
+      <div class="lit-dir-head">
+        <div>
+          <h2>Deep Themes — Cross-Regional Synthesis</h2>
+          <p class="gz-intro">Seven lazy-loaded thematic archives across non-English historiographies, follies and satire, philosophical ruptures, daily economics, natural philosophy, and moral reckonings.</p>
+        </div>
+        <button type="button" class="gz-action" onclick={pickSurpriseInsight} disabled={surpriseLoading}>
+          <span class="gz-medal"><Icon name="wander" size={16} /></span>
+          {surpriseLoading ? "Pulling a thread…" : "Surprise Rabbit Hole"}
+        </button>
+      </div>
+      {#if surpriseInsight}
+        {@const se = surpriseInsight.entry}
+        <div class="surprise-spotlight">
+          <div class="hit-title-row">
+            <span class="insight-lens">{THEMATIC_INSIGHT_META[surpriseInsight.theme].label} · {se.dateLabel}</span>
+            <div class="insight-doors">
+              <a href={insightHref(se)} class="door-badge">{insightDoorLabel(se)}</a>
+              <a href={`/?year=${se.year}`} class="door-badge globe-door">Globe ({se.dateLabel}) →</a>
+            </div>
           </div>
-          <span class="gz-aside tabular">{filteredInsightEntries.length} insights</span>
-        {/if}
+          <p class="surprise-angle">{se.angle}</p>
+          <p class="hit-what">{se.title} · {REGION_LABELS[se.region]}</p>
+          <p class="hit-blurb">{se.insight}</p>
+          {#if se.primaryHook}<p class="hit-hook">Primary: {se.primaryHook}</p>{/if}
+        </div>
+      {/if}
+      <div class="insight-grid" role="group" aria-label="Select thematic insight archive">
+        {#each THEMATIC_INSIGHT_THEMES as theme (theme)}
+          {@const meta = THEMATIC_INSIGHT_META[theme]}
+          {@const active = activeInsightTheme === theme}
+          <button
+            type="button"
+            class="insight-card"
+            class:active
+            aria-pressed={active}
+            onclick={() => openInsightTheme(theme)}
+          >
+            <span class="insight-card-top">
+              <span class="insight-lens">{meta.lens}</span>
+              <span class="insight-toggle">{active ? "Close ×" : "Open →"}</span>
+            </span>
+            <span class="insight-card-title">{meta.label}</span>
+            <span class="insight-card-sub">{meta.subtitle}</span>
+          </button>
+        {/each}
       </div>
       {#if activeInsightTheme}
-        {#if insightLoading}
-          <p class="gz-intro">Loading {THEMATIC_INSIGHT_META[activeInsightTheme].label}…</p>
-        {:else if filteredInsightEntries.length === 0}
-          <p class="gz-intro">No thematic briefs compiled for this selection yet.</p>
-        {:else}
-          <ol class="hits">
-            {#each filteredInsightEntries.slice(0, 72) as e (e.id)}
-              <li>
-                <a href={insightHref(e)} class="hit">
-                  <span class="hit-date">{e.dateLabel}</span>
-                  <span class="hit-main">
-                    <span class="hit-title">{e.angle}</span>
-                    <span class="hit-what">{e.title} · {REGION_LABELS[e.region]}{e.contrastLangs?.length ? ` · ${e.contrastLangs.join("/")}` : ""}</span>
-                    <span class="hit-blurb">{e.insight}</span>
-                  </span>
-                </a>
-              </li>
-            {/each}
-          </ol>
-        {/if}
+        {@const activeMeta = THEMATIC_INSIGHT_META[activeInsightTheme]}
+        <div class="insight-panel">
+          <div class="insight-panel-head">
+            <div>
+              <span class="insight-lens">{activeMeta.lens}</span>
+              <h3>{activeMeta.label}</h3>
+              <p class="gz-intro">{activeMeta.subtitle}</p>
+            </div>
+            <span class="gz-aside tabular">{filteredInsightEntries.length} insights</span>
+          </div>
+          <div class="filters insight-filters">
+            <label class="insight-search">
+              <span class="visually-hidden">Filter insights by keyword</span>
+              <input
+                type="search"
+                bind:value={insightQuery}
+                placeholder="Filter by thinker, place, or keyword"
+              />
+            </label>
+            <div class="selects">
+              <label>
+                <span class="visually-hidden">Region filter</span>
+                <select aria-label="Region filter" bind:value={insightRegion}>
+                  {#each INSIGHT_REGION_OPTIONS as opt (opt.id)}
+                    <option value={opt.id}>{opt.label}</option>
+                  {/each}
+                </select>
+              </label>
+              <label>
+                <span class="visually-hidden">Era</span>
+                <select bind:value={insightEra}>
+                  {#each SEARCH_ERAS as e (e.id)}<option value={e.id}>{e.id === "all" ? "All eras" : e.shortLabel}</option>{/each}
+                </select>
+              </label>
+            </div>
+          </div>
+          {#if insightLoading}
+            <p class="gz-intro">Loading {activeMeta.label}…</p>
+          {:else if insightError}
+            <p class="gz-intro">{insightError}</p>
+          {:else if filteredInsightEntries.length === 0}
+            <p class="gz-intro">No thematic briefs match this selection yet.</p>
+          {:else}
+            <ol class="hits insight-hits">
+              {#each filteredInsightEntries.slice(0, 72) as e (e.id)}
+                <li>
+                  <div class="hit insight-hit">
+                    <span class="hit-date">{e.dateLabel}</span>
+                    <span class="hit-main">
+                      <span class="hit-title-row">
+                        <a href={insightHref(e)} class="hit-title">{e.angle}</a>
+                        <span class="insight-doors">
+                          <a href={insightHref(e)} class="door-badge">{insightDoorLabel(e)}</a>
+                          <a href={`/?year=${e.year}`} class="door-badge globe-door">Globe ({e.dateLabel}) →</a>
+                        </span>
+                      </span>
+                      <span class="hit-what">{e.title} · {REGION_LABELS[e.region]}{e.contrastLangs?.length ? ` · ${e.contrastLangs.join(" / ").toUpperCase()}` : ""}</span>
+                      <span class="hit-blurb">{e.insight}</span>
+                      {#if e.primaryHook}<span class="hit-hook">Primary: {e.primaryHook}</span>{/if}
+                    </span>
+                  </div>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </div>
       {/if}
     </section>
 
@@ -1267,5 +1394,166 @@ const jsonLd = $derived({
   }
   .lit-dir-head .gz-intro {
     margin: 0;
+  }
+  .insight-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .insight-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 15px 16px 16px;
+    text-align: left;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-top: 2px solid var(--ink);
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  .insight-card:hover,
+  .insight-card:focus-visible {
+    border-color: var(--rubric);
+  }
+  .insight-card.active {
+    border-color: var(--rubric);
+    border-top-color: var(--rubric);
+    background: color-mix(in srgb, var(--rubric) 5%, transparent);
+  }
+  .insight-card-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .insight-lens {
+    font-family: var(--sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--rubric);
+  }
+  .insight-toggle {
+    font-family: var(--sans);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .insight-card-title {
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.22;
+    font-weight: 420;
+  }
+  .insight-card-sub {
+    font-family: var(--serif);
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .insight-panel {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 2px solid var(--ink);
+  }
+  .insight-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 24px;
+  }
+  .insight-panel-head h3 {
+    margin: 4px 0 6px;
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 400;
+  }
+  .insight-panel-head .gz-intro {
+    margin: 0;
+    max-width: 56em;
+  }
+  .insight-filters {
+    margin-top: 14px;
+  }
+  .insight-search {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .insight-search input {
+    width: 100%;
+    height: 38px;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    background: transparent;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink);
+    outline: 0;
+  }
+  .hit-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+  .door-badge {
+    flex: none;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--lapis);
+    border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent);
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+  .door-badge:hover {
+    color: var(--rubric);
+    border-color: var(--rubric);
+  }
+  .insight-doors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .globe-door {
+    color: var(--ink-2);
+    border-color: var(--line-strong);
+  }
+  .surprise-spotlight {
+    margin: 18px 0 6px;
+    padding: 18px 20px;
+    border: 1px solid var(--rubric);
+    border-left: 4px solid var(--rubric);
+    background: color-mix(in srgb, var(--rubric) 4%, transparent);
+  }
+  .surprise-angle {
+    margin: 6px 0 4px;
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.25;
+  }
+  .insight-hit .hit-blurb {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+    max-width: 50em;
+  }
+  .hit-hook {
+    margin-top: 6px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14.5px;
+    color: var(--muted);
   }
 </style>

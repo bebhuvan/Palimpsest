@@ -34,11 +34,11 @@ export interface HarvestCatalogResult {
 }
 
 /**
- * 32 verified Public Domain primary works on Internet Archive (4 per world region across all 8 regions):
+ * 56 verified Public Domain primary works on Internet Archive (7 per world region across all 8 regions):
  * travelogues, chronicles, memoirs, legal codes, diplomatic dispatches, and scientific/civic treatises.
  */
 export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
-  // ── South Asia (4) ──────────────────────────────────────────────────────────
+  // ── South Asia (7) ──────────────────────────────────────────────────────────
   {
     iaId: "in.ernet.dli.2015.280235",
     title: "Arthasastra of Kautilya",
@@ -86,8 +86,43 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["press-freedom", "civic-reform", "multilingual-print", "petitions"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "alberunisindiaac01biru",
+    title: "Alberuni's India (Kitab al-Hind), Vol. 1",
+    creator: "Abu Rayhan al-Biruni (tr. Edward C. Sachau)",
+    year: 1910,
+    historicalYear: 1030,
+    region: "south-asia",
+    dossierSlugs: ["ghazna-nandana-al-biruni-1030", "kashmir-kalhana-lal-ded-1148"],
+    politySlugs: ["ghaznavid-empire"],
+    topics: ["astronomy", "comparative-religion", "mathematics", "sanskrit", "metrology"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "ainiakbarivolum00mubgoog",
+    title: "The Ain-i-Akbari, Vol. 1",
+    creator: "Abu'l-Fazl ibn Mubarak (tr. H. Blochmann)",
+    year: 1873,
+    historicalYear: 1597,
+    region: "south-asia",
+    dossierSlugs: ["fatehpur-sikri-ibadat-1578", "gujarat-indigo-dyevats-1630"],
+    politySlugs: ["mughal-empire"],
+    topics: ["fiscal-survey", "imperial-administration", "guilds", "weights-measures", "astronomy"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "india.history.resource.84791",
+    title: "The High-Caste Hindu Woman",
+    creator: "Pandita Ramabai Sarasvati",
+    year: 1887,
+    historicalYear: 1887,
+    region: "south-asia",
+    dossierSlugs: ["calcutta-rammohun-press-1823"],
+    topics: ["womens-education", "social-reform", "print-advocacy", "legal-reform"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── East Asia (4) ───────────────────────────────────────────────────────────
+  // ── East Asia (7) ───────────────────────────────────────────────────────────
   {
     iaId: "recordofbuddhist00fahsuoft",
     title: "A Record of Buddhistic Kingdoms",
@@ -141,8 +176,46 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["dejima", "edo-roads", "botany", "diplomacy", "ayutthaya"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "ost-history-the_chinese_classics",
+    title:
+      "The Chinese Classics, Vol. 1: Confucian Analects, Great Learning, and Doctrine of the Mean",
+    creator: "Confucius (tr. James Legge)",
+    year: 1895,
+    historicalYear: -479,
+    region: "east-asia",
+    dossierSlugs: ["zhou-iron-chariots-650bce", "sima-qian-ban-zhao-han-91bce"],
+    politySlugs: ["zhou-dynasty"],
+    topics: ["ethics", "civil-governance", "ritual", "classical-chinese"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "artofwaroldestmi00suntuoft",
+    title: "Sun Tzu on the Art of War",
+    creator: "Sunzi (tr. Lionel Giles)",
+    year: 1910,
+    historicalYear: -500,
+    region: "east-asia",
+    dossierSlugs: ["zhou-iron-chariots-650bce"],
+    politySlugs: ["zhou-dynasty"],
+    topics: ["logistics", "statecraft", "diplomacy", "strategy"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "diariesofcourtla00omoruoft",
+    title: "Diaries of Court Ladies of Old Japan",
+    creator:
+      "Murasaki Shikibu, Izumi Shikibu & Takasue's Daughter (tr. Annie Shepley Omori & Kochi Doi)",
+    year: 1920,
+    historicalYear: 1008,
+    region: "east-asia",
+    dossierSlugs: ["heian-kyoto-1008"],
+    politySlugs: ["heian-japan"],
+    topics: ["heian-court", "kana-literature", "womens-diaries", "poetry"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── West Asia & North Africa (4) ────────────────────────────────────────────
+  // ── West Asia & North Africa (7) ────────────────────────────────────────────
   {
     iaId: "cu31924074445523",
     title: "The Code of Hammurabi, King of Babylon",
@@ -191,8 +264,44 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["philosophy", "judeo-arabic", "astronomy", "fustat", "ethics"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "in.ernet.dli.2015.120232",
+    title: "The Travels of Ibn Batuta",
+    creator: "Ibn Battuta (tr. Samuel Lee)",
+    year: 1829,
+    historicalYear: 1354,
+    region: "west-asia-north-africa",
+    dossierSlugs: ["black-death-1348", "timbuktu-1325", "quanzhou-zaytun-port-1280"],
+    politySlugs: ["mamluk-sultanate"],
+    topics: ["rihla", "indian-ocean", "trans-saharan-trade", "legal-courts"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "in.ernet.dli.2015.106792",
+    title: "The Confessions of Al Ghazzali (Al-Munqidh min al-Dalal)",
+    creator: "Abu Hamid al-Ghazali (tr. Claud Field)",
+    year: 1909,
+    historicalYear: 1108,
+    region: "west-asia-north-africa",
+    dossierSlugs: ["merv-khayyam-observatory-1118", "fez-qayrawan-learning-980"],
+    politySlugs: ["great-seljuk-empire"],
+    topics: ["epistemology", "skepticism", "philosophy", "nishapur"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "narrativeoftrave02evli",
+    title: "Narrative of Travels in Europe, Asia, and Africa, in the Seventeenth Century",
+    creator: "Evliya Çelebi (tr. Joseph von Hammer)",
+    year: 1834,
+    historicalYear: 1670,
+    region: "west-asia-north-africa",
+    dossierSlugs: ["istanbul-edirne-sinan-1575", "cairo-beirut-nahda-1885"],
+    politySlugs: ["ottoman-empire"],
+    topics: ["ottoman-guilds", "istanbul", "urban-topography", "travelogue"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── Africa (4) ──────────────────────────────────────────────────────────────
+  // ── Africa (7) ──────────────────────────────────────────────────────────────
   {
     iaId: "queenofshebahero00budgrich",
     title: "The Queen of Sheba & Her Only Son Menyelek (Kebra Nagast)",
@@ -241,8 +350,44 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["customary-law", "land-tenure", "civic-courts", "gold-coast"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "interestingnarra0000olau_b8d0",
+    title: "The Interesting Narrative of the Life of Olaudah Equiano",
+    creator: "Olaudah Equiano",
+    year: 1789,
+    historicalYear: 1789,
+    region: "africa",
+    dossierSlugs: ["haiti-atlantic-1791", "london-wollstonecraft-rights-1792"],
+    topics: ["abolitionism", "autobiography", "atlantic-trade", "igbo-childhood"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "periplusoferythr00schouoft",
+    title: "The Periplus of the Erythraean Sea: Travel and Trade in the Indian Ocean",
+    creator: "Anonymous Alexandrian Navigator (tr. Wilfred H. Schoff)",
+    year: 1912,
+    historicalYear: 60,
+    region: "africa",
+    dossierSlugs: ["aksum-red-sea-350", "meroe-kush-25bce", "madurai-sangam-literature-200"],
+    politySlugs: ["kingdom-of-kush"],
+    topics: ["red-sea", "adulis", "monsoon-navigation", "ivory-spices"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "historyofyorubas00john",
+    title:
+      "The History of the Yorubas: From the Earliest Times to the Beginning of the British Protectorate",
+    creator: "Samuel Johnson",
+    year: 1921,
+    historicalYear: 1897,
+    region: "africa",
+    dossierSlugs: ["ile-ife-oyo-yoruba-1300"],
+    politySlugs: ["oyo-empire"],
+    topics: ["oyo-empire", "ile-ife", "oral-chronicle", "yoruba-institutions"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── Central Asia & Steppe (4) ───────────────────────────────────────────────
+  // ── Central Asia & Steppe (7) ───────────────────────────────────────────────
   {
     iaId: "RuinsOfDesertCathayVolI",
     title: "Ruins of Desert Cathay, Vol. 1",
@@ -290,8 +435,43 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["lhasa", "tashilhunpo", "sanskrit-tibetan-manuscripts", "travelogue"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "india.history.resource.105828",
+    title: "The Tarikh-i-Rashidi: A History of the Moghuls of Central Asia",
+    creator: "Mirza Muhammad Haidar Dughlat (tr. E. Denison Ross & N. Elias)",
+    year: 1895,
+    historicalYear: 1546,
+    region: "central-asia-steppe",
+    dossierSlugs: ["kashgar-balasagun-1070", "herat-nishapur-khorasan-1480"],
+    topics: ["kashgar", "chagatai-chronicle", "pamirs", "kashmir"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "narrativeembass01markgoog",
+    title:
+      "Narrative of the Embassy of Ruy Gonzalez de Clavijo to the Court of Timour at Samarcand, A.D. 1403–6",
+    creator: "Ruy González de Clavijo (tr. Clements R. Markham)",
+    year: 1859,
+    historicalYear: 1406,
+    region: "central-asia-steppe",
+    dossierSlugs: ["herat-nishapur-khorasan-1480", "merv-khayyam-observatory-1118"],
+    politySlugs: ["timurid-empire"],
+    topics: ["samarkand", "timurid-court", "postal-stations", "silk-caravans"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "turkistannotesa03schugoog",
+    title: "Turkistan: Notes of a Journey in Russian Turkistan, Khokand, Bukhara, and Kuldja",
+    creator: "Eugene Schuyler",
+    year: 1876,
+    historicalYear: 1873,
+    region: "central-asia-steppe",
+    dossierSlugs: ["tashkent-bukhara-jadids-1880", "samanid-bukhara-950"],
+    topics: ["tashkent", "bukhara", "oasis-irrigation", "bazaars"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── Europe (4) ──────────────────────────────────────────────────────────────
+  // ── Europe (7) ──────────────────────────────────────────────────────────────
   {
     iaId: "historiesofherod00hero",
     title: "The Histories of Herodotus",
@@ -338,8 +518,42 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["civic-rights", "education", "enlightenment", "legal-personhood"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "praisefolly01erasgoog",
+    title: "The Praise of Folly",
+    creator: "Desiderius Erasmus",
+    year: 1887,
+    historicalYear: 1511,
+    region: "europe",
+    dossierSlugs: ["florence-venice-anatomy-1510"],
+    topics: ["satire", "humanism", "renaissance-print", "scholasticism"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "chiefworksofbene02spin",
+    title: "The Chief Works of Benedict de Spinoza, Vol. 2 (Ethics & Correspondence)",
+    creator: "Baruch Spinoza (tr. R. H. M. Elwes)",
+    year: 1891,
+    historicalYear: 1677,
+    region: "europe",
+    dossierSlugs: ["amsterdam-finance-1602", "galileo-scientific-revolution-1610"],
+    politySlugs: ["dutch-republic"],
+    topics: ["ethics", "natural-philosophy", "tolerance", "optics"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "onthenatureof00lucruoft",
+    title: "On the Nature of Things (De Rerum Natura)",
+    creator: "Titus Lucretius Carus (tr. Robert Allison)",
+    year: 1919,
+    historicalYear: -55,
+    region: "europe",
+    dossierSlugs: ["florence-venice-anatomy-1510", "athens-persia-480bce"],
+    topics: ["atomism", "epicureanism", "natural-philosophy", "didactic-verse"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── Southeast Asia & Oceania (4) ────────────────────────────────────────────
+  // ── Southeast Asia & Oceania (7) ────────────────────────────────────────────
   {
     iaId: "firstvoyageround00piga",
     title: "The First Voyage Round the World, by Magellan",
@@ -385,8 +599,45 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     topics: ["letters", "womens-education", "batik-craft", "java"],
     sourceBasis: "pd-us",
   },
+  {
+    iaId: "historyofsumatra00mars",
+    title: "The History of Sumatra",
+    creator: "William Marsden",
+    year: 1811,
+    historicalYear: 1783,
+    region: "southeast-asia-oceania",
+    dossierSlugs: ["srivijaya-chola-1025", "banda-ternate-spices-1610"],
+    topics: ["sumatra", "rejang-script", "pepper-trade", "customary-law"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "in.ernet.dli.2015.189298",
+    title: "The Book of Duarte Barbosa, Vol. 1",
+    creator: "Duarte Barbosa (tr. Mansel Longworth Dames)",
+    year: 1918,
+    historicalYear: 1518,
+    region: "southeast-asia-oceania",
+    dossierSlugs: [
+      "hoi-an-johor-trade-1650",
+      "banda-ternate-spices-1610",
+      "calicut-muscat-kamal-1495",
+    ],
+    topics: ["indian-ocean", "malacca", "spice-trade", "port-customs"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "hawaiianantiquit00malorich",
+    title: "Hawaiian Antiquities (Moolelo Hawaii)",
+    creator: "Davida Malo (tr. Nathaniel B. Emerson)",
+    year: 1903,
+    historicalYear: 1853,
+    region: "southeast-asia-oceania",
+    dossierSlugs: ["polynesia-wayfinding-900", "hokulea-pacific-revival-1976"],
+    topics: ["polynesian-canoes", "hawaii", "astronomy", "oral-tradition"],
+    sourceBasis: "pd-us",
+  },
 
-  // ── Americas (4) ────────────────────────────────────────────────────────────
+  // ── Americas (7) ────────────────────────────────────────────────────────────
   {
     iaId: "memoirsofconquis01dauoft",
     title: "Memoirs of the Conquistador Bernal Díaz del Castillo, Vol. 1",
@@ -432,6 +683,42 @@ export const CURATED_ARCHIVE_OCR_CATALOG: readonly CuratedArchiveOcrEntry[] = [
     region: "americas",
     dossierSlugs: ["rochester-frederick-douglass-1845", "haiti-atlantic-1791"],
     topics: ["abolitionism", "autobiography", "literacy", "labor", "atlantic-reform"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "india.history.resource.110615",
+    title: "The Popol Vuh: The Mythic and Heroic Sagas of the Kiches of Central America",
+    creator: "K'iche' Maya Tradition (ed. Lewis Spence)",
+    year: 1908,
+    historicalYear: 1554,
+    region: "americas",
+    dossierSlugs: ["palenque-maya-science-680", "teotihuacan-tikal-378"],
+    politySlugs: ["mayan-city-states"],
+    topics: ["maya-cosmology", "kiche", "maize", "oral-chronicle"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "travelsofpedrode33ciez",
+    title: "The Travels of Pedro de Cieza de León, A.D. 1532–50",
+    creator: "Pedro de Cieza de León (tr. Clements R. Markham)",
+    year: 1864,
+    historicalYear: 1553,
+    region: "americas",
+    dossierSlugs: ["cusco-andes-1532", "tiwanaku-wari-750", "potosi-manila-1580"],
+    politySlugs: ["inca-empire"],
+    topics: ["andean-highways", "potosi", "tambo-storehouses", "cusco"],
+    sourceBasis: "pd-us",
+  },
+  {
+    iaId: "soulsblackfolke03boisgoog",
+    title: "The Souls of Black Folk: Essays and Sketches",
+    creator: "W. E. B. Du Bois",
+    year: 1903,
+    historicalYear: 1903,
+    region: "americas",
+    dossierSlugs: ["rochester-frederick-douglass-1845"],
+    politySlugs: ["united-states-of-america"],
+    topics: ["reconstruction", "education", "sorrow-songs", "civic-rights"],
     sourceBasis: "pd-us",
   },
 ];

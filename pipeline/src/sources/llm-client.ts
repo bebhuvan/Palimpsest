@@ -233,10 +233,19 @@ export interface AnthropicMessageParamsInput {
   cacheTtl?: "5m" | "1h" | undefined;
 }
 
+function resolveClaude5Thinking(
+  model: string,
+): { type: "between_tools" | "adaptive" | "disabled" } | undefined {
+  if (!/claude-(?:[a-z]+-)?5(?:[.-]|$)/i.test(model)) return undefined;
+  if (/^claude-fable-5/i.test(model)) return { type: "adaptive" };
+  if (/^claude-(?:sonnet|opus)-5/i.test(model)) return { type: "between_tools" };
+  return { type: "disabled" };
+}
+
 /** Build an Anthropic Messages API request payload with ephemeral prompt caching and optional JSON schema output_config. */
 export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) {
-  const isClaude5 = /claude-(?:[a-z]+-)?5(?:[.-]|$)/i.test(input.model);
-  const supportsTemperature = !isClaude5;
+  const claude5Thinking = resolveClaude5Thinking(input.model);
+  const supportsTemperature = claude5Thinking === undefined;
   const cacheControl =
     input.cacheTtl === "1h" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
   const systemBlocks = [
@@ -258,7 +267,7 @@ export function buildAnthropicMessageParams(input: AnthropicMessageParamsInput) 
   return {
     model: input.model,
     max_tokens: input.maxTokens ?? 2800,
-    ...(isClaude5 ? { thinking: { type: "disabled" as const } } : {}),
+    ...(claude5Thinking ? { thinking: claude5Thinking } : {}),
     ...(supportsTemperature && input.temperature !== undefined
       ? { temperature: input.temperature }
       : supportsTemperature
@@ -373,12 +382,15 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     { role: "user", content: opts.userPrompt },
   ];
   if (route.route === "openai") {
+    const isReasoningModel = /^(?:o[134]|gpt-[56])/i.test(route.model);
     return JSON.stringify({
       model: route.model,
       messages,
       response_format: { type: "json_object" },
       max_completion_tokens: opts.maxTokens ?? 4000,
-      reasoning_effort: opts.reasoningEffort ?? "low",
+      ...(isReasoningModel
+        ? { reasoning_effort: opts.reasoningEffort ?? "low" }
+        : { temperature: opts.temperature ?? 0.35 }),
     });
   }
   // Kimi K2/K3 models fix temperature per thinking mode (passing a mismatched value returns HTTP 400).

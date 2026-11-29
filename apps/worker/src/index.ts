@@ -1,7 +1,15 @@
 import { RuntimeCapabilitiesSchema } from "@palimpsest/schema";
 import { handleCultureRequest } from "./culture.ts";
 import { handleGroundRequest } from "./ground.ts";
-import { CORS_HEADERS, errorResponse, extractSafeR2Key, jsonResponse } from "./http.ts";
+import {
+  CORS_HEADERS,
+  errorResponse,
+  extractSafeR2Key,
+  jsonResponse,
+  readEdgeCache,
+  withEdgeCache,
+  writeEdgeCache,
+} from "./http.ts";
 import { handleNearbyWikiRequest } from "./nearby-wiki.ts";
 import { handleSearchRequest } from "./search.ts";
 import { handleTileRequest } from "./tiles.ts";
@@ -45,11 +53,6 @@ function buildR2DataHeaders(obj: R2Object): Headers {
   return headers;
 }
 
-function getEdgeCache(): Cache | undefined {
-  if (typeof caches === "undefined") return undefined;
-  return (caches as CacheStorage & { default?: Cache }).default;
-}
-
 async function serveDataFromR2(
   request: Request,
   pathname: string,
@@ -65,18 +68,14 @@ async function serveDataFromR2(
     return head ? new Response(null, { status: 200, headers: buildR2DataHeaders(head) }) : null;
   }
 
-  const edgeCache = getEdgeCache();
+  const edgeCache = readEdgeCache();
   const cached = edgeCache ? await edgeCache.match(request) : undefined;
   if (cached) return cached;
 
   const obj = await bucket.get(key);
   if (!obj) return null;
   const response = new Response(obj.body, { status: 200, headers: buildR2DataHeaders(obj) });
-  if (edgeCache) {
-    const putPromise = edgeCache.put(request, response.clone());
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
-    else await putPromise;
-  }
+  await writeEdgeCache(edgeCache, request, response, ctx);
   return response;
 }
 
@@ -139,15 +138,21 @@ export default {
     }
 
     if (url.pathname === "/api/v1/runtime.json") {
-      return handleRuntimeRequest(request, url.pathname, env, ctx);
+      return withEdgeCache(request, ctx, () =>
+        handleRuntimeRequest(request, url.pathname, env, ctx),
+      );
     }
 
     if (url.pathname === "/api/v1/search") {
-      return runApiRoute("search_error", () => handleSearchRequest(url, env.PALIMPSEST_DB));
+      return withEdgeCache(request, ctx, () =>
+        runApiRoute("search_error", () => handleSearchRequest(url, env.PALIMPSEST_DB)),
+      );
     }
 
     if (url.pathname === "/api/v1/ground") {
-      return runApiRoute("ground_error", () => handleGroundRequest(url, env.PALIMPSEST_DB));
+      return withEdgeCache(request, ctx, () =>
+        runApiRoute("ground_error", () => handleGroundRequest(url, env.PALIMPSEST_DB)),
+      );
     }
 
     if (url.pathname === "/api/v1/culture") {

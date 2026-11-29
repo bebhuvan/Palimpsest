@@ -262,11 +262,23 @@ function parseOcrBookPayload(bytes: Uint8Array): OcrBookPayload | undefined {
   }
 }
 
+function isNonNarrativeOcrSlice(text: string): boolean {
+  const sample = text.trim().slice(0, 600);
+  if (/(?:\.{4,}|(?:\.\s){4,})/.test(sample)) return true;
+  if (/^This is a digital copy of a book that was preserved/i.test(sample)) return true;
+  if (/(?:§\s*\([a-z0-9]\).*){2,}/is.test(sample)) return true;
+  return false;
+}
+
 function selectOcrChapterSlices(
   chapters: readonly OcrChapterSlice[],
   maxChapters = 3,
 ): OcrChapterSlice[] {
-  const substantive = chapters.filter((ch) => ch.text.trim().length >= 80);
+  const narrative = chapters.filter(
+    (ch) => ch.text.trim().length >= 80 && !isNonNarrativeOcrSlice(ch.text),
+  );
+  const substantive =
+    narrative.length > 0 ? narrative : chapters.filter((ch) => ch.text.trim().length >= 80);
   const pool = substantive.length > 0 ? substantive : [...chapters];
   if (pool.length <= maxChapters) return pool.slice(0, maxChapters);
 

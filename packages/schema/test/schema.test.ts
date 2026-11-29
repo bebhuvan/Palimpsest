@@ -49,6 +49,9 @@ import {
   SynthesisOverlaySchema,
   sanitizeFtsQuery,
   segmentTextWithDoors,
+  THEMATIC_INSIGHT_META,
+  THEMATIC_INSIGHT_THEMES,
+  ThematicInsightShardSchema,
   toPassSlug,
   unpackGroundStrata,
   VoiceCorePayloadSchema,
@@ -1251,5 +1254,55 @@ describe("historical time, spherical geo & schema invariants", () => {
         ],
       }).success,
     ).toBe(false);
+  });
+
+  it("registers all 7 thematic insight themes and fails closed on dangling shard citations", () => {
+    expect(THEMATIC_INSIGHT_THEMES).toHaveLength(7);
+    for (const theme of THEMATIC_INSIGHT_THEMES) {
+      const meta = THEMATIC_INSIGHT_META[theme];
+      expect(meta.label.length).toBeGreaterThan(5);
+      expect(meta.subtitle.length).toBeGreaterThan(20);
+      expect(meta.lens.length).toBeGreaterThan(3);
+    }
+    const valid = ThematicInsightShardSchema.parse({
+      schemaVersion: 1,
+      generatedAt: "2026-11-29T00:00:00.000Z",
+      theme: "follies-satire-absurdities",
+      label: THEMATIC_INSIGHT_META["follies-satire-absurdities"].label,
+      subtitle: THEMATIC_INSIGHT_META["follies-satire-absurdities"].subtitle,
+      sourceMode: "pinned-fallback",
+      totals: { entries: 1, regions: 1 },
+      entries: [
+        {
+          id: "follies-satire-absurdities:tulip-mania-1637",
+          theme: "follies-satire-absurdities",
+          targetKind: "entity",
+          slug: "tulip-mania-1637",
+          title: "Dutch Tulip Mania",
+          region: "europe",
+          year: 1637,
+          dateLabel: "1637 CE",
+          angle: "Haarlem tavern futures collapsed without delivery",
+          insight:
+            "Winter futures traded in Haarlem taverns peaked in February 1637 before buyers walked out of non-binding contracts.",
+          dossierSlug: "amsterdam-finance-1602",
+          citations: ["wd-q219217"],
+        },
+      ],
+      sources: [
+        {
+          id: "wd-q219217",
+          source: "wikidata",
+          title: "Wikidata — Dutch Tulip Mania (Q219217)",
+          url: "https://www.wikidata.org/wiki/Q219217",
+          license: "CC0 1.0 Public Domain",
+          pdBasis: "cc0",
+        },
+      ],
+    });
+    expect(valid.entries[0]?.theme).toBe("follies-satire-absurdities");
+    expect(() => ThematicInsightShardSchema.parse({ ...valid, sources: [] })).toThrow(
+      /Dangling citation/,
+    );
   });
 });

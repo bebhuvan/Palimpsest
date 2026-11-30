@@ -684,11 +684,20 @@ const stop = (e: Event) => e.stopPropagation();
       font-size: 13.5px;
     }
   }
-  /* Phones and tablets: a finger-sized play button whatever the layout. */
+  /* Phones and tablets: a finger-sized play button whatever the layout, and the culture link
+     catches a 44px touch without making the dial any taller. */
   @media (max-width: 600px), (pointer: coarse) {
     .play {
       width: 44px;
       height: 44px;
+    }
+    .culture-jump {
+      position: relative;
+    }
+    .culture-jump::before {
+      content: "";
+      position: absolute;
+      inset: -13px -4px;
     }
   }
 </style>

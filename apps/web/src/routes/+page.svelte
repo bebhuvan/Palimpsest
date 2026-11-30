@@ -1281,6 +1281,14 @@ onMount(() => {
             {/each}
           </ol>
 
+          <!-- The year's culture belongs with the year's stories: a reader finishing the list is
+               asking "what else was happening?", and the dial's small link is easy to miss. -->
+          <p class="start-culture">
+            <a href={`/culture?year=${year}`} class="gz-action">
+              <span class="gz-medal"><Icon name="quill" size={18} /></span>What people wrote, painted and sang in {formatYear(year)}
+            </a>
+          </p>
+
           {#if !trailsLoaded && data.index.trails.length === 0 || tableObjects.length > 0}
             <div class="touch-table">
               <h2 class="gz-label start-label">Touch the table</h2>
@@ -1542,6 +1550,9 @@ onMount(() => {
     color: var(--rubric);
   }
   /* The year's front page: a lead story with its standfirst, then shorter items under fine rules. */
+  .start-culture {
+    margin: -16px 0 32px;
+  }
   .headlines {
     list-style: none;
     margin: 0 0 36px;

@@ -89,6 +89,7 @@ let studioMode = $state<"split" | "closed">("closed");
 let mobileSnap = $state<SheetSnap>("peek");
 // Phone layout: the year dock rides on top of the story sheet; both are measured or dragged here.
 let dockHeight = $state(150);
+let sidePaneEl = $state<HTMLElement | null>(null);
 let dragSheetPx = $state<number | null>(null);
 let sheetDrag: { startY: number; startPx: number; samples: { y: number; t: number }[] } | null = null;
 let suppressHandleClick = false;
@@ -434,10 +435,13 @@ function cycleSheet() {
 /** Pixel heights of the three resting points, matching the CSS for `data-sheet` below. */
 function sheetSnapHeights(): Record<SheetSnap, number> {
   const vh = window.innerHeight;
+  // The sheet's bottom padding is the phone's home-indicator inset; the CSS peek adds it too.
+  const safeBottom = sidePaneEl ? Number.parseFloat(getComputedStyle(sidePaneEl).paddingBottom) || 0 : 0;
+  const peek = SHEET_PEEK_PX + safeBottom;
   return {
-    peek: SHEET_PEEK_PX,
+    peek,
     half: Math.round(vh * SHEET_HALF_FRACTION),
-    full: Math.max(SHEET_PEEK_PX, vh - MOBILE_HEADER_PX - dockHeight),
+    full: Math.max(peek, vh - MOBILE_HEADER_PX - dockHeight),
   };
 }
 
@@ -1135,7 +1139,7 @@ onMount(() => {
       {/if}
     </section>
 
-    <section class="side-pane" aria-label="Side panel">
+    <section class="side-pane" aria-label="Side panel" bind:this={sidePaneEl}>
       {#if activeDossier !== null && studioMode !== "closed"}
         <DossierStudio
           dossier={activeDossier}
@@ -1688,7 +1692,7 @@ onMount(() => {
     /* Phones: the year dock sits on top of a draggable story sheet, so time stays scrubbable at
        every sheet height. --sheet-drag (set while a finger drags) wins over the resting height. */
     .workbench {
-      --sheet-peek: 76px;
+      --sheet-peek: calc(76px + env(safe-area-inset-bottom));
       --sheet-rest: var(--sheet-peek);
       --sheet-h: var(--sheet-drag, var(--sheet-rest));
       padding-bottom: calc(var(--dock-h) + var(--sheet-peek));
@@ -1714,6 +1718,7 @@ onMount(() => {
       z-index: 30;
       max-width: none;
       height: var(--sheet-h);
+      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       border-left: 0;
       transition: height 220ms ease;
     }
@@ -1723,6 +1728,7 @@ onMount(() => {
       right: 0;
       bottom: var(--sheet-h);
       z-index: 31;
+      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
       background: var(--paper);
       border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       box-shadow:

@@ -510,6 +510,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     .search-popover {
       position: fixed;
       inset: 0;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
       min-width: 0;
       max-height: none;
       border: 0;

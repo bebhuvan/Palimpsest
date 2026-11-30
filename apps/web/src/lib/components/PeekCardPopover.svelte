@@ -585,7 +585,10 @@ const relationGroups = $derived.by(() => {
   @media (max-width: 860px) {
     .peek-layer {
       align-items: flex-end;
-      padding: 0;
+      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    .foot {
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
     }
     .peek-card {
       width: 100%;

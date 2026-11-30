@@ -1510,8 +1510,8 @@ const jsonLd = $derived({
     .globe-medal {
       --medal-size: 52px;
       position: fixed;
-      right: 18px;
-      bottom: 20px;
+      right: calc(18px + env(safe-area-inset-right));
+      bottom: calc(20px + env(safe-area-inset-bottom));
       display: inline-grid;
       background: var(--paper);
       color: var(--rubric);

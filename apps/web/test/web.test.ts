@@ -11,6 +11,7 @@ import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin } from "../src/lib/seas.ts";
+import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
   slug: "x",
@@ -191,5 +192,27 @@ describe("Glaze reading rules", () => {
         sources: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("responsiveImage", () => {
+  const base = "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Toru_Dutt_portrait.jpg";
+
+  it("offers smaller standard Wikimedia widths, never wider than the stored thumbnail", () => {
+    expect(responsiveImage(`${base}/960px-Toru_Dutt_portrait.jpg`)).toEqual({
+      src: `${base}/330px-Toru_Dutt_portrait.jpg`,
+      srcset: `${base}/330px-Toru_Dutt_portrait.jpg 330w, ${base}/500px-Toru_Dutt_portrait.jpg 500w, ${base}/960px-Toru_Dutt_portrait.jpg 960w`,
+    });
+    expect(responsiveImage(`${base}/500px-Toru_Dutt_portrait.jpg`).srcset).not.toContain("960px");
+  });
+
+  it("leaves originals, small thumbnails and other hosts untouched", () => {
+    for (const url of [
+      "https://upload.wikimedia.org/wikipedia/commons/a/ab/Original_size_unknown.jpg",
+      `${base}/330px-Toru_Dutt_portrait.jpg`,
+      "https://images.metmuseum.org/CRDImages/ep/original/DT1502.jpg",
+    ]) {
+      expect(responsiveImage(url)).toEqual({ src: url });
+    }
   });
 });

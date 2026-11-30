@@ -10,6 +10,7 @@ import {
 import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
 import EntityQuote from "#lib/components/EntityQuote.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
+import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import RelationName from "#lib/components/RelationName.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
@@ -261,7 +262,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
     {:else if entity.media}
       <figure class="portrait">
-        <img decoding="async" fetchpriority="high" src={entity.media.url} alt={entity.media.alt} />
+        <img decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
         <figcaption class="gz-aside">{entity.media.credit}, {entity.media.license}</figcaption>
       </figure>
     {/if}
@@ -364,7 +365,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           <div class="gallery">
             {#each entity.gallery as g (g.url)}
               <figure>
-                <img decoding="async" src={g.url} alt={g.alt} loading="lazy" />
+                <img decoding="async" {...responsiveImage(g.url)} sizes="(max-width: 700px) 92vw, 270px" alt={g.alt} loading="lazy" />
                 <figcaption>{g.credit} · {g.license}</figcaption>
               </figure>
             {/each}
@@ -420,7 +421,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     <aside class="side">
       {#if mapFirst && entity.media}
         <figure class="locator plate">
-          <img decoding="async" src={entity.media.url} alt={entity.media.alt} loading="lazy" />
+          <img decoding="async" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={entity.media.alt} loading="lazy" />
           <figcaption>
             <span class="plate-n">Plate I</span>
             <span class="gz-meta">{entity.media.credit}, {entity.media.license}</span>

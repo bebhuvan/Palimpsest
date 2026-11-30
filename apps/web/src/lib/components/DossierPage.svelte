@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onBroken } from "#lib/image-fallback.ts";
+import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import {
   ARC_KIND_META,
   type Dossier,
@@ -311,9 +312,9 @@ async function copyText(kind: "cite" | "share") {
             {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : null}
             <figure use:onBroken={() => (brokenImages = { ...brokenImages, [e.id]: true })}>
               {#if href}
-                <a {href}><img decoding="async" src={e.media?.url} alt={e.media?.alt} loading="lazy" /></a>
+                <a {href}><img decoding="async" {...responsiveImage(e.media?.url ?? "")} sizes="(max-width: 700px) 92vw, 320px" alt={e.media?.alt} loading="lazy" /></a>
               {:else}
-                <img decoding="async" src={e.media?.url} alt={e.media?.alt} loading="lazy" />
+                <img decoding="async" {...responsiveImage(e.media?.url ?? "")} sizes="(max-width: 700px) 92vw, 320px" alt={e.media?.alt} loading="lazy" />
               {/if}
               <figcaption>
                 <span class="plate-n">Plate {roman(i + 1)}</span>
@@ -651,7 +652,7 @@ async function copyText(kind: "cite" | "share") {
             {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
             {#snippet thing()}
               {#if e.media}
-                <img decoding="async" src={e.media.url} alt={e.media.alt} loading="lazy" class="thing-img" />
+                <img decoding="async" {...responsiveImage(e.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={e.media.alt} loading="lazy" class="thing-img" />
               {:else}
                 <span class="thing-img gz-frame" aria-hidden="true"></span>
               {/if}

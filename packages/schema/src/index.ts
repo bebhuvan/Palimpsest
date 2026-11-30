@@ -311,6 +311,7 @@ export {
   HISTORY_START,
   type HistoricalDate,
   HistoricalDateSchema,
+  isoYear,
   isYearInSpan,
   SLIDER_MAX,
   warpedSliderToYear,

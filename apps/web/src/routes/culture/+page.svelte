@@ -17,7 +17,8 @@ import {
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { afterNavigate, replaceState } from "$app/navigation";
-import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
+import { SITE_URL } from "#lib/api.ts";
+import { breadcrumbLd } from "#lib/structured-data.ts";
 import CultureCard from "#lib/components/CultureCard.svelte";
 import CultureVernier from "#lib/components/CultureVernier.svelte";
 import Icon from "#lib/components/Icon.svelte";

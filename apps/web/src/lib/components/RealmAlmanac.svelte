@@ -24,6 +24,7 @@ import ModelNote from "./ModelNote.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import RealmTimelineChart from "./RealmTimelineChart.svelte";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   brief: PolityBrief;
@@ -58,6 +59,13 @@ const {
   onJumpYear,
   onSwitchToBriefing,
 }: Props = $props();
+
+/** Real links, so crawlers and new tabs reach the realm's page; a plain click stays in the app. */
+function followPolity(ev: MouseEvent, slug: string, year?: Year): void {
+  if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
+  ev.preventDefault();
+  onSelectPolity(slug, year);
+}
 
 const CULTURAL_DOMAIN_LABELS: Record<PolityCulturalDomain, string> = {
   science: "Science",
@@ -340,7 +348,7 @@ function scrollToSection(secId: string): void {
           {/each}
         </nav>
       {/if}
-      <a href={`/polity?slug=${brief.slug}`} class="text-link broadsheet-link">
+      <a href={polityHref(brief.slug)} class="text-link broadsheet-link">
         Open full Realm Broadsheet →
       </a>
     </div>
@@ -609,7 +617,7 @@ function scrollToSection(secId: string): void {
               <span class="lin-line">
                 {#if ref.slug}
                   {@const slug = ref.slug}
-                  <button type="button" class="lin-name lin-link" onclick={() => onSelectPolity(slug, ref.yearSpan?.[jumpIdx])}>{ref.name}</button>
+                  <a href={polityHref(slug)} class="lin-name lin-link" onclick={(ev) => followPolity(ev, slug, ref.yearSpan?.[jumpIdx])}>{ref.name}</a>
                 {:else}
                   <span class="lin-name">{ref.name}</span>
                 {/if}
@@ -660,13 +668,13 @@ function scrollToSection(secId: string): void {
             <li class="entry-row">
               <div class="turn-head">
                 <span class="sub-kicker inline-kicker">{edge.relation}</span>
-                <button
-                  type="button"
+                <a
+                  href={polityHref(targetSlug)}
                   class="text-link inline-action turn-title"
-                  onclick={() => onSelectPolity(targetSlug)}
+                  onclick={(ev) => followPolity(ev, targetSlug)}
                 >
                   {edge.targetName} →
-                </button>
+                </a>
                 <span class="gz-aside tabular">{edge.yearLabel}</span>
                 {@render citeRefs(edge.citations)}
               </div>
@@ -1118,6 +1126,7 @@ function scrollToSection(secId: string): void {
   }
   .lin-link {
     cursor: pointer;
+    text-decoration: none;
     transition: color 160ms ease;
   }
   .lin-link:hover {

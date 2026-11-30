@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Backlink, WikiLink } from "@palimpsest/schema";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   wikiLinks?: readonly WikiLink[] | undefined;
@@ -17,14 +18,14 @@ const {
   onPeekEntity,
 }: Props = $props();
 
-const KIND_HREF_PREFIX: Record<Backlink["kind"], string> = {
+const KIND_HREF_PREFIX: Record<Exclude<Backlink["kind"], "polity">, string> = {
   dossier: "/dossier/",
-  polity: "/?polity=",
   trail: "/trail/",
   entity: "/entity/",
 };
 
 function backlinkHref(item: Backlink): string {
+  if (item.kind === "polity") return polityHref(item.slug);
   return `${KIND_HREF_PREFIX[item.kind]}${item.slug}`;
 }
 

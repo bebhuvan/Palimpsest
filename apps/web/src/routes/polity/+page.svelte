@@ -1,10 +1,6 @@
 <script lang="ts">
 import {
-  EntitySummariesSchema,
-  type EntitySummary,
   formatYearSpan,
-  type HistoricalConflict,
-  type PolityBrief,
   type PolityIndexEntry,
   REGION_LABELS,
   SLIDER_MAX,
@@ -14,44 +10,22 @@ import {
   yearToWarpedSlider,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
-import { afterNavigate, goto } from "$app/navigation";
-import { breadcrumbLd, dataUrl, SITE_URL } from "#lib/api.ts";
+import { goto } from "$app/navigation";
+import { SITE_URL } from "#lib/api.ts";
 import Icon from "#lib/components/Icon.svelte";
-import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
-import PolityPage from "#lib/components/PolityPage.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
-import {
-  eraBounds,
-  findPolityEntry,
-  loadAllConflicts,
-  loadPolitiesIndex,
-  loadPolityBrief,
-  SEARCH_ERAS,
-  type SearchEraId,
-} from "#lib/runtime-client.ts";
+import { polityHref } from "#lib/polity-href.ts";
+import { eraBounds, loadPolitiesIndex, SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
+import { breadcrumbLd } from "#lib/structured-data.ts";
 
-let slug = $state("");
-let brief = $state<PolityBrief | null>(null);
-let loading = $state(false);
-let notFound = $state(false);
-let conflicts = $state<HistoricalConflict[]>([]);
-let entities = $state<EntitySummary[]>([]);
 let directory = $state<PolityIndexEntry[]>([]);
-let dirLoading = $state(false);
+let dirLoading = $state(true);
 let filterText = $state("");
 let era = $state<SearchEraId>("all");
 let region = $state<WorldRegion | "all">("all");
 let visibleLimit = $state(80);
-let peekSlug = $state<string | null>(null);
-
-let loadSeq = 0;
-let corpusStarted = false;
-
-const peekSummary = $derived(
-  peekSlug ? entities.find((e) => e.slug === peekSlug) : undefined,
-);
 
 $effect(() => {
   filterText;
@@ -59,7 +33,6 @@ $effect(() => {
   region;
   visibleLimit = 80;
 });
-
 
 const filteredPolities = $derived.by(() => {
   const bounds = eraBounds(era);
@@ -94,181 +67,49 @@ const placeOf = (from: Year, to: Year) => {
 };
 const sluggedPolities = $derived(filteredPolities.slice(0, visibleLimit));
 
-async function ensureSupportData(): Promise<void> {
-  if (corpusStarted || typeof window === "undefined") return;
-  corpusStarted = true;
-  await Promise.all([
-    loadAllConflicts().then((parsed) => {
-      if (parsed) conflicts = parsed;
-    }),
-    fetch(dataUrl("/api/v1/entities-index.json"))
-      .then(async (res) => {
-        if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
-      })
-      .catch(() => undefined),
-  ]);
-}
-
-async function openBrief(targetSlug: string): Promise<void> {
-  const seq = ++loadSeq;
-  loading = true;
-  notFound = false;
-  brief = null;
-  void ensureSupportData();
-  try {
-    const loaded = await loadPolityBrief(targetSlug);
-    if (seq !== loadSeq) return;
-    brief = loaded;
-    notFound = loaded === null;
-  } finally {
-    if (seq === loadSeq) loading = false;
+onMount(() => {
+  // Old shared links used /polity?slug=…; the Worker 301s them, this covers client-side arrivals.
+  const legacySlug = (new URL(window.location.href).searchParams.get("slug") ?? "").trim();
+  if (legacySlug) {
+    void goto(`${polityHref(legacySlug)}${window.location.hash}`, { replaceState: true });
+    return;
   }
-}
+  void loadPolitiesIndex()
+    .then((list) => (directory = list))
+    .finally(() => (dirLoading = false));
+});
 
-async function openDirectory(): Promise<void> {
-  const seq = ++loadSeq;
-  brief = null;
-  notFound = false;
-  loading = false;
-  if (directory.length > 0) return;
-  dirLoading = true;
-  try {
-    const list = await loadPolitiesIndex();
-    if (seq !== loadSeq) return;
-    directory = list;
-  } finally {
-    if (seq === loadSeq) dirLoading = false;
-  }
-}
+const pageTitle = "Realms: every kingdom and empire in world history — Palimpsest";
+const pageDesc =
+  "Over 1,500 kingdoms, empires, republics and confederacies from 3400 BCE to today, each with its rulers, wars, cities and cited sources.";
 
-function readUrl(): void {
-  if (typeof window === "undefined") return;
-  const nextSlug = (new URL(window.location.href).searchParams.get("slug") ?? "").trim();
-  if (nextSlug === slug && (brief !== null || directory.length > 0 || loading)) return;
-  slug = nextSlug;
-  peekSlug = null;
-  if (nextSlug) {
-    void openBrief(nextSlug);
-  } else {
-    void openDirectory();
-  }
-}
-
-onMount(() => readUrl());
-afterNavigate(() => readUrl());
-
-async function handleSelectPolity(slugOrName: string): Promise<void> {
-  const clean = slugOrName.trim();
-  if (!clean) return;
-  const entry = await findPolityEntry(clean);
-  const targetSlug = entry?.slug ?? (/^[a-z0-9-]+$/.test(clean) ? clean : "");
-  if (targetSlug) {
-    await goto(`/polity?slug=${encodeURIComponent(targetSlug)}`);
-  } else {
-    await goto(`/?polity=${encodeURIComponent(clean)}`);
-  }
-}
-
-function handleSelectDossier(dSlug: string, y?: Year): void {
-  const query = y !== undefined ? `?year=${y}` : "";
-  void goto(`/dossier/${dSlug}${query}`);
-}
-
-function handleJumpYear(y: Year): void {
-  if (!brief) return;
-  void goto(`/?polity=${encodeURIComponent(brief.slug)}&year=${y}`);
-}
-
-const pageTitle = $derived(
-  brief ? `${brief.name} — Realm Almanac — Palimpsest` : "Realm Almanac — Palimpsest",
-);
-const pageDesc = $derived(
-  brief
-    ? brief.headline
-    : "Browse sovereign polities, ruling lines, wars, and deeper cultural histories across world history.",
-);
-const canonical = $derived(brief ? `/polity?slug=${brief.slug}` : "/polity");
-
-const jsonLd = $derived(
-  brief
-    ? {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Article",
-            headline: brief.name,
-            description: brief.headline,
-            url: `${SITE_URL}/polity?slug=${brief.slug}`,
-            temporalCoverage: `${brief.from}/${brief.to}`,
-            spatialCoverage: {
-              "@type": "Place",
-              name: REGION_LABELS[brief.region],
-              geo: {
-                "@type": "GeoCoordinates",
-                longitude: brief.coords[0],
-                latitude: brief.coords[1],
-              },
-            },
-          },
-          breadcrumbLd([
-            { name: "Palimpsest", path: "/" },
-            { name: "Realm Almanac", path: "/polity" },
-            { name: brief.name, path: `/polity?slug=${brief.slug}` },
-          ]),
-        ],
-      }
-    : {
-        "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        name: "Realm Almanac — Palimpsest",
-        description: pageDesc,
-        url: `${SITE_URL}/polity`,
-      },
-);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      name: "Realms — Palimpsest",
+      description: pageDesc,
+      url: `${SITE_URL}/polity`,
+    },
+    breadcrumbLd([
+      { name: "Palimpsest", path: "/" },
+      { name: "Realms", path: "/polity" },
+    ]),
+  ],
+};
 </script>
 
 <SeoHead
   title={pageTitle}
   description={pageDesc}
-  canonicalPath={canonical}
-  ogType={brief ? "article" : "website"}
+  canonicalPath="/polity"
   {jsonLd}
 />
 
 <SiteHeader current="realms" />
 
 <main>
-  {#if slug}
-    {#if loading && !brief}
-      <section class="state-box" aria-live="polite">
-        <p class="gz-label">Realm Almanac</p>
-        <h1>Opening realm broadsheet…</h1>
-        <p class="gz-intro">Gathering sovereign timeline, rulers, wars, deeper cuts, and primary citations.</p>
-      </section>
-    {:else if notFound || !brief}
-      <section class="state-box">
-        <p class="gz-label">Realm Almanac</p>
-        <h1>Realm record not found</h1>
-        <p class="gz-intro">No compiled realm brief matched “{slug}”.</p>
-        <div class="state-actions">
-          <a href="/polity" class="gz-action primary">
-            <span class="gz-medal"><Icon name="arrow" size={18} /></span>Browse all realms
-          </a>
-          <a href="/explore" class="text-link">Search the atlas →</a>
-        </div>
-      </section>
-    {:else}
-      <PolityPage
-        {brief}
-        {conflicts}
-        {entities}
-        onPeekEntity={(s) => (peekSlug = s)}
-        onSelectPolity={(s) => void handleSelectPolity(s)}
-        onSelectDossier={handleSelectDossier}
-        onJumpYear={handleJumpYear}
-      />
-    {/if}
-  {:else}
     <section class="dir-page">
       <header class="dir-head">
         <p class="gz-kicker">Realms</p>
@@ -315,7 +156,7 @@ const jsonLd = $derived(
           {#each sluggedPolities as entry (entry.id)}
             {@const at = placeOf(entry.from, entry.to)}
             <li>
-              <a href={`/polity?slug=${encodeURIComponent(entry.slug ?? "")}`} class="dir-link">
+              <a href={polityHref(entry.slug ?? "")} class="dir-link">
                 <span class="dir-span">{formatYearSpan(entry.from, entry.to)}</span>
                 <span class="dir-main">
                   <span class="dir-name">{entry.name}</span>
@@ -342,47 +183,22 @@ const jsonLd = $derived(
         {/if}
       {/if}
     </section>
-  {/if}
 </main>
 
-{#if peekSlug !== null}
-  <PeekCardPopover
-    slug={peekSlug}
-    initialSummary={peekSummary}
-    standalone={true}
-    onClose={() => (peekSlug = null)}
-    onSelectEntity={(next) => (peekSlug = next)}
-    onSelectDossier={(dSlug, y) => handleSelectDossier(dSlug, y)}
-    onFlyTo={(coords) => {
-      const lat = Math.round(coords[1] * 1000) / 1000;
-      const lon = Math.round(coords[0] * 1000) / 1000;
-      const yr = brief ? `&year=${brief.peakYear}` : "";
-      void goto(`/?ground=${lat},${lon}${yr}`);
-    }}
-  />
-{/if}
 
 <SiteFooter />
 
 <style>
-  .state-box,
   .dir-page {
     max-width: 1080px;
     margin: 0 auto;
     padding: 56px 32px 72px;
   }
-  .state-box h1,
   .dir-head h1 {
     margin: 12px 0 14px;
     font-size: clamp(32px, 4.5vw, 56px);
     font-weight: 380;
     line-height: 1.05;
-  }
-  .state-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 24px;
   }
   .dir-head .gz-kicker {
     color: var(--rubric);

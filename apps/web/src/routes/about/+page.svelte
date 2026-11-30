@@ -1,6 +1,7 @@
 <script lang="ts">
 import { LENS_META, MAP_LENSES } from "@palimpsest/schema";
 import { SITE_URL } from "#lib/api.ts";
+import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -40,7 +41,15 @@ const PROMISES = [
   title="About — Palimpsest"
   description="Why Palimpsest exists, how to read it, and what it promises: a globe of connected world history where every claim carries its source."
   canonicalPath="/about"
-  jsonLd={{ "@context": "https://schema.org", "@type": "AboutPage", name: "About Palimpsest", url: `${SITE_URL}/about` }}
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    name: "About Palimpsest",
+    url: `${SITE_URL}/about`,
+    inLanguage: "en",
+    publisher: PUBLISHER,
+    isPartOf: WEBSITE,
+  }}
 />
 
 <SiteHeader current="about" />

@@ -21,6 +21,7 @@ import GroundDrillPanel from "./GroundDrillPanel.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   brief: PolityBrief | null;
@@ -114,7 +115,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     style:--deep={REGION_TONE[brief.region].deep}
   >
     <div class="gz-head-actions">
-      <a href={`/polity?slug=${brief.slug}`} class="gz-medal" aria-label="Open full realm broadsheet" title="Open the full page">
+      <a href={polityHref(brief.slug)} class="gz-medal" aria-label="Open full realm broadsheet" title="Open the full page">
         <Icon name="expand" size={16} />
       </a>
       <button
@@ -321,7 +322,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
             notes={brief.fromTheSource}
             focalYear={brief.peakYear}
             sources={brief.sources}
-            sourcesHref={`/polity?slug=${brief.slug}#polity-sources`}
+            sourcesHref={`${polityHref(brief.slug)}#polity-sources`}
             compact
           />
         {/if}

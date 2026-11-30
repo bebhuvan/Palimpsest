@@ -1,6 +1,6 @@
 <script lang="ts">
 import { formatYear, formatYearSpan } from "@palimpsest/schema";
-import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
+import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
@@ -50,14 +50,14 @@ const shortName = (name: string) => name.split(/[,(&]/)[0]?.trim() ?? name;
 const jsonLd = $derived({
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Article",
+    articleLd({
       headline: trail.title,
       description: trail.summary,
-      url: `${SITE_URL}/trail/${trail.slug}`,
-      temporalCoverage: `${trail.yearSpan[0]}/${trail.yearSpan[1]}`,
-      citation: trail.sources.map((s) => s.title),
-    },
+      path: `/trail/${trail.slug}`,
+      from: trail.yearSpan[0],
+      to: trail.yearSpan[1],
+      sources: trail.sources,
+    }),
     {
       "@type": "ItemList",
       name: trail.title,

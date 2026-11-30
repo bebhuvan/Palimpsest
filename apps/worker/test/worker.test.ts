@@ -926,6 +926,30 @@ describe("Atlas Edge Worker API", () => {
     );
   });
 
+  it("moves old /polity?slug= links to the realm's own page, and leaves the directory alone", async () => {
+    const { env } = createEnv(seedFixtureDb());
+    const res = await worker.fetch(
+      new Request("https://palimpsest.world/polity?slug=ottoman-empire"),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("https://palimpsest.world/polity/ottoman-empire");
+    for (const bad of [
+      "/polity",
+      "/polity?slug=",
+      "/polity?slug=..%2Fapi",
+      "/polity?slug=https://x.io",
+    ]) {
+      const passthrough = await worker.fetch(
+        new Request(`https://palimpsest.world${bad}`),
+        env,
+        ctx,
+      );
+      expect(passthrough.status).not.toBe(301);
+    }
+  });
+
   it("handles /api/v1/nearby-wiki coordinate quantization, validation, and upstream fallback", async () => {
     const { env } = createEnv(seedFixtureDb());
     const badRes = await worker.fetch(

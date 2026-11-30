@@ -1,5 +1,6 @@
 <script lang="ts">
 import { SITE_URL } from "#lib/api.ts";
+import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -32,7 +33,15 @@ const DID_NOT = [
   title="How AI is used — Palimpsest"
   description="Palimpsest is built with AI, heavily. What the models draft, what they never touch, and how their work is checked."
   canonicalPath="/ai"
-  jsonLd={{ "@context": "https://schema.org", "@type": "WebPage", name: "How AI is used on Palimpsest", url: `${SITE_URL}/ai` }}
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "How AI is used on Palimpsest",
+    url: `${SITE_URL}/ai`,
+    inLanguage: "en",
+    publisher: PUBLISHER,
+    isPartOf: WEBSITE,
+  }}
 />
 
 <SiteHeader />

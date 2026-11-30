@@ -18,6 +18,7 @@ import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 import SourceList from "./SourceList.svelte";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   brief: PolityBrief;
@@ -139,7 +140,7 @@ function cityGlobeHref(coords: readonly [number, number], targetYear: Year): str
 }
 
 async function copyCitation(kind: "cite" | "share") {
-  const url = `${window.location.origin}/polity?slug=${brief.slug}`;
+  const url = `${window.location.origin}${polityHref(brief.slug)}`;
   if (kind === "share" && navigator.share) {
     await navigator.share({ title: brief.name, url }).catch(() => undefined);
     return;

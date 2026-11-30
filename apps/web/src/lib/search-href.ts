@@ -1,4 +1,5 @@
 import type { SearchHit, Year } from "@palimpsest/schema";
+import { polityHref } from "./polity-href.ts";
 
 export function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
@@ -20,7 +21,7 @@ function resolveDirectHitHref(hit: SearchHit): string | undefined {
     return `/entity/${hit.entitySlug ?? hit.slug ?? hit.id.replace(/^entity:/, "")}`;
   }
   if (hit.kind === "artifact" && hit.entitySlug) return `/entity/${hit.entitySlug}`;
-  if (hit.kind === "polity" && hit.slug) return `/polity?slug=${encodeURIComponent(hit.slug)}`;
+  if (hit.kind === "polity" && hit.slug) return polityHref(hit.slug);
   return undefined;
 }
 

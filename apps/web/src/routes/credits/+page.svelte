@@ -1,5 +1,6 @@
 <script lang="ts">
 import { SITE_URL } from "#lib/api.ts";
+import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -152,7 +153,15 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
   title="Credits — Palimpsest"
   description="The open datasets, encyclopedias, museums, archives and tools Palimpsest is built on, with their licences."
   canonicalPath="/credits"
-  jsonLd={{ "@context": "https://schema.org", "@type": "WebPage", name: "Credits — Palimpsest", url: `${SITE_URL}/credits` }}
+  jsonLd={{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "Credits — Palimpsest",
+    url: `${SITE_URL}/credits`,
+    inLanguage: "en",
+    publisher: PUBLISHER,
+    isPartOf: WEBSITE,
+  }}
 />
 
 <SiteHeader />

@@ -2,8 +2,10 @@ import {
   type BridgeCard,
   CultureQueryResponseSchema,
   type Dossier,
+  isoYear,
   type PolityBrief,
   PrimarySourceNoteSchema,
+  type Year,
 } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
@@ -104,7 +106,7 @@ describe("Glaze reading rules", () => {
         coords: [77.2, 28.6],
         year: 1600,
       }),
-    ).toBe("/polity?slug=mughal-empire");
+    ).toBe("/polity/mughal-empire");
     expect(
       searchHitHref({
         id: "polity:unknown",
@@ -231,5 +233,15 @@ describe("responsiveImage", () => {
     ]) {
       expect(responsiveImage(url)).toEqual({ src: url });
     }
+  });
+
+  it("writes BCE spans as ISO 8601 years, which count a year zero", () => {
+    expect([-3400, -44, -1, 1, 628].map((y) => isoYear(y as Year))).toEqual([
+      "-3399",
+      "-0043",
+      "0000",
+      "0001",
+      "0628",
+    ]);
   });
 });

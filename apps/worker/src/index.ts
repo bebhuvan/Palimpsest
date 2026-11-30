@@ -106,6 +106,15 @@ async function serveApiFallback(
   return env.ASSETS.fetch(request);
 }
 
+const SLUG = /^[a-z0-9-]+$/;
+
+/** Realms used to live at /polity?slug=…; each now has its own page, so old links move for good. */
+function legacyPolityRedirect(url: URL): Response | null {
+  const slug = url.searchParams.get("slug")?.trim() ?? "";
+  if (!SLUG.test(slug)) return null;
+  return Response.redirect(`${url.origin}/polity/${slug}`, 301);
+}
+
 async function handleRuntimeRequest(
   request: Request,
   pathname: string,
@@ -188,6 +197,11 @@ export default {
 
     if (url.pathname.startsWith("/api/v1/")) {
       return runApiRoute("data_error", () => serveApiFallback(request, url.pathname, env, ctx));
+    }
+
+    if (url.pathname === "/polity") {
+      const redirect = legacyPolityRedirect(url);
+      if (redirect) return redirect;
     }
 
     return env.ASSETS.fetch(request);

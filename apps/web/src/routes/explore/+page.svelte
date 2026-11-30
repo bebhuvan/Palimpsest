@@ -29,7 +29,8 @@ import {
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { afterNavigate, goto } from "$app/navigation";
-import { breadcrumbLd, dataUrl, SITE_URL } from "#lib/api.ts";
+import { dataUrl, SITE_URL } from "#lib/api.ts";
+import { breadcrumbLd, CONTENT_LICENSE, PUBLISHER } from "#lib/structured-data.ts";
 import AtlasPlate from "#lib/components/AtlasPlate.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -499,8 +500,11 @@ const jsonLd = $derived({
       name: "Palimpsest Historical Atlas & Primary Archive Corpus",
       description: `Open-licensed historical dataset covering ${data.stats.politiesCount} polities, ${data.stats.citiesCount} cities, ${data.stats.languagesCount} languages, ${data.stats.dossiersCount} dossiers, ${data.stats.entitiesCount} entities, ${data.stats.trailsCount} origin trails, ${data.stats.lettersCount} primary letters, ${data.stats.aksharaBooksCount} archival books, and ${data.stats.museumCount} museum items.`,
       url: `${SITE_URL}/explore`,
-      temporalCoverage: "-3400/2024",
-      license: "https://creativecommons.org/licenses/by-sa/4.0/",
+      // ISO 8601 counts a year zero, so 3400 BCE is -3399.
+      temporalCoverage: "-3399/2024",
+      license: CONTENT_LICENSE,
+      creator: PUBLISHER,
+      publisher: PUBLISHER,
       isAccessibleForFree: true,
       distribution: [
         {

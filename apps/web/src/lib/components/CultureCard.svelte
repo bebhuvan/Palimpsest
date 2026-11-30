@@ -6,6 +6,7 @@ import {
   REGION_LABELS,
 } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   work: CultureWork;
@@ -164,7 +165,7 @@ function closeLightbox() {
       {/each}
       {#each work.politySlugs ?? [] as pSlug, i (pSlug)}
         <a
-          href={`/polity?slug=${encodeURIComponent(pSlug)}`}
+          href={polityHref(pSlug)}
           class="door-link"
           title={slugWords(pSlug)}
           aria-label={`Realm: ${slugWords(pSlug)}`}>Realm{i > 0 ? ` ${i + 1}` : ""}</a

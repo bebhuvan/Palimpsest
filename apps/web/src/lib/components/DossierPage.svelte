@@ -34,6 +34,7 @@ import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
+import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   dossier: Dossier;
@@ -252,7 +253,7 @@ async function copyText(kind: "cite" | "share") {
         <span class="gz-medal"><Icon name="globe" /></span>Open on the globe
       </a>
       {#if dossier.hostPolitySlug}
-        <a href={`/polity?slug=${encodeURIComponent(dossier.hostPolitySlug)}`} class="gz-action">
+        <a href={polityHref(dossier.hostPolitySlug)} class="gz-action">
           <span class="gz-medal"><Icon name="peoples" /></span>Realm almanac
         </a>
       {/if}

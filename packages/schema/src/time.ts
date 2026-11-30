@@ -121,6 +121,16 @@ export function formatYear(year: Year): string {
   return year < 0 ? `${-year} BCE` : `${year} CE`;
 }
 
+/**
+ * ISO 8601 has a year zero (1 BCE = 0000, 2 BCE = -0001) and wants at least four digits;
+ * our years skip zero, so BCE years shift by one.
+ */
+export function isoYear(year: Year): string {
+  const astronomical = year < 0 ? year + 1 : year;
+  const digits = String(Math.abs(astronomical)).padStart(4, "0");
+  return astronomical < 0 ? `-${digits}` : digits;
+}
+
 export function formatYearSpan(start: Year, end: Year): string {
   if (start === end) return formatYear(start);
   if (start < 0 && end < 0) return `${-start}–${-end} BCE`;

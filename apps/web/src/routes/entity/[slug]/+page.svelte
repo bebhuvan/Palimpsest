@@ -4,10 +4,12 @@ import {
   type EntityRecordKind,
   type EntitySummary,
   formatYear,
+  isoYear,
   REGION_LABELS,
   segmentTextWithDoors,
 } from "@palimpsest/schema";
-import { breadcrumbLd, SITE_URL } from "#lib/api.ts";
+import { SITE_URL } from "#lib/api.ts";
+import { articleLd, breadcrumbLd, wikipediaArticleUrl } from "#lib/structured-data.ts";
 import EntityQuote from "#lib/components/EntityQuote.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
@@ -176,26 +178,52 @@ const richSections = $derived.by(() => {
 const sameAsUrls = $derived.by(() => {
   const out: string[] = [];
   if (data.entity.qid) out.push(`https://www.wikidata.org/wiki/${data.entity.qid}`);
-  if (data.entity.wikipediaUrl) out.push(data.entity.wikipediaUrl);
+  if (data.entity.wikipediaUrl) out.push(wikipediaArticleUrl(data.entity.wikipediaUrl));
   return out;
 });
 
-const jsonLd = $derived({
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": SCHEMA_TYPE[data.entity.kind],
-      name: data.entity.name,
-      description: data.entity.shortBlurb,
-      url: `${SITE_URL}/entity/${data.entity.slug}`,
-      ...(sameAsUrls.length > 0 ? { sameAs: sameAsUrls } : {}),
-    },
-    breadcrumbLd([
-      { name: "Palimpsest", path: "/" },
-      { name: "Explore", path: "/explore" },
-      { name: data.entity.name, path: `/entity/${data.entity.slug}` },
-    ]),
-  ],
+const jsonLd = $derived.by(() => {
+  const e = data.entity;
+  const path = `/entity/${e.slug}`;
+  const thingId = `${SITE_URL}${path}#subject`;
+  const place = e.coords
+    ? {
+        "@type": "Place",
+        name: REGION_LABELS[e.region],
+        geo: { "@type": "GeoCoordinates", longitude: e.coords[0], latitude: e.coords[1] },
+      }
+    : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": SCHEMA_TYPE[e.kind],
+        "@id": thingId,
+        name: e.name,
+        ...(e.nativeLabel ? { alternateName: e.nativeLabel } : {}),
+        description: e.shortBlurb,
+        url: `${SITE_URL}${path}`,
+        ...(e.media ? { image: e.media.url } : {}),
+        ...(e.kind === "event" ? { startDate: isoYear(e.focalYear), ...(place ? { location: place } : {}) } : {}),
+        ...(sameAsUrls.length > 0 ? { sameAs: sameAsUrls } : {}),
+      },
+      articleLd({
+        headline: e.name,
+        description: e.shortBlurb,
+        path,
+        from: e.focalYear,
+        to: e.focalYear,
+        sources: e.sources,
+        media: e.media,
+        extra: { about: { "@id": thingId }, ...(place ? { spatialCoverage: place } : {}) },
+      }),
+      breadcrumbLd([
+        { name: "Palimpsest", path: "/" },
+        { name: "Explore", path: "/explore" },
+        { name: e.name, path },
+      ]),
+    ],
+  };
 });
 
 const entity = $derived(data.entity);

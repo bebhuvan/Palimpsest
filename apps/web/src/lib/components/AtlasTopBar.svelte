@@ -236,6 +236,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       <button
         type="button"
         class="search-trigger"
+        aria-label="Search people, places, letters, years"
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
         onclick={() => {
@@ -320,7 +321,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       {/if}
     </div>
 
-    <button type="button" class="gz-action surprise" onclick={onSurpriseMe}>
+    <button type="button" class="gz-action surprise" aria-label="Surprise me" onclick={onSurpriseMe}>
       <span class="gz-medal"><Icon name="wander" size={20} /></span><span class="label">Surprise me</span>
     </button>
   {/snippet}

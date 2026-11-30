@@ -314,14 +314,29 @@ const NAV = [
       display: inline-grid;
     }
   }
-  /* Small phones: the home page puts four 44px buttons beside the name. Close them up rather than let
-     flexbox squeeze the theme and menu buttons below a finger's width. */
-  @media (max-width: 400px) {
-    .actions {
-      gap: 0;
-    }
+  /* Phones: every header button keeps its full 44px and a clear gap from its neighbour, so the
+     theme switch is never mis-tapped for Surprise me or the menu beside it. */
+  @media (max-width: 860px) {
     .actions > :global(*) {
       flex-shrink: 0;
+    }
+  }
+  /* Small phones: the home page puts four buttons beside the name; the name gives up a little size
+     so the buttons keep their room (below this they were squeezed together). */
+  @media (max-width: 420px) {
+    .site-header {
+      padding-left: 12px;
+    }
+    .brand {
+      gap: 8px;
+    }
+    .brand-name {
+      font-size: 19px;
+    }
+  }
+  @media (max-width: 380px) {
+    .actions {
+      gap: 8px;
     }
   }
   /* Below this width the full search field crowds the menu; the search page is one tap away. */

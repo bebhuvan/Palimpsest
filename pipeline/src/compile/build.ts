@@ -97,6 +97,7 @@ import {
   resolveLanguageSpan,
   writePmtilesStub,
 } from "./seed-data-tables.ts";
+import { pruneTrailStopLinks } from "./trail-links.ts";
 
 const DEFAULT_SITE_URL = "https://palimpsest.world";
 const DEFAULT_BUILD_TIME = "2026-11-20T00:00:00.000Z";
@@ -655,6 +656,16 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       vault,
     );
     syncIntroPeekDoors(seedContent.dossiers, validatedEntitySummaries);
+    const droppedTrailLinks = pruneTrailStopLinks(
+      seedContent.trails,
+      new Set(seedContent.dossiers.map((d) => d.slug)),
+      new Set(validatedEntitySummaries.map((e) => e.slug)),
+    );
+    if (droppedTrailLinks.length > 0) {
+      console.warn(
+        `Dropped ${droppedTrailLinks.length} trail-stop link(s) to pages this build does not produce: ${droppedTrailLinks.join(", ")}`,
+      );
+    }
     assignCityLiveDoors(
       cities,
       seedContent.dossiers,

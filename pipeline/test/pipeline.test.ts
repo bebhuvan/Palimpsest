@@ -146,6 +146,7 @@ import {
   validateDossierCandidate,
   validateParsedOverlay,
 } from "../src/compile/synthesis.ts";
+import { pruneTrailStopLinks } from "../src/compile/trail-links.ts";
 import {
   compileCliopatriaStratigraphy,
   completeJsonObject,
@@ -6424,5 +6425,24 @@ describe("deterministic live doors", () => {
     }
     expect(zhBabylon).toBe(toWikiCitationId("zh", "巴比伦"));
     expect(new Set([zhBabylon, zhMedicine, arBabylon, faCyrus, hiAthens]).size).toBe(5);
+  });
+});
+
+describe("pruneTrailStopLinks", () => {
+  it("drops and reports links to pages the build does not produce, keeping the rest", () => {
+    const stop = (dossierSlug: string, entitySlug: string) => ({ dossierSlug, entitySlug });
+    const trails = [
+      {
+        slug: "paper-and-print",
+        stops: [stop("rome-kushan-han-150", "cai-lun"), stop("kept-d", "kept-e")],
+      },
+    ] as unknown as Parameters<typeof pruneTrailStopLinks>[0];
+    const dropped = pruneTrailStopLinks(trails, new Set(["kept-d"]), new Set(["kept-e"]));
+    expect(dropped).toEqual([
+      "paper-and-print → dossier/rome-kushan-han-150",
+      "paper-and-print → entity/cai-lun",
+    ]);
+    expect(trails[0]?.stops[0]).toEqual({});
+    expect(trails[0]?.stops[1]).toEqual({ dossierSlug: "kept-d", entitySlug: "kept-e" });
   });
 });

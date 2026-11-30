@@ -13,6 +13,7 @@ type ProviderRoute =
   | "anthropic"
   | "fireworks"
   | "moonshot"
+  | "deepseek"
   | "gemini";
 
 export interface ResolvedModelRoute {
@@ -84,6 +85,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.moonshot.ai/v1/chat/completions",
     envVar: "MOONSHOT_API_KEY",
   },
+  deepseek: {
+    endpoint: "https://api.deepseek.com/v1/chat/completions",
+    envVar: "DEEPSEEK_API_KEY",
+  },
   gemini: {
     endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
     envVar: "GEMINI_API_KEY",
@@ -95,7 +100,7 @@ function isProviderRoute(value: string): value is ProviderRoute {
 }
 
 const SUPPORTED_ROUTES_TEXT =
-  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, or gemini";
+  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, deepseek, or gemini";
 
 /**
  * Parse a `<route>/<model>` specification into its upstream endpoint and credential variable.
@@ -404,10 +409,20 @@ function applyProviderRoutingFields(
     applyMoonshotRoutingFields(payload, route.model, opts);
     return;
   }
-  if (route.route !== "fireworks") {
-    // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
-    payload.reasoning_effort = opts.reasoningEffort ?? "low";
+  if (route.route === "fireworks" || route.route === "deepseek") {
+    if (opts.reasoningEffort === "low") payload.thinking = { type: "disabled" };
+    else if (opts.reasoningEffort) payload.reasoning_effort = opts.reasoningEffort;
+    return;
   }
+  // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
+  payload.reasoning_effort = opts.reasoningEffort ?? "low";
+}
+
+function resolveChatMaxTokens(route: ProviderRoute, requested?: number): number {
+  if (route === "fireworks" || route === "deepseek") {
+    return Math.max(requested ?? 4096, 4096);
+  }
+  return requested ?? 2800;
 }
 
 function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions): string {
@@ -457,7 +472,7 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
     messages,
     response_format: { type: "json_object" },
     ...(omitTemperature ? {} : { temperature: opts.temperature ?? 0.35 }),
-    max_tokens: opts.maxTokens ?? 2800,
+    max_tokens: resolveChatMaxTokens(route.route, opts.maxTokens),
   };
   if (shouldStreamRequest(route, opts)) {
     payload.stream = true;

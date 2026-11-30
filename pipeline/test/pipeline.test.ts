@@ -1684,7 +1684,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     ).toBe(false);
     expect(
       PlaceCorePayloadSchema.safeParse({
-        blurb: "x".repeat(245),
+        blurb: "x".repeat(285),
         overview: [
           "Caravans from Chang'an changed camels here before climbing the Pamir passes toward Samarkand.",
         ],

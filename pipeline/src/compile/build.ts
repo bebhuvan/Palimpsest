@@ -493,6 +493,13 @@ function writeArchivesArtifacts(
 ): void {
   const slimArchivesIndex = ArchivesIndexSchema.parse({
     ...archivesIndex,
+    paperLanternsVolumes: archivesIndex.paperLanternsVolumes.map(
+      ({ archiveUrl: _archiveUrl, ...rest }) => ({ ...rest, sampleSenders: [] }),
+    ),
+    aksharaBooks: archivesIndex.aksharaBooks.map(({ archiveUrl: _archiveUrl, ...rest }) => ({
+      ...rest,
+      sampleTableCaptions: [],
+    })),
     museumArtifacts: archivesIndex.museumArtifacts.map(({ media: _media, ...rest }) => rest),
   });
   writeJsonDual(apiOutData, apiOutWeb, "archives.json", slimArchivesIndex);

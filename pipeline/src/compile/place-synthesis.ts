@@ -46,7 +46,7 @@ const STRATIGRAPHY_AXES: ReadonlyArray<{
 }> = [
   {
     key: "geographyWaterways",
-    re: /\b(?:rivers?|canals?|coasts?|harbou?rs?|lagoons?|monsoons?|deltas?|valleys?|oas(?:is|es)|pass(?:es)?|straits?|basins?|ridges?|ports?|bays?|estuar(?:y|ies)|hills?|plains?|deserts?|islands?|bridges?|aqueducts?|wells?|flood(?:s|ing)?|marsh(?:es)?|tributar(?:y|ies)|confluences?|shores?|peninsulas?|plateaus?|steppes?|waterways?|springs?|creeks?|seas?)\b/i,
+    re: /\b(?:rivers?|canals?|coasts?|harbou?rs?|lagoons?|monsoons?|deltas?|valleys?|oas(?:is|es)|pass(?:es)?|straits?|basins?|ridges?|ports?|bays?|estuar(?:y|ies)|hills?|plains?|deserts?|islands?|bridges?|aqueducts?|wells?|flood(?:s|ing)?|marsh(?:es)?|tributar(?:y|ies)|confluences?|shores?|peninsulas?|plateaus?|steppes?|waterways?|springs?|creeks?|seas?|lakes?|inland|uplands?|highlands?|forests?|savannah?s?|gulf|channel|heath(?:land)?s?|moor(?:land)?s?)\b/i,
     hint: "geography/waterways (river, harbor, coast, oasis, valley, pass, delta, monsoon, plain, or sea)",
   },
   {
@@ -56,12 +56,12 @@ const STRATIGRAPHY_AXES: ReadonlyArray<{
   },
   {
     key: "craftTaxMarket",
-    re: /\b(?:tax(?:es|ation|ed)?|customs|tariffs?|guilds?|mints?|coins?(?:age)?|bazaars?|markets?(?:place)?s?|workshops?|kilns?|looms?|silks?|cotton|spices?|silver|gold|salt|copper|iron|porcelain|tea|sugar|warehouses?|whar(?:f|ves)|caravans?|docks?|merchants?|artisans?|weavers?|tributes?|trad(?:e|es|ed|ing|ers?)|commerce|commercial|foundr(?:y|ies)|shipyards?|textiles?|crafts?(?:men)?|pottery|ceramics?|dyes?|indigo|ivory|timber|grain)\b/i,
+    re: /\b(?:tax(?:es|ation|ed)?|customs|tariffs?|guilds?|mints?|coins?(?:age)?|bazaars?|markets?(?:place)?s?|workshops?|kilns?|looms?|silks?|cotton|spices?|silver|gold|salt|copper|iron|porcelain|tea|sugar|warehouses?|whar(?:f|ves)|caravans?|docks?|merchants?|artisans?|weavers?|tributes?|trad(?:e|es|ed|ing|ers?)|commerce|commercial|foundr(?:y|ies)|shipyards?|textiles?|crafts?(?:men)?|pottery|ceramics?|dyes?|indigo|ivory|timber|grain|coal|steel|oil|petroleum|mills?|factor(?:y|ies)|min(?:e|es|ing|ers?)|collier(?:y|ies)|smelt(?:er|ers|ing)|ship(?:ping|building)|exports?|imports?|banking|industry|industrial|manufacturing|brewer(?:y|ies)|tobacco|coffee|rubber|cattle|wool)\b/i,
     hint: "craft/tax/market mechanics (merchants, guilds, workshops, looms, kilns, mints, customs, tariffs, bazaars, or trade goods)",
   },
   {
     key: "physicalTraceShock",
-    re: /\b(?:walls?|mosques?|temples?|forts?|fortress(?:es)?|citadels?|cathedrals?|ruins?|excavations?|inscriptions?|plaques?|earthquakes?|plagues?|famines?|fires?|sieges?|sacks?|sacked|railways?|monuments?|tombs?|palaces?|ramparts?|stupas?|church(?:es)?|shrines?|minarets?|bridges?|aqueducts?|wells?|floods?|droughts?|shattered|burned|burnt|razed|cholera|gates?|towers?)\b/i,
+    re: /\b(?:walls?|mosques?|temples?|forts?|fortress(?:es)?|citadels?|cathedrals?|ruins?|excavations?|inscriptions?|plaques?|earthquakes?|plagues?|famines?|fires?|sieges?|sacks?|sacked|railways?|railroads?|stations?|mills?|factor(?:y|ies)|mines?|collier(?:y|ies)|furnaces?|barracks|garrisons?|strikes?|bomb(?:ing|ings|ed)|shell(?:ing|ed)|epidemics?|hurricanes?|typhoons?|cyclones?|wars?|battles?|rebellions?|uprisings?|depressions?|deindustrializ(?:ation|ed)|rebuilt|demolished|collapsed?|monuments?|tombs?|palaces?|ramparts?|stupas?|church(?:es)?|shrines?|minarets?|bridges?|aqueducts?|wells?|floods?|droughts?|shattered|burned|burnt|razed|cholera|gates?|towers?)\b/i,
     hint: "physical trace or demographic shock (walls, mosques, temples, forts, citadels, ruins, railways, sieges, famines, plagues, or floods)",
   },
 ];
@@ -124,16 +124,16 @@ export function buildPlaceUpgradeSchema(
 ) {
   const requiredAxes = evidenceTier === "sparse" ? 3 : Math.max(3, Math.min(4, attestedAxes));
   return PlaceCorePayloadSchema.extend({
-    blurb: z.string().min(130).max(240),
-    overview: z.array(z.string().min(200).max(520)).length(2),
-    signatureDetail: z.string().min(45).max(260),
+    blurb: z.string().min(130).max(280),
+    overview: z.array(z.string().min(200).max(720)).length(2),
+    signatureDetail: z.string().min(45).max(320),
   }).superRefine((data, ctx) => {
     const overviewChars = data.overview.join(" ").length;
     if (overviewChars < 480) {
       ctx.addIssue({
         code: "custom",
         path: ["overview"],
-        message: `Combined overview is ${overviewChars} chars; expand both paragraphs so combined overview >= 480 chars (each 250-490 chars).`,
+        message: `Combined overview is ${overviewChars} chars; expand both paragraphs so combined overview >= 480 chars (each 250-650 chars).`,
       });
     }
     const fullText = `${data.blurb}\n${data.signatureDetail}\n${data.overview.join(" ")}`;
@@ -181,9 +181,9 @@ const PLACE_SYSTEM_PROMPT = `You write dense, vivid, unsanitized urban stratigra
 
 MISSION:
 Using ONLY the supplied urban population curve, sovereignty strata, and encyclopedic historical excerpts, write a 4-axis layered city profile:
-- "blurb": 135-240 chars (STRICTLY >= 135 chars, <= 240). One arresting historical sentence capturing the city's geographic anchor, political/commercial role, and ordinary human reality.
-- "overview": EXACTLY 2 tight paragraphs, each 260-490 chars (combined total >= 520 chars, each <= 520).
-- "signatureDetail": REQUIRED 50-250 chars on EVERY city (NEVER omit, even when Wikipedia is unavailable: ground it in concrete Chandler population surges/drops and Cliopatria sovereignty transitions without inventing unattested facts).
+- "blurb": 135-270 chars (STRICTLY >= 135 chars, <= 280). One arresting historical sentence capturing the city's geographic anchor, political/commercial role, and ordinary human reality.
+- "overview": EXACTLY 2 tight paragraphs, each 260-650 chars (combined total >= 520 chars, each <= 720).
+- "signatureDetail": REQUIRED 50-300 chars (<= 320) on EVERY city (NEVER omit, even when Wikipedia is unavailable: ground it in concrete Chandler population surges/drops and Cliopatria sovereignty transitions without inventing unattested facts).
 
 FOUR MANDATORY STRATIGRAPHY AXES (weave ALL FOUR explicitly across blurb + overview + signatureDetail using concrete nouns from the sources):
 1. Geography & waterways: river, coast, harbor, oasis, valley, pass, delta, strait, ridge, plain, monsoon, or sea.
@@ -421,7 +421,7 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
           systemPrompt: PLACE_SYSTEM_PROMPT,
           userPrompt: formatPlacePrompt(item),
           repairHint:
-            'Fix ALL validation issues: blurb MUST be 135-240 chars, overview MUST have 2 paragraphs of 250-490 chars each (combined >= 500 chars), signatureDetail MUST be present (50-250 chars), cover >= 3/4 stratigraphy axes when Wikipedia is absent (4/4 when attested) using attested geography (e.g. inland plains/plateau), eras/sovereignties, and colonial/imperial taxation, tribute, or regional trade — never swap latitude/longitude coordinates, never invent coastal terrain or named workshops/monuments, never write negative checklists of unattested nouns, use exact allowed citation IDs, and remove any cliché ("not just", "not merely", "not only", etc.) or meta-leak.',
+            'Fix ALL validation issues: blurb MUST be 135-270 chars (<= 280), overview MUST have 2 paragraphs of 250-650 chars each (combined >= 500 chars), signatureDetail MUST be present (50-300 chars, <= 320), cover >= 3/4 stratigraphy axes when Wikipedia is absent (4/4 when attested) using attested geography (e.g. inland plains/plateau), eras/sovereignties, and colonial/imperial taxation, tribute, or regional trade — never swap latitude/longitude coordinates, never invent coastal terrain or named workshops/monuments, never write negative checklists of unattested nouns, use exact allowed citation IDs, and remove any cliché ("not just", "not merely", "not only", etc.) or meta-leak.',
           ...picked,
           reasoningEffort,
           maxTokens: 1600,

@@ -111,6 +111,8 @@ const MODEL_DISPLAY_NAMES: Record<string, string> = {
   "anthropic/claude-haiku-4-5-20251001": "Claude Haiku 4.5",
   "anthropic/claude-sonnet-5-5": "Claude Sonnet 5.5",
   "anthropic/claude-opus-5-5": "Claude Opus 5.5",
+  "deepseek/deepseek-flash": "DeepSeek v4.1 Flash",
+  "deepseek/deepseek-v4-pro": "DeepSeek v4 Pro",
   "fireworks/firerouter": "Fireworks Firerouter",
   "fireworks/nexus": "Fireworks Nexus",
   "fireworks/auto": "Fireworks Auto",

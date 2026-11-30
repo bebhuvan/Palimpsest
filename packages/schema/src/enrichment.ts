@@ -37,9 +37,9 @@ export const EvidenceTierSchema = z.enum(["skip", "sparse", "medium", "rich"]);
 export type EvidenceTier = z.infer<typeof EvidenceTierSchema>;
 
 export const PlaceCorePayloadSchema = z.object({
-  blurb: z.string().min(40).max(240),
-  overview: z.array(z.string().min(60).max(520)).min(1).max(2),
-  signatureDetail: z.string().min(30).max(260).optional(),
+  blurb: z.string().min(40).max(280),
+  overview: z.array(z.string().min(60).max(720)).min(1).max(2),
+  signatureDetail: z.string().min(30).max(320).optional(),
 });
 export type PlaceCorePayload = z.infer<typeof PlaceCorePayloadSchema>;
 
@@ -55,8 +55,8 @@ export const EntityCorePayloadSchema = z.object({
 });
 
 export const LanguageCorePayloadSchema = z.object({
-  blurb: z.string().min(35).max(240),
-  detail: z.string().min(25).max(260).optional(),
+  blurb: z.string().min(35).max(280),
+  detail: z.string().min(25).max(320).optional(),
 });
 
 const ConflictKindSchema = z.enum([
@@ -178,7 +178,7 @@ export const HistoricalDiscoveriesSchema = z.array(HistoricalDiscoverySchema);
 const DotNoteSchema = z.object({
   blurb: z.string().min(30).max(280),
   detail: z.string().min(20).max(320).optional(),
-  overview: z.array(z.string().min(40).max(540)).max(2).optional(),
+  overview: z.array(z.string().min(40).max(740)).max(2).optional(),
   wikipediaUrl: HttpUrlSchema.optional(),
   wikiLinks: z.array(WikiLinkSchema).max(4).optional(),
   modelMeta: ModelAttributionSchema.optional(),

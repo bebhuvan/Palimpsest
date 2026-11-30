@@ -3,8 +3,7 @@ import { verifyArchiveClearance } from "./clearance.ts";
 import { trimCleanSentences } from "./html-clean.ts";
 import { isBannedTierDWork } from "./internet-archive.ts";
 
-const USER_AGENT =
-  "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
+const USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world)";
 const ENCODER = new TextEncoder();
 const PG_START_RE = /\*{3}\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^\r\n]*\*{3}/i;
 const PG_END_RE = /\*{3}\s*END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^\r\n]*\*{3}/i;

@@ -98,7 +98,7 @@ import {
   writePmtilesStub,
 } from "./seed-data-tables.ts";
 
-const DEFAULT_SITE_URL = "https://palimpsest-beta.workers.dev";
+const DEFAULT_SITE_URL = "https://palimpsest.world";
 const DEFAULT_BUILD_TIME = "2026-11-20T00:00:00.000Z";
 
 const TileManifestSchema = z.object({
@@ -432,7 +432,7 @@ function emitEdgeAndSeoFiles(
   writeFileSync(join(webStatic, "llms.txt"), formatLlmsTxt(siteUrl, stats), "utf8");
   writeFileSync(
     join(webStatic, "_headers"),
-    `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
+    `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
     "utf8",
   );
 }

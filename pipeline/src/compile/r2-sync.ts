@@ -16,6 +16,7 @@ export interface R2SyncOptions {
   tilesBucket?: string | undefined;
   dataBucket?: string | undefined;
   dryRun?: boolean | undefined;
+  tilesOnly?: boolean | undefined;
   force?: boolean | undefined;
   concurrency?: number | undefined;
 }
@@ -159,7 +160,7 @@ export async function runR2Sync(
 
   const allItems = [
     ...collectTileUploads(join(dataDir, "tiles"), tilesBucket),
-    ...collectApiUploads(join(dataDir, "api/v1"), dataBucket),
+    ...(opts.tilesOnly ? [] : collectApiUploads(join(dataDir, "api/v1"), dataBucket)),
   ];
   const prevState = opts.force ? {} : loadSyncState(statePath);
   const pending = allItems.filter(

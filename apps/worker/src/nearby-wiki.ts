@@ -7,8 +7,7 @@ import {
 } from "@palimpsest/schema";
 import { errorResponse, jsonResponse } from "./http.ts";
 
-const WIKI_USER_AGENT =
-  "Palimpsest/1.0 (https://palimpsest-beta.workers.dev; cosmopolitan historical atlas)";
+const WIKI_USER_AGENT = "Palimpsest/1.0 (https://palimpsest.world; cosmopolitan historical atlas)";
 const LONG_CACHE = "public, max-age=604800, stale-while-revalidate=86400";
 
 function toWikiPlace(raw: unknown): NearbyWikiPlace | null {

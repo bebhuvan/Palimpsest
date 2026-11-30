@@ -1,5 +1,9 @@
-export const SITE_URL = "https://palimpsest-beta.workers.dev";
+import { PRODUCTION_TILE_ORIGIN } from "./tile-origin.ts";
+
+export const SITE_URL = "https://palimpsest.world";
 const DATA_ORIGIN = (import.meta.env.PUBLIC_DATA_ORIGIN ?? "").trim().replace(/\/+$/, "");
+// Dev servers read tiles from their own origin; production builds read them from R2.
+const TILE_ORIGIN = DATA_ORIGIN || (import.meta.env.PROD ? PRODUCTION_TILE_ORIGIN : "");
 
 /** Prefix static `/api/v1/...` reads with `PUBLIC_DATA_ORIGIN` when serving JSONs from R2 CDN. */
 export function dataUrl(path: string): string {
@@ -7,9 +11,9 @@ export function dataUrl(path: string): string {
   return DATA_ORIGIN ? `${DATA_ORIGIN}${normalized}` : normalized;
 }
 
-/** Resolve PMTiles base origin (`PUBLIC_DATA_ORIGIN` when set, else current browser origin). */
+/** Resolve PMTiles base origin (`PUBLIC_DATA_ORIGIN`, else R2 in production, else the page origin). */
 export function tileOrigin(fallbackOrigin: string): string {
-  return DATA_ORIGIN || fallbackOrigin;
+  return TILE_ORIGIN || fallbackOrigin;
 }
 
 /** Resolve either a same-origin relative path or future R2 CDN absolute URL for PMTiles. */

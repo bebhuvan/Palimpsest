@@ -1,8 +1,13 @@
 {
-  "name": "palimpsest-beta",
+  "name": "palimpsest",
+  "account_id": "169758eb3d46dcbb6dba025317257426",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
+  // Served only on the custom domain, so search engines never index a duplicate workers.dev copy.
+  "routes": [{ "pattern": "palimpsest.world", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "observability": {
     "enabled": true,
     "logs": {
@@ -31,8 +36,10 @@
       "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ]
-  // Optional R2 bindings for multi-GB scale (uncomment when buckets are provisioned;
-  // also add "/api/v1/*" to assets.run_worker_first if serving compiled JSONs from PALIMPSEST_DATA):
+  // Map tiles are NOT served by this Worker in production: they live in the public R2 bucket
+  // `palimpsest-tiles` on https://tiles.palimpsest.world (see README "Deploy"), where the CDN
+  // answers byte-range requests from cache for free. The /tiles/* route above remains for
+  // local `wrangler dev`. The optional bindings below would let the Worker read R2 directly:
   // "r2_buckets": [
   //   { "binding": "PALIMPSEST_TILES", "bucket_name": "palimpsest-tiles" },
   //   { "binding": "PALIMPSEST_DATA", "bucket_name": "palimpsest-data" }

@@ -34,7 +34,7 @@ import { Vault } from "./vault/index.ts";
 
 const command = process.argv[2] ?? "build";
 
-function runD1SeedLocal(): void {
+function runD1Seed(target: "local" | "remote"): void {
   const d1Dir = join(process.cwd(), "data/api/v1/d1");
   const manifestPath = join(d1Dir, "manifest.json");
   if (!existsSync(manifestPath)) {
@@ -46,10 +46,10 @@ function runD1SeedLocal(): void {
     .parse(JSON.parse(readFileSync(manifestPath, "utf8")));
   for (const file of manifest.files) {
     const filePath = join(d1Dir, file);
-    console.log(`Seeding D1 local: ${file}...`);
+    console.log(`Seeding D1 ${target}: ${file}...`);
     execFileSync(
       "npx",
-      ["wrangler", "d1", "execute", "palimpsest-index", "--local", "--file", filePath],
+      ["wrangler", "d1", "execute", "palimpsest-index", `--${target}`, "--yes", "--file", filePath],
       { stdio: "inherit" },
     );
   }
@@ -515,11 +515,27 @@ async function runHarvestArchiveOcrCommand(args: readonly string[]): Promise<voi
   }
 }
 
+const R2_SYNC_SWITCHES = {
+  "--dry-run": "dryRun",
+  "--tiles-only": "tilesOnly",
+  "--force": "force",
+} as const satisfies Record<string, keyof R2SyncOptions>;
+
+function r2SyncSwitch(
+  arg: string | undefined,
+): (typeof R2_SYNC_SWITCHES)[keyof typeof R2_SYNC_SWITCHES] | undefined {
+  if (!arg || !Object.hasOwn(R2_SYNC_SWITCHES, arg)) return undefined;
+  return R2_SYNC_SWITCHES[arg as keyof typeof R2_SYNC_SWITCHES];
+}
+
 function parseR2SyncArgs(args: readonly string[]): R2SyncOptions {
   const opts: R2SyncOptions = {};
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === "--bucket") {
+    const switchName = r2SyncSwitch(arg);
+    if (switchName) {
+      opts[switchName] = true;
+    } else if (arg === "--bucket") {
       opts.bucket = requireFlagValue(args, i, arg);
       i += 1;
     } else if (arg === "--tiles-bucket") {
@@ -531,10 +547,6 @@ function parseR2SyncArgs(args: readonly string[]): R2SyncOptions {
     } else if (arg === "--concurrency") {
       opts.concurrency = parseConcurrencyFlag(requireFlagValue(args, i, arg));
       i += 1;
-    } else if (arg === "--dry-run") {
-      opts.dryRun = true;
-    } else if (arg === "--force") {
-      opts.force = true;
     } else if (arg) {
       console.error(`Unknown r2-sync option "${arg}".`);
       process.exit(1);
@@ -597,11 +609,11 @@ if (command === "build") {
   await runEnrich(parseEnrichArgs(process.argv.slice(3)));
 } else if (command === "r2-sync") {
   await runR2Sync(parseR2SyncArgs(process.argv.slice(3)));
-} else if (command === "d1-seed-local") {
-  runD1SeedLocal();
+} else if (command === "d1-seed-local" || command === "d1-seed-remote") {
+  runD1Seed(command === "d1-seed-remote" ? "remote" : "local");
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local`,
+    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
   );
   process.exit(1);
 }

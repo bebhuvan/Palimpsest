@@ -4,8 +4,7 @@ import { parseDateYearWithPrecision } from "./culture-wikisource.ts";
 import { stripGutenbergBoilerplate } from "./gutendex.ts";
 import { isBannedTierDWork, stripVictorianPreface } from "./internet-archive.ts";
 
-const USER_AGENT =
-  "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
+const USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world)";
 const ENCODER = new TextEncoder();
 
 export interface OcrChapterSlice {

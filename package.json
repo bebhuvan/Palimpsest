@@ -13,7 +13,9 @@
   "scripts": {
     "seed": "node pipeline/src/cli.ts build",
     "r2:sync": "node pipeline/src/cli.ts r2-sync",
+    "r2:sync:tiles": "node pipeline/src/cli.ts r2-sync --tiles-only --tiles-bucket palimpsest-tiles",
     "d1:seed:local": "node pipeline/src/cli.ts d1-seed-local",
+    "d1:seed:remote": "node pipeline/src/cli.ts d1-seed-remote",
     "harvest": "node pipeline/src/cli.ts harvest",
     "harvest:polities": "node pipeline/src/cli.ts harvest-polities",
     "harvest:wikisource": "node pipeline/src/cli.ts harvest-wikisource",

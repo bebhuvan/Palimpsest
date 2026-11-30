@@ -496,7 +496,7 @@ function buildRequestHeaders(route: ResolvedModelRoute, apiKey: string): Record<
   if (route.route === "zai") {
     headers["Accept-Language"] = "en-US,en";
   } else if (route.route === "openrouter") {
-    headers["HTTP-Referer"] = "https://palimpsest-beta.workers.dev";
+    headers["HTTP-Referer"] = "https://palimpsest.world";
     headers["X-Title"] = "Palimpsest";
   }
   return headers;

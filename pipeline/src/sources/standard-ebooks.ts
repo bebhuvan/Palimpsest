@@ -1,8 +1,7 @@
 import type { Vault } from "../vault/index.ts";
 import { isBannedTierDWork } from "./internet-archive.ts";
 
-const USER_AGENT =
-  "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
+const USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world)";
 const ENCODER = new TextEncoder();
 
 interface StandardEbooksCatalogItem {

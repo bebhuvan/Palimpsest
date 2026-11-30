@@ -28,8 +28,7 @@ import {
   parseWikisourceBundle,
 } from "./wikisource.ts";
 
-const CULTURE_USER_AGENT =
-  "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
+const CULTURE_USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world)";
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 

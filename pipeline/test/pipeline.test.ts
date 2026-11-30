@@ -804,7 +804,7 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(llmsTxt).toContain("/api/v1/archives/museum.json");
       expect(llmsTxt).toContain("/polity?slug={slug}");
       const sitemapXml = readFileSync(join(tempRoot, "apps/web/static/sitemap.xml"), "utf8");
-      expect(sitemapXml).toContain("<loc>https://palimpsest-beta.workers.dev/polity</loc>");
+      expect(sitemapXml).toContain("<loc>https://palimpsest.world/polity</loc>");
       const robotsTxt = readFileSync(join(tempRoot, "apps/web/static/robots.txt"), "utf8");
       expect(robotsTxt).toContain("llms.txt");
       expect(robotsTxt).toContain("Sitemap:");
@@ -812,6 +812,9 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(edgeHeaders).toContain("/_app/immutable/*");
       expect(edgeHeaders).toContain("Cache-Control: public, max-age=31536000, immutable");
       expect(edgeHeaders).toContain("/llms.txt");
+      expect(edgeHeaders).toContain(
+        "Strict-Transport-Security: max-age=31536000; includeSubDomains",
+      );
 
       const d1Dir = join(tempRoot, "data/api/v1/d1");
       const d1Manifest = JSON.parse(readFileSync(join(d1Dir, "manifest.json"), "utf8")) as {

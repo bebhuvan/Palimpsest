@@ -336,7 +336,7 @@ async function loadOrDownloadPgCatalogCsv(
   mkdirSync(rawDir, { recursive: true });
   for (const url of PG_CATALOG_URLS) {
     const res = await fetchImpl(url, {
-      headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest-beta.workers.dev)" },
+      headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest.world)" },
       signal: AbortSignal.timeout(45_000),
     }).catch(() => undefined);
     if (!res?.ok) continue;
@@ -465,7 +465,7 @@ async function loadOrDownloadGutindexAll(
   const idxPath = join(rawDir, "GUTINDEX.ALL");
   if (existsSync(idxPath)) return readFileSync(idxPath, "utf8");
   const res = await fetchImpl(GUTINDEX_ALL_URL, {
-    headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest-beta.workers.dev)" },
+    headers: { "User-Agent": "Palimpsest/3.0 (https://palimpsest.world)" },
     signal: AbortSignal.timeout(45_000),
   }).catch(() => undefined);
   if (!res?.ok) return null;

@@ -2,8 +2,7 @@ import type { Qid } from "@palimpsest/schema";
 import type { Vault } from "../vault/index.ts";
 import { parseWikidataEntity } from "./wikidata.ts";
 
-const USER_AGENT =
-  "Palimpsest/3.0 (https://palimpsest-beta.workers.dev; atlas@palimpsest-beta.workers.dev)";
+const USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world)";
 const ENCODER = new TextEncoder();
 const WIKIMEDIA_REQUEST_GAP_MS = 220;
 

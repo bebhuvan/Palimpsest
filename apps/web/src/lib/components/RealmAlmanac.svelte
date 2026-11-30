@@ -894,8 +894,8 @@ function scrollToSection(secId: string): void {
   .entry-detail {
     margin: 5px 0 0;
     font-family: var(--serif);
-    font-size: 15px;
-    line-height: 1.56;
+    font-size: 16.5px;
+    line-height: 1.6;
     color: var(--reading);
   }
   .callout-detail {

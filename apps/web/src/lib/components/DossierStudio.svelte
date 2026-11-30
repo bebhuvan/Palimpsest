@@ -641,15 +641,15 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: 16px;
     line-height: 1.5;
     color: var(--ink-2);
   }
   .lang-sum {
     margin: 0;
     font-family: var(--serif);
-    font-size: 14.5px;
-    line-height: 1.55;
+    font-size: 16px;
+    line-height: 1.6;
     color: var(--reading);
   }
   .note-box {
@@ -766,8 +766,8 @@ function peek(ev: MouseEvent, slug: string) {
   .silence-box p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 16px;
-    line-height: 1.6;
+    font-size: 17px;
+    line-height: 1.62;
     color: var(--reading);
   }
   .myth-claim {

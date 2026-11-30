@@ -1228,7 +1228,7 @@ async function copyText(kind: "cite" | "share") {
   .step-detail {
     font-family: var(--serif);
     margin: 0;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 400;
     line-height: 1.65;
     color: var(--reading);
@@ -1248,7 +1248,7 @@ async function copyText(kind: "cite" | "share") {
   .facet-grid p {
     font-family: var(--serif);
     margin: 0;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 400;
     line-height: 1.65;
     color: var(--ink-2);
@@ -1272,13 +1272,21 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.6;
     color: var(--ink-2);
   }
+  /* Body text of the deep dive: as large as the rest of the reading (it was 15px, and ran to ~90
+     characters a line on a desktop). Wider screens set it larger rather than narrower, because
+     its source notes hang in the margin beside it. */
   .insight-body {
     font-family: var(--serif);
     margin: 0;
-    font-size: 15px;
+    font-size: 17.5px;
     font-weight: 400;
-    line-height: 1.75;
+    line-height: 1.7;
     color: var(--reading);
+  }
+  @media (min-width: 900px) {
+    .insight-body {
+      font-size: 19px;
+    }
   }
   .myth {
     display: grid;

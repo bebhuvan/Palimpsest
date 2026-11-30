@@ -133,6 +133,62 @@ export const SEAS: readonly { name: string; at: Coords; ocean?: boolean }[] = [
   { name: "Tasman Sea", at: [160, -38] },
 ];
 
+interface LabelBox {
+  x: number;
+  y: number;
+  w: number;
+  h?: number;
+}
+
+/** A sea name as set on screen: centred on (x, y). */
+export interface SeaLabel {
+  name: string;
+  x: number;
+  y: number;
+  ocean: boolean;
+}
+
+const SEA_LABEL_H = 20;
+const SEA_LABEL_MARGIN = 6;
+
+/** Rough set width of a sea name: 14px italic, wide-spaced for oceans. */
+function seaLabelWidth(name: string, ocean: boolean): number {
+  return name.length * (ocean ? 12 : 8.6);
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox): boolean {
+  return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < (a.h ?? 18) + (b.h ?? 18);
+}
+
+/**
+ * Choose which sea names to set: each must fit wholly inside the map and clear every name already
+ * placed (polity names in `taken`, then earlier seas). On a phone a centre-point test let long names
+ * hang off the edge and neighbours such as the Black and Caspian Seas run into each other.
+ */
+export function placeSeaLabels(
+  candidates: readonly SeaLabel[],
+  taken: readonly LabelBox[],
+  view: { width: number; height: number },
+): SeaLabel[] {
+  const out: SeaLabel[] = [];
+  const boxes: LabelBox[] = [];
+  for (const c of candidates) {
+    const w = seaLabelWidth(c.name, c.ocean);
+    const box = { x: c.x, y: c.y, w: w + SEA_LABEL_MARGIN * 2, h: SEA_LABEL_H };
+    if (c.x - w / 2 < SEA_LABEL_MARGIN || c.x + w / 2 > view.width - SEA_LABEL_MARGIN) continue;
+    if (
+      c.y - SEA_LABEL_H / 2 < SEA_LABEL_MARGIN ||
+      c.y + SEA_LABEL_H / 2 > view.height - SEA_LABEL_MARGIN
+    )
+      continue;
+    if (taken.some((t) => boxesOverlap(t, box)) || boxes.some((b) => boxesOverlap(b, box)))
+      continue;
+    out.push(c);
+    boxes.push(box);
+  }
+  return out;
+}
+
 /** Match an ocean or open-water click to the nearest named basin and curated maritime trail slugs. */
 export function findNearestSeaBasin(coords: Coords): SeaBasin {
   let best = SEAS[0] ?? { name: "Atlantic Ocean", at: [-38, 22] as Coords };

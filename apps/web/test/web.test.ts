@@ -10,7 +10,7 @@ import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/d
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
-import { findNearestSeaBasin } from "../src/lib/seas.ts";
+import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
@@ -74,6 +74,23 @@ describe("Glaze reading rules", () => {
 
     const pacific = findNearestSeaBasin([-150, 10]);
     expect(pacific.name).toBe("Pacific Ocean");
+  });
+
+  it("sets sea names only where the whole name fits and clears its neighbours (phone map crowding)", () => {
+    const sea = (name: string, x: number, y: number, ocean = false) => ({ name, x, y, ocean });
+    const placed = placeSeaLabels(
+      [
+        sea("Black Sea", 140, 130),
+        sea("Caspian Sea", 220, 140), // ran into the Black Sea on a 390px phone
+        sea("Mediterranean Sea", 60, 230), // centre inside the map, name hanging off its left edge
+        sea("Indian Ocean", 330, 520, true), // wide-spaced ocean name off the right edge
+        sea("Red Sea", 150, 330),
+        sea("Arabian Sea", 300, 360),
+      ],
+      [{ x: 300, y: 362, w: 80 }],
+      { width: 390, height: 700 },
+    );
+    expect(placed.map((p) => p.name)).toEqual(["Black Sea", "Red Sea"]);
   });
 
   it("routes slugged polity search hits to the Realm Almanac broadsheet and keeps coord fallback otherwise", () => {

@@ -51,7 +51,7 @@ import {
 } from "#lib/geo-arcs.ts";
 import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { loadDotNote } from "#lib/notes-client.ts";
-import { SEAS } from "#lib/seas.ts";
+import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
@@ -223,7 +223,7 @@ let noteFallbackLabel = $state<string | null>(null);
 let noteLoadSeq = 0;
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
-let seaLabels = $state<{ name: string; x: number; y: number; ocean: boolean }[]>([]);
+let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let rafSyncId = 0;
 
@@ -838,6 +838,7 @@ function refreshLabels() {
     .filter((p) => drawn.has(p.name) && p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
+  const viewW = map.getContainer().clientWidth;
   for (const p of candidates) {
     if (placed.length >= LABEL_LIMIT) break;
     const pt = map.project(p.coords);
@@ -847,6 +848,8 @@ function refreshLabels() {
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
     const box = { x: pt.x, y: pt.y, w: longest * (major ? 10.4 : 7.6) + 10, h: lines.length * (major ? 17 : 14) + 6 };
+    // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
+    if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
     if (placed.some((q) => overlaps(q, box))) continue;
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
@@ -860,20 +863,17 @@ function refreshSeas(taken: readonly { x: number; y: number; w: number }[]) {
   const c = map.getCenter();
   const c0 = c.lng * (Math.PI / 180);
   const c1 = c.lat * (Math.PI / 180);
-  const { clientWidth: w, clientHeight: h } = map.getContainer();
-  const out: { name: string; x: number; y: number; ocean: boolean }[] = [];
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const candidates: SeaLabel[] = [];
   for (const sea of SEAS) {
     const l = sea.at[0] * (Math.PI / 180);
     const p = sea.at[1] * (Math.PI / 180);
     const cos = Math.sin(c1) * Math.sin(p) + Math.cos(c1) * Math.cos(p) * Math.cos(l - c0);
     if (projection === "globe" && cos < Math.cos(70 * (Math.PI / 180))) continue;
     const pt = map.project(sea.at);
-    if (pt.x < 40 || pt.y < 20 || pt.x > w - 40 || pt.y > h - 20) continue;
-    const box = { x: pt.x, y: pt.y, w: sea.name.length * (sea.ocean ? 11 : 7.5) };
-    if (taken.some((t) => overlaps(t, box)) || out.some((o) => Math.hypot(o.x - pt.x, o.y - pt.y) < 60)) continue;
-    out.push({ name: sea.name, x: pt.x, y: pt.y, ocean: Boolean(sea.ocean) });
+    candidates.push({ name: sea.name, x: pt.x, y: pt.y, ocean: Boolean(sea.ocean) });
   }
-  seaLabels = out;
+  seaLabels = placeSeaLabels(candidates, taken, { width, height });
 }
 
 async function loadPolityTones(m: MapLibreMap) {

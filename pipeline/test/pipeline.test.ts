@@ -799,13 +799,23 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(apiManifest.endpoints.ground).toBe("/api/v1/ground");
 
       const llmsTxt = readFileSync(join(tempRoot, "apps/web/static/llms.txt"), "utf8");
-      expect(llmsTxt).toContain("# Palimpsest");
-      expect(llmsTxt).toContain(`${stats.dossiersCount} dossiers`);
-      expect(llmsTxt).toContain("/api/v1/discoveries/stem.json");
-      expect(llmsTxt).toContain("/api/v1/archives/museum.json");
-      expect(llmsTxt).toContain("/polity?slug={slug}");
+      // llmstxt.org shape: H1, blockquote summary, and every list item under an H2 is a link.
+      expect(llmsTxt.startsWith("# Palimpsest\n\n> ")).toBe(true);
+      const sectionItems = llmsTxt
+        .split("\n## ")
+        .slice(1)
+        .flatMap((sec) => sec.split("\n"));
+      const listItems = sectionItems.filter((line) => line.startsWith("- "));
+      expect(listItems.length).toBeGreaterThan(apiManifest.dossierSlugs.length);
+      expect(listItems.filter((item) => !/^- \[[^\]]+\]\(https:\/\/[^)\s]+\)/.test(item))).toEqual(
+        [],
+      );
+      expect(
+        apiManifest.dossierSlugs.filter((slug) => !llmsTxt.includes(`/dossier/${slug})`)),
+      ).toEqual([]);
       const sitemapXml = readFileSync(join(tempRoot, "apps/web/static/sitemap.xml"), "utf8");
       expect(sitemapXml).toContain("<loc>https://palimpsest.world/polity</loc>");
+      expect(sitemapXml).toMatch(/<loc>https:\/\/palimpsest\.world\/polity\/[a-z0-9-]+<\/loc>/);
       const robotsTxt = readFileSync(join(tempRoot, "apps/web/static/robots.txt"), "utf8");
       expect(robotsTxt).toContain("llms.txt");
       expect(robotsTxt).toContain("Sitemap:");

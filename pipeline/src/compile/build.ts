@@ -32,7 +32,6 @@ import {
   LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
-  LENS_META,
   MAP_LENSES,
   MuseumArchivesShardSchema,
   OriginTrailsSchema,
@@ -97,6 +96,7 @@ import {
   resolveLanguageSpan,
   writePmtilesStub,
 } from "./seed-data-tables.ts";
+import { emitSeoFiles, type SeoCatalog } from "./seo-files.ts";
 import { pruneTrailStopLinks } from "./trail-links.ts";
 
 const DEFAULT_SITE_URL = "https://palimpsest.world";
@@ -341,96 +341,13 @@ function pruneSources(
   return fallback ? [fallback] : [];
 }
 
-function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
-  const lensLines = MAP_LENSES.map(
-    (lens) => `- **${LENS_META[lens].label}** (\`${lens}\`): ${LENS_META[lens].question}`,
-  ).join("\n");
-  return [
-    "# Palimpsest",
-    "",
-    `> A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench spanning 5,400+ years (${stats.politiesCount} polities, ${stats.citiesCount} cities, ${stats.languagesCount} languages, ${stats.dossiersCount} dossiers, ${stats.entitiesCount} entities, ${stats.trailsCount} origin trails, ${stats.lettersCount} primary letters, ${stats.aksharaBooksCount} archival books with ${stats.aksharaTablesCount} tables, and ${stats.museumCount} open-access museum items).`,
-    "",
-    "## Six Human-First Lenses",
-    lensLines,
-    "",
-    "## Canonical Routes",
-    `- Globe Workbench: ${siteUrl}/`,
-    `- Cultural Almanac: ${siteUrl}/culture`,
-    `- Search & Directory: ${siteUrl}/explore`,
-    `- Search Query Template: ${siteUrl}/explore?q={query}`,
-    `- Realm Almanac Directory: ${siteUrl}/polity`,
-    `- Realm Almanac Brief: ${siteUrl}/polity?slug={slug}`,
-    `- Historical Dossier: ${siteUrl}/dossier/{slug}`,
-    `- Everyday Origin Trail: ${siteUrl}/trail/{slug}`,
-    `- Entity Portrait: ${siteUrl}/entity/{slug}`,
-    `- About: ${siteUrl}/about`,
-    `- AI Transparency & Verification: ${siteUrl}/ai`,
-    `- Credits & Open Licenses: ${siteUrl}/credits`,
-    "",
-    "## Headless JSON API (`/api/v1/`)",
-    `- Manifest: ${siteUrl}/api/v1/manifest.json`,
-    `- Atlas Index: ${siteUrl}/api/v1/atlas-index.json`,
-    `- Runtime Capabilities: ${siteUrl}/api/v1/runtime.json`,
-    `- Origin Trails Index: ${siteUrl}/api/v1/trails.json`,
-    `- Entities Index: ${siteUrl}/api/v1/entities-index.json`,
-    `- Polities Index & Tones: ${siteUrl}/api/v1/polities-index.json, ${siteUrl}/api/v1/polity-tones.json`,
-    `- Cities, Languages & Global Arcs: ${siteUrl}/api/v1/cities.json, ${siteUrl}/api/v1/peoples.json, ${siteUrl}/api/v1/global-arcs.json`,
-    `- Land Outlines: ${siteUrl}/api/v1/land.json`,
-    `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json, ${siteUrl}/api/v1/archives/literature.json`,
-    `- Cultural Heritage Shards: ${siteUrl}/api/v1/culture/density.json, ${siteUrl}/api/v1/culture/shards/{era}.json`,
-    `- Thematic Layers: ${siteUrl}/api/v1/conflicts/{ancient,medieval-early-modern,modern}.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
-    `- Discoveries Shards: ${siteUrl}/api/v1/discoveries/stem.json, ${siteUrl}/api/v1/discoveries/humanities.json`,
-    `- Per-Record Shards: ${siteUrl}/api/v1/dossiers/{slug}.json, ${siteUrl}/api/v1/trails/{slug}.json, ${siteUrl}/api/v1/entities/{slug}.json, ${siteUrl}/api/v1/polities/{slug}.json`,
-    `- Dot-Notes Shards: ${siteUrl}/api/v1/notes/{places|languages|archives}-{0..f}.json (archives-0..3, languages-0..f, places-0..f)`,
-    `- Ground Drill Spatial Shards: ${siteUrl}/api/v1/ground/manifest.json, ${siteUrl}/api/v1/ground/{tileKey}.json`,
-    `- Live Worker D1 Endpoints (active when runtime.json has "mode": "worker-d1"): ${siteUrl}/api/v1/search?q={query}, ${siteUrl}/api/v1/culture?year={year}, ${siteUrl}/api/v1/ground?lat={lat}&lon={lon}&year={year}, ${siteUrl}/api/v1/nearby-wiki?lat={lat}&lon={lon}`,
-    "",
-    "## Provenance & Open Licensing",
-    "- Every historical claim, link, and primary voice carries a structured `SourceCitation` verified against pinned sources at build time.",
-    "- Wikipedia-derived prose is licensed under CC BY-SA 4.0; Cliopatria, Glottolog, Chandler, Project Akshara, and Paper Lanterns carry CC BY 4.0 / CC0 / Public Domain terms; Wikidata and Met/Cleveland/Art Institute of Chicago open-access records are CC0.",
-    `- Full source attributions & AI methodology: ${siteUrl}/credits and ${siteUrl}/ai`,
-    "",
-  ].join("\n");
-}
-
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
   lastMod: string,
-  stats: AtlasIndex["stats"],
-  dossierSlugs: readonly string[],
-  trailSlugs: readonly string[],
-  entitySlugs: readonly string[],
+  catalog: SeoCatalog,
 ): void {
-  const urls = [
-    `${siteUrl}/`,
-    `${siteUrl}/culture`,
-    `${siteUrl}/explore`,
-    `${siteUrl}/polity`,
-    `${siteUrl}/about`,
-    `${siteUrl}/ai`,
-    `${siteUrl}/credits`,
-    ...dossierSlugs.map((slug) => `${siteUrl}/dossier/${slug}`),
-    ...trailSlugs.map((slug) => `${siteUrl}/trail/${slug}`),
-    ...entitySlugs.map((slug) => `${siteUrl}/entity/${slug}`),
-  ];
-  const entries = urls
-    .map(
-      (loc) =>
-        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n  </url>`,
-    )
-    .join("\n");
-  writeFileSync(
-    join(webStatic, "sitemap.xml"),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`,
-    "utf8",
-  );
-  writeFileSync(
-    join(webStatic, "robots.txt"),
-    `User-agent: *\nAllow: /\n\n# Agent & LLM guide: ${siteUrl}/llms.txt\nSitemap: ${siteUrl}/sitemap.xml\n`,
-    "utf8",
-  );
-  writeFileSync(join(webStatic, "llms.txt"), formatLlmsTxt(siteUrl, stats), "utf8");
+  emitSeoFiles(webStatic, siteUrl, lastMod, catalog);
   writeFileSync(
     join(webStatic, "_headers"),
     `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
@@ -780,9 +697,11 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
       : tiles.eras.reduce((sum, era) => sum + era.featureCount, 0);
 
   const dossierSlugs: string[] = [];
+  const dossierSeo: SeoCatalog["dossiers"][number][] = [];
   for (const dossier of dossiers) {
     const validated = DossierSchema.parse(dossier);
     dossierSlugs.push(validated.slug);
+    dossierSeo.push({ slug: validated.slug, title: validated.title, subtitle: validated.subtitle });
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
@@ -952,15 +871,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
-  emitEdgeAndSeoFiles(
-    webStatic,
-    siteUrl,
-    generatedAt.slice(0, 10),
+  emitEdgeAndSeoFiles(webStatic, siteUrl, generatedAt.slice(0, 10), {
     stats,
-    dossierSlugs,
-    trailSlugs,
+    dossiers: dossierSeo,
+    trails: validatedTrails.map((t) => ({ slug: t.slug, title: t.title, hook: t.hook })),
     entitySlugs,
-  );
+    politySlugs: polityResult.briefs.map((b) => b.slug),
+  });
 
   console.log(
     `Build OK (${localCorpus.sourceMode}): ${politiesCount} polities (${polityResult.briefs.length} briefs: ${polityResult.wikiBackedCount} wiki, ${polityResult.synthesizedCount} synthesized) · ${cities.length} cities (${enrichedCitiesCount} enriched) · ${peoples.length} languages · ${conflicts.length} shocks · ${beliefs.length} belief sites · ${voices.length} voices · ${discoveries.length} discoveries · ${dossiers.length} dossiers · ${entitySlugs.length} entities (${hydratedEntitiesCount} enriched) · ${noteShards.size} note shards (${dotNotesCount} dot notes) · ${beacons.length} beacons · ${validatedTrails.length} trails · ${localCorpus.paperLanternsTotalLetters} letters · ${localCorpus.aksharaBooks.length} akshara books · ${museumArtifacts.length} museum/mint items · ${cultureBundle.allWorks.length} culture works (${cultureBundle.eraShards.size} era shards) · ${indexedDocs} search docs · ${groundCells} ground cells`,

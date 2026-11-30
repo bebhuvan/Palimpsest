@@ -1789,4 +1789,42 @@ onMount(() => {
       max-height: 45dvh;
     }
   }
+  /* Phones on their side: below the header, a dock and a peeking sheet left the map a 60px strip.
+     Here the story stands in a column on the right at full height (as on a desktop) and the dial
+     sits under the map, so the map keeps every pixel the column does not need. */
+  @media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
+    .workbench {
+      --side-w: min(340px, 42vw);
+      padding-bottom: var(--dock-h);
+    }
+    .stage {
+      /* The body already pads the right-hand notch inset; the column covers it. */
+      margin-right: calc(var(--side-w) - env(safe-area-inset-right));
+    }
+    .side-pane {
+      top: 60px;
+      left: auto;
+      width: var(--side-w);
+      padding-left: 0;
+      height: auto;
+      border-left: 1px solid var(--line);
+      transition: none;
+    }
+    .time-dock {
+      right: var(--side-w);
+      bottom: 0;
+      padding-right: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      border-radius: 0;
+      box-shadow: 0 -1px 0 var(--line);
+      transition: none;
+    }
+    .sheet-handle {
+      display: none;
+    }
+    .trail-runner {
+      bottom: 12px;
+      max-height: calc(100% - 72px);
+    }
+  }
 </style>

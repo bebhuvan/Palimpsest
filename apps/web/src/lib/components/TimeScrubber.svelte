@@ -150,7 +150,9 @@ const scale = $derived.by(() => {
 const eras = $derived.by(() => {
   const before = [...ERAS].reverse().find((e) => e.to < view.lo);
   const after = ERAS.find((e) => e.from > view.hi);
-  const endW = (label: string) => (label.length + 2) * ERA_CHAR_W;
+  // On a short rule (a phone on its side) the two end names can meet; then only their arrows show.
+  const named = !before || !after || (before.label.length + after.label.length + 4) * ERA_CHAR_W + 16 <= width;
+  const endW = (label: string) => (named ? label.length + 2 : 1) * ERA_CHAR_W;
   const leftEnd = before ? endW(before.label) : 0;
   const rightEnd = after ? width - endW(after.label) : width;
   const bands = ERAS.filter((e) => e.to >= view.lo && e.from <= view.hi).map((e) => {
@@ -161,7 +163,7 @@ const eras = $derived.by(() => {
     const fits = x1 - x0 > w + 24 && mid - w / 2 > leftEnd + 8 && mid + w / 2 < rightEnd - 8;
     return { ...e, x0, x1, mid, edge: e.from > view.lo ? X(e.from) : null, fits };
   });
-  return { bands, before, after };
+  return { bands, before, after, named };
 });
 
 /** Stories on the rule. The nearest few are named, never across the needle or each other. */
@@ -327,7 +329,8 @@ const stop = (e: Event) => e.stopPropagation();
           tabindex="-1"
           onpointerdown={stop}
           onclick={() => jumpTo(b.to - geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(b.to - geo.half * 0.6)}>‹&ensp;{b.label}</text
+          onkeydown={(k) => k.key === "Enter" && jumpTo(b.to - geo.half * 0.6)}
+          ><title>{b.label}</title>‹{#if eras.named}&ensp;{b.label}{/if}</text
         >
       {/if}
       {#if eras.after}
@@ -341,7 +344,8 @@ const stop = (e: Event) => e.stopPropagation();
           tabindex="-1"
           onpointerdown={stop}
           onclick={() => jumpTo(a.from + geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(a.from + geo.half * 0.6)}>{a.label}&ensp;›</text
+          onkeydown={(k) => k.key === "Enter" && jumpTo(a.from + geo.half * 0.6)}
+          ><title>{a.label}</title>{#if eras.named}{a.label}&ensp;{/if}›</text
         >
       {/if}
 

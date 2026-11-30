@@ -2225,7 +2225,9 @@ onMount(() => {
       top: 64px;
     }
   }
-  @media (max-width: 760px) {
+  /* Narrow screens, and phones on their side where the column of tools is taller than the map:
+     the tools fold behind one button. */
+  @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) {
     .tools-toggle:not([hidden]) {
       --medal-size: 44px;
       position: absolute;
@@ -2240,6 +2242,8 @@ onMount(() => {
     .map-controls {
       top: 104px;
       right: 8px;
+      max-height: calc(100% - 112px);
+      overflow-y: auto;
       gap: 10px;
       padding: 8px 4px;
       background: var(--paper);

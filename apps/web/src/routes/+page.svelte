@@ -75,7 +75,7 @@ type SheetSnap = "peek" | "half" | "full";
 // Phone sheet geometry; the CSS for .workbench[data-sheet] uses the same three heights.
 const SHEET_PEEK_PX = 76;
 const SHEET_HALF_FRACTION = 0.42;
-const MOBILE_HEADER_PX = 56;
+const MOBILE_HEADER_PX = 60;
 const SHEET_DRAG_SLOP_PX = 6;
 const SHEET_FLICK_PX_PER_MS = 0.5;
 
@@ -1701,7 +1701,7 @@ onMount(() => {
       --sheet-rest: 42dvh;
     }
     .workbench[data-sheet="full"] {
-      --sheet-rest: calc(100dvh - 56px - var(--dock-h));
+      --sheet-rest: calc(100dvh - 60px - var(--dock-h));
     }
     .stage {
       flex-direction: column;

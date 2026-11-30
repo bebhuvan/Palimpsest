@@ -262,7 +262,10 @@ const NAV = [
     justify-content: center;
   }
   @media (max-width: 860px) {
+    /* Above the home page's story sheet (30) and year dock (31), so the menu and the full-screen
+       search that open from the header are never drawn underneath them. */
     .site-header {
+      z-index: 32;
       min-height: 60px;
       gap: 8px;
       padding: 6px 10px 6px 16px;

@@ -1,0 +1,42 @@
+Palimpsest is released under two licences, plus the licences of the third-party
+material it draws on.
+
+1. Code (everything under apps/, packages/, pipeline/, scripts/ and the build
+   configuration): MIT License, reproduced below.
+
+2. Content compiled by this project (written dossiers, trails, notes, timelines
+   and the compiled datasets published under /api/v1/): Creative Commons
+   Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+   https://creativecommons.org/licenses/by-sa/4.0/
+   Share-alike because much of it adapts Wikipedia and Wikisource text, which
+   is itself CC BY-SA. Attribute as: "Palimpsest (https://palimpsest.world)".
+
+3. Third-party material (Wikipedia and Wikidata text, Wikimedia Commons and
+   museum images, map and boundary data, digitized books and letters) keeps
+   its own licence. Each source and its licence is listed on the site's
+   Credits page (https://palimpsest.world/credits) and on the record itself.
+   Nothing in this file relicenses that material.
+
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Bhuvanesh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

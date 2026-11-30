@@ -820,7 +820,7 @@ describe("historical time, spherical geo & schema invariants", () => {
   it("validates sharded dot-note schemas, ASCII slug helpers, and rejects slop/dangling citations in new pass targets", () => {
     expect(toPassSlug("São_Paulo (1822)")).toBe("sao-paulo-1822");
     expect(toPassSlug("---")).toBe("item");
-    expect(placeNoteShard("delhi-india")).toMatch(/^places-[0-9a-f]$/);
+    expect(placeNoteShard("delhi-india")).toMatch(/^places-[0-9a-f]{1,2}$/);
     expect(placeNoteShard("delhi-india")).toBe(placeNoteShard("delhi-india"));
     expect(languageNoteShard("fam-indo1319")).toMatch(/^languages-[0-9a-f]$/);
     expect(archiveNoteShard("artifact:met-123")).toMatch(/^archives-[0-3]$/);

@@ -20,7 +20,6 @@ import {
   HistoricalCitiesSchema,
   type HistoricalCity,
   type HistoricalConflict,
-  HistoricalConflictsSchema,
   HistoricalDiscoveriesSchema,
   type HistoricalDiscovery,
   type HistoricalVoice,
@@ -63,7 +62,7 @@ import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
-import { findPolityEntry, loadPolityBrief, queryGround } from "#lib/runtime-client.ts";
+import { findPolityEntry, loadAllConflicts, loadPolityBrief, queryGround } from "#lib/runtime-client.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -193,16 +192,11 @@ function lazyFetchValidated<T>(
 
 function ensureConflictsLoaded(): Promise<HistoricalConflict[] | null> {
   if (conflicts.length > 0) return Promise.resolve(conflicts);
-  conflictsPromise ??= lazyFetchValidated(
-    "/api/v1/conflicts.json",
-    (raw) => HistoricalConflictsSchema.parse(raw),
-    (parsed) => {
-      conflicts = parsed;
-    },
-    () => {
-      conflictsPromise = null;
-    },
-  );
+  conflictsPromise ??= loadAllConflicts().then((parsed) => {
+    if (parsed) conflicts = parsed;
+    else conflictsPromise = null;
+    return parsed;
+  });
   return conflictsPromise;
 }
 

@@ -14,6 +14,7 @@ import {
   type ParsedWikipediaArticle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { filterPendingCandidates, shouldSkipExistingPass } from "./catalog-dot-synthesis.ts";
 import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
   type BatchPassOptions,
@@ -29,7 +30,7 @@ import {
 
 export const LANGUAGE_PASS_ID = "language.core";
 export const LANGUAGE_PROMPT_VERSION = "language-v1.0";
-const DEFAULT_LANGUAGE_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_LANGUAGE_MODEL = "opencode/deepseek-v4.1-flash-free";
 
 interface LanguageWorkItem {
   lang: LanguagePoint;
@@ -159,7 +160,7 @@ async function collectLanguageQueue(
   rootDir: string,
   vault: Vault,
   batch: readonly LanguagePoint[],
-  force: boolean,
+  opts: BatchPassOptions,
 ): Promise<{ queue: LanguageWorkItem[]; skipped: number }> {
   const strat = loadCliopatriaStratigraphy(join(rootDir, "data/raw/cliopatria-v0.2.0.zip"));
   const politiesById = new Map(strat.polities.map((p) => [p.id, p]));
@@ -168,12 +169,11 @@ async function collectLanguageQueue(
   for (const lang of batch) {
     const item = await prepareLanguageItem(lang, vault, strat.cells, politiesById);
     const existing = await vault.getEnrichmentPass("language", item.slug, LANGUAGE_PASS_ID);
-    const fresh =
-      !force &&
-      existing?.evidenceSha256 === item.evidenceSha256 &&
-      existing.promptVersion === LANGUAGE_PROMPT_VERSION;
-    if (fresh) skipped += 1;
-    else queue.push(item);
+    if (shouldSkipExistingPass(existing, item.evidenceSha256, LANGUAGE_PROMPT_VERSION, opts)) {
+      skipped += 1;
+    } else {
+      queue.push(item);
+    }
   }
   return { queue, skipped };
 }
@@ -189,17 +189,15 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
-    const candidates =
-      opts.limit !== undefined && !opts.force && !opts.slugs
-        ? (() => {
-            const pinned = vault.getPinnedSlugsForPass(
-              "language",
-              LANGUAGE_PASS_ID,
-              LANGUAGE_PROMPT_VERSION,
-            );
-            return languages.filter((l) => !pinned.has(toPassSlug(l.id)));
-          })()
-        : languages;
+    const candidates = filterPendingCandidates(
+      languages,
+      vault,
+      "language",
+      LANGUAGE_PASS_ID,
+      LANGUAGE_PROMPT_VERSION,
+      opts,
+      (l) => toPassSlug(l.id),
+    );
     const batch = selectBalancedBatch(candidates, opts, {
       getSlug: (l) => toPassSlug(l.id),
       score: scoreLanguagePriority,
@@ -207,12 +205,7 @@ export async function runSynthesizeLanguages(opts: BatchPassOptions = {}) {
       label: "language",
     });
     if (!opts.dryRun) await harvestMissingLanguageWikis(vault, batch);
-    const { queue, skipped } = await collectLanguageQueue(
-      rootDir,
-      vault,
-      batch,
-      Boolean(opts.force),
-    );
+    const { queue, skipped } = await collectLanguageQueue(rootDir, vault, batch, opts);
 
     if (opts.dryRun || queue.length === 0) {
       console.log(

@@ -25,6 +25,7 @@ import {
   HistoricalBeliefSitesSchema,
   type HistoricalCity,
   HistoricalCitySchema,
+  type HistoricalConflict,
   HistoricalConflictsSchema,
   HistoricalDiscoveriesSchema,
   HistoricalVoicesSchema,
@@ -376,7 +377,7 @@ function formatLlmsTxt(siteUrl: string, stats: AtlasIndex["stats"]): string {
     `- Land Outlines: ${siteUrl}/api/v1/land.json`,
     `- Archives & Shards: ${siteUrl}/api/v1/archives.json, ${siteUrl}/api/v1/archives/museum.json, ${siteUrl}/api/v1/archives/voices.json, ${siteUrl}/api/v1/archives/literature.json`,
     `- Cultural Heritage Shards: ${siteUrl}/api/v1/culture/density.json, ${siteUrl}/api/v1/culture/shards/{era}.json`,
-    `- Thematic Layers: ${siteUrl}/api/v1/conflicts.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
+    `- Thematic Layers: ${siteUrl}/api/v1/conflicts/{ancient,medieval-early-modern,modern}.json, ${siteUrl}/api/v1/beliefs.json, ${siteUrl}/api/v1/voices.json`,
     `- Discoveries Shards: ${siteUrl}/api/v1/discoveries/stem.json, ${siteUrl}/api/v1/discoveries/humanities.json`,
     `- Per-Record Shards: ${siteUrl}/api/v1/dossiers/{slug}.json, ${siteUrl}/api/v1/trails/{slug}.json, ${siteUrl}/api/v1/entities/{slug}.json, ${siteUrl}/api/v1/polities/{slug}.json`,
     `- Dot-Notes Shards: ${siteUrl}/api/v1/notes/{places|languages|archives}-{0..f}.json (archives-0..3, languages-0..f, places-0..f)`,
@@ -542,6 +543,43 @@ function writeCultureFiles(
   }
 }
 
+function writeShardedNotesAndConflicts(
+  apiOutData: string,
+  apiOutWeb: string,
+  r2AssetsMode: boolean,
+  noteShards: ReadonlyMap<string, Record<string, unknown>>,
+  conflicts: readonly HistoricalConflict[],
+): void {
+  const notesTargetWeb = r2AssetsMode ? null : apiOutWeb;
+  clearDirectoryFiles(join(apiOutData, "notes"), ".json");
+  if (notesTargetWeb) clearDirectoryFiles(join(notesTargetWeb, "notes"), ".json");
+  for (const [shardName, shard] of noteShards) {
+    writeJsonDual(apiOutData, notesTargetWeb, `notes/${shardName}.json`, shard);
+  }
+  clearDirectoryFiles(join(apiOutData, "conflicts"), ".json");
+  clearDirectoryFiles(join(apiOutWeb, "conflicts"), ".json");
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "conflicts/ancient.json",
+    conflicts.filter((c) => c.year < 1000),
+  );
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "conflicts/medieval-early-modern.json",
+    conflicts.filter((c) => c.year >= 1000 && c.year < 1800),
+  );
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "conflicts/modern.json",
+    conflicts.filter((c) => c.year >= 1800),
+  );
+  rmSync(join(apiOutData, "conflicts.json"), { force: true });
+  rmSync(join(apiOutWeb, "conflicts.json"), { force: true });
+}
+
 export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["stats"]> {
   const dataDir = join(rootDir, "data");
   const rawDir = join(dataDir, "raw");
@@ -694,11 +732,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     vault?.close();
   }
 
-  const notesTargetWeb = r2AssetsMode ? null : apiOutWeb;
-  for (const [shardName, shard] of noteShards) {
-    writeJsonDual(apiOutData, notesTargetWeb, `notes/${shardName}.json`, shard);
-  }
-  writeJsonDual(apiOutData, apiOutWeb, "conflicts.json", conflicts);
+  writeShardedNotesAndConflicts(apiOutData, apiOutWeb, r2AssetsMode, noteShards, conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
   writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
   const STEM_DISCOVERY_KINDS = new Set(["math", "science", "medicine", "invention"]);

@@ -4,7 +4,6 @@ import {
   type EntitySummary,
   formatYearSpan,
   type HistoricalConflict,
-  HistoricalConflictsSchema,
   type PolityBrief,
   type PolityIndexEntry,
   REGION_LABELS,
@@ -26,6 +25,7 @@ import SiteHeader from "#lib/components/SiteHeader.svelte";
 import {
   eraBounds,
   findPolityEntry,
+  loadAllConflicts,
   loadPolitiesIndex,
   loadPolityBrief,
   SEARCH_ERAS,
@@ -98,11 +98,9 @@ async function ensureSupportData(): Promise<void> {
   if (corpusStarted || typeof window === "undefined") return;
   corpusStarted = true;
   await Promise.all([
-    fetch(dataUrl("/api/v1/conflicts.json"))
-      .then(async (res) => {
-        if (res.ok) conflicts = HistoricalConflictsSchema.parse(await res.json());
-      })
-      .catch(() => undefined),
+    loadAllConflicts().then((parsed) => {
+      if (parsed) conflicts = parsed;
+    }),
     fetch(dataUrl("/api/v1/entities-index.json"))
       .then(async (res) => {
         if (res.ok) entities = EntitySummariesSchema.parse(await res.json());

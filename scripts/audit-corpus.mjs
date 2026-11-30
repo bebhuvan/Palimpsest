@@ -999,6 +999,34 @@ function checkInsightShards(defects, stats) {
   }
 }
 
+function checkConflictShards(defects, stats) {
+  const conflictsDir = join(API_DIR, "conflicts");
+  const confStats = checkJsonDirBudgets(
+    conflictsDir,
+    CATALOG_DOTS_MAX_BYTES,
+    "data/api/v1/conflicts",
+    defects,
+  );
+  stats.conflictShardsCount = confStats.filesCount;
+  stats.maxConflictShardBytes = confStats.maxBytes;
+  if (confStats.filesCount < 3) {
+    defects.push(
+      `[perf] expected >= 3 sharded conflict payloads at data/api/v1/conflicts (found ${confStats.filesCount})`,
+    );
+  }
+  if (!existsSync(conflictsDir)) return;
+  for (const file of readdirSync(conflictsDir).filter((f) => f.endsWith(".json"))) {
+    for (const c of readJson(join(conflictsDir, file))) {
+      stats.conflictsTotal += 1;
+      const loc = `conflict:${c.slug}`;
+      checkTextHygiene(c.belligerents, `${loc}.belligerents`, defects);
+      checkTextHygiene(c.outcome, `${loc}.outcome`, defects);
+      checkTextHygiene(c.blurb, `${loc}.blurb`, defects);
+      checkTextHygiene(c.detail, `${loc}.detail`, defects);
+    }
+  }
+}
+
 function checkRuntimeAndBuild(defects, stats) {
   const tilesWorkerPath = join(ROOT, "apps/worker/src/tiles.ts");
   if (existsSync(tilesWorkerPath)) {
@@ -1070,6 +1098,7 @@ function checkRuntimeAndBuild(defects, stats) {
   stats.archiveShardsCount = archiveStats.filesCount;
   stats.maxArchiveShardBytes = archiveStats.maxBytes;
   checkLiteratureShard(defects, stats);
+  checkConflictShards(defects, stats);
   checkInsightShards(defects, stats);
   checkCultureShardsAndBuild(defects, stats);
 
@@ -1160,7 +1189,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=140 KB) · beacons=${kb(stats.beaconsIndexBytes)} (<=250 KB) · trails-index=${kb(stats.trailsIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=140 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=140 KB) · beacons=${kb(stats.beaconsIndexBytes)} (<=250 KB) · trails-index=${kb(stats.trailsIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=360 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · conflictShards=${stats.conflictShardsCount} (${stats.conflictsTotal} shocks, max=${kb(stats.maxConflictShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=140 KB)`,
   );
 }
 
@@ -1284,6 +1313,9 @@ function createStats() {
     archiveShardsCount: 0,
     maxArchiveShardBytes: 0,
     literatureWorksCount: 0,
+    conflictShardsCount: 0,
+    conflictsTotal: 0,
+    maxConflictShardBytes: 0,
     discoveriesShardsCount: 0,
     discoveriesTotal: 0,
     maxDiscoveriesShardBytes: 0,

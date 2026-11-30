@@ -16,6 +16,8 @@ import {
   type GroundTile,
   GroundTileSchema,
   type HistoricalCity,
+  type HistoricalConflict,
+  HistoricalConflictsSchema,
   haversineKm,
   type LanguagePoint,
   type NearbyWikiResponse,
@@ -419,6 +421,36 @@ export async function queryGlobalSearch(
   const polities = await loadPolitiesIndex();
   const docs = getStaticSearchCorpus(ctx, polities);
   return rankStaticSearch(docs, opts);
+}
+
+const CONFLICT_SHARD_PATHS = [
+  "/api/v1/conflicts/ancient.json",
+  "/api/v1/conflicts/medieval-early-modern.json",
+  "/api/v1/conflicts/modern.json",
+] as const;
+
+let conflictsCache: Promise<HistoricalConflict[] | null> | null = null;
+
+/** Load and validate the 3 era-sharded conflicts/shocks arrays from static JSON. */
+export function loadAllConflicts(): Promise<HistoricalConflict[] | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (conflictsCache) return conflictsCache;
+  conflictsCache = Promise.all(CONFLICT_SHARD_PATHS.map((p) => fetch(dataUrl(p))))
+    .then(async (responses) => {
+      if (responses.some((r) => !r.ok)) {
+        conflictsCache = null;
+        return null;
+      }
+      const shards = await Promise.all(
+        responses.map(async (r) => HistoricalConflictsSchema.parse(await r.json())),
+      );
+      return shards.flat();
+    })
+    .catch(() => {
+      conflictsCache = null;
+      return null;
+    });
+  return conflictsCache;
 }
 
 const nearbyWikiCache = new Map<string, Promise<NearbyWikiResponse | null>>();

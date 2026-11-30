@@ -213,9 +213,9 @@ function fnv1aBucketHex(input: string, buckets: number): string {
   return ((hash >>> 0) % buckets).toString(16);
 }
 
-/** Deterministic 16-way shard name (`places-0`..`places-f`) keeping every place note shard <= 160 KB. */
+/** Deterministic 32-way shard name (`places-0`..`places-1f`) keeping every place note shard <= 140 KB. */
 export function placeNoteShard(slug: string): string {
-  return `places-${fnv1aBucketHex(slug, 16)}`;
+  return `places-${fnv1aBucketHex(slug, 32)}`;
 }
 
 /** Deterministic 16-way shard name (`languages-0`..`languages-f`) keeping every language note shard <= 140 KB. */

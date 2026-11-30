@@ -3,6 +3,7 @@ import {
   archiveNoteShard,
   type ArchivesIndex,
   type AtlasIndex,
+  cityToPlaceSlug,
   classifyRegionFromCoords,
   type ConnectionArc,
   type Coords,
@@ -236,7 +237,12 @@ function inspectCardExtras(card: InspectionCard | null, note: DotNote | null) {
       modelMeta: note.modelMeta ?? null,
     };
   }
-  if (card?.kind === "conflict" || card?.kind === "belief" || card?.kind === "voice") {
+  if (
+    card?.kind === "conflict" ||
+    card?.kind === "belief" ||
+    card?.kind === "voice" ||
+    card?.kind === "discovery"
+  ) {
     return {
       wikipediaUrl: card.wikipediaUrl,
       wikiLinks: card.wikiLinks,
@@ -246,6 +252,29 @@ function inspectCardExtras(card: InspectionCard | null, note: DotNote | null) {
   return { wikipediaUrl: "", wikiLinks: [] as readonly WikiLink[], modelMeta: null };
 }
 const activeExtras = $derived(inspectCardExtras(inspectionCard, activeNote));
+
+function summarizeCityPopulationArc(
+  cityList: readonly HistoricalCity[],
+  slug: string,
+): string | null {
+  const match = cityList.find((c) => cityToPlaceSlug(c.name, c.country) === slug);
+  if (!match || match.samples.length < 2) return null;
+  const sorted = [...match.samples].sort((a, b) => a[0] - b[0]);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  if (!first || !last) return null;
+  let peak = first;
+  for (const s of sorted) if (s[1] > peak[1]) peak = s;
+  const fmt = (s: readonly [Year, number]) => `${formatYear(s[0])}: ${s[1].toLocaleString()}`;
+  const mid = peak[0] !== first[0] && peak[0] !== last[0] ? ` · peak ${fmt(peak)}` : "";
+  return `Chandler series: ${fmt(first)}${mid} → ${fmt(last)}`;
+}
+
+const cityPopulationArc = $derived(
+  inspectionCard?.kind === "city"
+    ? summarizeCityPopulationArc(cities, inspectionCard.slug)
+    : null,
+);
 
 function catalogDotCardBase<
   T extends {
@@ -1693,11 +1722,14 @@ onMount(() => {
         <p class="inspect-meta">
           {formatYear(inspectionCard.year)} · Est. pop. {inspectionCard.pop.toLocaleString()} · {inspectionCard.country}
         </p>
+        {#if cityPopulationArc}
+          <p class="inspect-meta">{cityPopulationArc}</p>
+        {/if}
         {#if activeNote}
           <p class="inspect-summary">{activeNote.blurb}</p>
-          {#if activeNote.overview?.[0]}
-            <p class="inspect-detail">{activeNote.overview[0]}</p>
-          {/if}
+          {#each activeNote.overview ?? [] as para, idx (idx)}
+            <p class="inspect-detail">{para}</p>
+          {/each}
           {#if activeNote.detail}
             <p class="inspect-detail">{activeNote.detail}</p>
           {/if}
@@ -1813,7 +1845,11 @@ onMount(() => {
           onDrillGround(drillCoords);
         }}
       >
-        Look beneath this spot
+        {inspectionCard.kind === "city" ||
+        inspectionCard.kind === "language" ||
+        inspectionCard.kind === "conflict"
+          ? "Stand on this ground →"
+          : "Look beneath this spot"}
       </button>
     </div>
   {/if}

@@ -86,6 +86,21 @@ async function harvestMissingCatalogWikis<E extends CatalogDotBaseEntry>(
   );
 }
 
+export function filterPendingCandidates<T>(
+  items: readonly T[],
+  vault: Vault,
+  targetKind: EnrichmentTargetKind,
+  passId: string,
+  promptVersion: string,
+  opts: BatchPassOptions,
+  getSlug: (item: T) => string,
+): readonly T[] {
+  const replaceBanned = Boolean((opts as { replaceBanned?: boolean }).replaceBanned);
+  if (opts.limit === undefined || opts.force || replaceBanned || opts.slugs) return items;
+  const pinned = vault.getPinnedSlugsForPass(targetKind, passId, promptVersion);
+  return items.filter((item) => !pinned.has(getSlug(item)));
+}
+
 export function shouldSkipExistingPass(
   existing: { evidenceSha256: string; promptVersion: string; model: string } | undefined,
   evidenceSha256: string,

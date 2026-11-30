@@ -18,6 +18,7 @@ import {
   type ParsedWikipediaArticle,
 } from "../sources/index.ts";
 import { Vault } from "../vault/index.ts";
+import { filterPendingCandidates, shouldSkipExistingPass } from "./catalog-dot-synthesis.ts";
 import { extractCoordsStrata, loadCliopatriaStratigraphy } from "./ground-and-d1.ts";
 import {
   type BatchPassOptions,
@@ -36,7 +37,7 @@ import { buildCities, resolveCityWikiTitle } from "./seed-data-tables.ts";
 
 export const PLACE_PASS_ID = "place.core";
 export const PLACE_PROMPT_VERSION = "place-v2.0";
-const DEFAULT_PLACE_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_PLACE_MODEL = "opencode/deepseek-v4.1-flash-free";
 
 const STRATIGRAPHY_AXES: ReadonlyArray<{
   key: string;
@@ -328,20 +329,11 @@ async function buildPlaceWorkItem(
   return { seed, wp, strata, allowedSourceIds, evidenceTier, evidenceSha256 };
 }
 
-async function isPlacePassFresh(vault: Vault, item: PlaceWorkItem): Promise<boolean> {
-  const existing = await vault.getEnrichmentPass("place", item.seed.slug, PLACE_PASS_ID);
-  return Boolean(
-    existing &&
-      existing.evidenceSha256 === item.evidenceSha256 &&
-      existing.promptVersion === PLACE_PROMPT_VERSION,
-  );
-}
-
 async function collectPlaceQueue(
   rootDir: string,
   vault: Vault,
   batch: readonly PlaceWorkSeed[],
-  force: boolean,
+  opts: BatchPassOptions,
 ): Promise<{ queue: PlaceWorkItem[]; skipped: number }> {
   const strat = loadCliopatriaStratigraphy(join(rootDir, "data/raw/cliopatria-v0.2.0.zip"));
   const politiesById = new Map(strat.polities.map((p) => [p.id, p]));
@@ -350,7 +342,8 @@ async function collectPlaceQueue(
 
   for (const seed of batch) {
     const item = await buildPlaceWorkItem(seed, vault, strat.cells, politiesById);
-    if (!force && (await isPlacePassFresh(vault, item))) {
+    const existing = await vault.getEnrichmentPass("place", item.seed.slug, PLACE_PASS_ID);
+    if (shouldSkipExistingPass(existing, item.evidenceSha256, PLACE_PROMPT_VERSION, opts)) {
       skipped += 1;
       continue;
     }
@@ -361,7 +354,7 @@ async function collectPlaceQueue(
 
 /**
  * Run `place.core` enrichment across prioritized or regionally balanced Chandler historical cities,
- * defaulting to free `opencode-go/hy4-flash-free`.
+ * defaulting to free `opencode/deepseek-v4.1-flash-free`.
  */
 export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<{
   synthesized: number;
@@ -380,20 +373,18 @@ export async function runSynthesizePlaces(opts: BatchPassOptions = {}): Promise<
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
-    const candidates =
-      opts.limit !== undefined && !opts.force && !opts.slugs
-        ? (() => {
-            const pinned = vault.getPinnedSlugsForPass(
-              "place",
-              PLACE_PASS_ID,
-              PLACE_PROMPT_VERSION,
-            );
-            return allSeeds.filter((s) => !pinned.has(s.slug));
-          })()
-        : allSeeds;
+    const candidates = filterPendingCandidates(
+      allSeeds,
+      vault,
+      "place",
+      PLACE_PASS_ID,
+      PLACE_PROMPT_VERSION,
+      opts,
+      (s) => s.slug,
+    );
     const batch = selectCityBatch(candidates, opts);
     if (!opts.dryRun) await harvestMissingCityWikis(vault, batch);
-    const { queue, skipped } = await collectPlaceQueue(rootDir, vault, batch, Boolean(opts.force));
+    const { queue, skipped } = await collectPlaceQueue(rootDir, vault, batch, opts);
 
     if (opts.dryRun || queue.length === 0) {
       console.log(

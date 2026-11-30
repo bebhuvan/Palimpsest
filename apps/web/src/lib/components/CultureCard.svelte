@@ -37,6 +37,11 @@ const thumbSrc = $derived(work.imageThumbUrl ?? work.imageUrl);
 const fullImageSrc = $derived(work.imageUrl ?? work.imageThumbUrl);
 const regionTone = $derived(REGION_TONE[work.region]);
 
+/** A door's destination in words, from its slug ("ottoman-empire" → "ottoman empire"). */
+function slugWords(slug: string): string {
+  return slug.replaceAll("-", " ");
+}
+
 function openLightbox() {
   dialogEl?.showModal();
 }
@@ -150,14 +155,25 @@ function closeLightbox() {
 
     <div class="doors-row">
       <a href={globeHref} class="door-link">On globe →</a>
-      {#each work.dossierSlugs ?? [] as dSlug (dSlug)}
-        <a href={`/dossier/${dSlug}`} class="door-link">Dossier</a>
+      <!-- Several doors of one kind were all labelled alike ("Dossier Dossier Dossier"); they are
+           numbered, and each names where it goes for screen readers and on hover. -->
+      {#each work.dossierSlugs ?? [] as dSlug, i (dSlug)}
+        <a href={`/dossier/${dSlug}`} class="door-link" title={slugWords(dSlug)} aria-label={`Dossier: ${slugWords(dSlug)}`}
+          >Dossier{i > 0 ? ` ${i + 1}` : ""}</a
+        >
       {/each}
-      {#each work.politySlugs ?? [] as pSlug (pSlug)}
-        <a href={`/polity?slug=${encodeURIComponent(pSlug)}`} class="door-link">Realm</a>
+      {#each work.politySlugs ?? [] as pSlug, i (pSlug)}
+        <a
+          href={`/polity?slug=${encodeURIComponent(pSlug)}`}
+          class="door-link"
+          title={slugWords(pSlug)}
+          aria-label={`Realm: ${slugWords(pSlug)}`}>Realm{i > 0 ? ` ${i + 1}` : ""}</a
+        >
       {/each}
-      {#each work.entitySlugs ?? [] as eSlug (eSlug)}
-        <a href={`/entity/${eSlug}`} class="door-link">Record</a>
+      {#each work.entitySlugs ?? [] as eSlug, i (eSlug)}
+        <a href={`/entity/${eSlug}`} class="door-link" title={slugWords(eSlug)} aria-label={`Record: ${slugWords(eSlug)}`}
+          >Record{i > 0 ? ` ${i + 1}` : ""}</a
+        >
       {/each}
     </div>
   </footer>
@@ -416,6 +432,25 @@ function closeLightbox() {
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
     text-underline-offset: 3px;
+  }
+  /* Touch screens: each door a finger-sized target. */
+  @media (pointer: coarse) {
+    .doors-row {
+      row-gap: 0;
+    }
+    .door-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+  }
+  /* Phones: pictures keep one 4:3 frame, so the list does not jump as lazy images arrive and
+     cards keep an even rhythm; "Inspect plate" still shows the whole picture. */
+  @media (max-width: 640px) {
+    .art-trigger img {
+      aspect-ratio: 4 / 3;
+      height: auto;
+    }
   }
   .door-link:hover {
     color: var(--rubric);

@@ -838,7 +838,9 @@ function refreshLabels() {
     .filter((p) => drawn.has(p.name) && p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
-  const viewW = map.getContainer().clientWidth;
+  const { clientWidth: viewW, clientHeight: viewH } = map.getContainer();
+  // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
+  const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
   for (const p of candidates) {
     if (placed.length >= LABEL_LIMIT) break;
     const pt = map.project(p.coords);
@@ -847,9 +849,12 @@ function refreshLabels() {
     const major = placed.length < 4;
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
-    const box = { x: pt.x, y: pt.y, w: longest * (major ? 10.4 : 7.6) + 10, h: lines.length * (major ? 17 : 14) + 6 };
+    // Widths of the widely spaced capitals as set (14px at 0.24em, 11px at 0.14em); the old,
+    // narrower guesses let neighbouring names overprint each other.
+    const box = { x: pt.x, y: pt.y, w: longest * (major ? 12.8 : 9) + 10, h: lines.length * (major ? 18 : 14) + 6 };
     // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
+    if (box.y - box.h / 2 < topClear || box.y + box.h / 2 > viewH) continue;
     if (placed.some((q) => overlaps(q, box))) continue;
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }

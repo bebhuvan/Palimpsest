@@ -53,7 +53,9 @@ const outline = (() => {
   return `M${[...east, ...west].map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
 })();
 
-let land = $state<[number, number][][]>([]);
+// Raw: the outline is replaced whole, never edited, and a deep proxy over ~7,700 points made
+// every projection pay a proxy trap per coordinate (most of the home page's main-thread time).
+let land = $state.raw<[number, number][][]>([]);
 onMount(() => {
   void loadLand().then((rings) => {
     land = rings;

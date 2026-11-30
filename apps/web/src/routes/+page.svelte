@@ -82,8 +82,8 @@ const SHEET_FLICK_PX_PER_MS = 0.5;
 
 let year = $state<Year>(1543);
 let lens = $state<MapLens>("routes");
-let activeDossier = $state<Dossier | null>(null);
-let activeTrail = $state<OriginTrail | null>(null);
+let activeDossier = $state.raw<Dossier | null>(null);
+let activeTrail = $state.raw<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "closed">("closed");
 let mobileSnap = $state<SheetSnap>("peek");
@@ -95,11 +95,13 @@ let sheetDrag: { startY: number; startPx: number; samples: { y: number; t: numbe
 let suppressHandleClick = false;
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
-let cities = $state<HistoricalCity[]>([]);
-let peoples = $state<LanguagePoint[]>([]);
-let fetchedGlobalArcs = $state<ConnectionArc[] | null>(null);
-let fetchedBeacons = $state<StoryBeacon[] | null>(null);
-let fetchedTrails = $state<OriginTrailSummary[] | null>(null);
+// Loaded data is .raw: it is only ever replaced whole, and deep proxies over thousands of records
+// made every map rebuild pay a proxy trap per field read.
+let cities = $state.raw<HistoricalCity[]>([]);
+let peoples = $state.raw<LanguagePoint[]>([]);
+let fetchedGlobalArcs = $state.raw<ConnectionArc[] | null>(null);
+let fetchedBeacons = $state.raw<StoryBeacon[] | null>(null);
+let fetchedTrails = $state.raw<OriginTrailSummary[] | null>(null);
 let trailsLoaded = $state(false);
 const hydratedIndex = $derived.by(() => ({
   ...data.index,
@@ -108,19 +110,19 @@ const hydratedIndex = $derived.by(() => ({
   ...(fetchedGlobalArcs !== null ? { globalArcs: fetchedGlobalArcs } : {}),
 }));
 const globalArcs = $derived(hydratedIndex.globalArcs);
-let entities = $state<EntitySummary[]>([]);
-let archives = $state<ArchivesIndex | null>(null);
-let conflicts = $state<HistoricalConflict[]>([]);
-let beliefs = $state<HistoricalBeliefSite[]>([]);
-let voices = $state<HistoricalVoice[]>([]);
-let discoveries = $state<HistoricalDiscovery[]>([]);
-let activeGround = $state<GroundDrillResponse | null>(null);
+let entities = $state.raw<EntitySummary[]>([]);
+let archives = $state.raw<ArchivesIndex | null>(null);
+let conflicts = $state.raw<HistoricalConflict[]>([]);
+let beliefs = $state.raw<HistoricalBeliefSite[]>([]);
+let voices = $state.raw<HistoricalVoice[]>([]);
+let discoveries = $state.raw<HistoricalDiscovery[]>([]);
+let activeGround = $state.raw<GroundDrillResponse | null>(null);
 let groundPin = $state<Coords | null>(null);
 let groundLoading = $state(false);
-let activePolity = $state<PolityBrief | null>(null);
-let activePolityEntry = $state<PolityIndexEntry | null>(null);
+let activePolity = $state.raw<PolityBrief | null>(null);
+let activePolityEntry = $state.raw<PolityIndexEntry | null>(null);
 let polityLoading = $state(false);
-let hostBrief = $state<PolityBrief | null>(null);
+let hostBrief = $state.raw<PolityBrief | null>(null);
 let hostBriefLoading = $state(false);
 let drillMode = $state(false);
 let peekSlug = $state<string | null>(null);

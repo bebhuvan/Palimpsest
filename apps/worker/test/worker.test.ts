@@ -223,8 +223,8 @@ function createEnv(
             mode: "static",
             d1Search: false,
             d1Ground: false,
-            indexedDocs: 0,
-            groundCells: 0,
+            indexedDocs: 14107,
+            groundCells: 62740,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
@@ -400,10 +400,10 @@ describe("Atlas Edge Worker API", () => {
       mode: "worker-d1",
       d1Search: true,
       d1Ground: true,
-      indexedDocs: 2,
-      groundCells: 2,
+      indexedDocs: 14107,
+      groundCells: 62740,
     });
-    expect(seeded.assetCalls).toHaveLength(0);
+    expect(seeded.assetCalls).toHaveLength(1);
   });
 
   it("handles FTS5 search, adversarial punctuation, facets, browse mode, and 400 validation", async () => {
@@ -878,6 +878,38 @@ describe("Atlas Edge Worker API", () => {
       expect(second.status).toBe(200);
       expect(await second.json()).toEqual({ slug: "delhi-1556", cached: true });
       expect(r2Data.getCalls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keys the edge cache on known params only, so junk query strings cannot bypass it", async () => {
+    const { env } = createEnv(seedFixtureDb());
+    const cacheStore = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (req: Request) => cacheStore.get(req.url)?.clone(),
+        put: async (req: Request, res: Response) => {
+          cacheStore.set(req.url, res);
+        },
+      },
+    });
+    try {
+      for (const qs of ["q=delhi&x=1", "x=2&q=delhi", "q=delhi&utm_source=spam"]) {
+        const res = await worker.fetch(
+          new Request(`https://atlas.example/api/v1/search?${qs}`),
+          env,
+          ctx,
+        );
+        expect(res.status).toBe(200);
+      }
+      for (const qs of ["lat=28.61&lon=77.21&year=1600", "lat=28.6139&lon=77.2090&year=1600&z=9"]) {
+        await worker.fetch(new Request(`https://atlas.example/api/v1/ground?${qs}`), env, ctx);
+      }
+      expect([...cacheStore.keys()].sort()).toEqual([
+        "https://atlas.example/api/v1/ground?lat=28.6&lon=77.2&year=1600",
+        "https://atlas.example/api/v1/search?q=delhi",
+      ]);
     } finally {
       vi.unstubAllGlobals();
     }

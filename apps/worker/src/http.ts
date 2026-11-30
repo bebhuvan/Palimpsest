@@ -41,6 +41,26 @@ export async function writeEdgeCache(
   else await putPromise;
 }
 
+/**
+ * Build the edge-cache key from only the query parameters a route reads, in a fixed order, so
+ * junk parameters (`?x=1`, `?x=2`, ...) cannot force cache misses that spend the D1 read quota.
+ * `transform` can normalise a value (for example rounding coordinates); empty values are dropped.
+ */
+export function canonicalCacheRequest(
+  request: Request,
+  url: URL,
+  params: readonly string[],
+  transform: (name: string, value: string) => string = (_name, value) => value,
+): Request {
+  if (request.method !== "GET") return request;
+  const key = new URL(url.pathname, url.origin);
+  for (const name of params) {
+    const value = url.searchParams.get(name)?.trim();
+    if (value) key.searchParams.set(name, transform(name, value));
+  }
+  return new Request(key.href);
+}
+
 export async function withEdgeCache(
   request: Request,
   ctx: ExecutionContext | undefined,

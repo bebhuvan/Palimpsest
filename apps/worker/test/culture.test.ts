@@ -270,6 +270,7 @@ describe("/api/v1/culture worker route", () => {
       "limit=0",
       "limit=101",
       "offset=-2",
+      "offset=1001",
     ];
     for (const qs of badParams) {
       const res = await worker.fetch(

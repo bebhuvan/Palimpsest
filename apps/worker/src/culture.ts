@@ -102,7 +102,8 @@ function parseCultureParams(url: URL): ParsedCultureParams | Response {
   const limit = parseIntInRange(params.get("limit"), DEFAULT_LIMIT, 1, 100);
   if (limit === null) return errorResponse(400, "Invalid limit parameter");
 
-  const offset = parseIntInRange(params.get("offset"), 0, 0, 1_000_000);
+  // Deep offsets make D1 read every skipped row; no reader pages past 1,000 works.
+  const offset = parseIntInRange(params.get("offset"), 0, 0, 1_000);
   if (offset === null) return errorResponse(400, "Invalid offset parameter");
 
   const medium = parseFilterParam(params.get("medium"), (v) => CultureMediumSchema.safeParse(v));

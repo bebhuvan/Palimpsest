@@ -1,8 +1,9 @@
-import { RuntimeCapabilitiesSchema } from "@palimpsest/schema";
+import { RuntimeCapabilitiesSchema, roundCoordToGrid } from "@palimpsest/schema";
 import { handleCultureRequest } from "./culture.ts";
 import { handleGroundRequest } from "./ground.ts";
 import {
   CORS_HEADERS,
+  canonicalCacheRequest,
   errorResponse,
   extractSafeR2Key,
   jsonResponse,
@@ -15,6 +16,19 @@ import { handleSearchRequest } from "./search.ts";
 import { handleTileRequest } from "./tiles.ts";
 
 const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
+
+// The query parameters each D1 route reads; anything else is left out of its cache key.
+const SEARCH_PARAMS = ["q", "kind", "region", "from", "to", "limit"] as const;
+const GROUND_PARAMS = ["lat", "lon", "year"] as const;
+const CULTURE_PARAMS = ["year", "window", "q", "limit", "offset", "medium", "region"] as const;
+const NEARBY_WIKI_PARAMS = ["lat", "lon"] as const;
+
+/** Snap lat/lon to the 0.05-degree grid so nearby clicks share one cached answer. */
+function roundCoordParam(name: string, value: string): string {
+  if (name !== "lat" && name !== "lon") return value;
+  const n = Number(value);
+  return Number.isFinite(n) ? String(roundCoordToGrid(n)) : value;
+}
 
 async function runApiRoute(
   event:
@@ -99,18 +113,20 @@ async function handleRuntimeRequest(
   ctx?: ExecutionContext,
 ): Promise<Response> {
   try {
+    // EXISTS stops at the first row, so this costs ~2 D1 rows read instead of a full COUNT(*)
+    // scan; the exact counts already sit in the build's static runtime.json.
     const row = await env.PALIMPSEST_DB.prepare(
-      "SELECT (SELECT COUNT(*) FROM search_docs) AS docs, (SELECT COUNT(*) FROM ground_cells) AS cells",
+      "SELECT EXISTS(SELECT 1 FROM search_docs) AS docs, EXISTS(SELECT 1 FROM ground_cells) AS cells",
     ).first<{ docs: number; cells: number }>();
-    if (row && Number(row.docs) > 0 && Number(row.cells) > 0) {
+    if (row && Number(row.docs) === 1 && Number(row.cells) === 1) {
+      const staticRes = await serveApiFallback(request, pathname, env, ctx);
+      const counts = RuntimeCapabilitiesSchema.parse(await staticRes.json());
       return jsonResponse(
         RuntimeCapabilitiesSchema.parse({
-          schemaVersion: 1,
+          ...counts,
           mode: "worker-d1",
           d1Search: true,
           d1Ground: true,
-          indexedDocs: Number(row.docs),
-          groundCells: Number(row.cells),
         }),
       );
     }
@@ -138,31 +154,36 @@ export default {
     }
 
     if (url.pathname === "/api/v1/runtime.json") {
-      return withEdgeCache(request, ctx, () =>
-        handleRuntimeRequest(request, url.pathname, env, ctx),
-      );
+      const key = canonicalCacheRequest(request, url, []);
+      return withEdgeCache(key, ctx, () => handleRuntimeRequest(key, url.pathname, env, ctx));
     }
 
     if (url.pathname === "/api/v1/search") {
-      return withEdgeCache(request, ctx, () =>
-        runApiRoute("search_error", () => handleSearchRequest(url, env.PALIMPSEST_DB)),
+      const key = canonicalCacheRequest(request, url, SEARCH_PARAMS);
+      return withEdgeCache(key, ctx, () =>
+        runApiRoute("search_error", () => handleSearchRequest(new URL(key.url), env.PALIMPSEST_DB)),
       );
     }
 
     if (url.pathname === "/api/v1/ground") {
-      return withEdgeCache(request, ctx, () =>
-        runApiRoute("ground_error", () => handleGroundRequest(url, env.PALIMPSEST_DB)),
+      const key = canonicalCacheRequest(request, url, GROUND_PARAMS, roundCoordParam);
+      return withEdgeCache(key, ctx, () =>
+        runApiRoute("ground_error", () => handleGroundRequest(new URL(key.url), env.PALIMPSEST_DB)),
       );
     }
 
     if (url.pathname === "/api/v1/culture") {
+      const key = canonicalCacheRequest(request, url, CULTURE_PARAMS);
       return runApiRoute("culture_error", () =>
-        handleCultureRequest(url, env.PALIMPSEST_DB, request, ctx),
+        handleCultureRequest(new URL(key.url), env.PALIMPSEST_DB, key, ctx),
       );
     }
 
     if (url.pathname === "/api/v1/nearby-wiki") {
-      return runApiRoute("nearby_wiki_error", () => handleNearbyWikiRequest(url));
+      const key = canonicalCacheRequest(request, url, NEARBY_WIKI_PARAMS, roundCoordParam);
+      return withEdgeCache(key, ctx, () =>
+        runApiRoute("nearby_wiki_error", () => handleNearbyWikiRequest(new URL(key.url))),
+      );
     }
 
     if (url.pathname.startsWith("/api/v1/")) {

@@ -935,12 +935,27 @@ function applyUrlState(search: string) {
 
 onMount(() => {
   applyUrlState(window.location.search);
-  // The map needs cities and peoples now; the entity list (for search and peeks) waits until the
-  // browser is idle, so it does not compete with the first map tiles.
-  const idle = new Promise<void>((resolve) => {
-    if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 3000 });
-    else setTimeout(resolve, 1500);
-  });
+  // The map needs cities and peoples now. The entity list (322 KB, for search, peek cards and the
+  // ground drill) is only needed once the reader does something, so a plain visit never pays for
+  // it; a link that opens straight into a story, trail or year loads it at once.
+  const idle = () =>
+    new Promise<void>((resolve) => {
+      if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 3000 });
+      else setTimeout(resolve, 1500);
+    });
+  const loadEntities = async () => {
+    const res = await fetch(dataUrl("/api/v1/entities-index.json"));
+    if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
+  };
+  const deepLinked = window.location.search.length > 1;
+  const firstTouch = ["pointerdown", "keydown", "wheel", "touchstart", "focusin"] as const;
+  const onFirstTouch = () => {
+    for (const type of firstTouch) window.removeEventListener(type, onFirstTouch, true);
+    void idle().then(loadEntities);
+  };
+  if (!deepLinked) {
+    for (const type of firstTouch) window.addEventListener(type, onFirstTouch, { capture: true, passive: true });
+  }
   const qTrailInitial = new URLSearchParams(window.location.search).get("trail");
   void Promise.all([
     ...(data.index.beacons.length === 0
@@ -973,16 +988,16 @@ onMount(() => {
     fetch(dataUrl("/api/v1/peoples.json")).then(async (res) => {
       if (res.ok) peoples = LanguagePointsSchema.parse(await res.json());
     }),
-    idle.then(async () => {
-      const res = await fetch(dataUrl("/api/v1/entities-index.json"));
-      if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
-    }),
+    ...(deepLinked ? [idle().then(loadEntities)] : []),
   ]).then(() => {
     if (groundPin !== null && activeGround?.source !== "d1") {
       const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
       void drillGround(groundPin, year, "replace", 4.2, false, keep);
     }
   });
+  return () => {
+    for (const type of firstTouch) window.removeEventListener(type, onFirstTouch, true);
+  };
 });
 </script>
 

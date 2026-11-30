@@ -225,6 +225,7 @@ let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
 let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
+let lastLabelKey = "";
 let rafSyncId = 0;
 
 const propStr = (v: unknown, fb = ""): string => (v == null ? fb : String(v));
@@ -829,23 +830,23 @@ function overlaps(
  */
 function refreshLabels() {
   if (!map || !mapReady || politiesForLabels.length === 0) return;
-  const drawn = new Set<string>();
-  for (const f of map.queryRenderedFeatures({ layers: ["polities-fill", "polity-focus"] })) {
-    const n = f.properties?.name;
-    if (typeof n === "string") drawn.add(n);
-  }
+  const { clientWidth: viewW, clientHeight: viewH } = map.getContainer();
+  // The map goes idle again whenever any source settles, not only after a move; placing the same
+  // names for the same view twice was a large share of a cold load's main-thread time.
+  const c = map.getCenter();
+  const key = [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), viewW, viewH, year, focusName, politiesForLabels.length, loadedEraId].join("|");
+  if (key === lastLabelKey) return;
+  // A pass made while tiles are still arriving finds fewer polities drawn; only a settled one may stand.
+  lastLabelKey = map.loaded() ? key : "";
   const candidates = politiesForLabels
-    .filter((p) => drawn.has(p.name) && p.from <= year && p.to >= year)
+    .filter((p) => p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
-  const { clientWidth: viewW, clientHeight: viewH } = map.getContainer();
   // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
   const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
   for (const p of candidates) {
     if (placed.length >= LABEL_LIMIT) break;
     const pt = map.project(p.coords);
-    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
-    if (under?.properties?.name !== p.name) continue;
     const major = placed.length < 4;
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
@@ -856,6 +857,10 @@ function refreshLabels() {
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
     if (box.y - box.h / 2 < topClear || box.y + box.h / 2 > viewH) continue;
     if (placed.some((q) => overlaps(q, box))) continue;
+    // Only now the hit-test, one point at a time: it is the costly step, and most candidates
+    // have already fallen off the edge or under a larger name.
+    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
+    if (under?.properties?.name !== p.name) continue;
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
   polityLabels = placed;
@@ -1473,6 +1478,7 @@ onMount(() => {
         .catch((err: unknown) => console.error("Polity labels unavailable", err));
     };
     m.on("movestart", () => {
+      lastLabelKey = "";
       polityLabels = [];
       seaLabels = [];
     });

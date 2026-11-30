@@ -521,6 +521,9 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     .search-line {
       height: 60px;
     }
+    .search-line .gz-medal {
+      --medal-size: 44px;
+    }
     .search-input {
       font-family: var(--serif);
       font-size: 20px;
@@ -528,6 +531,11 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     }
     .surprise .label {
       display: none;
+    }
+    /* With its words hidden, the mark alone needs a finger-sized target. */
+    .surprise {
+      min-width: 44px;
+      justify-content: center;
     }
   }
 </style>

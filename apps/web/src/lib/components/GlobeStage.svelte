@@ -2254,16 +2254,17 @@ onMount(() => {
     .map-controls .gz-medal {
       --medal-size: 36px;
     }
+    /* Clear of the story sheet's grip, whose touch area reaches 22px up over the map's foot. */
     .map-credit {
       left: 16px;
       right: 16px;
-      bottom: 8px;
+      bottom: 24px;
       font-size: 11.5px;
       line-height: 1.35;
     }
     .inspect-card {
       left: 12px;
-      bottom: 36px;
+      bottom: 52px;
     }
   }
 </style>

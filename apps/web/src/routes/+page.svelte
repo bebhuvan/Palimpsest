@@ -1745,6 +1745,7 @@ onMount(() => {
       background: transparent;
     }
     .sheet-handle {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1755,6 +1756,16 @@ onMount(() => {
       background: none;
       cursor: grab;
       touch-action: none;
+    }
+    /* The grip is drawn 22px tall but catches a finger 44px tall: the extra reaches up over the
+       sheet's top edge, so the dial below keeps all of its own room. */
+    .sheet-handle::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -22px;
+      bottom: 0;
     }
     .sheet-handle span {
       width: 36px;

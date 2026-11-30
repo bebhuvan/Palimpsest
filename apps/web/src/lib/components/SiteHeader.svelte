@@ -310,7 +310,18 @@ const NAV = [
       display: none;
     }
     .search-link {
+      --medal-size: 44px;
       display: inline-grid;
+    }
+  }
+  /* Small phones: the home page puts four 44px buttons beside the name. Close them up rather than let
+     flexbox squeeze the theme and menu buttons below a finger's width. */
+  @media (max-width: 400px) {
+    .actions {
+      gap: 0;
+    }
+    .actions > :global(*) {
+      flex-shrink: 0;
     }
   }
   /* Below this width the full search field crowds the menu; the search page is one tap away. */

@@ -522,6 +522,18 @@ const jsonLd = $derived(
     margin: 28px 0 0;
   }
   @media (max-width: 600px) {
+    /* Finger-sized filters; each word grows upward so its underline stays put. */
+    .dir-tabs {
+      row-gap: 0;
+    }
+    .dir-tabs .gz-tab {
+      display: inline-flex;
+      align-items: flex-end;
+      min-height: 44px;
+    }
+    .dir-search input {
+      height: 44px;
+    }
     .dir-link {
       grid-template-columns: 1fr;
     }

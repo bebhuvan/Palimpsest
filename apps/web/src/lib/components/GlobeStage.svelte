@@ -1608,7 +1608,7 @@ onMount(() => {
     aria-label={toolsOpen ? "Hide map tools" : "Show map tools"}
     onclick={() => (toolsOpen = !toolsOpen)}
   >
-    <Icon name={toolsOpen ? "close" : "globe"} />
+    <Icon name={toolsOpen ? "close" : "tools"} />
   </button>
   <div class="map-controls" id="map-tools" class:open={toolsOpen} hidden={mapFailed}>
     <div class="group" role="group" aria-label="Map view">
@@ -2219,6 +2219,12 @@ onMount(() => {
     color: var(--muted);
     margin-top: 2px;
   }
+  /* Below 860px the lens tabs become a solid bar across the top of the map; start the tools under it. */
+  @media (max-width: 860px) {
+    .map-controls {
+      top: 64px;
+    }
+  }
   @media (max-width: 760px) {
     .tools-toggle:not([hidden]) {
       --medal-size: 44px;
@@ -2226,7 +2232,8 @@ onMount(() => {
       top: 56px;
       right: 8px;
       z-index: 6;
-      display: inline-flex;
+      /* Grid, like every .gz-medal: inline-flex here left the icon off-centre in its circle. */
+      display: inline-grid;
       background: var(--paper);
       border-radius: 50%;
     }

@@ -936,8 +936,9 @@ function applyUrlState(search: string) {
 onMount(() => {
   applyUrlState(window.location.search);
   // The map needs cities and peoples now. The entity list (322 KB, for search, peek cards and the
-  // ground drill) is only needed once the reader does something, so a plain visit never pays for
-  // it; a link that opens straight into a story, trail or year loads it at once.
+  // realm panel's entity links) is only needed once the reader does something, so a plain visit
+  // never pays for it; a link that opens straight into a story, trail or year loads it at once.
+  // "click" is included because screen readers in browse mode send a click and nothing else.
   const idle = () =>
     new Promise<void>((resolve) => {
       if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 3000 });
@@ -948,7 +949,7 @@ onMount(() => {
     if (res.ok) entities = EntitySummariesSchema.parse(await res.json());
   };
   const deepLinked = window.location.search.length > 1;
-  const firstTouch = ["pointerdown", "keydown", "wheel", "touchstart", "focusin"] as const;
+  const firstTouch = ["pointerdown", "keydown", "wheel", "touchstart", "focusin", "click"] as const;
   const onFirstTouch = () => {
     for (const type of firstTouch) window.removeEventListener(type, onFirstTouch, true);
     void idle().then(loadEntities);

@@ -114,4 +114,11 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     font-size: 13px;
     color: var(--ink-2);
   }
+  /* iOS Safari zooms the whole page into any field set under 16px; on phones, set it at 16. */
+  @media (max-width: 860px) {
+    .era select {
+      height: 44px;
+      font-size: 16px;
+    }
+  }
 </style>

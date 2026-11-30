@@ -1484,6 +1484,12 @@ const jsonLd = $derived({
       font-size: 20px;
     font-weight: 400;
     }
+    /* iOS Safari zooms the whole page into any field set under 16px. */
+    select,
+    .insight-search input {
+      height: 44px;
+      font-size: 16px;
+    }
     .region {
       grid-template-columns: 1fr;
       gap: 16px;

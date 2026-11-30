@@ -272,7 +272,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
         <span class="gz-kicker region">{REGION_LABELS[entity.region]}</span>
         <span class="gz-kicker date">{entity.dateLabel}</span>
       </p>
-      <h1 class="gz-display">{entity.name}</h1>
+      <h1 class="gz-display" class:long={entity.name.length > 40}>{entity.name}</h1>
       <p class="subtitle">{entity.subtitle}</p>
       <p class="blurb">{entity.shortBlurb}</p>
       {#if entity.facts.length > 0 || entity.qid}

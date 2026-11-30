@@ -461,6 +461,13 @@ a.gz-medal:hover,
   letter-spacing: -0.03em;
 }
 
+/* A record's or trail's long title (over 40 characters) at the full display size ran to four or
+   five lines; it steps down so the reader takes it in at a glance. Outranks each page's h1 size. */
+h1.gz-display.long {
+  font-size: clamp(32px, 4.2vw, 60px);
+  line-height: 1.04;
+}
+
 /* Engraved map plates (mini globes, the world chart): neatline, sea, water-lined coasts, white land. */
 .engraved .neat {
   fill: none;

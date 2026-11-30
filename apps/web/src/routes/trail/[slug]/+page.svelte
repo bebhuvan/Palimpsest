@@ -89,7 +89,7 @@ const jsonLd = $derived({
 <main class="trail">
   <header class="hero">
     <p class="kicker"><span class="gz-kicker">Origin trail</span><span class="item">{trail.everydayItem}</span></p>
-    <h1 class="gz-display">{trail.title}</h1>
+    <h1 class="gz-display" class:long={trail.title.length > 40}>{trail.title}</h1>
     <p class="summary">{trail.summary}</p>
     <div class="hero-foot">
       <span class="gz-aside">{sentence(countWord(trail.stops.length))} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}</span>

@@ -241,7 +241,7 @@ async function copyText(kind: "cite" | "share") {
       <span class="region">{REGION_LABELS[dossier.region]}</span>
       <span class="era">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
     </p>
-    <h1>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
+    <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
     <div class="colophon">
     <p class="hero-counts">
@@ -861,6 +861,12 @@ async function copyText(kind: "cite" | "share") {
     display: none;
   }
   /* The title proper is the place; the rest of the title is its second line, set smaller. */
+  /* A long title at the full display size ran to four or five lines (five at 80px for the 1857
+     dossier); long ones step down so the reader takes the title in at a glance. */
+  h1.long {
+    font-size: clamp(32px, 4.2vw, 60px);
+    line-height: 1.04;
+  }
   .h1-theme {
     display: block;
     margin-top: 0.28em;

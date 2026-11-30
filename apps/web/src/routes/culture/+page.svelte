@@ -661,6 +661,20 @@ const jsonLd = $derived({
     .culture-page {
       padding: 24px 16px 56px;
     }
+    /* Finger-sized filters; the words-only regions grow upward so their underline stays put. */
+    .tab-strip {
+      row-gap: 0;
+    }
+    .tab-strip button {
+      min-height: 44px;
+    }
+    .region-strip {
+      row-gap: 0;
+    }
+    .region-pill {
+      align-items: flex-end;
+      min-height: 44px;
+    }
     .zeitgeist {
       padding: 16px;
     }

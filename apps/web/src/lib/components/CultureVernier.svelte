@@ -522,9 +522,30 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     background: color-mix(in srgb, var(--rubric) 8%, transparent);
   }
   @media (max-width: 640px) {
+    /* 1800 sits a thumb's width from 2024 on the warped scale; on a phone the two names collide. */
     .hist-axis span:nth-child(2),
-    .hist-axis span:nth-child(4) {
+    .hist-axis span:nth-child(4),
+    .hist-axis span:nth-child(5) {
       display: none;
+    }
+    /* Phones: every control a finger can hit. Words-only choices grow upward, so their
+       underline keeps its place under the word. */
+    .step-btn,
+    .window-chip,
+    .jump-go,
+    .jump-form input {
+      min-height: 44px;
+    }
+    .jump-go {
+      min-width: 44px;
+    }
+    .era-pills {
+      row-gap: 0;
+    }
+    .era-pill {
+      display: inline-flex;
+      align-items: flex-end;
+      min-height: 44px;
     }
   }
 </style>

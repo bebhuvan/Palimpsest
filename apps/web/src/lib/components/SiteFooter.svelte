@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/credits", label: "Credits & licences" },
   { href: "/ai", label: "How AI is used" },
   { href: "/api/v1/manifest.json", label: "Open data" },
+  { href: "https://github.com/bebhuvan/Palimpsest", label: "Source code" },
 ] as const;
 </script>
 
@@ -27,7 +28,10 @@ const LINKS = [
         {#each LINKS as l (l.href)}<li><a href={l.href}>{l.label}</a></li>{/each}
       </ul>
     </nav>
-    <p class="set-in">Set in Newsreader and Figtree.</p>
+    <p class="set-in">
+      Set in Newsreader and Figtree. Code MIT, content
+      <a class="licence" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+    </p>
   </div>
 </footer>
 
@@ -104,6 +108,12 @@ const LINKS = [
   }
   a:not(.brand):hover {
     color: var(--rubric);
+  }
+  .set-in a.licence {
+    font: inherit;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .set-in {
     margin: 26px 0 0;

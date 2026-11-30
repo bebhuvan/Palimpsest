@@ -41,6 +41,7 @@ const PROMISES = [
   title="About — Palimpsest"
   description="Why Palimpsest exists, how to read it, and what it promises: a globe of connected world history where every claim carries its source."
   canonicalPath="/about"
+  ogCard="about"
   jsonLd={{
     "@context": "https://schema.org",
     "@type": "AboutPage",

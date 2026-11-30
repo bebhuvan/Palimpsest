@@ -271,8 +271,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   description={entity.shortBlurb}
   canonicalPath={`/entity/${entity.slug}`}
   ogType="article"
-  imageUrl={entity.media?.url}
-  imageAlt={entity.media?.alt}
+  ogCard={`entity/${entity.slug}`}
   {jsonLd}
 />
 

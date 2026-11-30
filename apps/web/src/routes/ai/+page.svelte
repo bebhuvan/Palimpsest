@@ -33,6 +33,7 @@ const DID_NOT = [
   title="How AI is used — Palimpsest"
   description="Palimpsest is built with AI, heavily. What the models draft, what they never touch, and how their work is checked."
   canonicalPath="/ai"
+  ogCard="ai"
   jsonLd={{
     "@context": "https://schema.org",
     "@type": "WebPage",

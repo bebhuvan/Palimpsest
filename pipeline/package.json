@@ -3,8 +3,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fontsource/figtree": "5.3.0",
+    "@fontsource/newsreader": "5.3.0",
     "@palimpsest/schema": "*",
     "fflate": "^0.8.2",
+    "satori": "0.63.2",
+    "sharp": "0.35.5",
     "zod": "^4.6.7"
   }
 }

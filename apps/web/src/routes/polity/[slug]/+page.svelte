@@ -116,8 +116,7 @@ const jsonLd = $derived.by(() => {
   description={brief.headline}
   canonicalPath={path}
   ogType="article"
-  imageUrl={brief.media?.url}
-  imageAlt={brief.media?.alt}
+  ogCard={`polity/${brief.slug}`}
   {jsonLd}
 />
 

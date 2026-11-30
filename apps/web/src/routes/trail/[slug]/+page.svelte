@@ -80,6 +80,7 @@ const jsonLd = $derived({
   title={`${trail.title} — Palimpsest`}
   description={trail.summary}
   canonicalPath={`/trail/${trail.slug}`}
+  ogCard={`trail/${trail.slug}`}
   ogType="article"
   {jsonLd}
 />

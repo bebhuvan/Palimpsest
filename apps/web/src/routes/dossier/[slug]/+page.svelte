@@ -57,8 +57,7 @@ const jsonLd = $derived({
   description={data.dossier.subtitle}
   canonicalPath={`/dossier/${data.dossier.slug}`}
   ogType="article"
-  imageUrl={heroMedia?.url}
-  imageAlt={heroMedia?.alt}
+  ogCard={`dossier/${data.dossier.slug}`}
   {jsonLd}
 />
 

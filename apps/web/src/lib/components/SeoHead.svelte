@@ -6,8 +6,8 @@ interface Props {
   description: string;
   canonicalPath: string;
   ogType?: "website" | "article" | undefined;
-  imageUrl?: string | undefined;
-  imageAlt?: string | undefined;
+  /** The page's card under /og/ (built by `npm run og`), without the extension; defaults to the site card. */
+  ogCard?: string | undefined;
   jsonLd: Record<string, unknown>;
 }
 
@@ -16,13 +16,12 @@ const {
   description,
   canonicalPath,
   ogType = "website",
-  imageUrl,
-  imageAlt,
+  ogCard = "site",
   jsonLd,
 }: Props = $props();
 
 const canonicalUrl = $derived(new URL(canonicalPath, SITE_URL).href);
-const resolvedImageUrl = $derived(imageUrl ? new URL(imageUrl, SITE_URL).href : undefined);
+const imageUrl = $derived(new URL(`/og/${ogCard}.png`, SITE_URL).href);
 const ldScript = $derived.by(() => {
   const escaped = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
   return `${"<"}script type="application/ld+json">${escaped}${"</"}script>`;
@@ -40,22 +39,17 @@ const ldScript = $derived.by(() => {
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonicalUrl} />
-  {#if resolvedImageUrl}
-    <meta property="og:image" content={resolvedImageUrl} />
-    {#if imageAlt}
-      <meta property="og:image:alt" content={imageAlt} />
-    {/if}
-  {/if}
+  <meta property="og:image" content={imageUrl} />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={title} />
 
-  <meta name="twitter:card" content={resolvedImageUrl ? "summary_large_image" : "summary"} />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
-  {#if resolvedImageUrl}
-    <meta name="twitter:image" content={resolvedImageUrl} />
-    {#if imageAlt}
-      <meta name="twitter:image:alt" content={imageAlt} />
-    {/if}
-  {/if}
+  <meta name="twitter:image" content={imageUrl} />
+  <meta name="twitter:image:alt" content={title} />
 
   {@html ldScript}
 </svelte:head>

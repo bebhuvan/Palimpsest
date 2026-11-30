@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Qid, QidSchema } from "@palimpsest/schema";
 import { z } from "zod";
 import {
+  buildOgImages,
   buildReliefTiles,
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
@@ -557,6 +558,9 @@ function parseR2SyncArgs(args: readonly string[]): R2SyncOptions {
 
 if (command === "build") {
   await runBuild();
+} else if (command === "og") {
+  const count = await buildOgImages(join(process.cwd(), "apps/web/static"));
+  console.log(`OG cards OK: ${count} written to apps/web/static/og/`);
 } else if (command === "harvest") {
   await runHarvestCommand(process.argv.slice(3));
 } else if (command === "harvest-polities") {
@@ -613,7 +617,7 @@ if (command === "build") {
   runD1Seed(command === "d1-seed-remote" ? "remote" : "local");
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
+    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
   );
   process.exit(1);
 }

@@ -531,6 +531,7 @@ const jsonLd = $derived({
   title="Explore — Palimpsest"
   description={`Search and browse ${data.stats.dossiersCount} historical dossiers, ${data.stats.trailsCount} everyday origin trails, people, polities, letters and objects.`}
   canonicalPath="/explore"
+  ogCard="explore"
   {jsonLd}
 />
 

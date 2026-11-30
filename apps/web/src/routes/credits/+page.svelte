@@ -153,6 +153,7 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
   title="Credits — Palimpsest"
   description="The open datasets, encyclopedias, museums, archives and tools Palimpsest is built on, with their licences."
   canonicalPath="/credits"
+  ogCard="credits"
   jsonLd={{
     "@context": "https://schema.org",
     "@type": "WebPage",

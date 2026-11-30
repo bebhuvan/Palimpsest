@@ -249,6 +249,7 @@ const jsonLd = $derived({
   title={pageTitle}
   description={pageDesc}
   canonicalPath="/culture"
+  ogCard="culture"
   {jsonLd}
 />
 

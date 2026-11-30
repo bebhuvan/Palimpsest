@@ -62,6 +62,13 @@ export function articleLd(input: {
   extra?: Record<string, unknown>;
 }): Record<string, unknown> {
   const url = new URL(input.path, SITE_URL).href;
+  // The build draws a 1200×630 card at /og/{page path}.png for every article page.
+  const card = {
+    "@type": "ImageObject",
+    url: `${SITE_URL}/og${input.path}.png`,
+    width: 1200,
+    height: 630,
+  };
   return {
     "@type": "Article",
     "@id": `${url}#article`,
@@ -76,7 +83,7 @@ export function articleLd(input: {
     publisher: PUBLISHER,
     isPartOf: WEBSITE,
     temporalCoverage: isoTemporalCoverage(input.from, input.to),
-    ...(input.media ? { image: imageLd(input.media) } : {}),
+    image: input.media ? [card, imageLd(input.media)] : [card],
     ...input.extra,
     citation: citationLd(input.sources),
   };

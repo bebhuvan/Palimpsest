@@ -104,6 +104,7 @@ const jsonLd = {
   title={pageTitle}
   description={pageDesc}
   canonicalPath="/polity"
+  ogCard="polity"
   {jsonLd}
 />
 

@@ -144,6 +144,7 @@ let voicesShardPromise: Promise<VoicesArchivesShard | null> | null = null;
 let museumShardLoaded = false;
 let voicesShardLoaded = false;
 let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
+let peoplesPromise: Promise<LanguagePoint[] | null> | null = null;
 let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
 let voicesPromise: Promise<HistoricalVoice[] | null> | null = null;
 let discoveriesPromise: Promise<HistoricalDiscovery[] | null> | null = null;
@@ -204,6 +205,22 @@ function lazyFetchValidated<T>(
       onFail();
       return null;
     });
+}
+
+/** Language points are drawn only by the peoples lens; ground reports and search use them too. */
+function ensurePeoplesLoaded(): Promise<LanguagePoint[] | null> {
+  if (peoples.length > 0) return Promise.resolve(peoples);
+  peoplesPromise ??= lazyFetchValidated(
+    "/api/v1/peoples.json",
+    (raw) => LanguagePointsSchema.parse(raw),
+    (parsed) => {
+      peoples = parsed;
+    },
+    () => {
+      peoplesPromise = null;
+    },
+  );
+  return peoplesPromise;
 }
 
 function ensureConflictsLoaded(): Promise<HistoricalConflict[] | null> {
@@ -273,6 +290,7 @@ function ensureDiscoveriesLoaded(): Promise<HistoricalDiscovery[] | null> {
 }
 
 $effect(() => {
+  if (lens === "peoples") void ensurePeoplesLoaded();
   if (lens === "shocks") void ensureConflictsLoaded();
   if (lens === "beliefs") void ensureBeliefsLoaded();
   if (lens === "craft") {
@@ -598,10 +616,10 @@ async function drillGround(
   }
   syncUrl(historyMode);
   try {
-    const loadedArchives =
-      archives && museumShardLoaded && voicesShardLoaded
-        ? archives
-        : await ensureArchivesLoaded("all");
+    const [loadedArchives] = await Promise.all([
+      archives && museumShardLoaded && voicesShardLoaded ? archives : ensureArchivesLoaded("all"),
+      ensurePeoplesLoaded(),
+    ]);
     if (seq !== groundSeq) return;
     const result = await queryGround(coords, targetYear, {
       index: hydratedIndex,
@@ -935,9 +953,10 @@ function applyUrlState(search: string) {
 
 onMount(() => {
   applyUrlState(window.location.search);
-  // The map needs cities and peoples now. The entity list (322 KB, for search, peek cards and the
-  // realm panel's entity links) is only needed once the reader does something, so a plain visit
-  // never pays for it; a link that opens straight into a story, trail or year loads it at once.
+  // The map needs cities now. The entity list (322 KB, for search, peek cards and the realm panel's
+  // entity links) and the language points (279 KB, drawn only by the peoples lens) are only needed
+  // once the reader does something, so a plain visit never pays for them; a link that opens
+  // straight into a story, trail or year loads them at once.
   // "click" is included because screen readers in browse mode send a click and nothing else.
   const idle = () =>
     new Promise<void>((resolve) => {
@@ -952,7 +971,7 @@ onMount(() => {
   const firstTouch = ["pointerdown", "keydown", "wheel", "touchstart", "focusin", "click"] as const;
   const onFirstTouch = () => {
     for (const type of firstTouch) window.removeEventListener(type, onFirstTouch, true);
-    void idle().then(loadEntities);
+    void idle().then(() => Promise.all([loadEntities(), ensurePeoplesLoaded()]));
   };
   if (!deepLinked) {
     for (const type of firstTouch) window.addEventListener(type, onFirstTouch, { capture: true, passive: true });
@@ -986,10 +1005,7 @@ onMount(() => {
     fetch(dataUrl("/api/v1/cities.json")).then(async (res) => {
       if (res.ok) cities = HistoricalCitiesSchema.parse(await res.json());
     }),
-    fetch(dataUrl("/api/v1/peoples.json")).then(async (res) => {
-      if (res.ok) peoples = LanguagePointsSchema.parse(await res.json());
-    }),
-    ...(deepLinked ? [idle().then(loadEntities)] : []),
+    ...(deepLinked ? [idle().then(loadEntities), ensurePeoplesLoaded()] : []),
   ]).then(() => {
     if (groundPin !== null && activeGround?.source !== "d1") {
       const keep = activePolity !== null || activePolityEntry !== null || polityLoading;

@@ -1,0 +1,11 @@
+// Second, tiny Worker: www.palimpsest.world → https://palimpsest.world (301, path and query kept).
+// Deploy with `npx wrangler deploy -c wrangler.www.jsonc`. The custom domain creates its DNS record.
+{
+  "name": "palimpsest-www-redirect",
+  "account_id": "169758eb3d46dcbb6dba025317257426",
+  "main": "apps/worker/src/www-redirect.ts",
+  "compatibility_date": "2026-11-20",
+  "routes": [{ "pattern": "www.palimpsest.world", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

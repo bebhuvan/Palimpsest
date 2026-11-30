@@ -21,7 +21,7 @@
       }
     },
     "apps/worker": {
-      "entry": ["src/index.ts!"],
+      "entry": ["src/index.ts!", "src/www-redirect.ts!"],
       "project": ["src/**/*.ts!", "test/**/*.ts"]
     }
   }

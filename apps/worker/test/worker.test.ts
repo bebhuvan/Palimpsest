@@ -11,6 +11,7 @@ import {
 } from "@palimpsest/schema";
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index.ts";
+import wwwRedirect from "../src/www-redirect.ts";
 
 const SCHEMA_SQL = `
 CREATE TABLE polities (id INTEGER PRIMARY KEY, slug TEXT, name TEXT NOT NULL, from_year INTEGER NOT NULL, to_year INTEGER NOT NULL, peak_year INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL, max_area_km2 REAL NOT NULL, qid TEXT, native_label TEXT, summary TEXT, dossier_slug TEXT, entity_slug TEXT);
@@ -913,6 +914,16 @@ describe("Atlas Edge Worker API", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("redirects www to the bare domain permanently, keeping path and query", () => {
+    const res = wwwRedirect.fetch(
+      new Request("https://www.palimpsest.world/trail/paper-and-print?year=105"),
+    );
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe(
+      "https://palimpsest.world/trail/paper-and-print?year=105",
+    );
   });
 
   it("handles /api/v1/nearby-wiki coordinate quantization, validation, and upstream fallback", async () => {

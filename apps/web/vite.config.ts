@@ -60,7 +60,9 @@ export default defineConfig({
         mode: "hash",
         directives: {
           "default-src": ["self"],
-          "script-src": ["self"],
+          // Cloudflare Web Analytics: the edge injects this cookieless beacon to count visitors; it
+          // reports to this site's own /cdn-cgi/rum, which connect-src 'self' already allows.
+          "script-src": ["self", "https://static.cloudflareinsights.com"],
           "style-src": ["self", "unsafe-inline"],
           "img-src": [
             "self",

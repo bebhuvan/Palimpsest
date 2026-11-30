@@ -1896,7 +1896,10 @@ async function copyText(kind: "cite" | "share") {
     .beats dd {
       margin-bottom: 8px;
     }
-    .reign {
+    /* ".lives .reign" outranks a bare ".reign", so it is named here too, or the lifespans keep
+       their three desktop columns and push the page wider than a phone. */
+    .reign,
+    .lives .reign {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
         "name label"

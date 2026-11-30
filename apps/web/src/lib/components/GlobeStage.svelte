@@ -817,11 +817,22 @@ $effect(() => {
   refreshFocus();
 });
 
-function overlaps(
-  a: { x: number; y: number; w: number; h?: number },
-  b: { x: number; y: number; w: number; h?: number },
-) {
+type Box = { x: number; y: number; w: number; h?: number };
+
+function overlaps(a: Box, b: Box) {
   return Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < (a.h ?? 18) + (b.h ?? 18);
+}
+
+/**
+ * Panels laid over the map (the lens key and the map buttons) hide whatever is under them, so
+ * names keep off them. They are measured, not assumed, because their size changes with the layout.
+ */
+function mapCovers(container: HTMLElement): Box[] {
+  const origin = container.getBoundingClientRect();
+  return [...document.querySelectorAll("[data-map-cover]")]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, w: r.width, h: r.height }));
 }
 
 /**
@@ -842,6 +853,7 @@ function refreshLabels() {
     .filter((p) => p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
+  const covers = mapCovers(map.getContainer());
   // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
   const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
   for (const p of candidates) {
@@ -856,7 +868,7 @@ function refreshLabels() {
     // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
     if (box.y - box.h / 2 < topClear || box.y + box.h / 2 > viewH) continue;
-    if (placed.some((q) => overlaps(q, box))) continue;
+    if (placed.some((q) => overlaps(q, box)) || covers.some((q) => overlaps(q, box))) continue;
     // Only now the hit-test, one point at a time: it is the costly step, and most candidates
     // have already fallen off the edge or under a larger name.
     const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
@@ -864,11 +876,11 @@ function refreshLabels() {
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
   polityLabels = placed;
-  refreshSeas(placed);
+  refreshSeas([...placed, ...covers]);
 }
 
 /** Sea names in spaced italic, only where the sea faces the reader and no polity name sits. */
-function refreshSeas(taken: readonly { x: number; y: number; w: number }[]) {
+function refreshSeas(taken: readonly Box[]) {
   if (!map) return;
   const c = map.getCenter();
   const c0 = c.lng * (Math.PI / 180);
@@ -1621,7 +1633,7 @@ onMount(() => {
   >
     <Icon name={toolsOpen ? "close" : "tools"} />
   </button>
-  <div class="map-controls" id="map-tools" class:open={toolsOpen} hidden={mapFailed}>
+  <div class="map-controls" id="map-tools" class:open={toolsOpen} hidden={mapFailed} data-map-cover>
     <div class="group" role="group" aria-label="Map view">
       <button type="button" class="gz-medal" aria-pressed={projection === "globe"} aria-label="Globe" title="Globe" onclick={() => setProjection("globe")}>
         <Icon name="globe" />

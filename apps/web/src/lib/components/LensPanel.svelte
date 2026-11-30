@@ -14,7 +14,7 @@ interface Props {
 const { lens, year, counts, onSelectLens }: Props = $props();
 </script>
 
-<section class="lens-key" aria-label="Lenses">
+<section class="lens-key" aria-label="Lenses" data-map-cover>
   <h2>Lenses <span>in {formatYear(year)}</span></h2>
   <ul>
     {#each MAP_LENSES as id (id)}

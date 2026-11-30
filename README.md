@@ -1,29 +1,79 @@
-# Palimpsest — an atlas of when
+<p align="center">
+  <a href="https://palimpsest.world"><img src=".github/readme/globe.webp" alt="The Palimpsest globe in 1200 CE: realms of the time drawn in colour with their names, trade routes as blue arcs, and the five stories nearest that year listed beside it" width="100%"></a>
+</p>
 
-**A time-scrubbed 3D world globe, everyday origin trail atlas, and primary archive workbench.**
+<h1 align="center">Palimpsest — an atlas of when</h1>
 
-Built from open encyclopedic, museum, and cartographic datasets alongside rare digitized primary correspondence (**Paper Lanterns**) and historical monographs (**Project Akshara**), compiled offline into static SEO HTML, HTTP-Range PMTiles, and a versioned JSON API v1 for Cloudflare Workers & R2.
+<p align="center">
+  <b>Drag a timeline from 3400 BCE to today and watch the world redraw itself.</b><br>
+  A free, open historical globe: who ruled where, who traded with whom, and how ideas, crops and words travelled.
+</p>
 
-## Workspace Layout
+<p align="center">
+  <a href="https://palimpsest.world"><b>palimpsest.world</b></a> ·
+  <a href="https://palimpsest.world/explore#dossiers">Stories</a> ·
+  <a href="https://palimpsest.world/explore#trails">Trails</a> ·
+  <a href="https://palimpsest.world/polity">Realms</a> ·
+  <a href="https://palimpsest.world/ai">How AI is used</a>
+</p>
 
-- [`packages/schema`](file:./packages/schema) (`@palimpsest/schema`) — Zod v4 contracts, astronomical BCE/CE & warped timeline math, spherical great-circle & city interpolation math, 6 spatial lenses, and fail-closed citation/overlap invariants.
-- [`pipeline`](file:./pipeline) (`@palimpsest/pipeline`) — SQLite vault (`node:sqlite`), cleansed dataset parsers (Cliopatria, Chandler/Modelski, Glottolog 5.3, Wikidata + multilingual Wikipedia Parsoid graph, Commons, local _Paper Lanterns_ / _Akshara_ archives with PD clearance checks), SEO/CDN artifact generator, and CI stub fallback.
-- [`apps/web`](file:./apps/web) (`@palimpsest/web`) — SvelteKit 3 + Svelte 5 + MapLibre GL v6 (3D Globe ↔ Flat + z8–14 OHM detail) + PMTiles v4 spatial workbench alongside chain-peeking entity popovers and zero-WebGL SEO pages (`/explore`, `/dossier/[slug]`, `/trail/[slug]`, `/entity/[slug]`).
-- `data/` _(gitignored)_ — organized strictly into `raw/`, `vault/`, `tiles/`, `api/`, and `research/`.
+---
 
-## Quickstart
+Most maps of the past show one empire at a time. Palimpsest shows everyone at once. Pick a year and the globe draws every realm alive then, the cities and languages on the ground, and the routes, letters, wars and faiths that connected them. It is built to be cosmopolitan on purpose: no single country's story sits at the centre.
 
-Prerequisites: **Node.js `>=26.0.0`** and **npm**.
+## What you can do
+
+- **Scrub through time.** 1,556 realms, from the Sumerian city-states to the present, drawn year by year from the [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) border dataset.
+- **Look through six lenses**: Crowns & Peoples, Trade, Crops & Routes, Faiths & Scripts, Wars, Plagues & Earth, Craft, Science & Art, and Eyewitnesses.
+- **Read 220 story dossiers**: one place and moment each, such as Rome, Kushan Gandhara and Eastern Han in 150 CE, every one built from cited sources.
+- **Follow 84 origin trails** that start from something in your hand today (zero, coffee, paper, the chilli pepper) and walk back through the places that passed it on.
+- **Stand on any spot** and ask what was here in a given year: the realm, the nearest cities, the languages, letters and museum objects from that ground.
+- **Search everything**: 15,000 people, places, letters, books and years.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://palimpsest.world/dossier/rome-kushan-han-150"><img src=".github/readme/dossier.webp" alt="A story dossier: Rome, Kushan Gandhara and Eastern Han, with a small globe tracing their three connections"></a><br><sub><b>Story dossiers</b>: one moment, its connections, its sources.</sub></td>
+    <td width="50%"><a href="https://palimpsest.world/trail/how-zero-reached-you"><img src=".github/readme/trail.webp" alt="An origin trail: How Zero Reached Your Keyboard, with three stops from Ujjain to Baghdad to Nuremberg"></a><br><sub><b>Origin trails</b>: how zero reached your keyboard, in three stops.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://palimpsest.world/polity/ottoman-empire"><img src=".github/readme/realm.webp" alt="A realm page for the Ottoman Empire, 1305 to 1923, with its capitals on a small globe"></a><br><sub><b>Realm almanacs</b>: rulers, turning points and cities for every realm.</sub></td>
+    <td width="50%"><a href="https://palimpsest.world/?year=1500"><img src=".github/readme/dark.webp" alt="The globe in 1500 CE in dark mode, with routes across the Indian Ocean"></a><br><sub><b>Dark mode</b>: the world in 1500 CE.</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src=".github/readme/mobile.webp" alt="Palimpsest on a phone: the globe at 200 BCE with the timeline in a sheet below" width="280"><br>
+  <sub>Built for phones too.</sub>
+</p>
+
+## Where the history comes from
+
+Facts come from published datasets, compiled by code: borders from **Cliopatria** (Seshat), city populations from **Chandler and Modelski**, languages from **Glottolog**, people and places from **Wikidata** and **Wikipedia** (read in several languages), objects from open **museum collections**, relief from **Natural Earth**, plus digitised primary letters and books. Every claim carries a citation, and the build refuses records without one.
+
+Language models draft the readable prose (briefings, almanacs, notes on connections) from that gathered evidence, and every drafted section names the model that wrote it. Borders, dates, coordinates and populations are never written by a model. The full account is at [palimpsest.world/ai](https://palimpsest.world/ai), and every source and licence is listed at [palimpsest.world/credits](https://palimpsest.world/credits).
+
+## How it is built
+
+Everything is compiled ahead of time and served as static files, so the site is cheap to run and easy to mirror.
+
+- [`packages/schema`](./packages/schema): the data contracts (Zod), BCE/CE date maths and great-circle geometry. Bad data stops the build.
+- [`pipeline`](./pipeline): reads the raw datasets into a local SQLite vault and compiles map tiles (PMTiles), a versioned JSON API and the search index.
+- [`apps/web`](./apps/web): the site, in SvelteKit and Svelte 5, with the globe drawn by MapLibre GL. Every story, trail and realm is also a plain, prerendered page that works without WebGL.
+- [`apps/worker`](./apps/worker): a Cloudflare Worker that serves the build, with search and "what was here" queries answered from Cloudflare D1. Map tiles come from Cloudflare R2.
+
+## Run it locally
+
+Prerequisites: **Node.js 26 or newer** and **npm**.
 
 ```bash
-npm install          # Install workspace dependencies
-npm run seed         # Compile PMTiles, cities, languages, dossiers, entities, trails, API v1 & sitemap into apps/web/static/
-npm run harvest -- Q423644 --langs en,zh,ar,es  # Pin live Wikidata + Wikipedia bundles into data/vault/
-npm run dev          # Launch local dev workbench
-npm run check        # Run guardrails, biome, tsc/svelte-check, depcruise, knip (+production), jscpd, and vitest
-npm run build        # Compile seed data + prerender static SvelteKit site
-npx wrangler deploy --dry-run
+npm install          # install workspace dependencies
+npm run seed         # compile tiles, cities, languages, dossiers, trails, the API and sitemap into apps/web/static/
+npm run dev          # start the local site at http://localhost:5173
+npm run check        # guardrails, lint, type checks, dependency rules, dead code, duplication and tests
+npm run build        # seed + preview cards + the static production build
 ```
+
+To pin new Wikidata and Wikipedia material into the vault: `npm run harvest -- Q423644 --langs en,zh,ar,es`.
 
 ### Map land and terrain (optional raw files)
 
@@ -32,7 +82,6 @@ Two public-domain Natural Earth files in `data/raw/` add land to the small globe
 - `data/raw/ne50.geojson`: Natural Earth 1:50m admin-0 countries as GeoJSON. `npm run seed` turns it into `land.json`.
 - `data/raw/SR_50M.zip`: Natural Earth 1:50m shaded relief, from `https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip`. Then run `node pipeline/src/cli.ts relief` once (needs the `vips` command-line tool), and `npm run seed` copies the tiles (27 MB) into the site.
 
-See [`docs-vision.md`](file:./docs-vision.md) for the mission and [`BUILD_PLAN.md`](file:./BUILD_PLAN.md) for the full V3 technical spec and slice roadmap.
 
 ## Deploy (Cloudflare)
 
@@ -55,6 +104,10 @@ First-time setup only:
 3. `npx wrangler r2 bucket domain add palimpsest-tiles --domain tiles.palimpsest.world --zone-id <palimpsest.world zone ID>`.
 4. Visitor counts come from Cloudflare Web Analytics (cookieless beacon injected at the edge; allowed in the CSP in `apps/web/vite.config.ts`).
 
+## Contributing
+
+Corrections to the history are as welcome as code. Open an issue with the page and the source that disagrees. For how the project is planned and run, see [`docs-vision.md`](./docs-vision.md) (why it exists), [`BUILD_PLAN.md`](./BUILD_PLAN.md) (the technical plan) and [`AGENTS.md`](./AGENTS.md) (the rules every change follows).
+
 ## Licence
 
-Code: MIT. Content and compiled data: CC BY-SA 4.0 (share-alike, because much of it adapts Wikipedia). Third-party material keeps its own licence, listed on `/credits`. See [`LICENSE`](./LICENSE).
+Code: MIT. Content and compiled data: CC BY-SA 4.0 (share-alike, because much of it adapts Wikipedia). Third-party material keeps its own licence, listed on [/credits](https://palimpsest.world/credits). See [`LICENSE`](./LICENSE).

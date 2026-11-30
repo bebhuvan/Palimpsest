@@ -63,12 +63,33 @@ const RAD = Math.PI / 180;
 // Raw: the outline is replaced whole, never edited, and a deep proxy over ~7,700 points made
 // every projection pay a proxy trap per coordinate (most of the home page's main-thread time).
 let land = $state.raw<[number, number][][]>([]);
+let locatorEl = $state<SVGSVGElement>();
 
 onMount(() => {
-  void loadLand().then((rings) => {
-    land = rings;
-  });
+  const draw = () =>
+    void loadLand().then((rings) => {
+      land = rings;
+    });
+  // Locators sit in lists that are often off screen (a phone's collapsed story sheet), and each one
+  // projects the whole coastline, so they wait until they are about to be seen.
+  if (!locator || !locatorEl || !("IntersectionObserver" in window)) {
+    draw();
+    return;
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      draw();
+    },
+    { rootMargin: "200px" },
+  );
+  io.observe(locatorEl);
+  return () => io.disconnect();
 });
+
+/** A locator is ~46px across, so coastline points closer than a few units of its 480 box are one pixel. */
+const LOCATOR_STEP = 6;
 
 /** Like project(), but a point past the horizon is pinned to the limb so land clips cleanly. */
 function projectClamped(pt: Coords): [number, number] {
@@ -81,13 +102,16 @@ const landPath = $derived(
   land
     .filter((ring) => ring.some((pt) => project(pt) !== null))
     .map(
-      (ring) =>
-        `M${ring
-          .map((pt) => {
-            const [x, y] = projectClamped(pt);
-            return `${x.toFixed(1)} ${y.toFixed(1)}`;
-          })
-          .join("L")}Z`,
+      (ring) => {
+        const pts: [number, number][] = [];
+        for (const pt of ring) {
+          const xy = projectClamped(pt);
+          const prev = pts.at(-1);
+          if (locator && prev && Math.abs(xy[0] - prev[0]) + Math.abs(xy[1] - prev[1]) < LOCATOR_STEP) continue;
+          pts.push(xy);
+        }
+        return `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+      },
     )
     .join(""),
 );
@@ -258,7 +282,7 @@ const labels = $derived.by(() => {
 
 {#if locator}
   {@const at = project(center)}
-  <svg class="locator" viewBox="-6 -6 492 492" role="img" aria-label={label}>
+  <svg bind:this={locatorEl} class="locator" viewBox="-6 -6 492 492" role="img" aria-label={label}>
     <circle cx={R} cy={R} r={R} class="sea" />
     <path d={landPath} class="land" />
     <circle cx={R} cy={R} r={R} class="limb" />

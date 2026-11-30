@@ -49,6 +49,9 @@ export default defineConfig({
   envPrefix: ["VITE_", "PUBLIC_"],
   plugins: [
     sveltekit({
+      // Stylesheets up to 16 KB go inline in the page so first paint waits only for the large page
+      // sheet; PageSpeed counted 9 render-blocking sheets on the home page.
+      inlineStyleThreshold: 16 * 1024,
       adapter: adapter({
         pages: "build",
         assets: "build",

@@ -521,8 +521,8 @@ const jsonLd = $derived(
   .dir-more-wrap {
     margin: 28px 0 0;
   }
-  @media (max-width: 600px) {
-    /* Finger-sized filters; each word grows upward so its underline stays put. */
+  /* Finger-sized filters on phones and tablets; each word grows upward so its underline stays put. */
+  @media (max-width: 600px), (pointer: coarse) {
     .dir-tabs {
       row-gap: 0;
     }
@@ -534,6 +534,8 @@ const jsonLd = $derived(
     .dir-search input {
       height: 44px;
     }
+  }
+  @media (max-width: 600px) {
     .dir-link {
       grid-template-columns: 1fr;
     }

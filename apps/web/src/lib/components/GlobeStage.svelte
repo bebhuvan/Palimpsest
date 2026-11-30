@@ -2271,4 +2271,10 @@ onMount(() => {
       bottom: 52px;
     }
   }
+  /* Touch screens: the map tools at a finger's size. */
+  @media (pointer: coarse) {
+    .map-controls .gz-medal {
+      --medal-size: 44px;
+    }
+  }
 </style>

@@ -528,8 +528,10 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     .hist-axis span:nth-child(5) {
       display: none;
     }
-    /* Phones: every control a finger can hit. Words-only choices grow upward, so their
-       underline keeps its place under the word. */
+  }
+  /* Phones and tablets: every control a finger can hit. Words-only choices grow upward, so their
+     underline keeps its place under the word. */
+  @media (max-width: 640px), (pointer: coarse) {
     .step-btn,
     .window-chip,
     .jump-go,

@@ -683,7 +683,9 @@ const stop = (e: Event) => e.stopPropagation();
     .story-label {
       font-size: 13.5px;
     }
-
+  }
+  /* Phones and tablets: a finger-sized play button whatever the layout. */
+  @media (max-width: 600px), (pointer: coarse) {
     .play {
       width: 44px;
       height: 44px;

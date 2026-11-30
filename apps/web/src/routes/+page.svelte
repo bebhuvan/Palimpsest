@@ -71,6 +71,14 @@ interface Props {
 
 const { data }: Props = $props();
 
+type SheetSnap = "peek" | "half" | "full";
+// Phone sheet geometry; the CSS for .workbench[data-sheet] uses the same three heights.
+const SHEET_PEEK_PX = 76;
+const SHEET_HALF_FRACTION = 0.42;
+const MOBILE_HEADER_PX = 56;
+const SHEET_DRAG_SLOP_PX = 6;
+const SHEET_FLICK_PX_PER_MS = 0.5;
+
 
 let year = $state<Year>(1543);
 let lens = $state<MapLens>("routes");
@@ -78,7 +86,12 @@ let activeDossier = $state<Dossier | null>(null);
 let activeTrail = $state<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "closed">("closed");
-let mobileSnap = $state<"peek" | "half" | "full">("peek");
+let mobileSnap = $state<SheetSnap>("peek");
+// Phone layout: the year dock rides on top of the story sheet; both are measured or dragged here.
+let dockHeight = $state(150);
+let dragSheetPx = $state<number | null>(null);
+let sheetDrag: { startY: number; startPx: number; samples: { y: number; t: number }[] } | null = null;
+let suppressHandleClick = false;
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 let cities = $state<HistoricalCity[]>([]);
@@ -416,6 +429,68 @@ const lensCounts = $derived.by(() => {
 
 function cycleSheet() {
   mobileSnap = mobileSnap === "peek" ? "half" : mobileSnap === "half" ? "full" : "peek";
+}
+
+/** Pixel heights of the three resting points, matching the CSS for `data-sheet` below. */
+function sheetSnapHeights(): Record<SheetSnap, number> {
+  const vh = window.innerHeight;
+  return {
+    peek: SHEET_PEEK_PX,
+    half: Math.round(vh * SHEET_HALF_FRACTION),
+    full: Math.max(SHEET_PEEK_PX, vh - MOBILE_HEADER_PX - dockHeight),
+  };
+}
+
+function onSheetHandleDown(event: PointerEvent) {
+  const startPx = sheetSnapHeights()[mobileSnap];
+  sheetDrag = { startY: event.clientY, startPx, samples: [{ y: event.clientY, t: event.timeStamp }] };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function onSheetHandleMove(event: PointerEvent) {
+  if (!sheetDrag) return;
+  const dy = event.clientY - sheetDrag.startY;
+  if (dragSheetPx === null && Math.abs(dy) < SHEET_DRAG_SLOP_PX) return;
+  sheetDrag.samples.push({ y: event.clientY, t: event.timeStamp });
+  // Keep ~100 ms of movement: one jittery frame must not decide whether a swipe was a flick.
+  while (sheetDrag.samples.length > 2 && event.timeStamp - (sheetDrag.samples[0]?.t ?? 0) > 100) {
+    sheetDrag.samples.shift();
+  }
+  const { peek, full } = sheetSnapHeights();
+  dragSheetPx = Math.min(full, Math.max(peek, sheetDrag.startPx - dy));
+}
+
+function onSheetHandleUp() {
+  const drag = sheetDrag;
+  sheetDrag = null;
+  if (!drag || dragSheetPx === null) return;
+  const heights = sheetSnapHeights();
+  const order: SheetSnap[] = ["peek", "half", "full"];
+  const current = dragSheetPx;
+  // A flick carries the sheet on in its direction; a slow release settles on the nearest stop.
+  let next = order.reduce((best, snap) =>
+    Math.abs(heights[snap] - current) < Math.abs(heights[best] - current) ? snap : best,
+  );
+  const first = drag.samples[0];
+  const last = drag.samples[drag.samples.length - 1];
+  const velocity = first && last && last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+  if (Math.abs(velocity) > SHEET_FLICK_PX_PER_MS) {
+    const upward = velocity < 0;
+    const beyond = order.filter((snap) => (upward ? heights[snap] > current : heights[snap] < current));
+    next = (upward ? beyond[0] : beyond[beyond.length - 1]) ?? next;
+  }
+  mobileSnap = next;
+  dragSheetPx = null;
+  suppressHandleClick = true;
+}
+
+function onSheetHandleClick() {
+  // A drag ends with a click event too; only a plain tap (or Enter) should cycle the sheet.
+  if (suppressHandleClick) {
+    suppressHandleClick = false;
+    return;
+  }
+  cycleSheet();
 }
 
 function buildUrlQuery(): string {
@@ -935,7 +1010,13 @@ onMount(() => {
   }}
 />
 
-<div class="workbench">
+<div
+  class="workbench"
+  class:dragging={dragSheetPx !== null}
+  data-sheet={mobileSnap}
+  style:--dock-h={`${dockHeight}px`}
+  style:--sheet-drag={dragSheetPx === null ? null : `${dragSheetPx}px`}
+>
   <AtlasTopBar
     index={hydratedIndex}
     {cities}
@@ -957,7 +1038,7 @@ onMount(() => {
     onSurpriseMe={handleSurpriseMe}
   />
 
-  <main class="stage" data-sheet={mobileSnap}>
+  <main class="stage">
     <section class="map-pane">
       <GlobeStage
         index={hydratedIndex}
@@ -1055,14 +1136,6 @@ onMount(() => {
     </section>
 
     <section class="side-pane" aria-label="Side panel">
-      <button
-        type="button"
-        class="sheet-handle"
-        aria-label={mobileSnap === "full" ? "Shrink panel" : "Expand panel"}
-        onclick={cycleSheet}
-      >
-        <span></span>
-      </button>
       {#if activeDossier !== null && studioMode !== "closed"}
         <DossierStudio
           dossier={activeDossier}
@@ -1253,22 +1326,36 @@ onMount(() => {
     </section>
   </main>
 
-  <TimeScrubber
-    {year}
-    {lens}
-    beacons={hydratedIndex.beacons}
-    activeSlug={activeDossier?.slug ?? null}
-    onSelectBeacon={handleSelectBeacon}
-    onInputYear={(next) => (year = next)}
-    onCommitYear={(next) => {
-      year = next;
-      syncUrl("replace");
-      if (groundPin !== null && activeDossier === null) {
-        const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
-        void drillGround(groundPin, next, "replace", 4.2, false, keep);
-      }
-    }}
-  />
+  <div class="time-dock" bind:clientHeight={dockHeight}>
+    <button
+      type="button"
+      class="sheet-handle"
+      aria-label={mobileSnap === "full" ? "Shrink panel" : "Expand panel"}
+      onpointerdown={onSheetHandleDown}
+      onpointermove={onSheetHandleMove}
+      onpointerup={onSheetHandleUp}
+      onpointercancel={onSheetHandleUp}
+      onclick={onSheetHandleClick}
+    >
+      <span></span>
+    </button>
+    <TimeScrubber
+      {year}
+      {lens}
+      beacons={hydratedIndex.beacons}
+      activeSlug={activeDossier?.slug ?? null}
+      onSelectBeacon={handleSelectBeacon}
+      onInputYear={(next) => (year = next)}
+      onCommitYear={(next) => {
+        year = next;
+        syncUrl("replace");
+        if (groundPin !== null && activeDossier === null) {
+          const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
+          void drillGround(groundPin, next, "replace", 4.2, false, keep);
+        }
+      }}
+    />
+  </div>
 
   {#if peekSlug !== null}
     <PeekCardPopover
@@ -1317,6 +1404,9 @@ onMount(() => {
   }
   .sheet-handle {
     display: none;
+  }
+  .time-dock {
+    flex: none;
   }
   .start-here {
     padding: 28px 36px 44px;
@@ -1595,8 +1685,19 @@ onMount(() => {
     opacity: 0.4;
   }
   @media (max-width: 860px) {
+    /* Phones: the year dock sits on top of a draggable story sheet, so time stays scrubbable at
+       every sheet height. --sheet-drag (set while a finger drags) wins over the resting height. */
     .workbench {
-      padding-bottom: 172px;
+      --sheet-peek: 76px;
+      --sheet-rest: var(--sheet-peek);
+      --sheet-h: var(--sheet-drag, var(--sheet-rest));
+      padding-bottom: calc(var(--dock-h) + var(--sheet-peek));
+    }
+    .workbench[data-sheet="half"] {
+      --sheet-rest: 42dvh;
+    }
+    .workbench[data-sheet="full"] {
+      --sheet-rest: calc(100dvh - 56px - var(--dock-h));
     }
     .stage {
       flex-direction: column;
@@ -1612,40 +1713,52 @@ onMount(() => {
       bottom: 0;
       z-index: 30;
       max-width: none;
-      height: 172px;
+      height: var(--sheet-h);
       border-left: 0;
+      transition: height 220ms ease;
+    }
+    .time-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: var(--sheet-h);
+      z-index: 31;
+      background: var(--paper);
       border-radius: var(--r-sheet) var(--r-sheet) 0 0;
       box-shadow:
         0 -1px 0 var(--line),
         0 -12px 40px color-mix(in srgb, var(--ink) 10%, transparent);
-      transition: height 200ms ease;
+      transition: bottom 220ms ease;
     }
-    .stage[data-sheet="half"] .side-pane {
-      height: 52dvh;
+    .workbench.dragging .side-pane,
+    .workbench.dragging .time-dock {
+      transition: none;
     }
-    .stage[data-sheet="full"] .side-pane {
-      height: calc(100dvh - 56px);
+    .time-dock :global(.scrubber) {
+      border-top: 0;
+      background: transparent;
     }
     .sheet-handle {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      flex: none;
       display: flex;
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 44px;
+      height: 22px;
+      padding: 0;
       border: 0;
-      background: var(--paper);
+      background: none;
+      cursor: grab;
+      touch-action: none;
     }
     .sheet-handle span {
       width: 36px;
       height: 4px;
+      border-radius: 2px;
       background: var(--line-strong);
     }
     .start-here {
-      padding: 0 20px 28px;
+      padding: 14px 20px 28px;
+      border-top: 1px solid var(--line);
     }
     .start-here h1 {
       font-size: 24px;
@@ -1655,7 +1768,7 @@ onMount(() => {
       left: 12px;
       right: 12px;
       width: auto;
-      bottom: 184px;
+      bottom: calc(var(--dock-h) + var(--sheet-peek) + 12px);
       max-height: 45dvh;
     }
   }

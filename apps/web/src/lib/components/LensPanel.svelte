@@ -178,7 +178,8 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       justify-content: space-between;
       align-items: center;
       padding: 0 12px;
-      background: linear-gradient(var(--paper) 70%, transparent);
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
     }
     .lens-tabs button {
       position: relative;

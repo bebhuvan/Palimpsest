@@ -644,14 +644,21 @@ const stop = (e: Event) => e.stopPropagation();
       flex-direction: column;
       gap: 0;
     }
+    /* Two columns on phones: year and play on the left, era and culture link stacked beside it,
+       so the dial takes two short lines instead of three full rows. */
     .dial {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-rows: auto auto;
+      align-items: center;
+      column-gap: 16px;
       width: auto;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0 12px;
-      padding: 4px 0 2px;
+      padding: 2px 0 0;
       border-right: 0;
+    }
+    .dial-top {
+      grid-row: 1 / span 2;
+      gap: 10px;
     }
     .reading {
       font-size: 36px;
@@ -672,9 +679,7 @@ const stop = (e: Event) => e.stopPropagation();
     .story-label {
       font-size: 13.5px;
     }
-    .dial-top {
-      gap: 14px;
-    }
+
     .play {
       width: 40px;
       height: 40px;

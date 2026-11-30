@@ -45,13 +45,15 @@ npx wrangler deploy --dry-run      # validate bundle and asset limits
 npm run r2:sync:tiles              # upload new/changed tiles (content-hashed names, so old pages keep working)
 npm run d1:seed:remote             # reload the live D1 database (drops and recreates its tables)
 npx wrangler deploy                # publish
+npx wrangler deploy -c wrangler.www.jsonc   # www → bare-domain redirect (only when it changes)
 ```
 
 First-time setup only:
 
 1. `npx wrangler d1 create palimpsest-index`, then put the returned `database_id` into `wrangler.jsonc`.
 2. `npx wrangler r2 bucket create palimpsest-tiles`, then `npx wrangler r2 bucket cors set palimpsest-tiles --file r2-tiles-cors.json`.
-3. In the dashboard: R2 → `palimpsest-tiles` → Settings → Custom Domains → add `tiles.palimpsest.world`.
+3. `npx wrangler r2 bucket domain add palimpsest-tiles --domain tiles.palimpsest.world --zone-id <palimpsest.world zone ID>`.
+4. Visitor counts come from Cloudflare Web Analytics (cookieless beacon injected at the edge; allowed in the CSP in `apps/web/vite.config.ts`).
 
 ## Licence
 

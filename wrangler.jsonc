@@ -33,7 +33,7 @@
     {
       "binding": "PALIMPSEST_DB",
       "database_name": "palimpsest-index",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "5cf2a7fa-1685-4c6c-8350-83741ea3f8de"
     }
   ]
   // Map tiles are NOT served by this Worker in production: they live in the public R2 bucket

@@ -482,13 +482,28 @@ function parseParagraphHtml(innerHtml: string, minLength = 45): WikipediaParagra
   return { text: final, links: trimmed.links };
 }
 
+const REF_LIST_ITEM_RE = /\bid="cite_note|\bclass="[^"]*\b(?:mw-ref|reference|navbox|toclevel)/i;
+
+/** Paragraphs, plus top-level list items in document order when `withLists` is set. */
+function blockElements(markup: string, withLists: boolean): ReturnType<typeof collectTagElements> {
+  const paragraphs = collectTagElements(markup, "p");
+  if (!withLists) return paragraphs;
+  const items = collectTagElements(markup, "li").filter(
+    (li) =>
+      !REF_LIST_ITEM_RE.test(li.attrs) &&
+      !paragraphs.some((p) => li.start > p.start && li.start < p.end),
+  );
+  return [...paragraphs, ...items].sort((a, b) => a.start - b.start);
+}
+
 function extractParagraphsFromMarkup(
   markup: string,
   limit: number,
   minLength: number,
+  withLists = false,
 ): WikipediaParagraph[] {
   const paragraphs: WikipediaParagraph[] = [];
-  for (const el of collectTagElements(markup, "p")) {
+  for (const el of blockElements(markup, withLists)) {
     if (/mw-empty-elt/i.test(el.attrs) || /display\s*:\s*none/i.test(el.attrs)) continue;
     const parsed = parseParagraphHtml(el.body, minLength);
     if (parsed) paragraphs.push(parsed);
@@ -528,7 +543,23 @@ function parseBodySectionId(attrs: string): number {
   return Number.isInteger(secId) ? secId : -1;
 }
 
-function extractBodySections(html: string): WikipediaSection[] {
+interface ParseOptions {
+  /**
+   * Whole sections: every paragraph instead of the first three, and list items too. Off by
+   * default so every existing caller, and every evidence hash built from it, stays the same;
+   * the Scriptorium packet turns it on (BUILD_PLAN §10.6 finding 5: the Baqt's terms are a list).
+   */
+  full?: boolean;
+}
+
+function sectionParagraphs(slice: string, opts: ParseOptions): WikipediaParagraph[] {
+  const markup = cleanSectionMarkup(slice);
+  return opts.full
+    ? extractParagraphsFromMarkup(markup, 60, 25, true)
+    : extractParagraphsFromMarkup(markup, 3, 40);
+}
+
+function extractBodySections(html: string, opts: ParseOptions = {}): WikipediaSection[] {
   const sections: WikipediaSection[] = [];
   const closeSectionRe = /<\/section>/gi;
   let cursor = 0;
@@ -546,7 +577,7 @@ function extractBodySections(html: string): WikipediaSection[] {
     if (heading.isH2) inBoilerplateH2 = BOILERPLATE_HEADING_RE.test(heading.text);
     if (inBoilerplateH2 || BOILERPLATE_HEADING_RE.test(heading.text)) continue;
 
-    const parsedParagraphs = extractParagraphsFromMarkup(cleanSectionMarkup(slice), 3, 40);
+    const parsedParagraphs = sectionParagraphs(slice, opts);
     if (parsedParagraphs.length > 0) {
       sections.push({
         heading: heading.text,
@@ -563,13 +594,17 @@ function summarizeLead(paragraphs: readonly WikipediaParagraph[], fallbackTitle:
   return trimCleanSentences(first, 280);
 }
 
-export function parseWikipediaBundle(bytes: Uint8Array, lang: string): ParsedWikipediaArticle {
+export function parseWikipediaBundle(
+  bytes: Uint8Array,
+  lang: string,
+  opts: ParseOptions = {},
+): ParsedWikipediaArticle {
   const bundle = parseBundleMeta(bytes);
   const title = bundle.title.replace(/_/g, " ");
   const shortDescription = extractShortDescription(bundle.html);
   const infoboxFacts = extractInfoboxFacts(bundle.html);
   const leadParagraphs = extractParagraphsFromMarkup(cleanLeadSection(bundle.html), 4, 45);
-  const sections = extractBodySections(bundle.html);
+  const sections = extractBodySections(bundle.html, opts);
 
   return {
     lang,

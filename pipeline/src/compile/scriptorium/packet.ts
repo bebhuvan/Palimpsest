@@ -135,7 +135,7 @@ export async function buildScriptoriumPacket(
   for (const topic of topics) {
     const hit = await vault.get("wikipedia", `en:${topic}`);
     if (hit.status !== "hit") continue;
-    const wp = parseWikipediaBundle(hit.bytes, "en");
+    const wp = parseWikipediaBundle(hit.bytes, "en", { full: true });
     let cite = existing.get(wp.url);
     if (!cite) {
       cite = `wp-en-${slugify(wp.title)}-${wp.revision}`;

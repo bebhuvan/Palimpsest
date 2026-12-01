@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe.ts";
 import { collectProse, scoreProse } from "../src/compile/scriptorium/metrics.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
+import { parseWikipediaBundle } from "../src/sources/wikipedia.ts";
 
 describe("Scriptorium boundaries", () => {
   it("drops Wikipedia sections from another era, reading BCE dates and centuries", () => {
@@ -89,5 +90,20 @@ describe("Scriptorium sentence splitting", () => {
       "Its stones scored 7.5 on the scale.",
       "E. D. Morel campaigned for reform.",
     ]);
+  });
+
+  it("keeps list items and every paragraph in full mode, and leaves the default unchanged", () => {
+    const para = (n: number) =>
+      `<p>Paragraph ${n} of the section, long enough to be kept as text.</p>`;
+    const html = `<section data-mw-section-id="0"><p>Lead paragraph about the treaty and its long history.</p></section><section data-mw-section-id="1"><h2>Provisions</h2>${para(1)}<ul><li>360 slaves a year were to be sent to Egypt</li><li id="cite_note-1">A reference</li></ul>${para(2)}${para(3)}${para(4)}</section>`;
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ title: "Baqt", latest: { id: 7 }, html }),
+    );
+    const plain = parseWikipediaBundle(bytes, "en").sections[0]?.paragraphs ?? [];
+    const full = parseWikipediaBundle(bytes, "en", { full: true }).sections[0]?.paragraphs ?? [];
+    expect(plain).toHaveLength(3);
+    expect(plain.join(" ")).not.toContain("360 slaves");
+    expect(full).toHaveLength(5);
+    expect(full[1]).toBe("360 slaves a year were to be sent to Egypt");
   });
 });

@@ -199,11 +199,18 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
     rows.map((r) => r.sentence),
   );
   const flags: SentenceFlag[] = [];
+  const foreign = new Set(
+    ctx.passages.filter((p) => p.group === "other-language").map((p) => p.id),
+  );
   rows.forEach((row, i) => {
     // Flags only what is absent from the whole packet: memory, not a citation slip.
     const g = groundingCheck(row.sentence, ctx.allText, draftText);
+    // An English name for something an other-language passage says in its own script cannot
+    // be matched by spelling (Little Ice Age, 小冰期); the judge reads those passages instead.
+    const readsForeign = row.item.passages().some((id) => foreign.has(id));
+    const names = readsForeign ? [] : g.ungroundedNames;
     const reasons = [
-      ...g.ungroundedNames.map((n) => `the name "${n}" appears in no passage`),
+      ...names.map((n) => `the name "${n}" appears in no passage`),
       ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
     ];
     const v = verdicts.find((x) => x.n === i + 1);
@@ -215,7 +222,7 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
         sentence: row.sentence,
         reasons,
         judgedUnsupported,
-        mechanical: g.ungroundedNames.length + g.ungroundedNumbers.length > 0,
+        mechanical: names.length + g.ungroundedNumbers.length > 0,
       });
     }
   });

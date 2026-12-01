@@ -203,6 +203,9 @@ export const META_RE =
 const META_FIX =
   'it talks about the evidence instead of history; for a reader say e.g. "no surviving record shows contact between them", or delete it';
 
+/** Phrases the site's hygiene gate rejects; a sentence repair can reintroduce them (K1b run 7). */
+const BANNED_RE = /\b(?:not merely|not just|not only|what is now)\b/i;
+
 /** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
 async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
   const rows = items.flatMap((item) =>
@@ -227,8 +230,10 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
     const readsForeign = row.item.passages().some((id) => foreign.has(id));
     const names = readsForeign ? [] : g.ungroundedNames;
     const meta = META_RE.test(row.sentence);
+    const banned = BANNED_RE.exec(row.sentence)?.[0];
     const reasons = [
       ...(meta ? [META_FIX] : []),
+      ...(banned ? [`uses the banned phrase "${banned}"; state the point directly`] : []),
       ...names.map((n) => `the name "${n}" appears in no passage`),
       ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
     ];
@@ -247,7 +252,7 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
         sentence: row.sentence,
         reasons,
         judgedUnsupported,
-        mechanical: meta || names.length + g.ungroundedNumbers.length > 0,
+        mechanical: meta || banned !== undefined || names.length + g.ungroundedNumbers.length > 0,
         partial,
       });
     }
@@ -407,10 +412,7 @@ function hygieneOffenders(draft: unknown): string[] {
     .filter((item) => {
       const errs: string[] = [];
       checkProse([item.get()], item.key, errs);
-      return (
-        errs.length > 0 ||
-        /\b(not merely|not just|not only|what is now|the dossier)\b/i.test(item.get())
-      );
+      return errs.length > 0 || BANNED_RE.test(item.get()) || /\bthe dossier\b/i.test(item.get());
     })
     .map((item) => item.key);
 }

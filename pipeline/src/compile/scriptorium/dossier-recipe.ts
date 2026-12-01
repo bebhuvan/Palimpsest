@@ -12,7 +12,7 @@ import { formatPassages, type Passage } from "./passages.ts";
  * any bench dossier, so its facts are not borrowed.
  */
 
-export const DOSSIER_PROMPT_VERSION = `v8.1+${CHARTER_VERSION}`;
+export const DOSSIER_PROMPT_VERSION = `v8.2+${CHARTER_VERSION}`;
 
 const STYLE_EXAMPLE = [
   "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
@@ -69,6 +69,8 @@ export function buildDossierSystemPrompt(): string {
     "- Explain a term using what the passages say about it. If no passage explains it, describe only what the passages show, or leave the term out.",
     "- People 'living at the same time elsewhere' and curated links are context. Write contact, influence or trade between places only where a passage states it.",
     "- Quote people of the time only from Voice passages, with who wrote it and when.",
+    "- Keep who did what to whom exactly as the passage says: who paid, who received, who attacked, which historians said what, and whether they were earlier or later.",
+    "- A number in a passage is a year only if the passage uses it as a year. Counts, sizes and dates must not be swapped.",
     "",
     "HOW TO CITE",
     "- For each item, list the passage ids you used in its passages field (for intro paragraphs, in paragraphPassages).",

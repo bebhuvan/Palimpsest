@@ -171,6 +171,21 @@ async function judgeWithRetry(judge: string, evidence: string, sentences: readon
   }
 }
 
+/**
+ * Two independent judge passes, unioned for flagging. Each pass catches different misreadings
+ * (K1 run 3: reversed trade direction and a count read as a year were each missed by one pass).
+ * A union only sends sentences to repair; dropping still needs a second failure afterwards.
+ */
+async function judgeTwice(judge: string, evidence: string, sentences: readonly string[]) {
+  const [a, b] = await Promise.all([
+    judgeWithRetry(judge, evidence, sentences),
+    judgeWithRetry(judge, evidence, sentences),
+  ]);
+  const byN = new Map(a.map((v) => [v.n, v]));
+  for (const v of b) if (v.v === "U" || !byN.has(v.n)) byN.set(v.n, v);
+  return [...byN.values()];
+}
+
 /** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
 async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
   const rows = items.flatMap((item) =>
@@ -178,7 +193,7 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
       .filter((s) => s.length > 25)
       .map((sentence) => ({ item, sentence })),
   );
-  const verdicts = await judgeWithRetry(
+  const verdicts = await judgeTwice(
     ctx.judge,
     ctx.allText,
     rows.map((r) => r.sentence),

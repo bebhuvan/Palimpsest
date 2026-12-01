@@ -12,7 +12,7 @@ import { formatPassages, type Passage } from "./passages.ts";
  * any bench dossier, so its facts are not borrowed.
  */
 
-export const DOSSIER_PROMPT_VERSION = `v8.2+${CHARTER_VERSION}`;
+export const DOSSIER_PROMPT_VERSION = `v8.3+${CHARTER_VERSION}`;
 
 const STYLE_EXAMPLE = [
   "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
@@ -61,7 +61,7 @@ export function buildDossierSystemPrompt(): string {
     ...CHARTER.voice.map((v) => `- ${v.rule}`),
     "- Each section adds something new. Never restate a fact, scene or phrase already used in another section.",
     "- Headlines in sentence case, plain and clear.",
-    `- Never use: ${AVOID_PHRASES.join("; ")}. Never refer to "the dossier", "the passages", "the evidence" or "the sources" in the prose.`,
+    `- Never use: ${AVOID_PHRASES.join("; ")}. Never refer to "the dossier", "the passages", "a passage", "the evidence", "the sources" or "the curated link" in the prose; to say no contact is known, write "no surviving record shows contact".`,
     "",
     "WHAT MUST BE TRUE",
     ...CHARTER.invariants.slice(0, 5).map((i) => `- ${i.rule}`),

@@ -252,7 +252,7 @@ function loopSummary(loops: readonly LoopOutcome[]): string {
   const status = (st: LoopOutcome["status"]) => loops.filter((l) => l.status === st).length;
   return [
     `loop publish ${status("publish")}/review ${status("review")}/wait ${status("wait")}`,
-    `flagged ${n((l) => l.flaggedFirst)} (names/numbers only ${n((l) => l.flaggedMechanicalOnly)}, judge only ${n((l) => l.flaggedJudgeOnly)}, both ${n((l) => l.flaggedBoth)})`,
+    `flagged ${n((l) => l.flaggedFirst)} (names/numbers only ${n((l) => l.flaggedMechanicalOnly)}, judge only ${n((l) => l.flaggedJudgeOnly)}, both ${n((l) => l.flaggedBoth)}, partly supported ${n((l) => l.flaggedPartial ?? 0)})`,
     `still flagged ${n((l) => l.stillFlagged)}`,
     `dropped ${n((l) => l.dropped.length)}`,
   ].join(" · ");

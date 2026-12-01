@@ -118,6 +118,8 @@ interface SentenceFlag {
   reasons: string[];
   judgedUnsupported: boolean;
   mechanical: boolean;
+  /** Judged P: sent to repair to cut the unstated detail, never dropped for it. */
+  partial: boolean;
 }
 
 interface CheckContext {
@@ -181,10 +183,25 @@ async function judgeTwice(judge: string, evidence: string, sentences: readonly s
     judgeWithRetry(judge, evidence, sentences),
     judgeWithRetry(judge, evidence, sentences),
   ]);
+  const rank = { S: 0, P: 1, U: 2 } as const;
   const byN = new Map(a.map((v) => [v.n, v]));
-  for (const v of b) if (v.v === "U" || !byN.has(v.n)) byN.set(v.n, v);
+  for (const v of b) {
+    const prev = byN.get(v.n);
+    if (!prev || rank[v.v] > rank[prev.v]) byN.set(v.n, v);
+  }
   return [...byN.values()];
 }
+
+/**
+ * Prose that talks about its own evidence ("no passage states contact", "the curated link")
+ * instead of to the reader. The writer is told never to; the K1b run found 25 such sentences,
+ * some written by the repair itself, so the gate sends them back with a reader-facing wording.
+ * @internal exported for tests
+ */
+export const META_RE =
+  /\b(?:no|the|these|those|any) passages?\b(?! (?:of|through|to|for|between|from|across|along|in|under))|\bpassages? (?:here|above|given|provided)\b|\bcurated (?:link|arc)s?\b|\b(?:is|are|was|were) not (?:stated|documented) in\b|\bthe (?:evidence|dossier|sources) (?:say|says|state|states|show|shows|do not|does not)\b/i;
+const META_FIX =
+  'it talks about the evidence instead of history; for a reader say e.g. "no surviving record shows contact between them", or delete it';
 
 /** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
 async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
@@ -209,20 +226,29 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
     // be matched by spelling (Little Ice Age, 小冰期); the judge reads those passages instead.
     const readsForeign = row.item.passages().some((id) => foreign.has(id));
     const names = readsForeign ? [] : g.ungroundedNames;
+    const meta = META_RE.test(row.sentence);
     const reasons = [
+      ...(meta ? [META_FIX] : []),
       ...names.map((n) => `the name "${n}" appears in no passage`),
       ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
     ];
     const v = verdicts.find((x) => x.n === i + 1);
     const judgedUnsupported = v?.v === "U";
+    const partial = v?.v === "P";
     if (judgedUnsupported) reasons.push(`fact-checker: ${v?.why ?? "unsupported"}`);
+    if (partial) {
+      reasons.push(
+        `fact-checker, partly supported: ${v?.why ?? "a detail is unstated"}; keep the supported core, cut or correct only that part`,
+      );
+    }
     if (reasons.length > 0) {
       flags.push({
         key: row.item.key,
         sentence: row.sentence,
         reasons,
         judgedUnsupported,
-        mechanical: names.length + g.ungroundedNumbers.length > 0,
+        mechanical: meta || names.length + g.ungroundedNumbers.length > 0,
+        partial,
       });
     }
   });
@@ -235,6 +261,7 @@ const REPAIR_SYSTEM = [
   "Use only facts stated in the passages. You may use any listed passage and add its id.",
   "If a flagged sentence cannot be supported by the passages, delete it.",
   "Keep the same calm, plain style. Never add a new fact.",
+  'Write for a reader of history: never mention "passages", "the evidence", "the sources" or a "curated link", and never say what is or is not stated. If no record shows something, say that in plain words ("no surviving record shows…").',
   'Return ONLY JSON: {"items":[{"key":string,"text":string,"passages":string[]}]} with one entry per item you were given.',
 ].join("\n");
 
@@ -288,6 +315,8 @@ export interface LoopOutcome {
   flaggedMechanicalOnly: number;
   flaggedJudgeOnly: number;
   flaggedBoth: number;
+  /** Judged partly supported (P) and sent to repair; a blind check found 1 in 5 were unsupported. */
+  flaggedPartial: number;
   stillFlagged: number;
   dropped: string[];
   review: string[];
@@ -343,6 +372,7 @@ export async function runCheckLoop(
     flaggedMechanicalOnly: first.flags.filter((f) => f.mechanical && !f.judgedUnsupported).length,
     flaggedJudgeOnly: first.flags.filter((f) => !f.mechanical && f.judgedUnsupported).length,
     flaggedBoth: first.flags.filter((f) => f.mechanical && f.judgedUnsupported).length,
+    flaggedPartial: first.flags.filter((f) => f.partial && !f.mechanical).length,
     stillFlagged: 0,
     dropped: [],
     review: [],
@@ -353,9 +383,11 @@ export async function runCheckLoop(
   const repairedKeys = await repairFlagged(opts.writer, items, first.flags, ctx);
   const recheckItems = items.filter((i) => repairedKeys.includes(i.key));
   const second = await flagSentences(recheckItems, ctx, draftBody(items));
-  outcome.stillFlagged = second.flags.length;
+  // A sentence still only partly supported after repair is kept: P is not a reason to drop.
+  const hard = second.flags.filter((f) => f.mechanical || f.judgedUnsupported);
+  outcome.stillFlagged = hard.length;
   outcome.judgeShortfall += second.judged - second.verdictsReturned;
-  for (const flag of second.flags) {
+  for (const flag of hard) {
     if (SENSITIVE_RE.test(flag.sentence)) {
       outcome.review.push(`${flag.key}: ${flag.sentence} [${flag.reasons.join("; ")}]`);
       continue;

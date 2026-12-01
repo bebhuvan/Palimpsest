@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { META_RE } from "../src/compile/scriptorium/check-loop.ts";
 import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe.ts";
 import { collectProse, groundingCheck, scoreProse } from "../src/compile/scriptorium/metrics.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
@@ -114,5 +115,22 @@ describe("Scriptorium sentence splitting", () => {
       "",
     );
     expect(g.ungroundedNumbers).toEqual([]);
+  });
+
+  it("catches prose about its own evidence but not the word passage in history", () => {
+    for (const s of [
+      "No passage states contact between them.",
+      "The curated link traces rubber.",
+      "That is not stated in the record.",
+    ]) {
+      expect(META_RE.test(s), s).toBe(true);
+    }
+    for (const s of [
+      "Traders had safe passage.",
+      "Drains ran through covered passages.",
+      "A passage now lost proposed a continent.",
+    ]) {
+      expect(META_RE.test(s), s).toBe(false);
+    }
   });
 });

@@ -107,6 +107,11 @@ export interface ProseMetrics {
 export function scoreProse(units: readonly ProseUnit[], evidenceText: string): ProseMetrics {
   const ev = norm(evidenceText);
   const all = units.map((u) => u.text).join("\n");
+  // Headlines are often title-cased, which would read as dozens of false "names".
+  const bodyText = units
+    .filter((u) => u.key !== "headline" && u.key !== "title")
+    .map((u) => u.text)
+    .join("\n");
   const words = all.split(/\s+/).filter(Boolean).length;
 
   const numbers = [...new Set(all.match(/\b\d[\d,.]*\d\b/g) ?? [])].filter(
@@ -116,7 +121,9 @@ export function scoreProse(units: readonly ProseUnit[], evidenceText: string): P
     (n) => !ev.includes(norm(n)) && !ev.includes(norm(n.replace(/,/g, ""))),
   );
 
-  const lowerOnly = all.replace(/(^|[.!?:]\s+|\n)\p{Lu}/gu, "").replace(/\b\p{Lu}[\p{L}]*/gu, "");
+  const lowerOnly = bodyText
+    .replace(/(^|[.!?:]\s+|\n)\p{Lu}/gu, "")
+    .replace(/\b\p{Lu}[\p{L}]*/gu, "");
   const ordinary = (w: string): boolean => {
     const bare = norm(w).replace(/[^a-z]/g, "");
     return (
@@ -129,7 +136,7 @@ export function scoreProse(units: readonly ProseUnit[], evidenceText: string): P
   const names = [
     ...new Set(
       (
-        all.match(
+        bodyText.match(
           /\b\p{Lu}[\p{L}'’-]+(?:\s+(?:al-|ibn|de|of|the|von|van)?\s*\p{Lu}[\p{L}'’-]+)*/gu,
         ) ?? []
       )

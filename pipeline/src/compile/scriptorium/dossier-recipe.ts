@@ -12,12 +12,29 @@ import { formatPassages, type Passage } from "./passages.ts";
  * any bench dossier, so its facts are not borrowed.
  */
 
-export const DOSSIER_PROMPT_VERSION = `v8.0+${CHARTER_VERSION}`;
+export const DOSSIER_PROMPT_VERSION = `v8.1+${CHARTER_VERSION}`;
 
 const STYLE_EXAMPLE = [
   "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
   "Inside, they climbed notched poles in the dark with ore on their backs. How many died there is still argued over. Officials and priests at the time complained of the deaths and of whole families fleeing mita villages, but no reliable count survives.",
 ].join("\n\n");
+
+/** The phrases `checkProse` and the dossier hygiene gates reject; v8.0 lost two drafts to them. */
+const AVOID_PHRASES = [
+  "not merely / not just / not only",
+  "tapestry",
+  "testament",
+  "beacon",
+  "vibrant hub",
+  "pivotal role",
+  "indelible mark",
+  "complex interplay",
+  "delve",
+  "stands as",
+  "what is now",
+  "it is worth noting",
+  "openers like Stand at / Walk down / Imagine",
+];
 
 const OUTPUT_SHAPE = [
   "{",
@@ -42,6 +59,9 @@ export function buildDossierSystemPrompt(): string {
     "",
     "HOW TO WRITE",
     ...CHARTER.voice.map((v) => `- ${v.rule}`),
+    "- Each section adds something new. Never restate a fact, scene or phrase already used in another section.",
+    "- Headlines in sentence case, plain and clear.",
+    `- Never use: ${AVOID_PHRASES.join("; ")}. Never refer to "the dossier", "the passages", "the evidence" or "the sources" in the prose.`,
     "",
     "WHAT MUST BE TRUE",
     ...CHARTER.invariants.slice(0, 5).map((i) => `- ${i.rule}`),
@@ -104,6 +124,10 @@ export function applyPassageCitations(
       ),
     ];
     if (cites.length > 0) item.citations = cites;
+    else if (Array.isArray(item.citations)) {
+      const kept = item.citations.filter((c) => allowedIds.has(String(c)));
+      if (kept.length > 0) item.citations = kept;
+    }
   };
   if (!draft || typeof draft !== "object") return;
   const d = draft as Record<string, unknown>;

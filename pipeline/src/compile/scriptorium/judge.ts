@@ -50,7 +50,9 @@ export async function judgeSentences(
     stream: modelSpec.startsWith("nvidia/") ? true : undefined,
     retries: 1,
   });
-  const raw = (result.parsed as { verdicts?: unknown }).verdicts;
+  const raw = Array.isArray(result.parsed)
+    ? result.parsed
+    : (result.parsed as { verdicts?: unknown }).verdicts;
   if (!Array.isArray(raw)) throw new Error(`Judge ${modelSpec} returned no verdicts array.`);
   const verdicts: SentenceVerdict[] = [];
   for (const item of raw) {

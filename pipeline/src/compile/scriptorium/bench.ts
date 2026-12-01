@@ -54,6 +54,7 @@ interface BenchResult {
   judge?: string | undefined;
   verdicts?: SentenceVerdict[] | undefined;
   failure?: string | undefined;
+  judgeFailure?: string | undefined;
 }
 
 const WRITER_TIMEOUT_MS = 900_000;
@@ -147,7 +148,12 @@ async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promis
   };
   if (opts.judge) {
     result.judge = opts.judge;
-    result.verdicts = await judgeSentences(opts.judge, evidence, narrativeSentences(units));
+    // A bad judge reply is recorded, never fatal: the draft and its free metrics still count.
+    try {
+      result.verdicts = await judgeSentences(opts.judge, evidence, narrativeSentences(units));
+    } catch (error) {
+      result.judgeFailure = error instanceof Error ? error.message : String(error);
+    }
   }
   return result;
 }
@@ -229,6 +235,8 @@ function summarizeLine(results: readonly BenchResult[]): string {
   }
   const failed = results.filter((r) => r.failure).length;
   if (failed > 0) parts.push(`call failures ${failed}`);
+  const unjudged = results.filter((r) => r.judgeFailure).length;
+  if (unjudged > 0) parts.push(`unjudged ${unjudged}`);
   return parts.join(" · ");
 }
 

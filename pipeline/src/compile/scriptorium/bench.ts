@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Dossier } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
+import { extractAttestedYears } from "../grounding-gate.ts";
 import { isBannedModel } from "../llm-batch.ts";
 import { buildV7Prompts, validateDossierCandidate } from "../synthesis.ts";
 import {
@@ -157,7 +158,12 @@ async function measure(result: BenchResult, judge: string | undefined, evidence:
 async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promise<BenchResult> {
   const started = Date.now();
   const prep = prepare(opts.prompt, fx);
-  const attested = new Set(fx.attestedYears);
+  // K1 passages carry text the live pack never had (whole sections, glossary, computed
+  // numbers), so their years count as attested too; the live list stays the floor.
+  const attested = new Set([
+    ...fx.attestedYears,
+    ...(opts.prompt === "k1" ? extractAttestedYears(prep.passages.map((p) => p.text)) : []),
+  ]);
   const validate = (draft: unknown) => {
     if (opts.prompt === "k1") normalizeDraftShape(draft);
     if (opts.prompt !== "v7") applyPassageCitations(draft, prep.passages, prep.allowed);

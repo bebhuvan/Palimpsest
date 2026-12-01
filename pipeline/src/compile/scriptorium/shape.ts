@@ -32,11 +32,39 @@ function records(v: unknown): Record<string, unknown>[] {
     : [];
 }
 
+const INTRO_MIN_CHARS = 40;
+const INTRO_MAX_PARAGRAPHS = 4;
+
+/**
+ * Sentence drops can leave an intro paragraph as a stub, and a repair can split one in two.
+ * A stub is removed and a fifth paragraph is joined to the fourth; no sentence is reworded,
+ * and each paragraph keeps its own passage ids.
+ */
+function fitIntroParagraphs(intro: unknown): void {
+  if (!intro || typeof intro !== "object") return;
+  const rec = intro as Record<string, unknown>;
+  if (!Array.isArray(rec.paragraphs)) return;
+  const ids = Array.isArray(rec.paragraphPassages) ? rec.paragraphPassages : [];
+  const kept = rec.paragraphs
+    .map((text, i) => ({ text: String(text ?? "").trim(), ids: ids[i] ?? [] }))
+    .filter((p) => p.text.length >= INTRO_MIN_CHARS);
+  while (kept.length > INTRO_MAX_PARAGRAPHS) {
+    const last = kept.pop();
+    const prev = kept[kept.length - 1];
+    if (!last || !prev) break;
+    prev.text = `${prev.text} ${last.text}`;
+    prev.ids = [...new Set([...(prev.ids as unknown[]), ...(last.ids as unknown[])])];
+  }
+  rec.paragraphs = kept.map((p) => p.text);
+  if (Array.isArray(rec.paragraphPassages)) rec.paragraphPassages = kept.map((p) => p.ids);
+}
+
 export function normalizeDraftShape(draft: unknown): void {
   if (!draft || typeof draft !== "object") return;
   const d = draft as Record<string, unknown>;
 
   if (Array.isArray(d.mythVsEvidence)) d.mythVsEvidence = d.mythVsEvidence.slice(0, 2);
+  fitIntroParagraphs(d.historianIntro);
 
   const chain = records(d.causalChain);
   for (const step of chain) step.discipline = toDiscipline(step.discipline) ?? "archaeology";

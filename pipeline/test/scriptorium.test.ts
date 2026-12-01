@@ -4,6 +4,7 @@ import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe
 import { glossaryTerms, sectionKey } from "../src/compile/scriptorium/glossary.ts";
 import { collectProse, groundingCheck, scoreProse } from "../src/compile/scriptorium/metrics.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
+import { normalizeDraftShape } from "../src/compile/scriptorium/shape.ts";
 import { linkIsContact, yearsBetween } from "../src/compile/scriptorium/slots.ts";
 import { parseWikipediaBundle } from "../src/sources/wikipedia.ts";
 
@@ -65,7 +66,6 @@ describe("Scriptorium check loop", () => {
 
 describe("Scriptorium shape fixes", () => {
   it("repairs bookkeeping errors without touching a sentence", async () => {
-    const { normalizeDraftShape } = await import("../src/compile/scriptorium/shape.ts");
     const draft = {
       mythVsEvidence: [{ myth: "a" }, { myth: "b" }, { myth: "c" }],
       causalChain: [{ step: 4, discipline: "trade", detail: "kept" }],
@@ -197,5 +197,19 @@ describe("Scriptorium sentence splitting", () => {
       },
     ]);
     expect([...flagged].map((f) => f.split("\u0000")[0])).toEqual(["facet"]);
+  });
+
+  it("removes an emptied intro paragraph and joins a fifth into the fourth", () => {
+    const para = (n: number) => `Paragraph ${n} carries enough words to count as real prose here.`;
+    const draft = {
+      historianIntro: {
+        paragraphs: [para(1), "Too short.", para(2), para(3), para(4), para(5)],
+        paragraphPassages: [["P1"], ["P2"], ["P3"], ["P4"], ["P5"], ["P6"]],
+      },
+    };
+    normalizeDraftShape(draft);
+    expect(draft.historianIntro.paragraphs).toHaveLength(4);
+    expect(draft.historianIntro.paragraphs[3]).toBe(`${para(4)} ${para(5)}`);
+    expect(draft.historianIntro.paragraphPassages).toEqual([["P1"], ["P3"], ["P4"], ["P5", "P6"]]);
   });
 });

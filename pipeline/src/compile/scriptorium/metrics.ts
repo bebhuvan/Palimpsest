@@ -104,8 +104,61 @@ export interface ProseMetrics {
   hardTermsCarried: string[];
 }
 
-export function scoreProse(units: readonly ProseUnit[], evidenceText: string): ProseMetrics {
+export interface Grounding {
+  numbers: string[];
+  ungroundedNumbers: string[];
+  names: string[];
+  ungroundedNames: string[];
+}
+
+/**
+ * Numbers and proper names in `text` that never appear in `evidenceText`. `contextText` is the
+ * whole draft: a capitalised word the draft also uses in lower case ("Farms", "Shared") is
+ * ordinary vocabulary, not a name.
+ */
+export function groundingCheck(text: string, evidenceText: string, contextText: string): Grounding {
   const ev = norm(evidenceText);
+  const numbers = [...new Set(text.match(/\b\d[\d,.]*\d\b/g) ?? [])].filter(
+    (n) => n.replace(/\D/g, "").length >= 2,
+  );
+  const ungroundedNumbers = numbers.filter(
+    (n) => !ev.includes(norm(n)) && !ev.includes(norm(n.replace(/,/g, ""))),
+  );
+  const lowerOnly = norm(
+    contextText.replace(/(^|[.!?:]\s+|\n)\p{Lu}/gu, "").replace(/\b\p{Lu}[\p{L}]*/gu, ""),
+  );
+  const ordinary = (w: string): boolean => {
+    const bare = norm(w).replace(/[^a-z]/g, "");
+    return (
+      NAME_STOPWORDS.has(w) ||
+      bare.length === 0 ||
+      new RegExp(`(^|[^a-z])${bare}s?([^a-z]|$)`).test(lowerOnly) ||
+      ev.includes(norm(w))
+    );
+  };
+  const names = [
+    ...new Set(
+      (
+        text.match(
+          /\b\p{Lu}[\p{L}'’-]+(?:\s+(?:al-|ibn|de|of|the|von|van)?\s*\p{Lu}[\p{L}'’-]+)*/gu,
+        ) ?? []
+      )
+        .map((n) =>
+          n
+            .replace(/['’]s$/, "")
+            .replace(/['’]$/, "")
+            .replace(/^(The|A|An)\s+/, ""),
+        )
+        .filter((n) => !NAME_STOPWORDS.has(n) && n.length > 3),
+    ),
+  ];
+  const ungroundedNames = names.filter(
+    (n) => !ev.includes(norm(n)) && !n.split(/\s+/).every((w) => ordinary(w.replace(/['’]s$/, ""))),
+  );
+  return { numbers, ungroundedNumbers, names, ungroundedNames };
+}
+
+export function scoreProse(units: readonly ProseUnit[], evidenceText: string): ProseMetrics {
   const all = units.map((u) => u.text).join("\n");
   // Headlines are often title-cased, which would read as dozens of false "names".
   const bodyText = units
@@ -114,38 +167,10 @@ export function scoreProse(units: readonly ProseUnit[], evidenceText: string): P
     .join("\n");
   const words = all.split(/\s+/).filter(Boolean).length;
 
-  const numbers = [...new Set(all.match(/\b\d[\d,.]*\d\b/g) ?? [])].filter(
-    (n) => n.replace(/\D/g, "").length >= 2,
-  );
-  const ungroundedNumbers = numbers.filter(
-    (n) => !ev.includes(norm(n)) && !ev.includes(norm(n.replace(/,/g, ""))),
-  );
-
-  const lowerOnly = bodyText
-    .replace(/(^|[.!?:]\s+|\n)\p{Lu}/gu, "")
-    .replace(/\b\p{Lu}[\p{L}]*/gu, "");
-  const ordinary = (w: string): boolean => {
-    const bare = norm(w).replace(/[^a-z]/g, "");
-    return (
-      NAME_STOPWORDS.has(w) ||
-      bare.length === 0 ||
-      new RegExp(`(^|[^a-z])${bare}s?([^a-z]|$)`).test(norm(lowerOnly)) ||
-      ev.includes(norm(w))
-    );
-  };
-  const names = [
-    ...new Set(
-      (
-        bodyText.match(
-          /\b\p{Lu}[\p{L}'’-]+(?:\s+(?:al-|ibn|de|of|the|von|van)?\s*\p{Lu}[\p{L}'’-]+)*/gu,
-        ) ?? []
-      )
-        .map((n) => n.replace(/['’]s$/, "").replace(/^(The|A|An)\s+/, ""))
-        .filter((n) => !NAME_STOPWORDS.has(n) && n.length > 3),
-    ),
-  ];
-  const ungroundedNames = names.filter(
-    (n) => !ev.includes(norm(n)) && !n.split(/\s+/).every((w) => ordinary(w.replace(/['’]s$/, ""))),
+  const { numbers, ungroundedNumbers, names, ungroundedNames } = groundingCheck(
+    bodyText,
+    evidenceText,
+    bodyText,
   );
 
   const banned: string[] = [];

@@ -35,3 +35,44 @@ describe("Scriptorium boundaries", () => {
     expect(draft.deepInsights[0]?.citations).toEqual(["wp-main"]);
   });
 });
+
+describe("Scriptorium check loop", () => {
+  it("finds every narrative item with the passages it cites, so each sentence is checked against its own evidence", async () => {
+    const { collectProseItems } = await import("../src/compile/scriptorium/check-loop.ts");
+    const draft = {
+      historianIntro: {
+        paragraphs: ["First para.", "Second para."],
+        paragraphPassages: [["P01"], ["P02", "P03"]],
+      },
+      deepInsights: [{ insight: "An insight.", passages: ["P04"] }],
+      archivalSilences: "Nothing survives.",
+    };
+    const items = collectProseItems(draft);
+    expect(items.map((i) => [i.key, i.passages()])).toEqual([
+      ["historianIntro.paragraphs.0", ["P01"]],
+      ["historianIntro.paragraphs.1", ["P02", "P03"]],
+      ["deepInsights.0.insight", ["P04"]],
+      ["archivalSilences", []],
+    ]);
+    items[1]?.set("Rewritten.");
+    expect(draft.historianIntro.paragraphs[1]).toBe("Rewritten.");
+  });
+});
+
+describe("Scriptorium shape fixes", () => {
+  it("repairs bookkeeping errors without touching a sentence", async () => {
+    const { normalizeDraftShape } = await import("../src/compile/scriptorium/shape.ts");
+    const draft = {
+      mythVsEvidence: [{ myth: "a" }, { myth: "b" }, { myth: "c" }],
+      causalChain: [{ step: 4, discipline: "trade", detail: "kept" }],
+      deepInsights: [
+        { discipline: "matter-tech", insight: "first" },
+        { discipline: "craft", insight: "duplicate after mapping" },
+      ],
+    };
+    normalizeDraftShape(draft);
+    expect(draft.mythVsEvidence).toHaveLength(2);
+    expect(draft.causalChain[0]).toEqual({ step: 1, discipline: "economy-law", detail: "kept" });
+    expect(draft.deepInsights.map((d) => d.insight)).toEqual(["first"]);
+  });
+});

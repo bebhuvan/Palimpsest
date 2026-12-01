@@ -1,0 +1,363 @@
+import { checkProse } from "@palimpsest/schema";
+import { completeJsonObject } from "../../sources/index.ts";
+import { judgeSentences } from "./judge.ts";
+import { groundingCheck } from "./metrics.ts";
+import type { Passage } from "./passages.ts";
+
+/**
+ * The bounded check loop (BUILD_PLAN §10.1 rules 5–6, §10.2 part 4):
+ *
+ *   gates + judge → one targeted repair → re-check → keep │ drop │ owner review
+ *
+ * A sentence is flagged when the free name/number check finds something absent from the
+ * passages it cites, or the judge (a different model family) calls it unsupported. Flagged
+ * sentences go back once, with the reasons and only their item's passages. A sentence still
+ * flagged after the repair has now failed two judgements and is dropped, unless it touches a
+ * sensitive topic: then the whole draft goes to the owner's review list rather than publishing
+ * without it, so the checker can never quietly remove hard history.
+ */
+
+const SENSITIVE_RE =
+  /\b(massacr\w*|enslav\w*|slave\w*|captive\w*|famine\w*|forced labou?r|mutilat\w*|execut\w*|tortur\w*|genocid\w*|rape\w*|atrocit\w*|caste\w*|untouchab\w*|religio\w*|church\w*|mosque\w*|temple\w*|colonial\w*|conquest\w*|killed|deport\w*)\b/i;
+
+const LIST_SECTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["facetBriefings", "summary"],
+  ["causalChain", "detail"],
+  ["deepInsights", "insight"],
+  ["mythVsEvidence", "evidence"],
+  ["connectionInsights", "summary"],
+  ["entityBlurbs", "longBlurb"],
+];
+
+interface ProseItem {
+  key: string;
+  get: () => string;
+  set: (text: string) => void;
+  passages: () => string[];
+  setPassages: (ids: string[]) => void;
+}
+
+type Draft = Record<string, unknown>;
+
+function asRecord(v: unknown): Record<string, unknown> | undefined {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : undefined;
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.map(String) : [];
+}
+
+function introItems(draft: Draft): ProseItem[] {
+  const intro = asRecord(draft.historianIntro);
+  if (!intro || !Array.isArray(intro.paragraphs)) return [];
+  const paras = intro.paragraphs as unknown[];
+  const pp = Array.isArray(intro.paragraphPassages) ? (intro.paragraphPassages as unknown[]) : [];
+  return paras.map((_, i) => ({
+    key: `historianIntro.paragraphs.${i}`,
+    get: () => String(paras[i] ?? ""),
+    set: (t) => {
+      paras[i] = t;
+    },
+    passages: () => strings(pp[i]),
+    setPassages: (ids) => {
+      pp[i] = ids;
+      intro.paragraphPassages = pp;
+    },
+  }));
+}
+
+function listItems(draft: Draft): ProseItem[] {
+  const out: ProseItem[] = [];
+  for (const [section, field] of LIST_SECTIONS) {
+    const list = draft[section];
+    if (!Array.isArray(list)) continue;
+    list.forEach((raw, i) => {
+      const rec = asRecord(raw);
+      if (!rec || typeof rec[field] !== "string") return;
+      out.push({
+        key: `${section}.${i}.${field}`,
+        get: () => String(rec[field]),
+        set: (t) => {
+          rec[field] = t;
+        },
+        passages: () => strings(rec.passages),
+        setPassages: (ids) => {
+          rec.passages = ids;
+        },
+      });
+    });
+  }
+  return out;
+}
+
+function topLevelItems(draft: Draft): ProseItem[] {
+  return ["historiographicalNote", "archivalSilences"]
+    .filter((k) => typeof draft[k] === "string")
+    .map((k) => ({
+      key: k,
+      get: () => String(draft[k]),
+      set: (t: string) => {
+        draft[k] = t;
+      },
+      passages: () => [],
+      setPassages: () => undefined,
+    }));
+}
+
+/** @internal exported for tests */
+export function collectProseItems(draft: unknown): ProseItem[] {
+  const d = asRecord(draft);
+  return d ? [...introItems(d), ...listItems(d), ...topLevelItems(d)] : [];
+}
+
+function splitKeepingText(text: string): string[] {
+  return (text.match(/[^.!?]+(?:[.!?]+["”’)]?|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
+}
+
+interface SentenceFlag {
+  key: string;
+  sentence: string;
+  reasons: string[];
+  judgedUnsupported: boolean;
+  mechanical: boolean;
+}
+
+interface CheckContext {
+  passages: readonly Passage[];
+  allText: string;
+  judge: string;
+}
+
+function evidenceFor(ids: readonly string[], ctx: CheckContext): string {
+  const cited = ctx.passages.filter((p) => ids.includes(p.id));
+  return cited.length > 0 ? cited.map((p) => `${p.label}\n${p.text}`).join("\n") : ctx.allText;
+}
+
+/**
+ * One retry on a malformed judge reply. A second failure means the sentences are unchecked,
+ * which is never the same as passing (§10.1 rule 6): the caller marks the draft as waiting.
+ */
+async function judgeWithRetry(judge: string, evidence: string, sentences: readonly string[]) {
+  try {
+    return await judgeSentences(judge, evidence, sentences);
+  } catch {
+    return await judgeSentences(judge, evidence, sentences);
+  }
+}
+
+/** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
+async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
+  const rows = items.flatMap((item) =>
+    splitKeepingText(item.get())
+      .filter((s) => s.length > 25)
+      .map((sentence) => ({ item, sentence })),
+  );
+  const verdicts = await judgeWithRetry(
+    ctx.judge,
+    ctx.allText,
+    rows.map((r) => r.sentence),
+  );
+  const flags: SentenceFlag[] = [];
+  rows.forEach((row, i) => {
+    const g = groundingCheck(row.sentence, evidenceFor(row.item.passages(), ctx), draftText);
+    const reasons = [
+      ...g.ungroundedNames.map((n) => `the name "${n}" is not in the cited passages`),
+      ...g.ungroundedNumbers.map((n) => `the number ${n} is not in the cited passages`),
+    ];
+    const v = verdicts.find((x) => x.n === i + 1);
+    const judgedUnsupported = v?.v === "U";
+    if (judgedUnsupported) reasons.push(`fact-checker: ${v?.why ?? "unsupported"}`);
+    if (reasons.length > 0) {
+      flags.push({
+        key: row.item.key,
+        sentence: row.sentence,
+        reasons,
+        judgedUnsupported,
+        mechanical: g.ungroundedNames.length + g.ungroundedNumbers.length > 0,
+      });
+    }
+  });
+  return { flags, judged: rows.length, verdictsReturned: verdicts.length };
+}
+
+const REPAIR_SYSTEM = [
+  "You repair sentences in a history text so that every fact comes from the passages given.",
+  "For each item, rewrite ONLY the flagged sentences; keep every other sentence exactly as it is.",
+  "Use only facts stated in the passages. You may use any listed passage and add its id.",
+  "If a flagged sentence cannot be supported by the passages, delete it.",
+  "Keep the same calm, plain style. Never add a new fact.",
+  'Return ONLY JSON: {"items":[{"key":string,"text":string,"passages":string[]}]} with one entry per item you were given.',
+].join("\n");
+
+async function repairFlagged(
+  model: string,
+  items: readonly ProseItem[],
+  flags: readonly SentenceFlag[],
+  ctx: CheckContext,
+): Promise<string[]> {
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  const keys = [...new Set(flags.map((f) => f.key))];
+  const payload = keys.map((key) => {
+    const item = byKey.get(key);
+    return {
+      key,
+      text: item?.get() ?? "",
+      flagged: flags
+        .filter((f) => f.key === key)
+        .map((f) => ({ sentence: f.sentence, why: f.reasons })),
+      passages: item?.passages() ?? [],
+    };
+  });
+  const passageText = ctx.passages.map((p) => `[${p.id}] ${p.label}\n${p.text}`).join("\n\n");
+  const res = await completeJsonObject({
+    modelSpec: model,
+    systemPrompt: REPAIR_SYSTEM,
+    userPrompt: `PASSAGES\n${passageText}\n\nITEMS\n${JSON.stringify(payload, null, 1)}`,
+    maxTokens: 8_000,
+    reasoningEffort: "low",
+    timeoutMs: 900_000,
+    streamIdleTimeoutMs: 180_000,
+    stream: model.startsWith("nvidia/") ? true : undefined,
+    retries: 1,
+  });
+  const out = asRecord(res.parsed)?.items;
+  const repaired: string[] = [];
+  for (const raw of Array.isArray(out) ? out : []) {
+    const rec = asRecord(raw);
+    const item = rec ? byKey.get(String(rec.key)) : undefined;
+    if (!rec || !item || typeof rec.text !== "string") continue;
+    item.set(rec.text.trim());
+    if (Array.isArray(rec.passages)) item.setPassages(rec.passages.map(String));
+    repaired.push(item.key);
+  }
+  return repaired;
+}
+
+export interface LoopOutcome {
+  status: "publish" | "review" | "wait";
+  flaggedFirst: number;
+  flaggedMechanicalOnly: number;
+  flaggedJudgeOnly: number;
+  flaggedBoth: number;
+  stillFlagged: number;
+  dropped: string[];
+  review: string[];
+  judgeShortfall: number;
+}
+
+function removeSentence(item: ProseItem, sentence: string): void {
+  item.set(
+    splitKeepingText(item.get())
+      .filter((s) => s !== sentence)
+      .join(" "),
+  );
+}
+
+function draftBody(items: readonly ProseItem[]): string {
+  return items.map((i) => i.get()).join("\n");
+}
+
+export async function runCheckLoop(
+  draft: unknown,
+  passages: readonly Passage[],
+  opts: { writer: string; judge: string },
+): Promise<LoopOutcome> {
+  const ctx: CheckContext = {
+    passages,
+    allText: passages.map((p) => `${p.label}\n${p.text}`).join("\n"),
+    judge: opts.judge,
+  };
+  const items = collectProseItems(draft);
+  const first = await flagSentences(items, ctx, draftBody(items));
+  const outcome: LoopOutcome = {
+    status: "publish",
+    flaggedFirst: first.flags.length,
+    flaggedMechanicalOnly: first.flags.filter((f) => f.mechanical && !f.judgedUnsupported).length,
+    flaggedJudgeOnly: first.flags.filter((f) => !f.mechanical && f.judgedUnsupported).length,
+    flaggedBoth: first.flags.filter((f) => f.mechanical && f.judgedUnsupported).length,
+    stillFlagged: 0,
+    dropped: [],
+    review: [],
+    judgeShortfall: first.judged - first.verdictsReturned,
+  };
+  if (first.flags.length === 0) return outcome;
+
+  const repairedKeys = await repairFlagged(opts.writer, items, first.flags, ctx);
+  const recheckItems = items.filter((i) => repairedKeys.includes(i.key));
+  const second = await flagSentences(recheckItems, ctx, draftBody(items));
+  outcome.stillFlagged = second.flags.length;
+  outcome.judgeShortfall += second.judged - second.verdictsReturned;
+  for (const flag of second.flags) {
+    if (SENSITIVE_RE.test(flag.sentence)) {
+      outcome.review.push(`${flag.key}: ${flag.sentence} [${flag.reasons.join("; ")}]`);
+      continue;
+    }
+    const item = items.find((i) => i.key === flag.key);
+    if (item) removeSentence(item, flag.sentence);
+    outcome.dropped.push(`${flag.key}: ${flag.sentence}`);
+  }
+  if (outcome.review.length > 0) outcome.status = "review";
+  return outcome;
+}
+
+/** Banned-phrase hits per item, so a section repair can name exactly which text to fix. */
+function hygieneOffenders(draft: unknown): string[] {
+  return collectProseItems(draft)
+    .filter((item) => {
+      const errs: string[] = [];
+      checkProse([item.get()], item.key, errs);
+      return (
+        errs.length > 0 ||
+        /\b(not merely|not just|not only|what is now|the dossier)\b/i.test(item.get())
+      );
+    })
+    .map((item) => item.key);
+}
+
+const SECTION_REPAIR_SYSTEM = [
+  "You fix specific problems in sections of a JSON history text. Change only what the listed problems require; keep everything else word for word.",
+  "Never add a fact that is not already in the section or in the passages.",
+  'Return ONLY JSON: {"sections":{"<sectionKey>": <the full corrected value of that section>}} for exactly the sections you were given.',
+].join("\n");
+
+/**
+ * Field-level repair for gate failures (§10.5 finding 3): only the sections the errors name, or
+ * whose text trips a banned phrase, go back to the writer, never the whole draft.
+ */
+export async function repairSections(
+  model: string,
+  draft: unknown,
+  errors: readonly string[],
+  passages: readonly Passage[],
+): Promise<string[]> {
+  const d = asRecord(draft);
+  if (!d) return [];
+  const keys = new Set<string>();
+  for (const e of errors) {
+    const m = /^(?:[a-z ]+:\s*)?([A-Za-z]+)[.[]/.exec(e);
+    if (m?.[1] && m[1] in d) keys.add(m[1]);
+  }
+  for (const k of hygieneOffenders(draft)) keys.add(k.split(".")[0] ?? k);
+  if (keys.size === 0) return [];
+  const sections = Object.fromEntries([...keys].map((k) => [k, d[k]]));
+  const passageText = passages
+    .map((p) => `[${p.id}]${p.cite ? ` (cite: ${p.cite})` : ""} ${p.label}\n${p.text}`)
+    .join("\n\n");
+  const res = await completeJsonObject({
+    modelSpec: model,
+    systemPrompt: SECTION_REPAIR_SYSTEM,
+    userPrompt: `PROBLEMS\n- ${errors.join("\n- ")}\n\nPASSAGES\n${passageText}\n\nSECTIONS\n${JSON.stringify(sections)}`,
+    maxTokens: 9_000,
+    reasoningEffort: "low",
+    timeoutMs: 900_000,
+    streamIdleTimeoutMs: 180_000,
+    stream: model.startsWith("nvidia/") ? true : undefined,
+    retries: 1,
+  });
+  const fixed = asRecord(asRecord(res.parsed)?.sections);
+  if (!fixed) return [];
+  for (const k of keys) if (k in fixed) d[k] = fixed[k];
+  return [...keys].filter((k) => k in fixed);
+}

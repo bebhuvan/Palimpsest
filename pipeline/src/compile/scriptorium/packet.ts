@@ -1,0 +1,155 @@
+import type { Dossier, SourceCitation } from "@palimpsest/schema";
+import { type ParsedWikipediaArticle, parseWikipediaBundle } from "../../sources/index.ts";
+import type { Vault } from "../../vault/index.ts";
+import type { EvidencePack } from "../synthesis.ts";
+import { isOffEra, type WikiPassageInput } from "./passages.ts";
+
+/**
+ * The K1 evidence builder (BUILD_PLAN §10.2 part 3, §10.5 findings 1, 4, 5). It re-reads every
+ * Wikipedia article the live packet drew on, straight from the vault, and keeps whole sections
+ * instead of 1,350-character clips (the Makuria clip cut off the Baqt's slave tribute). Every
+ * article gets its own citable source, so a fact from "Baqt" is credited to "Baqt", not to the
+ * dossier's main article. Off-era sections are dropped before they spend the budget, and the
+ * rest are ranked by how much they talk about this dossier's people, places and years.
+ */
+
+const SKIP_HEADING_RE =
+  /^(?:see also|references|bibliography|further reading|external links|notes|citations|sources|gallery|important authors|footnotes|works cited)$/i;
+const SECTION_MAX_CHARS = 5_000;
+const WIKI_BUDGET_CHARS = 38_000;
+const PRIMARY_SHARE = 0.5;
+
+function clipAtSentence(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > max * 0.6 ? cut.slice(0, end + 1) : cut;
+}
+
+function slugify(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+}
+
+function keyTerms(dossier: Dossier): string[] {
+  const raw = [
+    dossier.title,
+    dossier.subtitle,
+    ...dossier.entities.map((e) => e.name),
+    ...dossier.dynastyTree.map((r) => r.name),
+  ].join(" ");
+  const words = raw.toLowerCase().match(/[\p{L}]{5,}/gu) ?? [];
+  return [...new Set(words)];
+}
+
+interface Candidate extends WikiPassageInput {
+  score: number;
+}
+
+function sectionCandidates(
+  wp: ParsedWikipediaArticle,
+  cite: string,
+  terms: readonly string[],
+  span: readonly [number, number],
+): Candidate[] {
+  const out: Candidate[] = [];
+  const lead = wp.leadParagraphs
+    .map((p) => p.text)
+    .join(" ")
+    .trim();
+  if (lead.length >= 80) {
+    out.push({
+      topic: wp.title,
+      heading: "Overview",
+      text: clipAtSentence(lead, SECTION_MAX_CHARS),
+      cite,
+      score: 1e6,
+    });
+  }
+  for (const sec of wp.sections) {
+    const heading = sec.heading.trim();
+    if (SKIP_HEADING_RE.test(heading) || isOffEra(heading, span)) continue;
+    const body = sec.paragraphs.join(" ").trim();
+    if (body.length < 120) continue;
+    const lower = body.toLowerCase();
+    const hits = terms.reduce((n, t) => n + (lower.includes(t) ? 1 : 0), 0);
+    out.push({
+      topic: wp.title,
+      heading,
+      text: clipAtSentence(body, SECTION_MAX_CHARS),
+      cite,
+      score: (hits * 1000) / Math.max(400, body.length) + hits,
+    });
+  }
+  return out;
+}
+
+function pickWithinBudget(groups: readonly Candidate[][]): WikiPassageInput[] {
+  const picked: Candidate[] = [];
+  let used = 0;
+  const take = (c: Candidate, limit: number): void => {
+    if (used + c.text.length > limit) return;
+    picked.push(c);
+    used += c.text.length;
+  };
+  const [primary = [], ...rest] = groups;
+  for (const c of [...primary].sort((a, b) => b.score - a.score)) {
+    take(c, WIKI_BUDGET_CHARS * PRIMARY_SHARE);
+  }
+  const others = rest.flat().sort((a, b) => b.score - a.score);
+  for (const c of others) take(c, WIKI_BUDGET_CHARS);
+  for (const c of [...primary].sort((a, b) => b.score - a.score)) {
+    if (!picked.includes(c)) take(c, WIKI_BUDGET_CHARS);
+  }
+  return picked.map(({ score: _score, ...p }) => p);
+}
+
+export interface ScriptoriumPacket {
+  /** Sources the dossier lacked: one per Wikipedia article now cited directly. */
+  addedSources: SourceCitation[];
+  wikiPassages: WikiPassageInput[];
+}
+
+export async function buildScriptoriumPacket(
+  vault: Vault,
+  dossier: Dossier,
+  pack: EvidencePack,
+): Promise<ScriptoriumPacket> {
+  const topics = [
+    ...new Set([...pack.deepWikiSections, ...pack.extraWikiSections].map((s) => s.topic)),
+  ];
+  const span = pack.yearSpan as readonly [number, number];
+  const terms = keyTerms(dossier);
+  const existing = new Map(
+    dossier.sources
+      .filter((s) => s.source === "wikipedia" && s.url)
+      .map((s) => [s.url as string, s.id]),
+  );
+  const addedSources: SourceCitation[] = [];
+  const groups: Candidate[][] = [];
+  for (const topic of topics) {
+    const hit = await vault.get("wikipedia", `en:${topic}`);
+    if (hit.status !== "hit") continue;
+    const wp = parseWikipediaBundle(hit.bytes, "en");
+    let cite = existing.get(wp.url);
+    if (!cite) {
+      cite = `wp-en-${slugify(wp.title)}-${wp.revision}`;
+      addedSources.push({
+        id: cite,
+        source: "wikipedia",
+        title: `Wikipedia — ${wp.title} (rev ${wp.revision})`,
+        url: wp.url,
+        license: "CC-BY-SA-4.0",
+        pdBasis: "cc-by-sa",
+      });
+      existing.set(wp.url, cite);
+    }
+    groups.push(sectionCandidates(wp, cite, terms, span));
+  }
+  return { addedSources, wikiPassages: pickWithinBudget(groups) };
+}

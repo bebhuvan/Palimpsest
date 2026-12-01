@@ -1,0 +1,64 @@
+import { INSIGHT_DISCIPLINES } from "@palimpsest/schema";
+
+/**
+ * Deterministic shape fixes applied before validation (BUILD_PLAN §10.5 finding 3). These are
+ * bookkeeping errors, not prose: a third myth where two are allowed, a facet name used as a
+ * discipline, a discipline used twice. Code fixes them without a model call and without
+ * touching a single sentence; anything that would need new words is left for the repair.
+ */
+
+const DISCIPLINES = new Set<string>(INSIGHT_DISCIPLINES);
+
+const DISCIPLINE_ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/earth|ecolog|medic|health|disease|climate|crop|food|body/i, "ecology-body"],
+  [/trade|econom|law|exchange|finance|money|tax/i, "economy-law"],
+  [/craft|tech|material|matter|engineer|metal/i, "matter-tech"],
+  [/belief|relig|faith|philos|mind|science|learning|cognit/i, "mind-cognition"],
+  [/voice|daily|labou?r|people|social|women|slave/i, "voices-below"],
+  [/language|script|writing|literat/i, "language-script"],
+  [/sky|astro|calendar|time|navigat/i, "sky-time"],
+  [/archae|site|excavat|ruler|war|conflict|politic/i, "archaeology"],
+];
+
+function toDiscipline(raw: unknown): string | undefined {
+  const s = String(raw ?? "");
+  if (DISCIPLINES.has(s)) return s;
+  return DISCIPLINE_ALIASES.find(([re]) => re.test(s))?.[1];
+}
+
+function records(v: unknown): Record<string, unknown>[] {
+  return Array.isArray(v)
+    ? v.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+    : [];
+}
+
+export function normalizeDraftShape(draft: unknown): void {
+  if (!draft || typeof draft !== "object") return;
+  const d = draft as Record<string, unknown>;
+
+  if (Array.isArray(d.mythVsEvidence)) d.mythVsEvidence = d.mythVsEvidence.slice(0, 2);
+
+  const chain = records(d.causalChain);
+  for (const step of chain) step.discipline = toDiscipline(step.discipline) ?? "archaeology";
+  chain.forEach((step, i) => {
+    step.step = i + 1;
+  });
+  if (chain.length > 0) d.causalChain = chain.slice(0, 5);
+
+  const seen = new Set<string>();
+  const insights = records(d.deepInsights).filter((item) => {
+    const disc = toDiscipline(item.discipline);
+    if (!disc || seen.has(disc)) return false;
+    seen.add(disc);
+    item.discipline = disc;
+    return true;
+  });
+  if (Array.isArray(d.deepInsights)) d.deepInsights = insights.slice(0, 4);
+
+  const facets = new Set<string>();
+  if (Array.isArray(d.facetBriefings)) {
+    d.facetBriefings = records(d.facetBriefings)
+      .filter((b) => !facets.has(String(b.facet)) && facets.add(String(b.facet)))
+      .slice(0, 4);
+  }
+}

@@ -6,6 +6,7 @@ import { loadLocalArchivesCorpus } from "../../sources/index.ts";
 import { Vault } from "../../vault/index.ts";
 import { buildSeedContent } from "../catalogs/dossiers/seed-dossiers.ts";
 import { buildEvidencePack, type EvidencePack } from "../synthesis.ts";
+import { buildScriptoriumPacket, type ScriptoriumPacket } from "./packet.ts";
 
 /**
  * The frozen bench set: six dossiers across five regions, two of them about atrocity or
@@ -30,6 +31,8 @@ export interface BenchFixture {
   evidenceSha256: string;
   attestedYears: number[];
   baseBytes: number;
+  /** K1 evidence (full sections, a source per article); absent on fixtures frozen before K1. */
+  scriptorium?: ScriptoriumPacket | undefined;
 }
 
 export function benchDir(rootDir: string): string {
@@ -59,6 +62,7 @@ export async function freezeBenchFixtures(
         evidenceSha256,
         attestedYears: [...attestedYears].sort((a, b) => a - b),
         baseBytes: Buffer.byteLength(JSON.stringify(dossier), "utf8"),
+        scriptorium: await buildScriptoriumPacket(vault, dossier, pack),
       };
       const body = JSON.stringify(fixture);
       writeFileSync(join(dir, `${slug}.json`), body);

@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Dossier } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
 import { isBannedModel } from "../llm-batch.ts";
 import { buildV7Prompts, validateDossierCandidate } from "../synthesis.ts";
@@ -10,6 +11,7 @@ import {
   freezeBenchFixtures,
   loadBenchFixture,
 } from "./bench-fixtures.ts";
+import { type LoopOutcome, repairSections, runCheckLoop } from "./check-loop.ts";
 import {
   applyPassageCitations,
   buildDossierSystemPrompt,
@@ -18,7 +20,8 @@ import {
 } from "./dossier-recipe.ts";
 import { judgeSentences, type SentenceVerdict } from "./judge.ts";
 import { collectProse, narrativeSentences, type ProseMetrics, scoreProse } from "./metrics.ts";
-import { packToPassages, passagesText } from "./passages.ts";
+import { type Passage, packToPassages, passagesText } from "./passages.ts";
+import { normalizeDraftShape } from "./shape.ts";
 
 /**
  * `npm run knowledge:bench` (BUILD_PLAN §10.2 part 5): the place where writer prompts are
@@ -27,7 +30,7 @@ import { packToPassages, passagesText } from "./passages.ts";
  * chosen ones: nothing runs unless `--model` is given.
  */
 
-type PromptId = "v7" | "v8";
+type PromptId = "v7" | "v8" | "k1";
 
 interface RunOptions {
   prompt: PromptId;
@@ -55,18 +58,40 @@ interface BenchResult {
   verdicts?: SentenceVerdict[] | undefined;
   failure?: string | undefined;
   judgeFailure?: string | undefined;
+  loop?: LoopOutcome | undefined;
 }
 
 const WRITER_TIMEOUT_MS = 900_000;
 const WRITER_MAX_TOKENS = 12_000;
 
-function buildPrompts(prompt: PromptId, fx: BenchFixture) {
-  const passages = packToPassages(fx.pack);
-  if (prompt === "v7") return { ...buildV7Prompts(fx.pack, fx.baseBytes), passages };
+interface Prepared {
+  system: string;
+  user: string;
+  passages: Passage[];
+  dossier: Dossier;
+  allowed: Set<string>;
+}
+
+function prepare(prompt: PromptId, fx: BenchFixture): Prepared {
+  if (prompt === "k1" && !fx.scriptorium) {
+    throw new Error(`Fixture ${fx.slug} predates K1; re-run knowledge-bench freeze.`);
+  }
+  const k1 = prompt === "k1" ? fx.scriptorium : undefined;
+  const passages = packToPassages(fx.pack, k1?.wikiPassages);
+  const dossier = k1
+    ? { ...fx.dossier, sources: [...fx.dossier.sources, ...k1.addedSources] }
+    : fx.dossier;
+  const allowed = new Set(dossier.sources.map((s) => s.id));
+  if (prompt === "v7") {
+    return { ...buildV7Prompts(fx.pack, fx.baseBytes), passages, dossier, allowed };
+  }
+  const pack = k1 ? { ...fx.pack, allowedSources: dossier.sources } : fx.pack;
   return {
     system: buildDossierSystemPrompt(),
-    user: buildDossierUserPrompt(fx.pack, passages),
+    user: buildDossierUserPrompt(pack, passages),
     passages,
+    dossier,
+    allowed,
   };
 }
 
@@ -85,76 +110,96 @@ async function writeOnce(model: string, system: string, user: string): Promise<u
   return res.parsed;
 }
 
+type Verdict = ReturnType<typeof validateDossierCandidate>;
+
+async function writeAndRepair(
+  opts: RunOptions,
+  prep: Prepared,
+  validate: (d: unknown) => Verdict,
+): Promise<{ draft: unknown; verdict: Verdict; repaired: boolean }> {
+  let draft = await writeOnce(opts.model, prep.system, prep.user);
+  let verdict = validate(draft);
+  if (verdict.ok) return { draft, verdict, repaired: false };
+  if (opts.prompt === "k1") {
+    // A repair that makes things worse is thrown away (seen in K1 run 1: a repaired intro lost its citations).
+    const before = structuredClone(draft);
+    const errorsBefore = verdict.errors.length;
+    await repairSections(opts.model, draft, verdict.errors, prep.passages);
+    verdict = validate(draft);
+    if (!verdict.ok && verdict.errors.length > errorsBefore) {
+      draft = before;
+      verdict = validate(draft);
+    }
+    return { draft, verdict, repaired: true };
+  } else {
+    const repair = `${prep.user}\n\nYour previous JSON:\n${JSON.stringify(draft)}\n\nIt failed these checks:\n- ${verdict.errors.join("\n- ")}\n\nReturn the full corrected JSON object. Fix only what the checks name; add no new facts.`;
+    draft = await writeOnce(opts.model, prep.system, repair);
+  }
+  verdict = validate(draft);
+  return { draft, verdict, repaired: true };
+}
+
+async function measure(result: BenchResult, judge: string | undefined, evidence: string) {
+  const units = collectProse(result.draft);
+  result.metrics = scoreProse(units, evidence);
+  if (!judge) return;
+  result.judge = judge;
+  // A bad judge reply is recorded, never fatal: the draft and its free metrics still count.
+  try {
+    result.verdicts = await judgeSentences(judge, evidence, narrativeSentences(units));
+  } catch (error) {
+    result.judgeFailure = error instanceof Error ? error.message : String(error);
+  }
+}
+
 async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promise<BenchResult> {
   const started = Date.now();
-  const { system, user, passages } = buildPrompts(opts.prompt, fx);
-  const allowed = new Set(fx.pack.allowedSources.map((s) => s.id));
+  const prep = prepare(opts.prompt, fx);
   const attested = new Set(fx.attestedYears);
-  const requireAll = opts.prompt === "v7";
   const validate = (draft: unknown) => {
-    if (opts.prompt === "v8") applyPassageCitations(draft, passages, allowed);
+    if (opts.prompt === "k1") normalizeDraftShape(draft);
+    if (opts.prompt !== "v7") applyPassageCitations(draft, prep.passages, prep.allowed);
     return validateDossierCandidate(
       draft,
-      fx.dossier,
+      prep.dossier,
       opts.model,
       fx.evidenceSha256,
       attested,
       undefined,
-      requireAll,
+      opts.prompt === "v7",
     );
   };
-  const base = {
+  const result: BenchResult = {
     slug: fx.slug,
     run,
     prompt: opts.prompt,
     promptVersion: opts.prompt === "v7" ? "v7.0" : DOSSIER_PROMPT_VERSION,
     model: opts.model,
+    ms: 0,
+    valid: false,
+    repaired: false,
+    errors: [],
+    draft: undefined,
   };
-
-  let draft: unknown;
-  let verdict: ReturnType<typeof validate>;
-  let repaired = false;
   try {
-    draft = await writeOnce(opts.model, system, user);
-    verdict = validate(draft);
-    if (!verdict.ok) {
-      repaired = true;
-      const repair = `${user}\n\nYour previous JSON:\n${JSON.stringify(draft)}\n\nIt failed these checks:\n- ${verdict.errors.join("\n- ")}\n\nReturn the full corrected JSON object. Fix only what the checks name; add no new facts.`;
-      draft = await writeOnce(opts.model, system, repair);
-      verdict = validate(draft);
+    const written = await writeAndRepair(opts, prep, validate);
+    Object.assign(result, { draft: written.draft, repaired: written.repaired });
+    let verdict = written.verdict;
+    if (opts.prompt === "k1" && verdict.ok && opts.judge) {
+      result.loop = await runCheckLoop(result.draft, prep.passages, {
+        writer: opts.model,
+        judge: opts.judge,
+      });
+      verdict = validate(result.draft);
+      if (!verdict.ok) result.loop.status = "wait";
     }
+    result.valid = verdict.ok;
+    result.errors = verdict.ok ? [] : verdict.errors;
   } catch (error) {
-    return {
-      ...base,
-      ms: Date.now() - started,
-      valid: false,
-      repaired,
-      errors: [],
-      draft,
-      failure: error instanceof Error ? error.message : String(error),
-    };
+    result.failure = error instanceof Error ? error.message : String(error);
   }
-
-  const evidence = passagesText(passages);
-  const units = collectProse(draft);
-  const result: BenchResult = {
-    ...base,
-    ms: Date.now() - started,
-    valid: verdict.ok,
-    repaired,
-    errors: verdict.ok ? [] : verdict.errors,
-    draft,
-    metrics: scoreProse(units, evidence),
-  };
-  if (opts.judge) {
-    result.judge = opts.judge;
-    // A bad judge reply is recorded, never fatal: the draft and its free metrics still count.
-    try {
-      result.verdicts = await judgeSentences(opts.judge, evidence, narrativeSentences(units));
-    } catch (error) {
-      result.judgeFailure = error instanceof Error ? error.message : String(error);
-    }
-  }
+  result.ms = Date.now() - started;
+  if (!result.failure) await measure(result, opts.judge, passagesText(prep.passages));
   return result;
 }
 
@@ -202,6 +247,17 @@ function pct(n: number, d: number): string {
   return d === 0 ? "—" : `${((100 * n) / d).toFixed(1)}%`;
 }
 
+function loopSummary(loops: readonly LoopOutcome[]): string {
+  const n = (f: (l: LoopOutcome) => number) => loops.reduce((a, l) => a + f(l), 0);
+  const status = (st: LoopOutcome["status"]) => loops.filter((l) => l.status === st).length;
+  return [
+    `loop publish ${status("publish")}/review ${status("review")}/wait ${status("wait")}`,
+    `flagged ${n((l) => l.flaggedFirst)} (names/numbers only ${n((l) => l.flaggedMechanicalOnly)}, judge only ${n((l) => l.flaggedJudgeOnly)}, both ${n((l) => l.flaggedBoth)})`,
+    `still flagged ${n((l) => l.stillFlagged)}`,
+    `dropped ${n((l) => l.dropped.length)}`,
+  ].join(" · ");
+}
+
 function summarizeLine(results: readonly BenchResult[]): string {
   const ok = results.filter((r) => r.metrics);
   const sum = (f: (m: ProseMetrics) => number) =>
@@ -237,6 +293,8 @@ function summarizeLine(results: readonly BenchResult[]): string {
   if (failed > 0) parts.push(`call failures ${failed}`);
   const unjudged = results.filter((r) => r.judgeFailure).length;
   if (unjudged > 0) parts.push(`unjudged ${unjudged}`);
+  const loops = results.flatMap((r) => (r.loop ? [r.loop] : []));
+  if (loops.length > 0) parts.push(loopSummary(loops));
   return parts.join(" · ");
 }
 
@@ -270,7 +328,10 @@ function flagValue(args: readonly string[], name: string): string | undefined {
 function parseRunOptions(rest: readonly string[]): RunOptions {
   const prompt = flagValue(rest, "--prompt");
   const model = flagValue(rest, "--model");
-  if (prompt !== "v7" && prompt !== "v8") throw new Error("--prompt must be v7 or v8");
+  if (prompt !== "v7" && prompt !== "v8" && prompt !== "k1") {
+    throw new Error("--prompt must be v7, v8 or k1");
+  }
+  if (prompt === "k1" && !flagValue(rest, "--judge")) throw new Error("k1 needs --judge");
   if (!model) throw new Error("--model is required; the bench never picks a model for you");
   const judge = flagValue(rest, "--judge");
   if (judge && model.split("/")[1] === judge.split("/")[1]) {
@@ -291,7 +352,7 @@ function parseRunOptions(rest: readonly string[]): RunOptions {
 }
 
 const USAGE =
-  "Usage: knowledge-bench freeze [slug…] | run --prompt v7|v8 --model <spec> [--judge <spec>] [--runs N] [--slugs a,b] [--concurrency N] | report <dir…>";
+  "Usage: knowledge-bench freeze [slug…] | run --prompt v7|v8|k1 --model <spec> [--judge <spec>] [--runs N] [--slugs a,b] [--concurrency N] | report <dir…>";
 
 export async function runKnowledgeBench(args: readonly string[], rootDir = process.cwd()) {
   const [sub, ...rest] = args;

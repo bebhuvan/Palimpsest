@@ -63,10 +63,25 @@ export function isOffEra(heading: string, span: readonly [number, number]): bool
   return ys.length > 0 && ys.every((y) => y < start - 300 || y > end + 300);
 }
 
-export function packToPassages(pack: EvidencePack): Passage[] {
+/** A whole Wikipedia section chosen by the K1 builder (`packet.ts`), already cited. */
+export interface WikiPassageInput {
+  topic: string;
+  heading: string;
+  text: string;
+  cite: string;
+}
+
+/**
+ * Builds the passages. With `wiki` (the K1 builder's full sections) those replace the pack's
+ * clipped `deepWikiSections`/`extraWikiSections`; without it, the v8 bench path is unchanged.
+ */
+export function packToPassages(pack: EvidencePack, wiki?: readonly WikiPassageInput[]): Passage[] {
   const out: Omit<Passage, "id">[] = [];
   const src = pack.allowedSources;
   const span = pack.yearSpan as readonly [number, number];
+  const wikiCites = new Map((wiki ?? []).map((w) => [w.topic.toLowerCase(), w.cite]));
+  const citeTopic = (topic: string) =>
+    citeForTitle(src, topic) ?? wikiCites.get(topic.toLowerCase());
 
   for (const v of pack.voices) {
     out.push({
@@ -76,12 +91,17 @@ export function packToPassages(pack: EvidencePack): Passage[] {
       cite: v.citationId,
     });
   }
-  for (const s of pack.deepWikiSections.filter((x) => !isOffEra(x.heading, span))) {
+  const mainSections = wiki
+    ? wiki.map((w) => ({ topic: w.topic, heading: w.heading, excerpt: w.text, cite: w.cite }))
+    : pack.deepWikiSections
+        .filter((x) => !isOffEra(x.heading, span))
+        .map((x) => ({ ...x, cite: citeForTitle(src, x.topic) }));
+  for (const s of mainSections) {
     out.push({
       group: "source",
       label: `Wikipedia "${s.topic}", ${s.heading}`,
       text: s.excerpt,
-      cite: citeForTitle(src, s.topic),
+      cite: s.cite,
     });
   }
   for (const box of pack.infoboxFacts) {
@@ -89,7 +109,7 @@ export function packToPassages(pack: EvidencePack): Passage[] {
       group: "fact",
       label: `Facts box, "${box.topic}"`,
       text: box.facts.join("; "),
-      cite: citeForTitle(src, box.topic),
+      cite: citeTopic(box.topic),
     });
   }
   if (pack.wikidataFacts.length > 0) {
@@ -148,7 +168,8 @@ export function packToPassages(pack: EvidencePack): Passage[] {
       cite: m.citationId,
     });
   }
-  for (const s of pack.extraWikiSections.filter((x) => !isOffEra(x.heading, span))) {
+  const extra = wiki ? [] : pack.extraWikiSections.filter((x) => !isOffEra(x.heading, span));
+  for (const s of extra) {
     out.push({
       group: "context",
       label: `Wikipedia "${s.topic}", ${s.heading}`,

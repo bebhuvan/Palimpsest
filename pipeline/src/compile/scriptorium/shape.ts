@@ -59,12 +59,47 @@ function fitIntroParagraphs(intro: unknown): void {
   if (Array.isArray(rec.paragraphPassages)) rec.paragraphPassages = kept.map((p) => p.ids);
 }
 
+/** Optional fields and the schema minimum each must meet to be kept. */
+const OPTIONAL_TEXT_MIN: ReadonlyArray<readonly [string, number]> = [
+  ["historiographicalNote", 20],
+  ["archivalSilences", 24],
+];
+
+function textLength(v: unknown): number {
+  return typeof v === "string" ? v.trim().length : 0;
+}
+
+/**
+ * Sentence drops can leave a field shorter than the schema allows. An optional field is then
+ * removed, and an item in a list is removed while the list keeps its minimum (three causal
+ * steps); an entity keeps its curated blurb. Nothing is reworded.
+ */
+function pruneStubs(d: Record<string, unknown>): void {
+  for (const [key, min] of OPTIONAL_TEXT_MIN) {
+    if (key in d && textLength(d[key]) < min) delete d[key];
+  }
+  const chain = records(d.causalChain);
+  const fullSteps = chain.filter((s) => textLength(s.detail) >= 16);
+  if (fullSteps.length >= 3 && fullSteps.length < chain.length) {
+    fullSteps.forEach((step, i) => {
+      step.step = i + 1;
+    });
+    d.causalChain = fullSteps;
+  }
+  if (Array.isArray(d.entityBlurbs)) {
+    d.entityBlurbs = records(d.entityBlurbs).filter(
+      (b) => textLength(b.shortBlurb) >= 16 && textLength(b.longBlurb) >= 32,
+    );
+  }
+}
+
 export function normalizeDraftShape(draft: unknown): void {
   if (!draft || typeof draft !== "object") return;
   const d = draft as Record<string, unknown>;
 
   if (Array.isArray(d.mythVsEvidence)) d.mythVsEvidence = d.mythVsEvidence.slice(0, 2);
   fitIntroParagraphs(d.historianIntro);
+  pruneStubs(d);
 
   const chain = records(d.causalChain);
   for (const step of chain) step.discipline = toDiscipline(step.discipline) ?? "archaeology";

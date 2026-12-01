@@ -212,4 +212,18 @@ describe("Scriptorium sentence splitting", () => {
     expect(draft.historianIntro.paragraphs[3]).toBe(`${para(4)} ${para(5)}`);
     expect(draft.historianIntro.paragraphPassages).toEqual([["P1"], ["P3"], ["P4"], ["P5", "P6"]]);
   });
+
+  it("removes stubs left by sentence drops without rewording anything", () => {
+    const step = (detail: string) => ({ discipline: "archaeology", title: "A step", detail });
+    const long = "A detail long enough to keep as it is.";
+    const draft: Record<string, unknown> = {
+      historiographicalNote: "Too short.",
+      causalChain: [step(long), step("Stub."), step(long), step(long)],
+      entityBlurbs: [{ shortBlurb: "A short blurb here.", longBlurb: "Cut." }],
+    };
+    normalizeDraftShape(draft);
+    expect(draft.historiographicalNote).toBeUndefined();
+    expect((draft.causalChain as unknown[]).length).toBe(3);
+    expect(draft.entityBlurbs).toEqual([]);
+  });
 });

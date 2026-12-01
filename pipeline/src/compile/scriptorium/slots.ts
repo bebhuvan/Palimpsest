@@ -99,7 +99,7 @@ export function computedNumbers(pack: EvidencePack): string[] {
   const [start, end] = pack.yearSpan;
   if (end > start) {
     out.push(
-      `This dossier covers ${formatYear(start)} to ${formatYear(end)}, a span of ${yearsBetween(start, end)} years.`,
+      `From ${formatYear(start)} to ${formatYear(end)} is ${yearsBetween(start, end)} years.`,
     );
   }
   for (const r of pack.dynastyTree) {

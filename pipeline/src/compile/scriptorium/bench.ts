@@ -193,7 +193,9 @@ async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promis
     const written = await writeAndRepair(opts, prep, validate);
     Object.assign(result, { draft: written.draft, repaired: written.repaired });
     let verdict = written.verdict;
-    if (opts.prompt === "k1" && verdict.ok && opts.judge) {
+    // The loop runs on any parsed draft: its sentence gates fix what a section repair missed
+    // (K1c run 2 lost a draft to one surviving "not merely" that the loop never saw).
+    if (opts.prompt === "k1" && result.draft && opts.judge) {
       result.loop = await runCheckLoop(result.draft, prep.passages, {
         writer: opts.model,
         judge: opts.judge,

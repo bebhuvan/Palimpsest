@@ -870,7 +870,7 @@ function collectCatalogAttestedTexts(dossier: Dossier): string[] {
   return out.filter(Boolean);
 }
 
-async function buildEvidencePack(dossier: Dossier, vault: Vault) {
+export async function buildEvidencePack(dossier: Dossier, vault: Vault) {
   const { deepWikiSections, extraWikiSections, infoboxFacts, wikidataFacts, attestedTexts } =
     await collectDeepContext(vault, dossier);
   const multilingual = await buildMultilingualPack(dossier, vault, attestedTexts);
@@ -971,7 +971,7 @@ async function buildEvidencePack(dossier: Dossier, vault: Vault) {
   return { pack, evidenceSha256, attestedYears };
 }
 
-type EvidencePack = Awaited<ReturnType<typeof buildEvidencePack>>["pack"];
+export type EvidencePack = Awaited<ReturnType<typeof buildEvidencePack>>["pack"];
 
 function buildAllowedSets(dossier: Dossier) {
   return {
@@ -1188,6 +1188,14 @@ function buildUserPrompt(pack: EvidencePack, baseBytes = 0): string {
     "Ground every claim in the evidence pack below (prefer infoboxFacts, deepWikiSections, voices, archivalTable, and museumWorks over curatedIntro if figures differ):",
     JSON.stringify(corePack),
   ].join("\n\n");
+}
+
+/** The live `v7` dossier prompts, exposed so the Scriptorium bench can score them as its baseline. */
+export function buildV7Prompts(
+  pack: EvidencePack,
+  baseBytes: number,
+): { system: string; user: string } {
+  return { system: SYSTEM_PROMPT, user: buildUserPrompt(pack, baseBytes) };
 }
 
 const TOUR_GUIDE_OPENER_RE =
@@ -1407,10 +1415,17 @@ function checkMultilingualContrastCompleteness(
   }
 }
 
-function checkDossierSpecificOverlay(overlay: SynthesisOverlay, dossier: Dossier): string[] {
+function checkDossierSpecificOverlay(
+  overlay: SynthesisOverlay,
+  dossier: Dossier,
+  requireAllSections: boolean,
+): string[] {
   const errors = checkDossierV5Prose(overlay);
   checkIntroProseGates(overlay, dossier, errors);
   checkExtraProseHygiene(collectOverlayProseStrings(overlay), "overlay", errors);
+  checkMultilingualContrastCompleteness(overlay, dossier, errors);
+  // The Scriptorium writes these sections only when evidence supports them (BUILD_PLAN §10.1 rule 4).
+  if (!requireAllSections) return errors;
 
   if (!overlay.historiographicalNote || overlay.historiographicalNote.trim().length < 20) {
     errors.push("historiographicalNote (>=20 chars) is required on all dossiers.");
@@ -1427,7 +1442,6 @@ function checkDossierSpecificOverlay(overlay: SynthesisOverlay, dossier: Dossier
   if ((overlay.mythVsEvidence ?? []).length === 0 || mythEvidenceChars < 200) {
     errors.push("mythVsEvidence must include >= 1 item with >= 200 total chars of evidence.");
   }
-  checkMultilingualContrastCompleteness(overlay, dossier, errors);
   return errors;
 }
 
@@ -1437,6 +1451,7 @@ export function validateParsedOverlay(
   dossier: Dossier,
   modelSpec: string,
   evidenceSha256: string,
+  requireAllSections = true,
 ): { ok: true; overlay: SynthesisOverlay } | { ok: false; errors: string[] } {
   const base =
     typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
@@ -1461,7 +1476,7 @@ export function validateParsedOverlay(
     };
   }
   const semanticVerdict = verifySynthesisOverlay(parsedSchema.data, buildAllowedSets(dossier));
-  const extraErrors = checkDossierSpecificOverlay(parsedSchema.data, dossier);
+  const extraErrors = checkDossierSpecificOverlay(parsedSchema.data, dossier, requireAllSections);
   const allErrors = [...(semanticVerdict.ok ? [] : semanticVerdict.errors), ...extraErrors];
   return allErrors.length > 0
     ? { ok: false, errors: allErrors }
@@ -1482,10 +1497,17 @@ export function validateDossierCandidate(
   evidenceSha256: string,
   attestedYears?: ReadonlySet<number>,
   maxCompiledBytes = SIMULATED_DOSSIER_MAX_BYTES,
+  requireAllSections = true,
 ):
   | { ok: true; overlay: SynthesisOverlay; compiledBytes: number }
   | { ok: false; errors: string[] } {
-  const baseVerdict = validateParsedOverlay(parsed, dossier, modelSpec, evidenceSha256);
+  const baseVerdict = validateParsedOverlay(
+    parsed,
+    dossier,
+    modelSpec,
+    evidenceSha256,
+    requireAllSections,
+  );
   if (!baseVerdict.ok) return baseVerdict;
 
   const errors: string[] = [];

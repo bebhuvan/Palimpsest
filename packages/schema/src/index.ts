@@ -69,6 +69,7 @@ export {
   type TrailsIndex,
   TrailsIndexSchema,
 } from "./atlas.ts";
+export { CHARTER, CHARTER_VERSION } from "./charter.ts";
 export {
   CULTURE_DATE_PRECISIONS,
   CULTURE_ERA_BOUNDS,

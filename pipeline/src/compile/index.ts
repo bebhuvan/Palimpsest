@@ -15,3 +15,4 @@ export {
 export { type R2SyncOptions, runR2Sync } from "./r2-sync.ts";
 export { buildReliefTiles } from "./relief-tiles.ts";
 export { runSynthesize } from "./run-synthesize.ts";
+export { runKnowledgeBench } from "./scriptorium/bench.ts";

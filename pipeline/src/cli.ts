@@ -14,6 +14,7 @@ import {
   runBuild,
   runEnrich,
   runHarvestPolities,
+  runKnowledgeBench,
   runR2Sync,
   runSynthesize,
   runSynthesizePolities,
@@ -609,6 +610,8 @@ if (command === "build") {
   await runSynthesize(parseSynthesizeArgs(process.argv.slice(3)));
 } else if (command === "synthesize-polities") {
   await runSynthesizePolities(parsePolityCliArgs(process.argv.slice(3)));
+} else if (command === "knowledge-bench") {
+  await runKnowledgeBench(process.argv.slice(3));
 } else if (command === "enrich") {
   await runEnrich(parseEnrichArgs(process.argv.slice(3)));
 } else if (command === "r2-sync") {
@@ -617,7 +620,7 @@ if (command === "build") {
   runD1Seed(command === "d1-seed-remote" ? "remote" : "local");
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
+    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
   );
   process.exit(1);
 }

@@ -1,0 +1,131 @@
+import { CHARTER, CHARTER_VERSION, INSIGHT_DISCIPLINES } from "@palimpsest/schema";
+import type { EvidencePack } from "../synthesis.ts";
+import { formatPassages, type Passage } from "./passages.ts";
+
+/**
+ * The dossier recipe and its writer prompt (BUILD_PLAN §10.2 parts 1–2), prompt `v8`.
+ * Differences from the live `v7` prompt, each from the §9 trial or the rev. 1 review:
+ * evidence arrives as numbered passages instead of a JSON dump; the writer cites passages per
+ * item so sentences can be traced; historiography, myths and archival silences are written
+ * only when a passage supports them; the voice comes from the charter as positive guidance
+ * rather than a wall of bans; and the style example is marked style-only, on a topic far from
+ * any bench dossier, so its facts are not borrowed.
+ */
+
+export const DOSSIER_PROMPT_VERSION = `v8.0+${CHARTER_VERSION}`;
+
+const STYLE_EXAMPLE = [
+  "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
+  "Inside, they climbed notched poles in the dark with ore on their backs. How many died there is still argued over. Officials and priests at the time complained of the deaths and of whole families fleeing mita villages, but no reliable count survives.",
+].join("\n\n");
+
+const OUTPUT_SHAPE = [
+  "{",
+  '  "historianIntro": { "headline": string, "paragraphs": string[] (3-4 paragraphs, 300-600 chars each), "paragraphPassages": string[][] (passage ids for each paragraph, same order), "watchFor": string[] (3-5 concrete things to notice, >=16 chars each), "citations": string[] },',
+  '  "multilingualContrasts": [ { "lang": string, "englishContrast": string (16-320 chars), "passages": string[] } ] (exactly one per other-language passage lang),',
+  '  "facetBriefings": [ { "facet": string (from populatedFacets; 2-4 unique), "headline": string, "summary": string (160-440 chars, adds to the intro, never repeats it), "passages": string[], "citations": string[] } ],',
+  `  "causalChain": [ { "step": 1..5, "discipline": one of ${INSIGHT_DISCIPLINES.join("|")}, "title": string (4-115 chars), "detail": string (140-560 chars), "passages": string[], "citations": string[] } ] (3-5 steps),`,
+  '  "deepInsights": [ { "discipline": (unique, same list), "headline": string (8-145 chars), "mechanism": string (12-280 chars), "insight": string (360-960 chars), "passages": string[], "citations": string[] } ] (3-4 items),',
+  '  "connectionInsights": [ { "arcId": string (a curated link id), "summary": string (80-320 chars), "passages": string[], "citations": string[] } ],',
+  '  "entityBlurbs": [ { "entityId": string (an Entity id), "shortBlurb": string (>=16 chars), "longBlurb": string (120-420 chars), "passages": string[], "citations": string[] } ],',
+  "  OPTIONAL — include each only when a passage supports it, otherwise leave the key out:",
+  '  "historiographicalNote": string (>=20 chars; only if passages show scholars, traditions or sources that disagree or changed their view),',
+  '  "mythVsEvidence": [ { "myth": string (12-250 chars), "evidence": string (200-680 chars), "passages": string[], "citations": string[] } ] (only for a misconception or contested claim a passage names),',
+  '  "archivalSilences": string (240-760 chars; only if passages say which records survive or whose voices are missing)',
+  "}",
+].join("\n");
+
+export function buildDossierSystemPrompt(): string {
+  return [
+    `You write for Palimpsest. ${CHARTER.purpose}`,
+    `Your reader: ${CHARTER.audience}`,
+    "",
+    "HOW TO WRITE",
+    ...CHARTER.voice.map((v) => `- ${v.rule}`),
+    "",
+    "WHAT MUST BE TRUE",
+    ...CHARTER.invariants.slice(0, 5).map((i) => `- ${i.rule}`),
+    "- Every fact you write comes from the numbered passages. If you know something that is not in them, leave it out, however sure you are.",
+    "- Explain a term using what the passages say about it. If no passage explains it, describe only what the passages show, or leave the term out.",
+    "- People 'living at the same time elsewhere' and curated links are context. Write contact, influence or trade between places only where a passage states it.",
+    "- Quote people of the time only from Voice passages, with who wrote it and when.",
+    "",
+    "HOW TO CITE",
+    "- For each item, list the passage ids you used in its passages field (for intro paragraphs, in paragraphPassages).",
+    "- For each item's citations, use the cite ids shown on those passages. Use only ids that appear as cite: values.",
+    "",
+    "STYLE EXAMPLE. Copy the manner, never the facts: this is about a different place and none of it is evidence.",
+    STYLE_EXAMPLE,
+    "",
+    "Return one raw JSON object, no commentary, in this shape:",
+    OUTPUT_SHAPE,
+  ].join("\n");
+}
+
+export function buildDossierUserPrompt(pack: EvidencePack, passages: readonly Passage[]): string {
+  const langs = pack.multilingual.map((m) => m.lang);
+  return [
+    `Write the dossier "${pack.title}" (${pack.eraLabel}; ${pack.subtitle}).`,
+    `populatedFacets: ${pack.populatedFacets.join(", ")}.`,
+    langs.length > 0
+      ? `Write one multilingualContrasts item for each of these langs: ${langs.join(", ")}. Say how that language's article frames the subject differently, not how it spells names.`
+      : "There are no other-language passages; leave multilingualContrasts empty.",
+    pack.peekDoorNames.length > 0
+      ? `Where they fit naturally, name some of these in the intro: ${pack.peekDoorNames.join(", ")}.`
+      : "",
+    "",
+    "PASSAGES",
+    formatPassages(passages),
+    "",
+    "REMINDERS: every fact from the passages above; explain hard terms in the same sentence; hard history plainly; contact only where a passage states it; optional sections only when supported; JSON only.",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+/**
+ * Replaces each item's citations with the cite ids of the passages it lists, when those exist
+ * and are allowed. The writer's own citation list is the fallback, so a draft that cites
+ * passages correctly can never fail on a mistyped citation id.
+ */
+export function applyPassageCitations(
+  draft: unknown,
+  passages: readonly Passage[],
+  allowedIds: ReadonlySet<string>,
+): void {
+  const citeById = new Map(passages.map((p) => [p.id, p.cite]));
+  const fix = (item: Record<string, unknown>, ids: unknown): void => {
+    if (!Array.isArray(ids)) return;
+    const cites = [
+      ...new Set(
+        ids
+          .map((id) => citeById.get(String(id)))
+          .filter((c): c is string => c !== undefined && allowedIds.has(c)),
+      ),
+    ];
+    if (cites.length > 0) item.citations = cites;
+  };
+  if (!draft || typeof draft !== "object") return;
+  const d = draft as Record<string, unknown>;
+  const intro = d.historianIntro as Record<string, unknown> | undefined;
+  if (intro && Array.isArray(intro.paragraphPassages)) {
+    fix(intro, intro.paragraphPassages.flat());
+  }
+  for (const key of [
+    "facetBriefings",
+    "causalChain",
+    "deepInsights",
+    "connectionInsights",
+    "entityBlurbs",
+    "mythVsEvidence",
+  ]) {
+    const list = d[key];
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (item && typeof item === "object") {
+        const rec = item as Record<string, unknown>;
+        fix(rec, rec.passages);
+      }
+    }
+  }
+}

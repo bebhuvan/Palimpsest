@@ -20,7 +20,7 @@ import {
 } from "./dossier-recipe.ts";
 import { judgeSentences, type SentenceVerdict } from "./judge.ts";
 import { collectProse, narrativeSentences, type ProseMetrics, scoreProse } from "./metrics.ts";
-import { type Passage, packToPassages, passagesText } from "./passages.ts";
+import { meanwhileFor, type Passage, packToPassages, passagesText } from "./passages.ts";
 import { normalizeDraftShape } from "./shape.ts";
 
 /**
@@ -59,6 +59,8 @@ interface BenchResult {
   failure?: string | undefined;
   judgeFailure?: string | undefined;
   loop?: LoopOutcome | undefined;
+  /** K1c: same-time people and links, written by code instead of the writer. */
+  meanwhile?: string[] | undefined;
 }
 
 const WRITER_TIMEOUT_MS = 900_000;
@@ -77,7 +79,7 @@ function prepare(prompt: PromptId, fx: BenchFixture): Prepared {
     throw new Error(`Fixture ${fx.slug} predates K1; re-run knowledge-bench freeze.`);
   }
   const k1 = prompt === "k1" ? fx.scriptorium : undefined;
-  const passages = packToPassages(fx.pack, k1?.wikiPassages);
+  const passages = packToPassages(fx.pack, k1?.wikiPassages, k1?.glossary);
   const dossier = k1
     ? { ...fx.dossier, sources: [...fx.dossier.sources, ...k1.addedSources] }
     : fx.dossier;
@@ -198,6 +200,7 @@ async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promis
   } catch (error) {
     result.failure = error instanceof Error ? error.message : String(error);
   }
+  if (opts.prompt === "k1") result.meanwhile = meanwhileFor(fx.pack, prep.passages);
   result.ms = Date.now() - started;
   if (!result.failure) await measure(result, opts.judge, passagesText(prep.passages));
   return result;

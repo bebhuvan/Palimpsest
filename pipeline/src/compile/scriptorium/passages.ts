@@ -1,4 +1,5 @@
 import type { EvidencePack } from "../synthesis.ts";
+import { computedNumbers, contemporaryIsContact, linkIsContact, meanwhileLines } from "./slots.ts";
 
 /**
  * Turns a dossier evidence pack into numbered passages (BUILD_PLAN §10.2 part 3). The writer
@@ -71,11 +72,22 @@ export interface WikiPassageInput {
   cite: string;
 }
 
+/** A hard term's own Wikipedia article, first sentence only, chosen by the K1c builder. */
+export interface GlossaryInput {
+  term: string;
+  text: string;
+  cite: string;
+}
+
 /**
  * Builds the passages. With `wiki` (the K1 builder's full sections) those replace the pack's
  * clipped `deepWikiSections`/`extraWikiSections`; without it, the v8 bench path is unchanged.
  */
-export function packToPassages(pack: EvidencePack, wiki?: readonly WikiPassageInput[]): Passage[] {
+export function packToPassages(
+  pack: EvidencePack,
+  wiki?: readonly WikiPassageInput[],
+  glossary: readonly GlossaryInput[] = [],
+): Passage[] {
   const out: Omit<Passage, "id">[] = [];
   const src = pack.allowedSources;
   const span = pack.yearSpan as readonly [number, number];
@@ -136,14 +148,7 @@ export function packToPassages(pack: EvidencePack, wiki?: readonly WikiPassageIn
       cite: r.citations[0],
     });
   }
-  for (const c of pack.contemporaries) {
-    const life = [c.birthYear, c.deathYear].map((y) => y ?? "?").join("–");
-    out.push({
-      group: "people",
-      label: `Living at the same time elsewhere (not connected unless a source says so): ${c.name}, ${c.role}, ${c.place} (${life})`,
-      text: c.blurb,
-    });
-  }
+  if (!wiki) out.push(...v8Contemporaries(pack));
   for (const e of pack.entities) {
     out.push({
       group: "people",
@@ -177,6 +182,31 @@ export function packToPassages(pack: EvidencePack, wiki?: readonly WikiPassageIn
       cite: citeForTitle(src, s.topic),
     });
   }
+
+  out.push(...(wiki ? k1Slots(pack, out, glossary) : v8Links(pack)));
+
+  return out
+    .filter((p) => p.text.trim().length > 0)
+    .map((p, i) => ({ ...p, id: `P${String(i + 1).padStart(2, "0")}` }));
+}
+
+/** v8 path: every contemporary, with a warning; K1c gives the writer only connected ones. */
+function v8Contemporaries(pack: EvidencePack): Omit<Passage, "id">[] {
+  const out: Omit<Passage, "id">[] = [];
+  for (const c of pack.contemporaries) {
+    const life = [c.birthYear, c.deathYear].map((y) => y ?? "?").join("–");
+    out.push({
+      group: "people",
+      label: `Living at the same time elsewhere (not connected unless a source says so): ${c.name}, ${c.role}, ${c.place} (${life})`,
+      text: c.blurb,
+    });
+  }
+  return out;
+}
+
+/** v8 path: every curated link, with a warning; K1c gives the writer only contact links. */
+function v8Links(pack: EvidencePack): Omit<Passage, "id">[] {
+  const out: Omit<Passage, "id">[] = [];
   for (const c of pack.connections) {
     out.push({
       group: "link",
@@ -185,10 +215,62 @@ export function packToPassages(pack: EvidencePack, wiki?: readonly WikiPassageIn
       cite: c.citations[0],
     });
   }
+  return out;
+}
 
-  return out
-    .filter((p) => p.text.trim().length > 0)
-    .map((p, i) => ({ ...p, id: `P${String(i + 1).padStart(2, "0")}` }));
+const K1_SLOT_LABEL_RE = /^(?:Worked out from|What "|Person of the time)/;
+
+/**
+ * K1c slots (§10.2 part 3, invariant I2): computed numbers and glossary entries, then only the
+ * contemporaries and curated links the evidence itself connects. The rest go to `meanwhileFor`.
+ */
+function k1Slots(
+  pack: EvidencePack,
+  core: readonly Omit<Passage, "id">[],
+  glossary: readonly GlossaryInput[],
+): Omit<Passage, "id">[] {
+  const texts = core.map((p) => `${p.label}\n${p.text}`);
+  const all = texts.join("\n");
+  const out: Omit<Passage, "id">[] = [];
+  const numbers = computedNumbers(pack);
+  if (numbers.length > 0) {
+    out.push({ group: "fact", label: "Worked out from the dates above", text: numbers.join(" ") });
+  }
+  for (const g of glossary) {
+    out.push({
+      group: "context",
+      label: `What "${g.term}" means (Wikipedia)`,
+      text: g.text,
+      cite: g.cite,
+    });
+  }
+  for (const c of pack.contemporaries.filter((x) => contemporaryIsContact(x, all))) {
+    out.push({
+      group: "people",
+      label: `Person of the time, also named above: ${c.name}, ${c.role}, ${c.place}`,
+      text: c.blurb,
+    });
+  }
+  for (const c of pack.connections.filter((x) => linkIsContact(x, texts))) {
+    out.push({
+      group: "link",
+      label: `Curated link ${c.id} (${c.kind}): ${c.from} → ${c.to}. A passage above names both ends; write only the contact that passage states.`,
+      text: `${c.label}. ${c.summary}`,
+      cite: c.citations[0],
+    });
+  }
+  return out;
+}
+
+/** What the writer was not given: same-time people and links, as code-written lines. */
+export function meanwhileFor(pack: EvidencePack, passages: readonly Passage[]): string[] {
+  const core = passages.filter((p) => p.group !== "link" && !K1_SLOT_LABEL_RE.test(p.label));
+  const texts = core.map((p) => `${p.label}\n${p.text}`);
+  const all = texts.join("\n");
+  return meanwhileLines(
+    pack.connections.filter((c) => !linkIsContact(c, texts)),
+    pack.contemporaries.filter((c) => !contemporaryIsContact(c, all)),
+  );
 }
 
 export function formatPassages(passages: readonly Passage[]): string {

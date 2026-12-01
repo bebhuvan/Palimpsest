@@ -2,7 +2,8 @@ import type { Dossier, SourceCitation } from "@palimpsest/schema";
 import { type ParsedWikipediaArticle, parseWikipediaBundle } from "../../sources/index.ts";
 import type { Vault } from "../../vault/index.ts";
 import type { EvidencePack } from "../synthesis.ts";
-import { isOffEra, type WikiPassageInput } from "./passages.ts";
+import { buildGlossary, glossaryTerms, sectionKey } from "./glossary.ts";
+import { type GlossaryInput, isOffEra, type WikiPassageInput } from "./passages.ts";
 
 /**
  * The K1 evidence builder (BUILD_PLAN §10.2 part 3, §10.5 findings 1, 4, 5). It re-reads every
@@ -113,12 +114,15 @@ export interface ScriptoriumPacket {
   /** Sources the dossier lacked: one per Wikipedia article now cited directly. */
   addedSources: SourceCitation[];
   wikiPassages: WikiPassageInput[];
+  /** K1c: one definition per hard term, from that term's own article. */
+  glossary?: GlossaryInput[];
 }
 
 export async function buildScriptoriumPacket(
   vault: Vault,
   dossier: Dossier,
   pack: EvidencePack,
+  glossaryStore: Vault,
 ): Promise<ScriptoriumPacket> {
   const topics = [
     ...new Set([...pack.deepWikiSections, ...pack.extraWikiSections].map((s) => s.topic)),
@@ -132,10 +136,12 @@ export async function buildScriptoriumPacket(
   );
   const addedSources: SourceCitation[] = [];
   const groups: Candidate[][] = [];
+  const articles: ParsedWikipediaArticle[] = [];
   for (const topic of topics) {
     const hit = await vault.get("wikipedia", `en:${topic}`);
     if (hit.status !== "hit") continue;
     const wp = parseWikipediaBundle(hit.bytes, "en", { full: true });
+    articles.push(wp);
     let cite = existing.get(wp.url);
     if (!cite) {
       cite = `wp-en-${slugify(wp.title)}-${wp.revision}`;
@@ -151,5 +157,11 @@ export async function buildScriptoriumPacket(
     }
     groups.push(sectionCandidates(wp, cite, terms, span));
   }
-  return { addedSources, wikiPassages: pickWithinBudget(groups) };
+  const wikiPassages = pickWithinBudget(groups);
+  const topicSet = new Set(topics.map((t) => t.toLowerCase()));
+  const picked = new Set(wikiPassages.map((w) => sectionKey(w.topic, w.heading)));
+  const glossary = await buildGlossary(glossaryStore, glossaryTerms(articles, topicSet, picked));
+  const known = new Set([...existing.values(), ...addedSources.map((s) => s.id)]);
+  addedSources.push(...glossary.sources.filter((s) => !known.has(s.id)));
+  return { addedSources, wikiPassages, glossary: glossary.entries };
 }

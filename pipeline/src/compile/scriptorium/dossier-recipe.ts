@@ -12,7 +12,7 @@ import { formatPassages, type Passage } from "./passages.ts";
  * any bench dossier, so its facts are not borrowed.
  */
 
-export const DOSSIER_PROMPT_VERSION = `v8.3+${CHARTER_VERSION}`;
+export const DOSSIER_PROMPT_VERSION = `v8.4+${CHARTER_VERSION}`;
 
 const STYLE_EXAMPLE = [
   "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
@@ -43,7 +43,7 @@ const OUTPUT_SHAPE = [
   '  "facetBriefings": [ { "facet": string (from populatedFacets; 2-4 unique), "headline": string, "summary": string (160-440 chars, adds to the intro, never repeats it), "passages": string[], "citations": string[] } ],',
   `  "causalChain": [ { "step": 1..5, "discipline": one of ${INSIGHT_DISCIPLINES.join("|")}, "title": string (4-115 chars), "detail": string (140-560 chars), "passages": string[], "citations": string[] } ] (3-5 steps),`,
   '  "deepInsights": [ { "discipline": (unique, same list), "headline": string (8-145 chars), "mechanism": string (12-280 chars), "insight": string (360-960 chars), "passages": string[], "citations": string[] } ] (3-4 items),',
-  '  "connectionInsights": [ { "arcId": string (a curated link id), "summary": string (80-320 chars), "passages": string[], "citations": string[] } ],',
+  '  "connectionInsights": [ { "arcId": string (the id of a Curated link passage), "summary": string (80-320 chars, the contact a passage states), "passages": string[], "citations": string[] } ] (one per Curated link passage; empty if there are none),',
   '  "entityBlurbs": [ { "entityId": string (an Entity id), "shortBlurb": string (>=16 chars), "longBlurb": string (120-420 chars), "passages": string[], "citations": string[] } ],',
   "  OPTIONAL — include each only when a passage supports it, otherwise leave the key out:",
   '  "historiographicalNote": string (>=20 chars; only if passages show scholars, traditions or sources that disagree or changed their view),',
@@ -66,7 +66,8 @@ export function buildDossierSystemPrompt(): string {
     "WHAT MUST BE TRUE",
     ...CHARTER.invariants.slice(0, 5).map((i) => `- ${i.rule}`),
     "- Every fact you write comes from the numbered passages. If you know something that is not in them, leave it out, however sure you are.",
-    "- Explain a term using what the passages say about it. If no passage explains it, describe only what the passages show, or leave the term out.",
+    '- Explain a term using what the passages say about it; "What X means" passages give the plain meaning of hard terms. If no passage explains a term, describe only what the passages show, or leave it out.',
+    '- For durations (how long a reign lasted, how many years a period spans) use the "Worked out from the dates" passage; never do your own date arithmetic.',
     "- People 'living at the same time elsewhere' and curated links are context. Write contact, influence or trade between places only where a passage states it.",
     "- Quote people of the time only from Voice passages, with who wrote it and when.",
     "- Keep who did what to whom exactly as the passage says: who paid, who received, who attacked, which historians said what, and whether they were earlier or later.",
@@ -84,6 +85,12 @@ export function buildDossierSystemPrompt(): string {
   ].join("\n");
 }
 
+/** Only names the passages mention: a door name with no passage invites a same-time aside. */
+function doorNamesInPassages(pack: EvidencePack, passages: readonly Passage[]): string[] {
+  const text = passages.map((p) => `${p.label} ${p.text}`.toLowerCase()).join("\n");
+  return pack.peekDoorNames.filter((n) => text.includes(n.toLowerCase()));
+}
+
 export function buildDossierUserPrompt(pack: EvidencePack, passages: readonly Passage[]): string {
   const langs = pack.multilingual.map((m) => m.lang);
   return [
@@ -92,8 +99,8 @@ export function buildDossierUserPrompt(pack: EvidencePack, passages: readonly Pa
     langs.length > 0
       ? `Write one multilingualContrasts item for each of these langs: ${langs.join(", ")}. Say how that language's article frames the subject differently, not how it spells names.`
       : "There are no other-language passages; leave multilingualContrasts empty.",
-    pack.peekDoorNames.length > 0
-      ? `Where they fit naturally, name some of these in the intro: ${pack.peekDoorNames.join(", ")}.`
+    doorNamesInPassages(pack, passages).length > 0
+      ? `Where they fit naturally, name some of these in the intro: ${doorNamesInPassages(pack, passages).join(", ")}.`
       : "",
     "",
     "PASSAGES",

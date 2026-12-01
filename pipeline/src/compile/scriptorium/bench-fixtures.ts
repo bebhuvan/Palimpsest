@@ -44,6 +44,8 @@ export async function freezeBenchFixtures(
   slugs: readonly string[],
 ): Promise<void> {
   const vault = new Vault(join(rootDir, "data/vault"));
+  // Glossary articles go to a bench-only store: freezing never writes the shared vault.
+  const glossaryStore = new Vault(join(benchDir(rootDir), "glossary-vault"));
   try {
     const { dossiers } = await buildSeedContent(vault, loadLocalArchivesCorpus().excerpts, {
       applySynthesis: false,
@@ -62,7 +64,7 @@ export async function freezeBenchFixtures(
         evidenceSha256,
         attestedYears: [...attestedYears].sort((a, b) => a - b),
         baseBytes: Buffer.byteLength(JSON.stringify(dossier), "utf8"),
-        scriptorium: await buildScriptoriumPacket(vault, dossier, pack),
+        scriptorium: await buildScriptoriumPacket(vault, dossier, pack, glossaryStore),
       };
       const body = JSON.stringify(fixture);
       writeFileSync(join(dir, `${slug}.json`), body);
@@ -71,6 +73,7 @@ export async function freezeBenchFixtures(
     }
   } finally {
     vault.close();
+    glossaryStore.close();
   }
 }
 

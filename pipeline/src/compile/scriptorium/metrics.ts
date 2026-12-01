@@ -69,8 +69,24 @@ export function narrativeSentences(units: readonly ProseUnit[]): string[] {
     .filter((s) => s.length > 25);
 }
 
-function splitSentences(text: string): string[] {
-  return (text.match(/[^.!?]+(?:[.!?]+["”’)]?|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
+const ABBREVIATION_END_RE =
+  /(?:\b(?:c|ca|St|Dr|Mr|Mrs|Ms|vs|cf|al|No|Vol|pp?|e\.g|i\.e)\.|\b\p{Lu}\.)$/u;
+
+/**
+ * Splits prose into sentences without breaking at "c. 2600 BCE", "St. Mark", initials or
+ * decimals. The check loop deletes whole sentences, so a split mid-sentence would leave
+ * broken text behind (seen in K1 run 2: "Morel's campaigns, these efforts helped…").
+ */
+export function splitSentences(text: string): string[] {
+  const parts = text.split(/(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[\p{Lu}\d])/u);
+  const out: string[] = [];
+  for (const part of parts) {
+    const prev = out.at(-1);
+    if (prev !== undefined && ABBREVIATION_END_RE.test(prev))
+      out[out.length - 1] = `${prev} ${part}`;
+    else out.push(part);
+  }
+  return out.map((x) => x.trim()).filter(Boolean);
 }
 
 function norm(s: string): string {
@@ -152,8 +168,11 @@ export function groundingCheck(text: string, evidenceText: string, contextText: 
         .filter((n) => !NAME_STOPWORDS.has(n) && n.length > 3),
     ),
   ];
+  // "Muslims" is grounded by "Muslim", "Arabs" by "Arab": plurals are not new names.
+  const inEvidence = (n: string): boolean =>
+    ev.includes(norm(n)) || ev.includes(norm(n.replace(/(?:es|s)$/, "")));
   const ungroundedNames = names.filter(
-    (n) => !ev.includes(norm(n)) && !n.split(/\s+/).every((w) => ordinary(w.replace(/['’]s$/, ""))),
+    (n) => !inEvidence(n) && !n.split(/\s+/).every((w) => ordinary(w.replace(/['’]s$/, ""))),
   );
   return { numbers, ungroundedNumbers, names, ungroundedNames };
 }

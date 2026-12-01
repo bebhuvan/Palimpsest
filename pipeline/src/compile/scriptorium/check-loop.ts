@@ -1,7 +1,7 @@
 import { checkProse } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
 import { judgeSentences } from "./judge.ts";
-import { groundingCheck } from "./metrics.ts";
+import { groundingCheck, splitSentences } from "./metrics.ts";
 import type { Passage } from "./passages.ts";
 
 /**
@@ -112,10 +112,6 @@ export function collectProseItems(draft: unknown): ProseItem[] {
   return d ? [...introItems(d), ...listItems(d), ...topLevelItems(d)] : [];
 }
 
-function splitKeepingText(text: string): string[] {
-  return (text.match(/[^.!?]+(?:[.!?]+["”’)]?|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
-}
-
 interface SentenceFlag {
   key: string;
   sentence: string;
@@ -130,9 +126,37 @@ interface CheckContext {
   judge: string;
 }
 
-function evidenceFor(ids: readonly string[], ctx: CheckContext): string {
-  const cited = ctx.passages.filter((p) => ids.includes(p.id));
-  return cited.length > 0 ? cited.map((p) => `${p.label}\n${p.text}`).join("\n") : ctx.allText;
+function passageText(p: Passage): string {
+  return `${p.label}\n${p.text}`;
+}
+
+/**
+ * Citation repair without a model call: when an item names something that sits in a passage it
+ * did not cite, that passage is added to its list. A wrong citation is a bookkeeping slip, not
+ * an invented fact, and must never cost the sentence (K1 run 2 dropped true sentences this way).
+ */
+function reciteFromPassages(
+  items: readonly ProseItem[],
+  ctx: CheckContext,
+  draftText: string,
+): void {
+  const grounds = (token: string, p: Passage): boolean => {
+    const g = groundingCheck(token, passageText(p), draftText);
+    return g.ungroundedNames.length + g.ungroundedNumbers.length === 0;
+  };
+  for (const item of items) {
+    const cited = new Set(item.passages());
+    const citedText = ctx.passages
+      .filter((p) => cited.has(p.id))
+      .map(passageText)
+      .join("\n");
+    const { ungroundedNames, ungroundedNumbers } = groundingCheck(item.get(), citedText, draftText);
+    for (const token of [...ungroundedNames, ...ungroundedNumbers]) {
+      const hit = ctx.passages.find((p) => !cited.has(p.id) && grounds(token, p));
+      if (hit) cited.add(hit.id);
+    }
+    if (cited.size > item.passages().length) item.setPassages([...cited]);
+  }
 }
 
 /**
@@ -150,7 +174,7 @@ async function judgeWithRetry(judge: string, evidence: string, sentences: readon
 /** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
 async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
   const rows = items.flatMap((item) =>
-    splitKeepingText(item.get())
+    splitSentences(item.get())
       .filter((s) => s.length > 25)
       .map((sentence) => ({ item, sentence })),
   );
@@ -161,10 +185,11 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
   );
   const flags: SentenceFlag[] = [];
   rows.forEach((row, i) => {
-    const g = groundingCheck(row.sentence, evidenceFor(row.item.passages(), ctx), draftText);
+    // Flags only what is absent from the whole packet: memory, not a citation slip.
+    const g = groundingCheck(row.sentence, ctx.allText, draftText);
     const reasons = [
-      ...g.ungroundedNames.map((n) => `the name "${n}" is not in the cited passages`),
-      ...g.ungroundedNumbers.map((n) => `the number ${n} is not in the cited passages`),
+      ...g.ungroundedNames.map((n) => `the name "${n}" appears in no passage`),
+      ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
     ];
     const v = verdicts.find((x) => x.n === i + 1);
     const judgedUnsupported = v?.v === "U";
@@ -249,7 +274,7 @@ export interface LoopOutcome {
 
 function removeSentence(item: ProseItem, sentence: string): void {
   item.set(
-    splitKeepingText(item.get())
+    splitSentences(item.get())
       .filter((s) => s !== sentence)
       .join(" "),
   );
@@ -257,6 +282,24 @@ function removeSentence(item: ProseItem, sentence: string): void {
 
 function draftBody(items: readonly ProseItem[]): string {
   return items.map((i) => i.get()).join("\n");
+}
+
+/**
+ * After drops, an optional item can be left as a stub ("…all happened"). Optional items are
+ * removed rather than published half-empty; required sections are left for validation to judge.
+ */
+function pruneEmptiedOptionalItems(draft: unknown): void {
+  const d = asRecord(draft);
+  if (!d) return;
+  for (const [section, field] of [
+    ["connectionInsights", "summary"],
+    ["mythVsEvidence", "evidence"],
+  ] as const) {
+    const list = d[section];
+    if (Array.isArray(list)) {
+      d[section] = list.filter((x) => String(asRecord(x)?.[field] ?? "").trim().length >= 60);
+    }
+  }
 }
 
 export async function runCheckLoop(
@@ -270,6 +313,7 @@ export async function runCheckLoop(
     judge: opts.judge,
   };
   const items = collectProseItems(draft);
+  reciteFromPassages(items, ctx, draftBody(items));
   const first = await flagSentences(items, ctx, draftBody(items));
   const outcome: LoopOutcome = {
     status: "publish",
@@ -298,6 +342,7 @@ export async function runCheckLoop(
     if (item) removeSentence(item, flag.sentence);
     outcome.dropped.push(`${flag.key}: ${flag.sentence}`);
   }
+  pruneEmptiedOptionalItems(draft);
   if (outcome.review.length > 0) outcome.status = "review";
   return outcome;
 }

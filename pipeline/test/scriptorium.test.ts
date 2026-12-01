@@ -76,3 +76,18 @@ describe("Scriptorium shape fixes", () => {
     expect(draft.deepInsights.map((d) => d.insight)).toEqual(["first"]);
   });
 });
+
+describe("Scriptorium sentence splitting", () => {
+  it("never splits at circa, initials or decimals, since the loop deletes whole sentences", async () => {
+    const { splitSentences } = await import("../src/compile/scriptorium/metrics.ts");
+    expect(
+      splitSentences(
+        "Dholavira grew c. 2600 BCE under rulers we cannot name. Its stones scored 7.5 on the scale. E. D. Morel campaigned for reform.",
+      ),
+    ).toEqual([
+      "Dholavira grew c. 2600 BCE under rulers we cannot name.",
+      "Its stones scored 7.5 on the scale.",
+      "E. D. Morel campaigned for reform.",
+    ]);
+  });
+});

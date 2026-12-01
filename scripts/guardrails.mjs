@@ -9,8 +9,10 @@ const ALLOWED_DOCS = new Set([
   "docs-vision.md",
   "PROGRESS.md",
 ]);
+// `.claude` holds local agent worktrees (git-excluded copies of the repo), not project files.
 const SKIP_DIRS = new Set([
   ".git",
+  ".claude",
   "node_modules",
   "data",
   ".tools",

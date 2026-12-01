@@ -82,7 +82,6 @@ Two public-domain Natural Earth files in `data/raw/` add land to the small globe
 - `data/raw/ne50.geojson`: Natural Earth 1:50m admin-0 countries as GeoJSON. `npm run seed` turns it into `land.json`.
 - `data/raw/SR_50M.zip`: Natural Earth 1:50m shaded relief, from `https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip`. Then run `node pipeline/src/cli.ts relief` once (needs the `vips` command-line tool), and `npm run seed` copies the tiles (27 MB) into the site.
 
-
 ## Deploy (Cloudflare)
 
 The site runs as one Cloudflare Worker (`wrangler.jsonc`) serving the static build from `apps/web/build`, plus a D1 database (`palimpsest-index`) for search, ground and culture queries. It is served only at `https://palimpsest.world` (the `workers.dev` address is off). Map tiles (`.pmtiles`) are served separately from the public R2 bucket `palimpsest-tiles` at `https://tiles.palimpsest.world`: Cloudflare's CDN answers the map's byte-range requests from cache there, so tiles never run (or bill) the Worker. Production builds point at that address automatically (`apps/web/src/lib/tile-origin.ts`); `npm run dev` keeps reading tiles locally.

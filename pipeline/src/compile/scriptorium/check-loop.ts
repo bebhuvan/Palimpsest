@@ -199,7 +199,7 @@ async function judgeTwice(judge: string, evidence: string, sentences: readonly s
  * @internal exported for tests
  */
 export const META_RE =
-  /\b(?:no|the|these|those|any) passages?\b(?! (?:of|through|to|for|between|from|across|along|in|under))|\bpassages? (?:here|above|given|provided)\b|\bcurated (?:link|arc)s?\b|\b(?:is|are|was|were) not (?:stated|documented) in\b|\bthe (?:evidence|dossier|sources) (?:say|says|state|states|show|shows|do not|does not)\b/i;
+  /\b(?:(?:no|any) passages?|(?:the|these|those) passages)\b(?! (?:of|through|to|for|between|from|across|along|in|under))|\bpassages? (?:here|above|given|provided)\b|\bcurated (?:link|arc)s?\b|\b(?:is|are|was|were) not (?:stated|documented) in\b|\bthe (?:evidence|dossier|sources) (?:say|says|state|states|show|shows|do not|does not)\b/i;
 const META_FIX =
   'it talks about the evidence instead of history; for a reader say e.g. "no surviving record shows contact between them", or delete it';
 

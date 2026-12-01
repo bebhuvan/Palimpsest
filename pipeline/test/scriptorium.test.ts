@@ -129,6 +129,7 @@ describe("Scriptorium sentence splitting", () => {
       "Traders had safe passage.",
       "Drains ran through covered passages.",
       "A passage now lost proposed a continent.",
+      "The passage Starr cites is lost.",
     ]) {
       expect(META_RE.test(s), s).toBe(false);
     }

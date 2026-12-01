@@ -238,15 +238,21 @@ function hardTerms(text: string): string[] {
   return [...new Set(stems)].sort();
 }
 
+/** Overlapping triples of content words (longer than 3 letters), the unit of repetition. */
+export function contentTrigrams(text: string): string[] {
+  const toks = norm(text)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 3);
+  const out: string[] = [];
+  for (let j = 0; j + 2 < toks.length; j += 1) out.push(`${toks[j]} ${toks[j + 1]} ${toks[j + 2]}`);
+  return out;
+}
+
 /** Share of content-word trigrams that appear in more than one prose unit: cross-section repetition. */
 function repeatedTrigramShare(units: readonly ProseUnit[]): number {
   const seenIn = new Map<string, Set<number>>();
   units.forEach((u, i) => {
-    const toks = norm(u.text)
-      .split(/[^a-z0-9]+/)
-      .filter((t) => t.length > 3);
-    for (let j = 0; j + 2 < toks.length; j += 1) {
-      const key = `${toks[j]} ${toks[j + 1]} ${toks[j + 2]}`;
+    for (const key of contentTrigrams(u.text)) {
       const set = seenIn.get(key) ?? new Set<number>();
       set.add(i);
       seenIn.set(key, set);

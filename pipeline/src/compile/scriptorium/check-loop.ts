@@ -1,7 +1,7 @@
 import { checkProse } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
 import { judgeSentences } from "./judge.ts";
-import { groundingCheck, splitSentences } from "./metrics.ts";
+import { contentTrigrams, groundingCheck, splitSentences } from "./metrics.ts";
 import type { Passage } from "./passages.ts";
 
 /**
@@ -206,8 +206,63 @@ const META_FIX =
 /** Phrases the site's hygiene gate rejects; a sentence repair can reintroduce them (K1b run 7). */
 const BANNED_RE = /\b(?:not merely|not just|not only|what is now)\b/i;
 
+/**
+ * Sentences that mostly restate an earlier section (BUILD_PLAN §10.7: repetition stuck at 5–6%
+ * despite the prompt rule). Items are read in page order; a sentence is flagged when at least
+ * 60% of its content-word triples already appeared in an earlier item.
+ * @internal exported for tests
+ */
+export function repeatedSentences(items: readonly { key: string; text: string }[]): Set<string> {
+  const seen = new Set<string>();
+  const flagged = new Set<string>();
+  for (const item of items) {
+    const mine: string[] = [];
+    for (const sentence of splitSentences(item.text)) {
+      const tri = contentTrigrams(sentence);
+      const old = tri.filter((t) => seen.has(t)).length;
+      if (tri.length >= 4 && old / tri.length >= 0.6) flagged.add(`${item.key}\u0000${sentence}`);
+      mine.push(...tri);
+    }
+    for (const t of mine) seen.add(t);
+  }
+  return flagged;
+}
+
+const REPEAT_FIX =
+  "it repeats what an earlier section already says; say something new from the passages or delete it";
+
+/** The free checks on one sentence: each reason found is one the writer can act on. */
+function mechanicalReasons(
+  row: { item: ProseItem; sentence: string },
+  ctx: CheckContext,
+  draftText: string,
+  repeats: ReadonlySet<string>,
+  foreign: ReadonlySet<string>,
+): string[] {
+  // Flags only what is absent from the whole packet: memory, not a citation slip.
+  const g = groundingCheck(row.sentence, ctx.allText, draftText);
+  // An English name for something an other-language passage says in its own script cannot
+  // be matched by spelling (Little Ice Age, 小冰期); the judge reads those passages instead.
+  const readsForeign = row.item.passages().some((id) => foreign.has(id));
+  const names = readsForeign ? [] : g.ungroundedNames;
+  const banned = BANNED_RE.exec(row.sentence)?.[0];
+  return [
+    ...(META_RE.test(row.sentence) ? [META_FIX] : []),
+    ...(repeats.has(`${row.item.key}\u0000${row.sentence}`) ? [REPEAT_FIX] : []),
+    ...(banned ? [`uses the banned phrase "${banned}"; state the point directly`] : []),
+    ...names.map((n) => `the name "${n}" appears in no passage`),
+    ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
+  ];
+}
+
 /** Runs the free gate and the judge over the given items; returns one flag per bad sentence. */
-async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, draftText: string) {
+async function flagSentences(
+  items: readonly ProseItem[],
+  ctx: CheckContext,
+  draftText: string,
+  /** Every item on the page, in order, so a re-check still sees what came before. */
+  page: readonly ProseItem[] = items,
+) {
   const rows = items.flatMap((item) =>
     splitSentences(item.get())
       .filter((s) => s.length > 25)
@@ -219,27 +274,16 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
     rows.map((r) => r.sentence),
   );
   const flags: SentenceFlag[] = [];
+  const repeats = repeatedSentences(page.map((i) => ({ key: i.key, text: i.get() })));
   const foreign = new Set(
     ctx.passages.filter((p) => p.group === "other-language").map((p) => p.id),
   );
   rows.forEach((row, i) => {
-    // Flags only what is absent from the whole packet: memory, not a citation slip.
-    const g = groundingCheck(row.sentence, ctx.allText, draftText);
-    // An English name for something an other-language passage says in its own script cannot
-    // be matched by spelling (Little Ice Age, 小冰期); the judge reads those passages instead.
-    const readsForeign = row.item.passages().some((id) => foreign.has(id));
-    const names = readsForeign ? [] : g.ungroundedNames;
-    const meta = META_RE.test(row.sentence);
-    const banned = BANNED_RE.exec(row.sentence)?.[0];
-    const reasons = [
-      ...(meta ? [META_FIX] : []),
-      ...(banned ? [`uses the banned phrase "${banned}"; state the point directly`] : []),
-      ...names.map((n) => `the name "${n}" appears in no passage`),
-      ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
-    ];
+    const mechanical = mechanicalReasons(row, ctx, draftText, repeats, foreign);
     const v = verdicts.find((x) => x.n === i + 1);
     const judgedUnsupported = v?.v === "U";
     const partial = v?.v === "P";
+    const reasons = [...mechanical];
     if (judgedUnsupported) reasons.push(`fact-checker: ${v?.why ?? "unsupported"}`);
     if (partial) {
       reasons.push(
@@ -252,7 +296,7 @@ async function flagSentences(items: readonly ProseItem[], ctx: CheckContext, dra
         sentence: row.sentence,
         reasons,
         judgedUnsupported,
-        mechanical: meta || banned !== undefined || names.length + g.ungroundedNumbers.length > 0,
+        mechanical: mechanical.length > 0,
         partial,
       });
     }
@@ -387,7 +431,7 @@ export async function runCheckLoop(
 
   const repairedKeys = await repairFlagged(opts.writer, items, first.flags, ctx);
   const recheckItems = items.filter((i) => repairedKeys.includes(i.key));
-  const second = await flagSentences(recheckItems, ctx, draftBody(items));
+  const second = await flagSentences(recheckItems, ctx, draftBody(items), items);
   // A sentence still only partly supported after repair is kept: P is not a reason to drop.
   const hard = second.flags.filter((f) => f.mechanical || f.judgedUnsupported);
   outcome.stillFlagged = hard.length;

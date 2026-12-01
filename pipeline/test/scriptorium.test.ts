@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { META_RE } from "../src/compile/scriptorium/check-loop.ts";
+import { META_RE, repeatedSentences } from "../src/compile/scriptorium/check-loop.ts";
 import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe.ts";
+import { glossaryTerms, sectionKey } from "../src/compile/scriptorium/glossary.ts";
 import { collectProse, groundingCheck, scoreProse } from "../src/compile/scriptorium/metrics.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
+import { linkIsContact, yearsBetween } from "../src/compile/scriptorium/slots.ts";
 import { parseWikipediaBundle } from "../src/sources/wikipedia.ts";
 
 describe("Scriptorium boundaries", () => {
@@ -133,5 +135,67 @@ describe("Scriptorium sentence splitting", () => {
     ]) {
       expect(META_RE.test(s), s).toBe(false);
     }
+  });
+
+  it("treats a curated link as contact only when one passage names both ends", () => {
+    const link = {
+      id: "a",
+      kind: "trade" as const,
+      from: "Lothal Dockyard",
+      to: "Dilmun (Bahrain)",
+      label: "",
+      summary: "",
+      citations: [] as string[],
+    };
+    expect(linkIsContact(link, ["Seals from Dilmun were found at Lothal."])).toBe(true);
+    expect(linkIsContact(link, ["Lothal had a dockyard.", "Dilmun traded with Ur."])).toBe(false);
+  });
+
+  it("counts years across 1 BCE to 1 CE without a year zero", () => {
+    expect(yearsBetween(-2600, -1900)).toBe(700);
+    expect(yearsBetween(-10, 10)).toBe(19);
+    expect(yearsBetween(640, 660)).toBe(20);
+  });
+
+  it("picks concept links for the glossary, not names or the dossier's own topics", () => {
+    const link = (text: string, targetTitle: string) => ({ text, targetTitle, start: 0, end: 0 });
+    const wp = {
+      lang: "en",
+      title: "T",
+      revision: 1,
+      url: "",
+      leadSummary: "",
+      sections: [],
+      leadParagraphs: [
+        {
+          text: "",
+          links: [
+            link("jiedushi", "Jiedushi"),
+            link("jiedushi", "Jiedushi"),
+            link("Du Fu", "Du Fu"),
+            link("ancient Egypt", "Ancient Egypt"),
+            link("tang", "Tang dynasty"),
+            link("romanized", "Romanization of Arabic"),
+          ],
+        },
+      ],
+    };
+    const lead = new Set([sectionKey("T", "Overview")]);
+    expect(glossaryTerms([wp], new Set(["tang dynasty"]), lead)).toEqual(["Jiedushi"]);
+    expect(glossaryTerms([wp], new Set(), new Set())).toEqual([]);
+  });
+
+  it("flags a sentence that restates an earlier section, not one that is new", () => {
+    const flagged = repeatedSentences([
+      {
+        key: "intro",
+        text: "Annual deliveries of enslaved people travelled north from Makuria to Egypt.",
+      },
+      {
+        key: "facet",
+        text: "Annual deliveries of enslaved people travelled north from Makuria into Egypt. Wheat and textiles came south.",
+      },
+    ]);
+    expect([...flagged].map((f) => f.split("\u0000")[0])).toEqual(["facet"]);
   });
 });

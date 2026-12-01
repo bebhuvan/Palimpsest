@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe.ts";
-import { collectProse, scoreProse } from "../src/compile/scriptorium/metrics.ts";
+import { collectProse, groundingCheck, scoreProse } from "../src/compile/scriptorium/metrics.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
 import { parseWikipediaBundle } from "../src/sources/wikipedia.ts";
 
@@ -105,5 +105,14 @@ describe("Scriptorium sentence splitting", () => {
     expect(plain.join(" ")).not.toContain("360 slaves");
     expect(full).toHaveLength(5);
     expect(full[1]).toBe("360 slaves a year were to be sent to Egypt");
+  });
+
+  it("reads a figure written in Persian or Arabic digits as the same number", () => {
+    const g = groundingCheck(
+      "A census counted 52,919,309 people in 755.",
+      "سرشماری ۵۲٬۹۱۹٬۳۰۹ نفر در ٧٥٥",
+      "",
+    );
+    expect(g.ungroundedNumbers).toEqual([]);
   });
 });

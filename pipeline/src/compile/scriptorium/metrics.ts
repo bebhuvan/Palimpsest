@@ -89,8 +89,21 @@ export function splitSentences(text: string): string[] {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
-function norm(s: string): string {
+/** Zero of each digit block other-language articles use: Arabic-Indic, Persian, Devanagari. */
+const DIGIT_ZEROS = [0x0660, 0x06f0, 0x0966];
+
+function asciiDigits(s: string): string {
   return s
+    .replace(/[٠-٩۰-۹०-९]/g, (d) => {
+      const code = d.charCodeAt(0);
+      const zero = DIGIT_ZEROS.find((z) => code >= z && code <= z + 9) ?? code;
+      return String(code - zero);
+    })
+    .replace(/٬/g, ",");
+}
+
+function norm(s: string): string {
+  return asciiDigits(s)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[‘’ʿʾ`]/g, "'")

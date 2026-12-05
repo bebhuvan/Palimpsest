@@ -53,6 +53,8 @@ describe("Wikisource works catalogue", () => {
     const tang = "Point(87 43)";
     const poem = { ...analects, qid: "Q4", lang: "zh" as const, countryCoords: [tang] };
     expect(compileWikisourceWorks([poem]).works[0]?.region).toBe("east-asia");
+    const verse = { ...analects, qid: "Q6", lang: "ru" as const, countryCoords: ["Point(97 61)"] };
+    expect(compileWikisourceWorks([verse]).works[0]?.region).toBe("europe");
     const novel = { ...analects, qid: "Q5", countryCoords: [tang], coords: ["Point(37.5 54.1)"] };
     expect(compileWikisourceWorks([novel]).works[0]?.region).toBe("europe");
   });

@@ -47,6 +47,10 @@ const LANG_REGION: Partial<Record<WikisourceWorkLang, WorldRegion>> = {
   pa: "south-asia",
   or: "south-asia",
   vi: "southeast-asia-oceania",
+  // Russian and Ukrainian letters are overwhelmingly written west of the Urals; without this the
+  // Russian Empire's centre point (in Siberia) would move them to Central Asia.
+  ru: "europe",
+  uk: "europe",
 };
 
 function datedYear(

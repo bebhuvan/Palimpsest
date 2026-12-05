@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Qid, QidSchema } from "@palimpsest/schema";
 import { z } from "zod";
@@ -10,14 +10,17 @@ import {
   CORE_WIKISOURCE_TITLES,
   type EnrichOptions,
   harvestLiteratureIntoVault,
+  LIBRARY_D1_DATABASE,
   type R2SyncOptions,
   runBuild,
   runEnrich,
   runHarvestPolities,
   runKnowledgeBench,
+  runLibraryBuild,
   runR2Sync,
   runSynthesize,
   runSynthesizePolities,
+  runWikisourceWorksBuild,
 } from "./compile/index.ts";
 import {
   extractSitelinksFast,
@@ -25,22 +28,62 @@ import {
   harvestCommonsFilesIntoVault,
   harvestCultureCatalogsIntoVault,
   harvestCuratedArchiveOcrCatalog,
+  harvestLibraryCollection,
   harvestMuseumsIntoVault,
   harvestQidsIntoVault,
   harvestWikiquoteIntoVault,
   harvestWikisourceIntoVault,
+  harvestWikisourceWorks,
+  LIBRARY_COLLECTIONS,
+  type LibraryCollectionKey,
   parseWikidataEntity,
   summarizeWikidataEntity,
+  WIKISOURCE_WORK_LANGS,
+  type WikisourceWorkLang,
 } from "./sources/index.ts";
 import { Vault } from "./vault/index.ts";
 
+async function runHarvestLibraryCommand(args: readonly string[]): Promise<void> {
+  const known = new Set<string>(LIBRARY_COLLECTIONS.map((c) => c.key));
+  const keys = args.length > 0 ? args : [...known];
+  for (const key of keys) {
+    if (!known.has(key))
+      throw new Error(`Unknown library "${key}". Known: ${[...known].join(", ")}`);
+    console.log(`Harvesting the ${key} catalogue from archive.org...`);
+    const manifest = await harvestLibraryCollection(
+      join(process.cwd(), "data/raw"),
+      key as LibraryCollectionKey,
+    );
+    console.log(`  ${key}: ${manifest.total} records in ${manifest.pages} pages`);
+  }
+}
+
+async function runHarvestWikisourceWorksCommand(args: readonly string[]): Promise<void> {
+  const known = new Set<string>(WIKISOURCE_WORK_LANGS);
+  for (const lang of args.length > 0 ? args : [...known]) {
+    if (!known.has(lang))
+      throw new Error(`Unknown Wikisource "${lang}". Known: ${[...known].join(", ")}`);
+    console.log(`Harvesting ${lang}.wikisource works from Wikidata...`);
+    const result = await harvestWikisourceWorks(
+      join(process.cwd(), "data/raw"),
+      lang as WikisourceWorkLang,
+    );
+    console.log(`  ${lang}: ${result.rows} works in ${result.pages} pages`);
+  }
+}
+
 const command = process.argv[2] ?? "build";
 
-function runD1Seed(target: "local" | "remote"): void {
-  const d1Dir = join(process.cwd(), "data/api/v1/d1");
+function runD1Seed(
+  target: "local" | "remote",
+  database = "palimpsest-index",
+  d1Dir = join(process.cwd(), "data/api/v1/d1"),
+): void {
   const manifestPath = join(d1Dir, "manifest.json");
   if (!existsSync(manifestPath)) {
-    console.error(`Missing ${manifestPath}. Run "npm run seed" first.`);
+    console.error(
+      `Missing ${manifestPath}. Build it first ("npm run seed" or "npm run library:build").`,
+    );
     process.exit(1);
   }
   const manifest = z
@@ -51,7 +94,7 @@ function runD1Seed(target: "local" | "remote"): void {
     console.log(`Seeding D1 ${target}: ${file}...`);
     execFileSync(
       "npx",
-      ["wrangler", "d1", "execute", "palimpsest-index", `--${target}`, "--yes", "--file", filePath],
+      ["wrangler", "d1", "execute", database, `--${target}`, "--yes", "--file", filePath],
       { stdio: "inherit" },
     );
   }
@@ -618,9 +661,45 @@ if (command === "build") {
   await runR2Sync(parseR2SyncArgs(process.argv.slice(3)));
 } else if (command === "d1-seed-local" || command === "d1-seed-remote") {
   runD1Seed(command === "d1-seed-remote" ? "remote" : "local");
+} else if (command === "harvest-library") {
+  await runHarvestLibraryCommand(process.argv.slice(3));
+} else if (command === "harvest-wikisource-works") {
+  await runHarvestWikisourceWorksCommand(process.argv.slice(3));
+} else if (command === "wikisource-works-build") {
+  const vault = new Vault(join(process.cwd(), "data/vault"));
+  try {
+    const report = await runWikisourceWorksBuild(join(process.cwd(), "data/raw"), vault);
+    writeFileSync(
+      join(process.cwd(), "data/research/wikisource-works-report.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    console.log(
+      `Wikisource works OK: ${report.works} works; report in data/research/wikisource-works-report.json`,
+    );
+  } finally {
+    vault.close();
+  }
+} else if (command === "library-build") {
+  const report = await runLibraryBuild(
+    join(process.cwd(), "data/raw"),
+    join(process.cwd(), "data/api/v1/d1-library"),
+  );
+  writeFileSync(
+    join(process.cwd(), "data/research/library-report.json"),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  console.log(
+    `Library OK: ${report.books} books from ${report.collections.length} collections; report in data/research/library-report.json`,
+  );
+} else if (command === "library-seed-local" || command === "library-seed-remote") {
+  runD1Seed(
+    command === "library-seed-remote" ? "remote" : "local",
+    LIBRARY_D1_DATABASE,
+    join(process.cwd(), "data/api/v1/d1-library"),
+  );
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote`,
+    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, harvest-wikisource-works, wikisource-works-build`,
   );
   process.exit(1);
 }

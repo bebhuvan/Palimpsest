@@ -56,8 +56,14 @@ export {
   harvestCultureStandardEbooksIntoVault,
 } from "./culture-standard-ebooks.ts";
 export {
+  computeLifespanWorkYear,
+  formatCultureDateLabel,
   /** @internal exported for tests */
   harvestCultureWikisourceIntoVault,
+  matchRegionByName,
+  parseDateYearWithPrecision,
+  parseSparqlPoint,
+  pinCultureCatalog,
   /** @internal exported for tests */
   readCultureCatalog,
 } from "./culture-wikisource.ts";
@@ -80,6 +86,13 @@ export {
 /** @internal exported for tests */
 export { harvestGutendexIntoVault, stripGutenbergBoilerplate } from "./gutendex.ts";
 export { slugifyUnique } from "./html-clean.ts";
+export {
+  harvestLibraryCollection,
+  type IaRecord,
+  LIBRARY_COLLECTIONS,
+  type LibraryCollectionKey,
+  readLibraryCollection,
+} from "./ia-library.ts";
 /** @internal exported for tests */
 export {
   harvestInternetArchiveWhitelistIntoVault,
@@ -139,3 +152,11 @@ export {
   harvestWikisourceIntoVault,
   parseWikisourceBundle,
 } from "./wikisource.ts";
+export {
+  harvestWikisourceWorks,
+  readWikisourceWorks,
+  WIKISOURCE_WORK_LANGS,
+  type WikisourceWorkLang,
+  type WikisourceWorkRow,
+  WORK_TYPES,
+} from "./wikisource-works.ts";

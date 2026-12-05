@@ -22,6 +22,7 @@ import { breadcrumbLd } from "#lib/structured-data.ts";
 import CultureCard from "#lib/components/CultureCard.svelte";
 import CultureVernier from "#lib/components/CultureVernier.svelte";
 import Icon from "#lib/components/Icon.svelte";
+import LibraryShelf from "#lib/components/LibraryShelf.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -431,6 +432,8 @@ const jsonLd = $derived({
       {/if}
     {/if}
   </section>
+
+  <LibraryShelf {year} {windowYears} />
 </main>
 
 <SiteFooter />

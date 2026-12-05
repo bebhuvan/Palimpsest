@@ -26,6 +26,7 @@
       "/api/v1/search",
       "/api/v1/ground",
       "/api/v1/culture",
+      "/api/v1/library",
       "/tiles/*",
       "/polity"
     ]
@@ -35,6 +36,13 @@
       "binding": "PALIMPSEST_DB",
       "database_name": "palimpsest-index",
       "database_id": "5cf2a7fa-1685-4c6c-8350-83741ea3f8de"
+    },
+    {
+      // The Library: catalogue records from the scanning libraries on archive.org (README "Library").
+      // Placeholder id until `npx wrangler d1 create palimpsest-library` is run; deploys fail until then.
+      "binding": "LIBRARY_DB",
+      "database_name": "palimpsest-library",
+      "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ]
   // Map tiles are NOT served by this Worker in production: they live in the public R2 bucket

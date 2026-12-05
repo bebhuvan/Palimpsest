@@ -6,6 +6,7 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	PALIMPSEST_TILES?: R2Bucket;
 	PALIMPSEST_DATA?: R2Bucket;
+	LIBRARY_DB?: D1Database;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

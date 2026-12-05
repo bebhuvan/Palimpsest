@@ -11,6 +11,7 @@ import {
   withEdgeCache,
   writeEdgeCache,
 } from "./http.ts";
+import { handleLibraryRequest } from "./library.ts";
 import { handleNearbyWikiRequest } from "./nearby-wiki.ts";
 import { handleSearchRequest } from "./search.ts";
 import { handleTileRequest } from "./tiles.ts";
@@ -22,6 +23,7 @@ const SEARCH_PARAMS = ["q", "kind", "region", "from", "to", "limit"] as const;
 const GROUND_PARAMS = ["lat", "lon", "year"] as const;
 const CULTURE_PARAMS = ["year", "window", "q", "limit", "offset", "medium", "region"] as const;
 const NEARBY_WIKI_PARAMS = ["lat", "lon"] as const;
+const LIBRARY_PARAMS = ["year", "window", "axis", "region", "q", "limit", "offset"] as const;
 
 /** Snap lat/lon to the 0.05-degree grid so nearby clicks share one cached answer. */
 function roundCoordParam(name: string, value: string): string {
@@ -35,6 +37,7 @@ async function runApiRoute(
     | "search_error"
     | "ground_error"
     | "culture_error"
+    | "library_error"
     | "tile_error"
     | "data_error"
     | "nearby_wiki_error",
@@ -185,6 +188,13 @@ export default {
       const key = canonicalCacheRequest(request, url, CULTURE_PARAMS);
       return runApiRoute("culture_error", () =>
         handleCultureRequest(new URL(key.url), env.PALIMPSEST_DB, key, ctx),
+      );
+    }
+
+    if (url.pathname === "/api/v1/library") {
+      const key = canonicalCacheRequest(request, url, LIBRARY_PARAMS);
+      return withEdgeCache(key, ctx, () =>
+        runApiRoute("library_error", () => handleLibraryRequest(new URL(key.url), env.LIBRARY_DB)),
       );
     }
 

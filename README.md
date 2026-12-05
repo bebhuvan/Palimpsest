@@ -50,6 +50,8 @@ Most maps of the past show one empire at a time. Palimpsest shows everyone at on
 
 Facts come from published datasets, compiled by code: borders from **Cliopatria** (Seshat), city populations from **Chandler and Modelski**, languages from **Glottolog**, people and places from **Wikidata** and **Wikipedia** (read in several languages), objects from open **museum collections**, relief from **Natural Earth**, plus digitised primary letters and books. Every claim carries a citation, and the build refuses records without one.
 
+Two larger shelves sit beside these. **The Library** lists every pre-1931 book that seven great scanning libraries put on the Internet Archive (Toronto, California, Cornell, Princeton Theological Seminary, Getty, Wellcome and Connecticut): only catalogue records, each linking to its scan. It can be read two ways for a year: books _printed then_, and books _about that time_ (from the library's subject headings). Books whose catalogue names no place stay "unplaced" rather than being guessed into Europe. **Wikisource works** are every poem, speech, letter, treaty, law, play and book on 30 language Wikisources that Wikidata describes, dated and placed from Wikidata; a work Wikidata gives no date is dated from its author's life and labelled that way.
+
 Language models draft the readable prose (briefings, almanacs, notes on connections) from that gathered evidence, and every drafted section names the model that wrote it. Borders, dates, coordinates and populations are never written by a model. The full account is at [palimpsest.world/ai](https://palimpsest.world/ai), and every source and licence is listed at [palimpsest.world/credits](https://palimpsest.world/credits).
 
 ## How it is built
@@ -96,12 +98,24 @@ npx wrangler deploy                # publish
 npx wrangler deploy -c wrangler.www.jsonc   # www → bare-domain redirect (only when it changes)
 ```
 
+The Library lives in its own D1 database, `palimpsest-library`, refreshed separately because it is large (hundreds of thousands of rows):
+
+```bash
+npm run harvest:library            # re-download the catalogues (about 20 minutes; raw files in data/raw/ia-library)
+npm run library:build              # decide every record; report in data/research/library-report.json
+npm run library:seed:local         # load into local D1 for `wrangler dev`
+npm run library:seed:remote        # reload the live library database
+npm run harvest:wikisource-works   # Wikisource works from Wikidata via QLever (optional language codes, e.g. `-- en zh`)
+npm run wikisource-works:build     # pin them into the vault; the next `npm run build` publishes them
+```
+
 First-time setup only:
 
 1. `npx wrangler d1 create palimpsest-index`, then put the returned `database_id` into `wrangler.jsonc`.
-2. `npx wrangler r2 bucket create palimpsest-tiles`, then `npx wrangler r2 bucket cors set palimpsest-tiles --file r2-tiles-cors.json`.
-3. `npx wrangler r2 bucket domain add palimpsest-tiles --domain tiles.palimpsest.world --zone-id <palimpsest.world zone ID>`.
-4. Visitor counts come from Cloudflare Web Analytics (cookieless beacon injected at the edge; allowed in the CSP in `apps/web/vite.config.ts`).
+2. `npx wrangler d1 create palimpsest-library`, then put its `database_id` into the `LIBRARY_DB` binding in `wrangler.jsonc` (deploys fail until then).
+3. `npx wrangler r2 bucket create palimpsest-tiles`, then `npx wrangler r2 bucket cors set palimpsest-tiles --file r2-tiles-cors.json`.
+4. `npx wrangler r2 bucket domain add palimpsest-tiles --domain tiles.palimpsest.world --zone-id <palimpsest.world zone ID>`.
+5. Visitor counts come from Cloudflare Web Analytics (cookieless beacon injected at the edge; allowed in the CSP in `apps/web/vite.config.ts`).
 
 ## Contributing
 

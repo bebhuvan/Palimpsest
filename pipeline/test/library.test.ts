@@ -66,6 +66,19 @@ describe("library catalogue rules", () => {
     expect("book" in placeholder && placeholder.book.printedYearUncertain).toBe(true);
   });
 
+  it("reads Hijri years on Arabic, Persian, Ottoman and Urdu books, and early East Asian printing", () => {
+    const arabic = decideRecord({ ...base, year: 1307, language: "Arabic" }, "toronto");
+    expect("book" in arabic && arabic.book.printedYear).toBe(1890);
+    expect("book" in arabic && arabic.book.printedYearUncertain).toBe(false);
+    const persian = decideRecord({ ...base, year: 1307, language: "per" }, "toronto");
+    expect("book" in persian && persian.book.printedYearUncertain).toBe(true);
+    expect(decideRecord({ ...base, year: 1364, language: "eng" }, "toronto")).toEqual({
+      rejected: "implausible-year",
+    });
+    const ming = decideRecord({ ...base, year: 1407, language: "chi" }, "toronto");
+    expect("book" in ming && ming.book.printedYear).toBe(1407);
+  });
+
   it("folds the volumes of one set into a single book led by its most-read volume", () => {
     const vols = [1, 2, 3].map((n) =>
       decideRecord(

@@ -221,6 +221,34 @@ function isPlaceholderDate(record: IaRecord, year: number): boolean {
   return year % 100 === 0 && (first(record.date)?.startsWith(`${year}-01-01`) ?? false);
 }
 
+const HIJRI_LANG_RE = /^(?:ara|arabic|per|persian|ota|ottoman|urd|urdu)/i;
+const PERSIAN_LANG_RE = /^(?:per|persian)/i;
+const EAST_ASIAN_LANG_RE = /^(?:chi|chinese|zh|jpn|japanese|ja|kor|korean|ko)\b/i;
+
+/**
+ * The printed year in the Common Era, and whether it is uncertain. Arabic, Persian, Ottoman and
+ * Urdu books are often catalogued in Hijri years (1307 AH is about 1890 CE); a year before printing
+ * reached Europe in one of those languages is read as Hijri. Persian years from 1300 may be solar
+ * Hijri (used in Iran from 1925, 1307 SH is 1928), so those are flagged uncertain.
+ */
+function catalogueYear(
+  record: IaRecord,
+  subjects: readonly string[],
+): { year: number; uncertain: boolean } {
+  const raw = parseYear(record);
+  const langs = list(record.language);
+  const hijri =
+    raw >= 1000 &&
+    raw < FIRST_PRINTED_YEAR &&
+    langs.some((l) => HIJRI_LANG_RE.test(l)) &&
+    !subjects.some((s) => PRE_PRINT_SUBJECT_RE.test(s));
+  if (!hijri) return { year: raw, uncertain: isPlaceholderDate(record, raw) };
+  return {
+    year: Math.round(raw * 0.970229 + 621.5643),
+    uncertain: raw >= 1300 && langs.some((l) => PERSIAN_LANG_RE.test(l)),
+  };
+}
+
 /** Strip volume and copy markers so the volumes of one set share a key. */
 function volumeKey(title: string, creator: string | undefined, year: number): string {
   const norm = title
@@ -257,7 +285,13 @@ function rejectReason(
   // "19" or "18" is a catalogue's "19--": the century only, which may also mean after 1930.
   if (!inHistory(year) || year < 100) return "no-year" as const;
   if (year > LAST_PRINTED_YEAR) return "after-1930" as const;
-  if (year < FIRST_PRINTED_YEAR && !subjects.some((s) => PRE_PRINT_SUBJECT_RE.test(s))) {
+  // Woodblock printing in China, Korea and Japan is centuries older than Gutenberg.
+  const eastAsian = year >= 700 && list(record.language).some((l) => EAST_ASIAN_LANG_RE.test(l));
+  if (
+    year < FIRST_PRINTED_YEAR &&
+    !eastAsian &&
+    !subjects.some((s) => PRE_PRINT_SUBJECT_RE.test(s))
+  ) {
     return "implausible-year" as const;
   }
   if (PERIODICAL_TITLE_RE.test(title) || subjects.some((s) => PERIODICAL_SUBJECT_RE.test(s))) {
@@ -273,8 +307,8 @@ export function decideRecord(
   collection: LibraryCollectionKey,
 ): Candidate | { rejected: LibraryRejection } {
   const title = first(record.title)?.replace(/\s+/g, " ");
-  const year = parseYear(record);
   const subjects = list(record.subject);
+  const { year, uncertain } = catalogueYear(record, subjects);
   const reason = rejectReason(record, title, year, subjects);
   if (reason !== undefined || title === undefined) return { rejected: reason ?? "no-title" };
   const creator = parseCreator(first(record.creator));
@@ -291,7 +325,7 @@ export function decideRecord(
       creatorBorn: creator.born,
       creatorDied: creator.died,
       printedYear: year,
-      printedYearUncertain: isPlaceholderDate(record, year),
+      printedYearUncertain: uncertain,
       printedPlace: place,
       printedRegion: place !== undefined ? matchRegionByName(place) : undefined,
       aboutFrom: about?.from,

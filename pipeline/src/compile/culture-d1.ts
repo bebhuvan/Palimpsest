@@ -22,7 +22,7 @@ export const CULTURE_SCHEMA_SQL = [
   "CREATE TABLE culture_zeitgeist (year INTEGER PRIMARY KEY, json TEXT NOT NULL);",
 ].join("\n");
 
-function escapeSql(value: string | number | null | undefined): string {
+export function escapeSql(value: string | number | null | undefined): string {
   if (value === undefined || value === null) return "NULL";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "NULL";
   return `'${value.replace(/\0/g, "").replace(/'/g, "''")}'`;
@@ -59,7 +59,11 @@ interface SqlRowGroup {
   tuples: string[];
 }
 
-function pushChunkStatements(lines: string[], prefix: string, tuples: readonly string[]): void {
+export function pushChunkStatements(
+  lines: string[],
+  prefix: string,
+  tuples: readonly string[],
+): void {
   let batch: string[] = [];
   let bytes = Buffer.byteLength(prefix, "utf8") + 4;
   for (const tuple of tuples) {

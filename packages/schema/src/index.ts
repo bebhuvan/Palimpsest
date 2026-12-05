@@ -226,6 +226,14 @@ export {
   type WorldRegion,
 } from "./lenses.ts";
 export {
+  type LibraryAxis,
+  LibraryAxisSchema,
+  type LibraryBook,
+  LibraryBookSchema,
+  type LibraryQueryResponse,
+  LibraryQueryResponseSchema,
+} from "./library.ts";
+export {
   LinksGraphPayloadSchema,
   POLITY_CULTURAL_DOMAINS,
   type PolityAlmanac,

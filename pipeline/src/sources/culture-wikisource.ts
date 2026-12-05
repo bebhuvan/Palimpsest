@@ -221,14 +221,21 @@ const LANG_REGION_HINTS: Record<string, WorldRegion> = {
   es: "europe",
 };
 
+/** The world region a place or people named in `text` belongs to, or undefined if none is named. */
+export function matchRegionByName(text: string): WorldRegion | undefined {
+  for (const [region, re] of REGION_RULES) {
+    if (re.test(text)) return region;
+  }
+  return undefined;
+}
+
 export function inferCultureRegion(text: string, lang = "en", coords?: Coords): WorldRegion {
   if (coords) return classifyRegionFromCoords(coords);
   if (/\b(?:west indies|indian drinke|american indian|chocolate|cacao)\b/i.test(text)) {
     return "americas";
   }
-  for (const [region, re] of REGION_RULES) {
-    if (re.test(text)) return region;
-  }
+  const matched = matchRegionByName(text);
+  if (matched !== undefined) return matched;
   const baseLang = lang.toLowerCase().split("-")[0] ?? "en";
   return LANG_REGION_HINTS[baseLang] ?? "europe";
 }

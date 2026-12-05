@@ -57,6 +57,7 @@ const MAX_SHARD_CANDIDATE_WORKS = 450;
 
 export const VAULT_CULTURE_PINS: ReadonlyArray<{ source: SourceKind; key: string }> = [
   { source: "wikisource", key: "culture:wikisource-catalog" },
+  { source: "wikisource", key: "culture:wikisource-works-catalog" },
   { source: "gutenberg", key: "culture:gutenberg-catalog" },
   { source: "standard-ebooks", key: "culture:standard-ebooks-catalog" },
   { source: "librivox", key: "culture:librivox-catalog" },

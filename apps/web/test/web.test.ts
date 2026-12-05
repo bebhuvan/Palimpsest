@@ -195,6 +195,7 @@ describe("Glaze reading rules", () => {
             "music-audio": 0,
             cinema: 0,
             "map-science": 0,
+            document: 0,
           },
           regions: {
             europe: 0,

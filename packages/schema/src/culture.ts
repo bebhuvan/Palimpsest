@@ -19,6 +19,7 @@ export const CULTURE_MEDIA = [
   "music-audio",
   "cinema",
   "map-science",
+  "document",
 ] as const;
 export const CultureMediumSchema = z.enum(CULTURE_MEDIA);
 export type CultureMedium = z.infer<typeof CultureMediumSchema>;
@@ -31,6 +32,7 @@ export const CULTURE_MEDIUM_LABELS: Record<CultureMedium, string> = {
   "music-audio": "Music & Audio",
   cinema: "Cinema",
   "map-science": "Maps & Science",
+  document: "Laws, Treaties & Records",
 };
 
 export const CULTURE_DATE_PRECISIONS = ["exact", "circa", "decade", "century"] as const;

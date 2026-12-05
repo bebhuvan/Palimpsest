@@ -59,13 +59,36 @@ function datedYear(
   return computeLifespanWorkYear(born, died);
 }
 
-function placeOf(row: WikisourceWorkRow): { region?: WorldRegion; coords?: [number, number] } {
-  for (const raw of row.coords) {
-    const coords = parseSparqlPoint(raw);
+function regionOf(
+  raw: readonly string[],
+): { region: WorldRegion; coords: [number, number] } | undefined {
+  for (const point of raw) {
+    const coords = parseSparqlPoint(point);
     if (coords !== undefined) return { region: classifyRegionFromCoords(coords), coords };
   }
-  const region = LANG_REGION[row.lang];
-  return region !== undefined ? { region } : {};
+  return undefined;
+}
+
+interface Place {
+  region?: WorldRegion;
+  coords?: [number, number];
+}
+
+/**
+ * Where a work belongs, decided once from all its editions: a precise point first; then its
+ * country, unless that country's centre falls in Central Asia (the Russian Empire, Tang or Qing
+ * China) while the work's Wikisource languages agree on another region; then those languages.
+ */
+function placeOfWork(rows: readonly WikisourceWorkRow[]): Place {
+  const precise = rows.map((r) => regionOf(r.coords)).find((p) => p !== undefined);
+  if (precise !== undefined) return precise;
+  const langRegions = new Set(rows.flatMap((r) => LANG_REGION[r.lang] ?? []));
+  const lang = langRegions.size === 1 ? [...langRegions][0] : undefined;
+  const country = rows.map((r) => regionOf(r.countryCoords)?.region).find((g) => g !== undefined);
+  if (country !== undefined && (country !== "central-asia-steppe" || lang === undefined)) {
+    return { region: country };
+  }
+  return lang !== undefined ? { region: lang } : {};
 }
 
 /** Fame from the number of Wikipedia articles about the work: 0 → 30, 8 → 62, 60 → 89. */
@@ -73,13 +96,13 @@ function importanceOf(sitelinks: number): number {
   return Math.min(100, Math.round(30 + 10 * Math.log2(1 + sitelinks)));
 }
 
-/** One row → a Culture work, or the reason it is left out. */
+/** One edition of a placed work → a Culture work, or the reason it is left out. */
 function decideWikisourceRow(
   row: WikisourceWorkRow,
+  place: Place,
 ): CultureWork | { rejected: WikisourceRejection } {
   const dated = datedYear(row);
   if (dated === undefined) return { rejected: "undated" };
-  const place = placeOf(row);
   if (place.region === undefined) return { rejected: "unplaced" };
   const title = (
     row.labelEn ??
@@ -124,9 +147,8 @@ function decideWikisourceRow(
  * Prefer the edition on a Wikisource of the work's own part of the world (the Analects in Chinese),
  * then English, then any other.
  */
-function editionRank(row: WikisourceWorkRow): number {
-  const home = LANG_REGION[row.lang];
-  if (home !== undefined && home === placeOf(row).region) return 0;
+function editionRank(row: WikisourceWorkRow, region: WorldRegion | undefined): number {
+  if (region !== undefined && LANG_REGION[row.lang] === region) return 0;
   return row.lang === "en" ? 1 : 2;
 }
 
@@ -135,15 +157,20 @@ export function compileWikisourceWorks(rows: readonly WikisourceWorkRow[]): {
   works: CultureWork[];
   rejected: Partial<Record<WikisourceRejection, number>>;
 } {
-  const best = new Map<string, WikisourceWorkRow>();
+  const editions = new Map<string, WikisourceWorkRow[]>();
   for (const row of rows) {
-    const current = best.get(row.qid);
-    if (current === undefined || editionRank(row) < editionRank(current)) best.set(row.qid, row);
+    const group = editions.get(row.qid);
+    if (group === undefined) editions.set(row.qid, [row]);
+    else group.push(row);
   }
   const works: CultureWork[] = [];
   const rejected: Partial<Record<WikisourceRejection, number>> = {};
-  for (const row of best.values()) {
-    const decision = decideWikisourceRow(row);
+  for (const group of editions.values()) {
+    const place = placeOfWork(group);
+    const ranked = group.toSorted(
+      (a, b) => editionRank(a, place.region) - editionRank(b, place.region),
+    );
+    const decision = decideWikisourceRow(ranked[0] as WikisourceWorkRow, place);
     if ("rejected" in decision)
       rejected[decision.rejected] = (rejected[decision.rejected] ?? 0) + 1;
     else works.push(decision);

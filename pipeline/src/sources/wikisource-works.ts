@@ -105,7 +105,10 @@ export interface WikisourceWorkRow {
   authorBorn?: string;
   authorDied?: string;
   sitelinks: number;
+  /** Precise points: the work's own location, then the author's birthplace. */
   coords: string[];
+  /** Country centre points (country of origin, author's citizenship): coarse for large states. */
+  countryCoords: string[];
 }
 
 function workQuery(lang: string, offset: number): string {
@@ -211,9 +214,8 @@ function toRow(b: Binding, lang: WikisourceWorkLang): WikisourceWorkRow | undefi
     pageUrl: b.pageUrl.value,
     type: type as WorkTypeQid,
     sitelinks: Number(b.sitelinks?.value ?? 0) || 0,
-    coords: [b.coord, b.originCoord, b.birthCoord, b.citizenCoord].flatMap((c) =>
-      c ? [c.value] : [],
-    ),
+    coords: [b.coord, b.birthCoord].flatMap((c) => (c ? [c.value] : [])),
+    countryCoords: [b.originCoord, b.citizenCoord].flatMap((c) => (c ? [c.value] : [])),
   };
   for (const field of OPTIONAL_FIELDS) {
     const cell = b[field];

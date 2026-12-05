@@ -11,16 +11,16 @@ const analects: WikisourceWorkRow = {
   date: "-0475-01-01T00:00:00Z",
   sitelinks: 80,
   coords: [],
+  countryCoords: [],
 };
 
 describe("Wikisource works catalogue", () => {
-  it("keeps the edition from the work's own part of the world, then English", () => {
+  it("places a work once across its editions and keeps the edition from its own part of the world", () => {
     const zh: WikisourceWorkRow = {
       ...analects,
       lang: "zh",
       pageUrl: "https://zh.wikisource.org/wiki/論語",
       labelNative: "論語",
-      coords: ["Point(117 35.6)"],
     };
     const fr: WikisourceWorkRow = {
       ...analects,
@@ -36,9 +36,25 @@ describe("Wikisource works catalogue", () => {
       year: -475,
     });
     expect(works[0]?.description).toBe("Original title: 論語");
-    expect(
-      compileWikisourceWorks([fr, { ...analects, coords: ["Point(117 35.6)"] }]).works[0]?.lang,
-    ).toBe("en");
+    // A constitution on Chinese and Arabic Wikisources is placed by its country, read in English.
+    const usa = [-98, 39].join(" ");
+    const constitution = [analects, zh, { ...zh, lang: "ar" as const }].map((r) => ({
+      ...r,
+      qid: "Q11702",
+      countryCoords: [`Point(${usa})`],
+    }));
+    expect(compileWikisourceWorks(constitution).works[0]).toMatchObject({
+      lang: "en",
+      region: "americas",
+    });
+  });
+
+  it("does not let a large empire's centre point move a work to Central Asia", () => {
+    const tang = "Point(87 43)";
+    const poem = { ...analects, qid: "Q4", lang: "zh" as const, countryCoords: [tang] };
+    expect(compileWikisourceWorks([poem]).works[0]?.region).toBe("east-asia");
+    const novel = { ...analects, qid: "Q5", countryCoords: [tang], coords: ["Point(37.5 54.1)"] };
+    expect(compileWikisourceWorks([novel]).works[0]?.region).toBe("europe");
   });
 
   it("dates an undated work from its author's life and says so", () => {
@@ -52,6 +68,7 @@ describe("Wikisource works catalogue", () => {
       authorDied: "0965-01-01T00:00:00Z",
       sitelinks: 0,
       coords: [],
+      countryCoords: [],
     };
     const [work] = compileWikisourceWorks([poem]).works;
     expect(work?.region).toBe("west-asia-north-africa");

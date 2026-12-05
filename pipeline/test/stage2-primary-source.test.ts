@@ -34,6 +34,7 @@ import {
   loadLocalArchivesCorpus,
   validateCuratedArchiveOcrCatalog,
 } from "../src/sources/index.ts";
+import { resolveWithFallback } from "../src/sources/local-archives.ts";
 import { Vault } from "../src/vault/index.ts";
 
 const ENCODER = new TextEncoder();
@@ -414,5 +415,14 @@ describe("Stage 2 primary-source pipeline", () => {
       if (prevN === undefined) delete process.env.NVIDIA_API_KEY;
       else process.env.NVIDIA_API_KEY = prevN;
     }
+  });
+
+  it("names every quoted passage that has no live text, so a moved letter cannot pass unnoticed", () => {
+    const { merged, missing } = resolveWithFallback(
+      { towerson: "live text", sandcroft: undefined },
+      { towerson: "pinned", sandcroft: "pinned", periplus: "pinned" },
+    );
+    expect(merged).toEqual({ towerson: "live text", sandcroft: "pinned", periplus: "pinned" });
+    expect(missing).toEqual(["sandcroft", "periplus"]);
   });
 });

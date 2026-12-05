@@ -48,7 +48,7 @@ export async function runWikisourceWorksBuild(
       continue;
     }
     report.languages.push({ lang, retrieved: harvested.retrieved, rows: harvested.rows.length });
-    rows.push(...harvested.rows);
+    for (const row of harvested.rows) rows.push(row);
   }
   const { works, rejected } = compileWikisourceWorks(rows);
   const pinned = await pinCultureCatalog(

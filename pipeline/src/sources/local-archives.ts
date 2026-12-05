@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type {
   AksharaBookSummary,
@@ -876,7 +877,7 @@ function readLiveFields(paperLib: string, aksharaLib: string) {
     jacquelinePascal1648: letter("pascal-miscellaneous-writings-1849", "letter-0002", 540)?.excerpt,
     sandcroftEic1615: letter(
       "eic-letters-received-vol-3-1615",
-      "letter-0007",
+      "letter-0006",
       560,
       "May it please you I have received here sixteen pounds",
     )?.excerpt,
@@ -984,19 +985,22 @@ function readLiveFields(paperLib: string, aksharaLib: string) {
   return { texts, newtonModern: newton?.modernizedExcerpt, tables: readLiveTables(aksharaLib) };
 }
 
-function resolveWithFallback<K extends string, V>(
+/**
+ * Live values where present, pinned ones elsewhere, and the keys that had no live value.
+ * @internal exported for tests
+ */
+export function resolveWithFallback<K extends string, V>(
   live: Partial<Record<K, V | undefined>>,
   fallback: Record<K, V>,
-): { merged: Record<K, V>; complete: boolean } {
-  const keys = Object.keys(fallback) as K[];
+): { merged: Record<K, V>; missing: K[] } {
   const merged = {} as Record<K, V>;
-  let complete = true;
-  for (const k of keys) {
+  const missing: K[] = [];
+  for (const k of Object.keys(fallback) as K[]) {
     const val = live[k];
-    if (val === undefined) complete = false;
+    if (val === undefined) missing.push(k);
     merged[k] = val ?? fallback[k];
   }
-  return { merged, complete };
+  return { merged, missing };
 }
 
 /**
@@ -1007,13 +1011,21 @@ function loadPrimaryArchiveExcerpts(): ArchiveExcerptBundle {
   for (const meta of CORE_CLEARANCES) verifyArchiveClearance(meta);
 
   const root = process.env.PALIMPSEST_ARCHIVES_DIR ?? DEFAULT_ARCHIVES_DIR;
-  const { texts, newtonModern, tables } = readLiveFields(
-    join(root, "Paper Lanterns New/library"),
-    join(root, "akshara_new_portable/akshara_library"),
-  );
+  const paperLib = join(root, "Paper Lanterns New/library");
+  const aksharaLib = join(root, "akshara_new_portable/akshara_library");
+  const { texts, newtonModern, tables } = readLiveFields(paperLib, aksharaLib);
   const resolvedTexts = resolveWithFallback(texts, { ...FALLBACK_TEXTS });
   const resolvedTables = resolveWithFallback(tables, FALLBACK_TABLES);
-  const live = resolvedTexts.complete && resolvedTables.complete && newtonModern !== undefined;
+  const missing: string[] = [...resolvedTexts.missing, ...resolvedTables.missing];
+  if (newtonModern === undefined) missing.push("newtonBentley1692Modern");
+  // With the archives present, one moved passage would silently drop every letter and table from
+  // the build (2026-12-05: a renumbered letter halved search). Stop and name what moved instead.
+  if (missing.length > 0 && (existsSync(paperLib) || existsSync(aksharaLib))) {
+    throw new Error(
+      `Local archives found at ${root}, but these quoted passages are missing or moved: ${missing.join(", ")}. Update their paths in pipeline/src/sources/local-archives.ts, or point PALIMPSEST_ARCHIVES_DIR at an empty folder for a pinned-only build.`,
+    );
+  }
+  const live = missing.length === 0;
 
   return {
     ...resolvedTexts.merged,

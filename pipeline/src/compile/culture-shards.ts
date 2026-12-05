@@ -503,12 +503,12 @@ async function loadVaultCultureCatalogs(
   vault: Vault,
   sourceMap: Map<string, SourceCitation>,
 ): Promise<CultureWork[]> {
-  const works: CultureWork[] = [];
+  // concat, not push(...spread): a catalogue can hold more works than the call stack has slots.
+  let works: CultureWork[] = [];
   for (const pinSpec of VAULT_CULTURE_PINS) {
-    works.push(...(await readSingleVaultCatalog(vault, pinSpec, sourceMap)));
+    works = works.concat(await readSingleVaultCatalog(vault, pinSpec, sourceMap));
   }
-  works.push(...(await loadCuratedOcrCultureWorks(vault, sourceMap)));
-  return works;
+  return works.concat(await loadCuratedOcrCultureWorks(vault, sourceMap));
 }
 
 function parseZeitgeistYear(slug: string, payload: Record<string, unknown>): Year | null {
@@ -1176,10 +1176,9 @@ export async function compileCultureArtifacts(
   input: CompileCultureInput,
 ): Promise<CompileCultureOutput> {
   const sourceMap = new Map<string, SourceCitation>(input.sources.map((s) => [s.id, s]));
-  const rawWorks: CultureWork[] = input.vault
-    ? await loadVaultCultureCatalogs(input.vault, sourceMap)
-    : [];
-  rawWorks.push(...collectCorpusWorks(input, sourceMap));
+  const rawWorks: CultureWork[] = (
+    input.vault ? await loadVaultCultureCatalogs(input.vault, sourceMap) : []
+  ).concat(collectCorpusWorks(input, sourceMap));
 
   const zeitgeists = input.vault ? await loadVaultZeitgeists(input.vault, sourceMap) : [];
   const sourceNotes = input.vault ? await loadVaultCultureSourceNotes(input.vault) : new Map();

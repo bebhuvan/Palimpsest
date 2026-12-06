@@ -244,7 +244,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        <span class="gz-medal"><Icon name="search" size={19} /></span>
+        <span class="gz-medal"><Icon name="search" size={18} /></span>
         <span class="trigger-text">Search people, places, letters, years</span>
         <kbd>/</kbd>
       </button>

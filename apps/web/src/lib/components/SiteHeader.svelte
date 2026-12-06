@@ -71,7 +71,7 @@ const NAV = [
         <label class="visually-hidden" for="site-search">Search the atlas</label>
         <input id="site-search" name="q" type="search" value={query} placeholder="Search people, places, letters, years" />
       </form>
-      <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={20} /></a>
+      <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={18} /></a>
     {/if}
     <button
       type="button"
@@ -337,6 +337,19 @@ const NAV = [
   @media (max-width: 380px) {
     .actions {
       gap: 8px;
+    }
+  }
+  /* The buttons keep their 44px, so on the narrowest screens the name gives way to the mark (the
+     link keeps its "Palimpsest, home" label); the home page's fourth button needs that room sooner.
+     Below this the name ran under the search button. */
+  @media (max-width: 310px) {
+    .brand-name {
+      display: none;
+    }
+  }
+  @media (max-width: 359px) {
+    .site-header:has(:global(.search-wrap)) .brand-name {
+      display: none;
     }
   }
   /* Below this width the full search field crowds the menu; the search page is one tap away. */

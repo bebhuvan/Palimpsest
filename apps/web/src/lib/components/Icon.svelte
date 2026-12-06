@@ -64,7 +64,9 @@ export const ICONS = {
     tint: "M19.5 4C13 5 8.5 9.3 7.3 16.3l1.5 1.6c6.4-1.5 10.4-6.1 10.7-13.9z",
   },
   arrow: { line: "M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5" },
-  search: { line: "M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5" },
+  // Lens and handle together are centred in the box; the old lens sat high-left and its handle
+  // ran to the corner, so beside other glyphs it looked off-centre.
+  search: { line: "M10.8 4.5a6.3 6.3 0 1 0 0 12.6a6.3 6.3 0 1 0 0-12.6M15.3 15.3l4.2 4.2" },
   wander: {
     line: "M12 2.5l1.7 8 8 1.5-8 1.7-1.7 8-1.7-8-8-1.7 8-1.5z",
     tint: "M12 2.5l1.7 8h-3.4zM12 21.7l-1.7-8h3.4z",

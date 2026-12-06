@@ -1,8 +1,8 @@
 <script lang="ts">
 import {
-  CULTURE_MEDIUM_LABELS,
   CULTURE_REPOSITORY_LABELS,
   type CultureWork,
+  type PdBasis,
   REGION_LABELS,
 } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
@@ -14,7 +14,16 @@ interface Props {
 
 const { work }: Props = $props();
 
-const EXCERPT_PREVIEW_LEN = 220;
+const EXCERPT_PREVIEW_LEN = 200;
+const LICENCE_WORDS: Record<PdBasis, string> = {
+  "pd-worldwide": "Public domain",
+  "pd-us": "Public domain in the US",
+  "pd-india": "Public domain in India",
+  cc0: "CC0",
+  "cc-by": "CC BY",
+  "cc-by-sa": "CC BY-SA",
+};
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
 let expanded = $state(false);
 let dialogEl = $state<HTMLDialogElement | null>(null);
@@ -25,72 +34,82 @@ const globeHref = $derived(
     : `/?year=${work.year}`,
 );
 
+/* With a picture or a description already speaking for the work, a long excerpt (often raw OCR)
+   waits behind "Read the excerpt"; alone, it shows its opening lines. */
+const excerptFolded = $derived(Boolean(work.excerpt && (work.description || work.imageThumbUrl || work.imageUrl)));
 const isLongExcerpt = $derived((work.excerpt?.length ?? 0) > EXCERPT_PREVIEW_LEN);
 const displayedExcerpt = $derived.by(() => {
   if (!work.excerpt) return "";
-  if (expanded || work.excerpt.length <= EXCERPT_PREVIEW_LEN) return work.excerpt;
+  if (expanded || excerptFolded || work.excerpt.length <= EXCERPT_PREVIEW_LEN) return work.excerpt;
   const slice = work.excerpt.slice(0, EXCERPT_PREVIEW_LEN);
   const lastSpace = slice.lastIndexOf(" ");
-  return `${(lastSpace > 140 ? slice.slice(0, lastSpace) : slice).trimEnd()}…`;
+  return `${(lastSpace > 120 ? slice.slice(0, lastSpace) : slice).trimEnd()}…`;
 });
 
+/* The form ("oil on wood") is dropped when the description already opens with it. */
+const showForm = $derived.by(() => {
+  const form = work.form.trim().toLowerCase().replace(/[\s,;.]+$/, "");
+  return !(work.description ?? "").trim().toLowerCase().startsWith(form);
+});
+/* Museum date strings arrive raw ("ca.1535–45", "circa 1600"); set them one way: "c. 1535–45". */
+const dateText = $derived(
+  work.dateLabel
+    .replace(/\b(?:ca|circa)\.?\s*(?=\d)/gi, "c. ")
+    .replace(/\s*;\s*/g, "; ")
+    .replace(/\s+/g, " ")
+    .trim(),
+);
 const thumbSrc = $derived(work.imageThumbUrl ?? work.imageUrl);
 const fullImageSrc = $derived(work.imageUrl ?? work.imageThumbUrl);
 const regionTone = $derived(REGION_TONE[work.region]);
+const repository = $derived(CULTURE_REPOSITORY_LABELS[work.repository]);
+const licenceWords = $derived(LICENCE_WORDS[work.pdBasis]);
+const language = $derived.by(() => {
+  if (work.lang.toLowerCase() === "en") return null;
+  try {
+    const name = languageNames.of(work.lang);
+    return name && name !== work.lang ? name : work.lang.toUpperCase();
+  } catch {
+    return work.lang.toUpperCase();
+  }
+});
 
-/** A door's destination in words, from its slug ("ottoman-empire" → "ottoman empire"). */
+/** A door's destination in words, from its slug ("ottoman-empire" → "Ottoman empire"). */
 function slugWords(slug: string): string {
-  return slug.replaceAll("-", " ");
+  const words = slug.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function openLightbox() {
-  dialogEl?.showModal();
-}
-
-function closeLightbox() {
-  dialogEl?.close();
-}
+const doors = $derived([
+  ...(work.dossierSlugs ?? []).map((s) => ({ kind: "Dossier", href: `/dossier/${s}`, name: slugWords(s) })),
+  ...(work.politySlugs ?? []).map((s) => ({ kind: "Realm", href: polityHref(s), name: slugWords(s) })),
+  ...(work.entitySlugs ?? []).map((s) => ({ kind: "Record", href: `/entity/${s}`, name: slugWords(s) })),
+]);
 </script>
 
-<article class="card" style:--deep={regionTone.deep}>
-  <header class="card-head">
-    <div class="kicker-row">
-      <span class="date-label">{work.dateLabel}</span>
-      <span class="dot" aria-hidden="true">·</span>
-      <span class="medium-label">{CULTURE_MEDIUM_LABELS[work.medium]}</span>
-      <span class="dot" aria-hidden="true">·</span>
-      <span class="form-label">{work.form}</span>
-    </div>
-    <div class="place-row">
-      <span class="region-tag">{REGION_LABELS[work.region]}</span>
-      {#if work.placeLabel}
-        <span class="place-label">{work.placeLabel}</span>
-      {/if}
-      <span class="lang-tag">{work.lang.toUpperCase()}</span>
-    </div>
-  </header>
-
-  <h3 class="title">{work.title}</h3>
-  <p class="creator">{work.creator}</p>
-
+<article class="entry" style:--deep={regionTone.deep}>
   {#if thumbSrc}
-    <div class="media-frame">
-      <button
-        type="button"
-        class="art-trigger"
-        onclick={openLightbox}
-        aria-label={`Inspect ${work.title} in full resolution`}
-      >
-        <img
-          src={thumbSrc}
-          alt={work.imageAlt ?? `${work.title} by ${work.creator}`}
-          loading="lazy"
-          decoding="async"
-        />
-        <span class="zoom-hint">Inspect plate</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      class="plate"
+      onclick={() => dialogEl?.showModal()}
+      aria-label={`See ${work.title} larger`}
+    >
+      <img
+        src={thumbSrc}
+        alt={work.imageAlt ?? `${work.title} by ${work.creator}`}
+        loading="lazy"
+        decoding="async"
+      />
+    </button>
   {/if}
+
+  <p class="gz-label region">{REGION_LABELS[work.region]}</p>
+  <h3 class="title">
+    <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.title}</a>
+  </h3>
+  <p class="creator">{work.creator}{#if showForm}<span class="form">{" · "}{work.form}</span>{/if}</p>
+  <p class="when">{dateText}{#if work.placeLabel}<span class="place">{" · "}{work.placeLabel}</span>{/if}</p>
 
   {#if work.stanzas && work.stanzas.length > 0}
     <blockquote class="stanzas">
@@ -105,79 +124,62 @@ function closeLightbox() {
   {/if}
 
   {#if work.excerpt}
-    <div class="excerpt-block">
+    {#if excerptFolded}
+      <details class="fold">
+        <summary>Read the excerpt</summary>
+        <p class="excerpt">{work.excerpt}</p>
+      </details>
+    {:else}
       <p class="excerpt">{displayedExcerpt}</p>
       {#if isLongExcerpt}
         <button
           type="button"
-          class="text-link excerpt-toggle"
+          class="text-link toggle"
           aria-expanded={expanded}
           onclick={() => (expanded = !expanded)}
         >
-          {expanded ? "Hide full excerpt" : "Show full excerpt"}
+          {expanded ? "Show less" : "Read the whole excerpt"}
         </button>
       {/if}
-    </div>
+    {/if}
   {/if}
 
   {#if work.audioUrl}
-    <div class="player-wrap">
-      <audio controls preload="none" src={work.audioUrl}>
-        <a href={work.audioUrl} target="_blank" rel="noopener noreferrer">Listen to audio</a>
-      </audio>
-    </div>
+    <audio class="player" controls preload="none" src={work.audioUrl}>
+      <a href={work.audioUrl} target="_blank" rel="noopener noreferrer">Listen to audio</a>
+    </audio>
   {/if}
 
   {#if work.videoUrl}
-    <div class="player-wrap">
-      <!-- svelte-ignore a11y_media_has_caption -->
-      <video controls preload="none" poster={work.posterUrl} src={work.videoUrl}>
-        <a href={work.videoUrl} target="_blank" rel="noopener noreferrer">Watch film</a>
-      </video>
-    </div>
+    <!-- svelte-ignore a11y_media_has_caption -->
+    <video class="player" controls preload="none" poster={work.posterUrl} src={work.videoUrl}>
+      <a href={work.videoUrl} target="_blank" rel="noopener noreferrer">Watch film</a>
+    </video>
   {/if}
 
   {#if work.fromTheSourceNote}
-    <aside class="source-callout" aria-label="From the Source">
-      <p class="gz-label callout-label">From the Source</p>
-      <p class="callout-body">{work.fromTheSourceNote}</p>
-    </aside>
+    <p class="source-note"><span class="gz-label">From the source</span> {work.fromTheSourceNote}</p>
   {/if}
 
-  <footer class="card-foot">
-    <div class="provenance-row">
-      <span class="pd-badge" title={work.license}>
-        {work.pdBasis.toUpperCase()} · {work.datePrecision}
-      </span>
-      <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer" class="text-link">
-        {CULTURE_REPOSITORY_LABELS[work.repository]} ↗
-      </a>
-    </div>
+  <!-- The credit: where the work is kept and on what terms, in one place. -->
+  <p class="credit">
+    <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>
+    · <span title={`${work.license}; date ${work.datePrecision}`}>{licenceWords}</span>{#if language} · in {language}{/if}
+  </p>
 
-    <div class="doors-row">
-      <a href={globeHref} class="door-link">On globe →</a>
-      <!-- Several doors of one kind were all labelled alike ("Dossier Dossier Dossier"); they are
-           numbered, and each names where it goes for screen readers and on hover. -->
-      {#each work.dossierSlugs ?? [] as dSlug, i (dSlug)}
-        <a href={`/dossier/${dSlug}`} class="door-link" title={slugWords(dSlug)} aria-label={`Dossier: ${slugWords(dSlug)}`}
-          >Dossier{i > 0 ? ` ${i + 1}` : ""}</a
-        >
-      {/each}
-      {#each work.politySlugs ?? [] as pSlug, i (pSlug)}
-        <a
-          href={polityHref(pSlug)}
-          class="door-link"
-          title={slugWords(pSlug)}
-          aria-label={`Realm: ${slugWords(pSlug)}`}>Realm{i > 0 ? ` ${i + 1}` : ""}</a
-        >
-      {/each}
-      {#each work.entitySlugs ?? [] as eSlug, i (eSlug)}
-        <a href={`/entity/${eSlug}`} class="door-link" title={slugWords(eSlug)} aria-label={`Record: ${slugWords(eSlug)}`}
-          >Record{i > 0 ? ` ${i + 1}` : ""}</a
-        >
-      {/each}
-    </div>
-  </footer>
+  <div class="doors">
+    <a href={globeHref} class="text-link">On the globe</a>
+    {#if doors.length > 0}
+      <details class="fold more">
+        <summary>{doors.length} {doors.length === 1 ? "page" : "pages"} in the atlas</summary>
+        <ul>
+          {#each doors as door (door.href)}
+            <li><span class="kind">{door.kind}</span> <a href={door.href} class="text-link">{door.name}</a></li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
+  </div>
 </article>
 
 {#if fullImageSrc}
@@ -186,106 +188,97 @@ function closeLightbox() {
   <dialog
     bind:this={dialogEl}
     class="lightbox"
-    aria-label={`${work.title} — full resolution plate`}
+    aria-label={`${work.title}, larger`}
     onclick={(ev) => {
-      if (ev.target === dialogEl) closeLightbox();
+      if (ev.target === dialogEl) dialogEl?.close();
     }}
   >
     <div class="lightbox-surface">
       <div class="lightbox-head">
-        <div class="lightbox-meta">
+        <div>
           <p class="gz-kicker">{work.dateLabel} · {REGION_LABELS[work.region]}</p>
           <h4>{work.title}</h4>
           <p class="lightbox-by">
             {work.creator}{#if work.placeLabel} — {work.placeLabel}{/if}
           </p>
         </div>
-        <button type="button" class="lightbox-close" onclick={closeLightbox} aria-label="Close image preview">
-          Close ×
-        </button>
+        <button type="button" class="text-link lightbox-close" onclick={() => dialogEl?.close()}>Close</button>
       </div>
       <div class="lightbox-frame">
         <img src={fullImageSrc} alt={work.imageAlt ?? `${work.title} by ${work.creator}`} />
       </div>
-      <div class="lightbox-foot">
-        <span class="gz-meta">{work.license} ({work.pdBasis.toUpperCase()})</span>
-        <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer" class="text-link">
-          {CULTURE_REPOSITORY_LABELS[work.repository]} ↗
-        </a>
-      </div>
+      <p class="credit">
+        <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>
+        · {work.license}
+      </p>
     </div>
   </dialog>
 {/if}
 
 <style>
-  .card {
+  .entry {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 18px 0 20px;
-    border-top: 1px solid var(--line-strong);
-    transition: border-color 180ms ease;
+    gap: 6px;
+    min-width: 0;
+    padding: 18px 0 22px;
+    border-top: 1px solid var(--line);
+    break-inside: avoid;
   }
-  .card:hover {
-    border-top-color: var(--ink);
+  .plate {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+    background: var(--field);
+    cursor: zoom-in;
   }
-  .card-head {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  .plate img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 340px;
+    object-fit: contain;
+    background: var(--field);
   }
-  .kicker-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 6px;
-    font-family: var(--sans);
+  .region {
+    margin: 0;
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .date-label {
-    color: var(--ink);
-  }
-  .medium-label {
-    color: var(--rubric);
-  }
-  .place-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
-    font-size: 13px;
-  }
-  .region-tag {
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
     color: var(--deep);
   }
-  .place-label {
+  .when {
+    margin: 2px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 1.4;
+    font-variant-numeric: oldstyle-nums;
     color: var(--ink-2);
   }
-  .lang-tag {
-    margin-left: auto;
-    font-family: var(--mono);
-    font-size: 11px;
+  .place {
     color: var(--muted);
   }
   .title {
-    margin: 2px 0 0;
+    margin: 0;
     font-family: var(--serif);
-    font-size: 22px;
-    font-weight: 420;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1.22;
+    letter-spacing: -0.012em;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .title a {
     color: var(--ink);
+    text-decoration: none;
+    transition: color 180ms ease;
+  }
+  .title a:hover {
+    color: var(--rubric);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
   .creator {
     margin: 0;
@@ -295,51 +288,19 @@ function closeLightbox() {
     line-height: 1.35;
     color: var(--ink-2);
   }
-  .media-frame {
-    margin-top: 4px;
-  }
-  .art-trigger {
-    position: relative;
-    display: block;
-    width: 100%;
-    padding: 0;
-    border: 1px solid var(--line);
-    background: var(--field);
-    overflow: hidden;
-    text-align: left;
-  }
-  .art-trigger img {
-    display: block;
-    width: 100%;
-    max-height: 280px;
-    object-fit: cover;
-    transition: transform 240ms ease;
-  }
-  .art-trigger:hover img {
-    transform: scale(1.015);
-  }
-  .zoom-hint {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    border: 1px solid var(--line-strong);
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink);
+  .form {
+    font-style: normal;
+    font-size: 14px;
+    color: var(--muted);
   }
   .stanzas {
-    margin: 4px 0 0;
-    padding: 8px 0 8px 14px;
-    border-left: 2px solid var(--rubric);
+    margin: 6px 0 0;
+    padding: 2px 0 2px 14px;
+    border-left: 1px solid var(--rubric);
     font-family: var(--serif);
     font-style: italic;
     font-size: 16px;
-    line-height: 1.62;
+    line-height: 1.6;
     color: var(--reading);
   }
   .stanza {
@@ -347,115 +308,141 @@ function closeLightbox() {
     white-space: pre-line;
   }
   .stanza + .stanza {
-    margin-top: 12px;
+    margin-top: 10px;
   }
-  .description {
-    margin: 2px 0 0;
+  .description,
+  .excerpt {
+    margin: 4px 0 0;
     font-family: var(--serif);
     font-size: 15.5px;
     line-height: 1.55;
     color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
-  .excerpt-block {
-    margin-top: 2px;
+  .toggle {
+    align-self: flex-start;
+    min-height: 32px;
   }
-  .excerpt {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 15.5px;
-    line-height: 1.58;
-    color: var(--reading);
-  }
-  .excerpt-toggle {
-    margin-top: 6px;
-    font-size: 12.5px;
-  }
-  .player-wrap {
-    margin-top: 4px;
-  }
-  .player-wrap audio,
-  .player-wrap video {
+  .player {
     display: block;
     width: 100%;
     max-height: 260px;
+    margin-top: 6px;
     background: var(--field);
-    border: 1px solid var(--line);
   }
-  .source-callout {
-    margin-top: 4px;
-    padding: 10px 12px;
-    border-left: 2px solid var(--deep);
-    background: var(--paper-2);
-  }
-  .callout-label {
-    margin: 0 0 4px;
-    color: var(--deep);
-  }
-  .callout-body {
-    margin: 0;
+  .source-note {
+    margin: 6px 0 0;
+    padding-left: 14px;
+    border-left: 1px solid var(--deep);
     font-family: var(--serif);
     font-size: 14.5px;
     line-height: 1.52;
     color: var(--ink-2);
   }
-  .card-foot {
-    margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  .source-note .gz-label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--deep);
   }
-  .provenance-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 6px 12px;
-  }
-  .pd-badge {
+  /* Fine print: Figtree 13/500, the site's one face for credits. */
+  .credit {
+    margin: 8px 0 0;
     font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
     color: var(--muted);
   }
-  .doors-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-  }
-  .door-link {
-    font-family: var(--sans);
-    font-size: 12.5px;
-    font-weight: 600;
+  .credit a {
     color: var(--ink-2);
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
     text-underline-offset: 3px;
   }
-  /* Touch screens: each door a finger-sized target. */
-  @media (pointer: coarse) {
-    .doors-row {
-      row-gap: 0;
-    }
-    .door-link {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-    }
-  }
-  /* Phones: pictures keep one 4:3 frame, so the list does not jump as lazy images arrive and
-     cards keep an even rhythm; "Inspect plate" still shows the whole picture. */
-  @media (max-width: 640px) {
-    .art-trigger img {
-      aspect-ratio: 4 / 3;
-      height: auto;
-    }
-  }
-  .door-link:hover {
+  .credit a:hover {
     color: var(--rubric);
     text-decoration-color: currentColor;
+  }
+  .doors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 18px;
+  }
+  .doors > .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  /* A fold is one quiet line that opens in place; no box, a plus that turns to a minus. */
+  .fold summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    list-style: none;
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .fold summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold summary::after {
+    content: "+";
+    font-weight: 400;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .fold[open] summary::after {
+    content: "−";
+  }
+  .fold summary:hover {
+    color: var(--rubric);
+  }
+  .more[open] {
+    flex-basis: 100%;
+  }
+  .more ul {
+    list-style: none;
+    margin: 2px 0 0;
+    padding: 0;
+  }
+  .more li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 3px 0;
+  }
+  .kind {
+    flex: none;
+    width: 4.5em;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  @media (pointer: coarse) {
+    .doors > .text-link,
+    .fold summary,
+    .more li .text-link,
+    .toggle {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .more li {
+      padding: 0;
+    }
+  }
+  /* Phones: one steady frame so the list does not jump as lazy pictures arrive. */
+  @media (max-width: 640px) {
+    .plate img {
+      aspect-ratio: 4 / 3;
+      max-height: none;
+    }
   }
   .lightbox {
     max-width: min(92vw, 960px);
@@ -481,11 +468,14 @@ function closeLightbox() {
     align-items: flex-start;
     gap: 16px;
   }
-  .lightbox-meta h4 {
+  .lightbox-head .gz-kicker {
+    margin: 0;
+  }
+  .lightbox-head h4 {
     margin: 4px 0;
     font-family: var(--serif);
     font-size: 24px;
-    font-weight: 420;
+    font-weight: 400;
     line-height: 1.2;
   }
   .lightbox-by {
@@ -497,25 +487,12 @@ function closeLightbox() {
   }
   .lightbox-close {
     flex: none;
-    min-height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-control);
-    background: transparent;
-    font-family: var(--sans);
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .lightbox-close:hover {
-    border-color: var(--rubric);
-    color: var(--rubric);
+    min-height: 44px;
   }
   .lightbox-frame {
     display: flex;
     justify-content: center;
     background: var(--field);
-    border: 1px solid var(--line);
     padding: 8px;
   }
   .lightbox-frame img {
@@ -524,13 +501,9 @@ function closeLightbox() {
     max-height: 66vh;
     object-fit: contain;
   }
-  .lightbox-foot {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px 16px;
-    padding-top: 6px;
+  .lightbox .credit {
+    margin: 0;
+    padding-top: 8px;
     border-top: 1px solid var(--line);
   }
 </style>

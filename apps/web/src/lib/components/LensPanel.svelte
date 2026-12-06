@@ -13,6 +13,13 @@ interface Props {
 const { lens, year, counts, onSelectLens }: Props = $props();
 
 let open = $state(false);
+let currentEl = $state<HTMLButtonElement>();
+
+/** Closing the list hands focus back to the lens button, not the top of the page. */
+function close() {
+  open = false;
+  currentEl?.focus();
+}
 
 /** What each lens shows, in a line short enough for a phone's lens list (the full question is the desktop key's tooltip). */
 const GIST: Record<MapLens, string> = {
@@ -55,11 +62,12 @@ const GIST: Record<MapLens, string> = {
 <!-- Phones: one legend line, the lens in use keyed by its map colour, that opens the six with a
      line on what each shows. A row of tabs read as an app, not an atlas, and cut the last word
      off on narrow phones. -->
-<svelte:window onkeydown={(ev) => { if (ev.key === "Escape") open = false; }} />
+<svelte:window onkeydown={(ev) => { if (ev.key === "Escape" && open) close(); }} />
 <div class="lens-line">
   <button
     type="button"
     class="lens-current"
+    bind:this={currentEl}
     aria-expanded={open}
     aria-controls="lens-choices"
     aria-label={`Lens: ${LENS_META[lens].label}. Choose another lens`}
@@ -80,7 +88,7 @@ const GIST: Record<MapLens, string> = {
             style:--medal-fill={LENS_COLOR[id]}
             onclick={() => {
               onSelectLens(id);
-              open = false;
+              close();
             }}
           >
             <span class="key" aria-hidden="true"></span>
@@ -92,7 +100,7 @@ const GIST: Record<MapLens, string> = {
         </li>
       {/each}
     </ul>
-    <button type="button" class="lens-scrim" tabindex="-1" aria-label="Close lenses" onclick={() => (open = false)}></button>
+    <button type="button" class="lens-scrim" tabindex="-1" aria-label="Close lenses" onclick={close}></button>
   {/if}
 </div>
 

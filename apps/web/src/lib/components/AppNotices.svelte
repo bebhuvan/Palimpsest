@@ -100,6 +100,11 @@ let swapping = false;
 function reloadIntoNewEdition() {
   if (!waiting) return;
   swapping = true;
+  // Another tab may already have swapped this edition in, so no controllerchange will come here.
+  if (waiting.state === "activated" || waiting.state === "redundant") {
+    location.reload();
+    return;
+  }
   waiting.postMessage({ type: "SKIP_WAITING" });
 }
 
@@ -126,6 +131,8 @@ onMount(() => {
 
   const onControllerChange = () => {
     if (swapping) location.reload();
+    // Swapped in from another tab: the next page this tab opens is already the new edition.
+    else waiting = null;
   };
   if ("serviceWorker" in navigator && !dev) {
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
@@ -169,7 +176,7 @@ onMount(() => {
 </script>
 
 {#if notice}
-  <aside class="app-notice" aria-label={notice === "update" ? "New edition" : "Keep the atlas"}>
+  <aside class="app-notice" role="status" aria-label={notice === "update" ? "New edition" : "Keep the atlas"}>
     {#if notice === "update"}
       <p>A new edition of the atlas is ready.</p>
       <div class="acts">

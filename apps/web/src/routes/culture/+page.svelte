@@ -1,14 +1,18 @@
 <script lang="ts">
 import {
+  CULTURE_ERA_BOUNDS,
   CULTURE_MEDIA,
   CULTURE_MEDIUM_LABELS,
   type CultureDensity,
   type CultureMedium,
   type CultureQueryResponse,
   type CultureWork,
+  cultureShardEraForYear,
   defaultCultureWindowForYear,
-  formatModelDisplayName,
   formatYear,
+  formatYearSpan,
+  HISTORY_END,
+  HISTORY_START,
   REGION_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
@@ -18,19 +22,40 @@ import {
 import { onMount } from "svelte";
 import { afterNavigate, replaceState } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
-import { breadcrumbLd } from "#lib/structured-data.ts";
 import CultureCard from "#lib/components/CultureCard.svelte";
 import CultureVernier from "#lib/components/CultureVernier.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import LibraryShelf from "#lib/components/LibraryShelf.svelte";
+import ProvenanceSeal from "#lib/components/ProvenanceSeal.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { loadCultureDensity, queryCulture } from "#lib/culture-client.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { breadcrumbLd } from "#lib/structured-data.ts";
 
 const DEFAULT_YEAR: Year = 1605;
 const PAGE_SIZE = 24;
+/** Works shown in each kind's section of the almanac before "See all". */
+const SECTION_SIZE = 6;
+/** Pictures lead: the kinds most likely to carry a plate come first. */
+const SECTION_ORDER: readonly CultureMedium[] = [
+  "art-architecture",
+  "map-science",
+  "book",
+  "poem-essay-speech",
+  "letter",
+  "document",
+  "music-audio",
+  "cinema",
+];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"] as const;
+
+interface Section {
+  medium: CultureMedium;
+  works: CultureWork[];
+  total: number;
+}
 
 let year = $state<Year>(DEFAULT_YEAR);
 let windowYears = $state<number>(defaultCultureWindowForYear(DEFAULT_YEAR));
@@ -41,9 +66,12 @@ let draftQ = $state("");
 
 let density = $state<CultureDensity | null>(null);
 let response = $state<CultureQueryResponse | null>(null);
+let sections = $state<Section[]>([]);
 let works = $state<CultureWork[]>([]);
 let loading = $state(false);
 let loadingMore = $state(false);
+let contentsOpen = $state(false);
+let sourcesOpen = $state(false);
 
 let querySeq = 0;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,17 +100,13 @@ function readUrlState(): void {
       : defaultCultureWindowForYear(nextYear);
 
   const rawMedium = sp.get("medium");
-  const nextMedium: CultureMedium | "all" = isCultureMedium(rawMedium) ? rawMedium : "all";
-
   const rawRegion = sp.get("region");
-  const nextRegion: WorldRegion | "all" = isWorldRegion(rawRegion) ? rawRegion : "all";
-
   const nextQ = (sp.get("q") ?? "").trim();
 
   year = nextYear;
   windowYears = nextWindow;
-  medium = nextMedium;
-  region = nextRegion;
+  medium = isCultureMedium(rawMedium) ? rawMedium : "all";
+  region = isWorldRegion(rawRegion) ? rawRegion : "all";
   q = nextQ;
   draftQ = nextQ;
 }
@@ -102,31 +126,44 @@ function syncUrl(): void {
   }
 }
 
+/*
+ * One kind chosen: a flat list with "Load more". All kinds: the first answer gives the counts,
+ * then each kind with works fetches its own best few, so a year rich in books still shows its
+ * paintings and letters.
+ */
 async function runQuery(append: boolean): Promise<void> {
   const mine = ++querySeq;
-  if (append) {
-    loadingMore = true;
-  } else {
-    loading = true;
-  }
+  if (append) loadingMore = true;
+  else loading = true;
+  const base = { year, window: windowYears, region, q };
   try {
     const res = await queryCulture({
-      year,
-      window: windowYears,
+      ...base,
       medium,
-      region,
-      q,
-      limit: PAGE_SIZE,
+      limit: medium === "all" ? 1 : PAGE_SIZE,
       offset: append ? works.length : 0,
     });
     if (mine !== querySeq) return;
-    response = res;
-    if (append) {
+    if (medium === "all") {
+      const kinds = SECTION_ORDER.filter((m) => (res.facets.media[m] ?? 0) > 0);
+      const parts = await Promise.all(
+        kinds.map((m) => queryCulture({ ...base, medium: m, limit: SECTION_SIZE, offset: 0 })),
+      );
+      if (mine !== querySeq) return;
+      sections = kinds.map((m, i) => ({
+        medium: m,
+        works: parts[i]?.works ?? [],
+        total: parts[i]?.total ?? 0,
+      }));
+      works = [];
+    } else if (append) {
       const seen = new Set(works.map((w) => w.id));
       works = [...works, ...res.works.filter((w) => !seen.has(w.id))];
     } else {
       works = res.works;
+      sections = [];
     }
+    response = res;
   } finally {
     if (mine === querySeq) {
       loading = false;
@@ -135,36 +172,32 @@ async function runQuery(append: boolean): Promise<void> {
   }
 }
 
-function handleYearChange(nextYear: Year): void {
-  year = nextYear;
+function refresh(): void {
   syncUrl();
   void runQuery(false);
+}
+
+function handleYearChange(nextYear: Year): void {
+  year = nextYear;
+  refresh();
 }
 
 function handleWindowChange(nextWindow: number): void {
   windowYears = nextWindow;
-  syncUrl();
-  void runQuery(false);
+  refresh();
 }
 
 function selectMedium(nextMedium: CultureMedium | "all"): void {
   medium = nextMedium;
-  syncUrl();
-  void runQuery(false);
-}
-
-function selectRegion(nextRegion: WorldRegion | "all"): void {
-  region = nextRegion;
-  syncUrl();
-  void runQuery(false);
+  refresh();
+  document.getElementById("works")?.scrollIntoView({ block: "start" });
 }
 
 function handleSearchInput(): void {
   if (searchTimer !== null) clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     q = draftQ.trim();
-    syncUrl();
-    void runQuery(false);
+    refresh();
   }, 180);
 }
 
@@ -175,8 +208,7 @@ function handleSearchSubmit(ev: SubmitEvent): void {
     searchTimer = null;
   }
   q = draftQ.trim();
-  syncUrl();
-  void runQuery(false);
+  refresh();
 }
 
 function clearFilters(): void {
@@ -184,14 +216,12 @@ function clearFilters(): void {
   region = "all";
   q = "";
   draftQ = "";
-  syncUrl();
-  void runQuery(false);
+  refresh();
 }
 
-function widenWindow(target: number): void {
-  windowYears = target;
-  syncUrl();
-  void runQuery(false);
+/* "See the evidence" points at the folded source list; arriving there opens it. */
+function openSourcesOnHash(): void {
+  if (window.location.hash === "#year-sources") sourcesOpen = true;
 }
 
 onMount(() => {
@@ -201,8 +231,10 @@ onMount(() => {
     density = d;
   });
   void runQuery(false);
+  window.addEventListener("hashchange", openSourcesOnHash);
   return () => {
     if (searchTimer !== null) clearTimeout(searchTimer);
+    window.removeEventListener("hashchange", openSourcesOnHash);
   };
 });
 
@@ -214,17 +246,36 @@ afterNavigate(() => {
 
 const hasActiveFilters = $derived(medium !== "all" || region !== "all" || q.trim().length > 0);
 const totalMatches = $derived(response?.total ?? 0);
-const hasMore = $derived(works.length < totalMatches);
-const totalMediaMatches = $derived(
-  response
-    ? Object.values(response.facets.media).reduce((sum, count) => sum + count, 0)
-    : 0,
+const hasMore = $derived(medium !== "all" && works.length < totalMatches);
+const isEmpty = $derived(!loading && response !== null && totalMatches === 0);
+/* Named eras ("Early Modern") help; the numbered ones ("1900–1929") only repeat the year. */
+const eraLabel = $derived.by(() => {
+  const label = CULTURE_ERA_BOUNDS[cultureShardEraForYear(year)].label;
+  return /\d/.test(label) ? null : label;
+});
+const span = $derived.by(() => {
+  const lo = Math.max(HISTORY_START, year - windowYears);
+  const hi = Math.min(HISTORY_END, year + windowYears);
+  return formatYearSpan((lo === 0 ? 1 : lo) as Year, (hi === 0 ? -1 : hi) as Year);
+});
+const kindCounts = $derived(
+  SECTION_ORDER.filter((m) => (response?.facets.media[m] ?? 0) > 0).map((m) => ({
+    medium: m,
+    count: response?.facets.media[m] ?? 0,
+  })),
 );
-const totalRegionMatches = $derived(
-  response
-    ? Object.values(response.facets.regions).reduce((sum, count) => sum + count, 0)
-    : 0,
+const regionTotal = $derived(
+  response ? Object.values(response.facets.regions).reduce((sum, n) => sum + n, 0) : 0,
 );
+const zeitgeist = $derived(response?.zeitgeist);
+const zeitgeistSources = $derived.by(() => {
+  const ids = new Set(zeitgeist?.citations ?? []);
+  return (response?.sources ?? []).filter((s) => ids.has(s.id));
+});
+
+function countLabel(n: number): string {
+  return `${n.toLocaleString("en")} ${n === 1 ? "work" : "works"}`;
+}
 
 const pageTitle = $derived(`Cultural Almanac (${formatYear(year)}) — Palimpsest`);
 const pageDesc =
@@ -258,10 +309,19 @@ const jsonLd = $derived({
 
 <main class="culture-page">
   <header class="masthead">
-    <p class="gz-kicker">Culture &amp; Primary Works</p>
-    <h1 class="gz-display">Cultural Almanac across Time</h1>
-    <p class="gz-intro">
-      What people were writing, singing, painting, building, filming, and measuring around the same historical moment — each piece grounded in an open public-domain repository.
+    <p class="gz-kicker">Cultural almanac</p>
+    <h1 class="year">
+      <span class="visually-hidden">Cultural almanac for </span>{Math.abs(year)}<span class="era-sign"
+        >{year < 0 ? "BCE" : "CE"}</span
+      >
+    </h1>
+    <p class="gz-aside standfirst">
+      {#if eraLabel}{eraLabel} ·{/if}
+      {#if response && !loading}
+        {countLabel(totalMatches)}{hasActiveFilters ? " match" : ""} from {span}
+      {:else}
+        gathering works from {span}…
+      {/if}
     </p>
   </header>
 
@@ -273,381 +333,553 @@ const jsonLd = $derived({
     onChangeWindow={handleWindowChange}
   />
 
-  <section class="controls" aria-label="Filter cultural works">
-    <div class="control-row">
-      <nav class="tab-strip" aria-label="Filter by medium">
-        <button
-          type="button"
-          class="gz-tab"
-          aria-pressed={medium === "all"}
-          onclick={() => selectMedium("all")}
-        >
-          All media
-          {#if response}<span class="count tabular">{totalMediaMatches}</span>{/if}
-        </button>
-        {#each CULTURE_MEDIA as item (item)}
-          {@const count = response?.facets.media[item] ?? 0}
-          <button
-            type="button"
-            class="gz-tab"
-            aria-pressed={medium === item}
-            onclick={() => selectMedium(item)}
-          >
-            {CULTURE_MEDIUM_LABELS[item]}
-            {#if response}<span class="count tabular">{count}</span>{/if}
-          </button>
-        {/each}
-      </nav>
-
-      <form class="search-box" role="search" onsubmit={handleSearchSubmit}>
-        <span class="gz-medal"><Icon name="search" size={16} /></span>
-        <label class="visually-hidden" for="culture-search">Filter by title, creator, or place</label>
-        <input
-          id="culture-search"
-          type="search"
-          bind:value={draftQ}
-          oninput={handleSearchInput}
-          placeholder="Search title, creator, place"
-        />
-      </form>
-    </div>
-
-    <nav class="region-strip" aria-label="Filter by world region">
-      <button
-        type="button"
-        class="region-pill"
-        aria-pressed={region === "all"}
-        onclick={() => selectRegion("all")}
-      >
-        All regions
-        {#if response}<span class="count tabular">{totalRegionMatches}</span>{/if}
-      </button>
-      {#each WORLD_REGIONS as r (r)}
-        {@const count = response?.facets.regions[r] ?? 0}
-        <button
-          type="button"
-          class="region-pill"
-          style:--deep={REGION_TONE[r].deep}
-          aria-pressed={region === r}
-          onclick={() => selectRegion(r)}
-        >
-          {REGION_LABELS[r]}
-          {#if response}<span class="count tabular">{count}</span>{/if}
-        </button>
-      {/each}
-    </nav>
-  </section>
-
-  {#if response?.zeitgeist}
-    {@const z = response.zeitgeist}
-    <section class="zeitgeist" aria-label={`Year in Culture: ${formatYear(z.year)}`}>
-      <div class="zeitgeist-head">
-        <p class="gz-kicker">Year in Culture · {formatYear(z.year)}</p>
+  {#if zeitgeist}
+    {@const z = zeitgeist}
+    <section class="overview" aria-labelledby="overview-title">
+      <p class="gz-kicker kicker-row">
+        The year in culture · {formatYear(z.year)}
         {#if z.modelMeta}
-          <span class="gz-meta">
-            Synthesized by {formatModelDisplayName(z.modelMeta.model)} from {z.citations.length} cited
-            {z.citations.length === 1 ? "source" : "sources"}
-          </span>
+          <a class="quill" href="#year-note" title="Drafted by a language model from cited sources; see the note at the foot of the page"
+            ><Icon name="quill" size={14} /><span class="visually-hidden"
+              >Drafted by a language model from cited sources; see the note at the foot of the page</span
+            ></a
+          >
         {/if}
-      </div>
-      <h2>{z.headline}</h2>
-      <p class="zeitgeist-summary">{z.summary}</p>
-      <div class="threads-grid">
+      </p>
+      <h2 id="overview-title">{z.headline}</h2>
+      <p class="lead">{z.summary}</p>
+      <div class="threads">
         {#each z.crossContinentalThreads as thread (thread.title)}
-          <article class="thread-card">
+          <article class="thread">
             <p class="thread-regions">
-              {thread.regions.map((r) => REGION_LABELS[r]).join(" · ")}
+              {#each thread.regions as r, i (r)}{#if i > 0}<span class="thread-sep">{" · "}</span>{/if}<span
+                  style:color={REGION_TONE[r].deep}>{REGION_LABELS[r]}</span
+                >{/each}
             </p>
             <h3>{thread.title}</h3>
-            <p class="thread-insight">{thread.insight}</p>
+            <p>{thread.insight}</p>
           </article>
         {/each}
       </div>
     </section>
+  {:else if response && !loading}
+    <p class="gz-intro intro">
+      What people were writing, singing, painting, building, filming and measuring around {formatYear(year)}, each
+      piece kept in an open public-domain collection.
+    </p>
   {/if}
 
-  <section class="results" aria-live="polite">
-    <div class="results-bar">
-      <p class="results-count">
-        {#if loading && works.length === 0}
-          Opening cultural archive around <em>{formatYear(year)}</em>…
-        {:else}
-          Showing <strong>{works.length.toLocaleString("en")}</strong> of
-          <strong>{totalMatches.toLocaleString("en")}</strong>
-          {totalMatches === 1 ? "work" : "works"}
-          within {windowYears === 0 ? formatYear(year) : `${formatYear(year)} ±${windowYears}y`}
-        {/if}
-      </p>
-      {#if hasActiveFilters}
-        <button type="button" class="text-link" onclick={clearFilters}>Clear filters</button>
+  <section class="almanac" id="works" aria-label={`Works from ${span}`}>
+    <div class="finder">
+      {#if medium === "all" && kindCounts.length > 0}
+        <nav class="contents" aria-label="Kinds of work">
+          {#each kindCounts as k, i (k.medium)}
+            <a href={`#kind-${k.medium}`}
+              ><span class="toc-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[k.medium]}
+              <span class="toc-count">{k.count.toLocaleString("en")}</span></a
+            >
+          {/each}
+        </nav>
+        <!-- A phone folds the kinds into one line, so the works start on the first screens. -->
+        <details class="contents-m" bind:open={contentsOpen}>
+          <summary>Contents <span class="count">{kindCounts.length} kinds of work</span></summary>
+          <ol>
+            {#each kindCounts as k, i (k.medium)}
+              <li>
+                <a href={`#kind-${k.medium}`} onclick={() => (contentsOpen = false)}
+                  ><span class="toc-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[k.medium]}
+                  <span class="toc-count">{k.count.toLocaleString("en")}</span></a
+                >
+              </li>
+            {/each}
+          </ol>
+        </details>
       {/if}
+
+      <div class="filters">
+        <form class="search" role="search" onsubmit={handleSearchSubmit}>
+          <Icon name="search" size={16} />
+          <label class="visually-hidden" for="culture-search">Search by title, creator or place</label>
+          <input
+            id="culture-search"
+            type="search"
+            bind:value={draftQ}
+            oninput={handleSearchInput}
+            placeholder="Search title, creator, place"
+          />
+        </form>
+        <label class="region">
+          <span class="visually-hidden">Region of the world</span>
+          <select
+            value={region}
+            style:color={region === "all" ? undefined : REGION_TONE[region].deep}
+            onchange={(ev) => {
+              const v = ev.currentTarget.value;
+              region = isWorldRegion(v) ? v : "all";
+              refresh();
+            }}
+          >
+            <option value="all">All regions{response ? ` (${regionTotal})` : ""}</option>
+            {#each WORLD_REGIONS as r (r)}
+              <option value={r}>{REGION_LABELS[r]}{response ? ` (${response.facets.regions[r] ?? 0})` : ""}</option>
+            {/each}
+          </select>
+        </label>
+        {#if hasActiveFilters}
+          <button type="button" class="text-link clear" onclick={clearFilters}>Clear</button>
+        {/if}
+      </div>
     </div>
 
-    {#if !loading && works.length === 0}
+    {#if loading && sections.length === 0 && works.length === 0}
+      <p class="status gz-aside">Opening the almanac for {formatYear(year)}…</p>
+    {:else if isEmpty}
       <div class="gz-empty empty-state">
         <h2>No catalogued works in this window</h2>
         <p>
           {#if hasActiveFilters}
-            No works matched your current medium, region, or text filter around {formatYear(year)}.
+            Nothing matched this kind, region or search between {span}.
           {:else}
-            No works are indexed within {windowYears === 0 ? formatYear(year) : `±${windowYears} years of ${formatYear(year)}`}.
+            No works are indexed between {span}.
           {/if}
-          That may reflect a narrower date window or an open gap in the current repository harvest.
+          That may reflect a narrow window or a gap in the collections gathered so far.
         </p>
         <div class="empty-actions">
           {#if windowYears < 50}
             <button
               type="button"
               class="gz-btn primary"
-              onclick={() => widenWindow(windowYears < 25 ? 25 : 50)}
+              onclick={() => handleWindowChange(windowYears < 25 ? 25 : 50)}
             >
-              Widen window to ±{windowYears < 25 ? 25 : 50}y
+              Widen to {windowYears < 25 ? 25 : 50} years either side
             </button>
           {/if}
           {#if hasActiveFilters}
-            <button type="button" class="gz-btn" onclick={clearFilters}>Reset filters</button>
+            <button type="button" class="gz-btn" onclick={clearFilters}>Clear the filters</button>
           {/if}
         </div>
       </div>
+    {:else if medium === "all"}
+      {#each sections as section, i (section.medium)}
+        <section class="kind" id={`kind-${section.medium}`} aria-labelledby={`kind-${section.medium}-h`}>
+          <header class="kind-head">
+            <h2 class="gz-numeral" id={`kind-${section.medium}-h`}>
+              {ROMAN[i]}<span>{CULTURE_MEDIUM_LABELS[section.medium]}</span>
+            </h2>
+            {#if section.total > section.works.length}
+              <button type="button" class="text-link see-all" onclick={() => selectMedium(section.medium)}>
+                All {section.total.toLocaleString("en")} <span aria-hidden="true">→</span>
+              </button>
+            {/if}
+          </header>
+          <div class="entries">
+            {#each section.works as work (work.id)}
+              <CultureCard {work} />
+            {/each}
+          </div>
+        </section>
+      {/each}
     {:else}
-      <div class="cards-grid">
-        {#each works as work (work.id)}
-          <CultureCard {work} />
-        {/each}
-      </div>
-
-      {#if hasMore}
-        <div class="load-more-wrap">
-          <button
-            type="button"
-            class="gz-btn primary"
-            disabled={loadingMore}
-            onclick={() => void runQuery(true)}
-          >
-            {loadingMore
-              ? "Loading more works…"
-              : `Load more (${(totalMatches - works.length).toLocaleString("en")} remaining)`}
+      <section class="kind" aria-labelledby="kind-one-h">
+        <header class="kind-head">
+          <h2 class="gz-numeral" id="kind-one-h">
+            {countLabel(totalMatches)}<span>{CULTURE_MEDIUM_LABELS[medium]}</span>
+          </h2>
+          <button type="button" class="text-link see-all" onclick={() => selectMedium("all")}>
+            <span aria-hidden="true">←</span> Every kind of work
           </button>
+        </header>
+        <div class="entries">
+          {#each works as work (work.id)}
+            <CultureCard {work} />
+          {/each}
         </div>
-      {/if}
+        {#if hasMore}
+          <div class="load-more">
+            <button
+              type="button"
+              class="gz-btn primary"
+              disabled={loadingMore}
+              onclick={() => void runQuery(true)}
+            >
+              {loadingMore
+                ? "Loading more works…"
+                : `Show more (${(totalMatches - works.length).toLocaleString("en")} remaining)`}
+            </button>
+          </div>
+        {/if}
+      </section>
     {/if}
   </section>
 
   <LibraryShelf {year} {windowYears} />
+
+  {#if zeitgeist}
+    {@const z = zeitgeist}
+    <!-- The overview's provenance, at the foot of the page where it does not interrupt reading. -->
+    <section class="colophon" id="year-note" aria-label="How the year's overview was written">
+      <div>
+        <ProvenanceSeal
+          drafted={Boolean(z.modelMeta)}
+          sources={z.citations.length}
+          href="#year-sources"
+          model={z.modelMeta?.model}
+          promptVersion={z.modelMeta?.promptVersion}
+        />
+      </div>
+      {#if zeitgeistSources.length > 0}
+        <details class="sources" id="year-sources" bind:open={sourcesOpen}>
+          <summary>The sources <span class="count">{zeitgeistSources.length}</span></summary>
+          <ol>
+            {#each zeitgeistSources as src (src.id)}
+              <li>
+                {#if src.url}
+                  <a href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>
+                {:else}
+                  {src.title}
+                {/if}
+                <span class="src-licence">· {src.license}</span>
+              </li>
+            {/each}
+          </ol>
+        </details>
+      {/if}
+    </section>
+  {/if}
 </main>
 
 <SiteFooter />
 
 <style>
+  /* The site balances heading lines; short headings here read better filling the first line,
+     with only a lone last word avoided. */
+  .culture-page :is(h2, h3) {
+    text-wrap: pretty;
+  }
   .culture-page {
     max-width: 1240px;
     margin: 0 auto;
     padding: 40px 32px 72px;
   }
-  .masthead {
-    margin-bottom: 26px;
-  }
   .masthead .gz-kicker {
     margin: 0;
-    color: var(--rubric);
   }
-  .masthead h1 {
-    margin: 12px 0 14px;
-    font-size: clamp(34px, 4.8vw, 60px);
-    line-height: 1.03;
+  .year {
+    margin: 6px 0 4px;
+    font-family: var(--serif);
+    font-size: clamp(64px, 9vw, 112px);
+    font-weight: 330;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    font-variant-numeric: lining-nums;
+    color: var(--ink);
   }
-  .masthead .gz-intro {
-    margin: 0;
-    max-width: 42em;
-  }
-  .controls {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 0 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .control-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px 24px;
-  }
-  .tab-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-  }
-  .tab-strip button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 38px;
-    padding: 0;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .count {
-    font-size: 12px;
-    letter-spacing: 0;
+  .era-sign {
+    margin-left: 0.18em;
+    font-size: 0.26em;
+    font-style: italic;
+    letter-spacing: 0.02em;
     color: var(--muted);
   }
-  .search-box {
-    flex: 0 1 300px;
+  .standfirst {
+    margin: 0 0 22px;
+    font-size: 20px;
+    line-height: 1.4;
+  }
+
+  /* The written overview: the page's lead story, set as reading text, not a panel. */
+  .overview {
+    margin: 36px 0 8px;
+    padding-top: 22px;
+    border-top: 1px solid var(--ink);
+  }
+  .overview .gz-kicker {
+    margin: 0;
+  }
+  .overview h2 {
+    margin: 10px 0 14px;
+    max-width: 22em;
+    font-family: var(--serif);
+    font-size: clamp(28px, 3.4vw, 40px);
+    font-weight: 380;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    margin: 0;
+    font-variant-numeric: oldstyle-nums;
+    text-wrap: pretty;
+    max-width: 38em;
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.6;
+    color: var(--reading);
+  }
+  .threads {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 28px 40px;
+    margin-top: 32px;
+  }
+  .thread {
+    padding-top: 14px;
+    border-top: 1px solid var(--line-strong);
+  }
+  .thread-regions {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .thread-sep {
+    color: var(--muted);
+  }
+  .thread h3 {
+    margin: 8px 0 8px;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+  /* Reading text, not a caption: full ink, the site's 17px reading size, figures that sit in the line. */
+  .thread p:last-child {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.62;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--reading);
+    text-wrap: pretty;
+  }
+  .kicker-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    border-bottom: 1px solid var(--line-strong);
+    gap: 10px;
   }
-  .search-box:focus-within {
+  .quill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    color: var(--rubric);
+  }
+  .quill:hover {
+    color: var(--ink);
+  }
+  .colophon {
+    margin-top: 56px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  .sources {
+    margin-top: 6px;
+  }
+  .sources summary,
+  .contents-m summary {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 0;
+    list-style: none;
+    cursor: pointer;
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--ink);
+  }
+  .sources summary {
+    display: inline-flex;
+  }
+  .sources summary::-webkit-details-marker,
+  .contents-m summary::-webkit-details-marker {
+    display: none;
+  }
+  .sources summary::after,
+  .contents-m summary::after {
+    content: "+";
+    margin-left: 4px;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .sources[open] summary::after,
+  .contents-m[open] summary::after {
+    content: "−";
+  }
+  .count {
+    font-style: italic;
+    font-size: 15px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
+  }
+  .sources ol {
+    margin: 0;
+    padding-left: 1.6em;
+    max-width: 48em;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .sources li {
+    padding: 3px 0;
+  }
+  .sources a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+  }
+  .sources a:hover {
+    color: var(--rubric);
+  }
+  .src-licence {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .intro {
+    margin: 32px 0 0;
+  }
+
+  /* The almanac proper: a contents line, then one section per kind of work. */
+  .almanac {
+    margin-top: 44px;
+    scroll-margin-top: 16px;
+  }
+  .finder {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--ink);
+  }
+  .contents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    margin-bottom: 10px;
+  }
+  .contents a,
+  .contents-m a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 0;
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .contents a:hover,
+  .contents-m a:hover {
+    color: var(--rubric);
+  }
+  .toc-n {
+    margin-right: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--rubric);
+  }
+  .toc-count {
+    font-style: italic;
+    font-size: 15px;
+    font-variant-numeric: oldstyle-nums;
+    color: var(--muted);
+  }
+  .contents-m {
+    display: none;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 28px;
+  }
+  .search {
+    flex: 1 1 260px;
+    max-width: 420px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .search:focus-within {
     border-bottom-color: var(--ink);
   }
-  .search-box .gz-medal {
-    --medal-size: 24px;
-  }
-  .search-box input {
+  .search input {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: 40px;
     border: 0;
     outline: 0;
     background: transparent;
     font-family: var(--serif);
     font-style: italic;
     font-size: 16px;
-  }
-  .search-box input:focus {
-    font-style: normal;
-  }
-  .region-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-  }
-  .region-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 0;
-    border: 0;
-    border-bottom: 1.5px solid transparent;
-    background: none;
-    font-family: var(--sans);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--deep, var(--ink-2));
-    opacity: 0.78;
-    transition:
-      opacity 140ms ease,
-      border-color 140ms ease;
-  }
-  .region-pill:hover {
-    opacity: 1;
-  }
-  .region-pill[aria-pressed="true"] {
-    opacity: 1;
-    border-bottom-color: var(--deep, var(--rubric));
-  }
-  .zeitgeist {
-    margin-top: 28px;
-    padding: 22px 24px;
-    border-top: 2px solid var(--ink);
-    border-bottom: 1px solid var(--line-strong);
-    background: var(--paper-2);
-  }
-  .zeitgeist-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px 16px;
-  }
-  .zeitgeist-head .gz-kicker {
-    margin: 0;
-    color: var(--rubric);
-  }
-  .zeitgeist h2 {
-    margin: 8px 0 10px;
-    font-size: clamp(24px, 2.8vw, 32px);
-    font-weight: 400;
-    line-height: 1.15;
-  }
-  .zeitgeist-summary {
-    margin: 0;
-    max-width: 68ch;
-    font-family: var(--serif);
-    font-size: 17.5px;
-    line-height: 1.6;
-    color: var(--reading);
-  }
-  .threads-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 16px 24px;
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-  }
-  .thread-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .thread-regions {
-    margin: 0;
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--lapis);
-  }
-  .thread-card h3 {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 420;
-    line-height: 1.25;
-  }
-  .thread-insight {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: 14.5px;
-    line-height: 1.5;
-    color: var(--ink-2);
-  }
-  .results {
-    margin-top: 24px;
-  }
-  .results-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px 16px;
-    margin-bottom: 14px;
-  }
-  .results-count {
-    margin: 0;
-    font-size: 14px;
-    color: var(--ink-2);
-  }
-  .results-count strong {
     color: var(--ink);
   }
-  .results-count em {
-    font-family: var(--serif);
+  .search input:focus {
+    font-style: normal;
   }
-  .cards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 24px 32px;
-    align-items: start;
+  .region select {
+    min-height: 40px;
+    max-width: 100%;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .region select:focus {
+    outline: 0;
+    border-bottom-color: var(--ink);
+  }
+  .region select option {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .clear {
+    min-height: 40px;
+  }
+  .status {
+    margin: 28px 0;
+    font-size: 17px;
+  }
+  .kind {
+    margin-top: 44px;
+    scroll-margin-top: 16px;
+  }
+  .kind-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 20px;
+    margin-bottom: 4px;
+  }
+  .kind-head .gz-numeral {
+    margin: 0;
+  }
+  .see-all {
+    min-height: 44px;
+  }
+  /* Entries flow down columns like a catalogue page, so a tall plate never leaves a hole. */
+  .entries {
+    columns: 3 300px;
+    column-gap: 40px;
   }
   .empty-state {
     padding: 28px 0;
-    border-top: 1px solid var(--ink);
   }
   .empty-actions {
     display: flex;
@@ -655,38 +887,85 @@ const jsonLd = $derived({
     gap: 12px 24px;
     margin-top: 8px;
   }
-  .load-more-wrap {
-    margin-top: 32px;
-    padding-top: 16px;
+  .load-more {
+    margin-top: 24px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
     display: flex;
     justify-content: center;
   }
   @media (max-width: 640px) {
     .culture-page {
-      padding: 24px 16px 56px;
+      padding: 20px 16px 56px;
     }
-    .zeitgeist {
-      padding: 16px;
+    .standfirst {
+      font-size: 17px;
+      margin-bottom: 16px;
     }
-    .cards-grid {
-      grid-template-columns: 1fr;
+    .overview {
+      margin-top: 28px;
+      padding-top: 18px;
+    }
+    .lead {
+      font-size: 18px;
+    }
+    .threads {
+      gap: 28px;
+      margin-top: 28px;
+    }
+    .thread h3 {
+      font-size: 19px;
+    }
+    .almanac {
+      margin-top: 32px;
+    }
+    .contents {
+      display: none;
+    }
+    .contents-m {
+      display: block;
+      margin: -14px 0 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .contents-m .count {
+      margin-left: auto;
+    }
+    .contents-m ol {
+      list-style: none;
+      margin: 0;
+      padding: 0 0 10px;
+    }
+    .contents-m a {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+    }
+    .contents-m .toc-count {
+      margin-left: auto;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 16px;
+    }
+    .search {
+      grid-column: 1 / -1;
+      max-width: none;
+    }
+    .region {
+      min-width: 0;
+    }
+    .region select {
+      width: 100%;
+    }
+    .kind {
+      margin-top: 36px;
     }
   }
-  /* Finger-sized filters on phones and tablets; the words-only regions grow upward so their
-     underline stays put. */
   @media (max-width: 640px), (pointer: coarse) {
-    .tab-strip {
-      row-gap: 0;
-    }
-    .tab-strip button {
-      min-height: 44px;
-    }
-    .region-strip {
-      row-gap: 0;
-    }
-    .region-pill {
-      align-items: flex-end;
+    .search input,
+    .region select,
+    .clear {
       min-height: 44px;
     }
   }

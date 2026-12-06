@@ -93,6 +93,7 @@ export {
   type LibraryCollectionKey,
   readLibraryCollection,
 } from "./ia-library.ts";
+export { fetchOpeningText } from "./ia-text.ts";
 /** @internal exported for tests */
 export {
   harvestInternetArchiveWhitelistIntoVault,

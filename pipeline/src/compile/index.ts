@@ -16,6 +16,17 @@ export {
   /** @internal exported for tests */
   scoreImportance,
 } from "./library-catalogue.ts";
+export {
+  runLibraryDescribeTrial,
+  /** @internal exported for tests */
+  sampleBooks,
+} from "./library-describe.ts";
+export {
+  /** @internal exported for tests */
+  checkDescription,
+  /** @internal exported for tests */
+  cleanOpeningText,
+} from "./library-descriptions.ts";
 export { harvestLiteratureIntoVault } from "./literature-archives.ts";
 export { buildOgImages } from "./og-images.ts";
 export { runHarvestPolities, runSynthesizePolities } from "./polity-synthesis.ts";

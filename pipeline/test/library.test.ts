@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   aboutPeriod,
+  checkDescription,
+  cleanOpeningText,
   decideRecord,
   groupVolumes,
   parseCreator,
   printedPlace,
+  sampleBooks,
   scoreImportance,
 } from "../src/compile/index.ts";
 
@@ -51,6 +54,8 @@ describe("library catalogue rules", () => {
   it("leaves out periodicals, post-1930 printings and undated records, and flags placeholder dates", () => {
     const periodical = { ...base, subject: ["Architecture -- Periodicals"] };
     expect(decideRecord(periodical, "getty")).toEqual({ rejected: "periodical" });
+    const yearbook = { ...base, title: "The Japan Christian year-book" };
+    expect(decideRecord(yearbook, "toronto")).toEqual({ rejected: "periodical" });
     expect(decideRecord({ ...base, year: 1931 }, "getty")).toEqual({ rejected: "after-1930" });
     expect(decideRecord({ ...base, year: undefined }, "getty")).toEqual({ rejected: "no-year" });
     expect(decideRecord({ ...base, year: 19 }, "getty")).toEqual({ rejected: "no-year" });
@@ -102,5 +107,96 @@ describe("library catalogue rules", () => {
     const books = Array.from({ length: 300_000 }, (_, i) => ({ ...one.book, downloads: i }));
     const scored = scoreImportance(books);
     expect(scored.at(-1)?.importance).toBeGreaterThan(scored[1]?.importance ?? 0);
+  });
+});
+
+describe("library descriptions", () => {
+  const opening = cleanOpeningText(
+    [
+      "Digitized by the Internet Archive",
+      "^ ; '(.'V i'.'* ' J",
+      "ATALANTA FUGIENS, hoc est, EMBLEMATA NOVA",
+      "de secretis naturae chymica, accommodata partim oculis",
+    ].join("\n"),
+  );
+
+  it("keeps the readable lines of an OCR opening and drops noise and boilerplate", () => {
+    expect(opening).toBe(
+      "ATALANTA FUGIENS, hoc est, EMBLEMATA NOVA\nde secretis naturae chymica, accommodata partim oculis",
+    );
+  });
+
+  it("keeps a description only when every quote is in the opening text", () => {
+    const sentence = (text: string, evidence: string) => ({ text, evidence });
+    const good = {
+      sentences: [
+        sentence(
+          "A book of new emblems on the secrets of nature, written in Latin and printed in 1618.",
+          "catalogue",
+        ),
+        sentence(
+          "Its title page says the emblems are meant partly for the eyes.",
+          "accommodata partim oculis",
+        ),
+      ],
+    };
+    expect(checkDescription(good, opening)).toMatchObject({ kept: true });
+    const invented = {
+      sentences: [
+        good.sentences[0],
+        sentence(good.sentences[1]?.text ?? "", "set to fifty fugues"),
+      ],
+    };
+    expect(checkDescription(invented, opening)).toMatchObject({ kept: false });
+    expect(checkDescription({ sentences: [good.sentences[0]] }, opening)).toMatchObject({
+      kept: false,
+    });
+    // A quote with one OCR slip corrected still counts; a short one with a wrong word does not.
+    const corrected = {
+      sentences: [
+        good.sentences[0],
+        sentence("It is about nature.", "EMBLEMATA NOVA de secretis naturae chemica accommodata"),
+      ],
+    };
+    expect(checkDescription(corrected, opening)).toMatchObject({ kept: true });
+    const altered = {
+      sentences: [good.sentences[0], sentence("It is about nature.", "emblemata nova de arcanis")],
+    };
+    expect(checkDescription(altered, opening)).toMatchObject({ kept: false });
+    const praise = {
+      sentences: [
+        sentence(
+          "A famous and remarkable book of emblems on nature.",
+          "EMBLEMATA NOVA de secretis",
+        ),
+      ],
+    };
+    expect(checkDescription(praise, opening)).toMatchObject({ kept: false, reason: "praise word" });
+    expect(checkDescription({ skip: "unreadable" }, opening)).toMatchObject({ kept: false });
+  });
+
+  it("samples across regions and periods, most-read first in each", () => {
+    const book = (
+      n: number,
+      region: "europe" | "east-asia" | undefined,
+      year: number,
+      downloads: number,
+    ) =>
+      ({
+        ...base,
+        id: `ia:b${n}`,
+        iaId: `b${n}`,
+        region,
+        printedYear: year,
+        importance: downloads,
+        pages: 100,
+      }) as never;
+    const books = [
+      book(1, "europe", 1850, 90),
+      book(2, "europe", 1860, 80),
+      book(3, "east-asia", 1650, 10),
+      book(4, undefined, 1910, 5),
+    ];
+    expect(sampleBooks(books, 3).map((b) => b.iaId)).toEqual(["b1", "b3", "b4"]);
   });
 });

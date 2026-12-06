@@ -26,6 +26,7 @@
     "harvest:library": "node pipeline/src/cli.ts harvest-library",
     "harvest:wikisource-works": "node pipeline/src/cli.ts harvest-wikisource-works",
     "wikisource-works:build": "node pipeline/src/cli.ts wikisource-works-build",
+    "library:describe-trial": "node --env-file-if-exists=.env pipeline/src/cli.ts library-describe-trial",
     "library:build": "node pipeline/src/cli.ts library-build",
     "library:seed:local": "node pipeline/src/cli.ts library-seed-local",
     "library:seed:remote": "node pipeline/src/cli.ts library-seed-remote",

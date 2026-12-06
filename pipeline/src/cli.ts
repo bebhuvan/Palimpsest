@@ -17,6 +17,7 @@ import {
   runHarvestPolities,
   runKnowledgeBench,
   runLibraryBuild,
+  runLibraryDescribeTrial,
   runR2Sync,
   runSynthesize,
   runSynthesizePolities,
@@ -679,6 +680,20 @@ if (command === "build") {
   } finally {
     vault.close();
   }
+} else if (command === "library-describe-trial") {
+  const size = Number(process.argv[3] ?? "200");
+  if (!Number.isInteger(size) || size < 1 || size > 2000)
+    throw new Error("Sample size must be 1-2000");
+  const outFile = join(process.cwd(), "data/research/library-descriptions-trial.jsonl");
+  const result = await runLibraryDescribeTrial(
+    join(process.cwd(), "data/raw"),
+    outFile,
+    size,
+    "nvidia/minimaxai/minimax-m3.1-flash",
+  );
+  console.log(
+    `Descriptions: ${result.kept} kept of ${result.attempted}; left out: ${JSON.stringify(result.reasons)}`,
+  );
 } else if (command === "library-build") {
   const report = await runLibraryBuild(
     join(process.cwd(), "data/raw"),

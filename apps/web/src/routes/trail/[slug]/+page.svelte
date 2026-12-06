@@ -1,7 +1,7 @@
 <script lang="ts">
 import { formatYear, formatYearSpan } from "@palimpsest/schema";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
-import { citationNumbers, countWord, roman } from "#lib/dossier-view.ts";
+import { citationNumbers, roman } from "#lib/dossier-view.ts";
 import Icon from "#lib/components/Icon.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -44,7 +44,6 @@ $effect(() => {
 
 const active = $derived(trail.stops[step] ?? trail.stops[0]);
 const legs = $derived(trail.stops.flatMap((s) => (s.arcToNext ? [s.arcToNext] : [])));
-const sentence = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const shortName = (name: string) => name.split(/[,(&]/)[0]?.trim() ?? name;
 
 const jsonLd = $derived({
@@ -92,37 +91,38 @@ const jsonLd = $derived({
     <p class="kicker"><span class="gz-kicker">Origin trail</span><span class="item">{trail.everydayItem}</span></p>
     <h1 class="gz-display" class:long={trail.title.length > 40}>{trail.title}</h1>
     <p class="summary">{trail.summary}</p>
-    <div class="hero-foot">
-      <span class="gz-aside">{sentence(countWord(trail.stops.length))} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}</span>
-      <a href={`/?trail=${trail.slug}&step=1`} class="gz-action primary">
-        <span class="gz-medal"><Icon name="globe" /></span><span>Follow it on the globe</span>
-      </a>
-    </div>
-    <!-- The journey drawn to scale in time: long silences between stops show as long stretches. -->
-    <figure class="journey" aria-label="The stops placed on a line of years">
-      <div class="journey-line">
-        {#each trail.stops as st, i (st.step)}
-          {@const at = ((st.year - trail.yearSpan[0]) / Math.max(1, trail.yearSpan[1] - trail.yearSpan[0])) * 100}
-          {@const next = trail.stops[i + 1]}
-          {#if next}
-            {@const to = ((next.year - trail.yearSpan[0]) / Math.max(1, trail.yearSpan[1] - trail.yearSpan[0])) * 100}
-            <span class="leg" style:left={`${at}%`} style:width={`${to - at}%`}></span>
-          {/if}
-          <span class="mark" class:low={i % 2 === 1} style:left={`${at}%`}><span class="mark-n">{roman(i + 1)}</span></span>
-        {/each}
+    <!-- The itinerary: each stop with its year, and the years between stops in a quiet line. -->
+    <section class="itinerary" aria-label="The itinerary">
+      <div class="it-head">
+        <span class="it-title">The itinerary</span>
+        <span class="it-count">{trail.stops.length} stops, {formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}</span>
       </div>
-      <ol class="journey-key">
+      <ol>
         {#each trail.stops as st, i (st.step)}
-          <li><span class="key-n">{roman(i + 1)}</span>{formatYear(st.year)} <em>{st.placeName.split(",")[0]}</em></li>
+          {@const next = trail.stops[i + 1]}
+          <li class="it-stop">
+            <a href={`#stop-${i + 1}`}>
+              <span class="it-year">{formatYear(st.year)}</span>
+              <span class="it-place">{st.placeName.split(",")[0]}</span>
+              <span class="it-era">{st.eraLabel}</span>
+            </a>
+          </li>
+          {#if next}
+            {@const gap = next.year - st.year}
+            <li class="it-gap">
+              {gap === 0 ? "The same year" : `${gap} ${gap === 1 ? "year" : "years"}`}{#if st.arcToNext}<em>, {st.arcToNext.label}</em>{/if}
+            </li>
+          {/if}
         {/each}
       </ol>
-    </figure>
+      <a href={`/?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
+    </section>
   </header>
 
   <div class="layout">
     <div class="story" bind:this={storyEl}>
       {#each trail.stops as s, i (s.step)}
-        <section class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
+        <section id={`stop-${i + 1}`} class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
           <span class="waypoint" aria-hidden="true"></span>
           <div class="year">{formatYear(s.year)}</div>
           <div class="place"><span class="stop-n">{roman(i + 1)}</span>{s.placeName}</div>
@@ -234,20 +234,74 @@ const jsonLd = $derived({
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
   }
-  .hero-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 28px;
-    margin-top: 36px;
-    padding: 12px 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--line);
+  .itinerary {
+    margin-top: 40px;
   }
-  .hero-foot .gz-aside {
-    font-size: var(--fs-text);
-    font-weight: 400;
+  .it-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .it-title {
+    font: var(--type-label);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .it-count {
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .itinerary ol {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .it-stop a {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 16px 0 18px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .it-year {
+    grid-row: 1 / span 2;
+    padding-top: 6px;
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--rubric);
+  }
+  .it-place {
+    font: var(--type-heading);
+    transition: color 180ms ease;
+  }
+  .it-stop a:hover .it-place {
+    color: var(--rubric);
+  }
+  .it-era {
+    margin-top: 4px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .it-gap {
+    padding: 8px 0 8px 84px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .it-gap em {
+    font-family: var(--serif);
+    font-size: var(--fs-small);
   }
   .trail-ornament {
     max-width: 760px;
@@ -489,63 +543,5 @@ const jsonLd = $derived({
       font-size: var(--fs-text);
     font-weight: 400;
     }
-  }
-  .journey {
-    margin: 30px 0 0;
-    padding: 36px 6px 0;
-  }
-  .journey-line {
-    position: relative;
-    height: 1px;
-    background: var(--line-strong);
-  }
-  .leg {
-    position: absolute;
-    top: -1px;
-    height: 3px;
-    background: var(--rubric);
-    opacity: 0.85;
-  }
-  .mark {
-    position: absolute;
-    top: -5px;
-    width: 11px;
-    height: 11px;
-    margin-left: -5.5px;
-    border: 1.6px solid var(--rubric);
-    border-radius: 50%;
-    background: var(--paper);
-  }
-  .mark-n {
-    position: absolute;
-    left: 50%;
-    bottom: 16px;
-    transform: translateX(-50%);
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--rubric);
-  }
-  .mark.low .mark-n {
-    bottom: auto;
-    top: 16px;
-  }
-  .journey-key {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 26px;
-    margin: 44px 0 0;
-    padding: 0;
-    list-style: none;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    font-variant-numeric: oldstyle-nums;
-    color: var(--ink);
-  }
-  .journey-key em {
-    color: var(--ink-2);
-  }
-  .key-n {
-    margin-right: 8px;
-    color: var(--rubric);
   }
 </style>

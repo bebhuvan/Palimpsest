@@ -326,12 +326,7 @@ const labels = $derived.by(() => {
     </g>
   {/each}
   {#each places as p (p.key)}
-    {@const r = p.focal ? 7 : 4.6}
-    <path
-      d={`M${p.xy[0]} ${p.xy[1] - r}L${p.xy[0] + r} ${p.xy[1]}L${p.xy[0]} ${p.xy[1] + r}L${p.xy[0] - r} ${p.xy[1]}Z`}
-      class="place-dot"
-      class:focal={p.focal}
-    />
+    <circle cx={p.xy[0]} cy={p.xy[1]} r={p.focal ? 6.5 : 4.2} class="place-dot" class:focal={p.focal} />
   {/each}
   {#each labels as l (l.key)}
     <text x={l.x} y={l.y} text-anchor={l.anchor} class="place" font-size={labelSize} stroke-width={4 * unit}>{l.name}</text>
@@ -346,27 +341,27 @@ const labels = $derived.by(() => {
     width: 100%;
     height: auto;
   }
+  /* The small globes share the big one's palette: lapis sea, pale land, a cinnabar point. */
   .locator .sea {
-    fill: var(--paper);
+    fill: var(--map-ocean);
   }
   .locator .limb {
     fill: none;
-    stroke: var(--ink);
-    stroke-width: 9;
+    stroke: var(--line-strong);
+    stroke-width: 5;
   }
   .locator .land {
-    fill: var(--ink);
-    opacity: 0.22;
+    fill: var(--map-land);
     stroke: none;
   }
   .spot {
-    fill: var(--rubric);
-    stroke: var(--paper);
+    fill: #ff6a4d;
+    stroke: #fff;
     stroke-width: 10;
   }
   .limb {
     fill: none;
-    stroke: var(--ink);
+    stroke: rgba(255, 255, 255, 0.35);
     stroke-width: 1.2;
   }
   .coast {
@@ -374,7 +369,7 @@ const labels = $derived.by(() => {
   }
   .line {
     fill: none;
-    stroke: var(--lapis);
+    stroke: #ffe2a0;
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
@@ -387,7 +382,7 @@ const labels = $derived.by(() => {
     animation-delay: var(--delay);
   }
   .line.hl {
-    stroke: var(--rubric);
+    stroke: #ff6a4d;
     stroke-width: 2.6;
     opacity: 1;
   }
@@ -398,14 +393,15 @@ const labels = $derived.by(() => {
     stroke-dasharray: 0.01 0.012;
     animation: none;
   }
+  /* Open rings for places, a filled cinnabar point for the story's own. */
   .place-dot {
-    fill: var(--paper);
-    stroke: var(--ink);
-    stroke-width: 1.4;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.6;
   }
   .place-dot.focal {
-    fill: var(--rubric);
-    stroke: var(--paper);
+    fill: #ff6a4d;
+    stroke: #fff;
     stroke-width: 1.6;
   }
   @keyframes draw {
@@ -424,12 +420,12 @@ const labels = $derived.by(() => {
   }
   /* Places in upright type, as an atlas sets towns; italic is kept for water. */
   .place {
-    font-family: var(--serif);
-    font-weight: 450;
-    letter-spacing: 0.01em;
-    fill: var(--ink);
+    font-family: var(--sans);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    fill: var(--map-label);
     paint-order: stroke;
-    stroke: var(--paper);
+    stroke: var(--map-halo);
     stroke-linejoin: round;
   }
   svg {

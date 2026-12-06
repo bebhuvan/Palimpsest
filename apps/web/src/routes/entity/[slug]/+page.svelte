@@ -19,7 +19,6 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
-import Icon from "#lib/components/Icon.svelte";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import Ornament from "#lib/components/Ornament.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
@@ -278,12 +277,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 <SiteHeader current="explore" />
 
 <main class="record" style:--deep={REGION_TONE[entity.region].deep}>
-  <nav class="crumbs" aria-label="Breadcrumb">
-    <a href="/explore">Records</a><span aria-hidden="true">/</span>
-    <a href={`/explore?q=${encodeURIComponent(entity.name)}`}>{KIND_META[entity.kind].plural}</a><span aria-hidden="true">/</span>
-    <span class="here">{entity.name}</span>
-  </nav>
-
   <section class="hero" class:no-media={!entity.media && !mapFirst}>
     {#if mapFirst && entity.coords}
       <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
@@ -295,37 +288,30 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     {/if}
     <div class="hero-text">
       <p class="meta">
-        <span class="gz-kicker kind">{KIND_META[entity.kind].label}</span>
-        <span class="gz-kicker region">{REGION_LABELS[entity.region]}</span>
-        <span class="gz-kicker date">{entity.dateLabel}</span>
+        <span class="kind">{KIND_META[entity.kind].label}</span>
+        <span class="region">{REGION_LABELS[entity.region]}</span>
+        <span class="date">{entity.dateLabel}</span>
       </p>
       <h1 class="gz-display" class:long={entity.name.length > 40}>{entity.name}</h1>
       <p class="subtitle">{entity.subtitle}</p>
       <p class="blurb">{entity.shortBlurb}</p>
       {#if entity.facts.length > 0 || entity.qid}
-        <!-- A register entry: the facts run on as one line, as in a printed gazetteer, not a grid of boxes. -->
-        <p class="register">
+        <!-- A museum entry: each fact on its own ruled line, the label in small capitals beside it. -->
+        <dl class="register">
           {#each entity.facts as f (f.label)}
-            <span class="reg"><span class="reg-l">{sentenceCase(f.label)}</span>{f.value}</span>
+            <div class="reg"><dt>{sentenceCase(f.label)}</dt><dd>{f.value}</dd></div>
           {/each}
           {#if entity.qid}
-            <span class="reg"
-              ><span class="reg-l">Wikidata</span><a
-                href={`https://www.wikidata.org/wiki/${entity.qid}`}
-                target="_blank"
-                rel="noopener noreferrer">{entity.qid}</a
-              ></span
-            >
+            <div class="reg">
+              <dt>Identifier</dt>
+              <dd><a href={`https://www.wikidata.org/wiki/${entity.qid}`} target="_blank" rel="noopener noreferrer">Wikidata {entity.qid}</a></dd>
+            </div>
           {/if}
-        </p>
+        </dl>
       {/if}
       <div class="actions">
-        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="gz-action primary">
-          <span class="gz-medal"><Icon name="globe" /></span><span>See this world in {formatYear(entity.focalYear)}</span>
-        </a>
-        <a href={`/dossier/${primaryDossier.slug}`} class="gz-action">
-          <span class="gz-medal"><Icon name="arrow" /></span><span>Read the dossier</span>
-        </a>
+        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
+        <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
       </div>
     </div>
   </section>
@@ -492,32 +478,12 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     margin: 0 auto;
     padding: 24px 32px 72px;
   }
-  .crumbs {
-    font: var(--type-label);
-    padding-bottom: 8px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .crumbs a {
-    color: var(--muted);
-  }
-  .crumbs a:hover {
-    color: var(--rubric);
-  }
-  .crumbs .here {
-    color: var(--ink);
-  }
   .hero {
     padding: 40px 0 48px;
     display: grid;
-    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-    gap: 56px;
+    grid-template-columns: minmax(0, 360px) minmax(0, 720px);
+    gap: 64px;
     align-items: start;
-    margin-top: 36px;
   }
   .hero.no-media {
     grid-template-columns: minmax(0, 1fr);
@@ -533,9 +499,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     object-fit: contain;
   }
   .portrait figcaption {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--ink);
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-strong);
     font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--muted);
@@ -544,25 +510,30 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 14px;
+    gap: 4px 16px;
     margin: 0;
   }
-  .meta .kind {
+  .meta .kind,
+  .meta .region {
+    font: var(--type-label);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--rubric);
   }
-  .meta .date {
-    color: var(--muted);
+  .meta .region {
+    color: var(--deep);
   }
-  .meta .region::before,
-  .meta .date::before {
-    content: "·";
-    margin-right: 14px;
-    color: var(--muted);
+  .meta .date {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
   }
   h1 {
     font: var(--type-display);
-    margin: 20px 0 14px;
-    line-height: 0.98;
+    margin: 14px 0 14px;
+    line-height: 1;
+    letter-spacing: -0.012em;
   }
   .subtitle {
     font: var(--type-dek);
@@ -573,34 +544,35 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .blurb {
     margin: 0 0 30px;
-    max-width: 32em;
-    font-family: var(--serif);
-    font-size: var(--fs-dek);
-    font-weight: 400;
-    line-height: 1.55;
-    font-variant-numeric: oldstyle-nums;
-  }
-  .register {
-    margin: 0 0 28px;
-    padding: 14px 0 16px;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--line);
+    max-width: 36em;
     font-family: var(--serif);
     font-size: var(--fs-text);
-    line-height: 1.75;
-    font-variant-numeric: oldstyle-nums;
+    font-weight: 400;
+    line-height: 1.6;
   }
-  .reg + .reg::before {
-    content: "·";
-    margin: 0 12px;
-    color: var(--rubric);
+  .register {
+    margin: 0 0 20px;
+    border-top: 1px solid var(--ink);
   }
-  .reg-l {
+  .reg {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 4px 16px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .reg dt {
     font: var(--type-label);
-    margin-right: 8px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
+  }
+  .reg dd {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-text);
+    line-height: 1.45;
   }
   .plate img {
     display: block;
@@ -623,7 +595,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
+    gap: 0 28px;
   }
   .layout {
     display: flex;
@@ -894,22 +866,17 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     }
     .hero {
       grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
-      margin-top: 20px;
+      gap: 22px;
+      padding-top: 12px;
     }
     .portrait img {
-      max-height: 360px;
+      max-height: 300px;
+      width: auto;
+      max-width: 100%;
     }
-    h1 {
-      font: var(--type-display);
-    }
-    .subtitle {
-      font-size: var(--fs-dek);
-    font-weight: 400;
-    }
-    .blurb {
-      font-size: var(--fs-dek);
-    font-weight: 400;
+    .reg {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
     }
     .layout {
       flex-direction: column;

@@ -26,6 +26,7 @@ import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
+import CoverColophon from "./CoverColophon.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
@@ -236,8 +237,9 @@ async function copyText(kind: "cite" | "share") {
 {/snippet}
 
 <div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
-<div class="hero-band">
-<section class="hero">
+<!-- The region's pigment as the cover: title, dek and a locator globe on the deep colour. -->
+<div class="hero-band cover" style:--cover={tone.pigment}>
+<section class="hero cover-grid">
   <div class="hero-text">
     <p class="kicker">
       <span class="region">{REGION_LABELS[dossier.region]}</span>
@@ -245,27 +247,6 @@ async function copyText(kind: "cite" | "share") {
     </p>
     <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
     <p class="hero-sub">{dossier.subtitle}</p>
-    <div class="colophon">
-    <p class="hero-counts">
-      Built from {#each counts as [n, label], i (label)}<span class="n">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
-    </p>
-    <div class="hero-actions">
-      <a href={globeHref} class="gz-action primary">
-        <span class="gz-medal"><Icon name="globe" /></span>Open on the globe
-      </a>
-      {#if dossier.hostPolitySlug}
-        <a href={polityHref(dossier.hostPolitySlug)} class="gz-action">
-          <span class="gz-medal"><Icon name="peoples" /></span>Realm almanac
-        </a>
-      {/if}
-      <button type="button" class="gz-action" onclick={() => copyText("cite")}>
-        <span class="gz-medal"><Icon name="cite" /></span><span class="label">{copied === "cite" ? "Citation copied" : "Cite"}</span>
-      </button>
-      <button type="button" class="gz-action" onclick={() => copyText("share")}>
-        <span class="gz-medal"><Icon name="share" /></span><span class="label">{copied === "share" ? "Link copied" : "Share"}</span>
-      </button>
-    </div>
-    </div>
   </div>
   {#if dossier.connections.length > 0}
     <figure class="hero-globe">
@@ -281,8 +262,15 @@ async function copyText(kind: "cite" | "share") {
     </figure>
   {/if}
 </section>
-
 </div>
+
+<CoverColophon
+  {globeHref}
+  extra={dossier.hostPolitySlug ? { href: polityHref(dossier.hostPolitySlug), label: "Realm almanac" } : null}
+  {counts}
+  {copied}
+  onCopy={copyText}
+/>
 
 <!-- A phone folds the contents into one line, so the story starts on the first screen. -->
 <details class="contents-m" bind:open={contentsOpen}>
@@ -762,20 +750,8 @@ async function copyText(kind: "cite" | "share") {
 </div>
 
 <style>
-  .hero-band {
-    background: var(--paper);
-  }
-  .hero {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 64px 32px 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    gap: 40px;
-    align-items: end;
-  }
   .hero-text {
-    padding-bottom: 64px;
+    padding-bottom: 56px;
   }
   /* One line: where, in the region's tone, then when, in italic numerals. */
   .kicker {
@@ -800,51 +776,25 @@ async function copyText(kind: "cite" | "share") {
   }
   h1 {
     font: var(--type-display);
-    margin: 22px 0 22px;
-    line-height: 0.98;
+    margin: 14px 0 18px;
+    line-height: 1;
+    letter-spacing: -0.012em;
+    color: #fff;
   }
   .hero-sub {
     font: var(--type-dek);
-    margin: 0 0 40px;
-    max-width: 32em;
-    line-height: 1.35;
-    color: var(--ink-2);
-  }
-  .colophon {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 32px;
-    padding: 14px 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--line);
-  }
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 26px;
-  }
-  .hero-counts {
     margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    color: var(--ink-2);
+    max-width: 30em;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.86);
   }
-  .hero-counts .n {
-    font-style: normal;
-    font-weight: 400;
-    color: var(--ink);
-    font-variant-numeric: oldstyle-nums;
-  }
+
+  /* The locator globe stands at the cover's right, cut by its foot like a planet on the horizon. */
   .hero-globe {
     position: relative;
-    margin: 0 0 24px;
+    margin: 0 0 -64px;
     width: 100%;
-    max-width: 580px;
+    max-width: 520px;
     justify-self: end;
     z-index: 1;
   }
@@ -852,11 +802,9 @@ async function copyText(kind: "cite" | "share") {
     position: absolute;
     top: 12px;
     right: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    color: var(--ink-2);
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    color: rgba(255, 255, 255, 0.72);
   }
   .contents-m {
     display: none;
@@ -882,7 +830,6 @@ async function copyText(kind: "cite" | "share") {
     display: flex;
     align-items: flex-start;
     gap: 64px;
-    border-top: 1px solid var(--line);
   }
   .toc {
     flex: 0 0 180px;
@@ -1760,9 +1707,6 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   @media (max-width: 900px) {
-    .hero-actions {
-      gap: 4px 20px;
-    }
     .hero-globe figcaption {
       position: static;
       margin-top: 4px;
@@ -1770,21 +1714,17 @@ async function copyText(kind: "cite" | "share") {
     }
     .hero {
       grid-template-columns: minmax(0, 1fr);
-      padding: 20px 20px 0;
+      padding: 186px 20px 0;
       gap: 0;
     }
     .hero-text {
-      padding-bottom: 8px;
+      position: relative;
+      z-index: 2;
+      padding-bottom: 26px;
     }
     h1 {
-      font: var(--type-display);
-      line-height: 1.04;
-      margin: 14px 0 14px;
-    }
-    .hero-sub {
-      font-size: var(--fs-dek);
-    font-weight: 400;
-      margin-bottom: 26px;
+      line-height: 1.02;
+      margin: 10px 0 12px;
     }
     .conn-layout {
       grid-template-columns: 1fr;
@@ -1795,9 +1735,17 @@ async function copyText(kind: "cite" | "share") {
       max-width: 300px;
       margin: 0 auto 8px;
     }
-    /* The opening globe pushed the story a screen down; the same arcs are drawn again, larger,
-       in the Connections section. */
+    /* A small locator globe in the cover's top corner, cut by the edge; the same arcs are drawn
+       again, larger, in the Connections section. */
     .hero-globe {
+      position: absolute;
+      top: -6px;
+      right: -52px;
+      width: 200px;
+      margin: 0;
+    }
+    .hero-globe figcaption,
+    .hero-globe :global(.place) {
       display: none;
     }
     /* On a phone the contents fold to one line; opened, they are a plain numbered list. */
@@ -1873,8 +1821,10 @@ async function copyText(kind: "cite" | "share") {
       margin-right: 12px;
       vertical-align: 0.35em;
     }
+    /* The quill key returns at each drafted section's own mark; here it would push the story off
+       the first screen. */
     .quill-key {
-      margin-left: 0;
+      display: none;
     }
     .toc {
       display: none;

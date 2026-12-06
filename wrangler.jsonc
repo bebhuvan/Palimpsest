@@ -39,10 +39,9 @@
     },
     {
       // The Library: catalogue records from the scanning libraries on archive.org (README "Library").
-      // Placeholder id until `npx wrangler d1 create palimpsest-library` is run; deploys fail until then.
       "binding": "LIBRARY_DB",
       "database_name": "palimpsest-library",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "0c1bd8b8-7660-4d18-80cd-1934d1936803"
     }
   ]
   // Map tiles are NOT served by this Worker in production: they live in the public R2 bucket

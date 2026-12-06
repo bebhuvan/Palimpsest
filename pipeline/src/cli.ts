@@ -681,15 +681,20 @@ if (command === "build") {
     vault.close();
   }
 } else if (command === "library-describe-trial") {
+  // library-describe-trial [size] [model] [earlier-trial.jsonl to reuse its books]
   const size = Number(process.argv[3] ?? "200");
   if (!Number.isInteger(size) || size < 1 || size > 2000)
     throw new Error("Sample size must be 1-2000");
-  const outFile = join(process.cwd(), "data/research/library-descriptions-trial.jsonl");
+  const model = process.argv[4] ?? "nvidia/minimaxai/minimax-m3.1-flash";
+  const slug =
+    model === "nvidia/minimaxai/minimax-m3.1-flash" ? "" : `-${model.replace(/[^a-z0-9]+/gi, "-")}`;
+  const outFile = join(process.cwd(), `data/research/library-descriptions-trial${slug}.jsonl`);
   const result = await runLibraryDescribeTrial(
     join(process.cwd(), "data/raw"),
     outFile,
     size,
-    "nvidia/minimaxai/minimax-m3.1-flash",
+    model,
+    process.argv[5],
   );
   console.log(
     `Descriptions: ${result.kept} kept of ${result.attempted}; left out: ${JSON.stringify(result.reasons)}`,

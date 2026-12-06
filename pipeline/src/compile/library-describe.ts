@@ -96,7 +96,8 @@ async function describeOne(rawRoot: string, book: LibraryBook, model: string): P
       systemPrompt: DESCRIPTION_SYSTEM_PROMPT,
       userPrompt: buildDescriptionPrompt(book, opening),
       temperature: 0.2,
-      maxTokens: 900,
+      // Reasoning models (e.g. Tinsel) spend tokens thinking first; 900 left no room for the answer.
+      maxTokens: 6000,
       timeoutMs: 120_000,
       retries: 5,
       retryDelayMs: 8_000,
@@ -113,16 +114,22 @@ export async function runLibraryDescribeTrial(
   outFile: string,
   size: number,
   model: string,
+  sameBooksAs?: string,
   concurrency = 2,
 ): Promise<{ attempted: number; kept: number; reasons: Record<string, number> }> {
   const { books } = await decideLibrary(rawRoot);
+  // Comparing writers is only fair on the same books, so a run can reuse an earlier run's sample.
+  const earlier =
+    sameBooksAs === undefined ? undefined : new Set(readTrial(sameBooksAs).map((l) => l.id));
   // Technical failures (rate limits, downloads) are tried again on the next run; verdicts are not.
   const done = new Set(
     readTrial(outFile)
       .filter((l) => l.verdict.kept || !/^(?:model error|download failed)/.test(l.verdict.reason))
       .map((l) => l.id),
   );
-  const todo = sampleBooks(books, size).filter((b) => !done.has(b.id));
+  const sample =
+    earlier === undefined ? sampleBooks(books, size) : books.filter((b) => earlier.has(b.id));
+  const todo = sample.filter((b) => !done.has(b.id));
   mkdirSync(dirname(outFile), { recursive: true });
   let next = 0;
   const worker = async (): Promise<void> => {

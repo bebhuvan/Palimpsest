@@ -186,20 +186,29 @@ const LANGUAGE_REGION_RE: ReadonlyArray<readonly [WorldRegion, RegExp]> = [
 const READER_LANGUAGE_RE =
   /^\s*(?:english|french|german|latin|dutch|portuguese|spanish|italian)(?: language)?\s*$/i;
 
-function partRegion(part: string, isLanguageSubject: boolean): WorldRegion | undefined {
+function partRegion(part: string): WorldRegion | undefined {
   if (/,\s*\d{3,4}/.test(part)) return undefined;
-  if (isLanguageSubject && READER_LANGUAGE_RE.test(part)) return undefined;
   return LANGUAGE_REGION_RE.find(([, re]) => re.test(part))?.[0] ?? matchRegionByName(part);
+}
+
+/**
+ * Region votes from one heading. In a bilingual heading ("Hausa language -- Dictionaries --
+ * English") the reader's European language is not counted; in "French language -- Grammar" it is.
+ */
+function subjectVotes(subject: string): WorldRegion[] {
+  const parts = subject.split("--");
+  const placed = parts.flatMap((part) => {
+    const region = partRegion(part);
+    return region === undefined ? [] : [{ region, reader: READER_LANGUAGE_RE.test(part) }];
+  });
+  const bilingual = /\blanguages?\b/i.test(subject) && placed.some((p) => !p.reader);
+  return placed.filter((p) => !(bilingual && p.reader)).map((p) => p.region);
 }
 
 function subjectRegion(subjects: readonly string[]): WorldRegion | undefined {
   const votes = new Map<WorldRegion, number>();
-  for (const subject of subjects) {
-    const isLanguageSubject = /\blanguages?\b/i.test(subject);
-    for (const part of subject.split("--")) {
-      const region = partRegion(part, isLanguageSubject);
-      if (region !== undefined) votes.set(region, (votes.get(region) ?? 0) + 1);
-    }
+  for (const region of subjects.flatMap(subjectVotes)) {
+    votes.set(region, (votes.get(region) ?? 0) + 1);
   }
   let winner: WorldRegion | undefined;
   let top = 0;

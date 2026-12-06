@@ -83,6 +83,8 @@ describe("library catalogue rules", () => {
       "california",
     );
     expect("book" in bengal && bengal.book.region).toBe("south-asia");
+    const grammar = decideRecord({ ...base, subject: ["French language -- Grammar"] }, "toronto");
+    expect("book" in grammar && grammar.book.region).toBe("europe");
   });
 
   it("reads Hijri years on Arabic, Persian, Ottoman and Urdu books, and early East Asian printing", () => {

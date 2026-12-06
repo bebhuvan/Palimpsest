@@ -96,10 +96,10 @@ function countBy<T>(items: readonly T[], keyOf: (item: T) => string): Record<str
   return counts;
 }
 
-export async function runLibraryBuild(
+/** Every harvested collection decided together, most important book first. */
+export async function decideLibrary(
   rawRoot: string,
-  outDir: string,
-): Promise<LibraryBuildReport> {
+): Promise<{ books: LibraryBook[]; report: LibraryBuildReport }> {
   const report: LibraryBuildReport = {
     generatedAt: new Date().toISOString(),
     collections: [],
@@ -136,6 +136,14 @@ export async function runLibraryBuild(
   const books = scoreImportance(groupVolumes(candidates)).sort(
     (a, b) => b.importance - a.importance,
   );
+  return { books, report };
+}
+
+export async function runLibraryBuild(
+  rawRoot: string,
+  outDir: string,
+): Promise<LibraryBuildReport> {
+  const { books, report } = await decideLibrary(rawRoot);
   report.books = books.length;
   report.withAboutPeriod = books.filter((b) => b.aboutFrom !== undefined).length;
   report.uncertainPrintedYear = books.filter((b) => b.printedYearUncertain).length;

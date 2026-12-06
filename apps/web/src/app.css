@@ -99,6 +99,20 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/*
+ * Opened from the Home Screen, the atlas should feel like an app: the page does not bounce or pull
+ * to refresh past its edges, and a tap does not flash a grey box.
+ */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 html,
 body {
   background: var(--paper);

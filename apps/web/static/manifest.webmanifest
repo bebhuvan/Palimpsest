@@ -1,0 +1,96 @@
+{
+  "id": "/",
+  "name": "Palimpsest: an atlas of when",
+  "short_name": "Palimpsest",
+  "description": "Drag a timeline from 3400 BCE to today and watch the world redraw itself: who ruled where, who traded with whom, and how ideas, crops and words travelled.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "user_preferences": {
+    "color_scheme": {
+      "dark": { "theme_color": "#0b0e13", "background_color": "#0b0e13" }
+    }
+  },
+  "categories": ["education", "books", "reference"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/monochrome-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore the atlas",
+      "short_name": "Explore",
+      "description": "Search people, places, letters and years",
+      "url": "/explore",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Surprise me",
+      "short_name": "Surprise me",
+      "description": "Open a story somewhere in history, chosen at random",
+      "url": "/?surprise",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Realms",
+      "short_name": "Realms",
+      "description": "Over 1,500 kingdoms, empires and republics, each with its rulers and sources",
+      "url": "/polity",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Culture",
+      "short_name": "Culture",
+      "description": "Literature, art, music and early cinema across world history",
+      "url": "/culture",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/globe-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "The globe in a chosen year, with a story open beside it"
+    },
+    {
+      "src": "/screenshots/globe-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "The globe on a phone, with the year dial and story sheet"
+    },
+    {
+      "src": "/screenshots/realms-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "The list of realms, each with its span in history"
+    }
+  ]
+}

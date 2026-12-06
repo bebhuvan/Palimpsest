@@ -43,7 +43,8 @@ const LINKS = [
   .inner {
     max-width: 760px;
     margin: 0 auto;
-    padding: 48px 24px 56px;
+    /* The home indicator on a notched phone sits over the last lines unless the page clears it. */
+    padding: 48px 24px calc(56px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     align-items: center;

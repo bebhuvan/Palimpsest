@@ -57,6 +57,9 @@ export default defineConfig({
         assets: "build",
         strict: true,
       }),
+      // AppNotices.svelte registers the service worker itself, so a new edition waits for the
+      // reader's word instead of swapping in mid-read.
+      serviceWorker: { register: false },
       // Strict CSP as a <meta> tag on every prerendered page, with hashes for SvelteKit's own
       // inline boot script. Images may come only from the four open-access hosts in the data.
       csp: {
@@ -91,6 +94,7 @@ export default defineConfig({
           "font-src": ["self"],
           "connect-src": ["self", PRODUCTION_TILE_ORIGIN, ...(dataOrigin ? [dataOrigin] : [])],
           "worker-src": ["self", "blob:"],
+          "manifest-src": ["self"],
           "object-src": ["none"],
           "base-uri": ["self"],
           "form-action": ["self"],

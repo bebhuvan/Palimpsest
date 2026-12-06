@@ -784,10 +784,10 @@ function jumpTrailStep(nextIdx: number) {
   syncUrl("replace");
 }
 
-function handleSelectBeacon(beacon: StoryBeacon) {
+function handleSelectBeacon(beacon: StoryBeacon, historyMode: "push" | "replace" = "push") {
   lens = beacon.lenses[0] ?? lens;
   if (lens === "voices" || lens === "craft") void ensureArchivesLoaded(lens);
-  void openDossier(beacon.dossierSlug, beacon.year);
+  void openDossier(beacon.dossierSlug, beacon.year, historyMode);
 }
 
 function handleSelectCity(city: HistoricalCity) {
@@ -798,12 +798,25 @@ function handleSelectCity(city: HistoricalCity) {
   void drillGround(city.coords, targetYear, "push", 5.2, true, false);
 }
 
-function handleSurpriseMe() {
+function surprise(historyMode: "push" | "replace") {
   const pick = pickSurpriseBeacon(hydratedIndex.beacons, lens, activeDossier?.slug, recentSurprises);
   if (!pick) return;
   recentSurprises = [pick.dossierSlug, ...recentSurprises.filter((s) => s !== pick.dossierSlug)].slice(0, 8);
-  handleSelectBeacon(pick);
+  handleSelectBeacon(pick, historyMode);
 }
+
+function handleSurpriseMe() {
+  surprise("push");
+}
+
+// The installed app's "Surprise me" shortcut opens /?surprise. The story replaces that address, so
+// Back never draws a second surprise; it waits for the story beacons if they are still loading.
+let surpriseOnArrival = $state(false);
+$effect(() => {
+  if (!surpriseOnArrival || hydratedIndex.beacons.length === 0) return;
+  surpriseOnArrival = false;
+  surprise("replace");
+});
 
 function handleSelectEntityHit(entity: EntitySummary) {
   year = entity.focalYear;
@@ -948,6 +961,11 @@ function applyUrlState(search: string) {
   if (parsedLens.success) {
     lens = parsedLens.data;
     if (lens === "voices" || lens === "craft") void ensureArchivesLoaded(lens);
+  }
+
+  if (params.has("surprise")) {
+    surpriseOnArrival = true;
+    return;
   }
 
   const qTrail = params.get("trail");

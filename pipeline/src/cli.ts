@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Qid, QidSchema } from "@palimpsest/schema";
 import { z } from "zod";
+import { buildAppIcons } from "./compile/app-icons.ts";
 import {
   buildOgImages,
   buildReliefTiles,
@@ -606,6 +607,9 @@ if (command === "build") {
 } else if (command === "og") {
   const count = await buildOgImages(join(process.cwd(), "apps/web/static"));
   console.log(`OG cards OK: ${count} written to apps/web/static/og/`);
+} else if (command === "icons") {
+  const count = await buildAppIcons(join(process.cwd(), "apps/web/static"));
+  console.log(`App icons OK: ${count} written to apps/web/static/icons/`);
 } else if (command === "harvest") {
   await runHarvestCommand(process.argv.slice(3));
 } else if (command === "harvest-polities") {

@@ -37,6 +37,7 @@
     "dev": "npm run --workspace=@palimpsest/web dev",
     "build": "npm run seed && npm run og && npm run --workspace=@palimpsest/web build",
     "og": "node pipeline/src/cli.ts og",
+    "icons": "node pipeline/src/cli.ts icons",
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json && npm run --workspace=@palimpsest/worker typecheck && npm run --workspace=@palimpsest/web typecheck",
     "deps": "depcruise packages pipeline apps --config .dependency-cruiser.cjs",

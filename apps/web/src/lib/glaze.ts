@@ -46,6 +46,7 @@ export const MAP = {
     "#878A58",
   ],
   focus: "#D2452B",
+  night: "#0B1322",
   focusEdge: "#8E2414",
   edge: "#FFFFFF",
   hair: "#1C2433",

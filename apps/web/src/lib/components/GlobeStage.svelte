@@ -570,6 +570,17 @@ const COMPACT_LABEL_WIDTH = 600;
  * Routes of the year as pale-gold hairlines that let the realms show through; the open story's own
  * routes and the one under the pointer drawn firm in cinnabar, every other route faint behind them.
  */
+/** Story ring size: the open story largest, stories within the year's span next, the rest small. */
+const BEACON_RADIUS: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  1,
+  ["case", ["==", ["get", "active"], 1], 6.5, ["==", ["get", "inSpan"], 1], 4.6, 3.6],
+  5,
+  ["case", ["==", ["get", "active"], 1], 9, ["==", ["get", "inSpan"], 1], 6.5, 5],
+];
+const BEACON_SORT: ExpressionSpecification = ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]];
 const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2, ["==", ["get", "quiet"], 1], 0.7, 0.9];
 const ARC_COLOR: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], MAP.rubric, MAP.arc];
 /** Opacity at a zoom: firm when highlighted, faint when quiet, `normal` otherwise. */
@@ -736,7 +747,7 @@ function syncDataToMap() {
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
   if (map.getLayer("beacons-core")) {
-    map.setPaintProperty("beacons-core", "icon-color", beaconColor(lens) as never);
+    map.setPaintProperty("beacons-core", "circle-stroke-color", beaconColor(lens) as never);
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
@@ -1250,7 +1261,7 @@ onMount(() => {
         source: "arcs-src",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#0B1322",
+          "line-color": MAP.night,
           "line-width": ["case", ["==", ["get", "highlighted"], 1], 4.5, 2.5],
           "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 0.35, 0],
         },
@@ -1282,15 +1293,15 @@ onMount(() => {
       },
       {
         id: "arc-endpoints",
-        type: "symbol",
+        type: "circle",
         source: "arc-endpoints-src",
-        layout: {
-          "icon-image": DIAMOND,
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 1, 0.26, 4, 0.34],
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.2, 4, 3],
+          "circle-color": MAP.arc,
+          "circle-stroke-width": 1,
+          "circle-stroke-color": MAP.night,
+          "circle-stroke-opacity": 0.5,
         },
-        paint: { "icon-color": MAP.edge, "icon-halo-color": MAP.arc, "icon-halo-width": 1.6 },
       },
       {
         id: "postmarks-dots",
@@ -1472,22 +1483,35 @@ onMount(() => {
           "circle-stroke-color": "#FFFFFF",
         },
       },
+      // Stories are open rings in the lens colour (the open story a filled cinnabar disc), each on a
+      // dark hairline halo so a pale ring still reads on pale land.
+      {
+        id: "beacons-halo",
+        type: "circle",
+        source: "beacons-src",
+        layout: { "circle-sort-key": BEACON_SORT },
+        paint: {
+          "circle-radius": BEACON_RADIUS,
+          "circle-color": "rgba(0, 0, 0, 0)",
+          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 3.4, 3],
+          "circle-stroke-color": MAP.night,
+          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 0.4, 0.15],
+          "circle-pitch-alignment": "map",
+        },
+      },
       {
         id: "beacons-core",
-        type: "symbol",
+        type: "circle",
         source: "beacons-src",
-        layout: {
-          "icon-image": DIAMOND,
-          "icon-size": ["case", ["==", ["get", "active"], 1], 0.85, ["==", ["get", "inSpan"], 1], 0.52, 0.4],
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-          "symbol-sort-key": ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]],
-        },
+        layout: { "circle-sort-key": BEACON_SORT },
         paint: {
-          "icon-color": beaconColor(lens),
-          "icon-halo-color": MAP.edge,
-          "icon-halo-width": 1.6,
-          "icon-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.35],
+          "circle-radius": BEACON_RADIUS,
+          "circle-color": ["case", ["==", ["get", "active"], 1], MAP.focus, "rgba(255, 255, 255, 0.08)"],
+          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 2, 1.8],
+          "circle-stroke-color": beaconColor(lens) as ExpressionSpecification,
+          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.4],
+          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.4],
+          "circle-pitch-alignment": "map",
         },
       },
       {

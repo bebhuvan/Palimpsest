@@ -54,8 +54,8 @@ const GIST: Record<MapLens, string> = {
   <dl class="legend">
     <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="var(--lapis)" stroke-width="1.5"></path></svg></dt><dd>Route, letter, embassy</dd></div>
     <div><dt><svg width="26" height="8" aria-hidden="true"><path d="M1 7 Q13 -2 25 7" fill="none" stroke="var(--lapis)" stroke-width="1.5" stroke-dasharray="3 3"></path></svg></dt><dd>War, plague, raid</dd></div>
-    <div><dt><svg width="26" height="12" aria-hidden="true"><path d="M13 1.5 17.5 6 13 10.5 8.5 6z" fill="var(--lapis)" stroke="var(--paper)" stroke-width="1"></path></svg></dt><dd>A story to open</dd></div>
-    <div><dt><svg width="26" height="12" aria-hidden="true"><path d="M13 1.5 17.5 6 13 10.5 8.5 6z" fill="var(--rubric)" stroke="var(--paper)" stroke-width="1"></path></svg></dt><dd>The story you have open</dd></div>
+    <div><dt><svg width="26" height="12" aria-hidden="true"><circle cx="13" cy="6" r="4.2" fill="none" stroke="var(--lapis)" stroke-width="1.6"></circle></svg></dt><dd>A story to open</dd></div>
+    <div><dt><svg width="26" height="12" aria-hidden="true"><circle cx="13" cy="6" r="5" fill="var(--rubric)"></circle></svg></dt><dd>The story you have open</dd></div>
   </dl>
 </section>
 

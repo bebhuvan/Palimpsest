@@ -37,7 +37,7 @@ const PRE_PRINT_SUBJECT_RE = /\b(?:manuscripts?|genizah|papyri|inscriptions|code
 const MAX_ABOUT_SPAN = 400;
 
 const PERIODICAL_TITLE_RE =
-  /\b(?:annual report|report of the|reports? of|bulletin|proceedings|transactions|journal of|anzeiger|bl[äa]tter|zeitschrift|revue|magazine|gazette|calendar of|directory|year[ -]?book|annuaire|jahrbuch|jahresbericht|bollettino|minutes of|catalogue of (?:the )?(?:library|books|manuscripts)|sale catalogue|auction)\b/i;
+  /\b(?:annual report|report of the|reports? of|bulletin|proceedings|transactions|journal of|journals of the (?:senate|house|legislative|council|general assembly|assembly)|journaux (?:de la chambre|du s[ée]nat|de l'assembl[ée]e)|sessional papers|parliamentary debates|d[ée]bats de la chambre|anzeiger|bl[äa]tter|zeitschrift|revue|magazine|gazette|calendar of|directory|year[ -]?book|annuaire|jahrbuch|jahresbericht|bollettino|minutes of|catalogue of (?:the )?(?:library|books|manuscripts)|sale catalogue|auction)\b/i;
 
 const PERIODICAL_SUBJECT_RE =
   /\b(?:periodicals?|p[ée]riodiques|publicaciones peri[óo]dicas|societies, etc|congresses|yearbooks|directories)\b/i;

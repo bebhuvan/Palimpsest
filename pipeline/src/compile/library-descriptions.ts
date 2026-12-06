@@ -31,9 +31,23 @@ export function cleanOpeningText(raw: string): string {
   return kept.join("\n").slice(0, OPENING_CHARS);
 }
 
-/** Signs that a scan is a modern printing: a copyright or publication line after 1930, an ISBN. */
-const MODERN_PRINTING_RE =
-  /(?:©|\bcopyright\b|\(c\)|\bpublished\b|\breprinted\b|\bprinted\b|\bedition\b)[^\n]{0,60}?\b(?:19[3-9]\d|20[0-2]\d)\b|\bisbn\b|cataloging[- ]in[- ]publication/i;
+/**
+ * Signs that a scan is a modern printing: any year after 1930 near the start (outside the
+ * digitizer's own credit line), an ISBN. Trial scans dated 1953, 1970 and 1982 carried no
+ * "printed" or "copyright" word, and a library stamp's year costs only one lost description.
+ */
+const MODERN_YEAR_RE = /\b(?:19[3-9]\d|20[0-2]\d)\b/;
+const MODERN_MARK_RE = /\bisbn\b|cataloging[- ]in[- ]publication/i;
+const DIGITIZER_LINE_RE = /digiti[sz]ed|internet arch|microsoft|funding/i;
+const MODERN_SEARCH_CHARS = 3000;
+
+function looksModern(opening: string): boolean {
+  if (MODERN_MARK_RE.test(opening)) return true;
+  return opening
+    .slice(0, MODERN_SEARCH_CHARS)
+    .split("\n")
+    .some((line) => MODERN_YEAR_RE.test(line) && !DIGITIZER_LINE_RE.test(line));
+}
 
 /**
  * Why an opening cannot be described, if it cannot: OCR of non-Latin scripts is too unreliable to
@@ -46,7 +60,7 @@ export function openingProblem(opening: string): string | undefined {
   const latin = opening.match(/\p{Script=Latin}/gu) ?? [];
   if (letters.length > 0 && latin.length / letters.length < 0.6)
     return "opening not in Latin script";
-  if (MODERN_PRINTING_RE.test(opening)) return "scan is a modern printing";
+  if (looksModern(opening)) return "scan is a modern printing";
   return undefined;
 }
 

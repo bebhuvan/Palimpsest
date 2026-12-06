@@ -57,6 +57,8 @@ describe("library catalogue rules", () => {
     expect(decideRecord(periodical, "getty")).toEqual({ rejected: "periodical" });
     const yearbook = { ...base, title: "The Japan Christian year-book" };
     expect(decideRecord(yearbook, "toronto")).toEqual({ rejected: "periodical" });
+    const sittings = { ...base, title: "Journaux de la Chambre des communes du Canada" };
+    expect(decideRecord(sittings, "toronto")).toEqual({ rejected: "periodical" });
     expect(decideRecord({ ...base, year: 1931 }, "getty")).toEqual({ rejected: "after-1930" });
     expect(decideRecord({ ...base, year: undefined }, "getty")).toEqual({ rejected: "no-year" });
     expect(decideRecord({ ...base, year: 19 }, "getty")).toEqual({ rejected: "no-year" });
@@ -213,6 +215,12 @@ describe("library descriptions", () => {
     expect(openingProblem("Library of Congress Cataloging in Publication Data")).toBe(
       "scan is a modern printing",
     );
+    const sitting =
+      "CHAMBRE DES COMMUNES\nDepuis le jeudi 12 novembre 1953 jusqu'au samedi 26 juin 1954";
+    expect(openingProblem(sitting)).toBe("scan is a modern printing");
+    const credit =
+      "Digitized by the Internet Archive in 2007 with funding from\nHISTORIA GENERAL 1726";
+    expect(openingProblem(credit)).toBeUndefined();
   });
 
   it("samples across regions and periods, most-read first in each", () => {

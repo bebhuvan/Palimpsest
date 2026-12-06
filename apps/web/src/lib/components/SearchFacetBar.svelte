@@ -87,7 +87,7 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     border-bottom: 2px solid transparent;
     background: none;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 500;
     white-space: nowrap;
   }
@@ -100,7 +100,7 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
   }
   .n {
     margin-left: 2px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .era select {
@@ -111,14 +111,14 @@ const populatedKinds = $derived.by((): SearchDocKind[] => {
     border-bottom: 1px solid var(--line-strong);
     border-radius: 0;
     background: transparent;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
   /* iOS Safari zooms the whole page into any field set under 16px; on phones, set it at 16. */
   @media (max-width: 860px) {
     .era select {
       height: 44px;
-      font-size: 16px;
+      font-size: var(--fs-data);
     }
   }
 </style>

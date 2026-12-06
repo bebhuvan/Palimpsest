@@ -133,20 +133,14 @@ const NAV = [
   }
   /* The name alone, set in the reading face at a size that holds its own beside the mark. */
   .brand-name {
-    font-family: var(--serif);
-    font-size: 26px;
-    font-weight: 400;
-    font-variation-settings: "opsz" 72;
-    letter-spacing: -0.012em;
+    font: var(--type-heading);
     line-height: 1;
     white-space: nowrap;
   }
   .primary {
+    font: var(--type-label);
     display: flex;
     gap: 30px;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
@@ -222,7 +216,7 @@ const NAV = [
     background: transparent;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
   }
   .search-field input:focus {
@@ -275,7 +269,7 @@ const NAV = [
       height: 30px;
     }
     .brand-name {
-      font-size: 22px;
+      font: var(--type-heading);
     }
     .menu-btn {
       display: flex;
@@ -300,7 +294,7 @@ const NAV = [
       display: flex;
       align-items: center;
       min-height: 48px;
-      font-size: 13px;
+      font-size: var(--fs-data);
       border-bottom: 1px solid var(--line);
     }
     .primary a::after {
@@ -331,7 +325,7 @@ const NAV = [
       gap: 8px;
     }
     .brand-name {
-      font-size: 19px;
+      font: var(--type-heading);
     }
   }
   @media (max-width: 380px) {

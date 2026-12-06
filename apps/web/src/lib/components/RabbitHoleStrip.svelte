@@ -118,7 +118,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
     padding: 8px 0;
     border-bottom: 1px solid var(--line);
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     color: var(--ink);
     text-decoration: none;
     transition: color 180ms ease;
@@ -128,7 +128,8 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   }
   .arrow {
     font-family: var(--sans);
-    font-size: 11px;
+    font-size: var(--fs-label);
+    font-stretch: 112%;
     color: var(--muted);
   }
   .rh-backlinks {
@@ -149,7 +150,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   }
   .bl-title {
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     color: var(--ink);
   }
   .rh-backlink:hover .bl-title {
@@ -158,7 +159,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   .bl-rel {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
 </style>

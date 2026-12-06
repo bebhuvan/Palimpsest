@@ -196,9 +196,8 @@ const jsonLd = {
     padding: 56px 32px 72px;
   }
   .dir-head h1 {
+    font: var(--type-display);
     margin: 12px 0 14px;
-    font-size: clamp(32px, 4.5vw, 56px);
-    font-weight: 380;
     line-height: 1.05;
   }
   .dir-head .gz-kicker {
@@ -232,7 +231,7 @@ const jsonLd = {
     color: var(--ink);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 18px;
+    font-size: var(--fs-text);
   }
   .dir-tabs {
     display: flex;
@@ -247,7 +246,7 @@ const jsonLd = {
     margin: 22px 0 10px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--muted);
   }
   /* The register: years in the margin, the realm, and a hairline of all history with its span firm. */
@@ -270,7 +269,7 @@ const jsonLd = {
   .dir-span {
     padding-top: 4px;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.35;
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
@@ -281,10 +280,8 @@ const jsonLd = {
     flex-direction: column;
   }
   .dir-name {
-    font-family: var(--serif);
-    font-size: 22px;
+    font: var(--type-heading);
     line-height: 1.25;
-    letter-spacing: -0.01em;
     transition: color 180ms ease;
   }
   .dir-link:hover .dir-name {
@@ -294,14 +291,14 @@ const jsonLd = {
     margin-top: 3px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--ink-2);
   }
   .dir-sum {
     margin-top: 6px;
     max-width: 42em;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     line-height: 1.55;
     color: var(--ink-2);
     display: -webkit-box;
@@ -358,7 +355,7 @@ const jsonLd = {
     }
     .dir-span {
       padding: 0 0 2px;
-      font-size: 14px;
+      font-size: var(--fs-text);
     }
   }
 </style>

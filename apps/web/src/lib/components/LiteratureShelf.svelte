@@ -140,7 +140,7 @@ $effect(() => {
     margin: 0 0 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   .curated-quote footer {
@@ -148,14 +148,14 @@ $effect(() => {
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 6px 12px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
   .lit-status {
     margin: 6px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .lit-list {
@@ -178,28 +178,27 @@ $effect(() => {
     margin-bottom: 3px;
   }
   .lit-meta {
-    font-family: var(--sans);
-    font-size: 11px;
+    font: var(--type-label);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
   }
   .lit-title {
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     font-weight: 500;
   }
   .lit-author {
     margin-left: 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .lit-excerpt {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--reading, var(--ink-2));
   }

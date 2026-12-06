@@ -277,7 +277,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     font-family: var(--serif);
     font-style: italic;
     font-variant-numeric: oldstyle-nums;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -292,7 +292,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     min-height: 1.5em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-variant-numeric: oldstyle-nums;
   }
   .turn {
@@ -334,19 +334,16 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     flex-direction: column;
   }
   .turn-text .gz-label {
-    font-size: 10.5px;
+    font-size: var(--fs-data);
   }
   .turn-year {
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 380;
+    font: var(--type-heading);
     line-height: 1.25;
     font-variant-numeric: oldstyle-nums;
     transition: color 180ms ease;
   }
   .arrow {
-    font-family: var(--serif);
-    font-size: 26px;
+    font: var(--type-heading);
     line-height: 1;
     color: var(--rubric);
     transition: transform 180ms ease;
@@ -368,7 +365,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     justify-content: center;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -391,7 +388,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     background: transparent;
     font-family: var(--serif);
     font-style: normal;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-variant-numeric: oldstyle-nums;
     color: var(--ink);
     -webkit-appearance: none;

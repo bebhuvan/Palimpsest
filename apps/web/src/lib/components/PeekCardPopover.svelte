@@ -395,7 +395,7 @@ const relationGroups = $derived.by(() => {
     align-items: center;
     gap: 2px 8px;
     padding: 6px 20px 0;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .current {
@@ -409,11 +409,11 @@ const relationGroups = $derived.by(() => {
     border: 0;
     background: none;
     color: var(--lapis);
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
   }
   .trail .link {
-    font-size: 13px;
+    font-size: var(--fs-data);
   }
   .body {
     flex: 1;
@@ -436,24 +436,22 @@ const relationGroups = $derived.by(() => {
     background: var(--field);
   }
   h2 {
+    font: var(--type-title);
     margin: 0;
-    font-size: 28px;
-    font-weight: 380;
     line-height: 1.08;
-    letter-spacing: -0.025em;
   }
   .sub {
     margin: 4px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--reading);
   }
   .lead {
     margin: 16px 0 0;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.7;
     color: var(--reading);
@@ -463,7 +461,7 @@ const relationGroups = $derived.by(() => {
     padding: 8px 12px;
     border-left: 2px solid var(--rubric);
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink);
   }
@@ -496,7 +494,7 @@ const relationGroups = $derived.by(() => {
     padding: 4px 9px;
     border: 1px solid var(--line-strong);
     font-family: var(--serif);
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     color: var(--ink);
     text-decoration: none;
   }
@@ -518,9 +516,7 @@ const relationGroups = $derived.by(() => {
   }
   .facts dt,
   .relations dt {
-    font-family: var(--serif);
-    font-size: 14px;
-    font-weight: 400;
+    font: var(--type-label);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
@@ -528,7 +524,7 @@ const relationGroups = $derived.by(() => {
   .facts dd,
   .relations dd {
     margin: 2px 0 0;
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   .relations {
@@ -563,12 +559,12 @@ const relationGroups = $derived.by(() => {
   }
   .rel-name {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
   }
   .rel-kind {
     flex: none;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .foot {

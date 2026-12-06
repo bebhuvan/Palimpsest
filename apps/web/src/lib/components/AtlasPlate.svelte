@@ -185,7 +185,7 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
   .stop-n {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     fill: var(--rubric);
     paint-order: stroke;
     stroke: var(--paper);
@@ -195,7 +195,7 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
     margin-top: 10px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--ink-2);
   }
 </style>

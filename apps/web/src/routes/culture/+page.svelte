@@ -565,25 +565,25 @@ const jsonLd = $derived({
     margin: 0;
   }
   .year {
+    font: var(--type-numeral);
     margin: 6px 0 4px;
-    font-family: var(--serif);
-    font-size: clamp(64px, 9vw, 112px);
-    font-weight: 330;
     line-height: 0.95;
-    letter-spacing: -0.035em;
     font-variant-numeric: lining-nums;
     color: var(--ink);
   }
   .era-sign {
     margin-left: 0.18em;
-    font-size: 0.26em;
-    font-style: italic;
-    letter-spacing: 0.02em;
+    font-family: var(--sans);
+    font-size: var(--fs-label);
+    font-stretch: 112%;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    vertical-align: super;
     color: var(--muted);
   }
   .standfirst {
     margin: 0 0 22px;
-    font-size: 20px;
+    font-size: var(--fs-dek);
     line-height: 1.4;
   }
 
@@ -597,13 +597,10 @@ const jsonLd = $derived({
     margin: 0;
   }
   .overview h2 {
+    font: var(--type-title);
     margin: 10px 0 14px;
     max-width: 22em;
-    font-family: var(--serif);
-    font-size: clamp(28px, 3.4vw, 40px);
-    font-weight: 380;
     line-height: 1.12;
-    letter-spacing: -0.02em;
   }
   .lead {
     margin: 0;
@@ -611,7 +608,7 @@ const jsonLd = $derived({
     text-wrap: pretty;
     max-width: 38em;
     font-family: var(--serif);
-    font-size: 20px;
+    font-size: var(--fs-dek);
     line-height: 1.6;
     color: var(--reading);
   }
@@ -626,10 +623,8 @@ const jsonLd = $derived({
     border-top: 1px solid var(--line-strong);
   }
   .thread-regions {
+    font: var(--type-label);
     margin: 0;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
@@ -637,17 +632,15 @@ const jsonLd = $derived({
     color: var(--muted);
   }
   .thread h3 {
+    font: var(--type-heading);
     margin: 8px 0 8px;
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 400;
     line-height: 1.25;
   }
   /* Reading text, not a caption: full ink, the site's 17px reading size, figures that sit in the line. */
   .thread p:last-child {
     margin: 0;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.62;
     font-variant-numeric: oldstyle-nums;
     color: var(--reading);
@@ -688,7 +681,7 @@ const jsonLd = $derived({
     list-style: none;
     cursor: pointer;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     color: var(--ink);
   }
   .sources summary {
@@ -702,7 +695,7 @@ const jsonLd = $derived({
   .contents-m summary::after {
     content: "+";
     margin-left: 4px;
-    font-size: 20px;
+    font-size: var(--fs-dek);
     line-height: 1;
     color: var(--muted);
   }
@@ -712,7 +705,7 @@ const jsonLd = $derived({
   }
   .count {
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
@@ -721,7 +714,7 @@ const jsonLd = $derived({
     padding-left: 1.6em;
     max-width: 48em;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -739,7 +732,7 @@ const jsonLd = $derived({
   }
   .src-licence {
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 500;
     color: var(--muted);
   }
@@ -770,7 +763,7 @@ const jsonLd = $derived({
     min-height: 36px;
     padding: 6px 0;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     color: var(--ink);
     text-decoration: none;
   }
@@ -780,14 +773,14 @@ const jsonLd = $derived({
   }
   .toc-n {
     margin-right: 4px;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
     letter-spacing: 0.06em;
     color: var(--rubric);
   }
   .toc-count {
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
@@ -821,7 +814,7 @@ const jsonLd = $derived({
     background: transparent;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--ink);
   }
   .search input:focus {
@@ -836,7 +829,7 @@ const jsonLd = $derived({
     border-radius: 0;
     background: transparent;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--ink);
     cursor: pointer;
   }
@@ -853,7 +846,7 @@ const jsonLd = $derived({
   }
   .status {
     margin: 28px 0;
-    font-size: 17px;
+    font-size: var(--fs-text);
   }
   .kind {
     margin-top: 44px;
@@ -899,7 +892,7 @@ const jsonLd = $derived({
       padding: 20px 16px 56px;
     }
     .standfirst {
-      font-size: 17px;
+      font-size: var(--fs-dek);
       margin-bottom: 16px;
     }
     .overview {
@@ -907,14 +900,14 @@ const jsonLd = $derived({
       padding-top: 18px;
     }
     .lead {
-      font-size: 18px;
+      font-size: var(--fs-dek);
     }
     .threads {
       gap: 28px;
       margin-top: 28px;
     }
     .thread h3 {
-      font-size: 19px;
+      font: var(--type-heading);
     }
     .almanac {
       margin-top: 32px;

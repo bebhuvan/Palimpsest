@@ -33,17 +33,14 @@ const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["ar
     border-left: 2px solid var(--rubric);
   }
   .quote blockquote {
+    font: var(--type-dek);
     margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 25px;
-    font-weight: 380;
     line-height: 1.45;
     text-wrap: pretty;
   }
   .quote figcaption {
     margin-top: 10px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .quote.compact {
@@ -51,11 +48,11 @@ const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["ar
     padding-left: 14px;
   }
   .quote.compact blockquote {
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     line-height: 1.5;
   }
   .quote.compact figcaption {
     margin-top: 6px;
-    font-size: 12.5px;
+    font-size: var(--fs-data);
   }
 </style>

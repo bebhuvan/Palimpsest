@@ -67,13 +67,13 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
     margin: 0 0 22px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
   .compact .table-meta {
     margin: 0 0 12px;
-    font-size: 13.5px;
+    font-size: var(--fs-data);
   }
   .table-scroll {
     overflow-x: auto;
@@ -83,21 +83,19 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
     width: 100%;
     border-collapse: collapse;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.5;
     font-variant-numeric: oldstyle-nums proportional-nums;
   }
   .compact table {
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.4;
   }
   th {
+    font: var(--type-label);
     padding: 12px 18px 10px 0;
     text-align: left;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
@@ -105,7 +103,7 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
   }
   .compact th {
     padding: 8px 12px 7px 0;
-    font-size: 10.5px;
+    font-size: var(--fs-data);
     letter-spacing: 0.12em;
   }
   td {
@@ -131,12 +129,12 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .quiet {
     margin: 10px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
 </style>

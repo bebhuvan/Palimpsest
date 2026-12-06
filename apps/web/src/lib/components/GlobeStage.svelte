@@ -884,7 +884,7 @@ function refreshLabels() {
   compactLabels = compact;
   // Widths of the widely spaced capitals as set in the CSS below; narrower guesses let
   // neighbouring names overprint each other.
-  const charW = compact ? { major: 10.2, minor: 7.8 } : { major: 12.8, minor: 9 };
+  const charW = compact ? { major: 9.8, minor: 9.2 } : { major: 12.2, minor: 9.4 };
   const lineH = compact ? { major: 16, minor: 13 } : { major: 18, minor: 14 };
   // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
   const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
@@ -1961,14 +1961,11 @@ onMount(() => {
   .map-failed p {
     max-width: 30em;
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.55;
   }
   .map-failed .lead {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 20px;
-    font-weight: 400;
+    font: var(--type-dek);
     color: var(--ink);
   }
   .labels {
@@ -1977,14 +1974,12 @@ onMount(() => {
     pointer-events: none;
     z-index: 3;
   }
-  /* Realm names in spaced capitals, the atlas convention for states: the great realms larger, the
-     small ones quieter, each with a crisp paper outline rather than a soft glow. */
+  /* Realm names in Archivo wide capitals, the atlas convention for states: the great realms larger,
+     the small ones quieter, each with a crisp paper outline rather than a soft glow. */
   .polity-label {
+    font: var(--type-label);
     position: absolute;
     transform: translate(-50%, -50%);
-    font-family: var(--serif);
-    font-size: 11px;
-    font-weight: 500;
     line-height: 1.25;
     letter-spacing: 0.14em;
     text-align: center;
@@ -2002,26 +1997,25 @@ onMount(() => {
       -1px 1px 0 var(--paper);
   }
   .polity-label.major {
-    font-size: 14px;
-    font-weight: 450;
-    letter-spacing: 0.24em;
+    font-size: var(--fs-data);
+    letter-spacing: 0.2em;
     color: var(--ink);
   }
   /* Phones: smaller, closer-set capitals, so a name fits its realm on a small globe. */
   .labels.compact .polity-label {
-    font-size: 10px;
+    font-size: var(--fs-label);
     letter-spacing: 0.1em;
   }
   .labels.compact .polity-label.major {
-    font-size: 12px;
+    font-size: var(--fs-label);
     letter-spacing: 0.16em;
   }
   .labels.compact .sea-label {
-    font-size: 12.5px;
+    font-size: var(--fs-data);
     letter-spacing: 0.04em;
   }
   .labels.compact .sea-label.ocean {
-    font-size: 12.5px;
+    font-size: var(--fs-data);
     letter-spacing: 0.2em;
   }
   .polity-label.focus {
@@ -2032,14 +2026,14 @@ onMount(() => {
     transform: translate(-50%, -50%);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     letter-spacing: 0.08em;
     color: color-mix(in srgb, var(--lapis) 80%, var(--ink));
     white-space: nowrap;
   }
   .sea-label.ocean {
-    font-size: 14px;
+    font-size: var(--fs-small);
     letter-spacing: 0.32em;
   }
   .map-controls[hidden],
@@ -2094,7 +2088,7 @@ onMount(() => {
     flex-wrap: wrap;
     gap: 0 6px;
     max-width: calc(100% - 48px);
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     text-shadow: 0 0 4px var(--paper);
   }
@@ -2129,9 +2123,7 @@ onMount(() => {
     gap: 10px;
   }
   .inspect-head strong {
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 400;
+    font: var(--type-heading);
     line-height: 1.3;
   }
   .close-mini {
@@ -2142,31 +2134,30 @@ onMount(() => {
     border-radius: 10px;
     background: var(--paper);
     color: var(--ink-2);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1;
   }
   .inspect-meta {
     margin: 6px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .inspect-summary {
     margin: 8px 0 0;
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink-2);
   }
   .inspect-detail {
     margin: 7px 0 0;
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     line-height: 1.5;
     color: var(--muted);
   }
   .inspect-fallback {
+    font: var(--type-label);
     margin: 6px 0 -2px;
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--lapis);
@@ -2182,7 +2173,7 @@ onMount(() => {
     align-items: center;
     padding: 3px 8px;
     border: 1px solid var(--line-strong);
-    font-size: 12.5px;
+    font-size: var(--fs-data);
     color: var(--ink);
     text-decoration: none;
   }
@@ -2203,7 +2194,7 @@ onMount(() => {
   .inspect-link {
     display: inline-block;
     margin-top: 8px;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
   }
   .inspect-badge-row {
@@ -2211,7 +2202,7 @@ onMount(() => {
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 6px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .inspect-pill {
@@ -2254,7 +2245,7 @@ onMount(() => {
   .inspect-quote {
     margin: 10px 0 0;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
     color: var(--ink);
@@ -2267,7 +2258,7 @@ onMount(() => {
     border: 0;
     background: transparent;
     color: var(--lapis);
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
     text-align: left;
   }
@@ -2297,11 +2288,11 @@ onMount(() => {
     box-shadow: var(--shadow-pop);
   }
   .tip-title {
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 600;
   }
   .tip-detail {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     margin-top: 2px;
   }
@@ -2356,7 +2347,8 @@ onMount(() => {
       border: 0;
       background: none;
       font-family: var(--sans);
-      font-size: 12px;
+      font-size: var(--fs-label);
+      font-stretch: 112%;
       font-weight: 500;
       color: var(--muted);
       text-shadow: 0 0 4px var(--paper);
@@ -2367,7 +2359,7 @@ onMount(() => {
       bottom: 48px;
       padding: 8px 10px;
       background: var(--paper);
-      font-size: 12px;
+      font-size: var(--fs-data);
       line-height: 1.4;
       text-shadow: none;
     }

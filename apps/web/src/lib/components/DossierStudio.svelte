@@ -595,7 +595,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.45;
     color: var(--ink-2);
@@ -604,7 +604,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 8px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--deep);
   }
   .realm-loading {
@@ -633,7 +633,7 @@ function peek(ev: MouseEvent, slug: string) {
   .lang-title {
     margin: 4px 0 5px;
     font-family: var(--serif);
-    font-size: 18px;
+    font-size: var(--fs-text);
     font-weight: 450;
     color: var(--ink);
   }
@@ -641,14 +641,14 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
   }
   .lang-sum {
     margin: 0;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--reading);
   }
@@ -663,7 +663,7 @@ function peek(ev: MouseEvent, slug: string) {
   .lede {
     margin: 0 0 20px;
     font-family: var(--serif);
-    font-size: 24px;
+    font-size: var(--fs-dek);
     font-weight: 380;
     line-height: 1.3;
     letter-spacing: -0.01em;
@@ -672,7 +672,7 @@ function peek(ev: MouseEvent, slug: string) {
   .reading-next {
     margin: 0 0 18px;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.68;
     color: var(--reading);
@@ -689,14 +689,14 @@ function peek(ev: MouseEvent, slug: string) {
   .lens-focus-head {
     margin: 4px 0 6px;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     font-weight: 500;
     color: var(--ink);
   }
   .lens-focus-body {
     margin: 0;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink-2);
   }
@@ -718,7 +718,7 @@ function peek(ev: MouseEvent, slug: string) {
   .deep-pull-meta {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
     transition: color 180ms ease;
   }
@@ -746,9 +746,7 @@ function peek(ev: MouseEvent, slug: string) {
     padding-top: 4px;
   }
   .deep-kicker {
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
+    font: var(--type-label);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
@@ -756,7 +754,7 @@ function peek(ev: MouseEvent, slug: string) {
   .deep-card h3 {
     margin: 6px 0 6px;
     font-family: var(--serif);
-    font-size: 18px;
+    font-size: var(--fs-text);
     font-weight: 500;
     line-height: 1.35;
   }
@@ -766,7 +764,7 @@ function peek(ev: MouseEvent, slug: string) {
   .silence-box p {
     margin: 0;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.62;
     color: var(--reading);
   }
@@ -774,7 +772,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 8px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.45;
     color: var(--ink);
   }
@@ -792,7 +790,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .chain-num {
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--rubric);
   }
   .chain-head {
@@ -804,7 +802,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .chain-head strong {
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     font-weight: 500;
   }
   .silence-box {
@@ -837,27 +835,25 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--rubric);
   }
   .ent-meta {
-    font-size: 12px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .ent-name {
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     font-weight: 500;
     color: var(--ink);
   }
   .ent-blurb {
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     line-height: 1.48;
     color: var(--ink-2);
   }
-  .reading::first-letter {
-    float: left;
-    margin: 0.07em 0.1em 0 0;
-    font-size: 4.2em;
-    line-height: 0.78;
-    font-weight: 400;
-    color: var(--rubric);
+  .reading::first-line {
+    font: var(--type-lead);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--deep, var(--ink));
   }
   .gz-studio-body h2 {
     margin: 0 0 14px;
@@ -873,27 +869,21 @@ function peek(ev: MouseEvent, slug: string) {
   .letter-title {
     margin: 6px 0 14px;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
   .letter blockquote {
     position: relative;
     margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 1.45;
+    font: var(--type-dek);
   }
   .letter blockquote::before {
     content: "“";
+    font: var(--type-title);
     position: absolute;
     left: -0.62em;
     top: -0.08em;
-    font-size: 2.4em;
-    font-style: normal;
-    font-weight: 300;
     line-height: 1;
     color: var(--rubric);
   }
@@ -901,7 +891,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin-top: 12px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
@@ -916,7 +906,7 @@ function peek(ev: MouseEvent, slug: string) {
     border-top: 1px solid var(--line);
   }
   .parties {
-    font-size: 13px;
+    font-size: var(--fs-data);
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -927,7 +917,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 0 0 18px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
@@ -961,7 +951,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .conn-label {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.35;
   }
@@ -969,12 +959,12 @@ function peek(ev: MouseEvent, slug: string) {
     margin-top: 2px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
   .conn-date {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -989,9 +979,7 @@ function peek(ev: MouseEvent, slug: string) {
     align-items: center;
   }
   .age {
-    font-family: var(--serif);
-    font-size: 28px;
-    font-weight: 330;
+    font: var(--type-title);
     line-height: 1;
     font-variant-numeric: oldstyle-nums;
     color: var(--deep);
@@ -1003,7 +991,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .life-name {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink);
   }
@@ -1013,7 +1001,7 @@ function peek(ev: MouseEvent, slug: string) {
   .life-place {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
@@ -1042,7 +1030,7 @@ function peek(ev: MouseEvent, slug: string) {
     margin: 10px 0 0 64px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
@@ -1065,7 +1053,7 @@ function peek(ev: MouseEvent, slug: string) {
     background: none;
     border: 0;
     padding: 0;
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1080,7 +1068,7 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .next-title {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.3;
   }
@@ -1090,20 +1078,20 @@ function peek(ev: MouseEvent, slug: string) {
   .next-era {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
   @media (max-width: 860px) {
     .subtitle {
-      font-size: 14px;
+      font-size: var(--fs-text);
     }
     .letter {
       margin: 0 -20px 6px;
       padding: 22px 20px 18px;
     }
     .lede {
-      font-size: 20px;
+      font-size: var(--fs-dek);
       font-weight: 400;
     }
   }

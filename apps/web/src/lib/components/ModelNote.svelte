@@ -36,7 +36,7 @@ const actor = $derived.by(() => {
   }
   em {
     font-family: var(--serif);
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
   }
 </style>

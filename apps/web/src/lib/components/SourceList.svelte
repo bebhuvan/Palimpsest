@@ -24,14 +24,14 @@ const { sources }: Props = $props();
     display: grid;
     gap: 12px;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink);
     font-variant-numeric: oldstyle-nums;
   }
   .sources ::marker {
     color: var(--rubric);
-    font-size: 15px;
+    font-size: var(--fs-small);
   }
   a {
     color: var(--ink);
@@ -48,7 +48,7 @@ const { sources }: Props = $props();
   }
   .licence {
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
 </style>

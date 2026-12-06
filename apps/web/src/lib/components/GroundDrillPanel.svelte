@@ -830,7 +830,7 @@ function formatCompactPop(pop: number): string {
   }
   .mast-coords {
     margin-top: 2px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .masthead {
@@ -856,7 +856,7 @@ function formatCompactPop(pop: number): string {
   .badge-pill,
   .source-pill,
   .loading-pill {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .badge-pill.snapped {
@@ -865,7 +865,7 @@ function formatCompactPop(pop: number): string {
   .loading-pill {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
@@ -880,16 +880,14 @@ function formatCompactPop(pop: number): string {
     margin-top: 8px;
   }
   .mast-title {
+    font: var(--type-title);
     margin: 0;
-    font-size: 28px;
-    font-weight: 380;
     line-height: 1.1;
-    letter-spacing: -0.02em;
   }
   .year-chip {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     color: var(--rubric);
     white-space: nowrap;
@@ -905,7 +903,7 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     border: 0;
     background: none;
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 600;
     color: var(--ink);
     text-decoration: underline;
@@ -929,7 +927,7 @@ function formatCompactPop(pop: number): string {
     margin: 8px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--kind-event);
   }
@@ -945,7 +943,7 @@ function formatCompactPop(pop: number): string {
     border: 0;
     background: none;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
     transition: color 180ms ease;
@@ -972,16 +970,15 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.5;
     color: var(--ink-2);
   }
   .ocean-title {
+    font: var(--type-heading);
     margin: 0 0 6px;
-    font-size: 20px;
     font-style: normal;
-    font-weight: 400;
     color: var(--ink);
   }
   .ocean-card p,
@@ -1005,7 +1002,7 @@ function formatCompactPop(pop: number): string {
     margin: 0;
   }
   .count-meta {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .timeline-card {
@@ -1033,7 +1030,7 @@ function formatCompactPop(pop: number): string {
     position: absolute;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     white-space: nowrap;
     translate: -50% 0;
@@ -1048,7 +1045,7 @@ function formatCompactPop(pop: number): string {
     margin-top: 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
@@ -1059,9 +1056,8 @@ function formatCompactPop(pop: number): string {
     margin-top: 6px;
   }
   .sub-label {
+    font: var(--type-label);
     margin: 0;
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
@@ -1084,22 +1080,21 @@ function formatCompactPop(pop: number): string {
     gap: 8px;
   }
   .stratum-name {
-    font-size: 20px;
-    font-weight: 400;
+    font: var(--type-heading);
     line-height: 1.25;
   }
   .native-tag {
     margin-left: 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
   .span-pill {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
     white-space: nowrap;
@@ -1108,7 +1103,7 @@ function formatCompactPop(pop: number): string {
   .stratum-summary {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
@@ -1121,7 +1116,7 @@ function formatCompactPop(pop: number): string {
     margin-top: 8px;
   }
   .meta-link {
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 600;
   }
   .chip-action {
@@ -1129,7 +1124,7 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     border: 0;
     background: none;
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 600;
     color: var(--rubric);
     text-decoration: underline;
@@ -1149,7 +1144,7 @@ function formatCompactPop(pop: number): string {
     padding: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
@@ -1169,7 +1164,7 @@ function formatCompactPop(pop: number): string {
     padding: 8px 0;
     border-top: 1px solid var(--line);
     cursor: pointer;
-    font-size: 13px;
+    font-size: var(--fs-data);
   }
   .stack-row:hover .stack-name {
     color: var(--rubric);
@@ -1195,7 +1190,7 @@ function formatCompactPop(pop: number): string {
   }
   .stack-span {
     font-family: var(--serif);
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
     white-space: nowrap;
@@ -1203,7 +1198,7 @@ function formatCompactPop(pop: number): string {
   }
   .stack-name {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink);
     transition: color 180ms ease;
@@ -1211,7 +1206,7 @@ function formatCompactPop(pop: number): string {
   .stack-native {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
@@ -1222,14 +1217,14 @@ function formatCompactPop(pop: number): string {
     flex-shrink: 0;
   }
   .qid-tag {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .mini-link {
     padding: 0;
     border: 0;
     background: none;
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 600;
     color: var(--ink);
     text-decoration: underline;
@@ -1284,7 +1279,7 @@ function formatCompactPop(pop: number): string {
     margin-top: 4px;
   }
   .city-wiki {
-    font-size: 12.5px;
+    font-size: var(--fs-data);
     font-weight: 600;
     color: var(--lapis);
     text-decoration: underline;
@@ -1293,7 +1288,7 @@ function formatCompactPop(pop: number): string {
   .city-model {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 12.5px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .city-top,
@@ -1307,20 +1302,20 @@ function formatCompactPop(pop: number): string {
   }
   .city-name {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     transition: color 180ms ease;
   }
   .city-country {
     display: block;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .city-blurb,
   .city-detail {
     margin: 2px 0 4px;
     font-family: var(--serif);
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     line-height: 1.48;
     color: var(--ink-2);
   }
@@ -1331,7 +1326,7 @@ function formatCompactPop(pop: number): string {
   .dist-pill {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
     white-space: nowrap;
@@ -1343,7 +1338,7 @@ function formatCompactPop(pop: number): string {
     display: flex;
     justify-content: space-between;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
   .lang-badges {
@@ -1355,8 +1350,7 @@ function formatCompactPop(pop: number): string {
   .macro-badge,
   .homeland-badge,
   .arch-badge {
-    font-size: 11.5px;
-    font-weight: 600;
+    font: var(--type-label);
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--muted);
@@ -1384,7 +1378,7 @@ function formatCompactPop(pop: number): string {
   }
   .arch-meta,
   .dossier-meta {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .archive-title-btn {
@@ -1394,7 +1388,7 @@ function formatCompactPop(pop: number): string {
     margin: 4px 0 2px;
     text-align: left;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink);
     transition: color 180ms ease;
@@ -1407,13 +1401,13 @@ function formatCompactPop(pop: number): string {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }
   .dossier-title {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.25;
     transition: color 180ms ease;
@@ -1443,7 +1437,7 @@ function formatCompactPop(pop: number): string {
     padding: 8px 0;
     color: var(--ink);
     text-decoration: none;
-    font-size: 15px;
+    font-size: var(--fs-small);
     transition: color 180ms ease;
   }
   .wiki-place-link:hover {
@@ -1453,7 +1447,7 @@ function formatCompactPop(pop: number): string {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .ext-link {

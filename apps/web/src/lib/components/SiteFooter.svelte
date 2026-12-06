@@ -29,7 +29,7 @@ const LINKS = [
       </ul>
     </nav>
     <p class="set-in">
-      Set in Newsreader and Figtree. Code MIT, content
+      Set in Bodoni Moda, Source Serif 4 and Archivo. Code MIT, content
       <a class="licence" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
     </p>
   </div>
@@ -63,18 +63,14 @@ const LINKS = [
     height: 36px;
   }
   .wordmark {
-    font-family: var(--serif);
-    font-size: 30px;
-    font-weight: 400;
-    font-variation-settings: "opsz" 72;
-    letter-spacing: -0.012em;
+    font: var(--type-title);
     line-height: 1;
   }
   .tagline {
     margin-top: -4px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .motto {
@@ -82,7 +78,7 @@ const LINKS = [
     margin: 18px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
     text-wrap: balance;
@@ -103,7 +99,7 @@ const LINKS = [
   }
   a:not(.brand) {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     color: var(--ink);
     transition: color 180ms ease;
   }
@@ -118,7 +114,7 @@ const LINKS = [
   }
   .set-in {
     margin: 26px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 500;
     color: var(--muted);
   }

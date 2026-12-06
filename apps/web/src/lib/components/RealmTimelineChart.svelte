@@ -182,7 +182,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     display: flex;
     justify-content: space-between;
     font-family: var(--serif);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
   }
@@ -190,10 +190,8 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     color: var(--rubric);
   }
   .kicker {
+    font: var(--type-label);
     margin: 18px 0 2px;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink);
@@ -224,7 +222,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     flex: 1;
     min-width: 0;
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     line-height: 1.3;
     color: var(--ink);
     transition: color 150ms ease;
@@ -234,13 +232,13 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     color: var(--ink-2);
   }
   .title {
-    font-size: 15px;
+    font-size: var(--fs-small);
   }
   .dates,
   .year {
     flex: none;
     font-family: var(--serif);
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     font-variant-numeric: oldstyle-nums tabular-nums;
     color: var(--muted);
   }
@@ -326,7 +324,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .cap-title {
     margin: 4px 0 4px;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     font-weight: 500;
     color: var(--ink);
   }
@@ -334,13 +332,13 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     margin: 0 0 4px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13.5px;
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
   .cap-detail {
     margin: 0;
     font-family: var(--serif);
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--ink-2);
   }

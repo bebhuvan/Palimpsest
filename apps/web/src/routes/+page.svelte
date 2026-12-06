@@ -1548,16 +1548,15 @@ onMount(() => {
     --medal-size: 32px;
   }
   .start-here h1 {
+    font: var(--type-title);
     margin: 8px 0 10px;
-    font-size: 28px;
-    font-weight: 380;
     line-height: 1.2;
   }
   .start-lede {
     margin: 0 0 32px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.55;
     color: var(--reading);
@@ -1571,7 +1570,7 @@ onMount(() => {
     margin: 6px 0 12px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -1596,13 +1595,13 @@ onMount(() => {
   }
   .table-name {
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     font-weight: 400;
     color: var(--ink);
     transition: color 160ms ease;
   }
   .table-stops {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1616,7 +1615,7 @@ onMount(() => {
   }
   .table-fallback {
     margin: 6px 0 0;
-    font-size: 14px;
+    font-size: var(--fs-small);
   }
   @media (max-width: 420px) {
     .table-shelf {
@@ -1634,7 +1633,7 @@ onMount(() => {
   .all-trails-link {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--lapis);
     text-decoration: none;
   }
@@ -1656,7 +1655,7 @@ onMount(() => {
   }
   .trail-item {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     text-transform: capitalize;
   }
@@ -1706,31 +1705,28 @@ onMount(() => {
   .h-when {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
     white-space: nowrap;
   }
   .h-place {
-    font-family: var(--serif);
-    font-size: 20px;
+    font: var(--type-heading);
     line-height: 1.25;
     transition: color 160ms ease;
   }
   .lead .h-place {
-    font-size: 28px;
-    font-weight: 380;
-    letter-spacing: -0.015em;
+    font: var(--type-title);
   }
   .h-theme,
   .h-sub {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.4;
     color: var(--ink-2);
   }
   .lead .h-sub {
-    font-size: 17px;
+    font-size: var(--fs-text);
   }
   .start-label {
     margin: 0 0 6px;
@@ -1743,7 +1739,7 @@ onMount(() => {
     border: 0;
     background: transparent;
     color: var(--lapis);
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
   }
   .text-btn:disabled {
@@ -1772,9 +1768,8 @@ onMount(() => {
     gap: 12px;
   }
   .runner-title {
+    font: var(--type-heading);
     margin: 4px 0 12px;
-    font-size: 20px;
-    font-weight: 400;
     line-height: 1.25;
   }
   .stop-line {
@@ -1783,19 +1778,17 @@ onMount(() => {
     gap: 10px;
   }
   .stop-year {
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 400;
+    font: var(--type-heading);
   }
   .stop-title {
     margin: 4px 0 6px;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.35;
   }
   .stop-detail {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.6;
     color: var(--ink-2);
   }
@@ -1911,8 +1904,7 @@ onMount(() => {
       border-top: 1px solid var(--line);
     }
     .start-here h1 {
-      font-size: 24px;
-      font-weight: 380;
+      font: var(--type-title);
     }
     /* The lens bar above the map already names the lens; here the peeking sheet keeps its one
        line for the headline. */

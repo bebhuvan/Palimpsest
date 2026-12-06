@@ -1,9 +1,8 @@
 <script lang="ts">
-import "@fontsource-variable/newsreader/opsz.css";
-import "@fontsource-variable/newsreader/opsz-italic.css";
-import "@fontsource/figtree/400.css";
-import "@fontsource/figtree/500.css";
-import "@fontsource/figtree/600.css";
+import "@fontsource-variable/bodoni-moda/wght.css";
+import "@fontsource-variable/source-serif-4/wght.css";
+import "@fontsource-variable/source-serif-4/wght-italic.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "../app.css";
 import AppNotices from "#lib/components/AppNotices.svelte";
 import type { Snippet } from "svelte";

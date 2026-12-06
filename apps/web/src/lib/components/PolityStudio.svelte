@@ -424,14 +424,14 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     margin: 0 0 10px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     color: var(--muted);
   }
   .headline {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.45;
     color: var(--ink-2);
   }
@@ -449,7 +449,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     gap: 6px 12px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .sec {
@@ -464,7 +464,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     margin: 0 0 18px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .detail-list {
@@ -488,7 +488,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
   }
   .detail-main strong {
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     font-weight: 500;
   }
   .detail-main .gz-aside {
@@ -497,7 +497,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
   .detail-sub {
     margin: 3px 0 0;
     font-family: var(--serif);
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .detail-act {
@@ -507,6 +507,6 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     justify-content: flex-end;
     gap: 4px 12px;
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-data);
   }
 </style>

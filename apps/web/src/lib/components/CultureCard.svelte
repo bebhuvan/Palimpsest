@@ -244,14 +244,14 @@ const doors = $derived([
   }
   .region {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-data);
     color: var(--deep);
   }
   .when {
     margin: 2px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.4;
     font-variant-numeric: oldstyle-nums;
     color: var(--ink-2);
@@ -260,12 +260,9 @@ const doors = $derived([
     color: var(--muted);
   }
   .title {
+    font: var(--type-heading);
     margin: 0;
-    font-family: var(--serif);
-    font-size: 21px;
-    font-weight: 400;
     line-height: 1.22;
-    letter-spacing: -0.012em;
     overflow-wrap: anywhere;
     text-wrap: pretty;
   }
@@ -284,13 +281,13 @@ const doors = $derived([
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.35;
     color: var(--ink-2);
   }
   .form {
     font-style: normal;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .stanzas {
@@ -299,7 +296,7 @@ const doors = $derived([
     border-left: 1px solid var(--rubric);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--reading);
   }
@@ -314,7 +311,7 @@ const doors = $derived([
   .excerpt {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink-2);
     overflow-wrap: anywhere;
@@ -335,7 +332,7 @@ const doors = $derived([
     padding-left: 14px;
     border-left: 1px solid var(--deep);
     font-family: var(--serif);
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     line-height: 1.52;
     color: var(--ink-2);
   }
@@ -344,11 +341,11 @@ const doors = $derived([
     margin-bottom: 2px;
     color: var(--deep);
   }
-  /* Fine print: Figtree 13/500, the site's one face for credits. */
+  /* Fine print in the data size, the site's one face for credits. */
   .credit {
     margin: 8px 0 0;
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 500;
     line-height: 1.5;
     color: var(--muted);
@@ -383,7 +380,7 @@ const doors = $derived([
     list-style: none;
     cursor: pointer;
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 600;
     color: var(--ink-2);
   }
@@ -393,7 +390,7 @@ const doors = $derived([
   .fold summary::after {
     content: "+";
     font-weight: 400;
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--muted);
   }
   .fold[open] summary::after {
@@ -421,7 +418,7 @@ const doors = $derived([
     width: 4.5em;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   @media (pointer: coarse) {
@@ -472,17 +469,15 @@ const doors = $derived([
     margin: 0;
   }
   .lightbox-head h4 {
+    font: var(--type-heading);
     margin: 4px 0;
-    font-family: var(--serif);
-    font-size: 24px;
-    font-weight: 400;
     line-height: 1.2;
   }
   .lightbox-by {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .lightbox-close {

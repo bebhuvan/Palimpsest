@@ -345,7 +345,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     color: var(--muted);
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     transition: border-color 180ms ease;
     text-align: left;
@@ -363,7 +363,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   kbd {
     flex: none;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .search-popover {
@@ -398,7 +398,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     border: 0;
     outline: 0;
     background: transparent;
-    font-size: 14px;
+    font-size: var(--fs-small);
   }
   .facet-box {
     flex: none;
@@ -415,7 +415,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   }
   .empty-hits {
     padding: 18px 12px;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .search-row {
@@ -442,19 +442,19 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex-direction: column;
   }
   .row-title {
-    font-size: 14px;
+    font-size: var(--fs-small);
     font-weight: 500;
     color: var(--ink);
   }
   .row-meta {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   .row-kind {
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .palette-foot {
@@ -464,7 +464,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     gap: 12px;
     padding: 10px 16px;
     border-top: 1px solid var(--line);
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .palette-foot a {
@@ -527,7 +527,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     }
     .search-input {
       font-family: var(--serif);
-      font-size: 20px;
+      font-size: var(--fs-small);
     font-weight: 400;
     }
     .surprise .label {

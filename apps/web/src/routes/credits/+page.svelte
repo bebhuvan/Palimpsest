@@ -133,15 +133,21 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
       { name: "Vite", href: "https://vite.dev/", gives: "Bundles the site.", licence: "MIT" },
       { name: "Zod", href: "https://zod.dev/", gives: "Checks every record before it is published.", licence: "MIT" },
       {
-        name: "Newsreader, by Production Type",
-        href: "https://fonts.google.com/specimen/Newsreader",
+        name: "Bodoni Moda, by Owen Earl (indestructible type*)",
+        href: "https://fonts.google.com/specimen/Bodoni+Moda",
+        gives: "The titles and the large years.",
+        licence: "SIL Open Font License",
+      },
+      {
+        name: "Source Serif 4, by Frank Grießhammer for Adobe",
+        href: "https://fonts.google.com/specimen/Source+Serif+4",
         gives: "The reading face.",
         licence: "SIL Open Font License",
       },
       {
-        name: "Figtree, by Erik Kennedy",
-        href: "https://fonts.google.com/specimen/Figtree",
-        gives: "The face for small labels.",
+        name: "Archivo, by Omnibus-Type",
+        href: "https://fonts.google.com/specimen/Archivo",
+        gives: "Labels, figures and the lettering on the map.",
         licence: "SIL Open Font License",
       },
     ],
@@ -206,7 +212,7 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
   .note {
     margin: -6px 0 18px;
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     color: var(--ink-2);
   }
   dl {
@@ -223,9 +229,8 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     border-top-color: var(--ink);
   }
   dt {
+    font: var(--type-heading);
     grid-column: 1;
-    font-family: var(--serif);
-    font-size: 20px;
     line-height: 1.3;
   }
   dt a {
@@ -243,7 +248,7 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     grid-column: 1;
     margin-top: 4px;
     font-family: var(--serif);
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -252,13 +257,13 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     grid-row: 1;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     color: var(--muted);
     white-space: nowrap;
   }
   .after {
     margin-top: 72px;
-    font-size: 17px;
+    font-size: var(--fs-text);
   }
   @media (max-width: 600px) {
     .credit {

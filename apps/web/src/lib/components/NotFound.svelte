@@ -61,19 +61,14 @@ const missing = $derived(status === 404);
     color: var(--rubric);
   }
   h1 {
+    font: var(--type-display);
     margin: 18px 0 0;
-    font-size: clamp(40px, 6vw, 72px);
-    font-weight: 380;
     line-height: 1;
-    letter-spacing: -0.034em;
   }
   .gz-empty p:not(.gz-kicker) {
+    font: var(--type-dek);
     max-width: 30em;
     margin: 22px 0 28px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 25px;
-    font-weight: 380;
     line-height: 1.4;
     color: var(--ink-2);
   }

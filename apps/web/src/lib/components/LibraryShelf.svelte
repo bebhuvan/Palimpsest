@@ -192,10 +192,8 @@ const hasMore = $derived(
     border-top: 1px solid var(--line-strong);
   }
   .library-head h2 {
+    font: var(--type-title);
     margin: 8px 0 10px;
-    font-family: var(--serif);
-    font-size: clamp(24px, 3vw, 34px);
-    font-weight: 420;
     line-height: 1.1;
   }
   .library-head .gz-kicker {
@@ -226,7 +224,7 @@ const hasMore = $derived(
     background: transparent;
     color: var(--ink-2);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-data);
     cursor: pointer;
   }
   .region-pill[aria-pressed="true"] {
@@ -235,7 +233,7 @@ const hasMore = $derived(
   }
   .library-count {
     margin: 14px 0 4px;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   .book-grid {
@@ -271,13 +269,14 @@ const hasMore = $derived(
     gap: 2px 8px;
     margin: 0;
     font-family: var(--sans);
-    font-size: 12px;
+    font-size: var(--fs-label);
+    font-stretch: 112%;
     color: var(--muted);
   }
   .book-title {
     margin: 4px 0 2px;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 450;
     line-height: 1.25;
     overflow-wrap: anywhere;
@@ -293,12 +292,12 @@ const hasMore = $derived(
     margin: 0 0 4px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .book-line {
     margin: 0 0 6px;
-    font-size: 13px;
+    font-size: var(--fs-data);
     line-height: 1.45;
     color: var(--ink-2);
     display: -webkit-box;

@@ -115,22 +115,22 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   }
   .entry-work {
     font-family: var(--serif);
-    font-size: 17.5px;
+    font-size: var(--fs-text);
     font-weight: 500;
     line-height: 1.3;
     color: var(--ink);
   }
   .source-shelf.compact .entry-work {
-    font-size: 15.5px;
+    font-size: var(--fs-small);
   }
   .entry-by {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .source-shelf.compact .entry-by {
-    font-size: 13.5px;
+    font-size: var(--fs-data);
   }
   .entry-quote {
     margin: 2px 0;
@@ -141,7 +141,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     line-height: 1.58;
     color: var(--reading, var(--ink));
   }
@@ -149,18 +149,18 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     padding-left: 12px;
   }
   .source-shelf.compact .entry-quote p {
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   .entry-insight {
     margin: 0;
     font-family: var(--serif);
-    font-size: 15.5px;
+    font-size: var(--fs-small);
     line-height: 1.6;
     color: var(--ink-2);
   }
   .source-shelf.compact .entry-insight {
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   .entry-model {
@@ -170,7 +170,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .entry-links {
@@ -178,7 +178,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     flex-wrap: wrap;
     align-items: baseline;
     gap: 6px 16px;
-    font-size: 13px;
+    font-size: var(--fs-data);
   }
   .cite-anchor {
     color: var(--muted);

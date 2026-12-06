@@ -181,17 +181,16 @@ const PROMISES = [
     border-top-color: var(--ink);
   }
   dt {
+    font: var(--type-heading);
     display: flex;
     align-items: center;
     gap: 14px;
-    font-family: var(--serif);
-    font-size: 20px;
     color: var(--ink);
   }
   dd {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.55;
     color: var(--ink-2);
   }
@@ -216,13 +215,11 @@ const PROMISES = [
     border-bottom: 1px solid var(--line);
   }
   .epigraph blockquote {
+    font: var(--type-title);
     margin: 0;
     max-width: 24em;
-    font-family: var(--serif);
     font-style: italic;
-    font-size: clamp(24px, 3vw, 32px);
     line-height: 1.32;
-    letter-spacing: -0.01em;
     color: var(--ink);
   }
   .epigraph blockquote::before {
@@ -238,7 +235,7 @@ const PROMISES = [
   .epigraph figcaption {
     margin-top: 14px;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
     color: var(--ink-2);
   }
   .epigraph figcaption a {

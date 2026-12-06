@@ -225,7 +225,7 @@ onMount(() => {
     padding: 10px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--fs-text);
     line-height: 1.4;
     color: var(--ink-2);
     text-align: center;

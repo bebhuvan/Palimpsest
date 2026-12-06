@@ -411,14 +411,12 @@ async function copyCitation(kind: "cite" | "share") {
     padding-bottom: 52px;
   }
   .realm-kicker {
+    font: var(--type-label);
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 4px 16px;
     margin: 0;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
@@ -431,7 +429,7 @@ async function copyCitation(kind: "cite" | "share") {
   .rk-era {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--fs-text);
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
@@ -439,26 +437,19 @@ async function copyCitation(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   h1 {
+    font: var(--type-display);
     margin: 20px 0 10px;
-    font-size: clamp(38px, 5vw, 76px);
-    font-weight: 380;
     line-height: 1.02;
-    letter-spacing: -0.032em;
   }
   .realm-native {
+    font: var(--type-dek);
     margin: 0 0 14px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 21px;
     color: var(--muted);
   }
   .realm-sub {
+    font: var(--type-dek);
     margin: 12px 0 34px;
     max-width: 34em;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: 23px;
-    font-weight: 380;
     line-height: 1.38;
     color: var(--ink-2);
   }
@@ -476,7 +467,7 @@ async function copyCitation(kind: "cite" | "share") {
     margin: 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 16.5px;
+    font-size: var(--fs-text);
     color: var(--ink-2);
   }
   .realm-counts .n {
@@ -502,7 +493,7 @@ async function copyCitation(kind: "cite" | "share") {
     text-align: right;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .realm-toc-mobile {
@@ -523,7 +514,7 @@ async function copyCitation(kind: "cite" | "share") {
     top: 24px;
     padding-top: 24px;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.4;
   }
   .realm-toc ol {
@@ -551,7 +542,7 @@ async function copyCitation(kind: "cite" | "share") {
   }
   .toc-roman {
     justify-self: center;
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-style: normal;
     color: var(--rubric);
   }
@@ -565,24 +556,21 @@ async function copyCitation(kind: "cite" | "share") {
     margin-top: 56px;
   }
   .broad-sec h2 {
+    font: var(--type-title);
     position: relative;
     margin: 0 0 18px;
-    font-size: 30px;
-    font-weight: 380;
   }
   .broad-n {
     position: absolute;
     right: calc(100% + 18px);
     top: 0.45em;
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     color: var(--rubric);
   }
   .sub-head {
+    font: var(--type-label);
     margin: 24px 0 10px;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
@@ -595,14 +583,12 @@ async function copyCitation(kind: "cite" | "share") {
     width: 100%;
     border-collapse: collapse;
     font-family: var(--serif);
-    font-size: 16px;
+    font-size: var(--fs-text);
   }
   .broad-table th {
+    font: var(--type-label);
     padding: 10px 14px 8px 0;
     text-align: left;
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     border-bottom: 1px solid var(--ink);
@@ -637,7 +623,7 @@ async function copyCitation(kind: "cite" | "share") {
   }
   .archive-title {
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 500;
     color: var(--ink);
   }
@@ -647,7 +633,7 @@ async function copyCitation(kind: "cite" | "share") {
   .archive-sub {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .broad-ornament {
@@ -692,7 +678,7 @@ async function copyCitation(kind: "cite" | "share") {
       padding: 5px 0;
       break-inside: avoid;
       font-family: var(--serif);
-      font-size: 14.5px;
+      font-size: var(--fs-small);
       color: var(--ink-2);
     }
     .realm-layout {

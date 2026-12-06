@@ -101,7 +101,7 @@ const DID_NOT = [
   dd,
   li {
     font-family: var(--serif);
-    font-size: 19px;
+    font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--reading);
   }
@@ -109,11 +109,10 @@ const DID_NOT = [
     margin: 0;
   }
   dt {
+    font: var(--type-heading);
     margin-top: 22px;
     padding-top: 12px;
     border-top: 1px solid var(--ink);
-    font-family: var(--serif);
-    font-size: 21px;
   }
   dd {
     margin: 6px 0 0;

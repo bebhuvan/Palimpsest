@@ -69,12 +69,12 @@ const secondaryText = $derived.by(() => {
   .text {
     max-width: 36em;
     padding-top: 4px;
-    font-size: 14px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   em {
     font-family: var(--serif);
-    font-size: 15px;
+    font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
   }

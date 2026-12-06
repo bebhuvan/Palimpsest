@@ -121,10 +121,8 @@ const GIST: Record<MapLens, string> = {
     padding-right: 96px;
   }
   h2 {
+    font: var(--type-label);
     margin: 0 0 12px;
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink);
@@ -135,7 +133,7 @@ const GIST: Record<MapLens, string> = {
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
-    font-size: 14px;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
   ul {
@@ -156,7 +154,7 @@ const GIST: Record<MapLens, string> = {
     text-align: left;
     color: var(--ink-2);
     font-family: var(--serif);
-    font-size: 17px;
+    font-size: var(--fs-text);
     font-weight: 400;
     transition: color 180ms ease;
   }
@@ -187,7 +185,7 @@ const GIST: Record<MapLens, string> = {
   .count {
     justify-self: end;
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-data);
     font-weight: 500;
     font-style: normal;
     color: var(--muted);
@@ -196,7 +194,7 @@ const GIST: Record<MapLens, string> = {
     display: grid;
     gap: 4px;
     margin: 16px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-data);
     color: var(--muted);
   }
   .legend div {
@@ -237,7 +235,7 @@ const GIST: Record<MapLens, string> = {
       background: var(--paper);
       color: var(--ink);
       font-family: var(--serif);
-      font-size: 18px;
+      font-size: var(--fs-text);
       letter-spacing: -0.005em;
       text-align: left;
     }
@@ -298,7 +296,7 @@ const GIST: Record<MapLens, string> = {
     }
     .choice-name {
       display: block;
-      font-size: 17.5px;
+      font-size: var(--fs-text);
     }
     .lens-choices button[aria-pressed="true"] .choice-name {
       font-style: italic;
@@ -306,7 +304,7 @@ const GIST: Record<MapLens, string> = {
     .choice-question {
       display: block;
       margin-top: 1px;
-      font-size: 14.5px;
+      font-size: var(--fs-small);
       font-style: italic;
       line-height: 1.3;
       color: var(--ink-2);

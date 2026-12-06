@@ -1,15 +1,15 @@
 /*
- * Paper and ink. One ink for type and line; vermilion as the rubric (the present moment, the one
- * main action, a drop capital); the historical pigments only where a lens is meant; each region's
- * deep tone on its own name. Structure comes from type, space and hairlines: no cards, pills,
- * rings, filled buttons, washes or grain.
+ * The modernist atlas: white reading pages, a night stage for the globe, a deep pigment cover for
+ * each region, cinnabar as the rubric. Structure comes from type, space and hairlines: no cards,
+ * pills, rings, filled buttons, washes or grain.
  *
- * Type, one scale for the whole site:
- *   Newsreader (serif) for everything read or named: titles 88/56/36/28/24 at weight 380,
- *   text and names 20/17/15/14 at 400, italics (deks, intros, dates, places, captions) 25/20/17/15/14.
- *   Large numerals (years, ages) at 330. The wordmark alone is 500.
- *   Figtree (sans) only for three jobs: spaced-capital labels 11.5/600, action words 14/600,
- *   and fine print such as credits 13/500.
+ * Type: three faces, eight named sizes. Components set sizes only through these tokens; the
+ * guardrail check fails on a raw font size in a component.
+ *   Bodoni Moda (display) for numeral, display, title and heading: never below 22px. The loaded
+ *   file has no optical-size axis, so it is always the opsz 11 cut (automatic optical sizing drew
+ *   illegible hairlines at large sizes); font-variation-settings pins it again for safety.
+ *   Source Serif 4 (serif) for everything read: dek, text, small.
+ *   Archivo (sans) for data, actions and the one label style: wide capitals at 11px.
  */
 :root {
   --ink: light-dark(#10131a, #eceef2);
@@ -41,9 +41,30 @@
   --kind-polity: light-dark(#3c4253, #b6bccb);
   --same-sky: light-dark(#22704e, #6fd3a3);
 
-  --serif: "Newsreader Variable", "Newsreader", Georgia, serif;
-  --sans: "Figtree", system-ui, sans-serif;
+  --display: "Bodoni Moda Variable", "Bodoni 72", Didot, Georgia, serif;
+  --serif: "Source Serif 4 Variable", Georgia, serif;
+  --sans: "Archivo Variable", system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --fs-numeral: clamp(64px, 9vw, 112px);
+  --fs-display: clamp(40px, 5vw, 76px);
+  --fs-title: clamp(28px, 2.4vw, 34px);
+  --fs-heading: clamp(22px, 1.7vw, 24px);
+  --fs-dek: clamp(17.5px, 1.5vw, 20px);
+  --fs-text: 17px;
+  --fs-small: 14.5px;
+  --fs-data: 13px;
+  --fs-label: 11px;
+  /* Bodoni sizes as whole font shorthands (weight, size, leading, face), set first in a rule. */
+  --type-numeral: 420 var(--fs-numeral) / 0.9 var(--display);
+  --type-display: 420 var(--fs-display) / 1.02 var(--display);
+  --type-title: 420 var(--fs-title) / 1.1 var(--display);
+  --type-heading: 420 var(--fs-heading) / 1.18 var(--display);
+  /* The one label style (Archivo wide capitals; add uppercase and tracking), and the lead-in that
+     opens a story's first line in the same face at the data size. semi-expanded is 112.5%. */
+  --type-dek: italic 400 var(--fs-dek) / 1.4 var(--serif);
+  --type-label: 600 semi-expanded var(--fs-label) / 1.4 var(--sans);
+  --type-lead: 600 semi-expanded var(--fs-data) / 1.6 var(--sans);
 
   --r-control: 3px;
   --r-input: 3px;
@@ -118,7 +139,8 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 15.5px;
+  font-variation-settings: "opsz" 11;
+  font-size: var(--fs-small);
   line-height: 1.6;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -136,12 +158,17 @@ h3,
 h4,
 .serif {
   font-family: var(--serif);
-  font-optical-sizing: auto;
   font-weight: 420;
-  letter-spacing: -0.014em;
   font-variant-numeric: oldstyle-nums proportional-nums;
   text-wrap: balance;
   color: var(--ink);
+}
+
+/* The one label style: Archivo wide capitals. */
+.label {
+  font: var(--type-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 /* Reading text never ends a paragraph on one stranded word. */
@@ -224,10 +251,8 @@ a:hover {
  */
 /* Captions and labels: small spaced capitals in the label face, dark enough to hold their own. */
 .gz-label {
+  font: var(--type-label);
   text-wrap: balance;
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -242,7 +267,7 @@ a:hover {
 }
 
 .gz-meta {
-  font-size: 13px;
+  font-size: var(--fs-data);
   color: var(--muted);
 }
 
@@ -254,7 +279,8 @@ a:hover {
 }
 
 /* Actions are words, not slabs. "primary" is the one vermilion action on a view. */
-.gz-btn {
+.gz-btn,
+.gz-action {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -263,7 +289,7 @@ a:hover {
   border: 0;
   background: none;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--fs-data);
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
@@ -301,7 +327,7 @@ a:hover {
   border-bottom: 1px solid transparent;
   background: none;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-data);
   font-weight: 500;
 }
 
@@ -320,15 +346,14 @@ a:hover {
 
 .gz-empty h2,
 .gz-empty h3 {
+  font: var(--type-heading);
   margin: 0;
-  font-size: 24px;
-  font-weight: 380;
 }
 
 .gz-empty p {
   margin: 8px 0 12px;
   max-width: 32em;
-  font-size: 15px;
+  font-size: var(--fs-small);
   line-height: 1.6;
   color: var(--ink-2);
 }
@@ -380,19 +405,8 @@ a.gz-medal:hover,
   color: var(--medal-fill, var(--ink));
 }
 
-/* An action: an engraved mark and words, the one way the site offers to do something. */
-.gz-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-}
+/* An action: an engraved mark and words, the one way the site offers to do something. It shares
+   the word-button's setting (.gz-btn above). */
 
 .gz-action .gz-medal {
   --medal-size: 22px;
@@ -421,9 +435,7 @@ a.gz-medal:hover,
 
 /* Kicker: the small-capital line above a title, in the page's deep colour. */
 .gz-kicker {
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
+  font: var(--type-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--deep, var(--rubric));
@@ -444,7 +456,7 @@ a.gz-medal:hover,
   gap: 12px;
   margin-bottom: 14px;
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: var(--fs-text);
   font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--rubric);
@@ -460,11 +472,9 @@ a.gz-medal:hover,
 }
 
 .gz-numeral > span {
+  font: var(--type-label);
   order: 2;
   text-wrap: balance;
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink);
@@ -478,7 +488,7 @@ a.gz-medal:hover,
 /* A record's or trail's long title (over 40 characters) at the full display size ran to four or
    five lines; it steps down so the reader takes it in at a glance. Outranks each page's h1 size. */
 h1.gz-display.long {
-  font-size: clamp(32px, 4.2vw, 60px);
+  font: var(--type-display);
   line-height: 1.04;
 }
 
@@ -533,7 +543,7 @@ h1.gz-display.long {
   border: 0;
   background: none;
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: var(--fs-data);
   font-weight: 600;
   color: var(--ink);
   text-decoration: underline;
@@ -553,25 +563,20 @@ h1.gz-display.long {
 
 /* The italic line under a section title. */
 .gz-intro {
+  font: var(--type-dek);
   margin: 0 0 28px;
   max-width: 36em;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 20px;
-  font-weight: 400;
   line-height: 1.5;
   color: var(--ink-2);
 }
 
 /* A tab or filter set as small capitals; the chosen one is ink over a vermilion rule. */
 .gz-tab {
+  font: var(--type-label);
   border: 0;
   border-bottom: 1.5px solid transparent;
   background: none;
   color: var(--muted);
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   transition: color 180ms ease;
@@ -604,11 +609,9 @@ h1.gz-display.long {
   padding: 28px 36px 22px;
 }
 .gz-head h1 {
+  font: var(--type-title);
   margin: 12px 0 10px;
-  font-size: 36px;
-  font-weight: 380;
   line-height: 1.06;
-  letter-spacing: -0.028em;
 }
 .gz-plate {
   margin: 30px 0 22px;
@@ -631,7 +634,7 @@ h1.gz-display.long {
   text-align: center;
   font-family: var(--serif);
   font-style: italic;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 400;
   color: var(--ink-2);
 }
@@ -650,9 +653,7 @@ h1.gz-display.long {
   padding-right: 0;
 }
 .gz-kicker-kind {
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 600;
+  font: var(--type-label);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--rubric);
@@ -660,7 +661,7 @@ h1.gz-display.long {
 .gz-kicker-era {
   font-family: var(--serif);
   font-style: italic;
-  font-size: 15px;
+  font-size: var(--fs-small);
   font-weight: 400;
   color: var(--deep);
 }
@@ -691,7 +692,7 @@ h1.gz-display.long {
     padding: 6px 20px 16px;
   }
   .gz-head h1 {
-    font-size: 24px;
+    font: var(--type-title);
   }
   .gz-plate {
     display: none;
@@ -714,30 +715,26 @@ h1.gz-display.long {
   color: var(--rubric);
 }
 .gz-page h1 {
+  font: var(--type-display);
   margin: 20px 0 26px;
-  font-size: clamp(40px, 5.6vw, 76px);
-  font-weight: 380;
   line-height: 1;
-  letter-spacing: -0.034em;
 }
 .gz-page p {
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: var(--fs-text);
   line-height: 1.6;
   color: var(--reading);
 }
 .gz-page .lede {
   margin: 0;
-  font-size: 21px;
+  font-size: var(--fs-dek);
 }
 .gz-page section {
   margin-top: 72px;
 }
 .gz-page h2 {
+  font: var(--type-title);
   margin: 6px 0 18px;
-  font-size: 34px;
-  font-weight: 380;
-  letter-spacing: -0.024em;
 }
 @media (max-width: 600px) {
   .gz-page {

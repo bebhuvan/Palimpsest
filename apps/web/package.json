@@ -12,9 +12,10 @@
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
+    "@fontsource-variable/bodoni-moda": "5.3.0",
+    "@fontsource-variable/source-serif-4": "5.3.1",
     "@palimpsest/schema": "*",
-    "@fontsource-variable/newsreader": "5.3.0",
-    "@fontsource/figtree": "5.3.0",
     "maplibre-gl": "^6.19.0",
     "pmtiles": "^4.5.0"
   },

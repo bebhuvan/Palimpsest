@@ -55,7 +55,7 @@ const ERA_Y = 15;
 const NAME_Y = 37;
 const RULE_Y = 54;
 const NUM_Y = 79;
-/** Average advance of a Newsreader italic character (15px, 13.5px on phones), and of an era capital. */
+/** Average advance of a Source Serif italic character (15px, 13.5px on phones), and of an era capital. */
 const CHAR_W = 7;
 const CHAR_W_NARROW = 6.3;
 const ERA_CHAR_W = 9.6;
@@ -458,9 +458,7 @@ const stop = (e: Event) => e.stopPropagation();
     cursor: grabbing;
   }
   .era {
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 600;
+    font: var(--type-label);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     fill: var(--muted);
@@ -497,14 +495,14 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .num {
     font-family: var(--serif);
-    font-size: 14.5px;
+    font-size: var(--fs-small);
     fill: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
   }
   .story-label {
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     fill: var(--ink-2);
     paint-order: stroke;
     stroke: var(--paper);
@@ -567,19 +565,15 @@ const stop = (e: Event) => e.stopPropagation();
     min-width: 0;
   }
   .reading {
+    font: var(--type-numeral);
     margin: 0;
-    font-family: var(--serif);
-    font-size: 48px;
-    font-weight: 320;
     line-height: 0.95;
-    letter-spacing: -0.035em;
     font-variant-numeric: lining-nums tabular-nums;
     color: var(--ink);
   }
   .reading .sign {
+    font: var(--type-dek);
     margin-left: 6px;
-    font-size: 20px;
-    font-style: italic;
     letter-spacing: 0.02em;
     color: var(--muted);
   }
@@ -587,7 +581,7 @@ const stop = (e: Event) => e.stopPropagation();
     margin: 4px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink-2);
   }
@@ -595,7 +589,8 @@ const stop = (e: Event) => e.stopPropagation();
     display: inline-block;
     margin-top: 3px;
     font-family: var(--sans);
-    font-size: 11.5px;
+    font-size: var(--fs-label);
+    font-stretch: 112%;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--ink-2);
@@ -665,23 +660,24 @@ const stop = (e: Event) => e.stopPropagation();
       gap: 10px;
     }
     .reading {
-      font-size: 36px;
+      font: var(--type-numeral);
     }
     .reading .sign {
-      font-size: 15px;
+      font-size: var(--fs-dek);
     }
     .caption {
       margin: 0;
     }
     .culture-jump {
       margin-top: 2px;
-      font-size: 11px;
+      font-size: var(--fs-label);
+      font-stretch: 112%;
     }
     .count {
       display: none;
     }
     .story-label {
-      font-size: 13.5px;
+      font-size: var(--fs-small);
     }
   }
   /* Phones and tablets: a finger-sized play button whatever the layout, and the culture link

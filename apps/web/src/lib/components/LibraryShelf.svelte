@@ -4,6 +4,7 @@ import {
   type LibraryAxis,
   type LibraryBook,
   type LibraryQueryResponse,
+  libraryBookLine,
   REGION_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
@@ -150,6 +151,9 @@ const hasMore = $derived(response !== null && books.length < response.total);
               {#if book.creator}
                 <p class="book-creator">{book.creator} {lifeLabel(book)}</p>
               {/if}
+              {#if libraryBookLine(book)}
+                <p class="book-line">{libraryBookLine(book)}</p>
+              {/if}
               <p class="book-meta">
                 {#if aboutLabel(book)}<span>{aboutLabel(book)}</span>{/if}
                 {#if book.region}<span class="region-tag">{REGION_LABELS[book.region]}</span>{/if}
@@ -280,6 +284,17 @@ const hasMore = $derived(response !== null && books.length < response.total);
     font-style: italic;
     font-size: 14.5px;
     color: var(--ink-2);
+  }
+  .book-line {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-2);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .region-tag {
     font-weight: 600;

@@ -36,6 +36,7 @@ import {
   LanguageCorePayloadSchema,
   LinksGraphPayloadSchema,
   languageNoteShard,
+  libraryBookLine,
   MuseumArtifactSchema,
   neighborCellIds,
   OriginTrailSchema,
@@ -1307,6 +1308,22 @@ describe("historical time, spherical geo & schema invariants", () => {
     expect(valid.entries[0]?.theme).toBe("follies-satire-absurdities");
     expect(() => ThematicInsightShardSchema.parse({ ...valid, sources: [] })).toThrow(
       /Dangling citation/,
+    );
+  });
+});
+
+describe("library book line", () => {
+  it("writes language and subjects from the catalogue only, without dating headings", () => {
+    expect(
+      libraryBookLine({
+        lang: "lat",
+        subjects: ["Alchemy -- Early works to 1800.", "Emblems -- Early works to 1800", "Alchemy"],
+      }),
+    ).toBe("In Latin · Subjects: Alchemy; Emblems");
+    expect(libraryBookLine({ lang: "english", subjects: [] })).toBe("In English");
+    expect(libraryBookLine({ lang: "und", subjects: [] })).toBeUndefined();
+    expect(libraryBookLine({ subjects: ["Engraving -- Germany -- History -- 19th century"] })).toBe(
+      "Subjects: Engraving — Germany — History — 19th century",
     );
   });
 });

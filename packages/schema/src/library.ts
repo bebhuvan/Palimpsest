@@ -62,3 +62,97 @@ export const LibraryQueryResponseSchema = z.object({
   books: z.array(LibraryBookSchema),
 });
 export type LibraryQueryResponse = z.infer<typeof LibraryQueryResponseSchema>;
+
+/** MARC language codes (and the full names some catalogues use) → English names. */
+const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  eng: "English",
+  fre: "French",
+  ger: "German",
+  ita: "Italian",
+  lat: "Latin",
+  dut: "Dutch",
+  spa: "Spanish",
+  por: "Portuguese",
+  rus: "Russian",
+  grc: "Ancient Greek",
+  gre: "Greek",
+  swe: "Swedish",
+  dan: "Danish",
+  nor: "Norwegian",
+  cze: "Czech",
+  pol: "Polish",
+  hun: "Hungarian",
+  cat: "Catalan",
+  rum: "Romanian",
+  fin: "Finnish",
+  wel: "Welsh",
+  gle: "Irish",
+  frm: "Middle French",
+  fro: "Old French",
+  enm: "Middle English",
+  ang: "Old English",
+  chi: "Chinese",
+  jpn: "Japanese",
+  kor: "Korean",
+  ara: "Arabic",
+  per: "Persian",
+  ota: "Ottoman Turkish",
+  tur: "Turkish",
+  urd: "Urdu",
+  heb: "Hebrew",
+  yid: "Yiddish",
+  san: "Sanskrit",
+  hin: "Hindi",
+  ben: "Bengali",
+  tam: "Tamil",
+  tel: "Telugu",
+  mar: "Marathi",
+  pan: "Punjabi",
+  guj: "Gujarati",
+  pli: "Pali",
+  tib: "Tibetan",
+  arm: "Armenian",
+  geo: "Georgian",
+  syr: "Syriac",
+  cop: "Coptic",
+  gez: "Ge'ez",
+  akk: "Akkadian",
+  egy: "Egyptian",
+  nah: "Nahuatl",
+  haw: "Hawaiian",
+  may: "Malay",
+  ind: "Indonesian",
+  vie: "Vietnamese",
+  tha: "Thai",
+  swa: "Swahili",
+};
+const LANGUAGE_BY_NAME = new Map(Object.values(LANGUAGE_NAMES).map((n) => [n.toLowerCase(), n]));
+
+/**
+ * A plain line written from the catalogue alone (no model): the book's language and up to two of its
+ * library subject headings. "Early works to 1800" is dropped: it says how old the printing is, not
+ * what the book is about.
+ */
+export function libraryBookLine(book: Pick<LibraryBook, "lang" | "subjects">): string | undefined {
+  const code = book.lang?.toLowerCase();
+  const language =
+    code === undefined ? undefined : (LANGUAGE_NAMES[code] ?? LANGUAGE_BY_NAME.get(code));
+  const subjects = [
+    ...new Set(
+      book.subjects.map((s) =>
+        s
+          .split(/\s*--\s*/)
+          .filter((part) => part !== "" && !/^early works to \d+/i.test(part))
+          .join(" — ")
+          .replace(/[.,;\s]+$/, ""),
+      ),
+    ),
+  ]
+    .filter((s) => s !== "")
+    .slice(0, 2);
+  const parts = [
+    ...(language !== undefined ? [`In ${language}`] : []),
+    ...(subjects.length > 0 ? [`Subjects: ${subjects.join("; ")}`] : []),
+  ];
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}

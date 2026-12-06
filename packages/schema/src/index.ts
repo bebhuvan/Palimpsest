@@ -232,6 +232,7 @@ export {
   LibraryBookSchema,
   type LibraryQueryResponse,
   LibraryQueryResponseSchema,
+  libraryBookLine,
 } from "./library.ts";
 export {
   LinksGraphPayloadSchema,

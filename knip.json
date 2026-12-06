@@ -17,7 +17,8 @@
       "entry": ["src/routes/**/*.{ts,svelte}!", "src/app.html!"],
       "project": ["src/**/*.{ts,svelte}!", "test/**/*.ts"],
       "ignoreIssues": {
-        "tsconfig.json": ["unlisted"]
+        "tsconfig.json": ["unlisted"],
+        "src/service-worker/tsconfig.json": ["unlisted"]
       }
     },
     "apps/worker": {

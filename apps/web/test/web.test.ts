@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import {
   type BridgeCard,
   type ConnectionArc,
@@ -269,5 +270,39 @@ describe("arcsToGeoJson", () => {
       0, 1,
     ]);
     expect(quiet(arcsToGeoJson([arc("own"), arc("other")], null))).toEqual([0, 0]);
+  });
+});
+
+describe("installable app manifest", () => {
+  const webRoot = new URL("../", import.meta.url);
+  const manifest = JSON.parse(
+    readFileSync(new URL("static/manifest.webmanifest", webRoot), "utf8"),
+  ) as {
+    icons: { src: string; sizes: string; purpose: string }[];
+    screenshots: { src: string; sizes: string }[];
+    shortcuts: { url: string }[];
+  };
+  /** A PNG states its width and height in bytes 16-23 of its header. */
+  const pngSize = (src: string) => {
+    const bytes = readFileSync(new URL(`static${src}`, webRoot));
+    return `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
+  };
+
+  it("names only image files that exist at the size it claims (a renamed icon breaks install)", () => {
+    for (const image of [...manifest.icons, ...manifest.screenshots]) {
+      expect(pngSize(image.src), image.src).toBe(image.sizes);
+    }
+    const purposes = new Set(manifest.icons.map((icon) => `${icon.purpose} ${icon.sizes}`));
+    for (const need of ["any 192x192", "any 512x512", "maskable 512x512"]) {
+      expect(purposes.has(need), need).toBe(true);
+    }
+  });
+
+  it("points every shortcut at a route the site builds", () => {
+    for (const { url } of manifest.shortcuts) {
+      const path = new URL(url, "https://palimpsest.world").pathname;
+      const route = path === "/" ? "src/routes/+page.svelte" : `src/routes${path}/+page.svelte`;
+      expect(existsSync(new URL(route, webRoot)), url).toBe(true);
+    }
   });
 });

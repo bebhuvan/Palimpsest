@@ -29,6 +29,7 @@ Most maps of the past show one empire at a time. Palimpsest shows everyone at on
 - **Follow 84 origin trails** that start from something in your hand today (zero, coffee, paper, the chilli pepper) and walk back through the places that passed it on.
 - **Stand on any spot** and ask what was here in a given year: the realm, the nearest cities, the languages, letters and museum objects from that ground.
 - **Search everything**: 15,000 people, places, letters, books and years.
+- **Install it as an app** on a phone or a computer: it opens full screen from the Home Screen and keeps the pages you have read for reading offline.
 
 <table>
   <tr>
@@ -61,6 +62,7 @@ Everything is compiled ahead of time and served as static files, so the site is 
 - [`packages/schema`](./packages/schema): the data contracts (Zod), BCE/CE date maths and great-circle geometry. Bad data stops the build.
 - [`pipeline`](./pipeline): reads the raw datasets into a local SQLite vault and compiles map tiles (PMTiles), a versioned JSON API and the search index.
 - [`apps/web`](./apps/web): the site, in SvelteKit and Svelte 5, with the globe drawn by MapLibre GL. Every story, trail and realm is also a plain, prerendered page that works without WebGL.
+- The site is an installable web app. [`static/manifest.webmanifest`](./apps/web/static/manifest.webmanifest) names it, its icons and shortcuts; [`src/service-worker`](./apps/web/src/service-worker/index.ts) keeps the app's code, the globe page and every page, data file and picture the reader has opened, so they open offline, while map tiles are never stored. Each deploy is a new "edition": it downloads in the background and the page offers "A new edition is ready, Reload" rather than swapping mid-read.
 - [`apps/worker`](./apps/worker): a Cloudflare Worker that serves the build, with search and "what was here" queries answered from Cloudflare D1. Map tiles come from Cloudflare R2.
 
 ## Run it locally
@@ -73,6 +75,15 @@ npm run seed         # compile tiles, cities, languages, dossiers, trails, the A
 npm run dev          # start the local site at http://localhost:5173
 npm run check        # guardrails, lint, type checks, dependency rules, dead code, duplication and tests
 npm run build        # seed + preview cards + the static production build
+npm run icons        # redraw the app icons in apps/web/static/icons/ from the Palimpsest mark (after changing it)
+```
+
+The install sheet's screenshots in `apps/web/static/screenshots/` are taken from a production build with headless Chromium; with `npm run --workspace=@palimpsest/web preview -- --port 4173` running:
+
+```bash
+chromium --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --virtual-time-budget=20000 --window-size=1280,800 --screenshot=apps/web/static/screenshots/globe-wide.png "http://localhost:4173/?year=1543&dossier=year-1543"
+chromium --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --virtual-time-budget=20000 --window-size=390,844 --force-device-scale-factor=2 --screenshot=apps/web/static/screenshots/globe-narrow.png "http://localhost:4173/?year=1200"
+chromium --headless=new --hide-scrollbars --virtual-time-budget=10000 --window-size=390,844 --force-device-scale-factor=2 --screenshot=apps/web/static/screenshots/realms-narrow.png http://localhost:4173/polity
 ```
 
 To pin new Wikidata and Wikipedia material into the vault: `npm run harvest -- Q423644 --langs en,zh,ar,es`.

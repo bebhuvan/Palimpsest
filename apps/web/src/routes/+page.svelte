@@ -91,8 +91,16 @@ let mobileSnap = $state<SheetSnap>("peek");
 let dockHeight = $state(150);
 let sidePaneEl = $state<HTMLElement | null>(null);
 let dragSheetPx = $state<number | null>(null);
-let sheetDrag: { startY: number; startPx: number; samples: { y: number; t: number }[] } | null = null;
-let suppressHandleClick = false;
+let sheetDrag: {
+  startY: number;
+  startPx: number;
+  samples: { y: number; t: number }[];
+  target: HTMLElement;
+  pointerId: number;
+} | null = null;
+// A drag ends with a click on some browsers and not on others; a click this soon after a drag is
+// the drag's own and must not also open a link or cycle the sheet.
+let suppressClickUntil = 0;
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 // Loaded data is .raw: it is only ever replaced whole, and deep proxies over thousands of records
@@ -448,6 +456,23 @@ const lensCounts = $derived.by(() => {
   return counts;
 });
 
+// Which panel the side pane shows. When it changes the pane starts at its top: a story opened
+// from halfway down the year's list used to open halfway down the story.
+const panelKey = $derived(
+  [
+    studioMode,
+    activeTrail?.slug,
+    activeDossier?.slug,
+    activePolity?.slug ?? activePolityEntry?.slug,
+    groundPin?.join(","),
+  ].join("|"),
+);
+
+$effect(() => {
+  panelKey;
+  sidePaneEl?.scrollTo({ top: 0 });
+});
+
 function cycleSheet() {
   mobileSnap = mobileSnap === "peek" ? "half" : mobileSnap === "half" ? "full" : "peek";
 }
@@ -465,16 +490,39 @@ function sheetSnapHeights(): Record<SheetSnap, number> {
   };
 }
 
+/** True where the story sheet is drawn: phones upright and narrow tablets, not desktops or phones on their side. */
+function sheetLayout(): boolean {
+  return (
+    window.matchMedia("(max-width: 860px)").matches &&
+    !window.matchMedia("(max-height: 500px) and (orientation: landscape)").matches
+  );
+}
+
 function onSheetHandleDown(event: PointerEvent) {
+  if (!sheetLayout()) return;
   const startPx = sheetSnapHeights()[mobileSnap];
-  sheetDrag = { startY: event.clientY, startPx, samples: [{ y: event.clientY, t: event.timeStamp }] };
-  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  sheetDrag = {
+    startY: event.clientY,
+    startPx,
+    samples: [{ y: event.clientY, t: event.timeStamp }],
+    target: event.currentTarget as HTMLElement,
+    pointerId: event.pointerId,
+  };
+}
+
+/** The peeking sheet is a grip as a whole: a finger can take it anywhere, not only by the bar. */
+function onSheetPaneDown(event: PointerEvent) {
+  if (mobileSnap === "peek") onSheetHandleDown(event);
 }
 
 function onSheetHandleMove(event: PointerEvent) {
   if (!sheetDrag) return;
   const dy = event.clientY - sheetDrag.startY;
   if (dragSheetPx === null && Math.abs(dy) < SHEET_DRAG_SLOP_PX) return;
+  // Captured only once it is a drag, so a plain tap still reaches the link under the finger.
+  if (!sheetDrag.target.hasPointerCapture(sheetDrag.pointerId)) {
+    sheetDrag.target.setPointerCapture(sheetDrag.pointerId);
+  }
   sheetDrag.samples.push({ y: event.clientY, t: event.timeStamp });
   // Keep ~100 ms of movement: one jittery frame must not decide whether a swipe was a flick.
   while (sheetDrag.samples.length > 2 && event.timeStamp - (sheetDrag.samples[0]?.t ?? 0) > 100) {
@@ -505,16 +553,22 @@ function onSheetHandleUp() {
   }
   mobileSnap = next;
   dragSheetPx = null;
-  suppressHandleClick = true;
+  suppressClickUntil = performance.now() + 400;
 }
 
 function onSheetHandleClick() {
-  // A drag ends with a click event too; only a plain tap (or Enter) should cycle the sheet.
-  if (suppressHandleClick) {
-    suppressHandleClick = false;
-    return;
-  }
+  // Only a plain tap (or Enter) cycles the sheet, never the click that ends a drag.
+  if (performance.now() < suppressClickUntil) return;
   cycleSheet();
+}
+
+/** A tap on the peeking sheet raises it to half, where its words can be read and its links used. */
+function onSheetPaneClickCapture(event: MouseEvent) {
+  const afterDrag = performance.now() < suppressClickUntil;
+  if (!afterDrag && (mobileSnap !== "peek" || !sheetLayout())) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!afterDrag) mobileSnap = "half";
 }
 
 function buildUrlQuery(): string {
@@ -1173,7 +1227,16 @@ onMount(() => {
       {/if}
     </section>
 
-    <section class="side-pane" aria-label="Side panel" bind:this={sidePaneEl}>
+    <section
+      class="side-pane"
+      aria-label="Side panel"
+      bind:this={sidePaneEl}
+      onpointerdown={onSheetPaneDown}
+      onpointermove={onSheetHandleMove}
+      onpointerup={onSheetHandleUp}
+      onpointercancel={onSheetHandleUp}
+      onclickcapture={onSheetPaneClickCapture}
+    >
       {#if activeDossier !== null && studioMode !== "closed"}
         <DossierStudio
           dossier={activeDossier}
@@ -1795,28 +1858,35 @@ onMount(() => {
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 22px;
+      height: 28px;
       padding: 0;
       border: 0;
       background: none;
       cursor: grab;
       touch-action: none;
     }
-    /* The grip is drawn 22px tall but catches a finger 44px tall: the extra reaches up over the
+    /* The grip is drawn 28px tall but catches a finger 44px tall: the extra reaches up over the
        sheet's top edge, so the dial below keeps all of its own room. */
     .sheet-handle::before {
       content: "";
       position: absolute;
       left: 0;
       right: 0;
-      top: -22px;
+      top: -16px;
       bottom: 0;
     }
     .sheet-handle span {
-      width: 36px;
-      height: 4px;
-      border-radius: 2px;
-      background: var(--line-strong);
+      width: 44px;
+      height: 5px;
+      border-radius: 3px;
+      background: var(--muted);
+      opacity: 0.55;
+    }
+    /* Peeking, the sheet shows only its headline: it does not scroll but lifts, by a swipe or a tap. */
+    .workbench[data-sheet="peek"] .side-pane {
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
     }
     .start-here {
       padding: 14px 20px 28px;
@@ -1824,7 +1894,12 @@ onMount(() => {
     }
     .start-here h1 {
       font-size: 24px;
-    font-weight: 380;
+      font-weight: 380;
+    }
+    /* The lens bar above the map already names the lens; here the peeking sheet keeps its one
+       line for the headline. */
+    .start-kicker {
+      display: none;
     }
     .trail-runner {
       left: 12px;
@@ -1866,6 +1941,11 @@ onMount(() => {
     }
     .sheet-handle {
       display: none;
+    }
+    .workbench[data-sheet] .side-pane {
+      overflow-y: auto;
+      touch-action: auto;
+      cursor: auto;
     }
     .trail-runner {
       bottom: 12px;

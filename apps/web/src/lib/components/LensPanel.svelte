@@ -1,7 +1,6 @@
 <script lang="ts">
 import { formatYear, LENS_META, MAP_LENSES, type MapLens, type Year } from "@palimpsest/schema";
 import { LENS_COLOR } from "#lib/glaze.ts";
-import Icon from "./Icon.svelte";
 
 interface Props {
   lens: MapLens;
@@ -41,17 +40,21 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   </dl>
 </section>
 
+<!-- Phones: every lens named in a word, keyed by its map colour under the one in use. Six
+     unlabelled marks asked a newcomer to guess what a crown or a flask would show. -->
 <nav class="lens-tabs" aria-label="Lenses">
   {#each MAP_LENSES as id (id)}
     <button
       type="button"
       aria-pressed={lens === id}
-      aria-label={LENS_META[id].label}
+      title={LENS_META[id].label}
       style:--medal-fill={LENS_COLOR[id]}
-      onclick={() => onSelectLens(id)}
+      onclick={(ev) => {
+        onSelectLens(id);
+        (ev.currentTarget as HTMLElement).scrollIntoView({ inline: "nearest", block: "nearest" });
+      }}
     >
-      <span class="gz-medal" class:on={lens === id}><Icon name={id} size={20} /></span>
-      {#if lens === id}<span class="short">{LENS_META[id].shortLabel}</span>{/if}
+      {LENS_META[id].shortLabel}
     </button>
   {/each}
 </nav>
@@ -167,7 +170,7 @@ const { lens, year, counts, onSelectLens }: Props = $props();
     .lens-key {
       display: none;
     }
-    /* Every lens fits across a phone: six marks, and only the lens in use is named. */
+    /* Six words across a phone; on the narrowest the row slides sideways rather than shrink. */
     .lens-tabs {
       position: absolute;
       top: 0;
@@ -176,35 +179,35 @@ const { lens, year, counts, onSelectLens }: Props = $props();
       z-index: 6;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: stretch;
+      gap: 10px;
+      height: 46px;
       padding: 0 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
       background: var(--paper);
       border-bottom: 1px solid var(--line);
     }
+    .lens-tabs::-webkit-scrollbar {
+      display: none;
+    }
     .lens-tabs button {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      flex: none;
       min-width: 44px;
-      height: 48px;
-      padding: 0;
+      padding: 0 2px;
       border: 0;
       background: none;
-      justify-content: center;
       color: var(--muted);
       font-family: var(--serif);
-      font-size: 17px;
-      font-style: italic;
+      font-size: 16px;
       white-space: nowrap;
-    }
-    .lens-tabs .gz-medal {
-      --medal-size: 24px;
-      color: var(--muted);
+      box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--medal-fill) 30%, transparent);
+      transition: color 160ms ease, box-shadow 160ms ease;
     }
     .lens-tabs button[aria-pressed="true"] {
       color: var(--ink);
-      box-shadow: inset 0 -2px 0 var(--medal-fill);
+      font-style: italic;
+      box-shadow: inset 0 -3px 0 var(--medal-fill);
     }
   }
 </style>

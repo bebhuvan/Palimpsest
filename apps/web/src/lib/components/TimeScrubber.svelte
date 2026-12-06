@@ -565,7 +565,7 @@ const stop = (e: Event) => e.stopPropagation();
     min-width: 0;
   }
   .reading {
-    font: var(--type-numeral);
+    font: var(--type-display);
     margin: 0;
     line-height: 0.95;
     font-variant-numeric: lining-nums tabular-nums;
@@ -587,6 +587,7 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .culture-jump {
     display: inline-block;
+    white-space: nowrap;
     margin-top: 3px;
     font-family: var(--sans);
     font-size: var(--fs-label);

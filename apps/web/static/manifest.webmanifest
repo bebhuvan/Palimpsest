@@ -13,7 +13,7 @@
   "background_color": "#ffffff",
   "user_preferences": {
     "color_scheme": {
-      "dark": { "theme_color": "#0b0e13", "background_color": "#0b0e13" }
+      "dark": { "theme_color": "#0b1322", "background_color": "#0b1322" }
     }
   },
   "categories": ["education", "books", "reference"],

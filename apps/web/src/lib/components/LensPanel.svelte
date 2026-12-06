@@ -111,10 +111,12 @@ const GIST: Record<MapLens, string> = {
     top: 0;
     z-index: 6;
     padding: 28px 56px 32px 28px;
+    /* It sits on the night stage beside the globe, so its tokens take their night values. */
+    color-scheme: dark;
     background: radial-gradient(
       ellipse 120% 100% at 0% 0%,
-      var(--paper) 52%,
-      color-mix(in srgb, var(--paper) 82%, transparent) 66%,
+      var(--night) 52%,
+      color-mix(in srgb, var(--night) 82%, transparent) 66%,
       transparent 88%
     );
     padding-bottom: 72px;

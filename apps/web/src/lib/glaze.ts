@@ -10,42 +10,51 @@ import type {
   WorldRegion,
 } from "@palimpsest/schema";
 
-/** Lens pigments (saffron, lapis, Tyrian, madder, malachite, rose): beacons, legend, chosen lens. */
+/**
+ * Lens colours, bright enough to read on the lapis sea and the pale land alike (they are drawn on
+ * the map and as legend swatches, never as text; the --lens-* CSS tokens are the text versions).
+ */
 export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#B97C0C",
-  routes: "#2453B3",
-  beliefs: "#7A3FA0",
-  shocks: "#A12F2F",
-  craft: "#1C8559",
-  voices: "#BF3A6B",
+  peoples: "#E0A23A",
+  routes: "#F2CC6B",
+  beliefs: "#A88BE0",
+  shocks: "#E2604A",
+  craft: "#4FB58A",
+  voices: "#E173A6",
 };
 
+/**
+ * The globe, the same by day and by night: a lapis sea under a night sky, pale land, realms
+ * hand-coloured in eight muted pigments (a light wash and a band inside each frontier), white
+ * hairline frontiers and pale-gold hairline routes.
+ */
 export const MAP = {
-  ocean: "#EEF3F9",
-  /** Near-white land, so the frontier colouring reads as laid on by hand. */
-  land: "#FAFBFC",
-  tones: ["#C5D1EE", "#C4E1D5", "#F1D9C4", "#D8D1EE", "#EDD0D8", "#C7DFEC", "#ECE2BE", "#D3E2C3"],
-  /** The same tones laid on heavier, for the hand-coloured ribbon inside each frontier. */
+  ocean: "#17345F",
+  land: "#DFE3E1",
+  graticule: "rgba(255,255,255,0.07)",
+  ripple: "#9DB4E4",
+  tones: ["#B4583F", "#C2924A", "#4C8268", "#468589", "#566AA3", "#7F4F6D", "#A2785F", "#878A58"],
+  /** The same pigments for the band inside each frontier (drawn stronger than the wash). */
   toneEdges: [
-    "#8FA3D6",
-    "#86BBA4",
-    "#DDAA80",
-    "#AC9FD8",
-    "#D69AAB",
-    "#88B8D2",
-    "#CDB86F",
-    "#A3C287",
+    "#B4583F",
+    "#C2924A",
+    "#4C8268",
+    "#468589",
+    "#566AA3",
+    "#7F4F6D",
+    "#A2785F",
+    "#878A58",
   ],
-  focus: "#2E4C99",
-  focusEdge: "#172E66",
+  focus: "#D2452B",
+  focusEdge: "#8E2414",
   edge: "#FFFFFF",
-  hair: "#1C2A55",
-  coast: "#56607C",
-  arc: "#2453B3",
-  label: "#26345F",
-  /** Vermilion: the open story, the present moment. */
-  rubric: "#CF3F28",
-  muted: "#B9BFCB",
+  hair: "#1C2433",
+  coast: "#5A6780",
+  arc: "#FFE2A0",
+  label: "#141821",
+  /** Cinnabar: the open story, the present moment. */
+  rubric: "#FF6A4D",
+  muted: "#AEB6C4",
 } as const;
 
 /** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
@@ -151,17 +160,29 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
 }
 
 /**
- * Each world region takes one of the map tones as its page atmosphere: a pale wash for colour
- * fields and a deep companion for type accents (>= 4.5:1 on the wash). The deep tone is only ever
- * used as a CSS colour, so it carries its own lighter night value for the dark paper.
+ * Each world region has a deep pigment: whole, it is the region's page cover (white type on it is
+ * 7.9-13:1); as a type colour it marks the region's name on white. At night the type colour turns
+ * to a light companion of the same hue. The pale wash is kept for the few colour fields left.
  */
-export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: { wash: "#DCE4F5", deep: "light-dark(#2E4A9E, #8FA8F0)" },
-  americas: { wash: "#F4EAB0", deep: "light-dark(#665600, #D9C25A)" },
-  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#953A22, #F08F72)" },
-  "central-asia-steppe": { wash: "#E5E0F5", deep: "light-dark(#56459A, #A99AF0)" },
-  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#8E3554, #EE8FB0)" },
-  "southeast-asia-oceania": { wash: "#DAEBF3", deep: "light-dark(#1F5F7E, #6FBEDF)" },
-  "west-asia-north-africa": { wash: "#D3EBEA", deep: "light-dark(#1C605B, #63C7BE)" },
-  africa: { wash: "#E1ECD6", deep: "light-dark(#3E6A26, #93C873)" },
+export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string; pigment: string }> = {
+  europe: { wash: "#DCE4F5", deep: "light-dark(#1E3170, #9DB0F0)", pigment: "#1E3170" },
+  americas: { wash: "#F4EAB0", deep: "light-dark(#6E4A10, #E2C27A)", pigment: "#6E4A10" },
+  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#7A3B17, #F0A27A)", pigment: "#7A3B17" },
+  "central-asia-steppe": {
+    wash: "#E5E0F5",
+    deep: "light-dark(#4A2440, #D9A3C8)",
+    pigment: "#4A2440",
+  },
+  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#7C1F1C, #F29A92)", pigment: "#7C1F1C" },
+  "southeast-asia-oceania": {
+    wash: "#DAEBF3",
+    deep: "light-dark(#24345F, #A3B6E8)",
+    pigment: "#24345F",
+  },
+  "west-asia-north-africa": {
+    wash: "#D3EBEA",
+    deep: "light-dark(#124852, #7FCBD4)",
+    pigment: "#124852",
+  },
+  africa: { wash: "#E1ECD6", deep: "light-dark(#1D4F3F, #8FD1B0)", pigment: "#1D4F3F" },
 };

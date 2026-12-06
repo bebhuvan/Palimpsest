@@ -12,21 +12,40 @@
  *   Archivo (sans) for data, actions and the one label style: wide capitals at 11px.
  */
 :root {
-  --ink: light-dark(#10131a, #eceef2);
-  --ink-2: light-dark(#3c4253, #b6bccb);
-  --muted: light-dark(#6c7385, #8a92a5);
-  --line: light-dark(#e7e9ed, #232832);
-  --line-strong: light-dark(#c9ced7, #3a414e);
-  --paper: light-dark(#ffffff, #0b0e13);
-  --paper-2: light-dark(#f7f8fa, #11151c);
-  --field: light-dark(#f4f5f7, #151a22);
-  --select: light-dark(#f1f3f7, #19202b);
-  --lapis: light-dark(#2453b3, #7aa2ff);
-  --lapis-deep: light-dark(#1a3d87, #a9c2ff);
-  --focus-polity: light-dark(#2453b3, #7aa2ff);
-  --reading: light-dark(#10131a, #eceef2);
-  --rubric: light-dark(#cf3f28, #ff6a4d);
-  --map-ocean: light-dark(#f2f6fa, #0f1622);
+  /* White pages and one ink; at night (dark mode, the time dock, the page foots) the same tokens
+     resolve to the night ground, because light-dark() follows each element's color-scheme. */
+  --ink: light-dark(#0e1116, #eceef2);
+  --ink-2: light-dark(#3b414d, #b9c0cf);
+  --muted: light-dark(#666d7a, #8d97ab);
+  --line: light-dark(#e6e8ec, #1f2c44);
+  --line-strong: light-dark(#c8ccd4, #3a4864);
+  --paper: light-dark(#ffffff, #0b1322);
+  --paper-2: light-dark(#f7f8fa, #0f192c);
+  --field: light-dark(#f4f5f7, #13213a);
+  --select: light-dark(#f1f3f7, #182742);
+  --lapis: light-dark(#2747a0, #8fa8f0);
+  --lapis-deep: light-dark(#1e3170, #b3c6ff);
+  --focus-polity: light-dark(#2747a0, #8fa8f0);
+  --reading: light-dark(#0e1116, #eceef2);
+  --rubric: light-dark(#d2452b, #ff6a4d);
+  --night: #0b1322;
+  --night-2: #13213a;
+  /* The globe's sea, the same by day and night (the engraved locator globes use it too). */
+  --map-ocean: #17345f;
+  --map-land: #dfe3e1;
+  --map-label: #141821;
+  --map-halo: rgba(236, 239, 238, 0.7);
+  --map-sea-label: #b4cbf6;
+
+  /* The eight regional pigments, used whole as page covers (white type on each is 7.9-13:1). */
+  --pg-africa: #1d4f3f;
+  --pg-west-asia-north-africa: #124852;
+  --pg-europe: #1e3170;
+  --pg-east-asia: #7c1f1c;
+  --pg-south-asia: #7a3b17;
+  --pg-southeast-asia-oceania: #24345f;
+  --pg-central-asia-steppe: #4a2440;
+  --pg-americas: #6e4a10;
 
   --lens-peoples: light-dark(#b97c0c, #eab14a);
   --lens-routes: light-dark(#2453b3, #7aa2ff);
@@ -84,18 +103,11 @@
   color-scheme: dark;
 }
 
-/*
- * The map at night: its canvas is inverted and turned back round the colour wheel, so pale
- * polity tones become deep ones and pigments keep their hue. Labels are HTML and use the tokens.
- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .maplibregl-canvas {
-    filter: invert(0.92) hue-rotate(180deg) saturate(0.9);
-  }
-}
-
-:root[data-theme="dark"] .maplibregl-canvas {
-  filter: invert(0.92) hue-rotate(180deg) saturate(0.9);
+/* A night section (time dock, page foot) or a pigment cover: the tokens inside turn to night values. */
+.night {
+  color-scheme: dark;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 *,
@@ -495,7 +507,7 @@ h1.gz-display.long {
 /* Engraved map plates (mini globes, the world chart): neatline, sea, water-lined coasts, white land. */
 .engraved .neat {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--line-strong);
   stroke-width: 1.2;
 }
 
@@ -509,15 +521,15 @@ h1.gz-display.long {
 
 .engraved .graticule {
   fill: none;
-  stroke: var(--lapis);
-  stroke-opacity: 0.12;
+  stroke: #fff;
+  stroke-opacity: 0.1;
   stroke-width: 0.75;
 }
 
 .engraved .ripple {
   fill: none;
-  stroke: var(--lapis);
-  stroke-opacity: 0.15;
+  stroke: #fff;
+  stroke-opacity: 0.08;
   stroke-linejoin: round;
 }
 
@@ -529,12 +541,12 @@ h1.gz-display.long {
 
 .engraved .coast {
   fill: none;
-  stroke: var(--ink);
+  stroke: #6b7689;
   stroke-linejoin: round;
 }
 
 .engraved .land {
-  fill: var(--paper);
+  fill: var(--map-land);
 }
 
 /* A quiet link set in the label face: "Read the source", "See them on the globe", "See the evidence". */

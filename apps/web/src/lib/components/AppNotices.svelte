@@ -19,7 +19,7 @@ const INSTALL_DISMISSED_KEY = "palimpsest-install-dismissed";
 // A second visit and half a minute's reading, or one long first visit, before the atlas asks.
 const RETURN_DELAY_MS = 30_000;
 const FIRST_VISIT_DELAY_MS = 180_000;
-const BAR_COLOUR = { light: "#ffffff", dark: "#0b0e13" } as const;
+const BAR_COLOUR = { light: "#ffffff", dark: "#0b1322" } as const;
 
 let waiting = $state<ServiceWorker | null>(null);
 let installEvent = $state<InstallPromptEvent | null>(null);

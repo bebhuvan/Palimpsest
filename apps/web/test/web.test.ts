@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
-import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
+import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
@@ -64,8 +64,8 @@ describe("Glaze reading rules", () => {
       "match",
       ["get", "name"],
       ["C"],
-      "#C4E1D5",
-      "#C5D1EE",
+      MAP.tones[1],
+      MAP.tones[0],
     ]);
   });
 

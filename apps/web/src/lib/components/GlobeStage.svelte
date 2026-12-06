@@ -567,16 +567,17 @@ const LABEL_MAX = 14;
 const COMPACT_LABEL_WIDTH = 600;
 
 /*
- * Routes of the year at a weight that lets the realms show through; the open story's own routes
- * and the one under the pointer drawn firm, every other route faint behind them.
+ * Routes of the year as pale-gold hairlines that let the realms show through; the open story's own
+ * routes and the one under the pointer drawn firm in cinnabar, every other route faint behind them.
  */
-const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2.2, ["==", ["get", "quiet"], 1], 0.9, 1.2];
+const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2, ["==", ["get", "quiet"], 1], 0.7, 0.9];
+const ARC_COLOR: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], MAP.rubric, MAP.arc];
 /** Opacity at a zoom: firm when highlighted, faint when quiet, `normal` otherwise. */
 function arcOpacityAt(normal: number): ExpressionSpecification {
   return ["case", ["==", ["get", "highlighted"], 1], 1, ["==", ["get", "quiet"], 1], 0.28, normal];
 }
 // MapLibre allows "zoom" only at the top of an expression, so the zoom ramp wraps the cases.
-const ARC_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 1, arcOpacityAt(0.6), 3.5, arcOpacityAt(0.9)];
+const ARC_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 1, arcOpacityAt(0.5), 3.5, arcOpacityAt(0.75)];
 
 /** Break a long name at the space nearest its middle; short names stay on one line. */
 function labelLines(name: string): string[] {
@@ -1048,7 +1049,7 @@ onMount(() => {
         id: "graticule",
         type: "line",
         source: "graticule-src",
-        paint: { "line-color": "#E4E9F3", "line-width": 0.45 },
+        paint: { "line-color": MAP.graticule, "line-width": 0.6 },
       },
       ...[1, 2, 3].map((n) => ({
         id: `water-line-${n}`,
@@ -1057,9 +1058,9 @@ onMount(() => {
         "source-layer": "land",
         layout: { "line-join": "round" },
         paint: {
-          "line-color": MAP.arc,
+          "line-color": MAP.ripple,
           "line-width": 0.6,
-          "line-opacity": 0.3 - n * 0.07,
+          "line-opacity": 0.22 - n * 0.06,
           "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, n * 3, 4, n * 5, 7, n * 7],
         },
       })),
@@ -1078,7 +1079,7 @@ onMount(() => {
         filter: initialPolityFilter,
         // Hand-coloured, as in an old atlas: the land stays nearly white and the colour is laid on
         // along the inside of each frontier by the ribbon below, not poured over the whole state.
-        paint: { "fill-color": MAP.tones[0], "fill-opacity": 0.26 },
+        paint: { "fill-color": MAP.tones[0], "fill-opacity": 0.3 },
       },
       {
         id: "polities-ribbon",
@@ -1089,10 +1090,10 @@ onMount(() => {
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.toneEdges[0],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 4, 5.5, 7, 9],
-          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.3, 4, 2.75, 7, 4.5],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 1.2, 4, 2.6, 7, 4],
-          "line-opacity": 0.95,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 6, 7, 10],
+          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.5, 4, 3, 7, 5],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 4, 1.2, 7, 2],
+          "line-opacity": 0.8,
         },
       },
       {
@@ -1138,7 +1139,7 @@ onMount(() => {
         "source-layer": "polities",
         filter: initialPolityFilter,
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.edge, "line-width": 1.1, "line-opacity": 0.9 },
+        paint: { "line-color": MAP.edge, "line-width": 0.7, "line-opacity": 0.85 },
       },
       {
         id: "polities-hair",
@@ -1150,7 +1151,7 @@ onMount(() => {
         paint: {
           "line-color": MAP.hair,
           "line-width": 1,
-          "line-opacity": 0.5,
+          "line-opacity": 0.25,
           "line-dasharray": [0.1, 2.2],
         },
       },
@@ -1180,7 +1181,7 @@ onMount(() => {
         source: "land-src",
         "source-layer": "land",
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.coast, "line-width": 0.7 },
+        paint: { "line-color": MAP.coast, "line-width": 0.6 },
       },
     ];
 
@@ -1249,9 +1250,9 @@ onMount(() => {
         source: "arcs-src",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#FFFFFF",
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 6, 4],
-          "line-opacity": ["case", ["==", ["get", "quiet"], 1], 0.3, 0.92],
+          "line-color": "#0B1322",
+          "line-width": ["case", ["==", ["get", "highlighted"], 1], 4.5, 2.5],
+          "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 0.35, 0],
         },
       },
       {
@@ -1261,7 +1262,7 @@ onMount(() => {
         filter: ["==", ["get", "dashed"], 0],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": MAP.arc,
+          "line-color": ARC_COLOR,
           "line-width": ARC_WIDTH,
           "line-opacity": ARC_OPACITY,
         },
@@ -1273,7 +1274,7 @@ onMount(() => {
         filter: ["==", ["get", "dashed"], 1],
         layout: { "line-join": "round" },
         paint: {
-          "line-color": MAP.arc,
+          "line-color": ARC_COLOR,
           "line-width": ARC_WIDTH,
           "line-opacity": ARC_OPACITY,
           "line-dasharray": [2.7, 3.2],
@@ -1936,7 +1937,7 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--paper);
+    background: var(--night);
   }
   .globe-wrap.drill-mode :global(.maplibregl-canvas) {
     cursor: crosshair;
@@ -1984,22 +1985,15 @@ onMount(() => {
     letter-spacing: 0.14em;
     text-align: center;
     text-transform: uppercase;
-    color: var(--ink-2);
+    color: var(--map-label);
     white-space: nowrap;
     text-shadow:
-      1px 0 0 var(--paper),
-      -1px 0 0 var(--paper),
-      0 1px 0 var(--paper),
-      0 -1px 0 var(--paper),
-      1px 1px 0 var(--paper),
-      -1px -1px 0 var(--paper),
-      1px -1px 0 var(--paper),
-      -1px 1px 0 var(--paper);
+      0 0 2px var(--map-halo),
+      0 0 4px var(--map-halo);
   }
   .polity-label.major {
     font-size: var(--fs-data);
     letter-spacing: 0.2em;
-    color: var(--ink);
   }
   /* Phones: smaller, closer-set capitals, so a name fits its realm on a small globe. */
   .labels.compact .polity-label {
@@ -2019,7 +2013,7 @@ onMount(() => {
     letter-spacing: 0.2em;
   }
   .polity-label.focus {
-    color: var(--rubric);
+    color: #b8321b;
   }
   .sea-label {
     position: absolute;
@@ -2029,7 +2023,7 @@ onMount(() => {
     font-size: var(--fs-small);
     font-weight: 400;
     letter-spacing: 0.08em;
-    color: color-mix(in srgb, var(--lapis) 80%, var(--ink));
+    color: var(--map-sea-label);
     white-space: nowrap;
   }
   .sea-label.ocean {
@@ -2041,6 +2035,7 @@ onMount(() => {
     display: none;
   }
   .map-controls {
+    color-scheme: dark;
     position: absolute;
     top: 22px;
     right: 22px;
@@ -2078,6 +2073,7 @@ onMount(() => {
     display: none;
   }
   .map-credit {
+    color-scheme: dark;
     position: absolute;
     left: 24px;
     bottom: 18px;
@@ -2337,6 +2333,7 @@ onMount(() => {
     }
     /* Clear of the story sheet's grip, whose touch area reaches 16px up over the map's foot. */
     .credit-toggle {
+      color-scheme: dark;
       position: absolute;
       left: 8px;
       bottom: 14px;
@@ -2350,8 +2347,8 @@ onMount(() => {
       font-size: var(--fs-label);
       font-stretch: 112%;
       font-weight: 500;
-      color: var(--muted);
-      text-shadow: 0 0 4px var(--paper);
+      color: var(--ink-2);
+      text-shadow: 0 0 3px var(--night);
     }
     .map-credit {
       left: 16px;

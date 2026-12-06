@@ -14,8 +14,8 @@ const LINKS = [
 ] as const;
 </script>
 
-<!-- A book's colophon, centred under the same double rule the header opens with: mark, motto, one line of links. -->
-<footer class="site-footer">
+<!-- The page foot on the night ground: wordmark, motto, one line of links, the colophon. -->
+<footer class="site-footer night">
   <div class="inner">
     <a href="/" class="brand" aria-label="Palimpsest, home">
       <span class="mark"><PalimpsestMark /></span>
@@ -37,8 +37,7 @@ const LINKS = [
 
 <style>
   .site-footer {
-    margin-top: 40px;
-    border-top: 4px double var(--ink);
+    margin-top: 56px;
   }
   .inner {
     max-width: 760px;

@@ -714,7 +714,7 @@ if (command === "build") {
   );
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, harvest-wikisource-works, wikisource-works-build`,
+    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
   );
   process.exit(1);
 }

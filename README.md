@@ -105,6 +105,7 @@ npm run harvest:library            # re-download the catalogues (about 20 minute
 npm run library:build              # decide every record; report in data/research/library-report.json
 npm run library:seed:local         # load into local D1 for `wrangler dev`
 npm run library:seed:remote        # reload the live library database
+npm run library:describe-trial     # trial: describe 200 sampled books from their opening pages (needs NVIDIA_API_KEY in .env)
 npm run harvest:wikisource-works   # Wikisource works from Wikidata via QLever (optional language codes, e.g. `-- en zh`)
 npm run wikisource-works:build     # pin them into the vault; the next `npm run build` publishes them
 ```

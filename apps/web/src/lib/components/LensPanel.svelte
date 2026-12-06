@@ -11,6 +11,18 @@ interface Props {
 }
 
 const { lens, year, counts, onSelectLens }: Props = $props();
+
+let open = $state(false);
+
+/** What each lens shows, in a line short enough for a phone's lens list (the full question is the desktop key's tooltip). */
+const GIST: Record<MapLens, string> = {
+  peoples: "Who ruled, and which languages and cities thrived",
+  routes: "Spices, silver, crops and caravans",
+  beliefs: "Scripts, faiths, pilgrimages and translations",
+  shocks: "Wars, sieges, epidemics and climate shocks",
+  craft: "Makers, astronomers, poets and builders",
+  voices: "What people alive then wrote and saw",
+};
 </script>
 
 <section class="lens-key" aria-label="Lenses" data-map-cover>
@@ -40,24 +52,49 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   </dl>
 </section>
 
-<!-- Phones: every lens named in a word, keyed by its map colour under the one in use. Six
-     unlabelled marks asked a newcomer to guess what a crown or a flask would show. -->
-<nav class="lens-tabs" aria-label="Lenses">
-  {#each MAP_LENSES as id (id)}
-    <button
-      type="button"
-      aria-pressed={lens === id}
-      title={LENS_META[id].label}
-      style:--medal-fill={LENS_COLOR[id]}
-      onclick={(ev) => {
-        onSelectLens(id);
-        (ev.currentTarget as HTMLElement).scrollIntoView({ inline: "nearest", block: "nearest" });
-      }}
-    >
-      {LENS_META[id].shortLabel}
-    </button>
-  {/each}
-</nav>
+<!-- Phones: one legend line, the lens in use keyed by its map colour, that opens the six with a
+     line on what each shows. A row of tabs read as an app, not an atlas, and cut the last word
+     off on narrow phones. -->
+<svelte:window onkeydown={(ev) => { if (ev.key === "Escape") open = false; }} />
+<div class="lens-line">
+  <button
+    type="button"
+    class="lens-current"
+    aria-expanded={open}
+    aria-controls="lens-choices"
+    aria-label={`Lens: ${LENS_META[lens].label}. Choose another lens`}
+    style:--medal-fill={LENS_COLOR[lens]}
+    onclick={() => (open = !open)}
+  >
+    <span class="key" aria-hidden="true"></span>
+    <span class="current-name">{LENS_META[lens].label}</span>
+    <svg class:up={open} width="14" height="9" viewBox="0 0 14 9" aria-hidden="true"><path d="M1 1.5l6 6 6-6" /></svg>
+  </button>
+  {#if open}
+    <ul id="lens-choices" class="lens-choices">
+      {#each MAP_LENSES as id (id)}
+        <li>
+          <button
+            type="button"
+            aria-pressed={lens === id}
+            style:--medal-fill={LENS_COLOR[id]}
+            onclick={() => {
+              onSelectLens(id);
+              open = false;
+            }}
+          >
+            <span class="key" aria-hidden="true"></span>
+            <span>
+              <span class="choice-name">{LENS_META[id].label}</span>
+              <span class="choice-question">{GIST[id]}</span>
+            </span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+    <button type="button" class="lens-scrim" tabindex="-1" aria-label="Close lenses" onclick={() => (open = false)}></button>
+  {/if}
+</div>
 
 <style>
   .lens-key {
@@ -163,51 +200,123 @@ const { lens, year, counts, onSelectLens }: Props = $props();
   .legend dd {
     margin: 0;
   }
-  .lens-tabs {
+  .lens-line {
     display: none;
   }
   @media (max-width: 860px) {
     .lens-key {
       display: none;
     }
-    /* Six words across a phone; on the narrowest the row slides sideways rather than shrink. */
-    .lens-tabs {
+    .lens-line {
+      display: block;
       position: absolute;
       top: 0;
       left: 0;
       right: 0;
       z-index: 6;
+    }
+    .lens-current {
+      position: relative;
+      z-index: 2;
       display: flex;
-      justify-content: space-between;
-      align-items: stretch;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
       height: 46px;
-      padding: 0 12px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      background: var(--paper);
+      padding: 0 16px;
+      border: 0;
       border-bottom: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 18px;
+      letter-spacing: -0.005em;
+      text-align: left;
     }
-    .lens-tabs::-webkit-scrollbar {
-      display: none;
+    .current-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .lens-tabs button {
+    .lens-current svg {
       flex: none;
-      min-width: 44px;
-      padding: 0 2px;
+      margin-left: auto;
+      fill: none;
+      stroke: var(--ink-2);
+      stroke-width: 1.3;
+      transition: transform 160ms ease;
+    }
+    .lens-current svg.up {
+      transform: rotate(180deg);
+    }
+    /* The lens's colour key, as in a printed legend. */
+    .key {
+      flex: none;
+      width: 22px;
+      height: 4px;
+      background: var(--medal-fill);
+    }
+    .lens-choices {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      padding: 2px 16px 6px;
+      list-style: none;
+      background: var(--paper);
+      border-bottom: 1px solid var(--ink);
+      /* Never under the year dock or the story sheet: what is left of the map, scrolling if short. */
+      max-height: calc(100dvh - 60px - 46px - var(--dock-h, 0px) - var(--sheet-h, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .lens-choices li + li {
+      border-top: 1px solid var(--line);
+    }
+    .lens-choices button {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      align-items: baseline;
+      width: 100%;
+      padding: 9px 0;
       border: 0;
       background: none;
-      color: var(--muted);
-      font-family: var(--serif);
-      font-size: 16px;
-      white-space: nowrap;
-      box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--medal-fill) 30%, transparent);
-      transition: color 160ms ease, box-shadow 160ms ease;
-    }
-    .lens-tabs button[aria-pressed="true"] {
       color: var(--ink);
+      font-family: var(--serif);
+      text-align: left;
+    }
+    .lens-choices .key {
+      transform: translateY(-4px);
+    }
+    .choice-name {
+      display: block;
+      font-size: 17.5px;
+    }
+    .lens-choices button[aria-pressed="true"] .choice-name {
       font-style: italic;
-      box-shadow: inset 0 -3px 0 var(--medal-fill);
+    }
+    .choice-question {
+      display: block;
+      margin-top: 1px;
+      font-size: 14.5px;
+      font-style: italic;
+      line-height: 1.3;
+      color: var(--ink-2);
+    }
+    /* Tapping the map beneath the open list closes it rather than moving the globe. */
+    .lens-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      padding: 0;
+      border: 0;
+      background: color-mix(in srgb, var(--paper) 35%, transparent);
+    }
+  }
+  /* A phone on its side has no story sheet under the map (it moves to a side column). */
+  @media (max-width: 860px) and (orientation: landscape) and (max-height: 500px) {
+    .lens-choices {
+      max-height: calc(100dvh - 60px - 46px - var(--dock-h, 0px));
     }
   }
 </style>

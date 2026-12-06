@@ -17,12 +17,14 @@ interface Props {
   heading?: string;
   /** One more door in words after the list, such as the globe in this year. */
   action?: { href: string; label: string } | null;
+  /** On night by default, running into the foot; a page with its own night foot sets it on white. */
+  night?: boolean;
 }
 
-const { items, heading = "Where next", action = null }: Props = $props();
+const { items, heading = "Where next", action = null, night = true }: Props = $props();
 </script>
 
-<section class="where-next night" aria-label={heading}>
+<section class="where-next" class:night class:night-end={night} aria-label={heading}>
   <div class="inner">
     <h2>{heading}</h2>
     <ol>

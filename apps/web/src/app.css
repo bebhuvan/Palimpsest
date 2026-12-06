@@ -844,3 +844,56 @@ h1.gz-display.long {
 .cover h1 {
   color: #fff;
 }
+
+/* Dossier covers: three colourings the owner is choosing between, set by data-cover on the page
+   root (see routes/dossier/[slug]). The --rg-* region colours come from COVER_TONE in glaze.ts.
+   A: a jewel ground in the region's hue with white type. B: a white plate; the region shows only in
+   the label, a 5px rule over the header and the map's realm band. C: the night stage. The cinnabar
+   rubric is never set on the tinted grounds. */
+.cover-root[data-cover="a"] {
+  --cover-bg: var(--rg);
+  --cover-fg: #fff;
+  --cover-muted: rgba(255, 255, 255, 0.86);
+  --cover-label: var(--rg-label);
+  --plate-sea: var(--rg-sea);
+  --plate-land: var(--rg-land);
+  --plate-ink: var(--rg-ink);
+  --plate-band: var(--rg);
+  --plate-border-alpha: 0.25;
+}
+.cover-root[data-cover="b"] {
+  --cover-bg: var(--paper);
+  --cover-fg: var(--ink);
+  --cover-muted: var(--ink-2);
+  --cover-label: light-dark(var(--rg), var(--rg-bright));
+  --plate-sea: var(--rg-pale);
+  --plate-land: #f4f5f3;
+  --plate-ink: #0e1116;
+  --plate-band: var(--rg);
+  --plate-border-alpha: 0.18;
+}
+.cover-root[data-cover="c"] {
+  --cover-bg: var(--night);
+  --cover-fg: #fff;
+  --cover-muted: rgba(236, 238, 242, 0.82);
+  --cover-label: var(--rg-bright);
+  --plate-sea: var(--night-2);
+  --plate-land: #d3d9dc;
+  --plate-ink: #0e1116;
+  --plate-band: var(--rg-bright);
+  --plate-border-alpha: 0.22;
+}
+.cover-root[data-cover="a"] .dossier-cover,
+.cover-root[data-cover="c"] .dossier-cover {
+  color-scheme: dark;
+}
+.cover-root[data-cover="a"] .site-header,
+.cover-root[data-cover="c"] .site-header {
+  color-scheme: dark;
+  background: var(--cover-bg);
+  border-bottom-color: transparent;
+}
+.cover-root[data-cover="b"] .site-header {
+  border-top: 5px solid var(--rg);
+  border-bottom-color: var(--ink);
+}

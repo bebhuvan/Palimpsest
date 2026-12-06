@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ApiManifestSchema, PolitiesIndexSchema } from "@palimpsest/schema";
 
-function findApiFile(name: string): string {
+export function findApiFile(name: string): string {
   for (const candidate of [
     join(process.cwd(), "static/api/v1", name),
     join(process.cwd(), "apps/web/static/api/v1", name),

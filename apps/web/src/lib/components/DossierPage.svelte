@@ -1,8 +1,8 @@
 <script lang="ts">
-import { onBroken } from "#lib/image-fallback.ts";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import {
   ARC_KIND_META,
+  type Coords,
   type Dossier,
   type DossierFacet,
   FACET_LABELS,
@@ -12,7 +12,6 @@ import {
   segmentTextWithDoors,
 } from "@palimpsest/schema";
 import {
-  ageIn,
   bridgeNote,
   citationNumbers,
   observeSectionToc,
@@ -22,7 +21,7 @@ import {
   splitCausalBeats,
   titleParts,
 } from "#lib/dossier-view.ts";
-import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_TONE } from "#lib/glaze.ts";
+import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
@@ -30,7 +29,7 @@ import CoverColophon from "./CoverColophon.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
-import Ornament from "./Ornament.svelte";
+import PlateMap, { type PlateTiles } from "./PlateMap.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import WhereNext from "./WhereNext.svelte";
@@ -40,10 +39,15 @@ import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   dossier: Dossier;
+  plateTiles: PlateTiles;
+  /** The host realm's name as the border tiles spell it, banded on the cover map. */
+  realm: string | null;
+  /** Which of the three cover colourings is shown (the owner has not chosen yet). */
+  cover: "a" | "b" | "c";
   onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
-const { dossier, onPeekEntity }: Props = $props();
+const { dossier, plateTiles, realm, cover, onPeekEntity }: Props = $props();
 
 const ARCHIVE_LABEL: Record<Dossier["voices"][number]["archive"], string> = {
   "paper-lanterns": "Paper Lanterns",
@@ -60,7 +64,6 @@ const LINE_TITLE = {
 } as const;
 
 let voiceIdx = $state(0);
-let brokenImages = $state<Record<string, boolean>>({});
 let contentsOpen = $state(false);
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
@@ -72,37 +75,59 @@ $effect(() => {
 });
 
 const tone = $derived(REGION_TONE[dossier.region]);
-const placedThings = $derived(dossier.entities.flatMap((e) => (e.coords ? [{ name: e.name, coords: e.coords }] : [])));
 const title = $derived(titleParts(dossier.title));
 const drafted = $derived(Boolean(dossier.synthesisMeta));
-/** Numbered plates: up to three real pictures, each shown once even when two records share it. */
-const plates = $derived.by(() => {
-  const seen = new Set<string>();
-  return dossier.entities
-    .filter((e) => {
-      const url = e.media?.url;
-      if (!url || brokenImages[e.id] || seen.has(url)) return false;
-      seen.add(url);
-      return true;
-    })
-    .slice(0, 3);
-});
 const globeHref = $derived(`/?dossier=${dossier.slug}&year=${dossier.focalYear}`);
 const sup = (ids: readonly string[]) => citationNumbers(ids, dossier.sources);
-/** A source as it reads in the margin: its title, without the repository prefix. */
-const marginTitle = (n: number) => dossier.sources[n - 1]?.title ?? "";
+const span = $derived(formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1]));
 
 const introSegments = $derived.by(() => {
   const linked = new Set<string>();
-  return dossier.historianIntro.paragraphs.map((p) =>
-    segmentTextWithDoors(p, dossier.peekDoors ?? [], linked),
-  );
+  return dossier.historianIntro.paragraphs.map((p) => segmentTextWithDoors(p, dossier.peekDoors ?? [], linked));
 });
 
 const facets = $derived(
-  (Object.entries(dossier.facetBriefings ?? {}) as [DossierFacet, { headline: string; summary: string; citations: string[] }][])
-    .filter(([, b]) => Boolean(b)),
+  (Object.entries(dossier.facetBriefings ?? {}) as [DossierFacet, { headline: string; summary: string; citations: string[] }][]).filter(
+    ([, b]) => Boolean(b),
+  ),
 );
+
+/** A place name as a map letters it: "Fez / Tangier (Morocco)" becomes "Fez / Tangier". */
+const mapName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+const near = (a: Coords, b: Coords) => Math.abs(a[0] - b[0]) < 0.6 && Math.abs(a[1] - b[1]) < 0.6;
+
+/**
+ * The places a plate letters: the record's own place (the one cinnabar mark), then each end of its
+ * recorded connections. The data holds only those ends, so routes are drawn as straight legs
+ * between them and captioned as approximate; no waypoint is invented.
+ */
+const stops = $derived.by(() => {
+  const out: { name: string; coords: Coords; focal?: boolean }[] = [
+    { name: mapName(title.place), coords: dossier.coords, focal: true },
+  ];
+  for (const arc of dossier.connections) {
+    for (const end of [arc.from, arc.to]) {
+      if (out.some((s) => near(s.coords, end.coords) || s.name === mapName(end.name))) continue;
+      out.push({ name: mapName(end.name), coords: end.coords });
+    }
+  }
+  return out;
+});
+const legs = $derived(
+  dossier.connections.map((a) => ({ from: a.from.coords, to: a.to.coords, dashed: ARC_KIND_META[a.kind].dashed })),
+);
+const kindsDrawn = $derived([...new Set(dossier.connections.map((a) => a.kind))]);
+
+/** One plain line of facts under the cover map: the ruler that year, the routes, the sources. */
+const facts = $derived.by(() => {
+  const out: { n: string; text: string }[] = [];
+  const ruler = dossier.dynastyTree.find((n) => n.startYear <= dossier.focalYear && n.endYear >= dossier.focalYear);
+  if (ruler) out.push({ n: formatYearSpan(ruler.startYear, ruler.endYear).replace(/ CE$/, ""), text: mapName(ruler.name) });
+  if (dossier.connections.length > 0)
+    out.push({ n: String(dossier.connections.length), text: dossier.connections.length === 1 ? "connection" : "connections" });
+  out.push({ n: String(dossier.sources.length), text: dossier.sources.length === 1 ? "source" : "sources" });
+  return out;
+});
 
 const line = $derived.by(() => {
   const nodes = dossier.dynastyTree;
@@ -110,89 +135,61 @@ const line = $derived.by(() => {
   const start = Math.min(...nodes.map((n) => n.startYear));
   const end = Math.max(...nodes.map((n) => n.endYear));
   const width = Math.max(1, end - start);
-  const ticks = Array.from({ length: 5 }, (_, i) => Math.round(start + (width * i) / 4));
   return {
     start,
     end,
-    ticks,
+    ticks: Array.from({ length: 5 }, (_, i) => Math.round(start + (width * i) / 4)),
     focal: dossier.focalYear >= start && dossier.focalYear <= end ? ((dossier.focalYear - start) / width) * 100 : null,
     rows: nodes.map((n) => ({
       node: n,
-      spans: reignSpans(n).map(([a, b]) => ({
-        left: ((a - start) / width) * 100,
-        w: Math.max(0.8, ((b - a) / width) * 100),
-      })),
+      spans: reignSpans(n).map(([a, b]) => ({ left: ((a - start) / width) * 100, w: Math.max(0.8, ((b - a) / width) * 100) })),
     })),
   };
 });
 
 const voice = $derived(dossier.voices[voiceIdx] ?? dossier.voices[0]);
 const voiceSource = $derived(voice ? dossier.sources.find((s) => s.id === voice.citationId) : undefined);
-const related = $derived(
-  dossier.relatedCards.flatMap((card) => {
+const whereNext = $derived([
+  { href: globeHref, kicker: "On the globe", title: `The world in ${formatYear(dossier.focalYear)}` },
+  ...(dossier.hostPolitySlug && realm ? [{ href: polityHref(dossier.hostPolitySlug), kicker: "Realm", title: realm }] : []),
+  ...dossier.relatedCards.flatMap((card) => {
     const view = bridgeView(card);
-    return view ? [{ card, view, note: bridgeNote(card, dossier.focalYear) }] : [];
+    const note = bridgeNote(card, dossier.focalYear);
+    return view
+      ? [{ href: `/dossier/${card.slug}`, kicker: view.tag, tone: REGION_TONE[card.region].deep, title: card.title, meta: card.eraLabel, ...(note ? { note } : {}) }]
+      : [];
   }),
-);
+]);
 
 const toc = $derived(
   [
-    { id: "briefing", label: "Historian's briefing", show: true },
+    { id: "briefing", label: dossier.historianIntro.headline.length < 34 ? dossier.historianIntro.headline : "Historian's briefing", show: true },
+    { id: "connections", label: "Connected geographies", show: dossier.connections.length > 0 },
     { id: "unfolded", label: "How it unfolded", show: Boolean(dossier.causalChain?.length) },
     { id: "lenses", label: `Through ${NUMBER_WORD[facets.length] ?? facets.length} lenses`, show: facets.length > 0 },
     { id: "currents", label: "Deeper currents", show: Boolean(dossier.deepInsights?.length) },
-    { id: "myths", label: "Often said", show: Boolean(dossier.mythVsEvidence?.length) },
-    { id: "connections", label: "Connected geographies", show: dossier.connections.length > 0 },
+    { id: "myths", label: "Myth and evidence", show: Boolean(dossier.mythVsEvidence?.length) },
+    { id: "silences", label: "What the sources leave out", show: Boolean(dossier.archivalSilences) },
     { id: "line", label: line ? LINE_TITLE[dossier.lineageKind ?? "dynasty"] : "", show: line !== null },
     { id: "voices", label: "From the archive", show: dossier.voices.length > 0 },
-    { id: "silences", label: "Who is left out", show: Boolean(dossier.archivalSilences) },
     { id: "table", label: "The archival table", show: Boolean(dossier.archivalTable) },
-    { id: "sky", label: "Same sky", show: dossier.contemporaries.length > 0 },
-    { id: "things", label: "People, events, objects", show: dossier.entities.length > 0 },
-    { id: "perspectives", label: "In other languages", show: (dossier.multilingualPerspectives?.length ?? 0) > 0 },
+    { id: "things", label: "Things that survive", show: dossier.entities.length > 0 },
+    { id: "sky", label: "Meanwhile, elsewhere", show: dossier.contemporaries.length > 0 },
+    { id: "perspectives", label: "Seen from elsewhere", show: (dossier.multilingualPerspectives?.length ?? 0) > 0 },
     { id: "literature", label: "Primary works", show: true },
     { id: "sources", label: "Sources", show: true },
   ].filter((t) => t.show),
 );
+const numeral = (id: string) => roman(toc.findIndex((t) => t.id === id) + 1).toLowerCase();
+const tocLabel = (id: string) => toc.find((t) => t.id === id)?.label ?? "";
 
-const numeral = (id: string) => roman(toc.findIndex((t) => t.id === id) + 1);
-
-/** The section being read, so the contents list can mark it. */
 let readingId = $state<string | null>(null);
-let tracedArc = $state<string | null>(null);
+$effect(() => observeSectionToc(toc.map((t) => t.id), (id) => (readingId = id)));
 
-/** Contemporaries drawn as lives on one shared axis, with the story's year running through them. */
-const lives = $derived.by(() => {
-  const people = dossier.contemporaries;
-  if (people.length === 0) return null;
-  const start = Math.min(...people.map((p) => p.birthYear), dossier.focalYear);
-  const end = Math.max(...people.map((p) => p.deathYear), dossier.focalYear);
-  const width = Math.max(1, end - start);
-  return {
-    ticks: Array.from({ length: 5 }, (_, i) => Math.round(start + (width * i) / 4)),
-    focal: ((dossier.focalYear - start) / width) * 100,
-    rows: people.map((p) => ({
-      p,
-      age: ageIn(dossier.focalYear, p.birthYear),
-      left: ((p.birthYear - start) / width) * 100,
-      w: Math.max(0.8, ((p.deathYear - p.birthYear) / width) * 100),
-    })),
-  };
-});
-
-$effect(() => {
-  return observeSectionToc(
-    toc.map((t) => t.id),
-    (id) => (readingId = id),
-  );
-});
-
-const counts = $derived(
-  [
-    [dossier.sources.length, dossier.sources.length === 1 ? "cited source" : "cited sources"],
-    [dossier.voices.length, dossier.voices.length === 1 ? "primary voice" : "primary voices"],
-    [dossier.connections.length, dossier.connections.length === 1 ? "connection" : "connections"],
-  ].filter(([n]) => (n as number) > 0) as [number, string][],
+const madeOn = $derived(
+  dossier.synthesisMeta
+    ? new Date(dossier.synthesisMeta.synthesizedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : null,
 );
 
 function peek(ev: MouseEvent, slug: string) {
@@ -207,8 +204,7 @@ async function copyText(kind: "cite" | "share") {
     await navigator.share({ title: dossier.title, url }).catch(() => undefined);
     return;
   }
-  const text =
-    kind === "cite" ? `"${dossier.title}." Palimpsest. ${url} (accessed ${new Date().toISOString().slice(0, 10)}).` : url;
+  const text = kind === "cite" ? `"${dossier.title}." Palimpsest. ${url} (accessed ${new Date().toISOString().slice(0, 10)}).` : url;
   await navigator.clipboard.writeText(text);
   copied = kind;
   setTimeout(() => (copied = null), 1800);
@@ -222,146 +218,151 @@ async function copyText(kind: "cite" | "share") {
     >{/if}
 {/snippet}
 
-{#snippet cites(ids: readonly string[], margin = false)}
+{#snippet cites(ids: readonly string[])}
   {@const nums = sup(ids)}
   {#if nums.length > 0}
     <sup class="cite">
       {#each nums as n, i (n)}<a href="#sources" aria-label={`Source ${n}`}>{n}</a>{i < nums.length - 1 ? "," : ""}{/each}
     </sup>
-    {#if margin}
-      <!-- On a wide screen the sources sit in the margin beside the passage they support. -->
-      <span class="margin-note" aria-hidden="true">
-        {#each nums as n (n)}<span class="mn"><span class="mn-n">{n}</span>{marginTitle(n)}</span>{/each}
-      </span>
-    {/if}
   {/if}
 {/snippet}
 
+<!-- A section's running head: its lower-case numeral in the rubric, then its name in Archivo. -->
+{#snippet kicker(id: string)}
+  <p class="kicker"><span class="kn">{numeral(id)}</span>{tocLabel(id)}{@render quill()}</p>
+{/snippet}
+
 <div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
-<!-- The region's pigment as the cover: title, dek and a locator globe on the deep colour. -->
-<div class="hero-band cover" style:--cover={tone.pigment}>
-<section class="hero cover-grid">
-  <div class="hero-text">
-    <p class="kicker">
-      <span class="region">{REGION_LABELS[dossier.region]}</span>
-      <span class="era">{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
-    </p>
-    <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
-    <p class="hero-sub">{dossier.subtitle}</p>
-  </div>
-  {#if dossier.connections.length > 0}
-    <figure class="hero-globe">
-      <MiniGlobe
-        center={dossier.coords}
-        fit
-        arcs={dossier.connections}
-        label={`Globe centred on ${dossier.title} with its ${dossier.connections.length} connections drawn as arcs`}
-      />
-      <figcaption>
-        {dossier.connections.length} connections, {formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}
-      </figcaption>
-    </figure>
-  {/if}
-</section>
-</div>
-
-<CoverColophon
-  {globeHref}
-  extra={dossier.hostPolitySlug ? { href: polityHref(dossier.hostPolitySlug), label: "Realm almanac" } : null}
-  {counts}
-  {copied}
-  onCopy={copyText}
-/>
-
-<!-- A phone folds the contents into one line, so the story starts on the first screen. -->
-<details class="contents-m" bind:open={contentsOpen}>
-  <summary>Contents <span class="contents-count">{toc.length} sections</span></summary>
-  <nav aria-label="On this page">
-    <ol>
-      {#each toc as t (t.id)}
-        <li><a href={`#${t.id}`} onclick={() => (contentsOpen = false)}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a></li>
-      {/each}
-    </ol>
-  </nav>
-</details>
-
-<div class="layout">
-  <nav class="toc" aria-label="On this page">
-    <div class="gz-label">On this page</div>
-    <ol>
-      {#each toc as t (t.id)}
-        <li>
-          <a href={`#${t.id}`} aria-current={readingId === t.id ? "location" : undefined}>
-            <span class="toc-n">{numeral(t.id)}</span>{t.label}
-          </a>
-        </li>
-      {/each}
-    </ol>
-  </nav>
-
-  <article class="body">
-    <section id="briefing">
-      {#if plates.length > 0}
-        <aside class="plates" aria-label="Plates">
-          {#each plates as e, i (e.id)}
-            {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : null}
-            <figure use:onBroken={() => (brokenImages = { ...brokenImages, [e.id]: true })}>
-              {#if href}
-                <a {href}><img decoding="async" {...responsiveImage(e.media?.url ?? "")} sizes="(max-width: 700px) 92vw, 320px" alt={e.media?.alt} loading="lazy" /></a>
-              {:else}
-                <img decoding="async" {...responsiveImage(e.media?.url ?? "")} sizes="(max-width: 700px) 92vw, 320px" alt={e.media?.alt} loading="lazy" />
-              {/if}
-              <figcaption>
-                <span class="plate-n">Plate {roman(i + 1)}</span>
-                <span class="plate-name">{e.name}</span>
-                <span class="plate-credit">{e.dateLabel} · {e.media?.credit}, {e.media?.license}</span>
-              </figcaption>
-            </figure>
-          {/each}
-        </aside>
-      {/if}
-      <p class="sec-label"><span class="sec-n">{numeral("briefing")}</span>Historian's briefing</p>
-      <div class="provenance">
-        <ProvenanceSeal
-          {drafted}
-          sources={dossier.sources.length}
-          href="#sources"
-          model={dossier.synthesisMeta?.model}
-          promptVersion={dossier.synthesisMeta?.promptVersion}
+  <!-- The cover: where and when, the title, the dek, then the map across the full width. Its colours
+       come from the cover option on the page root (A jewel, B white plate, C night). -->
+  <header class="dossier-cover">
+    <div class="cover-text">
+      <p class="cover-label"><span class="region">{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
+      <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
+      <p class="dek">{dossier.subtitle}</p>
+    </div>
+    {#if stops.length > 1}
+      {#key cover}
+        <PlateMap
+          mode="tone"
+          year={dossier.focalYear}
+          tiles={plateTiles}
+          {realm}
+          {stops}
+          {legs}
+          label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} banded` : ""} and its recorded routes`}
         />
-        {#if drafted}<p class="quill-key">Every section marked <Icon name="quill" size={14} /> was drafted the same way.</p>{/if}
-      </div>
+      {/key}
+    {/if}
+    <p class="facts">
+      {#each facts as f (f.text)}<span><b>{f.n}</b> {f.text}</span>{/each}
+    </p>
+  </header>
+
+  <CoverColophon {globeHref} extra={null} counts={[]} {copied} onCopy={copyText} sections={toc.length} />
+
+  <!-- A phone folds the contents into one line, so the story starts on the first screen. -->
+  <details class="contents-m" bind:open={contentsOpen}>
+    <summary>Contents <span class="contents-count">{toc.length} sections</span></summary>
+    <nav aria-label="On this page">
+      <ol>
+        {#each toc as t (t.id)}
+          <li><a href={`#${t.id}`} onclick={() => (contentsOpen = false)}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a></li>
+        {/each}
+      </ol>
+    </nav>
+  </details>
+
+  <section id="briefing" class="sec opening">
+    <div class="opening-text">
       <h2 class="lede">{dossier.historianIntro.headline}</h2>
       <div class="reading">
         {#each introSegments as segs, i (i)}
           <p>
             <DoorText segments={segs} onPeek={onPeekEntity} />
-            {#if i === introSegments.length - 1}{@render cites(dossier.historianIntro.citations, true)}{/if}
+            {#if i === introSegments.length - 1}{@render cites(dossier.historianIntro.citations)}{/if}
           </p>
         {/each}
       </div>
-      <div class="watch">
-        <h3 class="watch-title">What to watch for</h3>
-        <WatchList notes={dossier.historianIntro.watchFor} />
-      </div>
-    </section>
+    </div>
+    <aside class="side">
+      <nav class="toc" aria-label="In this dossier">
+        <p class="side-head">In this dossier</p>
+        <ol>
+          {#each toc as t (t.id)}
+            <li>
+              <a href={`#${t.id}`} aria-current={readingId === t.id ? "location" : undefined}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a>
+            </li>
+          {/each}
+        </ol>
+      </nav>
+      {#if dossier.historianIntro.watchFor.length > 0}
+        <div class="watch">
+          <p class="side-head watch-head">Watch for</p>
+          <WatchList notes={dossier.historianIntro.watchFor} />
+        </div>
+      {/if}
+    </aside>
+  </section>
 
-    {#if dossier.causalChain?.length}
-      <section id="unfolded" class="block">
-        <h2><span class="sec-n">{numeral("unfolded")}</span>How it unfolded{@render quill()}</h2>
-        <p class="gz-intro">
-          {sentenceCase(NUMBER_WORD[dossier.causalChain.length] ?? String(dossier.causalChain.length))} steps, each read through a discipline.
-        </p>
+  {#if dossier.connections.length > 0}
+    <section id="connections" class="plate-band night">
+      <div class="plate-head">
+        <div>
+          {@render kicker("connections")}
+          <h2 class="plate-title">
+            {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
+            {dossier.connections.length === 1 ? "thread ties" : "threads tie"} {title.place} to the wider world
+          </h2>
+        </div>
+        <ul class="legend" aria-label="Key">
+          {#each kindsDrawn as k (k)}
+            <li><span class="swatch" class:dashed={ARC_KIND_META[k].dashed}></span>{ARC_KIND_LABEL[k]}</li>
+          {/each}
+        </ul>
+      </div>
+      <PlateMap
+        mode="night"
+        year={dossier.focalYear}
+        tiles={plateTiles}
+        {realm}
+        {stops}
+        {legs}
+        label={`The routes of ${title.place} on a map of ${formatYear(dossier.focalYear)}`}
+      />
+      <p class="plate-caption">
+        <span>Borders as in {formatYear(dossier.focalYear)}, from Cliopatria. Routes join recorded places; their exact line is approximate.</span>
+        <span>Relief: Natural Earth</span>
+      </p>
+    </section>
+    <section class="sec">
+      <ul class="conn-list col">
+        {#each dossier.connections as arc (arc.id)}
+          <li>
+            <div class="conn-when">
+              <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
+              <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
+            </div>
+            <span class="conn-label">{arc.label}</span>
+            <span class="conn-route">{mapName(arc.from.name)} to {mapName(arc.to.name)}</span>
+            <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
+  {#if dossier.causalChain?.length}
+    <section id="unfolded" class="sec">
+      <div class="col">
+        {@render kicker("unfolded")}
         <ol class="chain">
           {#each dossier.causalChain as step, i (step.step)}
             {@const beats = splitCausalBeats(step.detail)}
             <li>
-              <div class="rail">
-                <span class="step-num">{i + 1}</span>
-                {#if i < dossier.causalChain.length - 1}<span class="rail-line"></span>{/if}
-              </div>
-              <div class="step-body">
-                <div class="gz-label">{DISCIPLINE_LABEL[step.discipline]}</div>
+              <span class="step-num" aria-hidden="true">{i + 1}</span>
+              <div>
+                <p class="step-kind">{DISCIPLINE_LABEL[step.discipline]}</p>
                 <h3>{step.title}</h3>
                 {#if beats}
                   <dl class="beats">
@@ -377,188 +378,128 @@ async function copyText(kind: "cite" | "share") {
             </li>
           {/each}
         </ol>
-      </section>
-    {/if}
+      </div>
+    </section>
+  {/if}
 
-    {#if facets.length > 0}
-      <section id="lenses" class="block">
-        <h2><span class="sec-n">{numeral("lenses")}</span>Through {NUMBER_WORD[facets.length] ?? facets.length} lenses{@render quill()}</h2>
-        <div class="facet-grid">
-          {#each facets as [facet, brief] (facet)}
-            <div>
-              <div class="gz-label">{sentenceCase(FACET_LABELS[facet])}</div>
-              <h3>{brief.headline}</h3>
-              <p>{brief.summary}{@render cites(brief.citations)}</p>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
+  {#if facets.length > 0}
+    <section id="lenses" class="sec">
+      {@render kicker("lenses")}
+      <div class="facet-grid">
+        {#each facets as [facet, brief] (facet)}
+          <div>
+            <p class="step-kind">{sentenceCase(FACET_LABELS[facet])}</p>
+            <h3>{brief.headline}</h3>
+            <p>{brief.summary}{@render cites(brief.citations)}</p>
+          </div>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
-    {#if dossier.deepInsights?.length}
-      <section id="currents" class="block">
-        <h2><span class="sec-n">{numeral("currents")}</span>Deeper currents{@render quill()}</h2>
-        <p class="gz-intro">What a specialist in each field would point to.</p>
+  {#if dossier.deepInsights?.length}
+    <section id="currents" class="sec">
+      <div class="col">
+        {@render kicker("currents")}
         {#each dossier.deepInsights as ins, i (i)}
           <article class="insight">
-            <div class="gz-label">{DISCIPLINE_LABEL[ins.discipline]}</div>
+            <p class="step-kind">{DISCIPLINE_LABEL[ins.discipline]}</p>
             <h3>{ins.headline}</h3>
             <p class="mechanism">{ins.mechanism}</p>
-            <p class="insight-body">{ins.insight}{@render cites(ins.citations, true)}</p>
+            <p class="insight-body">{ins.insight}{@render cites(ins.citations)}</p>
           </article>
         {/each}
-      </section>
-    {/if}
+      </div>
+    </section>
+  {/if}
 
-    {#if dossier.mythVsEvidence?.length}
-      <section id="myths" class="block">
-        <h2><span class="sec-n">{numeral("myths")}</span>What is often said, and what the record shows{@render quill()}</h2>
-        {#each dossier.mythVsEvidence as m, i (i)}
-          <div class="myth">
-            <div>
-              <div class="gz-label">Often said</div>
-              <p class="myth-claim">{m.myth}</p>
+  {#if dossier.mythVsEvidence?.length}
+    <section id="myths" class="sec">
+      {@render kicker("myths")}
+      {#each dossier.mythVsEvidence as m, i (i)}
+        <div class="myth">
+          <div>
+            <p class="step-kind">Often said</p>
+            <p class="myth-claim">{m.myth}</p>
+          </div>
+          <div>
+            <p class="step-kind shows">What the evidence shows</p>
+            <p class="myth-evidence">{m.evidence}{@render cites(m.citations)}</p>
+          </div>
+        </div>
+      {/each}
+    </section>
+  {/if}
+
+  {#if dossier.archivalSilences}
+    <section id="silences" class="silence-band night">
+      <div class="silence-inner">
+        <div>
+          {@render kicker("silences")}
+          <h2 class="silence-title">Who the record leaves out</h2>
+        </div>
+        <p class="silence">{dossier.archivalSilences}</p>
+      </div>
+    </section>
+  {/if}
+
+  {#if line}
+    <section id="line" class="sec">
+      {@render kicker("line")}
+      <p class="line-span">{formatYearSpan(line.start, line.end)}, reigns drawn to scale</p>
+      <div class="reigns">
+        {#each line.rows as row (row.node.id)}
+          <div class="reign" class:at-focal={row.node.startYear <= dossier.focalYear && row.node.endYear >= dossier.focalYear}>
+            {#if row.node.entitySlug}
+              {@const slug = row.node.entitySlug}
+              <a href={`/entity/${slug}`} class="reign-name" onclick={(ev) => peek(ev, slug)}>
+                <span class="name">{row.node.name}</span><span class="role">{row.node.role}</span>
+              </a>
+            {:else}
+              <span class="reign-name"><span class="name">{row.node.name}</span><span class="role">{row.node.role}</span></span>
+            {/if}
+            <div class="reign-track">
+              {#each row.spans as s, k (k)}
+                <span class="bar" class:consort={row.node.edgeKind === "consort"} style:left={`${s.left}%`} style:width={`${s.w}%`}></span>
+              {/each}
+              {#if line.focal !== null}<span class="focal" style:left={`${line.focal}%`}></span>{/if}
             </div>
-            <div>
-              <div class="gz-label shows">The sources show</div>
-              <p class="myth-evidence">{m.evidence}{@render cites(m.citations)}</p>
-            </div>
+            <span class="reign-label">{row.node.reignLabel}</span>
           </div>
         {/each}
-      </section>
-    {/if}
-
-    {#if dossier.connections.length > 0}
-      <section id="connections" class="block">
-        <h2><span class="sec-n">{numeral("connections")}</span>Connected geographies{@render quill()}</h2>
-        <p class="gz-intro">
-          No pure people. {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
-          {dossier.connections.length === 1 ? "thread ties" : "threads tie"} this place to the rest of the world.
-        </p>
-        <div class="conn-layout">
-        <ul class="conn-list">
-          {#each dossier.connections as arc (arc.id)}
-            <li
-              onmouseenter={() => (tracedArc = arc.id)}
-              onmouseleave={() => (tracedArc = null)}
-              onfocusin={() => (tracedArc = arc.id)}
-              onfocusout={() => (tracedArc = null)}
-              class:traced={tracedArc === arc.id}
-            >
-              <div class="conn-when">
-                <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
-                <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
-              </div>
-              <div class="conn-what">
-                <span class="conn-label">{arc.label}</span>
-                <span class="conn-route">
-                  <span>{arc.from.name}</span>
-                  <span class="conn-sea" class:dashed={ARC_KIND_META[arc.kind].dashed} aria-hidden="true"></span>
-                  <span>{arc.to.name}</span>
-                </span>
-                <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
-              </div>
-            </li>
-          {/each}
-        </ul>
-        <figure class="conn-map">
-          <MiniGlobe
-            center={dossier.coords}
-            fit
-            arcs={dossier.connections}
-            highlight={tracedArc}
-            label={`The ${dossier.connections.length} connections of ${dossier.title}, drawn on a globe`}
-          />
-          <figcaption>{formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</figcaption>
-        </figure>
-        </div>
-        <a href={globeHref} class="text-link more">See them on the globe →</a>
-      </section>
-    {/if}
-
-    {#if line}
-      <section id="line" class="block">
-        <h2><span class="sec-n">{numeral("line")}</span>{LINE_TITLE[dossier.lineageKind ?? "dynasty"]}, {formatYearSpan(line.start, line.end)}</h2>
-        <p class="gz-intro">Reigns drawn to scale.</p>
-        <div class="reigns">
-          {#each line.rows as row (row.node.id)}
-            <div class="reign">
-              {#if row.node.entitySlug}
-                {@const slug = row.node.entitySlug}
-                <a href={`/entity/${slug}`} class="reign-name" onclick={(ev) => peek(ev, slug)}>
-                  <span class="name">{row.node.name}</span><span class="role">{row.node.role}</span>
-                </a>
-              {:else}
-                <span class="reign-name"><span class="name">{row.node.name}</span><span class="role">{row.node.role}</span></span>
+        <div class="reign axis-row" aria-hidden="true">
+          <span></span>
+          <div class="reign-axis">
+            {#each line.ticks as t, i (t)}
+              {@const at = (i / (line.ticks.length - 1)) * 100}
+              {#if line.focal === null || Math.abs(at - line.focal) > 11}
+                <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
               {/if}
-              <div class="reign-track">
-                {#each row.spans as s, k (k)}
-                  <span class="bar" class:consort={row.node.edgeKind === "consort"} style:left={`${s.left}%`} style:width={`${s.w}%`}></span>
-                {/each}
-                {#if line.focal !== null}<span class="focal" style:left={`${line.focal}%`}></span>{/if}
-              </div>
-              <span class="reign-label tabular">{row.node.reignLabel}</span>
-            </div>
-          {/each}
-          <div class="reign axis-row" aria-hidden="true">
-            <span></span>
-            <div class="reign-axis">
-              {#each line.ticks as t, i (t)}
-                {@const at = (i / (line.ticks.length - 1)) * 100}
-                {#if line.focal === null || Math.abs(at - line.focal) > 11}
-                  <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
-                {/if}
-              {/each}
-              {#if line.focal !== null}
-                <span class="focal-year" style:left={`${line.focal}%`}>{formatYear(dossier.focalYear)}</span>
-              {/if}
-            </div>
-            <span></span>
+            {/each}
+            {#if line.focal !== null}<span class="focal-year" style:left={`${line.focal}%`}>{formatYear(dossier.focalYear)}</span>{/if}
           </div>
+          <span></span>
         </div>
-      </section>
-    {/if}
+      </div>
+    </section>
+  {/if}
 
-    {#if voice}
-      <section id="voices" class="block">
-        <h2><span class="sec-n">{numeral("voices")}</span>From the archive</h2>
+  {#if voice}
+    <section id="voices" class="sec">
+      <div class="col">
+        {@render kicker("voices")}
         <figure class="letter">
-          <div class="letter-head">
-            <span>{ARCHIVE_LABEL[voice.archive]}{voiceSource ? ` · ${voiceSource.title.replace(/^[^—]*—\s*/, "")}` : ""}</span>
-          </div>
-          {#if voice.destination?.coords && voice.origin.coords}
-            <!-- Where the letter was written and where it was sent, drawn beside it. -->
-            <div class="letter-route">
-              <MiniGlobe
-                center={voice.origin.coords}
-                route={[
-                  { name: voice.origin.name, coords: voice.origin.coords },
-                  { name: voice.destination.name, coords: voice.destination.coords },
-                ]}
-                fit
-                label={`From ${voice.origin.name} to ${voice.destination.name}`}
-              />
-            </div>
-          {/if}
-          <div class="dateline">{voice.dateline}</div>
+          <p class="letter-head">{ARCHIVE_LABEL[voice.archive]}{voiceSource ? ` · ${voiceSource.title.replace(/^[^—]*—\s*/, "")}` : ""}</p>
+          <p class="dateline">{voice.dateline}</p>
           <blockquote>“{modern && voice.modernizedExcerpt ? voice.modernizedExcerpt : voice.excerpt}”</blockquote>
           <p class="letter-context">{voice.editorialContext}</p>
           <figcaption>
-            <span class="parties">
-              {voice.author}{voice.recipient ? ` → ${voice.recipient}` : ""}{voice.destination ? "" : ` · ${voice.origin.name}`}
-            </span>
+            <span class="parties">{voice.author}{voice.recipient ? ` to ${voice.recipient}` : ""} · {voice.origin.name}</span>
             <span class="letter-links">
               {#if voice.modernizedExcerpt}
-                <button type="button" class="text-link" onclick={() => (modern = !modern)}>
-                  {modern ? "Original spelling" : "Modern spelling"}
-                </button>
+                <button type="button" class="act" onclick={() => (modern = !modern)}>{modern ? "Original spelling" : "Modern spelling"}</button>
               {/if}
-              {#if voiceSource?.url}
-                <a href={voiceSource.url} target="_blank" rel="noopener noreferrer" class="text-link">Read the source</a>
-              {/if}
-              {#if voice.destination}
-                <a href={globeHref} class="text-link">Trace on the globe</a>
-              {/if}
+              {#if voiceSource?.url}<a href={voiceSource.url} target="_blank" rel="noopener noreferrer" class="act">Read the source</a>{/if}
             </span>
           </figcaption>
         </figure>
@@ -567,378 +508,258 @@ async function copyText(kind: "cite" | "share") {
             {#each dossier.voices as v, i (v.id)}
               {#if i !== voiceIdx}
                 <button type="button" class="voice-card" onclick={() => (voiceIdx = i)}>
-                  <span class="gz-meta">{v.dateline}</span>
+                  <span class="dateline">{v.dateline}</span>
                   <span class="voice-title">{v.title}</span>
                 </button>
               {/if}
             {/each}
           </div>
         {/if}
-      </section>
-    {/if}
+      </div>
+    </section>
+  {/if}
 
-    {#if dossier.archivalSilences}
-      <section id="silences" class="block">
-        <h2><span class="sec-n">{numeral("silences")}</span>Who the record leaves out{@render quill()}</h2>
-        <p class="silence">{dossier.archivalSilences}</p>
-      </section>
-    {/if}
+  {#if dossier.archivalTable}
+    {@const table = dossier.archivalTable}
+    {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
+    <section id="table" class="sec">
+      {@render kicker("table")}
+      <h2 class="sec-title">{table.title}</h2>
+      <ArchivalTableView {table} sourceTitle={tableSource?.title} {cites} />
+    </section>
+  {/if}
 
-    {#if dossier.archivalTable}
-      {@const table = dossier.archivalTable}
-      {@const tableSource = dossier.sources.find((s) => s.id === table.citationId)}
-      <section id="table" class="block">
-        <h2><span class="sec-n">{numeral("table")}</span>{table.title}</h2>
-        <ArchivalTableView {table} sourceTitle={tableSource?.title} {cites} />
-      </section>
-    {/if}
-
-    {#if dossier.contemporaries.length > 0}
-      <section id="sky" class="block">
-        <h2><span class="sec-n">{numeral("sky")}</span>Same sky, {formatYear(dossier.focalYear)}</h2>
-        <p class="gz-intro">Who else was alive that year, and how old they were.</p>
-        {#if lives}
-          <div class="reigns lives">
-            {#each lives.rows as row (row.p.id)}
-              <div class="reign">
-                {#snippet who()}
-                  <span class="name"><span class="age">{row.age >= 0 ? row.age : "–"}</span>{row.p.name}</span>
-                  <span class="role">{row.p.role} · {row.p.place}</span>
-                {/snippet}
-                {#if row.p.entitySlug}
-                  {@const slug = row.p.entitySlug}
-                  <a href={`/entity/${slug}`} class="reign-name" onclick={(ev) => peek(ev, slug)}>{@render who()}</a>
-                {:else}
-                  <span class="reign-name">{@render who()}</span>
-                {/if}
-                <div class="reign-track">
-                  <span class="bar" style:left={`${row.left}%`} style:width={`${row.w}%`}></span>
-                  <span class="focal" style:left={`${lives.focal}%`}></span>
-                </div>
-                <span class="reign-label">{formatYearSpan(row.p.birthYear, row.p.deathYear)}</span>
-              </div>
-            {/each}
-            <div class="reign axis-row" aria-hidden="true">
-              <span></span>
-              <div class="reign-axis">
-                {#each lives.ticks as t, i (t)}
-                  {@const at = (i / (lives.ticks.length - 1)) * 100}
-                  {#if Math.abs(at - lives.focal) > 11}
-                    <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
-                  {/if}
-                {/each}
-                <span class="focal-year" style:left={`${lives.focal}%`}>{formatYear(dossier.focalYear)}</span>
-              </div>
-              <span></span>
-            </div>
-          </div>
-        {/if}
-      </section>
-    {/if}
-
-    {#if dossier.entities.length > 0}
-      <section id="things" class="block">
-        <h2><span class="sec-n">{numeral("things")}</span>People, events, objects</h2>
-        {#if placedThings.length > 1}
-          <figure class="things-globe">
-            <MiniGlobe center={dossier.coords} pins={placedThings} fit label={`Where the people, events and objects of ${title.place} are`} />
-          </figure>
-        {/if}
-        <div class="things">
-          {#each dossier.entities as e (e.id)}
-            {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
-            {#snippet thing()}
-              {#if e.media}
-                <img decoding="async" {...responsiveImage(e.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={e.media.alt} loading="lazy" class="thing-img" />
-              {:else}
-                <span class="thing-img gz-frame" aria-hidden="true"></span>
-              {/if}
-              <span class="thing-kind">{KIND_LABEL[e.kind]} · {e.dateLabel}</span>
-              <span class="thing-name">{e.name}</span>
-              {#if e.media}<span class="thing-credit">{e.media.credit} · {e.media.license}</span>{/if}
-            {/snippet}
-            {#if href}
-              <a {href} class="thing">{@render thing()}</a>
-            {:else}
-              <div class="thing">{@render thing()}</div>
+  {#if dossier.entities.length > 0}
+    <section id="things" class="sec">
+      {@render kicker("things")}
+      <div class="things">
+        {#each dossier.entities as e (e.id)}
+          {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
+          <article class="thing" class:has-media={Boolean(e.media)}>
+            {#if e.media}
+              <img
+                decoding="async"
+                {...responsiveImage(e.media.url)}
+                sizes="(max-width: 700px) 92vw, 560px"
+                alt={e.media.alt}
+                loading="lazy"
+                width={e.media.width}
+                height={e.media.height}
+              />
             {/if}
-          {/each}
-        </div>
-      </section>
-    {/if}
+            <h3>{#if href}<a {href}>{e.name}</a>{:else}{e.name}{/if}</h3>
+            <p class="thing-blurb">{e.shortBlurb}</p>
+            <dl class="register">
+              <div><dt>{KIND_LABEL[e.kind]}</dt><dd>{e.dateLabel}</dd></div>
+              {#if e.media}<div><dt>Picture</dt><dd>{e.media.credit} · {e.media.license}</dd></div>{/if}
+            </dl>
+          </article>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
-    {#if dossier.multilingualPerspectives && dossier.multilingualPerspectives.length > 0}
-      <section id="perspectives" class="block">
-        <h2><span class="sec-n">{numeral("perspectives")}</span>In other languages{@render quill()}</h2>
-        <p class="gz-intro">How this moment is named and remembered across languages.</p>
-        <div class="persp-grid">
-          {#each dossier.multilingualPerspectives as p (`persp-${p.lang}`)}
-            <article class="persp-card" dir="auto">
-              <div class="persp-meta">
-                <span class="gz-label">{p.langLabel}</span>
-                {#if p.url}
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" class="gz-quiet-link gz-meta">
-                    {p.langLabel} Wikipedia
-                  </a>
-                {/if}
-              </div>
-              <h3 class="persp-title" lang={p.lang}>{p.nativeTitle}</h3>
-              {#if p.englishContrast}
-                <p class="persp-contrast">{p.englishContrast}</p>
-              {/if}
-              <p class="persp-summary" lang={p.lang}>
-                {p.summary}{@render cites([p.citationId])}
-              </p>
-            </article>
-          {/each}
-        </div>
-      </section>
-    {/if}
+  {#if dossier.contemporaries.length > 0}
+    <section id="sky" class="sec">
+      {@render kicker("sky")}
+      <ul class="sky">
+        {#each dossier.contemporaries as p (p.id)}
+          <li>
+            <span class="medal"><MiniGlobe center={REGION_CENTRE[p.region]} locator label={REGION_LABELS[p.region]} /></span>
+            <div>
+              <p class="step-kind" style:color={REGION_TONE[p.region].deep}>{REGION_LABELS[p.region]}</p>
+              <h3>
+                {#if p.entitySlug}
+                  {@const slug = p.entitySlug}
+                  <a href={`/entity/${slug}`} onclick={(ev) => peek(ev, slug)}>{p.name}</a>
+                {:else}{p.name}{/if}
+              </h3>
+              <p class="sky-years">{formatYearSpan(p.birthYear, p.deathYear)}</p>
+              <p class="sky-blurb">{p.blurb}</p>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
-    {#if dossier.historiographicalNote}
-      <section class="block note">
-        <h2>A note on the sources{@render quill()}</h2>
+  {#if dossier.multilingualPerspectives && dossier.multilingualPerspectives.length > 0}
+    <section id="perspectives" class="sec">
+      {@render kicker("perspectives")}
+      <div class="persp-grid">
+        {#each dossier.multilingualPerspectives as p (`persp-${p.lang}`)}
+          <article class="persp-card">
+            <p class="step-kind">
+              {#if p.url}<a href={p.url} target="_blank" rel="noopener noreferrer">{p.langLabel} Wikipedia</a>{:else}{p.langLabel}{/if}
+            </p>
+            <h3 class="persp-title" lang={p.lang} dir="auto">{p.nativeTitle}</h3>
+            {#if p.englishContrast}<p class="persp-contrast">{p.englishContrast}{@render cites([p.citationId])}</p>{/if}
+          </article>
+        {/each}
+      </div>
+    </section>
+  {/if}
+
+  {#if dossier.historiographicalNote}
+    <section class="sec">
+      <div class="col note">
+        <h2 class="sec-title">A note on the sources{@render quill()}</h2>
         <p>{dossier.historiographicalNote}</p>
-      </section>
+      </div>
+    </section>
+  {/if}
+
+  <section id="literature" class="sec">
+    {@render kicker("literature")}
+    {#if dossier.fromTheSource && dossier.fromTheSource.length > 0}
+      <FromTheSourceShelf notes={dossier.fromTheSource} focalYear={dossier.focalYear} sources={dossier.sources} sourcesHref="#sources" />
     {/if}
-
-    <section id="literature" class="block">
-      <h2><span class="sec-n">{numeral("literature")}</span>Primary works &amp; reading</h2>
-      {#if dossier.fromTheSource && dossier.fromTheSource.length > 0}
-        <FromTheSourceShelf
-          notes={dossier.fromTheSource}
-          focalYear={dossier.focalYear}
-          sources={dossier.sources}
-          sourcesHref="#sources"
-        />
-      {/if}
-      <LiteratureShelf
-        dossierSlug={dossier.slug}
-        region={dossier.region}
-        from={dossier.yearSpan[0]}
-        to={dossier.yearSpan[1]}
-        quotes={dossier.furtherReadingQuotes}
-        limit={6}
-      />
-    </section>
-
+    <LiteratureShelf
+      dossierSlug={dossier.slug}
+      region={dossier.region}
+      from={dossier.yearSpan[0]}
+      to={dossier.yearSpan[1]}
+      quotes={dossier.furtherReadingQuotes}
+      limit={6}
+    />
     <RabbitHoleStrip wikiLinks={dossier.wikiLinks} backlinks={dossier.backlinks} {onPeekEntity} />
-    <div class="sources-ornament"><Ornament /></div>
-    <section id="sources" class="block">
-      <h2><span class="sec-n">{numeral("sources")}</span>Sources</h2>
-      <SourceList sources={dossier.sources} />
-    </section>
-  </article>
-</div>
+  </section>
 
-{#if related.length > 0}
-<WhereNext
-  items={related.map((r) => ({
-    href: `/dossier/${r.card.slug}`,
-    kicker: r.view.tag,
-    tone: REGION_TONE[r.card.region].deep,
-    title: r.card.title,
-    meta: r.card.eraLabel,
-    ...(r.note ? { note: r.note } : {}),
-  }))}
-  action={{ href: globeHref, label: `Or see the world in ${formatYear(dossier.focalYear)} on the globe →` }}
-/>
-{/if}
+  <WhereNext items={whereNext} night={false} />
+
+  <!-- The record's foot, on night: how it was made, then every source it cites. -->
+  <section id="sources" class="record-foot night night-end">
+    <div class="foot-inner">
+      <div>
+        <p class="side-head">How this was made</p>
+        <ProvenanceSeal
+          {drafted}
+          sources={dossier.sources.length}
+          href="#sources"
+          model={dossier.synthesisMeta?.model}
+          promptVersion={dossier.synthesisMeta?.promptVersion}
+        />
+        {#if madeOn}<p class="made-on">Drafted {madeOn}. Quotations are never invented.</p>{/if}
+      </div>
+      <div>
+        <p class="side-head">Sources</p>
+        <SourceList sources={dossier.sources} />
+      </div>
+    </div>
+  </section>
 </div>
 
 <style>
-  .hero-text {
-    padding-bottom: 56px;
+  /* The cover. Its colours are custom properties set by the cover option on the page root. */
+  .dossier-cover {
+    background: var(--cover-bg);
+    color: var(--cover-fg);
   }
-  /* One line: where, in the region's tone, then when, in italic numerals. */
-  .kicker {
+  .cover-text {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 44px 32px 36px;
+  }
+  .cover-label {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 16px;
+    gap: 4px 20px;
     margin: 0;
   }
   .region {
     font: var(--type-label);
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--deep);
+    color: var(--cover-label);
   }
-  .era {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-variant-numeric: oldstyle-nums;
-    color: var(--ink-2);
+  .dates {
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    color: var(--cover-muted);
+    font-variant-numeric: lining-nums;
   }
   h1 {
     font: var(--type-display);
-    margin: 14px 0 18px;
+    max-width: 15em;
+    margin: 14px 0 16px;
     line-height: 1;
     letter-spacing: -0.012em;
-    color: #fff;
+    color: var(--cover-fg);
   }
-  .hero-sub {
-    font: var(--type-dek);
-    margin: 0;
-    max-width: 30em;
-    line-height: 1.4;
-    color: rgba(255, 255, 255, 0.86);
-  }
-
-  /* The locator globe stands at the cover's right, cut by its foot like a planet on the horizon. */
-  .hero-globe {
-    position: relative;
-    margin: 0 0 -64px;
-    width: 100%;
-    max-width: 520px;
-    justify-self: end;
-    z-index: 1;
-  }
-  .hero-globe figcaption {
-    position: absolute;
-    top: 12px;
-    right: 0;
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    color: rgba(255, 255, 255, 0.72);
-  }
-  .contents-m {
-    display: none;
-  }
-  /* The title proper is the place; the rest of the title is its second line, set smaller. */
-  /* A long title at the full display size ran to four or five lines (five at 80px for the 1857
-     dossier); long ones step down so the reader takes the title in at a glance. */
   h1.long {
-    font: var(--type-display);
-    line-height: 1.04;
+    font: var(--type-title);
+    line-height: 1.08;
   }
   .h1-theme {
-    display: block;
-    margin-top: 0.28em;
     font: var(--type-heading);
-    color: var(--ink-2);
-    text-wrap: balance;
+    display: block;
+    margin-top: 0.4em;
+    color: var(--cover-muted);
   }
-  .layout {
-    max-width: 1240px;
+  .dek {
+    font: var(--type-dek);
+    max-width: 34em;
+    margin: 0;
+    color: var(--cover-muted);
+  }
+  .dossier-cover :global(.plate) {
+    height: clamp(260px, 38vw, 480px);
+  }
+  .facts {
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 24px 32px 80px;
+    padding: 16px 32px 18px;
     display: flex;
-    align-items: flex-start;
-    gap: 64px;
-  }
-  .toc {
-    flex: 0 0 180px;
-    position: sticky;
-    top: 24px;
-    padding-top: 24px;
-    font-family: var(--serif);
+    flex-wrap: wrap;
+    gap: 6px 32px;
+    font-family: var(--sans);
     font-size: var(--fs-small);
-    font-weight: 400;
-    line-height: 1.4;
+    color: var(--cover-muted);
   }
-  .toc ol {
-    list-style: none;
-    margin: 16px 0 0;
-    padding: 0;
-    border-left: 1px solid var(--line-strong);
+  .facts b {
+    font-weight: 600;
+    color: var(--cover-fg);
+    font-variant-numeric: lining-nums;
   }
-  .toc a {
-    position: relative;
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    align-items: baseline;
-    padding: 5px 0 5px 0;
-    color: var(--ink-2);
-    transition: color 180ms ease;
+
+  /* Every section shares one measure: the text column of the opening, on a 1180px frame. */
+  .sec {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 72px 32px 0;
   }
-  .toc a::before {
-    content: "";
-    position: absolute;
-    left: -1px;
-    top: 7px;
-    bottom: 7px;
-    width: 2px;
-    background: var(--rubric);
-    transform: scaleY(0);
-    transition: transform 220ms ease;
-  }
-  .toc a:hover {
-    color: var(--ink);
-  }
-  .toc a[aria-current="location"] {
-    color: var(--ink);
-    font-style: italic;
-  }
-  .toc a[aria-current="location"]::before {
-    transform: scaleY(1);
-  }
-  .toc-n {
-    justify-self: center;
-    font-size: var(--fs-data);
-    font-style: normal;
-    letter-spacing: 0.04em;
-    color: var(--rubric);
-  }
-  .body {
-    flex: 999 1 560px;
-    min-width: 0;
+  .col {
     max-width: 640px;
-    padding-top: 24px;
   }
-  section[id] {
-    scroll-margin-top: 24px;
-  }
-  .block {
-    margin-top: 72px;
-  }
-  .sources-ornament {
-    margin-top: 88px;
-  }
-  .sources-ornament + .block {
-    margin-top: 36px;
-  }
-  /* Section numerals hang in the gutter, as in a printed book, instead of a rule and label above. */
-  .block h2,
-  .sec-label {
-    position: relative;
-  }
-  .sec-n {
-    position: absolute;
-    right: calc(100% + 18px);
-    top: 0.62em;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    font-weight: 400;
-    font-style: normal;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    color: var(--rubric);
-  }
-  .sec-label .sec-n {
-    top: 0.05em;
-  }
-  .sec-label {
+  .kicker {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0 0 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--ink);
     font: var(--type-label);
-    margin: 0 0 18px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .kn {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-dek);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--rubric);
+  }
+  .night .kn {
+    font-family: var(--sans);
+    font-style: normal;
+    font-size: var(--fs-label);
   }
   .quill {
     display: inline-flex;
-    margin-left: 12px;
-    vertical-align: 0.1em;
-    color: var(--muted);
-  }
-  .quill-key {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 8px 0 0 36px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
+    margin-left: auto;
     color: var(--muted);
   }
   .sr {
@@ -949,135 +770,22 @@ async function copyText(kind: "cite" | "share") {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .plates figure {
-    margin: 0 0 28px;
+  .sec-title {
+    font: var(--type-title);
+    margin: 0 0 16px;
   }
-  .plates img {
-    display: block;
-    width: 100%;
-    height: auto;
-    background: var(--field);
-  }
-  .plates a:hover img {
-    opacity: 0.92;
-  }
-  .plates figcaption {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 10px;
-  }
-  .plate-n {
+  .step-kind {
+    margin: 0 0 6px;
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--rubric);
+    color: var(--deep, var(--ink-2));
   }
-  .plate-name {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    line-height: 1.35;
+  .step-kind.shows {
+    color: var(--ink);
   }
-  .plate-credit,
-  .mn {
-    font-size: var(--fs-data);
-    font-weight: 500;
-    line-height: 1.45;
-    color: var(--muted);
-  }
-  .margin-note {
-    display: none;
-  }
-  /* A wide screen opens a margin to the right of the text: plates and source notes live there. */
-  @media (min-width: 1200px) {
-    .layout {
-      padding-right: calc(32px + 296px);
-    }
-    .plates,
-    .margin-note {
-      float: right;
-      clear: right;
-      width: 240px;
-      margin-right: -296px;
-    }
-    .margin-note {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 6px;
-      margin-bottom: 12px;
-      font-family: var(--sans);
-      font-style: normal;
-      text-align: left;
-    }
-    .mn {
-      display: block;
-      padding-left: 22px;
-      text-indent: -22px;
-      font-family: var(--sans);
-    }
-    .mn-n {
-      display: inline-block;
-      width: 22px;
-      text-indent: 0;
-      font-weight: 600;
-      color: var(--rubric);
-    }
-  }
-  @media (max-width: 1199px) {
-    .plates {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
-      gap: 16px;
-      margin-bottom: 36px;
-    }
-    .plates figure {
-      margin: 0;
-    }
-  }
-  /* A phone leads with the first plate; the others sit beside each other beneath it. */
-  @media (max-width: 600px) {
-    .plates {
-      grid-template-columns: 1fr 1fr;
-    }
-    .plates figure:first-child {
-      grid-column: 1 / -1;
-    }
-    .plates figure:not(:first-child) img {
-      aspect-ratio: 1;
-      object-fit: cover;
-    }
-  }
-  .block h2 {
-    font: var(--type-title);
-    margin: 0 0 10px;
-    line-height: 1.12;
-  }
-  .provenance {
-    margin: 0 0 28px;
-  }
-  .lede {
-    font: var(--type-title);
-    margin: 0 0 32px;
-    line-height: 1.2;
-  }
-  .reading p:first-child::first-line {
-    font: var(--type-lead);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--deep, var(--ink));
-  }
-  .reading p {
-    margin: 0 0 1.1em;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.68;
-    color: var(--reading);
-    font-variant-numeric: oldstyle-nums proportional-nums;
-    hanging-punctuation: first;
-    text-wrap: pretty;
+  .step-kind a {
+    color: inherit;
   }
   .cite {
     margin-left: 2px;
@@ -1090,199 +798,171 @@ async function copyText(kind: "cite" | "share") {
   .cite a {
     color: var(--rubric);
   }
-  .watch-title {
-    font: var(--type-label);
-    margin: 40px 0 16px;
-    letter-spacing: 0.16em;
+
+  /* The opening: headline, a Bodoni drop capital and an Archivo first line; beside it on a wide
+     screen, a side column with the contents and what to watch for that stays in view. */
+  .opening {
+    display: grid;
+    grid-template-columns: minmax(0, 640px) minmax(0, 280px);
+    justify-content: space-between;
+    gap: 48px;
+    padding-top: 56px;
+  }
+  .lede {
+    font: var(--type-title);
+    margin: 0 0 28px;
+    line-height: 1.15;
+  }
+  .reading p {
+    margin: 0 0 1.1em;
+    font-family: var(--serif);
+    font-size: var(--fs-text);
+    line-height: 1.7;
+    color: var(--reading);
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    hanging-punctuation: first;
+    text-wrap: pretty;
+  }
+  .reading p:first-child::first-letter {
+    font: var(--type-display);
+    float: left;
+    margin: 0.06em 0.1em 0 0;
+    line-height: 0.82;
+    color: var(--deep, var(--ink));
+  }
+  .reading p:first-child::first-line {
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    font-weight: 600;
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink);
   }
-  .chain {
+  .side {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+  .side-head {
+    margin: 0 0 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ink);
+    font: var(--type-label);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .watch-head {
+    margin-top: 32px;
+    color: var(--deep, var(--ink-2));
+  }
+  .toc ol {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .chain li {
+  .toc a,
+  .contents-m a {
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    gap: 0 10px;
-  }
-  .rail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .step-num {
-    font: var(--type-title);
-    line-height: 0.9;
-    color: var(--rubric);
-    font-variant-numeric: lining-nums;
-  }
-  .rail-line {
-    flex: 1;
-    width: 1px;
-    margin-top: 10px;
-    background: var(--line-strong);
-  }
-  .step-body {
-    padding-bottom: 36px;
-  }
-  .step-body h3 {
-    font: var(--type-heading);
-    margin: 6px 0 16px;
-    line-height: 1.3;
-  }
-  .beats {
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: baseline;
+    min-height: 32px;
+    padding: 3px 0;
     font-family: var(--serif);
-    margin: 0;
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 10px 16px;
     font-size: var(--fs-small);
-    font-weight: 400;
-    line-height: 1.6;
-  }
-  .beats dt {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    color: var(--muted);
-  }
-  .beats dd {
-    margin: 0;
-    color: var(--reading);
-  }
-  .step-detail {
-    font-family: var(--serif);
-    margin: 0;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.65;
-    color: var(--reading);
-  }
-  .facet-grid {
-    margin-top: 22px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    gap: 28px 32px;
-  }
-  .facet-grid h3 {
-    font: var(--type-heading);
-    margin: 10px 0 8px;
-    line-height: 1.35;
-  }
-  .facet-grid p {
-    font-family: var(--serif);
-    margin: 0;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.65;
     color: var(--ink-2);
   }
-  .insight {
-    padding: 28px 0 30px;
-    border-bottom: 1px solid var(--line);
-  }
-  .insight h3 {
-    font: var(--type-heading);
-    margin: 8px 0 10px;
-    line-height: 1.3;
-  }
-  .mechanism {
-    margin: 0 0 14px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.6;
-    color: var(--ink-2);
-  }
-  /* Body text of the deep dive: as large as the rest of the reading (it was 15px, and ran to ~90
-     characters a line on a desktop). Wider screens set it larger rather than narrower, because
-     its source notes hang in the margin beside it. */
-  .insight-body {
-    font-family: var(--serif);
-    margin: 0;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.7;
-    color: var(--reading);
-  }
-  @media (min-width: 900px) {
-    .insight-body {
-      font-size: var(--fs-text);
-    }
-  }
-  .myth {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 12px 40px;
-    padding: 24px 0 26px;
-    border-top: 1px solid var(--line);
-  }
-  .myth .gz-label {
-    margin-bottom: 8px;
-  }
-  .myth .gz-label {
-    color: var(--rubric);
-  }
-  .gz-label.shows {
+  .toc a:hover,
+  .toc a[aria-current="location"] {
     color: var(--ink);
   }
-  .myth-claim {
-    font: var(--type-dek);
+  .toc a[aria-current="location"] {
+    font-style: italic;
+  }
+  .toc-n {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--rubric);
+  }
+  .contents-m {
+    display: none;
+  }
+
+  /* The route plate: full width on night, with its key and an honest caption. */
+  .plate-band {
+    margin-top: 80px;
+  }
+  .plate-head {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 32px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px 48px;
+  }
+  .plate-head .kicker {
+    border-top: 0;
+    padding-top: 0;
+    margin-bottom: 10px;
+  }
+  .plate-title {
+    font: var(--type-title);
+    max-width: 18em;
     margin: 0;
-    line-height: 1.5;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: var(--sans);
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
-  .myth-evidence {
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .swatch {
+    width: 24px;
+    border-top: 2px solid var(--rubric);
+  }
+  .swatch.dashed {
+    border-top-style: dashed;
+  }
+  .plate-band :global(.plate) {
+    height: clamp(300px, 42vw, 560px);
+  }
+  .plate-caption {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 14px 32px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 24px;
     font-family: var(--serif);
-    margin: 0;
+    font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
-    line-height: 1.7;
-    color: var(--reading);
+    color: var(--muted);
   }
   .conn-list {
     list-style: none;
-    margin: 0;
+    margin: -24px 0 0;
     padding: 0;
   }
-  .conn-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 0 36px;
-    align-items: start;
-  }
-  .conn-map {
-    position: sticky;
-    top: 32px;
-    margin: 0;
-    padding-top: 18px;
-  }
-  .conn-map figcaption {
-    margin-top: 8px;
-    text-align: center;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    color: var(--muted);
-  }
   .conn-list li {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     gap: 4px;
     padding: 22px 0;
-    border-top: 1px solid var(--line);
-  }
-  .conn-list li.traced .conn-label {
-    color: var(--rubric);
-  }
-
-  .conn-list li:first-child {
-    border-top-color: var(--ink);
+    border-bottom: 1px solid var(--line);
   }
   .conn-when {
     display: flex;
@@ -1290,10 +970,10 @@ async function copyText(kind: "cite" | "share") {
     gap: 14px;
   }
   .conn-date {
-    font: var(--type-heading);
-    line-height: 1.1;
-    color: var(--ink);
-    font-variant-numeric: oldstyle-nums;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
   }
   .conn-kind {
     font: var(--type-label);
@@ -1301,76 +981,165 @@ async function copyText(kind: "cite" | "share") {
     text-transform: uppercase;
     color: var(--muted);
   }
-  .conn-what {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
   .conn-label {
     font: var(--type-heading);
-    line-height: 1.3;
   }
   .conn-route {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    margin: 8px 0 10px;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
     color: var(--ink-2);
-  }
-  .conn-sea {
-    position: relative;
-    width: 56px;
-    height: 10px;
-  }
-  .conn-sea::before {
-    content: "";
-    position: absolute;
-    left: 5px;
-    right: 7px;
-    top: 50%;
-    border-top: 1px solid var(--ink-2);
-  }
-  .conn-sea.dashed::before {
-    border-top-style: dashed;
-  }
-  .conn-sea::after {
-    content: "";
-    position: absolute;
-    right: 1px;
-    top: 1px;
-    width: 7px;
-    height: 7px;
-    background: var(--rubric);
-    transform: rotate(45deg);
   }
   .conn-summary {
     font-family: var(--serif);
-    max-width: 40em;
     font-size: var(--fs-text);
-    font-weight: 400;
+    line-height: 1.6;
+    color: var(--reading);
+  }
+
+  /* How it unfolded: Bodoni numerals hang in the margin beside each step. */
+  .chain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .chain li {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 22px 0 26px;
+    border-bottom: 1px solid var(--line);
+  }
+  .step-num {
+    font: var(--type-display);
+    line-height: 0.9;
+    color: var(--deep, var(--ink));
+    font-variant-numeric: lining-nums;
+  }
+  .chain h3,
+  .facet-grid h3,
+  .insight h3 {
+    font: var(--type-heading);
+    margin: 0 0 12px;
+  }
+  .beats {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 10px 16px;
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  .beats dt {
+    font-style: italic;
+    color: var(--muted);
+  }
+  .beats dd {
+    margin: 0;
+    color: var(--reading);
+  }
+  .step-detail,
+  .insight-body,
+  .facet-grid p {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-text);
+    line-height: 1.65;
+    color: var(--reading);
+  }
+  .facet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 32px 40px;
+  }
+  .insight {
+    padding: 0 0 28px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mechanism {
+    margin: 0 0 12px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--ink-2);
   }
-  .more {
-    margin-top: 6px;
+
+  /* Myth and evidence as a spread: what is said on the left in Bodoni italic, the record on the right. */
+  .myth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .myth > div {
+    padding: 24px 40px 28px 0;
+  }
+  .myth > div + div {
+    padding: 24px 0 28px 40px;
+    border-left: 1px solid var(--line);
+  }
+  .myth-claim {
+    font: var(--type-heading);
+    font-style: italic;
+    margin: 0;
+    line-height: 1.3;
+    color: var(--ink-2);
+  }
+  .myth-evidence {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.7;
+    color: var(--reading);
+  }
+
+  /* What the sources leave out, on night. */
+  .silence-band {
+    margin-top: 80px;
+  }
+  .silence-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 32px 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px 64px;
+    align-items: start;
+  }
+  .silence-inner .kicker {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .silence-title {
+    font: var(--type-title);
+    margin: 0;
+  }
+  .silence {
+    font: var(--type-heading);
+    font-style: italic;
+    margin: 0;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+
+  /* The ruling line: reigns to scale on one ruled axis; a phone reads it as a ruled list. */
+  .line-span {
+    margin: -12px 0 20px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--muted);
   }
   .reigns {
-    display: grid;
-    gap: 0;
-    margin-top: 8px;
     border-top: 1px solid var(--ink);
   }
   .reign {
     display: grid;
-    grid-template-columns: 210px minmax(0, 1fr) 150px;
+    grid-template-columns: 240px minmax(0, 1fr) 150px;
     gap: 18px;
     align-items: center;
-    min-height: 58px;
+    min-height: 56px;
     border-bottom: 1px solid var(--line);
   }
   .reign-name {
@@ -1379,30 +1148,20 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink);
   }
   .reign-name .name {
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.25;
+    font: var(--type-heading);
+    line-height: 1.2;
+  }
+  .reign.at-focal .reign-name .name {
+    color: var(--deep, var(--ink));
   }
   a.reign-name:hover .name {
-    color: var(--rubric);
-  }
-  .lives .age {
-    font: var(--type-heading);
-    display: inline-block;
-    min-width: 1.9em;
-    margin-right: 8px;
-    color: var(--rubric);
-    font-variant-numeric: lining-nums tabular-nums;
-  }
-  .lives .reign {
-    grid-template-columns: 240px minmax(0, 1fr) 140px;
+    text-decoration: underline 1px var(--rubric);
+    text-underline-offset: 4px;
   }
   .reign-name .role {
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
     color: var(--muted);
   }
   .reign-track {
@@ -1411,15 +1170,12 @@ async function copyText(kind: "cite" | "share") {
   }
   .reign-track .bar {
     position: absolute;
-    top: calc(50% - 2.5px);
-    height: 5px;
-    background: var(--ink);
+    top: calc(50% - 3px);
+    height: 6px;
+    background: var(--deep, var(--ink));
   }
   .reign-track .bar.consort {
     background: var(--lens-voices);
-  }
-  .reign:hover .reign-track .bar {
-    background: var(--rubric);
   }
   .reign-track .focal {
     position: absolute;
@@ -1432,7 +1188,6 @@ async function copyText(kind: "cite" | "share") {
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
     color: var(--ink-2);
     text-align: right;
     font-variant-numeric: oldstyle-nums;
@@ -1449,7 +1204,6 @@ async function copyText(kind: "cite" | "share") {
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
   }
@@ -1467,55 +1221,40 @@ async function copyText(kind: "cite" | "share") {
     transform: translateX(-100%);
   }
   .reign-axis .focal-year {
-    top: 6px;
     padding: 0 4px;
+    font: var(--type-label);
     font-style: normal;
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    font-stretch: 112%;
-    font-weight: 600;
     color: var(--rubric);
     background: var(--paper);
   }
-  .letter blockquote::before {
-    content: "“";
-    font: var(--type-title);
-    position: absolute;
-    left: -0.62em;
-    top: -0.1em;
-    line-height: 1;
-    color: var(--rubric);
-  }
+
+  /* A letter from the archive. */
   .letter {
     margin: 0;
-    padding: 28px 0 0;
-    border-top: 2px solid var(--ink);
   }
   .letter-head {
+    margin: 0;
+    font-family: var(--sans);
     font-size: var(--fs-data);
     color: var(--muted);
   }
   .dateline {
-    margin: 20px 0 12px;
+    margin: 16px 0 10px;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    font-weight: 400;
     color: var(--ink-2);
   }
   .letter blockquote {
     font: var(--type-dek);
-    position: relative;
     margin: 0;
     line-height: 1.45;
-    letter-spacing: -0.008em;
     text-wrap: pretty;
   }
   .letter-context {
-    font-family: var(--serif);
     margin: 16px 0 0;
+    font-family: var(--serif);
     font-size: var(--fs-small);
-    font-weight: 400;
     line-height: 1.6;
     color: var(--ink-2);
   }
@@ -1524,183 +1263,232 @@ async function copyText(kind: "cite" | "share") {
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 8px 16px;
-    margin-top: 18px;
-    padding-top: 14px;
+    gap: 0 16px;
+    margin-top: 16px;
     border-top: 1px solid var(--line);
   }
   .parties {
-    max-width: 30em;
-    font-size: var(--fs-small);
-    line-height: 1.55;
+    font-family: var(--sans);
+    font-size: var(--fs-data);
     color: var(--ink-2);
   }
   .letter-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 18px;
+    gap: 0 20px;
   }
   .other-voices {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 14px;
-    margin-top: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 0 24px;
+    margin-top: 16px;
   }
   .voice-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    text-align: left;
-    padding: 16px 0;
+    gap: 2px;
+    padding: 14px 0;
+    border: 0;
     border-top: 1px solid var(--line);
     background: none;
-    border-left: 0;
-    border-right: 0;
-    border-bottom: 0;
+    text-align: left;
+    color: var(--ink);
   }
-  .voice-card:hover {
-    border-color: var(--line-strong);
+  .voice-card .dateline {
+    margin: 0;
   }
   .voice-title {
     font-family: var(--serif);
     font-size: var(--fs-text);
-    font-weight: 400;
     line-height: 1.4;
   }
-  .silence {
-    font: var(--type-dek);
-    margin: 0;
-    max-width: 34em;
-    padding-left: 26px;
-    border-left: 2px solid var(--rubric);
-    line-height: 1.6;
-  }
+
+  /* Things that survive, as museum entries: the picture at its own proportions, then a register. */
   .things {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-    gap: 22px 18px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 48px 40px;
+    align-items: start;
   }
-  .thing {
-    display: flex;
-    flex-direction: column;
-    color: var(--ink);
-  }
-  .thing-img {
+  .thing img {
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    background: var(--field);
+    height: auto;
+    max-height: 640px;
+    object-fit: contain;
+    object-position: left bottom;
+    margin-bottom: 16px;
+    background: var(--paper-2);
   }
-  .thing-kind {
-    margin-top: 10px;
-    font-size: var(--fs-data);
-    color: var(--muted);
-  }
-  .thing-name {
-    margin-top: 4px;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.35;
-  }
-  a.thing:hover .thing-name {
-    color: var(--rubric);
-  }
-  .thing-credit {
-    margin-top: 4px;
-    font-size: var(--fs-data);
-    color: var(--muted);
-  }
-  .persp-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-    gap: 26px;
-  }
-  .persp-card {
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-  }
-  .persp-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .persp-title {
+  .thing h3 {
     font: var(--type-heading);
-    margin: 8px 0 6px;
+    margin: 0 0 6px;
   }
-  .persp-contrast {
-    margin: 0 0 8px;
+  .thing h3 a {
+    color: var(--ink);
+  }
+  .thing h3 a:hover {
+    text-decoration: underline 1px var(--rubric);
+    text-underline-offset: 4px;
+  }
+  .thing-blurb {
+    margin: 0 0 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink-2);
   }
-  .persp-summary {
+  .register {
+    margin: 0;
+    border-top: 1px solid var(--ink);
+  }
+  .register div {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .register dt {
+    font: var(--type-label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .register dd {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.6;
-    color: var(--reading);
+    color: var(--ink-2);
   }
-  .note {
-    padding-top: 30px;
-    border-top: 1px solid var(--line);
+
+  /* Meanwhile, elsewhere: each life with a small globe turned to its region. */
+  .sky {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 32px 40px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .sky li {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .medal {
+    display: block;
+    width: 56px;
+  }
+  .sky h3 {
+    font: var(--type-heading);
+    margin: 0;
+  }
+  .sky h3 a {
+    color: var(--ink);
+  }
+  .sky-years {
+    margin: 2px 0 6px;
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .sky-blurb {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  /* Seen from elsewhere: each language's own title, in its own script. CJK and Arabic fall back to
+     the reader's system faces (no web font is shipped for them yet). */
+  .persp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 8px 48px;
+  }
+  .persp-card {
+    padding: 18px 0 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .persp-title {
+    font: var(--type-display);
+    margin: 4px 0 10px;
+    line-height: 1.1;
+  }
+  .persp-title:lang(zh),
+  .persp-title:lang(ja),
+  .persp-title:lang(ko) {
+    font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    font-weight: 400;
+  }
+  .persp-title:lang(ar),
+  .persp-title:lang(fa),
+  .persp-title:lang(ur) {
+    font-family: "Noto Naskh Arabic", "Amiri", "Geeza Pro", "Times New Roman", serif;
+    font-weight: 400;
+  }
+  .persp-contrast {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.55;
+    color: var(--ink-2);
   }
   .note p {
+    margin: 0;
     font-family: var(--serif);
-    margin: 12px 0 0;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    line-height: 1.75;
+    font-size: var(--fs-text);
+    line-height: 1.7;
     color: var(--reading);
   }
+
+  /* The record's foot on night. */
+  .record-foot {
+    margin-top: 72px;
+  }
+  .foot-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 48px 32px 56px;
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: 32px 64px;
+  }
+  .record-foot .side-head {
+    border-top-color: var(--line-strong);
+  }
+  .made-on {
+    margin: 12px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+
   @media (max-width: 900px) {
-    .hero-globe figcaption {
-      position: static;
-      margin-top: 4px;
-      text-align: center;
+    .cover-text {
+      padding: 28px 20px 24px;
     }
-    .hero {
-      grid-template-columns: minmax(0, 1fr);
-      padding: 186px 20px 0;
-      gap: 0;
+    .facts {
+      padding: 14px 20px 16px;
+      gap: 4px 20px;
     }
-    .hero-text {
-      position: relative;
-      z-index: 2;
-      padding-bottom: 26px;
+    .sec {
+      padding: 56px 20px 0;
     }
-    h1 {
-      line-height: 1.02;
-      margin: 10px 0 12px;
+    .opening {
+      display: block;
+      padding-top: 32px;
     }
-    .conn-layout {
-      grid-template-columns: 1fr;
-    }
-    .conn-map {
-      position: static;
-      order: -1;
-      max-width: 300px;
-      margin: 0 auto 8px;
-    }
-    /* A small locator globe in the cover's top corner, cut by the edge; the same arcs are drawn
-       again, larger, in the Connections section. */
-    .hero-globe {
-      position: absolute;
-      top: -6px;
-      right: -52px;
-      width: 200px;
-      margin: 0;
-    }
-    .hero-globe figcaption,
-    .hero-globe :global(.place) {
+    .side .toc {
       display: none;
     }
-    /* On a phone the contents fold to one line; opened, they are a plain numbered list. */
+    .side {
+      position: static;
+    }
     .contents-m {
       display: block;
       margin: 0 20px;
@@ -1709,8 +1497,8 @@ async function copyText(kind: "cite" | "share") {
     .contents-m summary {
       display: flex;
       align-items: baseline;
-      justify-content: space-between;
-      padding: 14px 0;
+      min-height: 48px;
+      padding: 12px 0;
       cursor: pointer;
       list-style: none;
       font-family: var(--serif);
@@ -1723,8 +1511,6 @@ async function copyText(kind: "cite" | "share") {
     .contents-m summary::after {
       content: "+";
       margin-left: 12px;
-      font-size: var(--fs-dek);
-      line-height: 1;
       color: var(--muted);
     }
     .contents-m[open] summary::after {
@@ -1740,128 +1526,49 @@ async function copyText(kind: "cite" | "share") {
       list-style: none;
       margin: 0;
       padding: 0 0 12px;
-      columns: 2;
-      column-gap: 20px;
     }
-    /* The plates follow the briefing's text on a phone, so reading starts at once. */
-    #briefing {
-      display: flex;
-      flex-direction: column;
+    .plate-head,
+    .plate-caption {
+      padding-left: 20px;
+      padding-right: 20px;
     }
-    #briefing .plates {
-      order: 1;
-      margin: 36px 0 0;
+    .myth {
+      grid-template-columns: minmax(0, 1fr);
     }
-    #briefing .watch {
-      order: 2;
+    .myth > div,
+    .myth > div + div {
+      padding: 18px 0;
+      border-left: 0;
     }
-    .contents-m a {
-      display: grid;
-      grid-template-columns: 30px minmax(0, 1fr);
-      padding: 6px 0;
-      break-inside: avoid;
-      font-family: var(--serif);
-      font-size: var(--fs-small);
-      line-height: 1.3;
-      color: var(--ink-2);
+    .myth > div + div {
+      padding-top: 0;
     }
-    .contents-m .toc-n {
-      justify-self: start;
+    .silence-inner {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 40px 20px 48px;
     }
-    .sec-n {
-      position: static;
-      margin-right: 12px;
-      vertical-align: 0.35em;
+    .reign {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+      padding: 12px 0;
     }
-    /* The quill key returns at each drafted section's own mark; here it would push the story off
-       the first screen. */
-    .quill-key {
+    .reign-track,
+    .axis-row {
       display: none;
     }
-    .toc {
-      display: none;
-    }
-    .layout {
-      padding: 0 20px 56px;
-      border-top: 0;
-    }
-    section[id] {
-      scroll-margin-top: 64px;
-    }
-    .block {
-      margin-top: 52px;
-    }
-    .block h2 {
-      font: var(--type-title);
-    }
-    .lede {
-      font: var(--type-title);
-      line-height: 1.28;
-    }
-    .reading p {
-      font-size: var(--fs-text);
-    font-weight: 400;
+    .chain li {
+      grid-template-columns: 44px minmax(0, 1fr);
     }
     .beats {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2px;
     }
     .beats dd {
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
-    /* ".lives .reign" outranks a bare ".reign", so it is named here too, or the lifespans keep
-       their three desktop columns and push the page wider than a phone. */
-    .reign,
-    .lives .reign {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "name label"
-        "track track";
-      gap: 6px 12px;
-      padding: 8px 0;
-    }
-    .reign-name {
-      grid-area: name;
-    }
-    .reign-label {
-      grid-area: label;
-    }
-    .reign-track {
-      grid-area: track;
-    }
-    .axis-row {
-      grid-template-areas: "track track";
-    }
-    .axis-row > span {
-      display: none;
-    }
-    .reign-axis {
-      grid-area: track;
-    }
-    .letter blockquote {
-      font-size: var(--fs-dek);
-    font-weight: 400;
-    }
-    .silence {
-      font-size: var(--fs-dek);
-    font-weight: 400;
-      padding-left: 18px;
-    }
-  }
-  .things-globe {
-    max-width: 360px;
-    margin: 0 0 32px;
-  }
-  .letter-route {
-    float: right;
-    width: 200px;
-    margin: 0 0 16px 28px;
-  }
-  @media (max-width: 600px) {
-    .letter-route {
-      float: none;
-      width: 220px;
-      margin: 0 0 16px;
+    .foot-inner {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 40px 20px 48px;
     }
   }
 </style>

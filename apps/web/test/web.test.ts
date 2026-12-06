@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
+import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
@@ -216,6 +217,22 @@ describe("Glaze reading rules", () => {
         sources: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("placePlateLabels", () => {
+  it("letters the story's place first, flips at the frame edge and leaves out a name with no room", () => {
+    const frame = { width: 200, height: 100 };
+    const placed = placePlateLabels(
+      [
+        { name: "Cairo", x: 190, y: 50, width: 30, height: 14 },
+        { name: "Mali", x: 100, y: 50, width: 40, height: 14, focal: true },
+        { name: "Niani", x: 100, y: 52, width: 60, height: 120 },
+      ],
+      frame,
+    );
+    expect(placed.map((p) => p.name)).toEqual(["Mali", "Cairo"]);
+    expect(placed.find((p) => p.name === "Cairo")?.side).toBe("left");
   });
 });
 

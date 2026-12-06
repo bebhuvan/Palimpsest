@@ -39,8 +39,9 @@ const LINKS = [
   .site-footer {
     margin-top: 56px;
   }
-  /* After a "Where next" ending the night runs straight on into the foot, divided by one hairline. */
-  :global(body:has(.where-next)) .site-footer {
+  /* After a night ending ("Where next", a record's sources) the night runs straight on into the
+     foot, divided by one hairline. */
+  :global(body:has(.night-end)) .site-footer {
     margin-top: 0;
     border-top: 1px solid var(--line);
   }

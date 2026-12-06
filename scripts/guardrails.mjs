@@ -87,7 +87,7 @@ const TYPE_RULES = [
   [/font-size:(?!\s*(?:var\(--fs-[a-z]+\)|inherit);)[^;]*;/g, "raw font-size (use var(--fs-*))"],
   [/\bfont:(?!\s*(?:var\(--type-[a-z]+\)|inherit);)[^;]*;/g, "font shorthand (use var(--type-*))"],
   [/font-family:\s*var\(--display\)/g, "Bodoni set directly (use var(--type-*))"],
-  [/bodoni-moda\/(?!wght\.css)[\w-]+\.css/g, "Bodoni file with an optical-size axis"],
+  [/bodoni-moda\/(?!wght(?:-italic)?\.css)[\w-]+\.css/g, "Bodoni file with an optical-size axis"],
 ];
 for (const file of files.filter((f) => /^apps\/web\/src\/.+\.svelte$/.test(f))) {
   const text = readFileSync(join(ROOT, file), "utf8");

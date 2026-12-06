@@ -7,9 +7,11 @@ interface Props {
   counts: readonly (readonly [number, string])[];
   copied: "cite" | "share" | null;
   onCopy: (kind: "cite" | "share") => void;
+  /** How many sections the record has, said at the right end of the line. */
+  sections?: number;
 }
 
-const { globeHref, extra = null, counts, copied, onCopy }: Props = $props();
+const { globeHref, extra = null, counts, copied, onCopy, sections }: Props = $props();
 </script>
 
 <div class="colophon">
@@ -19,9 +21,13 @@ const { globeHref, extra = null, counts, copied, onCopy }: Props = $props();
     <button type="button" class="act" onclick={() => onCopy("cite")}>{copied === "cite" ? "Citation copied" : "Cite"}</button>
     <button type="button" class="act" onclick={() => onCopy("share")}>{copied === "share" ? "Link copied" : "Share"}</button>
   </div>
-  <p class="counts">
-    Built from {#each counts as [n, label], i (label)}<span class="n">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
-  </p>
+  {#if counts.length > 0}
+    <p class="counts">
+      Built from {#each counts as [n, label], i (label)}<span class="n">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
+    </p>
+  {:else if sections}
+    <p class="counts">{sections} sections</p>
+  {/if}
 </div>
 
 <style>

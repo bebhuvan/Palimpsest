@@ -5,6 +5,7 @@
 import type {
   ArcKind,
   BridgeCard,
+  Coords,
   InsightDiscipline,
   MapLens,
   WorldRegion,
@@ -186,4 +187,108 @@ export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string; pigm
     pigment: "#124852",
   },
   africa: { wash: "#E1ECD6", deep: "light-dark(#1D4F3F, #8FD1B0)", pigment: "#1D4F3F" },
+};
+
+/** Where each region's medallion globe turns: a rough centre of the region's land, not a capital. */
+export const REGION_CENTRE: Record<WorldRegion, Coords> = {
+  africa: [20, 2],
+  "west-asia-north-africa": [32, 28],
+  europe: [12, 50],
+  "east-asia": [115, 35],
+  "south-asia": [79, 22],
+  "southeast-asia-oceania": [115, 0],
+  "central-asia-steppe": [68, 45],
+  americas: [-80, 10],
+};
+
+/**
+ * Cover colours per region, for the three cover options the owner is choosing between (A jewel
+ * ground with white type, B white plate, C night). Derived from one mid-tone ground per region;
+ * contrast measured 2026-12-06 and recorded in PROGRESS.md: white on ground 6.8-9.2:1, label on
+ * ground 5.2-6.2:1, bright label on night 5.8-10.2:1, ground as a label on white 6.8-9.2:1.
+ */
+export const COVER_TONE: Record<
+  WorldRegion,
+  {
+    ground: string;
+    label: string;
+    ink: string;
+    sea: string;
+    land: string;
+    bright: string;
+    pale: string;
+  }
+> = {
+  africa: {
+    ground: "#1a6650",
+    label: "#c9ede3",
+    ink: "#0d3328",
+    sea: "#124738",
+    land: "#e4edea",
+    bright: "#75d1b7",
+    pale: "#d1e0dc",
+  },
+  "west-asia-north-africa": {
+    ground: "#16616c",
+    label: "#c9e9ed",
+    ink: "#0b3136",
+    sea: "#0f444c",
+    land: "#e3eced",
+    bright: "#75c5d1",
+    pale: "#d0dfe2",
+  },
+  europe: {
+    ground: "#2b4a9c",
+    label: "#c9d3ed",
+    ink: "#16254e",
+    sea: "#1e346d",
+    land: "#e6e9f3",
+    bright: "#758ed1",
+    pale: "#d5dbeb",
+  },
+  "east-asia": {
+    ground: "#8e2c27",
+    label: "#edcbc9",
+    ink: "#471614",
+    sea: "#631f1b",
+    land: "#f1e6e5",
+    bright: "#d17a75",
+    pale: "#e8d5d4",
+  },
+  "south-asia": {
+    ground: "#8a4419",
+    label: "#edd7c9",
+    ink: "#45220d",
+    sea: "#613012",
+    land: "#f1e9e3",
+    bright: "#d19875",
+    pale: "#e8dad1",
+  },
+  "southeast-asia-oceania": {
+    ground: "#33497f",
+    label: "#c9d4ed",
+    ink: "#1a2540",
+    sea: "#243359",
+    land: "#e7e9f0",
+    bright: "#7590d1",
+    pale: "#d6dbe5",
+  },
+  "central-asia-steppe": {
+    ground: "#6b3461",
+    label: "#edc9e7",
+    ink: "#361a31",
+    sea: "#4b2444",
+    land: "#ede7ec",
+    bright: "#d175c0",
+    pale: "#e1d6df",
+  },
+  americas: {
+    ground: "#7a5413",
+    label: "#ede0c9",
+    ink: "#3d2a0a",
+    sea: "#553b0d",
+    land: "#efeae3",
+    bright: "#d1af75",
+    pale: "#e4ddd0",
+  },
 };

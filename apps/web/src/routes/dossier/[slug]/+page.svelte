@@ -1,5 +1,7 @@
 <script lang="ts">
 import { REGION_LABELS } from "@palimpsest/schema";
+import { onMount } from "svelte";
+import { COVER_TONE } from "#lib/glaze.ts";
 import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -15,6 +17,18 @@ interface Props {
 const { data }: Props = $props();
 
 let peekSlug = $state<string | null>(null);
+
+/**
+ * The cover colour is still the owner's choice between A (jewel ground), B (white plate) and C
+ * (night). A is the default; on the dev server `?cover=b` or `?cover=c` flips it for comparison.
+ */
+let cover = $state<"a" | "b" | "c">("a");
+onMount(() => {
+  if (!import.meta.env.DEV) return;
+  const asked = new URLSearchParams(window.location.search).get("cover");
+  if (asked === "b" || asked === "c") cover = asked;
+});
+const coverTone = $derived(COVER_TONE[data.dossier.region]);
 const peekSummary = $derived(
   peekSlug ? data.dossier.peekDoors?.find((e) => e.slug === peekSlug) : undefined,
 );
@@ -61,10 +75,28 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="dossiers" />
-<main>
-  <DossierPage dossier={data.dossier} onPeekEntity={(slug) => (peekSlug = slug)} />
-</main>
+<div
+  class="cover-root"
+  data-cover={cover}
+  style:--rg={coverTone.ground}
+  style:--rg-label={coverTone.label}
+  style:--rg-ink={coverTone.ink}
+  style:--rg-sea={coverTone.sea}
+  style:--rg-land={coverTone.land}
+  style:--rg-bright={coverTone.bright}
+  style:--rg-pale={coverTone.pale}
+>
+  <SiteHeader current="dossiers" />
+  <main>
+    <DossierPage
+      dossier={data.dossier}
+      plateTiles={data.plateTiles}
+      realm={data.realm}
+      {cover}
+      onPeekEntity={(slug) => (peekSlug = slug)}
+    />
+  </main>
+</div>
 <SiteFooter />
 
 {#if peekSlug !== null}

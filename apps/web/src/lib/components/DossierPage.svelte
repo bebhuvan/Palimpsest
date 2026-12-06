@@ -33,6 +33,7 @@ import MiniGlobe from "./MiniGlobe.svelte";
 import Ornament from "./Ornament.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
+import WhereNext from "./WhereNext.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
 import { polityHref } from "#lib/polity-href.ts";
@@ -731,21 +732,17 @@ async function copyText(kind: "cite" | "share") {
 </div>
 
 {#if related.length > 0}
-  <section class="keep-going">
-    <div class="keep-inner">
-      <h2>Keep going</h2>
-      <div class="keep-grid">
-        {#each related as r (r.card.slug)}
-          <a href={`/dossier/${r.card.slug}`} class="keep-card">
-            <span class="gz-label keep-tag" style:color={REGION_TONE[r.card.region].deep}>{r.view.tag}</span>
-            <span class="keep-title">{r.card.title}</span>
-            <span class="gz-meta">{r.card.eraLabel}</span>
-            {#if r.note}<span class="keep-note">{r.note}</span>{/if}
-          </a>
-        {/each}
-      </div>
-    </div>
-  </section>
+<WhereNext
+  items={related.map((r) => ({
+    href: `/dossier/${r.card.slug}`,
+    kicker: r.view.tag,
+    tone: REGION_TONE[r.card.region].deep,
+    title: r.card.title,
+    meta: r.card.eraLabel,
+    ...(r.note ? { note: r.note } : {}),
+  }))}
+  action={{ href: globeHref, label: `Or see the world in ${formatYear(dossier.focalYear)} on the globe →` }}
+/>
 {/if}
 </div>
 
@@ -1661,51 +1658,6 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.75;
     color: var(--reading);
   }
-  .keep-going {
-    border-top: 1px solid var(--line);
-  }
-  .keep-inner {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 56px 32px 64px;
-  }
-  .keep-inner h2 {
-    font: var(--type-title);
-    margin: 0 0 24px;
-  }
-  .keep-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    gap: 14px;
-  }
-  .keep-card {
-    display: flex;
-    flex-direction: column;
-    color: var(--ink);
-    padding: 18px 0 0;
-    border-top: 1px solid var(--line-strong);
-  }
-  .keep-card:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-  .keep-title {
-    font: var(--type-heading);
-    margin: 10px 0 6px;
-    line-height: 1.3;
-    transition: color 180ms ease;
-  }
-  .keep-card:hover .keep-title {
-    color: var(--rubric);
-  }
-  .keep-note {
-    font-family: var(--serif);
-    margin-top: 10px;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    line-height: 1.55;
-    color: var(--ink-2);
-  }
   @media (max-width: 900px) {
     .hero-globe figcaption {
       position: static;
@@ -1894,9 +1846,6 @@ async function copyText(kind: "cite" | "share") {
       font-size: var(--fs-dek);
     font-weight: 400;
       padding-left: 18px;
-    }
-    .keep-inner {
-      padding: 40px 20px 48px;
     }
   }
   .things-globe {

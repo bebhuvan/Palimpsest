@@ -16,6 +16,7 @@ import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import RelationName from "#lib/components/RelationName.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
+import WhereNext from "#lib/components/WhereNext.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
@@ -451,25 +452,19 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           <span class="appears-role">{d.roleInStory}</span>
         </a>
       {/each}
-      {#if entity.relatedEntities.length > 0}
-        <section class="doors">
-          <h2 class="gz-kicker">Doors onward</h2>
-          <ul>
-            {#each entity.relatedEntities as r (r.slug)}
-              <li>
-                <a href={`/entity/${r.slug}`}>
-                  <span class="door-name">{r.name}</span>
-                  <span class="door-kind gz-aside">{KIND_META[r.kind].label.toLowerCase()}</span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
     </aside>
   </div>
 </main>
 
+{#if entity.relatedEntities.length > 0}
+  <WhereNext
+    items={entity.relatedEntities.map((r) => ({
+      href: `/entity/${r.slug}`,
+      kicker: KIND_META[r.kind].label,
+      title: r.name,
+    }))}
+  />
+{/if}
 <SiteFooter />
 
 <style>
@@ -827,38 +822,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font-weight: 400;
     line-height: 1.55;
     color: var(--ink-2);
-  }
-  .doors h2 {
-    margin: 0 0 6px;
-    font-family: var(--sans);
-    letter-spacing: 0;
-  }
-  .doors ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .doors a {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--line);
-    color: var(--ink);
-  }
-  .door-name {
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    font-weight: 400;
-  }
-  .doors a:hover .door-name {
-    color: var(--rubric);
-  }
-  .door-kind {
-    flex: none;
-    font-size: var(--fs-data);
-    color: var(--muted);
   }
   @media (max-width: 900px) {
     .record {

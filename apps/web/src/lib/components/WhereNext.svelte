@@ -1,0 +1,110 @@
+<script lang="ts">
+/** A record's last word, on night just before the foot: where the reader can go from here. */
+export interface WhereNextItem {
+  href: string;
+  title: string;
+  /** A short Archivo line above the title: a region, a kind, an everyday thing. */
+  kicker?: string;
+  /** Region tone for the kicker; the rubric when absent. */
+  tone?: string;
+  /** Italic line under the title: a date or span. */
+  meta?: string;
+  note?: string;
+}
+
+interface Props {
+  items: readonly WhereNextItem[];
+  heading?: string;
+  /** One more door in words after the list, such as the globe in this year. */
+  action?: { href: string; label: string } | null;
+}
+
+const { items, heading = "Where next", action = null }: Props = $props();
+</script>
+
+<section class="where-next night" aria-label={heading}>
+  <div class="inner">
+    <h2>{heading}</h2>
+    <ol>
+      {#each items as item (item.href)}
+        <li>
+          <a href={item.href}>
+            {#if item.kicker}<span class="kicker" style:color={item.tone}>{item.kicker}</span>{/if}
+            <span class="title">{item.title}</span>
+            {#if item.meta}<span class="meta">{item.meta}</span>{/if}
+            {#if item.note}<span class="note">{item.note}</span>{/if}
+          </a>
+        </li>
+      {/each}
+    </ol>
+    {#if action}<a class="act primary" href={action.href}>{action.label}</a>{/if}
+  </div>
+</section>
+
+<style>
+  .where-next {
+    margin-top: 56px;
+  }
+  .inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 56px 32px 40px;
+  }
+  h2 {
+    font: var(--type-display);
+    margin: 0 0 28px;
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    column-gap: 40px;
+  }
+  li {
+    border-top: 1px solid var(--line);
+  }
+  a:not(.act) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 44px;
+    padding: 16px 0 22px;
+    color: var(--ink);
+  }
+  .kicker {
+    font: var(--type-label);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--rubric);
+  }
+  .title {
+    font: var(--type-heading);
+  }
+  a:not(.act):hover .title {
+    text-decoration: underline 1px var(--rubric);
+    text-underline-offset: 5px;
+  }
+  .meta {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .note {
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  @media (max-width: 900px) {
+    .inner {
+      padding: 40px 20px 32px;
+    }
+    h2 {
+      font: var(--type-title);
+      margin-bottom: 16px;
+    }
+  }
+</style>

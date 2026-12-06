@@ -131,7 +131,8 @@
 }
 
 /* Actions as words in Archivo, one line under a cover; "primary" is the one cinnabar action. */
-.act {
+.act,
+.word {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
@@ -149,13 +150,24 @@
   transition: text-decoration-color 180ms ease;
 }
 
-.act:hover {
+.act:hover,
+.word:hover {
   color: var(--ink);
   text-decoration-color: currentColor;
 }
 
+/* A header door in words ("Search", "Index", "Surprise me", "Close"): the action style, wider set. */
+.word {
+  min-height: 44px;
+  font-weight: 600;
+  font-stretch: 112%;
+  letter-spacing: 0.04em;
+}
+
 .act.primary,
-.act.primary:hover {
+.act.primary:hover,
+.word.primary,
+.word.primary:hover {
   color: var(--rubric);
 }
 

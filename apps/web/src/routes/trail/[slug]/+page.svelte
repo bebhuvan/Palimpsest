@@ -8,6 +8,7 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
+import WhereNext from "#lib/components/WhereNext.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import type { PageData } from "./$types";
@@ -176,24 +177,19 @@ const jsonLd = $derived({
     <SourceList sources={trail.sources} />
   </section>
 
-  {#if data.others.length > 0}
-    <section class="others">
-      <h2>Other everyday things with long journeys</h2>
-      <ul>
-        {#each data.others as t (t.slug)}
-          <li>
-            <a href={`/trail/${t.slug}`}>
-              <span class="o-item">{t.everydayItem}</span>
-              <span class="o-title">{t.title}</span>
-              <span class="gz-aside">{formatYearSpan(t.yearSpan[0], t.yearSpan[1])}</span>
-            </a>
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
 </main>
 
+{#if data.others.length > 0}
+  <WhereNext
+    heading="Other long journeys"
+    items={data.others.map((t) => ({
+      href: `/trail/${t.slug}`,
+      kicker: t.everydayItem,
+      title: t.title,
+      meta: formatYearSpan(t.yearSpan[0], t.yearSpan[1]),
+    }))}
+  />
+{/if}
 <SiteFooter />
 
 <style>
@@ -448,56 +444,10 @@ const jsonLd = $derived({
     max-width: 760px;
     margin-top: 36px;
   }
-  .sources h2,
-  .others h2 {
+  .sources h2 {
     font: var(--type-title);
     margin: 0;
     line-height: 1.12;
-  }
-  .others {
-    margin-top: 80px;
-  }
-  .others ul {
-    list-style: none;
-    margin: 20px 0 0;
-    padding: 0;
-    columns: 2 420px;
-    column-gap: 56px;
-  }
-  .others li {
-    break-inside: avoid;
-  }
-  .others a {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 16px;
-    padding: 16px 0;
-    border-top: 1px solid var(--line);
-    color: var(--ink);
-  }
-  .others li:first-child a {
-    border-top-color: var(--ink);
-  }
-  .o-item {
-    font: var(--type-heading);
-    text-transform: capitalize;
-    transition: color 180ms ease;
-  }
-  .others a:hover .o-item {
-    color: var(--rubric);
-  }
-  .o-title {
-    grid-column: 1;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    color: var(--ink-2);
-  }
-  .others .gz-aside {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: baseline;
   }
   @media (max-width: 900px) {
     .trail {

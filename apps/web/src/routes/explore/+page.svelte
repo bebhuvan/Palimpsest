@@ -535,7 +535,7 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="explore" {query} />
+<SiteHeader current="explore" />
 
 <main class="explore">
   <form class="big-search" role="search" onsubmit={submit}>

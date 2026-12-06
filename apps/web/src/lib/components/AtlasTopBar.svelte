@@ -230,12 +230,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 
 <svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
-<SiteHeader>
+<SiteHeader onSurprise={onSurpriseMe}>
   {#snippet actions()}
     <div class="search-wrap" bind:this={searchWrapEl}>
       <button
         type="button"
-        class="search-trigger"
+        class="search-trigger word"
         aria-label="Search people, places, letters, years"
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
@@ -244,9 +244,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        <span class="gz-medal"><Icon name="search" size={18} /></span>
-        <span class="trigger-text">Search people, places, letters, years</span>
-        <kbd>/</kbd>
+        Search<kbd aria-hidden="true">/</kbd>
       </button>
 
       {#if searchOpen}
@@ -321,58 +319,34 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       {/if}
     </div>
 
-    <button type="button" class="gz-action surprise" aria-label="Surprise me" onclick={onSurpriseMe}>
-      <span class="gz-medal"><Icon name="wander" size={20} /></span><span class="label">Surprise me</span>
-    </button>
+    <button type="button" class="surprise word primary" onclick={onSurpriseMe}>Surprise me</button>
   {/snippet}
 </SiteHeader>
 
 <style>
   .search-wrap {
     position: relative;
-    flex: 0 1 380px;
+    flex: none;
   }
   .search-trigger {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 40px;
-    padding: 0;
-    border: 0;
-    border-bottom: 1px solid var(--line-strong);
-    background: none;
-    color: var(--muted);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    transition: border-color 180ms ease;
-    text-align: left;
-  }
-  .search-trigger:hover {
-    border-bottom-color: var(--ink);
-  }
-  .trigger-text {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    gap: 8px;
   }
   kbd {
-    flex: none;
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    border-bottom: 1px solid var(--line-strong);
     font: inherit;
-    font-size: var(--fs-data);
+    font-weight: 500;
     color: var(--muted);
   }
   .search-popover {
     position: absolute;
-    top: -1px;
-    left: 0;
+    top: 0;
     right: 0;
     z-index: 60;
-    min-width: 380px;
+    width: min(460px, calc(100vw - 40px));
     display: flex;
     flex-direction: column;
     max-height: min(78vh, 640px);
@@ -470,47 +444,19 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .palette-foot a {
     font-weight: 500;
   }
-  .surprise {
-    white-space: nowrap;
-  }
-  /* Mid widths: search and surprise keep their marks, lose their words, so the links never collide. */
-  @media (max-width: 1320px) {
-    .search-wrap {
-      flex: 0 0 auto;
-    }
-    .search-trigger {
-      width: 40px;
-      justify-content: center;
-      border-bottom-color: transparent;
-      color: var(--ink);
-    }
-    .trigger-text,
-    kbd,
-    .surprise .label {
-      display: none;
-    }
-  }
   @media (max-width: 860px) {
     .search-wrap {
       position: static;
-      flex: 0 0 44px;
     }
-    .search-trigger {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 0;
-      justify-content: center;
-      background: transparent;
-      color: var(--ink);
-    }
-    .trigger-text,
-    kbd {
+    /* Phones have no "/" key to hint at; "Surprise me" moves to the top of the index. */
+    kbd,
+    .surprise {
       display: none;
     }
     .search-popover {
       position: fixed;
       inset: 0;
+      width: auto;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
         env(safe-area-inset-left);
       min-width: 0;
@@ -528,15 +474,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     .search-input {
       font-family: var(--serif);
       font-size: var(--fs-small);
-    font-weight: 400;
-    }
-    .surprise .label {
-      display: none;
-    }
-    /* With its words hidden, the mark alone needs a finger-sized target. */
-    .surprise {
-      min-width: 44px;
-      justify-content: center;
+      font-weight: 400;
     }
   }
 </style>

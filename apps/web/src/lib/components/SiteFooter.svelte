@@ -39,6 +39,11 @@ const LINKS = [
   .site-footer {
     margin-top: 56px;
   }
+  /* After a "Where next" ending the night runs straight on into the foot, divided by one hairline. */
+  :global(body:has(.where-next)) .site-footer {
+    margin-top: 0;
+    border-top: 1px solid var(--line);
+  }
   .inner {
     max-width: 760px;
     margin: 0 auto;
@@ -86,15 +91,16 @@ const LINKS = [
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px 0;
+    gap: 0 28px;
     list-style: none;
     margin: 28px 0 0;
     padding: 0;
   }
-  li + li::before {
-    content: "·";
-    margin: 0 14px;
-    color: var(--rubric);
+  /* Links in words with space between them; separator dots were left hanging where a line wrapped. */
+  li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
   a:not(.brand) {
     font-family: var(--serif);

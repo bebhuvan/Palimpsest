@@ -1,21 +1,20 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
-import PalimpsestMark from "./PalimpsestMark.svelte";
-import Icon from "./Icon.svelte";
 
 interface Props {
-  /** Right-hand side: the home page passes its live search; other pages get a search link. */
+  /** The home page passes its live search in place of the "Search" link. */
   actions?: Snippet;
+  /** The home page's "Surprise me", offered again at the top of the index. */
+  onSurprise?: () => void;
   current?: "explore" | "culture" | "realms" | "trails" | "dossiers" | "about";
-  query?: string;
 }
 
-const { actions, current, query = "" }: Props = $props();
-let menuOpen = $state(false);
+const { actions, onSurprise, current }: Props = $props();
 
 const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
+let indexEl: HTMLDialogElement | undefined = $state();
 
 onMount(() => {
   let saved: string | null = null;
@@ -28,9 +27,8 @@ onMount(() => {
   dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 });
 
-function toggleTheme() {
-  dark = !dark;
-  const next = dark ? "dark" : "light";
+function setTheme(next: "light" | "dark") {
+  dark = next === "dark";
   document.documentElement.dataset.theme = next;
   try {
     localStorage.setItem(THEME_KEY, next);
@@ -40,22 +38,29 @@ function toggleTheme() {
 }
 
 const NAV = [
-  { id: "explore", label: "Explore", href: "/explore" },
-  { id: "culture", label: "Culture", href: "/culture" },
-  { id: "realms", label: "Realms", href: "/polity" },
-  { id: "trails", label: "Trails", href: "/explore#trails" },
-  { id: "dossiers", label: "Dossiers", href: "/explore#dossiers" },
-  { id: "about", label: "About", href: "/about" },
+  { id: "explore", label: "Explore", href: "/explore", line: "Search people, places, letters and years" },
+  { id: "culture", label: "Culture", href: "/culture", line: "What was made, sung and printed in any year" },
+  { id: "realms", label: "Realms", href: "/polity", line: "Every state and empire on the map, with its almanac" },
+  { id: "trails", label: "Trails", href: "/explore#trails", line: "Everyday things and the roads they travelled" },
+  { id: "dossiers", label: "Dossiers", href: "/explore#dossiers", line: "One place at one moment, read closely" },
 ] as const;
+
+const MORE = [
+  { id: "about", label: "About", href: "/about" },
+  { id: "credits", label: "Credits", href: "/credits" },
+  { id: "ai", label: "How AI is used", href: "/ai" },
+] as const;
+
+function surprise() {
+  indexEl?.close();
+  onSurprise?.();
+}
 </script>
 
 <header class="site-header">
-  <a href="/" class="brand" aria-label="Palimpsest, home">
-    <span class="mark"><PalimpsestMark /></span>
-    <span class="brand-name">Palimpsest</span>
-  </a>
+  <a href="/" class="wordmark">Palimpsest</a>
 
-  <nav aria-label="Primary" class="primary" class:open={menuOpen}>
+  <nav aria-label="Primary" class="nav">
     {#each NAV as item (item.id)}
       <a href={item.href} aria-current={current === item.id ? "page" : undefined}>{item.label}</a>
     {/each}
@@ -65,294 +70,258 @@ const NAV = [
     {#if actions}
       {@render actions()}
     {:else if current !== "explore"}
-      <!-- Explore carries its own search box; a second one in the header would only compete. -->
-      <form class="search-field" action="/explore" method="get" role="search">
-        <span class="gz-medal"><Icon name="search" size={18} /></span>
-        <label class="visually-hidden" for="site-search">Search the atlas</label>
-        <input id="site-search" name="q" type="search" value={query} placeholder="Search people, places, letters, years" />
-      </form>
-      <a class="search-link gz-medal" href="/explore" aria-label="Search"><Icon name="search" size={18} /></a>
+      <!-- Explore carries its own search box; a second door to it there would only compete. -->
+      <a class="word" href="/explore">Search</a>
     {/if}
-    <button
-      type="button"
-      class="theme-btn"
-      aria-label={dark ? "Use light pages" : "Use dark pages"}
-      title={dark ? "Light" : "Dark"}
-      onclick={toggleTheme}
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"></path>
-      </svg>
-    </button>
-    <button
-      type="button"
-      class="menu-btn"
-      aria-label={menuOpen ? "Close menu" : "Open menu"}
-      aria-expanded={menuOpen}
-      onclick={() => (menuOpen = !menuOpen)}
-    >
-      <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
-        {#if menuOpen}
-          <path d="M3 1l12 12M15 1L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-        {:else}
-          <path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-        {/if}
-      </svg>
-    </button>
+    <button type="button" class="word" aria-haspopup="dialog" onclick={() => indexEl?.showModal()}>Index</button>
   </div>
 </header>
+
+<!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Index". -->
+<dialog bind:this={indexEl} class="index night" aria-label="Index">
+  <div class="index-top">
+    <a href="/" class="wordmark" onclick={() => indexEl?.close()}>Palimpsest</a>
+    <button type="button" class="word" onclick={() => indexEl?.close()}>Close</button>
+  </div>
+  <div class="index-body">
+    {#if onSurprise}
+      <button type="button" class="word primary surprise" onclick={surprise}>Surprise me: open a story at random</button>
+    {/if}
+    <ol class="index-list">
+      <li>
+        <a href="/" onclick={() => indexEl?.close()}>
+          <span class="entry">The globe</span>
+          <span class="line">The world in any year, scrubbed through time</span>
+        </a>
+      </li>
+      {#each NAV as item (item.id)}
+        <li>
+          <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}>
+            <span class="entry">{item.label}</span>
+            <span class="line">{item.line}</span>
+          </a>
+        </li>
+      {/each}
+    </ol>
+    <div class="index-foot">
+      <nav aria-label="About the atlas" class="more">
+        {#each MORE as item (item.id)}
+          <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}
+            >{item.label}</a
+          >
+        {/each}
+      </nav>
+      <div class="pages" role="group" aria-label="Pages">
+        <span class="label">Pages</span>
+        <button type="button" class="word" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
+        <button type="button" class="word" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 
 <style>
   .site-header {
     position: relative;
     flex: none;
-    min-height: 72px;
+    min-height: 64px;
     display: flex;
     align-items: center;
     gap: 44px;
-    padding: 10px 28px;
-    border-bottom: 4px double var(--ink);
+    padding: 6px 28px;
+    border-bottom: 1px solid var(--line);
     background: var(--paper);
     z-index: 20;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--ink);
-  }
-  .brand:hover {
-    color: var(--ink);
-  }
-  .mark {
-    flex: none;
-    display: block;
-    width: 32px;
-    height: 32px;
-  }
-  /* The name alone, set in the reading face at a size that holds its own beside the mark. */
-  .brand-name {
+  .wordmark {
     font: var(--type-heading);
     line-height: 1;
     white-space: nowrap;
+    color: var(--ink);
   }
-  .primary {
+  .wordmark:hover {
+    color: var(--ink);
+  }
+  .nav {
     font: var(--type-label);
     display: flex;
-    gap: 30px;
-    letter-spacing: 0.16em;
+    gap: 28px;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  .primary a {
+  .nav a {
     position: relative;
     padding: 6px 0;
     color: var(--ink-2);
-    transition: color 180ms ease;
   }
-  .primary a::after {
+  .nav a:hover,
+  .nav a[aria-current="page"] {
+    color: var(--ink);
+  }
+  .nav a[aria-current="page"]::after {
     content: "";
     position: absolute;
-    left: 50%;
-    right: 50%;
-    bottom: 0;
-    height: 1.5px;
-    background: var(--ink);
-    transition:
-      left 240ms ease,
-      right 240ms ease;
-  }
-  .primary a:hover {
-    color: var(--ink);
-  }
-  .primary a[aria-current="page"] {
-    color: var(--ink);
-  }
-  .primary a[aria-current="page"]::after,
-  .primary a:hover::after {
     left: 0;
     right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: var(--rubric);
   }
   .actions {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 24px;
+    gap: 28px;
     min-width: 0;
     white-space: nowrap;
   }
-  @media (max-width: 1100px) {
-    .site-header {
-      gap: 28px;
-    }
-    .primary {
-      gap: 20px;
-    }
-    .actions {
-      gap: 14px;
-    }
+  .actions > :global(*) {
+    flex-shrink: 0;
   }
-  .search-field {
-    flex: 0 1 380px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border-bottom: 1px solid var(--line-strong);
-    transition: border-color 180ms ease;
-  }
-  .search-field:focus-within {
-    border-bottom-color: var(--ink);
-  }
-  .search-field .gz-medal {
-    --medal-size: 30px;
-  }
-  .search-field input {
-    flex: 1;
-    min-width: 0;
-    height: 38px;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-  }
-  .search-field input:focus {
-    font-style: normal;
-  }
-  .search-field input::placeholder {
-    color: var(--muted);
-  }
-  .search-link {
-    display: none;
-  }
-  .theme-btn {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
+
+  .index {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
     padding: 0;
     border: 0;
-    background: none;
-    color: var(--ink-2);
-    transition:
-      color 180ms ease,
-      transform 300ms ease;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .theme-btn:hover {
-    color: var(--ink);
-    transform: rotate(180deg);
+  .index::backdrop {
+    background: var(--night);
   }
-  .menu-btn {
-    display: none;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
+  .index-top {
+    display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    min-height: 64px;
+    padding: 6px 28px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    border-bottom: 1px solid var(--line);
+  }
+  .index-body {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 28px max(40px, env(safe-area-inset-bottom));
+  }
+  .surprise {
+    margin-bottom: 24px;
+  }
+  .index-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+    counter-reset: entry;
+  }
+  .index-list li {
+    border-top: 1px solid var(--line);
+    counter-increment: entry;
+  }
+  .index-list a {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 18px 0 20px;
+    color: var(--ink);
+  }
+  .index-list a::before {
+    content: counter(entry, decimal-leading-zero);
+    grid-row: 1 / span 2;
+    padding-top: 6px;
+    font: var(--type-label);
+    color: var(--rubric);
+  }
+  .entry {
+    font: var(--type-title);
+  }
+  .index-list a:hover .entry,
+  .index-list a[aria-current="page"] .entry {
+    text-decoration: underline 1px var(--rubric);
+    text-underline-offset: 6px;
+  }
+  .line {
+    margin-top: 4px;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .index-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 32px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 28px;
+  }
+  .more a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .pages {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .pages .label {
+    color: var(--muted);
+  }
+  .pages .word {
+    color: var(--ink-2);
+  }
+  .pages .word[aria-pressed="true"] {
+    color: var(--ink);
+    text-decoration-color: var(--rubric);
+  }
+
+  @media (max-width: 1100px) {
+    .nav {
+      display: none;
+    }
   }
   @media (max-width: 860px) {
-    /* Above the home page's story sheet (30) and year dock (31), so the menu and the full-screen
-       search that open from the header are never drawn underneath them. */
+    /* Above the home page's story sheet (30) and year dock (31), so the full-screen search that
+       opens from the header is never drawn underneath them. */
     .site-header {
       z-index: 32;
       min-height: 60px;
-      gap: 8px;
-      padding: 6px 10px 6px 16px;
+      gap: 16px;
+      padding: 4px 20px;
     }
-    .mark {
-      width: 30px;
-      height: 30px;
-    }
-    .brand-name {
-      font: var(--type-heading);
-    }
-    .menu-btn {
-      display: flex;
-    }
-    .primary {
-      display: none;
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      flex-direction: column;
-      gap: 0;
-      padding: 4px 16px 12px;
-      background: var(--paper);
-      border-bottom: 1px solid var(--line);
-      box-shadow: var(--shadow-float);
-    }
-    .primary.open {
-      display: flex;
-    }
-    .primary a {
-      display: flex;
-      align-items: center;
-      min-height: 48px;
-      font-size: var(--fs-data);
-      border-bottom: 1px solid var(--line);
-    }
-    .primary a::after {
-      display: none;
-    }
-    .search-field {
-      display: none;
-    }
-    .search-link {
-      --medal-size: 44px;
-      display: inline-grid;
-    }
-  }
-  /* Phones: every header button keeps its full 44px and a clear gap from its neighbour, so the
-     theme switch is never mis-tapped for Surprise me or the menu beside it. */
-  @media (max-width: 860px) {
-    .actions > :global(*) {
-      flex-shrink: 0;
-    }
-  }
-  /* Small phones: the home page puts four buttons beside the name; the name gives up a little size
-     so the buttons keep their room (below this they were squeezed together). */
-  @media (max-width: 420px) {
-    .site-header {
-      padding-left: 12px;
-    }
-    .brand {
-      gap: 8px;
-    }
-    .brand-name {
-      font: var(--type-heading);
-    }
-  }
-  @media (max-width: 380px) {
     .actions {
-      gap: 8px;
+      gap: 22px;
     }
-  }
-  /* The buttons keep their 44px, so on the narrowest screens the name gives way to the mark (the
-     link keeps its "Palimpsest, home" label); the home page's fourth button needs that room sooner.
-     Below this the name ran under the search button. */
-  @media (max-width: 310px) {
-    .brand-name {
-      display: none;
+    .index-top {
+      min-height: 60px;
+      padding-left: 20px;
+      padding-right: 20px;
     }
-  }
-  @media (max-width: 359px) {
-    .site-header:has(:global(.search-wrap)) .brand-name {
-      display: none;
+    .index-body {
+      padding: 20px 20px max(32px, env(safe-area-inset-bottom));
     }
-  }
-  /* Below this width the full search field crowds the menu; the search page is one tap away. */
-  @media (max-width: 1100px) {
-    .search-field {
-      display: none;
+    .index-list {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .search-link {
-      display: inline-grid;
+    .index-list a {
+      padding: 14px 0 16px;
+    }
+    .surprise {
+      margin-bottom: 12px;
     }
   }
 </style>

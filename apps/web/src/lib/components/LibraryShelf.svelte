@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
   formatYear,
+  LIBRARY_MAX_OFFSET,
   type LibraryAxis,
   type LibraryBook,
   type LibraryQueryResponse,
@@ -10,6 +11,7 @@ import {
   type WorldRegion,
   type Year,
 } from "@palimpsest/schema";
+import { untrack } from "svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
 import { iaCoverUrl, iaReadUrl, queryLibrary } from "#lib/library-client.ts";
 
@@ -31,7 +33,9 @@ let region = $state<WorldRegion | "all">("all");
 let response = $state<LibraryQueryResponse | null>(null);
 let books = $state<LibraryBook[]>([]);
 let unavailable = $state(false);
-let loading = $state(false);
+// Starts true so the prerendered page shows no "no books" message before the first answer.
+let loading = $state(true);
+let appendFailed = $state(false);
 let seq = 0;
 
 async function load(append: boolean): Promise<void> {
@@ -48,19 +52,22 @@ async function load(append: boolean): Promise<void> {
   if (mine !== seq) return;
   loading = false;
   if (res === null) {
-    unavailable = true;
+    // A failed "More" keeps the books already shown; only a failed first page hides the shelf.
+    if (append) appendFailed = true;
+    else unavailable = true;
     return;
   }
   unavailable = false;
+  appendFailed = false;
   response = res;
   books = append ? [...books, ...res.books.filter((b) => !books.some((x) => x.id === b.id))] : res.books;
 }
 
 $effect(() => {
-  // Reload whenever the page's year or window changes.
+  // Reload whenever the page's year or window changes; axis and region reload from their buttons.
   void year;
   void windowYears;
-  void load(false);
+  untrack(() => void load(false));
 });
 
 function chooseAxis(next: LibraryAxis): void {
@@ -86,7 +93,10 @@ function aboutLabel(book: LibraryBook): string | undefined {
 const regionTotal = $derived(
   response ? Object.values(response.regions).reduce((sum, n) => sum + n, 0) : 0,
 );
-const hasMore = $derived(response !== null && books.length < response.total);
+// The next page starts at books.length, and the Worker serves no offset past LIBRARY_MAX_OFFSET.
+const hasMore = $derived(
+  response !== null && books.length < response.total && books.length <= LIBRARY_MAX_OFFSET,
+);
 </script>
 
 {#if !unavailable}
@@ -114,7 +124,7 @@ const hasMore = $derived(response !== null && books.length < response.total);
           All regions
         </button>
         {#each WORLD_REGIONS as r (r)}
-          {#if (response?.regions[r] ?? 0) > 0}
+          {#if (response?.regions[r] ?? 0) > 0 || region === r}
             <button type="button" class="region-pill" aria-pressed={region === r} onclick={() => chooseRegion(r)}>
               {REGION_LABELS[r]} <span class="count tabular">{response?.regions[r]}</span>
             </button>
@@ -136,7 +146,7 @@ const hasMore = $derived(response !== null && books.length < response.total);
       <ol class="book-grid">
         {#each books as book (book.id)}
           <li class="book" style:--deep={book.region ? REGION_TONE[book.region].deep : "var(--muted)"}>
-            <a class="cover" href={iaReadUrl(book.iaId)} rel="noopener" target="_blank">
+            <a class="cover" href={iaReadUrl(book.iaId)} rel="noopener" target="_blank" aria-hidden="true" tabindex="-1">
               <img src={iaCoverUrl(book.iaId)} alt="" loading="lazy" decoding="async" width="96" height="128" />
             </a>
             <div class="book-body">
@@ -168,6 +178,7 @@ const hasMore = $derived(response !== null && books.length < response.total);
           <button type="button" class="gz-btn" disabled={loading} onclick={() => void load(true)}>
             {loading ? "Loading…" : "More from the shelf"}
           </button>
+          {#if appendFailed}<p class="gz-empty" role="status">Could not load more books. Try again.</p>{/if}
         </div>
       {/if}
     {/if}

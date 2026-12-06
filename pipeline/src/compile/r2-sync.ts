@@ -64,7 +64,7 @@ function collectTileUploads(tilesDir: string, bucket: string): UploadItem[] {
 function walkJsonFiles(dir: string, out: string[]): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (entry.name === "d1") continue;
+      if (entry.name === "d1" || entry.name === "d1-library") continue;
       walkJsonFiles(join(dir, entry.name), out);
     } else if (entry.name.endsWith(".json")) {
       out.push(join(dir, entry.name));

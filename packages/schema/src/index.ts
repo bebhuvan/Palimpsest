@@ -226,6 +226,9 @@ export {
   type WorldRegion,
 } from "./lenses.ts";
 export {
+  LIBRARY_MAX_OFFSET,
+  LIBRARY_MAX_WINDOW,
+  LIBRARY_SCHEMA_SQL,
   type LibraryAxis,
   LibraryAxisSchema,
   type LibraryBook,

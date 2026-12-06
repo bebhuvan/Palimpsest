@@ -53,14 +53,25 @@ const LANG_REGION: Partial<Record<WikisourceWorkLang, WorldRegion>> = {
   uk: "europe",
 };
 
+/** The work's own date, else a year in its author's life (`fromLifetime`, labelled as such). */
 function datedYear(
   row: WikisourceWorkRow,
-): { year: Year; precision: CultureDatePrecision } | undefined {
+): { year: Year; precision: CultureDatePrecision; fromLifetime: boolean } | undefined {
   const own = parseDateYearWithPrecision(row.date);
-  if (own !== undefined) return own;
+  if (own !== undefined) return { ...own, fromLifetime: false };
   const born = parseDateYearWithPrecision(row.authorBorn)?.year;
   const died = parseDateYearWithPrecision(row.authorDied)?.year;
-  return computeLifespanWorkYear(born, died);
+  const life = computeLifespanWorkYear(born, died);
+  return life === undefined ? undefined : { ...life, fromLifetime: true };
+}
+
+/** A page name from its URL; a malformed escape yields undefined instead of stopping the build. */
+function pageName(pageUrl: string): string | undefined {
+  try {
+    return decodeURIComponent(pageUrl.split("/wiki/")[1] ?? "");
+  } catch {
+    return undefined;
+  }
 }
 
 function regionOf(
@@ -108,11 +119,7 @@ function decideWikisourceRow(
   const dated = datedYear(row);
   if (dated === undefined) return { rejected: "undated" };
   if (place.region === undefined) return { rejected: "unplaced" };
-  const title = (
-    row.labelEn ??
-    row.labelNative ??
-    decodeURIComponent(row.pageUrl.split("/wiki/")[1] ?? "")
-  )
+  const title = (row.labelEn ?? row.labelNative ?? pageName(row.pageUrl) ?? "")
     .replace(/_/g, " ")
     .trim();
   const creator = row.authorEn ?? row.authorNative ?? "Anonymous";
@@ -125,10 +132,9 @@ function decideWikisourceRow(
     title: title.slice(0, 300),
     creator: creator.slice(0, 160),
     year: dated.year,
-    dateLabel:
-      row.date === undefined
-        ? `${formatCultureDateLabel(dated.year, "circa")}, in the author's lifetime`
-        : formatCultureDateLabel(dated.year, dated.precision),
+    dateLabel: dated.fromLifetime
+      ? `${formatCultureDateLabel(dated.year, "circa")}, in the author's lifetime`
+      : formatCultureDateLabel(dated.year, dated.precision),
     datePrecision: dated.precision,
     medium: type.medium satisfies CultureMedium,
     form: type.form,

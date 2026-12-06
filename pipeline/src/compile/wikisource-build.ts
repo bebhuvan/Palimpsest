@@ -50,6 +50,12 @@ export async function runWikisourceWorksBuild(
     report.languages.push({ lang, retrieved: harvested.retrieved, rows: harvested.rows.length });
     for (const row of harvested.rows) rows.push(row);
   }
+  if (report.missingLanguages.length > 0) {
+    // Pinning a partial set would drop every work of the missing languages from the next build.
+    throw new Error(
+      `Wikisource works not harvested for: ${report.missingLanguages.join(", ")}. Run npm run harvest:wikisource-works first.`,
+    );
+  }
   const { works, rejected } = compileWikisourceWorks(rows);
   const pinned = await pinCultureCatalog(
     vault,

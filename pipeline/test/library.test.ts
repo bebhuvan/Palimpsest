@@ -5,6 +5,7 @@ import {
   cleanOpeningText,
   decideRecord,
   groupVolumes,
+  isUnsignedRun,
   openingProblem,
   parseCreator,
   printedPlace,
@@ -114,9 +115,21 @@ describe("library catalogue rules", () => {
     expect(books[0]).toMatchObject({
       iaId: "set03",
       volumes: 3,
-      downloads: 600,
+      downloads: 300,
       otherIaIds: ["set02", "set01"],
     });
+  });
+
+  it("treats an unsigned run of ten or more scans with no subjects as a magazine", () => {
+    const issue = decideRecord(
+      { ...base, title: "The Atlantic, v. 1", creator: undefined },
+      "toronto",
+    );
+    if (!("book" in issue)) throw new Error("issue should be kept");
+    const run = { ...issue.book, creator: undefined, subjects: [], volumes: 125 };
+    expect(isUnsignedRun(run)).toBe(true);
+    expect(isUnsignedRun({ ...run, volumes: 9 })).toBe(false);
+    expect(isUnsignedRun({ ...run, subjects: ["Spain -- History Sources"] })).toBe(false);
   });
 
   it("scores a catalogue of hundreds of thousands of books without overflowing the stack", () => {

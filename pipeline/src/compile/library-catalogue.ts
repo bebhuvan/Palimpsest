@@ -391,14 +391,30 @@ export function groupVolumes(candidates: readonly Candidate[]): LibraryBook[] {
       ...lead,
       volumes: group.length,
       otherIaIds: sorted.slice(1, 41).map((b) => b.iaId),
-      downloads: group.reduce((sum, b) => sum + b.downloads, 0),
+      // A set ranks by its most-read volume: summing would lift a magazine's 200 issues above any book.
+      downloads: lead.downloads,
     };
   });
 }
 
+const UNSIGNED_RUN_MIN_VOLUMES = 10;
+
+/**
+ * An unsigned run of ten or more scans with no subject headings is a magazine the title rules
+ * missed (The Atlantic, Stead's Review, The Forum): in the 2026-12 catalogue 328 such sets were
+ * almost all periodicals, against a handful of text series.
+ */
+export function isUnsignedRun(book: LibraryBook): boolean {
+  return (
+    book.creator === undefined &&
+    book.subjects.length === 0 &&
+    book.volumes >= UNSIGNED_RUN_MIN_VOLUMES
+  );
+}
+
 /**
  * Importance 0–100: how much a book is read (log of downloads, against the most-read book), plus
- * a fairness lift for books about places outside Europe and North America, and a rarity lift for
+ * a fairness lift for books about places outside Europe and the Americas, and a rarity lift for
  * books printed before 1700.
  */
 export function scoreImportance(books: readonly LibraryBook[]): LibraryBook[] {

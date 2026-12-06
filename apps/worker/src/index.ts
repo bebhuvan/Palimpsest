@@ -23,7 +23,7 @@ const SEARCH_PARAMS = ["q", "kind", "region", "from", "to", "limit"] as const;
 const GROUND_PARAMS = ["lat", "lon", "year"] as const;
 const CULTURE_PARAMS = ["year", "window", "q", "limit", "offset", "medium", "region"] as const;
 const NEARBY_WIKI_PARAMS = ["lat", "lon"] as const;
-const LIBRARY_PARAMS = ["year", "window", "axis", "region", "q", "limit", "offset"] as const;
+const LIBRARY_PARAMS = ["year", "window", "axis", "region", "limit", "offset"] as const;
 
 /** Snap lat/lon to the 0.05-degree grid so nearby clicks share one cached answer. */
 function roundCoordParam(name: string, value: string): string {
@@ -192,9 +192,10 @@ export default {
     }
 
     if (url.pathname === "/api/v1/library") {
+      // A non-GET request keeps its method, so the handler refuses it rather than computing uncached.
       const key = canonicalCacheRequest(request, url, LIBRARY_PARAMS);
       return withEdgeCache(key, ctx, () =>
-        runApiRoute("library_error", () => handleLibraryRequest(new URL(key.url), env.LIBRARY_DB)),
+        runApiRoute("library_error", () => handleLibraryRequest(key, env.LIBRARY_DB)),
       );
     }
 

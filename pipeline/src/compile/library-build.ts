@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { LibraryBook, WorldRegion } from "@palimpsest/schema";
+import { LIBRARY_SCHEMA_SQL, type LibraryBook, type WorldRegion } from "@palimpsest/schema";
 import {
   LIBRARY_COLLECTIONS,
   type LibraryCollectionKey,
@@ -10,30 +10,25 @@ import { escapeSql, pushChunkStatements } from "./culture-d1.ts";
 import {
   decideRecord,
   groupVolumes,
+  isUnsignedRun,
   type LibraryRejection,
   scoreImportance,
 } from "./library-catalogue.ts";
 
 /**
  * Doing: reads the harvested library catalogues, runs the deciding rules over all of them together
- * (so a book scanned by two libraries becomes one book), and writes the SQL that loads the separate
+ * (copies with the same title, creator and year become one book, even across libraries), and writes the SQL that loads the separate
  * `palimpsest-library` D1 database plus a report of what was kept and why the rest was left out.
  */
 
 export const LIBRARY_D1_DATABASE = "palimpsest-library";
 const ROWS_PER_FILE = 20_000;
 
-const LIBRARY_SCHEMA_SQL = [
-  "DROP TABLE IF EXISTS library_fts;",
-  "DROP TABLE IF EXISTS library_books;",
-  "CREATE TABLE library_books (id TEXT PRIMARY KEY, printed_year INTEGER NOT NULL, printed_uncertain INTEGER NOT NULL, about_from INTEGER, about_to INTEGER, region TEXT, importance REAL NOT NULL, title TEXT NOT NULL, creator TEXT, subjects TEXT NOT NULL, payload_json TEXT NOT NULL);",
-  "CREATE INDEX idx_library_printed ON library_books(printed_year, importance DESC);",
-  "CREATE INDEX idx_library_about ON library_books(about_from, about_to);",
-  "CREATE VIRTUAL TABLE library_fts USING fts5(title, creator, subjects, content='library_books', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2');",
-].join("\n");
-
 const INSERT_PREFIX =
-  "INSERT INTO library_books (id, printed_year, printed_uncertain, about_from, about_to, region, importance, title, creator, subjects, payload_json) VALUES\n";
+  "INSERT INTO library_books (id, printed_year, year_rank, year_region_rank, about_from, about_to, region, importance, payload_json) VALUES\n";
+
+/** Unplaced books are counted under the empty region. */
+const UNPLACED = "";
 
 export interface LibraryBuildReport {
   generatedAt: string;
@@ -48,22 +43,74 @@ export interface LibraryBuildReport {
   files: string[];
 }
 
-function tuple(book: LibraryBook): string {
+interface Ranks {
+  year?: number;
+  yearRegion?: number;
+}
+
+/** Each dated book's place within its printed year, and within its year and region, best first. */
+function rankBooks(books: readonly LibraryBook[]): Map<string, Ranks> {
+  const ordered = [...books].sort(
+    (a, b) => b.importance - a.importance || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  const seen = new Map<string, number>();
+  const next = (key: string): number => {
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n;
+  };
+  const ranks = new Map<string, Ranks>();
+  for (const book of ordered) {
+    if (book.printedYearUncertain) continue;
+    const r: Ranks = { year: next(`${book.printedYear}`) };
+    if (book.region !== undefined) r.yearRegion = next(`${book.printedYear}|${book.region}`);
+    ranks.set(book.id, r);
+  }
+  return ranks;
+}
+
+function tuple(book: LibraryBook, ranks: Ranks | undefined): string {
   return `(${[
     book.id,
     book.printedYear,
-    book.printedYearUncertain ? 1 : 0,
+    ranks?.year,
+    ranks?.yearRegion,
     book.aboutFrom,
     book.aboutTo,
     book.region,
     book.importance,
-    book.title,
-    book.creator,
-    book.subjects.join(" ; "),
     JSON.stringify(book),
   ]
     .map(escapeSql)
     .join(",")})`;
+}
+
+function countStatements(books: readonly LibraryBook[]): string[] {
+  const years = new Map<string, number>();
+  const periods = new Map<string, number>();
+  for (const book of books) {
+    const region = book.region ?? UNPLACED;
+    if (!book.printedYearUncertain) {
+      const key = `${book.printedYear},${escapeSql(region)}`;
+      years.set(key, (years.get(key) ?? 0) + 1);
+    }
+    if (book.aboutFrom !== undefined && book.aboutTo !== undefined) {
+      const key = `${book.aboutFrom},${book.aboutTo},${escapeSql(region)}`;
+      periods.set(key, (periods.get(key) ?? 0) + 1);
+    }
+  }
+  const lines: string[] = [];
+  pushChunkStatements(
+    lines,
+    "INSERT INTO library_year_counts (printed_year, region, n) VALUES\n",
+    [...years].map(([key, n]) => `(${key},${n})`),
+  );
+  pushChunkStatements(
+    lines,
+    "INSERT INTO library_period_counts (about_from, about_to, region, n) VALUES\n",
+    [...periods].map(([key, n]) => `(${key},${n})`),
+  );
+  return lines;
 }
 
 function writeSeedFiles(outDir: string, books: readonly LibraryBook[]): string[] {
@@ -71,14 +118,21 @@ function writeSeedFiles(outDir: string, books: readonly LibraryBook[]): string[]
   for (const name of readdirSync(outDir)) {
     if (/^(?:schema|seed-library-\d+)\.sql$/.test(name)) unlinkSync(join(outDir, name));
   }
-  writeFileSync(join(outDir, "schema.sql"), `${LIBRARY_SCHEMA_SQL}\n`, "utf8");
+  writeFileSync(
+    join(outDir, "schema.sql"),
+    `${LIBRARY_SCHEMA_SQL}\n${countStatements(books).join("\n")}\n`,
+    "utf8",
+  );
   const files = ["schema.sql"];
+  const ranks = rankBooks(books);
   for (let start = 0; start < books.length; start += ROWS_PER_FILE) {
     const lines: string[] = [];
-    pushChunkStatements(lines, INSERT_PREFIX, books.slice(start, start + ROWS_PER_FILE).map(tuple));
-    if (start + ROWS_PER_FILE >= books.length) {
-      lines.push("INSERT INTO library_fts(library_fts) VALUES('rebuild');");
-    }
+    const chunk = books.slice(start, start + ROWS_PER_FILE);
+    pushChunkStatements(
+      lines,
+      INSERT_PREFIX,
+      chunk.map((book) => tuple(book, ranks.get(book.id))),
+    );
     const name = `seed-library-${String(files.length).padStart(2, "0")}.sql`;
     writeFileSync(join(outDir, name), `${lines.join("\n")}\n`, "utf8");
     files.push(name);
@@ -133,9 +187,18 @@ export async function decideLibrary(
       }
     }
   }
-  const books = scoreImportance(groupVolumes(candidates)).sort(
-    (a, b) => b.importance - a.importance,
-  );
+  if (report.missingCollections.length > 0) {
+    // A partial build would replace the whole live shelf on the next remote seed.
+    throw new Error(
+      `Library catalogues not harvested: ${report.missingCollections.join(", ")}. Run npm run harvest:library first.`,
+    );
+  }
+  const grouped = groupVolumes(candidates).filter((book) => {
+    if (!isUnsignedRun(book)) return true;
+    report.rejected.periodical = (report.rejected.periodical ?? 0) + 1;
+    return false;
+  });
+  const books = scoreImportance(grouped).sort((a, b) => b.importance - a.importance);
   return { books, report };
 }
 

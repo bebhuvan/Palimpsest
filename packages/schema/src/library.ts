@@ -52,16 +52,40 @@ export type LibraryBook = z.infer<typeof LibraryBookSchema>;
 export const LibraryAxisSchema = z.enum(["printed", "about"]);
 export type LibraryAxis = z.infer<typeof LibraryAxisSchema>;
 
+/** Widest year window the shelf asks for (the Culture page's widest is ±50). */
+export const LIBRARY_MAX_WINDOW = 50;
+/** Deepest page offset served: deep offsets make D1 read every skipped row. */
+export const LIBRARY_MAX_OFFSET = 600;
+
 export const LibraryQueryResponseSchema = z.object({
   schemaVersion: z.literal(1),
   year: YearSchema,
-  window: z.number().int().min(0).max(500),
+  window: z.number().int().min(0).max(LIBRARY_MAX_WINDOW),
   axis: LibraryAxisSchema,
   total: z.number().int().nonnegative(),
   regions: z.record(WorldRegionSchema, z.number().int().nonnegative()),
   books: z.array(LibraryBookSchema),
 });
 export type LibraryQueryResponse = z.infer<typeof LibraryQueryResponseSchema>;
+
+/**
+ * Tables of the `palimpsest-library` D1, shared by the pipeline that writes them and the Worker
+ * that reads them. The shelf reads a year window, most-read first. Ranking every book within its printed year (and
+ * year and region) lets the worker read only each year's top rows instead of the whole window;
+ * the count tables give the per-region totals without touching the books at all.
+ */
+export const LIBRARY_SCHEMA_SQL = [
+  "DROP TABLE IF EXISTS library_fts;",
+  "DROP TABLE IF EXISTS library_books;",
+  "DROP TABLE IF EXISTS library_year_counts;",
+  "DROP TABLE IF EXISTS library_period_counts;",
+  "CREATE TABLE library_books (id TEXT PRIMARY KEY, printed_year INTEGER NOT NULL, year_rank INTEGER, year_region_rank INTEGER, about_from INTEGER, about_to INTEGER, region TEXT, importance REAL NOT NULL, payload_json TEXT NOT NULL);",
+  "CREATE INDEX idx_library_year_rank ON library_books(printed_year, year_rank) WHERE year_rank IS NOT NULL;",
+  "CREATE INDEX idx_library_year_region_rank ON library_books(region, printed_year, year_region_rank) WHERE year_region_rank IS NOT NULL;",
+  "CREATE INDEX idx_library_about ON library_books(about_from, about_to) WHERE about_from IS NOT NULL;",
+  "CREATE TABLE library_year_counts (printed_year INTEGER NOT NULL, region TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (printed_year, region));",
+  "CREATE TABLE library_period_counts (about_from INTEGER NOT NULL, about_to INTEGER NOT NULL, region TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (about_from, about_to, region));",
+].join("\n");
 
 /** MARC language codes (and the full names some catalogues use) → English names. */
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -134,7 +158,7 @@ const LANGUAGE_BY_NAME = new Map(Object.values(LANGUAGE_NAMES).map((n) => [n.toL
  * what the book is about.
  */
 export function libraryBookLine(book: Pick<LibraryBook, "lang" | "subjects">): string | undefined {
-  const code = book.lang?.toLowerCase();
+  const code = book.lang?.toLowerCase().replace(/[.,;\s]+$/, "");
   const language =
     code === undefined ? undefined : (LANGUAGE_NAMES[code] ?? LANGUAGE_BY_NAME.get(code));
   const subjects = [

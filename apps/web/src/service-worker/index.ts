@@ -1,6 +1,7 @@
 import { version } from "$app/env";
 import { immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
+import { decide } from "./route.ts";
 
 /*
  * The installed app's offline memory. Every deploy has its own `version`, so a new edition installs
@@ -11,7 +12,8 @@ import { self } from "$app/service-worker";
  *           saved on install and served from the device first
  *   pages   pages the reader has opened, served at once and refreshed behind the scenes
  *   data    the JSON the pages read, served the same way
- *   images  pictures the reader has seen, fetched fresh while online and kept for offline
+ *   images  pictures the reader has seen (this site's, and others' that allow it), fetched fresh
+ *           while online and kept for offline
  *
  * Never touched: map tiles (huge byte-range archives that already sit on Cloudflare's CDN), any
  * request with a Range header, audio and video, and anything that is not a GET.
@@ -93,10 +95,7 @@ async function fromShell(request: Request): Promise<Response> {
   return cached ?? fetch(request);
 }
 
-/**
- * Pages answer from the device when they can and refresh in the background; the query string is
- * ignored because every page is prerendered and reads its query in the browser.
- */
+/** Pages answer from the device when they can and refresh in the background. */
 async function page(event: FetchEvent, url: URL): Promise<Response> {
   const key = url.origin + url.pathname;
   const cached =
@@ -121,6 +120,21 @@ async function page(event: FetchEvent, url: URL): Promise<Response> {
   }
 }
 
+/** A page whose address has a query: the network answers, and the saved page only when offline. */
+async function freshPage(event: FetchEvent, url: URL): Promise<Response> {
+  try {
+    return await fetch(event.request);
+  } catch {
+    const key = url.origin + url.pathname;
+    return (
+      (await caches.match(key, { cacheName: PAGES, ignoreVary: true })) ??
+      (await caches.match(key, { cacheName: SHELL, ignoreVary: true })) ??
+      (await caches.match(OFFLINE_PAGE, { cacheName: SHELL, ignoreVary: true })) ??
+      Response.error()
+    );
+  }
+}
+
 async function staleWhileRevalidate(event: FetchEvent): Promise<Response> {
   const cached = await caches.match(event.request, { cacheName: DATA, ignoreVary: true });
   const network = fetch(event.request).then((response) => {
@@ -141,7 +155,10 @@ async function staleWhileRevalidate(event: FetchEvent): Promise<Response> {
 async function image(event: FetchEvent): Promise<Response> {
   try {
     const response = await fetch(event.request);
-    if (response.ok || response.type === "opaque") {
+    // Only a readable success is kept: a cross-site picture without CORS is opaque, so its status is
+    // hidden (a refusal would be kept as if it were the picture) and browsers count each one as
+    // megabytes of quota.
+    if (response.ok) {
       event.waitUntil(remember(IMAGES, event.request, response.clone(), IMAGE_LIMIT));
     }
     return response;
@@ -152,29 +169,33 @@ async function image(event: FetchEvent): Promise<Response> {
   }
 }
 
-function isData(url: URL): boolean {
-  const ours = url.origin === self.location.origin || url.origin === DATA_ORIGIN;
-  return ours && (url.pathname.startsWith("/api/") || url.pathname.endsWith("/__data.json"));
-}
-
 function route(event: FetchEvent): Promise<Response> | null {
   const { request } = event;
-  if (request.method !== "GET" || request.headers.has("range")) return null;
-  if (request.destination === "audio" || request.destination === "video") return null;
   const url = new URL(request.url);
-  const sameOrigin = url.origin === self.location.origin;
-  if (sameOrigin && (url.pathname.startsWith("/tiles/") || url.pathname.startsWith("/cdn-cgi/"))) {
-    return null;
+  const choice = decide(
+    {
+      method: request.method,
+      hasRange: request.headers.has("range"),
+      destination: request.destination,
+      mode: request.mode,
+      url,
+    },
+    { origin: self.location.origin, dataOrigin: DATA_ORIGIN, shellAssets: SHELL_ASSET_SET },
+  );
+  switch (choice) {
+    case "shell":
+      return fromShell(request);
+    case "page":
+      return page(event, url);
+    case "fresh-page":
+      return freshPage(event, url);
+    case "data":
+      return staleWhileRevalidate(event);
+    case "image":
+      return image(event);
+    case null:
+      return null;
   }
-  if (sameOrigin && url.search === "" && SHELL_ASSET_SET.has(url.pathname)) {
-    return fromShell(request);
-  }
-  if (sameOrigin && request.mode === "navigate") return page(event, url);
-  if (isData(url)) return staleWhileRevalidate(event);
-  if (request.destination === "image" && (sameOrigin || url.protocol === "https:")) {
-    return image(event);
-  }
-  return null;
 }
 
 self.addEventListener("install", (event) => {

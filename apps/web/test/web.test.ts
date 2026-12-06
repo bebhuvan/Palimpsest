@@ -17,6 +17,7 @@ import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
+import { decide } from "../src/service-worker/route.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
   slug: "x",
@@ -304,5 +305,45 @@ describe("installable app manifest", () => {
       const route = path === "/" ? "src/routes/+page.svelte" : `src/routes${path}/+page.svelte`;
       expect(existsSync(new URL(route, webRoot)), url).toBe(true);
     }
+  });
+});
+
+describe("service worker decide", () => {
+  const site = {
+    origin: "https://palimpsest.world",
+    dataOrigin: "",
+    shellAssets: new Set(["/_app/immutable/start.js"]),
+  };
+  const req = (href: string, over: Partial<Parameters<typeof decide>[0]> = {}) =>
+    decide(
+      {
+        method: "GET",
+        hasRange: false,
+        destination: "",
+        mode: "cors",
+        url: new URL(href),
+        ...over,
+      },
+      site,
+    );
+
+  it("old query links go to the network first; plain pages answer from the device", () => {
+    expect(req("https://palimpsest.world/polity?slug=rome", { mode: "navigate" })).toBe(
+      "fresh-page",
+    );
+    expect(req("https://palimpsest.world/polity", { mode: "navigate" })).toBe("page");
+  });
+
+  it("tiles, Range, POST and media pass through untouched", () => {
+    expect(req("https://palimpsest.world/tiles/world.pmtiles")).toBeNull();
+    expect(req("https://tiles.palimpsest.world/a.pmtiles", { hasRange: true })).toBeNull();
+    expect(req("https://palimpsest.world/api/v1/search", { method: "POST" })).toBeNull();
+    expect(req("https://palimpsest.world/a.mp3", { destination: "audio" })).toBeNull();
+  });
+
+  it("shell files, data and pictures go to their stores", () => {
+    expect(req("https://palimpsest.world/_app/immutable/start.js")).toBe("shell");
+    expect(req("https://palimpsest.world/api/v1/search?q=paris")).toBe("data");
+    expect(req("https://upload.wikimedia.org/x.jpg", { destination: "image" })).toBe("image");
   });
 });

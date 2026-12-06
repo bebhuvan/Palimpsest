@@ -59,6 +59,7 @@ const LINE_TITLE = {
 
 let voiceIdx = $state(0);
 let brokenImages = $state<Record<string, boolean>>({});
+let contentsOpen = $state(false);
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
 
@@ -283,13 +284,17 @@ async function copyText(kind: "cite" | "share") {
 
 </div>
 
-<nav class="contents-m" aria-label="On this page">
-  <ol>
-    {#each toc as t (t.id)}
-      <li><a href={`#${t.id}`}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a></li>
-    {/each}
-  </ol>
-</nav>
+<!-- A phone folds the contents into one line, so the story starts on the first screen. -->
+<details class="contents-m" bind:open={contentsOpen}>
+  <summary>Contents <span class="contents-count">{toc.length} sections</span></summary>
+  <nav aria-label="On this page">
+    <ol>
+      {#each toc as t (t.id)}
+        <li><a href={`#${t.id}`} onclick={() => (contentsOpen = false)}><span class="toc-n">{numeral(t.id)}</span>{t.label}</a></li>
+      {/each}
+    </ol>
+  </nav>
+</details>
 
 <div class="layout">
   <nav class="toc" aria-label="On this page">
@@ -346,8 +351,10 @@ async function copyText(kind: "cite" | "share") {
           </p>
         {/each}
       </div>
-      <h3 class="watch-title">What to watch for</h3>
-      <WatchList notes={dossier.historianIntro.watchFor} />
+      <div class="watch">
+        <h3 class="watch-title">What to watch for</h3>
+        <WatchList notes={dossier.historianIntro.watchFor} />
+      </div>
     </section>
 
     {#if dossier.causalChain?.length}
@@ -1816,7 +1823,7 @@ async function copyText(kind: "cite" | "share") {
       gap: 0;
     }
     .hero-text {
-      padding-bottom: 32px;
+      padding-bottom: 8px;
     }
     h1 {
       font-size: 36px;
@@ -1838,24 +1845,65 @@ async function copyText(kind: "cite" | "share") {
       max-width: 300px;
       margin: 0 auto 8px;
     }
+    /* The opening globe pushed the story a screen down; the same arcs are drawn again, larger,
+       in the Connections section. */
     .hero-globe {
-      order: -1;
-      max-width: 300px;
-      margin: 0 auto 8px;
-      justify-self: center;
+      display: none;
     }
-    /* On a phone the contents are a plain numbered list, read once, not a strip of tabs. */
+    /* On a phone the contents fold to one line; opened, they are a plain numbered list. */
     .contents-m {
       display: block;
-      padding: 18px 20px 6px;
-      border-top: 1px solid var(--ink);
+      margin: 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .contents-m summary {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 14px 0;
+      cursor: pointer;
+      list-style: none;
+      font-family: var(--serif);
+      font-size: 17px;
+      color: var(--ink);
+    }
+    .contents-m summary::-webkit-details-marker {
+      display: none;
+    }
+    .contents-m summary::after {
+      content: "+";
+      margin-left: 12px;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--muted);
+    }
+    .contents-m[open] summary::after {
+      content: "−";
+    }
+    .contents-count {
+      margin-left: auto;
+      font-style: italic;
+      font-size: 15px;
+      color: var(--muted);
     }
     .contents-m ol {
       list-style: none;
       margin: 0;
-      padding: 0;
+      padding: 0 0 12px;
       columns: 2;
       column-gap: 20px;
+    }
+    /* The plates follow the briefing's text on a phone, so reading starts at once. */
+    #briefing {
+      display: flex;
+      flex-direction: column;
+    }
+    #briefing .plates {
+      order: 1;
+      margin: 36px 0 0;
+    }
+    #briefing .watch {
+      order: 2;
     }
     .contents-m a {
       display: grid;

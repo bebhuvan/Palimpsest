@@ -156,7 +156,7 @@ async function copyCitation(kind: "cite" | "share") {
 </script>
 
 <div class="realm-page" style:--wash={tone.wash} style:--deep={tone.deep}>
-  <div class="cover" style:--cover={tone.pigment}>
+  <div class="cover">
   <header class="realm-hero cover-grid">
     <div class="realm-hero-copy">
       <p class="realm-kicker">
@@ -406,7 +406,7 @@ async function copyCitation(kind: "cite" | "share") {
     color: rgba(255, 255, 255, 0.72);
   }
   .rk-region {
-    color: var(--deep);
+    color: var(--cover-label, var(--deep));
   }
   .rk-era {
     font-family: var(--serif);

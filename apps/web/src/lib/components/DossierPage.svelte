@@ -42,12 +42,10 @@ interface Props {
   plateTiles: PlateTiles;
   /** The host realm's name as the border tiles spell it, banded on the cover map. */
   realm: string | null;
-  /** Which of the three cover colourings is shown (the owner has not chosen yet). */
-  cover: "a" | "b" | "c";
   onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
-const { dossier, plateTiles, realm, cover, onPeekEntity }: Props = $props();
+const { dossier, plateTiles, realm, onPeekEntity }: Props = $props();
 
 const ARCHIVE_LABEL: Record<Dossier["voices"][number]["archive"], string> = {
   "paper-lanterns": "Paper Lanterns",
@@ -234,7 +232,7 @@ async function copyText(kind: "cite" | "share") {
 
 <div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
   <!-- The cover: where and when, the title, the dek, then the map across the full width. Its colours
-       come from the cover option on the page root (A jewel, B white plate, C night). -->
+       come from the region's cover tones set on the page root. -->
   <header class="dossier-cover">
     <div class="cover-text">
       <p class="cover-label"><span class="region">{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
@@ -242,17 +240,15 @@ async function copyText(kind: "cite" | "share") {
       <p class="dek">{dossier.subtitle}</p>
     </div>
     {#if stops.length > 1}
-      {#key cover}
-        <PlateMap
-          mode="tone"
-          year={dossier.focalYear}
-          tiles={plateTiles}
-          {realm}
-          {stops}
-          {legs}
-          label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} banded` : ""} and its recorded routes`}
-        />
-      {/key}
+      <PlateMap
+        mode="tone"
+        year={dossier.focalYear}
+        tiles={plateTiles}
+        {realm}
+        {stops}
+        {legs}
+        label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} banded` : ""} and its recorded routes`}
+      />
     {/if}
     <p class="facts">
       {#each facts as f (f.text)}<span><b>{f.n}</b> {f.text}</span>{/each}
@@ -650,7 +646,7 @@ async function copyText(kind: "cite" | "share") {
 </div>
 
 <style>
-  /* The cover. Its colours are custom properties set by the cover option on the page root. */
+  /* The cover. Its colours are custom properties set from the region on the page root. */
   .dossier-cover {
     background: var(--cover-bg);
     color: var(--cover-fg);

@@ -162,31 +162,27 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
 }
 
 /**
- * Each world region has a deep pigment: whole, it is the region's page cover (white type on it is
- * 7.9-13:1); as a type colour it marks the region's name on white. At night the type colour turns
- * to a light companion of the same hue. The pale wash is kept for the few colour fields left.
+ * Each world region has a deep type colour that marks the region's name on white; at night it turns
+ * to a light companion of the same hue (covers use COVER_TONE). The pale wash is kept for the few colour fields left.
  */
-export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string; pigment: string }> = {
-  europe: { wash: "#DCE4F5", deep: "light-dark(#1E3170, #9DB0F0)", pigment: "#1E3170" },
-  americas: { wash: "#F4EAB0", deep: "light-dark(#6E4A10, #E2C27A)", pigment: "#6E4A10" },
-  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#7A3B17, #F0A27A)", pigment: "#7A3B17" },
+export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
+  europe: { wash: "#DCE4F5", deep: "light-dark(#1E3170, #9DB0F0)" },
+  americas: { wash: "#F4EAB0", deep: "light-dark(#6E4A10, #E2C27A)" },
+  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#7A3B17, #F0A27A)" },
   "central-asia-steppe": {
     wash: "#E5E0F5",
     deep: "light-dark(#4A2440, #D9A3C8)",
-    pigment: "#4A2440",
   },
-  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#7C1F1C, #F29A92)", pigment: "#7C1F1C" },
+  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#7C1F1C, #F29A92)" },
   "southeast-asia-oceania": {
-    wash: "#DAEBF3",
-    deep: "light-dark(#24345F, #A3B6E8)",
-    pigment: "#24345F",
+    wash: "#E7EDC9",
+    deep: "light-dark(#3A4410, #C9D58F)",
   },
   "west-asia-north-africa": {
     wash: "#D3EBEA",
     deep: "light-dark(#124852, #7FCBD4)",
-    pigment: "#124852",
   },
-  africa: { wash: "#E1ECD6", deep: "light-dark(#1D4F3F, #8FD1B0)", pigment: "#1D4F3F" },
+  africa: { wash: "#E1ECD6", deep: "light-dark(#1D4F3F, #8FD1B0)" },
 };
 
 /** Where each region's medallion globe turns: a rough centre of the region's land, not a capital. */
@@ -202,12 +198,11 @@ export const REGION_CENTRE: Record<WorldRegion, Coords> = {
 };
 
 /**
- * Cover colours per region, for the three cover options the owner is choosing between (A jewel
- * ground with white type, B white plate, C night). Derived from one mid-tone ground per region;
- * contrast measured 2026-12-06 and recorded in PROGRESS.md: white on ground 6.8-9.2:1, label on
- * ground 5.2-6.2:1, bright label on night 5.8-10.2:1, ground as a label on white 6.8-9.2:1.
+ * Cover colours per region: a jewel ground with white type (owner's choice, 2026-12-06, of three
+ * options tried), and the duotone map plate on it. Contrast recorded in PROGRESS.md: white on
+ * ground 6.8-9.2:1, label on ground 5.2-6.2:1. Southeast Asia is olive so it never reads as Europe.
  */
-export const COVER_TONE: Record<
+const COVER_TONE: Record<
   WorldRegion,
   {
     ground: string;
@@ -215,8 +210,6 @@ export const COVER_TONE: Record<
     ink: string;
     sea: string;
     land: string;
-    bright: string;
-    pale: string;
   }
 > = {
   africa: {
@@ -225,8 +218,6 @@ export const COVER_TONE: Record<
     ink: "#0d3328",
     sea: "#124738",
     land: "#e4edea",
-    bright: "#75d1b7",
-    pale: "#d1e0dc",
   },
   "west-asia-north-africa": {
     ground: "#16616c",
@@ -234,8 +225,6 @@ export const COVER_TONE: Record<
     ink: "#0b3136",
     sea: "#0f444c",
     land: "#e3eced",
-    bright: "#75c5d1",
-    pale: "#d0dfe2",
   },
   europe: {
     ground: "#2b4a9c",
@@ -243,8 +232,6 @@ export const COVER_TONE: Record<
     ink: "#16254e",
     sea: "#1e346d",
     land: "#e6e9f3",
-    bright: "#758ed1",
-    pale: "#d5dbeb",
   },
   "east-asia": {
     ground: "#8e2c27",
@@ -252,8 +239,6 @@ export const COVER_TONE: Record<
     ink: "#471614",
     sea: "#631f1b",
     land: "#f1e6e5",
-    bright: "#d17a75",
-    pale: "#e8d5d4",
   },
   "south-asia": {
     ground: "#8a4419",
@@ -261,17 +246,13 @@ export const COVER_TONE: Record<
     ink: "#45220d",
     sea: "#613012",
     land: "#f1e9e3",
-    bright: "#d19875",
-    pale: "#e8dad1",
   },
   "southeast-asia-oceania": {
-    ground: "#33497f",
-    label: "#c9d4ed",
-    ink: "#1a2540",
-    sea: "#243359",
-    land: "#e7e9f0",
-    bright: "#7590d1",
-    pale: "#d6dbe5",
+    ground: "#4f5b17",
+    label: "#e7edc9",
+    ink: "#282e0c",
+    sea: "#374010",
+    land: "#eaebe3",
   },
   "central-asia-steppe": {
     ground: "#6b3461",
@@ -279,8 +260,6 @@ export const COVER_TONE: Record<
     ink: "#361a31",
     sea: "#4b2444",
     land: "#ede7ec",
-    bright: "#d175c0",
-    pale: "#e1d6df",
   },
   americas: {
     ground: "#7a5413",
@@ -288,7 +267,11 @@ export const COVER_TONE: Record<
     ink: "#3d2a0a",
     sea: "#553b0d",
     land: "#efeae3",
-    bright: "#d1af75",
-    pale: "#e4ddd0",
   },
 };
+
+/** The custom properties a record's cover reads (app.css `.cover-root`), for one region. */
+export function coverStyle(region: WorldRegion): string {
+  const t = COVER_TONE[region];
+  return `--rg:${t.ground};--rg-label:${t.label};--rg-ink:${t.ink};--rg-sea:${t.sea};--rg-land:${t.land}`;
+}

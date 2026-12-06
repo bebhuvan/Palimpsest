@@ -12,6 +12,7 @@ import { goto } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import PolityPage from "#lib/components/PolityPage.svelte";
+import { coverStyle } from "#lib/glaze.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -120,6 +121,7 @@ const jsonLd = $derived.by(() => {
   {jsonLd}
 />
 
+<div class="cover-root" style={coverStyle(brief.region)}>
 <SiteHeader current="realms" />
 
 <main>
@@ -133,6 +135,7 @@ const jsonLd = $derived.by(() => {
     onJumpYear={handleJumpYear}
   />
 </main>
+</div>
 
 {#if peekSlug !== null}
   <PeekCardPopover

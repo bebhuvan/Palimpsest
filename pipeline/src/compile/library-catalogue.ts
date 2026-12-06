@@ -171,12 +171,33 @@ export function aboutPeriod(subjects: readonly string[]): { from: Year; to: Year
 }
 
 /** Region named by the place parts of subject headings, by majority. Person names are skipped. */
+/** Language names that place a dictionary or grammar where the shared place-name rules do not. */
+const LANGUAGE_REGION_RE: ReadonlyArray<readonly [WorldRegion, RegExp]> = [
+  [
+    "south-asia",
+    /\b(?:bengali|hindustani|hindi|urdu|tamil|telugu|marathi|gujarati|punjabi|sanskrit|pali|kannada|malayalam|sinhalese|oriya|assamese|prakrit)\b/i,
+  ],
+  [
+    "africa",
+    /\b(?:hausa|swahili|zulu|amharic|igbo|ibo|twi|wolof|xhosa|kikongo|luganda|fula|somali)\b/i,
+  ],
+];
+/** In "Hausa language -- Dictionaries -- English", English is the reader's language, not a place. */
+const READER_LANGUAGE_RE =
+  /^\s*(?:english|french|german|latin|dutch|portuguese|spanish|italian)(?: language)?\s*$/i;
+
+function partRegion(part: string, isLanguageSubject: boolean): WorldRegion | undefined {
+  if (/,\s*\d{3,4}/.test(part)) return undefined;
+  if (isLanguageSubject && READER_LANGUAGE_RE.test(part)) return undefined;
+  return LANGUAGE_REGION_RE.find(([, re]) => re.test(part))?.[0] ?? matchRegionByName(part);
+}
+
 function subjectRegion(subjects: readonly string[]): WorldRegion | undefined {
   const votes = new Map<WorldRegion, number>();
   for (const subject of subjects) {
+    const isLanguageSubject = /\blanguages?\b/i.test(subject);
     for (const part of subject.split("--")) {
-      if (/,\s*\d{3,4}/.test(part)) continue;
-      const region = matchRegionByName(part);
+      const region = partRegion(part, isLanguageSubject);
       if (region !== undefined) votes.set(region, (votes.get(region) ?? 0) + 1);
     }
   }

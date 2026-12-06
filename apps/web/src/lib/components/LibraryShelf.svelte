@@ -143,7 +143,7 @@ const hasMore = $derived(response !== null && books.length < response.total);
               <p class="book-kicker">
                 <span>Printed {formatYear(book.printedYear)}</span>
                 {#if book.printedPlace}<span>· {book.printedPlace}</span>{/if}
-                {#if book.volumes > 1}<span>· {book.volumes} volumes</span>{/if}
+                {#if book.volumes > 1}<span>· {book.volumes} scans</span>{/if}
               </p>
               <h3 class="book-title">
                 <a href={iaReadUrl(book.iaId)} rel="noopener" target="_blank">{book.title}</a>

@@ -32,7 +32,8 @@ export async function fetchOpeningText(
     fetchImpl,
     4,
   );
-  if (res.status === 404 || res.status === 403) return undefined;
+  // Restricted (401/403), missing (404) or withheld (451) scans have no text we may read.
+  if ([401, 403, 404, 451].includes(res.status)) return undefined;
   if (!res.ok) throw new Error(`archive.org HTTP ${res.status} for ${iaId}`);
   const bytes = Buffer.from(await res.arrayBuffer()).subarray(0, OPENING_BYTES);
   mkdirSync(dir, { recursive: true });

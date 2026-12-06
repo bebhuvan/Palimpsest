@@ -26,6 +26,8 @@ export {
   checkDescription,
   /** @internal exported for tests */
   cleanOpeningText,
+  /** @internal exported for tests */
+  openingProblem,
 } from "./library-descriptions.ts";
 export { harvestLiteratureIntoVault } from "./literature-archives.ts";
 export { buildOgImages } from "./og-images.ts";

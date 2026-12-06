@@ -9,6 +9,7 @@ import {
   cleanOpeningText,
   DESCRIPTION_SYSTEM_PROMPT,
   type DescriptionVerdict,
+  openingProblem,
 } from "./library-descriptions.ts";
 
 /**
@@ -73,11 +74,22 @@ async function describeOne(rawRoot: string, book: LibraryBook, model: string): P
     model,
     generatedAt: new Date().toISOString(),
   };
-  const raw = await fetchOpeningText(rawRoot, book.iaId);
+  let raw: string | undefined;
+  try {
+    raw = await fetchOpeningText(rawRoot, book.iaId);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ...base,
+      verdict: { kept: false, reason: `download failed: ${message.slice(0, 160)}` },
+    };
+  }
   const opening = raw === undefined ? "" : cleanOpeningText(raw);
   if (opening.length < 400) {
     return { ...base, verdict: { kept: false, reason: "no readable opening text" } };
   }
+  const problem = openingProblem(opening);
+  if (problem !== undefined) return { ...base, verdict: { kept: false, reason: problem } };
   try {
     const { parsed } = await completeJsonObject({
       modelSpec: model,
@@ -86,6 +98,8 @@ async function describeOne(rawRoot: string, book: LibraryBook, model: string): P
       temperature: 0.2,
       maxTokens: 900,
       timeoutMs: 120_000,
+      retries: 5,
+      retryDelayMs: 8_000,
     });
     return { ...base, verdict: checkDescription(parsed, opening), reply: parsed };
   } catch (error) {
@@ -99,16 +113,14 @@ export async function runLibraryDescribeTrial(
   outFile: string,
   size: number,
   model: string,
-  concurrency = 3,
+  concurrency = 2,
 ): Promise<{ attempted: number; kept: number; reasons: Record<string, number> }> {
   const { books } = await decideLibrary(rawRoot);
+  // Technical failures (rate limits, downloads) are tried again on the next run; verdicts are not.
   const done = new Set(
-    existsSync(outFile)
-      ? readFileSync(outFile, "utf8")
-          .split("\n")
-          .filter((l) => l.trim() !== "")
-          .map((l) => (JSON.parse(l) as { id: string }).id)
-      : [],
+    readTrial(outFile)
+      .filter((l) => l.verdict.kept || !/^(?:model error|download failed)/.test(l.verdict.reason))
+      .map((l) => l.id),
   );
   const todo = sampleBooks(books, size).filter((b) => !done.has(b.id));
   mkdirSync(dirname(outFile), { recursive: true });
@@ -122,16 +134,21 @@ export async function runLibraryDescribeTrial(
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  const lines = readFileSync(outFile, "utf8")
-    .split("\n")
-    .filter((l) => l.trim() !== "")
-    .map((l) => JSON.parse(l) as TrialLine);
+  const latest = [...new Map(readTrial(outFile).map((l) => [l.id, l])).values()];
   const reasons: Record<string, number> = {};
-  for (const l of lines) {
+  for (const l of latest) {
     if (!l.verdict.kept) {
       const key = l.verdict.reason.split(":")[0] ?? l.verdict.reason;
       reasons[key] = (reasons[key] ?? 0) + 1;
     }
   }
-  return { attempted: lines.length, kept: lines.filter((l) => l.verdict.kept).length, reasons };
+  return { attempted: latest.length, kept: latest.filter((l) => l.verdict.kept).length, reasons };
+}
+
+function readTrial(outFile: string): TrialLine[] {
+  if (!existsSync(outFile)) return [];
+  return readFileSync(outFile, "utf8")
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map((l) => JSON.parse(l) as TrialLine);
 }

@@ -5,6 +5,7 @@ import {
   cleanOpeningText,
   decideRecord,
   groupVolumes,
+  openingProblem,
   parseCreator,
   printedPlace,
   sampleBooks,
@@ -69,6 +70,19 @@ describe("library catalogue rules", () => {
       "getty",
     );
     expect("book" in placeholder && placeholder.book.printedYearUncertain).toBe(true);
+  });
+
+  it("places a dictionary by the language it explains, not the reader's language", () => {
+    const hausa = decideRecord(
+      { ...base, subject: ["Hausa language -- Dictionaries -- English"] },
+      "toronto",
+    );
+    expect("book" in hausa && hausa.book.region).toBe("africa");
+    const bengal = decideRecord(
+      { ...base, subject: ["English language -- Dictionaries -- Bengali"] },
+      "california",
+    );
+    expect("book" in bengal && bengal.book.region).toBe("south-asia");
   });
 
   it("reads Hijri years on Arabic, Persian, Ottoman and Urdu books, and early East Asian printing", () => {
@@ -159,6 +173,16 @@ describe("library descriptions", () => {
       ],
     };
     expect(checkDescription(corrected, opening)).toMatchObject({ kept: true });
+    const inserted = cleanOpeningText(
+      "They gave us the Tables of the M pny\nSatellites of Fupiter, which have been made",
+    );
+    const tables = {
+      sentences: [
+        good.sentences[0],
+        sentence("It lists tables.", "They gave us the Tables of the Satellites of Jupiter"),
+      ],
+    };
+    expect(checkDescription(tables, inserted)).toMatchObject({ kept: true });
     const altered = {
       sentences: [good.sentences[0], sentence("It is about nature.", "emblemata nova de arcanis")],
     };
@@ -173,6 +197,20 @@ describe("library descriptions", () => {
     };
     expect(checkDescription(praise, opening)).toMatchObject({ kept: false, reason: "praise word" });
     expect(checkDescription({ skip: "unreadable" }, opening)).toMatchObject({ kept: false });
+  });
+
+  it("will not describe unreadable non-Latin OCR or a modern printing", () => {
+    expect(openingProblem("ATALANTA FUGIENS hoc est EMBLEMATA NOVA, printed 1618")).toBeUndefined();
+    expect(openingProblem("م عانره لا اك ك اانا الب ملو الله ته عا اه وله عدو عر باكيم")).toBe(
+      "opening not in Latin script",
+    );
+    expect(openingProblem("© Oxford University Press 1990\nAll rights reserved")).toBe(
+      "scan is a modern printing",
+    );
+    expect(openingProblem("British Library Cataloguing in Publication Data")).toBeUndefined();
+    expect(openingProblem("Library of Congress Cataloging in Publication Data")).toBe(
+      "scan is a modern printing",
+    );
   });
 
   it("samples across regions and periods, most-read first in each", () => {

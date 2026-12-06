@@ -31,6 +31,25 @@ export function cleanOpeningText(raw: string): string {
   return kept.join("\n").slice(0, OPENING_CHARS);
 }
 
+/** Signs that a scan is a modern printing: a copyright or publication line after 1930, an ISBN. */
+const MODERN_PRINTING_RE =
+  /(?:©|\bcopyright\b|\(c\)|\bpublished\b|\breprinted\b|\bprinted\b|\bedition\b)[^\n]{0,60}?\b(?:19[3-9]\d|20[0-2]\d)\b|\bisbn\b|cataloging[- ]in[- ]publication/i;
+
+/**
+ * Why an opening cannot be described, if it cannot: OCR of non-Latin scripts is too unreliable to
+ * check quotes against (the writer copies noise and passes), and a modern printing is not the
+ * pre-1931 book the catalogue names.
+ * @internal exported for tests
+ */
+export function openingProblem(opening: string): string | undefined {
+  const letters = opening.match(/\p{L}/gu) ?? [];
+  const latin = opening.match(/\p{Script=Latin}/gu) ?? [];
+  if (letters.length > 0 && latin.length / letters.length < 0.6)
+    return "opening not in Latin script";
+  if (MODERN_PRINTING_RE.test(opening)) return "scan is a modern printing";
+  return undefined;
+}
+
 /** Lowercase letters and digits only, single-spaced: what two copies of a quote must share. */
 function normalise(text: string): string {
   return text
@@ -40,16 +59,32 @@ function normalise(text: string): string {
     .trim();
 }
 
+/** Length of the longest run of `quote` words found in order in `window`. */
+function wordsInOrder(quote: readonly string[], window: readonly string[]): number {
+  let prev = new Array<number>(window.length + 1).fill(0);
+  for (const word of quote) {
+    const row = [0];
+    for (let j = 1; j <= window.length; j += 1) {
+      row[j] =
+        window[j - 1] === word ? (prev[j - 1] ?? 0) + 1 : Math.max(prev[j] ?? 0, row[j - 1] ?? 0);
+    }
+    prev = row;
+  }
+  return prev[window.length] ?? 0;
+}
+
 /**
- * Whether a quote appears in the source, allowing for OCR: some run of the source's words must match
- * at least 85% of the quote's words in place ("Iq this volume" for "In this volume").
+ * Whether a quote appears in the source, allowing for OCR: 80% of its words must occur in order
+ * within a stretch of the source at most half as long again as the quote ("Tables of the M pny
+ * Satellites" for "Tables of the Satellites"; "Iq this volume" for "In this volume").
  */
 function quoteFound(quote: readonly string[], source: readonly string[]): boolean {
-  const needed = Math.ceil(quote.length * 0.85);
-  for (let start = 0; start + quote.length <= source.length; start += 1) {
-    let same = 0;
-    for (let i = 0; i < quote.length; i += 1) if (source[start + i] === quote[i]) same += 1;
-    if (same >= needed) return true;
+  const needed = Math.ceil(quote.length * 0.8);
+  const span = Math.ceil(quote.length * 1.5);
+  const first = new Set(quote.slice(0, quote.length - needed + 1));
+  for (let start = 0; start < source.length; start += 1) {
+    if (!first.has(source[start] ?? "")) continue;
+    if (wordsInOrder(quote, source.slice(start, start + span)) >= needed) return true;
   }
   return false;
 }
@@ -72,7 +107,6 @@ export function buildDescriptionPrompt(book: LibraryBook, opening: string): stri
     `Title: ${book.title}`,
     ...(book.creator ? [`Author: ${book.creator}`] : []),
     `Printed: ${formatYear(book.printedYear)}${book.printedPlace ? `, ${book.printedPlace}` : ""}`,
-    ...(book.volumes > 1 ? [`Volumes: ${book.volumes}`] : []),
     ...(libraryBookLine(book) ? [`Catalogue: ${libraryBookLine(book)}`] : []),
   ];
   return `CATALOGUE FACTS\n${facts.join("\n")}\n\nOPENING TEXT (OCR)\n${opening}`;

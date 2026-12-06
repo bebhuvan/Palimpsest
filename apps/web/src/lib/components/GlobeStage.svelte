@@ -30,7 +30,7 @@ import {
   type WorldRegion,
   type Year,
 } from "@palimpsest/schema";
-import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { onMount } from "svelte";
 import { dataUrl, resolveTilePmtilesUrl, tileOrigin } from "#lib/api.ts";
@@ -223,6 +223,8 @@ let noteFallbackLabel = $state<string | null>(null);
 let noteLoadSeq = 0;
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
+let compactLabels = $state(false);
+let creditOpen = $state(false);
 let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let lastLabelKey = "";
@@ -553,7 +555,28 @@ interface PolityLabel {
   focus: boolean;
 }
 
-const LABEL_LIMIT = 14;
+/*
+ * How many realm names a view can hold: one per ~30,000 px² of map, between 5 and 14, so a phone's
+ * small globe carries a handful of names and a desktop's the full set. The first quarter are the
+ * large realms, set bigger.
+ */
+const LABEL_AREA_PX = 30_000;
+const LABEL_MIN = 5;
+const LABEL_MAX = 14;
+/** Below this map width the names are set smaller and less widely spaced (see `.labels.compact`). */
+const COMPACT_LABEL_WIDTH = 600;
+
+/*
+ * Routes of the year at a weight that lets the realms show through; the open story's own routes
+ * and the one under the pointer drawn firm, every other route faint behind them.
+ */
+const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2.2, ["==", ["get", "quiet"], 1], 0.9, 1.2];
+/** Opacity at a zoom: firm when highlighted, faint when quiet, `normal` otherwise. */
+function arcOpacityAt(normal: number): ExpressionSpecification {
+  return ["case", ["==", ["get", "highlighted"], 1], 1, ["==", ["get", "quiet"], 1], 0.28, normal];
+}
+// MapLibre allows "zoom" only at the top of an expression, so the zoom ramp wraps the cases.
+const ARC_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 1, arcOpacityAt(0.6), 3.5, arcOpacityAt(0.9)];
 
 /** Break a long name at the space nearest its middle; short names stay on one line. */
 function labelLines(name: string): string[] {
@@ -689,7 +712,8 @@ function syncDataToMap() {
 
   setSourceData("cities-src", citiesToGeoJson(cities, year));
   setSourceData("peoples-src", peoplesToGeoJson(peoples, year));
-  setSourceData("arcs-src", arcsToGeoJson(visibleArcs, effectiveHighlightedArcId));
+  const foreground = activeDossier && !activeTrail ? new Set(activeDossier.connections.map((c) => c.id)) : null;
+  setSourceData("arcs-src", arcsToGeoJson(visibleArcs, effectiveHighlightedArcId, foreground));
   setSourceData("arc-endpoints-src", arcEndpointsToGeoJson(visibleArcs));
   setSourceData("beacons-src", beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null));
   setSourceData("ground-pin-src", groundPinToGeoJson(groundPin));
@@ -854,17 +878,24 @@ function refreshLabels() {
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
   const covers = mapCovers(map.getContainer());
+  const limit = Math.min(LABEL_MAX, Math.max(LABEL_MIN, Math.round((viewW * viewH) / LABEL_AREA_PX)));
+  const majors = Math.ceil(limit / 4);
+  const compact = viewW < COMPACT_LABEL_WIDTH;
+  compactLabels = compact;
+  // Widths of the widely spaced capitals as set in the CSS below; narrower guesses let
+  // neighbouring names overprint each other.
+  const charW = compact ? { major: 10.2, minor: 7.8 } : { major: 12.8, minor: 9 };
+  const lineH = compact ? { major: 16, minor: 13 } : { major: 18, minor: 14 };
   // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
   const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
   for (const p of candidates) {
-    if (placed.length >= LABEL_LIMIT) break;
+    if (placed.length >= limit) break;
     const pt = map.project(p.coords);
-    const major = placed.length < 4;
+    const size = placed.length < majors ? "major" : "minor";
+    const major = size === "major";
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
-    // Widths of the widely spaced capitals as set (14px at 0.24em, 11px at 0.14em); the old,
-    // narrower guesses let neighbouring names overprint each other.
-    const box = { x: pt.x, y: pt.y, w: longest * (major ? 12.8 : 9) + 10, h: lines.length * (major ? 18 : 14) + 6 };
+    const box = { x: pt.x, y: pt.y, w: longest * charW[size] + 10, h: lines.length * lineH[size] + 6 };
     // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
     if (box.y - box.h / 2 < topClear || box.y + box.h / 2 > viewH) continue;
@@ -1220,7 +1251,7 @@ onMount(() => {
         paint: {
           "line-color": "#FFFFFF",
           "line-width": ["case", ["==", ["get", "highlighted"], 1], 6, 4],
-          "line-opacity": 0.92,
+          "line-opacity": ["case", ["==", ["get", "quiet"], 1], 0.3, 0.92],
         },
       },
       {
@@ -1231,7 +1262,8 @@ onMount(() => {
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": MAP.arc,
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 2.2, 1.3],
+          "line-width": ARC_WIDTH,
+          "line-opacity": ARC_OPACITY,
         },
       },
       {
@@ -1242,7 +1274,8 @@ onMount(() => {
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.arc,
-          "line-width": ["case", ["==", ["get", "highlighted"], 1], 2.2, 1.3],
+          "line-width": ARC_WIDTH,
+          "line-opacity": ARC_OPACITY,
           "line-dasharray": [2.7, 3.2],
         },
       },
@@ -1250,7 +1283,12 @@ onMount(() => {
         id: "arc-endpoints",
         type: "symbol",
         source: "arc-endpoints-src",
-        layout: { "icon-image": DIAMOND, "icon-size": 0.34, "icon-allow-overlap": true, "icon-ignore-placement": true },
+        layout: {
+          "icon-image": DIAMOND,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 1, 0.26, 4, 0.34],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
         paint: { "icon-color": MAP.edge, "icon-halo-color": MAP.arc, "icon-halo-width": 1.6 },
       },
       {
@@ -1611,7 +1649,7 @@ onMount(() => {
     </div>
   {/if}
 
-  <div class="labels" aria-hidden="true">
+  <div class="labels" class:compact={compactLabels} aria-hidden="true">
     {#each seaLabels as sl (`${sl.name}-${sl.x}`)}
       <span class="sea-label" class:ocean={sl.ocean} style:left={`${sl.x}px`} style:top={`${sl.y}px`}>{sl.name}</span>
     {/each}
@@ -1625,6 +1663,7 @@ onMount(() => {
   <button
     type="button"
     class="gz-medal tools-toggle"
+    data-map-cover
     hidden={mapFailed}
     aria-expanded={toolsOpen}
     aria-controls="map-tools"
@@ -1662,7 +1701,11 @@ onMount(() => {
     </div>
   </div>
 
-  <p class="map-credit">
+  <!-- Phones: the credit line is folded behind one word, so it does not lie across the map. -->
+  <button type="button" class="credit-toggle" aria-expanded={creditOpen} onclick={() => (creditOpen = !creditOpen)}>
+    {creditOpen ? "Hide credits" : "Credits"}
+  </button>
+  <p class="map-credit" class:open={creditOpen}>
     {#if focusName}
       <span class="focus-swatch" aria-hidden="true"></span>
       <span>In focus: <strong>{focusName}</strong> · </span>
@@ -1964,6 +2007,23 @@ onMount(() => {
     letter-spacing: 0.24em;
     color: var(--ink);
   }
+  /* Phones: smaller, closer-set capitals, so a name fits its realm on a small globe. */
+  .labels.compact .polity-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .labels.compact .polity-label.major {
+    font-size: 12px;
+    letter-spacing: 0.16em;
+  }
+  .labels.compact .sea-label {
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+  }
+  .labels.compact .sea-label.ocean {
+    font-size: 12.5px;
+    letter-spacing: 0.2em;
+  }
   .polity-label.focus {
     color: var(--rubric);
   }
@@ -2019,6 +2079,9 @@ onMount(() => {
     bottom: 9px;
     width: 1.5px;
     background: currentColor;
+  }
+  .credit-toggle {
+    display: none;
   }
   .map-credit {
     position: absolute;
@@ -2281,13 +2344,35 @@ onMount(() => {
     .map-controls .gz-medal {
       --medal-size: 36px;
     }
-    /* Clear of the story sheet's grip, whose touch area reaches 22px up over the map's foot. */
+    /* Clear of the story sheet's grip, whose touch area reaches 16px up over the map's foot. */
+    .credit-toggle {
+      position: absolute;
+      left: 8px;
+      bottom: 14px;
+      z-index: 5;
+      display: block;
+      min-height: 32px;
+      padding: 0 8px;
+      border: 0;
+      background: none;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      text-shadow: 0 0 4px var(--paper);
+    }
     .map-credit {
       left: 16px;
       right: 16px;
-      bottom: 24px;
-      font-size: 11.5px;
-      line-height: 1.35;
+      bottom: 48px;
+      padding: 8px 10px;
+      background: var(--paper);
+      font-size: 12px;
+      line-height: 1.4;
+      text-shadow: none;
+    }
+    .map-credit:not(.open) {
+      display: none;
     }
     .inspect-card {
       left: 12px;

@@ -1,5 +1,6 @@
 import {
   type BridgeCard,
+  type ConnectionArc,
   CultureQueryResponseSchema,
   type Dossier,
   isoYear,
@@ -9,6 +10,7 @@ import {
 } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
+import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, polityToneExpression } from "../src/lib/glaze.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
@@ -244,5 +246,28 @@ describe("responsiveImage", () => {
       "0001",
       "0628",
     ]);
+  });
+});
+
+describe("arcsToGeoJson", () => {
+  const arc = (id: string): ConnectionArc => ({
+    id,
+    kind: "trade",
+    lenses: ["routes"],
+    from: { name: "Venice", coords: [12.3, 45.4] },
+    to: { name: "Alexandria", coords: [29.9, 31.2] },
+    yearSpan: [1500, 1550],
+    label: "Spice run",
+    summary: "Pepper by sea.",
+    citations: ["src"],
+  });
+  const quiet = (fc: ReturnType<typeof arcsToGeoJson>) =>
+    fc.features.map((f) => f.properties.quiet);
+
+  it("fades only the routes that are not the open story's own, and none when no story is open", () => {
+    expect(quiet(arcsToGeoJson([arc("own"), arc("other")], null, new Set(["own"])))).toEqual([
+      0, 1,
+    ]);
+    expect(quiet(arcsToGeoJson([arc("own"), arc("other")], null))).toEqual([0, 0]);
   });
 });

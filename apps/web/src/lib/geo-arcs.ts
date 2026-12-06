@@ -31,7 +31,15 @@ function greatCircleGeometry(from: Coords, to: Coords) {
     : { type: "MultiLineString" as const, coordinates: segments };
 }
 
-export function arcsToGeoJson(arcs: ConnectionArc[], highlightedId: string | null) {
+/**
+ * `foreground` names the open story's own connections; every other route is marked quiet and drawn
+ * faint behind them. Null when no story is open, so all routes of the year read alike.
+ */
+export function arcsToGeoJson(
+  arcs: ConnectionArc[],
+  highlightedId: string | null,
+  foreground: ReadonlySet<string> | null = null,
+) {
   return {
     type: "FeatureCollection" as const,
     features: arcs.map((arc) => {
@@ -50,6 +58,7 @@ export function arcsToGeoJson(arcs: ConnectionArc[], highlightedId: string | nul
           toName: arc.to.name,
           dossierSlug: arc.dossierSlug ?? "",
           highlighted: arc.id === highlightedId ? 1 : 0,
+          quiet: foreground !== null && !foreground.has(arc.id) ? 1 : 0,
         },
         geometry: greatCircleGeometry(arc.from.coords, arc.to.coords),
       };

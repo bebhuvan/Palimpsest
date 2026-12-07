@@ -459,7 +459,7 @@ const stop = (e: Event) => e.stopPropagation();
   }
   .era {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     fill: var(--muted);
     cursor: pointer;
@@ -591,7 +591,6 @@ const stop = (e: Event) => e.stopPropagation();
     margin-top: 3px;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--ink-2);
@@ -672,7 +671,6 @@ const stop = (e: Event) => e.stopPropagation();
     .culture-jump {
       margin-top: 2px;
       font-size: var(--fs-label);
-      font-stretch: 112%;
     }
     .count {
       display: none;

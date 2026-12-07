@@ -192,7 +192,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .kicker {
     font: var(--type-label);
     margin: 18px 0 2px;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink);
   }

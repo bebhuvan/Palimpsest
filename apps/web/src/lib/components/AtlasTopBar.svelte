@@ -230,12 +230,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 
 <svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
-<SiteHeader onSurprise={onSurpriseMe}>
-  {#snippet actions()}
+<SiteHeader current="atlas" onSurprise={onSurpriseMe}>
+  {#snippet search()}
     <div class="search-wrap" bind:this={searchWrapEl}>
       <button
         type="button"
-        class="search-trigger word"
+        class="search-line"
         aria-label="Search people, places, letters, years"
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
@@ -244,7 +244,10 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           else openSearchPalette();
         }}
       >
-        Search<kbd aria-hidden="true">/</kbd>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+          ><circle cx="7" cy="7" r="5.25" /><path d="M11 11l3.5 3.5" /></svg
+        >
+        <span class="hint">People, places, years</span><kbd aria-hidden="true">/</kbd>
       </button>
 
       {#if searchOpen}
@@ -255,7 +258,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
           aria-label="Search the atlas"
           onkeydown={handlePopoverKeydown}
         >
-          <label class="search-line">
+          <label class="search-field">
             <Icon name="search" size={18} />
             <span class="visually-hidden">Search the atlas</span>
             <input
@@ -319,7 +322,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       {/if}
     </div>
 
-    <button type="button" class="surprise word primary" onclick={onSurpriseMe}>Surprise me</button>
   {/snippet}
 </SiteHeader>
 
@@ -327,19 +329,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .search-wrap {
     position: relative;
     flex: none;
-  }
-  .search-trigger {
-    gap: 8px;
-  }
-  kbd {
-    display: inline-grid;
-    place-items: center;
-    min-width: 18px;
-    height: 18px;
-    border-bottom: 1px solid var(--line-strong);
-    font: inherit;
-    font-weight: 500;
-    color: var(--muted);
   }
   .search-popover {
     position: absolute;
@@ -351,20 +340,19 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex-direction: column;
     max-height: min(78vh, 640px);
     background: var(--paper);
-    border: 1px solid var(--line-strong);
-    border-top: 2px solid var(--ink);
-    border-radius: var(--r-control);
-    box-shadow: var(--shadow-pop);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-float), var(--shadow-pop);
     overflow: hidden;
   }
-  .search-line {
+  .search-field {
     flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 46px;
-    padding: 0 6px 0 14px;
-    border-bottom: 1px solid var(--line);
+    height: 52px;
+    padding: 0 6px 0 16px;
+    border-bottom: 1px solid var(--ink);
+    color: var(--muted);
   }
   .search-input {
     flex: 1;
@@ -372,7 +360,13 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     border: 0;
     outline: 0;
     background: transparent;
+    color: var(--ink);
+    font-family: var(--serif);
     font-size: var(--fs-small);
+  }
+  .search-input::placeholder {
+    font-style: italic;
+    color: var(--faint);
   }
   .facet-box {
     flex: none;
@@ -444,14 +438,9 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
   .palette-foot a {
     font-weight: 500;
   }
-  @media (max-width: 860px) {
+  @media (max-width: 760px) {
     .search-wrap {
       position: static;
-    }
-    /* Phones have no "/" key to hint at; "Surprise me" moves to the top of the index. */
-    kbd,
-    .surprise {
-      display: none;
     }
     .search-popover {
       position: fixed;
@@ -465,16 +454,11 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
       border-radius: 0;
       box-shadow: none;
     }
-    .search-line {
+    .search-field {
       height: 60px;
     }
-    .search-line .gz-medal {
+    .search-field .gz-medal {
       --medal-size: 44px;
-    }
-    .search-input {
-      font-family: var(--serif);
-      font-size: var(--fs-small);
-      font-weight: 400;
     }
   }
 </style>

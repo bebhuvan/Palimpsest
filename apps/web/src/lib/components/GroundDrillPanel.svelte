@@ -1058,7 +1058,7 @@ function formatCompactPop(pop: number): string {
   .sub-label {
     font: var(--type-label);
     margin: 0;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink);
   }
@@ -1351,7 +1351,7 @@ function formatCompactPop(pop: number): string {
   .homeland-badge,
   .arch-badge {
     font: var(--type-label);
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }

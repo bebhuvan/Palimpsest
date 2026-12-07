@@ -270,7 +270,6 @@ const hasMore = $derived(
     margin: 0;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     color: var(--muted);
   }
   .book-title {

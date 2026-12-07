@@ -665,7 +665,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .region {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--cover-label);
   }
@@ -736,7 +736,7 @@ async function copyText(kind: "cite" | "share") {
     padding-top: 14px;
     border-top: 1px solid var(--ink);
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink-2);
   }
@@ -773,7 +773,7 @@ async function copyText(kind: "cite" | "share") {
   .step-kind {
     margin: 0 0 6px;
     font: var(--type-label);
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--deep, var(--ink-2));
   }
@@ -787,7 +787,6 @@ async function copyText(kind: "cite" | "share") {
     margin-left: 2px;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
     line-height: 0;
   }
@@ -830,7 +829,6 @@ async function copyText(kind: "cite" | "share") {
     font-family: var(--sans);
     font-size: var(--fs-data);
     font-weight: 600;
-    font-stretch: 112%;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink);
@@ -845,7 +843,7 @@ async function copyText(kind: "cite" | "share") {
     padding-top: 12px;
     border-top: 1px solid var(--ink);
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink-2);
   }
@@ -973,7 +971,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .conn-kind {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -1347,7 +1345,7 @@ async function copyText(kind: "cite" | "share") {
   }
   .register dt {
     font: var(--type-label);
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }

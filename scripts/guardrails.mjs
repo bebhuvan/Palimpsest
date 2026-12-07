@@ -81,13 +81,14 @@ if (srcLoc > 0 && ratio > 0.35) {
   );
 }
 
-// The type system (apps/web/src/app.css): components size type only through the eight named sizes,
-// and Bodoni only through the --type-* shorthands, so it never falls below 22px or off opsz 11.
+// The Daylight type system (apps/web/src/app.css, BUILD_PLAN.md §13): components size type only
+// through the named sizes and the serif display sizes only through the --type-* shorthands.
 const TYPE_RULES = [
-  [/font-size:(?!\s*(?:var\(--fs-[a-z]+\)|inherit);)[^;]*;/g, "raw font-size (use var(--fs-*))"],
+  [
+    /font-size:(?!\s*(?:var\(--fs-[a-z]+\)|inherit|calc\(var\(--fs-[a-z]+\) \* var\(--aa(?:, 1)?\)\));)[^;]*;/g,
+    "raw font-size (use var(--fs-*))",
+  ],
   [/\bfont:(?!\s*(?:var\(--type-[a-z]+\)|inherit);)[^;]*;/g, "font shorthand (use var(--type-*))"],
-  [/font-family:\s*var\(--display\)/g, "Bodoni set directly (use var(--type-*))"],
-  [/bodoni-moda\/(?!wght(?:-italic)?\.css)[\w-]+\.css/g, "Bodoni file with an optical-size axis"],
 ];
 for (const file of files.filter((f) => /^apps\/web\/src\/.+\.svelte$/.test(f))) {
   const text = readFileSync(join(ROOT, file), "utf8");

@@ -1348,7 +1348,7 @@ const jsonLd = $derived({
     top: 0;
     padding-left: 6px;
     border-left: 1px solid var(--line-strong);
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;
@@ -1569,7 +1569,6 @@ const jsonLd = $derived({
   .insight-toggle {
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     color: var(--muted);
   }
   .insight-card-title {
@@ -1633,7 +1632,6 @@ const jsonLd = $derived({
     text-decoration: none;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--lapis);
@@ -1691,7 +1689,6 @@ const jsonLd = $derived({
     background: transparent;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: var(--rubric);

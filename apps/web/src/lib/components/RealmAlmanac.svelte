@@ -791,7 +791,7 @@ function scrollToSection(secId: string): void {
   }
   .rabbit-kicker {
     font: var(--type-label);
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -835,7 +835,7 @@ function scrollToSection(secId: string): void {
     border: 0;
     padding: 2px 0;
     background: none;
-    letter-spacing: 0.13em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink-2);
     text-decoration: underline;
@@ -938,7 +938,6 @@ function scrollToSection(secId: string): void {
   .turn-date-static {
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
     color: var(--rubric);
   }
@@ -961,7 +960,7 @@ function scrollToSection(secId: string): void {
     font: var(--type-label);
     display: block;
     margin: 0 0 6px;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -1063,7 +1062,7 @@ function scrollToSection(secId: string): void {
   }
   .ledger-row dt {
     font: var(--type-label);
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }

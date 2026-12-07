@@ -12,51 +12,63 @@ import type {
 } from "@palimpsest/schema";
 
 /**
- * Lens colours, bright enough to read on the lapis sea and the pale land alike (they are drawn on
- * the map and as legend swatches, never as text; the --lens-* CSS tokens are the text versions).
+ * Lens colours (Daylight, BUILD_PLAN.md §13): the same six hues as the --lens-* CSS tokens. They
+ * mark dots, routes, rules, icons and time-bar ticks; colour means a lens and nothing else.
  */
 export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#E0A23A",
-  routes: "#F2CC6B",
-  beliefs: "#A88BE0",
-  shocks: "#E2604A",
-  craft: "#4FB58A",
-  voices: "#E173A6",
+  peoples: "#D99A1E",
+  routes: "#2F6FD6",
+  beliefs: "#7A55C9",
+  shocks: "#A63D2B",
+  craft: "#1F8A70",
+  voices: "#C2477F",
+};
+
+/** The lens names as the Daylight screens set them (sentence case, short enough for one line). */
+export const LENS_NAME: Record<MapLens, string> = {
+  peoples: "Crowns & peoples",
+  routes: "Trade & routes",
+  beliefs: "Faiths & scripts",
+  shocks: "Wars & plagues",
+  craft: "Craft & science",
+  voices: "Eyewitnesses",
 };
 
 /**
- * The globe, the same by day and by night: a lapis sea under a night sky, pale land, realms
- * hand-coloured in eight muted pigments (a light wash and a band inside each frontier), white
- * hairline frontiers and pale-gold hairline routes.
+ * The Daylight map: pale relief on a blue sea with lighter shallows at the coast, and realms as
+ * soft pastel tints with a white hairline between them (no dark borders: the owner called coloured
+ * fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
  */
 export const MAP = {
-  ocean: "#17345F",
-  land: "#DFE3E1",
-  graticule: "rgba(255,255,255,0.07)",
-  ripple: "#9DB4E4",
-  tones: ["#B4583F", "#C2924A", "#4C8268", "#468589", "#566AA3", "#7F4F6D", "#A2785F", "#878A58"],
-  /** The same pigments for the band inside each frontier (drawn stronger than the wash). */
+  ocean: "#7EA8CB",
+  shallow: "#B7D2E8",
+  coast: "#D6E7F4",
+  land: "#F3F4EF",
+  graticule: "rgba(255,255,255,0.22)",
+  ripple: "#B7D2E8",
+  tones: ["#CFDDB2", "#C9BEE6", "#EFC3C6", "#E3C1DB", "#B9DCC6", "#BFE0DD", "#F2CFB6", "#C8D3EE"],
+  /** The tint at the frontier: the same pastels, so the edge reads as a soft change of tone. */
   toneEdges: [
-    "#B4583F",
-    "#C2924A",
-    "#4C8268",
-    "#468589",
-    "#566AA3",
-    "#7F4F6D",
-    "#A2785F",
-    "#878A58",
+    "#CFDDB2",
+    "#C9BEE6",
+    "#EFC3C6",
+    "#E3C1DB",
+    "#B9DCC6",
+    "#BFE0DD",
+    "#F2CFB6",
+    "#C8D3EE",
   ],
-  focus: "#D2452B",
-  night: "#0B1322",
-  focusEdge: "#8E2414",
+  /** The realm you are looking into: ink, quietly, never a lens colour. */
+  focus: "#121417",
+  night: "#FFFFFF",
+  focusEdge: "#2A2E35",
   edge: "#FFFFFF",
-  hair: "#1C2433",
-  coast: "#5A6780",
-  arc: "#FFE2A0",
-  label: "#141821",
-  /** Cinnabar: the open story, the present moment. */
-  rubric: "#FF6A4D",
-  muted: "#AEB6C4",
+  hair: "#5D7392",
+  arc: "#5B616B",
+  label: "#5B616B",
+  /** Vermilion: the open story, "you are here". */
+  rubric: "#E0482C",
+  muted: "#9AA0A9",
 } as const;
 
 /** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
@@ -162,27 +174,19 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
 }
 
 /**
- * Each world region has a deep type colour that marks the region's name on white; at night it turns
- * to a light companion of the same hue (covers use COVER_TONE). The pale wash is kept for the few colour fields left.
+ * A region's name colour and pale wash. In Daylight colour means a lens and nothing else, so every
+ * region is set in the same grey ink; the record keeps the region in words, not in hue.
  */
+const NEUTRAL_TONE = { wash: "#F5F7FA", deep: "light-dark(#6A707A, #9AA0A9)" };
 export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: { wash: "#DCE4F5", deep: "light-dark(#1E3170, #9DB0F0)" },
-  americas: { wash: "#F4EAB0", deep: "light-dark(#6E4A10, #E2C27A)" },
-  "south-asia": { wash: "#F9DCD3", deep: "light-dark(#7A3B17, #F0A27A)" },
-  "central-asia-steppe": {
-    wash: "#E5E0F5",
-    deep: "light-dark(#4A2440, #D9A3C8)",
-  },
-  "east-asia": { wash: "#F4E0E6", deep: "light-dark(#7C1F1C, #F29A92)" },
-  "southeast-asia-oceania": {
-    wash: "#E7EDC9",
-    deep: "light-dark(#3A4410, #C9D58F)",
-  },
-  "west-asia-north-africa": {
-    wash: "#D3EBEA",
-    deep: "light-dark(#124852, #7FCBD4)",
-  },
-  africa: { wash: "#E1ECD6", deep: "light-dark(#1D4F3F, #8FD1B0)" },
+  europe: NEUTRAL_TONE,
+  americas: NEUTRAL_TONE,
+  "south-asia": NEUTRAL_TONE,
+  "central-asia-steppe": NEUTRAL_TONE,
+  "east-asia": NEUTRAL_TONE,
+  "southeast-asia-oceania": NEUTRAL_TONE,
+  "west-asia-north-africa": NEUTRAL_TONE,
+  africa: NEUTRAL_TONE,
 };
 
 /** Where each region's medallion globe turns: a rough centre of the region's land, not a capital. */
@@ -198,80 +202,19 @@ export const REGION_CENTRE: Record<WorldRegion, Coords> = {
 };
 
 /**
- * Cover colours per region: a jewel ground with white type (owner's choice, 2026-12-06, of three
- * options tried), and the duotone map plate on it. Contrast recorded in PROGRESS.md: white on
- * ground 6.8-9.2:1, label on ground 5.2-6.2:1. Southeast Asia is olive so it never reads as Europe.
+ * Record covers are white in Daylight (they were jewel grounds in D4c): white ground, ink type, the
+ * day map's sea and land on the locator plate. One tone serves every region.
  */
-const COVER_TONE: Record<
-  WorldRegion,
-  {
-    ground: string;
-    label: string;
-    ink: string;
-    sea: string;
-    land: string;
-  }
-> = {
-  africa: {
-    ground: "#1a6650",
-    label: "#c9ede3",
-    ink: "#0d3328",
-    sea: "#124738",
-    land: "#e4edea",
-  },
-  "west-asia-north-africa": {
-    ground: "#16616c",
-    label: "#c9e9ed",
-    ink: "#0b3136",
-    sea: "#0f444c",
-    land: "#e3eced",
-  },
-  europe: {
-    ground: "#2b4a9c",
-    label: "#c9d3ed",
-    ink: "#16254e",
-    sea: "#1e346d",
-    land: "#e6e9f3",
-  },
-  "east-asia": {
-    ground: "#8e2c27",
-    label: "#edcbc9",
-    ink: "#471614",
-    sea: "#631f1b",
-    land: "#f1e6e5",
-  },
-  "south-asia": {
-    ground: "#8a4419",
-    label: "#edd7c9",
-    ink: "#45220d",
-    sea: "#613012",
-    land: "#f1e9e3",
-  },
-  "southeast-asia-oceania": {
-    ground: "#4f5b17",
-    label: "#e7edc9",
-    ink: "#282e0c",
-    sea: "#374010",
-    land: "#eaebe3",
-  },
-  "central-asia-steppe": {
-    ground: "#6b3461",
-    label: "#edc9e7",
-    ink: "#361a31",
-    sea: "#4b2444",
-    land: "#ede7ec",
-  },
-  americas: {
-    ground: "#7a5413",
-    label: "#ede0c9",
-    ink: "#3d2a0a",
-    sea: "#553b0d",
-    land: "#efeae3",
-  },
-};
+const COVER_TONE = {
+  ground: "#FFFFFF",
+  label: "#6A707A",
+  ink: "#121417",
+  sea: "#7EA8CB",
+  land: "#F3F4EF",
+} as const;
 
 /** The custom properties a record's cover reads (app.css `.cover-root`), for one region. */
-export function coverStyle(region: WorldRegion): string {
-  const t = COVER_TONE[region];
+export function coverStyle(_region: WorldRegion): string {
+  const t = COVER_TONE;
   return `--rg:${t.ground};--rg-label:${t.label};--rg-ink:${t.ink};--rg-sea:${t.sea};--rg-land:${t.land}`;
 }

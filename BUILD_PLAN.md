@@ -469,3 +469,118 @@ White reading pages, a night stage (`#0b1322`) for the globe, a deep pigment cov
 1. **Fonts (D4a).** `@fontsource-variable/bodoni-moda` 5.3.0, `@fontsource-variable/source-serif-4` 5.3.1 and `@fontsource-variable/archivo` 5.3.0, exact versions, each at least 7 days old on 2026-12-06 (newer 5.3.x releases that day were skipped). Fontsource is the maintained, widely used way to self-host Google's open fonts with unicode-range subsets (Latin and Latin Extended, so `Skłodowska-Curie` keeps its ł and hyphen); the platform cannot self-host a font without the files. Only `bodoni-moda/wght.css` is loaded: it has no optical-size axis, so Bodoni is always the opsz 11 cut. Automatic optical sizing drew illegible hairlines at display sizes, and the guardrail refuses the opsz files. Archivo loads `wdth.css` (about 55 KB more than `wght.css`) because the wide capitals need the width axis. Rejected: Google Fonts CDN (a third-party request and CSP hole); keeping Newsreader (the owner called it cliché).
 2. **Missing figures.** Fontsource's Source Serif 4 files drop the `onum` and `smcp` features, so old-style figures and true small capitals fall back to lining figures. Restoring them means subsetting Adobe's release ourselves; left as an open question for the owner.
 3. **Eight sizes.** numeral 64–112, display 40–76, title 28–34, heading 22–24 (Bodoni); dek 17.5–20, text 17, small 14.5 (Source Serif); data 13 (Archivo); plus the label style, Archivo 11px wide capitals. Map credits (11px) are the one raw size, in `app.css`.
+
+## 13. The Daylight grammar (design D6, approved 2026-12-07)
+
+Daylight replaces the modernist atlas (§12). The owner approved round 2 of the "Daylight" boards on the Claude Design canvas (Home, Home with a story open, Dossier, Phone, Mark) and then asked for the light relief map with soft realm tints. This section is the rulebook every screen follows. The values live once, as tokens at the top of `apps/web/src/app.css` (and, for MapLibre paint that cannot read CSS, in `apps/web/src/lib/glaze.ts`); the guardrail check fails on a raw font size in a component, so the rules here and the code cannot drift apart. When a mockup and this section disagree, this section wins and the choice is logged in §13.10.
+
+**The aim in one breath.** White ground and one ink. Newsreader for every heading and everything read; Geist for the interface. Colour means a lens and nothing else. One warm vermilion for action, chance and "you are here". The map is real relief, and it is the centrepiece. Refined and quiet, warm with serendipity ("By chance", "Wander"), never beige, never a dashboard.
+
+### 13.1 Colour roles
+
+| Role | Token | Value | Use |
+| --- | --- | --- | --- |
+| Ground | `--paper` | `#FFFFFF` | every page |
+| Quiet band | `--paper-2` | `#F5F7FA` | page foots, "Meanwhile, elsewhere"; the only tinted ground |
+| Ink | `--ink` | `#121417` | titles, list titles, the year, rules that open a section |
+| Reading ink | `--reading` | `#1F2227` | body paragraphs (a touch softer than ink over long text) |
+| Second ink | `--ink-2` / `--grey` | `#3A3F46` / `#4A5059` | standfirsts (deks), map-legend words |
+| Muted | `--muted` | `#6A707A` | meta lines, inactive nav, counts beside a label |
+| Faint | `--faint` | `#8A9099` | labels, "this year" asides, scale ends |
+| Ghost | `--ghost` | `#B4BBC4` | the mark's under-drawing, disabled ends |
+| Hairline | `--line` | `#ECEEF1` | between list rows, column dividers, header foot |
+| Rule | `--line-strong` | `#D5D9DE` | the search line, button rings, time-bar baseline of the era bar |
+| Underline | `--underline` | `#D9DDE2` | a name inside reading text that opens its own record |
+| Vermilion | `--rubric` | `#E0482C` | action ("Read the full dossier", Wander), chance ("By chance"), "you are here" (the open story, the year being read, the current nav point, footnote numbers). Never a lens, never decoration, never danger. |
+
+A section opens with a 1px **ink** rule under its label; rows inside it are divided by **hairlines**. That is the whole box system: no cards, no fills, except the three floating things (the map toolbar, a popover, the phone sheet) and the "Meanwhile" door cards on the dossier page, which sit on the quiet band.
+
+Dark mode stays available (system setting or the Index's Day/Night): every token has a night value through `light-dark()`. The boards are day-only, so night is a faithful inversion; the map keeps its day colours.
+
+### 13.2 Type
+
+Two faces, self-hosted (Fontsource): **Newsreader** with its optical-size axis for the roman (the big year at weight 200 needs the display cut) and the plain weight axis for italics (only ever at reading sizes); **Geist** for everything that is interface.
+
+| Size token | Value | Face, weight | Where |
+| --- | --- | --- | --- |
+| `--fs-numeral` | 96–176 | Newsreader 200, tracking −5.5% | a dossier's year |
+| `--fs-year` | 72–124 | Newsreader 200, −5% | the atlas's year (96 when a story is open) |
+| `--fs-display` | 38–58 | Newsreader 400, −2.5% | a page title |
+| `--fs-title` | 30–38 | Newsreader 400, −2.2% | reading-panel title, section titles |
+| `--fs-heading` | 20–23 | Newsreader 500 | a lens heading, a card heading |
+| `--fs-item` | 19.5 | Newsreader 400, −0.8% | a list row's title |
+| `--fs-lead` | 21–25 | Newsreader 400 | a story's first paragraph |
+| `--fs-dek` | 19–21 | Newsreader 300 italic | the standfirst under a title |
+| `--fs-text` | 18.5 | Newsreader 400, leading 1.64 | reading text (the Aa control scales it 0.9–1.2) |
+| `--fs-small` | 17 | Newsreader | short reading: By chance, timeline notes, door cards |
+| `--fs-ui` | 14.5 | Geist 450 | nav, actions, lens rows, legend |
+| `--fs-data` | 12.5 | Geist 400–500 | meta lines ("12 min read · 8 sources"), toolbar words |
+| `--fs-label` | 11.5 | Geist 500, uppercase, +0.085em, tabular | **the one label style** (`.label`, `.gz-label`) |
+| `--fs-micro` | 10.5 | Geist 500 | counts beside a label, overview-strip era names |
+
+Italic Newsreader is the voice of asides: "this year", "2 years later", era names on the bars, the search prompt. Figures are lining in titles and tabular in labels; reading text uses old-style figures where the font has them. The wordmark has its own two sizes (25 and 22, `--fs-wordmark*`), Newsreader 450 at optical size 36, tracked −2.2%. Map labels are the one place Newsreader is set in spaced capitals (13.5).
+
+### 13.3 Space and grid
+
+A 4px base (`--s-1` … `--s-12`: 4 8 12 16 20 24 32 40 48 64 88 128). Pages use a 12-column grid with 24px gutters; **labels sit in the first three columns, reading in columns 4–9** (a measure of about 36em; `--measure`). Page margins: 64px on a desktop page, 40px in the header, 20px on a phone (`--page-x` scales between them). The header is 72px (56 on a phone). Touch targets are at least 44px (`--touch`) everywhere a finger can reach, even where the drawn thing is smaller (the 22px pager circles, the 14px route ends).
+
+### 13.4 Lenses
+
+| Lens | Colour | Icon (20-unit grid, 1.35 ink line, colour only in the accent) |
+| --- | --- | --- |
+| Crowns & peoples | `#D99A1E` ochre | a crown, its three jewels in ochre |
+| Trade & routes | `#2F6FD6` blue | a ship, its pennant in blue, the sail washed at a third |
+| Faiths & scripts | `#7A55C9` violet | an arch, a violet flame inside |
+| Wars & plagues | `#A63D2B` brick | crossed swords, two brick pommels |
+| Craft & science | `#1F8A70` green | an armillary sphere, a green bob |
+| Eyewitnesses | `#C2477F` rose | a quill, a rose drop of ink |
+
+A lens colour marks that lens's dots, routes, the short rule beside a thread name, its icon accent and its ticks on the time bar, and nothing else; text is never set in a lens colour. Wars are brick, never vermilion, so danger never reads as "click me". Icons live in `LensIcon.svelte`.
+
+### 13.5 Cartography
+
+- **Terrain.** Pale relief on a blue sea: land `#F3F4EF` under the Natural Earth SR_50M shade (ink in the shadows, white on the lit slopes, lit from the north-west); sea `#7EA8CB` with lighter shallows `#B7D2E8` and a coast glow `#D6E7F4` in a soft band along every coast. No graticule on the globe face beyond a faint white line; the globe's limb is soft.
+- **Realms.** Soft pastel tints, no outlines: eight tints (`--tint-1…8`: sage, lilac, rose, mauve, mint, aqua, apricot, periwinkle) handed out by `polity-tones.json` so neighbours differ, laid at 72% (45% when a story is open, so the story's routes lead) and multiplied into the relief so the mountains show through. Where two realms meet, a 0.9px white hairline. The realm you open is outlined in ink at 1.2px. Rejected: coloured fills with hard outlines ("cartoonish"); charcoal borders without fills (the owner preferred the tints once he saw both).
+- **Labels.** Realm names in Newsreader 500 spaced capitals (`letter-spacing: .2em`), `#5B616B`, on a white halo, 10.5px on the boards (13.5 in the app, where the globe is larger), budgeted by map area (5 on a phone, up to 14 on a desktop) and placed so they never collide with each other, a marker, the toolbar or the edge. Seas in italic Newsreader, `#4F76A0`. Place names on an open story: Newsreader 500, 14px, ink, white halo.
+- **Markers.** A story is a 12px white disc with a 2px ring in its lens colour; this year's story is a filled 14px disc in its lens colour with a white ring; the open story ("you are here") a filled 16px vermilion disc with a 3px white ring and a thin vermilion outer ring, its name in Newsreader 15 and its place and year in vermilion small capitals. When a story is open the other markers drop to 35%.
+- **Routes.** A story's threads as gentle curves in the lens colour (2px at desktop scale) over a 6px white casing; the start a small filled dot, the end a white disc with a lens-colour ring and a dot inside. Routes are always labelled "approximate" in the caption.
+- **Credits** fold into one line at the map's foot: "Borders: Cliopatria · Relief: Natural Earth".
+
+### 13.6 Motion
+
+Quick (120ms) for hover colour, base (200ms) for controls, panel (320ms) for the reading panel and the phone sheet, all on one ease-out curve (`--ease`). The map's flights are slow and eased by MapLibre; the year counts up when scrubbed, never animates by itself except under Play. Everything honours `prefers-reduced-motion` (the tokens fall to 0ms and flights jump).
+
+### 13.7 Components
+
+- **Header.** Wordmark left; five words centred (Atlas, Dossiers, Realms, Trails, Culture), the current one in ink with a 4px vermilion point under it; on the right the search line (italic "People, places, years" on a hairline, a "/" keycap) and Wander in vermilion with its little path glyph; the Index behind a three-line glyph. Phone: wordmark at 22, search and Index as 44px icon doors.
+- **The year column** (desktop atlas, left, 320px; 268px with a story open). "The world in" label with the realm count; the year in `--fs-year`, "CE"/"BCE" as a vermilion micro label; the **era bar**: a hairline from the age's start to its end, ink up to the year, a vermilion point with a white ring at the year, the age's name in italic between the two end years. With a story open the era bar gives way to one italic line ("Early modern · 133 realms").
+- **Lens list.** Under an ink rule labelled "Lenses": six 34px rows (icon, name, count in micro); the chosen row in ink with weight 500, the others in second ink; hover ink. The map legend sits at the column's foot: "A story to open" (ring), "The story you have open" (vermilion disc).
+- **List rows** (stories near the year, search results, the index). A 96px left column holds the year in Newsreader 300 at 21 (vermilion for this year) and an italic aside ("2 years later"); the right holds the title at `--fs-item` and a meta line in Geist 12.5 led by lens dots. Rows are divided by hairlines; hover turns the title vermilion. "By chance" closes the list under an ink rule: a vermilion label, "Another ↻", and one sentence in Newsreader 17.
+- **Reading panel** (a story opened from the list or the map; 584px on a desktop, a bottom sheet on a phone). A top line: "‹ Stories near 1543", then **Aa** (text size), "1 of 5" and two 22px circle pagers. Lens dots and the dossier label; the title at `--fs-title`; the dek; an ink-ruled meta line ("12 min read · 8 sources", Cite, Share); reading text at `--fs-text` with a small-capital lead-in, names underlined in `--underline`, footnote numbers as vermilion superscripts that open the note; the story's threads as rows (a short lens-colour rule, the thread's name, "Nuremberg → Basel" in faint labels). The foot is fixed: a 2px **reading-progress bar** (ink on hairline) and "Read the full dossier →" in vermilion, over a white fade.
+- **Time bar** (desktop atlas foot, 180px). Left: earlier-story / play / later-story as 44px circles (play filled ink), the age's name and the window's span with the realm count. Right: a bar for each year in view, its height the number of entries the atlas holds that year (stories, wars, faiths, voices, discoveries), grey; stories as a dot and a stem with their italic names; the year being read as a 3px vermilion bar with a soft vermilion band and its story's name above in Newsreader; decade numerals under an ink baseline; a vermilion caret. Under it the **overview strip**: all history from 3000 BCE to today as one grey density silhouette, its era names in micro labels, the window in view outlined in vermilion. Drag the bars or the window to travel; click a story to open it.
+- **Map controls.** One floating pill, bottom centre: Globe and Flat map as words with glyphs (the chosen one filled ink with white text), a hairline, zoom out and in. 44px tall, white at 95%, a hairline ring and a soft shadow. Other map tools (north up, "look beneath a spot") stay in the same pill on wide screens and behind one tools button on phones.
+- **Dossier page.** A cover: label row ("Dossier no. 041", "Three threads · one year"), the year in `--fs-numeral` with an italic CE, the title in `--fs-display`, the dek, then the threads as rows; the globe on the right with the routes. Then a full-width flat map of the routes with place names, a legend chip and the "Relief: Natural Earth · routes approximate" caption. Then the 12-column body: facts in columns 1–3 (Ruling line, Threads, Evidence; "Open on the globe" and Cite), the reading in 4–9 opening with a lead paragraph. Sections each open with a label in columns 1–3 and a serif title in 4–12: "How it unfolded" (moments drawn to scale on a time axis), the four lenses as four columns, "Meanwhile, elsewhere" on the quiet band with three door cards (a small map crop with the place, lens dot, one sentence) and Shuffle.
+- **Phone.** Header 56px; the map full width; the year and the time bar in a compact dock; stories, the reading panel and polity notes in a **bottom sheet** that peeks with the year's headline, lifts by a swipe or a tap, and snaps to half and full. The dossier page on a phone: 20px margins, the year at 112, the title at 38, a full-width flat map with "Explore map ↗", reading at 19/1.58, "How it unfolded" as a dated list, lenses as stacked rows, "Meanwhile" as one card on the quiet band.
+
+### 13.8 States
+
+- **Hover:** text links and list titles turn vermilion; icon buttons go from muted to ink; the search line's rule darkens to ink. No background washes.
+- **Focus:** a 2px ink ring with 2px offset on everything focusable (`:focus-visible`), also on the map, the time bar and the pagers.
+- **Active / chosen:** ink and weight 500 (lens row, nav word with its vermilion point, map toolbar's chosen view filled ink). Pressed buttons carry `aria-pressed`.
+- **Open:** the open story is vermilion wherever it appears (marker, list year, time-bar bar); everything else on the map steps back (markers 35%, tints 45%, labels lighter).
+- **Disabled:** faint, never hidden, so the layout does not jump.
+- **Loading:** quiet grey placeholders at the final size (no spinners on the map; the still relief shows first on a phone).
+
+### 13.9 Where the code is
+
+Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.ts` (`LENS_COLOR`, `LENS_NAME`, `MAP`). Mark and wordmark: `PalimpsestMark.svelte`, `Wordmark.svelte`. Lens icons: `LensIcon.svelte`. Guardrail: `scripts/guardrails.mjs` (raw font sizes and font shorthands).
+
+### 13.10 Decisions
+
+1. **This section is the grammar, not a new file.** The brief asked for `docs/design-grammar.md` and a `DECISIONS.md`; the repo's 5-document guardrail (AGENTS.md, `scripts/guardrails.mjs`) refuses any other Markdown file, and design decisions already live here (§12.1). So the grammar is §13 and its decisions are §13.10.
+2. **Fonts.** `@fontsource-variable/newsreader` 5.3.0 and `@fontsource-variable/geist` 5.3.0, exact versions (5.3.1 of each was one day old on 2026-12-07 and was skipped; 5.3.0 dates from 2026-07-19). Fontsource is the maintained, widely used way to self-host Google's open fonts with unicode-range subsets; the platform cannot self-host a font without the files. Newsreader roman loads the optical-size file (132 KB Latin) because the year at weight 200 and 96–176px needs the display cut; the italic loads the weight-only file (65 KB) because italics are only set at reading sizes. Bodoni Moda, Source Serif 4 and Archivo are removed. This reverses §12.1's "the owner called Newsreader cliché": he approved Newsreader on the Daylight boards.
+3. **The map: light relief with soft tints.** The boards were drawn first with natural-colour terrain and charcoal realm borders; on 2026-12-07 the owner chose the earlier light relief (pale grey-white land, blue sea) with borderless pastel tints instead. Wars stay brick `#A63D2B`, labels stay Newsreader small capitals.
+4. **Mockups that disagree.** (a) The lens names differ between boards ("Trade & routes" on Home, "Trade & exchange" and "Wars & sieges" on the Dossier and Phone): the Home names are used everywhere, because they are the lens names and the Dossier's are its section headings. (b) Home sets the year at 124 with an era bar; Home-Open at 96 with an italic line: both are kept, as the column's two states. (c) The left column's age ("The early modern age, 1450–1800") and the time bar's caption ("The early modern world, 1490–1600"): the column names the age, the time bar names the age and the span of years in view. (d) Footnote superscripts are Geist 600 in the panel and label-style on the dossier page: Geist 600 vermilion everywhere. (e) The Home board's histogram colours bars by random lenses in its script but draws them grey: grey, because colour means a lens and a bar mixes them.
+5. **Colour means a lens.** Region colours (the D4 pigments and jewel covers) are retired: a region's name is set in muted ink, and record covers are white.
+6. **The Index stays.** The boards' desktop header has no menu; a quiet three-line glyph after Wander keeps About, Credits, "How AI is used", Search everything and Day/Night reachable, as on the phone board.
+7. **Map controls float.** The modernist rule "no pills" (§12) gives way to the boards: the map toolbar is a white pill, and the "Meanwhile" doors are cards on the quiet band. Everything else stays type, space and hairlines.

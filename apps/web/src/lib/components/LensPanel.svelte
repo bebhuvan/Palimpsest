@@ -125,7 +125,7 @@ const GIST: Record<MapLens, string> = {
   h2 {
     font: var(--type-label);
     margin: 0 0 12px;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink);
   }

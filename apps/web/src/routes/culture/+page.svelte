@@ -575,9 +575,8 @@ const jsonLd = $derived({
     margin-left: 0.18em;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     vertical-align: super;
     color: var(--muted);
   }
@@ -625,7 +624,7 @@ const jsonLd = $derived({
   .thread-regions {
     font: var(--type-label);
     margin: 0;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
   }
   .thread-sep {

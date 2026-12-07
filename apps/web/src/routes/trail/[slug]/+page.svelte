@@ -243,7 +243,7 @@ const jsonLd = $derived({
   }
   .it-title {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -362,7 +362,7 @@ const jsonLd = $derived({
   .place {
     font: var(--type-label);
     margin-top: 14px;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink);
   }
@@ -393,7 +393,6 @@ const jsonLd = $derived({
     margin-left: 2px;
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     font-weight: 600;
   }
   sup a {

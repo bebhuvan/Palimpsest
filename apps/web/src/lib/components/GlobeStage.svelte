@@ -2006,7 +2006,7 @@ onMount(() => {
     position: absolute;
     transform: translate(-50%, -50%);
     line-height: 1.25;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-align: center;
     text-transform: uppercase;
     color: var(--map-label);
@@ -2017,7 +2017,7 @@ onMount(() => {
   }
   .polity-label.major {
     font-size: var(--fs-data);
-    letter-spacing: 0.2em;
+    letter-spacing: 0.085em;
   }
   /* Phones: smaller, closer-set capitals, so a name fits its realm on a small globe. */
   .labels.compact .polity-label {
@@ -2026,7 +2026,7 @@ onMount(() => {
   }
   .labels.compact .polity-label.major {
     font-size: var(--fs-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
   }
   .labels.compact .sea-label {
     font-size: var(--fs-data);
@@ -2034,7 +2034,7 @@ onMount(() => {
   }
   .labels.compact .sea-label.ocean {
     font-size: var(--fs-data);
-    letter-spacing: 0.2em;
+    letter-spacing: 0.085em;
   }
   .polity-label.focus {
     color: #b8321b;
@@ -2369,7 +2369,6 @@ onMount(() => {
       background: none;
       font-family: var(--sans);
       font-size: var(--fs-label);
-      font-stretch: 112%;
       font-weight: 500;
       color: var(--ink-2);
       text-shadow: 0 0 3px var(--night);

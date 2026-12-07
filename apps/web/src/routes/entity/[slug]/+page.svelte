@@ -511,7 +511,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .meta .kind,
   .meta .region {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--rubric);
   }
@@ -559,7 +559,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .reg dt {
     font: var(--type-label);
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -582,7 +582,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .plate-n {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--rubric);
   }
@@ -765,7 +765,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .relations dt {
     font: var(--type-label);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--ink);
   }

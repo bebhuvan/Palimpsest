@@ -1,100 +1,157 @@
 /*
- * The modernist atlas: white reading pages, a night stage for the globe, a deep pigment cover for
- * each region, cinnabar as the rubric. Structure comes from type, space and hairlines: no cards,
- * pills, rings, filled buttons, washes or grain.
+ * Daylight: the design tokens. Every colour, face, size, space and duration a screen uses is named
+ * here, and the rules for using them are written out in BUILD_PLAN.md §13 ("The Daylight
+ * grammar"). Components never set a raw font size (the guardrail check fails on one) and never
+ * write a hex colour that has a token.
  *
- * Type: three faces, eight named sizes. Components set sizes only through these tokens; the
- * guardrail check fails on a raw font size in a component.
- *   Bodoni Moda (display) for numeral, display, title and heading: never below 22px. The loaded
- *   file has no optical-size axis, so it is always the opsz 11 cut (automatic optical sizing drew
- *   illegible hairlines at large sizes); font-variation-settings pins it again for safety.
- *   Source Serif 4 (serif) for everything read: dek, text, small.
- *   Archivo (sans) for data, actions and the one label style: wide capitals at 11px.
+ * In one breath: white ground and one ink; Newsreader for headings and everything read, Geist for
+ * the interface; colour means a lens and nothing else; vermilion only for action, chance and
+ * "you are here"; the map is real relief with soft realm tints, and it is the centrepiece.
  */
 :root {
-  /* White pages and one ink; at night (dark mode, the time dock, the page foots) the same tokens
-     resolve to the night ground, because light-dark() follows each element's color-scheme. */
-  --ink: light-dark(#0e1116, #eceef2);
-  --ink-2: light-dark(#3b414d, #b9c0cf);
-  --muted: light-dark(#666d7a, #8d97ab);
-  --line: light-dark(#e6e8ec, #1f2c44);
-  --line-strong: light-dark(#c8ccd4, #3a4864);
-  --paper: light-dark(#ffffff, #0b1322);
-  --paper-2: light-dark(#f7f8fa, #0f192c);
-  --field: light-dark(#f4f5f7, #13213a);
-  --select: light-dark(#f1f3f7, #182742);
-  --lapis: light-dark(#2747a0, #8fa8f0);
-  --lapis-deep: light-dark(#1e3170, #b3c6ff);
-  --focus-polity: light-dark(#2747a0, #8fa8f0);
-  --reading: light-dark(#0e1116, #eceef2);
-  --rubric: light-dark(#d2452b, #ff6a4d);
-  --night: #0b1322;
-  --night-2: #13213a;
-  /* The globe's sea, the same by day and night (the engraved locator globes use it too). */
-  --map-ocean: #17345f;
-  --map-land: #dfe3e1;
-  --map-label: #141821;
-  --map-halo: rgba(236, 239, 238, 0.7);
-  --map-sea-label: #b4cbf6;
+  /* Ground and ink. Dark mode (system or the Index toggle) swaps each token for its night value
+     through light-dark(); the mockups are day-only, so night is a faithful inversion, not a style. */
+  --paper: light-dark(#ffffff, #0f1216);
+  --paper-2: light-dark(#f5f7fa, #161a20);
+  --field: light-dark(#f1f3f5, #1b2028);
+  --select: light-dark(#fdf1ee, #2a1a17);
+  --ink: light-dark(#121417, #eceef1);
+  --ink-2: light-dark(#3a3f46, #c4c9d0);
+  --reading: light-dark(#1f2227, #e3e6ea);
+  --grey: light-dark(#4a5059, #aab0b9);
+  --muted: light-dark(#6a707a, #9aa0a9);
+  --faint: light-dark(#8a9099, #7d838c);
+  --ghost: light-dark(#b4bbc4, #565c66);
+  --line: light-dark(#eceef1, #252a32);
+  --line-2: light-dark(#e1e4e8, #2c323b);
+  --line-strong: light-dark(#d5d9de, #3a414b);
+  --underline: light-dark(#d9dde2, #48505b);
+  /* Vermilion: action, chance and "you are here". Never a lens, never decoration. */
+  --rubric: light-dark(#e0482c, #ff6a4d);
+  --rubric-ink: light-dark(#c23a20, #ff8a72);
+  --focus-ring: light-dark(#121417, #eceef1);
+  /* Links read as ink with a grey underline (see .inline-door); these keep older pages working. */
+  --lapis: var(--ink);
+  --lapis-deep: var(--rubric);
+  --focus-polity: var(--ink);
 
-  /* The eight regional pigments, used whole as page covers (white type on each is 7.9-13:1). */
-  --pg-africa: #1d4f3f;
-  --pg-west-asia-north-africa: #124852;
-  --pg-europe: #1e3170;
-  --pg-east-asia: #7c1f1c;
-  --pg-south-asia: #7a3b17;
-  --pg-southeast-asia-oceania: #24345f;
-  --pg-central-asia-steppe: #4a2440;
-  --pg-americas: #6e4a10;
-
-  --lens-peoples: light-dark(#b97c0c, #eab14a);
-  --lens-routes: light-dark(#2453b3, #7aa2ff);
-  --lens-beliefs: light-dark(#7a3fa0, #bb8ee2);
-  --lens-shocks: light-dark(#a12f2f, #ff7f75);
-  --lens-craft: light-dark(#1c8559, #55c996);
-  --lens-voices: light-dark(#bf3a6b, #ff82b0);
-  /* kind labels as text (>= 4.5:1) */
+  /* The six lenses. A lens colour marks its dots, routes, rules, icons and time-bar ticks, and
+     nothing else. Wars are brick, never vermilion, so danger never reads as "click me". */
+  --lens-peoples: #d99a1e;
+  --lens-routes: #2f6fd6;
+  --lens-beliefs: #7a55c9;
+  --lens-shocks: #a63d2b;
+  --lens-craft: #1f8a70;
+  --lens-voices: #c2477f;
+  /* Kind labels as text (>= 4.5:1 on white). */
   --kind-person: light-dark(#9c2f54, #ff8fb4);
-  --kind-event: light-dark(#a03c22, #ff9a7a);
-  --kind-object: light-dark(#22704e, #6fd3a3);
-  --kind-polity: light-dark(#3c4253, #b6bccb);
-  --same-sky: light-dark(#22704e, #6fd3a3);
+  --kind-event: light-dark(#a63d2b, #ff9a7a);
+  --kind-object: light-dark(#1b6f59, #6fd3a3);
+  --kind-polity: light-dark(#3a3f46, #c4c9d0);
+  --same-sky: light-dark(#1b6f59, #6fd3a3);
 
-  --display: "Bodoni Moda Variable", "Bodoni 72", Didot, Georgia, serif;
-  --serif: "Source Serif 4 Variable", Georgia, serif;
-  --sans: "Archivo Variable", system-ui, sans-serif;
+  /* The map (also read by GlobeStage's MapLibre style through getComputedStyle). Pale relief on a
+     blue sea, the shallows lighter near the coast; realms are soft multiply tints, no borders. */
+  --map-sea: #7ea8cb;
+  --map-shallow: #b7d2e8;
+  --map-coast: #d6e7f4;
+  --map-land: #f3f4ef;
+  --map-shade: #4e5d7c;
+  --map-edge: #8aa3bf;
+  --map-label: #5b616b;
+  --map-place: #121417;
+  --map-halo: rgba(255, 255, 255, 0.92);
+  --map-sea-label: #4f76a0;
+  /* The realm tints, eight pastels handed out so neighbours differ (polity-tones.json). */
+  --tint-1: #cfddb2;
+  --tint-2: #c9bee6;
+  --tint-3: #efc3c6;
+  --tint-4: #e3c1db;
+  --tint-5: #b9dcc6;
+  --tint-6: #bfe0dd;
+  --tint-7: #f2cfb6;
+  --tint-8: #c8d3ee;
+  /* Older names the locator globes and plates still use. */
+  --map-ocean: var(--map-sea);
+  --night: #121417;
+
+  /* Faces. Newsreader (with its optical-size axis) for every heading and all reading; Geist for
+     interface text, numbers in tables and the one label style. */
+  --serif: "Newsreader Variable", Newsreader, Georgia, serif;
+  --sans: "Geist Variable", Geist, system-ui, sans-serif;
+  --display: var(--serif);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --fs-numeral: clamp(64px, 9vw, 112px);
-  --fs-display: clamp(40px, 5vw, 76px);
-  --fs-title: clamp(28px, 2.4vw, 34px);
-  --fs-heading: clamp(22px, 1.7vw, 24px);
-  --fs-dek: clamp(17.5px, 1.5vw, 20px);
-  --fs-text: 17px;
-  --fs-small: 14.5px;
-  --fs-data: 13px;
-  --fs-label: 11px;
-  /* Bodoni sizes as whole font shorthands (weight, size, leading, face), set first in a rule. */
-  --type-numeral: 420 var(--fs-numeral) / 0.9 var(--display);
-  --type-display: 420 var(--fs-display) / 1.02 var(--display);
-  --type-title: 420 var(--fs-title) / 1.1 var(--display);
-  --type-heading: 420 var(--fs-heading) / 1.18 var(--display);
-  /* The one label style (Archivo wide capitals; add uppercase and tracking), and the lead-in that
-     opens a story's first line in the same face at the data size. semi-expanded is 112.5%. */
-  --type-dek: italic 400 var(--fs-dek) / 1.4 var(--serif);
-  --type-label: 600 semi-expanded var(--fs-label) / 1.4 var(--sans);
-  --type-lead: 600 semi-expanded var(--fs-data) / 1.6 var(--sans);
+  /* The type scale: thirteen named sizes, taken from the mockups. Serif sizes first. */
+  --fs-numeral: clamp(96px, 12vw, 176px); /* a dossier's year */
+  --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
+  --fs-display: clamp(38px, 4vw, 58px); /* a page title */
+  --fs-title: clamp(30px, 2.7vw, 38px); /* panel title, section title */
+  --fs-heading: clamp(20px, 1.6vw, 23px); /* a lens or card heading */
+  --fs-item: 19.5px; /* a list row's title */
+  --fs-lead: clamp(21px, 1.75vw, 25px); /* a story's first paragraph */
+  --fs-dek: clamp(19px, 1.45vw, 21px); /* the italic standfirst */
+  --fs-text: 18.5px; /* reading text */
+  --fs-small: 17px; /* short reading: By chance, timeline notes */
+  /* Geist sizes. */
+  --fs-ui: 14.5px; /* nav, actions, lens rows */
+  --fs-data: 12.5px; /* meta lines, toolbar words */
+  --fs-label: 11.5px; /* the label style */
+  --fs-micro: 10.5px; /* counts, scale ends */
+  /* The wordmark's own sizes (Mark board), not part of the reading scale. */
+  --fs-wordmark: 25px;
+  --fs-wordmarksm: 22px;
+  /* Font shorthands for the serif display sizes (weight, size/leading, face). */
+  --type-numeral: 200 var(--fs-numeral) / 0.82 var(--serif);
+  --type-year: 200 var(--fs-year) / 0.82 var(--serif);
+  --type-display: 400 var(--fs-display) / 1 var(--serif);
+  --type-title: 400 var(--fs-title) / 1.04 var(--serif);
+  --type-heading: 500 var(--fs-heading) / 1.22 var(--serif);
+  --type-item: 400 var(--fs-item) / 1.22 var(--serif);
+  --type-dek: italic 300 var(--fs-dek) / 1.42 var(--serif);
+  --type-lead: 400 var(--fs-lead) / 1.42 var(--serif);
+  --type-text: 400 var(--fs-text) / 1.64 var(--serif);
+  /* The one label style: Geist small capitals-style, add uppercase and tracking (see .label). */
+  --type-label: 500 var(--fs-label) / 1.35 var(--sans);
 
-  --r-control: 3px;
+  /* Space: a 4px base. Page margins are 64px on a desktop page, 40px in the atlas header, 20px on
+     a phone; the grid is 12 columns with 24px gutters, labels in the first three. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 48px;
+  --s-10: 64px;
+  --s-11: 88px;
+  --s-12: 128px;
+  --gutter: 24px;
+  --page-x: clamp(20px, 4.4vw, 64px);
+  --measure: 36em;
+  --header-h: 72px;
+  --touch: 44px;
+
+  /* Radii and shadows: only things that float (the map toolbar, popovers, sheets) are rounded. */
+  --r-control: 4px;
   --r-input: 3px;
-  --r-card: 0;
-  --r-sheet: 12px;
-  --shadow-float: 0 1px 2px rgba(16, 19, 26, 0.05), 0 10px 28px rgba(16, 19, 26, 0.08);
-  --shadow-pop: 0 2px 4px rgba(16, 19, 26, 0.06), 0 18px 40px rgba(16, 19, 26, 0.14);
+  --r-card: 6px;
+  --r-sheet: 14px;
+  --r-pill: 999px;
+  --shadow-float: 0 0 0 1px var(--line-2), 0 8px 20px -10px rgba(18, 20, 23, 0.22);
+  --shadow-pop: 0 1px 2px rgba(18, 20, 23, 0.05), 0 8px 24px rgba(18, 20, 23, 0.08);
+  --halo: 0 0 1px #fff, 0 0 3px #fff, 0 0 6px rgba(255, 255, 255, 0.9);
+
+  /* Motion: quick for hover, measured for panels, slow only for the map's flights. */
+  --t-quick: 120ms;
+  --t-base: 200ms;
+  --t-panel: 320ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light dark;
 }
 
-/* Dark is a night sea, not black. It follows the system unless the reader picks one. */
 :root[data-theme="light"] {
   color-scheme: light;
 }
@@ -103,34 +160,39 @@
   color-scheme: dark;
 }
 
-/* A night section (time dock, page foot) or a pigment cover: the tokens inside turn to night values. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-quick: 0ms;
+    --t-base: 0ms;
+    --t-panel: 0ms;
+  }
+}
+
+/* A quiet band (page foots, "Meanwhile, elsewhere"): the pale grey ground. The name is historical. */
 .night {
-  color-scheme: dark;
-  background: var(--paper);
+  background: var(--paper-2);
   color: var(--ink);
 }
 
-/* A record's cover: its region's pigment (set as --cover), white title, light accents. */
+/* A record's cover: white, like the rest of the page. The name is historical. */
 .cover {
-  color-scheme: dark;
-  background: var(--cover, var(--night));
+  background: var(--paper);
   color: var(--ink);
   overflow: hidden;
 }
 
-/* Inside a cover: the words on the left, the locator globe on the right, cut by the cover's foot. */
+/* Inside a cover: the words on the left, the locator globe on the right. */
 .cover-grid {
   position: relative;
-  max-width: 1240px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 56px 32px 0;
+  padding: 72px var(--page-x) 0;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 40px;
-  align-items: end;
+  align-items: center;
 }
-
-/* Actions as words in Archivo, one line under a cover; "primary" is the one cinnabar action. */
+/* Actions as words in Geist; "primary" is the one vermilion action on a view. */
 .act,
 .word {
   display: inline-flex;
@@ -159,9 +221,7 @@
 /* A header door in words ("Search", "Index", "Surprise me", "Close"): the action style, wider set. */
 .word {
   min-height: 44px;
-  font-weight: 600;
-  font-stretch: 112%;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .act.primary,
@@ -212,9 +272,8 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-variation-settings: "opsz" 11;
-  font-size: var(--fs-small);
-  line-height: 1.6;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -231,17 +290,18 @@ h3,
 h4,
 .serif {
   font-family: var(--serif);
-  font-weight: 420;
-  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-weight: 400;
+  letter-spacing: -0.012em;
   text-wrap: balance;
   color: var(--ink);
 }
 
-/* The one label style: Archivo wide capitals. */
+/* The one label style: Geist 11.5px, weight 500, uppercase, tracked .085em, tabular figures. */
 .label {
   font: var(--type-label);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Reading text never ends a paragraph on one stranded word. */
@@ -270,18 +330,21 @@ button {
 }
 
 a {
-  color: var(--lapis);
+  color: var(--ink);
   text-decoration: none;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
+  transition: color var(--t-quick) ease;
 }
 
 a:hover {
-  color: var(--lapis-deep);
+  color: var(--rubric);
 }
 
+/* Focus: a 2px ink ring with a white gap, visible on white, on the map and on a lens colour. */
 :focus-visible {
-  outline: 2px solid var(--lapis);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .tabular {
@@ -305,12 +368,12 @@ a:hover {
 .inline-door {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--line-strong);
+  text-decoration-color: var(--underline);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
   transition:
-    color 180ms ease,
-    text-decoration-color 180ms ease;
+    color var(--t-quick) ease,
+    text-decoration-color var(--t-quick) ease;
 }
 
 .inline-door:hover {
@@ -326,9 +389,10 @@ a:hover {
 .gz-label {
   font: var(--type-label);
   text-wrap: balance;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
-  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
 }
 
 /* A hand-ruled double line, for the few divisions that deserve weight. */
@@ -509,7 +573,7 @@ a.gz-medal:hover,
 /* Kicker: the small-capital line above a title, in the page's deep colour. */
 .gz-kicker {
   font: var(--type-label);
-  letter-spacing: 0.18em;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
   color: var(--deep, var(--rubric));
 }

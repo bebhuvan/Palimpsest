@@ -517,7 +517,7 @@ const relationGroups = $derived.by(() => {
   .facts dt,
   .relations dt {
     font: var(--type-label);
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }

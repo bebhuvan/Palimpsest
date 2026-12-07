@@ -129,7 +129,6 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
   .arrow {
     font-family: var(--sans);
     font-size: var(--fs-label);
-    font-stretch: 112%;
     color: var(--muted);
   }
   .rh-backlinks {

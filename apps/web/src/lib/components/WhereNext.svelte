@@ -77,7 +77,7 @@ const { items, heading = "Where next", action = null, night = true }: Props = $p
   }
   .kicker {
     font: var(--type-label);
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--rubric);
   }

@@ -399,7 +399,7 @@ async function copyCitation(kind: "cite" | "share") {
     align-items: baseline;
     gap: 4px 16px;
     margin: 0;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
   }
   .rk-kind {
@@ -525,7 +525,7 @@ async function copyCitation(kind: "cite" | "share") {
   .sub-head {
     font: var(--type-label);
     margin: 24px 0 10px;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -543,7 +543,7 @@ async function copyCitation(kind: "cite" | "share") {
     font: var(--type-label);
     padding: 10px 14px 8px 0;
     text-align: left;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     border-bottom: 1px solid var(--ink);
   }

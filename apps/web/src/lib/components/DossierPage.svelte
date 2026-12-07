@@ -68,8 +68,12 @@ let contentsOpen = $state(false);
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
 let aa = $state(1);
+/* The cover globe is drawn only where it shows: on a phone it is hidden, and projecting the world's
+   coastlines for nothing cost a phone a second of work on every dossier. */
+let wideCover = $state(false);
 onMount(() => {
   aa = savedTextSize();
+  wideCover = window.matchMedia("(min-width: 901px)").matches;
 });
 
 $effect(() => {
@@ -242,9 +246,9 @@ async function copyText(kind: "cite" | "share") {
   <header class="dossier-cover">
     <div class="cover-board">
       <div class="cover-text">
-        <p class="cover-label"><span class="region">{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
-        <p class="numeral" aria-hidden="true">
-          {Math.abs(dossier.focalYear)}<span class="era">{dossier.focalYear < 0 ? "BCE" : "CE"}</span>
+        <p class="cover-label"><span>{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
+        <p class="cover-year" aria-hidden="true">
+          {Math.abs(dossier.focalYear)}<span class="cover-era">{dossier.focalYear < 0 ? "BCE" : "CE"}</span>
         </p>
         <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
         <p class="dek">{dossier.subtitle}</p>
@@ -261,12 +265,14 @@ async function copyText(kind: "cite" | "share") {
         {/if}
       </div>
       <div class="cover-globe">
+        {#if wideCover}
         <MiniGlobe
           center={dossier.coords}
           arcs={dossier.connections}
           label={`Globe showing ${title.place} and the places its threads reach`}
           fit
         />
+        {/if}
       </div>
     </div>
     {#if stops.length > 1}
@@ -708,47 +714,7 @@ async function copyText(kind: "cite" | "share") {
     max-width: 640px;
     justify-self: end;
     width: 100%;
-  }
-  .cover-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 20px;
-    margin: 0;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
-  }
-  .region {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--faint);
-  }
-  .dates {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
-  }
-  .numeral {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: var(--s-7) 0 0;
-    font: var(--type-numeral);
-    letter-spacing: -0.05em;
-    font-variant-numeric: lining-nums proportional-nums;
-    color: var(--ink);
-  }
-  .era {
-    margin-top: 0.12em;
-    font-family: var(--serif);
-    font-size: var(--fs-title);
-    font-style: italic;
-    font-weight: 300;
-    letter-spacing: 0;
-    color: var(--rubric);
+    aspect-ratio: 1;
   }
   h1 {
     font: var(--type-display);
@@ -850,7 +816,7 @@ async function copyText(kind: "cite" | "share") {
     font-size: var(--fs-dek);
     letter-spacing: 0;
     text-transform: none;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .night .kn {
     font-family: var(--sans);
@@ -895,7 +861,7 @@ async function copyText(kind: "cite" | "share") {
     line-height: 0;
   }
   .cite a {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
 
   /* The opening: headline, a Bodoni drop capital and an Archivo first line; beside it on a wide
@@ -922,15 +888,11 @@ async function copyText(kind: "cite" | "share") {
     hanging-punctuation: first;
     text-wrap: pretty;
   }
-  /* The lead paragraph a size up, its first line in small capitals (§13.7, Dossier). */
+  /* The lead paragraph a size up (§13.7, Dossier). */
   .reading p:first-child {
     font-size: calc(var(--fs-lead) * var(--aa));
     line-height: 1.42;
     color: var(--ink);
-  }
-  .reading p:first-child::first-line {
-    font-variant-caps: all-small-caps;
-    letter-spacing: 0.05em;
   }
   .side {
     position: sticky;
@@ -976,7 +938,7 @@ async function copyText(kind: "cite" | "share") {
   .toc-n {
     font-family: var(--serif);
     font-style: italic;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .contents-m {
     display: none;
@@ -1317,7 +1279,7 @@ async function copyText(kind: "cite" | "share") {
     padding: 0 4px;
     font: var(--type-label);
     font-style: normal;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     background: var(--paper);
   }
 
@@ -1571,7 +1533,7 @@ async function copyText(kind: "cite" | "share") {
     .cover-globe {
       display: none;
     }
-    .numeral {
+    .cover-year {
       margin-top: var(--s-5);
     }
     h1 {

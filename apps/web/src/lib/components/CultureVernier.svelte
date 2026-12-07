@@ -173,7 +173,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
       {formatYearSpan(hoveredBin.from, hoveredBin.to)}: {hoveredBin.count.toLocaleString("en")}
       {hoveredBin.count === 1 ? "work" : "works"}
     {:else}
-      Touch the scale to turn the year; blue ticks mark years with a written overview.
+      Touch the scale to turn the year; the short marks under the bars are years with a written overview.
     {/if}
   </p>
 
@@ -345,11 +345,11 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .arrow {
     font: var(--type-heading);
     line-height: 1;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     transition: transform 180ms ease;
   }
   .turn-btn:hover .turn-year {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .turn-btn.prev:hover .arrow {
     transform: translateX(-3px);

@@ -19,8 +19,11 @@
   --ink-2: light-dark(#3a3f46, #c4c9d0);
   --reading: light-dark(#1f2227, #e3e6ea);
   --grey: light-dark(#4a5059, #aab0b9);
-  --muted: light-dark(#6a707a, #9aa0a9);
-  --faint: light-dark(#8a9099, #7d838c);
+  --muted: light-dark(#5b616b, #aab0b9);
+  --faint: light-dark(
+    #6a707a,
+    #9aa0a9
+  ); /* the lightest grey text may be: 4.6:1 on white and on --paper-2 */
   --ghost: light-dark(#b4bbc4, #565c66);
   --line: light-dark(#eceef1, #252a32);
   --line-2: light-dark(#e1e4e8, #2c323b);
@@ -234,7 +237,7 @@
 .act.primary:hover,
 .word.primary,
 .word.primary:hover {
-  color: var(--rubric);
+  color: var(--rubric-ink);
 }
 
 *,
@@ -343,7 +346,7 @@ a {
 }
 
 a:hover {
-  color: var(--rubric);
+  color: var(--rubric-ink);
 }
 
 /* Focus: a 2px ink ring with a white gap, visible on white, on the map and on a lens colour. */
@@ -383,7 +386,7 @@ a:hover {
 }
 
 .inline-door:hover {
-  color: var(--rubric);
+  color: var(--rubric-ink);
   text-decoration-color: var(--rubric);
 }
 
@@ -447,7 +450,7 @@ a:hover {
 
 .gz-btn.primary,
 .gz-btn.primary:hover {
-  color: var(--rubric);
+  color: var(--rubric-ink);
   text-decoration-color: currentColor;
 }
 
@@ -572,7 +575,7 @@ a.gz-medal:hover,
 .gz-action.primary,
 .gz-action.primary:hover,
 .gz-action.primary .gz-medal {
-  color: var(--rubric);
+  color: var(--rubric-ink);
   text-decoration-color: currentColor;
 }
 
@@ -602,7 +605,7 @@ a.gz-medal:hover,
   font-size: var(--fs-text);
   font-weight: 500;
   letter-spacing: 0.06em;
-  color: var(--rubric);
+  color: var(--rubric-ink);
 }
 
 .gz-numeral::after {
@@ -700,7 +703,7 @@ h1.gz-display.long {
 }
 
 .text-link:hover {
-  color: var(--rubric);
+  color: var(--rubric-ink);
   text-decoration-color: currentColor;
 }
 
@@ -848,7 +851,7 @@ h1.gz-display.long {
   padding: 72px 32px 88px;
 }
 .gz-page > .gz-kicker {
-  color: var(--rubric);
+  color: var(--rubric-ink);
 }
 .gz-page h1 {
   font: var(--type-display);
@@ -915,4 +918,44 @@ h1.gz-display.long {
   --plate-ink: var(--map-label);
   --plate-band: var(--tint-3);
   --plate-border-alpha: 0.5;
+}
+
+/* A cover's head, shared by the dossier page and the cultural almanac (§13.7): a label line over
+   an ink rule, then the year large with its era in italic vermilion. */
+.cover-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin: 0;
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--ink);
+  font: var(--type-label);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.cover-label .dates {
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+.cover-year {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: var(--s-7) 0 0;
+  font: var(--type-numeral);
+  letter-spacing: -0.05em;
+  font-variant-numeric: lining-nums proportional-nums;
+  color: var(--ink);
+}
+.cover-era {
+  margin-top: 0.12em;
+  font-family: var(--serif);
+  font-size: var(--fs-title);
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: 0;
+  color: var(--rubric-ink);
 }

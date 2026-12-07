@@ -308,14 +308,16 @@ const jsonLd = $derived({
 <SiteHeader current="culture" />
 
 <main class="culture-page">
+  <!-- The cover, as on a dossier (§13.7): a label line over an ink rule, the year large with its
+       era in italic vermilion, then the standfirst. -->
   <header class="masthead">
-    <p class="gz-kicker">Cultural almanac</p>
-    <h1 class="year">
-      <span class="visually-hidden">Cultural almanac for </span>{Math.abs(year)}<span class="era-sign"
+    <p class="cover-label"><span>Cultural almanac</span><span class="dates">{span}</span></p>
+    <h1 class="cover-year">
+      <span class="visually-hidden">Cultural almanac for </span>{Math.abs(year)}<span class="cover-era"
         >{year < 0 ? "BCE" : "CE"}</span
       >
     </h1>
-    <p class="gz-aside standfirst">
+    <p class="standfirst">
       {#if eraLabel}{eraLabel} ·{/if}
       {#if response && !loading}
         {countLabel(totalMatches)}{hasActiveFilters ? " match" : ""} from {span}
@@ -336,23 +338,25 @@ const jsonLd = $derived({
   {#if zeitgeist}
     {@const z = zeitgeist}
     <section class="overview" aria-labelledby="overview-title">
-      <p class="gz-kicker kicker-row">
-        The year in culture · {formatYear(z.year)}
+      <div class="rail">
+        <p class="label">The year in culture</p>
+        <p class="rail-year">{formatYear(z.year)}</p>
         {#if z.modelMeta}
-          <a class="quill" href="#year-note" title="Drafted by a language model from cited sources; see the note at the foot of the page"
-            ><Icon name="quill" size={14} /><span class="visually-hidden"
-              >Drafted by a language model from cited sources; see the note at the foot of the page</span
-            ></a
+          <a class="quill" href="#year-note"
+            ><Icon name="quill" size={14} /><span>Drafted from {z.citations.length} cited sources</span></a
           >
         {/if}
-      </p>
-      <h2 id="overview-title">{z.headline}</h2>
-      <p class="lead">{z.summary}</p>
+      </div>
+      <div class="overview-body">
+        <h2 id="overview-title">{z.headline}</h2>
+        <p class="lead">{z.summary}</p>
+      </div>
       <div class="threads">
-        {#each z.crossContinentalThreads as thread (thread.title)}
+        {#each z.crossContinentalThreads as thread, i (thread.title)}
           <article class="thread">
             <p class="thread-regions">
-              {#each thread.regions as r, i (r)}{#if i > 0}<span class="thread-sep">{" · "}</span>{/if}<span
+              <span class="thread-n">{ROMAN[i]}</span>
+              {#each thread.regions as r, j (r)}{#if j > 0}<span class="thread-sep">{" · "}</span>{/if}<span
                   style:color={REGION_TONE[r].deep}>{REGION_LABELS[r]}</span
                 >{/each}
             </p>
@@ -372,13 +376,20 @@ const jsonLd = $derived({
   <section class="almanac" id="works" aria-label={`Works from ${span}`}>
     <div class="finder">
       {#if medium === "all" && kindCounts.length > 0}
-        <nav class="contents" aria-label="Kinds of work">
-          {#each kindCounts as k, i (k.medium)}
-            <a href={`#kind-${k.medium}`}
-              ><span class="toc-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[k.medium]}
-              <span class="toc-count">{k.count.toLocaleString("en")}</span></a
-            >
-          {/each}
+        <nav class="contents" aria-labelledby="contents-h">
+          <h2 class="label contents-h" id="contents-h">
+            <span>Contents</span><span>{countLabel(totalMatches)}</span>
+          </h2>
+          <ol>
+            {#each kindCounts as k, i (k.medium)}
+              <li>
+                <a href={`#kind-${k.medium}`}
+                  ><span class="toc-n">{ROMAN[i]}</span><span class="toc-name">{CULTURE_MEDIUM_LABELS[k.medium]}</span>
+                  <span class="toc-count">{k.count.toLocaleString("en")}</span></a
+                >
+              </li>
+            {/each}
+          </ol>
         </nav>
         <!-- A phone folds the kinds into one line, so the works start on the first screens. -->
         <details class="contents-m" bind:open={contentsOpen}>
@@ -463,12 +474,13 @@ const jsonLd = $derived({
       {#each sections as section, i (section.medium)}
         <section class="kind" id={`kind-${section.medium}`} aria-labelledby={`kind-${section.medium}-h`}>
           <header class="kind-head">
-            <h2 class="gz-numeral" id={`kind-${section.medium}-h`}>
-              {ROMAN[i]}<span>{CULTURE_MEDIUM_LABELS[section.medium]}</span>
+            <h2 class="kind-title" id={`kind-${section.medium}-h`}>
+              <span class="kind-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[section.medium]}
+              <span class="kind-count">{section.total.toLocaleString("en")}</span>
             </h2>
             {#if section.total > section.works.length}
               <button type="button" class="text-link see-all" onclick={() => selectMedium(section.medium)}>
-                All {section.total.toLocaleString("en")} <span aria-hidden="true">→</span>
+                See all <span aria-hidden="true">→</span>
               </button>
             {/if}
           </header>
@@ -482,8 +494,8 @@ const jsonLd = $derived({
     {:else}
       <section class="kind" aria-labelledby="kind-one-h">
         <header class="kind-head">
-          <h2 class="gz-numeral" id="kind-one-h">
-            {countLabel(totalMatches)}<span>{CULTURE_MEDIUM_LABELS[medium]}</span>
+          <h2 class="kind-title" id="kind-one-h">
+            {CULTURE_MEDIUM_LABELS[medium]}<span class="kind-count">{countLabel(totalMatches)}</span>
           </h2>
           <button type="button" class="text-link see-all" onclick={() => selectMedium("all")}>
             <span aria-hidden="true">←</span> Every kind of work
@@ -557,68 +569,70 @@ const jsonLd = $derived({
     text-wrap: pretty;
   }
   .culture-page {
-    max-width: 1240px;
+    max-width: 1312px;
     margin: 0 auto;
-    padding: 40px 32px 72px;
-  }
-  .masthead .gz-kicker {
-    margin: 0;
-  }
-  .year {
-    font: var(--type-numeral);
-    margin: 6px 0 4px;
-    line-height: 0.95;
-    font-variant-numeric: lining-nums;
-    color: var(--ink);
-  }
-  .era-sign {
-    margin-left: 0.18em;
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    font-weight: 600;
-    letter-spacing: 0.085em;
-    vertical-align: super;
-    color: var(--muted);
+    padding: var(--s-10) var(--page-x) 72px;
   }
   .standfirst {
-    margin: 0 0 22px;
-    font-size: var(--fs-dek);
-    line-height: 1.4;
+    margin: var(--s-6) 0 var(--s-6);
+    max-width: 36em;
+    font: var(--type-dek);
+    color: var(--ink-2);
   }
 
-  /* The written overview: the page's lead story, set as reading text, not a panel. */
+  /* The written overview, on the atlas grid (§13): its label and year in the first three
+     columns, the headline and lead across the rest, then the threads as three short essays. */
   .overview {
-    margin: 36px 0 8px;
-    padding-top: 22px;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    margin: var(--s-10) 0 0;
+    padding-top: var(--s-5);
     border-top: 1px solid var(--ink);
   }
-  .overview .gz-kicker {
+  .rail {
+    grid-column: 1 / 4;
+  }
+  .rail .label {
     margin: 0;
+    color: var(--faint);
+  }
+  .rail-year {
+    margin: 6px 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-heading);
+    font-style: italic;
+    font-weight: 300;
+    color: var(--rubric-ink);
+  }
+  .overview-body {
+    grid-column: 4 / 13;
   }
   .overview h2 {
     font: var(--type-title);
-    margin: 10px 0 14px;
-    max-width: 22em;
-    line-height: 1.12;
+    margin: 0 0 var(--s-5);
+    max-width: 20em;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
   }
   .lead {
     margin: 0;
+    max-width: 34em;
+    font: var(--type-lead);
+    font-weight: 350;
     font-variant-numeric: oldstyle-nums;
     text-wrap: pretty;
-    max-width: 38em;
-    font-family: var(--serif);
-    font-size: var(--fs-dek);
-    line-height: 1.6;
     color: var(--reading);
   }
   .threads {
+    grid-column: 4 / 13;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 28px 40px;
-    margin-top: 32px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--s-7) var(--s-8);
+    margin-top: var(--s-9);
   }
   .thread {
-    padding-top: 14px;
+    padding-top: var(--s-3);
     border-top: 1px solid var(--line-strong);
   }
   .thread-regions {
@@ -627,36 +641,46 @@ const jsonLd = $derived({
     letter-spacing: 0.085em;
     text-transform: uppercase;
   }
+  .thread-n {
+    margin-right: 8px;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    font-style: italic;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--rubric-ink);
+  }
   .thread-sep {
     color: var(--muted);
   }
   .thread h3 {
     font: var(--type-heading);
-    margin: 8px 0 8px;
-    line-height: 1.25;
+    margin: 10px 0 8px;
+    letter-spacing: -0.006em;
+    text-wrap: balance;
   }
-  /* Reading text, not a caption: full ink, the site's 17px reading size, figures that sit in the line. */
   .thread p:last-child {
     margin: 0;
     font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.62;
+    font-size: var(--fs-small);
+    line-height: 1.6;
     font-variant-numeric: oldstyle-nums;
-    color: var(--reading);
+    color: var(--ink-2);
     text-wrap: pretty;
-  }
-  .kicker-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
   }
   .quill {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    min-width: 32px;
+    gap: 6px;
     min-height: 32px;
-    color: var(--rubric);
+    margin-top: var(--s-3);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .quill :global(svg) {
+    color: var(--rubric-ink);
   }
   .quill:hover {
     color: var(--ink);
@@ -727,7 +751,7 @@ const jsonLd = $derived({
     text-underline-offset: 3px;
   }
   .sources a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .src-licence {
     font-family: var(--sans);
@@ -741,47 +765,64 @@ const jsonLd = $derived({
 
   /* The almanac proper: a contents line, then one section per kind of work. */
   .almanac {
-    margin-top: 44px;
+    margin-top: var(--s-10);
     scroll-margin-top: 16px;
   }
   .finder {
-    padding: 14px 0 0;
-    border-top: 1px solid var(--ink);
+    padding: 0;
   }
-  .contents {
+  /* Contents, like a book's: a label over an ink rule, then each kind as a numbered row with
+     its count, in three columns. */
+  .contents-h {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 28px;
-    margin-bottom: 10px;
+    justify-content: space-between;
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ink);
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .contents ol {
+    list-style: none;
+    margin: 0 0 var(--s-6);
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--s-8);
+  }
+  .contents li {
+    border-bottom: 1px solid var(--line);
   }
   .contents a,
   .contents-m a {
-    display: inline-flex;
+    display: flex;
     align-items: baseline;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 0;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 0;
     font-family: var(--serif);
-    font-size: var(--fs-text);
+    font-size: var(--fs-item);
     color: var(--ink);
     text-decoration: none;
   }
   .contents a:hover,
   .contents-m a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .toc-n {
-    margin-right: 4px;
-    font-size: var(--fs-small);
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    color: var(--rubric);
-  }
-  .toc-count {
+    flex: none;
+    width: 2.2em;
     font-style: italic;
     font-size: var(--fs-small);
-    font-variant-numeric: oldstyle-nums;
-    color: var(--muted);
+    color: var(--rubric-ink);
+  }
+  .toc-name {
+    flex: 1;
+  }
+  .toc-count {
+    font: var(--type-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
   }
   .contents-m {
     display: none;
@@ -848,27 +889,48 @@ const jsonLd = $derived({
     font-size: var(--fs-text);
   }
   .kind {
-    margin-top: 44px;
+    margin-top: var(--s-10);
     scroll-margin-top: 16px;
   }
+  /* A kind's head: its numeral and name at the title size over an ink rule, its count beside. */
   .kind-head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-wrap: nowrap;
+    align-items: baseline;
     justify-content: space-between;
     gap: 4px 20px;
-    margin-bottom: 4px;
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
   }
-  .kind-head .gz-numeral {
+  .kind-title {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    align-items: baseline;
+    gap: 14px;
     margin: 0;
+    font: var(--type-title);
+    letter-spacing: -0.012em;
+  }
+  .kind-n {
+    font-style: italic;
+    font-weight: 300;
+    color: var(--rubric-ink);
+  }
+  .kind-count {
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
   }
   .see-all {
+    flex: none;
     min-height: 44px;
   }
   /* Entries flow down columns like a catalogue page, so a tall plate never leaves a hole. */
   .entries {
-    columns: 3 300px;
-    column-gap: 40px;
+    columns: 3 280px;
+    column-gap: var(--s-8);
   }
   .empty-state {
     padding: 28px 0;
@@ -886,27 +948,52 @@ const jsonLd = $derived({
     display: flex;
     justify-content: center;
   }
+  @media (max-width: 1023px) {
+    .contents ol {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rail {
+      grid-column: 1 / 4;
+    }
+  }
+  @media (max-width: 900px) {
+    .rail,
+    .overview-body,
+    .threads {
+      grid-column: 1 / -1;
+    }
+    .rail {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 12px;
+      margin-bottom: var(--s-4);
+    }
+    .rail .quill {
+      flex-basis: 100%;
+      margin-top: 0;
+    }
+  }
   @media (max-width: 640px) {
     .culture-page {
-      padding: 20px 16px 56px;
+      padding: var(--s-6) var(--s-5) 56px;
+    }
+    .cover-year {
+      margin-top: var(--s-5);
     }
     .standfirst {
-      font-size: var(--fs-dek);
-      margin-bottom: 16px;
+      margin: var(--s-4) 0;
     }
     .overview {
-      margin-top: 28px;
-      padding-top: 18px;
-    }
-    .lead {
-      font-size: var(--fs-dek);
+      margin-top: var(--s-8);
     }
     .threads {
-      gap: 28px;
-      margin-top: 28px;
+      gap: var(--s-6);
+      margin-top: var(--s-7);
     }
-    .thread h3 {
+    .kind-title {
       font: var(--type-heading);
+      font-size: var(--fs-title);
     }
     .almanac {
       margin-top: 32px;
@@ -916,7 +1003,8 @@ const jsonLd = $derived({
     }
     .contents-m {
       display: block;
-      margin: -14px 0 10px;
+      margin: 0 0 10px;
+      border-top: 1px solid var(--ink);
       border-bottom: 1px solid var(--line);
     }
     .contents-m .count {

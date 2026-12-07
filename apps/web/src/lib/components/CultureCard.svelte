@@ -104,12 +104,17 @@ const doors = $derived([
     </button>
   {/if}
 
-  <p class="gz-label region">{REGION_LABELS[work.region]}</p>
+  <!-- One label line (where, when), the title, then who made it and what it is. -->
+  <p class="label-line"><span class="region">{REGION_LABELS[work.region]}</span><span class="when">{dateText}</span></p>
   <h3 class="title">
     <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.title}</a>
   </h3>
-  <p class="creator">{work.creator}{#if showForm}<span class="form">{" · "}{work.form}</span>{/if}</p>
-  <p class="when">{dateText}{#if work.placeLabel}<span class="place">{" · "}{work.placeLabel}</span>{/if}</p>
+  <p class="creator">{work.creator}</p>
+  {#if showForm || work.placeLabel}
+    <p class="form">
+      {#if showForm}{work.form}{/if}{#if showForm && work.placeLabel}{" · "}{/if}{#if work.placeLabel}{work.placeLabel}{/if}
+    </p>
+  {/if}
 
   {#if work.stanzas && work.stanzas.length > 0}
     <blockquote class="stanzas">
@@ -161,14 +166,15 @@ const doors = $derived([
     <p class="source-note"><span class="gz-label">From the source</span> {work.fromTheSourceNote}</p>
   {/if}
 
-  <!-- The credit: where the work is kept and on what terms, in one place. -->
+  <!-- The foot: where the work is kept and on what terms, then the ways into the atlas. -->
+  <div class="foot">
   <p class="credit">
     <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>
     · <span title={`${work.license}; date ${work.datePrecision}`}>{licenceWords}</span>{#if language} · in {language}{/if}
   </p>
 
   <div class="doors">
-    <a href={globeHref} class="text-link">On the globe</a>
+    <a href={globeHref} class="globe-link">On the globe <span aria-hidden="true">→</span></a>
     {#if doors.length > 0}
       <details class="fold more">
         <summary>{doors.length} {doors.length === 1 ? "page" : "pages"} in the atlas</summary>
@@ -179,6 +185,7 @@ const doors = $derived([
         </ul>
       </details>
     {/if}
+  </div>
   </div>
 </article>
 
@@ -219,16 +226,18 @@ const doors = $derived([
   .entry {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0;
     min-width: 0;
-    padding: 18px 0 22px;
+    padding: var(--s-5) 0 var(--s-7);
     border-top: 1px solid var(--line);
     break-inside: avoid;
   }
+  /* A steady 5:4 frame on the paper's grey field, so every plate in a column shares one rhythm
+     and the list does not jump as lazy pictures arrive. */
   .plate {
     display: block;
     width: 100%;
-    margin: 0 0 8px;
+    margin: 0 0 var(--s-4);
     padding: 0;
     border: 0;
     background: var(--field);
@@ -237,34 +246,41 @@ const doors = $derived([
   .plate img {
     display: block;
     width: 100%;
-    height: auto;
-    max-height: 340px;
+    aspect-ratio: 5 / 4;
     object-fit: contain;
+    padding: 10px;
+    box-sizing: border-box;
     background: var(--field);
+    transition: opacity var(--t-quick) ease;
+  }
+  .plate:hover img {
+    opacity: 0.92;
+  }
+  .label-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin: 0 0 8px;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
   }
   .region {
-    margin: 0;
-    font-size: var(--fs-data);
     color: var(--deep);
   }
   .when {
-    margin: 2px 0 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    line-height: 1.4;
-    font-variant-numeric: oldstyle-nums;
-    color: var(--ink-2);
-  }
-  .place {
-    color: var(--muted);
+    color: var(--faint);
+    text-transform: none;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
   }
   .title {
     font: var(--type-heading);
     margin: 0;
-    line-height: 1.22;
+    letter-spacing: -0.006em;
     overflow-wrap: anywhere;
-    text-wrap: pretty;
+    text-wrap: balance;
   }
   .title a {
     color: var(--ink);
@@ -272,22 +288,20 @@ const doors = $derived([
     transition: color 180ms ease;
   }
   .title a:hover {
-    color: var(--rubric);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 4px;
+    color: var(--rubric-ink);
   }
   .creator {
-    margin: 0;
+    margin: 6px 0 0;
     font-family: var(--serif);
     font-style: italic;
-    font-size: var(--fs-text);
+    font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink-2);
   }
   .form {
-    font-style: normal;
-    font-size: var(--fs-small);
+    margin: 3px 0 0;
+    font-size: var(--fs-data);
+    line-height: 1.45;
     color: var(--muted);
   }
   .stanzas {
@@ -309,7 +323,8 @@ const doors = $derived([
   }
   .description,
   .excerpt {
-    margin: 4px 0 0;
+    margin: var(--s-3) 0 0;
+    text-wrap: pretty;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.55;
@@ -341,14 +356,16 @@ const doors = $derived([
     margin-bottom: 2px;
     color: var(--deep);
   }
+  .foot {
+    margin-top: var(--s-4);
+  }
   /* Fine print in the data size, the site's one face for credits. */
   .credit {
-    margin: 8px 0 0;
+    margin: 0;
     font-family: var(--sans);
     font-size: var(--fs-data);
-    font-weight: 500;
     line-height: 1.5;
-    color: var(--muted);
+    color: var(--faint);
   }
   .credit a {
     color: var(--ink-2);
@@ -357,19 +374,27 @@ const doors = $derived([
     text-underline-offset: 3px;
   }
   .credit a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .doors {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 18px;
+    gap: 0 20px;
+    margin-top: 2px;
   }
-  .doors > .text-link {
+  .globe-link {
     display: inline-flex;
     align-items: center;
+    gap: 5px;
     min-height: 32px;
+    font-size: var(--fs-data);
+    font-weight: 500;
+    color: var(--rubric-ink);
+  }
+  .globe-link:hover {
+    color: var(--ink);
   }
   /* A fold is one quiet line that opens in place; no box, a plus that turns to a minus. */
   .fold summary {
@@ -381,7 +406,7 @@ const doors = $derived([
     cursor: pointer;
     font-family: var(--sans);
     font-size: var(--fs-data);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink-2);
   }
   .fold summary::-webkit-details-marker {
@@ -397,7 +422,7 @@ const doors = $derived([
     content: "−";
   }
   .fold summary:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .more[open] {
     flex-basis: 100%;
@@ -422,7 +447,7 @@ const doors = $derived([
     color: var(--muted);
   }
   @media (pointer: coarse) {
-    .doors > .text-link,
+    .globe-link,
     .fold summary,
     .more li .text-link,
     .toggle {
@@ -432,13 +457,6 @@ const doors = $derived([
     }
     .more li {
       padding: 0;
-    }
-  }
-  /* Phones: one steady frame so the list does not jump as lazy pictures arrive. */
-  @media (max-width: 640px) {
-    .plate img {
-      aspect-ratio: 4 / 3;
-      max-height: none;
     }
   }
   .lightbox {

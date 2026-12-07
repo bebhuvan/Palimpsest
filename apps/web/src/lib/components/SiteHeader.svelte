@@ -1,6 +1,8 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
+import Icon, { type IconName } from "./Icon.svelte";
+import PalimpsestMark from "./PalimpsestMark.svelte";
 import Wordmark from "./Wordmark.svelte";
 
 interface Props {
@@ -39,13 +41,14 @@ function setTheme(next: "light" | "dark") {
 }
 
 // The header's five words (Daylight): the atlas itself, then the four ways into the record.
-const NAV = [
-  { id: "atlas", label: "Atlas", href: "/", line: "The world in any year, on the globe" },
-  { id: "dossiers", label: "Dossiers", href: "/explore#dossiers", line: "One place at one moment, read closely" },
-  { id: "realms", label: "Realms", href: "/polity", line: "Every state and empire on the map, with its almanac" },
-  { id: "trails", label: "Trails", href: "/explore#trails", line: "Everyday things and the roads they travelled" },
-  { id: "culture", label: "Culture", href: "/culture", line: "What was made, sung and printed in any year" },
-] as const;
+// Each carries its engraved icon for the Index sheet.
+const NAV: readonly { id: string; label: string; href: string; line: string; icon: IconName }[] = [
+  { id: "atlas", label: "Atlas", href: "/", line: "The world in any year, on the globe", icon: "globe" },
+  { id: "dossiers", label: "Dossiers", href: "/explore#dossiers", line: "One place at one moment, read closely", icon: "quill" },
+  { id: "realms", label: "Realms", href: "/polity", line: "Every state and empire on the map, with its almanac", icon: "peoples" },
+  { id: "trails", label: "Trails", href: "/explore#trails", line: "Everyday things and the roads they travelled", icon: "routes" },
+  { id: "culture", label: "Culture", href: "/culture", line: "What was made, sung and printed in any year", icon: "beliefs" },
+];
 
 const MORE = [
   { id: "explore", label: "Search everything", href: "/explore" },
@@ -60,7 +63,7 @@ function surprise() {
 }
 </script>
 <header class="site-header">
-  <a href="/" class="home" aria-label="Palimpsest, the atlas">
+  <a href="/" class="home">
     <span class="wide"><Wordmark /></span>
     <span class="narrow"><Wordmark size="phone" /></span>
   </a>
@@ -101,42 +104,79 @@ function surprise() {
   >
 {/snippet}
 
-<!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Index". -->
+<!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Index".
+     Laid out like an atlas's index page: the search line, the five ways in with their engraved
+     icons, Wander in vermilion, then the colophon pages and the Day / Night choice. -->
 <dialog bind:this={indexEl} class="index" aria-label="Index">
   <div class="index-top">
     <a href="/" class="home" onclick={() => indexEl?.close()}><Wordmark size="phone" /></a>
-    <button type="button" class="word" onclick={() => indexEl?.close()}>Close</button>
+    <button type="button" class="shut" onclick={() => indexEl?.close()}
+      ><Icon name="close" size={18} /><span class="visually-hidden">Close the index</span></button
+    >
   </div>
   <div class="index-body">
-    {#if onSurprise}
-      <button type="button" class="word primary surprise" onclick={surprise}>Wander: open a story by chance</button>
-    {/if}
+    <a class="find" href="/explore" onclick={() => indexEl?.close()}>
+      <Icon name="search" size={20} />
+      <span>People, places, years</span>
+    </a>
+
+    <h2 class="label sec">The atlas</h2>
     <ol class="index-list">
       {#each NAV as item (item.id)}
         <li>
           <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}>
-            <span class="entry">{item.label}</span>
-            <span class="line">{item.line}</span>
+            <span class="glyph"><Icon name={item.icon} size={22} /></span>
+            <span class="words">
+              <span class="entry">{item.label}</span>
+              <span class="line">{item.line}</span>
+            </span>
+            <span class="go"><Icon name="arrow" size={16} /></span>
           </a>
         </li>
       {/each}
     </ol>
+
+    {#if onSurprise}
+      <button type="button" class="chance" onclick={surprise}>{@render chanceRow()}</button>
+    {:else}
+      <a class="chance" href="/?surprise" onclick={() => indexEl?.close()}>{@render chanceRow()}</a>
+    {/if}
+
     <div class="index-foot">
-      <nav aria-label="About the atlas" class="more">
-        {#each MORE as item (item.id)}
-          <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}
-            >{item.label}</a
-          >
-        {/each}
-      </nav>
-      <div class="pages" role="group" aria-label="Pages">
-        <span class="label">Pages</span>
-        <button type="button" class="word" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
-        <button type="button" class="word" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
+      <div>
+        <h2 class="label sec">About the atlas</h2>
+        <nav aria-label="About the atlas" class="more">
+          {#each MORE as item (item.id)}
+            <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}
+              >{item.label}</a
+            >
+          {/each}
+        </nav>
+      </div>
+      <div>
+        <h2 class="label sec" id="pages-label">Pages</h2>
+        <div class="pages" role="group" aria-labelledby="pages-label">
+          <button type="button" class="word" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
+          <button type="button" class="word" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
+        </div>
       </div>
     </div>
+
+    <p class="colophon">
+      <PalimpsestMark size={20} />
+      <span>An atlas of when. Every story names its sources.</span>
+    </p>
   </div>
 </dialog>
+
+{#snippet chanceRow()}
+  <span class="glyph"><Icon name="wander" size={22} /></span>
+  <span class="words">
+    <span class="entry">Wander</span>
+    <span class="line">Open a story by chance</span>
+  </span>
+  <span class="go"><Icon name="arrow" size={16} /></span>
+{/snippet}
 
 <style>
   /* Daylight header: 72px, wordmark left, five words centred, search line and Wander right. */
@@ -249,7 +289,7 @@ function surprise() {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     font-size: var(--fs-ui);
     font-weight: 500;
   }
@@ -288,6 +328,9 @@ function surprise() {
     background: var(--paper);
   }
   .index-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -295,14 +338,53 @@ function surprise() {
     padding: 0 var(--s-8);
     padding-top: env(safe-area-inset-top);
     border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  /* Close: the same hairline circle as the panel's tools. */
+  .shut {
+    display: grid;
+    place-items: center;
+    width: var(--touch);
+    height: var(--touch);
+    margin-right: -6px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: none;
+    color: var(--ink);
+  }
+  .shut:hover {
+    border-color: var(--ink);
   }
   .index-body {
     max-width: 1100px;
     margin: 0 auto;
-    padding: var(--s-8) var(--s-8) max(40px, env(safe-area-inset-bottom));
+    padding: var(--s-6) var(--s-8) max(40px, env(safe-area-inset-bottom));
   }
-  .surprise {
-    margin-bottom: var(--s-6);
+  /* The search line, as in the header: an italic serif prompt on a hairline. */
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    border-bottom: 1px solid var(--line-strong);
+    color: var(--faint);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-item);
+  }
+  .find:hover {
+    color: var(--muted);
+    border-bottom-color: var(--ink);
+  }
+  .find :global(svg) {
+    color: var(--ink);
+  }
+  .sec {
+    margin: var(--s-8) 0 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ink);
+    color: var(--faint);
   }
   .index-list {
     list-style: none;
@@ -311,68 +393,117 @@ function surprise() {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 56px;
-    border-top: 1px solid var(--ink);
   }
   .index-list li {
     border-bottom: 1px solid var(--line);
   }
-  .index-list a {
-    display: block;
-    padding: 17px 0 18px;
+  /* A row: the engraved icon in a hairline circle, the name and its line, a faint arrow. */
+  .index-list a,
+  .chance {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 16px 0;
+    border: 0;
+    background: none;
     color: var(--ink);
+    text-align: left;
+  }
+  .glyph {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--ink-2);
   }
   .entry {
     display: block;
     font: var(--type-item);
+    font-size: var(--fs-heading);
     letter-spacing: -0.008em;
-  }
-  .index-list a:hover .entry,
-  .index-list a[aria-current="page"] .entry {
-    color: var(--rubric);
   }
   .line {
     display: block;
-    margin-top: 6px;
+    margin-top: 3px;
     font-size: var(--fs-data);
     color: var(--muted);
   }
+  .go {
+    color: var(--ghost);
+    transition: transform var(--t-quick) ease, color var(--t-quick) ease;
+  }
+  .index-list a:hover .go,
+  .chance:hover .go {
+    color: var(--ink);
+    transform: translateX(3px);
+  }
+  .index-list a:hover .entry,
+  .index-list a[aria-current="page"] .entry {
+    color: var(--rubric-ink);
+  }
+  .index-list a[aria-current="page"] .glyph {
+    border-color: var(--ink);
+  }
+  /* Wander: the one vermilion row, set apart by a rule beneath. */
+  .chance {
+    border-bottom: 1px solid var(--line);
+  }
+  .chance .glyph {
+    border-color: var(--rubric);
+    color: var(--rubric-ink);
+  }
+  .chance .entry {
+    color: var(--rubric-ink);
+  }
   .index-foot {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px 32px;
-    margin-top: var(--s-6);
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 0 56px;
   }
   .more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 28px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
   }
   .more a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     min-height: var(--touch);
+    border-bottom: 1px solid var(--line);
     font-size: var(--fs-ui);
-    color: var(--muted);
+    color: var(--ink-2);
   }
-  .more a:hover {
-    color: var(--ink);
+  .more a:hover,
+  .more a[aria-current="page"] {
+    color: var(--rubric-ink);
   }
   .pages {
     display: flex;
     align-items: center;
-    gap: 20px;
-  }
-  .pages .label {
-    color: var(--faint);
+    gap: 24px;
+    min-height: var(--touch);
   }
   .pages .word {
     color: var(--muted);
+    font-size: var(--fs-ui);
   }
   .pages .word[aria-pressed="true"] {
     color: var(--ink);
     text-decoration-color: var(--rubric);
+  }
+  .colophon {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: var(--s-8) 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-data);
+    color: var(--muted);
   }
 
   @media (max-width: 1180px) {
@@ -441,10 +572,21 @@ function surprise() {
       padding-right: var(--s-5);
     }
     .index-body {
-      padding: var(--s-5) var(--s-5) max(32px, env(safe-area-inset-bottom));
+      padding: var(--s-3) var(--s-5) max(32px, env(safe-area-inset-bottom));
     }
-    .index-list {
+    .shut {
+      margin-right: -4px;
+    }
+    .index-list,
+    .index-foot {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .sec {
+      margin-top: var(--s-6);
+    }
+    .index-list a,
+    .chance {
+      padding: 12px 0;
     }
   }
 </style>

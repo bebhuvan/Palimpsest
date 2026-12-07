@@ -23,7 +23,7 @@ import {
   segmentTextWithDoors,
   type Year,
 } from "@palimpsest/schema";
-import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
+import { ageIn, bareTitle, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 import { yearLabel } from "#lib/time-bar.ts";
@@ -270,8 +270,8 @@ function peek(ev: MouseEvent, slug: string) {
   <div class="topline">
     <button type="button" class="back" onclick={onClose}>‹ {backLabel}</button>
     <span class="tools">
-      <button type="button" class="aa" aria-label={`Text size, now ${Math.round(aa * 100)}%`} title="Text size" onclick={cycleAa}
-        >Aa</button
+      <button type="button" class="pg aa" title={`Text size (${Math.round(aa * 100)}%)`} onclick={cycleAa}
+        >Aa<span class="visually-hidden">, text size</span></button
       >
       {#if pager}
         <span class="label">{pager.index + 1} of {pager.total}</span>
@@ -291,7 +291,7 @@ function peek(ev: MouseEvent, slug: string) {
       </span>
       <span class="label">{dossierKindLabel(dossier)} · {REGION_LABELS[dossier.region]} · {yearLabel(dossier.yearSpan[0])}{dossier.yearSpan[1] !== dossier.yearSpan[0] ? `–${yearLabel(dossier.yearSpan[1])}` : ""}</span>
     </p>
-    <h1>{dossier.title}</h1>
+    <h1>{bareTitle(dossier.title)}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
     {#if hostBrief}
       <p class="host-line">Part of {hostBrief.name}, {formatYearSpan(hostBrief.from, hostBrief.to)}</p>
@@ -310,6 +310,8 @@ function peek(ev: MouseEvent, slug: string) {
     {#each tabs as [id, label] (id)}
       <button type="button" class="gz-tab" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button>
     {/each}
+    <!-- How far through: a 2px ink line along the foot of the sticky tabs. -->
+    <i class="progress" aria-hidden="true"><i style:width={`${progress * 100}%`}></i></i>
   </div>
 
   <div class="gz-studio-body">
@@ -643,7 +645,7 @@ function peek(ev: MouseEvent, slug: string) {
           }}
         >
           <span class="gz-label">Next thread</span>
-          <span class="next-title">{next.title}</span>
+          <span class="next-title">{bareTitle(next.title)}</span>
           <span class="next-era">{next.eraLabel}</span>
         </a>
       {/if}
@@ -660,10 +662,9 @@ function peek(ev: MouseEvent, slug: string) {
     </div>
   </div>
 
-  <!-- The foot: how far through, and the way into the whole dossier. -->
+  <!-- The foot, where the story ends: the way into the whole dossier. -->
   <div class="read-foot">
-    <i class="progress" aria-hidden="true"><i style:width={`${progress * 100}%`}></i></i>
-    <a href={`/dossier/${dossier.slug}`}>Read the full dossier →</a>
+    <a href={`/dossier/${dossier.slug}`}>Read the full dossier <span aria-hidden="true">→</span></a>
   </div>
 </article>
 
@@ -703,25 +704,23 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .back:hover,
   .meta-row button:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .tools {
     display: flex;
     align-items: center;
     gap: var(--s-2);
   }
-  .aa {
-    min-width: var(--touch);
-    min-height: var(--touch);
+  .pg.aa {
     font-family: var(--serif);
-    font-size: var(--fs-ui);
-    color: var(--ink);
+    font-size: var(--fs-data);
+    letter-spacing: -0.01em;
   }
   .pg {
     display: inline-grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 1px solid var(--line-strong);
     border-radius: 50%;
@@ -754,11 +753,15 @@ function peek(ev: MouseEvent, slug: string) {
     height: 7px;
     border-radius: 50%;
   }
+  .gz-head {
+    position: relative;
+    padding-bottom: var(--s-5);
+  }
   .meta-row {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin-top: var(--s-5);
+    margin-top: var(--s-4);
     padding-top: var(--s-3);
     border-top: 1px solid var(--ink);
     font-size: var(--fs-data);
@@ -773,29 +776,27 @@ function peek(ev: MouseEvent, slug: string) {
     font-weight: 500;
     color: var(--ink);
   }
+  /* "Citation copied" and the like: drawn over the space under the meta line, so an empty notice
+     costs the story no height. */
   .notice {
-    min-height: 1em;
-    margin: 4px 0 0;
+    position: absolute;
+    right: 44px;
+    bottom: 0;
+    margin: 0;
     font-size: var(--fs-data);
     color: var(--rubric-ink);
   }
   .read-foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    height: 64px;
-    padding: 0 44px 16px;
-    background: linear-gradient(color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 45%);
+    padding: var(--s-6) 44px var(--s-8);
   }
   .progress {
-    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
     height: 2px;
-    margin-bottom: var(--s-3);
-    background: var(--line);
+    pointer-events: none;
   }
   .progress i {
     display: block;
@@ -805,7 +806,7 @@ function peek(ev: MouseEvent, slug: string) {
   .read-foot a {
     font-size: var(--fs-ui);
     font-weight: 500;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration: none;
   }
   @media (max-width: 860px) {
@@ -813,7 +814,10 @@ function peek(ev: MouseEvent, slug: string) {
       padding: 0 var(--s-5);
     }
     .read-foot {
-      padding: 0 var(--s-5) 12px;
+      padding: var(--s-5) var(--s-5) var(--s-7);
+    }
+    .notice {
+      right: var(--s-5);
     }
   }
   .subtitle {
@@ -881,27 +885,34 @@ function peek(ev: MouseEvent, slug: string) {
     padding-top: 16px;
     border-top: 1px solid var(--line);
   }
+  /* The briefing's own headline: a step below the title, balanced, set close so it reads as a
+     heading over the text rather than a first paragraph. */
   .lede {
-    margin: 0 0 20px;
+    max-width: 22em;
+    margin: 0 0 var(--s-5);
     font-family: var(--serif);
     font-size: calc(var(--fs-lead) * var(--aa));
     font-weight: 400;
-    line-height: 1.36;
-    letter-spacing: -0.01em;
+    line-height: 1.24;
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+    color: var(--ink);
   }
+  /* Reading text: ink-soft on white, a book's leading, old-style figures, paragraphs parted by
+     space, and a ragged edge without stranded words. */
   .reading,
   .reading-next {
     max-width: var(--measure);
-    margin: 0 0 18px;
+    margin: 0 0 1em;
     font-family: var(--serif);
     font-size: calc(var(--fs-text) * var(--aa));
     font-weight: 400;
-    line-height: 1.64;
+    line-height: 1.62;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
-  }
-  .reading-next {
-    margin-bottom: 24px;
+    font-kerning: normal;
+    text-wrap: pretty;
+    hanging-punctuation: first;
   }
   .lens-focus {
     margin: 4px 0 28px;
@@ -945,7 +956,7 @@ function peek(ev: MouseEvent, slug: string) {
     transition: color 180ms ease;
   }
   .deep-pull:hover .deep-pull-meta {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   /* Sections open under a firm rule, as in a book; items inside are parted by hairlines. */
   .deep-sec + .deep-sec,
@@ -1013,7 +1024,7 @@ function peek(ev: MouseEvent, slug: string) {
   .chain-num {
     font-family: var(--serif);
     font-size: var(--fs-text);
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .chain-head {
     display: flex;
@@ -1054,7 +1065,7 @@ function peek(ev: MouseEvent, slug: string) {
     cursor: pointer;
   }
   .ent-btn:hover .ent-name {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .ent-meta {
     font-size: var(--fs-data);
@@ -1070,12 +1081,6 @@ function peek(ev: MouseEvent, slug: string) {
     font-size: var(--fs-data);
     line-height: 1.48;
     color: var(--ink-2);
-  }
-  /* The lead-in: the first line in small capitals, as a book opens a chapter. */
-  .reading::first-line {
-    font-variant-caps: all-small-caps;
-    letter-spacing: 0.06em;
-    color: var(--ink);
   }
   .gz-studio-body h2 {
     margin: 0 0 14px;
@@ -1107,7 +1112,7 @@ function peek(ev: MouseEvent, slug: string) {
     left: -0.62em;
     top: -0.08em;
     line-height: 1;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .dateline {
     margin-top: 12px;
@@ -1164,7 +1169,7 @@ function peek(ev: MouseEvent, slug: string) {
     border-color: color-mix(in srgb, var(--medal-fill) 45%, transparent);
   }
   .conn:hover .conn-label {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .conn-text {
     display: flex;
@@ -1218,7 +1223,7 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink);
   }
   a.life-name:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .life-place {
     font-family: var(--serif);
@@ -1295,7 +1300,7 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.3;
   }
   .next-thread:hover .next-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .next-era {
     font-family: var(--serif);

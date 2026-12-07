@@ -76,6 +76,9 @@ interface Props {
   groundPin: Coords | null;
   drillMode: boolean;
   onToggleDrillMode: () => void;
+  /** The map given the whole width, the side columns folded away (desktop only). */
+  fullMap?: boolean;
+  onToggleFullMap?: (() => void) | undefined;
   onDrillGround: (coords: Coords) => void;
   onSelectPolity?: ((name: string, coords: Coords) => void) | undefined;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
@@ -200,6 +203,8 @@ const {
   groundPin,
   drillMode,
   onToggleDrillMode,
+  fullMap = false,
+  onToggleFullMap,
   onDrillGround,
   onSelectPolity,
   onSelectDossier,
@@ -223,7 +228,6 @@ let noteLoadSeq = 0;
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
 let compactLabels = $state(false);
-let creditOpen = $state(false);
 let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let lastLabelKey = "";
@@ -811,6 +815,18 @@ function frameGlobe(m: MapLibreMap) {
   m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: 0, right: 0, top: 0, bottom: 48 } });
 }
 
+/**
+ * When a column widens (a story opens) the pane narrows under a globe framed for the wider pane,
+ * and its sides were cut off. A whole-globe view (zoom under 3) shrinks to fit; a close-up of a
+ * region is left alone, since there the globe is meant to fill the pane.
+ */
+function keepGlobeInside(m: MapLibreMap) {
+  if (projection !== "globe" || m.getZoom() >= 3) return;
+  const { clientWidth: w, clientHeight: h } = m.getContainer();
+  const fit = 2.05 + Math.log2(Math.max(120, Math.min(w / 2 - 24, h / 2 - 56)) / 275);
+  if (m.getZoom() > fit) m.easeTo({ zoom: fit, duration: 0 });
+}
+
 function scheduleSync() {
   if (!map || !mapReady || rafSyncId !== 0) return;
   rafSyncId = requestAnimationFrame(() => {
@@ -1080,20 +1096,22 @@ onMount(() => {
         source: "graticule-src",
         paint: { "line-color": MAP.graticule, "line-width": 0.6 },
       },
-      // The shallows: a wide, soft band of paler blue along every coast, under the land.
-      {
-        id: "shallows",
+      // The shallows: three hairlines of paler blue stepping out from every coast, read together as
+      // a soft lighter band. Thin offset lines, not one wide blurred line: a blur that wide fills
+      // every coastal pixel several times a frame, which a phone's GPU felt on each spin.
+      ...[1, 2, 3].map((n) => ({
+        id: `shallows-${n}`,
         type: "line",
         source: "land-src",
         "source-layer": "land",
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.ripple,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 7, 4, 18, 7, 30],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 6, 4, 14, 7, 24],
-          "line-opacity": 0.85,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 4, 7, 6],
+          "line-opacity": 0.75 - n * 0.2,
+          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, (n - 1) * 4, 4, (n - 1) * 7, 7, (n - 1) * 10],
         },
-      },
+      })),
       {
         id: "land-base",
         type: "fill",
@@ -1487,7 +1505,6 @@ onMount(() => {
           "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 4.5, 3],
           "circle-stroke-color": MAP.focus,
           "circle-stroke-opacity": ["*", 0.16, BEACON_OPACITY],
-          "circle-blur": 0.4,
           "circle-pitch-alignment": "viewport",
         },
       },
@@ -1532,6 +1549,9 @@ onMount(() => {
       center: activeDossier?.coords ?? [45, 22],
       zoom: activeDossier?.zoom ?? 2.05,
       attributionControl: false,
+      // Sharp on a retina desktop (2x) without asking a phone's GPU to fill 3x the pixels on
+      // every frame of a spin: past 2x the difference is not visible on a moving globe.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       style: { version: 8, projection: { type: projection }, sources, layers } as never,
     });
 
@@ -1642,6 +1662,7 @@ onMount(() => {
     observer = new ResizeObserver(() => {
       m.resize();
       if (!readerMoved && !activeDossier) frameGlobe(m);
+      else if (!readerMoved) keepGlobeInside(m);
     });
     observer.observe(containerEl);
   })().catch((err: unknown) => {
@@ -1694,12 +1715,12 @@ onMount(() => {
     <button type="button" class="view" aria-pressed={projection === "globe"} onclick={() => setProjection("globe")}>
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
         ><circle cx="8" cy="8" r="6.2" /><path d="M8 1.8c-2.6 2-2.6 10.4 0 12.4M8 1.8c2.6 2 2.6 10.4 0 12.4M1.8 8h12.4" /></svg
-      >Globe
+      ><span class="vw">Globe</span>
     </button>
     <button type="button" class="view" aria-pressed={projection === "mercator"} onclick={() => setProjection("mercator")}>
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
         ><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1" /><path d="M1.8 8h12.4M6 3.2v9.6M10 3.2v9.6" /></svg
-      >Flat map
+      ><span class="vw">Flat map</span>
     </button>
     <i class="divider"></i>
     <button type="button" class="tool zoom" aria-label="Zoom out" title="Zoom out" onclick={() => map?.zoomOut()}>
@@ -1722,18 +1743,32 @@ onMount(() => {
     >
       <Icon name="beneath" size={16} />
     </button>
+    {#if onToggleFullMap}
+      <i class="divider full"></i>
+      <button
+        type="button"
+        class="tool full"
+        aria-pressed={fullMap}
+        aria-label={fullMap ? "Show the columns again" : "Full map"}
+        title={fullMap ? "Show the columns again" : "Full map"}
+        onclick={onToggleFullMap}
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"
+          >{#if fullMap}<path d="M5 1.5v3.5H1.5M9 1.5v3.5h3.5M5 12.5V9H1.5M9 12.5V9h3.5" />{:else}<path
+              d="M1.5 5V1.5H5M12.5 5V1.5H9M1.5 9v3.5H5M12.5 9v3.5H9"
+            />{/if}</svg
+        >
+      </button>
+    {/if}
   </div>
 
   <!-- Phones: the credit line is folded behind one word, so it does not lie across the map. -->
-  <button type="button" class="credit-toggle" aria-expanded={creditOpen} onclick={() => (creditOpen = !creditOpen)}>
-    {creditOpen ? "Hide credits" : "Credits"}
-  </button>
-  <p class="map-credit" class:open={creditOpen}>
+  <p class="map-credit">
     {#if focusName}
       <span class="focus-swatch" aria-hidden="true"></span>
       <span>In focus: <strong>{focusName}</strong> · </span>
     {/if}
-    <span>Borders: Cliopatria v0.2.0, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth, public domain" : ""} · <a href="/credits">All credits</a></span>
+    <span>Borders: Cliopatria, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth" : ""} · <a href="/credits">Credits</a></span>
   </p>
 
   {#if inspectionCard}
@@ -2051,10 +2086,13 @@ onMount(() => {
   .map-controls[hidden] {
     display: none;
   }
+  .globe-wrap {
+    container-type: inline-size;
+  }
   .map-controls {
     position: absolute;
     left: 50%;
-    bottom: var(--s-5);
+    bottom: 26px;
     z-index: 5;
     display: flex;
     align-items: center;
@@ -2106,7 +2144,17 @@ onMount(() => {
     color: var(--paper);
   }
   .map-controls .tool[aria-pressed="true"] {
-    color: var(--rubric);
+    color: var(--rubric-ink);
+  }
+  /* A narrow pane (a story open on a laptop): the view buttons drop their words. */
+  @container (max-width: 520px) {
+    .map-controls .vw {
+      display: none;
+    }
+    .map-controls .view {
+      width: 36px;
+      padding: 0;
+    }
   }
   .divider {
     width: 1px;
@@ -2114,23 +2162,28 @@ onMount(() => {
     margin: 0 6px;
     background: var(--line-2);
   }
-  .credit-toggle {
-    display: none;
-  }
   .map-credit {
     position: absolute;
-    left: var(--s-5);
-    top: var(--s-4);
+    left: 0;
+    right: 0;
+    bottom: 4px;
     z-index: 4;
     margin: 0;
     display: flex;
     align-items: center;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 0 6px;
-    max-width: calc(100% - 48px);
+    padding: 0 var(--s-4);
     font-size: var(--fs-micro);
+    line-height: 1.3;
+    text-align: center;
     color: var(--faint);
     text-shadow: 0 0 4px var(--paper);
+    pointer-events: none;
+  }
+  .map-credit a {
+    pointer-events: auto;
   }
   .map-credit strong {
     color: var(--ink);
@@ -2338,41 +2391,12 @@ onMount(() => {
   }
   /* Phones: the pill keeps the views and the two tools; zoom is a pinch. */
   @media (max-width: 860px) {
-    .map-controls .zoom {
+    .map-controls .zoom,
+    .map-controls .full {
       display: none;
     }
   }
   @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) {
-    /* Top right: the lens line holds the top left and the toolbar the foot. */
-    .credit-toggle {
-      position: absolute;
-      right: 8px;
-      top: 8px;
-      z-index: 5;
-      display: block;
-      min-height: 32px;
-      padding: 0 8px;
-      border: 0;
-      background: none;
-      font-family: var(--sans);
-      font-size: var(--fs-label);
-      font-weight: 500;
-      color: var(--muted);
-      text-shadow: 0 0 3px var(--map-halo);
-    }
-    .map-credit {
-      left: 16px;
-      right: 16px;
-      top: 48px;
-      padding: 8px 10px;
-      background: var(--paper);
-      font-size: var(--fs-data);
-      line-height: 1.4;
-      text-shadow: none;
-    }
-    .map-credit:not(.open) {
-      display: none;
-    }
     .inspect-card {
       left: 12px;
       bottom: 52px;

@@ -55,7 +55,7 @@ import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
 import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
-import { countWord, titleParts } from "#lib/dossier-view.ts";
+import { bareTitle, countWord } from "#lib/dossier-view.ts";
 import { LENS_COLOR, LENS_NAME } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
@@ -79,7 +79,7 @@ const { data }: Props = $props();
 
 type SheetSnap = "peek" | "half" | "full";
 // Phone sheet geometry; the CSS for .workbench[data-sheet] uses the same three heights.
-const SHEET_PEEK_PX = 76;
+const SHEET_PEEK_PX = 52;
 const SHEET_HALF_FRACTION = 0.42;
 const MOBILE_HEADER_PX = 60;
 const SHEET_DRAG_SLOP_PX = 6;
@@ -139,6 +139,12 @@ let polityLoading = $state(false);
 let hostBrief = $state.raw<PolityBrief | null>(null);
 let hostBriefLoading = $state(false);
 let drillMode = $state(false);
+/** The map across the whole width, both side columns folded away (desktop; the toolbar's last button). */
+let fullMap = $state(false);
+// Opening a story brings the columns back, or the story would open out of sight.
+$effect(() => {
+  if (activeDossier) fullMap = false;
+});
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
   peekSlug
@@ -417,7 +423,7 @@ const nearYear = $derived(
   [...hydratedIndex.dossiers]
     .sort((a, b) => scoreDossierForYearAndLens(a, year, lens) - scoreDossierForYearAndLens(b, year, lens))
     .slice(0, 5)
-    .map((d) => ({ d, parts: titleParts(d.title), gap: d.focalYear - year })),
+    .map((d) => ({ d, gap: d.focalYear - year })),
 );
 const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
 const TABLE_OBJECTS: ReadonlyArray<{ slug: string; label: string }> = [
@@ -1202,7 +1208,7 @@ onMount(() => {
     onSurpriseMe={handleSurpriseMe}
   />
 
-  <main class="stage" class:open={studioMode !== "closed"}>
+  <main class="stage" class:open={studioMode !== "closed"} class:full={fullMap}>
     <YearColumn {year} {realms} {lens} counts={lensCounts} compact={studioMode !== "closed"} onSelectLens={selectLens} />
 
     <section class="map-pane">
@@ -1226,6 +1232,8 @@ onMount(() => {
         {groundPin}
         {drillMode}
         onToggleDrillMode={() => (drillMode = !drillMode)}
+        {fullMap}
+        onToggleFullMap={() => (fullMap = !fullMap)}
         onDrillGround={(coords) => {
           void drillGround(coords);
         }}
@@ -1439,7 +1447,7 @@ onMount(() => {
                     <span class="gap">{gapLabel(n.gap)}</span>
                   </span>
                   <span class="what">
-                    <span class="row-title">{n.d.title}</span>
+                    <span class="row-title">{bareTitle(n.d.title)}</span>
                     <span class="row-meta">
                       <span class="dots" aria-hidden="true">
                         {#each n.d.lenses as l (l)}<i style:background={LENS_COLOR[l]}></i>{/each}
@@ -1575,6 +1583,16 @@ onMount(() => {
   .stage.open {
     grid-template-columns: 268px minmax(0, 1fr) 584px;
   }
+  /* Full map: the columns fold to nothing (kept in the page, so a story stays open behind). */
+  .stage.full,
+  .stage.full.open {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+  .stage.full > :global(.year-col),
+  .stage.full > .side-pane {
+    visibility: hidden;
+    overflow: hidden;
+  }
   @media (max-width: 1279px) {
     .stage {
       grid-template-columns: 272px minmax(0, 1fr) 380px;
@@ -1638,7 +1656,7 @@ onMount(() => {
     text-decoration: none;
   }
   .stories a:hover .row-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .when,
   .what {
@@ -1653,7 +1671,7 @@ onMount(() => {
     letter-spacing: -0.01em;
   }
   .row-year.now {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .gap {
     margin-top: 5px;
@@ -1693,7 +1711,7 @@ onMount(() => {
     align-items: baseline;
   }
   .chance .label {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .another,
   .chance-text,
@@ -1712,7 +1730,7 @@ onMount(() => {
     color: var(--muted);
   }
   .another:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .chance-text {
     display: block;
@@ -1726,7 +1744,7 @@ onMount(() => {
     font-style: italic;
   }
   .chance-text:hover .chance-year {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .quiet-link {
     margin: var(--s-6) 0 0;
@@ -1737,7 +1755,7 @@ onMount(() => {
     text-decoration: none;
   }
   .quiet-link a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .section-label {
     margin-top: var(--s-9);
@@ -1768,7 +1786,7 @@ onMount(() => {
     text-underline-offset: 4px;
   }
   .things button:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .trail-list {
     margin: 0;
@@ -1789,7 +1807,7 @@ onMount(() => {
     font-size: var(--fs-small);
   }
   .trail-row:hover .trail-item {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .trail-stops {
     font-size: var(--fs-data);
@@ -1875,7 +1893,7 @@ onMount(() => {
     /* Phones: the year dock sits on top of a draggable story sheet, so time stays scrubbable at
        every sheet height. --sheet-drag (set while a finger drags) wins over the resting height. */
     .workbench {
-      --sheet-peek: calc(76px + env(safe-area-inset-bottom));
+      --sheet-peek: calc(52px + env(safe-area-inset-bottom));
       --sheet-rest: var(--sheet-peek);
       --sheet-h: var(--sheet-drag, var(--sheet-rest));
       padding-bottom: calc(var(--dock-h) + var(--sheet-peek));
@@ -1890,6 +1908,9 @@ onMount(() => {
     .stage.open {
       display: flex;
       flex-direction: column;
+    }
+    .stage.full > .side-pane {
+      visibility: visible;
     }
     .stage > :global(.year-col) {
       display: none;
@@ -1938,7 +1959,7 @@ onMount(() => {
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 28px;
+      height: 20px;
       padding: 0;
       border: 0;
       background: none;
@@ -1968,8 +1989,9 @@ onMount(() => {
       touch-action: none;
       cursor: grab;
     }
+    /* Peeking, the sheet shows one line: "Stories near 1543". */
     .start-here {
-      padding: 14px 20px 28px;
+      padding: 16px 20px 28px;
     }
     .trail-runner {
       left: 12px;

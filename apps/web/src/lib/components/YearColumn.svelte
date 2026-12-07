@@ -121,7 +121,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     margin-top: 4px;
     font-size: var(--fs-micro);
     letter-spacing: 0.12em;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .compact .era-sign {
     display: none;

@@ -10,7 +10,13 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
-import { ageIn, bridgeNote, parseNoteYear, splitCausalBeats } from "../src/lib/dossier-view.ts";
+import {
+  ageIn,
+  bareTitle,
+  bridgeNote,
+  parseNoteYear,
+  splitCausalBeats,
+} from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { placePlateLabels } from "../src/lib/plate-labels.ts";
@@ -217,6 +223,18 @@ describe("Glaze reading rules", () => {
         sources: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("bareTitle", () => {
+  it("drops a date that only repeats the year beside it, and keeps one that is part of the name", () => {
+    expect(bareTitle("1543 CE: Revolutions in Sky, Body & Gunpowder")).toBe(
+      "Revolutions in Sky, Body & Gunpowder",
+    );
+    expect(bareTitle("1545–1576 Cocoliztli Epidemics: Mesoamerica's Cataclysm (1545)")).toBe(
+      "Cocoliztli Epidemics: Mesoamerica's Cataclysm",
+    );
+    expect(bareTitle("1001 Nights in Baghdad")).toBe("1001 Nights in Baghdad");
   });
 });
 

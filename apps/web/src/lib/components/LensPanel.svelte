@@ -67,16 +67,17 @@ const GIST: Record<MapLens, string> = {
       bind:this={currentEl}
       aria-expanded={open}
       aria-controls="lens-choices"
-      aria-label={`Lens: ${LENS_NAME[lens]}. Choose another lens`}
       onclick={() => (open = !open)}
     >
       <LensIcon lens={lens} />
       <span class="current-name">{LENS_NAME[lens]}</span>
       <span class="count">{counts[lens]}</span>
+      <span class="visually-hidden">, choose another lens</span>
       <svg class:up={open} width="12" height="8" viewBox="0 0 14 9" aria-hidden="true"><path d="M1 1.5l6 6 6-6" /></svg>
     </button>
     {#if open}
-      <ul id="lens-choices" class="lens-choices">
+      <ul id="lens-choices" class="lens-choices" aria-label="Lenses">
+        <li class="choices-head label" aria-hidden="true"><span>Read the map by</span><span>Stories</span></li>
         {#each MAP_LENSES as id (id)}
           <li>
             <button
@@ -91,6 +92,11 @@ const GIST: Record<MapLens, string> = {
               <span>
                 <span class="choice-name">{LENS_NAME[id]}</span>
                 <span class="choice-gist">{GIST[id]}</span>
+              </span>
+              <span class="choice-count">
+                {#if lens === id}<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"
+                    ><path d="M3 8.5l3.2 3L13 4.5" /></svg
+                  >{:else}{counts[id]}{/if}
               </span>
             </button>
           </li>
@@ -160,22 +166,24 @@ const GIST: Record<MapLens, string> = {
     .lens-line {
       display: block;
       position: absolute;
-      left: 12px;
-      top: 12px;
+      left: 10px;
+      top: 10px;
       z-index: 8;
     }
     .lens-current {
+      position: relative;
+      z-index: 3;
       display: flex;
       align-items: center;
-      gap: 8px;
-      height: var(--touch);
-      padding: 0 14px 0 12px;
+      gap: 6px;
+      height: 36px;
+      padding: 0 11px 0 10px;
       border: 0;
       border-radius: var(--r-pill);
       background: color-mix(in srgb, var(--paper) 95%, transparent);
       box-shadow: var(--shadow-float);
       color: var(--ink);
-      font-size: var(--fs-ui);
+      font-size: var(--fs-data);
       font-weight: 500;
     }
     .lens-current svg {
@@ -187,53 +195,78 @@ const GIST: Record<MapLens, string> = {
     .lens-current svg.up {
       transform: rotate(180deg);
     }
+    /* The six, as a short index: a label over an ink rule, then each lens with its icon, its
+       name in the serif, one plain line on what it shows, and its count (a tick on the one shown). */
     .lens-choices {
       position: absolute;
       left: 0;
       top: calc(100% + 8px);
       z-index: 2;
-      width: min(340px, calc(100vw - 24px));
+      width: min(336px, calc(100vw - 20px));
       list-style: none;
       margin: 0;
-      padding: 6px 16px;
+      padding: 12px 16px 6px;
       border-radius: var(--r-card);
       background: var(--paper);
       box-shadow: var(--shadow-float), var(--shadow-pop);
     }
-    .lens-choices li + li {
+    .choices-head {
+      display: flex;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--ink);
+      color: var(--faint);
+    }
+    .lens-choices li + li:not(:nth-child(2)) {
       border-top: 1px solid var(--line);
     }
     .lens-choices button {
       width: 100%;
       display: grid;
-      grid-template-columns: 30px minmax(0, 1fr);
+      grid-template-columns: 30px minmax(0, 1fr) 28px;
       align-items: start;
       gap: 0;
-      padding: 11px 0;
+      padding: 10px 0;
       min-height: var(--touch);
       border: 0;
       background: none;
       text-align: left;
-      color: var(--ink-2);
+      color: var(--ink);
     }
     .lens-choices :global(.lens-icon) {
-      margin-top: 1px;
+      margin-top: 2px;
     }
     .choice-name {
       display: block;
-      font-size: var(--fs-ui);
+      font-family: var(--serif);
+      font-size: var(--fs-item);
+      line-height: 1.2;
+      letter-spacing: -0.005em;
     }
     .lens-choices button[aria-pressed="true"] .choice-name {
-      color: var(--ink);
-      font-weight: 500;
+      color: var(--rubric-ink);
     }
     .choice-gist {
       display: block;
       margin-top: 2px;
-      font-family: var(--serif);
-      font-style: italic;
-      font-size: var(--fs-ui);
+      font-size: var(--fs-data);
+      line-height: 1.4;
       color: var(--muted);
+    }
+    .choice-count {
+      justify-self: end;
+      margin-top: 4px;
+      font: var(--type-label);
+      font-variant-numeric: tabular-nums;
+      color: var(--faint);
+    }
+    .choice-count svg {
+      display: block;
+      fill: none;
+      stroke: var(--rubric);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .lens-scrim {
       position: fixed;
@@ -241,7 +274,7 @@ const GIST: Record<MapLens, string> = {
       z-index: 1;
       padding: 0;
       border: 0;
-      background: transparent;
+      background: color-mix(in srgb, var(--ink) 14%, transparent);
     }
   }
 </style>

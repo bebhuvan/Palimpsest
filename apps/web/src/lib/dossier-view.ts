@@ -136,9 +136,17 @@ export function countWord(n: number): string {
 export const shortTitle = (title: string) =>
   title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
 
+/* A leading date that only repeats the year shown beside the title: "1543 CE: ", "1526: " or a
+   span "1545–1576 ". A bare number with no colon, era or span ("1001 Nights") is part of the name. */
+const LEADING_DATE =
+  /^(?:\d{1,4}(?:\s*(?:BCE|CE))?:\s*|\d{1,4}\s*[–-]\s*\d{1,4}(?:\s*(?:BCE|CE))?:?\s+)/;
+
+/** A title as it reads beside its own date: no leading "1543 CE:" and no trailing "(1545)". */
+export const bareTitle = (title: string) => shortTitle(title).replace(LEADING_DATE, "");
+
 /** "Place: theme" titles read as a name and a second line; a leading "1526:" repeats the date and goes. */
 export function titleParts(title: string): { place: string; theme: string | null } {
-  const t = shortTitle(title).replace(/^\d{1,4}(?:\s*(?:BCE|CE))?:\s*/, "");
+  const t = bareTitle(title);
   const at = t.indexOf(": ");
   return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
 }

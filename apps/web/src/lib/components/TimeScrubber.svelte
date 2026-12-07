@@ -46,12 +46,12 @@ const clampYear = (y: number): Year => {
   return (r === 0 ? 1 : r) as Year;
 };
 
-const phone = $derived(width < 560);
+const phone = $derived(width < 560); // a 600px window leaves the box 560px wide
 /** Vertical layout in px; a phone drops the story names and tightens everything. */
 const L = $derived(
   phone
-    ? { h: 118, base: 66, tall: 30, cur: 40, nums: 74, strip: 100, stripH: 14, rows: [] as number[] }
-    : { h: 158, base: 108, tall: 40, cur: 48, nums: 117, strip: 140, stripH: 16, rows: [30, 52] },
+    ? { base: 54, tall: 24, cur: 30, nums: 60, strip: 84, stripH: 12, rows: [] as number[] }
+    : { base: 108, tall: 40, cur: 48, nums: 117, strip: 140, stripH: 16, rows: [30, 52] },
 );
 
 const win = $derived(windowAround(year, width));
@@ -289,7 +289,7 @@ function togglePlay() {
     </div>
   </div>
 
-  <div class="bars-box" bind:clientWidth={width} style:height={`${L.h}px`}>
+  <div class="bars-box" bind:clientWidth={width}>
     <!-- The bars are one slider: drag them like a ruler, tap a year, or use the arrow keys. -->
     <div
       class="bars"
@@ -437,8 +437,10 @@ function togglePlay() {
     margin-top: 6px;
   }
 
+  /* Heights in CSS, not from the measured width, so the dock is its final height on first paint. */
   .bars-box {
     position: relative;
+    height: 158px;
   }
   .bars {
     position: absolute;
@@ -535,7 +537,7 @@ function togglePlay() {
     transform: translateX(calc(-100% - 8px));
   }
   .name:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .head {
     top: 0;
@@ -551,7 +553,7 @@ function togglePlay() {
     font-size: var(--fs-heading);
     letter-spacing: -0.02em;
     line-height: 1;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .head-title {
     font-family: var(--serif);
@@ -595,17 +597,30 @@ function togglePlay() {
     transform: translateX(-50%);
   }
 
+  /* The same 560px the script uses to switch to the phone layout inside the box. */
+  @media (max-width: 599px) {
+    .bars-box {
+      height: 98px;
+    }
+  }
   @media (max-width: 760px) {
     .time-bar {
       grid-template-columns: minmax(0, 1fr);
-      row-gap: var(--s-3);
+      row-gap: var(--s-2);
       height: auto;
-      padding: var(--s-3) var(--s-5) var(--s-3);
+      padding: 0 var(--s-5) var(--s-2);
     }
     .controls {
       flex-direction: row-reverse;
       justify-content: space-between;
       align-items: center;
+    }
+    .round {
+      width: 40px;
+      height: 40px;
+    }
+    .buttons {
+      gap: 6px;
     }
     .age {
       font-size: var(--fs-ui);

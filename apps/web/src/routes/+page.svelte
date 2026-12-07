@@ -512,9 +512,11 @@ const chance = $derived.by(() => {
   return wide.length === 0 ? null : (wide[(Math.abs(year) * 7 + chanceTurn * 13) % wide.length] ?? null);
 });
 
-/** A story row's meta line: its lens, or "Dossier" when it is seen through several, and where. */
+/** A story row's meta line: where, and its lens when it is seen through only one. */
 const rowMeta = (d: DossierSummary) =>
-  `${d.lenses.length === 1 && d.lenses[0] ? LENS_NAME[d.lenses[0]] : "Dossier"} · ${REGION_LABELS[d.region]}`;
+  d.lenses.length === 1 && d.lenses[0]
+    ? `${REGION_LABELS[d.region]} · ${LENS_NAME[d.lenses[0]]}`
+    : REGION_LABELS[d.region];
 
 // Which panel the side pane shows. When it changes the pane starts at its top: a story opened
 // from halfway down the year's list used to open halfway down the story.
@@ -1446,13 +1448,14 @@ onMount(() => {
                     <span class="row-year" class:now={n.gap === 0}>{yearLabel(n.d.focalYear)}</span>
                     <span class="gap">{gapLabel(n.gap)}</span>
                   </span>
+                  <span class="rail" class:now={n.gap === 0} aria-hidden="true"></span>
                   <span class="what">
                     <span class="row-title">{bareTitle(n.d.title)}</span>
                     <span class="row-meta">
+                      {rowMeta(n.d)}
                       <span class="dots" aria-hidden="true">
                         {#each n.d.lenses as l (l)}<i style:background={LENS_COLOR[l]}></i>{/each}
                       </span>
-                      {rowMeta(n.d)}
                     </span>
                   </span>
                 </a>
@@ -1646,14 +1649,21 @@ onMount(() => {
     padding: 0;
     list-style: none;
   }
+  /* The stories as a ladder through time: the year small on the left, a rail with a point for
+     each story (vermilion for this year's), then the title and one quiet line. The rail runs
+     unbroken from row to row, so the list reads as a sequence, not a stack of cards. */
   .stories a {
     display: grid;
-    grid-template-columns: 96px minmax(0, 1fr);
-    column-gap: 14px;
-    padding: 17px 0 18px;
-    border-bottom: 1px solid var(--line);
+    grid-template-columns: 84px 18px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 16px 0 17px;
     color: var(--ink);
     text-decoration: none;
+  }
+  /* Hairlines part the titles only, starting after the rail. */
+  .stories li + li a {
+    border-top: 1px solid;
+    border-image: linear-gradient(to right, transparent 126px, var(--line) 126px) 1;
   }
   .stories a:hover .row-title {
     color: var(--rubric-ink);
@@ -1663,33 +1673,84 @@ onMount(() => {
     display: flex;
     flex-direction: column;
   }
+  .when {
+    align-items: flex-end;
+    padding-top: 3px;
+    text-align: right;
+  }
   .row-year {
-    font-family: var(--serif);
-    font-size: var(--fs-heading);
-    font-weight: 300;
-    line-height: 1;
-    letter-spacing: -0.01em;
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
   }
   .row-year.now {
     color: var(--rubric-ink);
   }
   .gap {
-    margin-top: 5px;
+    margin-top: 3px;
     font-family: var(--serif);
     font-size: var(--fs-data);
     font-style: italic;
+    line-height: 1.25;
     color: var(--faint);
+  }
+  .rail {
+    position: relative;
+    margin: -17px 0 -18px;
+  }
+  .rail::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--line-strong);
+  }
+  .stories li:first-child .rail::before {
+    top: 25px;
+  }
+  .stories li:last-child .rail::before {
+    bottom: calc(100% - 25px);
+  }
+  .rail::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 20px;
+    width: 9px;
+    height: 9px;
+    margin-left: -5px;
+    border: 1.5px solid var(--ink-2);
+    border-radius: 50%;
+    background: var(--paper);
+    box-sizing: border-box;
+    transition: border-color var(--t-quick) ease;
+  }
+  .rail.now::after {
+    width: 11px;
+    height: 11px;
+    margin-left: -6px;
+    top: 19px;
+    border: 2px solid var(--paper);
+    background: var(--rubric);
+    box-shadow: 0 0 0 1px var(--rubric);
+  }
+  .stories a:hover .rail::after {
+    border-color: var(--rubric);
   }
   .row-title {
     font: var(--type-item);
     letter-spacing: -0.008em;
+    text-wrap: balance;
     transition: color var(--t-quick) var(--ease);
   }
   .row-meta {
     display: flex;
     align-items: center;
     gap: var(--s-2);
-    margin-top: 7px;
+    margin-top: 6px;
     font-size: var(--fs-data);
     color: var(--muted);
   }
@@ -1698,8 +1759,8 @@ onMount(() => {
     gap: 3px;
   }
   .dots i {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
   }
   .chance {

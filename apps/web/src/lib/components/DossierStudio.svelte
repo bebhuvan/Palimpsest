@@ -665,6 +665,9 @@ function peek(ev: MouseEvent, slug: string) {
   <!-- The foot, where the story ends: the way into the whole dossier. -->
   <div class="read-foot">
     <a href={`/dossier/${dossier.slug}`}>Read the full dossier <span aria-hidden="true">→</span></a>
+    <a class="culture" href={`/culture?year=${dossier.focalYear}`}
+      >What was made in {yearLabel(dossier.focalYear)} <span aria-hidden="true">→</span></a
+    >
   </div>
 </article>
 
@@ -788,7 +791,16 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .read-foot {
     margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
     padding: var(--s-6) 44px var(--s-8);
+  }
+  .read-foot a.culture {
+    color: var(--ink-2);
+  }
+  .read-foot a.culture:hover {
+    color: var(--rubric-ink);
   }
   .progress {
     position: absolute;

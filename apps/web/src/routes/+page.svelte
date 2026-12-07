@@ -1,4 +1,5 @@
 <script lang="ts">
+import CultureDoor from "#lib/components/CultureDoor.svelte";
 import Icon from "#lib/components/Icon.svelte";
 import {
   type ArchivesIndex,
@@ -1463,6 +1464,9 @@ onMount(() => {
             {/each}
           </ol>
 
+          <!-- The doorway to the year's culture, under the year's stories, so the phone sheet has it too. -->
+          <CultureDoor {year} line="What people wrote, painted and sang" variant="list" />
+
           {#if chance}
             {@const c = chance}
             <div class="chance">
@@ -1477,9 +1481,6 @@ onMount(() => {
             </div>
           {/if}
 
-          <p class="quiet-link">
-            <a href={`/culture?year=${year}`}>What people wrote, painted and sang in {formatYear(year)} →</a>
-          </p>
 
           {#if tableObjects.length > 0}
             <h2 class="label section-label">Touch the table</h2>

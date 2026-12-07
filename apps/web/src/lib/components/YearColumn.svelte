@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { MapLens, Year } from "@palimpsest/schema";
 import { ageFor, ageProgress, yearLabel } from "#lib/time-bar.ts";
+import CultureDoor from "./CultureDoor.svelte";
 import LensPanel from "./LensPanel.svelte";
 
 /**
@@ -53,6 +54,9 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   {/if}
 
   <LensPanel variant="list" {lens} {counts} {onSelectLens} />
+
+  <!-- The doorway to the cultural almanac, beside the year it opens on. -->
+  <CultureDoor {year} line="Writing, art and music" variant="column" />
 
   <ul class="key" aria-label="Map key">
     <li><i class="ring"></i>A story to open</li>

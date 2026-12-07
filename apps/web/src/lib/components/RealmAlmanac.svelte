@@ -809,7 +809,7 @@ function scrollToSection(secId: string): void {
     text-underline-offset: 3px;
   }
   .rabbit-link:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .more-btn {
@@ -844,7 +844,7 @@ function scrollToSection(secId: string): void {
     transition: color 160ms ease, text-decoration-color 160ms ease;
   }
   .jump-btn:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .sec {
@@ -939,7 +939,7 @@ function scrollToSection(secId: string): void {
     font-family: var(--sans);
     font-size: var(--fs-label);
     font-weight: 600;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .turn-date {
     background: none;
@@ -977,7 +977,7 @@ function scrollToSection(secId: string): void {
     border-top: 1px solid var(--line-strong);
   }
   .balance-col.reckoning .sub-kicker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .cuts-list {
     display: flex;
@@ -1046,7 +1046,7 @@ function scrollToSection(secId: string): void {
     color: var(--muted);
   }
   .cite-ref {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration: none;
     margin-left: 2px;
   }
@@ -1120,7 +1120,7 @@ function scrollToSection(secId: string): void {
     transition: color 160ms ease;
   }
   .lin-link:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .lin-dates {
     flex: none;
@@ -1164,7 +1164,7 @@ function scrollToSection(secId: string): void {
     text-align: left;
   }
   .inline-action:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .sources-list {
     list-style: none;

@@ -17,7 +17,7 @@ const LINKS = [
 <!-- The page foot on the night ground: wordmark, motto, one line of links, the colophon. -->
 <footer class="site-footer night">
   <div class="inner">
-    <a href="/" class="brand" aria-label="Palimpsest, home">
+    <a href="/" class="brand">
       <span class="mark"><PalimpsestMark /></span>
       <span class="wordmark">Palimpsest</span>
       <span class="tagline">an atlas of when</span>
@@ -110,7 +110,7 @@ const LINKS = [
     transition: color 180ms ease;
   }
   a:not(.brand):hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .set-in a.licence {
     font: inherit;

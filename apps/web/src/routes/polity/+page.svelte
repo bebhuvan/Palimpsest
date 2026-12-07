@@ -201,7 +201,7 @@ const jsonLd = {
     line-height: 1.05;
   }
   .dir-head .gz-kicker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .dir-head .gz-intro {
     max-width: 36em;
@@ -285,7 +285,7 @@ const jsonLd = {
     transition: color 180ms ease;
   }
   .dir-link:hover .dir-name {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .dir-native {
     margin-top: 3px;

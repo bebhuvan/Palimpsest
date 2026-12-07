@@ -239,7 +239,7 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     transition: color 160ms ease;
   }
   dt a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   dd {
     margin: 0;

@@ -13,7 +13,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .ornament::before,
   .ornament::after {

@@ -58,7 +58,7 @@ const missing = $derived(status === 404);
     padding: 112px 24px 96px;
   }
   .gz-kicker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   h1 {
     font: var(--type-display);

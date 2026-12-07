@@ -889,7 +889,7 @@ function formatCompactPop(pop: number): string {
     font-style: italic;
     font-size: var(--fs-text);
     font-weight: 400;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     white-space: nowrap;
   }
   .mast-actions {
@@ -916,7 +916,7 @@ function formatCompactPop(pop: number): string {
     text-decoration-color: currentColor;
   }
   .action-btn.primary {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .action-btn:disabled {
@@ -949,7 +949,7 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .jump-pill:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .jump-pill.active {
     color: var(--ink);
@@ -1126,7 +1126,7 @@ function formatCompactPop(pop: number): string {
     background: none;
     font-size: var(--fs-data);
     font-weight: 600;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
     text-underline-offset: 5px;
@@ -1167,7 +1167,7 @@ function formatCompactPop(pop: number): string {
     font-size: var(--fs-data);
   }
   .stack-row:hover .stack-name {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .stack-row.active .stack-name {
     font-style: italic;
@@ -1232,7 +1232,7 @@ function formatCompactPop(pop: number): string {
     text-underline-offset: 4px;
   }
   .mini-link:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .city-grid,
@@ -1268,7 +1268,7 @@ function formatCompactPop(pop: number): string {
   .city-card-btn:hover .city-name,
   .lang-card:hover strong,
   .dossier-card:hover .dossier-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .city-foot {
     display: flex;
@@ -1394,7 +1394,7 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .archive-title-btn:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .archive-sub,
   .dossier-sub {
@@ -1441,7 +1441,7 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .wiki-place-link:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .wiki-status {
     margin: 0;

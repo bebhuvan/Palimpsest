@@ -1160,7 +1160,7 @@ const jsonLd = $derived({
     font: var(--type-title);
   }
   .hit:hover .hit-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .hit-what {
     margin-top: 3px;
@@ -1170,7 +1170,7 @@ const jsonLd = $derived({
     color: var(--ink-2);
   }
   .best-tag {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .hit-blurb {
     margin-top: 6px;
@@ -1244,7 +1244,7 @@ const jsonLd = $derived({
     display: none;
   }
   .dir-head .gz-kicker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .dir-head {
     margin: 40px 0 8px;
@@ -1312,7 +1312,7 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-size: var(--fs-small);
     letter-spacing: 0.04em;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .trail-item {
     font: var(--type-heading);
@@ -1321,7 +1321,7 @@ const jsonLd = $derived({
   }
   .trail-list a.on .trail-item,
   .trail-list a:hover .trail-item {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .trail-span {
     font-family: var(--serif);
@@ -1451,7 +1451,7 @@ const jsonLd = $derived({
   }
   .dossier-row:hover .dossier-title,
   .dossier-row:focus-visible .dossier-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   @media (max-width: 900px) {
     .explore {
@@ -1503,7 +1503,7 @@ const jsonLd = $derived({
       bottom: calc(20px + env(safe-area-inset-bottom));
       display: inline-grid;
       background: var(--paper);
-      color: var(--rubric);
+      color: var(--rubric-ink);
       box-shadow: var(--shadow-pop);
     }
     .dir-head {
@@ -1564,7 +1564,7 @@ const jsonLd = $derived({
     font: var(--type-label);
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .insight-toggle {
     font-family: var(--sans);
@@ -1640,7 +1640,7 @@ const jsonLd = $derived({
     border-radius: 2px;
   }
   .door-badge:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     border-color: var(--rubric);
   }
   .insight-doors {
@@ -1691,7 +1691,7 @@ const jsonLd = $derived({
     font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.04em;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     transition: background-color 160ms ease, color 160ms ease;
   }
   .thread-pull-btn:hover:not(:disabled) {
@@ -1704,7 +1704,7 @@ const jsonLd = $derived({
   }
   .thread-door {
     background: transparent;
-    color: var(--rubric);
+    color: var(--rubric-ink);
     border-color: color-mix(in srgb, var(--rubric) 45%, transparent);
     cursor: pointer;
   }
@@ -1761,7 +1761,7 @@ const jsonLd = $derived({
   }
   .crumb-num {
     font-size: var(--fs-data);
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .crumb-year {
     font-style: italic;

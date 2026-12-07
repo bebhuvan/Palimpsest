@@ -198,7 +198,7 @@ const hasMore = $derived(
   }
   .library-head .gz-kicker {
     margin: 0;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .library-intro {
     margin: 0 0 16px;

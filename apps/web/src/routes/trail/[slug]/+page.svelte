@@ -209,7 +209,7 @@ const jsonLd = $derived({
     margin: 0;
   }
   .kicker .gz-kicker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .kicker .item {
     font-family: var(--serif);
@@ -272,14 +272,14 @@ const jsonLd = $derived({
     font-size: var(--fs-data);
     font-weight: 600;
     font-variant-numeric: lining-nums tabular-nums;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .it-place {
     font: var(--type-heading);
     transition: color 180ms ease;
   }
   .it-stop a:hover .it-place {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .it-era {
     margin-top: 4px;
@@ -349,7 +349,7 @@ const jsonLd = $derived({
   }
   .stop-n {
     margin-right: 12px;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .year {
     font: var(--type-numeral);
@@ -357,7 +357,7 @@ const jsonLd = $derived({
     font-variant-numeric: lining-nums;
   }
   .stop.current .year {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .place {
     font: var(--type-label);
@@ -396,7 +396,7 @@ const jsonLd = $derived({
     font-weight: 600;
   }
   sup a {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .stop-doors {
     display: flex;
@@ -437,7 +437,7 @@ const jsonLd = $derived({
   }
   .cap-year {
     font: var(--type-title);
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .sources {
     max-width: 760px;

@@ -26,9 +26,8 @@ const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: P
       <button
         type="button"
         class="act aa"
-        aria-label={`Text size, now ${Math.round(textSize.value * 100)}%`}
-        title="Text size"
-        onclick={textSize.onNext}>Aa</button
+        title={`Text size (${Math.round(textSize.value * 100)}%)`}
+        onclick={textSize.onNext}>Aa<span class="visually-hidden">, text size</span></button
       >
     {/if}
   </div>

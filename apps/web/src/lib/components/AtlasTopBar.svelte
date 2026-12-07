@@ -402,7 +402,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     background: var(--paper-2);
   }
   .search-row.current .row-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .row-main {
     min-width: 0;

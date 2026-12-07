@@ -124,7 +124,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
     transition: color 180ms ease;
   }
   .rh-chip:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .arrow {
     font-family: var(--sans);
@@ -153,7 +153,7 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
     color: var(--ink);
   }
   .rh-backlink:hover .bl-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .bl-rel {
     font-family: var(--serif);

@@ -498,7 +498,7 @@ async function copyCitation(kind: "cite" | "share") {
     justify-self: center;
     font-size: var(--fs-data);
     font-style: normal;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .realm-body {
     flex: 1 1 580px;
@@ -520,7 +520,7 @@ async function copyCitation(kind: "cite" | "share") {
     top: 0.45em;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .sub-head {
     font: var(--type-label);
@@ -582,7 +582,7 @@ async function copyCitation(kind: "cite" | "share") {
     color: var(--ink);
   }
   a.archive-title:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .archive-sub {
     margin: 4px 0 0;

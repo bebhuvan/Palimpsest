@@ -78,7 +78,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   }
   .shelf-heading {
     margin: 0 0 12px;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .shelf-list {
     list-style: none;

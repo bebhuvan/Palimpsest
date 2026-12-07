@@ -226,11 +226,11 @@ const PROMISES = [
     content: "“";
     margin-left: -0.45em;
     padding-right: 0.05em;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .epigraph blockquote::after {
     content: "”";
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .epigraph figcaption {
     margin-top: 14px;

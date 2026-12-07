@@ -79,7 +79,7 @@ const { items, heading = "Where next", action = null, night = true }: Props = $p
     font: var(--type-label);
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .title {
     font: var(--type-heading);

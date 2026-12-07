@@ -513,7 +513,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font: var(--type-label);
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .meta .region {
     color: var(--deep);
@@ -584,7 +584,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font: var(--type-label);
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .actions {
     display: flex;
@@ -656,7 +656,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .chapters a:hover .ch-name {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .ch-span {
     font-family: var(--serif);
@@ -664,7 +664,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font-weight: 400;
     font-variant-numeric: oldstyle-nums;
     letter-spacing: 0.08em;
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .ch-name {
     margin-top: 6px;
@@ -801,7 +801,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .appears:hover .appears-title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .appears-era {
     margin-top: 4px;

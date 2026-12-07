@@ -187,7 +187,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     color: var(--muted);
   }
   .scale .reading {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .kicker {
     font: var(--type-label);
@@ -250,7 +250,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .row:hover .title,
   .row[aria-pressed="true"] .name,
   .row[aria-pressed="true"] .title {
-    color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .row:focus-visible {
     outline: 1px solid var(--rubric);

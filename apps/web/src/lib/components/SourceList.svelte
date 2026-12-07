@@ -30,7 +30,7 @@ const { sources }: Props = $props();
     font-variant-numeric: oldstyle-nums;
   }
   .sources ::marker {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     font-size: var(--fs-small);
   }
   a {
@@ -43,7 +43,7 @@ const { sources }: Props = $props();
       text-decoration-color 180ms ease;
   }
   a:hover {
-    color: var(--rubric);
+    color: var(--rubric-ink);
     text-decoration-color: currentColor;
   }
   .licence {

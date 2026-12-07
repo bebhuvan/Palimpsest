@@ -69,6 +69,9 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     overflow-y: auto;
     scrollbar-width: none;
   }
+  .year-col > :global(*) {
+    flex-shrink: 0;
+  }
   .year-col.compact {
     padding: var(--s-8) var(--s-6) 28px var(--s-8);
   }

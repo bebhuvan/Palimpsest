@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onBroken } from "#lib/image-fallback.ts";
-import { untrack } from "svelte";
+import { onMount, untrack } from "svelte";
 import Icon from "./Icon.svelte";
 import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
@@ -25,6 +25,7 @@ import {
 } from "@palimpsest/schema";
 import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { yearLabel } from "#lib/time-bar.ts";
 import { pickLensHighlight } from "#lib/lens-focus.ts";
 import { buildLineageTimeline } from "#lib/realm-timeline.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
@@ -47,6 +48,10 @@ interface Props {
   onSelectPolity?: ((slug: string, year?: Year) => void) | undefined;
   onPeekEntity: (slug: string) => void;
   onJumpYear?: ((year: Year) => void) | undefined;
+  /** The way back, named: "Stories near 1543". */
+  backLabel?: string | undefined;
+  /** Where this story stands in the list it was opened from, and how to step along it. */
+  pager?: { index: number; total: number; onPrev: () => void; onNext: () => void } | undefined;
 }
 
 const {
@@ -63,7 +68,60 @@ const {
   onSelectPolity,
   onPeekEntity,
   onJumpYear,
+  backLabel = "Back to the stories",
+  pager,
 }: Props = $props();
+
+/* Text size (the Aa control): four steps, kept on this device only. */
+const AA_STEPS = [1, 1.1, 1.2, 0.9] as const;
+const AA_KEY = "palimpsest-aa";
+let aa = $state(1);
+let articleEl = $state<HTMLElement | null>(null);
+let progress = $state(0);
+let notice = $state("");
+onMount(() => {
+  const saved = Number(localStorage.getItem(AA_KEY));
+  if (AA_STEPS.includes(saved as never)) aa = saved;
+  // Reading progress follows whichever box scrolls the panel (the side pane, or the phone sheet).
+  let box = articleEl?.parentElement ?? null;
+  while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!box) return;
+  const scroller = box;
+  const onScroll = () => {
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    progress = max > 0 ? Math.min(1, scroller.scrollTop / max) : 1;
+  };
+  onScroll();
+  scroller.addEventListener("scroll", onScroll, { passive: true });
+  return () => scroller.removeEventListener("scroll", onScroll);
+});
+function cycleAa() {
+  aa = AA_STEPS[(AA_STEPS.indexOf(aa as never) + 1) % AA_STEPS.length] ?? 1;
+  localStorage.setItem(AA_KEY, String(aa));
+}
+/** The lenses the story is seen through: those of its threads, in the atlas's order. */
+const lensesSeen = $derived([...new Set(dossier.connections.flatMap((c) => c.lenses))]);
+const pageUrl = $derived(`${typeof location === "undefined" ? "" : location.origin}/dossier/${dossier.slug}`);
+const readMinutes = $derived(
+  Math.max(1, Math.round(dossier.historianIntro.paragraphs.join(" ").split(/\s+/).length / 230)),
+);
+async function copy(text: string, done: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notice = done;
+  } catch {
+    notice = "Copying is blocked here; the address is in the bar above.";
+  }
+  setTimeout(() => (notice = ""), 2400);
+}
+function cite() {
+  const accessed = new Date().toISOString().slice(0, 10);
+  void copy(`"${dossier.title}." Palimpsest. ${pageUrl} (accessed ${accessed}).`, "Citation copied");
+}
+function share() {
+  if (navigator.share) void navigator.share({ title: dossier.title, url: pageUrl }).catch(() => undefined);
+  else void copy(pageUrl, "Link copied");
+}
 
 type Tab = "realm" | "brief" | "deep" | "conn" | "sky";
 let tab = $state<Tab>("brief");
@@ -207,37 +265,49 @@ function peek(ev: MouseEvent, slug: string) {
 </script>
 
 <article
-  class="gz-studio"
+  class="gz-studio reading-panel"
   aria-label={dossier.title}
+  bind:this={articleEl}
+  style:--aa={aa}
   style:--deep={REGION_TONE[dossier.region].deep}
 >
-  <div class="gz-head-actions">
-    <a href={`/dossier/${dossier.slug}`} class="gz-medal" aria-label="Open the full dossier page" title="Open the full page">
-      <Icon name="expand" size={16} />
-    </a>
-    <button type="button" class="gz-medal" aria-label="Close dossier" title="Close" onclick={onClose}>
-      <Icon name="close" size={16} />
-    </button>
+  <div class="topline">
+    <button type="button" class="back" onclick={onClose}>‹ {backLabel}</button>
+    <span class="tools">
+      <button type="button" class="aa" aria-label={`Text size, now ${Math.round(aa * 100)}%`} title="Text size" onclick={cycleAa}
+        >Aa</button
+      >
+      {#if pager}
+        <span class="label">{pager.index + 1} of {pager.total}</span>
+        <button type="button" class="pg" aria-label="Previous story" disabled={pager.index === 0} onclick={pager.onPrev}>‹</button>
+        <button type="button" class="pg" aria-label="Next story" disabled={pager.index >= pager.total - 1} onclick={pager.onNext}
+          >›</button
+        >
+      {/if}
+      <a href={`/dossier/${dossier.slug}`} class="pg" aria-label="Open the full dossier page" title="Open the full page">↗</a>
+    </span>
   </div>
 
-  <header class="gz-head" class:with-plate={plate}>
-    {#if plate?.media}
-      {@const media = plate.media}
-      {@const id = plate.id}
-      <figure class="gz-plate">
-        <img decoding="async" src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
-        <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
-      </figure>
-    {/if}
-    <p class="gz-kicker-row">
-      <span class="gz-kicker-kind">{dossierKindLabel(dossier)}</span>
-      <span class="gz-kicker-era">{REGION_LABELS[dossier.region]}, {formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1])}</span>
+  <header class="gz-head">
+    <p class="kicker">
+      <span class="dots" aria-hidden="true">
+        {#each lensesSeen as l (l)}<i style:background={LENS_COLOR[l]}></i>{/each}
+      </span>
+      <span class="label">{dossierKindLabel(dossier)} · {REGION_LABELS[dossier.region]} · {yearLabel(dossier.yearSpan[0])}{dossier.yearSpan[1] !== dossier.yearSpan[0] ? `–${yearLabel(dossier.yearSpan[1])}` : ""}</span>
     </p>
     <h1>{dossier.title}</h1>
     <p class="subtitle">{dossier.subtitle}</p>
     {#if hostBrief}
       <p class="host-line">Part of {hostBrief.name}, {formatYearSpan(hostBrief.from, hostBrief.to)}</p>
     {/if}
+    <div class="meta-row">
+      <span>{readMinutes} min read · {dossier.sources.length} {dossier.sources.length === 1 ? "source" : "sources"}</span>
+      <span class="acts">
+        <button type="button" onclick={cite}>Cite</button>
+        <button type="button" onclick={share}>Share</button>
+      </span>
+    </div>
+    <p class="notice" role="status">{notice}</p>
   </header>
 
   <div class="gz-tabs" role="tablist" aria-label="Dossier sections">
@@ -298,6 +368,14 @@ function peek(ev: MouseEvent, slug: string) {
         <p class={idx === 0 ? "reading" : "reading-next"}>
           <DoorText segments={segs} onPeek={onPeekEntity} />
         </p>
+        {#if idx === 0 && plate?.media}
+          {@const media = plate.media}
+          {@const id = plate.id}
+          <figure class="gz-plate">
+            <img decoding="async" src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
+            <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
+          </figure>
+        {/if}
       {/each}
       {#if lensHighlight}
         <aside class="lens-focus" aria-label="Active lens angle">
@@ -550,9 +628,6 @@ function peek(ev: MouseEvent, slug: string) {
 
     <div class="ending">
       <div class="ending-actions">
-        <a href={`/dossier/${dossier.slug}`} class="gz-action primary">
-          <span class="gz-medal"><Icon name="arrow" size={18} /></span>Read the full dossier
-        </a>
         {#if dossier.contemporaries.length > 0 && tab !== "sky"}
           <button type="button" class="text-link pull-sky" onclick={() => (tab = "sky")}>
             Same sky in {formatYear(dossier.focalYear)} →
@@ -588,16 +663,166 @@ function peek(ev: MouseEvent, slug: string) {
         />
     </div>
   </div>
+
+  <!-- The foot: how far through, and the way into the whole dossier. -->
+  <div class="read-foot">
+    <i class="progress" aria-hidden="true"><i style:width={`${progress * 100}%`}></i></i>
+    <a href={`/dossier/${dossier.slug}`}>Read the full dossier →</a>
+  </div>
 </article>
 
 <style>
+  .reading-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .label {
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+  }
+  .topline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s-3);
+    padding: var(--s-5) var(--s-9) 0 44px;
+  }
+  .topline button:not(.pg),
+  .meta-row button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .back {
+    min-height: var(--touch);
+    font-size: var(--fs-data);
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .back:hover,
+  .meta-row button:hover {
+    color: var(--rubric);
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .aa {
+    min-width: var(--touch);
+    min-height: var(--touch);
+    font-family: var(--serif);
+    font-size: var(--fs-ui);
+    color: var(--ink);
+  }
+  .pg {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    font-size: var(--fs-data);
+    line-height: 1;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .pg:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+  .pg:disabled {
+    color: var(--ghost);
+    cursor: default;
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin: 0;
+  }
+  .dots {
+    display: flex;
+    gap: 3px;
+  }
+  .dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: var(--s-5);
+    padding-top: var(--s-3);
+    border-top: 1px solid var(--ink);
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .acts {
+    display: flex;
+    gap: var(--s-5);
+  }
+  .acts button {
+    min-height: 32px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .notice {
+    min-height: 1em;
+    margin: 4px 0 0;
+    font-size: var(--fs-data);
+    color: var(--rubric-ink);
+  }
+  .read-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 64px;
+    padding: 0 44px 16px;
+    background: linear-gradient(color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 45%);
+  }
+  .progress {
+    display: block;
+    height: 2px;
+    margin-bottom: var(--s-3);
+    background: var(--line);
+  }
+  .progress i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+  }
+  .read-foot a {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    color: var(--rubric);
+    text-decoration: none;
+  }
+  @media (max-width: 860px) {
+    .topline {
+      padding: 0 var(--s-5);
+    }
+    .read-foot {
+      padding: 0 var(--s-5) 12px;
+    }
+  }
   .subtitle {
     margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.45;
+    font: var(--type-dek);
     color: var(--ink-2);
   }
   .host-line {
@@ -663,18 +888,19 @@ function peek(ev: MouseEvent, slug: string) {
   .lede {
     margin: 0 0 20px;
     font-family: var(--serif);
-    font-size: var(--fs-dek);
-    font-weight: 380;
-    line-height: 1.3;
+    font-size: calc(var(--fs-lead) * var(--aa));
+    font-weight: 400;
+    line-height: 1.36;
     letter-spacing: -0.01em;
   }
   .reading,
   .reading-next {
+    max-width: var(--measure);
     margin: 0 0 18px;
     font-family: var(--serif);
-    font-size: var(--fs-text);
+    font-size: calc(var(--fs-text) * var(--aa));
     font-weight: 400;
-    line-height: 1.68;
+    line-height: 1.64;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
   }
@@ -849,11 +1075,11 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.48;
     color: var(--ink-2);
   }
+  /* The lead-in: the first line in small capitals, as a book opens a chapter. */
   .reading::first-line {
-    font: var(--type-lead);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--deep, var(--ink));
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.06em;
+    color: var(--ink);
   }
   .gz-studio-body h2 {
     margin: 0 0 14px;

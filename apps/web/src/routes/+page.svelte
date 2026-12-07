@@ -481,6 +481,20 @@ onMount(() => {
   return () => clearTimeout(id);
 });
 
+/* The list a story was opened from, kept as it stood, so the reading panel's pager steps along
+   it even though opening a story moves the year and reorders "Stories near". */
+let readingList = $state.raw<DossierSummary[]>([]);
+const pager = $derived.by(() => {
+  const slug = activeDossier?.slug;
+  const index = readingList.findIndex((d) => d.slug === slug);
+  if (index < 0) return undefined;
+  const go = (i: number) => {
+    const d = readingList[i];
+    if (d) void openDossier(d.slug, d.focalYear);
+  };
+  return { index, total: readingList.length, onPrev: () => go(index - 1), onNext: () => go(index + 1) };
+});
+
 /** By chance: one story from this stretch of time that the list above does not already show. */
 let chanceTurn = $state(0);
 const chance = $derived.by(() => {
@@ -1301,6 +1315,8 @@ onMount(() => {
         <DossierStudio
           dossier={activeDossier}
           activeLens={lens}
+          backLabel={`Stories near ${yearLabel(year)}`}
+          {pager}
           {hostBrief}
           {hostBriefLoading}
           {conflicts}
@@ -1414,6 +1430,7 @@ onMount(() => {
                   onclick={(ev) => {
                     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
                     ev.preventDefault();
+                    readingList = nearYear.map((m) => m.d);
                     void openDossier(n.d.slug, n.d.focalYear);
                   }}
                 >

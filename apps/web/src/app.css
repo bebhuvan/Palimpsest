@@ -711,16 +711,17 @@ h1.gz-display.long {
   color: var(--ink-2);
 }
 
-/* A tab or filter set as small capitals; the chosen one is ink over a vermilion rule. */
+/* A tab or filter in the label style; the chosen one is ink over an ink rule. */
 .gz-tab {
   font: var(--type-label);
   border: 0;
   border-bottom: 1.5px solid transparent;
   background: none;
-  color: var(--muted);
-  letter-spacing: 0.16em;
+  color: var(--faint);
+  letter-spacing: 0.085em;
   text-transform: uppercase;
-  transition: color 180ms ease;
+  cursor: pointer;
+  transition: color var(--t-quick) var(--ease);
 }
 
 .gz-tab:hover {
@@ -730,10 +731,11 @@ h1.gz-display.long {
 .gz-tab[aria-selected="true"],
 .gz-tab[aria-pressed="true"] {
   color: var(--ink);
-  border-bottom-color: var(--rubric);
+  border-bottom-color: var(--ink);
 }
 
-/* Shared broadsheet side-studio chrome (used by DossierStudio and PolityStudio). */
+/* The reading panel's chrome (§13.7), shared by DossierStudio and PolityStudio: 44px margins,
+   the title at --type-title, tabs in the label style under a hairline. */
 .gz-studio {
   position: relative;
 }
@@ -747,40 +749,36 @@ h1.gz-display.long {
   --medal-size: 32px;
 }
 .gz-head {
-  padding: 28px 36px 22px;
+  padding: 22px 44px 18px;
 }
 .gz-head h1 {
   font: var(--type-title);
-  margin: 12px 0 10px;
-  line-height: 1.06;
+  margin: 14px 0 10px;
+  letter-spacing: -0.015em;
 }
 .gz-plate {
-  margin: 30px 0 22px;
+  margin: 28px 0 26px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
 }
 .gz-plate img {
   display: block;
-  max-width: 70%;
-  max-height: 168px;
+  max-width: 100%;
+  max-height: 240px;
   object-fit: contain;
 }
 .gz-plate figcaption {
   margin-top: 10px;
-  max-width: 90%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-align: center;
+  max-width: 100%;
   font-family: var(--serif);
   font-style: italic;
-  font-size: var(--fs-small);
+  font-size: var(--fs-data);
   font-weight: 400;
-  color: var(--ink-2);
+  color: var(--muted);
 }
 .gz-plate figcaption span {
-  color: var(--muted);
+  color: var(--faint);
 }
 .gz-kicker-row {
   display: flex;
@@ -795,16 +793,16 @@ h1.gz-display.long {
 }
 .gz-kicker-kind {
   font: var(--type-label);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
-  color: var(--rubric);
+  color: var(--faint);
 }
 .gz-kicker-era {
   font-family: var(--serif);
   font-style: italic;
-  font-size: var(--fs-small);
+  font-size: var(--fs-ui);
   font-weight: 400;
-  color: var(--deep);
+  color: var(--muted);
 }
 .gz-tabs {
   position: sticky;
@@ -813,16 +811,17 @@ h1.gz-display.long {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 24px;
-  padding: 14px 36px 0;
+  padding: 12px 44px 0;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .gz-tabs button {
-  padding: 0 0 12px;
+  min-height: 32px;
+  padding: 0 0 10px;
   margin-bottom: -1px;
 }
 .gz-studio-body {
-  padding: 26px 36px 44px;
+  padding: 26px 44px 24px;
 }
 @media (max-width: 860px) {
   .gz-head-actions {
@@ -831,12 +830,6 @@ h1.gz-display.long {
   }
   .gz-head {
     padding: 6px 20px 16px;
-  }
-  .gz-head h1 {
-    font: var(--type-title);
-  }
-  .gz-plate {
-    display: none;
   }
   .gz-tabs {
     padding: 10px 20px 0;

@@ -25,6 +25,7 @@ import {
 } from "@palimpsest/schema";
 import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 import { yearLabel } from "#lib/time-bar.ts";
 import { pickLensHighlight } from "#lib/lens-focus.ts";
 import { buildLineageTimeline } from "#lib/realm-timeline.ts";
@@ -72,16 +73,12 @@ const {
   pager,
 }: Props = $props();
 
-/* Text size (the Aa control): four steps, kept on this device only. */
-const AA_STEPS = [1, 1.1, 1.2, 0.9] as const;
-const AA_KEY = "palimpsest-aa";
 let aa = $state(1);
 let articleEl = $state<HTMLElement | null>(null);
 let progress = $state(0);
 let notice = $state("");
 onMount(() => {
-  const saved = Number(localStorage.getItem(AA_KEY));
-  if (AA_STEPS.includes(saved as never)) aa = saved;
+  aa = savedTextSize();
   // Reading progress follows whichever box scrolls the panel (the side pane, or the phone sheet).
   let box = articleEl?.parentElement ?? null;
   while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
@@ -96,8 +93,7 @@ onMount(() => {
   return () => scroller.removeEventListener("scroll", onScroll);
 });
 function cycleAa() {
-  aa = AA_STEPS[(AA_STEPS.indexOf(aa as never) + 1) % AA_STEPS.length] ?? 1;
-  localStorage.setItem(AA_KEY, String(aa));
+  aa = nextTextSize(aa);
 }
 /** The lenses the story is seen through: those of its threads, in the atlas's order. */
 const lensesSeen = $derived([...new Set(dossier.connections.flatMap((c) => c.lenses))]);

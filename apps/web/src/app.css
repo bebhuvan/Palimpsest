@@ -86,7 +86,7 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* The type scale: thirteen named sizes, taken from the mockups. Serif sizes first. */
-  --fs-numeral: clamp(96px, 12vw, 176px); /* a dossier's year */
+  --fs-numeral: clamp(112px, 12vw, 176px); /* a dossier's year */
   --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
   --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
@@ -95,7 +95,9 @@
   --fs-item: 19.5px; /* a list row's title */
   --fs-lead: clamp(21px, 1.75vw, 25px); /* a story's first paragraph */
   --fs-dek: clamp(19px, 1.45vw, 21px); /* the italic standfirst */
-  --fs-text: 18.5px; /* reading text */
+  --fs-text: 18.5px; /* reading text in the panel */
+  --fs-page: 20px; /* reading text on a full dossier page */
+  --aa: 1; /* the reader's text size (lib/text-size.ts); reading sizes are multiplied by it */
   --fs-small: 17px; /* short reading: By chance, timeline notes */
   /* Geist sizes. */
   --fs-ui: 14.5px; /* nav, actions, lens rows */
@@ -901,34 +903,16 @@ h1.gz-display.long {
   max-width: 36em;
 }
 
-/* A cover's title is white on its pigment (after the global heading colour, so it wins). */
-.cover h1 {
-  color: #fff;
-}
-
-/* Record covers (dossiers, realms): a jewel ground in the region's hue with white type, the site
-   header on it, and a duotone map plate. The --rg-* colours come from coverStyle() in glaze.ts. The
-   cinnabar rubric is never set on these grounds. */
+/* Record covers (dossiers, realms) are white in Daylight (§13.10, decision 5): ink type, the day
+   map's sea and land on the plate, the host realm banded in a tint. */
 .cover-root {
-  --cover-bg: var(--rg);
-  --cover-fg: #fff;
-  --cover-muted: rgba(255, 255, 255, 0.86);
-  --cover-label: var(--rg-label);
-  --plate-sea: var(--rg-sea);
-  --plate-land: var(--rg-land);
-  --plate-ink: var(--rg-ink);
-  --plate-band: var(--rg);
-  --plate-border-alpha: 0.25;
-}
-.cover-root .dossier-cover {
-  color-scheme: dark;
-}
-.cover-root .cover {
-  background: var(--cover-bg);
-}
-/* body raises this above the header's own scoped rule, which loads later. */
-body .cover-root .site-header {
-  color-scheme: dark;
-  background: var(--cover-bg);
-  border-bottom-color: transparent;
+  --cover-bg: var(--paper);
+  --cover-fg: var(--ink);
+  --cover-muted: var(--ink-2);
+  --cover-label: var(--faint);
+  --plate-sea: var(--map-sea);
+  --plate-land: var(--map-land);
+  --plate-ink: var(--map-label);
+  --plate-band: var(--tint-3);
+  --plate-border-alpha: 0.5;
 }

@@ -200,21 +200,3 @@ export const REGION_CENTRE: Record<WorldRegion, Coords> = {
   "central-asia-steppe": [68, 45],
   americas: [-80, 10],
 };
-
-/**
- * Record covers are white in Daylight (they were jewel grounds in D4c): white ground, ink type, the
- * day map's sea and land on the locator plate. One tone serves every region.
- */
-const COVER_TONE = {
-  ground: "#FFFFFF",
-  label: "#6A707A",
-  ink: "#121417",
-  sea: "#7EA8CB",
-  land: "#F3F4EF",
-} as const;
-
-/** The custom properties a record's cover reads (app.css `.cover-root`), for one region. */
-export function coverStyle(_region: WorldRegion): string {
-  const t = COVER_TONE;
-  return `--rg:${t.ground};--rg-label:${t.label};--rg-ink:${t.ink};--rg-sea:${t.sea};--rg-land:${t.land}`;
-}

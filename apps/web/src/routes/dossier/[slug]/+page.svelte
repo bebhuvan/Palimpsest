@@ -1,6 +1,5 @@
 <script lang="ts">
 import { REGION_LABELS } from "@palimpsest/schema";
-import { coverStyle } from "#lib/glaze.ts";
 import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -63,7 +62,7 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<div class="cover-root" style={coverStyle(data.dossier.region)}>
+<div class="cover-root">
   <SiteHeader current="dossiers" />
   <main>
     <DossierPage

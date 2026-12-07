@@ -501,22 +501,23 @@ Dark mode stays available (system setting or the Index's Day/Night): every token
 
 Two faces, self-hosted (Fontsource): **Newsreader** with its optical-size axis for the roman (the big year at weight 200 needs the display cut) and the plain weight axis for italics (only ever at reading sizes); **Geist** for everything that is interface.
 
-| Size token     | Value  | Face, weight                            | Where                                                 |
-| -------------- | ------ | --------------------------------------- | ----------------------------------------------------- |
-| `--fs-numeral` | 96–176 | Newsreader 200, tracking −5.5%          | a dossier's year                                      |
-| `--fs-year`    | 72–124 | Newsreader 200, −5%                     | the atlas's year (96 when a story is open)            |
-| `--fs-display` | 38–58  | Newsreader 400, −2.5%                   | a page title                                          |
-| `--fs-title`   | 30–38  | Newsreader 400, −2.2%                   | reading-panel title, section titles                   |
-| `--fs-heading` | 20–23  | Newsreader 500                          | a lens heading, a card heading                        |
-| `--fs-item`    | 19.5   | Newsreader 400, −0.8%                   | a list row's title                                    |
-| `--fs-lead`    | 21–25  | Newsreader 400                          | a story's first paragraph                             |
-| `--fs-dek`     | 19–21  | Newsreader 300 italic                   | the standfirst under a title                          |
-| `--fs-text`    | 18.5   | Newsreader 400, leading 1.64            | reading text (the Aa control scales it 0.9–1.2)       |
-| `--fs-small`   | 17     | Newsreader                              | short reading: By chance, timeline notes, door cards  |
-| `--fs-ui`      | 14.5   | Geist 450                               | nav, actions, lens rows, legend                       |
-| `--fs-data`    | 12.5   | Geist 400–500                           | meta lines ("12 min read · 8 sources"), toolbar words |
-| `--fs-label`   | 11.5   | Geist 500, uppercase, +0.085em, tabular | **the one label style** (`.label`, `.gz-label`)       |
-| `--fs-micro`   | 10.5   | Geist 500                               | counts beside a label, overview-strip era names       |
+| Size token     | Value   | Face, weight                            | Where                                                 |
+| -------------- | ------- | --------------------------------------- | ----------------------------------------------------- |
+| `--fs-numeral` | 112–176 | Newsreader 200, tracking −5.5%          | a dossier's year                                      |
+| `--fs-year`    | 72–124  | Newsreader 200, −5%                     | the atlas's year (96 when a story is open)            |
+| `--fs-display` | 38–58   | Newsreader 400, −2.5%                   | a page title                                          |
+| `--fs-title`   | 30–38   | Newsreader 400, −2.2%                   | reading-panel title, section titles                   |
+| `--fs-heading` | 20–23   | Newsreader 500                          | a lens heading, a card heading                        |
+| `--fs-item`    | 19.5    | Newsreader 400, −0.8%                   | a list row's title                                    |
+| `--fs-lead`    | 21–25   | Newsreader 400                          | a story's first paragraph                             |
+| `--fs-dek`     | 19–21   | Newsreader 300 italic                   | the standfirst under a title                          |
+| `--fs-text`    | 18.5    | Newsreader 400, leading 1.64            | reading text (the Aa control scales it 0.9–1.2)       |
+| `--fs-page`    | 20      | Newsreader 400, leading 1.6             | reading on the full dossier page (also scaled by Aa)  |
+| `--fs-small`   | 17      | Newsreader                              | short reading: By chance, timeline notes, door cards  |
+| `--fs-ui`      | 14.5    | Geist 450                               | nav, actions, lens rows, legend                       |
+| `--fs-data`    | 12.5    | Geist 400–500                           | meta lines ("12 min read · 8 sources"), toolbar words |
+| `--fs-label`   | 11.5    | Geist 500, uppercase, +0.085em, tabular | **the one label style** (`.label`, `.gz-label`)       |
+| `--fs-micro`   | 10.5    | Geist 500                               | counts beside a label, overview-strip era names       |
 
 Italic Newsreader is the voice of asides: "this year", "2 years later", era names on the bars, the search prompt. Figures are lining in titles and tabular in labels; reading text uses old-style figures where the font has them. The wordmark has its own two sizes (25 and 22, `--fs-wordmark*`), Newsreader 450 at optical size 36, tracked −2.2%. Map labels are the one place Newsreader is set in spaced capitals (13.5).
 
@@ -559,7 +560,7 @@ Quick (120ms) for hover colour, base (200ms) for controls, panel (320ms) for the
 - **Reading panel** (a story opened from the list or the map; 584px on a desktop, a bottom sheet on a phone). A top line: "‹ Stories near 1543", then **Aa** (text size), "1 of 5" and two 22px circle pagers. Lens dots and the dossier label; the title at `--fs-title`; the dek; an ink-ruled meta line ("12 min read · 8 sources", Cite, Share); reading text at `--fs-text` with a small-capital lead-in, names underlined in `--underline`, footnote numbers as vermilion superscripts that open the note; the story's threads as rows (a short lens-colour rule, the thread's name, "Nuremberg → Basel" in faint labels). The foot is fixed: a 2px **reading-progress bar** (ink on hairline) and "Read the full dossier →" in vermilion, over a white fade.
 - **Time bar** (desktop atlas foot, 180px). Left: earlier-story / play / later-story as 44px circles (play filled ink), the age's name and the window's span with the realm count. Right: a bar for each year in view, its height how many stories and connections the atlas holds across that year (counted from the window's own floor, so the swell shows), grey, darker where a story stands; stories as a dot and a stem with their italic names; the year being read as a 3px vermilion bar with a soft vermilion band and its story's name above in Newsreader; decade numerals under an ink baseline; a vermilion caret. Under it the **overview strip**: all history from 3400 BCE to 2024 as one grey density silhouette, on the atlas's warped scale (recent centuries wider, where the stories are), its era names in micro labels, the window in view outlined in vermilion. Drag the bars or the window to travel; click a story to open it.
 - **Map controls.** One floating pill, bottom centre: Globe and Flat map as words with glyphs (the chosen one filled ink with white text), a hairline, zoom out and in. 44px tall, white at 95%, a hairline ring and a soft shadow. Other map tools (north up, "look beneath a spot") stay in the same pill on wide screens and behind one tools button on phones.
-- **Dossier page.** A cover: label row ("Dossier no. 041", "Three threads · one year"), the year in `--fs-numeral` with an italic CE, the title in `--fs-display`, the dek, then the threads as rows; the globe on the right with the routes. Then a full-width flat map of the routes with place names, a legend chip and the "Relief: Natural Earth · routes approximate" caption. Then the 12-column body: facts in columns 1–3 (Ruling line, Threads, Evidence; "Open on the globe" and Cite), the reading in 4–9 opening with a lead paragraph. Sections each open with a label in columns 1–3 and a serif title in 4–12: "How it unfolded" (moments drawn to scale on a time axis), the four lenses as four columns, "Meanwhile, elsewhere" on the quiet band with three door cards (a small map crop with the place, lens dot, one sentence) and Shuffle.
+- **Dossier page.** A cover: label row ("Dossier no. 041", "Three threads · one year"), the year in `--fs-numeral` with an italic CE, the title in `--fs-display`, the dek, then the threads as rows; the globe on the right with the routes. Then a full-width flat map of the routes with place names, a legend chip and the "Relief: Natural Earth · routes approximate" caption. Then the body: an action line (Open on the globe, Cite, Share, Aa); the reading at `--fs-page` (20/1.6), opening with a lead paragraph at `--fs-lead` whose first line is in small capitals; and a right-hand column with the contents and "Watch for". The board's facts column (Ruling line, Threads, Evidence) is the facts line under the map, so it is not said twice. Sections each open with a label in columns 1–3 and a serif title in 4–12: "How it unfolded" (moments drawn to scale on a time axis), the four lenses as four columns, "Meanwhile, elsewhere" on the quiet band with three door cards (a small map crop with the place, lens dot, one sentence) and Shuffle.
 - **Phone.** Header 56px; the map full width; the year and the time bar in a compact dock; stories, the reading panel and polity notes in a **bottom sheet** that peeks with the year's headline, lifts by a swipe or a tap, and snaps to half and full. The dossier page on a phone: 20px margins, the year at 112, the title at 38, a full-width flat map with "Explore map ↗", reading at 19/1.58, "How it unfolded" as a dated list, lenses as stacked rows, "Meanwhile" as one card on the quiet band.
 
 ### 13.8 States

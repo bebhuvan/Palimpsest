@@ -21,7 +21,7 @@ import {
   splitCausalBeats,
   titleParts,
 } from "#lib/dossier-view.ts";
-import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
+import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
@@ -35,7 +35,9 @@ import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import WhereNext from "./WhereNext.svelte";
 import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
+import { onMount } from "svelte";
 import { polityHref } from "#lib/polity-href.ts";
+import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 
 interface Props {
   dossier: Dossier;
@@ -65,6 +67,10 @@ let voiceIdx = $state(0);
 let contentsOpen = $state(false);
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
+let aa = $state(1);
+onMount(() => {
+  aa = savedTextSize();
+});
 
 $effect(() => {
   dossier.slug;
@@ -230,14 +236,38 @@ async function copyText(kind: "cite" | "share") {
   <p class="kicker"><span class="kn">{numeral(id)}</span>{tocLabel(id)}{@render quill()}</p>
 {/snippet}
 
-<div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep}>
+<div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep} style:--aa={aa}>
   <!-- The cover: where and when, the title, the dek, then the map across the full width. Its colours
        come from the region's cover tones set on the page root. -->
   <header class="dossier-cover">
-    <div class="cover-text">
-      <p class="cover-label"><span class="region">{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
-      <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
-      <p class="dek">{dossier.subtitle}</p>
+    <div class="cover-board">
+      <div class="cover-text">
+        <p class="cover-label"><span class="region">{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
+        <p class="numeral" aria-hidden="true">
+          {Math.abs(dossier.focalYear)}<span class="era">{dossier.focalYear < 0 ? "BCE" : "CE"}</span>
+        </p>
+        <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
+        <p class="dek">{dossier.subtitle}</p>
+        {#if dossier.connections.length > 0}
+          <ul class="threads" aria-label="Threads">
+            {#each dossier.connections.slice(0, 4) as arc (arc.id)}
+              <li>
+                <i style:background={LENS_COLOR[arc.lenses[0] ?? "routes"]}></i>
+                <span class="t-name">{arc.label}</span>
+                <span class="t-route">{mapName(arc.from.name)} → {mapName(arc.to.name)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+      <div class="cover-globe">
+        <MiniGlobe
+          center={dossier.coords}
+          arcs={dossier.connections}
+          label={`Globe showing ${title.place} and the places its threads reach`}
+          fit
+        />
+      </div>
     </div>
     {#if stops.length > 1}
       <PlateMap
@@ -255,7 +285,15 @@ async function copyText(kind: "cite" | "share") {
     </p>
   </header>
 
-  <CoverColophon {globeHref} extra={null} counts={[]} {copied} onCopy={copyText} sections={toc.length} />
+  <CoverColophon
+    {globeHref}
+    extra={null}
+    counts={[]}
+    {copied}
+    onCopy={copyText}
+    sections={toc.length}
+    textSize={{ value: aa, onNext: () => (aa = nextTextSize(aa)) }}
+  />
 
   <!-- A phone folds the contents into one line, so the story starts on the first screen. -->
   <details class="contents-m" bind:open={contentsOpen}>
@@ -651,53 +689,119 @@ async function copyText(kind: "cite" | "share") {
     background: var(--cover-bg);
     color: var(--cover-fg);
   }
-  .cover-text {
-    max-width: 1180px;
+  /* The Daylight cover (§13.7): the year large, the title, the dek and the threads on the left;
+     the story's globe on the right; the flat map runs full width below. */
+  .cover-board {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    align-items: center;
+    max-width: 1312px;
     margin: 0 auto;
-    padding: 44px 32px 36px;
+    padding: var(--s-10) var(--page-x) var(--s-9);
+  }
+  .cover-text {
+    grid-column: 1 / 7;
+  }
+  .cover-globe {
+    grid-column: 7 / 13;
+    max-width: 640px;
+    justify-self: end;
+    width: 100%;
   }
   .cover-label {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
+    justify-content: space-between;
     gap: 4px 20px;
     margin: 0;
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
   }
   .region {
     font: var(--type-label);
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--cover-label);
+    color: var(--faint);
   }
   .dates {
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    color: var(--cover-muted);
-    font-variant-numeric: lining-nums;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .numeral {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: var(--s-7) 0 0;
+    font: var(--type-numeral);
+    letter-spacing: -0.05em;
+    font-variant-numeric: lining-nums proportional-nums;
+    color: var(--ink);
+  }
+  .era {
+    margin-top: 0.12em;
+    font-family: var(--serif);
+    font-size: var(--fs-title);
+    font-style: italic;
+    font-weight: 300;
+    letter-spacing: 0;
+    color: var(--rubric);
   }
   h1 {
     font: var(--type-display);
     max-width: 15em;
-    margin: 14px 0 16px;
-    line-height: 1;
-    letter-spacing: -0.012em;
-    color: var(--cover-fg);
+    margin: var(--s-7) 0 var(--s-4);
+    letter-spacing: -0.02em;
+    color: var(--ink);
   }
   h1.long {
     font: var(--type-title);
     line-height: 1.08;
   }
   .h1-theme {
-    font: var(--type-heading);
+    font: var(--type-title);
     display: block;
-    margin-top: 0.4em;
-    color: var(--cover-muted);
+    margin-top: 0.3em;
+    color: var(--ink-2);
   }
   .dek {
     font: var(--type-dek);
     max-width: 34em;
     margin: 0;
-    color: var(--cover-muted);
+    color: var(--ink-2);
+  }
+  .threads {
+    margin: var(--s-7) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+  .threads li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--s-3);
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .threads i {
+    align-self: center;
+    width: 18px;
+    height: 2px;
+  }
+  .t-name {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+  }
+  .t-route {
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--faint);
+    text-align: right;
   }
   .dossier-cover :global(.plate) {
     height: clamp(260px, 38vw, 480px);
@@ -811,27 +915,22 @@ async function copyText(kind: "cite" | "share") {
   .reading p {
     margin: 0 0 1.1em;
     font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.7;
+    font-size: calc(var(--fs-page) * var(--aa));
+    line-height: 1.6;
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
     hanging-punctuation: first;
     text-wrap: pretty;
   }
-  .reading p:first-child::first-letter {
-    font: var(--type-display);
-    float: left;
-    margin: 0.06em 0.1em 0 0;
-    line-height: 0.82;
-    color: var(--deep, var(--ink));
+  /* The lead paragraph a size up, its first line in small capitals (§13.7, Dossier). */
+  .reading p:first-child {
+    font-size: calc(var(--fs-lead) * var(--aa));
+    line-height: 1.42;
+    color: var(--ink);
   }
   .reading p:first-child::first-line {
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink);
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.05em;
   }
   .side {
     position: sticky;
@@ -1463,8 +1562,28 @@ async function copyText(kind: "cite" | "share") {
   }
 
   @media (max-width: 900px) {
-    .cover-text {
-      padding: 28px 20px 24px;
+    /* Phone (§13.7): one column, 20px margins, the year at 112, the title at 38; the globe gives
+       way to the full-width flat map just below. */
+    .cover-board {
+      display: block;
+      padding: var(--s-6) 20px var(--s-6);
+    }
+    .cover-globe {
+      display: none;
+    }
+    .numeral {
+      margin-top: var(--s-5);
+    }
+    h1 {
+      margin-top: var(--s-5);
+      font-size: var(--fs-display);
+    }
+    .threads li {
+      grid-template-columns: 22px minmax(0, 1fr);
+    }
+    .t-route {
+      grid-column: 2;
+      text-align: left;
     }
     .facts {
       padding: 14px 20px 16px;

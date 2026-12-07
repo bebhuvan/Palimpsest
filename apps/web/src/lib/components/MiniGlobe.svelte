@@ -355,13 +355,13 @@ const labels = $derived.by(() => {
     stroke: none;
   }
   .spot {
-    fill: #ff6a4d;
-    stroke: #fff;
+    fill: var(--rubric);
+    stroke: var(--paper);
     stroke-width: 10;
   }
   .limb {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.35);
+    stroke: var(--line-strong);
     stroke-width: 1.2;
   }
   .coast {
@@ -369,7 +369,7 @@ const labels = $derived.by(() => {
   }
   .line {
     fill: none;
-    stroke: #ffe2a0;
+    stroke: var(--map-label);
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-dasharray: 1;
@@ -382,7 +382,7 @@ const labels = $derived.by(() => {
     animation-delay: var(--delay);
   }
   .line.hl {
-    stroke: #ff6a4d;
+    stroke: var(--rubric);
     stroke-width: 2.6;
     opacity: 1;
   }
@@ -393,15 +393,15 @@ const labels = $derived.by(() => {
     stroke-dasharray: 0.01 0.012;
     animation: none;
   }
-  /* Open rings for places, a filled cinnabar point for the story's own. */
+  /* White discs ringed in ink for places, a vermilion point for the story's own (§13.5). */
   .place-dot {
-    fill: none;
-    stroke: #fff;
+    fill: var(--paper);
+    stroke: var(--map-label);
     stroke-width: 1.6;
   }
   .place-dot.focal {
-    fill: #ff6a4d;
-    stroke: #fff;
+    fill: var(--rubric);
+    stroke: var(--paper);
     stroke-width: 1.6;
   }
   @keyframes draw {

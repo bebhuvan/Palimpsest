@@ -9,9 +9,11 @@ interface Props {
   onCopy: (kind: "cite" | "share") => void;
   /** How many sections the record has, said at the right end of the line. */
   sections?: number;
+  /** The text-size control, where the page has reading to scale. */
+  textSize?: { value: number; onNext: () => void } | undefined;
 }
 
-const { globeHref, extra = null, counts, copied, onCopy, sections }: Props = $props();
+const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: Props = $props();
 </script>
 
 <div class="colophon">
@@ -20,6 +22,15 @@ const { globeHref, extra = null, counts, copied, onCopy, sections }: Props = $pr
     {#if extra}<a href={extra.href} class="act">{extra.label}</a>{/if}
     <button type="button" class="act" onclick={() => onCopy("cite")}>{copied === "cite" ? "Citation copied" : "Cite"}</button>
     <button type="button" class="act" onclick={() => onCopy("share")}>{copied === "share" ? "Link copied" : "Share"}</button>
+    {#if textSize}
+      <button
+        type="button"
+        class="act aa"
+        aria-label={`Text size, now ${Math.round(textSize.value * 100)}%`}
+        title="Text size"
+        onclick={textSize.onNext}>Aa</button
+      >
+    {/if}
   </div>
   {#if counts.length > 0}
     <p class="counts">
@@ -54,6 +65,10 @@ const { globeHref, extra = null, counts, copied, onCopy, sections }: Props = $pr
   }
   .n {
     color: var(--ink-2);
+  }
+  .aa {
+    font-family: var(--serif);
+    font-size: var(--fs-ui);
   }
   @media (max-width: 900px) {
     .colophon {

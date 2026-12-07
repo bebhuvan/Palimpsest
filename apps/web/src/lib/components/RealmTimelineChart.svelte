@@ -13,10 +13,11 @@ interface Props {
 const { timeline, region, onPeekEntity, onJumpYear }: Props = $props();
 
 /*
- * A register of the realm, set as text so no name is ever cut short. Each row is a name and its
- * dates, with a fine line beneath on one shared scale of years; a vermilion tick on every line marks
- * the year being read, so the eye can run down the page and see who held power then. Wars and
- * turning points follow as a dated list on the same scale.
+ * The realm as a register on one scale of years: names and dates in a steady column on the left
+ * (wrapping, never cut short), every bar on one track to the right under an axis of round years;
+ * the year being read as one vermilion line down the track, the reign that holds it in ink.
+ * Wars and turning points are ticks on a strip under the reigns (brick for war and crisis, ink
+ * for the rest), with a dated list beneath; choosing a row lights its tick. Any row opens its note below.
  */
 const EVENT_KIND_LABEL: Record<RealmEventKind, string> = {
   war: "War",
@@ -55,30 +56,49 @@ function toggle(id: string): void {
   selectedId = selectedId === id ? null : id;
 }
 
+/** Does this ruler hold the year being read? */
+function holds(r: RealmRulerBar): boolean {
+  const y = timeline.focalYear;
+  return y !== undefined && r.spans.some(([a, b]) => a <= y && y <= b);
+}
+
+/* Event marks on the strip: a tick at the year (a war's span as a line), no labels, so a realm
+   with thirty events stays legible; the dated list beneath carries the names. */
+const marks = $derived(
+  timeline.events.map((ev) => ({ ev, x: pct(ev.year), w: ev.endYear ? pct(ev.endYear) - pct(ev.year) : 0 })),
+);
+
 function rulerJumpYear(r: RealmRulerBar): Year {
   return r.spans[0]?.[0] ?? timeline.minYear;
 }
 </script>
 
-{#snippet track(spans: readonly (readonly [number, number])[], kind: string)}
-  <span class="track" aria-hidden="true">
-    {#each spans as [a, b], k (k)}
-      <span class={`span ${kind}`} style:left={`${pct(a)}%`} style:width={`max(2px, ${pct(b) - pct(a)}%)`}></span>
-    {/each}
-    {#if timeline.focalPct !== undefined}<span class="now" style:left={`${timeline.focalPct}%`}></span>{/if}
-  </span>
-{/snippet}
-
-{#snippet rulerRows(list: readonly RealmRulerBar[], kind: string)}
-  <ol class="rows">
+{#snippet lanes(list: readonly RealmRulerBar[], kind: "reign" | "court")}
+  <ol class="lanes">
     {#each list as r (r.id)}
       <li>
-        <button type="button" class="row" aria-pressed={selectedId === r.id} onclick={() => toggle(r.id)}>
-          <span class="line">
-            <span class="name" class:kin={kind !== "reign"}>{r.name}</span>
+        <button
+          type="button"
+          class="lane"
+          class:court={kind === "court"}
+          class:holds={holds(r)}
+          aria-pressed={selectedId === r.id}
+          onclick={() => toggle(r.id)}
+        >
+          <span class="lane-label">
+            <span class="name">{r.name}</span>
             <span class="dates">{compactDate(r)}</span>
           </span>
-          {@render track(r.spans, r.isConsort ? "consort" : kind)}
+          <span class="bar-track" aria-hidden="true">
+            {#each r.spans as [a, b], k (k)}
+              <span
+                class="bar"
+                class:consort={r.isConsort}
+                style:left={`${pct(a)}%`}
+                style:width={`max(3px, ${pct(b) - pct(a)}%)`}
+              ></span>
+            {/each}
+          </span>
         </button>
       </li>
     {/each}
@@ -86,32 +106,62 @@ function rulerJumpYear(r: RealmRulerBar): Year {
 {/snippet}
 
 <figure class="realm-chart" style:--deep={REGION_TONE[region].deep}>
-  <div class="scale" aria-hidden="true">
-    <span>{formatYear(timeline.minYear)}</span>
-    {#if timeline.focalYear !== undefined}<span class="reading">{formatYear(timeline.focalYear)}</span>{/if}
-    <span>{formatYear(timeline.maxYear)}</span>
+  <div class="plot">
+    {#if timeline.focalPct !== undefined}
+      <span class="now-line" style:--f={timeline.focalPct / 100} aria-hidden="true"></span>
+    {/if}
+    <div class="axis" aria-hidden="true">
+      {#each timeline.ticks as t, i (t)}
+        <span
+          class="tick"
+          class:first={i === 0}
+          class:last={i === timeline.ticks.length - 1}
+          class:hidden={timeline.focalPct !== undefined && Math.abs(pct(t) - timeline.focalPct) < 16}
+          style:left={`${pct(t)}%`}>{formatYear(t).replace(/\s+CE$/, "")}</span>
+      {/each}
+      {#if timeline.focalYear !== undefined && timeline.focalPct !== undefined}
+        <span class="tick reading" style:left={`${timeline.focalPct}%`}>{formatYear(timeline.focalYear)}</span>
+      {/if}
+    </div>
+
+    {#if reigns.length > 0}
+      <h4 class="kicker">Rulers</h4>
+      {@render lanes(reigns, "reign")}
+    {/if}
+    {#if court.length > 0}
+      <h4 class="kicker">At court</h4>
+      {@render lanes(court, "court")}
+    {/if}
+
+    {#if marks.length > 0}
+      <h4 class="kicker">Wars &amp; turning points</h4>
+      <div class="strip" aria-hidden="true">
+        {#each marks as m (m.ev.id)}
+          {#if m.w > 0}<span
+              class="span-line"
+              class:crisis={m.ev.isMilitaryOrCrisis}
+              style:left={`${m.x}%`}
+              style:width={`${m.w}%`}
+            ></span>{/if}
+          <span
+            class="mark"
+            class:crisis={m.ev.isMilitaryOrCrisis}
+            class:on={selectedId === m.ev.id}
+            style:left={`${m.x}%`}
+          ></span>
+        {/each}
+      </div>
+    {/if}
   </div>
 
-  {#if reigns.length > 0}
-    <h4 class="kicker">Rulers</h4>
-    {@render rulerRows(reigns, "reign")}
-  {/if}
-  {#if court.length > 0}
-    <h4 class="kicker">At court</h4>
-    {@render rulerRows(court, "life")}
-  {/if}
-
-  {#if timeline.events.length > 0}
-    <h4 class="kicker">Wars &amp; turning points</h4>
-    <ol class="rows">
-      {#each timeline.events as ev (ev.id)}
+  {#if marks.length > 0}
+    <ol class="events">
+      {#each marks as m (m.ev.id)}
         <li>
-          <button type="button" class="row event" aria-pressed={selectedId === ev.id} onclick={() => toggle(ev.id)}>
-            <span class="line">
-              <span class="year">{formatYear(ev.year).replace(/\s+CE$/, "")}</span>
-              <span class="title" class:crisis={ev.isMilitaryOrCrisis}>{ev.title}</span>
-            </span>
-            {@render track([[ev.year, ev.endYear ?? ev.year]], ev.isMilitaryOrCrisis ? "crisis" : "milestone")}
+          <button type="button" class="event" aria-pressed={selectedId === m.ev.id} onclick={() => toggle(m.ev.id)}>
+            <span class="key" class:crisis={m.ev.isMilitaryOrCrisis} aria-hidden="true"></span>
+            <span class="year">{formatYear(m.ev.year).replace(/\s+CE$/, "")}</span>
+            <span class="title">{m.ev.title}</span>
           </button>
         </li>
       {/each}
@@ -175,138 +225,233 @@ function rulerJumpYear(r: RealmRulerBar): Year {
 <style>
   .realm-chart {
     margin: 22px 0 24px;
-    padding: 12px 0 0;
-    border-top: 1px solid var(--ink);
+    padding: 0;
   }
-  .scale {
-    display: flex;
-    justify-content: space-between;
+  /* The plot: a label column and a track. The axis, the bars, the year line and the strip all
+     live on the track, so every mark shares one scale. */
+  .plot {
+    --lab: 42%;
+    position: relative;
+    padding-bottom: 4px;
+  }
+  .now-line {
+    position: absolute;
+    top: 18px;
+    bottom: 0;
+    left: calc(var(--lab) + (100% - var(--lab)) * var(--f));
+    width: 1px;
+    margin-left: -0.5px;
+    background: color-mix(in srgb, var(--rubric) 70%, transparent);
+    pointer-events: none;
+  }
+  .axis {
+    position: relative;
+    height: 26px;
+    margin-left: var(--lab);
+    border-bottom: 1px solid var(--ink);
+  }
+  .tick {
+    position: absolute;
+    bottom: 6px;
+    transform: translateX(-50%);
+    font-size: var(--fs-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+  .tick.first {
+    transform: none;
+  }
+  .tick.last {
+    transform: translateX(-100%);
+  }
+  .tick.hidden {
+    visibility: hidden;
+  }
+  .tick.reading {
+    bottom: 5px;
+    padding: 0 5px;
+    background: var(--paper);
     font-family: var(--serif);
     font-size: var(--fs-data);
-    font-variant-numeric: oldstyle-nums;
-    color: var(--muted);
-  }
-  .scale .reading {
+    font-style: italic;
     color: var(--rubric-ink);
   }
   .kicker {
+    position: relative;
+    margin: 20px 0 6px;
     font: var(--type-label);
-    margin: 18px 0 2px;
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--ink);
+    color: var(--faint);
   }
-  .rows {
+  .lanes,
+  .events {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .row {
-    display: block;
+  /* A reign: its name and years in the label column, its bar on the track, on one baseline. */
+  .lane {
+    display: grid;
+    grid-template-columns: var(--lab) minmax(0, 1fr);
+    align-items: center;
     width: 100%;
-    padding: 7px 0 6px;
+    padding: 7px 0;
     border: 0;
+    border-bottom: 1px solid var(--line);
     background: none;
-    text-align: left;
     color: inherit;
     font: inherit;
+    text-align: left;
     cursor: pointer;
   }
-  .line {
+  .lane-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    padding-right: 14px;
+  }
+  .name {
+    min-width: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.25;
+    color: var(--ink-2);
+    transition: color var(--t-quick) ease;
+  }
+  .lane.court .name {
+    font-style: italic;
+  }
+  .dates {
+    flex: none;
+    font-size: var(--fs-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+  }
+  .bar-track {
+    position: relative;
+    display: block;
+    height: 6px;
+  }
+  .bar {
+    position: absolute;
+    top: 0;
+    height: 6px;
+    background: var(--ghost);
+    transition: background var(--t-quick) ease;
+  }
+  .lane.court .bar {
+    top: 2px;
+    height: 2px;
+  }
+  .bar.consort {
+    background: none;
+    border-top: 2px dotted var(--line-strong);
+  }
+  .lane.holds .name {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .lane.holds .bar {
+    background: var(--ink);
+  }
+  .lane:hover .name,
+  .lane[aria-pressed="true"] .name {
+    color: var(--rubric-ink);
+  }
+  .lane:hover .bar,
+  .lane[aria-pressed="true"] .bar {
+    background: var(--rubric);
+  }
+  /* The strip: each war or turning point a tick at its year, brick for war and crisis, ink for
+     the rest; a span as a line. The chosen one stands taller in vermilion. */
+  .strip {
+    position: relative;
+    margin-left: var(--lab);
+    height: 30px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .mark {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 14px;
+    margin-left: -1px;
+    background: var(--ink-2);
+  }
+  .mark.crisis {
+    background: var(--lens-shocks);
+  }
+  .mark.on {
+    height: 24px;
+    background: var(--rubric);
+  }
+  .span-line {
+    position: absolute;
+    bottom: 6px;
+    height: 2px;
+    background: color-mix(in srgb, var(--ink-2) 45%, transparent);
+  }
+  .span-line.crisis {
+    background: color-mix(in srgb, var(--lens-shocks) 45%, transparent);
+  }
+  /* The list's key: the same tick, so a row and its mark read as one. */
+  .key {
+    flex: none;
+    align-self: center;
+    width: 2px;
+    height: 12px;
+    background: var(--ink-2);
+  }
+  .key.crisis {
+    background: var(--lens-shocks);
+  }
+  .events {
+    margin-top: 6px;
+  }
+  .events li + li {
+    border-top: 1px solid var(--line);
+  }
+  .event {
     display: flex;
     align-items: baseline;
     gap: 12px;
+    width: 100%;
+    min-height: var(--touch);
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
   }
-  .name,
+  .year {
+    flex: none;
+    min-width: 2.6em;
+    font-size: var(--fs-data);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
   .title {
     flex: 1;
     min-width: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.3;
+    line-height: 1.35;
     color: var(--ink);
-    transition: color 150ms ease;
+    transition: color var(--t-quick) ease;
   }
-  .name.kin {
-    font-style: italic;
-    color: var(--ink-2);
-  }
-  .title {
-    font-size: var(--fs-small);
-  }
-  .dates,
-  .year {
-    flex: none;
-    font-family: var(--serif);
-    font-size: var(--fs-data);
-    font-variant-numeric: oldstyle-nums tabular-nums;
-    color: var(--muted);
-  }
-  .year {
-    order: -1;
-    min-width: 3.2em;
-  }
-  .row:hover .name,
-  .row:hover .title,
-  .row[aria-pressed="true"] .name,
-  .row[aria-pressed="true"] .title {
+  .event:hover .title,
+  .event[aria-pressed="true"] .title {
     color: var(--rubric-ink);
   }
-  .row:focus-visible {
-    outline: 1px solid var(--rubric);
+  .lane:focus-visible,
+  .event:focus-visible {
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
-  }
-  /* The shared scale: a hairline for the realm's whole span, the row's own years drawn firm on it. */
-  .track {
-    position: relative;
-    display: block;
-    height: 7px;
-    margin-top: 5px;
-  }
-  .track::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 3px;
-    border-top: 1px solid var(--line);
-  }
-  .span {
-    position: absolute;
-    top: 2px;
-    height: 3px;
-    background: var(--ink);
-  }
-  .span.life,
-  .span.consort {
-    top: 3px;
-    height: 0;
-    border-top: 1px solid var(--ink-2);
-    background: none;
-  }
-  .span.consort {
-    border-top-style: dotted;
-  }
-  .span.crisis {
-    background: var(--deep);
-  }
-  .span.milestone {
-    background: var(--ink-2);
-  }
-  .row:hover .span,
-  .row[aria-pressed="true"] .span {
-    background: var(--rubric);
-    border-color: var(--rubric);
-  }
-  .now {
-    position: absolute;
-    top: 0;
-    width: 1px;
-    height: 7px;
-    background: var(--rubric);
-  }
-  .row.event .line {
-    gap: 8px;
   }
   .caption-strip {
     margin-top: 10px;

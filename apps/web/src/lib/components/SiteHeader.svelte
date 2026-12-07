@@ -276,7 +276,7 @@ function surprise() {
   .actions :global(.search-line kbd) {
     font: var(--type-label);
     font-style: normal;
-    color: var(--ghost);
+    color: var(--muted);
     border: 1px solid var(--line-2);
     border-radius: 3px;
     padding: 1px 5px;
@@ -522,8 +522,9 @@ function surprise() {
       display: none;
     }
   }
-  /* Phone (Daylight Phone board): 56px, the wordmark at 22px, then two 44px icon doors. */
-  @media (max-width: 760px) {
+  /* Phone (Daylight Phone board): 56px, the wordmark at 22px, then two 44px icon doors. A phone
+     on its side takes the same header: at 390px tall every row of height goes to the map. */
+  @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
     /* Above the home page's story sheet (30) and year dock (31), so the full-screen search that
        opens from the header is never drawn underneath them. */
     .site-header {

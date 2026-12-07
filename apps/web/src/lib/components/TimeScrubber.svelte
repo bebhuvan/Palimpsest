@@ -598,12 +598,12 @@ function togglePlay() {
   }
 
   /* The same 560px the script uses to switch to the phone layout inside the box. */
-  @media (max-width: 599px) {
+  @media (max-width: 599px), (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
     .bars-box {
       height: 98px;
     }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
     .time-bar {
       grid-template-columns: minmax(0, 1fr);
       row-gap: var(--s-2);

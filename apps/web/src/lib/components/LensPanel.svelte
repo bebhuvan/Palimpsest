@@ -152,7 +152,7 @@ const GIST: Record<MapLens, string> = {
     font-size: var(--fs-micro);
     letter-spacing: 0.085em;
     font-variant-numeric: tabular-nums;
-    color: var(--ghost);
+    color: var(--muted);
   }
   .lens-list button[aria-pressed="true"] .count {
     color: var(--muted);

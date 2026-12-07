@@ -1,4 +1,5 @@
 <script lang="ts">
+import { tick } from "svelte";
 import { formatYear, formatYearSpan, type WorldRegion, type Year } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type { RealmEventKind, RealmRulerBar, RealmTimeline } from "#lib/realm-timeline.ts";
@@ -52,8 +53,13 @@ function compactDate(r: RealmRulerBar): string {
   return formatYearSpan(first[0], last[1]).replace(/\s+CE$/, "");
 }
 
-function toggle(id: string): void {
+let caption = $state<HTMLElement | undefined>();
+
+// The note sits below the whole events list; in a realm with many wars it would open off screen.
+async function toggle(id: string): Promise<void> {
   selectedId = selectedId === id ? null : id;
+  await tick();
+  caption?.scrollIntoView({ block: "nearest" });
 }
 
 /** Does this ruler hold the year being read? */
@@ -169,7 +175,7 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   {/if}
 
   {#if selectedRuler || selectedEvent}
-  <figcaption class="caption-strip">
+  <figcaption class="caption-strip" bind:this={caption}>
     {#if selectedRuler}
       <div class="cap-head">
         <span class="gz-label">{selectedRuler.role}{selectedRuler.dynastyBranch ? ` · ${selectedRuler.dynastyBranch}` : ""}</span>

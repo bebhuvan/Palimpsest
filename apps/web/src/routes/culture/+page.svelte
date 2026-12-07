@@ -828,7 +828,6 @@ const jsonLd = $derived({
     cursor: pointer;
   }
   .region select:focus {
-    outline: 0;
     border-bottom-color: var(--ink);
   }
   .region select option {

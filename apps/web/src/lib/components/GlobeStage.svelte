@@ -2159,6 +2159,17 @@ onMount(() => {
       padding: 0;
     }
   }
+  /* A finger needs 44px (§13.3); a mouse is fine with the tighter 36px pill. */
+  @media (pointer: coarse) {
+    .map-controls button {
+      height: var(--touch);
+    }
+    .map-controls .tool,
+    .close-mini {
+      width: var(--touch);
+      height: var(--touch);
+    }
+  }
   .divider {
     width: 1px;
     height: 20px;

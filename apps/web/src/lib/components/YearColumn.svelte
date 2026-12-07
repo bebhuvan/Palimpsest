@@ -34,7 +34,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     </div>
   {/if}
 
-  <p class="year" aria-live="polite">
+  <p class="year">
     <span class="digits">{Math.abs(year)}</span><span class="label era-sign">{year < 0 ? "BCE" : "CE"}</span>
   </p>
 

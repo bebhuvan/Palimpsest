@@ -142,9 +142,12 @@ let hostBriefLoading = $state(false);
 let drillMode = $state(false);
 /** The map across the whole width, both side columns folded away (desktop; the toolbar's last button). */
 let fullMap = $state(false);
-// Opening a story brings the columns back, or the story would open out of sight.
+// Opening anything in the side pane (a story, a realm, a ground report, or the same story again
+// by Back) brings the columns back, or it would open out of sight. Turning full map on with a
+// panel already open still folds it away: none of these change then.
 $effect(() => {
-  if (activeDossier) fullMap = false;
+  const opened = studioMode !== "closed" && (activeDossier ?? activePolity ?? activePolityEntry ?? groundPin);
+  if (opened) fullMap = false;
 });
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
@@ -2076,7 +2079,7 @@ onMount(() => {
       margin-right: calc(var(--side-w) - env(safe-area-inset-right));
     }
     .side-pane {
-      top: 60px;
+      top: calc(56px + env(safe-area-inset-top));
       left: auto;
       width: var(--side-w);
       padding-left: 0;

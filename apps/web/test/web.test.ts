@@ -9,7 +9,7 @@ import {
   PrimarySourceNoteSchema,
   type Year,
 } from "@palimpsest/schema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readableExcerpt } from "../src/lib/culture-text.ts";
 import {
   ageIn,
@@ -24,6 +24,7 @@ import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
+import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
 import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 import { decide } from "../src/service-worker/route.ts";
 
@@ -236,6 +237,26 @@ describe("bareTitle", () => {
       "Cocoliztli Epidemics: Mesoamerica's Cataclysm",
     );
     expect(bareTitle("1001 Nights in Baghdad")).toBe("1001 Nights in Baghdad");
+  });
+});
+
+describe("text size with storage blocked", () => {
+  it("opens at the default size and still steps, instead of crashing the page", () => {
+    const blocked = {
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+      setItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    };
+    vi.stubGlobal("localStorage", blocked);
+    try {
+      expect(savedTextSize()).toBe(1);
+      expect(nextTextSize(1)).toBe(1.1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

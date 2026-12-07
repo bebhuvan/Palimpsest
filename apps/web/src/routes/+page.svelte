@@ -26,7 +26,6 @@ import {
   HistoricalVoicesSchema,
   type LanguagePoint,
   LanguagePointsSchema,
-  LENS_META,
   MAP_LENSES,
   type MapLens,
   MapLensSchema,
@@ -51,18 +50,25 @@ import { pushState, replaceState } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
-import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
+import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { countWord, titleParts } from "#lib/dossier-view.ts";
-import { LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
+import { LENS_COLOR, LENS_NAME } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
-import { findPolityEntry, loadAllConflicts, loadPolityBrief, queryGround } from "#lib/runtime-client.ts";
+import {
+  findPolityEntry,
+  loadAllConflicts,
+  loadPolitiesIndex,
+  loadPolityBrief,
+  queryGround,
+} from "#lib/runtime-client.ts";
+import { coverage, realmCounter, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -455,6 +461,40 @@ const lensCounts = $derived.by(() => {
   }
   return counts;
 });
+
+/** How much the atlas holds in each year: stories and connections over the years they span. */
+const density = $derived(
+  coverage([...hydratedIndex.beacons.map((b) => b.yearSpan), ...globalArcs.map((a) => a.yearSpan)]),
+);
+
+/* Realms standing in the year read, for the year column and the time bar. The index is shared
+   with the globe's labels; it is asked for once the page is idle, out of first paint's way. */
+let countRealms = $state.raw<((y: number) => number) | null>(null);
+const realms = $derived(countRealms === null ? null : countRealms(year));
+onMount(() => {
+  const load = () => void loadPolitiesIndex().then((list) => (countRealms = realmCounter(list)));
+  if ("requestIdleCallback" in window) {
+    const id = requestIdleCallback(load, { timeout: 4000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(load, 2000);
+  return () => clearTimeout(id);
+});
+
+/** By chance: one story from this stretch of time that the list above does not already show. */
+let chanceTurn = $state(0);
+const chance = $derived.by(() => {
+  const listed = new Set(nearYear.map((n) => n.d.slug));
+  const pool = hydratedIndex.beacons.filter(
+    (b) => Math.abs(b.year - year) <= 150 && !listed.has(b.dossierSlug),
+  );
+  const wide = pool.length > 0 ? pool : hydratedIndex.beacons.filter((b) => !listed.has(b.dossierSlug));
+  return wide.length === 0 ? null : (wide[(Math.abs(year) * 7 + chanceTurn * 13) % wide.length] ?? null);
+});
+
+/** A story row's meta line: its lens, or "Dossier" when it is seen through several, and where. */
+const rowMeta = (d: DossierSummary) =>
+  `${d.lenses.length === 1 && d.lenses[0] ? LENS_NAME[d.lenses[0]] : "Dossier"} · ${REGION_LABELS[d.region]}`;
 
 // Which panel the side pane shows. When it changes the pane starts at its top: a story opened
 // from halfway down the year's list used to open halfway down the story.
@@ -1148,7 +1188,9 @@ onMount(() => {
     onSurpriseMe={handleSurpriseMe}
   />
 
-  <main class="stage">
+  <main class="stage" class:open={studioMode !== "closed"}>
+    <YearColumn {year} {realms} {lens} counts={lensCounts} compact={studioMode !== "closed"} onSelectLens={selectLens} />
+
     <section class="map-pane">
       <GlobeStage
         index={hydratedIndex}
@@ -1182,7 +1224,7 @@ onMount(() => {
         onPeekEntity={(slug) => (peekSlug = slug)}
       />
 
-      <LensPanel {lens} {year} counts={lensCounts} onSelectLens={selectLens} />
+      <LensPanel variant="line" {lens} counts={lensCounts} onSelectLens={selectLens} />
 
       {#if activeTrail}
         {@const activeStop = activeTrail.stops[trailStopIdx]}
@@ -1360,18 +1402,13 @@ onMount(() => {
         />
       {:else}
         <div class="start-here">
-          <p class="start-kicker">
-            <span class="gz-medal on" style:--medal-fill={LENS_COLOR[lens]}><Icon name={lens} size={18} /></span>
-            <span class="gz-kicker">{LENS_META[lens].label}</span>
-          </p>
-          <h1 class="gz-display">The world in {formatYear(year)}</h1>
-          <p class="start-lede">
-            The {countWord(nearYear.length)} stories nearest this year, from {countWord(nearRegions)}
-            {nearRegions === 1 ? "region" : "regions"} of the world.
-          </p>
-          <ol class="headlines">
-            {#each nearYear as n, i (n.d.slug)}
-              <li class:lead={i === 0}>
+          <div class="list-head">
+            <h1 class="label">Stories near {yearLabel(year)}</h1>
+            <span class="order">Nearest first</span>
+          </div>
+          <ol class="stories">
+            {#each nearYear as n (n.d.slug)}
+              <li>
                 <a
                   href={`/dossier/${n.d.slug}`}
                   onclick={(ev) => {
@@ -1380,74 +1417,72 @@ onMount(() => {
                     void openDossier(n.d.slug, n.d.focalYear);
                   }}
                 >
-                  <span class="h-locator"><MiniGlobe center={n.d.coords} label={`Where: ${n.parts.place}`} locator /></span>
-                  <span class="h-meta">
-                    <span class="gz-kicker" style:--deep={REGION_TONE[n.d.region].deep}>{REGION_LABELS[n.d.region]}</span>
-                    <span class="h-when">{formatYear(n.d.focalYear)}, {gapLabel(n.gap)}</span>
+                  <span class="when">
+                    <span class="row-year" class:now={n.gap === 0}>{yearLabel(n.d.focalYear)}</span>
+                    <span class="gap">{gapLabel(n.gap)}</span>
                   </span>
-                  <span class="h-place">{n.parts.place}</span>
-                  {#if i === 0}
-                    <span class="h-sub">{n.d.subtitle}</span>
-                  {:else if n.parts.theme || n.d.subtitle}
-                    <span class="h-theme">{n.parts.theme || n.d.subtitle}</span>
-                  {/if}
+                  <span class="what">
+                    <span class="row-title">{n.d.title}</span>
+                    <span class="row-meta">
+                      <span class="dots" aria-hidden="true">
+                        {#each n.d.lenses as l (l)}<i style:background={LENS_COLOR[l]}></i>{/each}
+                      </span>
+                      {rowMeta(n.d)}
+                    </span>
+                  </span>
                 </a>
               </li>
             {/each}
           </ol>
 
-          <!-- The year's culture belongs with the year's stories: a reader finishing the list is
-               asking "what else was happening?", and the dial's small link is easy to miss. -->
-          <p class="start-culture">
-            <a href={`/culture?year=${year}`} class="gz-action">
-              <span class="gz-medal"><Icon name="quill" size={18} /></span>What people wrote, painted and sang in {formatYear(year)}
-            </a>
-          </p>
-
-          {#if !trailsLoaded && data.index.trails.length === 0 || tableObjects.length > 0}
-            <div class="touch-table">
-              <h2 class="gz-label start-label">Touch the table</h2>
-              <p class="table-prompt">
-                Pick one object on your desk or table to trace how four continents made it:
-              </p>
-              {#if tableObjects.length > 0}
-                <div class="table-shelf" role="group" aria-label="Touch the table origin trails">
-                  {#each tableObjects as item (item.slug)}
-                    <button
-                      type="button"
-                      class="table-object"
-                      title={`${item.trail.title} (${countWord(item.trail.stopCount)} stops)`}
-                      onclick={() => void startTrail(item.trail.slug)}
-                    >
-                      <span class="table-name">{item.label}</span>
-                      <span class="table-stops gz-aside">{item.trail.stopCount} stops</span>
-                    </button>
-                  {/each}
-                </div>
-              {:else}
-                <p class="gz-aside table-fallback">Setting the table…</p>
-              {/if}
+          {#if chance}
+            {@const c = chance}
+            <div class="chance">
+              <div class="chance-head">
+                <h2 class="label">By chance</h2>
+                <button type="button" class="another" onclick={() => (chanceTurn += 1)}>Another ↻</button>
+              </div>
+              <button type="button" class="chance-text" onclick={() => handleSelectBeacon(c)}>
+                <span class="chance-year">{yearLabel(c.year)}, {c.placeLabel}.</span>
+                {c.hook}
+              </button>
             </div>
           {/if}
 
-          <h2 class="gz-label start-label">Where did your morning come from?</h2>
+          <p class="quiet-link">
+            <a href={`/culture?year=${year}`}>What people wrote, painted and sang in {formatYear(year)} →</a>
+          </p>
+
+          {#if tableObjects.length > 0}
+            <h2 class="label section-label">Touch the table</h2>
+            <p class="section-dek">Pick one thing on your table to trace how four continents made it.</p>
+            <ul class="things" aria-label="Touch the table origin trails">
+              {#each tableObjects as item (item.slug)}
+                <li>
+                  <button
+                    type="button"
+                    title={`${item.trail.title} (${countWord(item.trail.stopCount)} stops)`}
+                    onclick={() => void startTrail(item.trail.slug)}>{item.label}</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
+
+          <h2 class="label section-label">Where did your morning come from?</h2>
           <ul class="trail-list">
             {#each featuredTrails as trail (trail.slug)}
               <li>
                 <button type="button" class="trail-row" onclick={() => void startTrail(trail.slug)}>
                   <span class="trail-item">{trail.everydayItem}</span>
-                  <span class="gz-aside">{countWord(trail.stopCount)} stops</span>
+                  <span class="trail-stops">{countWord(trail.stopCount)} stops</span>
                 </button>
               </li>
             {/each}
           </ul>
-          <p class="all-trails-row">
-            <a href="/explore#trails" class="all-trails-link">Explore all {hydratedIndex.stats.trailsCount} braided trails →</a>
+          <p class="quiet-link">
+            <a href="/explore">All {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails →</a>
           </p>
-
-          <a href="/explore" class="gz-action primary">
-            <span class="gz-medal"><Icon name="arrow" size={18} /></span>Browse all {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails
-          </a>
         </div>
       {/if}
     </section>
@@ -1471,6 +1506,8 @@ onMount(() => {
       {lens}
       beacons={hydratedIndex.beacons}
       activeSlug={activeDossier?.slug ?? null}
+      {realms}
+      {density}
       onSelectBeacon={handleSelectBeacon}
       onInputYear={(next) => (year = next)}
       onCommitYear={(next) => {
@@ -1508,22 +1545,34 @@ onMount(() => {
     overflow: hidden;
     background: var(--paper);
   }
+  /* Daylight Home: the year column, the map, the stories; with a story open the column narrows and
+     the reading panel widens (§13.7). */
   .stage {
     flex: 1;
     min-height: 0;
-    display: flex;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr) 432px;
     position: relative;
+    transition: grid-template-columns var(--t-panel) var(--ease);
+  }
+  .stage.open {
+    grid-template-columns: 268px minmax(0, 1fr) 584px;
+  }
+  @media (max-width: 1279px) {
+    .stage {
+      grid-template-columns: 272px minmax(0, 1fr) 380px;
+    }
+    .stage.open {
+      grid-template-columns: 236px minmax(0, 1fr) 480px;
+    }
   }
   .map-pane {
     position: relative;
-    flex: 999 1 640px;
     min-width: 0;
   }
   .side-pane {
-    flex: 1 1 460px;
-    max-width: 520px;
     min-width: 0;
-    border-left: 1px solid var(--line);
+    min-height: 0;
     background: var(--paper);
     overflow-y: auto;
     display: flex;
@@ -1536,200 +1585,198 @@ onMount(() => {
     flex: none;
   }
   .start-here {
-    padding: 28px 36px 44px;
+    padding: var(--s-8) var(--s-8) var(--s-9);
   }
-  .start-kicker {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .label {
     margin: 0;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
   }
-  .start-kicker .gz-medal {
-    --medal-size: 32px;
-  }
-  .start-here h1 {
-    font: var(--type-title);
-    margin: 8px 0 10px;
-    line-height: 1.2;
-  }
-  .start-lede {
-    margin: 0 0 32px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.55;
-    color: var(--reading);
-  }
-  .touch-table {
-    margin: 0 0 26px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  .table-prompt {
-    margin: 6px 0 12px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    line-height: 1.45;
-    color: var(--ink-2);
-  }
-  .table-shelf {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 20px;
-    border-top: 1px solid var(--ink);
-  }
-  .table-object {
+  .list-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 8px;
-    min-height: 40px;
-    padding: 8px 0;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    background: transparent;
-    text-align: left;
-    transition: border-color 160ms ease;
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
   }
-  .table-name {
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    color: var(--ink);
-    transition: color 160ms ease;
-  }
-  .table-stops {
+  .order {
     font-size: var(--fs-data);
     color: var(--muted);
-    white-space: nowrap;
   }
-  .table-object:hover,
-  .table-object:focus-visible {
-    border-bottom-color: var(--rubric);
-  }
-  .table-object:hover .table-name,
-  .table-object:focus-visible .table-name {
-    color: var(--rubric);
-  }
-  .table-fallback {
-    margin: 6px 0 0;
-    font-size: var(--fs-small);
-  }
-  @media (max-width: 420px) {
-    .table-shelf {
-      grid-template-columns: 1fr;
-    }
-  }
-  .trail-list {
-    list-style: none;
-    margin: 0 0 12px;
+  .stories {
+    margin: 0;
     padding: 0;
+    list-style: none;
   }
-  .all-trails-row {
-    margin: 0 0 26px;
-  }
-  .all-trails-link {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--lapis);
+  .stories a {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: 14px;
+    padding: 17px 0 18px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
     text-decoration: none;
   }
-  .all-trails-link:hover {
+  .stories a:hover .row-title {
     color: var(--rubric);
   }
-  .trail-row {
-    width: 100%;
+  .when,
+  .what {
+    display: flex;
+    flex-direction: column;
+  }
+  .row-year {
+    font-family: var(--serif);
+    font-size: var(--fs-heading);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .row-year.now {
+    color: var(--rubric);
+  }
+  .gap {
+    margin-top: 5px;
+    font-family: var(--serif);
+    font-size: var(--fs-data);
+    font-style: italic;
+    color: var(--faint);
+  }
+  .row-title {
+    font: var(--type-item);
+    letter-spacing: -0.008em;
+    transition: color var(--t-quick) var(--ease);
+  }
+  .row-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin-top: 7px;
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .dots {
+    display: flex;
+    gap: 3px;
+  }
+  .dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+  .chance {
+    margin-top: var(--s-7);
+  }
+  .chance-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
-    min-height: 48px;
-    padding: 10px 0;
+  }
+  .chance .label {
+    color: var(--rubric);
+  }
+  .another,
+  .chance-text,
+  .things button,
+  .trail-row {
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--line);
-    background: transparent;
+    background: none;
+    color: inherit;
     text-align: left;
+    cursor: pointer;
+  }
+  .another {
+    font-size: var(--fs-data);
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .another:hover {
+    color: var(--rubric);
+  }
+  .chance-text {
+    display: block;
+    margin-top: var(--s-3);
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--reading);
+  }
+  .chance-year {
+    font-style: italic;
+  }
+  .chance-text:hover .chance-year {
+    color: var(--rubric);
+  }
+  .quiet-link {
+    margin: var(--s-6) 0 0;
+    font-size: var(--fs-data);
+  }
+  .quiet-link a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .quiet-link a:hover {
+    color: var(--rubric);
+  }
+  .section-label {
+    margin-top: var(--s-9);
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
+  }
+  .section-dek {
+    margin: var(--s-3) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-ui);
+    font-style: italic;
+    color: var(--muted);
+  }
+  .things {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-5);
+    margin: var(--s-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .things button {
+    min-height: var(--touch);
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    text-decoration: underline;
+    text-decoration-color: var(--underline);
+    text-underline-offset: 4px;
+  }
+  .things button:hover {
+    color: var(--rubric);
+  }
+  .trail-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .trail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+    min-height: var(--touch);
+    padding: var(--s-2) 0;
+    border-bottom: 1px solid var(--line);
   }
   .trail-item {
     font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    text-transform: capitalize;
+    font-size: var(--fs-small);
   }
-  .trail-row:hover .trail-item,
-  .headlines a:hover .h-place {
+  .trail-row:hover .trail-item {
     color: var(--rubric);
   }
-  /* The year's front page: a lead story with its standfirst, then shorter items under fine rules. */
-  .start-culture {
-    margin: -16px 0 32px;
-  }
-  .headlines {
-    list-style: none;
-    margin: 0 0 36px;
-    padding: 0;
-    border-top: 2px solid var(--ink);
-  }
-  /* Each headline carries a thumbnail globe in its right margin that answers "where" at a glance. */
-  .headlines a {
-    display: grid;
-    grid-template-columns: 1fr 46px;
-    column-gap: 18px;
-    row-gap: 3px;
-    align-content: start;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--line);
-    color: var(--ink);
-  }
-  .headlines a > :not(.h-locator) {
-    grid-column: 1;
-  }
-  .h-locator {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    align-self: center;
-    width: 46px;
-  }
-  .lead .h-locator {
-    width: 46px;
-  }
-  .h-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-  }
-  .h-when {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-  .h-place {
-    font: var(--type-heading);
-    line-height: 1.25;
-    transition: color 160ms ease;
-  }
-  .lead .h-place {
-    font: var(--type-title);
-  }
-  .h-theme,
-  .h-sub {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    line-height: 1.4;
-    color: var(--ink-2);
-  }
-  .lead .h-sub {
-    font-size: var(--fs-text);
-  }
-  .start-label {
-    margin: 0 0 6px;
+  .trail-stops {
+    font-size: var(--fs-data);
+    color: var(--faint);
   }
   .text-btn {
     display: inline-flex;
@@ -1822,8 +1869,13 @@ onMount(() => {
     .workbench[data-sheet="full"] {
       --sheet-rest: calc(100dvh - 60px - var(--dock-h));
     }
-    .stage {
+    .stage,
+    .stage.open {
+      display: flex;
       flex-direction: column;
+    }
+    .stage > :global(.year-col) {
+      display: none;
     }
     .map-pane {
       flex: 1 1 auto;
@@ -1859,7 +1911,7 @@ onMount(() => {
     .workbench.dragging .time-dock {
       transition: none;
     }
-    .time-dock :global(.scrubber) {
+    .time-dock :global(.time-bar) {
       border-top: 0;
       background: transparent;
     }
@@ -1901,15 +1953,6 @@ onMount(() => {
     }
     .start-here {
       padding: 14px 20px 28px;
-      border-top: 1px solid var(--line);
-    }
-    .start-here h1 {
-      font: var(--type-title);
-    }
-    /* The lens bar above the map already names the lens; here the peeking sheet keeps its one
-       line for the headline. */
-    .start-kicker {
-      display: none;
     }
     .trail-runner {
       left: 12px;

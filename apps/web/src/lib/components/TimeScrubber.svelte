@@ -1,7 +1,5 @@
 <script lang="ts">
 import {
-  eraTileIdForYear,
-  formatYear,
   type MapLens,
   SLIDER_MAX,
   type StoryBeacon,
@@ -9,238 +7,244 @@ import {
   type Year,
   yearToWarpedSlider,
 } from "@palimpsest/schema";
-import { onMount } from "svelte";
-import { loadPolitiesIndex } from "#lib/runtime-client.ts";
-import Icon from "./Icon.svelte";
+import { AGES, ageFor, binMax, FIRST_YEAR, LAST_YEAR, windowAround, yearLabel } from "#lib/time-bar.ts";
 
+/**
+ * The Daylight time bar (BUILD_PLAN §13.7). A bar for each year (or each few years, in deep time)
+ * around the year being read, its height how much the atlas holds then; stories stand on it as a
+ * dot and a stem with their names; the year read is the vermilion bar, and the window slides with
+ * it, so it stays in the middle. Under it, the overview strip holds the whole of history, on the
+ * same warped scale the atlas has always used (recent centuries wider, where the stories are).
+ */
 interface Props {
   year: Year;
   lens: MapLens;
   beacons: StoryBeacon[];
   activeSlug: string | null;
+  /** Realms standing in the year read, once the index has loaded. */
+  realms: number | null;
+  /** Entries alive in each year of history (index 0 is FIRST_YEAR), from `coverage()`. */
+  density: Int32Array;
   onInputYear: (year: Year) => void;
   onCommitYear: (year: Year) => void;
   onSelectBeacon: (beacon: StoryBeacon) => void;
 }
 
-const { year, lens, beacons, activeSlug, onInputYear, onCommitYear, onSelectBeacon }: Props = $props();
+const { year, lens, beacons, activeSlug, realms, density, onInputYear, onCommitYear, onSelectBeacon }: Props =
+  $props();
 
-/*
- * A ruler of years. The vermilion needle stays fixed in the middle and the scale slides beneath it,
- * so the year being read is always in the same place. Everything is set level: the ruler is a
- * reading instrument, and tilted numerals or a decorative curve would only make it harder to read.
- * Era names sit above the rule, stories are fine strokes standing on it, the reading is set large
- * below, and the eras out of sight wait at the two ends.
- */
-const ERAS = [
-  { id: "ancient", label: "Ancient world", from: -3400, to: 499 },
-  { id: "medieval", label: "Medieval", from: 500, to: 1499 },
-  { id: "early-modern", label: "Early modern", from: 1500, to: 1799 },
-  { id: "modern", label: "Modern", from: 1800, to: 2024 },
-] as const;
+/** Average advance of an italic Newsreader character at the name size, for laying names out. */
+const NAME_CHAR = 6.7;
+const STRIP_COLS = 240;
 
-const MIN_YEAR = -3400;
-const MAX_YEAR = 2024;
-/** Years either side of the needle, by year: wide in deep time, where stories are sparse. */
-const HALF_SPAN: readonly (readonly [number, number])[] = [
-  [-3400, 1100],
-  [-1000, 900],
-  [500, 520],
-  [1450, 400],
-  [1800, 240],
-  [2024, 150],
-];
-/** Vertical layout, in px: era names, story names, the rule, the numerals under it. */
-const ERA_Y = 15;
-const NAME_Y = 37;
-const RULE_Y = 54;
-const NUM_Y = 79;
-/** Average advance of a Source Serif italic character (15px, 13.5px on phones), and of an era capital. */
-const CHAR_W = 7;
-const CHAR_W_NARROW = 6.3;
-const ERA_CHAR_W = 9.6;
-
-const fmt = (y: number) => (y < 0 ? `${-y} BCE` : y === 0 ? "1 CE" : String(y));
-const f1 = (n: number) => n.toFixed(1);
-const clampYear = (y: number) => Math.round(Math.max(MIN_YEAR, Math.min(MAX_YEAR, y))) as Year;
-
-let width = $state(1200);
+let width = $state(1100);
 let playing = $state(false);
-let dragging = $state(false);
-let hoverSlug = $state<string | null>(null);
-let dragFrom = { x: 0, year: 0, moved: false };
+let drag: { x: number; year: number; moved: boolean; strip: boolean } | null = null;
 
-/* How many polities the map holds in the year read: two binary searches over sorted spans. */
-let starts = $state.raw<number[]>([]);
-let ends = $state.raw<number[]>([]);
-// The index is shared with the globe's labels; asking for it only once the page is idle keeps it
-// out of the way of first paint.
-onMount(() => {
-  const load = () =>
-    void loadPolitiesIndex().then((list) => {
-      starts = list.map((p) => p.from).sort((a, b) => a - b);
-      ends = list.map((p) => p.to).sort((a, b) => a - b);
-    });
-  if ("requestIdleCallback" in window) {
-    const id = requestIdleCallback(load, { timeout: 4000 });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(load, 2000);
-  return () => clearTimeout(id);
-});
-function countBelow(sorted: number[], y: number, inclusive: boolean): number {
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    const v = sorted[mid] ?? 0;
-    if (v < y || (inclusive && v === y)) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
+const clampYear = (y: number): Year => {
+  const r = Math.round(Math.max(FIRST_YEAR, Math.min(LAST_YEAR, y)));
+  return (r === 0 ? 1 : r) as Year;
+};
 
-const currentEra = $derived(eraTileIdForYear(year));
-const polityCount = $derived(
-  starts.length === 0 ? null : countBelow(starts, year, true) - countBelow(ends, year, false),
+const phone = $derived(width < 560);
+/** Vertical layout in px; a phone drops the story names and tightens everything. */
+const L = $derived(
+  phone
+    ? { h: 118, base: 66, tall: 30, cur: 40, nums: 74, strip: 100, stripH: 14, rows: [] as number[] }
+    : { h: 158, base: 108, tall: 40, cur: 48, nums: 117, strip: 140, stripH: 16, rows: [30, 52] },
 );
-const eraLabel = $derived(ERAS.find((e) => e.id === currentEra)?.label ?? "");
-const sliderPos = $derived(yearToWarpedSlider(year));
-const narrow = $derived(width < 600);
 
-function halfSpan(y: number): number {
-  for (let i = 0; i < HALF_SPAN.length - 1; i += 1) {
-    const a = HALF_SPAN[i];
-    const b = HALF_SPAN[i + 1];
-    if (a && b && y <= b[0]) return a[1] + ((y - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+const win = $derived(windowAround(year, width));
+const span = $derived(win.to - win.from);
+const bins = $derived(Math.max(12, Math.round(width / 10)));
+const step = $derived(Math.max(1, Math.round(span / bins)));
+const ppy = $derived(width / span);
+const X = (y: number) => (y - win.from + 0.5) * ppy;
+const binOf = (y: number) => Math.floor((y - win.from) / step);
+
+const age = $derived(ageFor(year));
+const caption = $derived(
+  `${yearLabel(win.from)}–${yearLabel(win.to)}${realms === null ? "" : ` · ${realms.toLocaleString("en")} realms`}`,
+);
+const ageName = $derived(age.name.replace(/ age$/, " world"));
+
+const inWindow = $derived.by(() => {
+  const seen = new Set<string>();
+  const out: StoryBeacon[] = [];
+  for (const b of beacons) {
+    const key = b.dossierSlug ?? b.id;
+    if (b.year < win.from || b.year >= win.to || seen.has(key)) continue;
+    seen.add(key);
+    out.push(b);
   }
-  return HALF_SPAN.at(-1)?.[1] ?? 150;
-}
-
-/** The stretch of years in view and how many pixels each year takes. */
-const geo = $derived.by(() => {
-  const half = halfSpan(year) * (narrow ? 0.4 : Math.max(0.7, width / 1390));
-  return { half, cx: width / 2, ppy: (width / 2 - 14) / half };
-});
-const X = (y: number) => geo.cx + (y - year) * geo.ppy;
-
-/** The years in view, clipped to the span of history so the rule ends where history does. */
-const view = $derived({
-  lo: Math.max(MIN_YEAR, year - geo.half),
-  hi: Math.min(MAX_YEAR, year + geo.half),
+  return out;
 });
 
-/** Graduations: numbered steps, halves and fifths only, so the rule reads as an instrument, not a comb. */
-const scale = $derived.by(() => {
-  const label = [10, 25, 50, 100, 250, 500, 1000].find((s) => s * geo.ppy >= (narrow ? 62 : 80)) ?? 1000;
-  const fifth = label % 5 === 0 && (label / 5) * geo.ppy >= 13 ? label / 5 : label / 2;
-  const ticks: { y: number; len: number; major: boolean }[] = [];
-  const nums: { y: number; text: string }[] = [];
-  for (let y = Math.ceil(view.lo / fifth) * fifth; y <= view.hi; y += fifth) {
-    const isLabel = y % label === 0;
-    const isHalf = !isLabel && y % (label / 2) === 0;
-    ticks.push({ y, len: isLabel ? 9 : isHalf ? 6 : 3.5, major: isLabel });
-    // Numerals give way beside the needle.
-    if (isLabel && Math.abs(y - year) * geo.ppy > 26) nums.push({ y, text: fmt(y) });
-  }
-  return { ticks, nums };
+/** The bars: grey, darker where a story stands, ink beside the year read; the year read is drawn apart. */
+const bars = $derived.by(() => {
+  const heights = binMax(density, win.from, win.to, step);
+  // Long spans make the counts a high, slow swell; measuring from the window's own floor shows
+  // where the record thickens instead of a row of near-equal bars.
+  const floor = Math.min(...heights);
+  const range = Math.max(1, Math.max(...heights) - floor);
+  const storyBins = new Set(inWindow.map((b) => binOf(b.year)));
+  const cur = binOf(year);
+  return heights.map((h, i) => ({
+    x: X(win.from + i * step + (step - 1) / 2),
+    h: h === 0 ? 3 : 6 + Math.round(((h - floor) / range) * (L.tall - 6)),
+    tone: i === cur ? "cur" : Math.abs(i - cur) <= 2 ? "near" : storyBins.has(i) ? "story" : "",
+  }));
 });
 
-/** Era names over their stretch; the eras wholly out of view are offered at the two ends. */
-const eras = $derived.by(() => {
-  const before = [...ERAS].reverse().find((e) => e.to < view.lo);
-  const after = ERAS.find((e) => e.from > view.hi);
-  // On a short rule (a phone on its side) the two end names can meet; then only their arrows show.
-  const named = !before || !after || (before.label.length + after.label.length + 4) * ERA_CHAR_W + 16 <= width;
-  const endW = (label: string) => (named ? label.length + 2 : 1) * ERA_CHAR_W;
-  const leftEnd = before ? endW(before.label) : 0;
-  const rightEnd = after ? width - endW(after.label) : width;
-  const bands = ERAS.filter((e) => e.to >= view.lo && e.from <= view.hi).map((e) => {
-    const x0 = X(Math.max(e.from, view.lo));
-    const x1 = X(Math.min(e.to, view.hi));
-    const w = e.label.length * ERA_CHAR_W;
-    const mid = (x0 + x1) / 2;
-    const fits = x1 - x0 > w + 24 && mid - w / 2 > leftEnd + 8 && mid + w / 2 < rightEnd - 8;
-    return { ...e, x0, x1, mid, edge: e.from > view.lo ? X(e.from) : null, fits };
-  });
-  return { bands, before, after, named };
+/** Numbered ticks under the baseline: the roundest step that leaves room for a numeral. */
+const ticks = $derived.by(() => {
+  const s = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((v) => v * ppy >= (phone ? 64 : 86)) ?? 1000;
+  const out: { y: number; x: number }[] = [];
+  for (let y = Math.ceil(win.from / s) * s; y < win.to; y += s) out.push({ y, x: X(y) });
+  return out;
 });
 
-/** Stories on the rule. The nearest few are named, never across the needle or each other. */
-const marks = $derived.by(() => {
-  const cw = narrow ? CHAR_W_NARROW : CHAR_W;
-  const inView = beacons
-    .filter((b) => b.year >= view.lo && b.year <= view.hi)
-    .map((b) => ({ b, x: X(b.year), on: b.lenses.includes(lens), active: b.dossierSlug === activeSlug }));
-  const byNearness = [...inView].sort(
-    (p, q) => Number(q.active) - Number(p.active) || Math.abs(p.x - geo.cx) - Math.abs(q.x - geo.cx),
+/** The year's own story, named above its bar: the open one if it is here, else one of this year. */
+const here = $derived(
+  inWindow.find((b) => b.dossierSlug === activeSlug && binOf(b.year) === binOf(year)) ??
+    inWindow.find((b) => b.year === year) ??
+    null,
+);
+const headX = $derived.by(() => {
+  const w = 52 + (here ? here.title.length * NAME_CHAR + 8 : 0);
+  return Math.max(w / 2, Math.min(width - w / 2, X(year)));
+});
+
+/** Story names, nearest first, in two rows, never over each other or the edges. */
+const names = $derived.by(() => {
+  const cx = X(year);
+  const taken: { row: number; lo: number; hi: number }[] = [{ row: 1, lo: cx - 8, hi: cx + 8 }];
+  const order = [...inWindow].sort(
+    (p, q) =>
+      Number(q.dossierSlug === activeSlug) - Number(p.dossierSlug === activeSlug) ||
+      Math.abs(p.year - year) - Math.abs(q.year - year),
   );
-  const named: ((typeof inView)[number] & { left: boolean })[] = [];
-  const taken: { lo: number; hi: number }[] = [];
-  for (const m of narrow ? [] : byNearness) {
-    if (named.length >= 2) break;
-    const w = m.b.title.length * cw + 8;
-    const left = m.x < geo.cx - 0.5;
-    const lo = left ? m.x - w : m.x;
-    const hi = left ? m.x : m.x + w;
-    const clearOfNeedle = Math.abs(m.x - geo.cx) < 6 || hi < geo.cx - 8 || lo > geo.cx + 8;
-    // The outer stretches are left to the era names at the ends.
-    if (!clearOfNeedle || lo < width * 0.14 || hi > width * 0.86) continue;
-    if (taken.some((s) => lo < s.hi + 16 && hi > s.lo - 16)) continue;
-    taken.push({ lo, hi });
-    named.push({ ...m, left });
+  const out: { b: StoryBeacon; x: number; row: number; left: boolean }[] = [];
+  for (const b of order) {
+    if (here && b === here) continue;
+    if (out.length >= Math.floor(width / 150)) break;
+    const x = X(b.year);
+    const w = b.title.length * NAME_CHAR + 10;
+    for (const [row, left] of [
+      [0, false],
+      [0, true],
+      [1, false],
+      [1, true],
+    ] as const) {
+      if (row >= L.rows.length) continue;
+      const lo = left ? x - w : x - 3;
+      const hi = left ? x + 3 : x + w;
+      if (lo < 0 || hi > width) continue;
+      if (taken.some((t) => t.row === row && lo < t.hi + 12 && hi > t.lo - 12)) continue;
+      taken.push({ row, lo, hi });
+      out.push({ b, x, row, left });
+      break;
+    }
   }
-  // A phone names only the nearest story, whole, under the numerals.
-  const nearest = narrow ? (byNearness[0]?.b ?? null) : null;
-  const caption = nearest && nearest.title.length * cw <= width - 24 ? nearest : null;
-  return { inView, named, caption };
+  return out;
 });
 
-/** The ruler's height: room for a phone's story caption under the numerals. */
-const H = $derived(NUM_Y + (marks.caption ? 34 : 10));
+/** The overview strip's silhouette: the greatest count in each column of the warped scale. */
+const strip = $derived.by(() => {
+  const cols: number[] = [];
+  for (let i = 0; i < STRIP_COLS; i += 1) {
+    const a = warpedSliderToYear((i / STRIP_COLS) * SLIDER_MAX);
+    const b = warpedSliderToYear(((i + 1) / STRIP_COLS) * SLIDER_MAX);
+    cols.push(binMax(density, a, Math.max(a + 1, b), Math.max(1, b - a))[0] ?? 0);
+  }
+  const peak = Math.max(1, ...cols.map((c) => Math.sqrt(c)));
+  let d = `M0 16`;
+  cols.forEach((c, i) => {
+    const y = 15 - (Math.sqrt(c) / peak) * 13;
+    d += ` L${(i / STRIP_COLS) * 1000} ${y.toFixed(1)} L${((i + 1) / STRIP_COLS) * 1000} ${y.toFixed(1)}`;
+  });
+  return `${d} L1000 16 Z`;
+});
+const pos = (y: number) => (yearToWarpedSlider(clampYear(y)) / SLIDER_MAX) * 100;
+const stripLabels = $derived(
+  AGES.slice(0, 2).map((a) => ({ text: a.short, at: (pos(a.from) + pos(a.to)) / 2 })),
+);
 
-function jumpTo(y: number) {
+function travel(y: number) {
   playing = false;
-  onInputYear(clampYear(y));
-  onCommitYear(clampYear(y));
+  const to = clampYear(y);
+  onInputYear(to);
+  onCommitYear(to);
 }
 
-function onPointerDown(ev: PointerEvent) {
+/** The nearest story before or after the year read (the ‹ and › buttons). */
+function storyStep(dir: -1 | 1) {
+  let best: number | null = null;
+  for (const b of beacons) {
+    if (dir < 0 ? b.year < year && (best === null || b.year > best) : b.year > year && (best === null || b.year < best))
+      best = b.year;
+  }
+  if (best !== null) travel(best);
+}
+
+function onPointerDown(ev: PointerEvent, strip: boolean) {
   playing = false;
-  (ev.currentTarget as SVGSVGElement).setPointerCapture(ev.pointerId);
-  dragging = true;
-  dragFrom = { x: ev.clientX, year, moved: false };
+  (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+  drag = { x: ev.clientX, year, moved: false, strip };
+  if (strip) stripTo(ev);
+}
+
+function stripTo(ev: PointerEvent) {
+  const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+  onInputYear(warpedSliderToYear(((ev.clientX - r.left) / r.width) * SLIDER_MAX));
 }
 
 function onPointerMove(ev: PointerEvent) {
-  if (!dragging) return;
-  if (Math.abs(ev.clientX - dragFrom.x) > 3) dragFrom.moved = true;
-  // Dragging slides the rule by hand: the years follow the pointer.
-  onInputYear(clampYear(dragFrom.year + (dragFrom.x - ev.clientX) / geo.ppy));
+  if (!drag) return;
+  if (Math.abs(ev.clientX - drag.x) > 3) drag.moved = true;
+  // The strip travels to where the pointer is; the bars slide under it like a ruler.
+  if (drag.strip) stripTo(ev);
+  else if (drag.moved) onInputYear(clampYear(drag.year + (drag.x - ev.clientX) / ppy));
 }
 
 function onPointerUp(ev: PointerEvent) {
-  if (!dragging) return;
-  // A tap on the rule brings that year under the needle.
-  if (!dragFrom.moved && ev.type === "pointerup") {
-    const rect = (ev.currentTarget as SVGSVGElement).getBoundingClientRect();
-    onInputYear(clampYear(year + (ev.clientX - rect.left - geo.cx) / geo.ppy));
+  if (!drag) return;
+  if (!drag.strip && !drag.moved && ev.type === "pointerup") {
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    onInputYear(clampYear(win.from + (ev.clientX - r.left) / ppy - 0.5));
   }
-  dragging = false;
+  drag = null;
   onCommitYear(year);
+}
+
+function onKey(ev: KeyboardEvent) {
+  const big = Math.max(10, step * 10);
+  const moves: Record<string, number> = {
+    ArrowLeft: ev.shiftKey ? -big : -step,
+    ArrowDown: ev.shiftKey ? -big : -step,
+    ArrowRight: ev.shiftKey ? big : step,
+    ArrowUp: ev.shiftKey ? big : step,
+    PageDown: -span / 2,
+    PageUp: span / 2,
+  };
+  if (ev.key === "Home") travel(FIRST_YEAR);
+  else if (ev.key === "End") travel(LAST_YEAR);
+  else if (ev.key in moves) onInputYear(clampYear(year + (moves[ev.key] ?? 0)));
+  else return;
+  ev.preventDefault();
 }
 
 $effect(() => {
   if (!playing) return;
   const id = setInterval(() => {
-    const nextPos = yearToWarpedSlider(year) + 9;
-    if (nextPos >= SLIDER_MAX) {
+    const next = yearToWarpedSlider(year) + 3;
+    if (next >= SLIDER_MAX) {
       playing = false;
-      onCommitYear(MAX_YEAR);
+      onCommitYear(LAST_YEAR as Year);
       return;
     }
-    onInputYear(warpedSliderToYear(nextPos));
-  }, 180);
+    onInputYear(warpedSliderToYear(next));
+  }, 160);
   return () => clearInterval(id);
 });
 
@@ -248,451 +252,366 @@ function togglePlay() {
   if (playing) {
     playing = false;
     onCommitYear(year);
-  } else {
-    if (year >= MAX_YEAR) onInputYear(MIN_YEAR);
-    playing = true;
+    return;
   }
+  if (year >= LAST_YEAR) onInputYear(FIRST_YEAR as Year);
+  playing = true;
 }
-
-const stop = (e: Event) => e.stopPropagation();
 </script>
 
-<footer class="scrubber">
-  <div class="instrument" style:--mark={`var(--lens-${lens})`}>
-    <!-- The dial: the year read large, the era and the realms on the map beneath it. -->
-    <div class="dial">
-      <div class="dial-top">
-        <p class="reading" aria-live="polite">{Math.abs(year)}<span class="sign">{year < 0 ? "BCE" : "CE"}</span></p>
-        <button
-          type="button"
-          class="play"
-          aria-pressed={playing}
-          onclick={togglePlay}
-          aria-label={playing ? "Pause timelapse" : "Play through time"}
-          title={playing ? "Pause" : "Play through time"}
-        >
-          <Icon name={playing ? "pause" : "play"} size={18} />
-        </button>
-      </div>
-      <p class="caption">
-        {eraLabel}{#if polityCount !== null}<span class="count">, {polityCount.toLocaleString("en")} realms</span>{/if}
-      </p>
-      <a class="culture-jump" href={"/culture?year=" + year} onpointerdown={stop}>Culture in {formatYear(year)} ↗</a>
+<footer class="time-bar" style:--mark={`var(--lens-${lens})`}>
+  <div class="controls">
+    <div class="buttons">
+      <button type="button" class="round" aria-label="Earlier story" title="Earlier story" onclick={() => storyStep(-1)}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.5 3 4.5 7l4 4" /></svg>
+      </button>
+      <button
+        type="button"
+        class="round play"
+        aria-pressed={playing}
+        aria-label={playing ? "Pause" : "Play through time"}
+        title={playing ? "Pause" : "Play through time"}
+        onclick={togglePlay}
+      >
+        {#if playing}
+          <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5h3v11H2zM7 1.5h3v11H7z" /></svg>
+        {:else}
+          <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5 11 7 2 12.5z" /></svg>
+        {/if}
+      </button>
+      <button type="button" class="round" aria-label="Later story" title="Later story" onclick={() => storyStep(1)}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m5.5 3 4 4-4 4" /></svg>
+      </button>
     </div>
-    <div class="ruler" bind:clientWidth={width}>
-    <svg
-      class:dragging
-      height={H}
-      viewBox={`0 0 ${width} ${H}`}
+    <div class="caption">
+      <p class="age">{ageName}</p>
+      <p class="label span">{caption}</p>
+    </div>
+  </div>
+
+  <div class="bars-box" bind:clientWidth={width} style:height={`${L.h}px`}>
+    <!-- The bars are one slider: drag them like a ruler, tap a year, or use the arrow keys. -->
+    <div
+      class="bars"
+      role="slider"
+      tabindex="0"
+      aria-label="Year"
+      aria-valuemin={FIRST_YEAR}
+      aria-valuemax={LAST_YEAR}
+      aria-valuenow={year}
+      aria-valuetext={here ? `${yearLabel(year)}, ${here.title}` : yearLabel(year)}
+      style:height={`${L.nums + 20}px`}
+      onpointerdown={(e) => onPointerDown(e, false)}
+      onpointermove={onPointerMove}
+      onpointerup={onPointerUp}
+      onpointercancel={onPointerUp}
+      onkeydown={onKey}
+      onkeyup={(e) => e.key.startsWith("Arrow") || e.key.startsWith("Page") ? onCommitYear(year) : undefined}
+    >
+      <i class="band" style:left={`${X(year - 2.5 * step)}px`} style:width={`${5 * step * ppy}px`} style:top={`${L.base - L.tall - 38}px`} style:height={`${L.tall + 38}px`}></i>
+      {#each bars as b, i (i)}
+        {#if b.tone !== "cur"}
+          <i class={`bar ${b.tone}`} style:left={`${b.x}px`} style:top={`${L.base - b.h}px`} style:height={`${b.h}px`}></i>
+        {/if}
+      {/each}
+      <i class="bar cur" style:left={`${X(year)}px`} style:top={`${L.base - L.cur}px`} style:height={`${L.cur}px`}></i>
+      <i class="baseline" style:top={`${L.base}px`}></i>
+      {#each ticks as t (t.y)}
+        <i class="tick" style:left={`${t.x}px`} style:top={`${L.base}px`}></i>
+        <span class="num" style:left={`${t.x}px`} style:top={`${L.nums}px`}>{yearLabel(t.y)}</span>
+      {/each}
+      <svg class="caret" width="12" height="8" viewBox="0 0 12 8" style:left={`${X(year)}px`} style:top={`${L.base + 2}px`} aria-hidden="true"><path d="M6 0 12 8H0z" /></svg>
+    </div>
+
+    {#each names as n (n.b.id)}
+      {@const top = L.rows[n.row] ?? 0}
+      <i class="dot" class:on={n.b.lenses.includes(lens)} style:left={`${n.x}px`} style:top={`${top + 7}px`}></i>
+      <i class="stem" style:left={`${n.x}px`} style:top={`${top + 13}px`} style:height={`${L.base - L.tall + 1 - (top + 13)}px`}></i>
+      <button
+        type="button"
+        class="name"
+        class:left={n.left}
+        style:left={`${n.x}px`}
+        style:top={`${top}px`}
+        onclick={() => onSelectBeacon(n.b)}
+      >{n.b.title}</button>
+    {/each}
+
+    <div class="head" style:left={`${headX}px`} aria-hidden="true">
+      <span class="head-year">{yearLabel(year)}</span>
+      {#if here}<span class="head-title">{here.title}</span>{/if}
+    </div>
+
+    <!-- All of history, the window in view outlined: press or drag to travel. -->
+    <div
+      class="strip"
+      style:top={`${L.strip}px`}
+      style:height={`${L.stripH}px`}
       role="presentation"
-      onpointerdown={onPointerDown}
+      onpointerdown={(e) => onPointerDown(e, true)}
       onpointermove={onPointerMove}
       onpointerup={onPointerUp}
       onpointercancel={onPointerUp}
     >
-      <!-- The scale fades out at both ends, as if the ruler runs on beyond the window. -->
-      <defs>
-        <linearGradient id="tl-fade-grad" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stop-color="#fff" stop-opacity="0" />
-          <stop offset="0.07" stop-color="#fff" stop-opacity="1" />
-          <stop offset="0.93" stop-color="#fff" stop-opacity="1" />
-          <stop offset="1" stop-color="#fff" stop-opacity="0" />
-        </linearGradient>
-        <mask id="tl-fade" maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={H}>
-          <rect x="0" y="0" width={width} height={H} fill="url(#tl-fade-grad)" />
-        </mask>
-      </defs>
-      {#each eras.bands as e (e.id)}
-        {#if e.edge !== null}<line x1={e.edge} x2={e.edge} y1={ERA_Y - 10} y2={RULE_Y + 9} class="hair" />{/if}
-        {#if e.fits}
-          <text
-            x={e.mid}
-            y={ERA_Y}
-            text-anchor="middle"
-            class="era"
-            class:current={e.id === currentEra}
-            role="button"
-            tabindex="-1"
-            onpointerdown={stop}
-            onclick={() => e.id !== currentEra && jumpTo((e.from + e.to) / 2)}
-            onkeydown={(k) => k.key === "Enter" && jumpTo((e.from + e.to) / 2)}>{e.label}</text
-          >
-        {/if}
-      {/each}
-      {#if eras.before}
-        {@const b = eras.before}
-        <text
-          x="0"
-          y={ERA_Y}
-          class="era end"
-          role="button"
-          tabindex="-1"
-          onpointerdown={stop}
-          onclick={() => jumpTo(b.to - geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(b.to - geo.half * 0.6)}
-          ><title>{b.label}</title>‹{#if eras.named}&ensp;{b.label}{/if}</text
-        >
+      <svg viewBox="0 0 1000 16" preserveAspectRatio="none" aria-hidden="true"><path d={strip} /></svg>
+      <i class="window" style:left={`${pos(win.from)}%`} style:width={`${Math.max(0.8, pos(win.to) - pos(win.from))}%`}></i>
+      {#if !phone}
+        <span class="label end" style:left="2px">{yearLabel(FIRST_YEAR)}</span>
+        {#each stripLabels as s (s.text)}<span class="label mid" style:left={`${s.at}%`}>{s.text}</span>{/each}
       {/if}
-      {#if eras.after}
-        {@const a = eras.after}
-        <text
-          x={width}
-          y={ERA_Y}
-          text-anchor="end"
-          class="era end"
-          role="button"
-          tabindex="-1"
-          onpointerdown={stop}
-          onclick={() => jumpTo(a.from + geo.half * 0.6)}
-          onkeydown={(k) => k.key === "Enter" && jumpTo(a.from + geo.half * 0.6)}
-          ><title>{a.label}</title>{#if eras.named}{a.label}&ensp;{/if}›</text
-        >
-      {/if}
-
-      <!-- The rule, its graduations hanging beneath, numerals level under the long ones -->
-      <g mask="url(#tl-fade)">
-      <line x1={X(view.lo)} x2={X(view.hi)} y1={RULE_Y} y2={RULE_Y} class="rule" />
-      {#if view.lo === MIN_YEAR}<line x1={X(MIN_YEAR)} x2={X(MIN_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
-      {#if view.hi === MAX_YEAR}<line x1={X(MAX_YEAR)} x2={X(MAX_YEAR)} y1={RULE_Y - 8} y2={RULE_Y + 11} class="rule" />{/if}
-      {#each scale.ticks as tk (tk.y)}
-        <line x1={X(tk.y)} x2={X(tk.y)} y1={RULE_Y} y2={RULE_Y + tk.len} class="tick" class:major={tk.major} />
-      {/each}
-      {#each scale.nums as n (n.y)}
-        <text x={X(n.y)} y={NUM_Y} text-anchor="middle" class="num">{n.text}</text>
-      {/each}
-
-      <!-- Stories stand on the rule as fine strokes; the nearest are named above them -->
-      {#each marks.named as m (m.b.id)}
-        <text
-          x={m.left ? m.x + 3 : Math.abs(m.x - geo.cx) < 6 ? geo.cx + 6 : m.x - 3}
-          y={NAME_Y}
-          text-anchor={m.left ? "end" : "start"}
-          class="story-label"
-          class:hot={hoverSlug === m.b.dossierSlug || m.active}
-          role="link"
-          tabindex="-1"
-          onpointerdown={stop}
-          onclick={() => onSelectBeacon(m.b)}
-          onkeydown={(k) => k.key === "Enter" && onSelectBeacon(m.b)}
-          onpointerenter={() => (hoverSlug = m.b.dossierSlug)}
-          onpointerleave={() => (hoverSlug = null)}>{m.b.title}</text
-        >
-      {/each}
-      {#each marks.inView as m (m.b.id)}
-        {@const named = marks.named.some((n) => n.b.id === m.b.id)}
-        <g
-          class="mark"
-          class:on={m.on}
-          class:active={m.active}
-          class:hot={hoverSlug === m.b.dossierSlug}
-          role="presentation"
-          onpointerdown={stop}
-          onclick={() => onSelectBeacon(m.b)}
-          onpointerenter={() => (hoverSlug = m.b.dossierSlug)}
-          onpointerleave={() => (hoverSlug = null)}
-        >
-          <title>{formatYear(m.b.year)}: {m.b.title}</title>
-          <rect x={m.x - 5} y={NAME_Y} width="10" height={RULE_Y - NAME_Y} class="hit" />
-          <line x1={m.x} x2={m.x} y1={RULE_Y} y2={named || m.active ? NAME_Y + 5 : RULE_Y - 7} />
-        </g>
-      {/each}
-      </g>
-
-      <!-- The needle stays put and the rule slides beneath it -->
-      <line x1={geo.cx} x2={geo.cx} y1={ERA_Y - 13} y2={NUM_Y - 14} class="needle" />
-      <path d={`M${geo.cx - 5} ${ERA_Y - 13}h10l-5 6z`} class="needle-head" />
-      {#if marks.caption}
-        {@const c = marks.caption}
-        <text
-          x={geo.cx}
-          y={NUM_Y + 26}
-          text-anchor="middle"
-          class="story-label"
-          class:hot={c.dossierSlug === activeSlug}
-          role="link"
-          tabindex="-1"
-          onpointerdown={stop}
-          onclick={() => onSelectBeacon(c)}
-          onkeydown={(k) => k.key === "Enter" && onSelectBeacon(c)}>{c.title}</text
-        >
-      {/if}
-    </svg>
+      <span class="label end" style:right="2px">{LAST_YEAR}</span>
     </div>
-    <input
-      type="range"
-      min={0}
-      max={SLIDER_MAX}
-      step={0.25}
-      value={sliderPos}
-      aria-label="Year"
-      aria-valuetext={formatYear(year)}
-      oninput={(e) => {
-        playing = false;
-        onInputYear(warpedSliderToYear(Number(e.currentTarget.value)));
-      }}
-      onchange={(e) => onCommitYear(warpedSliderToYear(Number(e.currentTarget.value)))}
-    />
   </div>
 </footer>
 
 <style>
-  .scrubber {
-    flex: none;
-    padding: 4px 24px;
-    border-top: 1px solid var(--line-strong);
+  .time-bar {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    column-gap: var(--s-8);
+    align-items: center;
+    height: 180px;
+    padding: 0 var(--s-8);
+    border-top: 1px solid var(--line);
     background: var(--paper);
-  }
-  .instrument {
-    position: relative;
-  }
-  svg {
-    display: block;
-    width: 100%;
-    overflow: visible;
-    cursor: grab;
-    touch-action: none;
+    color: var(--ink);
     user-select: none;
-    -webkit-user-select: none;
   }
-  svg.dragging {
-    cursor: grabbing;
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
-  .era {
+  .buttons {
+    display: flex;
+    gap: var(--s-2);
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color var(--t-quick) var(--ease);
+  }
+  .round:hover {
+    border-color: var(--ink);
+  }
+  .round svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .round.play {
+    border: 0;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .round.play svg path {
+    fill: currentColor;
+    stroke: none;
+  }
+  .caption p {
+    margin: 0;
+  }
+  .age {
+    font-family: var(--serif);
+    font-size: var(--fs-item);
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .label {
     font: var(--type-label);
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    fill: var(--muted);
-    cursor: pointer;
-    transition: fill 200ms ease;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
   }
-  .era:hover,
-  .era.current {
-    fill: var(--ink);
+  .span {
+    margin-top: 6px;
   }
-  .era.current {
-    cursor: default;
+
+  .bars-box {
+    position: relative;
   }
-  .era.end:hover {
-    fill: var(--rubric);
+  .bars {
+    position: absolute;
+    inset: 0 0 auto;
+    cursor: grab;
+    touch-action: pan-y;
   }
-  .rule {
-    stroke: var(--ink);
-    stroke-width: 1.2;
+  .bars:active {
+    cursor: grabbing;
   }
-  .hair {
-    stroke: var(--ink);
-    stroke-width: 0.75;
-    opacity: 0.5;
+  .bars i,
+  .bars span,
+  .bars svg,
+  .bars-box > i,
+  .bars-box > button,
+  .head {
+    position: absolute;
+  }
+  .band {
+    background: linear-gradient(var(--select), var(--paper));
+    border-radius: 3px;
+  }
+  .bar {
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--bar);
+  }
+  .bar.story {
+    background: var(--map-label);
+  }
+  .bar.near {
+    background: var(--ink);
+  }
+  .bar.cur {
+    width: 3px;
+    margin-left: -1.5px;
+    background: var(--rubric);
+  }
+  .baseline {
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--ink);
   }
   .tick {
-    stroke: var(--ink);
-    stroke-width: 0.75;
-    opacity: 0.55;
-  }
-  .tick.major {
-    stroke-width: 1;
-    opacity: 0.9;
+    width: 1px;
+    height: 6px;
+    background: var(--ink);
   }
   .num {
+    transform: translateX(-50%);
     font-family: var(--serif);
-    font-size: var(--fs-small);
-    fill: var(--ink-2);
-    font-variant-numeric: oldstyle-nums;
-  }
-  .story-label {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    fill: var(--ink-2);
-    paint-order: stroke;
-    stroke: var(--paper);
-    stroke-width: 6px;
-    stroke-linejoin: round;
-    cursor: pointer;
-    transition: fill 160ms ease;
-  }
-  .story-label.hot {
-    fill: var(--rubric);
-  }
-  .mark {
-    cursor: pointer;
-  }
-  .mark .hit {
-    fill: transparent;
-  }
-  .mark line {
-    stroke: var(--ink);
-    stroke-width: 1;
-    opacity: 0.3;
-    transition: stroke 160ms ease;
-  }
-  .mark.on line {
-    stroke: var(--mark);
-    stroke-width: 1.6;
-    opacity: 1;
-  }
-  .mark.active line,
-  .mark.hot line {
-    stroke: var(--rubric);
-    stroke-width: 1.6;
-    opacity: 1;
-  }
-  .needle {
-    stroke: var(--rubric);
-    stroke-width: 1.5;
-  }
-  .needle-head {
-    fill: var(--rubric);
-  }
-  .instrument {
-    display: flex;
-    align-items: center;
-    gap: 28px;
-  }
-  .dial {
-    flex: none;
-    width: 196px;
-    padding: 4px 22px 4px 0;
-    border-right: 1px solid var(--line-strong);
-  }
-  .dial-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .ruler {
-    flex: 1;
-    min-width: 0;
-  }
-  .reading {
-    font: var(--type-display);
-    margin: 0;
-    line-height: 0.95;
-    font-variant-numeric: lining-nums tabular-nums;
-    color: var(--ink);
-  }
-  .reading .sign {
-    font: var(--type-dek);
-    margin-left: 6px;
-    letter-spacing: 0.02em;
+    font-size: var(--fs-ui);
+    font-variant-numeric: lining-nums;
     color: var(--muted);
-  }
-  .caption {
-    margin: 4px 0 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    line-height: 1.35;
-    color: var(--ink-2);
-  }
-  .culture-jump {
-    display: inline-block;
     white-space: nowrap;
-    margin-top: 3px;
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--ink-2);
-    text-decoration: underline;
-    text-decoration-color: var(--line-strong);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-    transition:
-      color 160ms ease,
-      text-decoration-color 160ms ease;
   }
-  .culture-jump:hover {
-    color: var(--rubric);
-    text-decoration-color: currentColor;
+  .caret {
+    margin-left: -6px;
+    fill: var(--rubric);
   }
-  .play {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
+  .dot {
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--map-label);
+  }
+  .dot.on {
+    width: 7px;
+    height: 7px;
+    margin: -1px 0 0 -3.5px;
+    background: var(--mark);
+  }
+  .stem {
+    width: 1px;
+    background: var(--line-strong);
+  }
+  .name {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--rubric);
+    transform: translateX(8px);
+    font-family: var(--serif);
+    font-size: var(--fs-ui);
+    font-style: italic;
+    line-height: 1.1;
+    color: var(--map-label);
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform 160ms ease;
   }
-  .play:hover {
-    transform: scale(1.12);
+  .name.left {
+    transform: translateX(calc(-100% - 8px));
   }
-  input[type="range"] {
+  .name:hover {
+    color: var(--rubric);
+  }
+  .head {
+    top: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .head-year {
+    font-family: var(--serif);
+    font-size: var(--fs-heading);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--rubric);
+  }
+  .head-title {
+    font-family: var(--serif);
+    font-size: var(--fs-ui);
+    font-style: italic;
+  }
+  .strip {
     position: absolute;
     left: 0;
     right: 0;
-    top: 0;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .strip svg {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    height: 1px;
-    margin: 0;
-    opacity: 0;
+    height: 100%;
+  }
+  .strip path {
+    fill: var(--field);
+    stroke: var(--strip-edge);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .window {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    border: 1.5px solid var(--rubric);
+    border-radius: 2px;
     pointer-events: none;
   }
-  .instrument:has(input:focus-visible) .rule {
-    stroke-width: 2.5;
+  .strip .label {
+    position: absolute;
+    top: 2px;
+    font-size: var(--fs-micro);
+    pointer-events: none;
   }
-  @media (max-width: 600px) {
-    .scrubber {
-      padding: 2px 12px;
+  .strip .mid {
+    transform: translateX(-50%);
+  }
+
+  @media (max-width: 760px) {
+    .time-bar {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--s-3);
+      height: auto;
+      padding: var(--s-3) var(--s-5) var(--s-3);
     }
-    .instrument {
-      flex-direction: column;
-      gap: 0;
-    }
-    /* Two columns on phones: year and play on the left, era and culture link stacked beside it,
-       so the dial takes two short lines instead of three full rows. */
-    .dial {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      grid-template-rows: auto auto;
+    .controls {
+      flex-direction: row-reverse;
+      justify-content: space-between;
       align-items: center;
-      column-gap: 16px;
-      width: auto;
-      padding: 2px 0 0;
-      border-right: 0;
     }
-    .dial-top {
-      grid-row: 1 / span 2;
-      gap: 10px;
+    .age {
+      font-size: var(--fs-ui);
     }
-    .reading {
-      font: var(--type-numeral);
-    }
-    .reading .sign {
-      font-size: var(--fs-dek);
-    }
-    .caption {
-      margin: 0;
-    }
-    .culture-jump {
+    .span {
       margin-top: 2px;
-      font-size: var(--fs-label);
-    }
-    .count {
-      display: none;
-    }
-    .story-label {
-      font-size: var(--fs-small);
-    }
-  }
-  /* Phones and tablets: a finger-sized play button whatever the layout, and the culture link
-     catches a 44px touch without making the dial any taller. */
-  @media (max-width: 600px), (pointer: coarse) {
-    .play {
-      width: 44px;
-      height: 44px;
-    }
-    .culture-jump {
-      position: relative;
-    }
-    .culture-jump::before {
-      content: "";
-      position: absolute;
-      inset: -13px -4px;
     }
   }
 </style>

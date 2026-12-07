@@ -214,7 +214,6 @@ let mapReady = $state(false);
 let mapFailed = $state(false);
 let projection = $state<"globe" | "mercator">("globe");
 /** On a phone the map tools fold behind one mark, so they never sit on the stories. */
-let toolsOpen = $state(false);
 let loadedEraId = $state<string | null>(null);
 let hoverTip = $state<{ x: number; y: number; title: string; detail: string } | null>(null);
 let inspectionCard = $state<InspectionCard | null>(null);
@@ -570,15 +569,26 @@ const COMPACT_LABEL_WIDTH = 600;
  * Routes of the year as pale-gold hairlines that let the realms show through; the open story's own
  * routes and the one under the pointer drawn firm in cinnabar, every other route faint behind them.
  */
-/** Story ring size: the open story largest, stories within the year's span next, the rest small. */
+/** Story marker size (§13.5): 12px, a story of this very year 14px, the open story 16px. */
 const BEACON_RADIUS: ExpressionSpecification = [
   "interpolate",
   ["linear"],
   ["zoom"],
   1,
-  ["case", ["==", ["get", "active"], 1], 6.5, ["==", ["get", "inSpan"], 1], 4.6, 3.6],
-  5,
-  ["case", ["==", ["get", "active"], 1], 9, ["==", ["get", "inSpan"], 1], 6.5, 5],
+  ["case", ["==", ["get", "active"], 1], 6.5, ["==", ["get", "thisYear"], 1], 5.5, 4.5],
+  4,
+  ["case", ["==", ["get", "active"], 1], 8, ["==", ["get", "thisYear"], 1], 7, 6],
+];
+/** Every marker steps back to 35% while a story is open; off-lens stories are quieter still. */
+const BEACON_OPACITY: ExpressionSpecification = [
+  "case",
+  ["==", ["get", "active"], 1],
+  1,
+  ["==", ["get", "dim"], 1],
+  0.35,
+  ["==", ["get", "lensMatch"], 1],
+  1,
+  0.5,
 ];
 const BEACON_SORT: ExpressionSpecification = ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]];
 const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2, ["==", ["get", "quiet"], 1], 0.7, 0.9];
@@ -709,7 +719,7 @@ function syncDataToMap() {
   }
 
   const polityFilter = buildPolityFilter(year);
-  for (const id of ["polities-fill", "polities-ribbon", "polities-line", "polities-hair"]) {
+  for (const id of ["polities-fill", "polities-line"]) {
     if (map.getLayer(id)) map.setFilter(id, polityFilter);
   }
   const focusFilter = buildFocusFilter(year, focusName);
@@ -747,7 +757,19 @@ function syncDataToMap() {
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
   if (map.getLayer("beacons-core")) {
-    map.setPaintProperty("beacons-core", "circle-stroke-color", beaconColor(lens) as never);
+    const ring = beaconColor(lens) as ExpressionSpecification;
+    map.setPaintProperty("beacons-core", "circle-stroke-color", ["case", ["==", ["get", "active"], 1], "#FFFFFF", ring]);
+    map.setPaintProperty("beacons-core", "circle-color", [
+      "case",
+      ["==", ["get", "active"], 1],
+      MAP.rubric,
+      ["==", ["get", "thisYear"], 1],
+      ring,
+      "#FFFFFF",
+    ]);
+  }
+  if (map.getLayer("polities-fill")) {
+    map.setPaintProperty("polities-fill", "fill-opacity", activeDossier ? 0.45 : 0.72);
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
@@ -778,18 +800,15 @@ function syncDataToMap() {
 }
 
 /**
- * On a desktop the lens key sits over the map's left side. The opening globe is sized and pushed
- * right so it clears the key (and the controls on the right) instead of sliding underneath them.
- * Measured: at zoom 2.05 the globe's radius is about 275px.
+ * The opening globe on a desktop (§13.7): as large as the pane allows, up to the board's 552px,
+ * centred and lifted 24px so the toolbar at the foot has room. Measured: at zoom 2.05 the globe's
+ * radius is about 275px.
  */
-const KEY_WIDTH = 290;
-const CONTROLS_WIDTH = 56;
 function frameGlobe(m: MapLibreMap) {
   if (projection !== "globe" || window.matchMedia("(max-width: 860px)").matches) return;
   const { clientWidth: w, clientHeight: h } = m.getContainer();
-  const r = Math.max(150, Math.min(275, (w - KEY_WIDTH - CONTROLS_WIDTH) / 2, h * 0.46));
-  const cx = Math.min(Math.max(w / 2, KEY_WIDTH + r - 24), w - CONTROLS_WIDTH - r + 8);
-  m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: Math.max(0, 2 * cx - w), right: 0, top: 0, bottom: 0 } });
+  const r = Math.max(150, Math.min(276, w / 2 - 40, h / 2 - 72));
+  m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: 0, right: 0, top: 0, bottom: 48 } });
 }
 
 function scheduleSync() {
@@ -947,7 +966,6 @@ async function loadPolityTones(m: MapLibreMap) {
   const { tones } = PolityTonesSchema.parse(await res.json());
   if (m.getLayer("polities-fill")) {
     m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
-    m.setPaintProperty("polities-ribbon", "line-color", polityToneExpression(tones, MAP.toneEdges) as never);
   }
 }
 
@@ -1062,19 +1080,20 @@ onMount(() => {
         source: "graticule-src",
         paint: { "line-color": MAP.graticule, "line-width": 0.6 },
       },
-      ...[1, 2, 3].map((n) => ({
-        id: `water-line-${n}`,
+      // The shallows: a wide, soft band of paler blue along every coast, under the land.
+      {
+        id: "shallows",
         type: "line",
         source: "land-src",
         "source-layer": "land",
         layout: { "line-join": "round" },
         paint: {
           "line-color": MAP.ripple,
-          "line-width": 0.6,
-          "line-opacity": 0.22 - n * 0.06,
-          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, n * 3, 4, n * 5, 7, n * 7],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 7, 4, 18, 7, 30],
+          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 6, 4, 14, 7, 24],
+          "line-opacity": 0.85,
         },
-      })),
+      },
       {
         id: "land-base",
         type: "fill",
@@ -1088,24 +1107,9 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        // Hand-coloured, as in an old atlas: the land stays nearly white and the colour is laid on
-        // along the inside of each frontier by the ribbon below, not poured over the whole state.
-        paint: { "fill-color": MAP.tones[0], "fill-opacity": 0.3 },
-      },
-      {
-        id: "polities-ribbon",
-        type: "line",
-        source: "polities-src",
-        "source-layer": "polities",
-        filter: initialPolityFilter,
-        layout: { "line-join": "round" },
-        paint: {
-          "line-color": MAP.toneEdges[0],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 3, 4, 6, 7, 10],
-          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 1.5, 4, 3, 7, 5],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 4, 1.2, 7, 2],
-          "line-opacity": 0.8,
-        },
+        // Soft pastel tints (§13.5): .72, stepping back to .45 while a story is open. The relief
+        // above them shades through, which stands in for the mockup's multiply blend.
+        paint: { "fill-color": MAP.tones[0], "fill-opacity": activeDossier ? 0.45 : 0.72 },
       },
       {
         id: "polity-focus",
@@ -1150,21 +1154,8 @@ onMount(() => {
         "source-layer": "polities",
         filter: initialPolityFilter,
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.edge, "line-width": 0.7, "line-opacity": 0.85 },
-      },
-      {
-        id: "polities-hair",
-        type: "line",
-        source: "polities-src",
-        "source-layer": "polities",
-        filter: initialPolityFilter,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: {
-          "line-color": MAP.hair,
-          "line-width": 1,
-          "line-opacity": 0.25,
-          "line-dasharray": [0.1, 2.2],
-        },
+        // A white hairline between neighbours, never a dark border.
+        paint: { "line-color": MAP.edge, "line-width": 0.9, "line-opacity": 0.95 },
       },
       {
         id: "focus-edge",
@@ -1483,8 +1474,8 @@ onMount(() => {
           "circle-stroke-color": "#FFFFFF",
         },
       },
-      // Stories are open rings in the lens colour (the open story a filled cinnabar disc), each on a
-      // dark hairline halo so a pale ring still reads on pale land.
+      // Stories (§13.5): a white disc ringed in the lens colour; a story of this very year filled
+      // with it; the open story vermilion in a white ring. A faint ink shadow lifts each off the land.
       {
         id: "beacons-halo",
         type: "circle",
@@ -1493,10 +1484,11 @@ onMount(() => {
         paint: {
           "circle-radius": BEACON_RADIUS,
           "circle-color": "rgba(0, 0, 0, 0)",
-          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 3.4, 3],
-          "circle-stroke-color": MAP.night,
-          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 0.4, 0.15],
-          "circle-pitch-alignment": "map",
+          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 4.5, 3],
+          "circle-stroke-color": MAP.focus,
+          "circle-stroke-opacity": ["*", 0.16, BEACON_OPACITY],
+          "circle-blur": 0.4,
+          "circle-pitch-alignment": "viewport",
         },
       },
       {
@@ -1506,12 +1498,24 @@ onMount(() => {
         layout: { "circle-sort-key": BEACON_SORT },
         paint: {
           "circle-radius": BEACON_RADIUS,
-          "circle-color": ["case", ["==", ["get", "active"], 1], MAP.focus, "rgba(255, 255, 255, 0.08)"],
-          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 2, 1.8],
-          "circle-stroke-color": beaconColor(lens) as ExpressionSpecification,
-          "circle-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.4],
-          "circle-stroke-opacity": ["case", ["==", ["get", "lensMatch"], 1], 1, 0.4],
-          "circle-pitch-alignment": "map",
+          "circle-color": [
+            "case",
+            ["==", ["get", "active"], 1],
+            MAP.rubric,
+            ["==", ["get", "thisYear"], 1],
+            beaconColor(lens) as ExpressionSpecification,
+            "#FFFFFF",
+          ],
+          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 3, 2],
+          "circle-stroke-color": [
+            "case",
+            ["==", ["get", "active"], 1],
+            "#FFFFFF",
+            beaconColor(lens) as ExpressionSpecification,
+          ],
+          "circle-opacity": BEACON_OPACITY,
+          "circle-stroke-opacity": BEACON_OPACITY,
+          "circle-pitch-alignment": "viewport",
         },
       },
       {
@@ -1685,45 +1689,39 @@ onMount(() => {
     {/each}
   </div>
 
-  <button
-    type="button"
-    class="gz-medal tools-toggle"
-    data-map-cover
-    hidden={mapFailed}
-    aria-expanded={toolsOpen}
-    aria-controls="map-tools"
-    aria-label={toolsOpen ? "Hide map tools" : "Show map tools"}
-    onclick={() => (toolsOpen = !toolsOpen)}
-  >
-    <Icon name={toolsOpen ? "close" : "tools"} />
-  </button>
-  <div class="map-controls" id="map-tools" class:open={toolsOpen} hidden={mapFailed} data-map-cover>
-    <div class="group" role="group" aria-label="Map view">
-      <button type="button" class="gz-medal" aria-pressed={projection === "globe"} aria-label="Globe" title="Globe" onclick={() => setProjection("globe")}>
-        <Icon name="globe" />
-      </button>
-      <button type="button" class="gz-medal" aria-pressed={projection === "mercator"} aria-label="Flat map" title="Flat map" onclick={() => setProjection("mercator")}>
-        <Icon name="flat" />
-      </button>
-    </div>
-    <div class="group">
-      <button type="button" class="gz-medal" aria-label="Zoom in" title="Zoom in" onclick={() => map?.zoomIn()}><Icon name="plus" /></button>
-      <button type="button" class="gz-medal" aria-label="Zoom out" title="Zoom out" onclick={() => map?.zoomOut()}><Icon name="minus" /></button>
-    </div>
-    <div class="group">
-      <button type="button" class="gz-medal" aria-label="Turn north up" title="North up" onclick={() => map?.resetNorthPitch()}><Icon name="north" /></button>
-      <button
-        type="button"
-        class="gz-medal"
-        style:--medal-fill="var(--rubric)"
-        aria-pressed={drillMode}
-        aria-label="Look beneath a spot: click the map to see every state that held it"
-        title="Look beneath a spot"
-        onclick={handleDrillToggle}
-      >
-        <Icon name="beneath" />
-      </button>
-    </div>
+  <!-- The map toolbar (§13.7): a floating pill at the foot of the map. -->
+  <div class="map-controls" role="toolbar" aria-label="Map view" hidden={mapFailed} data-map-cover>
+    <button type="button" class="view" aria-pressed={projection === "globe"} onclick={() => setProjection("globe")}>
+      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
+        ><circle cx="8" cy="8" r="6.2" /><path d="M8 1.8c-2.6 2-2.6 10.4 0 12.4M8 1.8c2.6 2 2.6 10.4 0 12.4M1.8 8h12.4" /></svg
+      >Globe
+    </button>
+    <button type="button" class="view" aria-pressed={projection === "mercator"} onclick={() => setProjection("mercator")}>
+      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
+        ><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1" /><path d="M1.8 8h12.4M6 3.2v9.6M10 3.2v9.6" /></svg
+      >Flat map
+    </button>
+    <i class="divider"></i>
+    <button type="button" class="tool zoom" aria-label="Zoom out" title="Zoom out" onclick={() => map?.zoomOut()}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
+    </button>
+    <button type="button" class="tool zoom" aria-label="Zoom in" title="Zoom in" onclick={() => map?.zoomIn()}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6 2v8" /></svg>
+    </button>
+    <i class="divider zoom"></i>
+    <button type="button" class="tool" aria-label="Turn north up" title="North up" onclick={() => map?.resetNorthPitch()}>
+      <Icon name="north" size={16} />
+    </button>
+    <button
+      type="button"
+      class="tool"
+      aria-pressed={drillMode}
+      aria-label="Look beneath a spot: click the map to see every state that held it"
+      title="Look beneath a spot"
+      onclick={handleDrillToggle}
+    >
+      <Icon name="beneath" size={16} />
+    </button>
   </div>
 
   <!-- Phones: the credit line is folded behind one word, so it does not lie across the map. -->
@@ -1961,7 +1959,7 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--night);
+    background: var(--paper);
   }
   .globe-wrap.drill-mode :global(.maplibregl-canvas) {
     cursor: crosshair;
@@ -1999,34 +1997,30 @@ onMount(() => {
     pointer-events: none;
     z-index: 3;
   }
-  /* Realm names in Archivo wide capitals, the atlas convention for states: the great realms larger,
-     the small ones quieter, each with a crisp paper outline rather than a soft glow. */
+  /* Realm names (§13.5): Newsreader small capitals, widely spaced, in a soft white halo; the great
+     realms a step larger. */
   .polity-label {
-    font: var(--type-label);
     position: absolute;
     transform: translate(-50%, -50%);
+    font-family: var(--serif);
+    font-size: var(--fs-micro);
+    font-weight: 500;
     line-height: 1.25;
-    letter-spacing: 0.085em;
+    letter-spacing: 0.2em;
     text-align: center;
     text-transform: uppercase;
     color: var(--map-label);
     white-space: nowrap;
     text-shadow:
       0 0 2px var(--map-halo),
-      0 0 4px var(--map-halo);
+      0 0 5px var(--map-halo);
   }
   .polity-label.major {
-    font-size: var(--fs-data);
-    letter-spacing: 0.085em;
+    font-size: var(--fs-label);
   }
-  /* Phones: smaller, closer-set capitals, so a name fits its realm on a small globe. */
+  /* Phones: closer-set, so a name fits its realm on a small globe. */
   .labels.compact .polity-label {
-    font-size: var(--fs-label);
-    letter-spacing: 0.1em;
-  }
-  .labels.compact .polity-label.major {
-    font-size: var(--fs-label);
-    letter-spacing: 0.085em;
+    letter-spacing: 0.14em;
   }
   .labels.compact .sea-label {
     font-size: var(--fs-data);
@@ -2037,7 +2031,7 @@ onMount(() => {
     letter-spacing: 0.085em;
   }
   .polity-label.focus {
-    color: #b8321b;
+    color: var(--rubric-ink);
   }
   .sea-label {
     position: absolute;
@@ -2054,53 +2048,79 @@ onMount(() => {
     font-size: var(--fs-small);
     letter-spacing: 0.32em;
   }
-  .map-controls[hidden],
-  .tools-toggle {
+  .map-controls[hidden] {
     display: none;
   }
   .map-controls {
-    color-scheme: dark;
     position: absolute;
-    top: 22px;
-    right: 22px;
+    left: 50%;
+    bottom: var(--s-5);
     z-index: 5;
     display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .group {
-    display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 2px;
+    height: var(--touch);
+    padding: 4px;
+    transform: translateX(-50%);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--paper) 95%, transparent);
+    box-shadow: var(--shadow-float);
+    white-space: nowrap;
   }
-  .map-controls .gz-medal {
-    --medal-size: 36px;
-    position: relative;
+  .map-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: none;
+    font-family: var(--sans);
+    font-size: var(--fs-data);
+    font-weight: 500;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition:
+      background var(--t-quick) var(--ease),
+      color var(--t-quick) var(--ease);
   }
-  .map-controls .group + .group {
-    padding-top: 12px;
-    border-top: 1px solid var(--line-strong);
+  .map-controls .view {
+    padding: 0 15px 0 13px;
   }
-  .map-controls .gz-medal[aria-pressed="true"] {
-    color: var(--medal-fill, var(--rubric));
+  .map-controls .tool {
+    width: 36px;
   }
-  .map-controls .gz-medal[aria-pressed="true"]::before {
-    content: "";
-    position: absolute;
-    left: -6px;
-    top: 9px;
-    bottom: 9px;
-    width: 1.5px;
-    background: currentColor;
+  .map-controls svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+  }
+  .map-controls button:hover {
+    background: var(--field);
+    color: var(--ink);
+  }
+  .map-controls .view[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .map-controls .tool[aria-pressed="true"] {
+    color: var(--rubric);
+  }
+  .divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 6px;
+    background: var(--line-2);
   }
   .credit-toggle {
     display: none;
   }
   .map-credit {
-    color-scheme: dark;
     position: absolute;
-    left: 24px;
-    bottom: 18px;
+    left: var(--s-5);
+    top: var(--s-4);
     z-index: 4;
     margin: 0;
     display: flex;
@@ -2108,8 +2128,8 @@ onMount(() => {
     flex-wrap: wrap;
     gap: 0 6px;
     max-width: calc(100% - 48px);
-    font-size: var(--fs-data);
-    color: var(--muted);
+    font-size: var(--fs-micro);
+    color: var(--faint);
     text-shadow: 0 0 4px var(--paper);
   }
   .map-credit strong {
@@ -2316,51 +2336,18 @@ onMount(() => {
     color: var(--muted);
     margin-top: 2px;
   }
-  /* Below 860px the lens tabs become a solid bar across the top of the map; start the tools under it. */
+  /* Phones: the pill keeps the views and the two tools; zoom is a pinch. */
   @media (max-width: 860px) {
-    .map-controls {
-      top: 64px;
+    .map-controls .zoom {
+      display: none;
     }
   }
-  /* Narrow screens, and phones on their side where the column of tools is taller than the map:
-     the tools fold behind one button. */
   @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) {
-    .tools-toggle:not([hidden]) {
-      --medal-size: 44px;
-      position: absolute;
-      top: 56px;
-      right: 8px;
-      z-index: 6;
-      /* Grid, like every .gz-medal: inline-flex here left the icon off-centre in its circle. */
-      display: inline-grid;
-      background: var(--paper);
-      border-radius: 50%;
-    }
-    .map-controls {
-      top: 104px;
-      right: 8px;
-      max-height: calc(100% - 112px);
-      overflow-y: auto;
-      gap: 10px;
-      padding: 8px 4px;
-      background: var(--paper);
-      border-top: 2px solid var(--ink);
-    }
-    .map-controls:not(.open) {
-      display: none;
-    }
-    .map-controls .group:nth-child(2) {
-      display: none;
-    }
-    .map-controls .gz-medal {
-      --medal-size: 36px;
-    }
-    /* Clear of the story sheet's grip, whose touch area reaches 16px up over the map's foot. */
+    /* Top right: the lens line holds the top left and the toolbar the foot. */
     .credit-toggle {
-      color-scheme: dark;
       position: absolute;
-      left: 8px;
-      bottom: 14px;
+      right: 8px;
+      top: 8px;
       z-index: 5;
       display: block;
       min-height: 32px;
@@ -2370,13 +2357,13 @@ onMount(() => {
       font-family: var(--sans);
       font-size: var(--fs-label);
       font-weight: 500;
-      color: var(--ink-2);
-      text-shadow: 0 0 3px var(--night);
+      color: var(--muted);
+      text-shadow: 0 0 3px var(--map-halo);
     }
     .map-credit {
       left: 16px;
       right: 16px;
-      bottom: 48px;
+      top: 48px;
       padding: 8px 10px;
       background: var(--paper);
       font-size: var(--fs-data);
@@ -2389,12 +2376,6 @@ onMount(() => {
     .inspect-card {
       left: 12px;
       bottom: 52px;
-    }
-  }
-  /* Touch screens: the map tools at a finger's size. */
-  @media (pointer: coarse) {
-    .map-controls .gz-medal {
-      --medal-size: 44px;
     }
   }
 </style>

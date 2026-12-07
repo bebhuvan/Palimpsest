@@ -26,6 +26,9 @@
   --line-2: light-dark(#e1e4e8, #2c323b);
   --line-strong: light-dark(#d5d9de, #3a414b);
   --underline: light-dark(#d9dde2, #48505b);
+  /* The time bar: a year's grey bar, and the edge of the overview strip's silhouette. */
+  --bar: light-dark(#c9ced5, #3f4650);
+  --strip-edge: light-dark(#aeb4bc, #5c636d);
   /* Vermilion: action, chance and "you are here". Never a lens, never decoration. */
   --rubric: light-dark(#e0482c, #ff6a4d);
   --rubric-ink: light-dark(#c23a20, #ff8a72);
@@ -85,6 +88,7 @@
   /* The type scale: thirteen named sizes, taken from the mockups. Serif sizes first. */
   --fs-numeral: clamp(96px, 12vw, 176px); /* a dossier's year */
   --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
+  --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
   --fs-title: clamp(30px, 2.7vw, 38px); /* panel title, section title */
   --fs-heading: clamp(20px, 1.6vw, 23px); /* a lens or card heading */

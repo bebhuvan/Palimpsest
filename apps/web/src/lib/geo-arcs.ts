@@ -160,6 +160,9 @@ export function beaconsToGeoJson(
           inSpan: inSpan ? 1 : 0,
           lensMatch,
           active: b.dossierSlug === activeSlug ? 1 : 0,
+          thisYear: b.year === year ? 1 : 0,
+          // With a story open, every other story steps back.
+          dim: activeSlug !== null && b.dossierSlug !== activeSlug ? 1 : 0,
         },
         geometry: { type: "Point" as const, coordinates: b.coords },
       };

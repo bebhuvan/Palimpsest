@@ -6,13 +6,16 @@ import {
   REGION_LABELS,
 } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { readableExcerpt } from "#lib/culture-text.ts";
 import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   work: CultureWork;
+  /** `plate` for a gallery column (picture first); `row` for a catalogue list of texts. */
+  variant?: "plate" | "row";
 }
 
-const { work }: Props = $props();
+const { work, variant = "plate" }: Props = $props();
 
 const EXCERPT_PREVIEW_LEN = 200;
 const LICENCE_WORDS: Record<PdBasis, string> = {
@@ -36,12 +39,13 @@ const globeHref = $derived(
 
 /* With a picture or a description already speaking for the work, a long excerpt (often raw OCR)
    waits behind "Read the excerpt"; alone, it shows its opening lines. */
-const excerptFolded = $derived(Boolean(work.excerpt && (work.description || work.imageThumbUrl || work.imageUrl)));
-const isLongExcerpt = $derived((work.excerpt?.length ?? 0) > EXCERPT_PREVIEW_LEN);
+const excerpt = $derived(readableExcerpt(work.excerpt));
+const excerptFolded = $derived(Boolean(excerpt && (work.description || work.imageThumbUrl || work.imageUrl)));
+const isLongExcerpt = $derived((excerpt?.length ?? 0) > EXCERPT_PREVIEW_LEN);
 const displayedExcerpt = $derived.by(() => {
-  if (!work.excerpt) return "";
-  if (expanded || excerptFolded || work.excerpt.length <= EXCERPT_PREVIEW_LEN) return work.excerpt;
-  const slice = work.excerpt.slice(0, EXCERPT_PREVIEW_LEN);
+  if (!excerpt) return "";
+  if (expanded || excerptFolded || excerpt.length <= EXCERPT_PREVIEW_LEN) return excerpt;
+  const slice = excerpt.slice(0, EXCERPT_PREVIEW_LEN);
   const lastSpace = slice.lastIndexOf(" ");
   return `${(lastSpace > 120 ? slice.slice(0, lastSpace) : slice).trimEnd()}…`;
 });
@@ -87,7 +91,7 @@ const doors = $derived([
 ]);
 </script>
 
-<article class="entry" style:--deep={regionTone.deep}>
+<article class="entry" class:row={variant === "row"} style:--deep={regionTone.deep}>
   {#if thumbSrc}
     <button
       type="button"
@@ -105,6 +109,7 @@ const doors = $derived([
   {/if}
 
   <!-- One label line (where, when), the title, then who made it and what it is. -->
+  <div class="c-head">
   <p class="label-line"><span class="region">{REGION_LABELS[work.region]}</span><span class="when">{dateText}</span></p>
   <h3 class="title">
     <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.title}</a>
@@ -115,7 +120,9 @@ const doors = $derived([
       {#if showForm}{work.form}{/if}{#if showForm && work.placeLabel}{" · "}{/if}{#if work.placeLabel}{work.placeLabel}{/if}
     </p>
   {/if}
+  </div>
 
+  <div class="c-body">
   {#if work.stanzas && work.stanzas.length > 0}
     <blockquote class="stanzas">
       {#each work.stanzas as stanza, idx (idx)}
@@ -128,11 +135,11 @@ const doors = $derived([
     <p class="description">{work.description}</p>
   {/if}
 
-  {#if work.excerpt}
+  {#if excerpt}
     {#if excerptFolded}
       <details class="fold">
         <summary>Read the excerpt</summary>
-        <p class="excerpt">{work.excerpt}</p>
+        <p class="excerpt">{excerpt}</p>
       </details>
     {:else}
       <p class="excerpt">{displayedExcerpt}</p>
@@ -165,6 +172,8 @@ const doors = $derived([
   {#if work.fromTheSourceNote}
     <p class="source-note"><span class="gz-label">From the source</span> {work.fromTheSourceNote}</p>
   {/if}
+
+  </div>
 
   <!-- The foot: where the work is kept and on what terms, then the ways into the atlas. -->
   <div class="foot">
@@ -331,6 +340,10 @@ const doors = $derived([
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
+  /* The work's own words: italic, so a quotation never reads as our description. */
+  .excerpt {
+    font-style: italic;
+  }
   .toggle {
     align-self: flex-start;
     min-height: 32px;
@@ -358,6 +371,46 @@ const doors = $derived([
   }
   .foot {
     margin-top: var(--s-4);
+  }
+  /* A catalogue row (texts, letters, music): the work's head on the left, what it says on the
+     right, the credit under it; a picture, if any, shrinks to a small plate beside the head. */
+  .entry.row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-areas:
+      "head body"
+      "head foot";
+    grid-template-rows: auto 1fr;
+    column-gap: var(--s-8);
+    padding: var(--s-5) 0 var(--s-6);
+  }
+  .entry.row .c-head {
+    grid-area: head;
+  }
+  .entry.row .c-body {
+    grid-area: body;
+  }
+  .entry.row .c-body > :first-child {
+    margin-top: 0;
+  }
+  .entry.row .foot {
+    grid-area: foot;
+    margin-top: var(--s-3);
+  }
+  .entry.row .plate {
+    display: none;
+  }
+  .entry.row .label-line {
+    justify-content: flex-start;
+  }
+  @media (max-width: 760px) {
+    .entry.row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "head" "body" "foot";
+    }
+    .entry.row .c-body > :first-child {
+      margin-top: var(--s-3);
+    }
   }
   /* Fine print in the data size, the site's one face for credits. */
   .credit {

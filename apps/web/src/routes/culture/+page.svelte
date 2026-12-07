@@ -70,7 +70,6 @@ let sections = $state<Section[]>([]);
 let works = $state<CultureWork[]>([]);
 let loading = $state(false);
 let loadingMore = $state(false);
-let contentsOpen = $state(false);
 let sourcesOpen = $state(false);
 
 let querySeq = 0;
@@ -258,6 +257,10 @@ const span = $derived.by(() => {
   const hi = Math.min(HISTORY_END, year + windowYears);
   return formatYearSpan((lo === 0 ? 1 : lo) as Year, (hi === 0 ? -1 : hi) as Year);
 });
+/** A kind is shown as a gallery when at least half its works have a picture, else as a list. */
+const isGallery = (list: readonly CultureWork[]) =>
+  list.filter((w) => w.imageThumbUrl ?? w.imageUrl).length * 2 >= list.length;
+
 const kindCounts = $derived(
   SECTION_ORDER.filter((m) => (response?.facets.media[m] ?? 0) > 0).map((m) => ({
     medium: m,
@@ -354,14 +357,10 @@ const jsonLd = $derived({
       <div class="threads">
         {#each z.crossContinentalThreads as thread, i (thread.title)}
           <article class="thread">
-            <p class="thread-regions">
-              <span class="thread-n">{ROMAN[i]}</span>
-              {#each thread.regions as r, j (r)}{#if j > 0}<span class="thread-sep">{" · "}</span>{/if}<span
-                  style:color={REGION_TONE[r].deep}>{REGION_LABELS[r]}</span
-                >{/each}
-            </p>
+            <p class="thread-n">{ROMAN[i]}</p>
             <h3>{thread.title}</h3>
-            <p>{thread.insight}</p>
+            <p class="thread-text">{thread.insight}</p>
+            <p class="thread-regions">{thread.regions.map((r) => REGION_LABELS[r]).join(", ")}</p>
           </article>
         {/each}
       </div>
@@ -376,35 +375,14 @@ const jsonLd = $derived({
   <section class="almanac" id="works" aria-label={`Works from ${span}`}>
     <div class="finder">
       {#if medium === "all" && kindCounts.length > 0}
-        <nav class="contents" aria-labelledby="contents-h">
-          <h2 class="label contents-h" id="contents-h">
-            <span>Contents</span><span>{countLabel(totalMatches)}</span>
-          </h2>
-          <ol>
-            {#each kindCounts as k, i (k.medium)}
-              <li>
-                <a href={`#kind-${k.medium}`}
-                  ><span class="toc-n">{ROMAN[i]}</span><span class="toc-name">{CULTURE_MEDIUM_LABELS[k.medium]}</span>
-                  <span class="toc-count">{k.count.toLocaleString("en")}</span></a
-                >
-              </li>
-            {/each}
-          </ol>
+        <!-- The kinds as one line of words (a phone scrolls it sideways), so the works start soon. -->
+        <nav class="kinds" aria-label="Kinds of work">
+          {#each kindCounts as k (k.medium)}
+            <a href={`#kind-${k.medium}`}
+              >{CULTURE_MEDIUM_LABELS[k.medium]}<span class="kinds-n">{k.count.toLocaleString("en")}</span></a
+            >
+          {/each}
         </nav>
-        <!-- A phone folds the kinds into one line, so the works start on the first screens. -->
-        <details class="contents-m" bind:open={contentsOpen}>
-          <summary>Contents <span class="count">{kindCounts.length} kinds of work</span></summary>
-          <ol>
-            {#each kindCounts as k, i (k.medium)}
-              <li>
-                <a href={`#kind-${k.medium}`} onclick={() => (contentsOpen = false)}
-                  ><span class="toc-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[k.medium]}
-                  <span class="toc-count">{k.count.toLocaleString("en")}</span></a
-                >
-              </li>
-            {/each}
-          </ol>
-        </details>
       {/if}
 
       <div class="filters">
@@ -484,9 +462,9 @@ const jsonLd = $derived({
               </button>
             {/if}
           </header>
-          <div class="entries">
+          <div class="entries" class:list={!isGallery(section.works)}>
             {#each section.works as work (work.id)}
-              <CultureCard {work} />
+              <CultureCard {work} variant={isGallery(section.works) ? "plate" : "row"} />
             {/each}
           </div>
         </section>
@@ -501,9 +479,9 @@ const jsonLd = $derived({
             <span aria-hidden="true">←</span> Every kind of work
           </button>
         </header>
-        <div class="entries">
+        <div class="entries" class:list={!isGallery(works)}>
           {#each works as work (work.id)}
-            <CultureCard {work} />
+            <CultureCard {work} variant={isGallery(works) ? "plate" : "row"} />
           {/each}
         </div>
         {#if hasMore}
@@ -635,31 +613,20 @@ const jsonLd = $derived({
     padding-top: var(--s-3);
     border-top: 1px solid var(--line-strong);
   }
-  .thread-regions {
-    font: var(--type-label);
-    margin: 0;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-  }
   .thread-n {
-    margin-right: 8px;
+    margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
     font-style: italic;
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--rubric-ink);
-  }
-  .thread-sep {
-    color: var(--muted);
   }
   .thread h3 {
     font: var(--type-heading);
-    margin: 10px 0 8px;
+    margin: 4px 0 8px;
     letter-spacing: -0.006em;
     text-wrap: balance;
   }
-  .thread p:last-child {
+  .thread-text {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
@@ -667,6 +634,13 @@ const jsonLd = $derived({
     font-variant-numeric: oldstyle-nums;
     color: var(--ink-2);
     text-wrap: pretty;
+  }
+  /* Where the thread runs, said once and quietly at its foot. */
+  .thread-regions {
+    margin: 10px 0 0;
+    font-size: var(--fs-data);
+    line-height: 1.45;
+    color: var(--faint);
   }
   .quill {
     display: inline-flex;
@@ -694,8 +668,7 @@ const jsonLd = $derived({
   .sources {
     margin-top: 6px;
   }
-  .sources summary,
-  .contents-m summary {
+  .sources summary {
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -710,20 +683,17 @@ const jsonLd = $derived({
   .sources summary {
     display: inline-flex;
   }
-  .sources summary::-webkit-details-marker,
-  .contents-m summary::-webkit-details-marker {
+  .sources summary::-webkit-details-marker {
     display: none;
   }
-  .sources summary::after,
-  .contents-m summary::after {
+  .sources summary::after {
     content: "+";
     margin-left: 4px;
     font-size: var(--fs-dek);
     line-height: 1;
     color: var(--muted);
   }
-  .sources[open] summary::after,
-  .contents-m[open] summary::after {
+  .sources[open] summary::after {
     content: "−";
   }
   .count {
@@ -768,73 +738,57 @@ const jsonLd = $derived({
     margin-top: var(--s-10);
     scroll-margin-top: 16px;
   }
+  /* The finder: one sticky line under an ink rule. The kinds as words with their counts on the
+     left, search and region on the right; it stays in reach while the works scroll beneath. */
   .finder {
-    padding: 0;
-  }
-  /* Contents, like a book's: a label over an ink rule, then each kind as a numbered row with
-     its count, in three columns. */
-  .contents-h {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--ink);
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
-  }
-  .contents ol {
-    list-style: none;
-    margin: 0 0 var(--s-6);
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: var(--s-8);
-  }
-  .contents li {
-    border-bottom: 1px solid var(--line);
-  }
-  .contents a,
-  .contents-m a {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    min-height: 44px;
-    padding: 10px 0;
-    font-family: var(--serif);
-    font-size: var(--fs-item);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .contents a:hover,
-  .contents-m a:hover {
-    color: var(--rubric-ink);
-  }
-  .toc-n {
-    flex: none;
-    width: 2.2em;
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--rubric-ink);
-  }
-  .toc-name {
-    flex: 1;
-  }
-  .toc-count {
-    font: var(--type-label);
-    font-variant-numeric: tabular-nums;
-    color: var(--faint);
-  }
-  .contents-m {
-    display: none;
-  }
-  .filters {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 28px;
+    justify-content: space-between;
+    gap: 4px 40px;
+    padding: 6px 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+  .kinds a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-height: 44px;
+    padding-top: 12px;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .kinds a:hover {
+    color: var(--rubric-ink);
+  }
+  .kinds-n {
+    font-family: var(--sans);
+    font-size: var(--fs-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+  }
+  .filters {
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px 24px;
   }
   .search {
-    flex: 1 1 260px;
+    flex: 0 1 240px;
     max-width: 420px;
     display: flex;
     align-items: center;
@@ -932,6 +886,12 @@ const jsonLd = $derived({
     columns: 3 280px;
     column-gap: var(--s-8);
   }
+  .entries.list {
+    columns: auto;
+  }
+  .entries.list > :global(.entry:first-child) {
+    border-top: 0;
+  }
   .empty-state {
     padding: 28px 0;
   }
@@ -949,9 +909,6 @@ const jsonLd = $derived({
     justify-content: center;
   }
   @media (max-width: 1023px) {
-    .contents ol {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .rail {
       grid-column: 1 / 4;
     }
@@ -998,30 +955,16 @@ const jsonLd = $derived({
     .almanac {
       margin-top: 32px;
     }
-    .contents {
-      display: none;
-    }
-    .contents-m {
+    .finder {
+      position: static;
       display: block;
-      margin: 0 0 10px;
-      border-top: 1px solid var(--ink);
-      border-bottom: 1px solid var(--line);
     }
-    .contents-m .count {
-      margin-left: auto;
-    }
-    .contents-m ol {
-      list-style: none;
-      margin: 0;
-      padding: 0 0 10px;
-    }
-    .contents-m a {
-      display: flex;
-      min-height: 44px;
-      align-items: center;
-    }
-    .contents-m .toc-count {
-      margin-left: auto;
+    .kinds {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin: 0 calc(-1 * var(--s-5));
+      padding: 0 var(--s-5);
+      scrollbar-width: none;
     }
     .filters {
       display: grid;

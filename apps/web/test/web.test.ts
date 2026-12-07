@@ -10,6 +10,7 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
+import { readableExcerpt } from "../src/lib/culture-text.ts";
 import {
   ageIn,
   bareTitle,
@@ -235,6 +236,20 @@ describe("bareTitle", () => {
       "Cocoliztli Epidemics: Mesoamerica's Cataclysm",
     );
     expect(bareTitle("1001 Nights in Baghdad")).toBe("1001 Nights in Baghdad");
+  });
+});
+
+describe("readableExcerpt", () => {
+  it("drops a scanner's library notice and OCR noise, and keeps the work's own words", () => {
+    expect(
+      readableExcerpt("Google This is a digital copy of a book that was preserved"),
+    ).toBeNull();
+    expect(
+      readableExcerpt("first .viaked t^eitian^theiriP^il history may l^asiH^ wqfdai<t%^>"),
+    ).toBeNull();
+    expect(readableExcerpt("My lord, out of the love I beare to some of youere frends")).toBe(
+      "My lord, out of the love I beare to some of youere frends",
+    );
   });
 });
 

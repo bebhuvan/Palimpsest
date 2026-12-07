@@ -1552,6 +1552,9 @@ onMount(() => {
       // Sharp on a retina desktop (2x) without asking a phone's GPU to fill 3x the pixels on
       // every frame of a spin: past 2x the difference is not visible on a moving globe.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      // Place names appear at once instead of fading in: a fade repaints the whole globe for
+      // 300ms after every move, which a phone pays for and nobody sees on a moving map.
+      fadeDuration: 0,
       style: { version: 8, projection: { type: projection }, sources, layers } as never,
     });
 

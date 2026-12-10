@@ -98,6 +98,43 @@ import {
 } from "./seed-data-tables.ts";
 import { emitSeoFiles, type SeoCatalog } from "./seo-files.ts";
 import { pruneTrailStopLinks } from "./trail-links.ts";
+import { applyVisionGuideToMedia, loadVisionGuides } from "./vision-guides.ts";
+
+function writeEntitiesWithVisionGuides(
+  rootDir: string,
+  apiOutData: string,
+  apiOutWeb: string,
+  entities: readonly unknown[],
+  validatedEntitySummaries: readonly (Record<string, unknown> & { slug: string })[],
+): string[] {
+  const visionGuides = loadVisionGuides(join(rootDir, "data/research/vision-guides-ember.jsonl"));
+  const entitySlugs: string[] = [];
+  const droppedThumbSlugs = new Set<string>();
+  for (const raw of entities) {
+    const entity = raw as Record<string, unknown> & {
+      slug: string;
+      media?: Parameters<typeof applyVisionGuideToMedia>[1];
+    };
+    const nextMedia = applyVisionGuideToMedia(`entity:${entity.slug}`, entity.media, visionGuides);
+    if (entity.media && !nextMedia) droppedThumbSlugs.add(entity.slug);
+    const { media: _oldMedia, ...restEntity } = entity;
+    const validated = EntityRecordSchema.parse(
+      nextMedia ? { ...restEntity, media: nextMedia } : restEntity,
+    );
+    entitySlugs.push(validated.slug);
+    writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
+  }
+  const cleanSummaries =
+    droppedThumbSlugs.size === 0
+      ? validatedEntitySummaries
+      : validatedEntitySummaries.map((s) => {
+          if (!droppedThumbSlugs.has(s.slug)) return s;
+          const { thumbUrl: _dropped, ...rest } = s;
+          return rest;
+        });
+  writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", cleanSummaries);
+  return entitySlugs;
+}
 
 const DEFAULT_SITE_URL = "https://palimpsest.world";
 const DEFAULT_BUILD_TIME = "2026-11-20T00:00:00.000Z";
@@ -705,13 +742,13 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
-  const entitySlugs: string[] = [];
-  for (const entity of entities) {
-    const validated = EntityRecordSchema.parse(entity);
-    entitySlugs.push(validated.slug);
-    writeJsonDual(apiOutData, apiOutWeb, `entities/${validated.slug}.json`, validated);
-  }
-  writeJsonDual(apiOutData, apiOutWeb, "entities-index.json", validatedEntitySummaries);
+  const entitySlugs = writeEntitiesWithVisionGuides(
+    rootDir,
+    apiOutData,
+    apiOutWeb,
+    entities,
+    validatedEntitySummaries,
+  );
   const bulkTargetWeb = r2AssetsMode ? null : apiOutWeb;
   for (const brief of polityResult.briefs) {
     const validatedBrief = PolityBriefSchema.parse(brief);

@@ -96,6 +96,8 @@ export const MediaAssetSchema = z.object({
   sourceUrl: HttpUrlSchema.optional(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  /** Pixel-grounded visual reading points (2–3 concrete observations visible in the image). */
+  lookClosely: z.array(z.string().min(10).max(240)).min(1).max(3).optional(),
 });
 export type MediaAsset = z.infer<typeof MediaAssetSchema>;
 
@@ -113,6 +115,7 @@ const MODEL_DISPLAY_NAMES: Record<string, string> = {
   "anthropic/claude-opus-5-5": "Claude Opus 5.5",
   "deepseek/deepseek-flash": "DeepSeek v4.1 Flash",
   "deepseek/deepseek-v4-pro": "DeepSeek v4 Pro",
+  "meta/muse-ember-1.1": "Meta Muse Ember 1.1",
   "fireworks/firerouter": "Fireworks Firerouter",
   "fireworks/nexus": "Fireworks Nexus",
   "fireworks/auto": "Fireworks Auto",

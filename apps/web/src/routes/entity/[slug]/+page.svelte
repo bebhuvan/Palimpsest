@@ -284,7 +284,19 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     {:else if entity.media}
       <figure class="portrait">
         <img decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
-        <figcaption class="gz-aside">{entity.media.credit}, {entity.media.license}</figcaption>
+        <figcaption class="gz-aside">
+          {entity.media.credit}, {entity.media.license}
+          {#if entity.media.lookClosely && entity.media.lookClosely.length > 0}
+            <details class="look-closely">
+              <summary>Look closely</summary>
+              <ul>
+                {#each entity.media.lookClosely as point (point)}
+                  <li>{point}</li>
+                {/each}
+              </ul>
+            </details>
+          {/if}
+        </figcaption>
       </figure>
     {/if}
     <div class="hero-text">
@@ -573,6 +585,33 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: block;
     width: 100%;
     height: auto;
+  }
+  .look-closely {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .look-closely summary {
+    cursor: pointer;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--rubric-ink);
+    list-style: none;
+  }
+  .look-closely summary::-webkit-details-marker {
+    display: none;
+  }
+  .look-closely ul {
+    margin: 8px 0 0;
+    padding-left: 16px;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--reading);
+  }
+  .look-closely li + li {
+    margin-top: 4px;
   }
   .plate figcaption {
     display: flex;

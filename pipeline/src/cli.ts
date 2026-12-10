@@ -24,6 +24,7 @@ import {
   runR2Sync,
   runSynthesize,
   runSynthesizePolities,
+  runVisionGuidesBatch,
   runWikisourceWorksBuild,
 } from "./compile/index.ts";
 import {
@@ -728,6 +729,17 @@ if (command === "build") {
   );
   console.log(
     `Library OK: ${report.books} books from ${report.collections.length} collections; report in data/research/library-report.json`,
+  );
+} else if (command === "vision-guides") {
+  const limitRaw = process.argv[3];
+  const limit = limitRaw ? Number(limitRaw) : undefined;
+  const model = process.argv[4] ?? "meta/muse-ember-1.1";
+  const result = await runVisionGuidesBatch(process.cwd(), {
+    model,
+    ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+  });
+  console.log(
+    `Vision QC complete: attempted=${result.attempted}, ok=${result.ok}, flagged=${result.flagged}, broken=${result.broken}`,
   );
 } else if (command === "library-seed-local" || command === "library-seed-remote") {
   runD1Seed(

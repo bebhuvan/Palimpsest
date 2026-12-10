@@ -48,6 +48,7 @@ export { runSynthesize } from "./run-synthesize.ts";
 export { runKnowledgeBench } from "./scriptorium/bench.ts";
 export { runKnowledgePlanCommand } from "./scriptorium/coverage-plan.ts";
 export { runKnowledgeWriteCommand } from "./scriptorium/live.ts";
+export { runVisionGuidesBatch } from "./vision-guides.ts";
 export { runWikisourceWorksBuild } from "./wikisource-build.ts";
 export {
   /** @internal exported for tests */

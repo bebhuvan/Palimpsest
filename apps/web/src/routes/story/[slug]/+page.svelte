@@ -17,6 +17,22 @@ interface Props {
 
 const { data }: Props = $props();
 const story = $derived(data.story);
+const globeHref = $derived(
+  story.rabbitHoles.dossiers[0]
+    ? `/?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0]}`
+    : `/?year=${story.year}`,
+);
+const relatedOthers = $derived(
+  [...data.others]
+    .sort((a, b) => {
+      const score = (item: (typeof data.others)[number]) =>
+        (item.dimension === story.dimension ? 4 : 0) +
+        (item.region === story.region ? 3 : 0) -
+        Math.min(2, Math.abs(item.year - story.year) / 500);
+      return score(b) - score(a);
+    })
+    .slice(0, 4),
+);
 const jsonLd = $derived({
   "@context": "https://schema.org",
   "@type": "Article",
@@ -49,7 +65,7 @@ const jsonLd = $derived({
       <p class="dek">{story.dek}</p>
       <p class="byline">
         {story.readingMinutes} min read · {story.sources.length} sources ·
-        <a href={`/?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0] ?? ""}`}>Open on the globe →</a>
+        <a href={globeHref}>Open on the globe →</a>
       </p>
     </div>
     <figure class="cover-globe">
@@ -135,7 +151,7 @@ const jsonLd = $derived({
     <aside class="more-stories">
       <p class="gz-label">More short histories</p>
       <ul>
-        {#each data.others.slice(0, 4) as other (other.slug)}
+        {#each relatedOthers as other (other.slug)}
           <li>
             <a href={`/story/${other.slug}`}>
               <span class="ms-yr tabular">{formatYear(other.year)}</span>

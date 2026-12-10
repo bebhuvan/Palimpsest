@@ -52,6 +52,9 @@ export default defineConfig({
       // Stylesheets up to 16 KB go inline in the page so first paint waits only for the large page
       // sheet; PageSpeed counted 9 render-blocking sheets on the home page.
       inlineStyleThreshold: 16 * 1024,
+      // Root-relative `/_app/...` URLs so nested 404 routes (`/story/missing`, `/dossier/missing`)
+      // still load stylesheets and scripts cleanly instead of resolving `./_app/` against the subpath.
+      paths: { relative: false },
       adapter: adapter({
         pages: "build",
         assets: "build",

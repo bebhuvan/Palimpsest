@@ -103,17 +103,19 @@ function quoteFound(quote: readonly string[], source: readonly string[]): boolea
   return false;
 }
 
-export const DESCRIPTION_SYSTEM_PROMPT = `You write short notes on old books for a public library of world history.
+export const DESCRIPTION_SYSTEM_PROMPT = `You write concise, inviting catalogue notes and clean English display titles for pre-1931 books in a world-history library.
 You get the library's catalogue facts and the OCR text of the book's first pages (title page, preface, contents). OCR errors are common.
-Write 2 or 3 sentences, 25 to 70 words in all, in plain English for a curious general reader, saying what the book is and what it covers.
+Write 1 or 2 crisp sentences, 20 to 65 words in all, in calm, plain English for a curious general reader, saying what the book actually is and covers.
 Rules:
-- Every sentence must rest on the catalogue facts or on the opening text. Never use what you know about the author, the book or the period from elsewhere.
-- For each sentence give "evidence": the word "catalogue" if it rests only on the catalogue facts, otherwise an exact quote of 3 to 15 consecutive words copied from the opening text, in its original language, OCR errors and all.
+- Also return "englishTitle": a clean, concise English display title (<= 110 chars). If the original title is non-English, translate it faithfully into natural English. If the original is archaic or overlong English, shorten cleanly to the core title.
+- Every sentence must rest strictly on the catalogue facts or on the opening text. Never use outside knowledge about the author, the book, or the period.
+- For each sentence give "evidence": the word "catalogue" if it rests only on the catalogue facts, otherwise an exact quote of 3 to 15 consecutive words copied verbatim from the opening text, in its original language, OCR errors and all.
+- Write clean plain English in "text": NEVER paste raw OCR typos, ALL-CAPS lines, or untranslated foreign fragments into "text"; keep verbatim OCR quotes in "evidence" only.
 - At least one sentence must quote the opening text.
-- No praise or judgement: never "important", "famous", "remarkable", "classic" or the like.
-- Do not start with the book's title.
+- No praise or judgement: never "important", "famous", "remarkable", "seminal", "classic", "masterpiece", "landmark", "celebrated", "influential", or "groundbreaking".
+- Do not start the description with the book's title.
 - If the opening text is unreadable or does not belong to this book, return {"skip": "<short reason>"}.
-Answer with JSON only: {"sentences": [{"text": "...", "evidence": "..."}]}`;
+Answer with JSON only: {"englishTitle": "...", "sentences": [{"text": "...", "evidence": "..."}]}`;
 
 /** The writer's user message: catalogue facts first, then the cleaned opening pages. */
 export function buildDescriptionPrompt(book: LibraryBook, opening: string): string {
@@ -129,6 +131,7 @@ export function buildDescriptionPrompt(book: LibraryBook, opening: string): stri
 const WriterReplySchema = z.union([
   z.object({ skip: z.string().min(1) }),
   z.object({
+    englishTitle: z.string().min(1).max(160).optional(),
     sentences: z
       .array(z.object({ text: z.string().min(1), evidence: z.string().min(1) }))
       .min(1)
@@ -137,7 +140,7 @@ const WriterReplySchema = z.union([
 ]);
 
 export type DescriptionVerdict =
-  | { kept: true; description: string; quotes: string[] }
+  | { kept: true; description: string; quotes: string[]; englishTitle?: string | undefined }
   | { kept: false; reason: string };
 
 /**
@@ -164,5 +167,8 @@ export function checkDescription(reply: unknown, opening: string): DescriptionVe
   if (PRAISE_RE.test(description)) return { kept: false, reason: "praise word" };
   const words = description.split(/\s+/).length;
   if (words < 15 || words > 90) return { kept: false, reason: `length ${words} words` };
-  return { kept: true, description, quotes };
+  const rawTitle = parsed.data.englishTitle?.replace(/\s+/g, " ").trim();
+  const englishTitle =
+    rawTitle && rawTitle.length >= 3 && rawTitle.length <= 140 ? rawTitle : undefined;
+  return { kept: true, description, quotes, ...(englishTitle ? { englishTitle } : {}) };
 }

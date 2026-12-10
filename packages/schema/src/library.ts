@@ -15,6 +15,12 @@ export const LibraryBookSchema = z
     id: z.string().regex(/^ia:[A-Za-z0-9._-]+$/),
     iaId: z.string().min(1),
     title: z.string().min(1).max(300),
+    /** Clean readable English display title (translated or shortened); original stays in `title`. */
+    englishTitle: z.string().min(1).max(160).optional(),
+    /** Grounded 1–2 sentence note written from the book's own opening pages. */
+    description: z.string().min(15).max(520).optional(),
+    /** Model that generated `description` / `englishTitle` for transparent colophon labelling. */
+    descriptionModel: z.string().min(1).max(80).optional(),
     creator: z.string().min(1).max(160).optional(),
     creatorBorn: YearSchema.optional(),
     creatorDied: YearSchema.optional(),

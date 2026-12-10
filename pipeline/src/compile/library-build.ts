@@ -1,5 +1,12 @@
-import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { LIBRARY_SCHEMA_SQL, type LibraryBook, type WorldRegion } from "@palimpsest/schema";
 import {
   LIBRARY_COLLECTIONS,
@@ -202,11 +209,60 @@ export async function decideLibrary(
   return { books, report };
 }
 
+interface StagedBookNote {
+  id: string;
+  model: string;
+  verdict: { kept: boolean; description?: string; englishTitle?: string };
+}
+
+function loadStagedDescriptions(
+  filePath: string,
+): Map<string, { description: string; englishTitle?: string; model: string }> {
+  const out = new Map<string, { description: string; englishTitle?: string; model: string }>();
+  if (!existsSync(filePath)) return out;
+  for (const line of readFileSync(filePath, "utf8").split("\n")) {
+    if (line.trim() === "") continue;
+    try {
+      const parsed = JSON.parse(line) as StagedBookNote;
+      if (parsed.verdict?.kept && parsed.verdict.description) {
+        out.set(parsed.id, {
+          description: parsed.verdict.description,
+          ...(parsed.verdict.englishTitle ? { englishTitle: parsed.verdict.englishTitle } : {}),
+          model: parsed.model,
+        });
+      }
+    } catch {
+      // ignore truncated trailing line from an interrupted run
+    }
+  }
+  return out;
+}
+
+function mergeStagedDescriptions(books: LibraryBook[], stagedPath: string): LibraryBook[] {
+  const notes = loadStagedDescriptions(stagedPath);
+  if (notes.size === 0) return books;
+  return books.map((book) => {
+    const note = notes.get(book.id);
+    if (!note) return book;
+    const cleanOrig = book.title.trim().toLowerCase();
+    const hasNewTitle =
+      note.englishTitle !== undefined && note.englishTitle.trim().toLowerCase() !== cleanOrig;
+    return {
+      ...book,
+      ...(hasNewTitle ? { englishTitle: note.englishTitle } : {}),
+      description: note.description,
+      descriptionModel: note.model,
+    };
+  });
+}
+
 export async function runLibraryBuild(
   rawRoot: string,
   outDir: string,
+  descriptionsFile = join(dirname(rawRoot), "research", "library-descriptions-ember.jsonl"),
 ): Promise<LibraryBuildReport> {
-  const { books, report } = await decideLibrary(rawRoot);
+  const { books: rawBooks, report } = await decideLibrary(rawRoot);
+  const books = mergeStagedDescriptions(rawBooks, descriptionsFile);
   report.books = books.length;
   report.withAboutPeriod = books.filter((b) => b.aboutFrom !== undefined).length;
   report.uncertainPrintedYear = books.filter((b) => b.printedYearUncertain).length;

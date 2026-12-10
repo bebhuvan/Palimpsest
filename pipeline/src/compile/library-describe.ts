@@ -115,7 +115,7 @@ export async function runLibraryDescribeTrial(
   size: number,
   model: string,
   sameBooksAs?: string,
-  concurrency = model.startsWith("subq/") ? 1 : 2,
+  concurrency = model.startsWith("subq/") ? 1 : model.startsWith("meta/") ? 4 : 2,
 ): Promise<{ attempted: number; kept: number; reasons: Record<string, number> }> {
   const { books } = await decideLibrary(rawRoot);
   // Comparing writers is only fair on the same books, so a run can reuse an earlier run's sample.

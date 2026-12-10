@@ -693,12 +693,20 @@ if (command === "build") {
 } else if (command === "library-describe-trial") {
   // library-describe-trial [size] [model] [earlier-trial.jsonl to reuse its books]
   const size = Number(process.argv[3] ?? "200");
-  if (!Number.isInteger(size) || size < 1 || size > 2000)
-    throw new Error("Sample size must be 1-2000");
+  if (!Number.isInteger(size) || size < 1 || size > 20_000)
+    throw new Error("Sample size must be 1-20000");
   const model = process.argv[4] ?? "nvidia/minimaxai/minimax-m3.1-flash";
-  const slug =
-    model === "nvidia/minimaxai/minimax-m3.1-flash" ? "" : `-${model.replace(/[^a-z0-9]+/gi, "-")}`;
-  const outFile = join(process.cwd(), `data/research/library-descriptions-trial${slug}.jsonl`);
+  const outFile =
+    model === "meta/muse-ember-1.1"
+      ? join(process.cwd(), "data/research/library-descriptions-ember.jsonl")
+      : join(
+          process.cwd(),
+          `data/research/library-descriptions-trial${
+            model === "nvidia/minimaxai/minimax-m3.1-flash"
+              ? ""
+              : `-${model.replace(/[^a-z0-9]+/gi, "-")}`
+          }.jsonl`,
+        );
   const result = await runLibraryDescribeTrial(
     join(process.cwd(), "data/raw"),
     outFile,

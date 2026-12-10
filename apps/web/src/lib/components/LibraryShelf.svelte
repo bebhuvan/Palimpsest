@@ -108,6 +108,7 @@ const hasMore = $derived(
         Scanned by university and research libraries and read free at the Internet Archive.
         <strong>Printed then</strong> shows books printed in these years; <strong>About this time</strong>
         shows books whose library subject headings are about these years, whenever they were printed.
+        Short notes and English display titles are machine-written from each book's opening pages, with the original catalogue title underneath.
       </p>
     </header>
 
@@ -156,10 +157,18 @@ const hasMore = $derived(
                 {#if book.volumes > 1}<span>· {book.volumes} scans</span>{/if}
               </p>
               <h3 class="book-title">
-                <a href={iaReadUrl(book.iaId)} rel="noopener" target="_blank">{book.title}</a>
+                <a href={iaReadUrl(book.iaId)} rel="noopener" target="_blank">
+                  {book.englishTitle ?? book.title}
+                </a>
               </h3>
+              {#if book.englishTitle && book.englishTitle.trim().toLowerCase() !== book.title.trim().toLowerCase()}
+                <p class="book-orig-title">{book.title}</p>
+              {/if}
               {#if book.creator}
                 <p class="book-creator">{book.creator} {lifeLabel(book)}</p>
+              {/if}
+              {#if book.description}
+                <p class="book-desc">{book.description}</p>
               {/if}
               {#if libraryBookLine(book)}
                 <p class="book-line">{libraryBookLine(book)}</p>
@@ -287,12 +296,28 @@ const hasMore = $derived(
   .book-title a:hover {
     text-decoration: underline;
   }
+  .book-orig-title {
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-data);
+    line-height: 1.35;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
   .book-creator {
     margin: 0 0 4px;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
+  }
+  .book-desc {
+    margin: 2px 0 6px;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--reading);
   }
   .book-line {
     margin: 0 0 6px;

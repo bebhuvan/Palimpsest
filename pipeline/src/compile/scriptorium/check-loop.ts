@@ -326,7 +326,9 @@ export function retryOptionsForModel(model: string): {
   retries: number;
   retryDelayMs?: number;
 } {
-  return model.startsWith("subq/") ? { retries: 4, retryDelayMs: 6_000 } : { retries: 1 };
+  return model.startsWith("subq/") || model.startsWith("meta/")
+    ? { retries: 4, retryDelayMs: 6_000 }
+    : { retries: 1 };
 }
 
 async function repairFlagged(

@@ -1099,6 +1099,33 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     });
     expect(subqRes.parsed).toEqual({ subq: true });
     expect(redactSecret("bad sk-proj-secretABC123 token")).toBe("bad [REDACTED] token");
+    expect(redactSecret("bad LLM_12345_abcXYZ-9 token")).toBe("bad [REDACTED] token");
+
+    const metaRes = await completeJsonObject({
+      modelSpec: "meta/muse-ember-1.1",
+      systemPrompt: "sys",
+      userPrompt: "describe image",
+      imageUrls: [{ url: "data:image/png;base64,AAAA", detail: "high" }],
+      apiKey: "LLM_fake_key_123",
+      reasoningEffort: "low",
+      fetchImpl: async (url, init) => {
+        expect(url).toBe("https://api.meta.ai/v1/chat/completions");
+        const headers = init?.headers as Record<string, string>;
+        expect(headers.Authorization).toBe("Bearer LLM_fake_key_123");
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.model).toBe("muse-ember-1.1");
+        expect(body.reasoning_effort).toBe("low");
+        expect(body.stream).toBe(true);
+        expect(body.max_tokens).toBe(32_000);
+        const msgs = body.messages as Array<{ role: string; content: unknown }>;
+        expect(Array.isArray(msgs[1]?.content)).toBe(true);
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"ember": true}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(metaRes.parsed).toEqual({ ember: true });
 
     let emptySseAttempts = 0;
     const sseRetryRes = await completeJsonObject({

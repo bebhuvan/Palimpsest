@@ -15,7 +15,8 @@ type ProviderRoute =
   | "moonshot"
   | "deepseek"
   | "gemini"
-  | "subq";
+  | "subq"
+  | "meta";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -34,6 +35,7 @@ export interface JsonCompletionOptions {
   modelSpec?: string | undefined;
   systemPrompt: string;
   userPrompt: string;
+  imageUrls?: ReadonlyArray<{ url: string; detail?: "low" | "high" | "auto" }> | undefined;
   temperature?: number | undefined;
   maxTokens?: number | undefined;
   reasoningEffort?: "low" | "medium" | "high" | "max" | undefined;
@@ -98,6 +100,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://api.subq.ai/v1/chat/completions",
     envVar: "SUBQ_API_KEY",
   },
+  meta: {
+    endpoint: "https://api.meta.ai/v1/chat/completions",
+    envVar: "META_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -105,7 +111,7 @@ function isProviderRoute(value: string): value is ProviderRoute {
 }
 
 const SUPPORTED_ROUTES_TEXT =
-  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, deepseek, gemini, or subq";
+  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, deepseek, gemini, subq, or meta";
 
 /**
  * Parse a `<route>/<model>` specification into its upstream endpoint and credential variable.
@@ -153,7 +159,8 @@ export function redactSecret(text: string, secret?: string): string {
     .replace(/sk-ms-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/nvapi-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]")
-    .replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]");
+    .replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/LLM_[A-Za-z0-9_-]+/g, "[REDACTED]");
 }
 
 function stripMarkdownFence(raw: string): string {
@@ -372,6 +379,7 @@ function shouldStreamRequest(route: ResolvedModelRoute, opts: JsonCompletionOpti
     opts.stream ??
     (route.route === "moonshot" ||
       route.route === "subq" ||
+      route.route === "meta" ||
       (route.route === "nvidia" && route.model === "minimaxai/minimax-m3.1-flash"))
   );
 }
@@ -436,8 +444,8 @@ function applyProviderRoutingFields(
 }
 
 function resolveChatMaxTokens(route: ProviderRoute, requested?: number): number {
-  if (route === "subq") {
-    // SubQ reasoning_tokens share max_tokens (even "low" spends ~8k-12k reasoning tokens on long prompts).
+  if (route === "subq" || route === "meta") {
+    // Reasoning models (SubQ, Meta Muse) share max_tokens with reasoning tokens.
     return Math.max(requested ?? 32_000, 32_000);
   }
   if (route === "fireworks" || route === "deepseek") {
@@ -470,9 +478,19 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
       }),
     );
   }
+  const userContent =
+    opts.imageUrls && opts.imageUrls.length > 0
+      ? [
+          { type: "text", text: opts.userPrompt },
+          ...opts.imageUrls.map((img) => ({
+            type: "image_url",
+            image_url: { url: img.url, ...(img.detail ? { detail: img.detail } : {}) },
+          })),
+        ]
+      : opts.userPrompt;
   const messages = [
     { role: "system", content: opts.systemPrompt },
-    { role: "user", content: opts.userPrompt },
+    { role: "user", content: userContent },
   ];
   if (route.route === "openai") {
     const isReasoningModel = /^(?:o[134]|gpt-[56])/i.test(route.model);

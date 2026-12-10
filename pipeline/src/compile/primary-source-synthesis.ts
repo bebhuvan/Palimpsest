@@ -105,11 +105,11 @@ function buildZeitgeistTargetYears(): readonly Year[] {
       if (y !== 0) set.add(y);
     }
   };
-  addRange(-3000, -1000, 100);
-  addRange(-950, 500, 50);
-  addRange(520, 1400, 20);
-  addRange(1405, 1800, 5);
-  addRange(1802, 2020, 2);
+  addRange(-3000, -1000, 50);
+  addRange(-975, 500, 25);
+  addRange(510, 1400, 10);
+  addRange(1402, 1800, 2);
+  addRange(1801, 2020, 1);
   return [...set].sort((a, b) => a - b) as Year[];
 }
 

@@ -687,7 +687,9 @@ function assembleShortHistory(
     readingMinutes: Math.max(2, Math.min(6, Math.round(wordCount / 220))),
     lead: raw.lead,
     sections: raw.sections,
-    timeline: raw.timeline.slice(0, 6),
+    timeline: raw.timeline
+      .filter((t) => t.year >= -3400 && t.year !== 0 && t.year <= 2024)
+      .slice(0, 6),
     ...(plate ? { plate } : {}),
     rabbitHoles: {
       dossiers: [dossier.slug],

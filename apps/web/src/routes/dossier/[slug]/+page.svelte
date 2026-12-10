@@ -3,6 +3,7 @@ import { REGION_LABELS } from "@palimpsest/schema";
 import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import RelatedShortHistories from "#lib/components/RelatedShortHistories.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
@@ -73,6 +74,7 @@ const jsonLd = $derived({
     />
   </main>
 </div>
+<RelatedShortHistories stories={data.relatedStories} />
 <SiteFooter />
 
 {#if peekSlug !== null}

@@ -13,6 +13,7 @@ import { dataUrl, SITE_URL } from "#lib/api.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import PolityPage from "#lib/components/PolityPage.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import RelatedShortHistories from "#lib/components/RelatedShortHistories.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { polityHref } from "#lib/polity-href.ts";
@@ -151,4 +152,5 @@ const jsonLd = $derived.by(() => {
     }}
   />
 {/if}
+<RelatedShortHistories stories={data.relatedStories} />
 <SiteFooter />

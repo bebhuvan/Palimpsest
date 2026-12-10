@@ -4,11 +4,13 @@ import {
   checkProse,
   type Dossier,
   type MapLens,
+  type MediaAsset,
   type ShortHistoriesIndex,
   ShortHistoriesIndexSchema,
   type ShortHistory,
   ShortHistorySchema,
   type ShortHistorySummary,
+  type SourceCitation,
   type StoryDimension,
   type WorldRegion,
 } from "@palimpsest/schema";
@@ -20,7 +22,12 @@ interface ShortHistorySeed {
   title: string;
   dimension: StoryDimension;
   kicker: string;
-  dossierSlug: string;
+  dossierSlug?: string;
+  wikiTitle?: string;
+  year?: number;
+  yearSpan?: [number, number];
+  coords?: [number, number];
+  placeLabel?: string;
   region: WorldRegion;
   lens: MapLens;
   angle: string;
@@ -555,6 +562,247 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     angle:
       "How the Haudenosaunee confederacy used shell wampum, clan mothers, and consensus councils to bind five nations together.",
   },
+  // --- Fresh-topic Short Histories (brand-new breadth harvested directly from Wikipedia) ---
+  {
+    slug: "the-antikythera-bronze-computer",
+    title: "The Shipwrecked Bronze Computer of Antikythera",
+    dimension: "sky-and-calendars",
+    kicker: "Gears & Eclipses",
+    wikiTitle: "Antikythera_mechanism",
+    year: -100,
+    yearSpan: [-150, -60],
+    coords: [23.31, 35.88],
+    placeLabel: "Antikythera, Aegean Sea",
+    region: "europe",
+    lens: "craft",
+    angle:
+      "How sponge divers pulled a corroded lump of thirty bronze gears from a Roman shipwreck — an ancient hand-cranked eclipse and planet predictor.",
+  },
+  {
+    slug: "hypatia-of-alexandria",
+    title: "Hypatia of Alexandria: Astrolabes, Geometry, and Mob Politics",
+    dimension: "philosophy-and-faith",
+    kicker: "Math & Philosophy",
+    wikiTitle: "Hypatia",
+    year: 415,
+    yearSpan: [370, 415],
+    coords: [29.92, 31.2],
+    placeLabel: "Alexandria, Egypt",
+    region: "west-asia-north-africa",
+    lens: "beliefs",
+    angle:
+      "The celebrated mathematician and astronomer of late-antique Alexandria caught in a violent power struggle between civic and church factions.",
+  },
+  {
+    slug: "jabir-ibn-hayyan-and-the-alembic",
+    title: "The Alembic, Acids, and the Birth of Laboratory Chemistry",
+    dimension: "science-and-nature",
+    kicker: "Alchemy & Chemistry",
+    wikiTitle: "Jabir_ibn_Hayyan",
+    year: 800,
+    yearSpan: [721, 815],
+    coords: [44.4, 32.03],
+    placeLabel: "Kufa & Baghdad",
+    region: "west-asia-north-africa",
+    lens: "craft",
+    angle:
+      "How early Arabic alchemical texts attributed to Jabir ibn Hayyan systematized distillation, crystallization, and mineral acids.",
+  },
+  {
+    slug: "al-jazaris-elephant-water-clock",
+    title: "Al-Jazari's Elephant Clock and Medieval Automata",
+    dimension: "science-and-nature",
+    kicker: "Mechanics & Time",
+    wikiTitle: "Elephant_clock",
+    year: 1206,
+    yearSpan: [1180, 1206],
+    coords: [40.23, 37.91],
+    placeLabel: "Diyarbakir, Upper Mesopotamia",
+    region: "west-asia-north-africa",
+    lens: "craft",
+    angle:
+      "A mechanical water clock combining an Indian elephant, Chinese dragons, a Greek water-regulator, an Egyptian phoenix, and Arabic figures.",
+  },
+  {
+    slug: "the-voynich-botanical-cipher",
+    title: "The Fifteenth-Century Book Nobody Can Read",
+    dimension: "archaeology-and-archives",
+    kicker: "Cryptography & Botany",
+    wikiTitle: "Voynich_manuscript",
+    year: 1420,
+    yearSpan: [1404, 1438],
+    coords: [14.43, 50.08],
+    placeLabel: "Central Europe / Prague",
+    region: "europe",
+    lens: "craft",
+    angle:
+      "Radiocarbon-dated to the early 1400s, a vellum codex of strange plants, star charts, and an unknown script that has defeated every codebreaker.",
+  },
+  {
+    slug: "first-coffeehouses-of-mecca-and-istanbul",
+    title: "How Coffeehouses Sparked Satire, Chess, and Imperial Bans",
+    dimension: "everyday-things",
+    kicker: "Coffee & Dissent",
+    wikiTitle: "Coffeehouse",
+    year: 1555,
+    yearSpan: [1511, 1650],
+    coords: [28.98, 41.01],
+    placeLabel: "Mecca, Cairo & Istanbul",
+    region: "west-asia-north-africa",
+    lens: "routes",
+    angle:
+      "How a Yemeni Sufi beverage turned into public gathering rooms across the Ottoman world — and why rulers repeatedly tried to shut them down.",
+  },
+  {
+    slug: "tulip-bulbs-from-ottoman-gardens-to-haarlem",
+    title: "How Ottoman Tulips Sparked a Dutch Speculative Frenzy",
+    dimension: "everyday-things",
+    kicker: "Botany & Finance",
+    wikiTitle: "Tulip_mania",
+    year: 1637,
+    yearSpan: [1593, 1637],
+    coords: [4.64, 52.38],
+    placeLabel: "Istanbul & Haarlem",
+    region: "europe",
+    lens: "routes",
+    angle:
+      "Striped petals caused by a plant virus, tavern futures contracts, and what actually happened when tulip prices crashed in 1637.",
+  },
+  {
+    slug: "cinchona-bark-and-the-andean-fever-tree",
+    title: "The Andean Bark That Changed Tropical Medicine and Empire",
+    dimension: "science-and-nature",
+    kicker: "Botany & Medicine",
+    wikiTitle: "Cinchona",
+    year: 1638,
+    yearSpan: [1630, 1860],
+    coords: [-79.2, -4.0],
+    placeLabel: "Loja, Andes",
+    region: "americas",
+    lens: "routes",
+    angle:
+      "How Quechua knowledge of cinchona tree bark traveled from the Andes to Rome, and why European powers raced to smuggle its seeds.",
+  },
+  {
+    slug: "maria-sibylla-merian-in-suriname",
+    title: "Maria Sibylla Merian and the Insects of Suriname",
+    dimension: "science-and-nature",
+    kicker: "Entomology & Art",
+    wikiTitle: "Maria_Sibylla_Merian",
+    year: 1699,
+    yearSpan: [1647, 1717],
+    coords: [-55.17, 5.85],
+    placeLabel: "Paramaribo, Suriname",
+    region: "americas",
+    lens: "craft",
+    angle:
+      "At age 52, an artist-naturalist sailed to Dutch Suriname, drew metamorphosis live on host plants, and documented the knowledge of enslaved and Indigenous guides.",
+  },
+  {
+    slug: "wang-zhenyis-lamp-and-mirror-eclipse",
+    title: "Wang Zhenyi: Explaining Eclipses with a Table, Lamp, and Mirror",
+    dimension: "sky-and-calendars",
+    kicker: "Astronomy & Women",
+    wikiTitle: "Wang_Zhenyi_(astronomer)",
+    year: 1790,
+    yearSpan: [1768, 1797],
+    coords: [118.8, 32.06],
+    placeLabel: "Nanjing, Qing China",
+    region: "east-asia",
+    lens: "craft",
+    angle:
+      "How a self-taught Qing astronomer and poet built a living-room model to prove eclipses were geometry, not omens, before dying at 29.",
+  },
+  {
+    slug: "rosetta-stone-and-the-race-to-read-hieroglyphs",
+    title: "The Rosetta Stone and the Race to Read Ancient Egypt",
+    dimension: "archaeology-and-archives",
+    kicker: "Scripts & Decipherment",
+    wikiTitle: "Rosetta_Stone",
+    year: 1822,
+    yearSpan: [1799, 1822],
+    coords: [30.42, 31.4],
+    placeLabel: "Rashid (Rosetta) & Paris",
+    region: "west-asia-north-africa",
+    lens: "beliefs",
+    angle:
+      "How a Ptolemaic tax decree in three scripts let Champollion crack Egyptian hieroglyphs by realizing they were both sounds and signs.",
+  },
+  {
+    slug: "the-great-stink-and-londons-sewers",
+    title: "The Great Stink of 1858 and the Sewers That Saved London",
+    dimension: "shocks-and-survival",
+    kicker: "Sanitation & Cities",
+    wikiTitle: "Great_Stink",
+    year: 1858,
+    yearSpan: [1854, 1875],
+    coords: [-0.12, 51.5],
+    placeLabel: "London, Britain",
+    region: "europe",
+    lens: "shocks",
+    angle:
+      "When raw sewage in a hot Thames drove Parliament to soak its curtains in chloride of lime — and finally fund Joseph Bazalgette's brick intercepting sewers.",
+  },
+  {
+    slug: "library-of-ashurbanipal-at-nineveh",
+    title: "The Clay Library That Survived Because Its Palace Burned",
+    dimension: "archaeology-and-archives",
+    kicker: "Libraries & Clay",
+    wikiTitle: "Library_of_Ashurbanipal",
+    year: -650,
+    yearSpan: [-668, -612],
+    coords: [43.15, 36.36],
+    placeLabel: "Nineveh, Assyria",
+    region: "west-asia-north-africa",
+    lens: "voices",
+    angle:
+      "How the 612 BCE fire that destroyed Nineveh baked 30,000 cuneiform tablets into ceramic — preserving the Epic of Gilgamesh for 2,500 years.",
+  },
+  {
+    slug: "the-porcelain-pagoda-of-nanjing",
+    title: "The White Porcelain Pagoda That Lit Up Ming Nanjing",
+    dimension: "poetry-and-art",
+    kicker: "Architecture & Craft",
+    wikiTitle: "Porcelain_Tower_of_Nanjing",
+    year: 1431,
+    yearSpan: [1412, 1856],
+    coords: [118.78, 32.01],
+    placeLabel: "Nanjing, Ming China",
+    region: "east-asia",
+    lens: "craft",
+    angle:
+      "An octagonal glazed-brick tower hung with 140 oil lamps that amazed global travelers for four centuries before the Taiping Rebellion destroyed it.",
+  },
+  {
+    slug: "lise-meitners-snow-walk-and-fission",
+    title: "A Walk in the Swedish Snow That Explained Nuclear Fission",
+    dimension: "science-and-nature",
+    kicker: "Physics & Exile",
+    wikiTitle: "Lise_Meitner",
+    year: 1938,
+    yearSpan: [1938, 1945],
+    coords: [11.98, 57.87],
+    placeLabel: "Kungalv, Sweden & Berlin",
+    region: "europe",
+    lens: "craft",
+    angle:
+      "Fleeing Nazi Germany, physicist Lise Meitner sat on a tree trunk with Otto Frisch and calculated how a uranium nucleus splits — only to be left off the Nobel Prize.",
+  },
+  {
+    slug: "the-baghdad-battery-and-archaeological-myths",
+    title: "The Clay Jar of Ctesiphon and the Myth of the Ancient Battery",
+    dimension: "archaeology-and-archives",
+    kicker: "Archaeology & Myth",
+    wikiTitle: "Baghdad_Battery",
+    year: 200,
+    yearSpan: [-150, 250],
+    coords: [44.58, 33.09],
+    placeLabel: "Khujut Rabu, Mesopotamia",
+    region: "west-asia-north-africa",
+    lens: "craft",
+    angle:
+      "A Parthian-era ceramic jar with a copper cylinder and iron rod — why it became a famous pop-science legend and what archaeologists think it actually held.",
+  },
 ];
 
 const SHORT_HISTORY_SYSTEM = `You write vivid, unforgettable "Short Histories" (< 850 words) for Palimpsest, a world-history atlas built to spark curiosity and send readers down rabbit holes.
@@ -658,19 +906,102 @@ interface RawShortHistoryDraft {
   citations: string[];
 }
 
+interface StoryEvidenceContext {
+  prompt: string;
+  year: number;
+  yearSpan: [number, number];
+  coords: [number, number];
+  placeLabel: string;
+  plate?: MediaAsset | undefined;
+  sources: SourceCitation[];
+  dossiers: string[];
+  entities: string[];
+  polities: string[];
+}
+
+async function fetchWikiEvidenceContext(
+  seed: ShortHistorySeed,
+): Promise<StoryEvidenceContext | undefined> {
+  if (!seed.wikiTitle || seed.year === undefined || !seed.yearSpan || !seed.coords)
+    return undefined;
+  const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&explaintext=1&inprop=url&redirects=1&titles=${encodeURIComponent(seed.wikiTitle)}&format=json`;
+  const res = await fetch(apiUrl, {
+    headers: { "User-Agent": "PalimpsestAtlas/1.0 (https://palimpsest.world)" },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return undefined;
+  const data = (await res.json()) as {
+    query?: {
+      pages?: Record<
+        string,
+        { title?: string; extract?: string; fullurl?: string; lastrevid?: number }
+      >;
+    };
+  };
+  const page = Object.values(data.query?.pages ?? {})[0];
+  if (!page?.extract || page.extract.length < 400) return undefined;
+  const citeId = `wp-en-${seed.slug.slice(0, 40)}`;
+  const source: SourceCitation = {
+    id: citeId,
+    source: "wikipedia",
+    title: `Wikipedia — ${page.title ?? seed.title}${page.lastrevid ? ` (rev ${page.lastrevid})` : ""}`,
+    url: page.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(seed.wikiTitle)}`,
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  };
+  return {
+    prompt: `Topic: ${seed.title}\nAngle: ${seed.angle}\nAllowed citation IDs: ${citeId}\n\nWIKIPEDIA ARTICLE (${page.title ?? seed.wikiTitle}):\n${page.extract.slice(0, 32_000)}`,
+    year: seed.year,
+    yearSpan: seed.yearSpan,
+    coords: seed.coords,
+    placeLabel: seed.placeLabel ?? seed.kicker,
+    sources: [source],
+    dossiers: [],
+    entities: [],
+    polities: [],
+  };
+}
+
+async function resolveStoryEvidenceContext(
+  rootDir: string,
+  seed: ShortHistorySeed,
+): Promise<StoryEvidenceContext | undefined> {
+  if (seed.dossierSlug) {
+    const dossierPath = join(rootDir, "data/api/v1/dossiers", `${seed.dossierSlug}.json`);
+    if (!existsSync(dossierPath)) return undefined;
+    const dossier = JSON.parse(readFileSync(dossierPath, "utf8")) as Dossier;
+    const plate = dossier.entities.find((e) => e.media)?.media;
+    return {
+      prompt: buildEvidenceFromDossier(dossier, seed),
+      year: dossier.focalYear,
+      yearSpan: dossier.yearSpan,
+      coords: dossier.coords,
+      placeLabel: dossier.title.split(":")[0]?.trim() || seed.kicker,
+      ...(plate ? { plate } : {}),
+      sources: dossier.sources,
+      dossiers: [dossier.slug],
+      entities: dossier.entities
+        .map((e) => e.entitySlug)
+        .filter((s): s is string => typeof s === "string" && s.length > 0)
+        .slice(0, 5),
+      polities: dossier.hostPolitySlug ? [dossier.hostPolitySlug] : [],
+    };
+  }
+  return fetchWikiEvidenceContext(seed);
+}
+
 function assembleShortHistory(
   seed: ShortHistorySeed,
-  dossier: Dossier,
+  ctx: StoryEvidenceContext,
   raw: RawShortHistoryDraft,
   model: string,
 ): { story: ShortHistory; wordCount: number } {
-  const allowed = new Set(dossier.sources.map((s) => s.id));
+  const allowed = new Set(ctx.sources.map((s) => s.id));
   const validCites = (raw.citations ?? []).filter((c) => allowed.has(c));
-  const citations = validCites.length > 0 ? validCites : [dossier.sources[0]?.id ?? "wdSpine"];
+  const citations = validCites.length > 0 ? validCites : [ctx.sources[0]?.id ?? "wdSpine"];
   const wordCount = [raw.lead, ...raw.sections.flatMap((s) => s.paragraphs)]
     .join(" ")
     .split(/\s+/).length;
-  const plate = dossier.entities.find((e) => e.media)?.media;
   const story = ShortHistorySchema.parse({
     schemaVersion: 1,
     slug: seed.slug,
@@ -678,11 +1009,11 @@ function assembleShortHistory(
     dek: raw.dek,
     dimension: seed.dimension,
     kicker: seed.kicker,
-    year: dossier.focalYear,
-    yearSpan: dossier.yearSpan,
+    year: ctx.year,
+    yearSpan: ctx.yearSpan,
     region: seed.region,
-    coords: dossier.coords,
-    placeLabel: dossier.title.split(":")[0]?.trim() || seed.kicker,
+    coords: ctx.coords,
+    placeLabel: ctx.placeLabel,
     lens: seed.lens,
     readingMinutes: Math.max(2, Math.min(6, Math.round(wordCount / 220))),
     lead: raw.lead,
@@ -690,22 +1021,19 @@ function assembleShortHistory(
     timeline: raw.timeline
       .filter((t) => t.year >= -3400 && t.year !== 0 && t.year <= 2024)
       .slice(0, 6),
-    ...(plate ? { plate } : {}),
+    ...(ctx.plate ? { plate: ctx.plate } : {}),
     rabbitHoles: {
-      dossiers: [dossier.slug],
-      entities: dossier.entities
-        .map((e) => e.entitySlug)
-        .filter((s): s is string => typeof s === "string" && s.length > 0)
-        .slice(0, 5),
-      polities: dossier.hostPolitySlug ? [dossier.hostPolitySlug] : [],
+      dossiers: ctx.dossiers,
+      entities: ctx.entities,
+      polities: ctx.polities,
       trails: [],
-      external: dossier.sources
+      external: ctx.sources
         .filter((s) => s.url)
         .slice(0, 3)
         .map((s) => ({ label: s.title, url: s.url as string })),
     },
     citations,
-    sources: dossier.sources.filter((s) => citations.includes(s.id)),
+    sources: ctx.sources.filter((s) => citations.includes(s.id)),
     modelMeta: {
       model,
       promptVersion: "short-history-v1.0",
@@ -720,14 +1048,13 @@ async function generateOneShortHistory(
   seed: ShortHistorySeed,
   model: string,
 ): Promise<{ story: ShortHistory; wordCount: number } | undefined> {
-  const dossierPath = join(rootDir, "data/api/v1/dossiers", `${seed.dossierSlug}.json`);
-  if (!existsSync(dossierPath)) return undefined;
-  const dossier = JSON.parse(readFileSync(dossierPath, "utf8")) as Dossier;
+  const ctx = await resolveStoryEvidenceContext(rootDir, seed);
+  if (!ctx) return undefined;
   try {
     const res = await completeJsonObject({
       modelSpec: model,
       systemPrompt: SHORT_HISTORY_SYSTEM,
-      userPrompt: buildEvidenceFromDossier(dossier, seed),
+      userPrompt: ctx.prompt,
       temperature: 0.3,
       reasoningEffort: "low",
       maxTokens: 16_000,
@@ -740,7 +1067,7 @@ async function generateOneShortHistory(
       console.log(`  skip ${seed.slug}: prose hygiene (${proseErrs[0]})`);
       return undefined;
     }
-    return assembleShortHistory(seed, dossier, raw, model);
+    return assembleShortHistory(seed, ctx, raw, model);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.log(`  err ${seed.slug}: ${msg.slice(0, 120)}`);

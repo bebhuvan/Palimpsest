@@ -1222,6 +1222,8 @@ function checkCultureBuildHtml(defects, stats) {
     );
   }
   for (const m of html.matchAll(/(?:href|src)="(\/_app\/immutable\/[^"]+\.js)"/g)) {
+    // SvelteKit's global route manifest lists lazy asset filenames for every route (including `/`).
+    if (/^\/_app\/immutable\/entry\/app\.[^/]+\.js$/.test(m[1])) continue;
     const chunkPath = join(ROOT, "apps/web/build", m[1].slice(1));
     if (existsSync(chunkPath) && /maplibre-gl/i.test(readFileSync(chunkPath, "utf8"))) {
       defects.push(`[culture] preloaded JS chunk ${m[1]} references maplibre-gl`);

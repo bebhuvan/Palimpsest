@@ -1,12 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DossierSchema, SynthesisOverlaySchema } from "@palimpsest/schema";
+import { describe, expect, it, vi } from "vitest";
+import { extractAttestedYears } from "../src/compile/grounding-gate.ts";
 import { META_RE, repeatedSentences } from "../src/compile/scriptorium/check-loop.ts";
+import { buildCoveragePlan } from "../src/compile/scriptorium/coverage-plan.ts";
 import { applyPassageCitations } from "../src/compile/scriptorium/dossier-recipe.ts";
 import { glossaryTerms, sectionKey } from "../src/compile/scriptorium/glossary.ts";
+import { runScriptoriumDossiers } from "../src/compile/scriptorium/live.ts";
 import { collectProse, groundingCheck, scoreProse } from "../src/compile/scriptorium/metrics.ts";
+import {
+  FULL_PACKET_BUDGET,
+  STANDARD_PACKET_BUDGET,
+  selectWikiPassages,
+} from "../src/compile/scriptorium/packet.ts";
 import { isOffEra, type Passage } from "../src/compile/scriptorium/passages.ts";
 import { normalizeDraftShape } from "../src/compile/scriptorium/shape.ts";
 import { linkIsContact, yearsBetween } from "../src/compile/scriptorium/slots.ts";
+import { applyVaultSyntheses } from "../src/compile/synthesis.ts";
 import { parseWikipediaBundle } from "../src/sources/wikipedia.ts";
+import { Vault } from "../src/vault/index.ts";
 
 describe("Scriptorium boundaries", () => {
   it("drops Wikipedia sections from another era, reading BCE dates and centuries", () => {
@@ -225,5 +239,299 @@ describe("Scriptorium sentence splitting", () => {
     expect(draft.historiographicalNote).toBeUndefined();
     expect((draft.causalChain as unknown[]).length).toBe(3);
     expect(draft.entityBlurbs).toEqual([]);
+  });
+});
+
+describe("Scriptorium packet budgets", () => {
+  it("retains >5,000-char sections under FULL_PACKET_BUDGET while keeping standard clipping and filters", () => {
+    const sentence = "Makuria maintained cavalry, churches, and Nile river trade across Nubia. ";
+    const longBody = sentence.repeat(120); // ~8,760 chars (> 5,000, < 30,000)
+    const wp = {
+      lang: "en",
+      title: "Makuria",
+      revision: 10,
+      url: "https://en.wikipedia.org/wiki/Makuria",
+      leadSummary: "",
+      leadParagraphs: [],
+      sections: [
+        { heading: "Treaty provisions", paragraphs: [longBody] },
+        { heading: "See also", paragraphs: [sentence.repeat(5)] },
+        { heading: "Freedom of the press", paragraphs: [sentence.repeat(5)] },
+      ],
+    };
+    const standard = selectWikiPassages(
+      [{ wp, cite: "wp-en-makuria-10" }],
+      ["makuria"],
+      [740, 760],
+      STANDARD_PACKET_BUDGET,
+    );
+    const full = selectWikiPassages(
+      [{ wp, cite: "wp-en-makuria-10" }],
+      ["makuria"],
+      [740, 760],
+      FULL_PACKET_BUDGET,
+    );
+    expect(standard).toHaveLength(1);
+    expect(standard[0]?.text.length).toBeLessThanOrEqual(STANDARD_PACKET_BUDGET.sectionMaxChars);
+    expect(full).toHaveLength(1);
+    expect(full[0]?.heading).toBe("Treaty provisions");
+    expect(full[0]?.text.length).toBeGreaterThan(8_000);
+  });
+
+  it("extracts BCE ranges with inner circa markers, parenthetical multilingual ranges, and Persian-digit years as attested", () => {
+    const years = extractAttestedYears([
+      "King of Ur (Reign): c. 2112 – c. 2094 BC",
+      "Durante el reinado (675 a 710) de Mercurios de Makuria.",
+      "مُقُرّه نام یک پادشاهی بود که از ۳۴۰ تا ۱۳۳۲ میلادی وجود داشت.",
+    ]);
+    expect(years.has(-2112)).toBe(true);
+    expect(years.has(-2094)).toBe(true);
+    expect(years.has(675)).toBe(true);
+    expect(years.has(710)).toBe(true);
+    expect(years.has(1332)).toBe(true);
+  });
+
+  it("commits publish-status Scriptorium overlays (including addedSources) and refuses wait drafts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "palimpsest-scriptorium-live-"));
+    const vault = new Vault(join(dir, "vault"));
+    const glossaryStore = new Vault(join(dir, "glossary"));
+    const reviewLogPath = join(dir, "review.jsonl");
+    const makeDossier = (slug: string) =>
+      DossierSchema.parse({
+        schemaVersion: 1,
+        slug,
+        kind: "place",
+        title: `Title for ${slug}`,
+        subtitle: "Maritime trade and exchange",
+        eraLabel: "1000–1200 CE",
+        focalYear: 1050,
+        yearSpan: [1000, 1200],
+        region: "africa",
+        coords: [30.0, 18.0],
+        zoom: 4,
+        historianIntro: {
+          headline: "River towns linked caravan routes and Nile trade",
+          paragraphs: [
+            "Traders moved textiles, grain, and ironware along river landings during the eleventh century.",
+            "Surviving charters record customs dues and shared agreements between local governors.",
+          ],
+          watchFor: [
+            "Watch river tolls alongside overland caravans.",
+            "Compare customs charters with foreign traveler accounts.",
+          ],
+          citations: ["wdSpine"],
+        },
+        connections: [],
+        dynastyTree: [],
+        contemporaries: [],
+        voices: [],
+        entities: [],
+        relatedCards: [],
+        sources: [
+          {
+            id: "wdSpine",
+            source: "wikidata",
+            title: "Wikidata Backbone",
+            license: "CC0-1.0",
+            pdBasis: "cc0",
+          },
+        ],
+      });
+    try {
+      const pub = makeDossier("pub-slug");
+      const hold = makeDossier("wait-slug");
+      const result = await runScriptoriumDossiers(
+        vault,
+        [pub, hold],
+        {
+          rootDir: dir,
+          modelSpec: "subq/subq-savant-1.4",
+          judgeSpec: "nvidia/minimaxai/minimax-m3.1-flash",
+          fullContext: true,
+        },
+        {
+          glossaryStore,
+          reviewLogPath,
+          runOne: async (prep, opts) => {
+            const isPub = prep.dossierWithSources.slug === "pub-slug";
+            const overlay = SynthesisOverlaySchema.parse({
+              schemaVersion: 1,
+              slug: prep.dossierWithSources.slug,
+              model: opts.model,
+              synthesizedAt: new Date().toISOString(),
+              evidenceSha256: opts.evidenceSha256,
+              promptVersion: opts.promptVersion,
+              historianIntro: pub.historianIntro,
+            });
+            return {
+              draft: overlay,
+              repaired: false,
+              verdict: { ok: true, overlay, compiledBytes: 900 },
+              loop: {
+                status: isPub ? "publish" : "wait",
+                flaggedFirst: 0,
+                flaggedMechanicalOnly: 0,
+                flaggedJudgeOnly: 0,
+                flaggedBoth: 0,
+                flaggedPartial: 0,
+                stillFlagged: 0,
+                dropped: isPub ? [] : ["bad sentence"],
+                review: [],
+                judgeShortfall: 0,
+              },
+            };
+          },
+        },
+      );
+      expect(result.published).toBe(1);
+      expect(result.wait).toBe(1);
+      expect(await vault.getSynthesis("pub-slug")).toBeDefined();
+      expect(await vault.getSynthesis("wait-slug")).toBeUndefined();
+      expect(readFileSync(reviewLogPath, "utf8")).toContain("wait-slug");
+
+      const addedOverlay = SynthesisOverlaySchema.parse({
+        schemaVersion: 1,
+        slug: "pub-slug",
+        model: "subq/subq-savant-1.4",
+        synthesizedAt: new Date().toISOString(),
+        evidenceSha256: "a".repeat(64),
+        promptVersion: "v8.4+charter-1.0",
+        historianIntro: { ...pub.historianIntro, citations: ["wp-en-extra-42"] },
+        addedSources: [
+          {
+            id: "wp-en-extra-42",
+            source: "wikipedia",
+            title: "Wikipedia — Extra (rev 42)",
+            url: "https://en.wikipedia.org/wiki/Extra",
+            license: "CC-BY-SA-4.0",
+            pdBasis: "cc-by-sa",
+          },
+        ],
+      });
+      await vault.putSynthesis(addedOverlay);
+      const target = makeDossier("pub-slug");
+      expect(await applyVaultSyntheses(vault, [target])).toBe(1);
+      expect(target.sources.some((s) => s.id === "wp-en-extra-42")).toBe(true);
+
+      const plan = buildCoveragePlan(
+        [pub, hold],
+        new Map([
+          ["pub-slug", { ...addedOverlay, model: "anthropic/claude-haiku-5-5" }],
+          ["wait-slug", { ...addedOverlay, slug: "wait-slug", model: "subq/subq-savant-1.4" }],
+        ]),
+      );
+      expect(plan.totalDossiers).toBe(2);
+      expect(plan.byModel["anthropic/claude-haiku-5-5"]).toBe(1);
+      expect(plan.worklist.rewriteBanned.map((r) => r.slug)).toEqual(["pub-slug"]);
+      expect(plan.worklist.waitingForEvidence.map((w) => w.slug)).toEqual([
+        "pub-slug",
+        "wait-slug",
+      ]);
+      expect(
+        plan.matrix.some((c) => c.region === "africa" && c.era === "medieval" && c.underCovered),
+      ).toBe(true);
+    } finally {
+      vault.close();
+      glossaryStore.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("drops repeated sensitive sentences instead of escalating to review while catching academic citations in check loop", async () => {
+    const passages: Passage[] = [
+      {
+        id: "p1",
+        cite: "wp-en-1",
+        group: "source",
+        label: "Passage 1",
+        text: "Banten traders exported pepper in 1610. Slaves worked in nutmeg groves under company forces.",
+      },
+    ];
+    const draft = {
+      historianIntro: {
+        paragraphs: [
+          "Banten traders exported pepper in 1610 while slaves worked in nutmeg groves under company forces.",
+          "Caravans carried cloves to northern ports in the same decade.",
+        ],
+        paragraphPassages: [["p1"], ["p1"]],
+      },
+      archivalSilences:
+        "Slaves worked in nutmeg groves under company forces in Banten. Scholars (2005) argue more records existed.",
+      archivalSilencesPassages: ["p1"],
+    };
+    const prevNv = process.env.NVIDIA_API_KEY;
+    const prevSubq = process.env.SUBQ_API_KEY;
+    process.env.NVIDIA_API_KEY = "nv-test-key";
+    process.env.SUBQ_API_KEY = "sk-proj-testkey";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        const isHold = String(init?.body ?? "").includes("villagers");
+        const reply = (content: unknown) =>
+          new Response(
+            JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }] }),
+            { status: 200 },
+          );
+        if (String(url).includes("nvidia")) {
+          return reply({
+            verdicts: [
+              { n: 1, v: "S", why: "Stated" },
+              { n: 2, v: "S", why: "Stated" },
+              { n: 3, v: isHold ? "U" : "S", why: isHold ? "Unattested" : "Stated" },
+              { n: 4, v: "S", why: "Stated" },
+            ],
+          });
+        }
+        return reply({
+          items: [
+            isHold
+              ? {
+                  key: "historianIntro.paragraphs.2",
+                  text: "Troops enslaved villagers across distant hills without any record.",
+                  passages: ["p1"],
+                }
+              : {
+                  key: "archivalSilences",
+                  text: "Slaves worked in nutmeg groves under company forces in Banten. Scholars (2005) argue more records existed.",
+                  passages: ["p1"],
+                },
+          ],
+        });
+      }),
+    );
+    try {
+      const { runCheckLoop } = await import("../src/compile/scriptorium/check-loop.ts");
+      const loop = await runCheckLoop(draft, passages, {
+        writer: "subq/subq-savant-1.4",
+        judge: "nvidia/minimaxai/minimax-m3.1-flash",
+      });
+      expect(loop.status).toBe("publish");
+      expect(loop.review).toEqual([]);
+      expect(loop.dropped.some((d) => d.includes("Scholars (2005) argue"))).toBe(true);
+      expect(loop.dropped.some((d) => d.includes("Slaves worked in nutmeg groves"))).toBe(true);
+
+      const unsupDraft = {
+        historianIntro: {
+          paragraphs: [
+            "Banten traders exported pepper in 1610 under local harbour rules.",
+            "Caravans carried cloves to northern ports in the same decade.",
+            "Troops enslaved villagers across distant hills without any record.",
+          ],
+          paragraphPassages: [["p1"], ["p1"], ["p1"]],
+        },
+      };
+      const holdLoop = await runCheckLoop(unsupDraft, passages, {
+        writer: "subq/subq-savant-1.4",
+        judge: "nvidia/minimaxai/minimax-m3.1-flash",
+      });
+      expect(holdLoop.status).toBe("review");
+      expect(holdLoop.review).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+      if (prevNv === undefined) delete process.env.NVIDIA_API_KEY;
+      else process.env.NVIDIA_API_KEY = prevNv;
+      if (prevSubq === undefined) delete process.env.SUBQ_API_KEY;
+      else process.env.SUBQ_API_KEY = prevSubq;
+    }
   });
 });

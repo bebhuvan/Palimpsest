@@ -14,7 +14,8 @@ type ProviderRoute =
   | "fireworks"
   | "moonshot"
   | "deepseek"
-  | "gemini";
+  | "gemini"
+  | "subq";
 
 export interface ResolvedModelRoute {
   route: ProviderRoute;
@@ -93,6 +94,10 @@ const ROUTE_CONFIG: Record<ProviderRoute, { endpoint: string; envVar: string }> 
     endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
     envVar: "GEMINI_API_KEY",
   },
+  subq: {
+    endpoint: "https://api.subq.ai/v1/chat/completions",
+    envVar: "SUBQ_API_KEY",
+  },
 };
 
 function isProviderRoute(value: string): value is ProviderRoute {
@@ -100,7 +105,7 @@ function isProviderRoute(value: string): value is ProviderRoute {
 }
 
 const SUPPORTED_ROUTES_TEXT =
-  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, deepseek, or gemini";
+  "zai, opencode-go, opencode, openrouter, openai, nvidia, anthropic, fireworks, moonshot, deepseek, gemini, or subq";
 
 /**
  * Parse a `<route>/<model>` specification into its upstream endpoint and credential variable.
@@ -144,6 +149,7 @@ export function redactSecret(text: string, secret?: string): string {
     .replace(/x-api-key\s*[:=]\s*\S+/gi, "x-api-key: [REDACTED]")
     .replace(/x-goog-api-key\s*[:=]\s*\S+/gi, "x-goog-api-key: [REDACTED]")
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/sk-proj-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/sk-ms-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/nvapi-[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/fw_[A-Za-z0-9_-]+/g, "[REDACTED]")
@@ -365,8 +371,15 @@ function shouldStreamRequest(route: ResolvedModelRoute, opts: JsonCompletionOpti
   return (
     opts.stream ??
     (route.route === "moonshot" ||
+      route.route === "subq" ||
       (route.route === "nvidia" && route.model === "minimaxai/minimax-m3.1-flash"))
   );
+}
+
+function resolveLowHighMaxEffort(
+  effort?: JsonCompletionOptions["reasoningEffort"],
+): "low" | "high" | "max" {
+  return effort === "high" || effort === "max" ? effort : "low";
 }
 
 function applyMoonshotRoutingFields(
@@ -381,10 +394,15 @@ function applyMoonshotRoutingFields(
     return;
   }
   if (/^kimi-k3/i.test(model)) {
-    payload.reasoning_effort =
-      opts.reasoningEffort === "high" || opts.reasoningEffort === "max"
-        ? opts.reasoningEffort
-        : "low";
+    payload.reasoning_effort = resolveLowHighMaxEffort(opts.reasoningEffort);
+  }
+}
+
+function applyNvidiaRoutingFields(payload: Record<string, unknown>, model: string): void {
+  if (NVIDIA_NEMOTRON_THINKING_RE.test(model)) {
+    payload.chat_template_kwargs = { enable_thinking: false };
+  } else if (NVIDIA_REASONING_LOW_MODELS.has(model)) {
+    payload.reasoning_effort = "low";
   }
 }
 
@@ -398,11 +416,7 @@ function applyProviderRoutingFields(
     return;
   }
   if (route.route === "nvidia") {
-    if (NVIDIA_NEMOTRON_THINKING_RE.test(route.model)) {
-      payload.chat_template_kwargs = { enable_thinking: false };
-    } else if (NVIDIA_REASONING_LOW_MODELS.has(route.model)) {
-      payload.reasoning_effort = "low";
-    }
+    applyNvidiaRoutingFields(payload, route.model);
     return;
   }
   if (route.route === "moonshot") {
@@ -414,11 +428,18 @@ function applyProviderRoutingFields(
     else if (opts.reasoningEffort) payload.reasoning_effort = opts.reasoningEffort;
     return;
   }
-  // Z.AI glm-5.3-flash rejects thinking:{type:"disabled"} with HTTP 400; use reasoning_effort.
-  payload.reasoning_effort = opts.reasoningEffort ?? "low";
+  // SubQ accepts only "low" | "high" | "max"; Z.AI accepts all reasoning_effort values.
+  payload.reasoning_effort =
+    route.route === "subq"
+      ? resolveLowHighMaxEffort(opts.reasoningEffort)
+      : (opts.reasoningEffort ?? "low");
 }
 
 function resolveChatMaxTokens(route: ProviderRoute, requested?: number): number {
+  if (route === "subq") {
+    // SubQ reasoning_tokens share max_tokens (even "low" spends ~8k-12k reasoning tokens on long prompts).
+    return Math.max(requested ?? 32_000, 32_000);
+  }
   if (route === "fireworks" || route === "deepseek") {
     return Math.max(requested ?? 4096, 4096);
   }
@@ -465,8 +486,9 @@ function buildRequestBody(route: ResolvedModelRoute, opts: JsonCompletionOptions
         : { temperature: opts.temperature ?? 0.35 }),
     });
   }
-  // Kimi K2/K3 models fix temperature per thinking mode (passing a mismatched value returns HTTP 400).
-  const omitTemperature = route.route === "moonshot" && /^kimi-k[23]/i.test(route.model);
+  // Kimi K2/K3 and SubQ models fix temperature at 1 (passing another value returns HTTP 400).
+  const omitTemperature =
+    (route.route === "moonshot" && /^kimi-k[23]/i.test(route.model)) || route.route === "subq";
   const payload: Record<string, unknown> = {
     model: route.model,
     messages,
@@ -1000,7 +1022,15 @@ async function executeSingleFetch(
     return buildHttpErrorResult(route, res, rawText, modelSpec, apiKey);
   }
   if (isSseHeader || rawText.trimStart().startsWith("data:")) {
-    return { ok: true, kind: "sse", ...parseSseCompletionText(rawText, modelSpec, apiKey) };
+    try {
+      return { ok: true, kind: "sse", ...parseSseCompletionText(rawText, modelSpec, apiKey) };
+    } catch (error) {
+      return {
+        ok: false,
+        retryable: true,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
   }
   return { ok: true, kind: "json", body: rawText };
 }

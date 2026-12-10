@@ -115,7 +115,7 @@ export async function runLibraryDescribeTrial(
   size: number,
   model: string,
   sameBooksAs?: string,
-  concurrency = 2,
+  concurrency = model.startsWith("subq/") ? 1 : 2,
 ): Promise<{ attempted: number; kept: number; reasons: Record<string, number> }> {
   const { books } = await decideLibrary(rawRoot);
   // Comparing writers is only fair on the same books, so a run can reuse an earlier run's sample.
@@ -127,8 +127,9 @@ export async function runLibraryDescribeTrial(
       .filter((l) => l.verdict.kept || !/^(?:model error|download failed)/.test(l.verdict.reason))
       .map((l) => l.id),
   );
-  const sample =
-    earlier === undefined ? sampleBooks(books, size) : books.filter((b) => earlier.has(b.id));
+  const sample = (
+    earlier === undefined ? sampleBooks(books, size) : books.filter((b) => earlier.has(b.id))
+  ).slice(0, size);
   const todo = sample.filter((b) => !done.has(b.id));
   mkdirSync(dirname(outFile), { recursive: true });
   let next = 0;

@@ -1,8 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Dossier } from "@palimpsest/schema";
-import { completeJsonObject } from "../../sources/index.ts";
-import { extractAttestedYears } from "../grounding-gate.ts";
+import { Vault } from "../../vault/index.ts";
 import { isBannedModel } from "../llm-batch.ts";
 import { buildV7Prompts, validateDossierCandidate } from "../synthesis.ts";
 import {
@@ -12,7 +11,7 @@ import {
   freezeBenchFixtures,
   loadBenchFixture,
 } from "./bench-fixtures.ts";
-import { type LoopOutcome, repairSections, runCheckLoop } from "./check-loop.ts";
+import type { LoopOutcome } from "./check-loop.ts";
 import {
   applyPassageCitations,
   buildDossierSystemPrompt,
@@ -21,8 +20,14 @@ import {
 } from "./dossier-recipe.ts";
 import { judgeSentences, type SentenceVerdict } from "./judge.ts";
 import { collectProse, narrativeSentences, type ProseMetrics, scoreProse } from "./metrics.ts";
+import { buildScriptoriumPacket, FULL_PACKET_BUDGET } from "./packet.ts";
 import { meanwhileFor, type Passage, packToPassages, passagesText } from "./passages.ts";
-import { normalizeDraftShape } from "./shape.ts";
+import {
+  type CandidateVerdict,
+  prepareScriptoriumDossier,
+  writeAndCheckScriptoriumDossier,
+  writeScriptoriumOnce,
+} from "./run-one.ts";
 
 /**
  * `npm run knowledge:bench` (BUILD_PLAN §10.2 part 5): the place where writer prompts are
@@ -40,6 +45,7 @@ interface RunOptions {
   runs: number;
   slugs: readonly string[];
   concurrency: number;
+  fullContext: boolean;
   label: string;
 }
 
@@ -64,9 +70,6 @@ interface BenchResult {
   meanwhile?: string[] | undefined;
 }
 
-const WRITER_TIMEOUT_MS = 900_000;
-const WRITER_MAX_TOKENS = 12_000;
-
 interface Prepared {
   system: string;
   user: string;
@@ -76,68 +79,43 @@ interface Prepared {
 }
 
 function prepare(prompt: PromptId, fx: BenchFixture): Prepared {
-  if (prompt === "k1" && !fx.scriptorium) {
-    throw new Error(`Fixture ${fx.slug} predates K1; re-run knowledge-bench freeze.`);
+  if (prompt === "k1") {
+    if (!fx.scriptorium) {
+      throw new Error(`Fixture ${fx.slug} predates K1; re-run knowledge-bench freeze.`);
+    }
+    const p = prepareScriptoriumDossier(fx.dossier, fx.pack, fx.scriptorium, fx.attestedYears);
+    return {
+      system: p.system,
+      user: p.user,
+      passages: p.passages,
+      dossier: p.dossierWithSources,
+      allowed: p.allowed,
+    };
   }
-  const k1 = prompt === "k1" ? fx.scriptorium : undefined;
-  const passages = packToPassages(fx.pack, k1?.wikiPassages, k1?.glossary);
-  const dossier = k1
-    ? { ...fx.dossier, sources: [...fx.dossier.sources, ...k1.addedSources] }
-    : fx.dossier;
-  const allowed = new Set(dossier.sources.map((s) => s.id));
+  const passages = packToPassages(fx.pack);
+  const allowed = new Set(fx.dossier.sources.map((s) => s.id));
   if (prompt === "v7") {
-    return { ...buildV7Prompts(fx.pack, fx.baseBytes), passages, dossier, allowed };
+    return { ...buildV7Prompts(fx.pack, fx.baseBytes), passages, dossier: fx.dossier, allowed };
   }
-  const pack = k1 ? { ...fx.pack, allowedSources: dossier.sources } : fx.pack;
   return {
     system: buildDossierSystemPrompt(),
-    user: buildDossierUserPrompt(pack, passages),
+    user: buildDossierUserPrompt(fx.pack, passages),
     passages,
-    dossier,
+    dossier: fx.dossier,
     allowed,
   };
 }
 
-async function writeOnce(model: string, system: string, user: string): Promise<unknown> {
-  const res = await completeJsonObject({
-    modelSpec: model,
-    systemPrompt: system,
-    userPrompt: user,
-    maxTokens: WRITER_MAX_TOKENS,
-    reasoningEffort: "low",
-    timeoutMs: WRITER_TIMEOUT_MS,
-    streamIdleTimeoutMs: 180_000,
-    stream: model.startsWith("nvidia/") ? true : undefined,
-    retries: 1,
-  });
-  return res.parsed;
-}
-
-type Verdict = ReturnType<typeof validateDossierCandidate>;
-
-async function writeAndRepair(
+async function writeAndRepairLegacy(
   opts: RunOptions,
   prep: Prepared,
-  validate: (d: unknown) => Verdict,
-): Promise<{ draft: unknown; verdict: Verdict; repaired: boolean }> {
-  let draft = await writeOnce(opts.model, prep.system, prep.user);
+  validate: (d: unknown) => CandidateVerdict,
+): Promise<{ draft: unknown; verdict: CandidateVerdict; repaired: boolean }> {
+  let draft = await writeScriptoriumOnce(opts.model, prep.system, prep.user);
   let verdict = validate(draft);
   if (verdict.ok) return { draft, verdict, repaired: false };
-  if (opts.prompt === "k1") {
-    // A repair that makes things worse is thrown away (seen in K1 run 1: a repaired intro lost its citations).
-    const before = structuredClone(draft);
-    const errorsBefore = verdict.errors.length;
-    await repairSections(opts.model, draft, verdict.errors, prep.passages);
-    verdict = validate(draft);
-    if (!verdict.ok && verdict.errors.length > errorsBefore) {
-      draft = before;
-      verdict = validate(draft);
-    }
-    return { draft, verdict, repaired: true };
-  } else {
-    const repair = `${prep.user}\n\nYour previous JSON:\n${JSON.stringify(draft)}\n\nIt failed these checks:\n- ${verdict.errors.join("\n- ")}\n\nReturn the full corrected JSON object. Fix only what the checks name; add no new facts.`;
-    draft = await writeOnce(opts.model, prep.system, repair);
-  }
+  const repair = `${prep.user}\n\nYour previous JSON:\n${JSON.stringify(draft)}\n\nIt failed these checks:\n- ${verdict.errors.join("\n- ")}\n\nReturn the full corrected JSON object. Fix only what the checks name; add no new facts.`;
+  draft = await writeScriptoriumOnce(opts.model, prep.system, repair);
   verdict = validate(draft);
   return { draft, verdict, repaired: true };
 }
@@ -157,26 +135,6 @@ async function measure(result: BenchResult, judge: string | undefined, evidence:
 
 async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promise<BenchResult> {
   const started = Date.now();
-  const prep = prepare(opts.prompt, fx);
-  // K1 passages carry text the live pack never had (whole sections, glossary, computed
-  // numbers), so their years count as attested too; the live list stays the floor.
-  const attested = new Set([
-    ...fx.attestedYears,
-    ...(opts.prompt === "k1" ? extractAttestedYears(prep.passages.map((p) => p.text)) : []),
-  ]);
-  const validate = (draft: unknown) => {
-    if (opts.prompt === "k1") normalizeDraftShape(draft);
-    if (opts.prompt !== "v7") applyPassageCitations(draft, prep.passages, prep.allowed);
-    return validateDossierCandidate(
-      draft,
-      prep.dossier,
-      opts.model,
-      fx.evidenceSha256,
-      attested,
-      undefined,
-      opts.prompt === "v7",
-    );
-  };
   const result: BenchResult = {
     slug: fx.slug,
     run,
@@ -189,28 +147,51 @@ async function benchOne(fx: BenchFixture, run: number, opts: RunOptions): Promis
     errors: [],
     draft: undefined,
   };
+  let evidencePassages: Passage[] = [];
   try {
-    const written = await writeAndRepair(opts, prep, validate);
-    Object.assign(result, { draft: written.draft, repaired: written.repaired });
-    let verdict = written.verdict;
-    // The loop runs on any parsed draft: its sentence gates fix what a section repair missed
-    // (K1c run 2 lost a draft to one surviving "not merely" that the loop never saw).
-    if (opts.prompt === "k1" && result.draft && opts.judge) {
-      result.loop = await runCheckLoop(result.draft, prep.passages, {
-        writer: opts.model,
+    if (opts.prompt === "k1") {
+      if (!fx.scriptorium) {
+        throw new Error(`Fixture ${fx.slug} predates K1; re-run knowledge-bench freeze.`);
+      }
+      const prep = prepareScriptoriumDossier(fx.dossier, fx.pack, fx.scriptorium, fx.attestedYears);
+      evidencePassages = prep.passages;
+      const out = await writeAndCheckScriptoriumDossier(prep, {
+        model: opts.model,
         judge: opts.judge,
+        evidenceSha256: fx.evidenceSha256,
       });
-      verdict = validate(result.draft);
-      if (!verdict.ok) result.loop.status = "wait";
+      result.draft = out.draft;
+      result.repaired = out.repaired;
+      result.loop = out.loop;
+      result.valid = out.verdict.ok;
+      result.errors = out.verdict.ok ? [] : out.verdict.errors;
+      result.meanwhile = meanwhileFor(fx.pack, prep.passages);
+    } else {
+      const prep = prepare(opts.prompt, fx);
+      evidencePassages = prep.passages;
+      const validate = (draft: unknown) => {
+        if (opts.prompt !== "v7") applyPassageCitations(draft, prep.passages, prep.allowed);
+        return validateDossierCandidate(
+          draft,
+          prep.dossier,
+          opts.model,
+          fx.evidenceSha256,
+          new Set(fx.attestedYears),
+          undefined,
+          opts.prompt === "v7",
+        );
+      };
+      const written = await writeAndRepairLegacy(opts, prep, validate);
+      result.draft = written.draft;
+      result.repaired = written.repaired;
+      result.valid = written.verdict.ok;
+      result.errors = written.verdict.ok ? [] : written.verdict.errors;
     }
-    result.valid = verdict.ok;
-    result.errors = verdict.ok ? [] : verdict.errors;
   } catch (error) {
     result.failure = error instanceof Error ? error.message : String(error);
   }
-  if (opts.prompt === "k1") result.meanwhile = meanwhileFor(fx.pack, prep.passages);
   result.ms = Date.now() - started;
-  if (!result.failure) await measure(result, opts.judge, passagesText(prep.passages));
+  if (!result.failure) await measure(result, opts.judge, passagesText(evidencePassages));
   return result;
 }
 
@@ -231,15 +212,43 @@ async function runPool<T>(
   );
 }
 
+async function loadFixtures(rootDir: string, opts: RunOptions): Promise<Map<string, BenchFixture>> {
+  const map = new Map<string, BenchFixture>();
+  for (const slug of opts.slugs) {
+    map.set(slug, loadBenchFixture(rootDir, slug));
+  }
+  if (!opts.fullContext) return map;
+  const vault = new Vault(join(rootDir, "data/vault"));
+  const glossaryStore = new Vault(join(benchDir(rootDir), "glossary-vault"));
+  try {
+    for (const [slug, fx] of map) {
+      const scriptorium = await buildScriptoriumPacket(
+        vault,
+        fx.dossier,
+        fx.pack,
+        glossaryStore,
+        FULL_PACKET_BUDGET,
+      );
+      map.set(slug, { ...fx, scriptorium });
+    }
+  } finally {
+    vault.close();
+    glossaryStore.close();
+  }
+  return map;
+}
+
 async function runBench(rootDir: string, opts: RunOptions): Promise<string> {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const outDir = join(benchDir(rootDir), "runs", `${stamp}-${opts.label}`);
   mkdirSync(outDir, { recursive: true });
+  const fixtures = await loadFixtures(rootDir, opts);
   const jobs = opts.slugs.flatMap((slug) =>
     Array.from({ length: opts.runs }, (_, i) => ({ slug, run: i + 1 })),
   );
   await runPool(jobs, opts.concurrency, async ({ slug, run }) => {
-    const fx = loadBenchFixture(rootDir, slug);
+    const fx = fixtures.get(slug);
+    if (!fx) throw new Error(`Missing loaded fixture for ${slug}`);
     const res = await benchOne(fx, run, opts);
     writeFileSync(join(outDir, `${slug}--${run}.json`), JSON.stringify(res, null, 2));
     console.log(`${res.prompt} ${slug} #${run}: ${summarizeLine([res])}`);
@@ -344,6 +353,10 @@ function parseRunOptions(rest: readonly string[]): RunOptions {
   }
   if (prompt === "k1" && !flagValue(rest, "--judge")) throw new Error("k1 needs --judge");
   if (!model) throw new Error("--model is required; the bench never picks a model for you");
+  const fullContext = rest.includes("--full-context");
+  if (fullContext && prompt !== "k1") {
+    throw new Error("--full-context requires --prompt k1");
+  }
   const judge = flagValue(rest, "--judge");
   if (judge && model.split("/")[1] === judge.split("/")[1]) {
     throw new Error("Writer and judge must be different model families (BUILD_PLAN §10.2).");
@@ -358,12 +371,13 @@ function parseRunOptions(rest: readonly string[]): RunOptions {
     runs: Number(flagValue(rest, "--runs") ?? 1),
     slugs: flagValue(rest, "--slugs")?.split(",") ?? [...BENCH_SLUGS],
     concurrency: Number(flagValue(rest, "--concurrency") ?? 3),
-    label: `${prompt}-${model.replace(/[^a-z0-9.-]+/gi, "_")}`,
+    fullContext,
+    label: `${prompt}${fullContext ? "-full" : ""}-${model.replace(/[^a-z0-9.-]+/gi, "_")}`,
   };
 }
 
 const USAGE =
-  "Usage: knowledge-bench freeze [slug…] | run --prompt v7|v8|k1 --model <spec> [--judge <spec>] [--runs N] [--slugs a,b] [--concurrency N] | report <dir…>";
+  "Usage: knowledge-bench freeze [slug…] | run --prompt v7|v8|k1 --model <spec> [--judge <spec>] [--runs N] [--slugs a,b] [--concurrency N] [--full-context] | report <dir…>";
 
 export async function runKnowledgeBench(args: readonly string[], rootDir = process.cwd()) {
   const [sub, ...rest] = args;

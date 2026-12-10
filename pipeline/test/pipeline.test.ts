@@ -861,6 +861,12 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       "openrouter",
     );
     expect(parseProviderModel("openai/gpt-6-luna").envVar).toBe("OPENAI_API_KEY");
+    expect(parseProviderModel("subq/subq-savant-1.4")).toEqual({
+      route: "subq",
+      model: "subq-savant-1.4",
+      endpoint: "https://api.subq.ai/v1/chat/completions",
+      envVar: "SUBQ_API_KEY",
+    });
     expect(parseProviderModel("nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b")).toEqual({
       route: "nvidia",
       model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -1068,6 +1074,54 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(authErr).toContain("HTTP 401");
     expect(authErr).toContain("[REDACTED]");
     expect(authErr).not.toContain("super-secret-xyz");
+
+    const subqRes = await completeJsonObject({
+      modelSpec: "subq/subq-savant-1.4",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-proj-fakekey123",
+      reasoningEffort: "medium",
+      fetchImpl: async (url, init) => {
+        expect(url).toBe("https://api.subq.ai/v1/chat/completions");
+        const headers = init?.headers as Record<string, string>;
+        expect(headers.Authorization).toBe("Bearer sk-proj-fakekey123");
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        expect(body.model).toBe("subq-savant-1.4");
+        expect(body.reasoning_effort).toBe("low");
+        expect(body.temperature).toBeUndefined();
+        expect(body.stream).toBe(true);
+        expect(body.max_tokens).toBe(32_000);
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"subq": true}' } }] }),
+          { status: 200 },
+        );
+      },
+    });
+    expect(subqRes.parsed).toEqual({ subq: true });
+    expect(redactSecret("bad sk-proj-secretABC123 token")).toBe("bad [REDACTED] token");
+
+    let emptySseAttempts = 0;
+    const sseRetryRes = await completeJsonObject({
+      modelSpec: "subq/subq-savant-1.4",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      apiKey: "sk-proj-fakekey123",
+      retries: 1,
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        emptySseAttempts += 1;
+        const body =
+          emptySseAttempts === 1
+            ? 'data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}\n\ndata: [DONE]\n\n'
+            : 'data: {"choices":[{"delta":{"content":"{\\"retried\\":true}"}}]}\n\ndata: [DONE]\n\n';
+        return new Response(body, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      },
+    });
+    expect(emptySseAttempts).toBe(2);
+    expect(sseRetryRes.parsed).toEqual({ retried: true });
   });
 
   it("executes opencode-go models via opencode NDJSON CLI, strips Parsoid data-mw HTML, parses Wikisource, and extracts relational Wikidata QIDs", async () => {

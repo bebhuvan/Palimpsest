@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { INSIGHT_OVERLAY_SHAPE } from "./insights.ts";
 import { DossierFacetSchema } from "./lenses.ts";
+import { SourceCitationSchema } from "./provenance.ts";
 
 export const SynthesisMetaSchema = z.object({
   model: z.string().min(1),
@@ -62,6 +63,8 @@ export const SynthesisOverlaySchema = z.object({
       }),
     )
     .default([]),
+  /** Additional Wikipedia/glossary citations attached by Scriptorium full-section packets. */
+  addedSources: z.array(SourceCitationSchema).optional(),
 });
 
 export type SynthesisOverlay = z.infer<typeof SynthesisOverlaySchema>;
@@ -202,8 +205,15 @@ export function verifySynthesisOverlay(
   },
 ): { ok: true } | { ok: false; errors: string[] } {
   const errors: string[] = [];
+  const sourceIds = new Set(allowed.sourceIds);
+  const seenAdded = new Set<string>();
+  for (const src of overlay.addedSources ?? []) {
+    if (seenAdded.has(src.id)) errors.push(`Duplicate addedSource "${src.id}"`);
+    seenAdded.add(src.id);
+    sourceIds.add(src.id);
+  }
 
-  checkCitations(overlay.historianIntro.citations, allowed.sourceIds, "historianIntro", errors);
+  checkCitations(overlay.historianIntro.citations, sourceIds, "historianIntro", errors);
   checkProse(
     [
       overlay.historianIntro.headline,
@@ -214,14 +224,14 @@ export function verifySynthesisOverlay(
     errors,
   );
 
-  checkOptionalOverlayFields(overlay, allowed.sourceIds, errors);
-  checkInsightOverlayFields(overlay, allowed.sourceIds, errors);
+  checkOptionalOverlayFields(overlay, sourceIds, errors);
+  checkInsightOverlayFields(overlay, sourceIds, errors);
 
   checkUniqueTargets(
     overlay.connectionInsights,
     (c) => c.arcId,
     allowed.arcIds,
-    allowed.sourceIds,
+    sourceIds,
     "arcId",
     errors,
   );
@@ -233,7 +243,7 @@ export function verifySynthesisOverlay(
     overlay.entityBlurbs,
     (e) => e.entityId,
     allowed.entityIds,
-    allowed.sourceIds,
+    sourceIds,
     "entityId",
     errors,
   );

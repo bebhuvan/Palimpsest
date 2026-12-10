@@ -46,6 +46,8 @@ export { type R2SyncOptions, runR2Sync } from "./r2-sync.ts";
 export { buildReliefTiles } from "./relief-tiles.ts";
 export { runSynthesize } from "./run-synthesize.ts";
 export { runKnowledgeBench } from "./scriptorium/bench.ts";
+export { runKnowledgePlanCommand } from "./scriptorium/coverage-plan.ts";
+export { runKnowledgeWriteCommand } from "./scriptorium/live.ts";
 export { runWikisourceWorksBuild } from "./wikisource-build.ts";
 export {
   /** @internal exported for tests */

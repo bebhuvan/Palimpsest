@@ -14,11 +14,27 @@ import { type GlossaryInput, isOffEra, type WikiPassageInput } from "./passages.
  * rest are ranked by how much they talk about this dossier's people, places and years.
  */
 
+export interface PacketBudget {
+  readonly sectionMaxChars: number;
+  readonly wikiBudgetChars: number;
+  readonly primaryShare: number;
+}
+
+/** @internal exported for tests */
+export const STANDARD_PACKET_BUDGET: PacketBudget = {
+  sectionMaxChars: 5_000,
+  wikiBudgetChars: 38_000,
+  primaryShare: 0.5,
+};
+
+export const FULL_PACKET_BUDGET: PacketBudget = {
+  sectionMaxChars: 30_000,
+  wikiBudgetChars: 250_000,
+  primaryShare: 0.5,
+};
+
 const SKIP_HEADING_RE =
   /^(?:see also|references|bibliography|further reading|external links|notes|citations|sources|gallery|important authors|footnotes|works cited)$/i;
-const SECTION_MAX_CHARS = 5_000;
-const WIKI_BUDGET_CHARS = 38_000;
-const PRIMARY_SHARE = 0.5;
 
 function clipAtSentence(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -57,6 +73,7 @@ function sectionCandidates(
   cite: string,
   terms: readonly string[],
   span: readonly [number, number],
+  sectionMaxChars: number,
 ): Candidate[] {
   const out: Candidate[] = [];
   const lead = wp.leadParagraphs
@@ -67,7 +84,7 @@ function sectionCandidates(
     out.push({
       topic: wp.title,
       heading: "Overview",
-      text: clipAtSentence(lead, SECTION_MAX_CHARS),
+      text: clipAtSentence(lead, sectionMaxChars),
       cite,
       score: 1e6,
     });
@@ -82,7 +99,7 @@ function sectionCandidates(
     out.push({
       topic: wp.title,
       heading,
-      text: clipAtSentence(body, SECTION_MAX_CHARS),
+      text: clipAtSentence(body, sectionMaxChars),
       cite,
       score: (hits * 1000) / Math.max(400, body.length) + hits,
     });
@@ -90,7 +107,10 @@ function sectionCandidates(
   return out;
 }
 
-function pickWithinBudget(groups: readonly Candidate[][]): WikiPassageInput[] {
+function pickWithinBudget(
+  groups: readonly Candidate[][],
+  budget: PacketBudget,
+): WikiPassageInput[] {
   const picked: Candidate[] = [];
   let used = 0;
   const take = (c: Candidate, limit: number): void => {
@@ -100,14 +120,31 @@ function pickWithinBudget(groups: readonly Candidate[][]): WikiPassageInput[] {
   };
   const [primary = [], ...rest] = groups;
   for (const c of [...primary].sort((a, b) => b.score - a.score)) {
-    take(c, WIKI_BUDGET_CHARS * PRIMARY_SHARE);
+    take(c, budget.wikiBudgetChars * budget.primaryShare);
   }
   const others = rest.flat().sort((a, b) => b.score - a.score);
-  for (const c of others) take(c, WIKI_BUDGET_CHARS);
+  for (const c of others) take(c, budget.wikiBudgetChars);
   for (const c of [...primary].sort((a, b) => b.score - a.score)) {
-    if (!picked.includes(c)) take(c, WIKI_BUDGET_CHARS);
+    if (!picked.includes(c)) take(c, budget.wikiBudgetChars);
   }
   return picked.map(({ score: _score, ...p }) => p);
+}
+
+/**
+ * Select Wikipedia sections across candidate articles within `budget`, filtering out
+ * boilerplate headings (`See also`, `References`, etc.) and off-era sections.
+ * @internal exported for tests
+ */
+export function selectWikiPassages(
+  articles: readonly { wp: ParsedWikipediaArticle; cite: string }[],
+  terms: readonly string[],
+  span: readonly [number, number],
+  budget: PacketBudget = STANDARD_PACKET_BUDGET,
+): WikiPassageInput[] {
+  const groups = articles.map(({ wp, cite }) =>
+    sectionCandidates(wp, cite, terms, span, budget.sectionMaxChars),
+  );
+  return pickWithinBudget(groups, budget);
 }
 
 export interface ScriptoriumPacket {
@@ -123,6 +160,7 @@ export async function buildScriptoriumPacket(
   dossier: Dossier,
   pack: EvidencePack,
   glossaryStore: Vault,
+  budget: PacketBudget = STANDARD_PACKET_BUDGET,
 ): Promise<ScriptoriumPacket> {
   const topics = [
     ...new Set([...pack.deepWikiSections, ...pack.extraWikiSections].map((s) => s.topic)),
@@ -135,13 +173,11 @@ export async function buildScriptoriumPacket(
       .map((s) => [s.url as string, s.id]),
   );
   const addedSources: SourceCitation[] = [];
-  const groups: Candidate[][] = [];
-  const articles: ParsedWikipediaArticle[] = [];
+  const paired: { wp: ParsedWikipediaArticle; cite: string }[] = [];
   for (const topic of topics) {
     const hit = await vault.get("wikipedia", `en:${topic}`);
     if (hit.status !== "hit") continue;
     const wp = parseWikipediaBundle(hit.bytes, "en", { full: true });
-    articles.push(wp);
     let cite = existing.get(wp.url);
     if (!cite) {
       cite = `wp-en-${slugify(wp.title)}-${wp.revision}`;
@@ -155,9 +191,10 @@ export async function buildScriptoriumPacket(
       });
       existing.set(wp.url, cite);
     }
-    groups.push(sectionCandidates(wp, cite, terms, span));
+    paired.push({ wp, cite });
   }
-  const wikiPassages = pickWithinBudget(groups);
+  const wikiPassages = selectWikiPassages(paired, terms, span, budget);
+  const articles = paired.map((p) => p.wp);
   const topicSet = new Set(topics.map((t) => t.toLowerCase()));
   const picked = new Set(wikiPassages.map((w) => sectionKey(w.topic, w.heading)));
   const glossary = await buildGlossary(glossaryStore, glossaryTerms(articles, topicSet, picked));

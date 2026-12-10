@@ -34,6 +34,8 @@
     "synthesize:polities": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize-polities",
     "enrich": "node --env-file-if-exists=.env pipeline/src/cli.ts enrich",
     "knowledge:bench": "node --env-file-if-exists=.env pipeline/src/cli.ts knowledge-bench",
+    "knowledge:plan": "node pipeline/src/cli.ts knowledge-plan",
+    "knowledge:write": "node --env-file-if-exists=.env pipeline/src/cli.ts knowledge-write",
     "dev": "npm run --workspace=@palimpsest/web dev",
     "build": "npm run seed && npm run og && npm run --workspace=@palimpsest/web build",
     "og": "node pipeline/src/cli.ts og",

@@ -26,6 +26,30 @@ const JUDGE_SYSTEM = [
 ].join("\n");
 
 const NIM_TIMEOUT_MS = 600_000;
+const MAX_NIM_CONCURRENT = 2;
+const NIM_START_GAP_MS = process.env.VITEST ? 0 : 1_500;
+
+let nimActive = 0;
+let nimLastStart = 0;
+const nimWaiters: Array<() => void> = [];
+
+async function withNimPacing<T>(modelSpec: string, fn: () => Promise<T>): Promise<T> {
+  if (!modelSpec.startsWith("nvidia/")) return fn();
+  if (nimActive >= MAX_NIM_CONCURRENT) {
+    await new Promise<void>((resolve) => nimWaiters.push(resolve));
+  }
+  nimActive += 1;
+  try {
+    const startAt = Math.max(Date.now(), nimLastStart + NIM_START_GAP_MS);
+    nimLastStart = startAt;
+    const gap = startAt - Date.now();
+    if (gap > 0) await new Promise<void>((r) => setTimeout(r, gap));
+    return await fn();
+  } finally {
+    nimActive -= 1;
+    nimWaiters.shift()?.();
+  }
+}
 
 export async function judgeSentences(
   modelSpec: string,
@@ -39,17 +63,21 @@ export async function judgeSentences(
     "SENTENCES:",
     ...sentences.map((s, i) => `${i + 1}. ${s}`),
   ].join("\n");
-  const result = await completeJsonObject({
-    modelSpec,
-    systemPrompt: JUDGE_SYSTEM,
-    userPrompt: user,
-    maxTokens: 16_000,
-    reasoningEffort: "low",
-    timeoutMs: NIM_TIMEOUT_MS,
-    streamIdleTimeoutMs: 180_000,
-    stream: modelSpec.startsWith("nvidia/") ? true : undefined,
-    retries: 1,
-  });
+  const isNim = modelSpec.startsWith("nvidia/");
+  const result = await withNimPacing(modelSpec, () =>
+    completeJsonObject({
+      modelSpec,
+      systemPrompt: JUDGE_SYSTEM,
+      userPrompt: user,
+      maxTokens: 16_000,
+      reasoningEffort: "low",
+      timeoutMs: NIM_TIMEOUT_MS,
+      streamIdleTimeoutMs: 180_000,
+      stream: isNim ? true : undefined,
+      retries: isNim ? 5 : 3,
+      retryDelayMs: isNim ? 6_000 : 3_000,
+    }),
+  );
   const raw = Array.isArray(result.parsed)
     ? result.parsed
     : (result.parsed as { verdicts?: unknown }).verdicts;

@@ -973,7 +973,7 @@ export async function buildEvidencePack(dossier: Dossier, vault: Vault) {
 
 export type EvidencePack = Awaited<ReturnType<typeof buildEvidencePack>>["pack"];
 
-function buildAllowedSets(dossier: Dossier) {
+export function buildAllowedSets(dossier: Dossier) {
   return {
     sourceIds: new Set(dossier.sources.map((s) => s.id)),
     arcIds: new Set(dossier.connections.map((c) => c.id)),
@@ -987,7 +987,7 @@ function addAllCitations(target: Set<string>, items: readonly { citations: reado
   }
 }
 
-function collectUniqueSources(overlay: SynthesisOverlay): number {
+export function collectOverlayCitationIds(overlay: SynthesisOverlay): Set<string> {
   const ids = new Set<string>(overlay.historianIntro.citations);
   addAllCitations(ids, overlay.connectionInsights);
   addAllCitations(ids, overlay.entityBlurbs);
@@ -995,7 +995,11 @@ function collectUniqueSources(overlay: SynthesisOverlay): number {
   addAllCitations(ids, overlay.causalChain ?? []);
   addAllCitations(ids, overlay.deepInsights ?? []);
   addAllCitations(ids, overlay.mythVsEvidence ?? []);
-  return ids.size;
+  return ids;
+}
+
+function collectUniqueSources(overlay: SynthesisOverlay): number {
+  return collectOverlayCitationIds(overlay).size;
 }
 
 function applyFacetBriefings(dossier: Dossier, overlay: SynthesisOverlay): void {
@@ -1047,6 +1051,17 @@ function cloneInsightLists(overlay: SynthesisOverlay): {
   };
 }
 
+function mergeAddedSources(dossier: Dossier, overlay: SynthesisOverlay): void {
+  if (!overlay.addedSources || overlay.addedSources.length === 0) return;
+  const seenSources = new Set(dossier.sources.map((s) => s.id));
+  for (const src of overlay.addedSources) {
+    if (!seenSources.has(src.id)) {
+      dossier.sources.push(src);
+      seenSources.add(src.id);
+    }
+  }
+}
+
 function applyOverlayToDossier(dossier: Dossier, overlay: SynthesisOverlay): void {
   dossier.historianIntro = {
     headline: scrubMetaLeakProse(overlay.historianIntro.headline),
@@ -1085,6 +1100,8 @@ function applyOverlayToDossier(dossier: Dossier, overlay: SynthesisOverlay): voi
       ent.citations = [...blurb.citations];
     }
   }
+
+  mergeAddedSources(dossier, overlay);
 
   dossier.synthesisMeta = {
     model: overlay.model,
@@ -1452,6 +1469,7 @@ export function validateParsedOverlay(
   modelSpec: string,
   evidenceSha256: string,
   requireAllSections = true,
+  promptVersion = PROMPT_VERSION,
 ): { ok: true; overlay: SynthesisOverlay } | { ok: false; errors: string[] } {
   const base =
     typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
@@ -1464,7 +1482,7 @@ export function validateParsedOverlay(
     model: modelSpec,
     synthesizedAt: new Date().toISOString(),
     evidenceSha256,
-    promptVersion: PROMPT_VERSION,
+    promptVersion,
   };
   const parsedSchema = SynthesisOverlaySchema.safeParse(candidate);
   if (!parsedSchema.success) {
@@ -1498,6 +1516,7 @@ export function validateDossierCandidate(
   attestedYears?: ReadonlySet<number>,
   maxCompiledBytes = SIMULATED_DOSSIER_MAX_BYTES,
   requireAllSections = true,
+  promptVersion = PROMPT_VERSION,
 ):
   | { ok: true; overlay: SynthesisOverlay; compiledBytes: number }
   | { ok: false; errors: string[] } {
@@ -1507,6 +1526,7 @@ export function validateDossierCandidate(
     modelSpec,
     evidenceSha256,
     requireAllSections,
+    promptVersion,
   );
   if (!baseVerdict.ok) return baseVerdict;
 

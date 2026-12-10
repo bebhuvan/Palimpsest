@@ -602,6 +602,31 @@ describe("historical time, spherical geo & schema invariants", () => {
     });
     expect(verifySynthesisOverlay(richValid, allowed)).toEqual({ ok: true });
 
+    const withAddedSources = SynthesisOverlaySchema.parse({
+      ...valid,
+      historianIntro: { ...valid.historianIntro, citations: ["wpBaghdad", "wp-en-extra-99"] },
+      addedSources: [
+        {
+          id: "wp-en-extra-99",
+          source: "wikipedia",
+          title: "Wikipedia — Paper mill (rev 99)",
+          url: "https://en.wikipedia.org/wiki/Paper_mill",
+          license: "CC-BY-SA-4.0",
+          pdBasis: "cc-by-sa",
+        },
+      ],
+    });
+    expect(verifySynthesisOverlay(withAddedSources, allowed)).toEqual({ ok: true });
+    expect(
+      verifySynthesisOverlay(
+        {
+          ...withAddedSources,
+          historianIntro: { ...withAddedSources.historianIntro, citations: ["missing-id"] },
+        },
+        allowed,
+      ).ok,
+    ).toBe(false);
+
     const badOptional = verifySynthesisOverlay(
       {
         ...richValid,

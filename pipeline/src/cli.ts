@@ -17,6 +17,8 @@ import {
   runEnrich,
   runHarvestPolities,
   runKnowledgeBench,
+  runKnowledgePlanCommand,
+  runKnowledgeWriteCommand,
   runLibraryBuild,
   runLibraryDescribeTrial,
   runR2Sync,
@@ -660,6 +662,10 @@ if (command === "build") {
   await runSynthesizePolities(parsePolityCliArgs(process.argv.slice(3)));
 } else if (command === "knowledge-bench") {
   await runKnowledgeBench(process.argv.slice(3));
+} else if (command === "knowledge-plan") {
+  await runKnowledgePlanCommand();
+} else if (command === "knowledge-write") {
+  await runKnowledgeWriteCommand(process.argv.slice(3));
 } else if (command === "enrich") {
   await runEnrich(parseEnrichArgs(process.argv.slice(3)));
 } else if (command === "r2-sync") {
@@ -723,7 +729,7 @@ if (command === "build") {
   );
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
+    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, knowledge-plan, knowledge-write, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
   );
   process.exit(1);
 }

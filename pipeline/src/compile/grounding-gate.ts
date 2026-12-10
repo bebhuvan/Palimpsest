@@ -10,7 +10,7 @@ const SLASH_RANGE_RE =
 const ERA_SUFFIX_TOKEN =
   "(?:(B\\.?\\s*C\\.?(?:\\s*E\\.?)?|C\\.?\\s*E\\.?|A\\.?\\s*D\\.?)(?!\\w)|(a\\.\\s*C\\.|av\\.\\s*J\\.\\s*-\\s*C\\.|v\\.\\s*Chr\\.))";
 const ERA_RANGE_RE = new RegExp(
-  `\\b(\\d{1,4})(\\s*[–-]\\s*|\\s+(?:to|and|y|a|et|à|und|bis)\\s+)(\\d{1,4})\\s*${ERA_SUFFIX_TOKEN}`,
+  `\\b(\\d{1,4})(\\s*[–-]\\s*(?:(?:c\\.|ca\\.|circa)\\s*)?|\\s+(?:to|and|y|a|et|à|und|bis)\\s+)(\\d{1,4})\\s*${ERA_SUFFIX_TOKEN}`,
   "gi",
 );
 const BETWEEN_TEMPORAL_CUE_RE =
@@ -41,6 +41,7 @@ const CONTEXTUAL_3DIGIT_INFOBOX_RE =
 const CONTEXTUAL_3DIGIT_PAREN_RE =
   /\((?:(?:c\.|ca\.|circa|r\.|d\.|b\.|fl\.|until|since|about|around)\s*)?([1-9]\d{2})\)/gi;
 const FROM_TO_YEARS_RE = /\bfrom\s+([1-9]\d{2,3})\s+to\s+([1-9]\d{2,3})\b(?![.,]\d|\s*(?:%|°))/gi;
+const PAREN_RANGE_RE = /\(([1-9]\d{2,3})\s+(?:a|à|et|y|to|bis|und)\s+([1-9]\d{2,3})\)/gi;
 const CONTEXTUAL_3DIGIT_RES: readonly RegExp[] = [
   CONTEXTUAL_3DIGIT_PREP_RE,
   CONTEXTUAL_3DIGIT_TITLE_RE,
@@ -77,8 +78,17 @@ function addSignedYear(target: Set<number>, year: number, isBce: boolean): void 
   target.add(isBce ? -year : year);
 }
 
+function foldRegionalDigits(raw: string): string {
+  return raw.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (ch) =>
+    String.fromCharCode((ch.charCodeAt(0) & 0x0f) + 48),
+  );
+}
+
 function sanitizeTextForYears(raw: string): string {
-  return raw.replace(URL_RE, " ").replace(QID_RE, " ").replace(CITATION_ID_RE, " ");
+  return foldRegionalDigits(raw)
+    .replace(URL_RE, " ")
+    .replace(QID_RE, " ")
+    .replace(CITATION_ID_RE, " ");
 }
 
 function replaceBareRange(
@@ -106,16 +116,18 @@ function replaceBareRange(
 }
 
 function extractFromToYears(text: string, target: Set<number>): void {
-  for (const match of text.matchAll(FROM_TO_YEARS_RE)) {
-    const offset = match.index ?? 0;
-    const before = text.slice(Math.max(0, offset - 24), offset);
-    const after = text.slice(offset + match[0].length).trimStart();
-    if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_PHRASE_RE.test(after)) continue;
-    const a = Number(match[1]);
-    const b = Number(match[2]);
-    if (a >= 100 && b > a && b <= 2029) {
-      target.add(a);
-      target.add(b);
+  for (const re of [FROM_TO_YEARS_RE, PAREN_RANGE_RE]) {
+    for (const match of text.matchAll(re)) {
+      const offset = match.index ?? 0;
+      const before = text.slice(Math.max(0, offset - 24), offset);
+      const after = text.slice(offset + match[0].length).trimStart();
+      if (NON_YEAR_RANGE_PREFIX_RE.test(before) || UNIT_COUNT_PHRASE_RE.test(after)) continue;
+      const a = Number(match[1]);
+      const b = Number(match[2]);
+      if (a >= 100 && b > a && b <= 2029) {
+        target.add(a);
+        target.add(b);
+      }
     }
   }
 }
@@ -189,7 +201,7 @@ function extractYearsFromText(
     ERA_RANGE_RE,
     (_, aStr: string, connector: string, bStr: string, enEra?: string, mlBce?: string) => {
       const isBce = Boolean(mlBce) || /^B/i.test(enEra ?? "");
-      const isDashConnector = /^[–-]$/.test(connector.trim());
+      const isDashConnector = /^[–-]/.test(connector.trim());
       const a = Number(aStr);
       let b = Number(bStr);
       if (isDashConnector && aStr.length === 4 && bStr.length === 2) {

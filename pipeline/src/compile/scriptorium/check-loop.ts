@@ -1,5 +1,6 @@
 import { checkProse } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
+import { checkProseStringsHygiene } from "../llm-batch.ts";
 import { judgeSentences } from "./judge.ts";
 import { contentTrigrams, groundingCheck, splitSentences } from "./metrics.ts";
 import type { Passage } from "./passages.ts";
@@ -246,10 +247,17 @@ function mechanicalReasons(
   const readsForeign = row.item.passages().some((id) => foreign.has(id));
   const names = readsForeign ? [] : g.ungroundedNames;
   const banned = BANNED_RE.exec(row.sentence)?.[0];
+  const proseErrs: string[] = [];
+  checkProse([row.sentence], row.item.key, proseErrs);
+  checkProseStringsHygiene([row.sentence], proseErrs);
+  const extraProse = proseErrs.filter(
+    (e) => !banned || !e.toLowerCase().includes(banned.toLowerCase()),
+  );
   return [
     ...(META_RE.test(row.sentence) ? [META_FIX] : []),
     ...(repeats.has(`${row.item.key}\u0000${row.sentence}`) ? [REPEAT_FIX] : []),
     ...(banned ? [`uses the banned phrase "${banned}"; state the point directly`] : []),
+    ...extraProse,
     ...names.map((n) => `the name "${n}" appears in no passage`),
     ...g.ungroundedNumbers.map((n) => `the number ${n} appears in no passage`),
   ];
@@ -314,6 +322,13 @@ const REPAIR_SYSTEM = [
   'Return ONLY JSON: {"items":[{"key":string,"text":string,"passages":string[]}]} with one entry per item you were given.',
 ].join("\n");
 
+export function retryOptionsForModel(model: string): {
+  retries: number;
+  retryDelayMs?: number;
+} {
+  return model.startsWith("subq/") ? { retries: 4, retryDelayMs: 6_000 } : { retries: 1 };
+}
+
 async function repairFlagged(
   model: string,
   items: readonly ProseItem[],
@@ -343,7 +358,7 @@ async function repairFlagged(
     timeoutMs: 900_000,
     streamIdleTimeoutMs: 180_000,
     stream: model.startsWith("nvidia/") ? true : undefined,
-    retries: 1,
+    ...retryOptionsForModel(model),
   });
   const out = asRecord(res.parsed)?.items;
   const repaired: string[] = [];
@@ -402,6 +417,15 @@ function pruneEmptiedOptionalItems(draft: unknown): void {
   }
 }
 
+function isSensitiveEscalation(flag: SentenceFlag): boolean {
+  if (!SENSITIVE_RE.test(flag.sentence)) return false;
+  const repeatOnly =
+    !flag.judgedUnsupported &&
+    flag.reasons.length > 0 &&
+    flag.reasons.every((r) => r === REPEAT_FIX);
+  return !repeatOnly;
+}
+
 export async function runCheckLoop(
   draft: unknown,
   passages: readonly Passage[],
@@ -437,7 +461,7 @@ export async function runCheckLoop(
   outcome.stillFlagged = hard.length;
   outcome.judgeShortfall += second.judged - second.verdictsReturned;
   for (const flag of hard) {
-    if (SENSITIVE_RE.test(flag.sentence)) {
+    if (isSensitiveEscalation(flag)) {
       outcome.review.push(`${flag.key}: ${flag.sentence} [${flag.reasons.join("; ")}]`);
       continue;
     }
@@ -456,6 +480,7 @@ function hygieneOffenders(draft: unknown): string[] {
     .filter((item) => {
       const errs: string[] = [];
       checkProse([item.get()], item.key, errs);
+      checkProseStringsHygiene([item.get()], errs);
       return errs.length > 0 || BANNED_RE.test(item.get()) || /\bthe dossier\b/i.test(item.get());
     })
     .map((item) => item.key);
@@ -499,7 +524,7 @@ export async function repairSections(
     timeoutMs: 900_000,
     streamIdleTimeoutMs: 180_000,
     stream: model.startsWith("nvidia/") ? true : undefined,
-    retries: 1,
+    ...retryOptionsForModel(model),
   });
   const fixed = asRecord(asRecord(res.parsed)?.sections);
   if (!fixed) return [];

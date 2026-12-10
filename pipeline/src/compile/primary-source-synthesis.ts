@@ -91,12 +91,29 @@ const DEFAULT_BRIEFING_MAX_USD = 2.0;
 const DECODER = new TextDecoder();
 const FLAGSHIP_SLUG_SET = new Set(PHASE9_FLAGSHIP_DOSSIER_SLUGS);
 
-const ZEITGEIST_TARGET_YEARS: readonly Year[] = [
+const CORE_ZEITGEIST_YEARS: readonly Year[] = [
   -3000, -2600, -2100, -1750, -1500, -1200, -1000, -700, -500, -480, -323, -250, -100, -44, 100,
   200, 350, 500, 645, 750, 780, 830, 900, 1000, 1066, 1150, 1200, 1258, 1300, 1348, 1380, 1450,
   1492, 1519, 1526, 1543, 1580, 1605, 1648, 1690, 1750, 1776, 1789, 1815, 1839, 1848, 1857, 1868,
   1884, 1905, 1919, 1929, 1939, 1947, 1955, 1960, 1969, 1989, 1991, 2020,
 ];
+
+function buildZeitgeistTargetYears(): readonly Year[] {
+  const set = new Set<number>(CORE_ZEITGEIST_YEARS);
+  const addRange = (start: number, end: number, step: number): void => {
+    for (let y = start; y <= end; y += step) {
+      if (y !== 0) set.add(y);
+    }
+  };
+  addRange(-3000, -1000, 100);
+  addRange(-950, 500, 50);
+  addRange(520, 1400, 20);
+  addRange(1405, 1800, 5);
+  addRange(1802, 2020, 2);
+  return [...set].sort((a, b) => a - b) as Year[];
+}
+
+const ZEITGEIST_TARGET_YEARS: readonly Year[] = buildZeitgeistTargetYears();
 
 type SourceBriefingScope = "dossier" | "polity" | "culture";
 

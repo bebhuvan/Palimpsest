@@ -1195,7 +1195,11 @@ export async function compileCultureArtifacts(
   for (const era of CULTURE_SHARD_ERAS) {
     const bounds = CULTURE_ERA_BOUNDS[era];
     const eraWorks = allWorks.filter((w) => cultureShardEraForYear(w.year) === era);
-    const eraZeitgeists = zeitgeists.filter((z) => z.year >= bounds.from && z.year <= bounds.to);
+    const eraZeitgeistsAll = zeitgeists.filter((z) => z.year >= bounds.from && z.year <= bounds.to);
+    const eraZeitgeists =
+      eraZeitgeistsAll.length <= 20
+        ? eraZeitgeistsAll
+        : eraZeitgeistsAll.filter((_, idx) => idx % Math.ceil(eraZeitgeistsAll.length / 20) === 0);
     const balanced = selectBalancedWorksForEra(eraWorks, MAX_SHARD_CANDIDATE_WORKS);
     eraShards.set(
       era,

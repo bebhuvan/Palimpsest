@@ -308,6 +308,18 @@ export {
   sanitizeFtsQuery,
 } from "./search.ts";
 export {
+  type ShortHistoriesIndex,
+  ShortHistoriesIndexSchema,
+  type ShortHistory,
+  ShortHistorySchema,
+  type ShortHistorySummary,
+  ShortHistorySummarySchema,
+  STORY_DIMENSION_LABELS,
+  STORY_DIMENSIONS,
+  type StoryDimension,
+  StoryDimensionSchema,
+} from "./stories.ts";
+export {
   checkProse,
   type SynthesisOverlay,
   SynthesisOverlaySchema,

@@ -51,6 +51,7 @@ const NAV: readonly { id: string; label: string; href: string; line: string; ico
 ];
 
 const MORE = [
+  { id: "stories", label: "Short histories", href: "/stories" },
   { id: "explore", label: "Search everything", href: "/explore" },
   { id: "about", label: "About", href: "/about" },
   { id: "credits", label: "Credits", href: "/credits" },

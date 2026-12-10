@@ -22,6 +22,7 @@ import {
   runLibraryBuild,
   runLibraryDescribeTrial,
   runR2Sync,
+  runShortHistoriesBatch,
   runSynthesize,
   runSynthesizePolities,
   runVisionGuidesBatch,
@@ -729,6 +730,17 @@ if (command === "build") {
   );
   console.log(
     `Library OK: ${report.books} books from ${report.collections.length} collections; report in data/research/library-report.json`,
+  );
+} else if (command === "short-histories") {
+  const limitRaw = process.argv[3];
+  const limit = limitRaw ? Number(limitRaw) : undefined;
+  const model = process.argv[4] ?? "meta/muse-ember-1.1";
+  const result = await runShortHistoriesBatch(process.cwd(), {
+    model,
+    ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+  });
+  console.log(
+    `Short Histories complete: attempted=${result.attempted}, written=${result.written}, failed=${result.failed}`,
   );
 } else if (command === "vision-guides") {
   const limitRaw = process.argv[3];

@@ -97,6 +97,7 @@ import {
   writePmtilesStub,
 } from "./seed-data-tables.ts";
 import { emitSeoFiles, type SeoCatalog } from "./seo-files.ts";
+import { compileShortHistories } from "./short-histories.ts";
 import { pruneTrailStopLinks } from "./trail-links.ts";
 import { applyVisionGuideToMedia, loadVisionGuides } from "./vision-guides.ts";
 
@@ -742,6 +743,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
+  compileShortHistories(rootDir, apiOutData, apiOutWeb);
   const entitySlugs = writeEntitiesWithVisionGuides(
     rootDir,
     apiOutData,

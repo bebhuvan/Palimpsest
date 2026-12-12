@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ageFor,
-  ageProgress,
-  binMax,
-  coverage,
-  FIRST_YEAR,
-  windowAround,
-} from "../src/lib/time-bar.ts";
+import { ageFor, binMax, coverage, FIRST_YEAR, windowAround } from "../src/lib/time-bar.ts";
 
 describe("time bar arithmetic", () => {
   it("puts a boundary year in the age it opens, BCE years in the ancient world", () => {
@@ -14,7 +7,6 @@ describe("time bar arithmetic", () => {
     expect(ageFor(1449).id).toBe("medieval");
     expect(ageFor(-44).id).toBe("ancient");
     expect(ageFor(-9000).id).toBe("ancient");
-    expect(ageProgress(1625)).toBeCloseTo(0.5);
   });
 
   it("counts a span in every year it covers, across the BCE/CE line and the ends of history", () => {

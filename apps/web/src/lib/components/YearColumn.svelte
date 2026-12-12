@@ -1,13 +1,14 @@
 <script lang="ts">
 import type { MapLens, Year } from "@palimpsest/schema";
-import { ageFor, ageProgress, yearLabel } from "#lib/time-bar.ts";
+import { ageFor, yearLabel } from "#lib/time-bar.ts";
 import CultureDoor from "./CultureDoor.svelte";
 import LensPanel from "./LensPanel.svelte";
 
 /**
- * The atlas's left column (Daylight Home): the year being read, large; the age it falls in as an
- * era bar; the six lenses; and the map's key at the foot. With a story open (`compact`) the column
- * narrows, the year steps down a size and the era bar gives way to one italic line.
+ * The atlas's left column (Daylight Home): the year being read, large; the age it falls in as one
+ * italic line (the time bar below the map is the only scale, so this column draws none); the six
+ * lenses; and the map's key at the foot. With a story open (`compact`) the column narrows and the
+ * year steps down a size.
  */
 interface Props {
   year: Year;
@@ -20,7 +21,6 @@ interface Props {
 
 const { year, realms, lens, counts, compact, onSelectLens }: Props = $props();
 const age = $derived(ageFor(year));
-const progress = $derived(ageProgress(year));
 const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")} realms`);
 </script>
 
@@ -41,16 +41,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   {#if compact}
     <p class="age-line">{age.short}{#if realmWord}&nbsp;· {realmWord}{/if}</p>
   {:else}
-    <div class="era-bar" role="img" aria-label={`${age.name}, ${yearLabel(age.from)} to ${yearLabel(age.to)}`}>
-      <i class="track"></i>
-      <i class="fill" style:width={`${progress * 100}%`}></i>
-      <i class="tick start"></i>
-      <i class="tick end"></i>
-      <i class="point" style:left={`${progress * 100}%`}></i>
-      <span class="label from">{yearLabel(age.from)}</span>
-      <span class="age">{age.name}</span>
-      <span class="label to">{yearLabel(age.to)}</span>
-    </div>
+    <p class="age-line">{age.name}, <span class="span">{yearLabel(age.from)}–{yearLabel(age.to)}</span></p>
   {/if}
 
   <LensPanel variant="list" {lens} {counts} {onSelectLens} />
@@ -136,80 +127,10 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     font-style: italic;
     font-size: var(--fs-small);
     color: var(--map-label);
+    text-wrap: balance;
   }
-
-  /* The era bar: the age from end to end, ink up to the year, a vermilion point at the year. */
-  .era-bar {
-    position: relative;
-    height: 34px;
-    margin-top: var(--s-5);
-  }
-  .era-bar i {
-    position: absolute;
-    display: block;
-  }
-  .track {
-    left: 0;
-    right: 0;
-    top: 5px;
-    height: 1px;
-    background: var(--line-strong);
-  }
-  .fill {
-    left: 0;
-    top: 4.5px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--ink);
-  }
-  .tick {
-    top: 1px;
-    width: 1px;
-    height: 9px;
-  }
-  .tick.start {
-    left: 0;
-    background: var(--ink);
-  }
-  .tick.end {
-    right: 0;
-    background: var(--ghost);
-  }
-  .point {
-    top: 5.5px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--rubric);
-    transform: translate(-50%, -50%);
-    box-shadow:
-      0 0 0 2.5px var(--paper),
-      0 0 0 3.5px var(--rubric);
-    transition: left var(--t-base) var(--ease);
-  }
-  .from,
-  .to {
-    position: absolute;
-    top: 17px;
-    font-size: var(--fs-micro);
-    color: var(--muted);
-  }
-  .from {
-    left: 0;
-  }
-  .to {
-    right: 0;
-  }
-  .age {
-    position: absolute;
-    left: 50%;
-    top: 14px;
-    transform: translateX(-50%);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-ui);
+  .span {
     white-space: nowrap;
-    color: var(--map-label);
   }
 
   .key {

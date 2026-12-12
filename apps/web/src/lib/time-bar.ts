@@ -26,12 +26,6 @@ export function ageFor(year: number): Age {
   return AGES[0];
 }
 
-/** How far through its age a year lies, 0 to 1. */
-export function ageProgress(year: number): number {
-  const age = ageFor(year);
-  return Math.max(0, Math.min(1, (year - age.from) / (age.to - age.from)));
-}
-
 /** "1543", "44 BCE": the years on scales and captions. */
 export function yearLabel(year: number): string {
   return year < 0 ? `${-year} BCE` : String(year);

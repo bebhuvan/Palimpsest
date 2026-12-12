@@ -253,13 +253,8 @@ function formatCompactPop(pop: number): string {
       <div class="mast-top">
         <div class="mast-badges">
           <span class="gz-kicker">Beneath this spot</span>
-          {#if ground}
-            <span class="badge-pill" class:snapped={ground.snappedKm > 0}>
-              {ground.snappedKm > 0 ? `Coastal snap (${ground.snappedKm} km)` : "0.5° Exact Cell"}
-            </span>
-            <span class="source-pill">
-              {ground.source === "d1" ? "D1 Edge" : "Static Shards"}
-            </span>
+          {#if ground && ground.snappedKm > 0}
+            <span class="badge-pill">Nearest land, {ground.snappedKm} km away</span>
           {/if}
           {#if loading}
             <span class="loading-pill">Updating…</span>
@@ -293,7 +288,7 @@ function formatCompactPop(pop: number): string {
           {locating ? "Locating…" : "My location"}
         </button>
         <button type="button" class="action-btn" onclick={() => void handleCopyLink()}>
-          {copied ? "Copied!" : "Copy Link"}
+          {copied ? "Link copied" : "Copy link"}
         </button>
         {#if ground}
           <button
@@ -340,13 +335,11 @@ function formatCompactPop(pop: number): string {
 
         {#if ground.isOcean}
           <div class="ocean-card">
-            <h3 class="serif ocean-title">{seaBasin ? seaBasin.name : "Open Maritime & Unmapped Waters"}</h3>
+            <h3 class="serif ocean-title">{seaBasin ? seaBasin.name : "Open sea"}</h3>
             <p>
               {seaBasin ? seaBasin.note : ""}
-              No consolidated Cliopatria territorial boundary covers cell
-              <span class="tabular">{formatCoords(ground.cellCoords)}</span>.
-              Palimpsest leaves open seas free of invented borders—browse nearby coastal cities,
-              linguistic horizons, primary archives, or maritime origin trails below.
+              No realm's border is drawn over this water, and Palimpsest does not invent one. The
+              coasts, cities, languages and letters nearby are below.
             </p>
             {#if matchedSeaTrails.length > 0 && onSelectTrail}
               <div class="ocean-trails">
@@ -437,15 +430,15 @@ function formatCompactPop(pop: number): string {
 
             <div class="timeline-caption tabular">
               {#if hoveredStratum}
-                <strong>{hoveredStratum.name}</strong> · {formatYearSpan(hoveredStratum.from, hoveredStratum.to)} · Click to jump to peak ({formatYear(hoveredStratum.peakYear)})
+                <strong>{hoveredStratum.name}</strong> · {formatYearSpan(hoveredStratum.from, hoveredStratum.to)}
               {:else}
-                Click any stratum bar to scrub to its peak year · Marker at <strong>{formatYear(year)}</strong>
+                Choose a bar to turn the globe to that realm's height.
               {/if}
             </div>
           </div>
 
           <div class="sub-block">
-            <h3 class="sub-label">Active Polities in {formatYear(year)}</h3>
+            <h3 class="sub-label">Ruling here in {formatYear(year)}</h3>
             {#if liveActiveStrata.length > 0}
               <div class="active-strata-list">
                 {#each liveActiveStrata as s (`active-${s.polityId}-${s.from}-${s.to}`)}
@@ -470,7 +463,7 @@ function formatCompactPop(pop: number): string {
                           rel="noreferrer"
                           class="meta-link"
                         >
-                          Wikidata {s.qid} ↗
+                          Wikidata ↗
                         </a>
                       {/if}
                       {#if s.slug && onSelectPolity}
@@ -490,7 +483,7 @@ function formatCompactPop(pop: number): string {
                           class="chip-action"
                           onclick={() => onSelectDossier(dossierSlug, s.peakYear)}
                         >
-                          Open Dossier →
+                          Open the dossier →
                         </button>
                       {/if}
                       {#if s.entitySlug}
@@ -516,79 +509,45 @@ function formatCompactPop(pop: number): string {
           </div>
 
           <div class="sub-block">
-            <h3 class="sub-label">Chronological Sovereignty Stack</h3>
-            <ul class="stack-list">
+            <h3 class="sub-label">Every realm, in order</h3>
+            <ol class="stack-list">
               {#each sortedStrata as s (`stack-${s.polityId}-${s.from}-${s.to}`)}
                 {@const isActive = year >= s.from && year <= s.to}
-                <li>
-                  <div
-                    class="stack-row"
-                    class:active={isActive}
-                    role="button"
-                    tabindex="0"
+                <li class="stack-row" class:active={isActive}>
+                  <button
+                    type="button"
+                    class="stack-span tabular"
+                    aria-label={`Turn the globe to ${formatYear(s.peakYear)}`}
                     onclick={() => onSelectYear(s.peakYear)}
-                    onkeydown={(ev) => {
-                      if (ev.key === "Enter" || ev.key === " ") {
-                        ev.preventDefault();
-                        onSelectYear(s.peakYear);
-                      }
-                    }}
                   >
-                    <div class="stack-main">
-                      <span class="stack-span tabular">{formatYearSpan(s.from, s.to)}</span>
-                      <strong class="stack-name">{s.name}</strong>
-                      {#if s.nativeLabel}
-                        <span class="stack-native">{s.nativeLabel}</span>
-                      {/if}
-                    </div>
-                    <div class="stack-meta">
-                      {#if s.qid}
-                        <span class="qid-tag tabular">{s.qid}</span>
-                      {/if}
-                      {#if s.slug && onSelectPolity}
-                        {@const politySlug = s.slug}
-                        <button
-                          type="button"
-                          class="mini-link"
-                          onclick={(ev) => {
-                            ev.stopPropagation();
-                            onSelectPolity(politySlug, s.peakYear);
-                          }}
-                        >
-                          Brief →
-                        </button>
-                      {/if}
-                      {#if s.dossierSlug}
-                        {@const dossierSlug = s.dossierSlug}
-                        <button
-                          type="button"
-                          class="mini-link"
-                          onclick={(ev) => {
-                            ev.stopPropagation();
-                            onSelectDossier(dossierSlug, s.peakYear);
-                          }}
-                        >
-                          Dossier →
-                        </button>
-                      {/if}
-                      {#if s.entitySlug}
-                        {@const entitySlug = s.entitySlug}
-                        <button
-                          type="button"
-                          class="mini-link"
-                          onclick={(ev) => {
-                            ev.stopPropagation();
-                            onPeekEntity(entitySlug);
-                          }}
-                        >
-                          Open
-                        </button>
-                      {/if}
-                    </div>
-                  </div>
+                    {formatYearSpan(s.from, s.to)}
+                  </button>
+                  <span class="stack-main">
+                    {#if s.slug && onSelectPolity}
+                      {@const politySlug = s.slug}
+                      <button type="button" class="stack-name" onclick={() => onSelectPolity(politySlug, s.peakYear)}>
+                        {s.name}
+                      </button>
+                    {:else if s.dossierSlug}
+                      {@const dossierSlug = s.dossierSlug}
+                      <button type="button" class="stack-name" onclick={() => onSelectDossier(dossierSlug, s.peakYear)}>
+                        {s.name}
+                      </button>
+                    {:else if s.entitySlug}
+                      {@const entitySlug = s.entitySlug}
+                      <button type="button" class="stack-name" onclick={() => onPeekEntity(entitySlug)}>
+                        {s.name}
+                      </button>
+                    {:else}
+                      <span class="stack-name plain">{s.name}</span>
+                    {/if}
+                    {#if s.nativeLabel}
+                      <span class="stack-native">{s.nativeLabel}</span>
+                    {/if}
+                  </span>
                 </li>
               {/each}
-            </ul>
+            </ol>
           </div>
         {/if}
       </section>
@@ -602,7 +561,7 @@ function formatCompactPop(pop: number): string {
                 class="chip-action"
                 onclick={() => onSelectDossier(dossierSlug, jumpYear)}
               >
-                Open Dossier →
+                Open the dossier →
               </button>
             {/if}
             {#if entitySlug}
@@ -748,7 +707,7 @@ function formatCompactPop(pop: number): string {
       {#if ground.nearbyDossiers.length > 0}
         <section class="section">
           <div class="section-head">
-            <h2 class="gz-kicker section-label">Nearest Curated Dossiers</h2>
+            <h2 class="gz-kicker section-label">Nearest dossiers</h2>
             <span class="count-meta tabular">{ground.nearbyDossiers.length} dossiers</span>
           </div>
           <div class="dossier-list">
@@ -773,7 +732,7 @@ function formatCompactPop(pop: number): string {
       {@const extLinks = externalCoordLinks(ground.coords)}
       <section class="section">
         <div class="section-head">
-          <h2 class="gz-kicker section-label">Explore This Coordinate Further</h2>
+          <h2 class="gz-kicker section-label">More about this place</h2>
           <span class="count-meta tabular">
             {#if nearbyWiki && nearbyWiki.places.length > 0}
               {nearbyWiki.places.length} nearby
@@ -854,13 +813,9 @@ function formatCompactPop(pop: number): string {
     flex-wrap: wrap;
   }
   .badge-pill,
-  .source-pill,
   .loading-pill {
     font-size: var(--fs-data);
     color: var(--muted);
-  }
-  .badge-pill.snapped {
-    color: var(--kind-event);
   }
   .loading-pill {
     font-family: var(--serif);
@@ -1155,85 +1110,72 @@ function formatCompactPop(pop: number): string {
     display: flex;
     flex-direction: column;
   }
+  /* Who held this ground: a column of dates and a column of names, one row a realm. The date
+     turns the globe to that realm's height; the name opens it. The realm holding the year being
+     read is marked by a vermilion rule. */
   .stack-row {
     position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 0;
+    display: grid;
+    grid-template-columns: 8em minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 16px;
+    padding: 9px 0;
     border-top: 1px solid var(--line);
-    cursor: pointer;
-    font-size: var(--fs-data);
-  }
-  .stack-row:hover .stack-name {
-    color: var(--rubric-ink);
-  }
-  .stack-row.active .stack-name {
-    font-style: italic;
   }
   .stack-row.active::before {
     content: "";
     position: absolute;
     left: -10px;
-    top: 9px;
-    bottom: 9px;
+    top: 11px;
+    bottom: 11px;
     width: 2px;
     background: var(--rubric);
   }
+  .stack-span {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    font-size: var(--fs-data);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .stack-span:hover {
+    color: var(--rubric-ink);
+  }
   .stack-main {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
     flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
     min-width: 0;
   }
-  .stack-span {
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    font-weight: 400;
-    color: var(--muted);
-    white-space: nowrap;
-    font-variant-numeric: oldstyle-nums;
-  }
   .stack-name {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    font-weight: 400;
+    line-height: 1.3;
     color: var(--ink);
+    cursor: pointer;
     transition: color 180ms ease;
+  }
+  .stack-name.plain {
+    cursor: default;
+  }
+  button.stack-name:hover {
+    color: var(--rubric-ink);
+  }
+  .stack-row.active .stack-name {
+    color: var(--rubric-ink);
   }
   .stack-native {
     font-family: var(--serif);
     font-style: italic;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    color: var(--muted);
-  }
-  .stack-meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-  .qid-tag {
     font-size: var(--fs-data);
     color: var(--muted);
-  }
-  .mini-link {
-    padding: 0;
-    border: 0;
-    background: none;
-    font-size: var(--fs-data);
-    font-weight: 600;
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: var(--line-strong);
-    text-underline-offset: 4px;
-  }
-  .mini-link:hover {
-    color: var(--rubric-ink);
-    text-decoration-color: currentColor;
   }
   .city-grid,
   .lang-grid {

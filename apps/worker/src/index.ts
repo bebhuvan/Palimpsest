@@ -21,7 +21,16 @@ const DATA_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
 // The query parameters each D1 route reads; anything else is left out of its cache key.
 const SEARCH_PARAMS = ["q", "kind", "region", "from", "to", "limit"] as const;
 const GROUND_PARAMS = ["lat", "lon", "year"] as const;
-const CULTURE_PARAMS = ["year", "window", "q", "limit", "offset", "medium", "region"] as const;
+const CULTURE_PARAMS = [
+  "year",
+  "window",
+  "ids",
+  "q",
+  "limit",
+  "offset",
+  "medium",
+  "region",
+] as const;
 const NEARBY_WIKI_PARAMS = ["lat", "lon"] as const;
 const LIBRARY_PARAMS = ["year", "window", "axis", "region", "limit", "offset"] as const;
 

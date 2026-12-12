@@ -2,20 +2,23 @@
 import {
   CULTURE_REPOSITORY_LABELS,
   type CultureWork,
+  formatYear,
   type PdBasis,
   REGION_LABELS,
 } from "@palimpsest/schema";
 import { REGION_TONE } from "#lib/glaze.ts";
-import { readableExcerpt } from "#lib/culture-text.ts";
+import { readableDescription, readableExcerpt, readableNote } from "#lib/culture-text.ts";
 import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
   work: CultureWork;
   /** `plate` for a gallery column (picture first); `row` for a catalogue list of texts. */
   variant?: "plate" | "row";
+  /** Off where a heading already names the region the work belongs to. */
+  showRegion?: boolean;
 }
 
-const { work, variant = "plate" }: Props = $props();
+const { work, variant = "plate", showRegion = true }: Props = $props();
 
 const EXCERPT_PREVIEW_LEN = 200;
 const LICENCE_WORDS: Record<PdBasis, string> = {
@@ -40,7 +43,9 @@ const globeHref = $derived(
 /* With a picture or a description already speaking for the work, a long excerpt (often raw OCR)
    waits behind "Read the excerpt"; alone, it shows its opening lines. */
 const excerpt = $derived(readableExcerpt(work.excerpt));
-const excerptFolded = $derived(Boolean(excerpt && (work.description || work.imageThumbUrl || work.imageUrl)));
+const description = $derived(readableDescription(work.description));
+const note = $derived(readableNote(work.fromTheSourceNote));
+const excerptFolded = $derived(Boolean(excerpt && (description || work.imageThumbUrl || work.imageUrl)));
 const isLongExcerpt = $derived((excerpt?.length ?? 0) > EXCERPT_PREVIEW_LEN);
 const displayedExcerpt = $derived.by(() => {
   if (!excerpt) return "";
@@ -53,11 +58,15 @@ const displayedExcerpt = $derived.by(() => {
 /* The form ("oil on wood") is dropped when the description already opens with it. */
 const showForm = $derived.by(() => {
   const form = work.form.trim().toLowerCase().replace(/[\s,;.]+$/, "");
-  return !(work.description ?? "").trim().toLowerCase().startsWith(form);
+  return !(description ?? "").toLowerCase().startsWith(form);
 });
 /* Museum date strings arrive raw ("ca.1535–45", "circa 1600"); set them one way: "c. 1535–45". */
+/* A letter's dateline ("Laus Deo this 16th of December, 1607. Bantam.") is the letter's own
+   words, not a date to set in the label line; past a short date the year stands in. */
 const dateText = $derived(
-  work.dateLabel
+  work.dateLabel.length > 28
+    ? formatYear(work.year)
+    : work.dateLabel
     .replace(/\b(?:ca|circa)\.?\s*(?=\d)/gi, "c. ")
     .replace(/\s*;\s*/g, "; ")
     .replace(/\s+/g, " ")
@@ -110,7 +119,7 @@ const doors = $derived([
 
   <!-- One label line (where, when), the title, then who made it and what it is. -->
   <div class="c-head">
-  <p class="label-line"><span class="region">{REGION_LABELS[work.region]}</span><span class="when">{dateText}</span></p>
+  <p class="label-line">{#if showRegion}<span class="region">{REGION_LABELS[work.region]}</span>{/if}<span class="when">{dateText}</span></p>
   <h3 class="title">
     <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{work.title}</a>
   </h3>
@@ -131,8 +140,8 @@ const doors = $derived([
     </blockquote>
   {/if}
 
-  {#if work.description}
-    <p class="description">{work.description}</p>
+  {#if description}
+    <p class="description">{description}</p>
   {/if}
 
   {#if excerpt}
@@ -169,8 +178,8 @@ const doors = $derived([
     </video>
   {/if}
 
-  {#if work.fromTheSourceNote}
-    <p class="source-note"><span class="gz-label">From the source</span> {work.fromTheSourceNote}</p>
+  {#if note}
+    <p class="source-note">{note}</p>
   {/if}
 
   </div>
@@ -181,12 +190,11 @@ const doors = $derived([
     <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>
     · <span title={`${work.license}; date ${work.datePrecision}`}>{licenceWords}</span>{#if language} · in {language}{/if}
   </p>
-
   <div class="doors">
     <a href={globeHref} class="globe-link">On the globe <span aria-hidden="true">→</span></a>
     {#if doors.length > 0}
       <details class="fold more">
-        <summary>{doors.length} {doors.length === 1 ? "page" : "pages"} in the atlas</summary>
+        <summary>In the atlas</summary>
         <ul>
           {#each doors as door (door.href)}
             <li><span class="kind">{door.kind}</span> <a href={door.href} class="text-link">{door.name}</a></li>
@@ -232,14 +240,23 @@ const doors = $derived([
 {/if}
 
 <style>
+  /* A plate is the picture, then its caption; no rule above it, the gallery's gaps set it apart. */
   .entry {
     display: flex;
     flex-direction: column;
     gap: 0;
     min-width: 0;
-    padding: var(--s-5) 0 var(--s-7);
-    border-top: 1px solid var(--line);
-    break-inside: avoid;
+  }
+  .entry:not(.row) .form {
+    display: none;
+  }
+  /* A caption keeps to three lines of description; the rest is a click away at the source. */
+  .entry:not(.row) .description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
   /* A steady 5:4 frame on the paper's grey field, so every plate in a column shares one rhythm
      and the list does not jump as lazy pictures arrive. */
@@ -356,21 +373,20 @@ const doors = $derived([
     background: var(--field);
   }
   .source-note {
-    margin: 6px 0 0;
-    padding-left: 14px;
-    border-left: 1px solid var(--deep);
+    margin: var(--s-3) 0 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.52;
+    line-height: 1.55;
     color: var(--ink-2);
+    text-wrap: pretty;
   }
-  .source-note .gz-label {
-    display: block;
-    margin-bottom: 2px;
-    color: var(--deep);
-  }
+  /* The foot: the credit and the ways into the atlas, on one line where they fit. */
   .foot {
-    margin-top: var(--s-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 20px;
+    margin-top: var(--s-3);
   }
   /* A catalogue row (texts, letters, music): the work's head on the left, what it says on the
      right, the credit under it; a picture, if any, shrinks to a small plate beside the head. */
@@ -382,7 +398,8 @@ const doors = $derived([
       "head foot";
     grid-template-rows: auto 1fr;
     column-gap: var(--s-8);
-    padding: var(--s-5) 0 var(--s-6);
+    padding: var(--s-5) 0;
+    border-top: 1px solid var(--line);
   }
   .entry.row .c-head {
     grid-area: head;
@@ -435,7 +452,6 @@ const doors = $derived([
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 20px;
-    margin-top: 2px;
   }
   .globe-link {
     display: inline-flex;
@@ -477,7 +493,8 @@ const doors = $derived([
   .fold summary:hover {
     color: var(--rubric-ink);
   }
-  .more[open] {
+  .more[open],
+  .doors:has(.more[open]) {
     flex-basis: 100%;
   }
   .more ul {

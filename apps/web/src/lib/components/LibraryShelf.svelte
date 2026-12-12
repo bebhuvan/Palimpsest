@@ -18,9 +18,11 @@ import { iaCoverUrl, iaReadUrl, queryLibrary } from "#lib/library-client.ts";
 interface Props {
   year: Year;
   windowYears: number;
+  /** The part's numeral on the Culture page, after "Things made" and "Words written". */
+  numeral?: string | undefined;
 }
 
-const { year, windowYears }: Props = $props();
+const { year, windowYears, numeral }: Props = $props();
 
 const PAGE_SIZE = 12;
 const AXIS_LABELS: Record<LibraryAxis, string> = {
@@ -102,31 +104,30 @@ const hasMore = $derived(
 {#if !unavailable}
   <section class="library" aria-labelledby="library-heading">
     <header class="library-head">
-      <p class="gz-kicker">From the great libraries</p>
-      <h2 id="library-heading">Books on the shelf around {formatYear(year)}</h2>
-      <p class="library-intro">
-        Scanned by university and research libraries and read free at the Internet Archive.
-        <strong>Printed then</strong> shows books printed in these years; <strong>About this time</strong>
-        shows books whose library subject headings are about these years, whenever they were printed.
-        Short notes and English display titles are machine-written from each book's opening pages, with the original catalogue title underneath.
-      </p>
+      <h2 id="library-heading">{#if numeral}<span class="part-n">{numeral}</span>{/if}On the shelf</h2>
+      <p class="part-note">Books scanned by the great libraries, free to read at the Internet Archive</p>
     </header>
+    <p class="library-intro">
+      <em>Printed then</em> lists books printed around {formatYear(year)}; <em>About this time</em>, books whose
+      library subjects concern these years, whenever printed. English titles and short notes are machine-written
+      from each book's opening pages; the catalogue title stands beneath.
+    </p>
 
     <div class="library-controls">
       <div class="axis-switch" role="group" aria-label="Which date puts a book on the shelf">
         {#each ["printed", "about"] as const as a (a)}
-          <button type="button" class="gz-tab" aria-pressed={axis === a} onclick={() => chooseAxis(a)}>
+          <button type="button" class="word" aria-pressed={axis === a} onclick={() => chooseAxis(a)}>
             {AXIS_LABELS[a]}
           </button>
         {/each}
       </div>
       <nav class="region-strip" aria-label="Library books by world region">
-        <button type="button" class="region-pill" aria-pressed={region === "all"} onclick={() => chooseRegion("all")}>
+        <button type="button" class="word" aria-pressed={region === "all"} onclick={() => chooseRegion("all")}>
           All regions
         </button>
         {#each WORLD_REGIONS as r (r)}
           {#if (response?.regions[r] ?? 0) > 0 || region === r}
-            <button type="button" class="region-pill" aria-pressed={region === r} onclick={() => chooseRegion(r)}>
+            <button type="button" class="word" aria-pressed={region === r} onclick={() => chooseRegion(r)}>
               {REGION_LABELS[r]} <span class="count tabular">{response?.regions[r]}</span>
             </button>
           {/if}
@@ -184,7 +185,7 @@ const hasMore = $derived(
       </ol>
       {#if hasMore}
         <div class="load-more-wrap">
-          <button type="button" class="gz-btn" disabled={loading} onclick={() => void load(true)}>
+          <button type="button" class="text-link" disabled={loading} onclick={() => void load(true)}>
             {loading ? "Loading…" : "More from the shelf"}
           </button>
           {#if appendFailed}<p class="gz-empty" role="status">Could not load more books. Try again.</p>{/if}
@@ -195,23 +196,46 @@ const hasMore = $derived(
 {/if}
 
 <style>
+  /* The same head as the Culture page's other parts: numeral and name over an ink rule. */
   .library {
-    margin-top: 48px;
-    padding-top: 28px;
-    border-top: 1px solid var(--line-strong);
+    margin-top: var(--s-10);
+  }
+  .library-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: var(--s-5);
   }
   .library-head h2 {
-    font: var(--type-title);
-    margin: 8px 0 10px;
-    line-height: 1.1;
-  }
-  .library-head .gz-kicker {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
     margin: 0;
+    font: var(--type-title);
+    letter-spacing: -0.012em;
+  }
+  .part-n {
+    font-style: italic;
+    font-weight: 300;
     color: var(--rubric-ink);
   }
+  .part-note {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
   .library-intro {
-    margin: 0 0 16px;
-    max-width: 44em;
+    margin: 0 0 var(--s-4);
+    max-width: 40em;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.55;
     color: var(--ink-2);
   }
   .library-controls {
@@ -219,26 +243,42 @@ const hasMore = $derived(
     flex-direction: column;
     gap: 10px;
   }
+  /* The choices are words in a line, the chosen one underlined in vermilion: no buttons. */
   .axis-switch,
   .region-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 0 22px;
   }
-  .region-pill {
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: transparent;
+  .word {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-height: 40px;
+    padding: 10px 0 0;
+    border: 0;
+    border-bottom: 1.5px solid transparent;
+    background: none;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
     color: var(--ink-2);
-    font: inherit;
-    font-size: var(--fs-data);
+    white-space: nowrap;
     cursor: pointer;
   }
-  .region-pill[aria-pressed="true"] {
-    border-color: var(--ink);
+  .axis-switch .word {
+    font-size: var(--fs-text);
+  }
+  .word:hover {
     color: var(--ink);
+  }
+  .word[aria-pressed="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--rubric);
+  }
+  .word .count {
+    font-family: var(--sans);
+    font-size: var(--fs-micro);
+    color: var(--faint);
   }
   .library-count {
     margin: 14px 0 4px;

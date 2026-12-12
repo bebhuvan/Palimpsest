@@ -37,6 +37,8 @@ interface ZeitgeistRow {
 
 interface ParsedCultureParams {
   year: Year;
+  /** Named works (a year overview's threads cite theirs by id); when set, the rest is ignored. */
+  ids?: string[];
   window: number;
   medium?: CultureMedium;
   region?: WorldRegion;
@@ -48,6 +50,9 @@ interface ParsedCultureParams {
 const DEFAULT_YEAR: Year = 1605;
 const DEFAULT_LIMIT = 48;
 const WORLD_REGION_SET = new Set<string>(WORLD_REGIONS);
+/** A thread names at most a handful of works; a year's three threads together stay under this. */
+const MAX_IDS = 24;
+const WORK_ID = /^[\w.:\-/]{1,160}$/;
 
 function repoToSource(repo: CultureRepository): SourceKind {
   if (repo === "wikimedia-commons") return "commons";
@@ -114,9 +119,19 @@ function parseCultureParams(url: URL): ParsedCultureParams | Response {
   );
   if (region === null) return errorResponse(400, "Invalid world region");
 
+  const rawIds = params.get("ids");
+  let ids: string[] | undefined;
+  if (rawIds !== null && rawIds.trim() !== "") {
+    ids = [...new Set(rawIds.split(",").map((id) => id.trim()))].filter((id) => id !== "");
+    if (ids.length > MAX_IDS || !ids.every((id) => WORK_ID.test(id))) {
+      return errorResponse(400, "Invalid ids parameter");
+    }
+  }
+
   return {
     year,
     window,
+    ...(ids ? { ids } : {}),
     q: (params.get("q") ?? "").trim(),
     limit,
     offset,
@@ -314,6 +329,33 @@ function buildCulturePayload(
   };
 }
 
+/** The named works, in the order asked for; ids the index does not hold are left out. */
+async function queryWorksById(
+  db: D1Database,
+  year: Year,
+  window: number,
+  ids: readonly string[],
+): Promise<CultureQueryResponse> {
+  const marks = ids.map(() => "?").join(",");
+  const rows = await db
+    .prepare(`SELECT id, payload_json FROM culture_works WHERE id IN (${marks})`)
+    .bind(...ids)
+    .all<{ id: string; payload_json: string }>();
+  const byId = new Map(
+    (rows.results ?? []).map((row) => [
+      row.id,
+      CultureWorkSchema.parse(JSON.parse(row.payload_json)),
+    ]),
+  );
+  const works = ids.flatMap((id) => byId.get(id) ?? []);
+  return CultureQueryResponseSchema.parse({
+    ...buildEmptyCultureResponse(year, window),
+    total: works.length,
+    works,
+    sources: buildResponseSources(works, undefined),
+  });
+}
+
 /**
  * Query D1 `culture_works`, `culture_fts`, and `culture_zeitgeist` for works matching a year window,
  * optional medium/region facets, and optional FTS5 full-text query, failing over to 503 if unseeded.
@@ -330,6 +372,12 @@ export async function handleCultureRequest(
   const edgeCache = request?.method === "GET" ? readEdgeCache() : undefined;
   const cached = edgeCache && request ? await edgeCache.match(request) : undefined;
   if (cached) return cached;
+
+  if (parsed.ids) {
+    const res = jsonResponse(await queryWorksById(db, parsed.year, parsed.window, parsed.ids));
+    await writeEdgeCache(edgeCache, request, res, ctx);
+    return res;
+  }
 
   const ftsQuery = sanitizeFtsQuery(parsed.q);
   if (parsed.q.length > 0 && ftsQuery === "") {

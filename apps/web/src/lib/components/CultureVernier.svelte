@@ -98,9 +98,6 @@ const chartBins = $derived.by(() => {
 
 const needleX = $derived(yearToWarpedSlider(year));
 
-const zeitgeistTicks = $derived(
-  (density?.zeitgeistYears ?? []).map((zy) => ({ year: zy, x: yearToWarpedSlider(zy) })),
-);
 
 function handleHistogramClick(ev: MouseEvent) {
   const svg = ev.currentTarget as SVGSVGElement;
@@ -154,11 +151,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
         <title>{formatYearSpan(item.bin.from, item.bin.to)}: {item.bin.count} works</title>
       </rect>
     {/each}
-    {#each zeitgeistTicks as tick (tick.year)}
-      <line x1={tick.x} x2={tick.x} y1="36" y2="40" class="essay-tick">
-        <title>Written overview: {formatYear(tick.year)}</title>
-      </line>
-    {/each}
     <line x1={needleX} x2={needleX} y1="0" y2="36" class="needle" />
   </svg>
 
@@ -172,8 +164,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     {#if hoveredBin}
       {formatYearSpan(hoveredBin.from, hoveredBin.to)}: {hoveredBin.count.toLocaleString("en")}
       {hoveredBin.count === 1 ? "work" : "works"}
-    {:else}
-      Touch the scale to turn the year; the short marks under the bars are years with a written overview.
     {/if}
   </p>
 
@@ -184,10 +174,9 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
       {@const p = prevYear}
       <button type="button" class="turn-btn prev" onclick={() => onChangeYear(p)}>
         <span class="arrow" aria-hidden="true">←</span>
-        <span class="turn-text">
-          <span class="gz-label">{prevIsEssay ? "Earlier overview" : "Year before"}</span>
-          <span class="turn-year">{formatYear(p)}</span>
-        </span>
+        <span class="turn-year" title={prevIsEssay ? "The previous year with a written overview" : undefined}
+          >{formatYear(p)}</span
+        >
       </button>
     {/if}
     <!-- The two choices read as a sentence, each one an underlined word to change. -->
@@ -219,10 +208,9 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     {#if nextYear !== null}
       {@const n = nextYear}
       <button type="button" class="turn-btn next" onclick={() => onChangeYear(n)}>
-        <span class="turn-text">
-          <span class="gz-label">{nextIsEssay ? "Later overview" : "Year after"}</span>
-          <span class="turn-year">{formatYear(n)}</span>
-        </span>
+        <span class="turn-year" title={nextIsEssay ? "The next year with a written overview" : undefined}
+          >{formatYear(n)}</span
+        >
         <span class="arrow" aria-hidden="true">→</span>
       </button>
     {/if}
@@ -233,6 +221,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
 
 <style>
   .vernier {
+    position: relative;
     margin: 0 0 8px;
   }
   .hist-svg {
@@ -257,10 +246,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .bin-bar.active {
     fill: var(--rubric);
     opacity: 0.85;
-  }
-  .essay-tick {
-    stroke: var(--lapis);
-    stroke-width: 1.4;
   }
   .needle {
     stroke: var(--rubric);
@@ -287,9 +272,12 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .hist-axis span:last-child {
     transform: translateX(-100%);
   }
+  /* What the pointer is over, said above the scale's right end, so the page never shifts. */
   .hist-status {
-    margin: 2px 0 0;
-    min-height: 1.5em;
+    position: absolute;
+    top: -1.9em;
+    right: 0;
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
@@ -301,7 +289,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     grid-template-areas: "prev gather next";
     align-items: center;
     gap: 12px 24px;
-    margin-top: 14px;
+    margin-top: 6px;
   }
   .turn-btn.prev {
     grid-area: prev;
@@ -317,7 +305,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .turn-btn {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-height: 44px;
     padding: 0;
     border: 0;
@@ -328,13 +316,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   }
   .turn-btn.next {
     text-align: right;
-  }
-  .turn-text {
-    display: flex;
-    flex-direction: column;
-  }
-  .turn-text .gz-label {
-    font-size: var(--fs-data);
   }
   .turn-year {
     font: var(--type-heading);

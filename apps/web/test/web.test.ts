@@ -10,7 +10,12 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { describe, expect, it, vi } from "vitest";
-import { readableExcerpt } from "../src/lib/culture-text.ts";
+import {
+  distinctWorks,
+  readableDescription,
+  readableExcerpt,
+  readableNote,
+} from "../src/lib/culture-text.ts";
 import {
   ageIn,
   bareTitle,
@@ -270,6 +275,53 @@ describe("readableExcerpt", () => {
     ).toBeNull();
     expect(readableExcerpt("My lord, out of the love I beare to some of youere frends")).toBe(
       "My lord, out of the love I beare to some of youere frends",
+    );
+  });
+});
+
+describe("culture entries shown once and only with real words", () => {
+  it("folds a work catalogued twice, under swapped titles, a volume number or one picture", () => {
+    const works = [
+      { title: "Malay Annals (Sejarah Melayu)", creator: "Tun Sri Lanang (tr. John Leyden)" },
+      { title: "The Ain-i-Akbari, Vol. 1", creator: "Abu'l-Fazl ibn Mubarak (tr. H. Blochmann)" },
+      {
+        title: "Mughal Prince & Persian Ambassador",
+        creator: "Mughal court",
+        imageUrl: "https://x/1.jpg",
+      },
+      { title: "Portrait of a Man", creator: "Anonymous" },
+      { title: "Sulalatus Salatin (Malay Annals)", creator: "Tun Sri Lanang" },
+      { title: "Ain-i-Akbari (Institutes of Akbar)", creator: "Abu'l-Fazl ibn Mubarak" },
+      {
+        title: "Reception of a Persian Ambassador",
+        creator: "The Met",
+        imageUrl: "https://x/1.jpg",
+      },
+      { title: "Portrait of a Man", creator: "Anonymous" },
+      { title: "Don Quixote", creator: "Miguel de Cervantes" },
+    ];
+    expect(distinctWorks(works).map((w) => w.title)).toEqual([
+      "Malay Annals (Sejarah Melayu)",
+      "The Ain-i-Akbari, Vol. 1",
+      "Mughal Prince & Persian Ambassador",
+      "Portrait of a Man",
+      "Portrait of a Man",
+      "Don Quixote",
+    ]);
+  });
+
+  it("drops a note that only says no note could be written, and an edition's title", () => {
+    expect(
+      readableNote(
+        "The available excerpt contains only digitization notices, so it offers no grounded testimony.",
+      ),
+    ).toBeNull();
+    expect(readableNote("This anonymous warning to Lord Monteagle revealed the plot.")).toBe(
+      "This anonymous warning to Lord Monteagle revealed the plot.",
+    );
+    expect(readableDescription("Original title: Дон Кихот")).toBeNull();
+    expect(readableDescription("Safavid-era Caspian ceramic dish")).toBe(
+      "Safavid-era Caspian ceramic dish",
     );
   });
 });

@@ -30,14 +30,17 @@ import ProvenanceSeal from "#lib/components/ProvenanceSeal.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
-import { loadCultureDensity, queryCulture } from "#lib/culture-client.ts";
+import { loadCultureDensity, loadCultureWorksById, queryCulture } from "#lib/culture-client.ts";
+import { distinctWorks } from "#lib/culture-text.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import { breadcrumbLd } from "#lib/structured-data.ts";
 
 const DEFAULT_YEAR: Year = 1605;
 const PAGE_SIZE = 24;
-/** Works shown in each kind's section of the almanac before "See all". */
+/** Works fetched from each kind for the almanac's two parts, so every kind has a voice. */
 const SECTION_SIZE = 6;
+/** Pictures in "Things made" before the reader asks for a kind's whole gallery. */
+const GALLERY_SIZE = 9;
 /** Pictures lead: the kinds most likely to carry a plate come first. */
 const SECTION_ORDER: readonly CultureMedium[] = [
   "art-architecture",
@@ -71,6 +74,8 @@ let works = $state<CultureWork[]>([]);
 let loading = $state(false);
 let loadingMore = $state(false);
 let sourcesOpen = $state(false);
+/** The works each thread of the year's overview cites, by id. */
+let threadWorks = $state<Map<string, CultureWork>>(new Map());
 
 let querySeq = 0;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -146,7 +151,14 @@ async function runQuery(append: boolean): Promise<void> {
     if (medium === "all") {
       const kinds = SECTION_ORDER.filter((m) => (res.facets.media[m] ?? 0) > 0);
       const parts = await Promise.all(
-        kinds.map((m) => queryCulture({ ...base, medium: m, limit: SECTION_SIZE, offset: 0 })),
+        kinds.map((m) =>
+          queryCulture({
+            ...base,
+            medium: m,
+            limit: m === "art-architecture" ? GALLERY_SIZE : SECTION_SIZE,
+            offset: 0,
+          }),
+        ),
       );
       if (mine !== querySeq) return;
       sections = kinds.map((m, i) => ({
@@ -163,12 +175,23 @@ async function runQuery(append: boolean): Promise<void> {
       sections = [];
     }
     response = res;
+    void loadThreadWorks(res);
   } finally {
     if (mine === querySeq) {
       loading = false;
       loadingMore = false;
     }
   }
+}
+
+let threadKey = "";
+async function loadThreadWorks(res: CultureQueryResponse): Promise<void> {
+  const ids = (res.zeitgeist?.crossContinentalThreads ?? []).flatMap((t) => t.workIds);
+  const key = `${res.zeitgeist?.year ?? ""}:${ids.join(",")}`;
+  if (key === threadKey) return;
+  threadKey = key;
+  const found = res.zeitgeist ? await loadCultureWorksById(res.zeitgeist.year, ids) : [];
+  if (key === threadKey) threadWorks = new Map(found.map((w) => [w.id, w]));
 }
 
 function refresh(): void {
@@ -261,14 +284,31 @@ const span = $derived.by(() => {
 const isGallery = (list: readonly CultureWork[]) =>
   list.filter((w) => w.imageThumbUrl ?? w.imageUrl).length * 2 >= list.length;
 
+/* The almanac's two parts, drawn from every kind's best few: things with a picture make a
+   gallery, the rest a reading list by region. Each work once, best first. */
+const pooled = $derived(
+  distinctWorks(
+    sections.flatMap((sec) => sec.works).sort((a, b) => b.importance - a.importance),
+  ),
+);
+/* Whole rows of three, so the gallery never ends on a gap (fewer than three show as they are). */
+const madeWorks = $derived.by(() => {
+  const pictured = pooled.filter((w) => w.imageThumbUrl ?? w.imageUrl).slice(0, GALLERY_SIZE);
+  return pictured.length > 3 ? pictured.slice(0, pictured.length - (pictured.length % 3)) : pictured;
+});
+const writtenByRegion = $derived.by(() => {
+  const text = pooled.filter((w) => !(w.imageThumbUrl ?? w.imageUrl));
+  return WORLD_REGIONS.map((r) => ({ region: r, works: text.filter((w) => w.region === r) })).filter(
+    (g) => g.works.length > 0,
+  );
+});
+const writtenCount = $derived(writtenByRegion.reduce((n, g) => n + g.works.length, 0));
+
 const kindCounts = $derived(
   SECTION_ORDER.filter((m) => (response?.facets.media[m] ?? 0) > 0).map((m) => ({
     medium: m,
     count: response?.facets.media[m] ?? 0,
   })),
-);
-const regionTotal = $derived(
-  response ? Object.values(response.facets.regions).reduce((sum, n) => sum + n, 0) : 0,
 );
 const zeitgeist = $derived(response?.zeitgeist);
 const zeitgeistSources = $derived.by(() => {
@@ -356,11 +396,25 @@ const jsonLd = $derived({
       </div>
       <div class="threads">
         {#each z.crossContinentalThreads as thread, i (thread.title)}
+          {@const cited = thread.workIds.flatMap((id) => threadWorks.get(id) ?? [])}
           <article class="thread">
             <p class="thread-n">{ROMAN[i]}</p>
             <h3>{thread.title}</h3>
             <p class="thread-text">{thread.insight}</p>
-            <p class="thread-regions">{thread.regions.map((r) => REGION_LABELS[r]).join(", ")}</p>
+            {#if cited.length > 0}
+              <!-- The works the thread is made of, so the essay is also the way in. -->
+              <ul class="cited" aria-label="Works in this thread">
+                {#each cited as w (w.id)}
+                  <li>
+                    <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer"
+                      ><span class="cited-title">{w.title}</span><span class="cited-by">{w.creator}</span></a
+                    >
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="thread-regions">{thread.regions.map((r) => REGION_LABELS[r]).join(", ")}</p>
+            {/if}
           </article>
         {/each}
       </div>
@@ -373,13 +427,20 @@ const jsonLd = $derived({
   {/if}
 
   <section class="almanac" id="works" aria-label={`Works from ${span}`}>
+    <!-- The finder: the kinds as words that filter, then search and region. -->
     <div class="finder">
-      {#if medium === "all" && kindCounts.length > 0}
-        <!-- The kinds as one line of words (a phone scrolls it sideways), so the works start soon. -->
+      {#if kindCounts.length > 0}
         <nav class="kinds" aria-label="Kinds of work">
+          <button type="button" class="kind-word" aria-pressed={medium === "all"} onclick={() => selectMedium("all")}
+            >Everything</button
+          >
           {#each kindCounts as k (k.medium)}
-            <a href={`#kind-${k.medium}`}
-              >{CULTURE_MEDIUM_LABELS[k.medium]}<span class="kinds-n">{k.count.toLocaleString("en")}</span></a
+            <button
+              type="button"
+              class="kind-word"
+              aria-pressed={medium === k.medium}
+              onclick={() => selectMedium(k.medium)}
+              >{CULTURE_MEDIUM_LABELS[k.medium]}<span class="kinds-n">{k.count.toLocaleString("en")}</span></button
             >
           {/each}
         </nav>
@@ -408,7 +469,7 @@ const jsonLd = $derived({
               refresh();
             }}
           >
-            <option value="all">All regions{response ? ` (${regionTotal})` : ""}</option>
+            <option value="all">All regions</option>
             {#each WORLD_REGIONS as r (r)}
               <option value={r}>{REGION_LABELS[r]}{response ? ` (${response.facets.regions[r] ?? 0})` : ""}</option>
             {/each}
@@ -437,61 +498,72 @@ const jsonLd = $derived({
           {#if windowYears < 50}
             <button
               type="button"
-              class="gz-btn primary"
+              class="text-link"
               onclick={() => handleWindowChange(windowYears < 25 ? 25 : 50)}
             >
               Widen to {windowYears < 25 ? 25 : 50} years either side
             </button>
           {/if}
           {#if hasActiveFilters}
-            <button type="button" class="gz-btn" onclick={clearFilters}>Clear the filters</button>
+            <button type="button" class="text-link" onclick={clearFilters}>Clear the filters</button>
           {/if}
         </div>
       </div>
     {:else if medium === "all"}
-      {#each sections as section, i (section.medium)}
-        <section class="kind" id={`kind-${section.medium}`} aria-labelledby={`kind-${section.medium}-h`}>
-          <header class="kind-head">
-            <h2 class="kind-title" id={`kind-${section.medium}-h`}>
-              <span class="kind-n">{ROMAN[i]}</span>{CULTURE_MEDIUM_LABELS[section.medium]}
-              <span class="kind-count">{section.total.toLocaleString("en")}</span>
-            </h2>
-            {#if section.total > section.works.length}
-              <button type="button" class="text-link see-all" onclick={() => selectMedium(section.medium)}>
-                See all <span aria-hidden="true">→</span>
-              </button>
-            {/if}
+      {#if madeWorks.length > 0}
+        <section class="part" aria-labelledby="part-made">
+          <header class="part-head">
+            <h2 id="part-made"><span class="part-n">I</span>Things made</h2>
+            <p class="part-note">Paintings, objects, buildings and instruments, the best kept first</p>
           </header>
-          <div class="entries" class:list={!isGallery(section.works)}>
-            {#each section.works as work (work.id)}
-              <CultureCard {work} variant={isGallery(section.works) ? "plate" : "row"} />
+          <div class="gallery">
+            {#each madeWorks as work (work.id)}
+              <CultureCard {work} variant="plate" />
             {/each}
           </div>
         </section>
-      {/each}
-    {:else}
-      <section class="kind" aria-labelledby="kind-one-h">
-        <header class="kind-head">
-          <h2 class="kind-title" id="kind-one-h">
-            {CULTURE_MEDIUM_LABELS[medium]}<span class="kind-count">{countLabel(totalMatches)}</span>
-          </h2>
-          <button type="button" class="text-link see-all" onclick={() => selectMedium("all")}>
-            <span aria-hidden="true">←</span> Every kind of work
-          </button>
-        </header>
-        <div class="entries" class:list={!isGallery(works)}>
-          {#each works as work (work.id)}
-            <CultureCard {work} variant={isGallery(works) ? "plate" : "row"} />
+      {/if}
+
+      {#if writtenCount > 0}
+        <section class="part" aria-labelledby="part-written">
+          <header class="part-head">
+            <h2 id="part-written"><span class="part-n">{madeWorks.length > 0 ? "II" : "I"}</span>Words written</h2>
+            <p class="part-note">Books, letters, poems, laws and songs, by where they were written</p>
+          </header>
+          {#each writtenByRegion as group (group.region)}
+            <section class="region-group" style:--deep={REGION_TONE[group.region].deep} aria-label={REGION_LABELS[group.region]}>
+              <h3 class="region-name">{REGION_LABELS[group.region]}</h3>
+              <div class="entries list">
+                {#each group.works as work (work.id)}
+                  <CultureCard {work} variant="row" showRegion={false} />
+                {/each}
+              </div>
+            </section>
           {/each}
-        </div>
+        </section>
+      {/if}
+    {:else}
+      <section class="part" aria-labelledby="kind-one-h">
+        <header class="part-head">
+          <h2 id="kind-one-h">{CULTURE_MEDIUM_LABELS[medium]}</h2>
+          <p class="part-note">{countLabel(totalMatches)} from {span}</p>
+        </header>
+        {#if isGallery(works)}
+          <div class="gallery">
+            {#each distinctWorks(works) as work (work.id)}
+              <CultureCard {work} variant="plate" />
+            {/each}
+          </div>
+        {:else}
+          <div class="entries list">
+            {#each distinctWorks(works) as work (work.id)}
+              <CultureCard {work} variant="row" />
+            {/each}
+          </div>
+        {/if}
         {#if hasMore}
           <div class="load-more">
-            <button
-              type="button"
-              class="gz-btn primary"
-              disabled={loadingMore}
-              onclick={() => void runQuery(true)}
-            >
+            <button type="button" class="text-link" disabled={loadingMore} onclick={() => void runQuery(true)}>
               {loadingMore
                 ? "Loading more works…"
                 : `Show more (${(totalMatches - works.length).toLocaleString("en")} remaining)`}
@@ -502,7 +574,11 @@ const jsonLd = $derived({
     {/if}
   </section>
 
-  <LibraryShelf {year} {windowYears} />
+  <LibraryShelf
+    {year}
+    {windowYears}
+    numeral={medium !== "all" ? undefined : madeWorks.length > 0 && writtenCount > 0 ? "III" : madeWorks.length + writtenCount > 0 ? "II" : "I"}
+  />
 
   {#if zeitgeist}
     {@const z = zeitgeist}
@@ -642,6 +718,35 @@ const jsonLd = $derived({
     line-height: 1.45;
     color: var(--faint);
   }
+  /* A thread's works: each title with its maker, under a hairline, the way into the essay. */
+  .cited {
+    list-style: none;
+    margin: var(--s-4) 0 0;
+    padding: var(--s-2) 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .cited a {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    color: inherit;
+    text-decoration: none;
+  }
+  .cited-title {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .cited-by {
+    font-size: var(--fs-data);
+    line-height: 1.4;
+    color: var(--faint);
+  }
+  .cited a:hover .cited-title {
+    color: var(--rubric-ink);
+  }
   .quill {
     display: inline-flex;
     align-items: center;
@@ -741,9 +846,6 @@ const jsonLd = $derived({
   /* The finder: one sticky line under an ink rule. The kinds as words with their counts on the
      left, search and region on the right; it stays in reach while the works scroll beneath. */
   .finder {
-    position: sticky;
-    top: 0;
-    z-index: 5;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -759,20 +861,28 @@ const jsonLd = $derived({
     flex-wrap: wrap;
     gap: 0 24px;
   }
-  .kinds a {
+  /* Each kind a word that filters the almanac; the chosen one is underlined in vermilion. */
+  .kind-word {
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
     min-height: 44px;
-    padding-top: 12px;
+    padding: 12px 0 0;
+    border: 0;
+    border-bottom: 1.5px solid transparent;
+    background: none;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    color: var(--ink);
-    text-decoration: none;
+    color: var(--ink-2);
     white-space: nowrap;
+    cursor: pointer;
   }
-  .kinds a:hover {
-    color: var(--rubric-ink);
+  .kind-word:hover {
+    color: var(--ink);
+  }
+  .kind-word[aria-pressed="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--rubric);
   }
   .kinds-n {
     font-family: var(--sans);
@@ -841,52 +951,71 @@ const jsonLd = $derived({
     margin: 28px 0;
     font-size: var(--fs-text);
   }
-  .kind {
+  /* A part of the almanac: its numeral and name at the title size over an ink rule, a line of
+     italic beneath saying what it holds. The same head as a dossier's sections. */
+  .part {
     margin-top: var(--s-10);
     scroll-margin-top: 16px;
   }
-  /* A kind's head: its numeral and name at the title size over an ink rule, its count beside. */
-  .kind-head {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 20px;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
-  }
-  .kind-title {
+  .part-head {
     display: flex;
     flex-wrap: wrap;
-    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 24px;
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: var(--s-7);
+  }
+  .part-head h2 {
+    display: flex;
     align-items: baseline;
     gap: 14px;
     margin: 0;
     font: var(--type-title);
     letter-spacing: -0.012em;
   }
-  .kind-n {
+  .part-n {
     font-style: italic;
     font-weight: 300;
     color: var(--rubric-ink);
   }
-  .kind-count {
+  .part-note {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  /* The gallery: three plates to a row on the page grid, each row's pictures sharing one frame
+     height, so the eye reads across a straight line of pictures and then their captions. */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-9) var(--gutter);
+    align-items: start;
+  }
+  /* Words written: each region named once in its pigment, its works beneath. */
+  .region-group {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    padding-top: var(--s-5);
+  }
+  .region-group + .region-group {
+    margin-top: var(--s-7);
+  }
+  .region-name {
+    grid-column: 1 / 4;
+    margin: 0;
+    padding-top: var(--s-5);
     font: var(--type-label);
     letter-spacing: 0.085em;
-    font-variant-numeric: tabular-nums;
-    color: var(--faint);
+    text-transform: uppercase;
+    color: var(--deep);
   }
-  .see-all {
-    flex: none;
-    min-height: 44px;
-  }
-  /* Entries flow down columns like a catalogue page, so a tall plate never leaves a hole. */
-  .entries {
-    columns: 3 280px;
-    column-gap: var(--s-8);
-  }
-  .entries.list {
-    columns: auto;
+  .region-group .entries {
+    grid-column: 4 / 13;
   }
   .entries.list > :global(.entry:first-child) {
     border-top: 0;
@@ -929,6 +1058,13 @@ const jsonLd = $derived({
       flex-basis: 100%;
       margin-top: 0;
     }
+    .gallery {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .region-name,
+    .region-group .entries {
+      grid-column: 1 / -1;
+    }
   }
   @media (max-width: 640px) {
     .culture-page {
@@ -947,9 +1083,19 @@ const jsonLd = $derived({
       gap: var(--s-6);
       margin-top: var(--s-7);
     }
-    .kind-title {
+    .part {
+      margin-top: var(--s-9);
+    }
+    .part-head {
+      margin-bottom: var(--s-5);
+    }
+    .part-head h2 {
       font: var(--type-heading);
       font-size: var(--fs-title);
+    }
+    .gallery {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-8);
     }
     .almanac {
       margin-top: 32px;
@@ -979,9 +1125,6 @@ const jsonLd = $derived({
     }
     .region select {
       width: 100%;
-    }
-    .kind {
-      margin-top: 36px;
     }
   }
   @media (max-width: 640px), (pointer: coarse) {

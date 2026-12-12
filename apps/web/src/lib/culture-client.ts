@@ -245,3 +245,33 @@ export async function queryCulture(params: CultureQueryParams): Promise<CultureQ
   }
   return queryCultureFromShards(params);
 }
+
+/**
+ * The works a year overview's threads cite, in the order given. The Worker reads them by id;
+ * the static fallback finds those its era shards hold (a shard keeps only a year's best few).
+ */
+export async function loadCultureWorksById(
+  year: Year,
+  ids: readonly string[],
+): Promise<CultureWork[]> {
+  if (typeof window === "undefined" || ids.length === 0) return [];
+  const caps = await getRuntimeCapabilities();
+  if (caps.mode !== "static") {
+    try {
+      const sp = new URLSearchParams({ year: String(year), ids: ids.join(",") });
+      const res = await fetch(`/api/v1/culture?${sp.toString()}`);
+      if (res.ok) return CultureQueryResponseSchema.parse(await res.json()).works;
+    } catch {
+      // Fall back to the static shards below on a transient Worker error.
+    }
+  }
+  const eras = cultureShardErasForRange(
+    Math.max(HISTORY_START, year - 50),
+    Math.min(HISTORY_END, year + 50),
+  );
+  const shards = (await Promise.all(eras.map((era) => loadCultureEraShard(era)))).filter(
+    (s): s is CultureEraShard => s !== null,
+  );
+  const byId = new Map(collectShardWorks(shards).map((w) => [w.id, w]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}

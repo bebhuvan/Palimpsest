@@ -198,6 +198,21 @@ describe("/api/v1/culture worker route", () => {
     expect(noHitYearRes.status).toBe(200);
     expect(((await noHitYearRes.json()) as { total: number }).total).toBe(0);
 
+    // A thread's works by id, in the order asked, whatever year they fall in; unknown ids drop.
+    const idsRes = await worker.fetch(
+      new Request("https://palimpsest.test/api/v1/culture?ids=art-akbar-1604,nope,ws-quixote-1605"),
+      env,
+      CTX,
+    );
+    const parsedIds = CultureQueryResponseSchema.parse(await idsRes.json());
+    expect(parsedIds.works.map((w) => w.id)).toEqual(["art-akbar-1604", "ws-quixote-1605"]);
+    const badIds = await worker.fetch(
+      new Request("https://palimpsest.test/api/v1/culture?ids=a%27%20OR%201"),
+      env,
+      CTX,
+    );
+    expect(badIds.status).toBe(400);
+
     const shardRes = await worker.fetch(
       new Request("https://palimpsest.test/api/v1/culture/shards/early-modern.json"),
       env,

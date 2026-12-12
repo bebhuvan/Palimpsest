@@ -30,7 +30,7 @@ const LINKS = [
       </ul>
     </nav>
     <p class="set-in">
-      Set in Bodoni Moda, Source Serif 4 and Archivo. Code MIT, content
+      Set in Newsreader and Geist. Code MIT, content
       <a class="licence" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
     </p>
   </div>

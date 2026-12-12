@@ -64,7 +64,7 @@ const jsonLd = $derived({
       <h1>{story.title}</h1>
       <p class="dek">{story.dek}</p>
       <p class="byline">
-        {story.readingMinutes} min read · {story.sources.length} sources ·
+        {story.readingMinutes} min read · {story.sources.length} {story.sources.length === 1 ? "source" : "sources"} ·
         <a href={globeHref}>Open on the globe →</a>
       </p>
     </div>

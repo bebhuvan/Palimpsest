@@ -96,7 +96,7 @@ function segmentParagraph(
   used: Set<string>,
 ): RichSegment[] {
   if (!links || links.length === 0) {
-    return segmentTextWithDoors(text, fallbackDoors, used);
+    return segmentTextWithDoors(text, fallbackDoors, used, data.entity.wikiLinks ?? []);
   }
   const out: RichSegment[] = [];
   let cursor = 0;
@@ -158,7 +158,10 @@ const relatedAsDoors = $derived<EntitySummary[]>(
 
 const leadSegmented = $derived.by(() => {
   const used = new Set<string>();
-  return data.entity.paragraphs.map((para) => segmentTextWithDoors(para, relatedAsDoors, used));
+  const wikis = data.entity.wikiLinks ?? [];
+  return data.entity.paragraphs.map((para) =>
+    segmentTextWithDoors(para, relatedAsDoors, used, wikis),
+  );
 });
 
 const richSections = $derived.by(() => {

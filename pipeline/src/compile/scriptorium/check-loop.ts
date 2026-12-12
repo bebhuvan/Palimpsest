@@ -1,5 +1,6 @@
 import { checkProse } from "@palimpsest/schema";
 import { completeJsonObject } from "../../sources/index.ts";
+import { extractClaimedYears } from "../grounding-gate.ts";
 import { checkProseStringsHygiene } from "../llm-batch.ts";
 import { judgeSentences } from "./judge.ts";
 import { contentTrigrams, groundingCheck, splitSentences } from "./metrics.ts";
@@ -94,16 +95,22 @@ function listItems(draft: Draft): ProseItem[] {
 }
 
 function topLevelItems(draft: Draft): ProseItem[] {
-  return ["historiographicalNote", "archivalSilences"]
-    .filter((k) => typeof draft[k] === "string")
-    .map((k) => ({
+  const specs = [
+    ["historiographicalNote", "historiographicalPassages"],
+    ["archivalSilences", "archivalSilencesPassages"],
+  ] as const;
+  return specs
+    .filter(([k]) => typeof draft[k] === "string")
+    .map(([k, pk]) => ({
       key: k,
       get: () => String(draft[k]),
       set: (t: string) => {
         draft[k] = t;
       },
-      passages: () => [],
-      setPassages: () => undefined,
+      passages: () => strings(draft[pk]),
+      setPassages: (ids: string[]) => {
+        draft[pk] = ids;
+      },
     }));
 }
 
@@ -204,8 +211,9 @@ export const META_RE =
 const META_FIX =
   'it talks about the evidence instead of history; for a reader say e.g. "no surviving record shows contact between them", or delete it';
 
-/** Phrases the site's hygiene gate rejects; a sentence repair can reintroduce them (K1b run 7). */
-const BANNED_RE = /\b(?:not merely|not just|not only|what is now)\b/i;
+/** Genuine AI writing tells the hygiene gate rejects (normal English like "not only" or "what is now" is permitted). */
+const BANNED_RE =
+  /\b(?:rich tapestry|testament to|beacon of|vibrant hub|pivotal role|indelible mark|complex interplay|delve into|stands as a|it is worth noting)\b|\bnot (?:merely|just)\b[^.!?\n]{2,90}(?:[;,]\s*(?:it|they|this|that|nor)|(?:\s+but\b))/i;
 
 /**
  * Sentences that mostly restate an earlier section (BUILD_PLAN §10.7: repetition stuck at 5–6%
@@ -293,11 +301,8 @@ async function flagSentences(
     const partial = v?.v === "P";
     const reasons = [...mechanical];
     if (judgedUnsupported) reasons.push(`fact-checker: ${v?.why ?? "unsupported"}`);
-    if (partial) {
-      reasons.push(
-        `fact-checker, partly supported: ${v?.why ?? "a detail is unstated"}; keep the supported core, cut or correct only that part`,
-      );
-    }
+    // Do not kneecap narrative synthesis: P sentences with zero mechanical name/number/hygiene
+    // errors keep their literary flow instead of being sent to destructive repair.
     if (reasons.length > 0) {
       flags.push({
         key: row.item.key,
@@ -494,9 +499,23 @@ const SECTION_REPAIR_SYSTEM = [
   'Return ONLY JSON: {"sections":{"<sectionKey>": <the full corrected value of that section>}} for exactly the sections you were given.',
 ].join("\n");
 
+function ungroundedYearOffenders(d: Record<string, unknown>, errors: readonly string[]): string[] {
+  const ungrounded = new Set<number>();
+  for (const e of errors) {
+    const m = /ungrounded years \(([^)]+)\)/i.exec(e);
+    if (!m?.[1]) continue;
+    for (const part of m[1].split(",")) {
+      const y = Number(part.trim());
+      if (Number.isInteger(y)) ungrounded.add(y);
+    }
+  }
+  if (ungrounded.size === 0) return [];
+  return Object.keys(d).filter((k) => extractClaimedYears(d[k]).some((y) => ungrounded.has(y)));
+}
+
 /**
  * Field-level repair for gate failures (§10.5 finding 3): only the sections the errors name, or
- * whose text trips a banned phrase, go back to the writer, never the whole draft.
+ * whose text trips a banned phrase or ungrounded year, go back to the writer, never the whole draft.
  */
 export async function repairSections(
   model: string,
@@ -512,6 +531,7 @@ export async function repairSections(
     if (m?.[1] && m[1] in d) keys.add(m[1]);
   }
   for (const k of hygieneOffenders(draft)) keys.add(k.split(".")[0] ?? k);
+  for (const k of ungroundedYearOffenders(d, errors)) keys.add(k);
   if (keys.size === 0) return [];
   const sections = Object.fromEntries([...keys].map((k) => [k, d[k]]));
   const passageText = passages

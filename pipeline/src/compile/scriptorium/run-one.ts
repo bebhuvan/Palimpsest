@@ -19,7 +19,7 @@ import { type Passage, packToPassages } from "./passages.ts";
 import { normalizeDraftShape } from "./shape.ts";
 
 const WRITER_TIMEOUT_MS = 900_000;
-const WRITER_MAX_TOKENS = 12_000;
+const WRITER_MAX_TOKENS = 16_000;
 
 export interface PreparedScriptoriumDossier {
   passages: Passage[];
@@ -64,7 +64,12 @@ export function prepareScriptoriumDossier(
   scriptorium: ScriptoriumPacket,
   baseAttestedYears: Iterable<number>,
 ): PreparedScriptoriumDossier {
-  const passages = packToPassages(pack, scriptorium.wikiPassages, scriptorium.glossary);
+  const passages = packToPassages(
+    pack,
+    scriptorium.wikiPassages,
+    scriptorium.glossary,
+    scriptorium.multilingualTexts,
+  );
   const dossierWithSources: Dossier = {
     ...dossier,
     sources: [...dossier.sources, ...scriptorium.addedSources],
@@ -73,7 +78,7 @@ export function prepareScriptoriumDossier(
   const packWithSources = { ...pack, allowedSources: dossierWithSources.sources };
   const attested = new Set([
     ...baseAttestedYears,
-    ...extractAttestedYears(passages.map((p) => p.text)),
+    ...extractAttestedYears(passages.map((p) => `${p.label}\n${p.text}`)),
   ]);
   return {
     passages,

@@ -1,6 +1,12 @@
 <script lang="ts">
-import { formatYear, REGION_LABELS, STORY_DIMENSION_LABELS } from "@palimpsest/schema";
+import {
+  formatYear,
+  REGION_LABELS,
+  STORY_DIMENSION_LABELS,
+  segmentTextWithDoors,
+} from "@palimpsest/schema";
 import { SITE_URL } from "#lib/api.ts";
+import DoorText from "#lib/components/DoorText.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import ModelNote from "#lib/components/ModelNote.svelte";
@@ -17,6 +23,25 @@ interface Props {
 
 const { data }: Props = $props();
 const story = $derived(data.story);
+const storyWikiPool = $derived.by(() => {
+  const out = [...story.rabbitHoles.external];
+  for (const src of story.sources) {
+    if (src.url && src.source === "wikipedia") {
+      const label = src.title.replace(/^Wikipedia(?:\s*\([^)]+\))?\s*—\s*/i, "").replace(/\s*\(rev \d+\)$/, "").trim();
+      if (label.length >= 4 && !out.some((x) => x.url === src.url)) out.push({ label, url: src.url });
+    }
+  }
+  return out;
+});
+const storySegmented = $derived.by(() => {
+  const linked = new Set<string>();
+  const lead = segmentTextWithDoors(story.lead, [], linked, storyWikiPool);
+  const sections = story.sections.map((sec) => ({
+    heading: sec.heading,
+    paragraphs: sec.paragraphs.map((p) => segmentTextWithDoors(p, [], linked, storyWikiPool)),
+  }));
+  return { lead, sections };
+});
 const globeHref = $derived(
   story.rabbitHoles.dossiers[0]
     ? `/?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0]}`
@@ -79,7 +104,7 @@ const jsonLd = $derived({
   </header>
 
   <article class="story-body">
-    <p class="lead">{story.lead}</p>
+    <p class="lead"><DoorText segments={storySegmented.lead} /></p>
 
     {#if story.plate}
       <figure class="plate">
@@ -96,11 +121,11 @@ const jsonLd = $derived({
       </figure>
     {/if}
 
-    {#each story.sections as sec (sec.heading)}
+    {#each storySegmented.sections as sec (sec.heading)}
       <section class="beat">
         <h2>{sec.heading}</h2>
-        {#each sec.paragraphs as para, i (i)}
-          <p>{para}</p>
+        {#each sec.paragraphs as segs, i (i)}
+          <p><DoorText segments={segs} /></p>
         {/each}
       </section>
     {/each}

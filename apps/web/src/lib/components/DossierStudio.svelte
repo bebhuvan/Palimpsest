@@ -197,7 +197,24 @@ const introParagraphs = $derived.by(() => {
   const linked = new Set<string>();
   return dossier.historianIntro.paragraphs
     .slice(0, 3)
-    .map((p) => segmentTextWithDoors(p, dossier.peekDoors ?? [], linked));
+    .map((p) =>
+      segmentTextWithDoors(p, dossier.peekDoors ?? [], linked, dossier.wikiLinks ?? []),
+    );
+});
+const histNoteSegments = $derived(
+  dossier.historiographicalNote
+    ? segmentTextWithDoors(
+        dossier.historiographicalNote,
+        dossier.peekDoors ?? [],
+        new Set<string>(),
+        dossier.wikiLinks ?? [],
+      )
+    : [],
+);
+const histNoteSources = $derived.by(() => {
+  const ids = new Set(dossier.historiographicalCitations ?? []);
+  const matched = dossier.sources.filter((s) => ids.has(s.id) && Boolean(s.url));
+  return matched.length > 0 ? matched : dossier.sources.filter((s) => Boolean(s.url)).slice(0, 3);
 });
 const lensHighlight = $derived(pickLensHighlight(dossier, activeLens));
 const voice = $derived(dossier.voices[0]);
@@ -510,9 +527,16 @@ function peek(ev: MouseEvent, slug: string) {
       {/if}
 
       {#if dossier.historiographicalNote}
-        <aside class="silence-box note-box" aria-label="A note on the sources">
-          <h2 class="gz-label">A note on the sources</h2>
-          <p>{dossier.historiographicalNote}</p>
+        <aside class="silence-box note-box" aria-label="Competing perspectives and the sources">
+          <h2 class="gz-label">Competing perspectives &amp; the sources</h2>
+          <p><DoorText segments={histNoteSegments} onPeek={onPeekEntity} /></p>
+          {#if histNoteSources.length > 0}
+            <p class="gz-meta">
+              {#each histNoteSources as src, idx (src.id)}
+                {#if idx > 0} · {/if}<a href={src.url} target="_blank" rel="noopener noreferrer" class="inline-door">{src.title} ↗</a>
+              {/each}
+            </p>
+          {/if}
         </aside>
       {/if}
 

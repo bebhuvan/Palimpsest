@@ -89,9 +89,21 @@ const globeHref = $derived(`/?dossier=${dossier.slug}&year=${dossier.focalYear}`
 const sup = (ids: readonly string[]) => citationNumbers(ids, dossier.sources);
 const span = $derived(formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1]));
 
+const dossierDoors = $derived(dossier.peekDoors ?? []);
+const dossierWikis = $derived(dossier.wikiLinks ?? []);
+const segBlock = (text: string) =>
+  segmentTextWithDoors(text, dossierDoors, new Set<string>(), dossierWikis);
+const histLinkedSources = $derived.by(() => {
+  const ids = new Set(dossier.historiographicalCitations ?? []);
+  const matched = dossier.sources.filter((s) => ids.has(s.id) && Boolean(s.url));
+  return matched.length > 0 ? matched : dossier.sources.filter((s) => Boolean(s.url)).slice(0, 4);
+});
+
 const introSegments = $derived.by(() => {
   const linked = new Set<string>();
-  return dossier.historianIntro.paragraphs.map((p) => segmentTextWithDoors(p, dossier.peekDoors ?? [], linked));
+  return dossier.historianIntro.paragraphs.map((p) =>
+    segmentTextWithDoors(p, dossierDoors, linked, dossierWikis),
+  );
 });
 
 const facets = $derived(
@@ -446,7 +458,7 @@ async function copyText(kind: "cite" | "share") {
             <p class="step-kind">{DISCIPLINE_LABEL[ins.discipline]}</p>
             <h3>{ins.headline}</h3>
             <p class="mechanism">{ins.mechanism}</p>
-            <p class="insight-body">{ins.insight}{@render cites(ins.citations)}</p>
+            <p class="insight-body"><DoorText segments={segBlock(ins.insight)} onPeek={onPeekEntity} />{@render cites(ins.citations)}</p>
           </article>
         {/each}
       </div>
@@ -464,7 +476,7 @@ async function copyText(kind: "cite" | "share") {
           </div>
           <div>
             <p class="step-kind shows">What the evidence shows</p>
-            <p class="myth-evidence">{m.evidence}{@render cites(m.citations)}</p>
+            <p class="myth-evidence"><DoorText segments={segBlock(m.evidence)} onPeek={onPeekEntity} />{@render cites(m.citations)}</p>
           </div>
         </div>
       {/each}
@@ -478,7 +490,7 @@ async function copyText(kind: "cite" | "share") {
           {@render kicker("silences")}
           <h2 class="silence-title">Who the record leaves out</h2>
         </div>
-        <p class="silence">{dossier.archivalSilences}</p>
+        <p class="silence"><DoorText segments={segBlock(dossier.archivalSilences)} onPeek={onPeekEntity} /></p>
       </div>
     </section>
   {/if}
@@ -643,8 +655,18 @@ async function copyText(kind: "cite" | "share") {
   {#if dossier.historiographicalNote}
     <section class="sec">
       <div class="col note">
-        <h2 class="sec-title">A note on the sources{@render quill()}</h2>
-        <p>{dossier.historiographicalNote}</p>
+        <h2 class="sec-title">Competing perspectives &amp; the sources{@render quill()}</h2>
+        <p>
+          <DoorText segments={segBlock(dossier.historiographicalNote)} onPeek={onPeekEntity} />
+          {#if dossier.historiographicalCitations?.length}{@render cites(dossier.historiographicalCitations)}{/if}
+        </p>
+        {#if histLinkedSources.length > 0}
+          <p class="letter-links">
+            {#each histLinkedSources as src (src.id)}
+              <a href={src.url} target="_blank" rel="noopener noreferrer" class="act">{src.title} ↗</a>
+            {/each}
+          </p>
+        {/if}
       </div>
     </section>
   {/if}

@@ -135,7 +135,8 @@ async function processOneDossier(
   runOne: NonNullable<ScriptoriumWriteDeps["runOne"]>,
 ): Promise<"published" | "review" | "wait"> {
   const { pack, evidenceSha256, attestedYears } = await buildEvidencePack(dossier, vault);
-  const budget = opts.fullContext ? FULL_PACKET_BUDGET : STANDARD_PACKET_BUDGET;
+  const useFull = opts.fullContext ?? true;
+  const budget = useFull ? FULL_PACKET_BUDGET : STANDARD_PACKET_BUDGET;
   const scriptorium = await buildScriptoriumPacket(vault, dossier, pack, glossaryStore, budget);
   const prep = prepareScriptoriumDossier(dossier, pack, scriptorium, attestedYears);
   const outcome = await runOne(prep, {
@@ -208,7 +209,7 @@ export async function runScriptoriumDossiers(
 
   if (opts.dryRun || pending.length === 0) {
     console.log(
-      `[dry-run=${Boolean(opts.dryRun)}] knowledge-write model=${opts.modelSpec} judge=${opts.judgeSpec} full=${Boolean(opts.fullContext)} pending=${pending.length} (${pendingSlugs.join(", ") || "none"}) skipped=${skipped}`,
+      `[dry-run=${Boolean(opts.dryRun)}] knowledge-write model=${opts.modelSpec} judge=${opts.judgeSpec} full=${opts.fullContext ?? true} pending=${pending.length} (${pendingSlugs.join(", ") || "none"}) skipped=${skipped}`,
     );
     return { attempted: 0, published: 0, review: 0, wait: 0, failed: [], pendingSlugs };
   }
@@ -224,7 +225,7 @@ export async function runScriptoriumDossiers(
       writeAndCheckScriptoriumDossier(prep, { ...runOpts, requireAllSections: false }));
   const concurrency = resolveConcurrency(opts.modelSpec, opts.concurrency);
   console.log(
-    `Scriptorium [${DOSSIER_PROMPT_VERSION}] -> ${opts.modelSpec} (judge=${opts.judgeSpec}, full=${Boolean(opts.fullContext)}, concurrency=${concurrency}): running ${pending.length} (skipped=${skipped})`,
+    `Scriptorium [${DOSSIER_PROMPT_VERSION}] -> ${opts.modelSpec} (judge=${opts.judgeSpec}, full=${opts.fullContext ?? true}, concurrency=${concurrency}): running ${pending.length} (skipped=${skipped})`,
   );
 
   const counts = { published: 0, review: 0, wait: 0 };
@@ -291,7 +292,7 @@ function parseKnowledgeWriteArgs(args: readonly string[]): ScriptoriumWriteOptio
   return {
     modelSpec,
     judgeSpec,
-    fullContext: args.includes("--full-context"),
+    fullContext: !args.includes("--compact-context"),
     replaceBanned: args.includes("--replace-banned"),
     force: args.includes("--force"),
     dryRun: args.includes("--dry-run"),

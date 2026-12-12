@@ -1053,6 +1053,24 @@ async function executeSingleFetch(
   return { ok: true, kind: "json", body: rawText };
 }
 
+const MAX_SUBQ_IN_FLIGHT = 2;
+let subqInFlight = 0;
+const subqWaiters: Array<() => void> = [];
+
+async function withRouteConcurrency<T>(routeName: string, fn: () => Promise<T>): Promise<T> {
+  if (routeName !== "subq") return await fn();
+  if (subqInFlight >= MAX_SUBQ_IN_FLIGHT) {
+    await new Promise<void>((resolve) => subqWaiters.push(resolve));
+  }
+  subqInFlight += 1;
+  try {
+    return await fn();
+  } finally {
+    subqInFlight -= 1;
+    subqWaiters.shift()?.();
+  }
+}
+
 async function fetchCompletionWithRetry(
   route: ResolvedModelRoute,
   headers: Record<string, string>,
@@ -1068,14 +1086,8 @@ async function fetchCompletionWithRetry(
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const result = await executeSingleFetch(
-      route,
-      headers,
-      body,
-      timeoutMs,
-      idleTimeoutMs,
-      fetchImpl,
-      apiKey,
+    const result = await withRouteConcurrency(route.route, () =>
+      executeSingleFetch(route, headers, body, timeoutMs, idleTimeoutMs, fetchImpl, apiKey),
     );
     if (result.ok) return result;
     if (!result.retryable || attempt >= retries) throw result.error;

@@ -137,11 +137,10 @@ const CORE_SECTION_RE =
   /\b(?:econom|trade|commerc|administrat|govern|politic|societ|social|relig|cult|militar|army|navy|origin|histor|found|dynast|state|institution|diplomac|cultur|art|architect|scienc|literat|educat|language|script|philosoph|medicin|astronom|mathemat|custom|ritual|artisan|craft|daily)\b/i;
 
 const BEAT_SHORTHAND_RE = /\b(?:Trigger|Mechanism|Shockwave|Echo):/i;
-const NOT_JUST_CLICHE_RE = /\bnot\s+(?:just|merely|only)\b/i;
 const AI_CLICHE_PHRASE_RE =
   /\b(?:rich\s+tapestry|testament\s+to|beacon\s+of|vibrant\s+hub|pivotal\s+role|indelible\s+mark|complex\s+interplay|delve\s+into|stands\s+as\s+a|golden\s+age\s+of\s+art\s+and|shaping\s+the\s+course\s+of\s+history|it\s+is\s+worth\s+noting)\b/i;
 const AI_CONTRAST_TIC_RE =
-  /\bnot (?:merely|just|only)\b[^.!?\n]{2,90}[;,]\s*(?:it|they|this|that|but)\b/i;
+  /\bnot (?:merely|just)\b[^.!?\n]{2,90}(?:[;,]\s*(?:it|they|this|that|nor)|(?:\s+but\b))/i;
 
 /** Reject speculative hedging or vague proximity claims in attested cross-polity links. */
 export const SPECULATIVE_LINK_RE =
@@ -318,7 +317,6 @@ export function hasWordBoundaryTerm(lowerHaystack: string, lowerTerm: string): b
 const PROMPT_ECHO_RE =
   /\bgained\b[^.\n]{1,100},\s*while\b[^.\n]{1,70}\bbore\s+the\s+(?:cost|coercion|burden|brunt)\b/i;
 const CONTENT_FILTER_RE = /contentFilter|"code"\s*:\s*"1301"|unsafe or sensitive content/i;
-const WHAT_IS_NOW_RE = /\bwhat is now\b/i;
 const ATLAS_OF_WHEN_RE = /\bAtlas\s+of\s+When\b/i;
 const YEAR_ZERO_RE = /\b(?:0\s*(?:BCE|BC|CE|AD)|year\s+0)\b/i;
 const CONTAINER_ATLAS_CANDIDATE_RE = /\b(?:the|this)\s+atlas\b/gi;
@@ -350,7 +348,9 @@ function resolveModelRates(modelSpec: string, isBatch = false): readonly [number
     modelSpec.endsWith("-free") ||
     modelSpec.startsWith("opencode-go/") ||
     modelSpec.startsWith("nvidia/") ||
-    modelSpec.startsWith("fireworks/")
+    modelSpec.startsWith("fireworks/") ||
+    modelSpec.startsWith("subq/") ||
+    modelSpec.startsWith("meta/")
   ) {
     return [0, 0, 0];
   }
@@ -404,16 +404,10 @@ export function checkProseStringsHygiene(texts: readonly string[], errors: strin
       `prose hygiene: rewrite formulaic phrasing "${echoMatch[0]}" with specific social mechanisms.`,
     );
   }
-  const notJustMatch = joined.match(NOT_JUST_CLICHE_RE) ?? joined.match(AI_CLICHE_PHRASE_RE);
+  const notJustMatch = joined.match(AI_CONTRAST_TIC_RE) ?? joined.match(AI_CLICHE_PHRASE_RE);
   if (notJustMatch) {
     errors.push(
       `prose hygiene: remove banned AI cliché "${notJustMatch[0]}" — state the historical change directly.`,
-    );
-  }
-  const whatIsNowMatch = joined.match(WHAT_IS_NOW_RE);
-  if (whatIsNowMatch) {
-    errors.push(
-      `prose hygiene: remove geographic crutch "${whatIsNowMatch[0]}" — name historical regions directly.`,
     );
   }
   const atlasLeak = joined.match(ATLAS_OF_WHEN_RE)?.[0] ?? findContainerAtlasLeak(joined);
@@ -661,10 +655,10 @@ export function selectPriorityWikiSections(wp: ParsedWikipediaArticle | undefine
     .map((entry) => entry.sec);
 }
 
-/** Extract priority-ranked Wikipedia section excerpts capped to a character budget. */
+/** Extract priority-ranked Wikipedia section excerpts capped to a generous character budget. */
 export function collectArticleSectionSlices(
   wp: ParsedWikipediaArticle | undefined,
-  maxBudget = 9600,
+  maxBudget = 36_000,
   preferSection?: (sec: { heading: string; paragraphs: readonly string[] }) => boolean,
 ): Array<{ heading: string; body: string }> {
   if (!wp) return [];
@@ -674,7 +668,7 @@ export function collectArticleSectionSlices(
   const sections = preferSection
     ? [...ranked.filter(preferSection), ...ranked.filter((s) => !preferSection(s))]
     : ranked;
-  const perSecCap = sections.length <= 2 ? 3200 : preferSection ? 1600 : 1400;
+  const perSecCap = sections.length <= 2 ? 12_000 : preferSection ? 6_000 : 5_500;
   for (const sec of sections) {
     if (budget <= 140) break;
     const body = sec.paragraphs.join(" ").slice(0, Math.min(budget, perSecCap)).trim();
@@ -693,7 +687,7 @@ export function formatWikiPromptLines(
 ): string[] {
   if (!wp) return [opts.missingLine];
   const prefix = opts.titlePrefix ?? "Wikipedia article";
-  const leads = wp.leadParagraphs.slice(0, opts.leadCount ?? 3);
+  const leads = wp.leadParagraphs.slice(0, opts.leadCount ?? 6);
   return [
     `${prefix}: ${wp.title}`,
     ...(wp.leadSummary ? [`Summary: ${wp.leadSummary}`] : []),
@@ -743,7 +737,7 @@ export async function resolveCleanWikiArticle(
   if (!clean) return undefined;
   const hit = await vault.get("wikipedia", `en:${clean}`);
   if (hit.status !== "hit") return undefined;
-  const article = parseWikipediaBundle(hit.bytes, "en");
+  const article = parseWikipediaBundle(hit.bytes, "en", { full: true });
   if (isDisambiguationBundle(hit.bytes, article)) return undefined;
   return article;
 }

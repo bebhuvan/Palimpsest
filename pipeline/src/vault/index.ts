@@ -50,6 +50,7 @@ function isEnoent(error: unknown): boolean {
 export class Vault {
   private readonly objectsRoot: string;
   private readonly db: DatabaseSync;
+  private readonly sitelinkMaps = new Map<string, Map<string, Qid>>();
 
   constructor(root: string) {
     this.objectsRoot = join(root, "objects");
@@ -184,6 +185,7 @@ export class Vault {
         insIndexed.run(row.qid, row.sha256);
       }
       this.db.exec("COMMIT");
+      this.sitelinkMaps.clear();
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;
@@ -191,13 +193,22 @@ export class Vault {
     return stale.length;
   }
 
+  private getSitelinkMap(site: string): Map<string, Qid> {
+    const cached = this.sitelinkMaps.get(site);
+    if (cached) return cached;
+    const map = new Map<string, Qid>();
+    const rows = this.db
+      .prepare("SELECT title, qid FROM wikidata_sitelinks WHERE site = ?")
+      .all(site) as Array<{ title: string; qid: string }>;
+    for (const row of rows) {
+      if (/^Q[1-9]\d*$/.test(row.qid)) map.set(row.title, row.qid as Qid);
+    }
+    this.sitelinkMaps.set(site, map);
+    return map;
+  }
+
   qidForSitelink(site: string, title: string): Qid | undefined {
-    const row = this.db
-      .prepare("SELECT qid FROM wikidata_sitelinks WHERE site = ? AND title = ?")
-      .get(site, title) as { qid?: string } | undefined;
-    if (row?.qid === undefined) return undefined;
-    const parsed = QidSchema.safeParse(row.qid);
-    return parsed.success ? parsed.data : undefined;
+    return this.getSitelinkMap(site).get(title);
   }
 
   listSitelinks(site: string): Array<{ qid: Qid; title: string }> {

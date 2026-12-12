@@ -147,9 +147,10 @@ const provenance = $derived.by(() => {
 
 const overviewParagraphs = $derived.by(() => {
   const raw = [...brief.overview, ...(brief.almanac?.historyExpansion ?? [])];
-  if (entities.length === 0) return raw.map((text) => ({ text, segs: null }));
+  const wikis = brief.wikiLinks ?? [];
+  if (entities.length === 0 && wikis.length === 0) return raw.map((text) => ({ text, segs: null }));
   const linked = new Set<string>();
-  return raw.map((text) => ({ text, segs: segmentTextWithDoors(text, entities, linked) }));
+  return raw.map((text) => ({ text, segs: segmentTextWithDoors(text, entities, linked, wikis) }));
 });
 
 const timeline = $derived(

@@ -12,41 +12,42 @@ import { formatPassages, type Passage } from "./passages.ts";
  * any bench dossier, so its facts are not borrowed.
  */
 
-export const DOSSIER_PROMPT_VERSION = `v8.4+${CHARTER_VERSION}`;
+export const DOSSIER_PROMPT_VERSION = `v8.5+${CHARTER_VERSION}`;
 
 const STYLE_EXAMPLE = [
   "Every Monday in Potosí, men who had walked for weeks from villages around Lake Titicaca gathered below the Cerro Rico, the 'rich hill' whose silver paid for much of Spain's empire. They came under the mita, a labour draft the Spanish adapted from an older Inca system of turn-taking service: each year a share of the adult men from the assigned highland villages had to work the mines.",
   "Inside, they climbed notched poles in the dark with ore on their backs. How many died there is still argued over. Officials and priests at the time complained of the deaths and of whole families fleeing mita villages, but no reliable count survives.",
 ].join("\n\n");
 
-/** The phrases `checkProse` and the dossier hygiene gates reject; v8.0 lost two drafts to them. */
+/** Hollow AI writing tells `checkProse` and the dossier hygiene gates reject. */
 const AVOID_PHRASES = [
-  "not merely / not just / not only",
-  "tapestry",
-  "testament",
-  "beacon",
+  "not merely X, it was Y / not just X, but Y rhetorical pivots",
+  "rich tapestry / tapestry of",
+  "testament to",
+  "beacon of",
   "vibrant hub",
   "pivotal role",
   "indelible mark",
   "complex interplay",
-  "delve",
-  "stands as",
-  "what is now",
+  "delve into",
+  "stands as a",
   "it is worth noting",
   "openers like Stand at / Walk down / Imagine",
 ];
 
 const OUTPUT_SHAPE = [
   "{",
-  '  "historianIntro": { "headline": string, "paragraphs": string[] (3-4 paragraphs, 300-600 chars each), "paragraphPassages": string[][] (passage ids for each paragraph, same order), "watchFor": string[] (3-5 concrete things to notice, >=16 chars each), "citations": string[] },',
-  '  "multilingualContrasts": [ { "lang": string, "englishContrast": string (16-320 chars), "passages": string[] } ] (exactly one per other-language passage lang),',
-  '  "facetBriefings": [ { "facet": string (from populatedFacets; 2-4 unique), "headline": string, "summary": string (160-440 chars, adds to the intro, never repeats it), "passages": string[], "citations": string[] } ],',
-  `  "causalChain": [ { "step": 1..5, "discipline": one of ${INSIGHT_DISCIPLINES.join("|")}, "title": string (4-115 chars), "detail": string (140-560 chars), "passages": string[], "citations": string[] } ] (3-5 steps),`,
-  '  "deepInsights": [ { "discipline": (unique, same list), "headline": string (8-145 chars), "mechanism": string (12-280 chars), "insight": string (360-960 chars), "passages": string[], "citations": string[] } ] (3-4 items),',
+  '  "historianIntro": { "headline": string, "paragraphs": string[] (3-4 rich paragraphs, 350-950 chars each), "paragraphPassages": string[][] (passage ids for each paragraph, same order), "watchFor": string[] (3-5 concrete things to notice, >=16 chars each), "citations": string[] },',
+  '  "multilingualContrasts": [ { "lang": string, "englishContrast": string (40-320 chars), "passages": string[] } ] (exactly one per other-language passage lang),',
+  '  "facetBriefings": [ { "facet": string (from populatedFacets; 2-4 unique), "headline": string, "summary": string (180-560 chars, adds ground-level texture beyond the intro, never repeats it), "passages": string[], "citations": string[] } ],',
+  `  "causalChain": [ { "step": 1..5, "discipline": one of ${INSIGHT_DISCIPLINES.join("|")}, "title": string (4-115 chars), "detail": string (160-660 chars), "passages": string[], "citations": string[] } ] (3-5 steps),`,
+  '  "deepInsights": [ { "discipline": (unique, same list), "headline": string (8-145 chars), "mechanism": string (12-280 chars), "insight": string (380-1150 chars), "passages": string[], "citations": string[] } ] (3-4 items),',
   '  "connectionInsights": [ { "arcId": string (the id of a Curated link passage), "summary": string (80-320 chars, the contact a passage states), "passages": string[], "citations": string[] } ] (one per Curated link passage; empty if there are none),',
-  '  "entityBlurbs": [ { "entityId": string (an Entity id), "shortBlurb": string (>=16 chars), "longBlurb": string (120-420 chars), "passages": string[], "citations": string[] } ],',
+  '  "entityBlurbs": [ { "entityId": string (an Entity id), "shortBlurb": string (>=16 chars), "longBlurb": string (140-460 chars), "passages": string[], "citations": string[] } ],',
   "  OPTIONAL — include each only when a passage supports it, otherwise leave the key out:",
-  '  "historiographicalNote": string (>=20 chars; only if passages show scholars, traditions or sources that disagree or changed their view),',
+  '  "historiographicalNote": string (120-680 chars; whenever passages show competing perspectives, rival interpretations, different traditions, or genuine doubt, present them plainly as they stand without flattening uncertainty),',
+  '  "historiographicalPassages": string[] (passage ids cited in historiographicalNote),',
+  '  "historiographicalCitations": string[] (cite ids for historiographicalNote),',
   '  "mythVsEvidence": [ { "myth": string (12-250 chars), "evidence": string (200-680 chars), "passages": string[], "citations": string[] } ] (only for a misconception or contested claim a passage names),',
   '  "archivalSilences": string (240-760 chars; only if passages say which records survive or whose voices are missing)',
   "}",
@@ -71,7 +72,7 @@ export function buildDossierSystemPrompt(): string {
     "- People 'living at the same time elsewhere' and curated links are context. Write contact, influence or trade between places only where a passage states it.",
     "- Quote people of the time only from Voice passages, with who wrote it and when.",
     "- Keep who did what to whom exactly as the passage says: who paid, who received, who attacked, which historians said what, and whether they were earlier or later.",
-    "- A number in a passage is a year only if the passage uses it as a year. Counts, sizes and dates must not be swapped.",
+    "- A number in a passage is a year only if the passage uses it as a year. Counts, sizes and dates must not be swapped. Always write 'BCE' explicitly after every BCE year (e.g. '500 BCE', never bare '500').",
     "",
     "HOW TO CITE",
     "- For each item, list the passage ids you used in its passages field (for intro paragraphs, in paragraphPassages).",
@@ -97,7 +98,7 @@ export function buildDossierUserPrompt(pack: EvidencePack, passages: readonly Pa
     `Write the dossier "${pack.title}" (${pack.eraLabel}; ${pack.subtitle}).`,
     `populatedFacets: ${pack.populatedFacets.join(", ")}.`,
     langs.length > 0
-      ? `Write one multilingualContrasts item for each of these langs: ${langs.join(", ")}. Say how that language's article frames the subject differently, not how it spells names.`
+      ? `Write one multilingualContrasts item for each of these langs: ${langs.join(", ")}. Say how that language tradition frames the subject differently (e.g. "Arabic accounts emphasize…", never write the phrase "Wikipedia article"), not how it spells names.`
       : "There are no other-language passages; leave multilingualContrasts empty.",
     doorNamesInPassages(pack, passages).length > 0
       ? `Where they fit naturally, name some of these in the intro: ${doorNamesInPassages(pack, passages).join(", ")}.`
@@ -117,33 +118,31 @@ export function buildDossierUserPrompt(pack: EvidencePack, passages: readonly Pa
  * and are allowed. The writer's own citation list is the fallback, so a draft that cites
  * passages correctly can never fail on a mistyped citation id.
  */
-export function applyPassageCitations(
-  draft: unknown,
-  passages: readonly Passage[],
+function resolveCitedIds(
+  ids: unknown,
+  citeById: ReadonlyMap<string, string | undefined>,
+  allowedIds: ReadonlySet<string>,
+  fallback: unknown,
+): string[] | undefined {
+  if (!Array.isArray(ids)) return undefined;
+  const cites = [
+    ...new Set(
+      ids
+        .map((id) => citeById.get(String(id)))
+        .filter((c): c is string => c !== undefined && allowedIds.has(c)),
+    ),
+  ];
+  if (cites.length > 0) return cites;
+  if (!Array.isArray(fallback)) return undefined;
+  const kept = fallback.map(String).filter((c) => allowedIds.has(c));
+  return kept.length > 0 ? kept : undefined;
+}
+
+function fixListCitations(
+  d: Record<string, unknown>,
+  citeById: ReadonlyMap<string, string | undefined>,
   allowedIds: ReadonlySet<string>,
 ): void {
-  const citeById = new Map(passages.map((p) => [p.id, p.cite]));
-  const fix = (item: Record<string, unknown>, ids: unknown): void => {
-    if (!Array.isArray(ids)) return;
-    const cites = [
-      ...new Set(
-        ids
-          .map((id) => citeById.get(String(id)))
-          .filter((c): c is string => c !== undefined && allowedIds.has(c)),
-      ),
-    ];
-    if (cites.length > 0) item.citations = cites;
-    else if (Array.isArray(item.citations)) {
-      const kept = item.citations.filter((c) => allowedIds.has(String(c)));
-      if (kept.length > 0) item.citations = kept;
-    }
-  };
-  if (!draft || typeof draft !== "object") return;
-  const d = draft as Record<string, unknown>;
-  const intro = d.historianIntro as Record<string, unknown> | undefined;
-  if (intro && Array.isArray(intro.paragraphPassages)) {
-    fix(intro, intro.paragraphPassages.flat());
-  }
   for (const key of [
     "facetBriefings",
     "causalChain",
@@ -157,8 +156,45 @@ export function applyPassageCitations(
     for (const item of list) {
       if (item && typeof item === "object") {
         const rec = item as Record<string, unknown>;
-        fix(rec, rec.passages);
+        const resolved = resolveCitedIds(rec.passages, citeById, allowedIds, rec.citations);
+        if (resolved) rec.citations = resolved;
       }
     }
   }
+}
+
+export function applyPassageCitations(
+  draft: unknown,
+  passages: readonly Passage[],
+  allowedIds: ReadonlySet<string>,
+): void {
+  if (!draft || typeof draft !== "object") return;
+  const d = draft as Record<string, unknown>;
+  const citeById = new Map(passages.map((p) => [p.id, p.cite]));
+  const intro = d.historianIntro as Record<string, unknown> | undefined;
+  if (intro && Array.isArray(intro.paragraphPassages)) {
+    const resolved = resolveCitedIds(
+      intro.paragraphPassages.flat(),
+      citeById,
+      allowedIds,
+      intro.citations,
+    );
+    if (resolved) intro.citations = resolved;
+  }
+  if (typeof d.historiographicalNote === "string" && Array.isArray(d.historiographicalPassages)) {
+    const resolved = resolveCitedIds(
+      d.historiographicalPassages,
+      citeById,
+      allowedIds,
+      d.historiographicalCitations,
+    );
+    if (resolved) d.historiographicalCitations = resolved;
+  }
+  if (typeof d.historiographicalNote === "string") {
+    d.historiographicalNote = d.historiographicalNote.replace(
+      /\bother language articles\b/gi,
+      "other linguistic traditions",
+    );
+  }
+  fixListCitations(d, citeById, allowedIds);
 }

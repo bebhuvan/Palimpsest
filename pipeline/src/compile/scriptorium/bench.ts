@@ -353,10 +353,10 @@ function parseRunOptions(rest: readonly string[]): RunOptions {
   }
   if (prompt === "k1" && !flagValue(rest, "--judge")) throw new Error("k1 needs --judge");
   if (!model) throw new Error("--model is required; the bench never picks a model for you");
-  const fullContext = rest.includes("--full-context");
-  if (fullContext && prompt !== "k1") {
+  if (rest.includes("--full-context") && prompt !== "k1") {
     throw new Error("--full-context requires --prompt k1");
   }
+  const fullContext = prompt === "k1" && !rest.includes("--compact-context");
   const judge = flagValue(rest, "--judge");
   if (judge && model.split("/")[1] === judge.split("/")[1]) {
     throw new Error("Writer and judge must be different model families (BUILD_PLAN §10.2).");

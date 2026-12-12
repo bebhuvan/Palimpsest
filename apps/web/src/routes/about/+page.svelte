@@ -27,12 +27,16 @@ const PROMISES = [
     "A trade route, a letter or an embassy is drawn only when the record shows it. When two things merely happened at once, we call it the same sky, not a link.",
   ],
   [
-    "The beautiful and the horrible.",
-    "Massacres and famines sit beside poems, coins and love letters, without varnish and without melodrama.",
+    "The whole register of being human.",
+    "Massacres, famines and follies sit beside mysticism, finance, chemistry, amber fossils, poems, coins and household letters, without varnish and without melodrama.",
+  ],
+  [
+    "Competing views, doubt and clear doors.",
+    "Where chronicles, languages or archaeologists disagree, rival interpretations and surviving doubts are shown as they stand, with inline links so you can inspect the sources yourself.",
   ],
   [
     "Gaps are shown as gaps.",
-    "An empty stretch of the map means the sources have not been found yet, never that nothing happened there.",
+    "An empty stretch of the map means the sources have not been integrated yet, never that nothing happened there.",
   ],
 ] as const;
 </script>
@@ -80,15 +84,20 @@ const PROMISES = [
     <span class="gz-numeral">{roman(1)}</span>
     <h2>Why it exists</h2>
     <p>
-      History is used as a weapon almost everywhere: to claim that one people is pure, that a border was
-      always there, that a culture made itself alone. Look closely at any place across time and the claim
-      falls apart. Coffee came to Europe through Yemen and Istanbul; zero reached your keyboard through
-      India and Baghdad; the chilli in a curry is from Mexico. Nobody is immaculate. Everyone is braided.
+      If we do not know where we come from, we can never truly understand where we are. Yet across the
+      world today, history is routinely abused by political entrepreneurs to sow discord, draw false
+      us-versus-them lines, and claim civilizational purity in the service of power. Look closely at any
+      place across time and those myths fall apart. Coffee reached Europe through Yemen and Istanbul; zero
+      reached your keyboard through India and Baghdad; the chilli in a curry came from Mexico. Nobody is
+      immaculate. Far more binds humanity together than separates us apart.
     </p>
     <p>
-      We wanted a place where you could see that for yourself: drop in anywhere, at any moment, and follow
-      the threads outward. Not a march from Athens to the modern West, but the whole world at once, with
-      monsoon ports, African empires and peoples without states given the same seat as everyone else.
+      Palimpsest is built as a gateway to history, not a replacement encyclopedia. It spans not only crowns
+      and wars, but philosophy, economics, finance, religion, spirituality, mysticism, Gnosticism, paganism,
+      chemistry, biology, archaeology, paleoentomology and cultural anthropology — the wonder and the
+      mystery alongside the horrors, the evil and the everyday banal. Drop in anywhere, read competing
+      perspectives and doubts as they stand, and follow the linked doors outward into primary archives,
+      digitised books and deeper scholarship.
     </p>
   </section>
 

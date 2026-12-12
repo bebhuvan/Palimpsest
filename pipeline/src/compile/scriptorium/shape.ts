@@ -97,6 +97,13 @@ export function normalizeDraftShape(draft: unknown): void {
   if (!draft || typeof draft !== "object") return;
   const d = draft as Record<string, unknown>;
 
+  if (
+    d.mythVsEvidence &&
+    typeof d.mythVsEvidence === "object" &&
+    !Array.isArray(d.mythVsEvidence)
+  ) {
+    d.mythVsEvidence = [d.mythVsEvidence];
+  }
   if (Array.isArray(d.mythVsEvidence)) d.mythVsEvidence = d.mythVsEvidence.slice(0, 2);
   fitIntroParagraphs(d.historianIntro);
   pruneStubs(d);
@@ -123,5 +130,12 @@ export function normalizeDraftShape(draft: unknown): void {
     d.facetBriefings = records(d.facetBriefings)
       .filter((b) => !facets.has(String(b.facet)) && facets.add(String(b.facet)))
       .slice(0, 4);
+  }
+
+  const langs = new Set<string>();
+  if (Array.isArray(d.multilingualContrasts)) {
+    d.multilingualContrasts = records(d.multilingualContrasts).filter(
+      (m) => !langs.has(String(m.lang)) && langs.add(String(m.lang)),
+    );
   }
 }

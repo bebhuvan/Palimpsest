@@ -1072,6 +1072,9 @@ function applyOverlayToDossier(dossier: Dossier, overlay: SynthesisOverlay): voi
   if (overlay.historiographicalNote !== undefined) {
     dossier.historiographicalNote = scrubMetaLeakProse(overlay.historiographicalNote);
   }
+  if (overlay.historiographicalCitations !== undefined) {
+    dossier.historiographicalCitations = [...overlay.historiographicalCitations];
+  }
   if (overlay.archivalSilences !== undefined) {
     dossier.archivalSilences = scrubMetaLeakProse(overlay.archivalSilences);
   }
@@ -1217,7 +1220,6 @@ export function buildV7Prompts(
 
 const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
-const WHAT_IS_NOW_RE = /\bwhat is now\b/i;
 const TAPESTRY_CLICHE_RE =
   /\b(?:(?:rich|vast|complex|cultural|intricate)\s+tapestry|tapestry\s+of)\b/i;
 const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
@@ -1305,7 +1307,7 @@ function buildDeepenCritiquePrompt(
 }
 
 const REPAIR_BANNED_PHRASE_RE =
-  /\b(?:not\s+(?:only|just|merely)|what\s+is\s+now|stands\s+as\s+a|rich\s+tapestry|tapestry\s+of|testament(?:\s+to)?|beacon(?:\s+of)?|vibrant\s+hub|pivotal\s+role|indelible\s+mark|complex\s+interplay|delve\s+into|shaping\s+the\s+course\s+of\s+history|it\s+is\s+worth\s+noting|wikipedia\s+(?:article|states|says|notes)|this\s+dossier|the\s+dossier|this\s+packet|the\s+packet|evidence\s+packet|the\s+archive\s+records)\b/i;
+  /\b(?:stands\s+as\s+a|rich\s+tapestry|tapestry\s+of|testament(?:\s+to)?|beacon(?:\s+of)?|vibrant\s+hub|pivotal\s+role|indelible\s+mark|complex\s+interplay|delve\s+into|shaping\s+the\s+course\s+of\s+history|it\s+is\s+worth\s+noting|wikipedia\s+(?:article|states|says|notes)|this\s+dossier|the\s+dossier|this\s+packet|the\s+packet|evidence\s+packet|the\s+archive\s+records)\b|\bnot\s+(?:merely|just)\b[^.!?\n]{2,90}(?:[;,]\s*(?:it|they|this|that|nor)|(?:\s+but\b))/i;
 
 function collectRepairOffendingLocations(
   value: unknown,
@@ -1358,11 +1360,6 @@ function buildRepairPrompt(
 
 function checkExtraProseHygiene(texts: readonly string[], label: string, errors: string[]): void {
   for (const text of texts) {
-    if (WHAT_IS_NOW_RE.test(text)) {
-      errors.push(
-        `${label}: remove geographic crutch "what is now" — name historical regions naturally.`,
-      );
-    }
     if (TAPESTRY_CLICHE_RE.test(text)) {
       errors.push(
         `${label}: remove cliché "tapestry" phrasing — state the concrete link directly.`,

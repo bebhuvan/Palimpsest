@@ -2,12 +2,15 @@ import { z } from "zod";
 import { CoordsSchema } from "./geo.ts";
 import { WORLD_REGIONS, WorldRegionSchema } from "./lenses.ts";
 import {
+  BacklinkSchema,
+  CuratedFairUseQuoteSchema,
   HttpUrlSchema,
   ModelAttributionSchema,
   PdBasisSchema,
   QidSchema,
   SourceCitationSchema,
   verifyCitationIds,
+  WikiLinkSchema,
 } from "./provenance.ts";
 import { type Year, YearSchema } from "./time.ts";
 
@@ -275,6 +278,13 @@ export const PrimarySourceNoteSchema = z.object({
   modelMeta: ModelAttributionSchema.optional(),
 });
 export type PrimarySourceNote = z.infer<typeof PrimarySourceNoteSchema>;
+
+export const rabbitHoleShelfFields = {
+  wikiLinks: z.array(WikiLinkSchema).max(40).optional(),
+  backlinks: z.array(BacklinkSchema).max(8).optional(),
+  furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
+  fromTheSource: z.array(PrimarySourceNoteSchema).max(4).optional(),
+} as const;
 
 /** Initialize an empty count map across all culture media. */
 export function emptyCultureMediumCounts(): Record<CultureMedium, number> {

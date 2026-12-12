@@ -83,10 +83,23 @@ export interface GlossaryInput {
  * Builds the passages. With `wiki` (the K1 builder's full sections) those replace the pack's
  * clipped `deepWikiSections`/`extraWikiSections`; without it, the v8 bench path is unchanged.
  */
+function otherLanguagePassages(
+  pack: EvidencePack,
+  multilingualTexts?: Readonly<Record<string, string>>,
+): Omit<Passage, "id">[] {
+  return pack.multilingual.map((m) => ({
+    group: "other-language" as const,
+    label: `${m.langLabel} Wikipedia "${m.nativeTitle}" (lang ${m.lang})`,
+    text: multilingualTexts?.[m.lang] ?? [m.summary, m.sectionExcerpt].filter(Boolean).join(" "),
+    cite: m.citationId,
+  }));
+}
+
 export function packToPassages(
   pack: EvidencePack,
   wiki?: readonly WikiPassageInput[],
   glossary: readonly GlossaryInput[] = [],
+  multilingualTexts?: Readonly<Record<string, string>>,
 ): Passage[] {
   const out: Omit<Passage, "id">[] = [];
   const src = pack.allowedSources;
@@ -165,14 +178,7 @@ export function packToPassages(
       cite: w.citations[0],
     });
   }
-  for (const m of pack.multilingual) {
-    out.push({
-      group: "other-language",
-      label: `${m.langLabel} Wikipedia "${m.nativeTitle}" (lang ${m.lang})`,
-      text: [m.summary, m.sectionExcerpt].filter(Boolean).join(" "),
-      cite: m.citationId,
-    });
-  }
+  out.push(...otherLanguagePassages(pack, multilingualTexts));
   const extra = wiki ? [] : pack.extraWikiSections.filter((x) => !isOffEra(x.heading, span));
   for (const s of extra) {
     out.push({

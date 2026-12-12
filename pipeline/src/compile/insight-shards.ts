@@ -104,7 +104,7 @@ const INSIGHT_THEME_CONFIG: Readonly<Record<ThematicInsightTheme, ThemeSpec>> = 
     passId: "insights.follies-satire-absurdities",
     domain: "critique",
     promptFocus:
-      "Write with dry, literate wit grounded strictly in primary evidence: expose the absurd mechanics, speculative mania, bureaucratic hubris, court-jester inversion, or street-level lampoon attested in the record. Zero slapstick exaggeration, zero invented quotes, and zero AI clichés ('not just', 'not only', 'not merely').",
+      "Write with dry, literate wit grounded strictly in primary evidence: expose the absurd mechanics, speculative mania, bureaucratic hubris, court-jester inversion, or street-level lampoon attested in the record. Zero slapstick exaggeration, zero invented quotes, and zero AI clichés ('not merely X; it was Y').",
   },
   "great-minds-philosophy": {
     passId: "insights.great-minds-philosophy",
@@ -221,7 +221,7 @@ const INSIGHT_JSON_SCHEMA: Record<string, unknown> = {
 const INSIGHT_BASE_SYSTEM_PROMPT = `You write razor-sharp, concrete, non-euphemistic thematic historical briefs for Palimpsest.
 Use ONLY facts, mechanisms, quotes, scripts, institutions, and years explicitly attested in the evidence packet.
 Guardrails:
-- Zero AI clichés ("tapestry", "testament", "beacon", "vibrant", "complex interplay", "pivotal", "not just", "not only", "not merely", "more brutally than").
+- Zero AI clichés ("tapestry", "testament", "beacon", "vibrant", "complex interplay", "pivotal", "not merely X; it was Y", "more brutally than"). Where sources disagree or doubt remains, present competing interpretations plainly as they stand.
 - Zero meta-prompt phrases ("evidence packet", "the dossier", "supplied notes", "Wikipedia article says", "the notes show").
 - Zero parenthetical citations like "Smith (2012)".
 - Cite ONLY exact IDs copied verbatim from ALLOWED CITATION IDS.`;

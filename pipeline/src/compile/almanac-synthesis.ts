@@ -33,6 +33,7 @@ import {
   createModelSelector,
   createTelemetryState,
   finishPassBatch,
+  isBannedModel,
   logCallCost,
   recordUsage,
   resolveAnthropicBatchModelSpec,
@@ -64,7 +65,7 @@ export const ALMANAC_PROMPT_VERSION = "almanac-v1.2";
 export const ALMANAC_MAX_TOKENS = 12_000;
 /** @internal exported for tests */
 export const ALMANAC_BATCH_MAX_TOKENS = 8_192;
-const DEFAULT_ALMANAC_MODELS = ["opencode-go/hy4-flash-free", "opencode-go/hungerg-free"] as const;
+const DEFAULT_ALMANAC_MODELS = ["meta/muse-ember-1.1", "subq/subq-savant-1.4"] as const;
 
 const AlmanacEnvelopeSchema = PolityAlmanacSchema.extend({
   citations: z.array(z.string().min(1)).min(1),
@@ -83,7 +84,7 @@ When a curious reader opens a place on the map, this Almanac is the VERY FIRST t
 5. Per-section verified rabbit holes: attach 1–3 relevant { "label": "...", "url": "..." } items to each ruler, war/shock, achievement, disachievement, cultural cut, and strange truth—choosing ONLY exact URLs from "Verified Rabbit-Hole Links" in the user packet. NEVER invent or guess URLs.
 6. Zero cross-section repetition: each section teaches genuinely new grounded details.
 7. Strict factual grounding (ZERO FABRICATION): cite ONLY rulers, regnal spans, wars, treaties, institutions, and scholars explicitly attested in Wikipedia infobox facts, lead/body sections, Structured facts, or Named figures/rulers for THIS polity. NEVER invent ruler regnal years ("reignStart"/"reignEnd") or fabricate rulers when the article is conceptual (e.g., "Polis") or lacks named monarchs—omit unattested "reignStart"/"reignEnd" fields or emit fewer/empty "rulerProfiles" rather than guessing. Treat "Neighboring dossiers" strictly as different-polity/era context—NEVER attribute their events, wars, inventions, or scholars to this polity.
-8. Zero AI slop or leaks: never write "testament", "tapestry", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "indelible mark", "beacon", "double-edged sword", "dark underbelly", "in conclusion", "shaping the", "it is worth noting", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", year 0 ("0 BCE", "0 CE", "year 0"), comparative apologia ("more brutal than"), parenthetical citations ("Smith (2012)", "et al."), or meta-prompt words ("evidence packet", "the packet", "source notes", "according to Wikipedia"). End every string on complete words and punctuation (never trail off with "c." or "ca.").
+8. Zero AI slop or leaks: never write "testament", "tapestry", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "indelible mark", "beacon", "double-edged sword", "dark underbelly", "in conclusion", "shaping the", "it is worth noting", "not merely X; it was Y", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", year 0 ("0 BCE", "0 CE", "year 0"), comparative apologia ("more brutal than"), parenthetical citations ("Smith (2012)", "et al."), or meta-prompt words ("evidence packet", "the packet", "source notes", "according to Wikipedia"). Where sources disagree or doubt remains, present competing interpretations plainly as they stand. End every string on complete words and punctuation (never trail off with "c." or "ca.").
 
 OUTPUT JSON SHAPE:
 {
@@ -730,16 +731,12 @@ export async function generateAndRepairAlmanac(
     return v1.record;
   }
 
+  const crossModel = [modelSpec, ...fallbackModels].find((m) => m !== first.modelSpec);
+  const stage2Primary = isBannedModel(first.modelSpec) && crossModel ? crossModel : first.modelSpec;
   const repairPrompt = buildAlmanacRepairPrompt(work.userPrompt, first.parsed, v1.error);
-  const repairCandidates = [modelSpec, ...fallbackModels].filter((m) => m !== first.modelSpec);
-  const repairPrimary = repairCandidates[0] ?? first.modelSpec;
-  const repairFallbacks =
-    repairCandidates.length > 0
-      ? [first.modelSpec, ...repairCandidates.slice(1)].filter((m) => m !== repairPrimary)
-      : [];
   const second = await completeOverlayJson(
     {
-      modelSpec: repairPrimary,
+      modelSpec: stage2Primary,
       systemPrompt: ALMANAC_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
       temperature: 0.25,
@@ -748,13 +745,36 @@ export async function generateAndRepairAlmanac(
       ...retryOpts,
     },
     slug,
-    repairFallbacks,
+    fallbackModels.filter((m) => m !== stage2Primary),
   );
   callUsd += recordUsage(state, second.usage, second.modelSpec);
   const v2 = validateAlmanacDraft(second.parsed, work, second.modelSpec);
-  if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
-  logCallCost(slug, second.usage, callUsd, true);
-  return v2.record;
+  if (v2.ok) {
+    logCallCost(slug, second.usage, callUsd, true);
+    return v2.record;
+  }
+  const rescueModel = [modelSpec, ...fallbackModels].find(
+    (m) => m !== first.modelSpec && m !== second.modelSpec,
+  );
+  if (!rescueModel) throw new Error(`Validation failed after repair: ${v2.error}`);
+  const third = await completeOverlayJson(
+    {
+      modelSpec: rescueModel,
+      systemPrompt: ALMANAC_SYSTEM_PROMPT,
+      userPrompt: buildAlmanacRepairPrompt(work.userPrompt, second.parsed, v2.error),
+      temperature: 0.25,
+      maxTokens: ALMANAC_MAX_TOKENS,
+      reasoningEffort,
+      ...retryOpts,
+    },
+    slug,
+    [],
+  );
+  callUsd += recordUsage(state, third.usage, third.modelSpec);
+  const v3 = validateAlmanacDraft(third.parsed, work, third.modelSpec);
+  if (!v3.ok) throw new Error(`Validation failed after repair: ${v3.error}`);
+  logCallCost(slug, third.usage, callUsd, true);
+  return v3.record;
 }
 
 /** @internal exported for tests */
@@ -879,9 +899,17 @@ async function isAlmanacPassFresh(
   slug: string,
   evidenceSha256: string,
   force: boolean | undefined,
+  replaceBanned: boolean | undefined,
 ): Promise<boolean> {
   if (force) return false;
   const existing = await vault.getEnrichmentPass("polity", slug, ALMANAC_PASS_ID);
+  if (replaceBanned) {
+    return Boolean(
+      existing &&
+        existing.promptVersion === ALMANAC_PROMPT_VERSION &&
+        !isBannedModel(existing.model),
+    );
+  }
   return Boolean(
     existing &&
       existing.evidenceSha256 === evidenceSha256 &&
@@ -902,7 +930,7 @@ async function collectAlmanacQueue(
   assignDossierHostPolities(seedContent.dossiers, strat.cells, slotted);
   const dossierHostPolityIds = collectDossierHostIds(seedContent.dossiers, lookup.polityBySlug);
   const preSkipSlugs =
-    opts.limit !== undefined && !opts.force && !opts.slugs
+    opts.limit !== undefined && !opts.force && !opts.replaceBanned && !opts.slugs
       ? vault.getPinnedSlugsForPass("polity", ALMANAC_PASS_ID, ALMANAC_PROMPT_VERSION)
       : undefined;
   const batch = selectAlmanacBatch(
@@ -919,14 +947,25 @@ async function collectAlmanacQueue(
   let skippedSparse = 0;
 
   for (const seed of batch) {
+    if (
+      opts.replaceBanned &&
+      !opts.force &&
+      (await isAlmanacPassFresh(vault, seed.slug, "", false, true))
+    ) {
+      skipped += 1;
+      continue;
+    }
     const { ctx } = await buildPolityEvidenceContext(seed, vault, lookup, catalog, wdCache);
     const tierSpec = measurePolityEvidenceTier(ctx);
-    if (tierSpec.tier === "sparse") {
+    const includeSparse = Boolean((opts as { includeSparse?: boolean }).includeSparse);
+    if (!includeSparse && tierSpec.tier === "sparse") {
       skippedSparse += 1;
       continue;
     }
     const evidenceSha256 = computeAlmanacEvidenceHash(ctx);
-    if (await isAlmanacPassFresh(vault, seed.slug, evidenceSha256, opts.force)) {
+    if (
+      await isAlmanacPassFresh(vault, seed.slug, evidenceSha256, opts.force, opts.replaceBanned)
+    ) {
       skipped += 1;
       continue;
     }

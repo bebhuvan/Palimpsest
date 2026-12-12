@@ -24,6 +24,7 @@ interface ShortHistorySeed {
   kicker: string;
   dossierSlug?: string;
   wikiTitle?: string;
+  extraWikiTitles?: readonly string[];
   year?: number;
   yearSpan?: [number, number];
   coords?: [number, number];
@@ -2245,6 +2246,611 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     angle:
       "Exiled to a lagoon island to curb kiln fires and guard trade secrets, Murano artisans perfected crystal-clear cristallo and tin-mercury mirrors — under pain of assassination if they defected.",
   },
+  {
+    slug: "nag-hammadi-jar-of-gnostic-gospels",
+    title: "The Clay Jar That Returned Lost Gnostic Gospels",
+    dimension: "philosophy-and-faith",
+    kicker: "Gnosticism & Archives",
+    wikiTitle: "Nag_Hammadi_library",
+    year: 367,
+    yearSpan: [150, 400],
+    coords: [32.3, 26.05],
+    placeLabel: "Nag Hammadi, Upper Egypt",
+    region: "africa",
+    lens: "beliefs",
+    angle:
+      "Thirteen leather-bound Coptic papyrus codices buried near Jabal al-Tarif preserved rival Gnostic cosmologies, the Gospel of Thomas, and fierce early Christian debates over creation and knowledge.",
+  },
+  {
+    slug: "gadaa-eight-year-assemblies-of-oromia",
+    title: "Gadaa: Generational Term Limits Without Kings",
+    dimension: "law-and-dissent",
+    kicker: "Cultural Anthropology",
+    wikiTitle: "Gadaa",
+    year: 1580,
+    yearSpan: [1450, 1880],
+    coords: [39.1, 7.5],
+    placeLabel: "Madda Walabu, Horn of Africa",
+    region: "africa",
+    lens: "peoples",
+    angle:
+      "How Oromo communities governed pastoral and highland territories through rotating eight-year age-grade assemblies, oral legal review, and peaceful power transfers.",
+  },
+  {
+    slug: "caoan-the-manichaean-buddha-of-quanzhou",
+    title: "How a Mesopotamian Dualist Prophet Became a Stone Buddha in Fujian",
+    dimension: "philosophy-and-faith",
+    kicker: "Manichaeism & Syncretism",
+    wikiTitle: "Cao'an",
+    year: 1339,
+    yearSpan: [900, 1450],
+    coords: [118.52, 24.77],
+    placeLabel: "Jinjiang, Quanzhou",
+    region: "east-asia",
+    lens: "beliefs",
+    angle:
+      "Surviving persecutions from Rome to Baghdad, Mani's Religion of Light traveled the Maritime Silk Road to Quanzhou, where followers carved Mani in lotus posture inside Cao'an temple.",
+  },
+  {
+    slug: "jiaozi-iron-coins-and-the-birth-of-paper-money",
+    title: "When Sichuan's Iron Coins Grew Too Heavy to Carry",
+    dimension: "everyday-things",
+    kicker: "Finance & Paper Money",
+    wikiTitle: "Jiaozi_(currency)",
+    year: 1024,
+    yearSpan: [990, 1107],
+    coords: [104.07, 30.67],
+    placeLabel: "Chengdu, Sichuan",
+    region: "east-asia",
+    lens: "routes",
+    angle:
+      "Merchant deposit receipts in Song-era Chengdu evolved into the world's first state-issued banknotes — and taught officials the hard mathematics of reserve ratios and inflation.",
+  },
+  {
+    slug: "sabians-of-harran-star-temples-and-greek-astronomy",
+    title: "The Star-Worshippers of Harran Who Translated Euclid",
+    dimension: "philosophy-and-faith",
+    kicker: "Paganism & Astronomy",
+    wikiTitle: "Sabians_of_Harran",
+    year: 830,
+    yearSpan: [750, 1032],
+    coords: [39.03, 36.86],
+    placeLabel: "Harran, Upper Mesopotamia",
+    region: "west-asia-north-africa",
+    lens: "beliefs",
+    angle:
+      "How a late-antique pagan community venerating the seven planets survived inside the Abbasid Caliphate and produced polymaths like Thabit ibn Qurra.",
+  },
+  {
+    slug: "zosimos-mary-the-jewess-and-the-first-stills",
+    title: "Water Baths, Furnaces, and the Alchemists of Panopolis",
+    dimension: "science-and-nature",
+    kicker: "Alchemy & Chemistry",
+    wikiTitle: "Zosimos_of_Panopolis",
+    year: 300,
+    yearSpan: [250, 350],
+    coords: [31.75, 26.57],
+    placeLabel: "Panopolis & Alexandria",
+    region: "west-asia-north-africa",
+    lens: "craft",
+    angle:
+      "Blending Egyptian temple metallurgy, Greek philosophy, and Gnostic visions, Zosimos preserved the distillation kerotakis and bain-marie apparatus attributed to Mary the Jewess.",
+  },
+  {
+    slug: "kabir-the-weaver-poet-of-varanasi",
+    title: "At the Loom in Varanasi: Kabir's Songs Against Orthodoxy",
+    dimension: "philosophy-and-faith",
+    kicker: "Mysticism & Dissent",
+    wikiTitle: "Kabir",
+    year: 1460,
+    yearSpan: [1398, 1518],
+    coords: [83.01, 25.32],
+    placeLabel: "Varanasi, Ganga Plain",
+    region: "south-asia",
+    lens: "voices",
+    angle:
+      "Raised among Muslim Julaha weavers in a Hindu pilgrimage city, Kabir composed razor-sharp vernacular couplets skewering caste pride, ritualism, and sectarian dogma on both sides.",
+  },
+  {
+    slug: "hundi-bills-of-credit-across-monsoon-seas",
+    title: "Hundi: Moving Fortunes Across the Indian Ocean Without Bullion",
+    dimension: "everyday-things",
+    kicker: "Credit & Finance",
+    wikiTitle: "Hundi",
+    year: 1650,
+    yearSpan: [1500, 1850],
+    coords: [72.83, 21.17],
+    placeLabel: "Surat, Gujarat",
+    region: "south-asia",
+    lens: "routes",
+    angle:
+      "How South Asian sarrafs and merchant houses cleared long-distance credit, remittance, and maritime insurance bills from Surat to Mocha, Basra, and Agra.",
+  },
+  {
+    slug: "burmese-amber-insects-locked-in-cretaceous-resin",
+    title: "Ninety-Nine-Million-Year-Old Insects in Hukawng Amber",
+    dimension: "science-and-nature",
+    kicker: "Paleoentomology & Ethics",
+    wikiTitle: "Burmese_amber",
+    year: 1895,
+    yearSpan: [1850, 2020],
+    coords: [96.65, 26.35],
+    placeLabel: "Hukawng Valley, Kachin",
+    region: "southeast-asia-oceania",
+    lens: "craft",
+    angle:
+      "Trapped ants, feathered dinosaur tails, and parasitoid wasps in Kachin tree resin transformed paleoentomology — while exposing conflict-zone mining debates in modern paleontology.",
+  },
+  {
+    slug: "kula-ring-shell-voyages-of-the-trobriand-sea",
+    title: "Why Red Shell Necklaces Always Traveled Clockwise",
+    dimension: "everyday-things",
+    kicker: "Cultural Anthropology",
+    wikiTitle: "Kula_ring",
+    year: 1915,
+    yearSpan: [1850, 1930],
+    coords: [151.08, -8.63],
+    placeLabel: "Trobriand Islands, Massim",
+    region: "southeast-asia-oceania",
+    lens: "routes",
+    angle:
+      "Across hundreds of miles of Massim sea, canoe expeditions exchanged non-commercial soulava necklaces and mwali armbands to weave alliances, status, and peace.",
+  },
+  {
+    slug: "paleoentomology-giant-dragonflies-and-fossil-wings",
+    title: "Hawk-Sized Dragonflies and Three Hundred Million Years of Insect Wings",
+    dimension: "science-and-nature",
+    kicker: "Paleoentomology & Deep Time",
+    wikiTitle: "Paleoentomology",
+    extraWikiTitles: ["Meganeura", "Baltic_amber"],
+    year: 1885,
+    yearSpan: [1780, 2015],
+    coords: [2.87, 46.3],
+    placeLabel: "Commentry Coal Seams, France",
+    region: "europe",
+    lens: "craft",
+    angle:
+      "From Carboniferous coal seams yielding 70-centimeter Meganeura wings to microscopic amber inclusions, paleoentomologists trace how insects conquered flight, pollination, and every mass extinction.",
+  },
+  {
+    slug: "amber-road-fossil-resin-from-baltic-shores-to-mycenae",
+    title: "Fossilized Pine Tears Along the Prehistoric Amber Road",
+    dimension: "everyday-things",
+    kicker: "Deep Time & Trade",
+    wikiTitle: "Amber_Road",
+    year: -1300,
+    yearSpan: [-1600, 300],
+    coords: [18.65, 54.35],
+    placeLabel: "Baltic Coast to Adriatic",
+    region: "europe",
+    lens: "routes",
+    angle:
+      "Eocene conifer resin washed onto Baltic beaches traveled river portages to Alpine passes, Mycenaean shaft graves, and Mediterranean apothecaries.",
+  },
+  {
+    slug: "chavin-de-huantar-stone-horns-and-acoustic-labyrinths",
+    title: "Roaring Water and Shell Trumpets Inside Chavín's Stone Galleries",
+    dimension: "archaeology-and-archives",
+    kicker: "Archaeology & Ritual",
+    wikiTitle: "Chavín_de_Huántar",
+    year: -800,
+    yearSpan: [-1200, -400],
+    coords: [-77.18, -9.59],
+    placeLabel: "Chavín de Huántar, Andes",
+    region: "americas",
+    lens: "beliefs",
+    angle:
+      "Highland Andean builders engineered underground drainage ducts and Strombus conch chambers whose acoustics disoriented pilgrims before the carved Lanzón monolith.",
+  },
+  {
+    slug: "curare-amazonian-arrow-chemistry-and-modern-surgery",
+    title: "From Amazonian Blowgun Vines to Modern Operating Rooms",
+    dimension: "science-and-nature",
+    kicker: "Chemistry & Biology",
+    wikiTitle: "Curare",
+    year: 1745,
+    yearSpan: [1595, 1945],
+    coords: [-60.02, -3.12],
+    placeLabel: "Amazon & Orinoco Basins",
+    region: "americas",
+    lens: "craft",
+    angle:
+      "Indigenous botanists boiled Chondrodendron and Strychnos bark into an alkaloid poison harmless when eaten — later unlocking neuromuscular physiology and safe surgical anesthesia.",
+  },
+  {
+    slug: "karakorum-debate-four-faiths-before-mongke-khan",
+    title: "Four Faiths Debating Under One Felt Dome in Karakorum",
+    dimension: "philosophy-and-faith",
+    kicker: "Pluralism & Steppe Court",
+    wikiTitle: "William_of_Rubruck",
+    year: 1254,
+    yearSpan: [1253, 1255],
+    coords: [102.85, 47.2],
+    placeLabel: "Karakorum, Mongol Empire",
+    region: "central-asia-steppe",
+    lens: "voices",
+    angle:
+      "In May 1254, Möngke Khan staged an umpired theological debate among Nestorian Christians, Muslims, and Buddhists — prohibiting death threats and ending in a shared drinking bout.",
+  },
+  {
+    slug: "sogdian-ancient-letters-an-abandoned-wife-in-dunhuang",
+    title: "I Would Rather Be a Dog's Wife: The Lost Mailbag of 313 CE",
+    dimension: "archaeology-and-archives",
+    kicker: "Intimate Voices & Trade",
+    wikiTitle: "Miwnay",
+    extraWikiTitles: ["Sogdia", "Aurel_Stein"],
+    year: 313,
+    yearSpan: [311, 314],
+    coords: [94.66, 40.14],
+    placeLabel: "Dunhuang Watchtower, Gansu",
+    region: "central-asia-steppe",
+    lens: "voices",
+    angle:
+      "Left behind in a frontier watchtower near Dunhuang, Sogdian letters preserve Miwnay's searing plea to the husband Nanai-dhat who stranded her and her daughter Shayn.",
+  },
+  {
+    slug: "tengrism-eternal-blue-sky-and-steppe-pluralism",
+    title: "Under Eternal Blue Sky: Tengrism Across the Eurasian Steppe",
+    dimension: "philosophy-and-faith",
+    kicker: "Spirituality & Steppe",
+    wikiTitle: "Tengriism",
+    year: 735,
+    yearSpan: [550, 1300],
+    coords: [102.84, 47.56],
+    placeLabel: "Orkhon Valley, Mongolia",
+    region: "central-asia-steppe",
+    lens: "beliefs",
+    angle:
+      "How Turkic and Mongolic confederations revered Kök Tengri, Earth-Water spirits, and ancestor stones while hosting Buddhists, Christians, Manichaeans, and Muslims inside imperial camps.",
+  },
+  {
+    slug: "oxus-civilization-forgotten-oasis-cities-of-margiana",
+    title: "Gonur Tepe and the Forgotten Bronze Age Oases of the Oxus",
+    dimension: "archaeology-and-archives",
+    kicker: "Bronze Age Archaeology",
+    wikiTitle: "Bactria–Margiana_Archaeological_Complex",
+    year: -2000,
+    yearSpan: [-2400, -1600],
+    coords: [62.04, 38.21],
+    placeLabel: "Gonur Tepe, Karakum Desert",
+    region: "central-asia-steppe",
+    lens: "routes",
+    angle:
+      "Fortified mudbrick citadels, comparted bronze seals, and trade links tying Harappa, Elam, and the Eurasian steppe across the Murghab delta.",
+  },
+  {
+    slug: "turpan-karez-meltwater-tunnels-under-a-flaming-desert",
+    title: "Karez: Hand-Dug Snowmelt Tunnels Beneath the Turpan Basin",
+    dimension: "shocks-and-survival",
+    kicker: "Hydrology & Survival",
+    wikiTitle: "Turpan_water_system",
+    extraWikiTitles: ["Qanat"],
+    year: 1780,
+    yearSpan: [-100, 1900],
+    coords: [89.19, 42.95],
+    placeLabel: "Turpan Depression, Tarim",
+    region: "central-asia-steppe",
+    lens: "craft",
+    angle:
+      "Thousands of vertical shafts and gravity-fed underground galleries carried Tian Shan glacier meltwater into one of Earth's hottest, lowest basins without losing water to evaporation.",
+  },
+  {
+    slug: "pazyryk-permafrost-tattoos-and-oldest-pile-carpet",
+    title: "Tattooed Riders and Ice-Locked Carpets of the Altai",
+    dimension: "archaeology-and-archives",
+    kicker: "Permafrost & Anthropology",
+    wikiTitle: "Pazyryk_burials",
+    year: -350,
+    yearSpan: [-500, -250],
+    coords: [88.07, 50.74],
+    placeLabel: "Pazyryk Valley, Altai Mountains",
+    region: "central-asia-steppe",
+    lens: "peoples",
+    angle:
+      "Water seeping into looted Scythian-era kurgans froze solid, preserving tattooed human skin, cannabis braziers, Chinese silk, and the world's oldest knotted-pile carpet.",
+  },
+  {
+    slug: "sintashta-spoked-chariots-and-copper-furnaces",
+    title: "Spoked Wheels and Draft Furnaces on the Ural Steppe",
+    dimension: "everyday-things",
+    kicker: "Metallurgy & Mobility",
+    wikiTitle: "Sintashta_culture",
+    year: -1950,
+    yearSpan: [-2050, -1750],
+    coords: [60.09, 52.49],
+    placeLabel: "Sintashta & Arkaim, Southern Urals",
+    region: "central-asia-steppe",
+    lens: "craft",
+    angle:
+      "Circular fortified settlements where every house ran an arsenic-bronze smelting hearth and graves preserved the earliest known light spoked-wheel chariots.",
+  },
+  {
+    slug: "botai-mares-milk-and-the-contested-first-tamed-horses",
+    title: "Mare's Milk on Potsherds and the Riddle of the First Tamed Horses",
+    dimension: "science-and-nature",
+    kicker: "Biology & Ancient DNA",
+    wikiTitle: "Botai_culture",
+    year: -3300,
+    yearSpan: [-3400, -3000],
+    coords: [67.65, 53.3],
+    placeLabel: "Botai, Northern Kazakhstan",
+    region: "central-asia-steppe",
+    lens: "peoples",
+    angle:
+      "Bit-worn horse teeth and fermented mare's-milk fats pointed to horse domestication at Botai — until ancient DNA revealed these herds were ancestors of Przewalski's horses, sparking fierce scientific debate.",
+  },
+  {
+    slug: "bali-subak-water-temples-and-pest-calendars",
+    title: "How Balinese Water Temples Solved Irrigation and Pest Wars Together",
+    dimension: "sky-and-calendars",
+    kicker: "Ecology & Calendars",
+    wikiTitle: "Subak_(irrigation)",
+    year: 1072,
+    yearSpan: [880, 1985],
+    coords: [115.31, -8.37],
+    placeLabel: "Mount Batur & Gianyar, Bali",
+    region: "southeast-asia-oceania",
+    lens: "craft",
+    angle:
+      "Cooperative farmer subaks synchronized volcano-fed canal shares and fallow flooding through ritual temple calendars — a balance disrupted when 1970s technocrats forced continuous planting.",
+  },
+  {
+    slug: "dong-son-bronze-drums-across-monsoon-rivers",
+    title: "Lost-Wax Bronze Drums That Echoed From the Red River to Maluku",
+    dimension: "poetry-and-art",
+    kicker: "Metallurgy & Exchange",
+    wikiTitle: "Dong_Son_drum",
+    year: -300,
+    yearSpan: [-600, 200],
+    coords: [105.77, 19.83],
+    placeLabel: "Ma & Red River Deltas, Vietnam",
+    region: "southeast-asia-oceania",
+    lens: "routes",
+    angle:
+      "Cast in massive multi-piece clay molds and chased with feathered boatmen and cranes, Dong Son drums traveled maritime networks across mainland and island Southeast Asia.",
+  },
+  {
+    slug: "kuk-swamp-highland-gardens-of-new-guinea",
+    title: "Taro, Banana Channels, and Highland Farming at Kuk Swamp",
+    dimension: "science-and-nature",
+    kicker: "Botany & Archaeology",
+    wikiTitle: "Kuk_Swamp",
+    year: 1972,
+    yearSpan: [-2000, 2008],
+    coords: [144.33, -5.78],
+    placeLabel: "Wahgi Valley, Papua New Guinea",
+    region: "southeast-asia-oceania",
+    lens: "peoples",
+    angle:
+      "Excavated from 1972 onward after modern tea-plantation drainage trenches exposed ancient wooden digging sticks, ditch grids, and banana phytoliths, Kuk Swamp proved New Guinea communities invented agriculture independently of Eurasia.",
+  },
+  {
+    slug: "tapu-and-rahui-sacred-prohibitions-governing-reefs",
+    title: "Tapu and Rāhui: Sacred Boundaries That Let Reefs Recover",
+    dimension: "philosophy-and-faith",
+    kicker: "Anthropology & Ecology",
+    wikiTitle: "Tapu_(Polynesian_culture)",
+    extraWikiTitles: ["Rāhui"],
+    year: 1650,
+    yearSpan: [1200, 1900],
+    coords: [-149.57, -17.53],
+    placeLabel: "Society Islands & Aotearoa",
+    region: "southeast-asia-oceania",
+    lens: "beliefs",
+    angle:
+      "Far richer than the borrowed English word 'taboo', Polynesian tapu and temporary rāhui bans wove spiritual mana directly into lagoon conservation, social rank, and resource recovery.",
+  },
+  {
+    slug: "mohism-artisan-logicians-who-defended-besieged-cities",
+    title: "Mozi's Carpenter-Philosophers of Universal Care and Siege Defense",
+    dimension: "philosophy-and-faith",
+    kicker: "Philosophy & Optics",
+    wikiTitle: "Mohism",
+    year: -410,
+    yearSpan: [-470, -221],
+    coords: [117.12, 35.08],
+    placeLabel: "Lu & Song, Warring States China",
+    region: "east-asia",
+    lens: "beliefs",
+    angle:
+      "Organized like a disciplined craft guild, Mohists condemned aristocratic luxury and aggressive war, rushing siege engineers to threatened towns while writing early canons on pinhole optics and logic.",
+  },
+  {
+    slug: "salt-and-iron-debates-81bce-state-monopolies-on-trial",
+    title: "81 BCE: The Court Showdown Over State Monopolies and Peasant Ploughs",
+    dimension: "law-and-dissent",
+    kicker: "Political Economy",
+    wikiTitle: "Discourses_on_Salt_and_Iron",
+    year: -81,
+    yearSpan: [-119, -49],
+    coords: [108.9, 34.3],
+    placeLabel: "Chang'an, Western Han",
+    region: "east-asia",
+    lens: "voices",
+    angle:
+      "Summoned to Chang'an, sixty provincial Confucian scholars clashed with Sang Hongyang's treasury technocrats over war taxes, brittle state-cast iron tools, merchant wealth, and frontier policy.",
+  },
+  {
+    slug: "mawangdui-silk-comet-charts-and-lady-dais-sealed-tomb",
+    title: "Twenty-Nine Comets on Silk Inside Lady Dai's Sealed Tomb",
+    dimension: "sky-and-calendars",
+    kicker: "Astronomy & Medicine",
+    wikiTitle: "Mawangdui",
+    extraWikiTitles: ["Xin_Zhui"],
+    year: -168,
+    yearSpan: [-193, -163],
+    coords: [113.02, 28.21],
+    placeLabel: "Changsha, Hunan",
+    region: "east-asia",
+    lens: "craft",
+    angle:
+      "Sealed in white clay and charcoal, three Han tombs yielded the flexible body of Xin Zhui alongside silk manuscripts charting planetary orbits, twenty-nine comet forms, exercise diagrams, and lost Daoist texts.",
+  },
+  {
+    slug: "ajivikas-the-lost-fatalist-ascetics-of-magadha",
+    title: "Ājīvikas: The Fatalist Ascetics Who Rivaled the Buddha",
+    dimension: "philosophy-and-faith",
+    kicker: "Heterodox Philosophy",
+    wikiTitle: "Ajivika",
+    year: -255,
+    yearSpan: [-500, 1300],
+    coords: [85.05, 25.02],
+    placeLabel: "Barabar Hills, Magadha",
+    region: "south-asia",
+    lens: "beliefs",
+    angle:
+      "Teaching strict cosmic determinism (niyati) and atomic theory without karma's free-will escape, Makkhali Gosala's movement won Mauryan polished-granite caves yet survives only through rivals' polemics.",
+  },
+  {
+    slug: "nyaya-smoke-on-the-hill-and-rules-for-honest-debate",
+    title: "Smoke on the Hill: How Nyāya Thinkers Codified Fallacies and Proof",
+    dimension: "philosophy-and-faith",
+    kicker: "Logic & Epistemology",
+    wikiTitle: "Nyaya",
+    year: 150,
+    yearSpan: [-200, 1350],
+    coords: [85.9, 26.15],
+    placeLabel: "Mithila & Nadia, South Asia",
+    region: "south-asia",
+    lens: "voices",
+    angle:
+      "Across public debates with Buddhists, Jains, and materialists, Nyāya logicians mapped perception, five-step inference, and twenty-two debate tricks that disqualify dishonest arguers.",
+  },
+  {
+    slug: "rani-ki-vav-seven-stories-down-to-monsoon-groundwater",
+    title: "Seven Stories Underground: Queen Udayamati's Inverted Temple",
+    dimension: "shocks-and-survival",
+    kicker: "Hydrology & Architecture",
+    wikiTitle: "Rani_ki_Vav",
+    year: 1063,
+    yearSpan: [1050, 1890],
+    coords: [72.1, 23.86],
+    placeLabel: "Patan, Gujarat",
+    region: "south-asia",
+    lens: "craft",
+    angle:
+      "Commissioned by a widowed queen beside the Saraswati River, a subterranean stepped corridor combined semi-arid groundwater harvesting and silt traps with over 800 stone sculptures.",
+  },
+  {
+    slug: "zera-yacob-rationalist-philosophy-in-an-ethiopian-cave",
+    title: "1630: Two Years in an Ethiopian Cave Testing Every Faith by Reason",
+    dimension: "philosophy-and-faith",
+    kicker: "Rationalist Philosophy",
+    wikiTitle: "Zera_Yacob_(philosopher)",
+    year: 1667,
+    yearSpan: [1599, 1692],
+    coords: [38.72, 14.12],
+    placeLabel: "Axum & Infraz, Ethiopia",
+    region: "africa",
+    lens: "voices",
+    angle:
+      "Fleeing sectarian persecution during Jesuit-Orthodox strife, Zera Yacob meditated alone in a Tekezé cave and wrote the Hatata — arguing for natural reason, equal dignity of women and men, and opposition to slavery.",
+  },
+  {
+    slug: "nsibidi-ideograms-of-cross-river-courts-and-cloth",
+    title: "Nsibidi: Ideograms Woven Into Cross River Courts and Cloth",
+    dimension: "law-and-dissent",
+    kicker: "Scripts & Anthropology",
+    wikiTitle: "Nsibidi",
+    year: 1750,
+    yearSpan: [1100, 1910],
+    coords: [8.34, 4.98],
+    placeLabel: "Cross River & Calabar",
+    region: "africa",
+    lens: "voices",
+    angle:
+      "Used across Ejagham, Efik, and Igbo communities without tying signs to a single spoken tongue, Nsibidi recorded Ekpe legal verdicts, marriage disputes, and sacred knowledge on ukara indigo cloth.",
+  },
+  {
+    slug: "kilwa-kisiwani-coral-palaces-and-monsoon-gold-trade",
+    title: "Coral Palaces, Copper Mints, and Zimbabwe Gold at Kilwa Kisiwani",
+    dimension: "everyday-things",
+    kicker: "Maritime Finance & Trade",
+    wikiTitle: "Kilwa_Kisiwani",
+    year: 1331,
+    yearSpan: [960, 1505],
+    coords: [39.51, -8.96],
+    placeLabel: "Kilwa Kisiwani, Swahili Coast",
+    region: "africa",
+    lens: "routes",
+    angle:
+      "Controlling Sofala's gold corridor and minting its own copper and silver coins, this island sultanate built Husuni Kubwa's cliffside trading court before Portuguese cannon arrived in 1505.",
+  },
+  {
+    slug: "chinchorro-fishing-families-who-mummified-everybody",
+    title: "Before the Pharaohs: Coastal Fishers Who Mummified Rich and Poor Alike",
+    dimension: "shocks-and-survival",
+    kicker: "Archaeology & Grief",
+    wikiTitle: "Chinchorro_mummies",
+    year: -2500,
+    yearSpan: [-3400, -1500],
+    coords: [-70.32, -18.48],
+    placeLabel: "Camarones & Arica, Atacama Coast",
+    region: "americas",
+    lens: "peoples",
+    angle:
+      "Along the hyper-arid Atacama coast, marine hunter-gatherers crafted reed-and-clay mummies for infants, elders, and ordinary fishers alike — perhaps spurred by natural arsenic poisoning in desert rivers.",
+  },
+  {
+    slug: "potlatch-gift-feasts-and-the-ban-that-drove-them-underground",
+    title: "Why Colonial Courts Outlawed Giving Wealth Away at the Potlatch",
+    dimension: "law-and-dissent",
+    kicker: "Anthropology & Law",
+    wikiTitle: "Potlatch",
+    year: 1885,
+    yearSpan: [1750, 1951],
+    coords: [-126.95, 50.59],
+    placeLabel: "Alert Bay & Pacific Northwest Coast",
+    region: "americas",
+    lens: "peoples",
+    angle:
+      "Pacific Northwest Nations validated titles, law, and kinship by redistributing blankets, copper shields, and feast goods — until Canada's 1884 Indian Act criminalized the ceremony for sixty-seven years.",
+  },
+  {
+    slug: "caral-sunken-plazas-cotton-nets-and-the-debate-over-peaceful-cities",
+    title: "Cotton Nets, Anchovies, and Bone Flutes in Ancient Caral",
+    dimension: "archaeology-and-archives",
+    kicker: "Urban Origins & Debate",
+    wikiTitle: "Caral",
+    year: -2600,
+    yearSpan: [-3000, -1800],
+    coords: [-77.52, -10.89],
+    placeLabel: "Supe Valley, Peru",
+    region: "americas",
+    lens: "routes",
+    angle:
+      "Trading inland cotton fishing nets for Pacific anchovies without ceramics, Caral raised monumental pyramids and pelican-bone flutes — leaving archaeologists debating whether early cities arose through commerce rather than war.",
+  },
+  {
+    slug: "mandaeans-gnostic-baptists-of-the-tigris-marshes",
+    title: "Living Waters: How Mandaean Gnostics Endured Along Iraqi Rivers",
+    dimension: "philosophy-and-faith",
+    kicker: "Living Gnosticism",
+    wikiTitle: "Mandaeans",
+    year: 750,
+    yearSpan: [200, 2005],
+    coords: [47.43, 31.83],
+    placeLabel: "Maysan & Khuzestan Marshes",
+    region: "west-asia-north-africa",
+    lens: "beliefs",
+    angle:
+      "Revering John the Baptist, flowing yardna river immersions, and the Ginza Rabba in Mandaic Aramaic, the last surviving antique Gnostic community preserved pacifist cosmology and silverwork through empires and modern displacement.",
+  },
+  {
+    slug: "cairo-geniza-shopping-lists-and-shipwrecks-in-a-synagogue-attic",
+    title: "Four Hundred Thousand Scraps in a Cairo Synagogue Attic",
+    dimension: "archaeology-and-archives",
+    kicker: "Everyday Archives & Trade",
+    wikiTitle: "Cairo_Geniza",
+    year: 1140,
+    yearSpan: [870, 1897],
+    coords: [31.23, 30.01],
+    placeLabel: "Fustat (Old Cairo), Egypt",
+    region: "west-asia-north-africa",
+    lens: "routes",
+    angle:
+      "Because scribes refused to discard pages bearing God's name, Ben Ezra Synagogue's sealed storeroom preserved marriage deeds, grocery debts, Maimonides' drafts, and Aden-to-Malabar pepper letters.",
+  },
 ];
 
 const SHORT_HISTORY_SYSTEM = `You write vivid, unforgettable "Short Histories" (< 850 words) for Palimpsest, a world-history atlas built to spark curiosity and send readers down rabbit holes.
@@ -2254,7 +2860,7 @@ VOICE & CRAFT:
 - Open with a concrete physical scene, object, or human moment from the EVIDENCE.
 - Show how history braids together: chemistry, botany, trade, craft, astronomy, poetry, law, and human cost — without sanitizing cruelty, slavery, famine, or violence, and without lecturing.
 - STRICT HONESTY: every date, name, number, and event MUST come from the EVIDENCE below. Never invent facts from outside memory.
-- ZERO banned phrases: never write "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "not just", "not only", "not merely", "what is now", "the packet", "evidence packet".
+- ZERO AI clichés: never write "testament to", "rich tapestry", "vibrant hub", "complex web", "worth noting", "pivotal role", "complex interplay", "delve into", "beacon of", "stood as a", "enduring legacy", "in conclusion", "double-edged sword", "not merely X; it was Y", "the packet", "evidence packet". Where sources disagree or doubt remains, present competing interpretations plainly as they stand.
 
 Return JSON ONLY:
 {
@@ -2267,7 +2873,8 @@ Return JSON ONLY:
     {"heading": "<crisp 3-7 word beat heading>", "paragraphs": ["<140-620 chars>"]}
   ],
   "timeline": [
-    {"year": 1526, "label": "<concise 1-line moment>"}
+    {"year": 1526, "label": "<concise 1-line moment (2 to 5 entries total; EVERY integer year MUST be >= -3400 and <= 2024, never 0 and NEVER < -3400 — for prehistoric/geological topics choose >=2 attested post-3400 BCE phases, excavations, or discoveries)>"},
+    {"year": 1530, "label": "<second chronological moment (year in -3400..2024)>"}
   ],
   "citations": ["<exact citation IDs from Allowed citation IDs>"]
 }`;
@@ -2306,16 +2913,40 @@ function buildEvidenceFromDossier(dossier: Dossier, seed: ShortHistorySeed): str
   if (dossier.entities.length) {
     parts.push(
       `\nKEY PEOPLE & OBJECTS:\n${dossier.entities
-        .slice(0, 12)
-        .map((e) => `- ${e.name} (${e.dateLabel}): ${e.shortBlurb}`)
+        .slice(0, 16)
+        .map((e) => `- ${e.name} (${e.dateLabel}): ${e.longBlurb || e.shortBlurb}`)
         .join("\n")}`,
     );
+  }
+  if (dossier.deepInsights?.length) {
+    parts.push(
+      `\nDEEP INSIGHTS:\n${dossier.deepInsights
+        .map((ins) => `- [${ins.discipline}] ${ins.headline}: ${ins.mechanism} ${ins.insight}`)
+        .join("\n")}`,
+    );
+  }
+  if (dossier.causalChain?.length) {
+    parts.push(
+      `\nCAUSAL SEQUENCE:\n${dossier.causalChain
+        .map((c) => `${c.step}. ${c.title}: ${c.detail}`)
+        .join("\n")}`,
+    );
+  }
+  if (dossier.mythVsEvidence?.length) {
+    parts.push(
+      `\nCONTESTED CLAIMS & EVIDENCE:\n${dossier.mythVsEvidence
+        .map((m) => `- Claim: ${m.myth}\n  Evidence: ${m.evidence}`)
+        .join("\n")}`,
+    );
+  }
+  if (dossier.archivalSilences) {
+    parts.push(`\nARCHIVAL SILENCES:\n${dossier.archivalSilences}`);
   }
   if (dossier.voices.length) {
     parts.push(
       `\nPRIMARY VOICES:\n${dossier.voices
-        .slice(0, 4)
-        .map((v) => `- ${v.author} (${v.dateline}): "${v.excerpt.slice(0, 320)}"`)
+        .slice(0, 6)
+        .map((v) => `- ${v.author} (${v.dateline}): "${v.excerpt}" — ${v.editorialContext}`)
         .join("\n")}`,
     );
   }
@@ -2361,12 +2992,12 @@ interface StoryEvidenceContext {
   polities: string[];
 }
 
-async function fetchWikiEvidenceContext(
-  seed: ShortHistorySeed,
-): Promise<StoryEvidenceContext | undefined> {
-  if (!seed.wikiTitle || seed.year === undefined || !seed.yearSpan || !seed.coords)
-    return undefined;
-  const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&explaintext=1&inprop=url&redirects=1&titles=${encodeURIComponent(seed.wikiTitle)}&format=json`;
+async function fetchOneWikiExtract(
+  wikiTitle: string,
+  citeId: string,
+  fallbackTitle: string,
+): Promise<{ text: string; source: SourceCitation; resolvedTitle: string } | undefined> {
+  const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts|info&explaintext=1&inprop=url&redirects=1&titles=${encodeURIComponent(wikiTitle)}&format=json`;
   const res = await fetch(apiUrl, {
     headers: { "User-Agent": "PalimpsestAtlas/1.0 (https://palimpsest.world)" },
     signal: AbortSignal.timeout(20_000),
@@ -2381,23 +3012,47 @@ async function fetchWikiEvidenceContext(
     };
   };
   const page = Object.values(data.query?.pages ?? {})[0];
-  if (!page?.extract || page.extract.length < 400) return undefined;
-  const citeId = `wp-en-${seed.slug.slice(0, 40)}`;
+  if (!page?.extract || page.extract.length < 300) return undefined;
+  const resolvedTitle = page.title ?? fallbackTitle;
   const source: SourceCitation = {
     id: citeId,
     source: "wikipedia",
-    title: `Wikipedia — ${page.title ?? seed.title}${page.lastrevid ? ` (rev ${page.lastrevid})` : ""}`,
-    url: page.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(seed.wikiTitle)}`,
+    title: `Wikipedia — ${resolvedTitle}${page.lastrevid ? ` (rev ${page.lastrevid})` : ""}`,
+    url: page.fullurl ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiTitle)}`,
     license: "CC-BY-SA-4.0",
     pdBasis: "cc-by-sa",
   };
+  return { text: page.extract, source, resolvedTitle };
+}
+
+async function fetchWikiEvidenceContext(
+  seed: ShortHistorySeed,
+): Promise<StoryEvidenceContext | undefined> {
+  if (!seed.wikiTitle || seed.year === undefined || !seed.yearSpan || !seed.coords)
+    return undefined;
+  const titles = [seed.wikiTitle, ...(seed.extraWikiTitles ?? [])];
+  const fetched: Array<{ text: string; source: SourceCitation; resolvedTitle: string }> = [];
+  for (const [idx, title] of titles.entries()) {
+    const suffix = idx === 0 ? seed.slug.slice(0, 40) : `${seed.slug.slice(0, 32)}-${idx + 1}`;
+    const item = await fetchOneWikiExtract(title, `wp-en-${suffix}`, seed.title);
+    if (item) fetched.push(item);
+  }
+  if (fetched.length === 0) return undefined;
+  const perDocCap = Math.floor(72_000 / fetched.length);
+  const articleBlocks = fetched
+    .map(
+      (f) =>
+        `WIKIPEDIA ARTICLE (${f.resolvedTitle} [${f.source.id}]):\n${f.text.slice(0, perDocCap)}`,
+    )
+    .join("\n\n");
+  const sources = fetched.map((f) => f.source);
   return {
-    prompt: `Topic: ${seed.title}\nAngle: ${seed.angle}\nAllowed citation IDs: ${citeId}\n\nWIKIPEDIA ARTICLE (${page.title ?? seed.wikiTitle}):\n${page.extract.slice(0, 32_000)}`,
+    prompt: `Topic: ${seed.title}\nAngle: ${seed.angle}\nAllowed citation IDs: ${sources.map((s) => s.id).join(", ")}\n\n${articleBlocks}`,
     year: seed.year,
     yearSpan: seed.yearSpan,
     coords: seed.coords,
     placeLabel: seed.placeLabel ?? seed.kicker,
-    sources: [source],
+    sources,
     dossiers: [],
     entities: [],
     polities: [],

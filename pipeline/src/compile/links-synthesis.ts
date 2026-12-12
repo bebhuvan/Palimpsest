@@ -43,7 +43,7 @@ import {
 
 export const LINKS_PASS_ID = "links.graph";
 export const LINKS_PROMPT_VERSION = "links-v2.0";
-const DEFAULT_LINKS_MODEL = "opencode-go/hy4-flash-free";
+const DEFAULT_LINKS_MODEL = "meta/muse-ember-1.1";
 
 const LINKS_SYSTEM_PROMPT = `You build verified cross-polity relationship edges for Palimpsest with the rigor of a historian and cultural anthropologist.
 

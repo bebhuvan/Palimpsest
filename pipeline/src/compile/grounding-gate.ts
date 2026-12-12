@@ -2,7 +2,8 @@ const URL_RE = /https?:\/\/\S+/gi;
 const QID_RE = /\bQ[1-9]\d*\b/g;
 const CITATION_ID_RE = /\b(?:wp|ws|wq|pl|ak|met|aic|cma|si|nomisma)-[a-z0-9-]+\b/gi;
 
-const CROSS_ERA_RANGE_RE = /\b(\d{1,4})\s*(?:BCE|BC)\s*[–-]\s*(\d{1,4})\s*(?:CE|AD)\b/gi;
+const CROSS_ERA_RANGE_RE =
+  /\b(\d{1,4})\s*(?:BCE|BC)\s*(?:[–-]|\bto\b)\s*(?:(?:c\.|ca\.|circa|around)\s*)?(?:(?:CE|AD)\s*)?(\d{1,4})(?:\s*(?:CE|AD))?\b/gi;
 const SLASH_ERA_RE =
   /\b(\d{3,4})\/(\d{1,2})\s*(?:(BCE|BC|CE|AD)\b|(a\.\s*C\.|av\.\s*J\.\s*-\s*C\.|v\.\s*Chr\.))/gi;
 const SLASH_RANGE_RE =

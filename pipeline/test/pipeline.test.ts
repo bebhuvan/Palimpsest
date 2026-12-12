@@ -4370,16 +4370,16 @@ describe("deterministic live doors", () => {
       expect(missingContrast.errors.some((e) => e.includes('"ja"'))).toBe(true);
     }
 
-    const withWhatIsNow = validateParsedOverlay(
+    const withAiSlop = validateParsedOverlay(
       {
         ...validBody,
-        archivalSilences: `${validBody.archivalSilences} These docks stood in what is now central Vietnam.`,
+        archivalSilences: `${validBody.archivalSilences} This port stands as a rich tapestry of maritime commerce.`,
       },
       baseDossier,
       "opencode-go/hy4-flash-free",
       sha,
     );
-    expect(withWhatIsNow.ok).toBe(false);
+    expect(withAiSlop.ok).toBe(false);
 
     const firstContrast = good.ok ? good.overlay.multilingualContrasts?.[0] : undefined;
     if (good.ok && firstContrast) {
@@ -4668,8 +4668,7 @@ describe("deterministic live doors", () => {
 
     for (const bad of [
       "No encyclopedic excerpt survives for this bowl.",
-      "Excavations in what is now southern Peru revealed canal locks.",
-      "Trade was not just coastal, nor was it not only overland.",
+      "Trade was not merely coastal; it was an indelible mark on history.",
       "The Atlas of When records Chimor's mapped lifespan.",
       "In this atlas, the polity's mapped boundary closes in 1501 CE.",
       "Founded in 0 BCE along the Corinthian gulf.",
@@ -4684,6 +4683,7 @@ describe("deterministic live doors", () => {
         "Masmuda Berbers of the Atlas Mountains rallied behind Ibn Tumart.",
         "In the Atlas, Almohad garrisons controlled mountain passes above Marrakech.",
         "Vesalius published this atlas with more than two hundred anatomical woodcuts.",
+        "Excavations in what is now southern Peru revealed not only canal locks, but stone reservoirs.",
       ],
       cleanAtlasErrs,
     );

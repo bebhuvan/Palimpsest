@@ -46,15 +46,16 @@ function handleBacklinkClick(ev: MouseEvent, item: Backlink): void {
     onPeekEntity(item.slug);
   }
 }
+const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
 </script>
 
-{#if wikiLinks.length > 0 || backlinks.length > 0}
+{#if shownWikiLinks.length > 0 || backlinks.length > 0}
   <aside class="rh-strip" aria-label="Rabbit holes and backlinks">
-    {#if wikiLinks.length > 0}
+    {#if shownWikiLinks.length > 0}
       <div class="rh-block">
         <h2 class="gz-label">Further reading</h2>
         <div class="rh-chips">
-          {#each wikiLinks as link (link.url)}
+          {#each shownWikiLinks as link (link.url)}
             <a
               href={link.url}
               target="_blank"

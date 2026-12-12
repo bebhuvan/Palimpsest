@@ -431,13 +431,13 @@ async function attachEntityWikiLinks(
           [title],
           [title, entity.name],
           [entity.name, ...entity.relatedEntities.map((r) => r.name)],
-          5,
+          22,
           vault,
           wpCache,
         )
       : [];
     const wheLink = await resolveWheLink(vault, entity.qid);
-    const merged = mergeWheLink(links, wheLink, 6);
+    const merged = mergeWheLink(links, wheLink, 24);
     if (merged.length > 0) entity.wikiLinks = merged;
   }
 }
@@ -460,31 +460,57 @@ async function attachDossierWikiLinks(
           : undefined,
       )
       .filter((t): t is string => Boolean(t));
-    const titles = [...new Set([...srcTitles, ...entityTitles])].slice(0, 4);
+    const titles = [...new Set([...srcTitles, ...entityTitles])].slice(0, 6);
     const excludeNames = [
       dossier.title,
       ...dossier.entities.map((e) => e.name),
       ...(dossier.peekDoors ?? []).map((p) => p.name),
     ];
+    const approxBytes = Buffer.byteLength(JSON.stringify(dossier), "utf8");
+    const cap = approxBytes > 60_500 ? 8 : 24;
     const links = await collectLinksFromTitles(
       titles,
       excludeNames,
       excludeNames,
-      6,
+      cap - 1,
       vault,
       wpCache,
     );
     const wheLink = await resolveWheLink(vault, extractDossierPrimaryQid(dossier));
-    const merged = mergeWheLink(links, wheLink, 8);
+    const merged = mergeWheLink(links, wheLink, cap);
     if (merged.length > 0) dossier.wikiLinks = merged;
   }
 }
 
-async function attachPolityWikiLinks(vault: Vault, briefs: PolityBrief[]): Promise<void> {
+async function attachPolityWikiLinks(
+  vault: Vault,
+  briefs: PolityBrief[],
+  wpCache: Map<string, ParsedWikipediaArticle | null>,
+): Promise<void> {
   for (const brief of briefs) {
+    const title = brief.wikipediaTitle ?? extractEnWikiTitleFromUrl(brief.wikipediaUrl);
+    const approxBytes = Buffer.byteLength(JSON.stringify(brief), "utf8");
+    const cap = approxBytes > 51_500 ? 6 : 20;
+    const extracted = title
+      ? await collectLinksFromTitles(
+          [title],
+          [title, brief.name],
+          [brief.name, ...brief.rulers.map((r) => r.name)],
+          cap - 1,
+          vault,
+          wpCache,
+        )
+      : [];
+    const base = [...(brief.wikiLinks ?? []), ...extracted];
+    const deduped: WikiLink[] = [];
+    const seen = new Set<string>();
+    for (const item of base) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      deduped.push(item);
+    }
     const wheLink = await resolveWheLink(vault, brief.qid);
-    if (!wheLink) continue;
-    const merged = mergeWheLink(brief.wikiLinks, wheLink, 6);
+    const merged = mergeWheLink(deduped, wheLink, cap);
     if (merged.length > 0) brief.wikiLinks = merged;
   }
 }
@@ -523,7 +549,7 @@ async function attachWikiRabbitHoles(input: {
   const entityBySlug = new Map(input.entities.map((e) => [e.slug, e]));
   await attachEntityWikiLinks(input.vault, input.entities, wpCache);
   await attachDossierWikiLinks(input.vault, input.dossiers, entityBySlug, wpCache);
-  await attachPolityWikiLinks(input.vault, input.briefs);
+  await attachPolityWikiLinks(input.vault, input.briefs, wpCache);
   attachTrailWikiLinks(input.trails, input.dossiers);
 }
 

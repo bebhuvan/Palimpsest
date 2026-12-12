@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PrimarySourceNoteSchema } from "./culture.ts";
+import { rabbitHoleShelfFields } from "./culture.ts";
 import { CoordsSchema } from "./geo.ts";
 import {
   GroundNearbyArchiveSchema,
@@ -9,15 +9,12 @@ import {
 } from "./ground.ts";
 import { WorldRegionSchema } from "./lenses.ts";
 import {
-  BacklinkSchema,
-  CuratedFairUseQuoteSchema,
   HttpUrlSchema,
   MediaAssetSchema,
   ModelAttributionSchema,
   QidSchema,
   SourceCitationSchema,
   verifyCitationIds,
-  WikiLinkSchema,
 } from "./provenance.ts";
 import { checkCitations, checkProse, SynthesisMetaSchema } from "./synthesis.ts";
 import { YearSchema } from "./time.ts";
@@ -261,10 +258,7 @@ export const PolityBriefSchema = z
     deepLensesMeta: ModelAttributionSchema.optional(),
     graphLinksMeta: ModelAttributionSchema.optional(),
     almanacMeta: ModelAttributionSchema.optional(),
-    wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
-    backlinks: z.array(BacklinkSchema).max(8).optional(),
-    furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
-    fromTheSource: z.array(PrimarySourceNoteSchema).max(4).optional(),
+    ...rabbitHoleShelfFields,
     sources: z.array(SourceCitationSchema).min(1),
   })
   .superRefine((brief, ctx) => {

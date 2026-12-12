@@ -16,4 +16,4 @@ function open(ev: MouseEvent, slug: string) {
 }
 </script>
 
-{#each segments as seg, j (j)}{#if seg.kind === "door"}{@const slug = seg.slug}<a href={`/entity/${slug}`} class="inline-door" onclick={(ev) => open(ev, slug)}>{seg.text}</a>{:else}{seg.text}{/if}{/each}
+{#each segments as seg, j (j)}{#if seg.kind === "door"}{@const slug = seg.slug}<a href={`/entity/${slug}`} class="inline-door" onclick={(ev) => open(ev, slug)}>{seg.text}</a>{:else if seg.kind === "wiki"}<a href={seg.url} target="_blank" rel="noopener noreferrer" class="inline-door">{seg.text}</a>{:else}{seg.text}{/if}{/each}

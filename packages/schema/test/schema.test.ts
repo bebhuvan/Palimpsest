@@ -218,15 +218,20 @@ describe("historical time, spherical geo & schema invariants", () => {
       },
     ];
     const linked = new Set<string>();
+    const wikiPool = [{ label: "Tungabhadra", url: "https://en.wikipedia.org/wiki/Tungabhadra" }];
     const p1 = segmentTextWithDoors(
-      "A wide panorama never hides Rama Raya in Hampi.",
+      "A wide panorama never hides Rama Raya in Hampi beside the [[Tungabhadra|Tungabhadra river]].",
       doors,
       linked,
+      wikiPool,
     );
     const matches = p1.filter((s) => s.kind === "door");
     expect(matches).toEqual([{ kind: "door", text: "Rama Raya", slug: "rama-raya" }]);
-    const p2 = segmentTextWithDoors("Later Rama returned.", doors, linked);
-    expect(p2).toEqual([{ kind: "text", text: "Later Rama returned." }]);
+    expect(p1.filter((s) => s.kind === "wiki")).toEqual([
+      { kind: "wiki", text: "Tungabhadra river", url: "https://en.wikipedia.org/wiki/Tungabhadra" },
+    ]);
+    const p2 = segmentTextWithDoors("Later Rama returned to Tungabhadra.", doors, linked, wikiPool);
+    expect(p2).toEqual([{ kind: "text", text: "Later Rama returned to Tungabhadra." }]);
 
     expect(
       EntityRecordSchema.safeParse({

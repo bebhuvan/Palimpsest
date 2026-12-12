@@ -18,6 +18,7 @@ import {
   finishPassBatch,
   formatWikiPromptLines,
   generateAndRepairPassRecord,
+  isBannedModel,
   measureWikiEvidenceTier,
   resolveCleanWikiArticle,
   runBoundedConcurrency,
@@ -58,8 +59,8 @@ OUTPUT FIELDS:
 - "citations": array of exact string IDs copied verbatim from "Allowed citation IDs".
 
 STRICT HONESTY & STYLE GUARDRAILS:
-- ZERO AI clichés: never write "not just", "testament", "tapestry", "beacon", "vibrant", "complex web", "rich history", "crucial role", "played a key role", "pivotal", "double-edged sword", "dark underbelly", "enduring legacy", or "in conclusion".
-- ZERO AI contrast tics: avoid formulas like "not just X, but Y", "not merely X, it was Y", or "X gained ..., while Y bore the burden".
+- ZERO AI clichés: never write "testament to", "rich tapestry", "beacon of", "vibrant hub", "complex web", "pivotal role", "double-edged sword", "enduring legacy", or "in conclusion".
+- ZERO AI contrast tics: avoid formulas like "not merely X, it was Y" or "X gained ..., while Y bore the burden".
 - ZERO meta-prompt leaks: never say "the packet", "evidence packet", "source dossier", "the archive records", "according to the supplied sources", "the notes", "these notes", "in the notes", "supplied notes", or drop parenthetical academic references like "Kim (2015)" or "et al.".
 - End every sentence cleanly on words and punctuation (never end on "c." or "ca.").
 - Return ONLY a valid raw JSON object—no markdown fences, no commentary.
@@ -265,7 +266,7 @@ function formatImmutableEntityEvidence(item: EntityWorkItem, ctx: EntityEvidence
 async function prepareEntityItem(entity: EntityRecord, vault: Vault): Promise<EntityWorkItem> {
   const wpTitle = extractEnWikiTitleFromUrl(entity.wikipediaUrl);
   const wp = wpTitle ? await resolveCleanWikiArticle(vault, wpTitle) : undefined;
-  const slices = collectArticleSectionSlices(wp, 7600);
+  const slices = collectArticleSectionSlices(wp, 28_000);
   const allowedSourceIds = new Set(entity.sources.map((s) => s.id));
   const evidenceTier = measureWikiEvidenceTier(wp, slices, 2600, 2);
   // Hash ONLY immutable English/core factual sources & Vault article headings so multilingual harvests stay 100% idempotent.
@@ -288,6 +289,55 @@ async function prepareEntityItem(entity: EntityRecord, vault: Vault): Promise<En
   return { entity, wp, slices, allowedSourceIds, evidenceTier, evidenceSha256 };
 }
 
+async function filterReplaceBannedEntities(
+  vault: Vault,
+  entities: readonly EntityRecord[],
+  opts: BatchPassOptions,
+): Promise<{ eligible: EntityRecord[]; preSkipped: number }> {
+  if (!opts.replaceBanned || opts.force) return { eligible: [...entities], preSkipped: 0 };
+  const eligible: EntityRecord[] = [];
+  let preSkipped = 0;
+  for (const e of entities) {
+    const existing = await vault.getEnrichmentPass("entity", e.slug, ENTITY_PASS_ID);
+    const keep =
+      existing &&
+      existing.promptVersion === ENTITY_PROMPT_VERSION &&
+      !isBannedModel(existing.model);
+    if (keep) preSkipped += 1;
+    else eligible.push(e);
+  }
+  return { eligible, preSkipped };
+}
+
+async function buildEntityQueue(
+  vault: Vault,
+  entities: readonly EntityRecord[],
+  opts: BatchPassOptions,
+): Promise<{ queue: EntityWorkItem[]; skipped: number }> {
+  const { eligible, preSkipped } = await filterReplaceBannedEntities(vault, entities, opts);
+  const prepared = await Promise.all(eligible.map((e) => prepareEntityItem(e, vault)));
+  const selected = selectBalancedBatch(prepared, opts, {
+    getSlug: (item) => item.entity.slug,
+    score: scoreEntityPriority,
+    getBucket: (item) => item.entity.region,
+    label: "entity",
+  });
+  const queue: EntityWorkItem[] = [];
+  let skipped = preSkipped;
+  for (const item of selected) {
+    const existing = await vault.getEnrichmentPass("entity", item.entity.slug, ENTITY_PASS_ID);
+    const banned = Boolean(opts.replaceBanned && existing && isBannedModel(existing.model));
+    const fresh =
+      !opts.force &&
+      !banned &&
+      existing?.promptVersion === ENTITY_PROMPT_VERSION &&
+      (opts.replaceBanned || existing.evidenceSha256 === item.evidenceSha256);
+    if (fresh) skipped += 1;
+    else queue.push(item);
+  }
+  return { queue, skipped };
+}
+
 /** Run `entity.core` fluent biography/monument/work synthesis from immutable pinned evidence. */
 export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
   const rootDir = opts.rootDir ?? process.cwd();
@@ -300,25 +350,7 @@ export async function runSynthesizeEntities(opts: BatchPassOptions = {}) {
   const vault = new Vault(join(rootDir, "data/vault"));
 
   try {
-    const prepared = await Promise.all(entities.map((e) => prepareEntityItem(e, vault)));
-    const selected = selectBalancedBatch(prepared, opts, {
-      getSlug: (item) => item.entity.slug,
-      score: scoreEntityPriority,
-      getBucket: (item) => item.entity.region,
-      label: "entity",
-    });
-
-    const queue: EntityWorkItem[] = [];
-    let skipped = 0;
-    for (const item of selected) {
-      const existing = await vault.getEnrichmentPass("entity", item.entity.slug, ENTITY_PASS_ID);
-      const fresh =
-        !opts.force &&
-        existing?.evidenceSha256 === item.evidenceSha256 &&
-        existing.promptVersion === ENTITY_PROMPT_VERSION;
-      if (fresh) skipped += 1;
-      else queue.push(item);
-    }
+    const { queue, skipped } = await buildEntityQueue(vault, entities, opts);
 
     if (opts.dryRun || queue.length === 0) {
       console.log(

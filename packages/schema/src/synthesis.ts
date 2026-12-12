@@ -25,6 +25,7 @@ export const SynthesisOverlaySchema = z.object({
     citations: z.array(z.string().min(1)).min(1),
   }),
   historiographicalNote: z.string().min(20).optional(),
+  historiographicalCitations: z.array(z.string().min(1)).optional(),
   multilingualContrasts: z
     .array(
       z.object({
@@ -141,6 +142,14 @@ function checkOptionalOverlayFields(
 ): void {
   if (overlay.historiographicalNote !== undefined) {
     checkProse([overlay.historiographicalNote], "historiographicalNote", errors);
+  }
+  if (overlay.historiographicalCitations !== undefined) {
+    checkCitations(
+      overlay.historiographicalCitations,
+      allowedSources,
+      "historiographicalCitations",
+      errors,
+    );
   }
 
   const seenLangs = new Set<string>();

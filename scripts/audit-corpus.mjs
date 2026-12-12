@@ -34,8 +34,8 @@ const BROKEN_IPA_LEAD_RE = /^(?:[a-z\u0250-\u02af][^[\]\n]{0,60}\]|[\])])/u;
 const BROKEN_CIRCA_END_RE = /(?:^|[\s([])(?:around\s+c\.|ca\.|c\.)\s*$/;
 const CITATION_TAG_RE = /\[(?:cita requerida|citation needed)\]/i;
 const WIKIQUOTE_BOX_RE = /\(more on wikiquote\)/i;
-const ENTITY_CLICHE_RE = /\bnot\s+(?:just|only|merely)\b/i;
-const WHAT_IS_NOW_RE = /\bwhat is now\b/i;
+const AI_SLOP_RE =
+  /\b(?:rich\s+tapestry|testament\s+to|beacon\s+of|vibrant\s+hub|pivotal\s+role|indelible\s+mark|complex\s+interplay|delve\s+into|stands\s+as\s+a|golden\s+age\s+of\s+art\s+and|shaping\s+the\s+course\s+of\s+history|it\s+is\s+worth\s+noting)\b|\bnot\s+(?:merely|just)\b[^.!?\n]{2,90}(?:[;,]\s*(?:it|they|this|that|nor)|(?:\s+but\b))/i;
 const ATLAS_OF_WHEN_RE = /\bAtlas\s+of\s+When\b/i;
 const YEAR_ZERO_TEXT_RE = /\b(?:0\s*(?:BCE|BC|CE|AD)|year\s+0)\b/i;
 const CONTAINER_ATLAS_CANDIDATE_RE = /\b(?:the|this)\s+atlas\b/gi;
@@ -148,10 +148,8 @@ function findContainerAtlasLeak(text) {
 function checkSynthesizedCorpusProse(text, location, defects) {
   checkEnglishSynthesisProse(text, location, defects);
   if (typeof text !== "string") return;
-  const cliche = ENTITY_CLICHE_RE.exec(text);
+  const cliche = AI_SLOP_RE.exec(text);
   if (cliche) defects.push(`[prose] banned cliché "${cliche[0]}" in ${location}`);
-  const whatIsNow = WHAT_IS_NOW_RE.exec(text);
-  if (whatIsNow) defects.push(`[prose] geographic crutch "${whatIsNow[0]}" in ${location}`);
   const atlasLeak = ATLAS_OF_WHEN_RE.exec(text)?.[0] ?? findContainerAtlasLeak(text);
   if (atlasLeak) {
     defects.push(`[hygiene] container self-reference "${atlasLeak}" in ${location}`);

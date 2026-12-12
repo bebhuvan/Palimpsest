@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type ArchivesIndex,
+  type Dossier,
+  type EntitySummary,
   formatYear,
   formatYearSpan,
   HISTORY_END,
@@ -17,6 +20,7 @@ import {
   type AnthropicBatchRequestItem,
   DEFAULT_SYNTHESIS_MODEL,
   estimateBatchWorstCaseUsd,
+  extractSitelinksFast,
   fetchWikidataQidsIntoVault,
   fetchWikipediaTitlesIntoVault,
   harvestCommonsFilesIntoVault,
@@ -39,6 +43,7 @@ import {
   completeOverlayJson,
   createModelSelector,
   createTelemetryState,
+  isBannedModel,
   logCallCost,
   recordUsage,
   resolveAnthropicBatchModelSpec,
@@ -71,7 +76,7 @@ NORTH STAR & EDITORIAL STANDARDS:
 - Depth calibration (CRITICAL):
   * Rich polities (long Wikipedia excerpts or multiple substantive historical sections): write 4 rich paragraphs in "overview" (each 200-680 chars). Cover: (1) geography, capitals, origins, and military foundation; (2) governance, fiscal extraction, law, commerce, trade links, customs, religious/intellectual cross-currents, philosophy, and science/craft guilds; (3) lived society, everyday life, non-elite voices, and human cost—peasantry, women, slaves, sailors, merchants, guilds, conscripts, minorities, caste or status boundaries where documented; (4) internal cracks, revolts, succession bloodshed, plagues, external invasions, and dissolution. Include "closerLook" whenever an arresting, human-scale detail exists in EVIDENCE.
   * Sparse polities (short summary, minimal sections, or mainly boundary/dynastic metadata): write 2 or 3 tight paragraphs stating strictly what territory, seats, rulers, tongues, and regional neighbors are verified. Never pad thin facts with generic filler to reach 4 paragraphs, and OMIT "closerLook" when evidence is thin.
-- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the", "what is now", "not just", "not only", "not merely", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", "evidence packet", "this packet", "the packet".
+- BANNED PHRASES (never write any variant): "testament", "tapestry", "vibrant", "complex web", "rich history", "worth noting", "crucial role", "played a key role", "interplay", "delve", "pivotal", "multifaceted", "beacon", "landscape of", "woven into", "stood as a", "enduring legacy", "in conclusion", "overall", "profound impact", "double-edged sword", "dark underbelly", "shining example", "unsung", "fostered", "shaping the", "not merely X; it was Y", "Atlas of When", "the atlas", "this atlas", "encyclopedic excerpt", "evidence packet", "this packet", "the packet". Where historical records disagree or estimates remain uncertain, state the competing interpretations or doubt plainly as they stand.
 - No parenthetical academic citations: never drop raw Wikipedia inline references like "Kim (2015)", "Smith (1998)", or "et al." into prose—attribute naturally ("archaeologists estimate", "excavations indicate", "chroniclers recorded").
 - No comparative apologia or uncritical ideological clichés: never rank evils or soften one rule against another ("more oppressively than", "less brutal than", "far harsher than Dutch rule") and never repeat dated textbook labels ("state socialism", "first welfare state") uncritically—describe each regime's concrete taxes, laws, confiscations, and coercion directly.
 - Strict honesty: assert only claims supported by the supplied EVIDENCE packet. Never fabricate rulers, years, taxes, or casualties, and NEVER attribute events, rulers, or scholars from "Neighboring dossiers" (different polities/eras) to this polity.
@@ -947,25 +952,21 @@ async function generateAndRepairOverlay(
     return v1.overlay;
   }
 
+  const crossModel = [modelSpec, ...fallbackList].find((m) => m !== first.modelSpec);
+  const stage2Primary = isBannedModel(first.modelSpec) && crossModel ? crossModel : first.modelSpec;
   const repairPrompt = formatRepairPrompt(userPrompt, first.parsed, v1.error);
-  const repairCandidates = [modelSpec, ...fallbackList].filter((m) => m !== first.modelSpec);
-  const repairPrimary = repairCandidates[0] ?? first.modelSpec;
-  const repairFallback =
-    repairCandidates.length > 0
-      ? [first.modelSpec, ...repairCandidates.slice(1)].filter((m) => m !== repairPrimary)
-      : fallback;
   const second = await completeOverlayJson(
     {
-      modelSpec: repairPrimary,
+      modelSpec: stage2Primary,
       systemPrompt: POLITY_SYSTEM_PROMPT,
       userPrompt: repairPrompt,
-      temperature: 0.35,
-      maxTokens: repairPrimary.startsWith("fireworks/") ? 6000 : 4000,
+      temperature: 0.3,
+      maxTokens: stage2Primary.startsWith("fireworks/") ? 6000 : 4000,
       reasoningEffort,
       ...retryOpts,
     },
     item.ctx.seed.slug,
-    repairFallback,
+    fallbackList.filter((m) => m !== stage2Primary),
   );
   callUsd += recordUsage(state, second.usage, second.modelSpec);
   const v2 = validatePolityCandidate(
@@ -976,9 +977,39 @@ async function generateAndRepairOverlay(
     tier,
     { rootDir, attestedYears },
   );
-  logCallCost(item.ctx.seed.slug, second.usage, callUsd, true);
-  if (!v2.ok) throw new Error(`Validation failed after repair: ${v2.error}`);
-  return v2.overlay;
+  if (v2.ok) {
+    logCallCost(item.ctx.seed.slug, second.usage, callUsd, true);
+    return v2.overlay;
+  }
+  const rescueModel = [modelSpec, ...fallbackList].find(
+    (m) => m !== first.modelSpec && m !== second.modelSpec,
+  );
+  if (!rescueModel) throw new Error(`Validation failed after repair: ${v2.error}`);
+  const third = await completeOverlayJson(
+    {
+      modelSpec: rescueModel,
+      systemPrompt: POLITY_SYSTEM_PROMPT,
+      userPrompt: formatRepairPrompt(userPrompt, second.parsed, v2.error),
+      temperature: 0.25,
+      maxTokens: 4000,
+      reasoningEffort,
+      ...retryOpts,
+    },
+    item.ctx.seed.slug,
+    [],
+  );
+  callUsd += recordUsage(state, third.usage, third.modelSpec);
+  const v3 = validatePolityCandidate(
+    third.parsed,
+    item.ctx,
+    third.modelSpec,
+    item.evidenceSha256,
+    tier,
+    { rootDir, attestedYears },
+  );
+  logCallCost(item.ctx.seed.slug, third.usage, callUsd, true);
+  if (!v3.ok) throw new Error(`Validation failed after repair: ${v3.error}`);
+  return v3.overlay;
 }
 
 /** @internal exported for tests */
@@ -995,11 +1026,58 @@ export function buildPolityBatchRequests(
   });
 }
 
+function loadPrecompiledSeedSnapshot(rootDir: string):
+  | {
+      dossiers: Dossier[];
+      entitySummaries: EntitySummary[];
+      archivesIndex: ArchivesIndex;
+    }
+  | undefined {
+  const apiDir = join(rootDir, "data/api/v1");
+  const dossiersDir = join(apiDir, "dossiers");
+  const entitiesIdxPath = join(apiDir, "entities-index.json");
+  const archivesPath = join(apiDir, "archives.json");
+  if (!existsSync(dossiersDir) || !existsSync(entitiesIdxPath) || !existsSync(archivesPath)) {
+    return undefined;
+  }
+  const files = readdirSync(dossiersDir)
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+  if (files.length === 0) return undefined;
+  const dossiers = files.map(
+    (f) => JSON.parse(readFileSync(join(dossiersDir, f), "utf8")) as Dossier,
+  );
+  const entitySummaries = JSON.parse(readFileSync(entitiesIdxPath, "utf8")) as EntitySummary[];
+  const archivesIndex = JSON.parse(readFileSync(archivesPath, "utf8")) as ArchivesIndex;
+  return { dossiers, entitySummaries, archivesIndex };
+}
+
 /** Load Cliopatria, local archives, seed dossiers, and polity lookup env for batch synthesis passes. */
 export async function loadPolityEnvForSynthesis(rootDir: string, vault: Vault) {
   const rawDir = join(rootDir, "data/raw");
   const strat = loadCliopatriaStratigraphy(join(rawDir, "cliopatria-v0.2.0.zip"));
   const { cities, languages } = loadReferenceLayers(rawDir);
+  await vault.ensureSitelinkIndex(extractSitelinksFast);
+  const precompiled = loadPrecompiledSeedSnapshot(rootDir);
+  if (precompiled) {
+    const env = preparePolityCompilationEnv({
+      rawPolities: strat.polities,
+      cells: strat.cells,
+      dossiers: precompiled.dossiers,
+      entitySummaries: precompiled.entitySummaries,
+      cities,
+      languages,
+      archivesIndex: precompiled.archivesIndex,
+    });
+    return {
+      strat,
+      seedContent: {
+        dossiers: precompiled.dossiers,
+        entitySummaries: precompiled.entitySummaries,
+      },
+      ...env,
+    };
+  }
   const localCorpus = loadLocalArchivesCorpus();
   const seedContent = await buildSeedContent(vault, localCorpus.excerpts, {
     applySynthesis: false,
@@ -1027,6 +1105,7 @@ async function collectPolityWorkQueue(
   opts: PolityBatchOptions,
   shouldSkip: (item: SynthesisWorkItem) => Promise<boolean>,
   preSkipSlugs?: ReadonlySet<string>,
+  preSkipSeed?: (slug: string) => Promise<boolean>,
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number }> {
   const { slotted, lookup, catalog } = await loadPolityEnvForSynthesis(rootDir, vault);
   const candidates =
@@ -1039,6 +1118,10 @@ async function collectPolityWorkQueue(
   let skipped = 0;
 
   for (const seed of batch) {
+    if (preSkipSeed && (await preSkipSeed(seed.slug))) {
+      skipped += 1;
+      continue;
+    }
     const { ctx } = await buildPolityEvidenceContext(seed, vault, lookup, catalog, wdCache);
     const evidenceSha256 = computePolityEvidenceHash(ctx);
     const item: SynthesisWorkItem = { ctx, evidenceSha256 };
@@ -1061,7 +1144,7 @@ export async function collectNonSparsePolityPassQueue(
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number; skippedSparse: number }> {
   let skippedSparse = 0;
   const preSkipSlugs =
-    opts.limit !== undefined && !opts.force && !opts.slugs
+    opts.limit !== undefined && !opts.force && !opts.replaceBanned && !opts.slugs
       ? vault.getPinnedSlugsForPass("polity", passId, promptVersion)
       : undefined;
   const { queue, skipped } = await collectPolityWorkQueue(
@@ -1069,12 +1152,21 @@ export async function collectNonSparsePolityPassQueue(
     vault,
     opts,
     async ({ ctx, evidenceSha256 }) => {
-      if (!includeSparse && measurePolityEvidenceTier(ctx).tier === "sparse") {
+      if (
+        !includeSparse &&
+        !opts.includeSparse &&
+        measurePolityEvidenceTier(ctx).tier === "sparse"
+      ) {
         skippedSparse += 1;
         return true;
       }
       if (opts.force) return false;
       const existing = await vault.getEnrichmentPass("polity", ctx.seed.slug, passId);
+      if (opts.replaceBanned) {
+        return Boolean(
+          existing && existing.promptVersion === promptVersion && !isBannedModel(existing.model),
+        );
+      }
       return Boolean(
         existing &&
           existing.evidenceSha256 === evidenceSha256 &&
@@ -1082,6 +1174,12 @@ export async function collectNonSparsePolityPassQueue(
       );
     },
     preSkipSlugs,
+    opts.replaceBanned && !opts.force
+      ? async (slug) => {
+          const ex = await vault.getEnrichmentPass("polity", slug, passId);
+          return Boolean(ex && ex.promptVersion === promptVersion && !isBannedModel(ex.model));
+        }
+      : undefined,
   );
   return { queue, skipped, skippedSparse };
 }
@@ -1091,15 +1189,36 @@ async function prepareWorkQueue(
   vault: Vault,
   opts: SynthesizePolitiesOptions,
 ): Promise<{ queue: SynthesisWorkItem[]; skipped: number }> {
-  return collectPolityWorkQueue(rootDir, vault, opts, async ({ ctx, evidenceSha256 }) => {
-    if (opts.force) return false;
-    const existing = await vault.getPolitySynthesis(ctx.seed.slug);
-    return Boolean(
-      existing &&
-        existing.evidenceSha256 === evidenceSha256 &&
-        existing.promptVersion === POLITY_PROMPT_VERSION,
-    );
-  });
+  return collectPolityWorkQueue(
+    rootDir,
+    vault,
+    opts,
+    async ({ ctx, evidenceSha256 }) => {
+      if (opts.force) return false;
+      const existing = await vault.getPolitySynthesis(ctx.seed.slug);
+      if (opts.replaceBanned) {
+        return Boolean(
+          existing &&
+            existing.promptVersion === POLITY_PROMPT_VERSION &&
+            !isBannedModel(existing.model),
+        );
+      }
+      return Boolean(
+        existing &&
+          existing.evidenceSha256 === evidenceSha256 &&
+          existing.promptVersion === POLITY_PROMPT_VERSION,
+      );
+    },
+    undefined,
+    opts.replaceBanned && !opts.force
+      ? async (slug) => {
+          const ex = await vault.getPolitySynthesis(slug);
+          return Boolean(
+            ex && ex.promptVersion === POLITY_PROMPT_VERSION && !isBannedModel(ex.model),
+          );
+        }
+      : undefined,
+  );
 }
 
 async function runWorkItem(
@@ -1221,7 +1340,7 @@ export async function runSynthesizePolities(opts: SynthesizePolitiesOptions = {}
     : undefined;
   const selector = createModelSelector(opts, DEFAULT_SYNTHESIS_MODEL);
   const reasoningEffort = opts.reasoningEffort ?? "low";
-  const concurrency = Math.max(1, Math.min(12, opts.concurrency ?? 3));
+  const concurrency = Math.max(1, Math.min(16, opts.concurrency ?? 3));
   const maxUsd = opts.maxUsd ?? 4.5;
   const vault = new Vault(join(rootDir, "data/vault"));
 

@@ -77,6 +77,22 @@ const P8_TOPIC_SOURCES = {
     "Sulfur Splints, Safety Phosphorus & Friction Matchboxes",
     "Match",
   ),
+  wpAmberPaleo: wpTopic("wpAmberPaleo", "Amber Road, Baltic Succinite & Paleoentomology", "Amber"),
+  wpGnosticScrolls: wpTopic(
+    "wpGnosticScrolls",
+    "Nag Hammadi Codices, Sabians, Dunhuang & Manichaean Texts",
+    "Nag_Hammadi_library",
+  ),
+  wpFermentationMicrobes: wpTopic(
+    "wpFermentationMicrobes",
+    "Fermentation, Koji Mold, Microscopy & Microbial Biology",
+    "Fermentation_in_food_processing",
+  ),
+  wpGiftAnthropology: wpTopic(
+    "wpGiftAnthropology",
+    "Reciprocity, Commons, Gift Exchange & Cultural Anthropology",
+    "Cultural_anthropology",
+  ),
 } as const satisfies Record<string, SourceCitation>;
 
 type P8TopicKey = keyof typeof P8_TOPIC_SOURCES;
@@ -1842,6 +1858,410 @@ const P8_TRAIL_ENTRIES: readonly P8TrailEntry[] = [
       ],
     },
   },
+  {
+    topicSource: "wpAmberPaleo",
+    spec: {
+      slug: "amber-resin-deep-time-inclusions",
+      title: "Pine Tears & Trapped Wings: Amber From Mycenae to Paleoentomology",
+      everydayItem: "Amber & Insect Fossils",
+      hook: "How washed-up conifer resin linked Baltic beaches to Bronze Age tombs, Tang apothecaries, and modern paleoentomology.",
+      accentColor: "#C57B14",
+      theme: "science-medicine",
+      lenses: ["routes", "craft"],
+      yearSpan: [-1300, 1910],
+      summary:
+        "Long before anyone knew amber was forty-million-year-old fossilized tree resin, coastal communities gathered glowing stones after Baltic storms, traded them south into Mycenaean shaft graves and Tang pharmacopeias, and eventually peered inside with lenses to discover intact ancient ecosystems of ants, midges, and pollen.",
+      stops: [
+        {
+          placeName: "Mycenae & Eastern Mediterranean",
+          coords: [22.7561, 37.7308],
+          year: -1200,
+          eraLabel: "Bronze Age Amber Road",
+          headline:
+            "Baltic succinite beads reached Mycenaean and Levant elite graves across river-and-pass portages",
+          detail:
+            "Infrared spectroscopy proved that hundreds of amber beads buried in Late Bronze Age Aegean tombs originated not from Mediterranean resin but from Eocene deposits along the distant Baltic coast.",
+          dossierSlug: "bronze-age-collapse-1177bce",
+          citations: ["wpHistoryOfScience"],
+          arcToNext: {
+            id: "trail-amber-1",
+            kind: "trade",
+            lenses: ["routes", "craft"],
+            toName: "Chang'an, Tang China",
+            toCoords: [108.94, 34.26],
+            yearSpan: [-1200, 750],
+            label: "Sogdian Caravans Carry 'Tiger-Soul' Resin East",
+            summary:
+              "Silk Road merchants ferried Baltic and Persian Gulf amber beads and incense medicine into Tang markets.",
+            citations: ["wpChangan"],
+          },
+        },
+        {
+          placeName: "Chang'an, Tang Dynasty",
+          coords: [108.94, 34.26],
+          year: 750,
+          eraLabel: "Materia Medica & Sogdian Trade",
+          headline:
+            "Tang herbalists cataloged pine-resin hupo remedies brought through Western Market caravans",
+          detail:
+            "Chinese naturalists recognized centuries before many European writers that hupo (amber) began as subterranean pine resin, prizing clear pieces trapping insects while grinding fragments into sedative medicines.",
+          dossierSlug: "changan-sogdiana-750",
+          citations: ["wpChangan", "wpHistoryOfScience"],
+          arcToNext: {
+            id: "trail-amber-2",
+            kind: "science",
+            lenses: ["craft", "routes"],
+            toName: "Amsterdam & Baltic Ports",
+            toCoords: [4.895, 52.37],
+            yearSpan: [750, 1650],
+            label: "Cabinets of Curiosity & Grinding Lenses",
+            summary:
+              "Northern European merchants and lens-grinders turned Baltic amber inclusions into natural-history specimens.",
+            citations: ["wpEyeglassesOptics"],
+          },
+        },
+        {
+          placeName: "Amsterdam & Königsberg Coast",
+          coords: [4.895, 52.37],
+          year: 1650,
+          eraLabel: "Microscopes & Succinite Guilds",
+          headline:
+            "Dutch optical cabinets examined fossilized gnats and bark beetles sealed inside polished Baltic amber",
+          detail:
+            "Strict coastal monopolies regulated amber gathering along Prussian beaches while early microscopists realized trapped flies and ants differed subtly from living European species.",
+          dossierSlug: "amsterdam-finance-1602",
+          citations: ["wpEyeglassesOptics", "wpHistoryOfScience"],
+          arcToNext: {
+            id: "trail-amber-3",
+            kind: "science",
+            lenses: ["craft", "shocks"],
+            toName: "Upper Irrawaddy & Kachin, Myanmar",
+            toCoords: [96.65, 26.35],
+            yearSpan: [1650, 1910],
+            label: "Cretaceous Burmite Opens Deep-Time Paleoentomology",
+            summary:
+              "Hukawng Valley amber pushed the three-dimensional insect fossil record back nearly one hundred million years.",
+            citations: ["wpHistoryOfScience"],
+          },
+        },
+        {
+          placeName: "Hukawng & Irrawaddy Corridor",
+          coords: [96.65, 26.35],
+          year: 1910,
+          eraLabel: "Cretaceous Paleoentomology",
+          headline:
+            "Entomologists described Cretaceous wasps, ants, and pollinators preserved in Hukawng burmite",
+          detail:
+            "Known for centuries to Kachin miners and Yunnanese lapidaries, Burmese amber revealed ninety-nine-million-year-old insect anatomy down to compound-eye facets—later sparking urgent modern debates over conflict-mineral ethics in paleontology.",
+          dossierSlug: "bengal-cosmopolis-1913",
+          citations: ["wpHistoryOfScience"],
+        },
+      ],
+    },
+  },
+  {
+    topicSource: "wpGnosticScrolls",
+    spec: {
+      slug: "gnostic-dualist-scrolls-and-sealed-caves",
+      title: "Buried Jars & Sealed Caves: How Heterodox Worlds Survived",
+      everydayItem: "Hidden Manuscripts & Heresies",
+      hook: "Why everything we know about Gnostic, Sabian, and eastern Manichaean seekers survived in desert jars, pluralist salons, and walled-up caves.",
+      accentColor: "#6929C4",
+      theme: "faiths-ideas",
+      lenses: ["beliefs", "voices", "routes"],
+      yearSpan: [250, 1339],
+      summary:
+        "Victors regularly burned or outcopied rival scriptures, leaving defeated movements known only through hostile polemics—until earthenware jars in Upper Egypt, translation circles in Baghdad, a plastered cave at Dunhuang, and a cliff temple in Fujian returned forgotten Gnostic, astral-pagan, and Manichaean voices intact.",
+      stops: [
+        {
+          placeName: "Alexandria & Upper Nile, Egypt",
+          coords: [31.2, 29.9],
+          year: 350,
+          eraLabel: "Coptic Codices in Clay Jars",
+          headline:
+            "Egyptian scribes bound Coptic Gnostic gospels and Hermetic dialogues in leather before burying them near Nag Hammadi",
+          detail:
+            "Preserving texts like the Gospel of Thomas, Thunder: Perfect Mind, and Asclepius, fourth-century Coptic codices revealed fierce early debates over cosmic creation, feminine divine wisdom (Sophia), and inner gnosis.",
+          dossierSlug: "alexandria-maurya-250bce",
+          citations: ["wpLibrariesHistory"],
+          arcToNext: {
+            id: "trail-gnostic-1",
+            kind: "script",
+            lenses: ["beliefs", "voices"],
+            toName: "Baghdad & Harran",
+            toCoords: [44.3661, 33.3152],
+            yearSpan: [350, 830],
+            label: "Hermetic, Mandaean & Astral Lore Enters Arabic",
+            summary:
+              "Mesopotamian baptist sects and planetary Sabian scholars of Harran carried late-antique cosmologies into Abbasid Iraq.",
+            citations: ["wpBaghdad"],
+          },
+        },
+        {
+          placeName: "Baghdad & Harran, Abbasid Iraq",
+          coords: [44.3661, 33.3152],
+          year: 830,
+          eraLabel: "Sabian Star-Scholars & Dualist Debates",
+          headline:
+            "Harranian star-worshippers like Thabit ibn Qurra translated Greek geometry beside Mandaean and Manichaean scribes",
+          detail:
+            "Inside Abbasid Mesopotamia, pagan mathematicians from Harran maintained planetary philosophy while Ibn al-Nadim's Fihrist cataloged hundreds of Gnostic, Mandaean, and Manichaean treatises circulating in Baghdad bookshops.",
+          dossierSlug: "baghdad-house-of-wisdom-830",
+          citations: ["wpBaghdad", "wpLibrariesHistory"],
+          arcToNext: {
+            id: "trail-gnostic-2",
+            kind: "pilgrimage",
+            lenses: ["beliefs", "routes"],
+            toName: "Dunhuang Mogao Caves",
+            toCoords: [94.81, 40.04],
+            yearSpan: [830, 1002],
+            label: "Sogdian & Uyghur Dualist Hymns Cross the Tarim",
+            summary:
+              "Sogdian merchants translated Mani's Religion of Light into Chinese, Parthian, and Old Uyghur along oasis shrines.",
+            citations: ["wpSilkRoadBuddhism"],
+          },
+        },
+        {
+          placeName: "Dunhuang, Gansu Corridor",
+          coords: [94.81, 40.04],
+          year: 1002,
+          eraLabel: "Cave 17's Walled-Up Library",
+          headline:
+            "Monks plastered shut forty thousand scrolls—preserving Buddhist, Daoist, Judeo-Persian, Christian, and Manichaean texts together",
+          detail:
+            "Sealed around the turn of the eleventh century, Mogao's Library Cave safeguarded the Chinese Manichaean Compendium and Church of the East Jesus Sutras alongside everyday loan contracts and divorce templates.",
+          dossierSlug: "silk-road-dunhuang-400",
+          citations: ["wpSilkRoadBuddhism", "wpLibrariesHistory"],
+          arcToNext: {
+            id: "trail-gnostic-3",
+            kind: "pilgrimage",
+            lenses: ["beliefs", "routes"],
+            toName: "Quanzhou (Zaytun), Fujian",
+            toCoords: [118.59, 24.87],
+            yearSpan: [1002, 1339],
+            label: "Maritime Silk Road Refuge on the Fujian Coast",
+            summary:
+              "Persecuted inland, Chinese Manichaean 'Religion of Light' congregations took root in cosmopolitan Quanzhou.",
+            citations: ["wpMonsoonIslam"],
+          },
+        },
+        {
+          placeName: "Quanzhou (Zaytun), Fujian",
+          coords: [118.59, 24.87],
+          year: 1339,
+          eraLabel: "Cao'an's Stone Buddha of Light",
+          headline:
+            "Fujian stonecutters carved the Mesopotamian prophet Mani in lotus posture inside Cao'an cliff shrine",
+          detail:
+            "In cosmopolitan Yuan-dynasty Zaytun—where mosques, Hindu carvings, Franciscan friars, and Mazu temples shared one harbor—followers inscribed Mani as the 'Buddha of Light', letting a third-century Babylonian dualist faith survive disguised in Chinese village devotion.",
+          dossierSlug: "quanzhou-zaytun-port-1280",
+          citations: ["wpMonsoonIslam", "wpSilkRoadBuddhism"],
+        },
+      ],
+    },
+  },
+  {
+    topicSource: "wpFermentationMicrobes",
+    spec: {
+      slug: "fermentation-yeast-microbes-and-pasteur",
+      title: "Invisible Workers: Wild Starters, Koji Mold & Microbial Biology",
+      everydayItem: "Yeast, Koji & Microbes",
+      hook: "How humanity partnered with yeasts and molds for five millennia before single-lens microscopes and chemistry revealed they were alive.",
+      accentColor: "#198038",
+      theme: "kitchen-crops",
+      lenses: ["craft", "peoples"],
+      yearSpan: [-2100, 1885],
+      summary:
+        "Every loaf, jar of soy sauce, beer vat, and antibiotic vial rests on domesticated microorganisms: Mesopotamian women brewers tended heirloom starter vessels, Chinese distillers mastered multi-mold qu cakes, Delft cloth-drapers first glimpsed swimming cells in rainwater, and nineteenth-century chemists proved fermentation was living biology rather than spontaneous decay.",
+      stops: [
+        {
+          placeName: "Ur & Euphrates Alluvium",
+          coords: [46.1031, 30.9625],
+          year: -2100,
+          eraLabel: "Bappir Beer Bread & Starter Jars",
+          headline:
+            "Sumerian brewers inoculated barley mash inside porous clay vats whose crevices harbored wild Saccharomyces yeasts",
+          detail:
+            "Cuneiform ration tablets and hymns to the brewing goddess Ninkasi record twice-baked bappir barley loaves and date syrup fermented into daily workers' beer—reusing seasoned vessels to carry live yeast cultures forward without knowing cells existed.",
+          dossierSlug: "uruk-indus-2100bce",
+          citations: ["wpUrIndus"],
+          arcToNext: {
+            id: "trail-ferment-1",
+            kind: "craft",
+            lenses: ["craft", "routes"],
+            toName: "Kaifeng, Northern Song",
+            toCoords: [114.307, 34.797],
+            yearSpan: [-2100, 1080],
+            label: "Enzymatic Mold Cakes (Qu / Koji) Mastered in East Asia",
+            summary:
+              "Cultivating Aspergillus molds on steamed grain allowed saccharification and fermentation to run side by side.",
+            citations: ["wpRiceHistory"],
+          },
+        },
+        {
+          placeName: "Kaifeng, Northern Song",
+          coords: [114.307, 34.797],
+          year: 1080,
+          eraLabel: "Qu Mold Cakes & Urban Taverns",
+          headline:
+            "Song brewing manuals standardized inoculated qu mold bricks powering rice wines, vinegars, and fermented bean pastes",
+          detail:
+            "Zhu Gong's Beishan Jiujing (Classic of Wine) detailed sterile boiling, temperature control, and starter-brick propagation—funding a huge share of Song urban tax revenue through licensed Kaifeng winehouses.",
+          dossierSlug: "kaifeng-song-1080",
+          citations: ["wpRiceHistory", "wpHistoryOfScience"],
+          arcToNext: {
+            id: "trail-ferment-2",
+            kind: "science",
+            lenses: ["craft", "voices"],
+            toName: "Delft & Amsterdam",
+            toCoords: [4.895, 52.37],
+            yearSpan: [1080, 1680],
+            label: "Tiny Glass Beads Reveal 'Animalcules' in Beer Mash",
+            summary:
+              "Antonie van Leeuwenhoek peered into fermenting beer and sketched budding yeast globules at 270x magnification.",
+            citations: ["wpEyeglassesOptics"],
+          },
+        },
+        {
+          placeName: "Delft & Amsterdam, Dutch Republic",
+          coords: [4.895, 52.37],
+          year: 1680,
+          eraLabel: "First Glimpse of Yeast Globules",
+          headline:
+            "Cloth merchant Antonie van Leeuwenhoek observed spherical yeast cells multiplying in fermenting wort",
+          detail:
+            "Using tiny flame-drawn soda-lime glass spheres mounted in brass plates, Leeuwenhoek mailed Royal Society letters describing microscopic globules in beer alongside bacteria scraped from human teeth—though chemists still doubted yeast was alive.",
+          dossierSlug: "amsterdam-finance-1602",
+          citations: ["wpEyeglassesOptics", "wpHistoryOfScience"],
+          arcToNext: {
+            id: "trail-ferment-3",
+            kind: "science",
+            lenses: ["craft", "shocks"],
+            toName: "Paris & Zurich Laboratories",
+            toCoords: [7.4474, 46.948],
+            yearSpan: [1680, 1885],
+            label: "Swan-Neck Flasks Overturn Spontaneous Generation",
+            summary:
+              "Proving specific microbes drive specific souring and alcoholic reactions birthed modern microbiology and vaccines.",
+            citations: ["wpVaccinationHistory"],
+          },
+        },
+        {
+          placeName: "Western Europe & Pasteur Institutes",
+          coords: [7.4474, 46.948],
+          year: 1885,
+          eraLabel: "Germ Chemistry & Pure Culture",
+          headline:
+            "Troubled beet-alcohol vats led Louis Pasteur and Emil Christian Hansen to isolate living single-cell yeast strains",
+          detail:
+            "Asked by Lille distillers why sugar-beet vats soured into lactic acid, Pasteur proved distinct living microbes drive distinct chemical pathways—bridging five thousand years of kitchen craft into pure-strain brewing, pasteurization, and germ medicine.",
+          dossierSlug: "bern-greenwich-standard-time-1884",
+          citations: ["wpVaccinationHistory", "wpHistoryOfScience"],
+        },
+      ],
+    },
+  },
+  {
+    topicSource: "wpGiftAnthropology",
+    spec: {
+      slug: "kinship-commons-gift-and-anthropology",
+      title: "Beyond Kings & Cash: Commons, Gift Exchange & Cultural Anthropology",
+      everydayItem: "Gift Giving & Shared Commons",
+      hook: "How Andean labor reciprocity, Swahili-hinterland networks, Pacific shell rings, and field ethnography shattered colonial myths of 'primitive' society.",
+      accentColor: "#005D5D",
+      theme: "faiths-ideas",
+      lenses: ["peoples", "routes", "voices"],
+      yearSpan: [1331, 1955],
+      summary:
+        "Nineteenth-century evolutionary theorists ranked human societies on a single ladder culminating in European empire—yet centuries of non-monetized Andean storehouse reciprocity, East African civic confederations, Nusantara-Pacific ceremonial voyages, and twentieth-century comparative anthropology proved human communities invented dozens of sophisticated ways to coordinate wealth, obligation, and peace.",
+      stops: [
+        {
+          placeName: "Kilwa & Great Zimbabwe Corridor",
+          coords: [39.51, -8.96],
+          year: 1331,
+          eraLabel: "Cattle, Gold & Hospitality Law",
+          headline:
+            "Swahili merchant houses and Zimbabwean plateau lineages bridged gift reciprocity with Indian Ocean bullion credit",
+          detail:
+            "Visited by Ibn Battuta in 1331, Kilwa relied not on inland conquest armies but on brokerage partnerships, cloth gifts, and kinship alliances linking coastal coral towns to Shona cattle-and-gold plateau capitals.",
+          dossierSlug: "kilwa-zimbabwe-1331",
+          citations: ["wpKilwaZimbabwe"],
+          arcToNext: {
+            id: "trail-anthro-1",
+            kind: "trade",
+            lenses: ["peoples", "routes"],
+            toName: "Trowulan & Eastern Archipelago",
+            toCoords: [112.38, -7.55],
+            yearSpan: [1331, 1365],
+            label: "Monsoon Prestige Goods & Maritime Alliances",
+            summary:
+              "Across island Southeast Asia and Melanesia, prestige textiles, gongs, and shells cemented non-state alliances.",
+            citations: ["wpSpiceTrade"],
+          },
+        },
+        {
+          placeName: "Trowulan & Nusantara Seas",
+          coords: [112.38, -7.55],
+          year: 1365,
+          eraLabel: "Prestige Gifts & Water Commons",
+          headline:
+            "Archipelagic polities and village commons coordinated irrigation and inter-island peace through ritual gift circuits",
+          detail:
+            "From Javanese and Balinese water-sharing subaks to eastern island shell-exchange voyages, obligation and status flowed by keeping prized heirlooms moving rather than hoarding coin.",
+          dossierSlug: "majapahit-trowulan-1365",
+          citations: ["wpSubak", "wpSpiceTrade"],
+          arcToNext: {
+            id: "trail-anthro-2",
+            kind: "ecology",
+            lenses: ["peoples", "craft"],
+            toName: "Cusco & Sacred Valley, Andes",
+            toCoords: [-71.9675, -13.532],
+            yearSpan: [1365, 1532],
+            label: "Moneyless Continental Logistics Across Vertical Eco-Zones",
+            summary:
+              "Andean ayllu kin groups pooled labor across coast, highland, and jungle without markets or coined currency.",
+            citations: ["wpPotatoHistory"],
+          },
+        },
+        {
+          placeName: "Cusco, Tawantinsuyu (Andes)",
+          coords: [-71.9675, -13.532],
+          year: 1532,
+          eraLabel: "Ayllu Reciprocity & Qullqa Storehouses",
+          headline:
+            "Millions fed and clothed an empire across four thousand meters of altitude through ayni mutual aid and khipu ledgers",
+          detail:
+            "Without coin markets or wheeled carts, Andean ayllu communities exchanged highland freeze-dried chuño potatoes, coastal fish, and llama wool while recording labor turns (mit'a) and famine reserves on knotted cords.",
+          dossierSlug: "cusco-andes-1532",
+          citations: ["wpPotatoHistory"],
+          arcToNext: {
+            id: "trail-anthro-3",
+            kind: "diplomacy",
+            lenses: ["peoples", "voices"],
+            toName: "Bandung, Indonesia",
+            toCoords: [107.6191, -6.9175],
+            yearSpan: [1532, 1955],
+            label: "Field Ethnography & Anti-Colonial Pluralism Challenge Racial Hierarchy",
+            summary:
+              "Comparative cultural anthropology and post-colonial solidarities overturned nineteenth-century 'race science' rankings.",
+            citations: ["wpConstitutionLaw"],
+          },
+        },
+        {
+          placeName: "Bandung & Decolonizing World",
+          coords: [107.6191, -6.9175],
+          year: 1955,
+          eraLabel: "Pluralism Against Racial Hierarchy",
+          headline:
+            "Comparative anthropology and twenty-nine Asian-African delegations rejected colonial claims of civilizational hierarchy",
+          detail:
+            "Building on Marcel Mauss's gift theory, Boasian critiques of scientific racism, and Indigenous legal survivals, twentieth-century scholars and decolonizing movements affirmed that human societies are plural answers to shared human problems.",
+          dossierSlug: "bandung-decolonization-1955",
+          citations: ["wpConstitutionLaw"],
+        },
+      ],
+    },
+  },
 ];
 
 function attachTopicCitation(trail: OriginTrail, topicCitation: SourceCitation): OriginTrail {
@@ -1863,7 +2283,7 @@ function attachTopicCitation(trail: OriginTrail, topicCitation: SourceCitation):
   };
 }
 
-/** 16 net-new Phase 8 everyday origin trails expanding total trails from 68 to 84. */
+/** 20 Phase 8+ everyday origin trails expanding total trails from 68 to 88. */
 export function buildP8OriginTrails(): OriginTrail[] {
   return P8_TRAIL_ENTRIES.map((entry) =>
     attachTopicCitation(buildBraidedTrail(entry.spec), P8_TOPIC_SOURCES[entry.topicSource]),

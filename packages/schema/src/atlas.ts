@@ -1,11 +1,10 @@
 import { z } from "zod";
-import { PrimarySourceNoteSchema } from "./culture.ts";
+import { rabbitHoleShelfFields } from "./culture.ts";
 import { CoordsSchema } from "./geo.ts";
 import { INSIGHT_OVERLAY_SHAPE, verifyInsightCitations } from "./insights.ts";
 import { DossierFacetSchema, MapLensSchema, WorldRegionSchema } from "./lenses.ts";
 import {
   BacklinkSchema,
-  CuratedFairUseQuoteSchema,
   HttpUrlSchema,
   MediaAssetSchema,
   ModelAttributionSchema,
@@ -289,7 +288,7 @@ export const EntityRecordSchema = z
       }),
     ),
     wikipediaUrl: HttpUrlSchema.optional(),
-    wikiLinks: z.array(WikiLinkSchema).max(6).optional(),
+    wikiLinks: z.array(WikiLinkSchema).max(40).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
     modelMeta: ModelAttributionSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
@@ -366,6 +365,7 @@ export const DossierSchema = z
     }),
     lineageKind: z.enum(["dynasty", "intellectual", "institutional"]).optional(),
     historiographicalNote: z.string().min(20).optional(),
+    historiographicalCitations: z.array(z.string().min(1)).optional(),
     facetBriefings: z.partialRecord(DossierFacetSchema, FacetBriefingSchema).optional(),
     ...INSIGHT_OVERLAY_SHAPE,
     connections: z.array(ConnectionArcSchema),
@@ -381,10 +381,7 @@ export const DossierSchema = z
       .string()
       .regex(/^[a-z0-9-]+$/)
       .optional(),
-    wikiLinks: z.array(WikiLinkSchema).max(8).optional(),
-    backlinks: z.array(BacklinkSchema).max(8).optional(),
-    furtherReadingQuotes: z.array(CuratedFairUseQuoteSchema).max(4).optional(),
-    fromTheSource: z.array(PrimarySourceNoteSchema).max(4).optional(),
+    ...rabbitHoleShelfFields,
     synthesisMeta: SynthesisMetaSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })
@@ -398,6 +395,14 @@ export const DossierSchema = z
     }
     const sourceIds = new Set(dossier.sources.map((s) => s.id));
     verifyCitationIds(sourceIds, dossier.historianIntro.citations, ["historianIntro"], ctx);
+    if (dossier.historiographicalCitations) {
+      verifyCitationIds(
+        sourceIds,
+        dossier.historiographicalCitations,
+        ["historiographicalCitations"],
+        ctx,
+      );
+    }
     verifyOptionalFacetBriefings(sourceIds, dossier.facetBriefings, ctx);
     verifyInsightCitations(sourceIds, dossier, ctx);
     for (const [i, arc] of dossier.connections.entries()) {

@@ -23,7 +23,7 @@ import {
 
 export const LENS_PASS_ID = "lens.deep";
 export const LENS_PROMPT_VERSION = "lens-v1.1";
-const DEFAULT_LENS_MODEL = "openai/gpt-6-luna";
+const DEFAULT_LENS_MODEL = "meta/muse-ember-1.1";
 
 type PolityDeepLensDomain = PolityDeepLensItem["domain"];
 const ALL_POLITY_LENS_DOMAINS: readonly PolityDeepLensDomain[] = [
@@ -323,7 +323,7 @@ async function processLensWorkEntry(
     repairHint:
       'Fix ALL validation issues (strictly obey allowed/missing domain uniqueness, 60-680 char summaries, 40-340 char optional details, allowed citation IDs, zero meta-prompt words like "the packet"/"archive records", zero formulaic "gained...while...bore the cost", zero slop/apologia/parenthetical citations) and return valid JSON.',
     ...picked,
-    fallbackModelSpec: opts.fallbackModelSpec ?? "opencode-go/hy4-flash-free",
+    fallbackModelSpec: opts.fallbackModelSpec ?? "subq/subq-savant-1.4",
     reasoningEffort,
     maxTokens: 2800,
     temperature: 0.45,
@@ -363,7 +363,7 @@ export async function runSynthesizeDeepLenses(opts: SynthesizePolitiesOptions = 
 }> {
   const rootDir = opts.rootDir ?? process.cwd();
   const selector = createModelSelector(
-    { ...opts, fallbackModelSpec: opts.fallbackModelSpec ?? "opencode-go/hy4-flash-free" },
+    { ...opts, fallbackModelSpec: opts.fallbackModelSpec ?? "subq/subq-savant-1.4" },
     DEFAULT_LENS_MODEL,
   );
   const reasoningEffort = opts.reasoningEffort ?? "low";

@@ -153,6 +153,8 @@ export interface ScriptoriumPacket {
   wikiPassages: WikiPassageInput[];
   /** K1c: one definition per hard term, from that term's own article. */
   glossary?: GlossaryInput[];
+  /** Full multi-section non-English Wikipedia text keyed by lang code. */
+  multilingualTexts?: Record<string, string>;
 }
 
 export async function buildScriptoriumPacket(
@@ -200,5 +202,24 @@ export async function buildScriptoriumPacket(
   const glossary = await buildGlossary(glossaryStore, glossaryTerms(articles, topicSet, picked));
   const known = new Set([...existing.values(), ...addedSources.map((s) => s.id)]);
   addedSources.push(...glossary.sources.filter((s) => !known.has(s.id)));
-  return { addedSources, wikiPassages, glossary: glossary.entries };
+
+  const multilingualTexts: Record<string, string> = {};
+  const mlCap = Math.min(budget.sectionMaxChars, 12_000);
+  for (const m of pack.multilingual) {
+    const hit = await vault.get("wikipedia", `${m.lang}:${m.nativeTitle}`);
+    if (hit.status !== "hit") continue;
+    const mWp = parseWikipediaBundle(hit.bytes, m.lang, { full: true });
+    const fullText = [
+      mWp.leadParagraphs.map((p) => p.text).join(" "),
+      ...mWp.sections
+        .filter((s) => !SKIP_HEADING_RE.test(s.heading.trim()) && !isOffEra(s.heading, span))
+        .slice(0, 8)
+        .map((s) => `${s.heading}: ${s.paragraphs.join(" ")}`),
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    if (fullText.length > 0) multilingualTexts[m.lang] = clipAtSentence(fullText, mlCap);
+  }
+  return { addedSources, wikiPassages, glossary: glossary.entries, multilingualTexts };
 }

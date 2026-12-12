@@ -121,12 +121,12 @@ async function loadWikiSlice(
 ): Promise<WikiSliceResult | undefined> {
   const hit = await vault.get("wikipedia", `${lang}:${title}`);
   if (hit.status !== "hit") return undefined;
-  const article = parseWikipediaBundle(hit.bytes, lang);
+  const article = parseWikipediaBundle(hit.bytes, lang, { full: true });
   const rawBody = [
     article.leadSummary,
     ...(article.infoboxFacts ?? []),
     ...article.leadParagraphs.map((p) => p.text),
-    ...article.sections.slice(0, 4).map((s) => `${s.heading}: ${s.paragraphs.join(" ")}`),
+    ...article.sections.slice(0, 14).map((s) => `${s.heading}: ${s.paragraphs.join(" ")}`),
   ]
     .filter(Boolean)
     .join(" ");
@@ -507,9 +507,9 @@ export async function resolveArchiveOcrSlicesForSlug(
   yearSpan: readonly [number, number],
   options?: { maxBooks?: number; chaptersPerBook?: number; maxChars?: number },
 ): Promise<ArchiveOcrSliceResult[]> {
-  const maxBooks = options?.maxBooks ?? 2;
-  const chaptersPerBook = options?.chaptersPerBook ?? 3;
-  const maxChars = options?.maxChars ?? 1600;
+  const maxBooks = options?.maxBooks ?? 3;
+  const chaptersPerBook = options?.chaptersPerBook ?? 4;
+  const maxChars = options?.maxChars ?? 4_000;
   const candidates = rankCatalogMatchesForSlug(slug, region, yearSpan);
   const out: ArchiveOcrSliceResult[] = [];
   let matchedBooks = 0;
@@ -539,7 +539,7 @@ async function loadRelatedAndLangBlocks(
 }> {
   const blockB: MultiArticleEvidencePacket["blockB"] = [];
   for (const relTitle of input.relatedWpTitles ?? []) {
-    const slice = await loadWikiSlice(vault, "en", relTitle, Math.min(maxChars, 1800));
+    const slice = await loadWikiSlice(vault, "en", relTitle, Math.min(maxChars, 8_000));
     if (!slice) continue;
     blockB.push({ title: slice.title, url: slice.url, text: slice.text });
     citationSet.add(slice.citationId);
@@ -549,7 +549,7 @@ async function loadRelatedAndLangBlocks(
   for (const lang of input.langs ?? DEFAULT_MULTILINGUAL_LANGS) {
     const langTitle = sitelinks[`${lang}wiki`] ?? primaryTitle;
     if (!langTitle) continue;
-    const slice = await loadWikiSlice(vault, lang, langTitle, Math.min(maxChars, 1400));
+    const slice = await loadWikiSlice(vault, lang, langTitle, Math.min(maxChars, 6_000));
     if (!slice) continue;
     blockC.push({ lang, title: slice.title, url: slice.url, text: slice.text });
     citationSet.add(slice.citationId);
@@ -592,7 +592,7 @@ export async function buildMultiArticleEvidencePacket(
   vault: Vault,
   input: EvidencePacketInput,
 ): Promise<MultiArticleEvidencePacket> {
-  const maxChars = input.maxArticleChars ?? 2600;
+  const maxChars = input.maxArticleChars ?? 18_000;
   const wd = await loadWikidataSummary(vault, input.primaryQid);
   const primaryTitle = input.primaryWpTitle ?? wd.enTitle;
   const primaryWiki = primaryTitle
@@ -618,7 +618,7 @@ export async function buildMultiArticleEvidencePacket(
     linkPool,
     seenUrls,
   );
-  const primaryWorks = await loadPrimaryWorksBlock(vault, input, Math.min(maxChars, 1600));
+  const primaryWorks = await loadPrimaryWorksBlock(vault, input, Math.min(maxChars, 5_000));
   for (const c of primaryWorks.citations) citationSet.add(c);
   if (input.extraLinks) appendUniqueLinks(linkPool, seenUrls, input.extraLinks);
 

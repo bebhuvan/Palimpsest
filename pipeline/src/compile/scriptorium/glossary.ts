@@ -22,10 +22,60 @@ const MAX_TERMS = 10;
 const DEFINITION_MAX_CHARS = 350;
 const CONCEPT_ANCHOR_RE = /^\p{Ll}[\p{Ll}\s'’-]{3,40}$/u;
 const SKIP_TARGET_RE = /^(?:Romanization|List of|Help:|Wikipedia:|File:|Category:|\d)/;
+const COMMON_EVERYDAY_WORDS = new Set([
+  "wheat",
+  "barley",
+  "rice",
+  "lentil",
+  "lentils",
+  "cattle",
+  "sheep",
+  "horse",
+  "horses",
+  "camel",
+  "camels",
+  "iron",
+  "gold",
+  "silver",
+  "copper",
+  "bronze",
+  "wood",
+  "stone",
+  "sand",
+  "water",
+  "river",
+  "desert",
+  "cotton",
+  "linen",
+  "wool",
+  "silk",
+  "salt",
+  "catapult",
+  "catapults",
+  "plague",
+  "famine",
+  "pottery",
+  "ivory",
+  "giraffe",
+]);
 
 /** Key for a picked section: article title plus heading ("Overview" for the lead). */
 export function sectionKey(topic: string, heading: string): string {
   return `${topic.toLowerCase()}\u0000${heading.toLowerCase()}`;
+}
+
+function isGlossaryCandidate(
+  anchorText: string,
+  target: string,
+  topics: ReadonlySet<string>,
+): boolean {
+  const cleanAnchor = anchorText.trim();
+  if (!CONCEPT_ANCHOR_RE.test(cleanAnchor) || SKIP_TARGET_RE.test(target)) return false;
+  if (topics.has(target.toLowerCase())) return false;
+  return (
+    !COMMON_EVERYDAY_WORDS.has(cleanAnchor.toLowerCase()) &&
+    !COMMON_EVERYDAY_WORDS.has(target.toLowerCase())
+  );
 }
 
 /** @internal exported for tests */
@@ -50,8 +100,7 @@ export function glossaryTerms(
     ];
     for (const l of links) {
       const target = l.targetTitle.trim();
-      if (!CONCEPT_ANCHOR_RE.test(l.text.trim()) || SKIP_TARGET_RE.test(target)) continue;
-      if (topics.has(target.toLowerCase())) continue;
+      if (!isGlossaryCandidate(l.text, target, topics)) continue;
       count.set(target, (count.get(target) ?? 0) + weight);
     }
   }

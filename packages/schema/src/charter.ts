@@ -5,7 +5,7 @@
  * the rules a model is given can never drift apart.
  */
 
-export const CHARTER_VERSION = "charter-1.0";
+export const CHARTER_VERSION = "charter-1.1";
 
 interface CharterPrinciple {
   readonly id: string;
@@ -21,14 +21,14 @@ interface DepthTier {
 
 export const CHARTER = {
   purpose:
-    "Palimpsest is a gateway to all of human history for a general reader: every region, ordinary people as well as rulers, and the dark parts as plainly as the bright ones.",
+    "Palimpsest is a gateway and destination for all of human history — never an encyclopedia clone: spanning philosophy, economics, finance, science, religion, spirituality, mysticism, Gnosticism, paganism, chemistry, biology, archaeology, paleoentomology, cultural anthropology, art, and everyday life across every region, showing what binds humanity together while facing the mystery, wonder, horrors, evil, and banality of the past plainly.",
   audience:
-    "A curious fifteen-year-old or a busy adult, reading on a phone, with no special training.",
+    "Any curious reader — from an inquisitive teenager to a well-read adult — who deserves rich, lucid, intellectually serious narrative history without academic jargon or condescension.",
   voice: [
     {
       id: "V1",
-      rule: "Write fluent, calm, read-aloud English. Prefer the plain word to the learned one.",
-      why: "Most readers arrive from a search and leave at the first stiff sentence.",
+      rule: "Write rich, lucid, rhythmic narrative English — the register of great public historians. Avoid hollow AI clichés and throat-clearing, never flatten natural English syntax.",
+      why: "Great history prose pulls a reader forward by clarity, texture, and thought, never by formulaic filler or robotic choppiness.",
     },
     {
       id: "V2",
@@ -37,8 +37,8 @@ export const CHARTER = {
     },
     {
       id: "V3",
-      rule: "Explain a hard term in plain words the first time it appears, in the same sentence: a short clause, not a footnote.",
-      why: "An unexplained term is where a general reader stops reading.",
+      rule: "Explain genuinely unfamiliar technical, institutional, or foreign terms in plain words the first time they appear, in stride; never define ordinary everyday English words.",
+      why: "Explaining unfamiliar period terms keeps readers moving; defining common words sounds patronizing.",
     },
     {
       id: "V4",
@@ -67,8 +67,8 @@ export const CHARTER = {
     },
     {
       id: "V9",
-      rule: "Where sources disagree or numbers are uncertain, say so, say who holds each view, and give ranges.",
-      why: "Showing the uncertainty is more honest, and more interesting, than hiding it.",
+      rule: "Where sources, chronicles, or linguistic traditions offer competing perspectives, rival interpretations, or genuine doubt, present them plainly as they stand, name who holds each view, give ranges, and keep every side traceable to its linked source.",
+      why: "Flattening disagreement or uncertainty into fake consensus hides how historical knowledge actually works.",
     },
     {
       id: "V10",

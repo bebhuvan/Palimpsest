@@ -17,8 +17,9 @@ const { timeline, region, onPeekEntity, onJumpYear }: Props = $props();
  * The realm as a register on one scale of years: names and dates in a steady column on the left
  * (wrapping, never cut short), every bar on one track to the right under an axis of round years;
  * the year being read as one vermilion line down the track, the reign that holds it in ink.
- * Wars and turning points are ticks on a strip under the reigns (brick for war and crisis, ink
- * for the rest), with a dated list beneath; choosing a row lights its tick. Any row opens its note below.
+ * On a narrow column the name sits above a full-width track, and the year is a short vermilion
+ * mark on each track, so the line never crosses a name. Wars and turning points
+ * are a dated list beneath, keyed brick for war and crisis. Any row opens its note below.
  */
 const EVENT_KIND_LABEL: Record<RealmEventKind, string> = {
   war: "War",
@@ -68,11 +69,6 @@ function holds(r: RealmRulerBar): boolean {
   return y !== undefined && r.spans.some(([a, b]) => a <= y && y <= b);
 }
 
-/* Event marks on the strip: a tick at the year (a war's span as a line), no labels, so a realm
-   with thirty events stays legible; the dated list beneath carries the names. */
-const marks = $derived(
-  timeline.events.map((ev) => ({ ev, x: pct(ev.year), w: ev.endYear ? pct(ev.endYear) - pct(ev.year) : 0 })),
-);
 
 function rulerJumpYear(r: RealmRulerBar): Year {
   return r.spans[0]?.[0] ?? timeline.minYear;
@@ -101,9 +97,12 @@ function rulerJumpYear(r: RealmRulerBar): Year {
                 class="bar"
                 class:consort={r.isConsort}
                 style:left={`${pct(a)}%`}
-                style:width={`max(3px, ${pct(b) - pct(a)}%)`}
+                style:width={`max(4px, ${pct(b) - pct(a)}%)`}
               ></span>
             {/each}
+            {#if timeline.focalPct !== undefined}
+              <span class="now-mark" style:left={`${timeline.focalPct}%`}></span>
+            {/if}
           </span>
         </button>
       </li>
@@ -120,8 +119,8 @@ function rulerJumpYear(r: RealmRulerBar): Year {
       {#each timeline.ticks as t, i (t)}
         <span
           class="tick"
-          class:first={i === 0}
-          class:last={i === timeline.ticks.length - 1}
+          class:first={i === 0 && pct(t) < 6}
+          class:last={i === timeline.ticks.length - 1 && pct(t) > 94}
           class:hidden={timeline.focalPct !== undefined && Math.abs(pct(t) - timeline.focalPct) < 16}
           style:left={`${pct(t)}%`}>{formatYear(t).replace(/\s+CE$/, "")}</span>
       {/each}
@@ -139,35 +138,17 @@ function rulerJumpYear(r: RealmRulerBar): Year {
       {@render lanes(court, "court")}
     {/if}
 
-    {#if marks.length > 0}
-      <h4 class="kicker">Wars &amp; turning points</h4>
-      <div class="strip" aria-hidden="true">
-        {#each marks as m (m.ev.id)}
-          {#if m.w > 0}<span
-              class="span-line"
-              class:crisis={m.ev.isMilitaryOrCrisis}
-              style:left={`${m.x}%`}
-              style:width={`${m.w}%`}
-            ></span>{/if}
-          <span
-            class="mark"
-            class:crisis={m.ev.isMilitaryOrCrisis}
-            class:on={selectedId === m.ev.id}
-            style:left={`${m.x}%`}
-          ></span>
-        {/each}
-      </div>
-    {/if}
   </div>
 
-  {#if marks.length > 0}
+  {#if timeline.events.length > 0}
+    <h4 class="kicker">Wars &amp; turning points</h4>
     <ol class="events">
-      {#each marks as m (m.ev.id)}
+      {#each timeline.events as ev (ev.id)}
         <li>
-          <button type="button" class="event" aria-pressed={selectedId === m.ev.id} onclick={() => toggle(m.ev.id)}>
-            <span class="key" class:crisis={m.ev.isMilitaryOrCrisis} aria-hidden="true"></span>
-            <span class="year">{formatYear(m.ev.year).replace(/\s+CE$/, "")}</span>
-            <span class="title">{m.ev.title}</span>
+          <button type="button" class="event" aria-pressed={selectedId === ev.id} onclick={() => toggle(ev.id)}>
+            <span class="key" class:crisis={ev.isMilitaryOrCrisis} aria-hidden="true"></span>
+            <span class="year">{formatYear(ev.year).replace(/\s+CE$/, "")}</span>
+            <span class="title">{ev.title}</span>
           </button>
         </li>
       {/each}
@@ -232,8 +213,9 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .realm-chart {
     margin: 22px 0 24px;
     padding: 0;
+    container-type: inline-size;
   }
-  /* The plot: a label column and a track. The axis, the bars, the year line and the strip all
+  /* The plot: a label column and a track. The axis, the bars and the year line all
      live on the track, so every mark shares one scale. */
   .plot {
     --lab: 42%;
@@ -336,17 +318,29 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
+  /* Each track carries a hairline for the realm's whole span, so a short reign reads as a place
+     on a line rather than a fleck in white space. */
   .bar-track {
     position: relative;
     display: block;
     height: 6px;
+    background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
   }
   .bar {
     position: absolute;
     top: 0;
     height: 6px;
-    background: var(--ghost);
+    background: color-mix(in srgb, var(--ink) 30%, var(--paper));
     transition: background var(--t-quick) ease;
+  }
+  .now-mark {
+    display: none;
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--rubric);
   }
   .lane.court .bar {
     top: 2px;
@@ -370,38 +364,6 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .lane:hover .bar,
   .lane[aria-pressed="true"] .bar {
     background: var(--rubric);
-  }
-  /* The strip: each war or turning point a tick at its year, brick for war and crisis, ink for
-     the rest; a span as a line. The chosen one stands taller in vermilion. */
-  .strip {
-    position: relative;
-    margin-left: var(--lab);
-    height: 30px;
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .mark {
-    position: absolute;
-    bottom: 0;
-    width: 2px;
-    height: 14px;
-    margin-left: -1px;
-    background: var(--ink-2);
-  }
-  .mark.crisis {
-    background: var(--lens-shocks);
-  }
-  .mark.on {
-    height: 24px;
-    background: var(--rubric);
-  }
-  .span-line {
-    position: absolute;
-    bottom: 6px;
-    height: 2px;
-    background: color-mix(in srgb, var(--ink-2) 45%, transparent);
-  }
-  .span-line.crisis {
-    background: color-mix(in srgb, var(--lens-shocks) 45%, transparent);
   }
   /* The list's key: the same tick, so a row and its mark read as one. */
   .key {
@@ -458,6 +420,27 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .event:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+  /* A narrow column: the name over a full-width track. */
+  @container (max-width: 560px) {
+    .plot {
+      --lab: 0%;
+    }
+    .now-line {
+      display: none;
+    }
+    .now-mark {
+      display: block;
+    }
+    .lane {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 10px;
+      padding: 10px 0 14px;
+      border-bottom: 0;
+    }
+    .lane-label {
+      padding-right: 0;
+    }
   }
   .caption-strip {
     margin-top: 10px;

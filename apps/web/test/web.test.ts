@@ -26,7 +26,7 @@ import {
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { placePlateLabels } from "../src/lib/plate-labels.ts";
-import { buildRealmTimeline } from "../src/lib/realm-timeline.ts";
+import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
@@ -174,6 +174,12 @@ describe("Glaze reading rules", () => {
       ["Gulbadan Begum", false],
       ["Akbar", true],
     ]);
+  });
+
+  it("labels a realm's axis with round years, never quarters of its span", () => {
+    expect(computeAxisTicks(1594 as Year, 1818 as Year)).toEqual([1600, 1650, 1700, 1750, 1800]);
+    expect(computeAxisTicks(-250 as Year, 120 as Year)).toEqual([-200, -100, 1, 100]);
+    expect(computeAxisTicks(1803 as Year, 1818 as Year)).toEqual([1805, 1810, 1815]);
   });
 
   it("parses primary-source year labels across BCE/CE and falls back on ordinals or invalid years", () => {

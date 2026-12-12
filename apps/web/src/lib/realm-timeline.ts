@@ -463,11 +463,18 @@ function mergeEvents(
   return out.sort((a, b) => a.year - b.year || a.title.localeCompare(b.title));
 }
 
-function computeAxisTicks(minYear: Year, maxYear: Year): Year[] {
+/**
+ * Axis years a reader can count by: three to five round years (steps of 1, 2 or 5 times a power
+ * of ten) inside the span. Quartering the span gave years like 1594, 1657, 1720, which read as data.
+ * There is no year 0, so a tick there is written as 1 CE.
+ */
+export function computeAxisTicks(minYear: Year, maxYear: Year): Year[] {
   const span = Math.max(1, maxYear - minYear);
+  const target = span / 4;
+  const mag = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => span / s <= 5) ?? 10 * mag;
   const ticks: Year[] = [];
-  for (let i = 0; i <= 4; i += 1) {
-    const raw = Math.round(minYear + (span * i) / 4);
+  for (let raw = Math.ceil(minYear / step) * step; raw <= maxYear; raw += step) {
     const y = clampHistoricalYear(raw === 0 ? 1 : raw);
     if (y !== null && !ticks.includes(y)) ticks.push(y);
   }

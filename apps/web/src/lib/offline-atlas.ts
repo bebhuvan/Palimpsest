@@ -15,7 +15,10 @@ import { dataUrl, tileOrigin } from "./api.ts";
  * (`service-worker/route.ts`), which answers the map from these stores.
  */
 
-/** The archives a whole-map save downloads: the land, the coastline detail, and every era's borders. */
+/**
+ * The archives a whole-map save downloads: the land, the coastline detail, and every era's borders.
+ * @internal exported for its test
+ */
 export function atlasFiles(tiles: AtlasIndex["tiles"], origin: string): string[] {
   const paths = [tiles.landFile, tiles.detailFile, ...tiles.eras.map((era) => era.file)];
   return paths

@@ -25,6 +25,7 @@ import {
 } from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
+import { atlasFiles } from "../src/lib/offline-atlas.ts";
 import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
@@ -477,6 +478,39 @@ describe("service worker decide", () => {
     expect(req("https://palimpsest.world/tiles/land-e40a08cc.pmtiles", range)).toBe("tile");
     expect(req("https://elsewhere.example/tiles/land.pmtiles", range)).toBeNull();
     expect(req("https://tiles.palimpsest.world/tiles/../secret.pmtiles", range)).toBeNull();
+  });
+
+  it("saves the land, coastline and every era, but leaves the relief to pieces kept while reading", () => {
+    const files = atlasFiles(
+      {
+        landFile: "tiles/land-1.pmtiles",
+        detailFile: "/tiles/detail-2.pmtiles",
+        reliefFile: "tiles/relief-3.pmtiles",
+        eras: [
+          {
+            id: "ancient",
+            file: "tiles/ancient-4.pmtiles",
+            startYear: -3400,
+            endYear: 499,
+            featureCount: 1,
+          },
+          {
+            id: "modern",
+            file: "tiles/modern-5.pmtiles",
+            startYear: 500,
+            endYear: 2024,
+            featureCount: 1,
+          },
+        ],
+      },
+      "https://tiles.palimpsest.world",
+    );
+    expect(files).toEqual([
+      "https://tiles.palimpsest.world/tiles/land-1.pmtiles",
+      "https://tiles.palimpsest.world/tiles/detail-2.pmtiles",
+      "https://tiles.palimpsest.world/tiles/ancient-4.pmtiles",
+      "https://tiles.palimpsest.world/tiles/modern-5.pmtiles",
+    ]);
   });
 
   it("reads only a single closed byte range", () => {

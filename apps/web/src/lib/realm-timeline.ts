@@ -467,6 +467,7 @@ function mergeEvents(
  * Axis years a reader can count by: three to five round years (steps of 1, 2 or 5 times a power
  * of ten) inside the span. Quartering the span gave years like 1594, 1657, 1720, which read as data.
  * There is no year 0, so a tick there is written as 1 CE.
+ * @internal exported for its test
  */
 export function computeAxisTicks(minYear: Year, maxYear: Year): Year[] {
   const span = Math.max(1, maxYear - minYear);

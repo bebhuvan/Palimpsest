@@ -780,8 +780,8 @@ function scrollToSection(secId: string): void {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 12px;
-    margin-top: 8px;
+    gap: 0 18px;
+    margin-top: 10px;
   }
   .rabbit-kicker {
     font: var(--type-label);
@@ -791,12 +791,13 @@ function scrollToSection(secId: string): void {
   }
   .rabbit-link {
     border: 0;
-    padding: 0;
+    padding: 8px 0;
     background: none;
     cursor: pointer;
     font-family: var(--serif);
     font-style: italic;
-    font-size: var(--fs-data);
+    font-size: var(--fs-small);
+    line-height: 1.3;
     color: var(--lapis);
     text-decoration: underline;
     text-decoration-color: var(--line-strong);

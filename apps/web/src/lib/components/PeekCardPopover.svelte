@@ -332,7 +332,7 @@ const relationGroups = $derived.by(() => {
         {@const coords = activeCoords}
         <button
           type="button"
-          class="link"
+          class="gz-action"
           onclick={() => {
             onFlyTo(coords, 4.6);
             onClose();
@@ -341,7 +341,7 @@ const relationGroups = $derived.by(() => {
           Show on the globe
         </button>
       {/if}
-      <a href={`/entity/${slug}`} class="link full">Full record</a>
+      <a href={`/entity/${slug}`} class="gz-action full">Full record</a>
     </footer>
   </div>
 </div>

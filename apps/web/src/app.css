@@ -1039,3 +1039,10 @@ h1.gz-display.long {
   letter-spacing: 0;
   color: var(--rubric-ink);
 }
+
+/* The cross-fade between pages (routes/+layout.svelte): short, so a tap still feels immediate. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+}

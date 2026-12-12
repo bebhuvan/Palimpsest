@@ -176,15 +176,18 @@ const GIST: Record<MapLens, string> = {
       display: flex;
       align-items: center;
       gap: 6px;
-      height: 36px;
-      padding: 0 11px 0 10px;
+      height: var(--touch);
+      padding: 0 4px;
       border: 0;
-      border-radius: var(--r-pill);
-      background: color-mix(in srgb, var(--paper) 95%, transparent);
-      box-shadow: var(--shadow-float);
-      color: var(--ink);
-      font-size: var(--fs-data);
-      font-weight: 500;
+      background: none;
+      color: var(--map-place);
+      font-family: var(--serif);
+      font-size: var(--fs-ui);
+      text-shadow: var(--halo);
+    }
+    /* Lettered on the map like its other names, no pill; the count waits in the list. */
+    .lens-current .count {
+      display: none;
     }
     .lens-current svg {
       fill: none;

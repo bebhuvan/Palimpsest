@@ -79,7 +79,7 @@ const tabs = $derived.by((): Array<[Tab, string]> => {
   if (brief && (brief.cities.length > 0 || brief.languages.length > 0)) {
     list.push(["places", "Places"]);
   }
-  if (brief) list.push(["culture", "Culture & Letters"]);
+  if (brief) list.push(["culture", "Culture"]);
   if (brief && (brief.archives.length > 0 || brief.relatedDossiers.length > 0)) {
     list.push(["archives", "Stories"]);
   }

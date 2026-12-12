@@ -2142,9 +2142,10 @@ onMount(() => {
     background: var(--field);
     color: var(--ink);
   }
+  /* The view in use is said in vermilion, as the chosen tool is; no filled button. */
   .map-controls .view[aria-pressed="true"] {
-    background: var(--ink);
-    color: var(--paper);
+    color: var(--rubric-ink);
+    font-weight: 500;
   }
   .map-controls .tool[aria-pressed="true"] {
     color: var(--rubric-ink);
@@ -2383,25 +2384,28 @@ onMount(() => {
     border-top: 1px solid var(--line);
     color: var(--ink-2);
   }
+  /* What the pointer is over, lettered on the map like its other names (a halo, no card). */
   .hover-tip {
     position: absolute;
     z-index: 9;
     max-width: 260px;
     pointer-events: none;
-    padding: 9px 12px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    box-shadow: var(--shadow-pop);
+    padding: 6px 10px;
+    text-shadow: var(--halo);
   }
   .tip-title {
+    font-family: var(--serif);
     font-size: var(--fs-small);
-    font-weight: 600;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--map-place);
   }
   .tip-detail {
-    font-size: var(--fs-data);
-    color: var(--muted);
-    margin-top: 2px;
+    margin-top: 3px;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--map-label);
   }
   /* Phones: the pill keeps the views and the two tools; zoom is a pinch. */
   @media (max-width: 860px) {

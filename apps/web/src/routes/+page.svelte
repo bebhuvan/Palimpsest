@@ -57,7 +57,7 @@ import LensPanel from "#lib/components/LensPanel.svelte";
 import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { bareTitle, countWord } from "#lib/dossier-view.ts";
-import { LENS_COLOR, LENS_NAME } from "#lib/glaze.ts";
+import { LENS_NAME, REGION_TONE } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -1452,15 +1452,9 @@ onMount(() => {
                     <span class="row-year" class:now={n.gap === 0}>{yearLabel(n.d.focalYear)}</span>
                     <span class="gap">{gapLabel(n.gap)}</span>
                   </span>
-                  <span class="rail" class:now={n.gap === 0} aria-hidden="true"></span>
                   <span class="what">
                     <span class="row-title">{bareTitle(n.d.title)}</span>
-                    <span class="row-meta">
-                      {rowMeta(n.d)}
-                      <span class="dots" aria-hidden="true">
-                        {#each n.d.lenses as l (l)}<i style:background={LENS_COLOR[l]}></i>{/each}
-                      </span>
-                    </span>
+                    <span class="row-meta" style:color={REGION_TONE[n.d.region].deep}>{rowMeta(n.d)}</span>
                   </span>
                 </a>
               </li>
@@ -1653,21 +1647,19 @@ onMount(() => {
     padding: 0;
     list-style: none;
   }
-  /* The stories as a ladder through time: the year small on the left, a rail with a point for
-     each story (vermilion for this year's), then the title and one quiet line. The rail runs
-     unbroken from row to row, so the list reads as a sequence, not a stack of cards. */
+  /* The stories as a plain list through time: the year in the margin, set like a page number,
+     with how far it lies from the map's year beneath; then the title and where it happens, in
+     the region's pigment. A hairline between rows, nothing else. */
   .stories a {
     display: grid;
-    grid-template-columns: 84px 18px minmax(0, 1fr);
-    column-gap: 12px;
-    padding: 16px 0 17px;
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: var(--s-4);
+    padding: var(--s-4) 0;
     color: var(--ink);
     text-decoration: none;
   }
-  /* Hairlines part the titles only, starting after the rail. */
   .stories li + li a {
-    border-top: 1px solid;
-    border-image: linear-gradient(to right, transparent 126px, var(--line) 126px) 1;
+    border-top: 1px solid var(--line);
   }
   .stories a:hover .row-title {
     color: var(--rubric-ink);
@@ -1677,72 +1669,23 @@ onMount(() => {
     display: flex;
     flex-direction: column;
   }
-  .when {
-    align-items: flex-end;
-    padding-top: 3px;
-    text-align: right;
-  }
   .row-year {
-    font-size: var(--fs-ui);
-    font-weight: 500;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
+    font-family: var(--serif);
+    font-size: var(--fs-item);
+    line-height: 1.22;
+    font-variant-numeric: lining-nums tabular-nums;
     color: var(--ink-2);
   }
   .row-year.now {
     color: var(--rubric-ink);
   }
   .gap {
-    margin-top: 3px;
+    margin-top: 2px;
     font-family: var(--serif);
     font-size: var(--fs-data);
     font-style: italic;
-    line-height: 1.25;
+    line-height: 1.3;
     color: var(--faint);
-  }
-  .rail {
-    position: relative;
-    margin: -17px 0 -18px;
-  }
-  .rail::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 0;
-    bottom: 0;
-    border-left: 1px solid var(--line-strong);
-  }
-  .stories li:first-child .rail::before {
-    top: 25px;
-  }
-  .stories li:last-child .rail::before {
-    bottom: calc(100% - 25px);
-  }
-  .rail::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 20px;
-    width: 9px;
-    height: 9px;
-    margin-left: -5px;
-    border: 1.5px solid var(--ink-2);
-    border-radius: 50%;
-    background: var(--paper);
-    box-sizing: border-box;
-    transition: border-color var(--t-quick) ease;
-  }
-  .rail.now::after {
-    width: 11px;
-    height: 11px;
-    margin-left: -6px;
-    top: 19px;
-    border: 2px solid var(--paper);
-    background: var(--rubric);
-    box-shadow: 0 0 0 1px var(--rubric);
-  }
-  .stories a:hover .rail::after {
-    border-color: var(--rubric);
   }
   .row-title {
     font: var(--type-item);
@@ -1751,21 +1694,10 @@ onMount(() => {
     transition: color var(--t-quick) var(--ease);
   }
   .row-meta {
-    display: flex;
-    align-items: center;
-    gap: var(--s-2);
     margin-top: 6px;
-    font-size: var(--fs-data);
-    color: var(--muted);
-  }
-  .dots {
-    display: flex;
-    gap: 3px;
-  }
-  .dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
   }
   .chance {
     margin-top: var(--s-7);

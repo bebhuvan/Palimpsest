@@ -359,7 +359,7 @@ function togglePlay() {
         <span class="label end" style:left="2px">{yearLabel(FIRST_YEAR)}</span>
         {#each stripLabels as s (s.text)}<span class="label mid" style:left={`${s.at}%`}>{s.text}</span>{/each}
       {/if}
-      <span class="label end" style:right="2px">{LAST_YEAR}</span>
+      {#if pos(win.to) < 93}<span class="label end" style:right="2px">{LAST_YEAR}</span>{/if}
     </div>
   </div>
 </footer>
@@ -407,11 +407,7 @@ function togglePlay() {
     stroke: currentColor;
     stroke-width: 1.5;
   }
-  .round.play {
-    border: 0;
-    background: var(--ink);
-    color: var(--paper);
-  }
+  /* Play is the same quiet ring as its neighbours (no filled button); only its glyph is solid. */
   .round.play svg path {
     fill: currentColor;
     stroke: none;
@@ -579,12 +575,13 @@ function togglePlay() {
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
   }
+  /* The years in view: a vermilion wash over the strip with a rule beneath, not a box. */
   .window {
     position: absolute;
-    top: -3px;
-    bottom: -3px;
-    border: 1.5px solid var(--rubric);
-    border-radius: 2px;
+    top: 0;
+    bottom: -2px;
+    border-bottom: 2px solid var(--rubric);
+    background: color-mix(in srgb, var(--rubric) 16%, transparent);
     pointer-events: none;
   }
   .strip .label {

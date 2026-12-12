@@ -194,9 +194,9 @@ const jsonLd = $derived({
 
 <style>
   .trail {
-    max-width: 1240px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 72px 32px 80px;
+    padding: 72px var(--page-x) 80px;
   }
   .hero {
     max-width: 820px;

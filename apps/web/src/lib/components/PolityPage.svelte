@@ -455,9 +455,9 @@ async function copyCitation(kind: "cite" | "share") {
     display: none;
   }
   .realm-layout {
-    max-width: 1240px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 24px 32px 80px;
+    padding: 24px var(--page-x) 80px;
     display: flex;
     align-items: flex-start;
     gap: 64px;

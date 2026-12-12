@@ -103,7 +103,7 @@ const hasMore = $derived(
 
 {#if !unavailable}
   <section class="library" aria-labelledby="library-heading">
-    <header class="library-head">
+    <header class="part-head">
       <h2 id="library-heading">{#if numeral}<span class="part-n">{numeral}</span>{/if}On the shelf</h2>
       <p class="part-note">Books scanned by the great libraries, free to read at the Internet Archive</p>
     </header>
@@ -116,18 +116,18 @@ const hasMore = $derived(
     <div class="library-controls">
       <div class="axis-switch" role="group" aria-label="Which date puts a book on the shelf">
         {#each ["printed", "about"] as const as a (a)}
-          <button type="button" class="word" aria-pressed={axis === a} onclick={() => chooseAxis(a)}>
+          <button type="button" class="filter-word" aria-pressed={axis === a} onclick={() => chooseAxis(a)}>
             {AXIS_LABELS[a]}
           </button>
         {/each}
       </div>
       <nav class="region-strip" aria-label="Library books by world region">
-        <button type="button" class="word" aria-pressed={region === "all"} onclick={() => chooseRegion("all")}>
+        <button type="button" class="filter-word" aria-pressed={region === "all"} onclick={() => chooseRegion("all")}>
           All regions
         </button>
         {#each WORLD_REGIONS as r (r)}
           {#if (response?.regions[r] ?? 0) > 0 || region === r}
-            <button type="button" class="word" aria-pressed={region === r} onclick={() => chooseRegion(r)}>
+            <button type="button" class="filter-word" aria-pressed={region === r} onclick={() => chooseRegion(r)}>
               {REGION_LABELS[r]} <span class="count tabular">{response?.regions[r]}</span>
             </button>
           {/if}
@@ -200,36 +200,6 @@ const hasMore = $derived(
   .library {
     margin-top: var(--s-10);
   }
-  .library-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 24px;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
-    margin-bottom: var(--s-5);
-  }
-  .library-head h2 {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    margin: 0;
-    font: var(--type-title);
-    letter-spacing: -0.012em;
-  }
-  .part-n {
-    font-style: italic;
-    font-weight: 300;
-    color: var(--rubric-ink);
-  }
-  .part-note {
-    margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--muted);
-  }
   .library-intro {
     margin: 0 0 var(--s-4);
     max-width: 40em;
@@ -250,32 +220,7 @@ const hasMore = $derived(
     flex-wrap: wrap;
     gap: 0 22px;
   }
-  .word {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    min-height: 40px;
-    padding: 10px 0 0;
-    border: 0;
-    border-bottom: 1.5px solid transparent;
-    background: none;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--ink-2);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .axis-switch .word {
-    font-size: var(--fs-text);
-  }
-  .word:hover {
-    color: var(--ink);
-  }
-  .word[aria-pressed="true"] {
-    color: var(--ink);
-    border-bottom-color: var(--rubric);
-  }
-  .word .count {
+  .filter-word .count {
     font-family: var(--sans);
     font-size: var(--fs-micro);
     color: var(--faint);

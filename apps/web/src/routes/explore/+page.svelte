@@ -1008,9 +1008,9 @@ const jsonLd = $derived({
 
 <style>
   .explore {
-    max-width: 1240px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 32px 32px 72px;
+    padding: 32px var(--page-x) 72px;
   }
   .big-search {
     display: flex;

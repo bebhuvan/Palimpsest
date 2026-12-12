@@ -235,7 +235,7 @@ async function copyText(kind: "cite" | "share") {
   {/if}
 {/snippet}
 
-<!-- A section's running head: its lower-case numeral in the rubric, then its name in Archivo. -->
+<!-- A section's running head: its lower-case numeral in the rubric, then its name in the label style. -->
 {#snippet kicker(id: string)}
   <p class="kicker"><span class="kn">{numeral(id)}</span>{tocLabel(id)}{@render quill()}</p>
 {/snippet}
@@ -702,7 +702,7 @@ async function copyText(kind: "cite" | "share") {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: var(--gutter);
     align-items: center;
-    max-width: 1312px;
+    max-width: var(--frame);
     margin: 0 auto;
     padding: var(--s-10) var(--page-x) var(--s-9);
   }
@@ -773,9 +773,9 @@ async function copyText(kind: "cite" | "share") {
     height: clamp(260px, 38vw, 480px);
   }
   .facts {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 16px 32px 18px;
+    padding: 16px var(--page-x) 18px;
     display: flex;
     flex-wrap: wrap;
     gap: 6px 32px;
@@ -789,11 +789,11 @@ async function copyText(kind: "cite" | "share") {
     font-variant-numeric: lining-nums;
   }
 
-  /* Every section shares one measure: the text column of the opening, on a 1180px frame. */
+  /* Every section shares the cover's frame (1312px, the page margin), so all text starts on one edge. */
   .sec {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 72px 32px 0;
+    padding: 72px var(--page-x) 0;
   }
   .col {
     max-width: 640px;
@@ -864,7 +864,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--rubric-ink);
   }
 
-  /* The opening: headline, a Bodoni drop capital and an Archivo first line; beside it on a wide
+  /* The opening: the headline, then the briefing in one reading size; beside it on a wide
      screen, a side column with the contents and what to watch for that stays in view. */
   .opening {
     display: grid;
@@ -887,12 +887,6 @@ async function copyText(kind: "cite" | "share") {
     font-variant-numeric: oldstyle-nums proportional-nums;
     hanging-punctuation: first;
     text-wrap: pretty;
-  }
-  /* The lead paragraph a size up (§13.7, Dossier). */
-  .reading p:first-child {
-    font-size: calc(var(--fs-lead) * var(--aa));
-    line-height: 1.42;
-    color: var(--ink);
   }
   .side {
     position: sticky;
@@ -949,9 +943,9 @@ async function copyText(kind: "cite" | "share") {
     margin-top: 80px;
   }
   .plate-head {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 40px 32px 24px;
+    padding: 40px var(--page-x) 24px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -995,9 +989,9 @@ async function copyText(kind: "cite" | "share") {
     height: clamp(300px, 42vw, 560px);
   }
   .plate-caption {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 14px 32px 18px;
+    padding: 14px var(--page-x) 18px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -1052,7 +1046,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--reading);
   }
 
-  /* How it unfolded: Bodoni numerals hang in the margin beside each step. */
+  /* How it unfolded: serif numerals hang in the margin beside each step. */
   .chain {
     list-style: none;
     margin: 0;
@@ -1099,7 +1093,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-text);
-    line-height: 1.65;
+    line-height: 1.6;
     color: var(--reading);
   }
   .facet-grid {
@@ -1145,7 +1139,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.7;
+    line-height: 1.6;
     color: var(--reading);
   }
 
@@ -1154,9 +1148,9 @@ async function copyText(kind: "cite" | "share") {
     margin-top: 80px;
   }
   .silence-inner {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 56px 32px 64px;
+    padding: 56px var(--page-x) 64px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 32px 64px;
@@ -1390,7 +1384,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0 0 12px;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.55;
+    line-height: 1.6;
     color: var(--ink-2);
   }
   .register {
@@ -1453,7 +1447,7 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.55;
+    line-height: 1.6;
     color: var(--ink-2);
   }
 
@@ -1462,7 +1456,7 @@ async function copyText(kind: "cite" | "share") {
   .persp-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    gap: 8px 48px;
+    gap: 8px 40px;
   }
   .persp-card {
     padding: 18px 0 24px;
@@ -1489,14 +1483,14 @@ async function copyText(kind: "cite" | "share") {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.55;
+    line-height: 1.6;
     color: var(--ink-2);
   }
   .note p {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-text);
-    line-height: 1.7;
+    line-height: 1.6;
     color: var(--reading);
   }
 
@@ -1505,9 +1499,9 @@ async function copyText(kind: "cite" | "share") {
     margin-top: 72px;
   }
   .foot-inner {
-    max-width: 1180px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 48px 32px 56px;
+    padding: 48px var(--page-x) 56px;
     display: grid;
     grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
     gap: 32px 64px;

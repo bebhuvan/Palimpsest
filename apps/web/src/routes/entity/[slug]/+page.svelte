@@ -473,9 +473,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 
 <style>
   .record {
-    max-width: 1240px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 24px 32px 72px;
+    padding: 24px var(--page-x) 72px;
   }
   .hero {
     padding: 40px 0 48px;

@@ -191,9 +191,9 @@ const jsonLd = {
 
 <style>
   .dir-page {
-    max-width: 1080px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 56px 32px 72px;
+    padding: 56px var(--page-x) 72px;
   }
   .dir-head h1 {
     font: var(--type-display);

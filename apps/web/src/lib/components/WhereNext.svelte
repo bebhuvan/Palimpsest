@@ -3,7 +3,7 @@
 export interface WhereNextItem {
   href: string;
   title: string;
-  /** A short Archivo line above the title: a region, a kind, an everyday thing. */
+  /** A short label line above the title: a region, a kind, an everyday thing. */
   kicker?: string;
   /** Region tone for the kicker; the rubric when absent. */
   tone?: string;
@@ -48,9 +48,9 @@ const { items, heading = "Where next", action = null, night = true }: Props = $p
     margin-top: 56px;
   }
   .inner {
-    max-width: 1240px;
+    max-width: var(--frame);
     margin: 0 auto;
-    padding: 56px 32px 40px;
+    padding: 56px var(--page-x) 40px;
   }
   h2 {
     font: var(--type-display);

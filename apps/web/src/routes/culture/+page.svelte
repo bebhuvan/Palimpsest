@@ -431,13 +431,13 @@ const jsonLd = $derived({
     <div class="finder">
       {#if kindCounts.length > 0}
         <nav class="kinds" aria-label="Kinds of work">
-          <button type="button" class="kind-word" aria-pressed={medium === "all"} onclick={() => selectMedium("all")}
+          <button type="button" class="filter-word" aria-pressed={medium === "all"} onclick={() => selectMedium("all")}
             >Everything</button
           >
           {#each kindCounts as k (k.medium)}
             <button
               type="button"
-              class="kind-word"
+              class="filter-word"
               aria-pressed={medium === k.medium}
               onclick={() => selectMedium(k.medium)}
               >{CULTURE_MEDIUM_LABELS[k.medium]}<span class="kinds-n">{k.count.toLocaleString("en")}</span></button
@@ -623,7 +623,7 @@ const jsonLd = $derived({
     text-wrap: pretty;
   }
   .culture-page {
-    max-width: 1312px;
+    max-width: var(--frame);
     margin: 0 auto;
     padding: var(--s-10) var(--page-x) 72px;
   }
@@ -861,29 +861,6 @@ const jsonLd = $derived({
     flex-wrap: wrap;
     gap: 0 24px;
   }
-  /* Each kind a word that filters the almanac; the chosen one is underlined in vermilion. */
-  .kind-word {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    min-height: 44px;
-    padding: 12px 0 0;
-    border: 0;
-    border-bottom: 1.5px solid transparent;
-    background: none;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--ink-2);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .kind-word:hover {
-    color: var(--ink);
-  }
-  .kind-word[aria-pressed="true"] {
-    color: var(--ink);
-    border-bottom-color: var(--rubric);
-  }
   .kinds-n {
     font-family: var(--sans);
     font-size: var(--fs-micro);
@@ -956,36 +933,6 @@ const jsonLd = $derived({
   .part {
     margin-top: var(--s-10);
     scroll-margin-top: 16px;
-  }
-  .part-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 24px;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
-    margin-bottom: var(--s-7);
-  }
-  .part-head h2 {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-    margin: 0;
-    font: var(--type-title);
-    letter-spacing: -0.012em;
-  }
-  .part-n {
-    font-style: italic;
-    font-weight: 300;
-    color: var(--rubric-ink);
-  }
-  .part-note {
-    margin: 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--muted);
   }
   /* The gallery: three plates to a row on the page grid, each row's pictures sharing one frame
      height, so the eye reads across a straight line of pictures and then their captions. */
@@ -1085,13 +1032,6 @@ const jsonLd = $derived({
     }
     .part {
       margin-top: var(--s-9);
-    }
-    .part-head {
-      margin-bottom: var(--s-5);
-    }
-    .part-head h2 {
-      font: var(--type-heading);
-      font-size: var(--fs-title);
     }
     .gallery {
       grid-template-columns: minmax(0, 1fr);

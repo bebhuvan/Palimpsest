@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import { dataUrl, tileOrigin } from "#lib/api.ts";
 import { archiveSizes, currentAtlasFiles, removeAtlas, saveAtlas, savedCount } from "#lib/offline-atlas.ts";
 
 interface Props {
@@ -36,7 +37,7 @@ $effect(() => {
   asked = true;
   void (async () => {
     try {
-      files = await currentAtlasFiles();
+      files = await currentAtlasFiles(dataUrl("/api/v1/atlas-index.json"), tileOrigin(window.location.origin));
       const [total, saved] = await Promise.all([archiveSizes(files), savedCount(files)]);
       state = saved === files.length ? { kind: "saved", total } : { kind: "unsaved", total };
     } catch (error) {

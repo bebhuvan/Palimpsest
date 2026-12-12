@@ -1,6 +1,5 @@
 import { type AtlasIndex, AtlasIndexSchema } from "@palimpsest/schema";
 import { ATLAS_CACHE } from "../service-worker/route.ts";
-import { dataUrl, tileOrigin } from "./api.ts";
 
 /*
  * The map on the device. Map archives are named by their content (`modern-6026a356.pmtiles`), so a
@@ -27,11 +26,11 @@ export function atlasFiles(tiles: AtlasIndex["tiles"], origin: string): string[]
 }
 
 /** The current map archives, read from the atlas index the globe itself uses. */
-export async function currentAtlasFiles(): Promise<string[]> {
-  const res = await fetch(dataUrl("/api/v1/atlas-index.json"));
+export async function currentAtlasFiles(indexUrl: string, tileOrigin: string): Promise<string[]> {
+  const res = await fetch(indexUrl);
   if (!res.ok) throw new Error(`Could not read the atlas index: ${res.status}`);
   const index = AtlasIndexSchema.parse(await res.json());
-  return atlasFiles(index.tiles, tileOrigin(window.location.origin));
+  return atlasFiles(index.tiles, tileOrigin);
 }
 
 /** The byte size of each archive, asked of the server without downloading it. */

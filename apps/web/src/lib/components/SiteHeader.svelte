@@ -2,6 +2,7 @@
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import Icon, { type IconName } from "./Icon.svelte";
+import OfflineMap from "./OfflineMap.svelte";
 import PalimpsestMark from "./PalimpsestMark.svelte";
 import Wordmark from "./Wordmark.svelte";
 
@@ -18,6 +19,7 @@ const { search, onSurprise, current }: Props = $props();
 const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
 let indexEl: HTMLDialogElement | undefined = $state();
+let indexOpened = $state(false);
 
 onMount(() => {
   let saved: string | null = null;
@@ -91,7 +93,10 @@ function surprise() {
     {:else}
       <a class="wander" href="/?surprise">{@render wanderGlyph()}Wander</a>
     {/if}
-    <button type="button" class="menu" aria-label="Index" aria-haspopup="dialog" onclick={() => indexEl?.showModal()}>
+    <button type="button" class="menu" aria-label="Index" aria-haspopup="dialog" onclick={() => {
+        indexOpened = true;
+        indexEl?.showModal();
+      }}>
       <svg width="18" height="12" viewBox="0 0 18 12" stroke="currentColor" stroke-width="1.6" aria-hidden="true"
         ><path d="M0 1H18M0 6H18M0 11H12" /></svg
       >
@@ -160,6 +165,9 @@ function surprise() {
           <button type="button" class="word" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
           <button type="button" class="word" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
         </div>
+        <OfflineMap active={indexOpened}>
+          {#snippet heading()}<h2 class="label sec">Offline</h2>{/snippet}
+        </OfflineMap>
       </div>
     </div>
 

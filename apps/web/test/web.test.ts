@@ -31,7 +31,7 @@ import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
 import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
-import { decide } from "../src/service-worker/route.ts";
+import { decide, parseByteRange } from "../src/service-worker/route.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
   slug: "x",
@@ -441,6 +441,7 @@ describe("service worker decide", () => {
   const site = {
     origin: "https://palimpsest.world",
     dataOrigin: "",
+    tileOrigin: "https://tiles.palimpsest.world",
     shellAssets: new Set(["/_app/immutable/start.js"]),
   };
   const req = (href: string, over: Partial<Parameters<typeof decide>[0]> = {}) =>
@@ -468,6 +469,22 @@ describe("service worker decide", () => {
     expect(req("https://tiles.palimpsest.world/a.pmtiles", { hasRange: true })).toBeNull();
     expect(req("https://palimpsest.world/api/v1/search", { method: "POST" })).toBeNull();
     expect(req("https://palimpsest.world/a.mp3", { destination: "audio" })).toBeNull();
+  });
+
+  it("byte ranges of a map archive go to the map store, on the tile host or the site", () => {
+    const range = { hasRange: true };
+    expect(req("https://tiles.palimpsest.world/tiles/modern-6026a356.pmtiles", range)).toBe("tile");
+    expect(req("https://palimpsest.world/tiles/land-e40a08cc.pmtiles", range)).toBe("tile");
+    expect(req("https://elsewhere.example/tiles/land.pmtiles", range)).toBeNull();
+    expect(req("https://tiles.palimpsest.world/tiles/../secret.pmtiles", range)).toBeNull();
+  });
+
+  it("reads only a single closed byte range", () => {
+    expect(parseByteRange("bytes=0-16383")).toEqual({ start: 0, end: 16383 });
+    expect(parseByteRange("bytes=100-")).toBeNull();
+    expect(parseByteRange("bytes=0-1,5-9")).toBeNull();
+    expect(parseByteRange("bytes=9-1")).toBeNull();
+    expect(parseByteRange(null)).toBeNull();
   });
 
   it("shell files, data and pictures go to their stores", () => {

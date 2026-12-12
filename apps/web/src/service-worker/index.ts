@@ -1,7 +1,8 @@
 import { version } from "$app/env";
 import { immutable } from "$app/manifest";
 import { self } from "$app/service-worker";
-import { decide } from "./route.ts";
+import { PRODUCTION_TILE_ORIGIN } from "../lib/tile-origin.ts";
+import { ATLAS_CACHE, decide, parseByteRange, pieceKey, TILE_CACHE } from "./route.ts";
 
 /*
  * The installed app's offline memory. Every deploy has its own `version`, so a new edition installs
@@ -14,9 +15,11 @@ import { decide } from "./route.ts";
  *   data    the JSON the pages read, served the same way
  *   images  pictures the reader has seen (this site's, and others' that allow it), fetched fresh
  *           while online and kept for offline
+ *   tiles   the pieces of map archive the reader has looked at, answered from the device first
+ *   atlas   whole map archives the reader saved from the menu (lib/offline-atlas.ts writes it)
  *
- * Never touched: map tiles (huge byte-range archives that already sit on Cloudflare's CDN), any
- * request with a Range header, audio and video, and anything that is not a GET.
+ * Map archives are content-named, so `tiles` and `atlas` outlive editions. Never touched: other
+ * byte-range requests, audio and video, and anything that is not a GET.
  */
 
 const SHELL = `shell-${version}`;
@@ -24,10 +27,12 @@ const PAGES = `pages-${version}`;
 const DATA = `data-${version}`;
 // Pictures do not change with a deploy, so they outlive editions; the cap keeps the store modest.
 const IMAGES = "images";
-const KEEP = new Set([SHELL, PAGES, DATA, IMAGES]);
+const KEEP = new Set([SHELL, PAGES, DATA, IMAGES, TILE_CACHE, ATLAS_CACHE]);
 const PAGE_LIMIT = 150;
 const DATA_LIMIT = 300;
 const IMAGE_LIMIT = 120;
+// A piece is a directory or one tile, mostly a few to a few dozen kilobytes.
+const TILE_LIMIT = 3000;
 
 const OFFLINE_PAGE = "/offline";
 const SHELL_PAGES = ["/", OFFLINE_PAGE];
@@ -47,6 +52,8 @@ const SHELL_ASSET_SET = new Set(SHELL_ASSETS);
 // the install-time copy did not, so lookups ignore Vary; every stored URL has one body regardless.
 
 const DATA_ORIGIN = (import.meta.env.PUBLIC_DATA_ORIGIN ?? "").trim().replace(/\/+$/, "");
+// The same rule as `tileOrigin` in lib/api.ts, which the globe reads tiles through.
+const TILE_ORIGIN = DATA_ORIGIN || (import.meta.env.PROD ? PRODUCTION_TILE_ORIGIN : "");
 
 /** A page fetched through a redirect cannot answer a navigation, so it is stored as a fresh copy. */
 async function storable(response: Response): Promise<Response> {
@@ -169,6 +176,73 @@ async function image(event: FetchEvent): Promise<Response> {
   }
 }
 
+/** A piece of an archive as the answer to a byte-range request, with the archive's ETag kept. */
+function partial(
+  body: BodyInit,
+  start: number,
+  end: number,
+  size: string,
+  etag: string | null,
+): Response {
+  const headers = new Headers({
+    "content-range": `bytes ${start}-${end}/${size}`,
+    "content-length": String(end - start + 1),
+    "content-type": "application/octet-stream",
+  });
+  if (etag) headers.set("etag", etag);
+  return new Response(body, { status: 206, headers });
+}
+
+/**
+ * A piece of map: from the saved whole archive if there is one, else from the pieces kept, else
+ * from the network, keeping what comes back. The Cache API cannot hold a 206, so a piece is kept
+ * as a 200 under a key naming its bytes, with the server's Content-Range and ETag beside it.
+ */
+async function tile(event: FetchEvent, url: URL): Promise<Response> {
+  const range = parseByteRange(event.request.headers.get("range"));
+  if (!range) return fetch(event.request);
+  const archive = url.origin + url.pathname;
+
+  const whole = await caches.match(archive, { cacheName: ATLAS_CACHE, ignoreVary: true });
+  if (whole) {
+    const blob = await whole.blob();
+    if (range.start < blob.size) {
+      const end = Math.min(range.end, blob.size - 1);
+      const piece = blob.slice(range.start, end + 1);
+      return partial(piece, range.start, end, String(blob.size), whole.headers.get("etag"));
+    }
+  }
+
+  const key = pieceKey(url, range.start, range.end);
+  const kept = await caches.match(key, { cacheName: TILE_CACHE, ignoreVary: true });
+  if (kept) {
+    const contentRange = kept.headers.get("content-range") ?? "";
+    const m = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(contentRange);
+    if (m)
+      return partial(
+        await kept.blob(),
+        Number(m[1]),
+        Number(m[2]),
+        m[3] ?? "*",
+        kept.headers.get("etag"),
+      );
+  }
+
+  const response = await fetch(event.request);
+  if (response.status === 206 && response.headers.get("content-range")) {
+    const copy = response.clone();
+    event.waitUntil(
+      (async () => {
+        const headers = new Headers({ "content-range": copy.headers.get("content-range") ?? "" });
+        const etag = copy.headers.get("etag");
+        if (etag) headers.set("etag", etag);
+        await remember(TILE_CACHE, key, new Response(await copy.blob(), { headers }), TILE_LIMIT);
+      })(),
+    );
+  }
+  return response;
+}
+
 function route(event: FetchEvent): Promise<Response> | null {
   const { request } = event;
   const url = new URL(request.url);
@@ -180,7 +254,12 @@ function route(event: FetchEvent): Promise<Response> | null {
       mode: request.mode,
       url,
     },
-    { origin: self.location.origin, dataOrigin: DATA_ORIGIN, shellAssets: SHELL_ASSET_SET },
+    {
+      origin: self.location.origin,
+      dataOrigin: DATA_ORIGIN,
+      tileOrigin: TILE_ORIGIN || self.location.origin,
+      shellAssets: SHELL_ASSET_SET,
+    },
   );
   switch (choice) {
     case "shell":
@@ -193,6 +272,8 @@ function route(event: FetchEvent): Promise<Response> | null {
       return staleWhileRevalidate(event);
     case "image":
       return image(event);
+    case "tile":
+      return tile(event, url);
     case null:
       return null;
   }

@@ -759,12 +759,6 @@ function scrollToSection(secId: string): void {
     color: var(--reading);
     font-variant-numeric: oldstyle-nums proportional-nums;
   }
-  .reading::first-line {
-    font: var(--type-lead);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--deep, var(--ink));
-  }
   .compact-nav {
     display: flex;
     flex-direction: column;

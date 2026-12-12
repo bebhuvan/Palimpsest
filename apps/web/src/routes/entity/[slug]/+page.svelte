@@ -619,12 +619,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--reading);
     text-wrap: pretty;
   }
-  .reading.lead p:first-child::first-line {
-    font: var(--type-lead);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--deep, var(--ink));
-  }
   .weird-callout {
     margin: 22px 0 18px;
     padding: 12px 18px;

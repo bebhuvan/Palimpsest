@@ -89,6 +89,9 @@ const TYPE_RULES = [
     "raw font-size (use var(--fs-*))",
   ],
   [/\bfont:(?!\s*(?:var\(--type-[a-z]+\)|inherit);)[^;]*;/g, "font shorthand (use var(--type-*))"],
+  // A paragraph's first rendered line restyled (big spaced capitals, then plain text) breaks a
+  // sentence in two at whatever width the screen happens to wrap it; the owner rejected it.
+  [/::first-line\b/g, "::first-line styling (a sentence must read in one voice)"],
 ];
 for (const file of files.filter((f) => /^apps\/web\/src\/.+\.svelte$/.test(f))) {
   const text = readFileSync(join(ROOT, file), "utf8");

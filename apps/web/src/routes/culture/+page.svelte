@@ -303,6 +303,11 @@ const writtenByRegion = $derived.by(() => {
   );
 });
 const writtenCount = $derived(writtenByRegion.reduce((n, g) => n + g.works.length, 0));
+/* The shelf is the almanac's last part; it takes its numeral only once the parts above are known. */
+const shelfNumeral = $derived.by(() => {
+  if (medium !== "all" || loading) return undefined;
+  return ROMAN[(madeWorks.length > 0 ? 1 : 0) + (writtenCount > 0 ? 1 : 0)];
+});
 
 const kindCounts = $derived(
   SECTION_ORDER.filter((m) => (response?.facets.media[m] ?? 0) > 0).map((m) => ({
@@ -577,7 +582,7 @@ const jsonLd = $derived({
   <LibraryShelf
     {year}
     {windowYears}
-    numeral={medium !== "all" ? undefined : madeWorks.length > 0 && writtenCount > 0 ? "III" : madeWorks.length + writtenCount > 0 ? "II" : "I"}
+    numeral={shelfNumeral}
   />
 
   {#if zeitgeist}

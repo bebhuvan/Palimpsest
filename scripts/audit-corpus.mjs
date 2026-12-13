@@ -1134,6 +1134,34 @@ function checkRuntimeAndBuild(defects, stats) {
     );
   }
   checkSitemapBuildParity(defects);
+  checkDeployFileCount(defects);
+}
+
+// Workers Paid allows 100,000 static asset files per deploy (20,000 on Free). People of the Age
+// added ~5,000 pages; report the count on every audit and fail well before the cap.
+const DEPLOY_FILE_CAP = 100_000;
+const DEPLOY_FILE_WARN = 80_000;
+
+function countFiles(dir) {
+  let n = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    n += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
+  }
+  return n;
+}
+
+function checkDeployFileCount(defects) {
+  const buildDir = join(ROOT, "apps/web/build");
+  if (!existsSync(buildDir)) return;
+  const files = countFiles(buildDir);
+  console.log(
+    `  Deploy files: ${files.toLocaleString("en")} of ${DEPLOY_FILE_CAP.toLocaleString("en")} allowed`,
+  );
+  if (files > DEPLOY_FILE_WARN) {
+    defects.push(
+      `[budget] ${files} deploy files exceeds the ${DEPLOY_FILE_WARN} warning line (cap ${DEPLOY_FILE_CAP})`,
+    );
+  }
 }
 
 function median(values) {

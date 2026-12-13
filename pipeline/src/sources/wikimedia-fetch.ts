@@ -84,7 +84,7 @@ function retryWaitMs(res: Response, attempt: number): number {
   return 1500 * 2 ** attempt;
 }
 
-async function fetchWithRetry(url: string): Promise<Response> {
+export async function fetchWithRetry(url: string): Promise<Response> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
     if (res.status !== 429 && res.status < 500) return res;

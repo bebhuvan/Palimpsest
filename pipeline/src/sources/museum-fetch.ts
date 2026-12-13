@@ -9,8 +9,9 @@ import {
   parseMetObject,
   parseNomismaJsonLd,
 } from "./museums.ts";
+import { fetchWithRetry } from "./wikimedia-fetch.ts";
 
-const USER_AGENT = "Palimpsest/3.0 (historical-atlas; static-offline-builder)";
+const USER_AGENT = "Palimpsest/3.0 (https://palimpsest.world; historical-atlas builder)";
 const ENCODER = new TextEncoder();
 const REQUEST_GAP_MS = 220;
 
@@ -182,7 +183,8 @@ async function pinCommonsBatch(
   today: string,
 ): Promise<number> {
   const url = `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|size|mime|user|extmetadata&iiurlwidth=640&format=json&titles=${encodeURIComponent(batch.join("|"))}`;
-  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  // Retries 429s after Retry-After: a person harvest asks for thousands of portraits at once.
+  const res = await fetchWithRetry(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching Commons imageinfo`);
   const data = (await res.json()) as { query?: { pages?: Record<string, CommonsQueryPage> } };
 

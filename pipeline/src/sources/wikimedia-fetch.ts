@@ -88,8 +88,12 @@ async function fetchWithRetry(url: string): Promise<Response> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
     if (res.status !== 429 && res.status < 500) return res;
-    if (attempt < 3) await sleep(retryWaitMs(res, attempt));
-    else return res;
+    if (attempt < 3) {
+      const wait = retryWaitMs(res, attempt);
+      // A 429 means the whole client is over its minute; hold every worker, not just this one.
+      if (res.status === 429) nextPageSlot = Math.max(nextPageSlot, Date.now() + wait);
+      await sleep(wait);
+    } else return res;
   }
   throw new Error(`Exhausted retries fetching ${url}`);
 }
@@ -141,6 +145,54 @@ async function fetchWikimediaEntityBatch(
   return { pinned, skipped: qids.length - missing.length };
 }
 
+/**
+ * Wikimedia allows a compliant unauthenticated bot 200 requests a minute across its APIs (2026
+ * limits, mediawiki.org/wiki/Wikimedia_APIs/Rate_limits). Page fetches start at most one per
+ * 330 ms process-wide (~180/min), whatever the worker count, so a harvest runs at the limit
+ * instead of spending its time in 429 back-off.
+ */
+const WIKIPEDIA_PAGE_GAP_MS = 330;
+let nextPageSlot = 0;
+
+async function wikipediaPageSlot(): Promise<void> {
+  const now = Date.now();
+  const slot = Math.max(now, nextPageSlot);
+  nextPageSlot = slot + WIKIPEDIA_PAGE_GAP_MS;
+  if (slot > now) await sleep(slot - now);
+}
+
+const ENTITY_RE = /&(?:amp|quot|#0?39|lt|gt);/g;
+const ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#039;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+};
+
+/**
+ * The revision and title of a Parsoid page, read from the response itself so one request
+ * suffices: the ETag is `W/"<revision>/<render id>"`, and the document's `about` names
+ * `Special:Redirect/revision/<revision>`. Returns null rather than guess a revision.
+ * @internal exported for tests
+ */
+export function parsoidPageMeta(
+  etag: string | null,
+  html: string,
+): { title: string; revision: number } | null {
+  const fromEtag = etag?.match(/^(?:W\/)?"(\d+)\//)?.[1];
+  const fromAbout = html.slice(0, 4000).match(/Special:Redirect\/revision\/(\d+)/)?.[1];
+  const revision = Number(fromEtag ?? fromAbout);
+  const title = html
+    .slice(0, 4000)
+    .match(/<title>([^<]+)<\/title>/)?.[1]
+    ?.replace(ENTITY_RE, (e) => ENTITIES[e] ?? e)
+    .trim();
+  if (!Number.isSafeInteger(revision) || revision <= 0 || !title) return null;
+  return { title, revision };
+}
+
 export async function fetchWikipediaPage(
   vault: Vault,
   lang: string,
@@ -150,28 +202,20 @@ export async function fetchWikipediaPage(
   const key = `${lang}:${title}`;
   if ((await vault.get("wikipedia", key)).status === "hit") return "skipped";
   const enc = encodeURIComponent(title.replace(/ /g, "_"));
-  await sleep(WIKIMEDIA_REQUEST_GAP_MS);
-  const meta = (await fetchWikimediaJson(
-    `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/bare`,
-  )) as {
-    id?: number;
-    key?: string;
-    title?: string;
-    latest?: { id?: number; timestamp?: string };
-    license?: { url?: string; title?: string };
-  };
-  await sleep(WIKIMEDIA_REQUEST_GAP_MS);
+  await wikipediaPageSlot();
   const htmlRes = await fetchWithRetry(
     `https://${lang}.wikipedia.org/w/rest.php/v1/page/${enc}/html`,
   );
   if (!htmlRes.ok) return "failed";
   const html = await htmlRes.text();
-  const payload = { ...meta, html };
+  const meta = parsoidPageMeta(htmlRes.headers.get("etag"), html);
+  if (!meta) return "failed";
+  const payload = { title: meta.title, latest: { id: meta.revision }, html };
   await vault.put(
     {
       source: "wikipedia",
       key,
-      revision: String(meta.latest?.id ?? 1),
+      revision: String(meta.revision),
       retrieved: today,
       licence: "CC-BY-SA-4.0",
     },

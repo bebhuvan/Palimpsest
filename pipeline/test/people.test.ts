@@ -7,6 +7,7 @@ import {
   readFurtherLinks,
   selectPeople,
 } from "../src/compile/index.ts";
+import { parsoidPageMeta } from "../src/sources/index.ts";
 
 const HEAD =
   "?p\t?sl\t?label\t?enwiki\t?birth\t?death\t?floruit\t?bcoord\t?wcoord\t?dcoord\t?ccoord\t?occs";
@@ -177,5 +178,18 @@ describe("Read further links", () => {
         url: "https://plato.stanford.edu/entries/sun-tzu/",
       },
     ]);
+  });
+});
+
+describe("Wikipedia page metadata from one request", () => {
+  it("reads revision and title from the Parsoid response and never guesses a revision", () => {
+    const html =
+      '<html about="https://zh.wikipedia.org/wiki/Special:Redirect/revision/95821997"><head><title>Ibn Khald&#039;un &amp; 孙武</title>';
+    expect(parsoidPageMeta('W/"95821997/d5f1/view+lang:und"', html)).toEqual({
+      title: "Ibn Khald'un & 孙武",
+      revision: 95821997,
+    });
+    expect(parsoidPageMeta(null, html)?.revision).toBe(95821997);
+    expect(parsoidPageMeta(null, "<title>No revision</title>")).toBeNull();
   });
 });

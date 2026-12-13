@@ -392,7 +392,7 @@ export async function harvestPeopleIntoVault(
   vault: Vault,
   rawDir: string,
   targets: readonly PeopleHarvestTarget[],
-  concurrency = 16,
+  concurrency = 6,
 ): Promise<{ pages: number; failed: string[] }> {
   const qids = targets.map((t) => t.qid);
   await fetchWikidataQidsIntoVault(vault, qids);

@@ -152,6 +152,8 @@ export {
   fetchWikidataQidsIntoVault,
   fetchWikipediaTitlesIntoVault,
   harvestQidsIntoVault,
+  /** @internal exported for tests */
+  parsoidPageMeta,
 } from "./wikimedia-fetch.ts";
 export {
   type ParsedWikipediaArticle,

@@ -58,6 +58,7 @@ import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { bareTitle, countWord } from "#lib/dossier-view.ts";
 import { LENS_NAME, REGION_TONE } from "#lib/glaze.ts";
+import PeopleOfTheAge from "#lib/components/PeopleOfTheAge.svelte";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -1460,6 +1461,8 @@ onMount(() => {
               </li>
             {/each}
           </ol>
+
+          <PeopleOfTheAge {year} />
 
           <!-- The doorway to the year's culture, under the year's stories, so the phone sheet has it too. -->
           <CultureDoor {year} line="What people wrote, painted and sang" variant="list" />

@@ -94,7 +94,7 @@ async function fetchWithRetry(url: string): Promise<Response> {
   throw new Error(`Exhausted retries fetching ${url}`);
 }
 
-async function fetchWikimediaJson(url: string): Promise<unknown> {
+export async function fetchWikimediaJson(url: string): Promise<unknown> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const res = await fetchWithRetry(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
@@ -141,7 +141,7 @@ async function fetchWikimediaEntityBatch(
   return { pinned, skipped: qids.length - missing.length };
 }
 
-async function fetchWikipediaPage(
+export async function fetchWikipediaPage(
   vault: Vault,
   lang: string,
   title: string,

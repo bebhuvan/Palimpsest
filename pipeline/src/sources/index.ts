@@ -137,6 +137,18 @@ export {
   type WikidataSummary,
 } from "./wikidata.ts";
 export {
+  chooseWikiLangs,
+  fetchPeoplePool,
+  harvestPeopleIntoVault,
+  type LabelEntry,
+  loadPeopleLabels,
+  loadPeoplePool,
+  PERSON_FACT_PROPS,
+  type PeoplePoolRow,
+  /** @internal exported for tests */
+  parsePeoplePool,
+} from "./wikidata-people.ts";
+export {
   fetchWikidataQidsIntoVault,
   fetchWikipediaTitlesIntoVault,
   harvestQidsIntoVault,

@@ -5,6 +5,7 @@ import {
   type EntitySummary,
   formatYear,
   isoYear,
+  NEAREST_STORY_ROLE,
   REGION_LABELS,
   segmentTextWithDoors,
 } from "@palimpsest/schema";
@@ -319,7 +320,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
       <div class="actions">
         <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
-        <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
+        <a href={`/dossier/${primaryDossier.slug}`} class="act">{primaryDossier.roleInStory === NEAREST_STORY_ROLE ? "Read a story from this time" : "Read the dossier"}</a>
       </div>
     </div>
   </section>
@@ -453,12 +454,22 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
-          <span class="gz-kicker">Appears in</span>
+          <span class="gz-kicker">{d.roleInStory === NEAREST_STORY_ROLE ? "Read next" : "Appears in"}</span>
           <span class="gz-aside appears-era">{d.eraLabel}</span>
           <span class="appears-title">{d.title}</span>
           <span class="appears-role">{d.roleInStory}</span>
         </a>
       {/each}
+      {#if entity.readFurther && entity.readFurther.length > 0}
+        <nav class="further" aria-label="Read further">
+          <span class="gz-kicker">Read further</span>
+          <ul>
+            {#each entity.readFurther as r (r.url)}
+              <li><a href={r.url} target="_blank" rel="noopener noreferrer">{r.work} ↗</a></li>
+            {/each}
+          </ul>
+        </nav>
+      {/if}
     </aside>
   </div>
 </main>
@@ -802,6 +813,27 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     color: var(--ink);
   }
   .appears:hover .appears-title {
+    color: var(--rubric-ink);
+  }
+  .further {
+    padding: 16px 0 0;
+    border-top: 1px solid var(--ink);
+  }
+  .further ul {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .further a {
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .further a:hover {
     color: var(--rubric-ink);
   }
   .appears-era {

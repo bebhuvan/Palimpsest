@@ -328,6 +328,8 @@ export interface D1BundleInput {
   cells: ReadonlyMap<number, number[]>;
   cultureWorks?: readonly CultureWork[] | undefined;
   cultureZeitgeists?: readonly YearZeitgeist[] | undefined;
+  /** Documents built elsewhere (People of the Age). */
+  extraDocs?: readonly StaticSearchDoc[] | undefined;
 }
 
 function buildArchiveGeoRows(archives: ArchivesIndex): string[] {
@@ -407,6 +409,7 @@ function buildAllSearchDocs(input: D1BundleInput): StaticSearchDoc[] {
     archives: input.archives,
   });
   for (const doc of baseDocs) byId.set(doc.id, doc);
+  for (const doc of input.extraDocs ?? []) if (!byId.has(doc.id)) byId.set(doc.id, doc);
 
   for (const l of input.allLetters) {
     const id = `letter:${l.id}`;

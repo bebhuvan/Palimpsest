@@ -64,6 +64,8 @@ export {
   type OriginTrailSummary,
   OriginTrailsSchema,
   type OriginTrailTheme,
+  type ReadFurtherLink,
+  ReadFurtherLinkSchema,
   type StoryBeacon,
   TRAIL_THEME_LABELS,
   type TrailsIndex,
@@ -237,6 +239,19 @@ export {
   LibraryQueryResponseSchema,
   libraryBookLine,
 } from "./library.ts";
+export {
+  NEAREST_STORY_ROLE,
+  PEOPLE_ERA_BANDS,
+  type PeopleEraFile,
+  PeopleEraFileSchema,
+  type PeopleEraId,
+  type PeopleShard,
+  PeopleShardSchema,
+  type PersonSummary,
+  PersonSummarySchema,
+  peopleErasAround,
+  personShard,
+} from "./people.ts";
 export {
   LinksGraphPayloadSchema,
   POLITY_CULTURAL_DOMAINS,

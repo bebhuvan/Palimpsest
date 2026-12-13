@@ -186,7 +186,7 @@ async function judgeWithRetry(judge: string, evidence: string, sentences: readon
  * (K1 run 3: reversed trade direction and a count read as a year were each missed by one pass).
  * A union only sends sentences to repair; dropping still needs a second failure afterwards.
  */
-async function judgeTwice(judge: string, evidence: string, sentences: readonly string[]) {
+export async function judgeTwice(judge: string, evidence: string, sentences: readonly string[]) {
   const [a, b] = await Promise.all([
     judgeWithRetry(judge, evidence, sentences),
     judgeWithRetry(judge, evidence, sentences),

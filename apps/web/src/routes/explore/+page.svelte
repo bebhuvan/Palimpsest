@@ -527,6 +527,13 @@ const jsonLd = $derived({
 });
 </script>
 
+<!-- Stands in until the full catalogue loads and joins the lists above. -->
+{#snippet plainLinks(base: string, links: readonly [slug: string, title: string][])}
+  <ul class="plain-links">
+    {#each links as [slug, title] (slug)}<li><a href={base + slug}>{title}</a></li>{/each}
+  </ul>
+{/snippet}
+
 <SeoHead
   title="Explore — Palimpsest"
   description={`Search and browse ${data.stats.dossiersCount} historical dossiers, ${data.stats.trailsCount} everyday origin trails, people, polities, letters and objects.`}
@@ -711,6 +718,7 @@ const jsonLd = $derived({
           {/each}
         </ol>
       </div>
+      {#if !catalogLoaded}{@render plainLinks("/trail/", data.otherTrails)}{/if}
     </section>
 
     <section id="dossiers" class="dir-block">
@@ -767,6 +775,7 @@ const jsonLd = $derived({
           </ol>
         </div>
       {/each}
+      {#if !catalogLoaded}{@render plainLinks("/dossier/", data.otherDossiers)}{/if}
     </section>
 
     <section id="literature" class="dir-block">
@@ -1007,6 +1016,17 @@ const jsonLd = $derived({
 <SiteFooter />
 
 <style>
+  .plain-links {
+    list-style: none;
+    margin: 24px 0 0;
+    padding: 0;
+    columns: 280px;
+    column-gap: 32px;
+  }
+  .plain-links li {
+    break-inside: avoid;
+    padding: 4px 0;
+  }
   .explore {
     max-width: var(--frame);
     margin: 0 auto;

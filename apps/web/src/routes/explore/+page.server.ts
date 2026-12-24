@@ -48,6 +48,18 @@ function pickFeaturedTrails(trails: readonly OriginTrailSummary[]): OriginTrailS
   return picked.map((t) => ({ ...t, hook: "" }));
 }
 
+type PageLink = [slug: string, title: string];
+
+/** The pages the featured few leave out, as bare links: the full catalogue only arrives by script,
+ * and a search engine must be able to reach every page from this one. */
+function linksBeyond(
+  all: readonly { slug: string; title: string }[],
+  featured: readonly { slug: string }[],
+): PageLink[] {
+  const shown = new Set(featured.map((f) => f.slug));
+  return all.flatMap((p): PageLink[] => (shown.has(p.slug) ? [] : [[p.slug, p.title]]));
+}
+
 export const load: PageServerLoad = async ({ fetch }) => {
   const [idxRes, trailsRes] = await Promise.all([
     fetch("/api/v1/atlas-index.json"),
@@ -59,9 +71,13 @@ export const load: PageServerLoad = async ({ fetch }) => {
   const index = AtlasIndexSchema.parse(await idxRes.json());
   const trailsIndex = TrailsIndexSchema.parse(await trailsRes.json());
 
+  const featuredDossiers = pickFeaturedDossiers(index.dossiers);
+  const featuredTrails = pickFeaturedTrails(trailsIndex.trails);
   return {
     stats: index.stats,
-    featuredDossiers: pickFeaturedDossiers(index.dossiers),
-    featuredTrails: pickFeaturedTrails(trailsIndex.trails),
+    featuredDossiers,
+    featuredTrails,
+    otherDossiers: linksBeyond(index.dossiers, featuredDossiers),
+    otherTrails: linksBeyond(trailsIndex.trails, featuredTrails),
   };
 };

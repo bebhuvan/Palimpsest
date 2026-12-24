@@ -18,6 +18,7 @@ import {
   type WikidataSummary,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import { yearsInTitle } from "./arc-years.ts";
 import {
   CORE_DOSSIER_SPECS,
   type CoreDossierSpec,
@@ -299,7 +300,7 @@ async function compileSingleCoreDossier(
     lenses: [...a.lenses],
     from: { name: a.from[0], coords: a.from[1] },
     to: { name: a.to[0], coords: a.to[1] },
-    yearSpan: [spec.yearSpan[0], spec.yearSpan[1]],
+    yearSpan: [...(a.yearSpan ?? yearsInTitle(a.label) ?? spec.yearSpan)],
     label: a.label,
     summary: a.summary,
     ...(a.dossierSlug !== undefined ? { dossierSlug: a.dossierSlug } : {}),

@@ -1406,6 +1406,7 @@ export const EXPANSION_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         lenses: ["routes", "shocks"],
         from: ["Potosí & Acapulco", [-99.89, 16.86]],
         to: ["Manila & Zhangzhou", [120.98, 14.6]],
+        yearSpan: [1565, 1620],
         label: "Manila Galleon Silver-for-Silk Axis",
         summary:
           "Annual trans-Pacific galleons exchanged Andean and Mexican silver pesos for Chinese silk and Jingdezhen porcelain.",

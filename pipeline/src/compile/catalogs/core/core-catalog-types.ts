@@ -16,6 +16,8 @@ interface CoreArcSpec {
   lenses: readonly MapLens[];
   from: readonly [string, Coords];
   to: readonly [string, Coords];
+  /** When it happened, if narrower than the dossier and not said in the label. */
+  yearSpan?: readonly [Year, Year];
   label: string;
   summary: string;
   dossierSlug?: string;

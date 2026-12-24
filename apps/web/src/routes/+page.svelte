@@ -682,6 +682,14 @@ function sheetLayout(): boolean {
   );
 }
 
+/** How much of the map the raised sheet hides on a phone. */
+function coveredBottom(): number {
+  if (!sheetLayout() || mobileSnap === "peek") return 0;
+  // A sheet raised all the way leaves no map to centre on; the place waits where half would put it.
+  const { half, peek } = sheetSnapHeights();
+  return half - peek;
+}
+
 function onSheetHandleDown(event: PointerEvent) {
   if (!sheetLayout()) return;
   const startPx = sheetSnapHeights()[mobileSnap];
@@ -1385,6 +1393,7 @@ onMount(() => {
         cargo={readingShown ? reading.cargo : []}
         onSelectCargo={followCargo}
         onViewChange={(view) => (mapView = view)}
+        {coveredBottom}
         stop={player.heading}
         stopReached={player.arrived}
         onChooseStop={chooseEntry}

@@ -102,6 +102,8 @@ interface Props {
   onSelectCargo?: ((leg: CargoLeg) => void) | undefined;
   /** The part of the world the reader has moved to; null for the whole globe. */
   onViewChange?: ((view: MapView | null) => void) | undefined;
+  /** How much of the map's foot is hidden just now, in px: a phone's raised sheet lies over it. */
+  coveredBottom?: () => number;
   /** While time plays: the next thing that happened, and whether time has come to it. */
   stop?: ChronicleEntry | null;
   stopReached?: boolean;
@@ -239,6 +241,7 @@ const {
   cargo = [],
   onSelectCargo,
   onViewChange,
+  coveredBottom = () => 0,
   stop = null,
   stopReached = false,
   onChooseStop,
@@ -942,7 +945,14 @@ $effect(() => {
 $effect(() => {
   if (!map || !mapReady || !flyTarget) return;
   flying = true;
-  map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 900, essential: true });
+  map.flyTo({
+    center: flyTarget.coords,
+    zoom: flyTarget.zoom,
+    // The place lands in the middle of what the reader can see, not of the whole map.
+    offset: [0, -untrack(coveredBottom) / 2],
+    duration: 900,
+    essential: true,
+  });
 });
 
 /** The layer an entry of the reading is drawn on, and what that layer knows it by. */

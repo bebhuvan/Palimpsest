@@ -26,7 +26,7 @@ interface Props {
   /** The realm to band, by its name in the border tiles. */
   realm?: string | null;
   stops: readonly { name: string; coords: Coords; focal?: boolean }[];
-  legs: readonly { from: Coords; to: Coords; dashed: boolean }[];
+  legs: readonly { from: Coords; to: Coords; dashed: boolean; color?: string }[];
   label: string;
 }
 
@@ -37,6 +37,21 @@ let mapEl = $state<HTMLDivElement>();
 let ready = $state(false);
 let placed = $state<PlacedPlateLabel[]>([]);
 let measureEls: HTMLSpanElement[] = $state([]);
+
+/**
+ * A leg as a gentle bow on the Mercator plate, not a ruled line. The line is approximate either way
+ * (the caption says so); a curve does not claim to be a surveyed route.
+ */
+function bowed(from: Coords, to: Coords): Coords[] {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const side = dx >= 0 ? 1 : -1;
+  const [cx, cy] = [(from[0] + to[0]) / 2 - dy * 0.16 * side, (from[1] + to[1]) / 2 + dx * 0.16 * side];
+  return Array.from({ length: 33 }, (_, i): Coords => {
+    const t = i / 32;
+    const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t ** 2];
+    return [a * from[0] + b * cx + c * to[0], a * from[1] + b * cy + c * to[1]];
+  });
+}
 
 const css = (name: string, fallback: string) =>
   (frameEl ? getComputedStyle(frameEl).getPropertyValue(name).trim() : "") || fallback;
@@ -76,7 +91,7 @@ function build(maplibregl: typeof import("maplibre-gl")) {
   const tone = mode === "tone";
   const ink = tone ? css("--plate-ink", "#0e1116") : MAP.label;
   const band = tone ? css("--plate-band", "#1a6650") : MAP.focus;
-  const routeColor = tone ? ink : MAP.rubric;
+  const routeColor = ["coalesce", ["get", "color"], ink];
   const sources: Record<string, object> = {
     land: { type: "vector", maxzoom: 7, url: resolveTilePmtilesUrl(tiles.landFile, origin) },
     borders: { type: "vector", maxzoom: 7, url: resolveTilePmtilesUrl(era?.file ?? "", origin) },
@@ -86,8 +101,8 @@ function build(maplibregl: typeof import("maplibre-gl")) {
         type: "FeatureCollection",
         features: legs.map((l) => ({
           type: "Feature",
-          properties: { dashed: l.dashed ? 1 : 0 },
-          geometry: { type: "LineString", coordinates: [l.from, l.to] },
+          properties: { dashed: l.dashed ? 1 : 0, ...(l.color ? { color: l.color } : {}) },
+          geometry: { type: "LineString", coordinates: bowed(l.from, l.to) },
         })),
       },
     },
@@ -167,7 +182,7 @@ function build(maplibregl: typeof import("maplibre-gl")) {
       type: "line",
       source: "legs",
       layout: { "line-cap": "round" },
-      paint: { "line-color": tone ? css("--plate-land", "#ffffff") : MAP.night, "line-width": 4, "line-opacity": 0.55 },
+      paint: { "line-color": tone ? css("--plate-land", "#ffffff") : MAP.night, "line-width": 6, "line-opacity": 0.8 },
     },
     {
       id: "legs-solid",
@@ -189,8 +204,8 @@ function build(maplibregl: typeof import("maplibre-gl")) {
       type: "circle",
       source: "stops",
       paint: {
-        "circle-radius": ["case", ["==", ["get", "focal"], 1], 6, 4.5],
-        "circle-color": ["case", ["==", ["get", "focal"], 1], MAP.focus, "#ffffff"],
+        "circle-radius": ["case", ["==", ["get", "focal"], 1], 6.5, 4.5],
+        "circle-color": ["case", ["==", ["get", "focal"], 1], MAP.rubric, "#ffffff"],
         "circle-stroke-width": 2,
         "circle-stroke-color": ["case", ["==", ["get", "focal"], 1], "#ffffff", ink],
       },
@@ -325,14 +340,15 @@ onMount(() => {
   .name {
     position: absolute;
     white-space: nowrap;
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    font-weight: 600;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    font-weight: 500;
     line-height: 1.2;
-    color: var(--plate-ink, var(--map-label));
+    color: var(--map-place);
     text-shadow:
-      0 0 2px var(--plate-land, var(--map-land)),
-      0 0 4px var(--plate-land, var(--map-land));
+      0 0 1px var(--map-land),
+      0 0 3px var(--map-land),
+      0 0 5px var(--map-land);
   }
   .measure {
     visibility: hidden;
@@ -341,7 +357,7 @@ onMount(() => {
   }
   .measure.focal,
   .name.focal {
-    font-size: var(--fs-small);
+    font-size: var(--fs-item);
   }
   @media (prefers-reduced-motion: reduce) {
     .map {

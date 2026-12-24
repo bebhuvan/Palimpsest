@@ -29,9 +29,8 @@
   --line-2: light-dark(#e1e4e8, #2c323b);
   --line-strong: light-dark(#d5d9de, #3a414b);
   --underline: light-dark(#d9dde2, #48505b);
-  /* The time bar: a year's grey bar, and the edge of the overview strip's silhouette. */
+  /* The time bar: a year's grey bar. */
   --bar: light-dark(#c9ced5, #3f4650);
-  --strip-edge: light-dark(#aeb4bc, #5c636d);
   /* Vermilion: action, chance and "you are here". Never a lens, never decoration. */
   --rubric: light-dark(#e0482c, #ff6a4d);
   --rubric-ink: light-dark(#c23a20, #ff8a72);
@@ -113,6 +112,7 @@
   /* Font shorthands for the serif display sizes (weight, size/leading, face). */
   --type-numeral: 200 var(--fs-numeral) / 0.82 var(--serif);
   --type-year: 200 var(--fs-year) / 0.82 var(--serif);
+  --type-yearstop: 200 var(--fs-yearsm) / 0.9 var(--serif);
   --type-display: 400 var(--fs-display) / 1 var(--serif);
   --type-title: 400 var(--fs-title) / 1.04 var(--serif);
   --type-heading: 500 var(--fs-heading) / 1.22 var(--serif);
@@ -196,7 +196,7 @@
 /* Inside a cover: the words on the left, the locator globe on the right. */
 .cover-grid {
   position: relative;
-  max-width: 1440px;
+  max-width: var(--frame);
   margin: 0 auto;
   padding: 72px var(--page-x) 0;
   display: grid;
@@ -206,10 +206,8 @@
 }
 /* Actions as words in Geist; "primary" is the one vermilion action on a view. */
 .act,
-.word {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
+.word,
+.text-link {
   padding: 0;
   border: 0;
   background: none;
@@ -219,6 +217,13 @@
   color: var(--ink);
   white-space: nowrap;
   text-decoration: underline;
+}
+
+.act,
+.word {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
   text-decoration-color: transparent;
   text-underline-offset: 5px;
   transition: text-decoration-color 180ms ease;
@@ -439,7 +444,7 @@ a:hover {
   background: none;
   color: var(--ink);
   font-size: var(--fs-data);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-decoration-thickness: 1px;
@@ -598,35 +603,52 @@ a.gz-medal:hover,
   color: var(--ink-2);
 }
 
-/* Section mark: rubric roman numeral, a short rule, the section's name in small capitals. */
-.gz-numeral {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
+/* The one numeral: a lower-case roman figure in italic vermilion. It leads every numbered section,
+   contents list and trail stop, so a number looks the same wherever the reader meets it. */
+.gz-n {
   font-family: var(--serif);
-  font-size: var(--fs-text);
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: lowercase;
   color: var(--rubric-ink);
 }
 
-.gz-numeral::after {
-  content: "";
-  order: 1;
-  width: 32px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.6;
+/* Section mark: the numeral, then the section's name in the label style. */
+.gz-numeral {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 8px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--fs-dek);
+  text-transform: lowercase;
+  color: var(--rubric-ink);
 }
 
 .gz-numeral > span {
   font: var(--type-label);
-  order: 2;
   text-wrap: balance;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
-  color: var(--ink);
+  color: var(--ink-2);
+}
+
+/* The one quotation or aside set off from the text: a hairline at its left, no fill, no box. */
+.gz-quote {
+  margin: 0;
+  padding: 2px 0 2px 20px;
+  border-left: 1px solid var(--line-strong);
+}
+
+/* The one picture frame: a quiet grey mat and a hairline just inside the edge, so a pale museum
+   photograph does not dissolve into the white page. */
+.gz-pic {
+  display: block;
+  background: var(--field);
+  outline: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  outline-offset: -1px;
 }
 
 .gz-display {
@@ -688,14 +710,6 @@ h1.gz-display.long {
 
 /* A quiet link set in the label face: "Read the source", "See them on the globe", "See the evidence". */
 .text-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: var(--sans);
-  font-size: var(--fs-data);
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;

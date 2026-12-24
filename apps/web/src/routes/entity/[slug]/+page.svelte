@@ -22,7 +22,6 @@ import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import ModelNote from "#lib/components/ModelNote.svelte";
-import Ornament from "#lib/components/Ornament.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
@@ -231,6 +230,9 @@ const jsonLd = $derived.by(() => {
 });
 
 const entity = $derived(data.entity);
+/** Coordinates as an atlas prints them: 16.8° N, 3.0° W. */
+const coordLabel = ([lon, lat]: readonly [number, number]) =>
+  `${Math.abs(lat).toFixed(1)}° ${lat < 0 ? "S" : "N"}, ${Math.abs(lon).toFixed(1)}° ${lon < 0 ? "W" : "E"}`;
 const chapterWord = $derived(
   entity.kind === "person" ? "A life in" : entity.kind === "polity" ? "A history in" : "In",
 );
@@ -284,10 +286,10 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 <main class="record" style:--deep={REGION_TONE[entity.region].deep}>
   <section class="hero" class:no-media={!entity.media && !mapFirst}>
     {#if mapFirst && entity.coords}
-      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
+      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {coordLabel(entity.coords)}</figcaption></figure>
     {:else if entity.media}
       <figure class="portrait">
-        <img decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
+        <img class="gz-pic" decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
         <figcaption class="gz-aside">
           {entity.media.credit}, {entity.media.license}
           <LookClosely points={entity.media.lookClosely} />
@@ -331,7 +333,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       </div>
 
       {#if entity.weirdFact}
-        <p class="weird-callout">
+        <p class="weird-callout gz-quote">
           <span class="gz-label">Strange truth</span>
           <span>{entity.weirdFact}</span>
         </p>
@@ -353,7 +355,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
             {#each richSections as sec, i (sec.anchorId)}
               <li>
                 <a href={`#${sec.anchorId}`}>
-                  <span class="ch-span">{roman(i + 1)}{sec.span ? ` · ${sec.span}` : ""}</span>
+                  <span class="ch-span"><span class="gz-n">{roman(i + 1)}</span>{sec.span ? ` · ${sec.span}` : ""}</span>
                   <span class="ch-name">{sec.name}</span>
                 </a>
               </li>
@@ -386,7 +388,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           <div class="gallery">
             {#each entity.gallery as g (g.url)}
               <figure>
-                <img decoding="async" {...responsiveImage(g.url)} sizes="(max-width: 700px) 92vw, 270px" alt={g.alt} loading="lazy" />
+                <img class="gz-pic" decoding="async" {...responsiveImage(g.url)} sizes="(max-width: 700px) 92vw, 270px" alt={g.alt} loading="lazy" />
                 <figcaption>{g.credit} · {g.license}</figcaption>
               </figure>
             {/each}
@@ -433,7 +435,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       <RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={entity.backlinks} />
 
       <section class="block sources">
-        <div class="src-ornament"><Ornament /></div>
         <h2>Sources</h2>
         <SourceList sources={[...(wikiSource ? [wikiSource] : []), ...otherSources]} />
       </section>
@@ -442,14 +443,14 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     <aside class="side">
       {#if mapFirst && entity.media}
         <figure class="locator plate">
-          <img decoding="async" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={entity.media.alt} loading="lazy" />
+          <img class="gz-pic" decoding="async" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={entity.media.alt} loading="lazy" />
           <figcaption>
             <span class="plate-n">Plate I</span>
             <span class="gz-meta">{entity.media.credit}, {entity.media.license}</span>
           </figcaption>
         </figure>
       {:else if entity.coords && !mapFirst}
-        <figure class="locator">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
+        <figure class="locator">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {coordLabel(entity.coords)}</figcaption></figure>
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
@@ -502,8 +503,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .portrait figcaption {
     margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line-strong);
     font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--muted);
@@ -533,9 +532,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   h1 {
     font: var(--type-display);
-    margin: 14px 0 14px;
-    line-height: 1;
-    letter-spacing: -0.012em;
+    margin: 18px 0 14px;
+    letter-spacing: -0.02em;
   }
   .subtitle {
     font: var(--type-dek);
@@ -603,7 +601,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: flex;
     align-items: flex-start;
     gap: 64px;
-    margin-top: 56px;
+    margin-top: 8px;
     padding-top: 40px;
     border-top: 1px solid var(--line);
   }
@@ -624,8 +622,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .weird-callout {
     margin: 22px 0 18px;
-    padding: 12px 18px;
-    border-left: 2px solid var(--rubric);
     font-family: var(--serif);
     font-size: var(--fs-text);
     line-height: 1.58;
@@ -664,8 +660,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     font-size: var(--fs-small);
     font-weight: 400;
     font-variant-numeric: oldstyle-nums;
-    letter-spacing: 0.08em;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .ch-name {
     margin-top: 6px;
@@ -696,6 +691,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   }
   .block {
     margin-top: 64px;
+    padding-top: 14px;
+    border-top: 1px solid var(--ink);
   }
   .block h2 {
     font: var(--type-title);
@@ -795,8 +792,8 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
     display: flex;
     flex-direction: column;
     color: var(--ink);
-    padding: 16px 0 0;
-    border-top: 1px solid var(--ink);
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line-strong);
   }
   .appears:hover {
     color: var(--ink);
@@ -807,9 +804,6 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
   .appears-era {
     margin-top: 4px;
     font-size: var(--fs-small);
-  }
-  .src-ornament {
-    margin: 0 0 32px;
   }
   .appears-title {
     font: var(--type-heading);

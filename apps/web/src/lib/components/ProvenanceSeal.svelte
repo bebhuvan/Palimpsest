@@ -59,7 +59,7 @@ const secondaryText = $derived.by(() => {
   .seal {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: 8px;
     margin: 0;
   }
   .gz-medal {
@@ -68,7 +68,6 @@ const secondaryText = $derived.by(() => {
   }
   .text {
     max-width: 36em;
-    padding-top: 4px;
     font-size: var(--fs-small);
     line-height: 1.5;
   }
@@ -79,10 +78,7 @@ const secondaryText = $derived.by(() => {
     color: var(--ink-2);
   }
   a {
-    margin-left: 6px;
+    margin-right: 14px;
     white-space: nowrap;
-  }
-  a + a {
-    margin-left: 14px;
   }
 </style>

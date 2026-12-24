@@ -141,7 +141,10 @@ const names = $derived.by(() => {
       const hi = left ? x + 3 : x + w;
       if (lo < 0 || hi > width) continue;
       if (taken.some((t) => t.row === row && lo < t.hi + 12 && hi > t.lo - 12)) continue;
+      // An upper name's stem falls through the row below, so it needs clear air there too.
+      if (row === 0 && taken.some((t) => t.row === 1 && x > t.lo - 6 && x < t.hi + 6)) continue;
       taken.push({ row, lo, hi });
+      if (row === 0) taken.push({ row: 1, lo: x + 6, hi: x - 6 });
       out.push({ b, x, row, left });
       break;
     }
@@ -456,7 +459,7 @@ function togglePlay() {
     position: absolute;
   }
   .band {
-    background: linear-gradient(var(--select), var(--paper));
+    background: var(--select);
     border-radius: 3px;
   }
   .bar {
@@ -570,10 +573,7 @@ function togglePlay() {
     height: 100%;
   }
   .strip path {
-    fill: var(--field);
-    stroke: var(--strip-edge);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
+    fill: var(--line-strong);
   }
   /* The years in view: a vermilion wash over the strip with a rule beneath, not a box. */
   .window {
@@ -588,6 +588,11 @@ function togglePlay() {
     position: absolute;
     top: 2px;
     font-size: var(--fs-micro);
+    line-height: 1.2;
+    color: var(--muted);
+    text-shadow:
+      0 0 3px var(--paper),
+      0 0 3px var(--paper);
     pointer-events: none;
   }
   .strip .mid {

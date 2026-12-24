@@ -7,13 +7,13 @@ interface Props {
   counts: readonly (readonly [number, string])[];
   copied: "cite" | "share" | null;
   onCopy: (kind: "cite" | "share") => void;
-  /** How many sections the record has, said at the right end of the line. */
-  sections?: number;
+  /** A record's own facts (its ruler, its routes, its sources), said at the right end of the line. */
+  facts?: readonly { n: string; text: string }[];
   /** The text-size control, where the page has reading to scale. */
   textSize?: { value: number; onNext: () => void } | undefined;
 }
 
-const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: Props = $props();
+const { globeHref, extra = null, counts, copied, onCopy, facts = [], textSize }: Props = $props();
 </script>
 
 <div class="colophon">
@@ -35,8 +35,10 @@ const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: P
     <p class="counts">
       Built from {#each counts as [n, label], i (label)}<span class="n">{n}</span> {label}{i < counts.length - 2 ? ", " : i === counts.length - 2 ? " and " : "."}{/each}
     </p>
-  {:else if sections}
-    <p class="counts">{sections} sections</p>
+  {:else if facts.length > 0}
+    <p class="counts facts">
+      {#each facts as f (f.text)}<span><span class="n">{f.n}</span> {f.text}</span>{/each}
+    </p>
   {/if}
 </div>
 
@@ -47,7 +49,9 @@ const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: P
     align-items: baseline;
     justify-content: space-between;
     gap: 0 32px;
-    margin: 0 max(32px, calc((100% - 1176px) / 2));
+    max-width: calc(var(--frame) - 2 * var(--page-x));
+    width: calc(100% - 2 * var(--page-x));
+    margin: 0 auto;
     border-bottom: 1px solid var(--line);
   }
   .actions {
@@ -63,21 +67,29 @@ const { globeHref, extra = null, counts, copied, onCopy, sections, textSize }: P
     color: var(--muted);
   }
   .n {
-    color: var(--ink-2);
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 24px;
   }
   .aa {
     font-family: var(--serif);
     font-size: var(--fs-ui);
   }
   @media (max-width: 900px) {
-    .colophon {
-      margin: 0 20px;
-    }
     .actions {
       gap: 0 16px;
     }
-    .counts {
+    .counts:not(.facts) {
       display: none;
+    }
+    .facts {
+      padding-bottom: 14px;
+      gap: 2px 18px;
     }
   }
 </style>

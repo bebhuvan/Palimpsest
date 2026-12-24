@@ -143,15 +143,17 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
     height: auto;
   }
   .sphere {
-    fill: var(--paper);
+    fill: var(--map-sea);
   }
   .land {
-    fill: var(--ink);
-    opacity: 0.1;
+    fill: var(--map-land);
+    stroke: var(--map-land);
+    stroke-width: 0.8;
+    stroke-linejoin: round;
   }
   .limb {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--map-edge);
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
   }
@@ -163,16 +165,16 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
   }
   .leg {
     fill: none;
-    stroke: var(--ink);
+    stroke: var(--night);
     stroke-width: 0.8;
-    opacity: 0.22;
+    opacity: 0.24;
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
   .leg-on {
     fill: none;
     stroke: var(--rubric);
-    stroke-width: 2;
+    stroke-width: 2.4;
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
@@ -186,9 +188,9 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    fill: var(--rubric);
+    fill: var(--map-place);
     paint-order: stroke;
-    stroke: var(--paper);
+    stroke: var(--map-halo);
     stroke-width: 4px;
   }
   figcaption {

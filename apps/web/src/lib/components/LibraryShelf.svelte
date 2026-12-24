@@ -149,7 +149,7 @@ const hasMore = $derived(
         {#each books as book (book.id)}
           <li class="book" style:--deep={book.region ? REGION_TONE[book.region].deep : "var(--muted)"}>
             <a class="cover" href={iaReadUrl(book.iaId)} rel="noopener" target="_blank" aria-hidden="true" tabindex="-1">
-              <img src={iaCoverUrl(book.iaId)} alt="" loading="lazy" decoding="async" width="96" height="128" />
+              <img class="gz-pic" src={iaCoverUrl(book.iaId)} alt="" loading="lazy" decoding="async" width="96" height="128" />
             </a>
             <div class="book-body">
               <p class="book-kicker">

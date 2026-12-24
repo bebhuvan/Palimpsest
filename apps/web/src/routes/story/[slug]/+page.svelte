@@ -108,7 +108,7 @@ const jsonLd = $derived({
 
     {#if story.plate}
       <figure class="plate">
-        <img
+        <img class="gz-pic"
           decoding="async"
           {...responsiveImage(story.plate.url)}
           sizes="(max-width: 720px) 92vw, 680px"

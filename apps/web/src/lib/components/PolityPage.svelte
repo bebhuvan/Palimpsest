@@ -15,7 +15,6 @@ import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import CoverColophon from "./CoverColophon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
-import Ornament from "./Ornament.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 import SourceList from "./SourceList.svelte";
 import { polityHref } from "#lib/polity-href.ts";
@@ -198,7 +197,7 @@ async function copyCitation(kind: "cite" | "share") {
       {#each toc as t (t.id)}
         <li>
           <a href={`#${t.id}`} aria-current={trackActive && readingId === t.id ? "location" : undefined}>
-            <span class="toc-roman">{numeral(t.id)}</span><span>{t.label}</span>
+            <span class="toc-roman gz-n">{numeral(t.id)}</span><span>{t.label}</span>
           </a>
         </li>
       {/each}
@@ -224,6 +223,7 @@ async function copyCitation(kind: "cite" | "share") {
         mode="polity-tab"
         compact={false}
         showSources={false}
+        {numeral}
         {onPeekEntity}
         {onSelectPolity}
         {onSelectDossier}
@@ -232,7 +232,7 @@ async function copyCitation(kind: "cite" | "share") {
 
       {#if brief.cities.length > 0 || brief.languages.length > 0}
         <section id="places" class="broad-sec">
-          <h2><span class="broad-n">{numeral("places")}</span>Cities &amp; tongues</h2>
+          <h2><span class="broad-n gz-n">{numeral("places")}</span>Cities &amp; tongues</h2>
           {#if brief.cities.length > 0}
             <h3 class="sub-head">Mapped cities &amp; trade towns</h3>
             <div class="broad-scroll">
@@ -310,7 +310,7 @@ async function copyCitation(kind: "cite" | "share") {
 
       {#if brief.relatedDossiers.length > 0 || brief.archives.length > 0}
         <section id="archives" class="broad-sec">
-          <h2><span class="broad-n">{numeral("archives")}</span>Archives &amp; dossiers</h2>
+          <h2><span class="broad-n gz-n">{numeral("archives")}</span>Archives &amp; dossiers</h2>
           {#if brief.relatedDossiers.length > 0}
             <h3 class="sub-head">Dossiers across this ground</h3>
             <ul class="archive-list">
@@ -357,7 +357,7 @@ async function copyCitation(kind: "cite" | "share") {
       {/if}
 
       <section id="culture" class="broad-sec">
-        <h2><span class="broad-n">{numeral("culture")}</span>Culture &amp; letters</h2>
+        <h2><span class="broad-n gz-n">{numeral("culture")}</span>Culture &amp; letters</h2>
         {#if brief.fromTheSource && brief.fromTheSource.length > 0}
           <FromTheSourceShelf
             notes={brief.fromTheSource}
@@ -376,9 +376,8 @@ async function copyCitation(kind: "cite" | "share") {
         />
       </section>
 
-      <div class="broad-ornament"><Ornament /></div>
       <section id="polity-sources" class="broad-sec">
-        <h2><span class="broad-n">{numeral("polity-sources")}</span>Sources &amp; provenance</h2>
+        <h2><span class="broad-n gz-n">{numeral("polity-sources")}</span>Sources &amp; provenance</h2>
         <SourceList sources={brief.sources} />
       </section>
     </article>
@@ -390,7 +389,8 @@ async function copyCitation(kind: "cite" | "share") {
     background: var(--paper);
   }
   .realm-hero-copy {
-    padding-bottom: 52px;
+    align-self: end;
+    padding-bottom: 56px;
   }
   .realm-kicker {
     font: var(--type-label);
@@ -403,7 +403,7 @@ async function copyCitation(kind: "cite" | "share") {
     text-transform: uppercase;
   }
   .rk-kind {
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--rubric-ink);
   }
   .rk-region {
     color: var(--cover-label, var(--deep));
@@ -420,36 +420,35 @@ async function copyCitation(kind: "cite" | "share") {
   }
   h1 {
     font: var(--type-display);
-    margin: 14px 0 10px;
-    line-height: 1;
-    letter-spacing: -0.012em;
+    margin: 18px 0 14px;
+    letter-spacing: -0.02em;
   }
   .realm-native {
     font: var(--type-dek);
     margin: 0 0 14px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--muted);
   }
   .realm-sub {
     font: var(--type-dek);
     margin: 12px 0 0;
     max-width: 32em;
-    color: rgba(255, 255, 255, 0.86);
+    color: var(--ink-2);
   }
-  /* The locator globe at the cover's right, cut by its foot like a planet on the horizon. */
+  /* The locator globe at the cover's right, whole, its caption beneath. */
   .realm-globe {
     position: relative;
-    margin: 0 0 -64px;
+    margin: 0;
+    padding-bottom: 32px;
     width: 100%;
-    max-width: 480px;
+    max-width: 440px;
     justify-self: end;
   }
   .realm-globe figcaption {
-    position: absolute;
-    top: 8px;
-    right: 0;
+    margin-top: 12px;
+    text-align: center;
     font-family: var(--sans);
     font-size: var(--fs-data);
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--faint);
   }
   .realm-toc-mobile {
     display: none;
@@ -457,7 +456,7 @@ async function copyCitation(kind: "cite" | "share") {
   .realm-layout {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 24px var(--page-x) 80px;
+    padding: 40px var(--page-x) 80px;
     display: flex;
     align-items: flex-start;
     gap: 64px;
@@ -466,25 +465,23 @@ async function copyCitation(kind: "cite" | "share") {
     flex: 0 0 190px;
     position: sticky;
     top: 24px;
-    padding-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ink);
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.4;
   }
   .realm-toc ol {
     list-style: none;
-    margin: 14px 0 0;
+    margin: 10px 0 0;
     padding: 0;
-    border-left: 1px solid var(--line-strong);
   }
   .realm-toc a {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-columns: 30px minmax(0, 1fr);
     align-items: baseline;
     padding: 5px 0;
     color: var(--ink-2);
-    border-left: 2px solid transparent;
-    margin-left: -1.5px;
   }
   .realm-toc a:hover {
     color: var(--ink);
@@ -492,46 +489,37 @@ async function copyCitation(kind: "cite" | "share") {
   .realm-toc a[aria-current="location"] {
     color: var(--ink);
     font-style: italic;
-    border-left-color: var(--rubric);
-  }
-  .toc-roman {
-    justify-self: center;
-    font-size: var(--fs-data);
-    font-style: normal;
-    color: var(--rubric-ink);
   }
   .realm-body {
     flex: 1 1 580px;
     min-width: 0;
     max-width: 680px;
-    padding-top: 20px;
   }
   .broad-sec {
-    margin-top: 56px;
+    margin-top: 64px;
   }
   .broad-sec h2 {
     font: var(--type-title);
-    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
     margin: 0 0 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--ink);
   }
   .broad-n {
-    position: absolute;
-    right: calc(100% + 18px);
-    top: 0.45em;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--rubric-ink);
+    font-size: var(--fs-dek);
   }
   .sub-head {
     font: var(--type-label);
     margin: 24px 0 10px;
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--muted);
+    color: var(--faint);
   }
   .broad-scroll {
     overflow-x: auto;
-    border-top: 2px solid var(--ink);
+    border-top: 1px solid var(--line-strong);
   }
   .broad-table {
     width: 100%;
@@ -545,7 +533,7 @@ async function copyCitation(kind: "cite" | "share") {
     text-align: left;
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    border-bottom: 1px solid var(--ink);
+    color: var(--faint);
   }
   .broad-table td {
     padding: 10px 14px 10px 0;
@@ -565,14 +553,14 @@ async function copyCitation(kind: "cite" | "share") {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--line-strong);
   }
   .archive-row {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 16px;
-    padding: 12px 0;
+    gap: 28px;
+    padding: 14px 0;
     border-bottom: 1px solid var(--line);
   }
   .archive-title {
@@ -590,13 +578,10 @@ async function copyCitation(kind: "cite" | "share") {
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
-  .broad-ornament {
-    margin-top: 72px;
-  }
   @media (max-width: 900px) {
     .realm-hero {
       grid-template-columns: 1fr;
-      padding: 186px 20px 0;
+      padding: 178px 20px 0;
       gap: 0;
     }
     .realm-hero-copy {
@@ -609,7 +594,7 @@ async function copyCitation(kind: "cite" | "share") {
       top: -6px;
       right: -52px;
       width: 200px;
-      margin: 0;
+      padding: 0;
     }
     .realm-globe figcaption,
     .realm-globe :global(.place) {
@@ -634,6 +619,7 @@ async function copyCitation(kind: "cite" | "share") {
     .realm-toc-mobile a {
       display: grid;
       grid-template-columns: 28px minmax(0, 1fr);
+      align-items: baseline;
       padding: 5px 0;
       break-inside: avoid;
       font-family: var(--serif);
@@ -642,11 +628,10 @@ async function copyCitation(kind: "cite" | "share") {
     }
     .realm-layout {
       padding: 0 20px 56px;
-      border-top: 0;
     }
-    .broad-n {
-      position: static;
-      margin-right: 10px;
+    /* On a phone the row itself is the door; the words beside it only crowded the title. */
+    .archive-row > .text-link {
+      display: none;
     }
   }
 </style>

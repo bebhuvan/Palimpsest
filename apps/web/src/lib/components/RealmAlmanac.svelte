@@ -36,6 +36,8 @@ interface Props {
   mode: "dossier-tab" | "polity-tab";
   compact?: boolean | undefined;
   showSources?: boolean | undefined;
+  /** Numbers each section to match a contents list; the reading panel leaves them out. */
+  numeral?: ((id: string) => string) | undefined;
   onPeekEntity: (slug: string) => void;
   onSelectPolity: (slugOrName: string, year?: Year) => void;
   onSelectDossier: (slug: string, year?: Year) => void;
@@ -53,6 +55,7 @@ const {
   mode,
   compact = true,
   showSources = true,
+  numeral,
   onPeekEntity,
   onSelectPolity,
   onSelectDossier,
@@ -251,6 +254,10 @@ function scrollToSection(secId: string): void {
 }
 </script>
 
+{#snippet mark(id: string)}
+  {#if numeral}<span class="gz-n sec-n">{numeral(id)}</span>{/if}
+{/snippet}
+
 {#snippet citeRefs(cids: readonly string[])}
   <span class="cites tabular">
     {#each cids as cid (cid)}
@@ -357,7 +364,7 @@ function scrollToSection(secId: string): void {
 
   {#if hasRulers}
     <section id="rulers" class="sec" data-sec="rulers" aria-label="Rulers and characters">
-      <h2 class="gz-label">Rulers &amp; characters</h2>
+      <h2 class="gz-label">{@render mark("rulers")}Rulers &amp; characters</h2>
       {#if rulerProfiles.length > 0}
         <ul class="entry-list">
           {#each visibleRulers as rp (`rp-${rp.name}`)}
@@ -372,7 +379,7 @@ function scrollToSection(secId: string): void {
               </div>
               <p class="entry-detail">{rp.portrait}</p>
               {#if rp.humanDetail}
-                <p class="callout-detail">{rp.humanDetail}</p>
+                <p class="callout-detail gz-quote">{rp.humanDetail}</p>
               {/if}
               {#if rp.entitySlug}
                 {@const slug = rp.entitySlug}
@@ -427,7 +434,7 @@ function scrollToSection(secId: string): void {
 
   {#if hasWars}
     <section id="wars" class="sec" data-sec="wars" aria-label="Wars, rebellions, and turning points">
-      <h2 class="gz-label">Wars, rebellions &amp; turning points</h2>
+      <h2 class="gz-label">{@render mark("wars")}Wars, rebellions &amp; turning points</h2>
       {#if warsAndShocks.length > 0}
         <ol class="entry-list">
           {#each visibleWars as ws, idx (`ws-${idx}-${ws.title}`)}
@@ -487,7 +494,7 @@ function scrollToSection(secId: string): void {
 
   {#if hasBalance}
     <section id="balance" class="sec" data-sec="balance" aria-label="Achievements and reckoning">
-      <h2 class="gz-label">Achievements &amp; reckoning</h2>
+      <h2 class="gz-label">{@render mark("balance")}Achievements &amp; reckoning</h2>
       <div class="balance-stack">
         {@render ledgerGroup("Achievements", achievements, false, "ach")}
         {@render ledgerGroup("Reckoning", disachievements, true, "dis")}
@@ -497,7 +504,7 @@ function scrollToSection(secId: string): void {
 
   {#if hasCuts}
     <section id="cuts" class="sec" data-sec="cuts" aria-label="Deeper cuts">
-      <h2 class="gz-label">Deeper cuts</h2>
+      <h2 class="gz-label">{@render mark("cuts")}Deeper cuts</h2>
       {#if culturalCuts.length > 0}
         <div class="cuts-list">
           {#each visibleCuts as cut (`cut-${cut.domain}-${cut.title}`)}
@@ -513,14 +520,14 @@ function scrollToSection(secId: string): void {
                   <summary class="text-link">Read full essay</summary>
                   <p class="entry-detail">{cut.essay}</p>
                   {#if cut.signatureDetail}
-                    <p class="callout-detail">{cut.signatureDetail}</p>
+                    <p class="callout-detail gz-quote">{cut.signatureDetail}</p>
                   {/if}
                   {@render rabbitRow(cut.rabbitHoles)}
                 </details>
               {:else}
                 <p class="entry-detail">{cut.essay}</p>
                 {#if cut.signatureDetail}
-                  <p class="callout-detail">{cut.signatureDetail}</p>
+                  <p class="callout-detail gz-quote">{cut.signatureDetail}</p>
                 {/if}
                 {@render rabbitRow(cut.rabbitHoles)}
               {/if}
@@ -543,7 +550,7 @@ function scrollToSection(secId: string): void {
           {/if}
           <div class="cuts-list">
             {#each orderedDeepLenses as lens, idx (`lens-${lens.domain}`)}
-              <article class="cut-card" class:lens-top={idx === 0 && culturalCuts.length === 0}>
+              <article class="cut-card">
                 <div class="lens-head">
                   <span class="sub-kicker">{LENS_DOMAIN_LABELS[lens.domain]}</span>
                   {@render citeRefs(lens.citations)}
@@ -551,7 +558,7 @@ function scrollToSection(secId: string): void {
                 <h3 class="cut-title">{lens.title}</h3>
                 <p class="entry-detail">{lens.summary}</p>
                 {#if lens.detail}
-                  <p class="callout-detail">{lens.detail}</p>
+                  <p class="callout-detail gz-quote">{lens.detail}</p>
                 {/if}
               </article>
             {/each}
@@ -563,9 +570,9 @@ function scrollToSection(secId: string): void {
 
   {#if hasTruths}
     <section id="truths" class="sec" data-sec="truths" aria-label="Underappreciated and strange truths">
-      <h2 class="gz-label">Underappreciated &amp; strange truths</h2>
+      <h2 class="gz-label">{@render mark("truths")}Underappreciated &amp; strange truths</h2>
       {#if brief.closerLook}
-        <p class="closer-look">{brief.closerLook}</p>
+        <p class="closer-look gz-quote">{brief.closerLook}</p>
       {/if}
       {#if strangeTruths.length > 0}
         <ul class="entry-list">
@@ -587,7 +594,7 @@ function scrollToSection(secId: string): void {
 
   {#if brief.facts.length > 0}
     <section id="ledger" class="sec" aria-label="State ledger">
-      <h2 class="gz-label">State ledger</h2>
+      <h2 class="gz-label">{@render mark("ledger")}State ledger</h2>
       <dl class="ledger">
         {#each brief.facts as fact (`fact-${fact.label}`)}
           <div class="ledger-row">
@@ -601,7 +608,7 @@ function scrollToSection(secId: string): void {
 
   {#if successionGroups.length > 0}
     <section id="lineage" class="sec" aria-label="Lineage and succession">
-      <h2 class="gz-label">Lineage &amp; succession</h2>
+      <h2 class="gz-label">{@render mark("lineage")}Lineage &amp; succession</h2>
       <!-- Before, this realm, after: each on one axis, so it is plain who overlapped whom and where the gaps are. -->
       {#snippet lineTrack(span: readonly [number, number] | undefined, own: boolean)}
         {#if span}
@@ -646,7 +653,7 @@ function scrollToSection(secId: string): void {
 
   {#if brief.connectedWorld || (brief.graphLinks && brief.graphLinks.length > 0) || brief.noDocumentedLinksReason}
     <section id="connected" class="sec" aria-label="Connected world">
-      <h2 class="gz-label">Connected world</h2>
+      <h2 class="gz-label">{@render mark("connected")}Connected world</h2>
       {#if brief.connectedWorld}
         <p class="connected-prose">{brief.connectedWorld}</p>
       {/if}
@@ -844,12 +851,19 @@ function scrollToSection(secId: string): void {
     text-decoration-color: currentColor;
   }
   .sec {
-    margin: 26px 0 0;
-    padding-top: 16px;
+    margin: 36px 0 0;
+    padding-top: 14px;
     border-top: 1px solid var(--ink);
   }
   .sec h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
     margin: 0 0 14px;
+    color: var(--ink-2);
+  }
+  .sec-n {
+    font-size: var(--fs-dek);
   }
   .entry-list {
     list-style: none;
@@ -857,7 +871,7 @@ function scrollToSection(secId: string): void {
     padding: 0;
   }
   .entry-row {
-    padding: 11px 0;
+    padding: 14px 0;
     border-bottom: 1px solid var(--line);
   }
   .entry-row:last-child {
@@ -897,9 +911,7 @@ function scrollToSection(secId: string): void {
     color: var(--reading);
   }
   .callout-detail {
-    margin: 8px 0 0;
-    padding-left: 12px;
-    border-left: 2px solid var(--deep);
+    margin: 10px 0 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
@@ -933,18 +945,20 @@ function scrollToSection(secId: string): void {
   .turn-date,
   .turn-date-static {
     font-family: var(--sans);
-    font-size: var(--fs-label);
-    font-weight: 600;
-    color: var(--rubric-ink);
+    font-size: var(--fs-data);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
   }
   .turn-date {
     background: none;
     border: none;
     padding: 0;
     cursor: pointer;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+    transition: color var(--t-quick) var(--ease);
+  }
+  .turn-date:hover {
+    color: var(--rubric-ink);
   }
   .turn-title {
     font-family: var(--serif);
@@ -987,10 +1001,6 @@ function scrollToSection(secId: string): void {
   .cut-card:last-child {
     border-bottom: none;
   }
-  .cut-card.lens-top {
-    padding-left: 14px;
-    border-left: 2px solid var(--deep);
-  }
   .lens-head {
     display: flex;
     align-items: baseline;
@@ -1011,8 +1021,6 @@ function scrollToSection(secId: string): void {
   }
   .closer-look {
     margin: 0 0 12px;
-    padding-left: 14px;
-    border-left: 2px solid var(--deep);
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
@@ -1028,9 +1036,7 @@ function scrollToSection(secId: string): void {
     color: var(--ink-2);
   }
   .no-links-reason {
-    margin: 10px 0 0;
-    padding: 8px 12px;
-    border-left: 2px solid var(--line-strong);
+    margin: 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);

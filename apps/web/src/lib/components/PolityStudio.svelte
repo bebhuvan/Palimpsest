@@ -135,7 +135,7 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     <header class="gz-head" class:with-plate={Boolean(brief.media) && !plateBroken}>
       {#if brief.media && !plateBroken}
         <figure class="gz-plate">
-          <img
+          <img class="gz-pic"
             decoding="async"
             src={brief.media.url}
             alt={brief.media.alt}

@@ -5,19 +5,18 @@ import Icon from "./Icon.svelte";
 
 /**
  * The doorway to the year's cultural almanac: an engraved icon, "Culture in 1543" in the serif,
- * one plain line under it, an arrow that steps right on hover. `column` sits under the lenses in
- * the year column; `list` lines up with the stories list's rail.
+ * one plain line under it, an arrow that steps right on hover. It closes the stories list and
+ * shares its two columns, so the icon stands where the years do.
  */
 interface Props {
   year: Year;
   line: string;
-  variant: "column" | "list";
 }
 
-const { year, line, variant }: Props = $props();
+const { year, line }: Props = $props();
 </script>
 
-<a class={`culture-door ${variant}`} href={`/culture?year=${year}`}>
+<a class="culture-door" href={`/culture?year=${year}`}>
   <Icon name="beliefs" size={20} />
   <span class="door-words">
     <span class="door-name">Culture in {yearLabel(year)}</span>
@@ -34,34 +33,20 @@ const { year, line, variant }: Props = $props();
     color: var(--ink-2);
     text-decoration: none;
   }
-  .column {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    margin-top: var(--s-6);
-    padding: 12px 0;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--line);
-  }
-  .list {
-    grid-template-columns: 84px 18px minmax(0, 1fr) auto;
-    padding: 14px 0;
+  .culture-door {
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
+    padding: var(--s-4) 0;
     border-top: 1px solid var(--line);
-  }
-  .list > :global(svg) {
-    grid-column: 2;
-    justify-self: center;
   }
   .door-words {
     display: flex;
     flex-direction: column;
   }
   .door-name {
-    font-family: var(--serif);
-    font-size: var(--fs-small);
+    font: var(--type-item);
     color: var(--ink);
     transition: color var(--t-quick) ease;
-  }
-  .list .door-name {
-    font: var(--type-item);
   }
   .door-line {
     margin-top: 2px;

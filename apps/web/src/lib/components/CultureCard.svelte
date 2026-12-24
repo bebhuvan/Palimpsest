@@ -108,7 +108,7 @@ const doors = $derived([
       onclick={() => dialogEl?.showModal()}
       aria-label={`See ${work.title} larger`}
     >
-      <img
+      <img class="gz-pic"
         src={thumbSrc}
         alt={work.imageAlt ?? `${work.title} by ${work.creator}`}
         loading="lazy"
@@ -229,7 +229,7 @@ const doors = $derived([
         <button type="button" class="text-link lightbox-close" onclick={() => dialogEl?.close()}>Close</button>
       </div>
       <div class="lightbox-frame">
-        <img src={fullImageSrc} loading="lazy" alt={work.imageAlt ?? `${work.title} by ${work.creator}`} />
+        <img class="gz-pic" src={fullImageSrc} loading="lazy" alt={work.imageAlt ?? `${work.title} by ${work.creator}`} />
       </div>
       <p class="credit">
         <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>

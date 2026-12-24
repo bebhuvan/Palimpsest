@@ -1,33 +1,46 @@
 <script lang="ts">
-import PalimpsestMark from "./PalimpsestMark.svelte";
+import Wordmark from "./Wordmark.svelte";
 
-const LINKS = [
-  { href: "/explore", label: "Explore" },
-  { href: "/polity", label: "Realm Almanac" },
-  { href: "/explore#trails", label: "Origin trails" },
-  { href: "/explore#dossiers", label: "Dossiers" },
-  { href: "/culture", label: "Cultural almanac" },
-  { href: "/about", label: "How it is made" },
-  { href: "/credits", label: "Credits & licences" },
-  { href: "/ai", label: "How AI is used" },
-  { href: "/api/v1/manifest.json", label: "Open data" },
-  { href: "https://github.com/bebhuvan/Palimpsest", label: "Source code" },
+const GROUPS = [
+  {
+    title: "Read",
+    links: [
+      { href: "/", label: "The atlas" },
+      { href: "/explore#dossiers", label: "Dossiers" },
+      { href: "/polity", label: "Realm almanac" },
+      { href: "/explore#trails", label: "Origin trails" },
+      { href: "/culture", label: "Cultural almanac" },
+    ],
+  },
+  {
+    title: "How it is made",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/ai", label: "How AI is used" },
+      { href: "/credits", label: "Credits & licences" },
+      { href: "/api/v1/manifest.json", label: "Open data" },
+      { href: "https://github.com/bebhuvan/Palimpsest", label: "Source code" },
+    ],
+  },
 ] as const;
 </script>
 
-<!-- The page foot on the night ground: wordmark, motto, one line of links, the colophon. -->
+<!-- The page foot: the wordmark and motto on the page's left margin, the links in two columns at its right. -->
 <footer class="site-footer night">
   <div class="inner">
-    <a href="/" class="brand">
-      <span class="mark"><PalimpsestMark /></span>
-      <span class="wordmark">Palimpsest</span>
-      <span class="tagline">an atlas of when</span>
-    </a>
-    <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
+    <div class="sign">
+      <a href="/" class="brand"><Wordmark size="header" /></a>
+      <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
+    </div>
     <nav aria-label="Footer">
-      <ul>
-        {#each LINKS as l (l.href)}<li><a href={l.href}>{l.label}</a></li>{/each}
-      </ul>
+      {#each GROUPS as g (g.title)}
+        <div>
+          <h2>{g.title}</h2>
+          <ul>
+            {#each g.links as l (l.href)}<li><a href={l.href}>{l.label}</a></li>{/each}
+          </ul>
+        </div>
+      {/each}
     </nav>
     <p class="set-in">
       Set in Newsreader and Geist. Code MIT, content
@@ -38,91 +51,88 @@ const LINKS = [
 
 <style>
   .site-footer {
-    margin-top: 56px;
+    margin-top: var(--s-10);
   }
   /* After a night ending ("Where next", a record's sources) the night runs straight on into the
      foot, divided by one hairline. */
   :global(body:has(.night-end)) .site-footer {
     margin-top: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--line-2);
   }
   .inner {
-    max-width: 760px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-9) var(--s-8);
+    max-width: var(--frame);
     margin: 0 auto;
     /* The home indicator on a notched phone sits over the last lines unless the page clears it. */
-    padding: 48px 24px calc(56px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
+    padding: var(--s-10) var(--page-x) calc(var(--s-8) + env(safe-area-inset-bottom));
   }
   .brand {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    color: var(--ink);
-  }
-  .mark {
-    display: block;
-    width: 36px;
-    height: 36px;
-  }
-  .wordmark {
-    font: var(--type-title);
-    line-height: 1;
-  }
-  .tagline {
-    margin-top: -4px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--muted);
+    display: inline-block;
+    text-decoration: none;
   }
   .motto {
-    max-width: 26em;
-    margin: 18px 0 0;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    line-height: 1.5;
+    max-width: 24em;
+    margin: var(--s-4) 0 0;
+    font: var(--type-dek);
     color: var(--ink-2);
     text-wrap: balance;
   }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 200px));
+    column-gap: var(--s-8);
+  }
+  h2 {
+    margin: 0 0 var(--s-2);
+    font: var(--type-label);
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
   ul {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0 28px;
     list-style: none;
-    margin: 28px 0 0;
+    margin: 0;
     padding: 0;
   }
-  /* Links in words with space between them; separator dots were left hanging where a line wrapped. */
   li a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    min-height: 44px;
-  }
-  a:not(.brand) {
+    min-height: 34px;
     font-family: var(--serif);
-    font-size: var(--fs-text);
+    font-size: var(--fs-small);
     color: var(--ink);
-    transition: color 180ms ease;
+    text-decoration: none;
+    transition: color var(--t-quick) ease;
   }
-  a:not(.brand):hover {
+  li a:hover {
     color: var(--rubric-ink);
   }
-  .set-in a.licence {
-    font: inherit;
+  .set-in {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-top: var(--s-4);
+    border-top: 1px solid var(--line-2);
+    font-size: var(--fs-data);
+    color: var(--muted);
+  }
+  .licence {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-  .set-in {
-    margin: 26px 0 0;
-    font-size: var(--fs-data);
-    font-weight: 500;
-    color: var(--muted);
+  @media (max-width: 860px) {
+    .inner {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: var(--s-9);
+    }
+    nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--s-5);
+    }
+    li a {
+      min-height: var(--touch);
+    }
   }
 </style>

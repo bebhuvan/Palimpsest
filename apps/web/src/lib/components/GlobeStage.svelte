@@ -1135,7 +1135,8 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: buildFocusFilter(year, null),
-        paint: { "fill-color": MAP.focus, "fill-opacity": 0.2 },
+        // The open realm is lifted into the light and ruled in ink; darkening it hid its relief.
+        paint: { "fill-color": "#ffffff", "fill-opacity": 0.42 },
       },
       {
         id: "focus-ribbon",
@@ -1145,11 +1146,9 @@ onMount(() => {
         filter: buildFocusFilter(year, null),
         layout: { "line-join": "round" },
         paint: {
-          "line-color": MAP.focus,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 4, 4, 9, 7, 13],
-          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 4.5, 7, 6.5],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 6, 7, 9],
-          "line-opacity": 0.55,
+          "line-color": "#ffffff",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 4, 5, 6],
+          "line-opacity": 0.85,
         },
       },
       ...(index.tiles.reliefFile || index.tiles.reliefTemplate
@@ -1815,7 +1814,7 @@ onMount(() => {
             decoding="async"
             src={inspectionCard.thumbUrl}
             alt={inspectionCard.name}
-            class="inspect-thumb"
+            class="inspect-thumb gz-pic"
             loading="lazy"
           />
         {/if}
@@ -1934,7 +1933,7 @@ onMount(() => {
       {#if activeExtras.wikipediaUrl || activeExtras.wikiLinks.length > 0}
         <div class="inspect-wiki-holes">
           {#if activeExtras.wikipediaUrl}
-            <a class="inspect-wiki-chip primary" href={activeExtras.wikipediaUrl} target="_blank" rel="noopener noreferrer">
+            <a class="inspect-wiki-chip" href={activeExtras.wikipediaUrl} target="_blank" rel="noopener noreferrer">
               Wikipedia ↗
             </a>
           {/if}
@@ -2205,10 +2204,10 @@ onMount(() => {
     font-weight: 600;
   }
   .focus-swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: 4px;
-    background: var(--focus-polity);
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
   }
   .inspect-card {
     position: absolute;
@@ -2219,10 +2218,9 @@ onMount(() => {
     max-height: min(62vh, 460px);
     overflow-y: auto;
     background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-card);
     box-shadow: var(--shadow-pop);
-    padding: 16px 18px 14px;
+    padding: var(--s-5) var(--s-5) var(--s-4);
   }
   .inspect-head {
     display: flex;
@@ -2238,10 +2236,11 @@ onMount(() => {
     flex: none;
     width: 36px;
     height: 36px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--paper);
-    color: var(--ink-2);
+    margin: -6px -8px 0 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
     font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1;
@@ -2273,25 +2272,19 @@ onMount(() => {
   .inspect-wiki-holes {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 6px var(--s-4);
     margin-top: 10px;
   }
   .inspect-wiki-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 8px;
-    border: 1px solid var(--line-strong);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--underline);
     font-size: var(--fs-data);
     color: var(--ink);
     text-decoration: none;
   }
-  .inspect-wiki-chip.primary {
-    border-color: var(--lapis);
-    color: var(--lapis);
-  }
   .inspect-wiki-chip:hover {
-    border-color: var(--lapis);
-    color: var(--lapis);
+    border-color: var(--rubric);
+    color: var(--rubric-ink);
   }
   .inspect-model-note {
     margin-top: 10px;
@@ -2321,19 +2314,19 @@ onMount(() => {
     color: var(--kind-event);
   }
   .inspect-pill.shock {
-    color: #c83e2b;
+    color: var(--lens-shocks);
     text-transform: capitalize;
   }
   .inspect-pill.belief {
-    color: #7a3fa0;
+    color: var(--lens-beliefs);
     text-transform: capitalize;
   }
   .inspect-pill.voice {
-    color: #b53d66;
+    color: var(--lens-voices);
     text-transform: capitalize;
   }
   .inspect-pill.discovery {
-    color: #0f62fe;
+    color: var(--lens-craft);
     text-transform: capitalize;
   }
   .inspect-thumb {

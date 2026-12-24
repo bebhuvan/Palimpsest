@@ -1,9 +1,8 @@
 <script lang="ts">
 import { formatYear, worldYearSlug } from "@palimpsest/schema";
-import IndexHead from "#lib/components/IndexHead.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { breadcrumbLd } from "#lib/structured-data.ts";
 import type { PageData } from "./$types";
 
@@ -40,10 +39,11 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SiteHeader current="world" />
+<SeaHead current="world" temper="voyage" title="One year, the whole world" map="world">
+  <p>Most histories follow one place through time. These pages hold time still and look around.</p>
+</SeaHead>
 
 <main class="years">
-  <IndexHead title="One year, the whole world" dek="Most histories follow one place through time. These pages hold time still and look around." />
   {#each groups as g (g.label)}
     <section aria-labelledby={`age-${g.from}`}>
       <h2 id={`age-${g.from}`} class="label">{g.label}</h2>

@@ -1,7 +1,6 @@
 <script lang="ts" module>
 import { LandOutlineSchema } from "@palimpsest/schema";
 import { dataUrl } from "#lib/api.ts";
-import { LENS_COLOR } from "#lib/glaze.ts";
 
 let landPromise: Promise<[number, number][][]> | null = null;
 
@@ -57,8 +56,8 @@ const uid = $props.id();
 
 /** Every leg drawn: the story's connections, then the journey's steps. */
 const legs = $derived([
-  ...arcs.map((a) => ({ id: a.id, from: a.from, to: a.to, dashed: a.kind === "conflict" || a.kind === "plague", color: a.lenses?.[0] ? LENS_COLOR[a.lenses[0]] : undefined })),
-  ...route.slice(1).map((to, i) => ({ id: `leg-${i}`, from: route[i] ?? to, to, dashed: false, color: undefined })),
+  ...arcs.map((a) => ({ id: a.id, from: a.from, to: a.to, dashed: a.kind === "conflict" || a.kind === "plague" })),
+  ...route.slice(1).map((to, i) => ({ id: `leg-${i}`, from: route[i] ?? to, to, dashed: false })),
 ]);
 const R = 240;
 const RAD = Math.PI / 180;
@@ -118,9 +117,6 @@ const landPath = $derived(
     .join(""),
 );
 
-/** The shore alone: the runs of coastline on the near side, so no line is drawn along the limb. */
-const coastPath = $derived(locator ? "" : land.map((ring) => pathOf(ring[0] ? [...ring, ring[0]] : ring)).join(""));
-
 /** Spherical mean of every place, used when it keeps them all on the near side. */
 const view = $derived.by((): Coords => {
   if (!fit) return center;
@@ -152,32 +148,6 @@ function project(pt: Coords): [number, number] | null {
   const o = orth(pt);
   return o.visible ? [R + o.x * R, R - o.y * R] : null;
 }
-
-function pathOf(points: readonly Coords[]): string {
-  let d = "";
-  let pen = false;
-  for (const pt of points) {
-    const xy = project(pt);
-    if (!xy) {
-      pen = false;
-      continue;
-    }
-    d += `${pen ? "L" : "M"}${xy[0].toFixed(1)} ${xy[1].toFixed(1)}`;
-    pen = true;
-  }
-  return d;
-}
-
-const graticule = $derived.by(() => {
-  const lines: string[] = [];
-  for (let lon = -180; lon < 180; lon += 20) {
-    lines.push(pathOf(Array.from({ length: 37 }, (_, i) => [lon, -90 + i * 5] as Coords)));
-  }
-  for (let lat = -60; lat <= 60; lat += 20) {
-    lines.push(pathOf(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as Coords)));
-  }
-  return lines.filter(Boolean);
-});
 
 const ARC_STEPS = 72;
 
@@ -238,7 +208,7 @@ function liftedArc(from: Coords, to: Coords): string {
 }
 
 const drawn = $derived(
-  legs.map((leg) => ({ id: leg.id, d: liftedArc(leg.from.coords, leg.to.coords), dashed: leg.dashed, color: leg.color })),
+  legs.map((leg) => ({ id: leg.id, d: liftedArc(leg.from.coords, leg.to.coords), dashed: leg.dashed })),
 );
 
 /** Every visible place gets a dot; the one at the centre of the story is drawn larger. */
@@ -290,7 +260,6 @@ const labels = $derived.by(() => {
   <svg bind:this={locatorEl} class="locator" viewBox="-6 -6 492 492" role="img" aria-label={label}>
     <circle cx={R} cy={R} r={R} class="sea" />
     <path d={landPath} class="land" />
-    <circle cx={R} cy={R} r={R} class="limb" />
     {#if pins.length > 0}
       {#each pins as p (p.name)}
         {@const xy = project(p.coords)}
@@ -308,20 +277,12 @@ const labels = $derived.by(() => {
   </defs>
   <circle cx={R} cy={R} r={R} class="sea" />
   <g clip-path={`url(#${uid}-disc)`}>
-  {#each graticule as d, i (i)}
-    <path {d} class="graticule" />
-  {/each}
-  <!-- The shallows: paler water stepping out from every coast, as on the big globe. -->
-  {#each [15, 9] as w (w)}
-    <path d={coastPath} class="shallow" stroke-width={w} />
-  {/each}
-  <path d={coastPath} class="coast" />
   <!-- The land outline is cut from countries, thinned one by one, so hairline gaps open between
        neighbours; a stroke in the land's own colour closes them. -->
   <path d={landPath} class="land" />
   </g>
   {#each drawn as arc, i (arc.id)}
-    <g style:--delay={`${i * 160}ms`} style:--route={arc.color}>
+    <g style:--delay={`${i * 160}ms`}>
       <path d={arc.d} pathLength="1" class="line casing" class:dim={highlight !== null && highlight !== arc.id} />
       <path
         d={arc.d}
@@ -349,43 +310,32 @@ const labels = $derived.by(() => {
     width: 100%;
     height: auto;
   }
-  /* The small globes share the big one's palette: lapis sea, pale land, a cinnabar point. */
+  /* The small globes share the big one's palette: flat sea, white land, a vermilion point. */
   .locator .sea {
-    fill: var(--map-ocean);
-  }
-  .locator .limb {
-    fill: none;
-    stroke: var(--line-strong);
-    stroke-width: 5;
+    fill: var(--page-sea, var(--map-sea));
   }
   .locator .land {
-    fill: var(--map-land);
+    fill: #fff;
     stroke: none;
   }
   .spot {
     fill: var(--rubric);
-    stroke: var(--paper);
-    stroke-width: 10;
+    stroke: none;
   }
-  .engraved .coast {
-    stroke: color-mix(in srgb, var(--map-shade) 70%, var(--map-sea));
-    stroke-width: 5.4;
+  /* One flat sea, the page's own where it has one, and white land: nothing engraved, no shading. */
+  .engraved .sea {
+    fill: var(--page-sea, var(--map-sea));
   }
   .engraved .land {
-    stroke: var(--map-land);
-    stroke-width: 4;
+    fill: #fff;
+    stroke: #fff;
+    stroke-width: 1.6;
     stroke-linejoin: round;
-  }
-  .shallow {
-    fill: none;
-    stroke: var(--map-shallow);
-    stroke-linejoin: round;
-    opacity: 0.32;
   }
   .line {
     fill: none;
-    stroke: var(--route, var(--map-label));
-    stroke-width: 2;
+    stroke: #121417;
+    stroke-width: 1.6;
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
@@ -415,7 +365,7 @@ const labels = $derived.by(() => {
   /* White discs ringed in ink for places, a vermilion point for the story's own (§13.5). */
   .place-dot {
     fill: #fff;
-    stroke: var(--map-label);
+    stroke: #121417;
     stroke-width: 1.6;
   }
   .place-dot.focal {

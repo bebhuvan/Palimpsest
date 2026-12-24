@@ -15,7 +15,7 @@ import { SITE_URL } from "#lib/api.ts";
 import Icon from "#lib/components/Icon.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { polityHref } from "#lib/polity-href.ts";
 import { eraBounds, loadPolitiesIndex, SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
 import { breadcrumbLd } from "#lib/structured-data.ts";
@@ -115,20 +115,15 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SiteHeader current="realms" />
+<SeaHead current="realms" temper="war" title="Every realm, from its rise to its fall">
+  <p>
+    {realmCount.toLocaleString("en")} kingdoms, empires, republics and confederacies, each with its rulers, its wars
+    and its turning points.
+  </p>
+</SeaHead>
 
 <main>
     <section class="dir-page">
-      <header class="dir-head">
-        <p class="gz-kicker">Realms</p>
-        <h1>Every realm, from its rise to its fall.</h1>
-        <p class="gz-intro">
-          {realmCount.toLocaleString("en")} kingdoms, empires, republics and confederacies,
-          each with its rulers, its wars and its turning points. The line under each one places it in all of
-          recorded history.
-        </p>
-      </header>
-
       <div class="dir-controls">
         <label class="dir-search">
           <span class="gz-medal"><Icon name="search" size={17} /></span>
@@ -214,23 +209,10 @@ const jsonLd = {
     margin: 0 auto;
     padding: 56px var(--page-x) 72px;
   }
-  .dir-head h1 {
-    font: var(--type-display);
-    margin: 12px 0 14px;
-    line-height: 1.05;
-  }
-  .dir-head .gz-kicker {
-    color: var(--rubric-ink);
-  }
-  .dir-head .gz-intro {
-    max-width: 36em;
-  }
   .dir-controls {
     display: grid;
     gap: 14px;
-    margin-top: 36px;
-    padding: 18px 0 16px;
-    border-top: 1px solid var(--ink);
+    padding: 0 0 16px;
     border-bottom: 1px solid var(--line);
   }
   .dir-search {
@@ -249,7 +231,6 @@ const jsonLd = {
     background: transparent;
     color: var(--ink);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
   }
   .dir-tabs {
@@ -264,7 +245,6 @@ const jsonLd = {
   .dir-status {
     margin: 22px 0 10px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--muted);
   }
@@ -276,14 +256,12 @@ const jsonLd = {
   }
   .dir-link {
     display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: 160px minmax(0, 1fr);
     column-gap: 24px;
-    padding: 18px 0 20px;
-    border-top: 1px solid var(--line);
+    align-items: baseline;
+    padding: 14px 0 20px;
+    border-top: 1px solid var(--ink);
     color: var(--ink);
-  }
-  .dir-list li:first-child .dir-link {
-    border-top-color: var(--ink);
   }
   .dir-span {
     padding-top: 4px;
@@ -295,12 +273,15 @@ const jsonLd = {
   }
   .dir-main {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: var(--s-8);
+    align-items: baseline;
   }
   .dir-name {
-    font: var(--type-heading);
-    line-height: 1.25;
+    grid-row: span 3;
+    font: var(--type-title);
+    letter-spacing: -0.025em;
     transition: color 180ms ease;
   }
   .dir-link:hover .dir-name {
@@ -309,7 +290,6 @@ const jsonLd = {
   .dir-native {
     margin-top: 3px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--ink-2);
   }
@@ -331,7 +311,6 @@ const jsonLd = {
     display: block;
     height: 5px;
     margin-top: 12px;
-    max-width: 42em;
   }
   .dir-when::before {
     content: "";
@@ -401,9 +380,10 @@ const jsonLd = {
       height: 44px;
     }
   }
-  @media (max-width: 600px) {
-    .dir-link {
-      grid-template-columns: 1fr;
+  @media (max-width: 760px) {
+    .dir-link,
+    .dir-main {
+      grid-template-columns: minmax(0, 1fr);
     }
     .dir-span {
       padding: 0 0 2px;

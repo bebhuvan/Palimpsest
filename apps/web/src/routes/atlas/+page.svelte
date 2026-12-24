@@ -1812,8 +1812,6 @@ onMount(() => {
   .label {
     margin: 0;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
@@ -1870,7 +1868,6 @@ onMount(() => {
     margin-top: 2px;
     font-family: var(--serif);
     font-size: var(--fs-data);
-    font-style: italic;
     line-height: 1.3;
     color: var(--faint);
   }
@@ -1883,8 +1880,6 @@ onMount(() => {
   .row-meta {
     margin-top: 6px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
   }
   .chance {
     margin-top: var(--s-7);
@@ -1895,7 +1890,7 @@ onMount(() => {
     align-items: baseline;
   }
   .chance .label {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .another,
   .chance-text,
@@ -1924,9 +1919,6 @@ onMount(() => {
     line-height: 1.5;
     color: var(--reading);
   }
-  .chance-year {
-    font-style: italic;
-  }
   .chance-text:hover .chance-year {
     color: var(--rubric-ink);
   }
@@ -1950,7 +1942,6 @@ onMount(() => {
     margin: var(--s-3) 0 0;
     font-family: var(--serif);
     font-size: var(--fs-ui);
-    font-style: italic;
     color: var(--muted);
   }
   .things {

@@ -2,10 +2,9 @@
 import { formatYear } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { SITE_URL } from "#lib/api.ts";
-import IndexHead from "#lib/components/IndexHead.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
 import {
   changeNotebook,
   type ExportFormat,
@@ -69,11 +68,11 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SiteHeader current="notebook" />
+<SeaHead current="notebook" temper="letters" title="Your notebook">
+  <p>Pages you keep, in order of time, with your notes and their sources. It stays in this browser and is sent nowhere.</p>
+</SeaHead>
 
 <main class="notebook">
-  <IndexHead title="Your notebook" dek="Pages you keep, in order of time, with your notes and their sources. It stays in this browser and is sent nowhere." />
-
   {#if removed}
     <p class="undo" role="status">
       Removed {removed.title}. <button type="button" class="act" onclick={putBack}>Put it back</button>
@@ -186,7 +185,6 @@ const jsonLd = {
   }
   textarea::placeholder {
     color: var(--muted);
-    font-style: italic;
   }
   li .act {
     align-self: start;

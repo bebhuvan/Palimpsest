@@ -40,23 +40,23 @@ export const LENS_NAME: Record<MapLens, string> = {
  * fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
  */
 export const MAP = {
-  ocean: "#7EA8CB",
-  shallow: "#B7D2E8",
-  coast: "#D6E7F4",
-  land: "#F3F4EF",
+  ocean: "#7CC6EC",
+  shallow: "#A6D9F3",
+  coast: "#C8E7F7",
+  land: "#FFFFFF",
   graticule: "rgba(255,255,255,0.22)",
-  ripple: "#B7D2E8",
-  tones: ["#CFDDB2", "#C9BEE6", "#EFC3C6", "#E3C1DB", "#B9DCC6", "#BFE0DD", "#F2CFB6", "#C8D3EE"],
+  ripple: "#A6D9F3",
+  tones: ["#D3ECC4", "#D6CEE6", "#F9D4D0", "#F2CFE6", "#C4E8D9", "#D9E6C9", "#FBCDB9", "#FFE4A8"],
   /** The tint at the frontier: the same pastels, so the edge reads as a soft change of tone. */
   toneEdges: [
-    "#CFDDB2",
-    "#C9BEE6",
-    "#EFC3C6",
-    "#E3C1DB",
-    "#B9DCC6",
-    "#BFE0DD",
-    "#F2CFB6",
-    "#C8D3EE",
+    "#D3ECC4",
+    "#D6CEE6",
+    "#F9D4D0",
+    "#F2CFE6",
+    "#C4E8D9",
+    "#D9E6C9",
+    "#FBCDB9",
+    "#FFE4A8",
   ],
   /** The realm you are looking into: ink, quietly, never a lens colour. */
   focus: "#121417",

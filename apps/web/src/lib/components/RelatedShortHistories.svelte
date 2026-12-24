@@ -45,7 +45,7 @@ const { stories }: Props = $props();
   }
   .inner .gz-label {
     margin: 0;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   ol {
     list-style: none;
@@ -73,8 +73,6 @@ const { stories }: Props = $props();
   .meta {
     font-family: var(--sans);
     font-size: var(--fs-label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .title {

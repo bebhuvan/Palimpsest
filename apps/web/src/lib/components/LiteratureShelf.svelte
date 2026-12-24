@@ -140,7 +140,6 @@ const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(au
   .curated-quote p {
     margin: 0 0 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink);
@@ -156,7 +155,6 @@ const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(au
   .lit-status {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -181,8 +179,6 @@ const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(au
   }
   .lit-meta {
     font: var(--type-label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .lit-title {
@@ -193,7 +189,6 @@ const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(au
   .lit-author {
     margin-left: 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }

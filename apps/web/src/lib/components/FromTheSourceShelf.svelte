@@ -78,7 +78,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   }
   .shelf-heading {
     margin: 0 0 12px;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .shelf-list {
     list-style: none;
@@ -125,7 +125,6 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   }
   .entry-by {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -140,7 +139,6 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   .entry-quote p {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.58;
     color: var(--reading, var(--ink));
@@ -169,7 +167,6 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     gap: 6px;
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }

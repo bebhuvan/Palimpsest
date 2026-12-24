@@ -443,7 +443,6 @@ const relationGroups = $derived.by(() => {
   .sub {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--reading);
@@ -517,8 +516,6 @@ const relationGroups = $derived.by(() => {
   .facts dt,
   .relations dt {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .facts dd,

@@ -9,12 +9,12 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts";
-import { REGION_TONE } from "#lib/glaze.ts";
+import { REGION_TEMPER } from "#lib/tempers.ts";
 import CitySpark from "./CitySpark.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
 import CoverColophon from "./CoverColophon.svelte";
-import MiniGlobe from "./MiniGlobe.svelte";
+import SeaHead from "./SeaHead.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 import SourceList from "./SourceList.svelte";
 import { keptSources } from "#lib/notebook.ts";
@@ -43,11 +43,10 @@ const {
 let copied = $state<"cite" | "share" | null>(null);
 let readingId = $state<string | null>(null);
 
-const tone = $derived(REGION_TONE[brief.region]);
 const globeHref = $derived(`/atlas?polity=${brief.slug}&year=${brief.peakYear}`);
 
 const globePins = $derived([
-  { name: brief.name, coords: brief.coords },
+  { name: "", coords: brief.coords },
   ...brief.cities.slice(0, 7).map((c) => ({ name: c.name, coords: c.coords })),
 ]);
 
@@ -155,35 +154,17 @@ async function copyCitation(kind: "cite" | "share") {
 }
 </script>
 
-<div class="realm-page" style:--wash={tone.wash} style:--deep={tone.deep}>
-  <div class="cover">
-  <header class="realm-hero cover-grid">
-    <div class="realm-hero-copy">
-      <p class="realm-kicker">
-        <span class="rk-kind">Realm</span>
-        <span class="rk-region">{REGION_LABELS[brief.region]}</span>
-        <span class="rk-era tabular">{formatYearSpan(brief.from, brief.to)}</span>
-      </p>
-      <h1>{brief.name}</h1>
-      {#if brief.nativeLabel}
-        <p class="realm-native">{brief.nativeLabel}</p>
-      {/if}
-      <p class="realm-sub">{brief.headline}</p>
-    </div>
-
-    <figure class="realm-globe">
-      <MiniGlobe
-        center={brief.coords}
-        fit={globePins.length > 1}
-        pins={globePins}
-        label={`Globe centred on ${brief.name}`}
-      />
-      <figcaption class="tabular">
-        {formatYearSpan(brief.from, brief.to)} · peak {formatYear(brief.peakYear)}
-      </figcaption>
-    </figure>
-  </header>
-  </div>
+<div class="realm-page">
+  <SeaHead
+    current="realms"
+    temper={REGION_TEMPER[brief.region]}
+    title={brief.name}
+    line={`Realm, ${REGION_LABELS[brief.region]}, ${formatYearSpan(brief.from, brief.to)}`}
+    map={globePins}
+  >
+    {#if brief.nativeLabel}<p class="realm-native">{brief.nativeLabel}</p>{/if}
+    <p>{brief.headline}</p>
+  </SeaHead>
 
   <CoverColophon
     page={{ path: polityHref(brief.slug), kind: "Realm", title: brief.name, year: brief.peakYear, sources: keptSources(brief.sources) }}
@@ -388,69 +369,21 @@ async function copyCitation(kind: "cite" | "share") {
 
 <style>
   .realm-page {
-    background: var(--paper);
+    --fs-text: 20px;
+    --fs-small: 18px;
   }
-  .realm-hero-copy {
-    align-self: end;
-    padding-bottom: 56px;
+  /* The almanac's parts are named here at the size the page's own parts are. */
+  .realm-body :global(.sec) {
+    margin-top: 72px;
   }
-  .realm-kicker {
-    font: var(--type-label);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 16px;
-    margin: 0;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-  }
-  .rk-kind {
-    color: var(--rubric-ink);
-  }
-  .rk-region {
-    color: var(--cover-label, var(--deep));
-  }
-  .rk-era {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    font-variant-numeric: oldstyle-nums;
-    color: var(--ink-2);
-  }
-  h1 {
-    font: var(--type-display);
-    margin: 18px 0 14px;
+  .realm-body :global(.sec h2) {
+    margin-bottom: 20px;
+    font: var(--type-title);
     letter-spacing: -0.02em;
+    color: var(--ink);
   }
   .realm-native {
-    font: var(--type-dek);
-    margin: 0 0 14px;
-    color: var(--muted);
-  }
-  .realm-sub {
-    font: var(--type-dek);
-    margin: 12px 0 0;
-    max-width: 32em;
-    color: var(--ink-2);
-  }
-  /* The locator globe at the cover's right, whole, its caption beneath. */
-  .realm-globe {
-    position: relative;
-    margin: 0;
-    padding-bottom: 32px;
-    width: 100%;
-    max-width: 440px;
-    justify-self: end;
-  }
-  .realm-globe figcaption {
-    margin-top: 12px;
-    text-align: center;
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    color: var(--faint);
+    margin: 0 0 var(--s-2);
   }
   .realm-toc-mobile {
     display: none;
@@ -464,7 +397,7 @@ async function copyCitation(kind: "cite" | "share") {
     gap: 64px;
   }
   .realm-toc {
-    flex: 0 0 190px;
+    flex: 0 0 max(220px, calc(25vw - var(--page-x) - 64px));
     position: sticky;
     top: 24px;
     padding-top: 12px;
@@ -490,15 +423,14 @@ async function copyCitation(kind: "cite" | "share") {
   }
   .realm-toc a[aria-current="location"] {
     color: var(--ink);
-    font-style: italic;
   }
   .realm-body {
     flex: 1 1 580px;
     min-width: 0;
-    max-width: 680px;
+    max-width: 800px;
   }
   .broad-sec {
-    margin-top: 64px;
+    margin-top: 88px;
   }
   .broad-sec h2 {
     font: var(--type-title);
@@ -515,8 +447,6 @@ async function copyCitation(kind: "cite" | "share") {
   .sub-head {
     font: var(--type-label);
     margin: 24px 0 10px;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--faint);
   }
   .broad-scroll {
@@ -533,8 +463,6 @@ async function copyCitation(kind: "cite" | "share") {
     font: var(--type-label);
     padding: 10px 14px 8px 0;
     text-align: left;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--faint);
   }
   .broad-table td {
@@ -581,27 +509,6 @@ async function copyCitation(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   @media (max-width: 900px) {
-    .realm-hero {
-      grid-template-columns: 1fr;
-      padding: 178px 20px 0;
-      gap: 0;
-    }
-    .realm-hero-copy {
-      position: relative;
-      z-index: 2;
-      padding-bottom: 26px;
-    }
-    .realm-globe {
-      position: absolute;
-      top: -6px;
-      right: -52px;
-      width: 200px;
-      padding: 0;
-    }
-    .realm-globe figcaption,
-    .realm-globe :global(.place) {
-      display: none;
-    }
     .realm-toc {
       display: none;
     }

@@ -4,7 +4,7 @@ import { SITE_URL } from "#lib/api.ts";
 import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { roman } from "#lib/dossier-view.ts";
 import { LENS_COLOR } from "#lib/glaze.ts";
 import type { PageData } from "./$types";
@@ -57,7 +57,7 @@ const PROMISES = [
   }}
 />
 
-<SiteHeader current="about" />
+<SeaHead current="about" temper="trade" title="Every place is written over." line="About" />
 
 <main class="gz-page about">
   <!-- The site's argument in one line, in someone else's words. Quoted briefly: the letter is still in
@@ -71,8 +71,6 @@ const PROMISES = [
       >, 1963
     </figcaption>
   </figure>
-  <p class="gz-kicker">About</p>
-  <h1 class="gz-display">Every place is written over.</h1>
   <p class="lede">
     A palimpsest is a page that was scraped clean and written on again, with the older writing still
     showing through. Every city, every language, every plate of food is like that. Underneath what you
@@ -205,7 +203,6 @@ const PROMISES = [
   }
   .lenses dd {
     margin-left: 38px;
-    font-style: italic;
   }
   .stroke {
     flex: none;
@@ -227,7 +224,6 @@ const PROMISES = [
     font: var(--type-title);
     margin: 0;
     max-width: 24em;
-    font-style: italic;
     line-height: 1.32;
     color: var(--ink);
   }
@@ -235,11 +231,11 @@ const PROMISES = [
     content: "“";
     margin-left: -0.45em;
     padding-right: 0.05em;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .epigraph blockquote::after {
     content: "”";
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .epigraph figcaption {
     margin-top: 14px;

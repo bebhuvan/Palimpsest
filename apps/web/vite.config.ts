@@ -50,6 +50,9 @@ const dataOrigin = parseCspOrigin(process.env.PUBLIC_DATA_ORIGIN);
 
 export default defineConfig({
   envPrefix: ["VITE_", "PUBLIC_"],
+  // These browsers read light-dark() themselves. For older ones the build rewrites it into values
+  // settled once at the page's root, so a cover that sets its own color-scheme kept the wrong ink.
+  build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"] },
   plugins: [
     sveltekit({
       // Stylesheets up to 16 KB go inline in the page so first paint waits only for the large page

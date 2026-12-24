@@ -64,7 +64,7 @@ const secondaryText = $derived.by(() => {
   }
   .gz-medal {
     --medal-size: 24px;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .text {
     max-width: 36em;

@@ -384,7 +384,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     font-size: var(--fs-small);
   }
   .search-input::placeholder {
-    font-style: italic;
     color: var(--faint);
   }
   .facet-box {

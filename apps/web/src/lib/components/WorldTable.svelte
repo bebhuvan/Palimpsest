@@ -166,7 +166,6 @@ const answered = $derived(shown.filter((c) => rows.some((r) => r[c.id].length > 
   }
   .story-title {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.3;
   }
@@ -244,8 +243,6 @@ const answered = $derived(shown.filter((c) => rows.some((r) => r[c.id].length > 
       display: block;
       margin-bottom: var(--s-2);
       font: var(--type-label);
-      letter-spacing: 0.085em;
-      text-transform: uppercase;
       color: var(--muted);
     }
     .single .cell-label {

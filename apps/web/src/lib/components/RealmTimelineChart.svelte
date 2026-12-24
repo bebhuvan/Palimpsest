@@ -262,15 +262,12 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     background: var(--paper);
     font-family: var(--serif);
     font-size: var(--fs-data);
-    font-style: italic;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .kicker {
     position: relative;
     margin: 20px 0 6px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--faint);
   }
   .lanes,
@@ -308,9 +305,6 @@ function rulerJumpYear(r: RealmRulerBar): Year {
     line-height: 1.25;
     color: var(--ink-2);
     transition: color var(--t-quick) ease;
-  }
-  .lane.court .name {
-    font-style: italic;
   }
   .dates {
     flex: none;
@@ -465,7 +459,6 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   .cap-opponents {
     margin: 0 0 4px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--ink-2);
   }

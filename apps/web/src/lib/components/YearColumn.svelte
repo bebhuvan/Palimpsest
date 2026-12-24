@@ -69,8 +69,6 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   }
   .label {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     font-variant-numeric: tabular-nums;
   }
   .head {
@@ -112,8 +110,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   .era-sign {
     margin-top: 2px;
     font-size: var(--fs-micro);
-    letter-spacing: 0.085em;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .compact .era-sign {
     display: none;
@@ -121,7 +118,6 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   .age-line {
     margin: var(--s-4) 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
     text-wrap: balance;

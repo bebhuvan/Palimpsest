@@ -3,7 +3,7 @@ import { SITE_URL } from "#lib/api.ts";
 import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { roman } from "#lib/dossier-view.ts";
 
 interface Credit {
@@ -165,11 +165,9 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
   }}
 />
 
-<SiteHeader />
+<SeaHead temper="making" title="Whose work this is." line="Credits" />
 
 <main class="gz-page">
-  <p class="gz-kicker">Credits</p>
-  <h1 class="gz-display">Whose work this is.</h1>
   <p class="lede">
     Nothing here was possible alone. Palimpsest is assembled from the patient public work of historians,
     cartographers, linguists, museum staff, archivists, photographers and thousands of volunteer editors,
@@ -205,7 +203,6 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
 <style>
   .note {
     margin: -6px 0 18px;
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--ink-2);
   }
@@ -250,7 +247,6 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     grid-column: 2;
     grid-row: 1;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
     white-space: nowrap;

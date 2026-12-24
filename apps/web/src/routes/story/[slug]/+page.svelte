@@ -14,11 +14,12 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import { keptSources } from "#lib/notebook.ts";
+import { REGION_TEMPER, TEMPER_SEA } from "#lib/tempers.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -47,6 +48,7 @@ const storySegmented = $derived.by(() => {
   }));
   return { lead, sections };
 });
+const temper = $derived(REGION_TEMPER[story.region]);
 const globeHref = $derived(
   story.rabbitHoles.dossiers[0]
     ? `/atlas?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0]}`
@@ -104,34 +106,25 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="explore" />
+<SeaHead
+  current="explore"
+  {temper}
+  title={story.title}
+  line={`${story.kicker}, ${formatYear(story.year)}`}
+  map={[{ name: story.placeLabel, coords: story.coords }]}
+>
+  <p>{story.dek}</p>
+</SeaHead>
 
-<main class="story-page">
-  <header class="cover">
-    <div class="cover-text">
-      <p class="meta">
-        <span class="kicker">{story.kicker}</span>
-        <span>· {STORY_DIMENSION_LABELS[story.dimension]}</span>
-        <span>· {REGION_LABELS[story.region]}</span>
-      </p>
-      <p class="year tabular">{formatYear(story.year)}</p>
-      <h1>{story.title}</h1>
-      <p class="dek">{story.dek}</p>
-      <p class="byline">
-        {story.readingMinutes} min read · {story.sources.length} {story.sources.length === 1 ? "source" : "sources"} ·
-        <a href={globeHref}>Open on the globe →</a>
-      </p>
-      <KeepButton page={{ path: `/story/${story.slug}`, kind: "Short history", title: story.title, year: story.year, sources: keptSources(story.sources) }} />
-    </div>
-    <figure class="cover-globe">
-      <MiniGlobe
-        center={story.coords}
-        pins={[{ name: story.placeLabel, coords: story.coords }]}
-        label={`Locator globe for ${story.placeLabel}`}
-      />
-      <figcaption class="gz-aside">{story.placeLabel}</figcaption>
-    </figure>
-  </header>
+<main class="story-page" style:--page-sea={TEMPER_SEA[temper]}>
+  <p class="byline">
+    <span>
+      {STORY_DIMENSION_LABELS[story.dimension]}, {story.readingMinutes} min read, {story.sources.length}
+      {story.sources.length === 1 ? "source" : "sources"}
+    </span>
+    <a class="act" href={globeHref}>Open on the globe</a>
+    <KeepButton page={{ path: `/story/${story.slug}`, kind: "Short history", title: story.title, year: story.year, sources: keptSources(story.sources) }} />
+  </p>
 
   <article class="story-body">
     <p class="lead"><DoorText segments={storySegmented.lead} /></p>
@@ -241,26 +234,19 @@ const jsonLd = $derived({
     margin: 0 0 var(--s-2);
     font-family: var(--sans);
     font-size: var(--fs-label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--muted);
     display: flex;
     flex-wrap: wrap;
     gap: 4px 6px;
   }
   .kicker {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .year {
     font: var(--type-year);
     margin: 0 0 var(--s-2);
     line-height: 0.95;
     color: var(--ink);
-  }
-  h1 {
-    font: var(--type-display);
-    margin: 0 0 var(--s-3);
-    line-height: 1.06;
   }
   .dek {
     font: var(--type-dek);
@@ -275,7 +261,7 @@ const jsonLd = $derived({
     color: var(--muted);
   }
   .byline a {
-    color: var(--rubric-ink);
+    color: var(--muted);
     text-decoration: none;
   }
   .cover-globe {
@@ -340,7 +326,7 @@ const jsonLd = $derived({
     font-family: var(--sans);
     font-size: var(--fs-data);
     font-weight: 500;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .tl-label {
     font-family: var(--serif);
@@ -405,7 +391,7 @@ const jsonLd = $derived({
   .all-link a {
     font-family: var(--sans);
     font-size: var(--fs-ui);
-    color: var(--rubric-ink);
+    color: var(--muted);
     text-decoration: none;
   }
   @media (max-width: 760px) {

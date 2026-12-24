@@ -5,7 +5,8 @@ const GROUPS = [
   {
     title: "Read",
     links: [
-      { href: "/", label: "The atlas" },
+      { href: "/", label: "Home" },
+      { href: "/atlas", label: "The map" },
       { href: "/explore#dossiers", label: "Dossiers" },
       { href: "/polity", label: "Realm almanac" },
       { href: "/explore#trails", label: "Origin trails" },
@@ -29,7 +30,7 @@ const GROUPS = [
 </script>
 
 <!-- The page foot: the wordmark and motto on the page's left margin, the links in two columns at its right. -->
-<footer class="site-footer night">
+<footer class="site-footer">
   <div class="inner">
     <div class="sign">
       <a href="/" class="brand"><Wordmark size="header" /></a>
@@ -56,18 +57,14 @@ const GROUPS = [
   .site-footer {
     margin-top: var(--s-10);
   }
-  /* After a night ending ("Where next", a record's sources) the night runs straight on into the
-     foot, divided by one hairline. */
-  :global(body:has(.night-end)) .site-footer {
+  /* After a band of colour the foot follows at once; anywhere else a rule opens it. */
+  :global(body:has(.where-next)) .site-footer {
     margin-top: 0;
-    border-top: 1px solid var(--line-2);
   }
   .inner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--s-9) var(--s-8);
-    max-width: var(--frame);
-    margin: 0 auto;
     /* The home indicator on a notched phone sits over the last lines unless the page clears it. */
     padding: var(--s-10) var(--page-x) calc(var(--s-8) + env(safe-area-inset-bottom));
   }
@@ -78,8 +75,9 @@ const GROUPS = [
   .motto {
     max-width: 24em;
     margin: var(--s-4) 0 0;
-    font: var(--type-dek);
-    color: var(--ink-2);
+    font-family: var(--serif);
+    font-size: var(--fs-lead);
+    line-height: 1.3;
     text-wrap: balance;
   }
   nav {
@@ -90,8 +88,6 @@ const GROUPS = [
   h2 {
     margin: 0 0 var(--s-2);
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--faint);
   }
   ul {
@@ -116,7 +112,7 @@ const GROUPS = [
     grid-column: 1 / -1;
     margin: 0;
     padding-top: var(--s-4);
-    border-top: 1px solid var(--line-2);
+    border-top: 1px solid var(--ink);
     font-size: var(--fs-data);
     color: var(--muted);
   }

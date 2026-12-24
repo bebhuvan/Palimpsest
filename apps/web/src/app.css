@@ -64,25 +64,25 @@
 :root {
   /* The map (also read by GlobeStage's MapLibre style through getComputedStyle). Pale relief on a
      blue sea, the shallows lighter near the coast; realms are soft multiply tints, no borders. */
-  --map-sea: #7ea8cb;
-  --map-shallow: #b7d2e8;
-  --map-coast: #d6e7f4;
-  --map-land: #f3f4ef;
+  --map-sea: #7cc6ec;
+  --map-shallow: #a6d9f3;
+  --map-coast: #c8e7f7;
+  --map-land: #ffffff;
   --map-shade: #4e5d7c;
   --map-edge: #8aa3bf;
   --map-label: #5b616b;
   --map-place: #121417;
   --map-halo: rgba(255, 255, 255, 0.92);
-  --map-sea-label: #4f76a0;
+  --map-sea-label: #2f7299;
   /* The realm tints, eight pastels handed out so neighbours differ (polity-tones.json). */
-  --tint-1: #cfddb2;
-  --tint-2: #c9bee6;
-  --tint-3: #efc3c6;
-  --tint-4: #e3c1db;
-  --tint-5: #b9dcc6;
-  --tint-6: #bfe0dd;
-  --tint-7: #f2cfb6;
-  --tint-8: #c8d3ee;
+  --tint-1: #d3ecc4;
+  --tint-2: #d6cee6;
+  --tint-3: #f9d4d0;
+  --tint-4: #f2cfe6;
+  --tint-5: #c4e8d9;
+  --tint-6: #d9e6c9;
+  --tint-7: #fbcdb9;
+  --tint-8: #ffe4a8;
   /* Older names the locator globes and plates still use. */
   --map-ocean: var(--map-sea);
   --night: #121417;
@@ -106,10 +106,16 @@
   --fs-statement: clamp(30px, 4.3vw, 68px);
   --fs-way: clamp(42px, 7.6vw, 120px);
   --fs-bandyear: min(19vw, 290px);
+  /* A page's name on its sea (SeaHead): short, middling, long. */
+  --fs-seaname: clamp(54px, 10.4vw, 184px);
+  --fs-seanamemiddle: clamp(44px, 7vw, 122px);
+  --fs-seanamesmall: clamp(36px, 4.8vw, 82px);
+  /* A letter from the archive, read aloud across the page. */
+  --fs-voice: clamp(24px, 2.9vw, 46px);
   --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
   --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
-  --fs-title: clamp(30px, 2.7vw, 38px); /* panel title, section title */
+  --fs-title: clamp(32px, 3.3vw, 52px); /* panel title, section title */
   --fs-heading: clamp(20px, 1.6vw, 23px); /* a lens or card heading */
   --fs-item: 19.5px; /* a list row's title */
   --fs-lead: clamp(21px, 1.75vw, 25px); /* a story's first paragraph */
@@ -121,7 +127,7 @@
   /* Geist sizes. */
   --fs-ui: 14.5px; /* nav, actions, lens rows */
   --fs-data: 12.5px; /* meta lines, toolbar words */
-  --fs-label: 11.5px; /* the label style */
+  --fs-label: 13px; /* the label style */
   --fs-micro: 10.5px; /* counts, scale ends */
   /* The wordmark's own sizes (Mark board), not part of the reading scale. */
   --fs-wordmark: 25px;
@@ -130,15 +136,15 @@
   --type-numeral: 200 var(--fs-numeral) / 0.82 var(--serif);
   --type-year: 200 var(--fs-year) / 0.82 var(--serif);
   --type-yearstop: 200 var(--fs-yearsm) / 0.9 var(--serif);
-  --type-display: 400 var(--fs-display) / 1 var(--serif);
-  --type-title: 400 var(--fs-title) / 1.04 var(--serif);
-  --type-heading: 500 var(--fs-heading) / 1.22 var(--serif);
+  --type-display: 300 var(--fs-display) / 1 var(--serif);
+  --type-title: 300 var(--fs-title) / 1.04 var(--serif);
+  --type-heading: 400 var(--fs-heading) / 1.22 var(--serif);
   --type-item: 400 var(--fs-item) / 1.22 var(--serif);
-  --type-dek: italic 300 var(--fs-dek) / 1.42 var(--serif);
+  --type-dek: 400 var(--fs-dek) / 1.42 var(--serif);
   --type-lead: 400 var(--fs-lead) / 1.42 var(--serif);
   --type-text: 400 var(--fs-text) / 1.64 var(--serif);
   /* The one label style: Geist small capitals-style, add uppercase and tracking (see .label). */
-  --type-label: 500 var(--fs-label) / 1.35 var(--sans);
+  --type-label: 450 var(--fs-label) / 1.35 var(--sans);
 
   /* Space: a 4px base. Page margins are 64px on a desktop page, 40px in the atlas header, 20px on
      a phone; the grid is 12 columns with 24px gutters, labels in the first three. */
@@ -156,9 +162,9 @@
   --s-12: 128px;
   --gutter: 24px;
   --page-x: clamp(20px, 4.4vw, 64px);
-  /* The one page frame: every full page centres its content in this width inside --page-x, so a
-     dossier, a realm, a record and the Culture page all start text on the same left edge. */
-  --frame: 1312px;
+  /* Every page starts its text at --page-x, under the name on its sea, however wide the screen;
+     reading keeps to its own measure. */
+  --frame: 100%;
   --measure: 36em;
   --header-h: 72px;
   --touch: 44px;
@@ -348,8 +354,6 @@ h4,
 /* The one label style: Geist 11.5px, weight 500, uppercase, tracked .085em, tabular figures. */
 .label {
   font: var(--type-label);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 
@@ -438,8 +442,6 @@ a:hover {
 .gz-label {
   font: var(--type-label);
   text-wrap: balance;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--faint);
 }
@@ -622,28 +624,24 @@ a.gz-medal:hover,
 /* Kicker: the small-capital line above a title, in the page's deep colour. */
 .gz-kicker {
   font: var(--type-label);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
-  color: var(--deep, var(--rubric));
+  color: var(--muted);
 }
 
 /* Italic serif for eras, places, dates and asides. */
 .gz-aside {
   font-family: var(--serif);
-  font-style: italic;
-  font-variant-numeric: oldstyle-nums;
-  color: var(--ink-2);
+  font-variant-numeric: lining-nums;
+  color: var(--muted);
 }
 
 /* The one numeral: a lower-case roman figure in italic vermilion. It leads every numbered section,
    contents list and trail stop, so a number looks the same wherever the reader meets it. */
 .gz-n {
   font-family: var(--serif);
-  font-style: italic;
   font-weight: 400;
   letter-spacing: 0;
   text-transform: lowercase;
-  color: var(--rubric-ink);
+  color: var(--muted);
 }
 
 /* Section mark: the numeral, then the section's name in the label style. */
@@ -653,17 +651,14 @@ a.gz-medal:hover,
   gap: 14px;
   margin-bottom: 8px;
   font-family: var(--serif);
-  font-style: italic;
   font-size: var(--fs-dek);
   text-transform: lowercase;
-  color: var(--rubric-ink);
+  color: var(--muted);
 }
 
 .gz-numeral > span {
   font: var(--type-label);
   text-wrap: balance;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -674,13 +669,10 @@ a.gz-medal:hover,
   border-left: 1px solid var(--line-strong);
 }
 
-/* The one picture frame: a quiet grey mat and a hairline just inside the edge, so a pale museum
-   photograph does not dissolve into the white page. */
+/* A picture has no frame: no mat, no outline, no rounding. The grey is only its place while it loads. */
 .gz-pic {
   display: block;
   background: var(--field);
-  outline: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
-  outline-offset: -1px;
 }
 
 .gz-display {
@@ -788,9 +780,8 @@ h1.gz-display.long {
   letter-spacing: -0.012em;
 }
 .part-n {
-  font-style: italic;
   font-weight: 300;
-  color: var(--rubric-ink);
+  color: var(--muted);
 }
 .part-note {
   margin: 0;
@@ -840,8 +831,6 @@ h1.gz-display.long {
   border-bottom: 1.5px solid transparent;
   background: none;
   color: var(--faint);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   cursor: pointer;
   transition: color var(--t-quick) var(--ease);
 }
@@ -915,8 +904,6 @@ h1.gz-display.long {
 }
 .gz-kicker-kind {
   font: var(--type-label);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   color: var(--faint);
 }
 .gz-kicker-era {
@@ -973,8 +960,8 @@ h1.gz-display.long {
 /* A reading page in the book's voice (/ai, /credits): one column, a large title, numbered sections. */
 .gz-page {
   max-width: 760px;
-  margin: 0 auto;
-  padding: 72px 32px 88px;
+  margin: 0 auto 0 max(var(--page-x), 25vw);
+  padding: 72px var(--page-x) 88px 0;
 }
 .gz-page > .gz-kicker {
   color: var(--rubric-ink);
@@ -1003,7 +990,8 @@ h1.gz-display.long {
 }
 @media (max-width: 600px) {
   .gz-page {
-    padding: 48px 16px 64px;
+    margin-left: var(--page-x);
+    padding: 48px var(--page-x) 64px 0;
   }
 }
 
@@ -1058,8 +1046,6 @@ h1.gz-display.long {
   padding-bottom: var(--s-3);
   border-bottom: 1px solid var(--ink);
   font: var(--type-label);
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
   color: var(--faint);
 }
 .cover-label .dates {
@@ -1079,11 +1065,9 @@ h1.gz-display.long {
 .cover-era {
   margin-top: 0.12em;
   font-family: var(--serif);
-  font-size: var(--fs-title);
-  font-style: italic;
-  font-weight: 300;
+  font-size: var(--fs-dek);
+  font-weight: 400;
   letter-spacing: 0;
-  color: var(--rubric-ink);
 }
 
 /* The year on a story's cover and on the home globe: the largest thing on the screen, in the

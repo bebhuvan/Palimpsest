@@ -2141,7 +2141,6 @@ onMount(() => {
     line-height: 1.25;
     letter-spacing: 0.2em;
     text-align: center;
-    text-transform: uppercase;
     color: var(--map-label);
     white-space: nowrap;
     text-shadow:
@@ -2157,14 +2156,12 @@ onMount(() => {
   }
   .labels.compact .sea-label {
     font-size: var(--fs-data);
-    letter-spacing: 0.04em;
   }
   .labels.compact .sea-label.ocean {
     font-size: var(--fs-data);
-    letter-spacing: 0.085em;
   }
   .polity-label.focus {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   /* The reading's numbers: the same figure as in the list, in a white disc ringed in the lens colour. */
   .globe-wrap :global(.reading-pin) {
@@ -2256,10 +2253,8 @@ onMount(() => {
     position: absolute;
     transform: translate(-50%, -50%);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
-    letter-spacing: 0.08em;
     color: var(--map-sea-label);
     white-space: nowrap;
   }
@@ -2447,8 +2442,6 @@ onMount(() => {
   .inspect-fallback {
     font: var(--type-label);
     margin: 6px 0 -2px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--lapis);
   }
   .inspect-wiki-holes {
@@ -2578,8 +2571,6 @@ onMount(() => {
   .tip-detail {
     margin-top: 3px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--map-label);
   }
   /* Phones: the pill keeps the views and the two tools; zoom is a pinch. */

@@ -423,14 +423,12 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
   .native-name {
     margin: 0 0 10px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--muted);
   }
   .headline {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.45;
     color: var(--ink-2);
@@ -448,7 +446,6 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
     align-items: baseline;
     gap: 6px 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -463,7 +460,6 @@ const scrubbedActive = $derived(outsideSpan ? ground?.activeStrata[0] : undefine
   .tab-intro {
     margin: 0 0 18px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }

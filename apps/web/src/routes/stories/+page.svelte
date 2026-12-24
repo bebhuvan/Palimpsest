@@ -9,7 +9,7 @@ import {
 import { SITE_URL } from "#lib/api.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -44,17 +44,14 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SiteHeader current="explore" />
+<SeaHead current="explore" temper="plague" title="Stories behind the map" line="Short histories">
+  <p>
+    Two-to-four-minute readings on the people, plants, instruments, laws and accidents that braided the world
+    together, every one anchored to the globe and open archives.
+  </p>
+</SeaHead>
 
 <main class="stories-page">
-  <header class="page-head">
-    <p class="gz-label">Short histories</p>
-    <h1>Stories behind the map</h1>
-    <p class="dek">
-      Two-to-four-minute readings on the people, plants, instruments, laws, and accidents that braided the world together — every one anchored to the globe and open archives.
-    </p>
-  </header>
-
   {#if availableDimensions.length > 1}
     <nav class="dim-strip" aria-label="Filter short histories by theme">
       <button
@@ -111,26 +108,6 @@ const jsonLd = {
     margin: 0 auto;
     padding: var(--s-9) var(--page-x) var(--s-11);
   }
-  .page-head {
-    padding-bottom: var(--s-7);
-    border-bottom: 1px solid var(--ink);
-  }
-  .page-head .gz-label {
-    margin: 0 0 var(--s-2);
-    color: var(--rubric-ink);
-  }
-  .page-head h1 {
-    font: var(--type-display);
-    margin: 0 0 var(--s-3);
-    line-height: 1.04;
-  }
-  .dek {
-    font: var(--type-dek);
-    margin: 0;
-    max-width: 38em;
-    color: var(--ink-2);
-    line-height: 1.4;
-  }
   .dim-strip {
     display: flex;
     flex-wrap: wrap;
@@ -186,8 +163,6 @@ const jsonLd = {
     margin: 0 0 var(--s-1);
     font-family: var(--sans);
     font-size: var(--fs-label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--muted);
     display: flex;
     flex-wrap: wrap;

@@ -3,7 +3,7 @@ import { SITE_URL } from "#lib/api.ts";
 import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { roman } from "#lib/dossier-view.ts";
 
 /* What the machines did and did not do, stated plainly so readers can weigh every page. */
@@ -45,11 +45,9 @@ const DID_NOT = [
   }}
 />
 
-<SiteHeader />
+<SeaHead temper="plague" title="This atlas was made with AI." line="Disclosure" />
 
 <main class="gz-page">
-  <p class="gz-kicker">Disclosure</p>
-  <h1 class="gz-display">This atlas was made with AI.</h1>
   <p class="lede">
     We use AI heavily, and we would rather you knew. Palimpsest is the work of one person and a great
     deal of machine help: it would not have been possible without it. Thousands of realms, people and

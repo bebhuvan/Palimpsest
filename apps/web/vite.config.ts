@@ -91,6 +91,8 @@ export default defineConfig({
             "https://thumb.wikimedia.org",
             "https://upload.wikimedia.org",
             "https://images.metmuseum.org",
+            // images.metmuseum.org answers every picture with a redirect here.
+            "https://images2.metmuseum.org",
             "https://openaccess-cdn.clevelandart.org",
             "https://www.artic.edu",
             "https://archive.org",

@@ -283,6 +283,8 @@ let MarkerCtor: typeof Marker | null = null;
 let markers: Marker[] = [];
 /** Set while the map moves by itself (a flight to a story), so only the reader's own moves change the view. */
 let flying = false;
+/** The pane changed size mid-flight, as it does when a story opens; refitting then would end the flight. */
+let refitAfterFlight = false;
 /** Relief and coast detail wait for the land and the realms, so those have the connection first. */
 const FINISH_WAIT_MS = 12_000;
 let finished = false;
@@ -1671,8 +1673,11 @@ onMount(() => {
       seaLabels = [];
     });
     m.on("moveend", () => {
-      if (flying) flying = false;
-      else if (initialized) onViewChange?.(currentView(m));
+      if (flying) {
+        flying = false;
+        if (refitAfterFlight) keepGlobeInside(m);
+        refitAfterFlight = false;
+      } else if (initialized) onViewChange?.(currentView(m));
     });
     m.on("idle", () => {
       refreshFocus();
@@ -1766,7 +1771,8 @@ onMount(() => {
     });
     observer = new ResizeObserver(() => {
       m.resize();
-      if (!readerMoved && !activeDossier) frameGlobe(m);
+      if (flying) refitAfterFlight = true;
+      else if (!readerMoved && !activeDossier) frameGlobe(m);
       else if (!readerMoved) keepGlobeInside(m);
     });
     observer.observe(containerEl);

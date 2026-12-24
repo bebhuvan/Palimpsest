@@ -48,7 +48,7 @@ import {
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
-import { dataUrl, SITE_URL } from "#lib/api.ts";
+import { dataUrl } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
@@ -69,6 +69,7 @@ import {
   loadPolityBrief,
   queryGround,
 } from "#lib/runtime-client.ts";
+import { breadcrumbLd } from "#lib/structured-data.ts";
 import { coverage, realmCounter, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
@@ -1159,30 +1160,15 @@ onMount(() => {
 <svelte:window onpopstate={() => applyUrlState(window.location.search)} />
 
 <SeoHead
-  title="Palimpsest — An Atlas of When: Connected World History on a Globe"
-  description="Explore 5,400+ years of world history across 12,000+ polities, city timelines, language homelands, everyday origin trails, and digitized primary letters."
-  canonicalPath="/"
+  title="The atlas: the world in any year — Palimpsest"
+  description="Choose any year from 3400 BCE to today and see its realms, trade routes, beliefs, wars and voices on one globe, with sources."
+  canonicalPath="/atlas"
   jsonLd={{
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "Palimpsest",
-    url: `${SITE_URL}/`,
-    description:
-      "A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench.",
-    license: `${SITE_URL}/credits`,
-    publisher: {
-      "@type": "Organization",
-      name: "Palimpsest",
-      url: `${SITE_URL}/`,
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/explore?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    ...breadcrumbLd([
+      { name: "Palimpsest", path: "/" },
+      { name: "Atlas", path: "/atlas" },
+    ]),
   }}
 />
 

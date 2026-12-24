@@ -403,7 +403,7 @@ const elsewhere = $derived.by(() => {
           <div class="gallery">
             {#each entity.gallery as g (g.url)}
               <figure>
-                <img class="gz-pic" decoding="async" {...responsiveImage(g.url)} sizes="(max-width: 700px) 92vw, 270px" alt={g.alt} loading="lazy" />
+                <img class="gz-pic" decoding="async" src={responsiveImage(g.url).src} srcset={responsiveImage(g.url).srcset} sizes="(max-width: 700px) 92vw, 270px" alt={g.alt} loading="lazy" />
                 <figcaption>{g.credit} · {g.license}</figcaption>
               </figure>
             {/each}
@@ -460,7 +460,7 @@ const elsewhere = $derived.by(() => {
     <aside class="side">
       {#if mapFirst && entity.media}
         <figure class="locator plate">
-          <img class="gz-pic" decoding="async" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 320px" alt={entity.media.alt} loading="lazy" />
+          <img class="gz-pic" decoding="async" src={responsiveImage(entity.media.url).src} srcset={responsiveImage(entity.media.url).srcset} sizes="(max-width: 700px) 92vw, 320px" alt={entity.media.alt} loading="lazy" />
           <figcaption>
             <span class="plate-n">Plate I</span>
             <span class="gz-meta">{entity.media.credit}, {entity.media.license}</span>

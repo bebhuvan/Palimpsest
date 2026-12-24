@@ -64,6 +64,7 @@ const GIST: Record<MapLens, string> = {
     <button
       type="button"
       class="lens-current"
+      data-map-cover
       bind:this={currentEl}
       aria-expanded={open}
       aria-controls="lens-choices"

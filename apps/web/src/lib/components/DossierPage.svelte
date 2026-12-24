@@ -570,7 +570,7 @@ async function copyText(kind: "cite" | "share") {
             {#if e.media}
               <img class="gz-pic"
                 decoding="async"
-                {...responsiveImage(e.media.url)}
+                src={responsiveImage(e.media.url).src} srcset={responsiveImage(e.media.url).srcset}
                 sizes="(max-width: 700px) 92vw, 560px"
                 alt={e.media.alt}
                 loading="lazy"

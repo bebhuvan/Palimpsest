@@ -28,6 +28,7 @@ import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { atlasAddress } from "../src/lib/home.ts";
 import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
+import { fittedZoom, mapLibreGlobe, openingZoom } from "../src/lib/map-view.ts";
 import { nearNames } from "../src/lib/near-spelling.ts";
 import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
@@ -38,7 +39,7 @@ import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { searchDescription, searchTitle } from "../src/lib/seo-text.ts";
 import { apart, isLand, seaLane } from "../src/lib/server/sea-lanes.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
-import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
+import { headImage, responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 import { decide, parseByteRange } from "../src/service-worker/route.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
@@ -356,6 +357,22 @@ describe("placePlateLabels", () => {
   });
 });
 
+describe("the globe drawn before the map starts", () => {
+  it("is MapLibre's own size: about 275px in radius at zoom 2.05", () => {
+    const globe = mapLibreGlobe([45, 22], 2.05, 1000, 700);
+    expect(globe([45, 22])).toEqual([500, 350]);
+    const xs = Array.from({ length: 90 }, (_, i) => globe([45 + i, 0])?.[0] ?? 0);
+    expect(Math.max(...xs) - 500).toBeGreaterThan(260);
+    expect(Math.max(...xs) - 500).toBeLessThan(290);
+  });
+
+  it("frames a whole globe to its pane and leaves a close-up alone", () => {
+    expect(openingZoom(2000, 1400)).toBeCloseTo(2.055, 2);
+    expect(fittedZoom(2.9, 500, 700)).toBeLessThan(2.05);
+    expect(fittedZoom(4, 500, 700)).toBe(4);
+  });
+});
+
 describe("responsiveImage", () => {
   const base = "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Toru_Dutt_portrait.jpg";
 
@@ -375,6 +392,20 @@ describe("responsiveImage", () => {
     ]) {
       expect(responsiveImage(url)).toEqual({ src: url });
     }
+  });
+
+  it("asks for a full-size original in standard widths, with a small copy first and the original kept", () => {
+    const url = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Al-Ghazali.png";
+    const at = (w: number) =>
+      `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Al-Ghazali.png/${w}px-Al-Ghazali.png`;
+    expect(headImage(url)).toEqual({
+      image: { src: at(500), srcset: `${at(500)} 500w, ${at(960)} 960w` },
+      first: at(330),
+      original: url,
+    });
+    expect(headImage(`${base}/960px-Toru_Dutt_portrait.jpg`).first).toContain("/330px-");
+    const met = "https://images.metmuseum.org/CRDImages/ep/original/DT1502.jpg";
+    expect(headImage(met)).toEqual({ image: { src: met } });
   });
 
   it("writes BCE spans as ISO 8601 years, which count a year zero", () => {

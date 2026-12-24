@@ -172,6 +172,13 @@
   color-scheme: dark;
 }
 
+/* Phones and tablets: one 20px margin down every page. */
+@media (max-width: 900px) {
+  :root {
+    --page-x: 20px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --t-quick: 0ms;

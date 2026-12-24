@@ -469,7 +469,7 @@ function togglePlay() {
     background: var(--bar);
   }
   .bar.story {
-    background: var(--map-label);
+    background: var(--muted);
   }
   .bar.near {
     background: var(--ink);
@@ -507,7 +507,7 @@ function togglePlay() {
     height: 5px;
     margin-left: -2.5px;
     border-radius: 50%;
-    background: var(--map-label);
+    background: var(--muted);
   }
   .dot.on {
     width: 7px;
@@ -528,7 +528,7 @@ function togglePlay() {
     font-size: var(--fs-ui);
     font-style: italic;
     line-height: 1.1;
-    color: var(--map-label);
+    color: var(--muted);
     white-space: nowrap;
     cursor: pointer;
   }

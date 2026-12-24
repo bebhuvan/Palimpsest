@@ -47,6 +47,7 @@ import {
   type ThematicInsightTheme,
   TrailsIndexSchema,
   VoicesArchivesShardSchema,
+  VolumesArchivesShardSchema,
   WORLD_REGIONS,
 } from "@palimpsest/schema";
 import { z } from "zod";
@@ -478,7 +479,6 @@ function writeArchivesArtifacts(
     schemaVersion: 1,
     generatedAt: archivesIndex.generatedAt,
     sourceMode: archivesIndex.sourceMode,
-    paperLanternsVolumes: archivesIndex.paperLanternsVolumes,
     postmarkDispatches: archivesIndex.postmarkDispatches,
     aksharaBooks: archivesIndex.aksharaBooks,
     sources: pruneSources(
@@ -487,6 +487,13 @@ function writeArchivesArtifacts(
     ),
   });
   writeJsonDual(apiOutData, apiOutWeb, "archives/voices.json", voicesShard);
+  const volumesShard = VolumesArchivesShardSchema.parse({
+    schemaVersion: 1,
+    generatedAt: archivesIndex.generatedAt,
+    sourceMode: archivesIndex.sourceMode,
+    paperLanternsVolumes: archivesIndex.paperLanternsVolumes,
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives/volumes.json", volumesShard);
 }
 
 function writeInsightShardFiles(

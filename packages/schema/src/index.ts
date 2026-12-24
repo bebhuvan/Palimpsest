@@ -25,6 +25,8 @@ export {
   PostmarkDispatchSchema,
   type VoicesArchivesShard,
   VoicesArchivesShardSchema,
+  type VolumesArchivesShard,
+  VolumesArchivesShardSchema,
 } from "./archives.ts";
 export {
   type ApiManifest,

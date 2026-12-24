@@ -43,6 +43,8 @@ import {
   type SearchHit,
   type VoicesArchivesShard,
   VoicesArchivesShardSchema,
+  type VolumesArchivesShard,
+  VolumesArchivesShardSchema,
   type StoryBeacon,
   TrailsIndexSchema,
   type Year,
@@ -178,6 +180,8 @@ let museumPromise: Promise<MuseumArchivesShard | null> | null = null;
 let voicesShardPromise: Promise<VoicesArchivesShard | null> | null = null;
 let museumShardLoaded = false;
 let voicesShardLoaded = false;
+let volumesPromise: Promise<VolumesArchivesShard | null> | null = null;
+let volumesShardLoaded = false;
 let conflictsPromise: Promise<HistoricalConflict[] | null> | null = null;
 let peoplesPromise: Promise<LanguagePoint[] | null> | null = null;
 let beliefsPromise: Promise<HistoricalBeliefSite[] | null> | null = null;
@@ -189,15 +193,15 @@ const trailCache = new Map<string, OriginTrail>();
 function mergeArchivesState(partial: {
   generatedAt: string;
   sourceMode: ArchivesIndex["sourceMode"];
-  sources: ArchivesIndex["sources"];
-  paperLanternsVolumes?: VoicesArchivesShard["paperLanternsVolumes"];
+  sources?: ArchivesIndex["sources"];
+  paperLanternsVolumes?: VolumesArchivesShard["paperLanternsVolumes"];
   postmarkDispatches?: VoicesArchivesShard["postmarkDispatches"];
   aksharaBooks?: VoicesArchivesShard["aksharaBooks"];
   museumArtifacts?: MuseumArchivesShard["museumArtifacts"];
 }): ArchivesIndex {
   const prev = archives;
   const sourceMap = new Map((prev?.sources ?? []).map((s) => [s.id, s]));
-  for (const s of partial.sources) sourceMap.set(s.id, s);
+  for (const s of partial.sources ?? []) sourceMap.set(s.id, s);
   const vols = partial.paperLanternsVolumes ?? prev?.paperLanternsVolumes ?? [];
   const posts = partial.postmarkDispatches ?? prev?.postmarkDispatches ?? [];
   const books = partial.aksharaBooks ?? prev?.aksharaBooks ?? [];
@@ -370,6 +374,22 @@ function ensureVoicesShardLoaded(): Promise<VoicesArchivesShard | null> {
   return voicesShardPromise;
 }
 
+function ensureVolumesShardLoaded(): Promise<VolumesArchivesShard | null> {
+  if (volumesShardLoaded) return Promise.resolve(null);
+  volumesPromise ??= lazyFetchValidated(
+    "/api/v1/archives/volumes.json",
+    (raw) => VolumesArchivesShardSchema.parse(raw),
+    (parsed) => {
+      volumesShardLoaded = true;
+      archives = mergeArchivesState(parsed);
+    },
+    () => {
+      volumesPromise = null;
+    },
+  );
+  return volumesPromise;
+}
+
 async function ensureArchivesLoaded(
   scope: "craft" | "voices" | "all" = "all",
 ): Promise<ArchivesIndex | null> {
@@ -381,8 +401,12 @@ async function ensureArchivesLoaded(
     await ensureVoicesShardLoaded();
     return archives;
   }
-  if (museumShardLoaded && voicesShardLoaded) return archives;
-  await Promise.all([ensureMuseumShardLoaded(), ensureVoicesShardLoaded()]);
+  if (museumShardLoaded && voicesShardLoaded && volumesShardLoaded) return archives;
+  await Promise.all([
+    ensureMuseumShardLoaded(),
+    ensureVoicesShardLoaded(),
+    ensureVolumesShardLoaded(),
+  ]);
   return archives;
 }
 
@@ -856,7 +880,7 @@ async function drillGround(
   syncUrl(historyMode);
   try {
     const [loadedArchives] = await Promise.all([
-      archives && museumShardLoaded && voicesShardLoaded ? archives : ensureArchivesLoaded("all"),
+      ensureArchivesLoaded("all"),
       ensurePeoplesLoaded(),
     ]);
     if (seq !== groundSeq) return;

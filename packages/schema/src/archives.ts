@@ -177,7 +177,6 @@ export type MuseumArchivesShard = z.infer<typeof MuseumArchivesShardSchema>;
 export const VoicesArchivesShardSchema = z
   .object({
     ...archiveShardHeader,
-    paperLanternsVolumes: z.array(PaperLanternsVolumeSummarySchema).min(1),
     postmarkDispatches: z.array(PostmarkDispatchSchema).min(1),
     aksharaBooks: z.array(AksharaBookSummarySchema).min(1),
   })
@@ -188,6 +187,15 @@ export const VoicesArchivesShardSchema = z
     }
   });
 export type VoicesArchivesShard = z.infer<typeof VoicesArchivesShardSchema>;
+
+/** The letter collections as books. Only search reads them, so the Eyewitnesses lens need not wait. */
+export const VolumesArchivesShardSchema = z.object({
+  schemaVersion: archiveShardHeader.schemaVersion,
+  generatedAt: archiveShardHeader.generatedAt,
+  sourceMode: archiveShardHeader.sourceMode,
+  paperLanternsVolumes: z.array(PaperLanternsVolumeSummarySchema).min(1),
+});
+export type VolumesArchivesShard = z.infer<typeof VolumesArchivesShardSchema>;
 
 export const LiteratureWorkKindSchema = z.enum([
   "epic",

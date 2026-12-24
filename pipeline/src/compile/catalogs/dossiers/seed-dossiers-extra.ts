@@ -313,7 +313,7 @@ export function buildTenochtitlanDossier(
         yearSpan: [1520, 1521],
         label: "1520 Smallpox Pandemic (Huey Zahuatl)",
         summary:
-          "Epidemic contagion struck an immunologically unexposed capital mid-siege, killing Emperor Cuitláhuac after 80 days.",
+          "Smallpox struck a city with no immunity to it months before the siege. The ruler Cuitláhuac died after about 80 days in office, probably of the epidemic.",
         citations: ["wpTenochtitlan"],
       },
     ],
@@ -358,16 +358,29 @@ export function buildTenochtitlanDossier(
         citations: ["wpTenochtitlan", "plCortes"],
       },
       {
+        id: "az-cuitlahuac",
+        name: "Cuitláhuac",
+        role: "Huey Tlatoani for about 80 days",
+        reignLabel: "1520 CE",
+        startYear: 1520,
+        endYear: 1520,
+        parentIds: ["az-moctezuma2"],
+        edgeKind: "sibling",
+        blurb:
+          "Moctezuma II's younger brother, elected after the Spaniards were driven out in June 1520. He is usually said to have died of smallpox, though the early sources do not name the cause.",
+        citations: ["wpCuitlahuac"],
+      },
+      {
         id: "az-cuauhtemoc",
         name: "Cuauhtémoc",
         role: "Last Independent Tlatoani",
         reignLabel: "1520–1521 CE",
         startYear: 1520,
         endYear: 1521,
-        parentIds: ["az-moctezuma2"],
+        parentIds: ["az-cuitlahuac"],
         edgeKind: "predecessor",
         blurb:
-          "Organized lake-canoe resistance during the 1521 siege after smallpox claimed Cuitláhuac.",
+          "Took office after Cuitláhuac's death and led the defence by canoe on the lake through the siege of 1521.",
         citations: ["wpTenochtitlan"],
       },
     ],
@@ -492,6 +505,7 @@ export function buildTenochtitlanDossier(
     sources: collectSources([
       "plCortes",
       "wpTenochtitlan",
+      "wpCuitlahuac",
       "wpSpices",
       "wpVijayanagara",
       "cliopatria",

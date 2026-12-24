@@ -2,7 +2,7 @@
 import type { SourceCitation } from "@palimpsest/schema";
 
 interface Props {
-  sources: readonly SourceCitation[];
+  sources: readonly Pick<SourceCitation, "id" | "title" | "url" | "license">[];
 }
 
 const { sources }: Props = $props();

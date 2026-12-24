@@ -81,6 +81,7 @@ const latest = $derived(passed[0]);
   /* Room for a long line, so the list below holds still from one stop to the next. */
   .latest {
     min-height: 15rem;
+    padding-bottom: var(--s-6);
   }
   .year {
     margin-top: var(--s-6);

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { TEMPER_SEA, type Temper } from "#lib/tempers.ts";
+import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
 
 /** A page's last word, on a flat band of its own sea just before the foot: where to go from here. */
 export interface WhereNextItem {

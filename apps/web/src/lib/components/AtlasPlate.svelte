@@ -169,7 +169,7 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
   }
   .limb {
     fill: none;
-    stroke: var(--map-edge);
+    stroke: var(--line-strong);
     stroke-width: 1;
     vector-effect: non-scaling-stroke;
   }
@@ -183,7 +183,7 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
     fill: none;
     stroke: var(--night);
     stroke-width: 0.8;
-    opacity: 0.24;
+    opacity: 0.3;
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }

@@ -35,17 +35,14 @@ export const LENS_NAME: Record<MapLens, string> = {
 };
 
 /**
- * The Daylight map: pale relief on a blue sea with lighter shallows at the coast, and realms as
- * soft pastel tints with a white hairline between them (no dark borders: the owner called coloured
- * fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
+ * The map: white land on one flat blue sea, and realms as soft flat tints with a white hairline
+ * between them (no dark borders: the owner called coloured fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
  */
 export const MAP = {
   ocean: "#7CC6EC",
   shallow: "#A6D9F3",
   coast: "#C8E7F7",
   land: "#FFFFFF",
-  graticule: "rgba(255,255,255,0.22)",
-  ripple: "#A6D9F3",
   tones: ["#D3ECC4", "#D6CEE6", "#F9D4D0", "#F2CFE6", "#C4E8D9", "#D9E6C9", "#FBCDB9", "#FFE4A8"],
   /** The tint at the frontier: the same pastels, so the edge reads as a soft change of tone. */
   toneEdges: [

@@ -28,7 +28,7 @@ import {
 import { keptSources } from "#lib/notebook.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
 import type { Cover } from "#lib/cover.ts";
-import { TEMPER_SEA, type Temper } from "#lib/tempers.ts";
+import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";

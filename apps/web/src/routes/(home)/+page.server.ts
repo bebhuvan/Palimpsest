@@ -3,11 +3,11 @@ import {
   CultureDensitySchema,
   DossierSchema,
   type DossierSummary,
+  temperOf,
 } from "@palimpsest/schema";
 import { bareTitle } from "#lib/dossier-view.ts";
 import type { HomeStory } from "#lib/home.ts";
 import { loadPolitySlugEntries } from "#lib/server/entries.ts";
-import { temperOf } from "#lib/tempers.ts";
 import type { PageServerLoad } from "./$types";
 
 export const prerender = true;

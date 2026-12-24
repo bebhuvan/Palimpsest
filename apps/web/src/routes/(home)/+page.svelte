@@ -9,7 +9,7 @@ import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import YearRule from "#lib/components/YearRule.svelte";
 import { atlasAddress } from "#lib/home.ts";
-import { TEMPER_SEA } from "#lib/tempers.ts";
+import { TEMPER_SEA } from "@palimpsest/schema";
 import type { PageData, Snapshot } from "./$types";
 
 interface Props {

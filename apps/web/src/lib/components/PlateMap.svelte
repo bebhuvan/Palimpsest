@@ -320,7 +320,7 @@ onMount(() => {
     background: var(--plate-sea, var(--night));
   }
   .plate.night {
-    background: var(--map-ocean, var(--night));
+    background: var(--map-sea);
     --plate-ink: var(--map-label);
     --plate-land: var(--map-land);
   }

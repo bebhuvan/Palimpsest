@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { ComponentProps, Snippet } from "svelte";
-import { TEMPER_SEA, type Temper } from "#lib/tempers.ts";
+import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
 import SeaMap, { type SeaPlace } from "./SeaMap.svelte";
 import SiteHeader from "./SiteHeader.svelte";
 
@@ -19,19 +19,32 @@ interface Props {
   /** "world" for the whole map, or the places the page is about. */
   map?: "world" | readonly SeaPlace[];
   route?: boolean;
-  picture?: { image: { src: string; srcset?: string }; alt: string };
+  /** Whether the first place is where the page stands; see SeaMap. */
+  here?: boolean;
+  /** `original` is what to show when the smaller copy does not exist. */
+  picture?: { image: { src: string; srcset?: string }; original?: string; alt: string };
   children?: Snippet;
 }
 
-const { current, temper, title, year, line, map, route = false, picture, children }: Props = $props();
+const { current, temper, title, year, line, map, route = false, here = true, picture, children }: Props = $props();
 const size = $derived(title.length > 44 ? "small" : title.length > 20 ? "middle" : "");
+
+/** Also catches a picture that failed before the page woke up. */
+function orOriginal(img: HTMLImageElement) {
+  const swap = () => {
+    if (picture?.original && img.src !== picture.original) img.src = picture.original;
+  };
+  img.addEventListener("error", swap);
+  if (img.complete && img.naturalWidth === 0) swap();
+  return () => img.removeEventListener("error", swap);
+}
 </script>
 
 <header class="sea-head {size}" class:tall={map !== undefined || picture} class:pictured={picture} style:--sea={TEMPER_SEA[temper]}>
-  {#if map}<SeaMap places={map === "world" ? [] : map} {route} />{/if}
+  {#if map}<SeaMap places={map === "world" ? [] : map} {route} {here} />{/if}
   <SiteHeader {current} over="bright" />
   {#if picture}
-    <img decoding="async" fetchpriority="high" {...picture.image} sizes="(max-width: 760px) 100vw, 44vw" alt={picture.alt} />
+    <img {@attach orOriginal} decoding="async" fetchpriority="high" {...picture.image} sizes="(max-width: 760px) 100vw, 44vw" alt={picture.alt} />
   {/if}
   <div class="words">
     {#if line}<p class="line">{line}</p>{/if}

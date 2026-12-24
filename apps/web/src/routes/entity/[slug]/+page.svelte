@@ -13,7 +13,7 @@ import { articleLd, breadcrumbLd, wikipediaArticleUrl } from "#lib/structured-da
 import EntityQuote from "#lib/components/EntityQuote.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
-import { responsiveImage } from "#lib/wikimedia-thumb.ts";
+import { headImage, responsiveImage } from "#lib/wikimedia-thumb.ts";
 import SameYears from "#lib/components/SameYears.svelte";
 import RelationName from "#lib/components/RelationName.svelte";
 import KeepButton from "#lib/components/KeepButton.svelte";
@@ -25,7 +25,7 @@ import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
-import { REGION_TEMPER, TEMPER_SEA } from "#lib/tempers.ts";
+import { REGION_TEMPER, TEMPER_SEA } from "@palimpsest/schema";
 import { keptSources } from "#lib/notebook.ts";
 import type { PageData } from "./$types";
 
@@ -303,7 +303,7 @@ const elsewhere = $derived.by(() => {
   title={entity.name}
   line={`${KIND_META[entity.kind].label}, ${REGION_LABELS[entity.region]}, ${entity.dateLabel}`}
   {...entity.media && !mapFirst
-    ? { picture: { image: responsiveImage(entity.media.url), alt: entity.media.alt } }
+    ? { picture: { ...headImage(entity.media.url), alt: entity.media.alt } }
     : { map: entity.coords ? [{ name: "", coords: entity.coords }] : "world" }}
 >
   <p>{entity.subtitle}</p>

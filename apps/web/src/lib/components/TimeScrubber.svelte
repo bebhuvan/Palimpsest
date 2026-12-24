@@ -1,4 +1,5 @@
 <script lang="ts">
+import { bareTitle } from "#lib/dossier-view.ts";
 import {
   type MapLens,
   SLIDER_MAX,
@@ -124,7 +125,7 @@ const here = $derived(
     null,
 );
 const headX = $derived.by(() => {
-  const w = 52 + (here ? here.title.length * NAME_CHAR + 8 : 0);
+  const w = 52 + (here ? bareTitle(here.title).length * NAME_CHAR + 8 : 0);
   return Math.max(w / 2, Math.min(width - w / 2, X(year)));
 });
 
@@ -142,7 +143,7 @@ const names = $derived.by(() => {
     if (here && b === here) continue;
     if (out.length >= Math.floor(width / 150)) break;
     const x = X(b.year);
-    const w = b.title.length * NAME_CHAR + 10;
+    const w = bareTitle(b.title).length * NAME_CHAR + 10;
     for (const [row, left] of [
       [0, false],
       [0, true],
@@ -251,7 +252,7 @@ function onKey(ev: KeyboardEvent) {
 
 </script>
 
-<footer class="time-bar" style:--mark={`var(--lens-${lens})`}>
+<footer class="time-bar on-sea" style:--mark={`var(--lens-${lens})`}>
   <div class="controls">
     <div class="buttons">
       <button type="button" class="round" aria-label="Earlier story" title="Earlier story" onclick={() => storyStep(-1)}>
@@ -326,12 +327,12 @@ function onKey(ev: KeyboardEvent) {
         style:left={`${n.x}px`}
         style:top={`${top}px`}
         onclick={() => onSelectBeacon(n.b)}
-      >{n.b.title}</button>
+      >{bareTitle(n.b.title)}</button>
     {/each}
 
     <div class="head" style:left={`${headX}px`} aria-hidden="true">
       <span class="head-year">{yearLabel(year)}</span>
-      {#if here}<span class="head-title">{here.title}</span>{/if}
+      {#if here}<span class="head-title">{bareTitle(here.title)}</span>{/if}
     </div>
 
     <!-- All of history, the window in view outlined: press or drag to travel. -->
@@ -364,7 +365,6 @@ function onKey(ev: KeyboardEvent) {
     align-items: center;
     height: 180px;
     padding: 0 var(--s-8);
-    border-top: 1px solid var(--line);
     background: var(--paper);
     color: var(--ink);
     user-select: none;
@@ -558,7 +558,7 @@ function onKey(ev: KeyboardEvent) {
     height: 100%;
   }
   .strip path {
-    fill: var(--line-strong);
+    fill: var(--line);
   }
   /* The years in view: a vermilion wash over the strip with a rule beneath, not a box. */
   .window {

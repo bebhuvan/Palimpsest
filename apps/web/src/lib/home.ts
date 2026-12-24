@@ -1,5 +1,4 @@
-import type { Coords, Year } from "@palimpsest/schema";
-import type { Temper } from "#lib/tempers.ts";
+import type { Coords, Temper, Year } from "@palimpsest/schema";
 
 /** A story as the home globe knows it. */
 export interface HomeStory {

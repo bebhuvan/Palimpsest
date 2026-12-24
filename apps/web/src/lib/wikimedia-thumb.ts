@@ -17,3 +17,20 @@ export function responsiveImage(url: string): { src: string; srcset?: string } {
   const at = (w: number) => `${base}${w}px-${fileName}`;
   return { src: at(widths[0] ?? 330), srcset: widths.map((w) => `${at(w)} ${w}w`).join(", ") };
 }
+
+const ORIGINAL_URL =
+  /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/[a-z]+)(\/[0-9a-f]\/[0-9a-f]{2}\/([^/?]+\.(?:jpe?g|png)))$/i;
+
+/**
+ * A picture at the top of a page: a stored thumbnail as `responsiveImage` gives it; a full-size
+ * original as its 960px copy, with the original to fall back on when the file is smaller than that.
+ */
+export function headImage(url: string): {
+  image: { src: string; srcset?: string };
+  original?: string;
+} {
+  const match = ORIGINAL_URL.exec(url);
+  if (!match) return { image: responsiveImage(url) };
+  const [, host, path, fileName] = match;
+  return { image: { src: `${host}/thumb${path}/960px-${fileName}` }, original: url };
+}

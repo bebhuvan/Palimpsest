@@ -740,22 +740,6 @@ function buildFocusFilter(targetYear: Year, name: string | null) {
   return ["all", buildPolityFilter(targetYear), ["==", ["get", "name"], name ?? ""]] as never;
 }
 
-/** 10° graticule, split into short segments so it bends with the globe. */
-function graticuleGeoJson() {
-  const lines: [number, number][][] = [];
-  for (let lon = -180; lon < 180; lon += 10) {
-    lines.push(Array.from({ length: 33 }, (_, i) => [lon, -80 + i * 5] as [number, number]));
-  }
-  for (let lat = -80; lat <= 80; lat += 10) {
-    lines.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as [number, number]));
-  }
-  return {
-    type: "Feature" as const,
-    properties: {},
-    geometry: { type: "MultiLineString" as const, coordinates: lines },
-  };
-}
-
 /** The equator, the tropics and the polar circles, drawn dashed as on old charts. */
 function parallelsGeoJson() {
   const lats = [0, 23.44, -23.44, 66.56, -66.56];
@@ -854,7 +838,7 @@ function syncDataToMap() {
     ]);
   }
   if (map.getLayer("polities-fill")) {
-    map.setPaintProperty("polities-fill", "fill-opacity", activeDossier ? 0.45 : 0.72);
+    map.setPaintProperty("polities-fill", "fill-opacity", activeDossier ? 0.45 : 0.9);
   }
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
@@ -1290,7 +1274,6 @@ onMount(() => {
         maxzoom: 7,
         url: resolveTilePmtilesUrl(startEra?.file ?? index.tiles.eras[0]?.file ?? "", origin),
       },
-      "graticule-src": { type: "geojson", data: graticuleGeoJson() },
       "parallels-src": { type: "geojson", data: parallelsGeoJson() },
       "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
@@ -1340,28 +1323,6 @@ onMount(() => {
     const layers: object[] = [
       { id: "ocean", type: "background", paint: { "background-color": MAP.ocean } },
       {
-        id: "graticule",
-        type: "line",
-        source: "graticule-src",
-        paint: { "line-color": MAP.graticule, "line-width": 0.6 },
-      },
-      // The shallows: three hairlines of paler blue stepping out from every coast, read together as
-      // a soft lighter band. Thin offset lines, not one wide blurred line: a blur that wide fills
-      // every coastal pixel several times a frame, which a phone's GPU felt on each spin.
-      ...[1, 2, 3].map((n) => ({
-        id: `shallows-${n}`,
-        type: "line",
-        source: "land-src",
-        "source-layer": "land",
-        layout: { "line-join": "round" },
-        paint: {
-          "line-color": MAP.ripple,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 4, 7, 6],
-          "line-opacity": 0.75 - n * 0.2,
-          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, (n - 1) * 4, 4, (n - 1) * 7, 7, (n - 1) * 10],
-        },
-      })),
-      {
         id: "land-base",
         type: "fill",
         source: "land-src",
@@ -1374,9 +1335,9 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        // Soft pastel tints (§13.5): .72, stepping back to .45 while a story is open. The relief
+        // Soft flat tints on white land (§13.5), stepping back to .45 while a story is open. The relief
         // above them shades through, which stands in for the mockup's multiply blend.
-        paint: { "fill-color": MAP.tones[0], "fill-opacity": activeDossier ? 0.45 : 0.72 },
+        paint: { "fill-color": MAP.tones[0], "fill-opacity": activeDossier ? 0.45 : 0.9 },
       },
       {
         id: "polity-focus",
@@ -1407,7 +1368,7 @@ onMount(() => {
               type: "raster",
               source: "relief-src",
               paint: {
-                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.75, 5, 0.6, 8, 0.45],
+                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.22, 4, 0.45, 8, 0.45],
                 "raster-fade-duration": 200,
               },
             },
@@ -2092,7 +2053,9 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--paper);
+    background: var(--map-sea);
+    color: var(--ink);
+    color-scheme: light;
   }
   .globe-wrap.drill-mode :global(.maplibregl-canvas) {
     cursor: crosshair;
@@ -2280,8 +2243,7 @@ onMount(() => {
     padding: 4px;
     transform: translateX(-50%);
     border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--paper) 95%, transparent);
-    box-shadow: var(--shadow-float);
+    background: var(--paper);
     white-space: nowrap;
   }
   .map-controls button {
@@ -2369,8 +2331,7 @@ onMount(() => {
     font-size: var(--fs-micro);
     line-height: 1.3;
     text-align: center;
-    color: var(--faint);
-    text-shadow: 0 0 4px var(--paper);
+    color: var(--ink);
     pointer-events: none;
   }
   .map-credit a {

@@ -5,7 +5,6 @@ import {
   STORY_DIMENSION_LABELS,
   segmentTextWithDoors,
 } from "@palimpsest/schema";
-import { SITE_URL } from "#lib/api.ts";
 import DoorText from "#lib/components/DoorText.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -14,6 +13,7 @@ import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
+import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import type { PageData } from "./$types";
 
@@ -60,10 +60,33 @@ const relatedOthers = $derived(
 );
 const jsonLd = $derived({
   "@context": "https://schema.org",
-  "@type": "Article",
-  headline: story.title,
-  description: story.dek,
-  url: `${SITE_URL}/story/${story.slug}`,
+  "@graph": [
+    articleLd({
+      headline: story.title,
+      description: story.dek,
+      path: `/story/${story.slug}`,
+      from: story.yearSpan[0],
+      to: story.yearSpan[1],
+      sources: story.sources,
+      media: story.plate,
+      extra: {
+        spatialCoverage: {
+          "@type": "Place",
+          name: story.placeLabel,
+          geo: {
+            "@type": "GeoCoordinates",
+            longitude: story.coords[0],
+            latitude: story.coords[1],
+          },
+        },
+      },
+    }),
+    breadcrumbLd([
+      { name: "Palimpsest", path: "/" },
+      { name: "Short histories", path: "/stories" },
+      { name: story.title, path: `/story/${story.slug}` },
+    ]),
+  ],
 });
 </script>
 
@@ -72,6 +95,7 @@ const jsonLd = $derived({
   description={story.dek}
   canonicalPath={`/story/${story.slug}`}
   ogType="article"
+  ogCard={`story/${story.slug}`}
   {jsonLd}
 />
 

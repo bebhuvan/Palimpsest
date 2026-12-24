@@ -19,6 +19,13 @@ import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { polityHref } from "#lib/polity-href.ts";
 import { eraBounds, loadPolitiesIndex, SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
 import { breadcrumbLd } from "#lib/structured-data.ts";
+import type { PageData } from "./$types";
+
+interface Props {
+  data: PageData;
+}
+
+const { data }: Props = $props();
 
 let directory = $state<PolityIndexEntry[]>([]);
 let dirLoading = $state(true);
@@ -58,7 +65,7 @@ const filteredPolities = $derived.by(() => {
 });
 
 const totalMatching = $derived(filteredPolities.length);
-const realmCount = $derived(directory.filter((p) => p.slug).length);
+const realmCount = $derived(data.letters.reduce((n, group) => n + group.realms.length, 0));
 /** Where a span sits in all of history, on the home timeline's stretched scale. */
 const placeOf = (from: Year, to: Year) => {
   const a = (yearToWarpedSlider(from) / SLIDER_MAX) * 100;
@@ -116,7 +123,7 @@ const jsonLd = {
         <p class="gz-kicker">Realms</p>
         <h1>Every realm, from its rise to its fall.</h1>
         <p class="gz-intro">
-          {realmCount > 0 ? realmCount.toLocaleString("en") : "Over a thousand"} kingdoms, empires, republics and confederacies,
+          {realmCount.toLocaleString("en")} kingdoms, empires, republics and confederacies,
           each with its rulers, its wars and its turning points. The line under each one places it in all of
           recorded history.
         </p>
@@ -183,6 +190,18 @@ const jsonLd = {
           </p>
         {/if}
       {/if}
+
+      <!-- Every realm as a plain link in the page itself: the register above needs scripts and shows
+           80 at a time, which search engines do not press through. -->
+      <details class="dir-az">
+        <summary class="text-link">All {realmCount.toLocaleString("en")} realms, A to Z</summary>
+        {#each data.letters as group (group.letter)}
+          <h2>{group.letter}</h2>
+          <ul>
+            {#each group.realms as [slug, name] (slug)}<li><a href={polityHref(slug)}>{name}</a></li>{/each}
+          </ul>
+        {/each}
+      </details>
     </section>
 </main>
 
@@ -334,6 +353,39 @@ const jsonLd = {
   }
   .dir-more-wrap {
     margin: 28px 0 0;
+  }
+  .dir-az {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ink);
+  }
+  .dir-az summary {
+    cursor: pointer;
+  }
+  .dir-az h2 {
+    font: var(--type-heading);
+    margin: 28px 0 8px;
+  }
+  .dir-az ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 220px;
+    column-gap: 32px;
+  }
+  .dir-az li {
+    break-inside: avoid;
+  }
+  .dir-az a {
+    display: block;
+    padding: 4px 0;
+    font-family: var(--serif);
+    font-size: var(--fs-text);
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .dir-az a:hover {
+    color: var(--rubric-ink);
   }
   /* Finger-sized filters on phones and tablets; each word grows upward so its underline stays put. */
   @media (max-width: 600px), (pointer: coarse) {

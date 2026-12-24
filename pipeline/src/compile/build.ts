@@ -78,6 +78,7 @@ import { compileAllThematicInsightShards } from "./insight-shards.ts";
 import { compileLandOutline } from "./land-outline.ts";
 import { attachFurtherReadingQuotes, buildLiteratureArchivesShard } from "./literature-archives.ts";
 import { resolveCleanWikiArticle } from "./llm-batch.ts";
+import { datePages } from "./page-dates.ts";
 import {
   assignDossierHostPolities,
   buildAllPolityBriefs,
@@ -382,10 +383,10 @@ function pruneSources(
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
-  lastMod: string,
+  lastChanged: ReadonlyMap<string, string>,
   catalog: SeoCatalog,
 ): void {
-  emitSeoFiles(webStatic, siteUrl, lastMod, catalog);
+  emitSeoFiles(webStatic, siteUrl, lastChanged, catalog);
   writeFileSync(
     join(webStatic, "_headers"),
     `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/og/*\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n\n/manifest.webmanifest\n  Cache-Control: public, max-age=86400\n  Content-Type: application/manifest+json; charset=utf-8\n\n/service-worker.js\n  Cache-Control: no-cache\n\n/icons/*\n  Cache-Control: public, max-age=604800\n\n/screenshots/*\n  Cache-Control: public, max-age=604800\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
@@ -743,7 +744,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
-  compileShortHistories(rootDir, apiOutData, apiOutWeb);
+  const { stories } = compileShortHistories(rootDir, apiOutData, apiOutWeb);
   const entitySlugs = writeEntitiesWithVisionGuides(
     rootDir,
     apiOutData,
@@ -910,12 +911,32 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
-  emitEdgeAndSeoFiles(webStatic, siteUrl, generatedAt.slice(0, 10), {
+  const politySlugs = polityResult.briefs.map((b) => b.slug);
+  const pageRecords = (page: string, folder: string, slugs: readonly string[]) =>
+    slugs.map((slug) => ({ path: `/${page}/${slug}`, record: `${folder}/${slug}.json` }));
+  const lastChanged = datePages(
+    join(dataDir, "research/page-dates.json"),
+    apiOutData,
+    [
+      ...pageRecords("dossier", "dossiers", dossierSlugs),
+      ...pageRecords("trail", "trails", trailSlugs),
+      ...pageRecords(
+        "story",
+        "stories",
+        stories.map((s) => s.slug),
+      ),
+      ...pageRecords("polity", "polities", politySlugs),
+      ...pageRecords("entity", "entities", entitySlugs),
+    ],
+    (process.env.PALIMPSEST_BUILD_TIME ?? new Date().toISOString()).slice(0, 10),
+  );
+  emitEdgeAndSeoFiles(webStatic, siteUrl, lastChanged, {
     stats,
     dossiers: dossierSeo,
     trails: validatedTrails.map((t) => ({ slug: t.slug, title: t.title, hook: t.hook })),
+    stories,
     entitySlugs,
-    politySlugs: polityResult.briefs.map((b) => b.slug),
+    politySlugs,
   });
 
   console.log(

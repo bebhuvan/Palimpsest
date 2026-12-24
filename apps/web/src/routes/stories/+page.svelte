@@ -40,6 +40,7 @@ const jsonLd = {
   title="Short Histories — Palimpsest"
   description="Crisp, deeply sourced short histories across science, botany, astronomy, everyday objects, poetry, law, and lost archives."
   canonicalPath="/stories"
+  ogCard="stories"
   {jsonLd}
 />
 

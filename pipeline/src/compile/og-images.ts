@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
@@ -12,6 +12,7 @@ import {
   LandOutlineSchema,
   OriginTrailsSchema,
   PolitiesIndexSchema,
+  ShortHistoriesIndexSchema,
   SLIDER_MAX,
   type WorldRegion,
   type Year,
@@ -519,6 +520,14 @@ function collectCards(apiDir: string): OgCard[] {
       dek: "Kingdoms, empires, republics and confederacies, each with its rulers, its wars and its turning points.",
     },
     {
+      path: "stories",
+      span: allHistory,
+      when: "3400 BCE to today",
+      kicker: "Short histories",
+      title: "Stories behind the map",
+      dek: "Two-to-four-minute readings on the people, plants, instruments, laws and accidents that braided the world together.",
+    },
+    {
       path: "culture",
       span: allHistory,
       when: "3400 BCE to today",
@@ -573,6 +582,17 @@ function collectCards(apiDir: string): OgCard[] {
       route: t.stops.map((stop) => stop.coords),
     });
   }
+  for (const story of ShortHistoriesIndexSchema.parse(read("stories-index.json")).stories) {
+    cards.push({
+      path: `story/${story.slug}`,
+      kicker: "Short history",
+      title: story.title,
+      dek: story.dek,
+      span: [story.year, story.year],
+      coords: story.coords,
+      region: story.region,
+    });
+  }
   for (const p of PolitiesIndexSchema.parse(read("polities-index.json"))) {
     if (!p.slug) continue;
     cards.push({
@@ -608,9 +628,11 @@ export async function buildOgImages(
   const apiDir = join(webStatic, "api/v1");
   const cards = collectCards(apiDir).filter((c) => opts.only?.(c.path) ?? true);
   const concurrency = opts.concurrency ?? 6;
-  const land = LandOutlineSchema.parse(
-    JSON.parse(readFileSync(join(apiDir, "land.json"), "utf8")),
-  ).rings;
+  // Built from an optional raw file (README "Map land and terrain"); without it globes draw no land.
+  const landPath = join(apiDir, "land.json");
+  const land = existsSync(landPath)
+    ? LandOutlineSchema.parse(JSON.parse(readFileSync(landPath, "utf8"))).rings
+    : [];
   const fonts = loadOgFonts();
   let next = 0;
   const worker = async () => {

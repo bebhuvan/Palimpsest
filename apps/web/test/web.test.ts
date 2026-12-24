@@ -30,6 +30,7 @@ import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
+import { searchDescription, searchTitle } from "../src/lib/seo-text.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
 import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 import { decide, parseByteRange } from "../src/service-worker/route.ts";
@@ -525,5 +526,18 @@ describe("service worker decide", () => {
     expect(req("https://palimpsest.world/_app/immutable/start.js")).toBe("shell");
     expect(req("https://palimpsest.world/api/v1/search?q=paris")).toBe("data");
     expect(req("https://upload.wikimedia.org/x.jpg", { destination: "image" })).toBe("image");
+  });
+});
+
+describe("search result text", () => {
+  it("drops the site name from long titles and ends descriptions on a whole sentence or word", () => {
+    expect(searchTitle("Xuanzang — Palimpsest")).toBe("Xuanzang — Palimpsest");
+    const long = "150 CE: Rome, Kushan Gandhara, Eastern Han and the plague";
+    expect(searchTitle(`${long} — Palimpsest`)).toBe(long);
+    const sentence = `${"word ".repeat(22)}end.`;
+    expect(searchDescription(`${sentence} ${"more ".repeat(20)}`)).toBe(sentence);
+    const cut = searchDescription("abcdefg, ".repeat(30));
+    expect(cut.length).toBeLessThanOrEqual(160);
+    expect(cut).toMatch(/abcdefg…$/);
   });
 });

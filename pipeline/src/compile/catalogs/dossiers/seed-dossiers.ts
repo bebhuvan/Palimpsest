@@ -16,6 +16,7 @@ import {
 } from "../../../sources/index.ts";
 import type { Vault } from "../../../vault/index.ts";
 import { buildCoreCatalogDossiers } from "../../auto-dossiers.ts";
+import { corrected } from "../../corrections.ts";
 import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "../../seed-sources.ts";
 import { enrichSerendipityBridges, wireArcDossierDoors } from "../../serendipity-graph.ts";
 import { applyVaultSyntheses } from "../../synthesis.ts";
@@ -1478,7 +1479,7 @@ export async function buildSeedContent(
     ...coreCompiled.dossiers,
   ];
   await applyS3Enrichments(dossiers, archives, museumById, vault);
-  const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers, {
+  const { entities: harvested, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers, {
     entitySeeds: coreCompiled.entitySeeds,
     multilingualKeys: coreCompiled.multilingualKeys,
   });
@@ -1488,6 +1489,8 @@ export async function buildSeedContent(
   if (options.applySynthesis !== false) {
     await applyVaultSyntheses(vault, dossiers);
   }
+  for (const [i, dossier] of dossiers.entries()) dossiers[i] = corrected("dossier", dossier);
+  const entities = harvested.map((entity) => corrected("entity", entity));
 
   return {
     dossiers,

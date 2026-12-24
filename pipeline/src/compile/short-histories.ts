@@ -15,6 +15,7 @@ import {
   type WorldRegion,
 } from "@palimpsest/schema";
 import { completeJsonObject } from "../sources/index.ts";
+import { corrected } from "./corrections.ts";
 import { writeJsonDual } from "./ground-and-d1.ts";
 
 interface ShortHistorySeed {
@@ -3247,7 +3248,7 @@ export function compileShortHistories(
   const stories = [...staged.values()].sort((a, b) => a.year - b.year);
   const summaries: ShortHistorySummary[] = [];
   for (const story of stories) {
-    const validated = ShortHistorySchema.parse(story);
+    const validated = ShortHistorySchema.parse(corrected("story", story));
     writeJsonDual(apiOutData, apiOutWeb, `stories/${validated.slug}.json`, validated);
     summaries.push({
       slug: validated.slug,

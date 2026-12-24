@@ -2,7 +2,8 @@
 /**
  * One map held still behind a column of scenes. Scrolling is the only control: it moves the camera,
  * changes the colour of the sea and pushes the wave outwards, so the reader sets the pace and can
- * always go back. Nothing plays by itself.
+ * always go back. Nothing plays by itself. On an upright phone the map fills the screen and the words
+ * hold still at its foot, one scene giving way to the next, so they never travel across the map.
  */
 import type { Coords } from "@palimpsest/schema";
 import { onMount } from "svelte";
@@ -33,13 +34,18 @@ const { scenes, origin, cite, opening }: Props = $props();
 const HANDOVER = 0.36;
 /** How far through a scene its wave has arrived. */
 const ARRIVAL = 0.5;
-const PHONE = "(max-width: 900px)";
+const PHONE = "(max-width: 900px) and (orientation: portrait)";
+/** On a phone a scene begins once the one before has all but left the top of the screen. */
+const PHONE_LINE = 0.12;
 const INK = { dark: "#121417", light: "#f3f4f6", accent: "#e0482c", accentOnDark: "#ff6a4d" };
 
 let stageEl: HTMLElement | undefined = $state();
 let mapEl: HTMLElement | undefined = $state();
 let canvasEl: HTMLCanvasElement | undefined = $state();
 let sceneEls: HTMLElement[] = $state([]);
+let titleEl: HTMLElement | undefined = $state();
+let wordEls: HTMLElement[] = $state([]);
+let live = $state(false);
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
@@ -80,6 +86,49 @@ function readingPlace(line: number): { index: number; within: number } {
   return { index: 0, within: first ? Math.max(0, Math.min(1, (line - first.top) / first.height)) : 0 };
 }
 
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+
+/**
+ * Phone only. The words of the scene being left are gone before the next scene's arrive, and a
+ * stage's first and last words keep clear of what comes before and after it on the page.
+ */
+function showWords(index: number, t: number, h: number) {
+  const stage = stageEl?.getBoundingClientRect();
+  const first = sceneEls[0]?.getBoundingClientRect();
+  if (!stage || !first) return;
+  const entered = clamp((h * PHONE_LINE - first.top) / (h * 0.1));
+  const leaving = clamp((stage.bottom - h) / (h * 0.1));
+  wordEls.forEach((el, i) => {
+    const last = index === scenes.length - 1;
+    let shown = 0;
+    if (i === index) shown = last ? 1 : clamp(1 - t / 0.45);
+    else if (i === index + 1) shown = clamp((t - 0.55) / 0.45);
+    el.style.setProperty("--shown", String(shown * entered * leaving));
+  });
+}
+
+/** The height left clear above a scene's words on a phone; the map is framed in it. */
+function clearAbove(index: number): number {
+  const first = wordEls[index]?.firstElementChild;
+  const clear = first instanceof HTMLElement ? first.offsetTop : 0;
+  if (index > 0 || !titleEl) return clear;
+  // Under the title the map is framed above it, and settles as the title scrolls away.
+  return titleEl.offsetTop + (clear - titleEl.offsetTop) * titleGone();
+}
+
+/** How far the title has scrolled up a phone's screen: 0 at rest, 1 when it reaches the top. */
+function titleGone(): number {
+  if (!titleEl || !stageEl) return 1;
+  return clamp(-stageEl.getBoundingClientRect().top / titleEl.offsetTop);
+}
+
+/** The first scene's marks step out of the way while the title passes over them. */
+function underTitle(h: number): number {
+  const first = sceneEls[0]?.getBoundingClientRect();
+  if (!titleEl || !first) return 1;
+  return Math.max(clamp(1 - titleGone() / 0.2), clamp((h * 0.35 - first.top) / (h * 0.15)));
+}
+
 function draw(land: Land | null) {
   const ctx = canvasEl?.getContext("2d");
   if (!ctx || !canvasEl || !stageEl || !mapEl) return;
@@ -92,7 +141,7 @@ function draw(land: Land | null) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
   const phone = window.matchMedia(PHONE).matches;
-  const { index, within } = readingPlace(window.innerHeight * (phone ? 0.78 : 0.5));
+  const { index, within } = readingPlace(phone ? h * PHONE_LINE : window.innerHeight * 0.5);
   const scene = scenes[index];
   if (!scene) return;
   const next = scenes[index + 1] ?? scene;
@@ -110,14 +159,17 @@ function draw(land: Land | null) {
   stageEl.style.setProperty("--on-ground", ink);
 
   // The words keep the left of a wide screen; the map is framed in what is left.
-  const room = phone ? Math.min(w, h) : Math.min(w * 0.58, h);
-  const r0 = radiusFor(scene, room);
-  const r1 = radiusFor(next, room);
+  const clear = phone ? clearAbove(index) : h;
+  const nextClear = phone ? clearAbove(Math.min(index + 1, scenes.length - 1)) : h;
+  const across = phone ? w : w * 0.58;
+  const r0 = radiusFor(scene, Math.min(across, clear));
+  const r1 = radiusFor(next, Math.min(across, nextClear));
+  if (phone) showWords(index, t, h);
   const view: View = {
     centre: between(scene.camera.at, next.camera.at, t),
     radius: r0 * (r1 / r0) ** t,
     x: phone ? w / 2 : w * 0.69,
-    y: h / 2,
+    y: (clear + (nextClear - clear) * t) / 2,
   };
   ctx.fillStyle = colours.ground;
   ctx.fillRect(0, 0, w, h);
@@ -130,19 +182,21 @@ function draw(land: Land | null) {
     drawFront(ctx, view, origin, from + (to - from) * run, accent);
     ctx.globalAlpha = 1;
   }
+  const seen = phone && index === 0 ? underTitle(h) : 1;
   const family = getComputedStyle(mapEl).fontFamily;
   for (const { mark, alpha } of blendMarks(scene, next, t)) {
     drawMark(ctx, view, mark, {
       ink,
       accent: mark.kind === "sun" ? "#1b6f59" : accent,
       family,
-      alpha,
+      alpha: alpha * seen,
       focal: mark.at[0] === origin[0] && mark.at[1] === origin[1],
     });
   }
 }
 
 onMount(() => {
+  live = true;
   let land: Land | null = null;
   let frame = 0;
   const queue = () => {
@@ -171,6 +225,7 @@ onMount(() => {
 
 <section
   class="stage"
+  class:live
   bind:this={stageEl}
   style:--ground={scenes[0]?.palette.ground}
   style:--on-ground={isDark(scenes[0]?.palette.ground ?? "#ffffff") ? INK.light : INK.dark}
@@ -179,13 +234,13 @@ onMount(() => {
   <div class="scenes">
     {#if opening}
       <header class="opening">
-        <h1>{opening.title}</h1>
+        <h1 bind:this={titleEl}>{opening.title}</h1>
         <p class="dek">{opening.dek}</p>
       </header>
     {/if}
     {#each scenes as scene, i (scene.id)}
       <article class="scene" id={scene.id} bind:this={sceneEls[i]}>
-        <div class="words">
+        <div class="words" bind:this={wordEls[i]}>
           {#if scene.when}<p class="when">{scene.when}</p>{/if}
           {#if scene.figure}<p class="figure">{scene.figure}</p>{/if}
           {#if scene.quote}
@@ -323,26 +378,63 @@ onMount(() => {
   sup a:hover {
     text-decoration: underline;
   }
-  /* On a phone the map holds the top half and the words pass below it, never across it. */
-  @media (max-width: 900px) {
+  /* A phone on its side keeps the wide layout, with a narrower column. */
+  @media (max-width: 900px) and (orientation: landscape) {
+    .scene {
+      max-width: 42vw;
+    }
+  }
+  /* Upright, the map is the whole screen. Its height is the largest the screen gets and the words'
+     the smallest, so neither jumps when the browser's address bar slides away. */
+  @media (max-width: 900px) and (orientation: portrait) {
     .map {
-      z-index: 1;
-      height: 50svh;
+      height: 100lvh;
     }
     .scenes {
-      margin-top: 0;
-    }
-    .opening,
-    .scene {
-      justify-content: flex-start;
-      max-width: 34em;
-      padding-top: var(--s-7);
+      margin-top: -100lvh;
     }
     .opening {
-      min-height: 44svh;
+      justify-content: flex-end;
+      min-height: 82svh;
+      padding-bottom: var(--s-8);
     }
     .scene {
-      min-height: 92svh;
+      min-height: 115svh;
+    }
+    .scene:last-child {
+      min-height: 200svh;
+    }
+    .live .words {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 100svh;
+      max-width: 34em;
+      padding: 0 var(--page-x) calc(var(--s-7) + env(safe-area-inset-bottom));
+      opacity: var(--shown, 0);
+    }
+    .para {
+      margin-bottom: var(--s-3);
+      font: var(--type-text);
+      line-height: 1.45;
+    }
+    .note {
+      margin-top: var(--s-1);
+      font-size: var(--fs-data);
+    }
+    .quote {
+      margin-bottom: var(--s-4);
+    }
+    .when {
+      margin-bottom: var(--s-3);
+    }
+    .para:last-child,
+    .quote:last-child {
+      margin-bottom: 0;
     }
   }
 </style>

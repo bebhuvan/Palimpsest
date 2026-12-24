@@ -231,7 +231,7 @@ export const KRAKATOA_JOURNEY: Journey = {
       text: [],
       cites: ["morgan"],
       camera: { at: [105.6, -6.0], span: 230 },
-      palette: NIGHT,
+      palette: DARK,
       marks: [lost],
     },
     {
@@ -244,7 +244,7 @@ export const KRAKATOA_JOURNEY: Journey = {
       cites: ["table-ix"],
       camera: { at: [106, -6], span: 1500 },
       palette: SOUND,
-      marks: [origin, KARIMUNJAWA],
+      marks: [{ ...origin, side: "left" }, KARIMUNJAWA],
       front: [0, 570],
     },
     {

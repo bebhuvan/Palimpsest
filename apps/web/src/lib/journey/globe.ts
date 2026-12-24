@@ -7,7 +7,7 @@ type LandRings = readonly (readonly number[])[];
 export const EARTH_KM = 6371;
 const RAD = Math.PI / 180;
 /** Above this radius in pixels the strait's detailed coast replaces the world outline. */
-const DETAIL_RADIUS = 7000;
+const DETAIL_RADIUS = 6000;
 
 export interface View {
   centre: Coords;
@@ -126,7 +126,10 @@ export function drawGlobe(
   const project = projector(view);
   ctx.fillStyle = colours.land;
   ctx.beginPath();
+  // Close in on the tropics, Antarctica is only a sliver on the horizon, under the words.
+  const cropped = view.radius > ctx.canvas.clientWidth * 0.62;
   for (const ring of view.radius > DETAIL_RADIUS ? land.strait : land.world) {
+    if (cropped && (ring[1] ?? 0) < -60) continue;
     traceRing(ctx, ring, project, view);
   }
   ctx.fill();

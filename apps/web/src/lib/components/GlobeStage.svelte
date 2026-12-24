@@ -1179,6 +1179,8 @@ function mapCovers(container: HTMLElement): Box[] {
  */
 function refreshLabels() {
   if (!map || !mapReady || politiesForLabels.length === 0) return;
+  // A name placed mid-flight stays where the map was: the Kazakh Khanate over the Netherlands.
+  if (map.isMoving()) return;
   const { clientWidth: viewW, clientHeight: viewH } = map.getContainer();
   // The map goes idle again whenever any source settles, not only after a move; placing the same
   // names for the same view twice was a large share of a cold load's main-thread time.

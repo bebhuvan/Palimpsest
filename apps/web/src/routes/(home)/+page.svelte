@@ -108,7 +108,7 @@ async function open(ev: MouseEvent) {
 />
 
 <main>
-  <section class="globe own-day" class:night aria-label="The world in a year">
+  <section class="globe" class:night aria-label="The world in a year">
     <SiteHeader over={night ? "dark" : "bright"} onSurprise={chance} />
     <h1 class="visually-hidden">Palimpsest, an atlas of world history</h1>
     <SeaGlobe bind:this={globe} stories={data.stories} {at} eras={data.eras} onPick={show} />
@@ -146,7 +146,7 @@ async function open(ev: MouseEvent) {
 
   <nav aria-label="Seven stories">
     {#each bands as s (s.slug)}
-      <a class="band own-day" class:dark={s.temper === "night"} href={`/dossier/${s.slug}`} style:background={TEMPER_SEA[s.temper]}>
+      <a class="band" class:dark={s.temper === "night"} href={`/dossier/${s.slug}`} style:background={TEMPER_SEA[s.temper]}>
         <b>{Math.abs(s.year)}</b>
         <span>{s.name}</span>
       </a>

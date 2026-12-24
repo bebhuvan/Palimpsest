@@ -224,7 +224,7 @@ onMount(() => {
 </script>
 
 <section
-  class="stage own-day"
+  class="stage"
   class:live
   bind:this={stageEl}
   style:--ground={scenes[0]?.palette.ground}

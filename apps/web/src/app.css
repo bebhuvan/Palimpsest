@@ -8,12 +8,7 @@
  * the interface; colour means a lens and nothing else; vermilion only for action, chance and
  * "you are here"; the map is real relief with soft realm tints, and it is the centrepiece.
  */
-
-/* The colours. `.own-day` works them out again on an element that sets its own color-scheme (a cover
-   keeps its story's colours whatever the reader's Day or Night): for older browsers the build turns
-   light-dark() into variables, and those settle where the token is declared, not where it is used. */
-:root,
-.own-day {
+:root {
   /* Ground and ink. Dark mode (system or the Index toggle) swaps each token for its night value
      through light-dark(); the mockups are day-only, so night is a faithful inversion, not a style. */
   --paper: light-dark(#ffffff, #0f1216);
@@ -59,9 +54,7 @@
   --kind-object: light-dark(#1b6f59, #6fd3a3);
   --kind-polity: light-dark(#3a3f46, #c4c9d0);
   --same-sky: light-dark(#1b6f59, #6fd3a3);
-}
 
-:root {
   /* The map (also read by GlobeStage's MapLibre style through getComputedStyle). Pale relief on a
      blue sea, the shallows lighter near the coast; realms are soft multiply tints, no borders. */
   --map-sea: #7cc6ec;

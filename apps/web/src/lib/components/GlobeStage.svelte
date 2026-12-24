@@ -2203,7 +2203,6 @@ onMount(() => {
     color: var(--map-place);
     font-family: var(--serif);
     font-size: var(--fs-small);
-    font-style: italic;
     line-height: 1.1;
     text-shadow: var(--halo);
     white-space: nowrap;

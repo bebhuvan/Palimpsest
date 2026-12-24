@@ -59,9 +59,7 @@ const latest = $derived(passed[0]);
   h1 {
     margin: 0;
     font: var(--type-label);
-    text-transform: uppercase;
-    letter-spacing: 0.085em;
-    color: var(--faint);
+    color: var(--ink);
   }
   button {
     padding: 0;
@@ -85,10 +83,8 @@ const latest = $derived(passed[0]);
   }
   .year {
     margin-top: var(--s-6);
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    font-style: italic;
     color: var(--muted);
+    font: var(--type-title);
   }
   .title {
     margin-top: var(--s-2);

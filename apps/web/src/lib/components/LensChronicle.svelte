@@ -58,9 +58,7 @@ const last = $derived(entries[entries.length - 1]);
   h2 {
     margin: 0;
     font: var(--type-label);
-    text-transform: uppercase;
-    letter-spacing: 0.085em;
-    color: var(--faint);
+    color: var(--ink);
   }
   .span {
     margin: var(--s-2) 0 var(--s-3);

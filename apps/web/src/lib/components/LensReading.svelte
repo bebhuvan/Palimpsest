@@ -113,9 +113,7 @@ const QUESTION: Record<MapLens, string> = {
   }
   .label {
     font: var(--type-label);
-    text-transform: uppercase;
-    letter-spacing: 0.085em;
-    color: var(--faint);
+    color: var(--ink);
     margin: 0;
   }
   .head {
@@ -152,7 +150,6 @@ const QUESTION: Record<MapLens, string> = {
     margin: var(--s-4) 0 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    font-style: italic;
     color: var(--muted);
   }
   .lead {
@@ -165,7 +162,6 @@ const QUESTION: Record<MapLens, string> = {
   }
   .waiting {
     color: var(--faint);
-    font-style: italic;
   }
   .entries,
   .cargo {
@@ -225,7 +221,6 @@ const QUESTION: Record<MapLens, string> = {
   .when {
     font-family: var(--serif);
     font-size: var(--fs-data);
-    font-style: italic;
     color: var(--muted);
   }
   .sub {

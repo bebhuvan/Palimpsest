@@ -27,6 +27,7 @@ import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
 import { nearNames } from "../src/lib/near-spelling.ts";
+import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
 import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
@@ -567,5 +568,37 @@ describe("lifetimes read from date labels", () => {
     const items = [{ name: "Samarkand" }, { name: "Michelangelo" }, { name: "Kyoto" }];
     expect(nearNames("Samarkhand", items)).toEqual([{ name: "Samarkand" }]);
     expect(nearNames("Tenochtitlan", items)).toEqual([]);
+  });
+});
+
+describe("notebook", () => {
+  const page = (path: string, year: Year, note = "") => ({
+    path,
+    kind: "Dossier",
+    title: "Trade & {coins}",
+    year,
+    sources: [{ title: "Shared source", url: "https://a.test/x_y" }],
+    note,
+    kept: "2026-12-24",
+  });
+
+  it("reads back only well-formed pages of this site, earliest first", () => {
+    const good = [page("/dossier/b", 1500), page("/entity/a", -300)];
+    const bad = [{ ...page("//evil.test", 1) }, { path: "/dossier/x" }, null];
+    const read = readNotebook(JSON.stringify([...good, ...bad]));
+    expect(read.map((p) => p.path)).toEqual(["/entity/a", "/dossier/b"]);
+    expect(readNotebook("{broken")).toEqual([]);
+  });
+
+  it("exports each source once, escaped for BibTeX and one field to a line for RIS", () => {
+    const pages = [page("/dossier/a", 1, "50% of it\nER  - "), page("/dossier/b", 2)];
+    const bib = exportNotebook(pages, "bib", "https://p.test");
+    expect(bib.match(/@misc/g)).toHaveLength(3);
+    expect(bib).toContain("title = {Trade \\& \\{coins\\} (Palimpsest)}");
+    expect(bib).toContain("url = {https://a.test/x_y}");
+    expect(bib).toContain("annote = {50\\% of it ER -}");
+    const ris = exportNotebook(pages, "ris", "https://p.test");
+    expect(ris.match(/^ER {2}- /gm)).toHaveLength(3);
+    expect(exportNotebook(pages, "md", "https://p.test")).toContain("Dossier, 1 CE.");
   });
 });

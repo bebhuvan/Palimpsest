@@ -12,6 +12,7 @@ const GROUPS = [
       { href: "/world", label: "Years side by side" },
       { href: "/entity", label: "People by lifetime" },
       { href: "/culture", label: "Cultural almanac" },
+      { href: "/notebook", label: "Your notebook" },
     ],
   },
   {

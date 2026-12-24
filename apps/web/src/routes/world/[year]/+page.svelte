@@ -1,5 +1,6 @@
 <script lang="ts">
 import { formatYear, formatYearSpan, worldYearSlug, type Year } from "@palimpsest/schema";
+import KeepButton from "#lib/components/KeepButton.svelte";
 import PlateMap from "#lib/components/PlateMap.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
@@ -101,6 +102,7 @@ const next = $derived([
         {#if world.prev !== null}<a class="act" href={worldHref(world.prev)}>← {formatYear(world.prev)}</a>{/if}
         <a class="act" href="/world">All years</a>
         {#if world.next !== null}<a class="act" href={worldHref(world.next)}>{formatYear(world.next)} →</a>{/if}
+        <KeepButton page={{ path: worldHref(world.year), kind: "Year", title: `The world in ${name}`, year: world.year, sources: [] }} />
       </nav>
     </div>
   </header>

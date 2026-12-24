@@ -24,6 +24,7 @@ import {
   splitCausalBeats,
   titleParts,
 } from "#lib/dossier-view.ts";
+import { keptSources } from "#lib/notebook.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
@@ -329,6 +330,7 @@ async function copyText(kind: "cite" | "share") {
   </header>
 
   <CoverColophon
+    page={{ path: `/dossier/${dossier.slug}`, kind: "Dossier", title: dossier.title, year: dossier.focalYear, sources: keptSources(dossier.sources) }}
     {globeHref}
     extra={null}
     counts={[]}

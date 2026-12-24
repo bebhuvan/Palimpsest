@@ -17,6 +17,7 @@ import CoverColophon from "./CoverColophon.svelte";
 import MiniGlobe from "./MiniGlobe.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 import SourceList from "./SourceList.svelte";
+import { keptSources } from "#lib/notebook.ts";
 import { polityHref } from "#lib/polity-href.ts";
 
 interface Props {
@@ -185,6 +186,7 @@ async function copyCitation(kind: "cite" | "share") {
   </div>
 
   <CoverColophon
+    page={{ path: polityHref(brief.slug), kind: "Realm", title: brief.name, year: brief.peakYear, sources: keptSources(brief.sources) }}
     {globeHref}
     extra={brief.dossierSlug ? { href: `/dossier/${brief.dossierSlug}`, label: "Read the dossier" } : null}
     {counts}

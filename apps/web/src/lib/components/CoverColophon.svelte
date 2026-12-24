@@ -1,6 +1,11 @@
 <script lang="ts">
 /** The line under a record's cover: actions in words, then what the record is built from. */
+import type { KeepablePage } from "#lib/notebook.ts";
+import KeepButton from "./KeepButton.svelte";
+
 interface Props {
+  /** The page as the reader's notebook keeps it. */
+  page: KeepablePage;
   globeHref: string;
   /** One more door, such as the realm almanac or the story dossier. */
   extra?: { href: string; label: string } | null;
@@ -13,13 +18,14 @@ interface Props {
   textSize?: { value: number; onNext: () => void } | undefined;
 }
 
-const { globeHref, extra = null, counts, copied, onCopy, facts = [], textSize }: Props = $props();
+const { page, globeHref, extra = null, counts, copied, onCopy, facts = [], textSize }: Props = $props();
 </script>
 
 <div class="colophon">
   <div class="actions">
     <a href={globeHref} class="act primary">Open on the globe</a>
     {#if extra}<a href={extra.href} class="act">{extra.label}</a>{/if}
+    <KeepButton {page} />
     <button type="button" class="act" onclick={() => onCopy("cite")}>{copied === "cite" ? "Citation copied" : "Cite"}</button>
     <button type="button" class="act" onclick={() => onCopy("share")}>{copied === "share" ? "Link copied" : "Share"}</button>
     {#if textSize}

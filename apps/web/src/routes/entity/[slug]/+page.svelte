@@ -16,6 +16,7 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import SameYears from "#lib/components/SameYears.svelte";
 import RelationName from "#lib/components/RelationName.svelte";
+import KeepButton from "#lib/components/KeepButton.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import WhereNext from "#lib/components/WhereNext.svelte";
@@ -25,6 +26,7 @@ import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import { REGION_TONE } from "#lib/glaze.ts";
+import { keptSources } from "#lib/notebook.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -336,6 +338,7 @@ const elsewhere = $derived.by(() => {
       <div class="actions">
         <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
         <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
+        <KeepButton page={{ path: `/entity/${entity.slug}`, kind: KIND_META[entity.kind].label, title: entity.name, year: entity.focalYear, sources: keptSources([...(wikiSource ? [wikiSource] : []), ...otherSources]) }} />
       </div>
     </div>
   </section>

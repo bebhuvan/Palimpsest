@@ -11,7 +11,7 @@ interface Props {
   search?: Snippet;
   /** The home page's Wander (open a story by chance); elsewhere Wander goes home and does it there. */
   onSurprise?: () => void;
-  current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "about";
+  current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about";
 }
 
 const { search, onSurprise, current }: Props = $props();
@@ -55,6 +55,7 @@ const NAV: readonly { id: string; label: string; href: string; line: string; ico
 const MORE = [
   { id: "world", label: "Years side by side", href: "/world" },
   { id: "people", label: "People by lifetime", href: "/entity" },
+  { id: "notebook", label: "Your notebook", href: "/notebook" },
   { id: "stories", label: "Short histories", href: "/stories" },
   { id: "explore", label: "Search everything", href: "/explore" },
   { id: "about", label: "About", href: "/about" },

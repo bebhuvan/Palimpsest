@@ -4,11 +4,13 @@ import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { citationNumbers, roman } from "#lib/dossier-view.ts";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
+import KeepButton from "#lib/components/KeepButton.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import WhereNext from "#lib/components/WhereNext.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
+import { keptSources } from "#lib/notebook.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -114,7 +116,10 @@ const jsonLd = $derived({
           {/if}
         {/each}
       </ol>
-      <a href={`/?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
+      <div class="acts">
+        <a href={`/?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
+        <KeepButton page={{ path: `/trail/${trail.slug}`, kind: "Origin trail", title: trail.title, year: trail.yearSpan[0], sources: keptSources(trail.sources) }} />
+      </div>
     </section>
   </header>
 
@@ -187,6 +192,11 @@ const jsonLd = $derived({
 <SiteFooter />
 
 <style>
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
   .trail {
     max-width: var(--frame);
     margin: 0 auto;

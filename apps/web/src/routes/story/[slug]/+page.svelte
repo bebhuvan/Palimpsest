@@ -8,6 +8,7 @@ import {
   worldYearSlug,
 } from "@palimpsest/schema";
 import DoorText from "#lib/components/DoorText.svelte";
+import KeepButton from "#lib/components/KeepButton.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import ModelNote from "#lib/components/ModelNote.svelte";
@@ -17,6 +18,7 @@ import SiteHeader from "#lib/components/SiteHeader.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
+import { keptSources } from "#lib/notebook.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -119,6 +121,7 @@ const jsonLd = $derived({
         {story.readingMinutes} min read · {story.sources.length} {story.sources.length === 1 ? "source" : "sources"} ·
         <a href={globeHref}>Open on the globe →</a>
       </p>
+      <KeepButton page={{ path: `/story/${story.slug}`, kind: "Short history", title: story.title, year: story.year, sources: keptSources(story.sources) }} />
     </div>
     <figure class="cover-globe">
       <MiniGlobe

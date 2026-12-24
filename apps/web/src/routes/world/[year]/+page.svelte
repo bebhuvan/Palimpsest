@@ -67,7 +67,7 @@ const next = $derived([
   ...(world.next !== null
     ? [{ href: worldHref(world.next), kicker: "Later", title: `The world in ${formatYear(world.next)}` }]
     : []),
-  { href: `/?year=${world.year}`, kicker: "On the globe", title: `The map of ${name}` },
+  { href: `/atlas?year=${world.year}`, kicker: "On the globe", title: `The map of ${name}` },
   { href: `/culture?year=${world.year}`, kicker: "Culture", title: `Made, sung and printed around ${name}` },
 ]);
 </script>

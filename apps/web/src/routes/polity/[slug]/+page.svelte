@@ -54,7 +54,7 @@ async function handleSelectPolity(slugOrName: string): Promise<void> {
   if (!clean) return;
   const entry = await findPolityEntry(clean);
   const targetSlug = entry?.slug ?? (/^[a-z0-9-]+$/.test(clean) ? clean : "");
-  await goto(targetSlug ? polityHref(targetSlug) : `/?polity=${encodeURIComponent(clean)}`);
+  await goto(targetSlug ? polityHref(targetSlug) : `/atlas?polity=${encodeURIComponent(clean)}`);
 }
 
 function handleSelectDossier(dSlug: string, y?: Year): void {
@@ -62,7 +62,7 @@ function handleSelectDossier(dSlug: string, y?: Year): void {
 }
 
 function handleJumpYear(y: Year): void {
-  void goto(`/?polity=${encodeURIComponent(brief.slug)}&year=${y}`);
+  void goto(`/atlas?polity=${encodeURIComponent(brief.slug)}&year=${y}`);
 }
 
 const path = $derived(polityHref(brief.slug));
@@ -148,7 +148,7 @@ const jsonLd = $derived.by(() => {
     onFlyTo={(coords) => {
       const lat = Math.round(coords[1] * 1000) / 1000;
       const lon = Math.round(coords[0] * 1000) / 1000;
-      void goto(`/?ground=${lat},${lon}&year=${brief.peakYear}`);
+      void goto(`/atlas?ground=${lat},${lon}&year=${brief.peakYear}`);
     }}
   />
 {/if}

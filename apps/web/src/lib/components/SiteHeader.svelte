@@ -11,10 +11,12 @@ interface Props {
   search?: Snippet;
   /** The home page's Wander (open a story by chance); elsewhere Wander goes home and does it there. */
   onSurprise?: () => void;
+  /** Lie clear over what is beneath: a bright sea or a dark one. */
+  over?: "bright" | "dark" | undefined;
   current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about";
 }
 
-const { search, onSurprise, current }: Props = $props();
+const { search, onSurprise, over, current }: Props = $props();
 
 const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
@@ -45,7 +47,7 @@ function setTheme(next: "light" | "dark") {
 // The header's five words (Daylight): the atlas itself, then the four ways into the record.
 // Each carries its engraved icon for the Index sheet.
 const NAV: readonly { id: string; label: string; href: string; line: string; icon: IconName }[] = [
-  { id: "atlas", label: "Atlas", href: "/", line: "The world in any year, on the globe", icon: "globe" },
+  { id: "atlas", label: "Atlas", href: "/atlas", line: "The world in any year, on the globe", icon: "globe" },
   { id: "dossiers", label: "Dossiers", href: "/explore#dossiers", line: "One place at one moment, read closely", icon: "quill" },
   { id: "realms", label: "Realms", href: "/polity", line: "Every state and empire on the map, with its almanac", icon: "peoples" },
   { id: "trails", label: "Trails", href: "/explore#trails", line: "Everyday things and the roads they travelled", icon: "routes" },
@@ -68,7 +70,7 @@ function surprise() {
   onSurprise?.();
 }
 </script>
-<header class="site-header">
+<header class="site-header" class:over class:bright={over === "bright"} class:dark={over === "dark"}>
   <a href="/" class="home">
     <span class="wide"><Wordmark /></span>
     <span class="narrow"><Wordmark size="phone" /></span>
@@ -94,7 +96,7 @@ function surprise() {
     {#if onSurprise}
       <button type="button" class="wander" onclick={onSurprise}>{@render wanderGlyph()}Wander</button>
     {:else}
-      <a class="wander" href="/?surprise">{@render wanderGlyph()}Wander</a>
+      <a class="wander" href="/atlas?surprise">{@render wanderGlyph()}Wander</a>
     {/if}
     <button type="button" class="menu" aria-label="Index" aria-haspopup="dialog" onclick={() => {
         indexOpened = true;
@@ -148,7 +150,7 @@ function surprise() {
     {#if onSurprise}
       <button type="button" class="chance" onclick={surprise}>{@render chanceRow()}</button>
     {:else}
-      <a class="chance" href="/?surprise" onclick={() => indexEl?.close()}>{@render chanceRow()}</a>
+      <a class="chance" href="/atlas?surprise" onclick={() => indexEl?.close()}>{@render chanceRow()}</a>
     {/if}
 
     <div class="index-foot">
@@ -203,6 +205,29 @@ function surprise() {
     border-bottom: 1px solid var(--line);
     background: var(--paper);
     z-index: 20;
+  }
+  /* Over a cover or the home globe: no band and no rule, one ink for every word. */
+  .site-header.over {
+    position: absolute;
+    inset: 0 0 auto;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    transition: color var(--t-panel) ease;
+  }
+  .site-header.over.bright {
+    color-scheme: light;
+  }
+  .site-header.over.dark {
+    color-scheme: dark;
+  }
+  .over :is(.nav a, .wander, .menu),
+  .over .actions :global(.search-line),
+  .over .actions :global(.search-line svg) {
+    color: var(--ink);
+  }
+  .over .actions :global(.search-line) {
+    border-bottom-color: currentColor;
   }
   .home {
     justify-self: start;

@@ -45,7 +45,7 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
     ...MAP_LENSES.map((lens) => `- ${LENS_META[lens].label}: ${LENS_META[lens].question}`),
     "",
     "## Start here",
-    link("Globe", `${siteUrl}/`, "the interactive 3D globe; add ?year=1543 to open at a year"),
+    link("Globe", `${siteUrl}/atlas`, "the interactive 3D globe; add ?year=1543 to open at a year"),
     link(
       "Explore",
       `${siteUrl}/explore`,
@@ -160,6 +160,7 @@ function formatSitemap(
     "/",
     "/explore",
     "/polity",
+    "/atlas",
     "/culture",
     "/stories",
     "/entity",

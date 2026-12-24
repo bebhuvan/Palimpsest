@@ -14,14 +14,18 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/newsreader": "5.3.0",
+    "@mapbox/vector-tile": "^3.0.0",
     "@palimpsest/schema": "*",
+    "d3-geo": "^3.1.2",
     "maplibre-gl": "^6.19.0",
+    "pbf": "^5.2.0",
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.4.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@types/d3-geo": "^3.1.1",
     "svelte": "^5.58.0",
     "svelte-check": "^4.7.8",
     "vite": "^8.3.8"

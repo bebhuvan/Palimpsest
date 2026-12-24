@@ -36,8 +36,8 @@ let dialogEl = $state<HTMLDialogElement | null>(null);
 
 const globeHref = $derived(
   work.coords
-    ? `/?ground=${work.coords[1]},${work.coords[0]}&year=${work.year}`
-    : `/?year=${work.year}`,
+    ? `/atlas?ground=${work.coords[1]},${work.coords[0]}&year=${work.year}`
+    : `/atlas?year=${work.year}`,
 );
 
 /* With a picture or a description already speaking for the work, a long excerpt (often raw OCR)

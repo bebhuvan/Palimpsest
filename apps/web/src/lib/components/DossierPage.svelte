@@ -17,6 +17,7 @@ import {
 import {
   bridgeNote,
   citationNumbers,
+  mapName,
   observeSectionToc,
   reignSpans,
   roman,
@@ -26,9 +27,12 @@ import {
 } from "#lib/dossier-view.ts";
 import { keptSources } from "#lib/notebook.ts";
 import { ARC_KIND_LABEL, bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_CENTRE, REGION_TONE } from "#lib/glaze.ts";
+import type { Cover } from "#lib/cover.ts";
+import { TEMPER_SEA, type Temper } from "#lib/tempers.ts";
 import ArchivalTableView from "./ArchivalTableView.svelte";
 import DoorText from "./DoorText.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
+import StoryCover from "./StoryCover.svelte";
 import CoverColophon from "./CoverColophon.svelte";
 import Icon from "./Icon.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
@@ -46,13 +50,15 @@ import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 
 interface Props {
   dossier: Dossier;
+  cover: Cover;
+  temper: Temper;
   plateTiles: PlateTiles;
-  /** The host realm's name as the border tiles spell it, banded on the cover map. */
+  /** The host realm's name as the border tiles spell it, banded on the map plate. */
   realm: string | null;
   onPeekEntity?: ((slug: string) => void) | undefined;
 }
 
-const { dossier, plateTiles, realm, onPeekEntity }: Props = $props();
+const { dossier, cover, temper, plateTiles, realm, onPeekEntity }: Props = $props();
 
 const ARCHIVE_LABEL: Record<Dossier["voices"][number]["archive"], string> = {
   "paper-lanterns": "Paper Lanterns",
@@ -73,12 +79,8 @@ let contentsOpen = $state(false);
 let modern = $state(false);
 let copied = $state<"cite" | "share" | null>(null);
 let aa = $state(1);
-/* The cover globe is drawn only where it shows: on a phone it is hidden, and projecting the world's
-   coastlines for nothing cost a phone a second of work on every dossier. */
-let wideCover = $state(false);
 onMount(() => {
   aa = savedTextSize();
-  wideCover = window.matchMedia("(min-width: 901px)").matches;
 });
 
 $effect(() => {
@@ -90,7 +92,7 @@ $effect(() => {
 const tone = $derived(REGION_TONE[dossier.region]);
 const title = $derived(titleParts(dossier.title));
 const drafted = $derived(Boolean(dossier.synthesisMeta));
-const globeHref = $derived(`/?dossier=${dossier.slug}&year=${dossier.focalYear}`);
+const globeHref = $derived(`/atlas?dossier=${dossier.slug}&year=${dossier.focalYear}`);
 const sup = (ids: readonly string[]) => citationNumbers(ids, dossier.sources);
 const span = $derived(formatYearSpan(dossier.yearSpan[0], dossier.yearSpan[1]));
 
@@ -117,8 +119,6 @@ const facets = $derived(
   ),
 );
 
-/** A place name as a map letters it: "Fez / Tangier (Morocco)" becomes "Fez / Tangier". */
-const mapName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 const near = (a: Coords, b: Coords) => Math.abs(a[0] - b[0]) < 0.6 && Math.abs(a[1] - b[1]) < 0.6;
 
 /** Recorded contacts are drawn and counted; two places set side by side are only read. */
@@ -274,60 +274,7 @@ async function copyText(kind: "cite" | "share") {
 {/snippet}
 
 <div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep} style:--aa={aa}>
-  <!-- The cover: where and when, the title, the dek, then the map across the full width. Its colours
-       come from the region's cover tones set on the page root. -->
-  <header class="dossier-cover">
-    <div class="cover-board">
-      <div class="cover-text">
-        <p class="cover-label"><span>{REGION_LABELS[dossier.region]}</span><span class="dates">{span}</span></p>
-        <p class="cover-year" aria-hidden="true">
-          {Math.abs(dossier.focalYear)}<span class="cover-era">{dossier.focalYear < 0 ? "BCE" : "CE"}</span>
-        </p>
-        <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
-        <p class="dek">{dossier.subtitle}</p>
-        {#if contacts.length > 0}
-          <ul class="threads" aria-label="Threads">
-            {#each contacts.slice(0, 4) as arc (arc.id)}
-              <li>
-                <i style:background={LENS_COLOR[arc.lenses[0] ?? "routes"]}></i>
-                <span class="t-name">{arc.label}</span>
-                <span class="t-route">{mapName(arc.from.name)} → {mapName(arc.to.name)}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
-      <div class="cover-globe">
-        {#if wideCover}
-        <MiniGlobe
-          center={dossier.coords}
-          arcs={contacts}
-          label={`Globe showing ${title.place} and the places its threads reach`}
-          fit
-        />
-        {/if}
-      </div>
-    </div>
-    {#if stops.length > 1}
-      <PlateMap
-        mode="night"
-        year={dossier.focalYear}
-        tiles={plateTiles}
-        {realm}
-        {stops}
-        {legs}
-        label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} outlined` : ""} and its recorded routes`}
-      />
-      <div class="plate-caption">
-        <p>Borders as in {formatYear(dossier.focalYear)}: Cliopatria. Relief: Natural Earth. Routes join recorded places; their exact line is approximate.</p>
-        <ul class="legend" aria-label="Key">
-          {#each kindsDrawn as k (k.kind)}
-            <li><span class="swatch" class:dashed={ARC_KIND_META[k.kind].dashed} style:border-color={k.color}></span>{ARC_KIND_LABEL[k.kind]}</li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
-  </header>
+  <StoryCover {dossier} {cover} {temper} />
 
   <CoverColophon
     page={{ path: `/dossier/${dossier.slug}`, kind: "Dossier", title: dossier.title, year: dossier.focalYear, sources: keptSources(dossier.sources) }}
@@ -354,6 +301,7 @@ async function copyText(kind: "cite" | "share") {
 
   <section id="briefing" class="sec opening">
     <div class="opening-text">
+      <p class="dek">{dossier.subtitle}</p>
       <h2 class="lede">{dossier.historianIntro.headline}</h2>
       <div class="reading">
         {#each introSegments as segs, i (i)}
@@ -385,7 +333,6 @@ async function copyText(kind: "cite" | "share") {
   </section>
 
   {#if dossier.connections.length > 0}
-    <!-- The map these threads are drawn on is the cover's; here they are read. -->
     <section id="connections" class="sec">
       {@render kicker("connections")}
       <h2 class="sec-title">
@@ -396,6 +343,30 @@ async function copyText(kind: "cite" | "share") {
           {title.place} beside another place
         {/if}
       </h2>
+    </section>
+    <div class="plate-row">
+    {#if stops.length > 1}
+      <PlateMap
+        mode="night"
+        sea={temper === "night" ? undefined : TEMPER_SEA[temper]}
+        year={dossier.focalYear}
+        tiles={plateTiles}
+        {realm}
+        {stops}
+        {legs}
+        label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} outlined` : ""} and its recorded routes`}
+      />
+      <div class="plate-caption">
+        <p>Borders as in {formatYear(dossier.focalYear)}: Cliopatria. Relief: Natural Earth. Routes join recorded places; their exact line is approximate.</p>
+        <ul class="legend" aria-label="Key">
+          {#each kindsDrawn as k (k.kind)}
+            <li><span class="swatch" class:dashed={ARC_KIND_META[k.kind].dashed} style:border-color={k.color}></span>{ARC_KIND_LABEL[k.kind]}</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+    </div>
+    <section class="sec threads">
       <ul class="conn-list">
         {#each [...contacts, ...comparisons] as arc (arc.id)}
           {@const compared = isComparisonArc(arc)}
@@ -718,87 +689,18 @@ async function copyText(kind: "cite" | "share") {
 </div>
 
 <style>
-  /* The cover. Its colours are custom properties set from the region on the page root. */
-  .dossier-cover {
-    background: var(--cover-bg);
-    color: var(--cover-fg);
+  /* The plate between the threads' title and the threads: that year's borders, across the page. */
+  .plate-row {
+    margin-top: var(--s-8);
   }
-  /* The Daylight cover (§13.7): the year large, the title, the dek and the threads on the left;
-     the story's globe on the right; the flat map runs full width below. */
-  .cover-board {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--gutter);
-    align-items: center;
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: var(--s-10) var(--page-x) var(--s-9);
-  }
-  .cover-text {
-    grid-column: 1 / 7;
-  }
-  .cover-globe {
-    grid-column: 7 / 13;
-    max-width: 640px;
-    justify-self: end;
-    width: 100%;
-    aspect-ratio: 1;
-  }
-  h1 {
-    font: var(--type-display);
-    max-width: 15em;
-    margin: var(--s-7) 0 var(--s-4);
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-  h1.long {
-    font: var(--type-title);
-    line-height: 1.08;
-  }
-  .h1-theme {
-    font: var(--type-title);
-    display: block;
-    margin-top: 0.3em;
-    color: var(--ink-2);
+  .plate-row :global(.plate) {
+    height: clamp(260px, 38vw, 480px);
   }
   .dek {
     font: var(--type-dek);
     max-width: 34em;
-    margin: 0;
+    margin: 0 0 var(--s-6);
     color: var(--ink-2);
-  }
-  .threads {
-    margin: var(--s-7) 0 0;
-    padding: 0;
-    list-style: none;
-    border-top: 1px solid var(--line);
-  }
-  .threads li {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: var(--s-3);
-    padding: 11px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .threads i {
-    align-self: center;
-    width: 18px;
-    height: 2px;
-  }
-  .t-name {
-    font-size: var(--fs-ui);
-    font-weight: 500;
-  }
-  .t-route {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--faint);
-    text-align: right;
-  }
-  .dossier-cover :global(.plate) {
-    height: clamp(260px, 38vw, 480px);
   }
 
   /* Every section shares the cover's frame (1312px, the page margin), so all text starts on one edge. */
@@ -1508,29 +1410,6 @@ async function copyText(kind: "cite" | "share") {
   }
 
   @media (max-width: 900px) {
-    /* Phone (§13.7): one column, 20px margins, the year at 112, the title at 38; the globe gives
-       way to the full-width flat map just below. */
-    .cover-board {
-      display: block;
-      padding: var(--s-6) 20px var(--s-6);
-    }
-    .cover-globe {
-      display: none;
-    }
-    .cover-year {
-      margin-top: var(--s-5);
-    }
-    h1 {
-      margin-top: var(--s-5);
-      font-size: var(--fs-display);
-    }
-    .threads li {
-      grid-template-columns: 22px minmax(0, 1fr);
-    }
-    .t-route {
-      grid-column: 2;
-      text-align: left;
-    }
     .sec {
       padding: 56px 20px 0;
     }

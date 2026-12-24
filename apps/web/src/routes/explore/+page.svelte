@@ -493,7 +493,7 @@ const filteredInsightEntries = $derived.by(() => {
 function insightHref(e: ThematicInsightEntry): string {
   if (e.dossierSlug) return `/dossier/${e.dossierSlug}`;
   if (e.entitySlug) return `/entity/${e.entitySlug}`;
-  if (e.politySlug) return `/?polity=${e.politySlug}`;
+  if (e.politySlug) return `/atlas?polity=${e.politySlug}`;
   return `/explore?q=${encodeURIComponent(e.title)}`;
 }
 
@@ -919,7 +919,7 @@ const jsonLd = $derived({
             </span>
             <div class="insight-doors">
               <a href={insightHref(se)} class="door-badge">{insightDoorLabel(se)}</a>
-              <a href={`/?year=${se.year}`} class="door-badge globe-door">Globe ({se.dateLabel}) →</a>
+              <a href={`/atlas?year=${se.year}`} class="door-badge globe-door">Globe ({se.dateLabel}) →</a>
             </div>
           </div>
           <p class="surprise-angle">{se.angle}</p>
@@ -1013,7 +1013,7 @@ const jsonLd = $derived({
                         <a href={insightHref(e)} class="hit-title">{e.angle}</a>
                         <span class="insight-doors">
                           <a href={insightHref(e)} class="door-badge">{insightDoorLabel(e)}</a>
-                          <a href={`/?year=${e.year}`} class="door-badge globe-door">Globe ({e.dateLabel}) →</a>
+                          <a href={`/atlas?year=${e.year}`} class="door-badge globe-door">Globe ({e.dateLabel}) →</a>
                           {#if activeInsightTheme}
                             {@const currentTheme = activeInsightTheme}
                             <button

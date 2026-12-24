@@ -64,10 +64,12 @@ const jsonLd = $derived({
 />
 
 <div class="cover-root">
-  <SiteHeader current="dossiers" />
+  <SiteHeader current="dossiers" over={data.temper === "night" ? "dark" : "bright"} />
   <main>
     <DossierPage
       dossier={data.dossier}
+      cover={data.cover}
+      temper={data.temper}
       plateTiles={data.plateTiles}
       realm={data.realm}
       onPeekEntity={(slug) => (peekSlug = slug)}

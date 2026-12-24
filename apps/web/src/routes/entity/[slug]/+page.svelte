@@ -336,7 +336,7 @@ const elsewhere = $derived.by(() => {
         </dl>
       {/if}
       <div class="actions">
-        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
+        <a href={`/atlas?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
         <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
         <KeepButton page={{ path: `/entity/${entity.slug}`, kind: KIND_META[entity.kind].label, title: entity.name, year: entity.focalYear, sources: keptSources([...(wikiSource ? [wikiSource] : []), ...otherSources]) }} />
       </div>

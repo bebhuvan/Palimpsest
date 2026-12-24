@@ -9,7 +9,7 @@ import { ATLAS_CACHE, decide, parseByteRange, pieceKey, TILE_CACHE } from "./rou
  * beside the old one and waits; the page asks the reader before swapping (see AppNotices.svelte),
  * and only then are the old edition's caches cleared.
  *
- *   shell   the built scripts, styles and fonts, the icons, the globe page and the offline page,
+ *   shell   the built scripts, styles and fonts, the icons, the home and map pages, the offline page,
  *           saved on install and served from the device first
  *   pages   pages the reader has opened, served at once and refreshed behind the scenes
  *   data    the JSON the pages read, served the same way
@@ -35,7 +35,7 @@ const IMAGE_LIMIT = 120;
 const TILE_LIMIT = 3000;
 
 const OFFLINE_PAGE = "/offline";
-const SHELL_PAGES = ["/", OFFLINE_PAGE];
+const SHELL_PAGES = ["/", "/atlas", OFFLINE_PAGE];
 // `immutable` paths are relative to the site root; the fetch handler compares URL pathnames. The
 // few static files are named here rather than taken from `assets`, which would put all ~7,800
 // files of the static folder (data, tiles, preview cards) into this script.

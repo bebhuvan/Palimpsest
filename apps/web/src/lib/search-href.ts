@@ -6,10 +6,10 @@ export function round3(value: number): number {
 }
 
 function coordsOrLensHref(hit: SearchHit, fallbackYear: Year, lens: string): string {
-  if (!hit.coords) return `/?year=${hit.year ?? fallbackYear}&lens=${lens}`;
+  if (!hit.coords) return `/atlas?year=${hit.year ?? fallbackYear}&lens=${lens}`;
   const lat = round3(hit.coords[1]);
   const lon = round3(hit.coords[0]);
-  return `/?ground=${lat},${lon}&year=${hit.year ?? fallbackYear}&lens=${lens}`;
+  return `/atlas?ground=${lat},${lon}&year=${hit.year ?? fallbackYear}&lens=${lens}`;
 }
 
 function resolveDirectHitHref(hit: SearchHit): string | undefined {

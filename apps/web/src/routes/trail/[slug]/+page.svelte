@@ -117,7 +117,7 @@ const jsonLd = $derived({
         {/each}
       </ol>
       <div class="acts">
-        <a href={`/?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
+        <a href={`/atlas?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
         <KeepButton page={{ path: `/trail/${trail.slug}`, kind: "Origin trail", title: trail.title, year: trail.yearSpan[0], sources: keptSources(trail.sources) }} />
       </div>
     </section>

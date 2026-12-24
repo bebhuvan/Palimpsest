@@ -89,6 +89,16 @@
 
   /* The type scale: thirteen named sizes, taken from the mockups. Serif sizes first. */
   --fs-numeral: clamp(112px, 12vw, 176px); /* a dossier's year */
+  /* The year on a cover and on the home globe, as wide as the screen allows; four figures, then
+     three or fewer; and the name set beside it. */
+  --fs-coveryear: min(27vw, 56vh);
+  --fs-coveryearshort: min(33vw, 62vh);
+  --fs-covername: clamp(32px, 3.5vw, 58px);
+  --fs-covernamelong: clamp(26px, 2.4vw, 40px);
+  /* The home page below its globe: one sentence, the ways in, and a story's year on its band. */
+  --fs-statement: clamp(30px, 4.3vw, 68px);
+  --fs-way: clamp(42px, 7.6vw, 120px);
+  --fs-bandyear: min(19vw, 290px);
   --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
   --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
@@ -176,6 +186,14 @@
 @media (max-width: 900px) {
   :root {
     --page-x: 20px;
+  }
+}
+
+/* A phone's cover stands the year on the width instead. */
+@media (max-width: 760px) {
+  :root {
+    --fs-coveryear: min(43vw, 38vh);
+    --fs-coveryearshort: min(47vw, 40vh);
   }
 }
 
@@ -1059,6 +1077,41 @@ h1.gz-display.long {
   font-weight: 300;
   letter-spacing: 0;
   color: var(--rubric-ink);
+}
+
+/* The year on a story's cover and on the home globe: the largest thing on the screen, in the
+   thinnest cut. A phone sets the era above the last figure, where there is room. */
+.sea-year {
+  position: absolute;
+  left: calc(var(--page-x) - 0.035em);
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--fs-coveryear);
+  font-variant-numeric: lining-nums;
+  font-weight: 200;
+  line-height: 0.74;
+  letter-spacing: -0.065em;
+  pointer-events: none;
+}
+.sea-year.short {
+  font-size: var(--fs-coveryearshort);
+}
+.sea-era {
+  position: absolute;
+  left: calc(100% + 1.4em);
+  top: 0.3em;
+  font-family: var(--sans);
+  font-size: var(--fs-ui);
+  font-weight: 450;
+  line-height: 1;
+  letter-spacing: 0;
+}
+@media (max-width: 760px) {
+  .sea-era {
+    right: 0.35em;
+    left: auto;
+    top: -2.8em;
+  }
 }
 
 /* The cross-fade between pages (routes/+layout.svelte): short, so a tap still feels immediate. */

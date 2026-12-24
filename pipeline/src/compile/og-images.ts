@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
@@ -608,9 +608,11 @@ export async function buildOgImages(
   const apiDir = join(webStatic, "api/v1");
   const cards = collectCards(apiDir).filter((c) => opts.only?.(c.path) ?? true);
   const concurrency = opts.concurrency ?? 6;
-  const land = LandOutlineSchema.parse(
-    JSON.parse(readFileSync(join(apiDir, "land.json"), "utf8")),
-  ).rings;
+  // Built from an optional raw file (README "Map land and terrain"); without it globes draw no land.
+  const landPath = join(apiDir, "land.json");
+  const land = existsSync(landPath)
+    ? LandOutlineSchema.parse(JSON.parse(readFileSync(landPath, "utf8"))).rings
+    : [];
   const fonts = loadOgFonts();
   let next = 0;
   const worker = async () => {

@@ -1,7 +1,6 @@
 <script lang="ts">
 import type { MapLens, Year } from "@palimpsest/schema";
 import { ageFor, yearLabel } from "#lib/time-bar.ts";
-import CultureDoor from "./CultureDoor.svelte";
 import LensPanel from "./LensPanel.svelte";
 
 /**
@@ -46,9 +45,6 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
 
   <LensPanel variant="list" {lens} {counts} {onSelectLens} />
 
-  <!-- The doorway to the cultural almanac, beside the year it opens on. -->
-  <CultureDoor {year} line="Writing, art and music" variant="column" />
-
   <ul class="key" aria-label="Map key">
     <li><i class="ring"></i>A story to open</li>
     <li><i class="here"></i>The story you have open</li>
@@ -60,7 +56,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: var(--s-8) 28px 28px 48px;
+    padding: var(--s-8) 28px var(--s-6) var(--s-8);
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -68,7 +64,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     flex-shrink: 0;
   }
   .year-col.compact {
-    padding: var(--s-8) var(--s-6) 28px var(--s-8);
+    padding: var(--s-8) var(--s-6) var(--s-6) var(--s-8);
   }
   .label {
     font: var(--type-label);
@@ -86,8 +82,8 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--ink);
   }
   .count {
     font-size: var(--fs-micro);
@@ -97,7 +93,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     display: flex;
     align-items: flex-start;
     gap: 6px;
-    margin: 18px 0 0;
+    margin: var(--s-7) 0 0;
     color: var(--ink);
   }
   .digits {
@@ -113,16 +109,16 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     letter-spacing: -0.045em;
   }
   .era-sign {
-    margin-top: 4px;
+    margin-top: 2px;
     font-size: var(--fs-micro);
-    letter-spacing: 0.12em;
+    letter-spacing: 0.085em;
     color: var(--rubric-ink);
   }
   .compact .era-sign {
     display: none;
   }
   .age-line {
-    margin: 14px 0 0;
+    margin: var(--s-4) 0 0;
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);

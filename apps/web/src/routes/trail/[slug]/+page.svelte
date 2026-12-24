@@ -2,8 +2,6 @@
 import { formatYear, formatYearSpan } from "@palimpsest/schema";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { citationNumbers, roman } from "#lib/dossier-view.ts";
-import Icon from "#lib/components/Icon.svelte";
-import Ornament from "#lib/components/Ornament.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -125,8 +123,8 @@ const jsonLd = $derived({
       {#each trail.stops as s, i (s.step)}
         <section id={`stop-${i + 1}`} class="stop" class:current={i === step} data-stop={i} aria-label={`${formatYear(s.year)}, ${s.placeName}`}>
           <span class="waypoint" aria-hidden="true"></span>
-          <div class="year">{formatYear(s.year)}</div>
-          <div class="place"><span class="stop-n">{roman(i + 1)}</span>{s.placeName}</div>
+          <p class="cover-year year">{Math.abs(s.year)}<span class="cover-era">{s.year < 0 ? "BCE" : "CE"}</span></p>
+          <div class="place"><span class="stop-n gz-n">{roman(i + 1)}</span>{s.placeName}</div>
           <div class="era">{s.eraLabel}</div>
           <h2>{s.headline}</h2>
           <p class="detail">
@@ -135,9 +133,7 @@ const jsonLd = $derived({
           {#if s.dossierSlug || s.entitySlug}
             <div class="stop-doors">
               {#if s.dossierSlug}
-                <a href={`/dossier/${s.dossierSlug}`} class="gz-action">
-                  <span class="gz-medal"><Icon name="arrow" size={18} /></span><span>Read the dossier for this stop</span>
-                </a>
+                <a href={`/dossier/${s.dossierSlug}`} class="text-link">Read the dossier for this stop →</a>
               {/if}
               {#if s.entitySlug}
                 <a href={`/entity/${s.entitySlug}`} class="text-link">Open record →</a>
@@ -163,15 +159,13 @@ const jsonLd = $derived({
           label={`Globe centred on ${active.placeName}, showing the trail's route`}
         />
         <figcaption>
-          <span class="cap-year tabular">{formatYear(active.year)}</span>
-          <span class="gz-meta">{active.placeName}</span>
+          <span class="gz-meta">{active.placeName}, {formatYear(active.year)}</span>
         </figcaption>
       </figure>
     {/if}
   </div>
 
   <RabbitHoleStrip wikiLinks={trail.wikiLinks} />
-  <div class="trail-ornament"><Ornament /></div>
   <section id="sources" class="sources">
     <h2>Sources</h2>
     <SourceList sources={trail.sources} />
@@ -219,8 +213,8 @@ const jsonLd = $derived({
   }
   h1 {
     font: var(--type-display);
-    margin: 20px 0 22px;
-    line-height: 0.98;
+    margin: 18px 0 20px;
+    letter-spacing: -0.02em;
   }
   .summary {
     font: var(--type-dek);
@@ -299,10 +293,6 @@ const jsonLd = $derived({
     font-family: var(--serif);
     font-size: var(--fs-small);
   }
-  .trail-ornament {
-    max-width: 760px;
-    margin-top: 96px;
-  }
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
@@ -323,8 +313,7 @@ const jsonLd = $derived({
     top: 34px;
     bottom: 40px;
     width: 1px;
-    background: var(--ink);
-    opacity: 0.5;
+    background: var(--line-strong);
   }
   .stop {
     position: relative;
@@ -336,9 +325,10 @@ const jsonLd = $derived({
     top: 34px;
     width: 13px;
     height: 13px;
+    border-radius: 50%;
     background: var(--paper);
-    border: 1.5px solid var(--ink);
-    transform: rotate(45deg);
+    border: 1.5px solid var(--ink-2);
+    box-shadow: 0 0 0 4px var(--paper);
     transition:
       background 220ms ease,
       border-color 220ms ease;
@@ -349,22 +339,20 @@ const jsonLd = $derived({
   }
   .stop-n {
     margin-right: 12px;
-    color: var(--rubric-ink);
+    font-size: var(--fs-dek);
   }
+  /* The stop's year is the cover year one step down, its era beside it, so four figures fit a phone. */
   .year {
-    font: var(--type-numeral);
-    line-height: 0.95;
-    font-variant-numeric: lining-nums;
-  }
-  .stop.current .year {
-    color: var(--rubric-ink);
+    font: var(--type-yearstop);
+    margin: 0;
+    transition: color 220ms ease;
   }
   .place {
     font: var(--type-label);
-    margin-top: 14px;
+    margin-top: 22px;
     letter-spacing: 0.085em;
     text-transform: uppercase;
-    color: var(--ink);
+    color: var(--ink-2);
   }
   .era {
     font-family: var(--serif);
@@ -408,9 +396,10 @@ const jsonLd = $derived({
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin: 28px 0 28px 12px;
-    padding: 18px 0 18px 28px;
-    border-left: 0;
+    margin: 20px 0 36px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-text);
@@ -435,13 +424,11 @@ const jsonLd = $derived({
     align-items: center;
     margin-top: 8px;
   }
-  .cap-year {
-    font: var(--type-title);
-    color: var(--rubric-ink);
-  }
   .sources {
     max-width: 760px;
-    margin-top: 36px;
+    margin-top: 72px;
+    padding-top: 20px;
+    border-top: 1px solid var(--ink);
   }
   .sources h2 {
     font: var(--type-title);
@@ -466,24 +453,20 @@ const jsonLd = $derived({
       align-items: center;
       gap: 16px;
       padding: 8px 0;
-      background: linear-gradient(var(--paper) 85%, transparent);
+      background: var(--paper);
     }
-    .route :global(svg) {
-      width: 120px;
+    .route :global(.plate) {
+      flex: none;
+      width: 104px;
     }
     .route figcaption {
       align-items: flex-start;
       margin: 0;
-    }
-    .cap-year {
-      display: none;
+      text-align: left;
     }
     .summary {
       font-size: var(--fs-dek);
     font-weight: 400;
-    }
-    .year {
-      font: var(--type-numeral);
     }
     .stop h2 {
       font: var(--type-title);

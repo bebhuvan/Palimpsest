@@ -22,12 +22,14 @@ interface Props {
 }
 
 const { items, heading = "Where next", action = null, night = true }: Props = $props();
+/** Columns on a wide screen, chosen so the last row is not one stranded entry where it can be helped. */
+const cols = $derived(items.length <= 4 ? Math.max(items.length, 3) : items.length % 4 === 0 ? 4 : 3);
 </script>
 
 <section class="where-next" class:night class:night-end={night} aria-label={heading}>
   <div class="inner">
     <h2>{heading}</h2>
-    <ol>
+    <ol style:--cols={cols}>
       {#each items as item (item.href)}
         <li>
           <a href={item.href}>
@@ -53,8 +55,8 @@ const { items, heading = "Where next", action = null, night = true }: Props = $p
     padding: 56px var(--page-x) 40px;
   }
   h2 {
-    font: var(--type-display);
-    margin: 0 0 28px;
+    font: var(--type-title);
+    margin: 0 0 24px;
   }
   ol {
     list-style: none;
@@ -63,6 +65,11 @@ const { items, heading = "Where next", action = null, night = true }: Props = $p
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
     column-gap: 40px;
+  }
+  @media (min-width: 1100px) {
+    ol {
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    }
   }
   li {
     border-top: 1px solid var(--line);

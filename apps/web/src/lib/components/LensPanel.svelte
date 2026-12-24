@@ -114,8 +114,8 @@ const GIST: Record<MapLens, string> = {
     text-transform: uppercase;
   }
   .lens-list h2 {
-    margin: 30px 0 0;
-    padding-bottom: 10px;
+    margin: var(--s-7) 0 0;
+    padding-bottom: var(--s-3);
     border-bottom: 1px solid var(--ink);
     color: var(--faint);
   }

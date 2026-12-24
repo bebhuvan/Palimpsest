@@ -387,7 +387,7 @@ function peek(ev: MouseEvent, slug: string) {
           {@const media = plate.media}
           {@const id = plate.id}
           <figure class="gz-plate">
-            <img decoding="async" src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
+            <img class="gz-pic" decoding="async" src={media.url} alt={media.alt} use:onBroken={() => (plateFailed = { ...plateFailed, [id]: true })} />
             <figcaption>{plate.name}<span>, {plate.dateLabel}</span></figcaption>
           </figure>
         {/if}

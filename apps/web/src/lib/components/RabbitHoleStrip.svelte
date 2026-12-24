@@ -96,11 +96,9 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
 
 <style>
   .rh-strip {
-    margin-top: 26px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
+    margin-top: 36px;
     display: grid;
-    gap: 18px;
+    gap: 32px;
   }
   .rh-block h2 {
     margin: 0 0 10px;
@@ -137,14 +135,15 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
     margin: 0;
     padding: 0;
     display: grid;
+    border-top: 1px solid var(--line-strong);
   }
   .rh-backlink {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 2px 12px;
-    padding: 8px 0;
+    gap: 2px 20px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--line);
     text-decoration: none;
   }

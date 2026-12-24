@@ -1462,7 +1462,7 @@ onMount(() => {
           </ol>
 
           <!-- The doorway to the year's culture, under the year's stories, so the phone sheet has it too. -->
-          <CultureDoor {year} line="What people wrote, painted and sang" variant="list" />
+          <CultureDoor {year} line="What people wrote, painted and sang" />
 
           {#if chance}
             {@const c = chance}
@@ -1640,6 +1640,7 @@ onMount(() => {
   }
   .order {
     font-size: var(--fs-data);
+    line-height: 1;
     color: var(--muted);
   }
   .stories {

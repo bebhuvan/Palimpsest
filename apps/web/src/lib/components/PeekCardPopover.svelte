@@ -233,7 +233,7 @@ const relationGroups = $derived.by(() => {
             decoding="async"
             src={url}
             alt={thumb.alt}
-            class="thumb"
+            class="thumb gz-pic"
             use:onBroken={() => {
               failedThumbs = { ...failedThumbs, [url]: true };
             }}

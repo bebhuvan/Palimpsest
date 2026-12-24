@@ -37,6 +37,7 @@ import SourceList from "./SourceList.svelte";
 import WatchList from "./WatchList.svelte";
 import { onMount } from "svelte";
 import { polityHref } from "#lib/polity-href.ts";
+import { computeAxisTicks } from "#lib/realm-timeline.ts";
 import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 
 interface Props {
@@ -134,11 +135,21 @@ const stops = $derived.by(() => {
   return out;
 });
 const legs = $derived(
-  dossier.connections.map((a) => ({ from: a.from.coords, to: a.to.coords, dashed: ARC_KIND_META[a.kind].dashed })),
+  dossier.connections.map((a) => ({
+    from: a.from.coords,
+    to: a.to.coords,
+    dashed: ARC_KIND_META[a.kind].dashed,
+    color: LENS_COLOR[a.lenses[0] ?? "routes"],
+  })),
 );
-const kindsDrawn = $derived([...new Set(dossier.connections.map((a) => a.kind))]);
+/** The key under the map: each kind of route once, in the colour its line is drawn in. */
+const kindsDrawn = $derived(
+  [...new Map(dossier.connections.map((a) => [a.kind, LENS_COLOR[a.lenses[0] ?? "routes"]])).entries()].map(
+    ([kind, color]) => ({ kind, color }),
+  ),
+);
 
-/** One plain line of facts under the cover map: the ruler that year, the routes, the sources. */
+/** One plain line of facts beside the actions: the ruler that year, the routes, the sources. */
 const facts = $derived.by(() => {
   const out: { n: string; text: string }[] = [];
   const ruler = dossier.dynastyTree.find((n) => n.startYear <= dossier.focalYear && n.endYear >= dossier.focalYear);
@@ -158,7 +169,7 @@ const line = $derived.by(() => {
   return {
     start,
     end,
-    ticks: Array.from({ length: 5 }, (_, i) => Math.round(start + (width * i) / 4)),
+    ticks: computeAxisTicks(start, end).map((t) => ({ year: t, at: ((t - start) / width) * 100 })),
     focal: dossier.focalYear >= start && dossier.focalYear <= end ? ((dossier.focalYear - start) / width) * 100 : null,
     rows: nodes.map((n) => ({
       node: n,
@@ -289,18 +300,23 @@ async function copyText(kind: "cite" | "share") {
     </div>
     {#if stops.length > 1}
       <PlateMap
-        mode="tone"
+        mode="night"
         year={dossier.focalYear}
         tiles={plateTiles}
         {realm}
         {stops}
         {legs}
-        label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} banded` : ""} and its recorded routes`}
+        label={`Map of ${title.place} in ${formatYear(dossier.focalYear)}${realm ? ` with the ${realm} outlined` : ""} and its recorded routes`}
       />
+      <div class="plate-caption">
+        <p>Borders as in {formatYear(dossier.focalYear)}: Cliopatria. Relief: Natural Earth. Routes join recorded places; their exact line is approximate.</p>
+        <ul class="legend" aria-label="Key">
+          {#each kindsDrawn as k (k.kind)}
+            <li><span class="swatch" class:dashed={ARC_KIND_META[k.kind].dashed} style:border-color={k.color}></span>{ARC_KIND_LABEL[k.kind]}</li>
+          {/each}
+        </ul>
+      </div>
     {/if}
-    <p class="facts">
-      {#each facts as f (f.text)}<span><b>{f.n}</b> {f.text}</span>{/each}
-    </p>
   </header>
 
   <CoverColophon
@@ -309,7 +325,7 @@ async function copyText(kind: "cite" | "share") {
     counts={[]}
     {copied}
     onCopy={copyText}
-    sections={toc.length}
+    {facts}
     textSize={{ value: aa, onNext: () => (aa = nextTextSize(aa)) }}
   />
 
@@ -358,42 +374,19 @@ async function copyText(kind: "cite" | "share") {
   </section>
 
   {#if dossier.connections.length > 0}
-    <section id="connections" class="plate-band night">
-      <div class="plate-head">
-        <div>
-          {@render kicker("connections")}
-          <h2 class="plate-title">
-            {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
-            {dossier.connections.length === 1 ? "thread ties" : "threads tie"} {title.place} to the wider world
-          </h2>
-        </div>
-        <ul class="legend" aria-label="Key">
-          {#each kindsDrawn as k (k)}
-            <li><span class="swatch" class:dashed={ARC_KIND_META[k].dashed}></span>{ARC_KIND_LABEL[k]}</li>
-          {/each}
-        </ul>
-      </div>
-      <PlateMap
-        mode="night"
-        year={dossier.focalYear}
-        tiles={plateTiles}
-        {realm}
-        {stops}
-        {legs}
-        label={`The routes of ${title.place} on a map of ${formatYear(dossier.focalYear)}`}
-      />
-      <p class="plate-caption">
-        <span>Borders as in {formatYear(dossier.focalYear)}, from Cliopatria. Routes join recorded places; their exact line is approximate.</span>
-        <span>Relief: Natural Earth</span>
-      </p>
-    </section>
-    <section class="sec">
-      <ul class="conn-list col">
+    <!-- The map these threads are drawn on is the cover's; here they are read. -->
+    <section id="connections" class="sec">
+      {@render kicker("connections")}
+      <h2 class="sec-title">
+        {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
+        {dossier.connections.length === 1 ? "thread ties" : "threads tie"} {title.place} to the wider world
+      </h2>
+      <ul class="conn-list">
         {#each dossier.connections as arc (arc.id)}
-          <li>
+          <li style:--thread={LENS_COLOR[arc.lenses[0] ?? "routes"]}>
             <div class="conn-when">
-              <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
               <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
+              <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
             </div>
             <span class="conn-label">{arc.label}</span>
             <span class="conn-route">{mapName(arc.from.name)} to {mapName(arc.to.name)}</span>
@@ -522,10 +515,9 @@ async function copyText(kind: "cite" | "share") {
         <div class="reign axis-row" aria-hidden="true">
           <span></span>
           <div class="reign-axis">
-            {#each line.ticks as t, i (t)}
-              {@const at = (i / (line.ticks.length - 1)) * 100}
-              {#if line.focal === null || Math.abs(at - line.focal) > 11}
-                <span style:left={`${at}%`}>{t < 0 ? `${-t} BCE` : t}</span>
+            {#each line.ticks as t (t.year)}
+              {#if line.focal === null || Math.abs(t.at - line.focal) > 9}
+                <span style:left={`${t.at}%`}>{t.year < 0 ? `${-t.year} BCE` : t.year}</span>
               {/if}
             {/each}
             {#if line.focal !== null}<span class="focal-year" style:left={`${line.focal}%`}>{formatYear(dossier.focalYear)}</span>{/if}
@@ -589,7 +581,7 @@ async function copyText(kind: "cite" | "share") {
           {@const href = e.entitySlug ? `/entity/${e.entitySlug}` : e.linkedDossierSlug ? `/dossier/${e.linkedDossierSlug}` : null}
           <article class="thing" class:has-media={Boolean(e.media)}>
             {#if e.media}
-              <img
+              <img class="gz-pic"
                 decoding="async"
                 {...responsiveImage(e.media.url)}
                 sizes="(max-width: 700px) 92vw, 560px"
@@ -599,12 +591,10 @@ async function copyText(kind: "cite" | "share") {
                 height={e.media.height}
               />
             {/if}
+            <p class="thing-label"><span class="step-kind">{KIND_LABEL[e.kind]}</span><span class="thing-date">{e.dateLabel}</span></p>
             <h3>{#if href}<a {href}>{e.name}</a>{:else}{e.name}{/if}</h3>
             <p class="thing-blurb">{e.shortBlurb}</p>
-            <dl class="register">
-              <div><dt>{KIND_LABEL[e.kind]}</dt><dd>{e.dateLabel}</dd></div>
-              {#if e.media}<div><dt>Picture</dt><dd>{e.media.credit} · {e.media.license}</dd></div>{/if}
-            </dl>
+            {#if e.media}<p class="thing-credit">{e.media.credit} · {e.media.license}</p>{/if}
           </article>
         {/each}
       </div>
@@ -794,22 +784,6 @@ async function copyText(kind: "cite" | "share") {
   .dossier-cover :global(.plate) {
     height: clamp(260px, 38vw, 480px);
   }
-  .facts {
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: 16px var(--page-x) 18px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 32px;
-    font-family: var(--sans);
-    font-size: var(--fs-small);
-    color: var(--cover-muted);
-  }
-  .facts b {
-    font-weight: 600;
-    color: var(--cover-fg);
-    font-variant-numeric: lining-nums;
-  }
 
   /* Every section shares the cover's frame (1312px, the page margin), so all text starts on one edge. */
   .sec {
@@ -839,11 +813,6 @@ async function copyText(kind: "cite" | "share") {
     letter-spacing: 0;
     text-transform: none;
     color: var(--rubric-ink);
-  }
-  .night .kn {
-    font-family: var(--sans);
-    font-style: normal;
-    font-size: var(--fs-label);
   }
   .quill {
     display: inline-flex;
@@ -960,30 +929,7 @@ async function copyText(kind: "cite" | "share") {
     display: none;
   }
 
-  /* The route plate: full width on night, with its key and an honest caption. */
-  .plate-band {
-    margin-top: 80px;
-  }
-  .plate-head {
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: 40px var(--page-x) 24px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: end;
-    gap: 16px 48px;
-  }
-  .plate-head .kicker {
-    border-top: 0;
-    padding-top: 0;
-    margin-bottom: 10px;
-  }
-  .plate-title {
-    font: var(--type-title);
-    max-width: 18em;
-    margin: 0;
-  }
+  /* The map's key and its honest caption, on one line under it. */
   .legend {
     display: flex;
     flex-wrap: wrap;
@@ -1002,42 +948,45 @@ async function copyText(kind: "cite" | "share") {
   }
   .swatch {
     width: 24px;
-    border-top: 2px solid var(--rubric);
+    border-top: 2px solid var(--ink-2);
   }
   .swatch.dashed {
     border-top-style: dashed;
   }
-  .plate-band :global(.plate) {
-    height: clamp(300px, 42vw, 560px);
-  }
   .plate-caption {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 14px var(--page-x) 18px;
+    padding: 12px var(--page-x) 0;
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 4px 24px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--muted);
+    gap: 8px 32px;
+  }
+  .plate-caption p {
+    margin: 0;
+    font-size: var(--fs-data);
+    color: var(--faint);
   }
   .conn-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 36px 40px;
     list-style: none;
-    margin: -24px 0 0;
+    margin: 28px 0 0;
     padding: 0;
   }
   .conn-list li {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 22px 0;
-    border-bottom: 1px solid var(--line);
+    gap: 6px;
+    padding-top: 14px;
+    border-top: 2px solid var(--thread, var(--line));
   }
   .conn-when {
     display: flex;
     align-items: baseline;
+    justify-content: space-between;
     gap: 14px;
   }
   .conn-date {
@@ -1062,8 +1011,9 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
   .conn-summary {
+    margin-top: 4px;
     font-family: var(--serif);
-    font-size: var(--fs-text);
+    font-size: var(--fs-small);
     line-height: 1.6;
     color: var(--reading);
   }
@@ -1083,7 +1033,7 @@ async function copyText(kind: "cite" | "share") {
   .step-num {
     font: var(--type-display);
     line-height: 0.9;
-    color: var(--deep, var(--ink));
+    color: var(--ink);
     font-variant-numeric: lining-nums;
   }
   .chain h3,
@@ -1137,7 +1087,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
 
-  /* Myth and evidence as a spread: what is said on the left in Bodoni italic, the record on the right. */
+  /* Myth and evidence as a spread: what is said on the left in italic, the record on the right. */
   .myth {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1210,20 +1160,21 @@ async function copyText(kind: "cite" | "share") {
     grid-template-columns: 240px minmax(0, 1fr) 150px;
     gap: 18px;
     align-items: center;
-    min-height: 56px;
     border-bottom: 1px solid var(--line);
   }
+  /* Reigns not on the throne this year step back; the one that is stands in full ink. */
   .reign-name {
     display: flex;
     flex-direction: column;
-    color: var(--ink);
+    padding: 12px 0 13px;
+    color: var(--ink-2);
   }
   .reign-name .name {
     font: var(--type-heading);
     line-height: 1.2;
   }
-  .reign.at-focal .reign-name .name {
-    color: var(--deep, var(--ink));
+  .reign.at-focal .reign-name {
+    color: var(--ink);
   }
   a.reign-name:hover .name {
     text-decoration: underline 1px var(--rubric);
@@ -1243,7 +1194,11 @@ async function copyText(kind: "cite" | "share") {
     position: absolute;
     top: calc(50% - 3px);
     height: 6px;
-    background: var(--deep, var(--ink));
+    border-radius: 1px;
+    background: var(--bar);
+  }
+  .reign.at-focal .bar {
+    background: var(--ink);
   }
   .reign-track .bar.consort {
     background: var(--lens-voices);
@@ -1283,13 +1238,6 @@ async function copyText(kind: "cite" | "share") {
     top: 6px;
     transform: translateX(-50%);
     white-space: nowrap;
-  }
-  .reign-axis span:first-child {
-    transform: none;
-  }
-  .reign-axis span:nth-last-child(1):not(.focal-year),
-  .reign-axis span:nth-last-child(2):has(+ .focal-year) {
-    transform: translateX(-100%);
   }
   .reign-axis .focal-year {
     padding: 0 4px;
@@ -1388,8 +1336,8 @@ async function copyText(kind: "cite" | "share") {
     max-height: 640px;
     object-fit: contain;
     object-position: left bottom;
-    margin-bottom: 16px;
-    background: var(--paper-2);
+    margin-bottom: 14px;
+    background: var(--field);
   }
   .thing h3 {
     font: var(--type-heading);
@@ -1403,34 +1351,38 @@ async function copyText(kind: "cite" | "share") {
     text-underline-offset: 4px;
   }
   .thing-blurb {
-    margin: 0 0 12px;
+    margin: 0 0 8px;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.6;
     color: var(--ink-2);
   }
-  .register {
+  .thing-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-strong);
+  }
+  .has-media .thing-label {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .thing-label .step-kind {
     margin: 0;
-    border-top: 1px solid var(--ink);
   }
-  .register div {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 12px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .register dt {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
+  .thing-date {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-small);
     color: var(--muted);
   }
-  .register dd {
+  .thing-credit {
     margin: 0;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--ink-2);
+    font-size: var(--fs-data);
+    color: var(--faint);
   }
 
   /* Meanwhile, elsewhere: each life with a small globe turned to its region. */
@@ -1563,10 +1515,6 @@ async function copyText(kind: "cite" | "share") {
       grid-column: 2;
       text-align: left;
     }
-    .facts {
-      padding: 14px 20px 16px;
-      gap: 4px 20px;
-    }
     .sec {
       padding: 56px 20px 0;
     }
@@ -1618,7 +1566,6 @@ async function copyText(kind: "cite" | "share") {
       margin: 0;
       padding: 0 0 12px;
     }
-    .plate-head,
     .plate-caption {
       padding-left: 20px;
       padding-right: 20px;

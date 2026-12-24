@@ -69,6 +69,9 @@ $effect(() => {
     void fetchWorks(seq);
   });
 });
+
+/** "by Homer", but "Compiled by …" as it stands. */
+const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(author) ? author : `by ${author}`);
 </script>
 
 {#if quotes.length > 0}
@@ -76,10 +79,10 @@ $effect(() => {
     <h3 class="gz-label">Further reading &amp; fair-use excerpts</h3>
     <div class="quote-list">
       {#each quotes as q (q.id)}
-        <blockquote class="curated-quote">
+        <blockquote class="curated-quote gz-quote">
           <p>“{q.quote}”</p>
           <footer>
-            <span>{q.author} — <em>{q.workTitle}</em>{#if q.yearLabel} ({q.yearLabel}){/if}</span>
+            <span>{q.author} — <em>{q.workTitle}</em>{q.yearLabel ? ` (${q.yearLabel})` : ""}</span>
             <a href={q.url} target="_blank" rel="noopener noreferrer" class="text-link">
               {q.sourceLabel} ↗
             </a>
@@ -109,7 +112,7 @@ $effect(() => {
             </a>
           </div>
           <strong class="lit-title">{w.title}</strong>
-          <span class="lit-author">by {w.author}</span>
+          <span class="lit-author">{byline(w.author)}</span>
           <p class="lit-excerpt">{w.excerpt}</p>
         </li>
       {/each}
@@ -119,29 +122,28 @@ $effect(() => {
 
 <style>
   .lit-sec {
-    margin-top: 22px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    margin-top: 32px;
+  }
+  .lit-sec:first-child {
+    margin-top: 0;
   }
   .lit-sec .gz-label {
     margin: 0 0 10px;
   }
   .quote-list {
     display: grid;
-    gap: 12px;
+    gap: 24px;
   }
   .curated-quote {
-    margin: 0;
-    padding: 10px 14px;
-    border-left: 2px solid var(--deep, var(--lapis));
-    background: var(--paper-2, rgba(0, 0, 0, 0.02));
+    max-width: 44em;
   }
   .curated-quote p {
     margin: 0 0 6px;
     font-family: var(--serif);
     font-style: italic;
-    font-size: var(--fs-small);
+    font-size: var(--fs-text);
     line-height: 1.5;
+    color: var(--ink);
   }
   .curated-quote footer {
     display: flex;
@@ -197,6 +199,7 @@ $effect(() => {
   }
   .lit-excerpt {
     margin: 4px 0 0;
+    max-width: 44em;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.5;

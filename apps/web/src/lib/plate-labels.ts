@@ -27,8 +27,8 @@ interface Box {
   b: number;
 }
 
-const GAP = 7;
-const MARK = 6;
+const GAP = 10;
+const MARK = 9;
 
 const overlaps = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 

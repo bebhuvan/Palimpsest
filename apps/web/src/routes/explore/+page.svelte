@@ -729,7 +729,7 @@ const jsonLd = $derived({
         {#each ERA_KEY as e (e.label)}<span style:left={`${atPct(e.from)}%`}>{e.label}</span>{/each}
       </div>
       {#each dossiersByRegion as g (g.r)}
-        <div class="region" style:--deep={REGION_TONE[g.r].deep}>
+        <div class="region">
           <div class="region-head">
             <span class="region-globe">
               <MiniGlobe
@@ -1395,7 +1395,7 @@ const jsonLd = $derived({
   }
   .region-label {
     font: var(--type-heading);
-    color: var(--deep);
+    color: var(--ink);
   }
   .region-count {
     font-family: var(--serif);
@@ -1420,7 +1420,7 @@ const jsonLd = $derived({
     bottom: 0;
     width: 1.5px;
     height: 10px;
-    background: var(--deep);
+    background: var(--map-label);
     transition: height 160ms ease, background 160ms ease;
   }
   .region-ruler .tick.on {

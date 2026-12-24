@@ -1,6 +1,7 @@
 <script lang="ts" module>
 import { LandOutlineSchema } from "@palimpsest/schema";
 import { dataUrl } from "#lib/api.ts";
+import { LENS_COLOR } from "#lib/glaze.ts";
 
 let landPromise: Promise<[number, number][][]> | null = null;
 
@@ -25,7 +26,7 @@ import { onMount } from "svelte";
 
 interface Props {
   center: Coords;
-  arcs?: readonly Pick<ConnectionArc, "id" | "kind" | "from" | "to">[];
+  arcs?: readonly (Pick<ConnectionArc, "id" | "kind" | "from" | "to"> & Partial<Pick<ConnectionArc, "lenses">>)[];
   /** Places to mark without an arc, such as a record's home. */
   pins?: readonly { name: string; coords: Coords }[];
   /** A journey: consecutive places joined by arcs, as on an origin trail. */
@@ -52,11 +53,12 @@ const {
   highlight = null,
   locator = false,
 }: Props = $props();
+const uid = $props.id();
 
 /** Every leg drawn: the story's connections, then the journey's steps. */
 const legs = $derived([
-  ...arcs.map((a) => ({ id: a.id, from: a.from, to: a.to, dashed: a.kind === "conflict" || a.kind === "plague" })),
-  ...route.slice(1).map((to, i) => ({ id: `leg-${i}`, from: route[i] ?? to, to, dashed: false })),
+  ...arcs.map((a) => ({ id: a.id, from: a.from, to: a.to, dashed: a.kind === "conflict" || a.kind === "plague", color: a.lenses?.[0] ? LENS_COLOR[a.lenses[0]] : undefined })),
+  ...route.slice(1).map((to, i) => ({ id: `leg-${i}`, from: route[i] ?? to, to, dashed: false, color: undefined })),
 ]);
 const R = 240;
 const RAD = Math.PI / 180;
@@ -115,6 +117,9 @@ const landPath = $derived(
     )
     .join(""),
 );
+
+/** The shore alone: the runs of coastline on the near side, so no line is drawn along the limb. */
+const coastPath = $derived(locator ? "" : land.map((ring) => pathOf(ring[0] ? [...ring, ring[0]] : ring)).join(""));
 
 /** Spherical mean of every place, used when it keeps them all on the near side. */
 const view = $derived.by((): Coords => {
@@ -233,7 +238,7 @@ function liftedArc(from: Coords, to: Coords): string {
 }
 
 const drawn = $derived(
-  legs.map((leg) => ({ id: leg.id, d: liftedArc(leg.from.coords, leg.to.coords), dashed: leg.dashed })),
+  legs.map((leg) => ({ id: leg.id, d: liftedArc(leg.from.coords, leg.to.coords), dashed: leg.dashed, color: leg.color })),
 );
 
 /** Every visible place gets a dot; the one at the centre of the story is drawn larger. */
@@ -255,7 +260,7 @@ const places = $derived.by(() => {
    drawing, so a small globe does not shrink its names to an unreadable few pixels. */
 let shownW = $state(360);
 const unit = $derived(540 / Math.max(120, shownW));
-const labelSize = $derived(13.5 * unit);
+const labelSize = $derived(15 * unit);
 
 /** Labels give way: one that would overlap an earlier label is left out; a small globe names only its centre. */
 const labels = $derived.by(() => {
@@ -267,9 +272,9 @@ const labels = $derived.by(() => {
     if (named && !named.includes(p.name)) continue;
     if (shownW < 240 && kept.length > 0) break;
     const anchor = p.xy[0] > R ? "end" : "start";
-    const w = p.name.length * labelSize * 0.52;
-    const x = p.xy[0] + (anchor === "end" ? -7 : 7) * unit;
-    const y = p.xy[1] - 6 * unit;
+    const w = p.name.length * labelSize * 0.48;
+    const x = p.xy[0] + (anchor === "end" ? -9 : 9) * unit;
+    const y = p.xy[1] - 5 * unit;
     const left = anchor === "end" ? x - w : x;
     if (kept.some((k) => Math.abs(k.y - y) < labelSize * 1.1 && left < (k.anchor === "end" ? k.x : k.x + k.w) && left + w > (k.anchor === "end" ? k.x - k.w : k.x))) {
       continue;
@@ -298,23 +303,26 @@ const labels = $derived.by(() => {
 {:else}
 <div class="plate" bind:clientWidth={shownW}>
 <svg class="engraved" viewBox="-20 -20 520 520" role="img" aria-label={label}>
-  <!-- Neatline: two engraved rings, like the frame of a printed globe plate. -->
-  <circle cx={R} cy={R} r={R + 9} class="neat" />
-  <circle cx={R} cy={R} r={R + 13} class="neat thin" />
+  <defs>
+    <clipPath id={`${uid}-disc`}><circle cx={R} cy={R} r={R} /></clipPath>
+  </defs>
   <circle cx={R} cy={R} r={R} class="sea" />
+  <g clip-path={`url(#${uid}-disc)`}>
   {#each graticule as d, i (i)}
     <path {d} class="graticule" />
   {/each}
-  <!-- Water-lining: ripples along every coast, the engravers' way of drawing the sea. -->
-  {#each [15, 10, 5.4] as w (w)}
-    <path d={landPath} class="ripple" stroke-width={w} />
-    <path d={landPath} class="ripple-gap" stroke-width={w - 1.1} />
+  <!-- The shallows: paler water stepping out from every coast, as on the big globe. -->
+  {#each [15, 9] as w (w)}
+    <path d={coastPath} class="shallow" stroke-width={w} />
   {/each}
-  <path d={landPath} class="coast" />
+  <path d={coastPath} class="coast" />
+  <!-- The land outline is cut from countries, thinned one by one, so hairline gaps open between
+       neighbours; a stroke in the land's own colour closes them. -->
   <path d={landPath} class="land" />
-  <circle cx={R} cy={R} r={R} class="limb" />
+  </g>
   {#each drawn as arc, i (arc.id)}
-    <g style:--delay={`${i * 160}ms`}>
+    <g style:--delay={`${i * 160}ms`} style:--route={arc.color}>
+      <path d={arc.d} pathLength="1" class="line casing" class:dim={highlight !== null && highlight !== arc.id} />
       <path
         d={arc.d}
         pathLength="1"
@@ -329,7 +337,7 @@ const labels = $derived.by(() => {
     <circle cx={p.xy[0]} cy={p.xy[1]} r={p.focal ? 6.5 : 4.2} class="place-dot" class:focal={p.focal} />
   {/each}
   {#each labels as l (l.key)}
-    <text x={l.x} y={l.y} text-anchor={l.anchor} class="place" font-size={labelSize} stroke-width={4 * unit}>{l.name}</text>
+    <text x={l.x} y={l.y} text-anchor={l.anchor} class="place" font-size={labelSize} stroke-width={3.2 * unit}>{l.name}</text>
   {/each}
 </svg>
 </div>
@@ -359,27 +367,38 @@ const labels = $derived.by(() => {
     stroke: var(--paper);
     stroke-width: 10;
   }
-  .limb {
-    fill: none;
-    stroke: var(--line-strong);
-    stroke-width: 1.2;
+  .engraved .coast {
+    stroke: color-mix(in srgb, var(--map-shade) 70%, var(--map-sea));
+    stroke-width: 5.4;
   }
-  .coast {
-    stroke-width: 2.2;
+  .engraved .land {
+    stroke: var(--map-land);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+  .shallow {
+    fill: none;
+    stroke: var(--map-shallow);
+    stroke-linejoin: round;
+    opacity: 0.32;
   }
   .line {
     fill: none;
-    stroke: var(--map-label);
-    stroke-width: 1.5;
+    stroke: var(--route, var(--map-label));
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
-    opacity: 0.85;
     transition:
       opacity 200ms ease,
       stroke 200ms ease;
     animation: draw 1400ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
     animation-delay: var(--delay);
+  }
+  .line.casing {
+    stroke: #fff;
+    stroke-width: 4.6;
+    opacity: 0.7;
   }
   .line.hl {
     stroke: var(--rubric);
@@ -418,12 +437,11 @@ const labels = $derived.by(() => {
     display: block;
     width: 100%;
   }
-  /* Places in upright type, as an atlas sets towns; italic is kept for water. */
+  /* Places in upright serif, as an atlas sets towns; italic is kept for water. */
   .place {
-    font-family: var(--sans);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    fill: var(--map-label);
+    font-family: var(--serif);
+    font-weight: 500;
+    fill: var(--map-place);
     paint-order: stroke;
     stroke: var(--map-halo);
     stroke-linejoin: round;

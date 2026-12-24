@@ -4,7 +4,7 @@ import { geoPath } from "d3-geo";
 import { onMount } from "svelte";
 import coastUrl from "#lib/assets/coast.json?url";
 import { type Coast, loadCoast } from "#lib/coast.ts";
-import { fittedZoom, mapLibreGlobe, openingZoom } from "#lib/map-view.ts";
+import { fittedZoom, mapLibreGlobe, openingZoom, type Stance } from "#lib/map-view.ts";
 
 /**
  * The land the atlas shows until its own has arrived: the committed coastline, drawn exactly where
@@ -14,9 +14,11 @@ interface Props {
   center: Coords;
   /** Left out for the opening globe, which is framed to the pane. */
   zoom?: number | undefined;
+  /** Where the map stands now, once it has moved: a story opened on a phone sits above the sheet. */
+  stance?: Stance | null;
 }
 
-const { center, zoom }: Props = $props();
+const { center, zoom, stance = null }: Props = $props();
 
 let w = $state(0);
 let h = $state(0);
@@ -30,6 +32,10 @@ onMount(() => {
 
 const land = $derived.by(() => {
   if (!coast || w === 0) return null;
+  if (stance) {
+    const moved = mapLibreGlobe(stance.center, stance.zoom, w, h);
+    return geoPath(moved.translate([w / 2, h / 2 - stance.lift])).digits(1)(coast);
+  }
   // As GlobeStage frames it: lifted 24px on a desktop, so the toolbar has room.
   const framed = zoom === undefined && !phone;
   const opening = framed ? openingZoom(w, h) : 2.05;

@@ -20,6 +20,24 @@ export function fittedZoom(zoom: number, w: number, h: number): number {
   return Math.min(zoom, 2.05 + Math.log2(Math.max(120, Math.min(w / 2 - 24, h / 2 - 56)) / 275));
 }
 
+/** Where a map stands: what it looks at, how close, and how far its foot's padding lifts that point, in px. */
+export interface Stance {
+  center: Coords;
+  zoom: number;
+  lift: number;
+}
+
+/** A running map's own stance, so that what is drawn for it can follow it. */
+export function stanceOf(m: {
+  getCenter(): { lng: number; lat: number };
+  getZoom(): number;
+  getPadding(): { top?: number; bottom?: number };
+}): Stance {
+  const { lng, lat } = m.getCenter();
+  const { top = 0, bottom = 0 } = m.getPadding();
+  return { center: [lng, lat], zoom: m.getZoom(), lift: (bottom - top) / 2 };
+}
+
 /** MapLibre's globe as a d3 projection: the same view in perspective, for drawing before it starts. */
 export function mapLibreGlobe(center: Coords, zoom: number, w: number, h: number): GeoProjection {
   const [lon, lat] = center;

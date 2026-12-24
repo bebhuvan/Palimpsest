@@ -28,7 +28,7 @@ import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { atlasAddress } from "../src/lib/home.ts";
 import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
-import { fittedZoom, mapLibreGlobe, openingZoom } from "../src/lib/map-view.ts";
+import { fittedZoom, mapLibreGlobe, openingZoom, stanceOf } from "../src/lib/map-view.ts";
 import { nearNames } from "../src/lib/near-spelling.ts";
 import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
@@ -370,6 +370,15 @@ describe("the globe drawn before the map starts", () => {
     expect(openingZoom(2000, 1400)).toBeCloseTo(2.055, 2);
     expect(fittedZoom(2.9, 500, 700)).toBeLessThan(2.05);
     expect(fittedZoom(4, 500, 700)).toBe(4);
+  });
+
+  it("follows the map to where it has moved, lifted by the padding at its foot", () => {
+    const map = {
+      getCenter: () => ({ lng: -99, lat: 14 }),
+      getZoom: () => 4.4,
+      getPadding: () => ({ top: 0, bottom: 48 }),
+    };
+    expect(stanceOf(map)).toEqual({ center: [-99, 14], zoom: 4.4, lift: 24 });
   });
 });
 

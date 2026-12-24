@@ -57,7 +57,7 @@ import {
 import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { type CargoLeg, type MapView, nearYears, type ReadingItem } from "#lib/lens-reading.ts";
 import { loadDotNote } from "#lib/notes-client.ts";
-import { fittedZoom, openingZoom } from "#lib/map-view.ts";
+import { fittedZoom, openingZoom, type Stance, stanceOf } from "#lib/map-view.ts";
 import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
 import FirstLand from "./FirstLand.svelte";
 import Icon from "./Icon.svelte";
@@ -262,6 +262,8 @@ let mapReady = $state(false);
 let mapFailed = $state(false);
 /** The map's own land is on screen, or the reader has turned it; until then FirstLand stands in. */
 let landDrawn = $state(false);
+/** Where the map has moved to while FirstLand stands in, which moves with it. */
+let firstStance = $state.raw<Stance | null>(null);
 let projection = $state<"globe" | "mercator">("globe");
 /** On a phone the map tools fold behind one mark, so they never sit on the stories. */
 let loadedEraId = $state<string | null>(null);
@@ -1682,6 +1684,9 @@ onMount(() => {
     m.on("idle", () => {
       if (!landDrawn) landDrawn = m.queryRenderedFeatures({ layers: ["land-base"] }).length > 0;
     });
+    m.on("move", () => {
+      if (!landDrawn) firstStance = stanceOf(m);
+    });
     m.once("idle", () => showFinish(m));
     finishTimer = setTimeout(() => showFinish(m), FINISH_WAIT_MS);
     m.on("movestart", (e) => {
@@ -1796,7 +1801,7 @@ onMount(() => {
   onmouseleave={() => (hoverTip = null)}
 >
   {#if !landDrawn && !mapFailed && projection === "globe"}
-    <FirstLand center={activeDossier?.coords ?? OPENING_CENTER} zoom={activeDossier?.zoom} />
+    <FirstLand center={activeDossier?.coords ?? OPENING_CENTER} zoom={activeDossier?.zoom} stance={firstStance} />
   {/if}
   <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
 

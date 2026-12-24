@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
@@ -8,7 +8,6 @@ import {
   EntitySummariesSchema,
   formatYear,
   formatYearSpan,
-  LandOutlineSchema,
   OriginTrailsSchema,
   PolitiesIndexSchema,
   REGION_TEMPER,
@@ -21,6 +20,7 @@ import {
 } from "@palimpsest/schema";
 import satori, { type Font } from "satori";
 import sharp from "sharp";
+import { z } from "zod";
 
 /**
  * Social and answer-engine preview cards, one per page, drawn at build time as the page itself
@@ -248,7 +248,7 @@ function globeSvg(card: OgCard, land: readonly (readonly Coords[])[]): string {
       );
     }
   }
-  return [`<path d="${landPath}" fill="${shore}"/>`, ...marks].join("");
+  return [`<path fill-rule="evenodd" d="${landPath}" fill="${shore}"/>`, ...marks].join("");
 }
 
 function markSvg(ink: string): string {
@@ -533,6 +533,10 @@ function collectCards(apiDir: string): OgCard[] {
   return cards;
 }
 
+const CoastSchema = z.object({
+  coordinates: z.array(z.array(z.array(z.tuple([z.number(), z.number()])))),
+});
+
 /** Render every card into `{webStatic}/og/`, a few at a time so the rasteriser's threads stay busy. */
 export async function buildOgImages(
   webStatic: string,
@@ -541,11 +545,11 @@ export async function buildOgImages(
   const apiDir = join(webStatic, "api/v1");
   const cards = collectCards(apiDir).filter((c) => opts.only?.(c.path) ?? true);
   const concurrency = opts.concurrency ?? 6;
-  // Built from an optional raw file (README "Map land and terrain"); without it globes draw no land.
-  const landPath = join(apiDir, "land.json");
-  const land = existsSync(landPath)
-    ? LandOutlineSchema.parse(JSON.parse(readFileSync(landPath, "utf8"))).rings
-    : [];
+  // The website's own coastline, which is in the repository, so cards have land in every build.
+  const coast = CoastSchema.parse(
+    JSON.parse(readFileSync(join(webStatic, "../src/lib/assets/coast.json"), "utf8")),
+  );
+  const land = coast.coordinates.flat();
   const fonts = loadOgFonts();
   let next = 0;
   const worker = async () => {

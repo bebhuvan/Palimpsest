@@ -40,7 +40,10 @@ function isKept(value: unknown): value is KeptPage {
   return ours && words && Number.isInteger(v.year) && Array.isArray(v.sources);
 }
 
-/** Everything kept, earliest first. Anything unreadable is left out rather than breaking the page. */
+/**
+ * Everything kept, earliest first. Anything unreadable is left out rather than breaking the page.
+ * @internal exported for its test
+ */
 export function readNotebook(raw: string | null): KeptPage[] {
   try {
     const parsed: unknown = JSON.parse(raw ?? "[]");

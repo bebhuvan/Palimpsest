@@ -201,6 +201,8 @@ onMount(() => {
   return () => {
     watch.disconnect();
     flight += 1;
+    // A frame already asked for must not draw a page that has gone.
+    pen = null;
   };
 });
 

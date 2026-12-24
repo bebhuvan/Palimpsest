@@ -70,7 +70,7 @@ function surprise() {
   onSurprise?.();
 }
 </script>
-<header class="site-header" class:over class:bright={over === "bright"} class:dark={over === "dark"}>
+<header class="site-header" class:own-day={over} class:over class:bright={over === "bright"} class:dark={over === "dark"}>
   <a href="/" class="home">
     <span class="wide"><Wordmark /></span>
     <span class="narrow"><Wordmark size="phone" /></span>

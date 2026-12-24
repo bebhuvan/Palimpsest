@@ -123,7 +123,7 @@ function pick(e: Event & { currentTarget: HTMLSelectElement }) {
 }
 </script>
 
-<section class="passed" aria-labelledby="passed-title">
+<section class="passed own-day" aria-labelledby="passed-title">
   <div class="inner">
   <div class="words">
     <h2 id="passed-title">It went over you, too</h2>

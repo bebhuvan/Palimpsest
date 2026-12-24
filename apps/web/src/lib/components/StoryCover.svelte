@@ -38,7 +38,7 @@ const marks = $derived(cover.wide.routes.flatMap((r) => ("marks" in r ? [r.marks
   </svg>
 {/snippet}
 
-<header class="cover-sea" class:night={temper === "night"} style:--sea={TEMPER_SEA[temper]}>
+<header class="cover-sea own-day" class:night={temper === "night"} style:--sea={TEMPER_SEA[temper]}>
   <picture>
     <source media="(max-width: 760px)" srcset={`/dossier/${dossier.slug}/land-tall.svg`} />
     <img class="land" src={`/dossier/${dossier.slug}/land-wide.svg`} alt="" fetchpriority="high" />

@@ -1421,6 +1421,55 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
           }),
         ),
       );
+      // Two people the harvest added: one has a live page, the other is new.
+      for (const [qid, title] of [
+        ["Q9546", "Al-Ghazali"],
+        ["Q999004", "Newcomer"],
+      ] as const) {
+        const pin = { revision: "1", retrieved: "2026-12-13" };
+        const claim = (value: unknown, type: string, datatype: string) => [
+          { rank: "normal", mainsnak: { snaktype: "value", datatype, datavalue: { type, value } } },
+        ];
+        await vault.put(
+          { ...pin, source: "wikidata", key: qid, licence: "CC0" },
+          new TextEncoder().encode(
+            JSON.stringify({
+              id: qid,
+              lastrevid: 1,
+              labels: { en: { value: title } },
+              descriptions: { en: { value: "11th-century Persian theologian" } },
+              sitelinks: { enwiki: { title } },
+              claims: {
+                P31: claim(
+                  { "entity-type": "item", id: "Q5" },
+                  "wikibase-entityid",
+                  "wikibase-item",
+                ),
+                P569: claim(
+                  {
+                    time: "+1058-00-00T00:00:00Z",
+                    precision: 9,
+                    calendarmodel: "http://www.wikidata.org/entity/Q1985786",
+                  },
+                  "time",
+                  "time",
+                ),
+              },
+            }),
+          ),
+        );
+        const lead = `${title} was a theologian, jurist and philosopher who taught in Baghdad and wrote on the limits of philosophy, the sciences of religion and the inner life of the believer.`;
+        await vault.put(
+          { ...pin, source: "wikipedia", key: `en:${title}`, licence: "CC-BY-SA-4.0" },
+          new TextEncoder().encode(
+            JSON.stringify({
+              title,
+              latest: { id: 1 },
+              html: `<section data-mw-section-id="0"><p>${lead}</p></section>`,
+            }),
+          ),
+        );
+      }
       await vault.ensureSitelinkIndex(extractSitelinksFast);
 
       const sampleDossier = DossierSchema.parse({
@@ -1488,6 +1537,13 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(promoted?.relations?.some((r) => r.label === "Location")).toBe(true);
       expect(promoted?.multilingual.map((m) => m.langLabel)).toEqual(["العربية"]);
       expect(promoted?.multilingual.every((m) => m.summary.length >= 40)).toBe(true);
+      // With no room left under the total, the live page stays at its address and the newcomer waits.
+      const full = await harvestGraphIntoDossiers(vault, [sampleDossier], {
+        targetTotalEntities: 0,
+      });
+      const slugs = full.entities.map((e) => e.slug);
+      expect(slugs).toContain("al-ghazali");
+      expect(slugs).not.toContain("newcomer");
       vault.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

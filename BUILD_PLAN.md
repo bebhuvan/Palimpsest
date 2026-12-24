@@ -624,3 +624,9 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 - **Solid and faint.** Solid is this year; faint is shortly before or after (25 years after 1450, widening to 150 before 1000 BCE). A battle counts only in its own year (`conflictYears`), because its span often covers the war around it.
 - **Place.** Once the reader zooms past the whole globe, the reading speaks for what is in view. Flights the site makes itself do not change it.
 - **Not built:** a climate strip. It needs a published temperature or eruption series in `data/raw/`; the atlas holds none yet.
+
+## 15. Live pages, corrections and the volumes file (2026-12-24)
+
+- **A live page stays.** `/entity` pages were the top 1,940 candidates in the vault, so harvesting people for another feature pushed 308 live pages out of the next build. The build now keeps every page listed in `catalogs/published-entities.json` at its address, then fills what is left of the total with newcomers. The audit fails if one is missing. `npm run published` rewrites the list after a deploy. Rejected: a higher total, which only delays the same loss.
+- **Stored text is corrected on the way out.** Written text lives in the vault and the staged short histories, outside the repository. `pipeline/src/compile/corrections.ts` holds each correction with its reason. First use: no early source names what killed Cuitláhuac, so no page says smallpox did as plain fact.
+- **Letter collections have their own file.** `archives/voices.json` passed its 260 KB budget as Paper Lanterns grew. The list of collections, which only search and a chosen spot read, moved to `archives/volumes.json`, so the Eyewitnesses lens loads less.

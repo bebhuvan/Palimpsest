@@ -47,6 +47,7 @@
     "dup": "jscpd packages pipeline apps/web/src apps/worker/src",
     "guardrails": "node scripts/guardrails.mjs",
     "audit:corpus": "node scripts/audit-corpus.mjs",
+    "published": "node scripts/published-entities.mjs",
     "test": "vitest run",
     "check": "npm run guardrails && npm run lint && npm run typecheck && npm run deps && npm run dead && npm run dup && npm run test"
   },

@@ -1357,6 +1357,27 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
   }
 }
 
+/** A page that is live must stay: people and search engines already link to it. */
+function checkPublishedEntities(entitySlugs, defects) {
+  const file = join(ROOT, "pipeline/src/compile/catalogs/published-entities.json");
+  const gone = Object.keys(readJson(file)).filter((slug) => !entitySlugs.has(slug));
+  if (gone.length > 0)
+    defects.push(
+      `[pages] ${gone.length} live /entity pages missing: ${gone.slice(0, 12).join(", ")}`,
+    );
+}
+
+/** The early sources do not name what killed Cuitláhuac, so no page may state it as fact. */
+const CUITLAHUAC_CAUSE_RE =
+  /(?:smallpox|epidemic|outbreak)\b[^.]{0,60}(?<!probably )\b(?:killed|kills|ended|removed)\b[^.]{0,20}Cuitl[aá]huac/i;
+
+function checkCuitlahuac(dossiers, defects) {
+  for (const record of [...dossiers, ...loadJsonDir(join(API_DIR, "stories"))]) {
+    const claim = CUITLAHUAC_CAUSE_RE.exec(JSON.stringify(record));
+    if (claim) defects.push(`[claim] "${claim[0]}" stated as fact in ${record.slug}`);
+  }
+}
+
 function runAudit() {
   if (!existsSync(API_DIR)) {
     console.error(
@@ -1377,6 +1398,8 @@ function runAudit() {
   const stats = createStats();
 
   auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
+  checkPublishedEntities(entitySlugs, defects);
+  checkCuitlahuac(dossiers, defects);
   checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
   checkEntities(entities, entitySlugs, defects, stats);
   checkTrails(entitySlugs, dossierSlugs, defects, stats);

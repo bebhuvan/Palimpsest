@@ -4,7 +4,11 @@
   "ignoreDependencies": ["wrangler"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/guardrails.mjs!", "scripts/audit-corpus.mjs!"],
+      "entry": [
+        "scripts/guardrails.mjs!",
+        "scripts/audit-corpus.mjs!",
+        "scripts/published-entities.mjs!"
+      ],
       "project": ["scripts/**/*.mjs!"]
     },
     "packages/*": {

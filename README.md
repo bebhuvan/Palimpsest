@@ -107,6 +107,7 @@ npx wrangler deploy --dry-run      # validate bundle and asset limits
 npm run r2:sync:tiles              # upload new/changed tiles (content-hashed names, so old pages keep working)
 npm run d1:seed:remote             # reload the live D1 database (drops and recreates its tables)
 npx wrangler deploy                # publish
+npm run published                  # list the pages now live, so later builds keep them; commit the file
 npx wrangler deploy -c wrangler.www.jsonc   # www → bare-domain redirect (only when it changes)
 ```
 

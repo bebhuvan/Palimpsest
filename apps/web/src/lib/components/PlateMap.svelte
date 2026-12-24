@@ -297,7 +297,7 @@ onMount(() => {
 });
 </script>
 
-<div class="plate" class:night={mode === "night"} class:ready bind:this={frameEl} role="img" aria-label={label}>
+<div class="plate" class:night={mode === "night"} class:ready bind:this={frameEl} style:background={mode === "night" ? sea : undefined} role="img" aria-label={label}>
   <div class="map" bind:this={mapEl}></div>
   <div class="letters" aria-hidden="true">
     {#each stops as s, i (s.name)}

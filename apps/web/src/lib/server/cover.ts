@@ -45,6 +45,8 @@ const SHEETS: Record<FrameName, Sheet> = {
   },
 };
 const SEA_WANTED = 0.3;
+/** Land further round the world than this is stretched past knowing, so it is left out. */
+const RIM = 125;
 
 /** A year of three figures or fewer is set larger, so it asks for more of the sheet. */
 function sheetFor(dossier: Dossier, frame: FrameName): Sheet {
@@ -130,7 +132,7 @@ function framing(points: readonly Coords[], [bx0, by0, bx1, by1]: Box): Framing 
     .rotate([-lon, -Math.max(-limit, Math.min(limit, lat))])
     .scale(1000)
     .translate([0, 0])
-    .clipAngle(150)
+    .clipAngle(RIM)
     .precision(0.6);
   const flat = points.map((p) => project(proj, p));
   const xs = flat.map((p) => p[0]);
@@ -152,7 +154,9 @@ function framing(points: readonly Coords[], [bx0, by0, bx1, by1]: Box): Framing 
 function stand(home: Coords, legs: readonly Leg[], sheet: Sheet): GeoProjection {
   const [bx0, by0, bx1, by1] = sheet.box;
   // Never so far off that the edge of the world comes into the sheet.
-  const floor = Math.hypot(sheet.w / 2, sheet.h - (by0 + by1) / 2) / 1.86;
+  // A crossing told in marks is the exception: every one of them has to be on the sheet.
+  const told = legs.some((l) => l.marks > 0);
+  const floor = Math.hypot(sheet.w / 2, sheet.h - (by0 + by1) / 2) / (told ? 3 : 1.86);
   const kept = [...legs].sort((a, b) => reachOf(home, a) - reachOf(home, b));
   const frame = () => framing([home, ...kept.flatMap((l) => l.points)], sheet.box);
   let framed = frame();
@@ -406,7 +410,7 @@ export function coverLand(dossier: Dossier, frame: FrameName, fill: string): str
     .rotate(standing.rotate())
     .scale(standing.scale())
     .translate(standing.translate())
-    .clipAngle(150)
+    .clipAngle(RIM)
     .precision(0.6)
     .clipExtent([
       [-12, -12],

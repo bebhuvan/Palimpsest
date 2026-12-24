@@ -414,13 +414,13 @@ const labels = $derived.by(() => {
   }
   /* White discs ringed in ink for places, a vermilion point for the story's own (§13.5). */
   .place-dot {
-    fill: var(--paper);
+    fill: #fff;
     stroke: var(--map-label);
     stroke-width: 1.6;
   }
   .place-dot.focal {
     fill: var(--rubric);
-    stroke: var(--paper);
+    stroke: #fff;
     stroke-width: 1.6;
   }
   @keyframes draw {

@@ -62,8 +62,23 @@ onMount(() => {
   });
 });
 
+/** A coast that crosses the date line runs on past 180° instead of jumping back across the chart. */
+function unwrap(ring: [number, number][]): [number, number][] {
+  let turn = 0;
+  return ring.map(([lon, lat], i) => {
+    const prev = ring[i - 1]?.[0] ?? lon;
+    if (Math.abs(lon - prev) > 180) turn += lon < prev ? 360 : -360;
+    return [lon + turn, lat];
+  });
+}
+
+/** Each coast, and again one turn to the west where it ran on; the chart's own outline trims both. */
 const landPath = $derived(
   land
+    .flatMap((ring) => {
+      const run = unwrap(ring);
+      return run.some(([lon]) => lon > 180) ? [run, run.map(([lon, lat]): [number, number] => [lon - 360, lat])] : [run];
+    })
     .map(
       (ring) =>
         `M${ring
@@ -100,10 +115,11 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
 
 <figure class="plate">
   <svg viewBox={view} role="img" aria-label={`World chart with the routes of ${routes.length} everyday things`}>
+    <clipPath id="plate-sphere"><path d={outline} /></clipPath>
     <clipPath id="plate-crop"><rect x={-RIGHT - 2} y={TOP} width={2 * RIGHT + 4} height={BOTTOM - TOP} /></clipPath>
     <g clip-path="url(#plate-crop)">
       <path d={outline} class="sphere" />
-      <path d={landPath} class="land" />
+      <path d={landPath} class="land" clip-path="url(#plate-sphere)" />
       <path d={outline} class="limb" />
     </g>
     <path d={`M${-NE_X} ${TOP}H${NE_X}M${-SE_X} ${BOTTOM}H${SE_X}`} class="limb" />
@@ -179,7 +195,7 @@ const shown = $derived(drawn.find((r) => r.slug === shownSlug) ?? null);
     vector-effect: non-scaling-stroke;
   }
   .stop {
-    fill: var(--paper);
+    fill: #fff;
     stroke: var(--rubric);
     stroke-width: 1.6;
     vector-effect: non-scaling-stroke;

@@ -87,7 +87,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   }
   .count {
     font-size: var(--fs-micro);
-    color: var(--map-label);
+    color: var(--muted);
   }
   .year {
     display: flex;
@@ -122,7 +122,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     font-family: var(--serif);
     font-style: italic;
     font-size: var(--fs-small);
-    color: var(--map-label);
+    color: var(--muted);
     text-wrap: balance;
   }
   .span {

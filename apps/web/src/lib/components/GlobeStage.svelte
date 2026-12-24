@@ -213,6 +213,8 @@ const {
   onPeekEntity,
 }: Props = $props();
 
+/** The tile host when it is not this site, so that its connection is open before the map asks. */
+const TILES_ELSEWHERE = tileOrigin("");
 const OPENING_CENTER: Coords = [45, 22];
 
 let containerEl: HTMLDivElement | undefined = $state();
@@ -238,6 +240,10 @@ let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let lastLabelKey = "";
 let rafSyncId = 0;
+/** Relief and coast detail wait for the land and the realms, so those have the connection first. */
+const FINISH_WAIT_MS = 12_000;
+let finished = false;
+let finishTimer: ReturnType<typeof setTimeout> | undefined;
 
 const propStr = (v: unknown, fb = ""): string => (v == null ? fb : String(v));
 
@@ -723,7 +729,7 @@ function syncDataToMap() {
 
   if (map.getLayer("detail-lines")) {
     map.setFilter("detail-lines", buildDetailFilter(year));
-    map.setLayoutProperty("detail-lines", "visibility", LENS_META[lens].showDetail ? "visible" : "none");
+    map.setLayoutProperty("detail-lines", "visibility", finished && LENS_META[lens].showDetail ? "visible" : "none");
   }
 
   setSourceData("cities-src", citiesToGeoJson(cities, year));
@@ -847,6 +853,18 @@ $effect(() => {
   if (!map || !mapReady || !flyTarget) return;
   map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 900, essential: true });
 });
+
+$effect(() => {
+  if (map && mapReady && landDrawn) map.setPaintProperty("ocean", "background-opacity", 1);
+});
+
+/** Turned on once the map has settled, or after a while for a reader who never lets it. */
+function showFinish(m: MapLibreMap) {
+  if (finished || map !== m || !mapReady) return;
+  finished = true;
+  if (m.getLayer("relief")) m.setLayoutProperty("relief", "visibility", "visible");
+  scheduleSync();
+}
 
 function setProjection(next: "globe" | "mercator") {
   projection = next;
@@ -1076,7 +1094,8 @@ onMount(() => {
     const initialCityVis = initialLensCfg.showCities ? "visible" : "none";
 
     const layers: object[] = [
-      { id: "ocean", type: "background", paint: { "background-color": MAP.ocean } },
+      // Clear until the map's own land is drawn: FirstLand lies beneath, and dots and routes above it.
+      { id: "ocean", type: "background", paint: { "background-color": MAP.ocean, "background-opacity": 0 } },
       {
         id: "land-base",
         type: "fill",
@@ -1122,6 +1141,7 @@ onMount(() => {
               id: "relief",
               type: "raster",
               source: "relief-src",
+              layout: { visibility: "none" },
               paint: {
                 "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.22, 4, 0.45, 8, 0.45],
                 "raster-fade-duration": 200,
@@ -1177,7 +1197,7 @@ onMount(() => {
         "source-layer": "detail",
         minzoom: 8,
         filter: buildDetailFilter(year),
-        layout: { visibility: initialLensCfg.showDetail ? "visible" : "none" },
+        layout: { visibility: "none" },
         paint: { "line-color": MAP.hair, "line-width": 0.6, "line-opacity": 0.3 },
       });
     }
@@ -1555,13 +1575,11 @@ onMount(() => {
     m.on("styleimagemissing", (e: { id: string }) => {
       if (e.id === DIAMOND && !m.hasImage(DIAMOND)) m.addImage(DIAMOND, diamondSdf(), { sdf: true });
     });
-    const seeLand = () => {
+    m.on("idle", () => {
       if (!landDrawn) landDrawn = m.queryRenderedFeatures({ layers: ["land-base"] }).length > 0;
-    };
-    m.on("sourcedata", (e) => {
-      if (!landDrawn && e.sourceId === "land-src" && e.tile && e.isSourceLoaded) m.once("render", seeLand);
     });
-    m.on("idle", seeLand);
+    m.once("idle", () => showFinish(m));
+    finishTimer = setTimeout(() => showFinish(m), FINISH_WAIT_MS);
     m.on("movestart", (e) => {
       if (e.originalEvent) landDrawn = true;
     });
@@ -1651,12 +1669,17 @@ onMount(() => {
     active = false;
     if (rafSyncId !== 0) cancelAnimationFrame(rafSyncId);
     observer?.disconnect();
+    clearTimeout(finishTimer);
     instance?.remove();
     map = null;
     mapReady = false;
   };
 });
 </script>
+
+<svelte:head>
+  {#if TILES_ELSEWHERE}<link rel="preconnect" href={TILES_ELSEWHERE} crossorigin="anonymous" />{/if}
+</svelte:head>
 
 <div
   bind:this={wrapEl}
@@ -1666,10 +1689,10 @@ onMount(() => {
   aria-label="Map"
   onmouseleave={() => (hoverTip = null)}
 >
-  <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
   {#if !landDrawn && !mapFailed && projection === "globe"}
     <FirstLand center={activeDossier?.coords ?? OPENING_CENTER} zoom={activeDossier?.zoom} />
   {/if}
+  <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
 
   {#if mapFailed}
     <div class="map-failed" role="status">

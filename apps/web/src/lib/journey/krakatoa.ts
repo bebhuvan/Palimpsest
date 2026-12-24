@@ -457,7 +457,7 @@ export const KRAKATOA_JOURNEY: Journey = {
       meta: "The wires the news went out on",
     },
     {
-      href: "/?year=1883",
+      href: "/atlas?year=1883",
       kicker: "The globe",
       title: "The rest of the world in 1883",
       meta: "Who ruled, traded and wrote that year",

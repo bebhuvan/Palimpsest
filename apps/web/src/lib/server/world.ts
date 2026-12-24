@@ -111,7 +111,7 @@ function sameEvent(a: Dated, b: Dated): boolean {
 }
 
 const globeHref = (coords: readonly [number, number], year: Year) =>
-  `/?ground=${round3(coords[1])},${round3(coords[0])}&year=${year}`;
+  `/atlas?ground=${round3(coords[1])},${round3(coords[0])}&year=${year}`;
 
 const events = once((): Dated[] => {
   const records = entities().flatMap((e): Dated[] => {

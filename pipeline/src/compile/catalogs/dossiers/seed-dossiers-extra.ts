@@ -1,9 +1,10 @@
-import type {
-  BridgeCard,
-  ConnectionArc,
-  Dossier,
-  MediaAsset,
-  StoryBeacon,
+import {
+  type BridgeCard,
+  type ConnectionArc,
+  type Dossier,
+  isComparisonArc,
+  type MediaAsset,
+  type StoryBeacon,
 } from "@palimpsest/schema";
 import type { ArchiveExcerptBundle } from "../../../sources/index.ts";
 import { collectSources, optMedia } from "../../seed-sources.ts";
@@ -701,8 +702,11 @@ export function attachBridgeCards(dossiers: Dossier[]): void {
   }
 }
 
+/** Every recorded contact, for the map. Comparisons stay on their dossier: the map draws arcs as routes. */
 export function tagGlobalArcsWithSlug(dossiers: readonly Dossier[]): ConnectionArc[] {
   return dossiers.flatMap((d) =>
-    d.connections.map((arc) => ({ ...arc, dossierSlug: arc.dossierSlug ?? d.slug })),
+    d.connections
+      .filter((arc) => !isComparisonArc(arc))
+      .map((arc) => ({ ...arc, dossierSlug: arc.dossierSlug ?? d.slug })),
   );
 }

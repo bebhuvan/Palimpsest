@@ -18,6 +18,7 @@ import {
   type HistoricalConflict,
   type HistoricalDiscovery,
   type HistoricalVoice,
+  isComparisonArc,
   isYearInSpan,
   LENS_META,
   type LanguagePoint,
@@ -696,7 +697,9 @@ const visibleArcs = $derived.by((): ConnectionArc[] => {
     return activeTrail.stops.flatMap((stop) => (stop.arcToNext ? [stop.arcToNext] : []));
   }
   const merged = new Map<string, ConnectionArc>();
-  for (const arc of activeDossier?.connections ?? []) merged.set(arc.id, arc);
+  for (const arc of activeDossier?.connections ?? []) {
+    if (!isComparisonArc(arc)) merged.set(arc.id, arc);
+  }
   for (const arc of index.globalArcs) {
     if (isYearInSpan(year, arc.yearSpan, nearYears(year))) merged.set(arc.id, arc);
   }

@@ -427,8 +427,6 @@ function togglePlay() {
   }
   .label {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
@@ -526,7 +524,6 @@ function togglePlay() {
     transform: translateX(8px);
     font-family: var(--serif);
     font-size: var(--fs-ui);
-    font-style: italic;
     line-height: 1.1;
     color: var(--muted);
     white-space: nowrap;
@@ -552,12 +549,11 @@ function togglePlay() {
     font-size: var(--fs-heading);
     letter-spacing: -0.02em;
     line-height: 1;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .head-title {
     font-family: var(--serif);
     font-size: var(--fs-ui);
-    font-style: italic;
   }
   .strip {
     position: absolute;

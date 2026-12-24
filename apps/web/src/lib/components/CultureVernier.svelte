@@ -260,7 +260,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     position: absolute;
     transform: translateX(-50%);
     font-family: var(--serif);
-    font-style: italic;
     font-variant-numeric: oldstyle-nums;
     font-size: var(--fs-data);
     color: var(--muted);
@@ -279,7 +278,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     right: 0;
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-variant-numeric: oldstyle-nums;
   }
@@ -326,7 +324,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .arrow {
     font: var(--type-heading);
     line-height: 1;
-    color: var(--rubric-ink);
+    color: var(--muted);
     transition: transform 180ms ease;
   }
   .turn-btn:hover .turn-year {
@@ -345,7 +343,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     gap: 2px 14px;
     justify-content: center;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
@@ -390,7 +387,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     width: 7.5em;
   }
   .jump input::placeholder {
-    font-style: italic;
     color: var(--muted);
   }
   .jump input:hover,

@@ -110,8 +110,6 @@ const GIST: Record<MapLens, string> = {
 <style>
   .label {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
   }
   .lens-list h2 {
     margin: var(--s-7) 0 0;
@@ -150,7 +148,6 @@ const GIST: Record<MapLens, string> = {
   .count {
     font: var(--type-label);
     font-size: var(--fs-micro);
-    letter-spacing: 0.085em;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
   }

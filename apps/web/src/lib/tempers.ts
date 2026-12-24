@@ -1,4 +1,4 @@
-import type { ArcKind } from "@palimpsest/schema";
+import type { ArcKind, OriginTrailTheme, WorldRegion } from "@palimpsest/schema";
 
 /**
  * A story's temper: the one flat colour its sea takes, on the home globe and on its cover
@@ -77,3 +77,25 @@ export function temperOf(slug: string, connections: readonly { kind: ArcKind }[]
   const first = connections[0];
   return BY_HAND[slug] ?? (first ? BY_KIND[first.kind] : "voyage");
 }
+
+/** A realm, a person or a place has no temper of its own: it takes its region's sea. */
+export const REGION_TEMPER: Record<WorldRegion, Exclude<Temper, "night">> = {
+  "south-asia": "trade",
+  "east-asia": "war",
+  "southeast-asia-oceania": "making",
+  "west-asia-north-africa": "letters",
+  africa: "trade",
+  "central-asia-steppe": "plague",
+  europe: "voyage",
+  americas: "making",
+};
+
+/** An origin trail takes the sea of its kind of thing. */
+export const TRAIL_TEMPER: Record<OriginTrailTheme, Exclude<Temper, "night">> = {
+  "kitchen-crops": "trade",
+  "words-scripts": "letters",
+  "numbers-money": "voyage",
+  "science-medicine": "making",
+  "craft-music-games": "war",
+  "faiths-ideas": "plague",
+};

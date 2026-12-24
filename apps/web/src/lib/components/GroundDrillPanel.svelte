@@ -819,7 +819,6 @@ function formatCompactPop(pop: number): string {
   }
   .loading-pill {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -841,10 +840,9 @@ function formatCompactPop(pop: number): string {
   }
   .year-chip {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     font-weight: 400;
-    color: var(--rubric-ink);
+    color: var(--muted);
     white-space: nowrap;
   }
   .mast-actions {
@@ -881,7 +879,6 @@ function formatCompactPop(pop: number): string {
   .geo-notice {
     margin: 8px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--kind-event);
@@ -908,7 +905,6 @@ function formatCompactPop(pop: number): string {
   }
   .jump-pill.active {
     color: var(--ink);
-    font-style: italic;
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
     text-decoration-color: var(--rubric);
@@ -924,7 +920,6 @@ function formatCompactPop(pop: number): string {
   .ocean-card {
     padding: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.5;
@@ -984,7 +979,6 @@ function formatCompactPop(pop: number): string {
   .axis-mark {
     position: absolute;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     white-space: nowrap;
@@ -999,7 +993,6 @@ function formatCompactPop(pop: number): string {
   .timeline-caption {
     margin-top: 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -1013,8 +1006,6 @@ function formatCompactPop(pop: number): string {
   .sub-label {
     font: var(--type-label);
     margin: 0;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink);
   }
   .active-strata-list {
@@ -1041,14 +1032,12 @@ function formatCompactPop(pop: number): string {
   .native-tag {
     margin-left: 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
   }
   .span-pill {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -1081,7 +1070,7 @@ function formatCompactPop(pop: number): string {
     background: none;
     font-size: var(--fs-data);
     font-weight: 600;
-    color: var(--rubric-ink);
+    color: var(--muted);
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
     text-underline-offset: 5px;
@@ -1098,7 +1087,6 @@ function formatCompactPop(pop: number): string {
     margin: 0;
     padding: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
@@ -1173,7 +1161,6 @@ function formatCompactPop(pop: number): string {
   }
   .stack-native {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }
@@ -1229,7 +1216,6 @@ function formatCompactPop(pop: number): string {
   }
   .city-model {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }
@@ -1262,12 +1248,10 @@ function formatCompactPop(pop: number): string {
     color: var(--ink-2);
   }
   .city-detail {
-    font-style: italic;
     color: var(--muted);
   }
   .dist-pill {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
@@ -1293,8 +1277,6 @@ function formatCompactPop(pop: number): string {
   .homeland-badge,
   .arch-badge {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .homeland-badge {
@@ -1342,7 +1324,6 @@ function formatCompactPop(pop: number): string {
   .dossier-sub {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -1388,7 +1369,6 @@ function formatCompactPop(pop: number): string {
   .wiki-status {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }

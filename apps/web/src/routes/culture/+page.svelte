@@ -29,7 +29,7 @@ import LibraryShelf from "#lib/components/LibraryShelf.svelte";
 import ProvenanceSeal from "#lib/components/ProvenanceSeal.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { loadCultureDensity, loadCultureWorksById, queryCulture } from "#lib/culture-client.ts";
 import { distinctWorks } from "#lib/culture-text.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
@@ -353,28 +353,17 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="culture" />
+<SeaHead current="culture" temper="making" title={`Culture in ${formatYear(year)}`} {year} line="What people wrote, sang, painted and built">
+  <p>
+    {#if response && !loading}
+      {countLabel(totalMatches)}{hasActiveFilters ? " match" : ""} from {span}
+    {:else}
+      Gathering works from {span}
+    {/if}
+  </p>
+</SeaHead>
 
 <main class="culture-page">
-  <!-- The cover, as on a dossier (§13.7): a label line over an ink rule, the year large with its
-       era in italic vermilion, then the standfirst. -->
-  <header class="masthead">
-    <p class="cover-label"><span>Cultural almanac</span><span class="dates">{span}</span></p>
-    <h1 class="cover-year">
-      <span class="visually-hidden">Cultural almanac for </span>{Math.abs(year)}<span class="cover-era"
-        >{year < 0 ? "BCE" : "CE"}</span
-      >
-    </h1>
-    <p class="standfirst">
-      {#if eraLabel}{eraLabel} ·{/if}
-      {#if response && !loading}
-        {countLabel(totalMatches)}{hasActiveFilters ? " match" : ""} from {span}
-      {:else}
-        gathering works from {span}…
-      {/if}
-    </p>
-  </header>
-
   <CultureVernier
     {year}
     {windowYears}
@@ -632,12 +621,6 @@ const jsonLd = $derived({
     margin: 0 auto;
     padding: var(--s-10) var(--page-x) 72px;
   }
-  .standfirst {
-    margin: var(--s-6) 0 var(--s-6);
-    max-width: 36em;
-    font: var(--type-dek);
-    color: var(--ink-2);
-  }
 
   /* The written overview, on the atlas grid (§13): its label and year in the first three
      columns, the headline and lead across the rest, then the threads as three short essays. */
@@ -660,9 +643,8 @@ const jsonLd = $derived({
     margin: 6px 0 0;
     font-family: var(--serif);
     font-size: var(--fs-heading);
-    font-style: italic;
     font-weight: 300;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .overview-body {
     grid-column: 4 / 13;
@@ -698,8 +680,7 @@ const jsonLd = $derived({
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    font-style: italic;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .thread h3 {
     font: var(--type-heading);
@@ -739,7 +720,6 @@ const jsonLd = $derived({
   }
   .cited-title {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink);
@@ -759,12 +739,11 @@ const jsonLd = $derived({
     min-height: 32px;
     margin-top: var(--s-3);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }
   .quill :global(svg) {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .quill:hover {
     color: var(--ink);
@@ -807,7 +786,6 @@ const jsonLd = $derived({
     content: "−";
   }
   .count {
-    font-style: italic;
     font-size: var(--fs-small);
     font-variant-numeric: oldstyle-nums;
     color: var(--muted);
@@ -899,7 +877,6 @@ const jsonLd = $derived({
     outline: 0;
     background: transparent;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--ink);
   }
@@ -962,8 +939,6 @@ const jsonLd = $derived({
     margin: 0;
     padding-top: var(--s-5);
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--deep);
   }
   .region-group .entries {
@@ -1021,12 +996,6 @@ const jsonLd = $derived({
   @media (max-width: 640px) {
     .culture-page {
       padding: var(--s-6) var(--s-5) 56px;
-    }
-    .cover-year {
-      margin-top: var(--s-5);
-    }
-    .standfirst {
-      margin: var(--s-4) 0;
     }
     .overview {
       margin-top: var(--s-8);

@@ -15,7 +15,6 @@ import PolityPage from "#lib/components/PolityPage.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import RelatedShortHistories from "#lib/components/RelatedShortHistories.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { polityHref } from "#lib/polity-href.ts";
 import { findPolityEntry, loadAllConflicts } from "#lib/runtime-client.ts";
 import { articleLd, breadcrumbLd, wikipediaArticleUrl } from "#lib/structured-data.ts";
@@ -122,7 +121,6 @@ const jsonLd = $derived.by(() => {
 />
 
 <div class="cover-root">
-<SiteHeader current="realms" />
 
 <main>
   <PolityPage

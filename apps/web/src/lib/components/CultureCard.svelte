@@ -289,8 +289,6 @@ const doors = $derived([
     gap: 2px 12px;
     margin: 0 0 8px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
   }
   .region {
     color: var(--deep);
@@ -298,7 +296,6 @@ const doors = $derived([
   .when {
     color: var(--faint);
     text-transform: none;
-    letter-spacing: 0.04em;
     font-variant-numeric: tabular-nums;
   }
   .title {
@@ -319,7 +316,6 @@ const doors = $derived([
   .creator {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink-2);
@@ -335,7 +331,6 @@ const doors = $derived([
     padding: 2px 0 2px 14px;
     border-left: 1px solid var(--rubric);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--reading);
@@ -358,9 +353,6 @@ const doors = $derived([
     overflow-wrap: anywhere;
   }
   /* The work's own words: italic, so a quotation never reads as our description. */
-  .excerpt {
-    font-style: italic;
-  }
   .toggle {
     align-self: flex-start;
     min-height: 32px;
@@ -460,7 +452,7 @@ const doors = $derived([
     min-height: 32px;
     font-size: var(--fs-data);
     font-weight: 500;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .globe-link:hover {
     color: var(--ink);
@@ -512,7 +504,6 @@ const doors = $derived([
     flex: none;
     width: 4.5em;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -564,7 +555,6 @@ const doors = $derived([
   .lightbox-by {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }

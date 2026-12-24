@@ -8,9 +8,10 @@ import KeepButton from "#lib/components/KeepButton.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import WhereNext from "#lib/components/WhereNext.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { keptSources } from "#lib/notebook.ts";
+import { TEMPER_SEA, TRAIL_TEMPER } from "#lib/tempers.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -43,6 +44,7 @@ $effect(() => {
   return () => io.disconnect();
 });
 
+const temper = $derived(TRAIL_TEMPER[trail.theme ?? "kitchen-crops"]);
 const active = $derived(trail.stops[step] ?? trail.stops[0]);
 const legs = $derived(trail.stops.flatMap((s) => (s.arcToNext ? [s.arcToNext] : [])));
 const shortName = (name: string) => name.split(/[,(&]/)[0]?.trim() ?? name;
@@ -85,13 +87,19 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="trails" />
+<SeaHead
+  current="trails"
+  {temper}
+  title={trail.title}
+  line={`${trail.everydayItem}, ${formatYearSpan(trail.yearSpan[0], trail.yearSpan[1])}`}
+  map={trail.stops.map((s) => ({ name: shortName(s.placeName), coords: s.coords }))}
+  route
+>
+  <p>{trail.summary}</p>
+</SeaHead>
 
-<main class="trail">
-  <header class="hero">
-    <p class="kicker"><span class="gz-kicker">Origin trail</span><span class="item">{trail.everydayItem}</span></p>
-    <h1 class="gz-display" class:long={trail.title.length > 40}>{trail.title}</h1>
-    <p class="summary">{trail.summary}</p>
+<main class="trail" style:--page-sea={TEMPER_SEA[temper]}>
+  <div class="hero">
     <!-- The itinerary: each stop with its year, and the years between stops in a quiet line. -->
     <section class="itinerary" aria-label="The itinerary">
       <div class="it-head">
@@ -121,7 +129,7 @@ const jsonLd = $derived({
         <KeepButton page={{ path: `/trail/${trail.slug}`, kind: "Origin trail", title: trail.title, year: trail.yearSpan[0], sources: keptSources(trail.sources) }} />
       </div>
     </section>
-  </header>
+  </div>
 
   <div class="layout">
     <div class="story" bind:this={storyEl}>
@@ -179,7 +187,7 @@ const jsonLd = $derived({
 
 {#if data.next.length > 0}
   <WhereNext
-    heading="Where next"
+    {temper}
     items={data.next.map(({ trail: t, why }) => ({
       href: `/trail/${t.slug}`,
       kicker: t.everydayItem,
@@ -205,38 +213,6 @@ const jsonLd = $derived({
   .hero {
     max-width: 820px;
   }
-  .kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 14px;
-    margin: 0;
-  }
-  .kicker .gz-kicker {
-    color: var(--rubric-ink);
-  }
-  .kicker .item {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    color: var(--ink-2);
-  }
-  h1 {
-    font: var(--type-display);
-    margin: 18px 0 20px;
-    letter-spacing: -0.02em;
-  }
-  .summary {
-    font: var(--type-dek);
-    margin: 0;
-    max-width: 32em;
-    line-height: 1.38;
-    color: var(--ink-2);
-    font-variant-numeric: oldstyle-nums;
-  }
-  .itinerary {
-    margin-top: 40px;
-  }
   .it-head {
     display: flex;
     justify-content: space-between;
@@ -247,8 +223,6 @@ const jsonLd = $derived({
   }
   .it-title {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .it-count {
@@ -276,7 +250,7 @@ const jsonLd = $derived({
     font-size: var(--fs-data);
     font-weight: 600;
     font-variant-numeric: lining-nums tabular-nums;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .it-place {
     font: var(--type-heading);
@@ -288,7 +262,6 @@ const jsonLd = $derived({
   .it-era {
     margin-top: 4px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -360,13 +333,10 @@ const jsonLd = $derived({
   .place {
     font: var(--type-label);
     margin-top: 22px;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink-2);
   }
   .era {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     font-weight: 400;
     color: var(--ink-2);
@@ -394,7 +364,7 @@ const jsonLd = $derived({
     font-weight: 600;
   }
   sup a {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .stop-doors {
     display: flex;
@@ -411,7 +381,6 @@ const jsonLd = $derived({
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     font-weight: 400;
     color: var(--ink-2);
@@ -473,10 +442,6 @@ const jsonLd = $derived({
       align-items: flex-start;
       margin: 0;
       text-align: left;
-    }
-    .summary {
-      font-size: var(--fs-dek);
-    font-weight: 400;
     }
     .stop h2 {
       font: var(--type-title);

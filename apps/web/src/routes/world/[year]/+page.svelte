@@ -4,7 +4,7 @@ import KeepButton from "#lib/components/KeepButton.svelte";
 import PlateMap from "#lib/components/PlateMap.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import WhereNext from "#lib/components/WhereNext.svelte";
 import WorldTable from "#lib/components/WorldTable.svelte";
 import { countWord, formatCompactPop } from "#lib/dossier-view.ts";
@@ -74,7 +74,7 @@ const next = $derived([
 
 <SeoHead title={pageTitle} {description} canonicalPath={worldHref(world.year)} {jsonLd} />
 
-<SiteHeader current="world" />
+<SeaHead current="world" temper="voyage" title={`The world in ${name}`} year={world.year} map="world" />
 
 {#snippet realmList(items: readonly WorldItem[])}
   <ul class="realm-list">
@@ -83,11 +83,7 @@ const next = $derived([
 {/snippet}
 
 <main class="world">
-  <header class="cover-text">
-    <h1>
-      <span class="label">The world in</span>
-      <span class="year">{Math.abs(world.year)}<span class="era">{world.year < 0 ? "BCE" : "CE"}</span></span>
-    </h1>
+  <div class="cover-text">
     <div class="opening">
       {#if world.ages.length > 0}
         <p class="ages">
@@ -105,7 +101,7 @@ const next = $derived([
         <KeepButton page={{ path: worldHref(world.year), kind: "Year", title: `The world in ${name}`, year: world.year, sources: [] }} />
       </nav>
     </div>
-  </header>
+  </div>
 
   <section aria-labelledby="side">
     <h2 id="side" class="visually-hidden">Every region, side by side</h2>
@@ -176,7 +172,7 @@ const next = $derived([
   {/if}
 </main>
 
-<WhereNext items={next} />
+<WhereNext items={next} temper="voyage" />
 <SiteFooter />
 
 <style>
@@ -186,32 +182,7 @@ const next = $derived([
     padding: 72px var(--page-x) 40px;
   }
   .cover-text {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--s-8);
-    align-items: end;
-    padding-bottom: var(--s-9);
-  }
-  h1 {
-    margin: 0;
-  }
-  h1 .label {
-    display: block;
-    margin-bottom: var(--s-5);
-    color: var(--muted);
-  }
-  .year {
-    display: block;
-    font: var(--type-numeral);
-    letter-spacing: -0.045em;
-    font-variant-numeric: lining-nums;
-  }
-  .era {
-    margin-left: 0.6em;
-    font: var(--type-dek);
-    letter-spacing: 0;
-    vertical-align: top;
-    color: var(--rubric-ink);
+    padding-bottom: var(--s-10);
   }
   .ages {
     margin: 0 0 var(--s-4);
@@ -281,7 +252,6 @@ const next = $derived([
   .ends {
     margin: 4px 0 var(--s-2);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -348,7 +318,6 @@ const next = $derived([
     .world {
       padding-top: 40px;
     }
-    .cover-text,
     .split {
       grid-template-columns: minmax(0, 1fr);
     }

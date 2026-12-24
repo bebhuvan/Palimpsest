@@ -26,9 +26,7 @@ const { points }: Props = $props();
   .look-closely summary {
     cursor: pointer;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--rubric-ink);
+    color: var(--muted);
     list-style: none;
   }
   .look-closely summary::-webkit-details-marker {

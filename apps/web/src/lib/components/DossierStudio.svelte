@@ -703,8 +703,6 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .label {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
@@ -811,7 +809,7 @@ function peek(ev: MouseEvent, slug: string) {
     bottom: 0;
     margin: 0;
     font-size: var(--fs-data);
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .read-foot {
     margin-top: auto;
@@ -842,7 +840,7 @@ function peek(ev: MouseEvent, slug: string) {
   .read-foot a {
     font-size: var(--fs-ui);
     font-weight: 500;
-    color: var(--rubric-ink);
+    color: var(--muted);
     text-decoration: none;
   }
   @media (max-width: 860px) {
@@ -864,7 +862,6 @@ function peek(ev: MouseEvent, slug: string) {
   .host-line {
     margin: 8px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--deep);
   }
@@ -901,7 +898,6 @@ function peek(ev: MouseEvent, slug: string) {
   .lang-contrast {
     margin: 0 0 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--ink-2);
@@ -986,7 +982,6 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .deep-pull-meta {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
     transition: color 180ms ease;
@@ -1017,7 +1012,6 @@ function peek(ev: MouseEvent, slug: string) {
   .deep-kicker {
     font: var(--type-label);
     letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .deep-card h3 {
@@ -1040,7 +1034,6 @@ function peek(ev: MouseEvent, slug: string) {
   .myth-claim {
     margin: 0 0 8px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.45;
     color: var(--ink);
@@ -1060,7 +1053,7 @@ function peek(ev: MouseEvent, slug: string) {
   .chain-num {
     font-family: var(--serif);
     font-size: var(--fs-text);
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .chain-head {
     display: flex;
@@ -1148,12 +1141,11 @@ function peek(ev: MouseEvent, slug: string) {
     left: -0.62em;
     top: -0.08em;
     line-height: 1;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .dateline {
     margin-top: 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -1179,7 +1171,6 @@ function peek(ev: MouseEvent, slug: string) {
   .tab-intro {
     margin: 0 0 18px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
@@ -1221,7 +1212,6 @@ function peek(ev: MouseEvent, slug: string) {
   .conn-route {
     margin-top: 2px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -1263,7 +1253,6 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .life-place {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);
@@ -1292,7 +1281,6 @@ function peek(ev: MouseEvent, slug: string) {
     justify-content: space-between;
     margin: 10px 0 0 64px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     font-variant-numeric: oldstyle-nums;
@@ -1340,7 +1328,6 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .next-era {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--muted);

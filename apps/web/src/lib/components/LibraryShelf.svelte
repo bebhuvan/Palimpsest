@@ -284,7 +284,6 @@ const hasMore = $derived(
   .book-orig-title {
     margin: 0 0 4px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     line-height: 1.35;
     color: var(--muted);
@@ -293,7 +292,6 @@ const hasMore = $derived(
   .book-creator {
     margin: 0 0 4px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -318,9 +316,6 @@ const hasMore = $derived(
   .region-tag {
     font-weight: 600;
     color: var(--deep);
-  }
-  .holder {
-    font-style: italic;
   }
   .load-more-wrap {
     margin-top: 16px;

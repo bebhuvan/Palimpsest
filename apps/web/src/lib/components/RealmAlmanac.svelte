@@ -793,8 +793,6 @@ function scrollToSection(secId: string): void {
   }
   .rabbit-kicker {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .rabbit-link {
@@ -803,7 +801,6 @@ function scrollToSection(secId: string): void {
     background: none;
     cursor: pointer;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.3;
     color: var(--lapis);
@@ -838,8 +835,6 @@ function scrollToSection(secId: string): void {
     border: 0;
     padding: 2px 0;
     background: none;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink-2);
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
@@ -899,7 +894,6 @@ function scrollToSection(secId: string): void {
   .entry-sub {
     margin: 3px 0 5px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -913,7 +907,6 @@ function scrollToSection(secId: string): void {
   .callout-detail {
     margin: 10px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.5;
     color: var(--ink-2);
@@ -970,8 +963,6 @@ function scrollToSection(secId: string): void {
     font: var(--type-label);
     display: block;
     margin: 0 0 6px;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .inline-kicker {
@@ -987,7 +978,7 @@ function scrollToSection(secId: string): void {
     border-top: 1px solid var(--line-strong);
   }
   .balance-col.reckoning .sub-kicker {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .cuts-list {
     display: flex;
@@ -1022,7 +1013,6 @@ function scrollToSection(secId: string): void {
   .closer-look {
     margin: 0 0 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.56;
     color: var(--ink-2);
@@ -1030,7 +1020,6 @@ function scrollToSection(secId: string): void {
   .connected-prose {
     margin: 0 0 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--ink-2);
@@ -1038,7 +1027,6 @@ function scrollToSection(secId: string): void {
   .no-links-reason {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.55;
     color: var(--muted);
@@ -1048,7 +1036,7 @@ function scrollToSection(secId: string): void {
     color: var(--muted);
   }
   .cite-ref {
-    color: var(--rubric-ink);
+    color: var(--muted);
     text-decoration: none;
     margin-left: 2px;
   }
@@ -1064,8 +1052,6 @@ function scrollToSection(secId: string): void {
   }
   .ledger-row dt {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .ledger-row dd {
@@ -1210,7 +1196,6 @@ function scrollToSection(secId: string): void {
     margin-top: 8px;
     text-align: center;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }

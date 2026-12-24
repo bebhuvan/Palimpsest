@@ -39,7 +39,7 @@ import Icon from "#lib/components/Icon.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import {
@@ -560,9 +560,7 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<SiteHeader current="explore" />
-
-<main class="explore">
+{#snippet finder()}
   <form class="big-search" role="search" onsubmit={submit}>
     <label class="field">
       <span class="gz-medal"><Icon name="search" size={17} /></span>
@@ -573,7 +571,21 @@ const jsonLd = $derived({
       <span class="gz-medal"><Icon name="arrow" size={18} /></span><span class="go-label">Search</span>
     </button>
   </form>
+{/snippet}
 
+<SeaHead current="explore" temper="trade" title={query ? "Search" : "Explore"}>
+  {#if query}
+    {@render finder()}
+  {:else}
+    <p>
+      {data.stats.dossiersCount} dossiers, {data.stats.trailsCount} everyday origin trails and
+      {data.stats.politiesCount.toLocaleString("en")} realms, {formatYear(-3400)} to the present.
+    </p>
+    {@render finder()}
+  {/if}
+</SeaHead>
+
+<main class="explore">
   {#if query}
     <div class="results-head">
       <p>
@@ -697,15 +709,6 @@ const jsonLd = $derived({
       <Icon name="globe" size={22} />
     </a>
   {:else}
-    <header class="dir-head">
-      <p class="gz-kicker">The atlas, {formatYear(-3400)} to the present</p>
-      <h1 class="gz-display">Explore the atlas</h1>
-      <p class="lede">
-        {data.stats.dossiersCount} dossiers, {data.stats.trailsCount} everyday origin trails and
-        {data.stats.politiesCount.toLocaleString("en")} polities. Every claim carries its source.
-      </p>
-    </header>
-
     <section id="trails" class="dir-block">
       <h2>Origin trails</h2>
       <p class="gz-intro">Nothing we eat, wear, count, or read arrived untouched: follow everyday things across borders and centuries.</p>
@@ -1088,7 +1091,7 @@ const jsonLd = $derived({
   .explore {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 32px var(--page-x) 72px;
+    padding: 0 var(--page-x) 72px;
   }
   .big-search {
     display: flex;
@@ -1154,7 +1157,6 @@ const jsonLd = $derived({
     border-radius: 0;
     background: none;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
   }
@@ -1243,7 +1245,6 @@ const jsonLd = $derived({
   .hit-what {
     margin-top: 3px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     color: var(--ink-2);
   }
@@ -1321,20 +1322,6 @@ const jsonLd = $derived({
   .globe-medal {
     display: none;
   }
-  .dir-head .gz-kicker {
-    color: var(--rubric-ink);
-  }
-  .dir-head {
-    margin: 40px 0 8px;
-    max-width: 760px;
-  }
-  .dir-head .lede {
-    font: var(--type-dek);
-    margin-top: 6px;
-    max-width: 32em;
-    line-height: 1.38;
-    color: var(--ink-2);
-  }
   .side-globe {
     max-width: 300px;
     margin: 4px auto 0;
@@ -1342,16 +1329,8 @@ const jsonLd = $derived({
   .search-go .gz-medal {
     --medal-size: 40px;
   }
-  .dir-head h1 {
-    font: var(--type-display);
-    margin: 20px 0 20px;
-    line-height: 0.98;
-  }
-  .dir-head p {
-    margin: 0;
-  }
   .dir-block {
-    margin-top: 64px;
+    margin-top: 96px;
     scroll-margin-top: 24px;
   }
   .dir-block h2 {
@@ -1361,7 +1340,7 @@ const jsonLd = $derived({
   }
   .trails {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
     gap: 40px;
     align-items: start;
     margin-top: 8px;
@@ -1389,8 +1368,7 @@ const jsonLd = $derived({
     padding-top: 5px;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    letter-spacing: 0.04em;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .trail-item {
     font: var(--type-heading);
@@ -1403,7 +1381,6 @@ const jsonLd = $derived({
   }
   .trail-span {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -1426,8 +1403,6 @@ const jsonLd = $derived({
     top: 0;
     padding-left: 6px;
     border-left: 1px solid var(--line-strong);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -1438,11 +1413,11 @@ const jsonLd = $derived({
   .region-head {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: var(--s-6);
   }
   .region-globe {
     flex: none;
-    width: 56px;
+    width: clamp(64px, 8vw, 120px);
   }
   .region-name {
     display: flex;
@@ -1452,12 +1427,12 @@ const jsonLd = $derived({
     font-weight: 400;
   }
   .region-label {
-    font: var(--type-heading);
+    font: var(--type-title);
+    letter-spacing: -0.02em;
     color: var(--ink);
   }
   .region-count {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -1497,9 +1472,10 @@ const jsonLd = $derived({
   }
   .dossier-row {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 88px minmax(0, 1fr);
     column-gap: 14px;
-    padding: 7px 0 8px;
+    align-items: baseline;
+    padding: 9px 0 11px;
     color: var(--ink);
   }
   .dossier-row .year {
@@ -1515,14 +1491,11 @@ const jsonLd = $derived({
     min-width: 0;
   }
   .dossier-title {
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.3;
+    font: var(--type-heading);
     transition: color 160ms ease;
   }
   .dossier-theme {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink-2);
@@ -1533,7 +1506,7 @@ const jsonLd = $derived({
   }
   @media (max-width: 900px) {
     .explore {
-      padding: 12px 16px 96px;
+      padding: 0 var(--page-x) 96px;
     }
     .go-label {
       display: none;
@@ -1557,8 +1530,8 @@ const jsonLd = $derived({
       gap: 16px;
     }
     .filters {
-      margin: 12px -16px 0;
-      padding: 0 16px 12px;
+      margin: 12px calc(-1 * var(--page-x)) 0;
+      padding: 0 var(--page-x) 12px;
     }
     .types {
       flex-wrap: nowrap;
@@ -1581,11 +1554,8 @@ const jsonLd = $derived({
       bottom: calc(20px + env(safe-area-inset-bottom));
       display: inline-grid;
       background: var(--paper);
-      color: var(--rubric-ink);
+      color: var(--muted);
       box-shadow: var(--shadow-pop);
-    }
-    .dir-head {
-      margin-top: 24px;
     }
   }
   .lit-dir-head {
@@ -1641,8 +1611,7 @@ const jsonLd = $derived({
   .insight-lens {
     font: var(--type-label);
     letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .insight-toggle {
     font-family: var(--sans);
@@ -1693,7 +1662,6 @@ const jsonLd = $derived({
     border-bottom: 1px solid var(--line-strong);
     background: transparent;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink);
     outline: 0;
@@ -1711,7 +1679,6 @@ const jsonLd = $derived({
     font-family: var(--sans);
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.04em;
     color: var(--lapis);
     border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent);
     padding: 2px 8px;
@@ -1746,7 +1713,6 @@ const jsonLd = $derived({
   }
   .hop-reason {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--ink-2);
   }
@@ -1768,8 +1734,7 @@ const jsonLd = $derived({
     font-family: var(--sans);
     font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--rubric-ink);
+    color: var(--muted);
     transition: background-color 160ms ease, color 160ms ease;
   }
   .thread-pull-btn:hover:not(:disabled) {
@@ -1782,7 +1747,7 @@ const jsonLd = $derived({
   }
   .thread-door {
     background: transparent;
-    color: var(--rubric-ink);
+    color: var(--muted);
     border-color: color-mix(in srgb, var(--rubric) 45%, transparent);
     cursor: pointer;
   }
@@ -1839,10 +1804,9 @@ const jsonLd = $derived({
   }
   .crumb-num {
     font-size: var(--fs-data);
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .crumb-year {
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }
@@ -1877,7 +1841,6 @@ const jsonLd = $derived({
   .hit-hook {
     margin-top: 6px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }

@@ -197,7 +197,7 @@ const whereNext = $derived([
     const view = bridgeView(card);
     const note = bridgeNote(card, dossier.focalYear);
     return view
-      ? [{ href: `/dossier/${card.slug}`, kicker: view.tag, tone: REGION_TONE[card.region].deep, title: card.title, meta: card.eraLabel, ...(note ? { note } : {}) }]
+      ? [{ href: `/dossier/${card.slug}`, kicker: view.tag, title: card.title, meta: card.eraLabel, ...(note ? { note } : {}) }]
       : [];
   }),
 ]);
@@ -268,12 +268,12 @@ async function copyText(kind: "cite" | "share") {
   {/if}
 {/snippet}
 
-<!-- A section's running head: its lower-case numeral in the rubric, then its name in the label style. -->
+<!-- A section's name, as large as a title unless a title of its own follows it. -->
 {#snippet kicker(id: string)}
-  <p class="kicker"><span class="kn">{numeral(id)}</span>{tocLabel(id)}{@render quill()}</p>
+  <p class="kicker">{tocLabel(id)}{@render quill()}</p>
 {/snippet}
 
-<div class="dossier" style:--wash={tone.wash} style:--deep={tone.deep} style:--aa={aa}>
+<div class="dossier" style:--page-sea={temper === "night" ? undefined : TEMPER_SEA[temper]} style:--aa={aa}>
   <StoryCover {dossier} {cover} {temper} />
 
   <CoverColophon
@@ -370,7 +370,7 @@ async function copyText(kind: "cite" | "share") {
       <ul class="conn-list">
         {#each [...contacts, ...comparisons] as arc (arc.id)}
           {@const compared = isComparisonArc(arc)}
-          <li style:--thread={LENS_COLOR[arc.lenses[0] ?? "routes"]}>
+          <li>
             <div class="conn-when">
               <span class="conn-kind">{compared ? "Comparison" : ARC_KIND_LABEL[arc.kind]}</span>
               <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
@@ -464,7 +464,7 @@ async function copyText(kind: "cite" | "share") {
   {/if}
 
   {#if dossier.archivalSilences}
-    <section id="silences" class="silence-band night">
+    <section id="silences" class="silence-band">
       <div class="silence-inner">
         <div>
           {@render kicker("silences")}
@@ -516,8 +516,8 @@ async function copyText(kind: "cite" | "share") {
   {/if}
 
   {#if voice}
-    <section id="voices" class="sec">
-      <div class="col">
+    <section id="voices" class="voices-band" class:dark={temper === "night"}>
+      <div>
         {@render kicker("voices")}
         <figure class="letter">
           <p class="letter-head">{ARCHIVE_LABEL[voice.archive]}{voiceSource ? ` · ${voiceSource.title.replace(/^[^—]*—\s*/, "")}` : ""}</p>
@@ -596,7 +596,7 @@ async function copyText(kind: "cite" | "share") {
           <li>
             <span class="medal"><MiniGlobe center={REGION_CENTRE[p.region]} locator label={REGION_LABELS[p.region]} /></span>
             <div>
-              <p class="step-kind" style:color={REGION_TONE[p.region].deep}>{REGION_LABELS[p.region]}</p>
+              <p class="step-kind">{REGION_LABELS[p.region]}</p>
               <h3>
                 {#if p.entitySlug}
                   {@const slug = p.entitySlug}
@@ -664,10 +664,10 @@ async function copyText(kind: "cite" | "share") {
     <RabbitHoleStrip wikiLinks={dossier.wikiLinks} backlinks={dossier.backlinks} {onPeekEntity} />
   </section>
 
-  <WhereNext items={whereNext} night={false} />
+  <WhereNext items={whereNext} {temper} />
 
-  <!-- The record's foot, on night: how it was made, then every source it cites. -->
-  <section id="sources" class="record-foot night night-end">
+  <!-- The record's foot: how it was made, then every source it cites. -->
+  <section id="sources" class="record-foot">
     <div class="foot-inner">
       <div>
         <p class="side-head">How this was made</p>
@@ -703,34 +703,28 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink-2);
   }
 
-  /* Every section shares the cover's frame (1312px, the page margin), so all text starts on one edge. */
   .sec {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 72px var(--page-x) 0;
+    padding: clamp(72px, 8vw, 128px) var(--page-x) 0;
   }
   .col {
-    max-width: 640px;
+    max-width: 760px;
   }
   .kicker {
     display: flex;
     align-items: baseline;
     gap: 14px;
-    margin: 0 0 24px;
+    margin: 0 0 var(--s-7);
     padding-top: 14px;
     border-top: 1px solid var(--ink);
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--ink-2);
+    font: var(--type-title);
+    letter-spacing: -0.025em;
   }
-  .kn {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-dek);
+  .kicker:has(+ h2) {
+    margin-bottom: var(--s-6);
+    font: var(--type-label);
     letter-spacing: 0;
-    text-transform: none;
-    color: var(--rubric-ink);
   }
   .quill {
     display: inline-flex;
@@ -752,9 +746,7 @@ async function copyText(kind: "cite" | "share") {
   .step-kind {
     margin: 0 0 6px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--deep, var(--ink-2));
+    color: var(--muted);
   }
   .step-kind.shows {
     color: var(--ink);
@@ -770,22 +762,23 @@ async function copyText(kind: "cite" | "share") {
     line-height: 0;
   }
   .cite a {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
 
   /* The opening: the headline, then the briefing in one reading size; beside it on a wide
      screen, a side column with the contents and what to watch for that stays in view. */
   .opening {
     display: grid;
-    grid-template-columns: minmax(0, 640px) minmax(0, 280px);
+    grid-template-columns: minmax(0, 760px) minmax(0, 300px);
     justify-content: space-between;
     gap: 48px;
     padding-top: 56px;
   }
   .lede {
     font: var(--type-title);
-    margin: 0 0 28px;
-    line-height: 1.15;
+    margin: 0 0 var(--s-8);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
   }
   .reading p {
     margin: 0 0 1.1em;
@@ -807,13 +800,10 @@ async function copyText(kind: "cite" | "share") {
     padding-top: 12px;
     border-top: 1px solid var(--ink);
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink-2);
   }
   .watch-head {
     margin-top: 32px;
-    color: var(--deep, var(--ink-2));
   }
   .toc ol {
     list-style: none;
@@ -835,13 +825,9 @@ async function copyText(kind: "cite" | "share") {
   .toc a[aria-current="location"] {
     color: var(--ink);
   }
-  .toc a[aria-current="location"] {
-    font-style: italic;
-  }
   .toc-n {
     font-family: var(--serif);
-    font-style: italic;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .contents-m {
     display: none;
@@ -899,7 +885,7 @@ async function copyText(kind: "cite" | "share") {
     flex-direction: column;
     gap: 6px;
     padding-top: 14px;
-    border-top: 2px solid var(--thread, var(--line));
+    border-top: 1px solid var(--ink);
   }
   .conn-when {
     display: flex;
@@ -909,14 +895,11 @@ async function copyText(kind: "cite" | "share") {
   }
   .conn-date {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .conn-kind {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .conn-label {
@@ -924,7 +907,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .conn-route {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -949,7 +931,7 @@ async function copyText(kind: "cite" | "share") {
     border-bottom: 1px solid var(--line);
   }
   .step-num {
-    font: var(--type-display);
+    font: var(--type-title);
     line-height: 0.9;
     color: var(--ink);
     font-variant-numeric: lining-nums;
@@ -970,7 +952,6 @@ async function copyText(kind: "cite" | "share") {
     line-height: 1.6;
   }
   .beats dt {
-    font-style: italic;
     color: var(--muted);
   }
   .beats dd {
@@ -999,7 +980,6 @@ async function copyText(kind: "cite" | "share") {
   .mechanism {
     margin: 0 0 12px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--ink-2);
@@ -1020,7 +1000,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .myth-claim {
     font: var(--type-heading);
-    font-style: italic;
     margin: 0;
     line-height: 1.3;
     color: var(--ink-2);
@@ -1033,14 +1012,17 @@ async function copyText(kind: "cite" | "share") {
     color: var(--reading);
   }
 
-  /* What the sources leave out, on night. */
+  /* What the sources leave out: the one dark band on a bright page, white on night. */
   .silence-band {
-    margin-top: 80px;
+    margin-top: clamp(72px, 8vw, 128px);
+    background: #15181c;
+    color: var(--ink);
+    color-scheme: dark;
   }
   .silence-inner {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 56px var(--page-x) 64px;
+    padding: clamp(56px, 8vw, 128px) var(--page-x);
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 32px 64px;
@@ -1051,22 +1033,21 @@ async function copyText(kind: "cite" | "share") {
     padding-top: 0;
   }
   .silence-title {
-    font: var(--type-title);
+    font: var(--type-display);
+    letter-spacing: -0.03em;
     margin: 0;
   }
   .silence {
-    font: var(--type-heading);
-    font-style: italic;
     margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead);
     line-height: 1.45;
-    color: var(--ink-2);
   }
 
   /* The ruling line: reigns to scale on one ruled axis; a phone reads it as a ruled list. */
   .line-span {
     margin: -12px 0 20px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -1100,7 +1081,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .reign-name .role {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -1130,7 +1110,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .reign-label {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
     text-align: right;
@@ -1146,7 +1125,6 @@ async function copyText(kind: "cite" | "share") {
     height: 30px;
     border-top: 1px solid var(--ink);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
     font-variant-numeric: oldstyle-nums;
@@ -1161,11 +1139,28 @@ async function copyText(kind: "cite" | "share") {
     padding: 0 4px;
     font: var(--type-label);
     font-style: normal;
-    color: var(--rubric-ink);
+    color: var(--muted);
     background: var(--paper);
   }
 
-  /* A letter from the archive. */
+  /* A letter from the archive, on the story's own sea from edge to edge. */
+  .voices-band {
+    margin-top: clamp(72px, 8vw, 128px);
+    padding: var(--s-7) var(--page-x) clamp(48px, 6vw, 96px);
+    background: var(--page-sea, #15181c);
+    color: var(--ink);
+    color-scheme: light;
+  }
+  .voices-band.dark {
+    color-scheme: dark;
+  }
+  .voices-band .kicker {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .voices-band :is(.letter-head, .dateline, .letter-context, .parties) {
+    color: var(--ink);
+  }
   .letter {
     margin: 0;
   }
@@ -1178,18 +1173,22 @@ async function copyText(kind: "cite" | "share") {
   .dateline {
     margin: 16px 0 10px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
   .letter blockquote {
-    font: var(--type-dek);
-    margin: 0;
-    line-height: 1.45;
+    max-width: 30em;
+    margin: 0 0 0 -0.42em;
+    font-family: var(--serif);
+    font-size: var(--fs-voice);
+    font-weight: 300;
+    line-height: 1.2;
+    letter-spacing: -0.018em;
     text-wrap: pretty;
   }
   .letter-context {
-    margin: 16px 0 0;
+    margin: var(--s-6) 0 0;
+    max-width: 44em;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.6;
@@ -1201,8 +1200,9 @@ async function copyText(kind: "cite" | "share") {
     justify-content: space-between;
     align-items: center;
     gap: 0 16px;
-    margin-top: 16px;
-    border-top: 1px solid var(--line);
+    margin-top: var(--s-6);
+    padding-top: var(--s-2);
+    border-top: 1px solid var(--ink);
   }
   .parties {
     font-family: var(--sans);
@@ -1226,7 +1226,7 @@ async function copyText(kind: "cite" | "share") {
     gap: 2px;
     padding: 14px 0;
     border: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--ink);
     background: none;
     text-align: left;
     color: var(--ink);
@@ -1282,7 +1282,7 @@ async function copyText(kind: "cite" | "share") {
     gap: 16px;
     margin: 0 0 8px;
     padding-top: 10px;
-    border-top: 1px solid var(--line-strong);
+    border-top: 1px solid var(--ink);
   }
   .has-media .thing-label {
     padding-top: 0;
@@ -1293,7 +1293,6 @@ async function copyText(kind: "cite" | "share") {
   }
   .thing-date {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -1314,13 +1313,13 @@ async function copyText(kind: "cite" | "share") {
   }
   .sky li {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 20px;
     align-items: start;
   }
   .medal {
     display: block;
-    width: 56px;
+    width: 88px;
   }
   .sky h3 {
     font: var(--type-heading);
@@ -1386,25 +1385,20 @@ async function copyText(kind: "cite" | "share") {
     color: var(--reading);
   }
 
-  /* The record's foot on night. */
   .record-foot {
     margin-top: 72px;
   }
   .foot-inner {
     max-width: var(--frame);
     margin: 0 auto;
-    padding: 48px var(--page-x) 56px;
+    padding: 0 var(--page-x);
     display: grid;
     grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
     gap: 32px 64px;
   }
-  .record-foot .side-head {
-    border-top-color: var(--line-strong);
-  }
   .made-on {
     margin: 12px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -1452,7 +1446,6 @@ async function copyText(kind: "cite" | "share") {
     }
     .contents-count {
       margin-left: auto;
-      font-style: italic;
       font-size: var(--fs-small);
       color: var(--muted);
     }

@@ -13,7 +13,7 @@ interface Props {
   onSurprise?: () => void;
   /** Lie clear over what is beneath: a bright sea or a dark one. */
   over?: "bright" | "dark" | undefined;
-  current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about";
+  current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about" | undefined;
 }
 
 const { search, onSurprise, over, current }: Props = $props();
@@ -292,7 +292,6 @@ function surprise() {
     background: none;
     color: var(--faint);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-ui);
     text-align: left;
     transition: border-color var(--t-quick) ease;
@@ -326,7 +325,7 @@ function surprise() {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--rubric-ink);
+    color: var(--muted);
     font-size: var(--fs-ui);
     font-weight: 500;
   }
@@ -407,7 +406,6 @@ function surprise() {
     border-bottom: 1px solid var(--line-strong);
     color: var(--faint);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-item);
   }
   .find:hover {
@@ -491,10 +489,10 @@ function surprise() {
   }
   .chance .glyph {
     border-color: var(--rubric);
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .chance .entry {
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .index-foot {
     display: grid;
@@ -538,7 +536,6 @@ function surprise() {
     gap: 10px;
     margin: var(--s-8) 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }

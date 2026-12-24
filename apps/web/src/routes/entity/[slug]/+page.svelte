@@ -20,12 +20,12 @@ import KeepButton from "#lib/components/KeepButton.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import WhereNext from "#lib/components/WhereNext.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { roman, sentenceCase } from "#lib/dossier-view.ts";
 import ModelNote from "#lib/components/ModelNote.svelte";
 import RabbitHoleStrip from "#lib/components/RabbitHoleStrip.svelte";
-import { REGION_TONE } from "#lib/glaze.ts";
+import { REGION_TEMPER, TEMPER_SEA } from "#lib/tempers.ts";
 import { keptSources } from "#lib/notebook.ts";
 import type { PageData } from "./$types";
 
@@ -44,13 +44,13 @@ const SCHEMA_TYPE: Record<EntityRecordKind, string> = {
   polity: "Country",
 };
 
-const KIND_META: Record<EntityRecordKind, { label: string; plural: string; color: string }> = {
-  person: { label: "Person", plural: "People", color: "var(--kind-person)" },
-  event: { label: "Event", plural: "Events", color: "var(--kind-event)" },
-  work: { label: "Work", plural: "Works", color: "var(--kind-object)" },
-  artifact: { label: "Object", plural: "Objects", color: "var(--kind-object)" },
-  place: { label: "Place", plural: "Places", color: "var(--kind-polity)" },
-  polity: { label: "Polity", plural: "Polities", color: "var(--kind-polity)" },
+const KIND_META: Record<EntityRecordKind, { label: string; plural: string }> = {
+  person: { label: "Person", plural: "People" },
+  event: { label: "Event", plural: "Events" },
+  work: { label: "Work", plural: "Works" },
+  artifact: { label: "Object", plural: "Objects" },
+  place: { label: "Place", plural: "Places" },
+  polity: { label: "Polity", plural: "Polities" },
 };
 const NUMBER_WORD = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
@@ -235,6 +235,7 @@ const jsonLd = $derived.by(() => {
 });
 
 const entity = $derived(data.entity);
+const temper = $derived(REGION_TEMPER[entity.region]);
 const chapterWord = $derived(
   entity.kind === "person" ? "A life in" : entity.kind === "polity" ? "A history in" : "In",
 );
@@ -297,32 +298,35 @@ const elsewhere = $derived.by(() => {
   {jsonLd}
 />
 
-<SiteHeader current="explore" />
+<SeaHead
+  {temper}
+  title={entity.name}
+  line={`${KIND_META[entity.kind].label}, ${REGION_LABELS[entity.region]}, ${entity.dateLabel}`}
+  {...entity.media && !mapFirst
+    ? { picture: { image: responsiveImage(entity.media.url), alt: entity.media.alt } }
+    : { map: entity.coords ? [{ name: "", coords: entity.coords }] : "world" }}
+>
+  <p>{entity.subtitle}</p>
+</SeaHead>
 
-<main class="record" style:--deep={REGION_TONE[entity.region].deep}>
-  <section class="hero" class:no-media={!entity.media && !mapFirst}>
-    {#if mapFirst && entity.coords}
-      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">{REGION_LABELS[entity.region]}</figcaption></figure>
-    {:else if entity.media}
-      <figure class="portrait">
-        <img class="gz-pic" decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
-        <figcaption class="gz-aside">
-          {entity.media.credit}, {entity.media.license}
-          <LookClosely points={entity.media.lookClosely} />
-        </figcaption>
-      </figure>
-    {/if}
-    <div class="hero-text">
-      <p class="meta">
-        <span class="kind">{KIND_META[entity.kind].label}</span>
-        <span class="region">{REGION_LABELS[entity.region]}</span>
-        <span class="date">{entity.dateLabel}</span>
-      </p>
-      <h1 class="gz-display" class:long={entity.name.length > 40}>{entity.name}</h1>
-      <p class="subtitle">{entity.subtitle}</p>
+<main class="record" style:--page-sea={TEMPER_SEA[temper]}>
+  <section class="hero">
+    <div>
       <p class="blurb">{entity.shortBlurb}</p>
+      <div class="actions">
+        <a href={`/atlas?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
+        <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
+        <KeepButton page={{ path: `/entity/${entity.slug}`, kind: KIND_META[entity.kind].label, title: entity.name, year: entity.focalYear, sources: keptSources([...(wikiSource ? [wikiSource] : []), ...otherSources]) }} />
+      </div>
+      {#if entity.media && !mapFirst}
+        <p class="credit">
+          Picture: {entity.media.credit}, {entity.media.license}
+          <LookClosely points={entity.media.lookClosely} />
+        </p>
+      {/if}
+    </div>
       {#if entity.facts.length > 0 || entity.qid}
-        <!-- A museum entry: each fact on its own ruled line, the label in small capitals beside it. -->
+        <!-- A museum entry: each fact on its own ruled line, its label beside it. -->
         <dl class="register">
           {#each entity.facts as f (f.label)}
             <div class="reg"><dt>{sentenceCase(f.label)}</dt><dd>{f.value}</dd></div>
@@ -335,12 +339,6 @@ const elsewhere = $derived.by(() => {
           {/if}
         </dl>
       {/if}
-      <div class="actions">
-        <a href={`/atlas?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
-        <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
-        <KeepButton page={{ path: `/entity/${entity.slug}`, kind: KIND_META[entity.kind].label, title: entity.name, year: entity.focalYear, sources: keptSources([...(wikiSource ? [wikiSource] : []), ...otherSources]) }} />
-      </div>
-    </div>
   </section>
 
   <div class="layout">
@@ -485,6 +483,7 @@ const elsewhere = $derived.by(() => {
 
 {#if entity.relatedEntities.length > 0}
   <WhereNext
+    {temper}
     items={entity.relatedEntities.map((r) => ({
       href: `/entity/${r.slug}`,
       kicker: KIND_META[r.kind].label,
@@ -502,73 +501,25 @@ const elsewhere = $derived.by(() => {
     padding: 24px var(--page-x) 72px;
   }
   .hero {
-    padding: 40px 0 48px;
     display: grid;
-    grid-template-columns: minmax(0, 360px) minmax(0, 720px);
-    gap: 64px;
-    align-items: start;
-  }
-  .hero.no-media {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 820px;
-  }
-  .portrait {
-    margin: 0;
-  }
-  .portrait img {
-    display: block;
-    width: 100%;
-    max-height: 520px;
-    object-fit: contain;
-  }
-  .portrait figcaption {
-    margin-top: 10px;
-    font-size: var(--fs-small);
-    line-height: 1.5;
-    color: var(--muted);
-  }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 16px;
-    margin: 0;
-  }
-  .meta .kind,
-  .meta .region {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--rubric-ink);
-  }
-  .meta .region {
-    color: var(--deep);
-  }
-  .meta .date {
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--ink-2);
-  }
-  h1 {
-    font: var(--type-display);
-    margin: 18px 0 14px;
-    letter-spacing: -0.02em;
-  }
-  .subtitle {
-    font: var(--type-dek);
-    margin: 0 0 24px;
-    max-width: 32em;
-    line-height: 1.35;
-    color: var(--ink-2);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--s-7) var(--s-11);
+    padding: 40px 0 72px;
   }
   .blurb {
-    margin: 0 0 30px;
-    max-width: 36em;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.6;
+    margin: 0 0 var(--s-5);
+    max-width: 24em;
+    font: var(--type-title);
+    line-height: 1.16;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  .credit {
+    margin: var(--s-4) 0 0;
+    max-width: 44em;
+    font-size: var(--fs-data);
+    line-height: 1.5;
+    color: var(--muted);
   }
   .register {
     margin: 0 0 20px;
@@ -584,8 +535,6 @@ const elsewhere = $derived.by(() => {
   }
   .reg dt {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .reg dd {
@@ -607,9 +556,7 @@ const elsewhere = $derived.by(() => {
   }
   .plate-n {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .actions {
     display: flex;
@@ -703,7 +650,6 @@ const elsewhere = $derived.by(() => {
     padding-top: 16px;
     border-top: 1px solid var(--line);
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
@@ -770,7 +716,6 @@ const elsewhere = $derived.by(() => {
   .contrast {
     margin: 0 0 8px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     line-height: 1.55;
@@ -783,8 +728,6 @@ const elsewhere = $derived.by(() => {
   }
   .relations dt {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink);
   }
   .relations dd {
@@ -846,11 +789,6 @@ const elsewhere = $derived.by(() => {
       grid-template-columns: minmax(0, 1fr);
       gap: 22px;
       padding-top: 12px;
-    }
-    .portrait img {
-      max-height: 300px;
-      width: auto;
-      max-width: 100%;
     }
     .reg {
       grid-template-columns: minmax(0, 1fr);

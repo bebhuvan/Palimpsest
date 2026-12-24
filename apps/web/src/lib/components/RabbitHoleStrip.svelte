@@ -157,7 +157,6 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
   }
   .bl-rel {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }

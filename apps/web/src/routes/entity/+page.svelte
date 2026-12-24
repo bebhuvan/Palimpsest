@@ -10,10 +10,9 @@ import {
   yearsBetween,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
-import IndexHead from "#lib/components/IndexHead.svelte";
+import SeaHead from "#lib/components/SeaHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { breadcrumbLd } from "#lib/structured-data.ts";
 import type { PageData } from "./$types";
 
@@ -123,11 +122,11 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SiteHeader current="people" />
+<SeaHead current="people" temper="making" title="Lives, side by side">
+  <p>{peopleTotal} people on one line of time, and the events, works and objects of their years.</p>
+</SeaHead>
 
 <main class="records">
-  <IndexHead title="Lives, side by side" dek={`${peopleTotal} people on one line of time, and the events, works and objects of their years.`} />
-
   <form class="tools" role="search" onsubmit={(ev) => ev.preventDefault()}>
     <label>
       <span class="label">Alive in</span>
@@ -238,7 +237,6 @@ const jsonLd = {
   }
   .tools ::placeholder {
     color: var(--faint);
-    font-style: italic;
   }
   .count {
     min-height: 1.5em;

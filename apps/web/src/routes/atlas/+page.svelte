@@ -48,7 +48,7 @@ import {
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
-import { dataUrl } from "#lib/api.ts";
+import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
@@ -69,7 +69,7 @@ import {
   loadPolityBrief,
   queryGround,
 } from "#lib/runtime-client.ts";
-import { breadcrumbLd } from "#lib/structured-data.ts";
+import { breadcrumbLd, PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import { coverage, realmCounter, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
@@ -1160,15 +1160,24 @@ onMount(() => {
 <svelte:window onpopstate={() => applyUrlState(window.location.search)} />
 
 <SeoHead
-  title="The atlas: the world in any year — Palimpsest"
-  description="Choose any year from 3400 BCE to today and see its realms, trade routes, beliefs, wars and voices on one globe, with sources."
+  title="Historical World Map by Year, 3400 BCE to Today — Palimpsest"
+  description="Pick any year and see who ruled where, with the cities, languages, trade routes, wars and faiths of the time on one interactive map."
   canonicalPath="/atlas"
   jsonLd={{
     "@context": "https://schema.org",
-    ...breadcrumbLd([
-      { name: "Palimpsest", path: "/" },
-      { name: "Atlas", path: "/atlas" },
-    ]),
+    "@graph": [
+      {
+        "@type": "WebPage",
+        name: "Historical world map by year",
+        url: `${SITE_URL}/atlas`,
+        publisher: PUBLISHER,
+        isPartOf: WEBSITE,
+      },
+      breadcrumbLd([
+        { name: "Palimpsest", path: "/" },
+        { name: "Atlas", path: "/atlas" },
+      ]),
+    ],
   }}
 />
 

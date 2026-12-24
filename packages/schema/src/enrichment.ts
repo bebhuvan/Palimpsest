@@ -4,7 +4,7 @@ import { CoordsSchema } from "./geo.ts";
 import { WorldRegionSchema } from "./lenses.ts";
 import { HttpUrlSchema, ModelAttributionSchema, WikiLinkSchema } from "./provenance.ts";
 import { checkCitations, checkProse } from "./synthesis.ts";
-import { YearSchema } from "./time.ts";
+import { type Year, YearSchema } from "./time.ts";
 
 export const EnrichmentTargetKindSchema = z.enum([
   "polity",
@@ -104,6 +104,16 @@ export const HistoricalConflictSchema = z.object({
 export type HistoricalConflict = z.infer<typeof HistoricalConflictSchema>;
 
 export const HistoricalConflictsSchema = z.array(HistoricalConflictSchema);
+
+/**
+ * The years a shock was happening. A battle's `yearSpan` often covers the war around it (Chaldiran,
+ * 1514, runs to the peace of 1555), so on a map of one year a battle counts only in its own.
+ */
+export function conflictYears(
+  c: Pick<HistoricalConflict, "kind" | "year" | "yearSpan">,
+): [Year, Year] {
+  return c.kind === "battle" ? [c.year, c.year] : c.yearSpan;
+}
 
 const BeliefKindSchema = z.enum(["sacred", "script", "learning", "pilgrimage"]);
 

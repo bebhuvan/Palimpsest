@@ -81,26 +81,3 @@ export function binMax(counts: Int32Array, from: number, to: number, step: numbe
   }
   return bins;
 }
-
-/**
- * A counter of how many realms stand in a year, from their [from, to] spans: two sorted lists and
- * two binary searches a call, so the year can be scrubbed without recounting the whole index.
- */
-export function realmCounter(
-  spans: readonly { from: number; to: number }[],
-): (year: number) => number {
-  const starts = spans.map((s) => s.from).sort((a, b) => a - b);
-  const ends = spans.map((s) => s.to).sort((a, b) => a - b);
-  const countBelow = (sorted: number[], y: number, inclusive: boolean): number => {
-    let lo = 0;
-    let hi = sorted.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      const v = sorted[mid] ?? 0;
-      if (v < y || (inclusive && v === y)) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  };
-  return (year) => countBelow(starts, year, true) - countBelow(ends, year, false);
-}

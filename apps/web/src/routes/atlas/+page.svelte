@@ -27,6 +27,8 @@ import {
   HistoricalVoicesSchema,
   type LanguagePoint,
   LanguagePointsSchema,
+  type LensSpans,
+  LensSpansSchema,
   MAP_LENSES,
   type MapLens,
   MapLensSchema,
@@ -46,19 +48,25 @@ import {
   type Year,
   YearSchema,
 } from "@palimpsest/schema";
-import { onMount } from "svelte";
+import { onDestroy, onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
 import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
 import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
+import LensChronicle from "#lib/components/LensChronicle.svelte";
 import LensPanel from "#lib/components/LensPanel.svelte";
+import LensReading from "#lib/components/LensReading.svelte";
+import PlayPanel from "#lib/components/PlayPanel.svelte";
 import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { bareTitle, countWord } from "#lib/dossier-view.ts";
 import { LENS_NAME, REGION_TONE } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
+import { type ChronicleEntry, chronicle, journey } from "#lib/lens-chronicle.ts";
+import { type CargoLeg, type MapView, placeInView, type ReadingItem, readLens } from "#lib/lens-reading.ts";
+import { Playback } from "#lib/playback.svelte.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import TimeScrubber from "#lib/components/TimeScrubber.svelte";
@@ -70,7 +78,7 @@ import {
   queryGround,
 } from "#lib/runtime-client.ts";
 import { breadcrumbLd, PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
-import { coverage, realmCounter, yearLabel } from "#lib/time-bar.ts";
+import { coverage, FIRST_YEAR, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -134,6 +142,8 @@ let voices = $state.raw<HistoricalVoice[]>([]);
 let discoveries = $state.raw<HistoricalDiscovery[]>([]);
 let activeGround = $state.raw<GroundDrillResponse | null>(null);
 let groundPin = $state<Coords | null>(null);
+/** The last clicked spot where the map draws land. */
+let landSpot = $state.raw<Coords | null>(null);
 let groundLoading = $state(false);
 let activePolity = $state.raw<PolityBrief | null>(null);
 let activePolityEntry = $state.raw<PolityIndexEntry | null>(null);
@@ -460,30 +470,20 @@ const featuredTrails = $derived.by(() => {
 const gapLabel = (gap: number) =>
   gap === 0 ? "this year" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "year" : "years"} ${gap > 0 ? "later" : "earlier"}`;
 
-const lensCounts = $derived.by(() => {
-  const counts = Object.fromEntries(MAP_LENSES.map((l) => [l, 0])) as Record<MapLens, number>;
-  for (const b of hydratedIndex.beacons) {
-    if (!isYearInSpan(year, b.yearSpan, 80)) continue;
-    for (const l of b.lenses) counts[l] += 1;
-  }
-  for (const a of globalArcs) {
-    if (!isYearInSpan(year, a.yearSpan, 60)) continue;
-    for (const l of a.lenses) counts[l] += 1;
-  }
-  return counts;
-});
-
-/** How much the atlas holds in each year: stories and connections over the years they span. */
-const density = $derived(
-  coverage([...hydratedIndex.beacons.map((b) => b.yearSpan), ...globalArcs.map((a) => a.yearSpan)]),
-);
-
-/* Realms standing in the year read, for the year column and the time bar. The index is shared
-   with the globe's labels; it is asked for once the page is idle, out of first paint's way. */
-let countRealms = $state.raw<((y: number) => number) | null>(null);
-const realms = $derived(countRealms === null ? null : countRealms(year));
+/* What each lens holds in each year. The realms and the span lists are asked for once the page is
+   idle, out of first paint's way; the globe's labels share the realm index. */
+let realmList = $state.raw<PolityIndexEntry[]>([]);
+let lensSpans = $state.raw<LensSpans | null>(null);
 onMount(() => {
-  const load = () => void loadPolitiesIndex().then((list) => (countRealms = realmCounter(list)));
+  const load = () => {
+    void loadPolitiesIndex().then((list) => (realmList = list));
+    void lazyFetchValidated(
+      "/api/v1/lens-spans.json",
+      (raw) => LensSpansSchema.parse(raw),
+      (parsed) => (lensSpans = parsed),
+      () => {},
+    );
+  };
   if ("requestIdleCallback" in window) {
     const id = requestIdleCallback(load, { timeout: 4000 });
     return () => cancelIdleCallback(id);
@@ -491,6 +491,124 @@ onMount(() => {
   const id = setTimeout(load, 2000);
   return () => clearTimeout(id);
 });
+
+/** How much each lens holds in every year of history (index 0 is FIRST_YEAR). */
+const lensCoverage = $derived<Record<MapLens, Int32Array | null>>({
+  peoples: realmList.length > 0 ? coverage(realmList.map((r) => [r.from, r.to] as const)) : null,
+  routes: globalArcs.length > 0 ? coverage(globalArcs.filter((a) => a.lenses.includes("routes")).map((a) => a.yearSpan)) : null,
+  beliefs: lensSpans && coverage(lensSpans.beliefs),
+  shocks: lensSpans && coverage(lensSpans.shocks),
+  craft: lensSpans && coverage(lensSpans.craft),
+  voices: lensSpans && coverage(lensSpans.voices),
+});
+const lensCounts = $derived(
+  Object.fromEntries(MAP_LENSES.map((l) => [l, lensCoverage[l]?.[year - FIRST_YEAR] ?? null])) as Record<
+    MapLens,
+    number | null
+  >,
+);
+const realms = $derived(lensCounts.peoples);
+
+/** The time bar's shape: the chosen lens through all of history, or the stories until it loads. */
+const storyCoverage = $derived(
+  coverage([...hydratedIndex.beacons.map((b) => b.yearSpan), ...globalArcs.map((a) => a.yearSpan)]),
+);
+const density = $derived(lensCoverage[lens] ?? storyCoverage);
+const LENS_UNIT: Record<MapLens, [string, string]> = {
+  peoples: ["realm", "realms"],
+  routes: ["route", "routes"],
+  beliefs: ["place", "places"],
+  shocks: ["shock", "shocks"],
+  craft: ["tradition", "traditions"],
+  voices: ["voice", "voices"],
+};
+const tally = $derived.by(() => {
+  const n = lensCounts[lens];
+  return n === null ? "" : `${n.toLocaleString("en")} ${LENS_UNIT[lens][n === 1 ? 0 : 1]}`;
+});
+
+/* The lens's reading of the year, for the whole world or for the part the reader has moved to. */
+let mapView = $state.raw<MapView | null>(null);
+let hoveredItemId = $state<string | null>(null);
+let chosenItem = $state.raw<{ item: ReadingItem; nonce: number } | null>(null);
+const readingData = $derived({
+  arcs: globalArcs,
+  trails: hydratedIndex.trails,
+  conflicts,
+  beliefs,
+  voices,
+  letters: archives?.postmarkDispatches ?? [],
+  discoveries,
+  realms: realmList,
+  cities,
+});
+const reading = $derived(readLens(lens, year, readingData, mapView));
+const entries = $derived(chronicle(lens, readingData, mapView));
+const stops = $derived(journey(entries));
+const player = new Playback({
+  year: () => year,
+  stops: () => stops,
+  setYear: (next) => (year = next),
+  onPause: () => syncUrl("replace"),
+});
+onDestroy(() => player.pause(true));
+
+/** Play starts from a clear map: whatever was open is put away. */
+function togglePlay() {
+  if (player.playing) {
+    player.pause();
+    return;
+  }
+  closeAll();
+  mobileSnap = "peek";
+  player.start();
+}
+$effect(() => {
+  if (studioMode !== "closed" || activeTrail) player.pause(true);
+});
+const readingLoading = $derived(
+  {
+    peoples: realmList.length === 0,
+    routes: globalArcs.length === 0,
+    beliefs: beliefs.length === 0,
+    shocks: conflicts.length === 0,
+    craft: discoveries.length === 0,
+    voices: voices.length === 0,
+  }[lens],
+);
+/** The numbers stand on the map only beside the list they belong to. */
+const readingShown = $derived(studioMode === "closed" && activeTrail === null && !readingLoading && !player.playing);
+
+function chooseItem(item: ReadingItem) {
+  hoveredItemId = null;
+  if (item.kind === "realm") {
+    void openPolity(item.key, item.coords);
+    return;
+  }
+  mobileSnap = "peek";
+  chosenItem = { item, nonce: ++nonce };
+}
+
+/** An entry of the whole record: its year first, then the thing itself. */
+function chooseEntry(entry: ChronicleEntry) {
+  player.pause(true);
+  year = entry.year;
+  chooseItem(entry.item);
+  if (entry.item.kind !== "realm") syncUrl("push");
+}
+
+function travelTo(next: Year) {
+  year = next;
+  syncUrl("push");
+}
+
+function showWholeWorld() {
+  const center = mapView?.center ?? [45, 22];
+  mapView = null;
+  flyTarget = { coords: center as Coords, zoom: 2.05, nonce: ++nonce };
+}
+
+const followCargo = (leg: CargoLeg) => void startTrail(leg.slug, leg.stepIdx);
 
 /* The list a story was opened from, kept as it stood, so the reading panel's pager steps along
    it even though opening a story moves the year and reorders "Stories near". */
@@ -1082,6 +1200,10 @@ function applyUrlState(search: string) {
     }
   }
 
+  closeAll();
+}
+
+function closeAll() {
   activeDossier = null;
   clearHostBriefState();
   clearTrailState();
@@ -1157,7 +1279,12 @@ onMount(() => {
 });
 </script>
 
-<svelte:window onpopstate={() => applyUrlState(window.location.search)} />
+<svelte:window
+  onpopstate={() => {
+    player.pause(true);
+    applyUrlState(window.location.search);
+  }}
+/>
 
 <SeoHead
   title="Historical World Map by Year, 3400 BCE to Today — Palimpsest"
@@ -1235,7 +1362,8 @@ onMount(() => {
         onToggleDrillMode={() => (drillMode = !drillMode)}
         {fullMap}
         onToggleFullMap={() => (fullMap = !fullMap)}
-        onDrillGround={(coords) => {
+        onDrillGround={(coords, land) => {
+          landSpot = land ? coords : null;
           void drillGround(coords);
         }}
         onSelectPolity={(name, coords) => {
@@ -1245,6 +1373,16 @@ onMount(() => {
           void openDossier(slug, y);
         }}
         onPeekEntity={(slug) => (peekSlug = slug)}
+        readingItems={readingShown ? reading.items : []}
+        {hoveredItemId}
+        {chosenItem}
+        onChooseItem={chooseItem}
+        cargo={readingShown ? reading.cargo : []}
+        onSelectCargo={followCargo}
+        onViewChange={(view) => (mapView = view)}
+        stop={player.heading}
+        stopReached={player.arrived}
+        onChooseStop={chooseEntry}
       />
 
       <LensPanel variant="line" {lens} counts={lensCounts} onSelectLens={selectLens} />
@@ -1395,6 +1533,7 @@ onMount(() => {
       {:else if groundPin !== null && studioMode === "split"}
         <GroundDrillPanel
           ground={activeGround}
+          onLand={landSpot?.join() === groundPin.join()}
           loading={groundLoading}
           {year}
           trails={hydratedIndex.trails}
@@ -1425,10 +1564,33 @@ onMount(() => {
             void startTrail(slug);
           }}
         />
+      {:else if player.playing}
+        <div class="start-here">
+          <PlayPanel
+            {lens}
+            {year}
+            place={placeInView(mapView)}
+            passed={player.passed}
+            onChoose={chooseEntry}
+            onPause={togglePlay}
+          />
+        </div>
       {:else}
         <div class="start-here">
+          <LensReading
+            {lens}
+            {year}
+            {reading}
+            loading={readingLoading}
+            onHover={(id) => (hoveredItemId = id)}
+            onChoose={chooseItem}
+            onFollow={followCargo}
+            onTravel={travelTo}
+            onWholeWorld={showWholeWorld}
+          />
+          <LensChronicle {lens} {year} place={placeInView(mapView)} {entries} onChoose={chooseEntry} />
           <div class="list-head">
-            <h1 class="label">Stories near {yearLabel(year)}</h1>
+            <h2 class="label">Stories near {yearLabel(year)}</h2>
             <span class="order">Nearest first</span>
           </div>
           <ol class="stories">
@@ -1527,10 +1689,15 @@ onMount(() => {
       {lens}
       beacons={hydratedIndex.beacons}
       activeSlug={activeDossier?.slug ?? null}
-      {realms}
+      {tally}
       {density}
       onSelectBeacon={handleSelectBeacon}
-      onInputYear={(next) => (year = next)}
+      playing={player.playing}
+      onTogglePlay={togglePlay}
+      onInputYear={(next) => {
+        player.pause(true);
+        year = next;
+      }}
       onCommitYear={(next) => {
         year = next;
         syncUrl("replace");

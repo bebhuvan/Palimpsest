@@ -4,6 +4,7 @@ import {
   type Coords,
   cityToPlaceSlug,
   classifyRegionFromCoords,
+  conflictYears,
   greatCircleSegments,
   type HistoricalBeliefSite,
   type HistoricalCity,
@@ -20,6 +21,7 @@ import {
   type StoryBeacon,
   type Year,
 } from "@palimpsest/schema";
+import { type CargoLeg, nearYears } from "./lens-reading.ts";
 
 function greatCircleGeometry(from: Coords, to: Coords) {
   const segments = greatCircleSegments(from, to);
@@ -33,13 +35,19 @@ function greatCircleGeometry(from: Coords, to: Coords) {
 
 /**
  * `foreground` names the open story's own connections; every other route is marked quiet and drawn
- * faint behind them. Null when no story is open, so all routes of the year read alike.
+ * faint behind them. Null when no story is open: then the routes open in `year` are firm and those
+ * shortly before or after it are the quiet ones.
  */
 export function arcsToGeoJson(
   arcs: ConnectionArc[],
   highlightedId: string | null,
   foreground: ReadonlySet<string> | null = null,
+  year: Year | null = null,
 ) {
+  const isQuiet = (arc: ConnectionArc) =>
+    foreground === null
+      ? year !== null && !isYearInSpan(year, arc.yearSpan)
+      : !foreground.has(arc.id);
   return {
     type: "FeatureCollection" as const,
     features: arcs.map((arc) => {
@@ -58,7 +66,7 @@ export function arcsToGeoJson(
           toName: arc.to.name,
           dossierSlug: arc.dossierSlug ?? "",
           highlighted: arc.id === highlightedId ? 1 : 0,
-          quiet: foreground !== null && !foreground.has(arc.id) ? 1 : 0,
+          quiet: isQuiet(arc) ? 1 : 0,
         },
         geometry: greatCircleGeometry(arc.from.coords, arc.to.coords),
       };
@@ -145,28 +153,31 @@ export function beaconsToGeoJson(
 ) {
   return {
     type: "FeatureCollection" as const,
-    features: beacons.map((b) => {
-      const inSpan = isYearInSpan(year, b.yearSpan, 80);
-      const lensMatch = b.lenses.includes(lens) ? 1 : 0;
-      return {
-        type: "Feature" as const,
-        properties: {
-          id: b.id,
-          title: b.title,
-          placeLabel: b.placeLabel,
-          hook: b.hook,
-          year: b.year,
-          dossierSlug: b.dossierSlug,
-          inSpan: inSpan ? 1 : 0,
-          lensMatch,
-          active: b.dossierSlug === activeSlug ? 1 : 0,
-          thisYear: b.year === year ? 1 : 0,
-          // With a story open, every other story steps back.
-          dim: activeSlug !== null && b.dossierSlug !== activeSlug ? 1 : 0,
-        },
-        geometry: { type: "Point" as const, coordinates: b.coords },
-      };
-    }),
+    // Only the stories of this stretch of time: a year's map should not carry every other year's.
+    features: beacons
+      .filter(
+        (b) => b.dossierSlug === activeSlug || isYearInSpan(year, b.yearSpan, nearYears(year)),
+      )
+      .map((b) => {
+        const lensMatch = b.lenses.includes(lens) ? 1 : 0;
+        return {
+          type: "Feature" as const,
+          properties: {
+            id: b.id,
+            title: b.title,
+            placeLabel: b.placeLabel,
+            hook: b.hook,
+            year: b.year,
+            dossierSlug: b.dossierSlug,
+            lensMatch,
+            active: b.dossierSlug === activeSlug ? 1 : 0,
+            thisYear: b.year === year ? 1 : 0,
+            // With a story open, every other story steps back.
+            dim: activeSlug !== null && b.dossierSlug !== activeSlug ? 1 : 0,
+          },
+          geometry: { type: "Point" as const, coordinates: b.coords },
+        };
+      }),
   };
 }
 
@@ -174,7 +185,7 @@ export function postmarksToGeoJson(dispatches: readonly PostmarkDispatch[], year
   return {
     type: "FeatureCollection" as const,
     features: dispatches
-      .filter((d) => isYearInSpan(year, [d.year, d.year], 45))
+      .filter((d) => isYearInSpan(year, [d.year, d.year], nearYears(year)))
       .map((d) => ({
         type: "Feature" as const,
         properties: {
@@ -183,6 +194,7 @@ export function postmarksToGeoJson(dispatches: readonly PostmarkDispatch[], year
           recipient: d.recipient ?? "",
           dateline: d.dateline,
           year: d.year,
+          now: d.year === year ? 1 : 0,
           originName: d.origin.name,
           destName: d.destination?.name ?? "",
           incipit: d.incipit,
@@ -197,7 +209,7 @@ export function postmarksToGeoJson(dispatches: readonly PostmarkDispatch[], year
 export function postmarkArcsToGeoJson(dispatches: readonly PostmarkDispatch[], year: Year) {
   const features = [];
   for (const d of dispatches) {
-    if (!isYearInSpan(year, [d.year, d.year], 45) || !d.destination) continue;
+    if (!isYearInSpan(year, [d.year, d.year], nearYears(year)) || !d.destination) continue;
     features.push({
       type: "Feature" as const,
       properties: {
@@ -242,7 +254,7 @@ export function museumArtifactsToGeoJson(
       .filter(
         (a) =>
           (lens === "craft" || a.kind === "mint" || a.kind === "hoard") &&
-          isYearInSpan(year, a.yearSpan, 95),
+          isYearInSpan(year, a.yearSpan, nearYears(year)),
       )
       .map((a) => ({
         type: "Feature" as const,
@@ -254,6 +266,7 @@ export function museumArtifactsToGeoJson(
           creatorOrCulture: a.creatorOrCulture,
           dateLabel: a.dateLabel,
           year: a.focalYear,
+          now: isYearInSpan(year, a.yearSpan) ? 1 : 0,
           originName: a.origin.name,
           repository: a.repository,
           museumUrl: a.museumUrl,
@@ -277,11 +290,11 @@ function catalogDotsToGeoJson<
     yearSpan: [Year, Year];
     coords: Coords;
   },
->(items: readonly T[], year: Year, pad: number, extra: (item: T) => Record<string, string>) {
+>(items: readonly T[], year: Year, extra: (item: T) => Record<string, string>) {
   return {
     type: "FeatureCollection" as const,
     features: items
-      .filter((item) => isYearInSpan(year, item.yearSpan, pad))
+      .filter((item) => isYearInSpan(year, item.yearSpan, nearYears(year)))
       .map((item) => ({
         type: "Feature" as const,
         properties: {
@@ -290,6 +303,7 @@ function catalogDotsToGeoJson<
           name: item.name,
           kind: item.kind,
           year: item.year,
+          now: isYearInSpan(year, item.yearSpan) ? 1 : 0,
           ...extra(item),
         },
         geometry: { type: "Point" as const, coordinates: item.coords },
@@ -298,29 +312,58 @@ function catalogDotsToGeoJson<
 }
 
 export function conflictsToGeoJson(conflicts: readonly HistoricalConflict[], year: Year) {
-  return catalogDotsToGeoJson(conflicts, year, 95, (c) => ({
+  const dated = conflicts.map((c) => ({ ...c, yearSpan: conflictYears(c) }));
+  return catalogDotsToGeoJson(dated, year, (c) => ({
     belligerents: c.belligerents,
     outcome: c.outcome,
   }));
 }
 
 export function beliefsToGeoJson(beliefs: readonly HistoricalBeliefSite[], year: Year) {
-  return catalogDotsToGeoJson(beliefs, year, 120, (b) => ({
+  return catalogDotsToGeoJson(beliefs, year, (b) => ({
     tradition: b.tradition,
     legacy: b.legacy,
   }));
 }
 
 export function voicesToGeoJson(voices: readonly HistoricalVoice[], year: Year) {
-  return catalogDotsToGeoJson(voices, year, 130, (v) => ({
+  return catalogDotsToGeoJson(voices, year, (v) => ({
     author: v.author,
     work: v.work,
   }));
 }
 
 export function discoveriesToGeoJson(discoveries: readonly HistoricalDiscovery[], year: Year) {
-  return catalogDotsToGeoJson(discoveries, year, 130, (d) => ({
+  return catalogDotsToGeoJson(discoveries, year, (d) => ({
     creator: d.creator,
     breakthrough: d.breakthrough,
   }));
+}
+
+/** The everyday things on their way in this year, each along the leg of its trail it is on. */
+export function cargoToGeoJson(cargo: readonly CargoLeg[]) {
+  return {
+    type: "FeatureCollection" as const,
+    features: cargo.map((c) => ({
+      type: "Feature" as const,
+      properties: { slug: c.slug, stepIdx: c.stepIdx, label: c.label, line: c.line },
+      geometry: greatCircleGeometry(c.from, c.to),
+    })),
+  };
+}
+
+/** A route drawn as far as `share` of its length, for the moment it is being drawn. */
+export function drawnRouteToGeoJson(from: Coords, to: Coords, share: number) {
+  const segments = greatCircleSegments(from, to, 96);
+  let left = Math.max(2, Math.round(segments.flat().length * share));
+  const drawn: Coords[][] = [];
+  for (const segment of segments) {
+    if (left >= 2) drawn.push(segment.slice(0, left));
+    left -= segment.length;
+  }
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "MultiLineString" as const, coordinates: drawn },
+  };
 }

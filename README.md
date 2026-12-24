@@ -24,7 +24,7 @@ Most maps of the past show one empire at a time. Palimpsest shows everyone at on
 ## What you can do
 
 - **Scrub through time.** 1,556 realms, from the Sumerian city-states to the present, drawn year by year from the [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) border dataset.
-- **Look through six lenses**: Crowns & Peoples, Trade, Crops & Routes, Faiths & Scripts, Wars, Plagues & Earth, Craft, Science & Art, and Eyewitnesses.
+- **Look through six lenses**: Crowns & Peoples, Trade, Crops & Routes, Faiths & Scripts, Wars, Plagues & Earth, Craft, Science & Art, and Eyewitnesses. Each one gives a short account of the year and the part of the world on screen, with its entries numbered on the map. Press play and time stops at each great event under that lens while the globe turns to it, or open the whole record of the place in view, first to last.
 - **Read 220 story dossiers**: one place and moment each, such as Rome, Kushan Gandhara and Eastern Han in 150 CE, every one built from cited sources.
 - **Follow 84 origin trails** that start from something in your hand today (zero, coffee, paper, the chilli pepper) and walk back through the places that passed it on.
 - **Stand on any spot** and ask what was here in a given year: the realm, the nearest cities, the languages, letters and museum objects from that ground.

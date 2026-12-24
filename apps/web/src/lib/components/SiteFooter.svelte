@@ -6,6 +6,8 @@ const LINKS = [
   { href: "/polity", label: "Realm Almanac" },
   { href: "/explore#trails", label: "Origin trails" },
   { href: "/explore#dossiers", label: "Dossiers" },
+  { href: "/world", label: "Years side by side" },
+  { href: "/entity", label: "People" },
   { href: "/culture", label: "Cultural almanac" },
   { href: "/about", label: "How it is made" },
   { href: "/credits", label: "Credits & licences" },

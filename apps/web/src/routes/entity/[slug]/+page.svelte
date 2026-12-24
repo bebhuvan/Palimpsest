@@ -14,6 +14,7 @@ import EntityQuote from "#lib/components/EntityQuote.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
+import SameYears from "#lib/components/SameYears.svelte";
 import RelationName from "#lib/components/RelationName.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
@@ -159,7 +160,9 @@ const relatedAsDoors = $derived<EntitySummary[]>(
 const leadSegmented = $derived.by(() => {
   const used = new Set<string>();
   const wikis = data.entity.wikiLinks ?? [];
-  return data.entity.paragraphs.map((para) =>
+  // The standfirst above already says the short line; a paragraph that only repeats it is dropped.
+  const paragraphs = data.entity.paragraphs.filter((p) => p !== data.entity.shortBlurb);
+  return paragraphs.map((para) =>
     segmentTextWithDoors(para, relatedAsDoors, used, wikis),
   );
 });
@@ -247,7 +250,21 @@ const mark = (id: string) => roman(marks.indexOf(id) + 1);
 /** A polity's own record opens on our engraved globe; its borrowed picture becomes a plate beside the text. */
 const mapFirst = $derived(entity.kind === "polity" && entity.coords !== undefined);
 const wikiSource = $derived(entity.sources.find((s) => s.source === "wikipedia"));
-const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
+/** A citation of Wikidata as a whole is no use to a reader; with an identifier it names the item. */
+const otherSources = $derived(
+  entity.sources
+    .filter((s) => s !== wikiSource)
+    .map((s) =>
+      s.source === "wikidata" && entity.qid && s.url && new URL(s.url).pathname === "/"
+        ? { ...s, title: `Wikidata: ${entity.name}`, url: `https://www.wikidata.org/wiki/${entity.qid}` }
+        : s,
+    ),
+);
+/** Records already offered under "Where next" are not listed a second time beside the text. */
+const elsewhere = $derived.by(() => {
+  const offered = new Set(entity.relatedEntities.map((r) => r.slug));
+  return entity.backlinks?.filter((b) => b.kind !== "entity" || !offered.has(b.slug));
+});
 </script>
 
 {#snippet placed(coords: [number, number])}
@@ -284,7 +301,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
 <main class="record" style:--deep={REGION_TONE[entity.region].deep}>
   <section class="hero" class:no-media={!entity.media && !mapFirst}>
     {#if mapFirst && entity.coords}
-      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
+      <figure class="portrait globe-first">{@render placed(entity.coords)}<figcaption class="gz-meta">{REGION_LABELS[entity.region]}</figcaption></figure>
     {:else if entity.media}
       <figure class="portrait">
         <img decoding="async" fetchpriority="high" {...responsiveImage(entity.media.url)} sizes="(max-width: 700px) 92vw, 360px" alt={entity.media.alt} />
@@ -311,7 +328,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           {/each}
           {#if entity.qid}
             <div class="reg">
-              <dt>Identifier</dt>
+              <dt>Catalogue</dt>
               <dd><a href={`https://www.wikidata.org/wiki/${entity.qid}`} target="_blank" rel="noopener noreferrer">Wikidata {entity.qid}</a></dd>
             </div>
           {/if}
@@ -430,7 +447,9 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
         </section>
       {/if}
 
-      <RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={entity.backlinks} />
+      <SameYears name={entity.name} years={data.years} />
+
+      <RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={elsewhere} />
 
       <section class="block sources">
         <div class="src-ornament"><Ornament /></div>
@@ -449,14 +468,14 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
           </figcaption>
         </figure>
       {:else if entity.coords && !mapFirst}
-        <figure class="locator">{@render placed(entity.coords)}<figcaption class="gz-meta">Placed at {entity.coords[1].toFixed(1)}°, {entity.coords[0].toFixed(1)}°</figcaption></figure>
+        <figure class="locator">{@render placed(entity.coords)}<figcaption class="gz-meta">{REGION_LABELS[entity.region]}</figcaption></figure>
       {/if}
       {#each entity.dossierLinks as d (d.slug)}
         <a href={`/dossier/${d.slug}`} class="appears">
           <span class="gz-kicker">Appears in</span>
           <span class="gz-aside appears-era">{d.eraLabel}</span>
           <span class="appears-title">{d.title}</span>
-          <span class="appears-role">{d.roleInStory}</span>
+          {#if d.roleInStory !== entity.shortBlurb}<span class="appears-role">{d.roleInStory}</span>{/if}
         </a>
       {/each}
     </aside>
@@ -469,6 +488,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
       href: `/entity/${r.slug}`,
       kicker: KIND_META[r.kind].label,
       title: r.name,
+      meta: r.subtitle,
     }))}
   />
 {/if}

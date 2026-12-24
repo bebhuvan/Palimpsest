@@ -71,6 +71,45 @@ const ConnectionArcSchema = z.object({
 });
 export type ConnectionArc = z.infer<typeof ConnectionArcSchema>;
 
+/**
+ * Arcs whose own note sets two places side by side ("While Song builders…, Pohnpeian engineers…") and
+ * records no contact between them. They are worth reading, but drawing one as a route, or listing it
+ * among contacts, would claim a meeting no source attests.
+ */
+const COMPARISON_ARCS: ReadonlySet<string> = new Set([
+  "arc-cahokia-chaco-solar",
+  "arc-paris-brno-biology",
+  "arc-m5-ghazna-chola-1030",
+  "arc-m5-puebla-beijing-1690",
+  "arc-m5-suriname-cambridge-1700",
+  "arc-p6-makuria-ellora",
+  "arc-p6-gondar-amritsar",
+  "arc-p6-gondar-beijing",
+  "arc-p6-pyu-aksum",
+  "arc-p6-nanmadol-hangzhou",
+  "arc-p6-nanmadol-angkor",
+  "arc-p6-kashmir-komnene",
+  "arc-p6-simaqian-meroe",
+  "arc-p6-silla-palenque",
+  "arc-p6-sogdia-aksum",
+  "arc-p6-ugarit-anyang",
+  "arc-p6-amazonia-djenne",
+  "arc-p6-amazonia-bali",
+  "arc-p6-texcoco-beijing",
+  "arc-p6-texcoco-chimor",
+  "arc-p6-cocoliztli-baku",
+  "arc-p6-komnene-bagan",
+  "arc-p6-komnene-hangzhou",
+  "arc-p6-novgorod-ganghwa",
+  "arc-p6-novgorod-hangzhou",
+  "arc-p7-kartini-manila",
+  "arc-p8-lapita-budj-bim-parallel",
+]);
+
+export function isComparisonArc(arc: Pick<ConnectionArc, "id">): boolean {
+  return COMPARISON_ARCS.has(arc.id);
+}
+
 const StoryBeaconSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),

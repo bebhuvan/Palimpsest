@@ -1,26 +1,8 @@
-<script lang="ts" module>
-import coastUrl from "#lib/assets/coast.json?url";
-
-type Coast = { type: "MultiPolygon"; coordinates: Coords[][][] };
-let coastPromise: Promise<Coast | null> | null = null;
-
-/** One fetch per visit; a failure is logged and the sea stays empty. */
-function loadCoast(): Promise<Coast | null> {
-  coastPromise ??= fetch(coastUrl)
-    .then((res) => (res.ok ? (res.json() as Promise<Coast>) : Promise.reject(new Error(`coast ${res.status}`))))
-    .catch((err: unknown) => {
-      console.error("Coastline unavailable", err);
-      coastPromise = null;
-      return null;
-    });
-  return coastPromise;
-}
-</script>
-
 <script lang="ts">
 import type { Coords } from "@palimpsest/schema";
 import { geoNaturalEarth1, geoOrthographic, geoPath } from "d3-geo";
 import { onMount } from "svelte";
+import { type Coast, loadCoast } from "#lib/coast.ts";
 
 /**
  * White land on the page's own flat sea, filling the space it is given (BUILD_PLAN §13.10). With no
@@ -31,15 +13,24 @@ export interface SeaPlace {
   coords: Coords;
 }
 
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 interface Props {
   places?: readonly SeaPlace[];
   /** Join the places in order, as a journey. */
   route?: boolean;
   /** The first place is where the page stands. A realm stands nowhere in particular. */
   here?: boolean;
+  /** Where the page's own words stand, which the names keep off. */
+  words?: readonly Box[];
 }
 
-const { places = [], route = false, here = true }: Props = $props();
+const { places = [], route = false, here = true, words = [] }: Props = $props();
 
 let w = $state(0);
 let h = $state(0);
@@ -105,33 +96,37 @@ function heading(i: number, x: number, y: number): [number, number] {
   return [sx, sy];
 }
 
-/** Every place has its point; a name that would run into another is left off. */
-const points = $derived.by(() => {
-  const kept: {
-    name: string;
-    x: number;
-    y: number;
-    dy: number;
-    end: boolean;
-    lettered: boolean;
-    first: boolean;
-  }[] = [];
-  for (const [i, p] of places.entries()) {
-    if (!here && !p.name) continue;
-    const [x, y] = spot(p) ?? [-99, -99];
-    const [sx, sy] = heading(i, x, y);
-    const wide = p.name.length * 8.4 + 16;
-    const end = x + wide > w - 12 || (sx > 0.2 && x - wide > 12);
-    const dy = 5 - Math.sign(Math.round(sy * 2)) * 9;
-    const from = end ? x - wide : x;
-    const clear = kept.every((k) => {
-      const kw = k.name.length * 8.4 + 16;
-      const kFrom = k.end ? k.x - kw : k.x;
-      return !k.lettered || Math.abs(k.y - y) > 21 || from > kFrom + kw || kFrom > from + wide;
-    });
-    kept.push({ name: p.name, x, y, dy, end, lettered: clear, first: here && i === 0 });
+const LETTER = 8.4;
+const GAP = 13;
+type Name = { x: number; y: number; end: boolean; box: Box };
+
+/** The places a name may stand by its point: clear of the route first, then wherever there is room. */
+function* standings(name: string, x: number, y: number, [sx, sy]: [number, number]): Generator<Name> {
+  const lift = -Math.sign(Math.round(sy * 2)) * 9;
+  for (const dy of new Set([lift, -9, 9, -20, 20])) {
+    for (const end of sx > 0.2 ? [true, false] : [false, true]) {
+      const from = end ? x - GAP - name.length * LETTER : x + GAP;
+      const base = y + 5 + dy;
+      const box = { left: from, right: from + name.length * LETTER, top: base - 15, bottom: base + 5 };
+      yield { x: end ? x - GAP : x + GAP, y: base, end, box };
+    }
   }
-  return kept;
+}
+
+const apart = (a: Box, b: Box) =>
+  a.right < b.left || b.right < a.left || a.bottom < b.top || b.bottom < a.top;
+
+/** Every place has its point; a name with nowhere clear to stand is left off. */
+const points = $derived.by(() => {
+  const taken: Box[] = [...words];
+  return places.flatMap((p, i) => {
+    if (!here && !p.name) return [];
+    const [x, y] = spot(p) ?? [-99, -99];
+    const clear = (n: Name) => n.box.left > 8 && n.box.right < w - 8 && taken.every((t) => apart(n.box, t));
+    const name = p.name ? standings(p.name, x, y, heading(i, x, y)).find(clear) : undefined;
+    if (name) taken.push(name.box);
+    return [{ label: p.name, x, y, name, first: here && i === 0 }];
+  });
 });
 </script>
 
@@ -142,8 +137,8 @@ const points = $derived.by(() => {
       {#if way}<path d={way} class="way" pathLength="1" />{/if}
       {#each points as p, i (i)}
         <circle cx={p.x} cy={p.y} r={p.first ? 7 : 4.5} class:first={p.first} />
-        {#if p.lettered && p.name}
-          <text x={p.x + (p.end ? -13 : 13)} y={p.y + p.dy} text-anchor={p.end ? "end" : "start"}>{p.name}</text>
+        {#if p.name}
+          <text x={p.name.x} y={p.name.y} text-anchor={p.name.end ? "end" : "start"}>{p.label}</text>
         {/if}
       {/each}
     </svg>

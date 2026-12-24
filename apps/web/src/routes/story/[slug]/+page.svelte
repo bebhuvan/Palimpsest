@@ -133,7 +133,7 @@ const jsonLd = $derived({
       <figure class="plate">
         <img class="gz-pic"
           decoding="async"
-          {...responsiveImage(story.plate.url)}
+          src={responsiveImage(story.plate.url).src} srcset={responsiveImage(story.plate.url).srcset}
           sizes="(max-width: 720px) 92vw, 680px"
           alt={story.plate.alt}
         />
@@ -222,38 +222,6 @@ const jsonLd = $derived({
     margin: 0 auto;
     padding: var(--s-8) var(--page-x) var(--s-11);
   }
-  .cover {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 220px;
-    gap: var(--s-7);
-    align-items: start;
-    padding-bottom: var(--s-7);
-    border-bottom: 1px solid var(--ink);
-  }
-  .meta {
-    margin: 0 0 var(--s-2);
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    color: var(--muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 6px;
-  }
-  .kicker {
-    color: var(--muted);
-  }
-  .year {
-    font: var(--type-year);
-    margin: 0 0 var(--s-2);
-    line-height: 0.95;
-    color: var(--ink);
-  }
-  .dek {
-    font: var(--type-dek);
-    margin: 0 0 var(--s-4);
-    color: var(--ink-2);
-    line-height: 1.38;
-  }
   .byline {
     margin: 0;
     font-family: var(--sans);
@@ -263,10 +231,6 @@ const jsonLd = $derived({
   .byline a {
     color: var(--muted);
     text-decoration: none;
-  }
-  .cover-globe {
-    margin: 0;
-    text-align: center;
   }
   .story-body {
     max-width: var(--measure);
@@ -395,11 +359,5 @@ const jsonLd = $derived({
     text-decoration: none;
   }
   @media (max-width: 760px) {
-    .cover {
-      grid-template-columns: 1fr;
-    }
-    .cover-globe {
-      max-width: 200px;
-    }
   }
 </style>

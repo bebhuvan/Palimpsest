@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { ComponentProps, Snippet } from "svelte";
 import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
+import type { HeadImage } from "#lib/wikimedia-thumb.ts";
 import SeaMap, { type SeaPlace } from "./SeaMap.svelte";
 import SiteHeader from "./SiteHeader.svelte";
 
@@ -21,18 +22,46 @@ interface Props {
   route?: boolean;
   /** Whether the first place is where the page stands; see SeaMap. */
   here?: boolean;
-  /** `original` is what to show when the smaller copy does not exist. */
-  picture?: { image: { src: string; srcset?: string }; original?: string; alt: string };
+  /** `first` is a small copy that stands in until the picture is here; `original` is what to show
+   * when the smaller copies do not exist. */
+  picture?: HeadImage & { alt: string };
   children?: Snippet;
 }
 
 const { current, temper, title, year, line, map, route = false, here = true, picture, children }: Props = $props();
 const size = $derived(title.length > 44 ? "small" : title.length > 20 ? "middle" : "");
 
+let head = $state<HTMLElement>();
+let words = $state.raw<{ left: number; right: number; top: number; bottom: number }[]>([]);
+
+/** Where each line of the head really stands, so that the map's names can keep off it. */
+function measureWords(el: HTMLElement) {
+  const measure = () => {
+    if (!head) return;
+    const from = head.getBoundingClientRect();
+    words = [...el.children].map((child) => {
+      const range = document.createRange();
+      range.selectNodeContents(child);
+      const r = range.getBoundingClientRect();
+      return {
+        left: r.left - from.left,
+        right: r.right - from.left,
+        top: r.top - from.top,
+        bottom: r.bottom - from.top,
+      };
+    });
+  };
+  const observer = new ResizeObserver(measure);
+  for (const child of [el, ...el.children]) observer.observe(child);
+  return () => observer.disconnect();
+}
+
 /** Also catches a picture that failed before the page woke up. */
 function orOriginal(img: HTMLImageElement) {
   const swap = () => {
-    if (picture?.original && img.src !== picture.original) img.src = picture.original;
+    if (!picture?.original || img.src === picture.original) return;
+    img.removeAttribute("srcset");
+    img.src = picture.original;
   };
   img.addEventListener("error", swap);
   if (img.complete && img.naturalWidth === 0) swap();
@@ -40,13 +69,18 @@ function orOriginal(img: HTMLImageElement) {
 }
 </script>
 
-<header class="sea-head {size}" class:tall={map !== undefined || picture} class:pictured={picture} style:--sea={TEMPER_SEA[temper]}>
-  {#if map}<SeaMap places={map === "world" ? [] : map} {route} {here} />{/if}
+<header bind:this={head} class="sea-head {size}" class:tall={map !== undefined || picture} class:pictured={picture} style:--sea={TEMPER_SEA[temper]}>
+  {#if map}<SeaMap places={map === "world" ? [] : map} {route} {here} {words} />{/if}
   <SiteHeader {current} over="bright" />
   {#if picture}
-    <img {@attach orOriginal} decoding="async" fetchpriority="high" {...picture.image} sizes="(max-width: 760px) 100vw, 44vw" alt={picture.alt} />
+    <img {@attach orOriginal} decoding="async" fetchpriority="high" src={picture.image.src}
+      srcset={picture.image.srcset}
+      sizes="(max-width: 760px) 80vw, 34vw"
+      style:background-image={picture.first ? `url(${JSON.stringify(picture.first)})` : undefined}
+      alt={picture.alt}
+    />
   {/if}
-  <div class="words">
+  <div class="words" {@attach measureWords}>
     {#if line}<p class="line">{line}</p>{/if}
     {#if year === undefined}
       <h1>{title}</h1>
@@ -146,6 +180,7 @@ function orOriginal(img: HTMLImageElement) {
     bottom: 0;
     width: 36vw;
     height: calc(100% - var(--header-h) - 24px);
+    background: right bottom / contain no-repeat;
     object-fit: contain;
     object-position: right bottom;
   }
@@ -167,8 +202,10 @@ function orOriginal(img: HTMLImageElement) {
       position: static;
       width: calc(100% - 2 * var(--page-x));
       height: auto;
+      aspect-ratio: auto 4 / 5;
       max-height: 58svh;
       margin: calc(var(--header-h) + 12px) auto 0;
+      background-position: center bottom;
       object-position: center bottom;
     }
   }

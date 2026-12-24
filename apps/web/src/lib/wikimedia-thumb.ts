@@ -21,16 +21,27 @@ export function responsiveImage(url: string): { src: string; srcset?: string } {
 const ORIGINAL_URL =
   /^(https:\/\/upload\.wikimedia\.org\/wikipedia\/[a-z]+)(\/[0-9a-f]\/[0-9a-f]{2}\/([^/?]+\.(?:jpe?g|png)))$/i;
 
-/**
- * A picture at the top of a page: a stored thumbnail as `responsiveImage` gives it; a full-size
- * original as its 960px copy, with the original to fall back on when the file is smaller than that.
- */
-export function headImage(url: string): {
+export interface HeadImage {
   image: { src: string; srcset?: string };
+  first?: string;
   original?: string;
-} {
+}
+
+/**
+ * A picture at the top of a page, with a small copy to show first. A full-size original is asked
+ * for at the standard widths, and kept to fall back on when the file is smaller than those.
+ */
+export function headImage(url: string): HeadImage {
   const match = ORIGINAL_URL.exec(url);
-  if (!match) return { image: responsiveImage(url) };
+  if (!match) {
+    const image = responsiveImage(url);
+    return image.srcset ? { image, first: image.src } : { image };
+  }
   const [, host, path, fileName] = match;
-  return { image: { src: `${host}/thumb${path}/960px-${fileName}` }, original: url };
+  const at = (w: number) => `${host}/thumb${path}/${w}px-${fileName}`;
+  return {
+    image: { src: at(500), srcset: `${at(500)} 500w, ${at(960)} 960w` },
+    first: at(330),
+    original: url,
+  };
 }

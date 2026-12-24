@@ -57,7 +57,9 @@ import {
 import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { type CargoLeg, type MapView, nearYears, type ReadingItem } from "#lib/lens-reading.ts";
 import { loadDotNote } from "#lib/notes-client.ts";
+import { fittedZoom, openingZoom } from "#lib/map-view.ts";
 import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
+import FirstLand from "./FirstLand.svelte";
 import Icon from "./Icon.svelte";
 import type { ChronicleEntry } from "#lib/lens-chronicle.ts";
 import ModelNote from "./ModelNote.svelte";
@@ -245,12 +247,16 @@ const {
   onChooseStop,
 }: Props = $props();
 
+const OPENING_CENTER: Coords = [45, 22];
+
 let containerEl: HTMLDivElement | undefined = $state();
 let wrapEl: HTMLDivElement | undefined = $state();
 let map: MapLibreMap | null = $state(null);
 let mapReady = $state(false);
 /** True when the map could not start, most often because the browser has no WebGL2. */
 let mapFailed = $state(false);
+/** The map's own land is on screen, or the reader has turned it; until then FirstLand stands in. */
+let landDrawn = $state(false);
 let projection = $state<"globe" | "mercator">("globe");
 /** On a phone the map tools fold behind one mark, so they never sit on the stories. */
 let loadedEraId = $state<string | null>(null);
@@ -873,15 +879,13 @@ function syncDataToMap() {
 }
 
 /**
- * The opening globe on a desktop (§13.7): as large as the pane allows, up to the board's 552px,
- * centred and lifted 24px so the toolbar at the foot has room. Measured: at zoom 2.05 the globe's
- * radius is about 275px.
+ * The opening globe on a desktop (§13.7): as large as the pane allows, centred and lifted 24px so
+ * the toolbar at the foot has room.
  */
 function frameGlobe(m: MapLibreMap) {
   if (projection !== "globe" || window.matchMedia("(max-width: 860px)").matches) return;
   const { clientWidth: w, clientHeight: h } = m.getContainer();
-  const r = Math.max(150, Math.min(276, w / 2 - 40, h / 2 - 72));
-  m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: 0, right: 0, top: 0, bottom: 48 } });
+  m.jumpTo({ zoom: openingZoom(w, h), padding: { left: 0, right: 0, top: 0, bottom: 48 } });
 }
 
 /**
@@ -890,9 +894,9 @@ function frameGlobe(m: MapLibreMap) {
  * region is left alone, since there the globe is meant to fill the pane.
  */
 function keepGlobeInside(m: MapLibreMap) {
-  if (projection !== "globe" || m.getZoom() >= 3) return;
+  if (projection !== "globe") return;
   const { clientWidth: w, clientHeight: h } = m.getContainer();
-  const fit = 2.05 + Math.log2(Math.max(120, Math.min(w / 2 - 24, h / 2 - 56)) / 275);
+  const fit = fittedZoom(m.getZoom(), w, h);
   if (m.getZoom() > fit) m.easeTo({ zoom: fit, duration: 0 });
 }
 
@@ -1595,7 +1599,7 @@ onMount(() => {
 
     const m = new maplibregl.Map({
       container: containerEl,
-      center: activeDossier?.coords ?? [45, 22],
+      center: activeDossier?.coords ?? OPENING_CENTER,
       zoom: activeDossier?.zoom ?? 2.05,
       attributionControl: false,
       // Sharp on a retina desktop (2x) without asking a phone's GPU to fill 3x the pixels on
@@ -1644,6 +1648,16 @@ onMount(() => {
     });
     m.on("styleimagemissing", (e: { id: string }) => {
       if (e.id === DIAMOND && !m.hasImage(DIAMOND)) m.addImage(DIAMOND, diamondSdf(), { sdf: true });
+    });
+    const seeLand = () => {
+      if (!landDrawn) landDrawn = m.queryRenderedFeatures({ layers: ["land-base"] }).length > 0;
+    };
+    m.on("sourcedata", (e) => {
+      if (!landDrawn && e.sourceId === "land-src" && e.tile && e.isSourceLoaded) m.once("render", seeLand);
+    });
+    m.on("idle", seeLand);
+    m.on("movestart", (e) => {
+      if (e.originalEvent) landDrawn = true;
     });
     m.on("style.load", initMapOnce);
     m.on("load", initMapOnce);
@@ -1749,6 +1763,9 @@ onMount(() => {
   onmouseleave={() => (hoverTip = null)}
 >
   <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
+  {#if !landDrawn && !mapFailed && projection === "globe"}
+    <FirstLand center={activeDossier?.coords ?? OPENING_CENTER} zoom={activeDossier?.zoom} />
+  {/if}
 
   {#if mapFailed}
     <div class="map-failed" role="status">

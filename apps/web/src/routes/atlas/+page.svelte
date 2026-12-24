@@ -2181,8 +2181,10 @@ onMount(() => {
       left: 12px;
       right: 12px;
       width: auto;
-      bottom: calc(var(--dock-h) + var(--sheet-peek) + 12px);
-      max-height: 45dvh;
+      /* The map already ends above the time bar and the peeking sheet; only a raised sheet covers it. */
+      --raised: calc(var(--sheet-h) - var(--sheet-peek));
+      bottom: calc(var(--raised) + 12px);
+      max-height: min(45dvh, calc(100% - var(--raised) - 24px));
     }
   }
   /* Phones on their side: below the header, a dock and a peeking sheet left the map a 60px strip.

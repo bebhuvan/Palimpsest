@@ -42,6 +42,9 @@ it("dates a page only once its record has changed, and lists short histories", (
     });
     const sitemap = readFileSync(join(dir, "sitemap.xml"), "utf8");
     expect(sitemap).toContain("<loc>https://x.test/stories</loc>");
+    for (const page of ["entity", "world", "world/1500", "world/500-bce"]) {
+      expect(sitemap).toContain(`<loc>https://x.test/${page}</loc>`);
+    }
     expect(sitemap).toMatch(/story\/a<\/loc>\s*<\/url>/);
     expect(sitemap).toMatch(/story\/b<\/loc>\s*<lastmod>2026-12-02<\/lastmod>/);
     expect(readFileSync(join(dir, "llms.txt"), "utf8")).toContain("(https://x.test/story/a)");

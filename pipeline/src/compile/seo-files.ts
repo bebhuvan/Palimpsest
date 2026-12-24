@@ -1,6 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AtlasIndex, LENS_META, MAP_LENSES } from "@palimpsest/schema";
+import {
+  type AtlasIndex,
+  LENS_META,
+  MAP_LENSES,
+  WORLD_YEARS,
+  worldYearSlug,
+} from "@palimpsest/schema";
 
 /** What crawlers and answer engines are told about: every page that has its own address. */
 export interface SeoCatalog {
@@ -50,6 +56,12 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
       `${siteUrl}/polity`,
       `directory of ${catalog.politySlugs.length.toLocaleString("en")} kingdoms, empires and republics; each has its own page at /polity/{slug}, e.g. ${siteUrl}/polity/ottoman-empire`,
     ),
+    link(
+      "Years side by side",
+      `${siteUrl}/world`,
+      `every region in one year, who ruled, who was alive and what was made; e.g. ${siteUrl}/world/1500 or ${siteUrl}/world/500-bce`,
+    ),
+    link("People", `${siteUrl}/entity`, "everyone in the atlas by lifetime; ?alive=1500 filters"),
     link(
       "Short histories",
       `${siteUrl}/stories`,
@@ -150,12 +162,15 @@ function formatSitemap(
     "/polity",
     "/culture",
     "/stories",
+    "/entity",
+    "/world",
     "/about",
     "/ai",
     "/credits",
     ...catalog.dossiers.map((d) => `/dossier/${d.slug}`),
     ...catalog.trails.map((t) => `/trail/${t.slug}`),
     ...catalog.stories.map((s) => `/story/${s.slug}`),
+    ...WORLD_YEARS.map((year) => `/world/${worldYearSlug(year)}`),
     ...catalog.politySlugs.map((slug) => `/polity/${slug}`),
     ...catalog.entitySlugs.map((slug) => `/entity/${slug}`),
   ];

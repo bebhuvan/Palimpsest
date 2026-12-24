@@ -1,9 +1,11 @@
 <script lang="ts">
 import {
   formatYear,
+  nearestWorldYear,
   REGION_LABELS,
   STORY_DIMENSION_LABELS,
   segmentTextWithDoors,
+  worldYearSlug,
 } from "@palimpsest/schema";
 import DoorText from "#lib/components/DoorText.svelte";
 import LookClosely from "#lib/components/LookClosely.svelte";
@@ -23,6 +25,7 @@ interface Props {
 
 const { data }: Props = $props();
 const story = $derived(data.story);
+const worldYear = $derived(nearestWorldYear(story.year));
 const storyWikiPool = $derived.by(() => {
   const out = [...story.rabbitHoles.external];
   for (const src of story.sources) {
@@ -172,14 +175,15 @@ const jsonLd = $derived({
       <p class="gz-label">Follow the thread</p>
       <div class="doors">
         {#each story.rabbitHoles.dossiers as slug (slug)}
-          <a class="door" href={`/dossier/${slug}`}>Full dossier: {slug.replaceAll("-", " ")} →</a>
+          <a class="door" href={`/dossier/${slug}`}>Dossier: {data.titles[slug] ?? slug.replaceAll("-", " ")} →</a>
         {/each}
         {#each story.rabbitHoles.polities as slug (slug)}
-          <a class="door" href={`/polity/${slug}`}>Realm almanac: {slug.replaceAll("-", " ")} →</a>
+          <a class="door" href={`/polity/${slug}`}>Realm: {data.titles[slug] ?? slug.replaceAll("-", " ")} →</a>
         {/each}
         {#each story.rabbitHoles.entities as slug (slug)}
-          <a class="door" href={`/entity/${slug}`}>Record: {slug.replaceAll("-", " ")} →</a>
+          <a class="door" href={`/entity/${slug}`}>{data.titles[slug] ?? slug.replaceAll("-", " ")} →</a>
         {/each}
+        <a class="door" href={`/world/${worldYearSlug(worldYear)}`}>Elsewhere: the world in {formatYear(worldYear)} →</a>
         {#each story.rabbitHoles.external as ext (ext.url)}
           <a class="door ext" href={ext.url} target="_blank" rel="noopener noreferrer">{ext.label} ↗</a>
         {/each}

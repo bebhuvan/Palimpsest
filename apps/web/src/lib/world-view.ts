@@ -1,5 +1,5 @@
 /** What a side-by-side year page and the "same years, elsewhere" blocks are made of. */
-import type { ArcKind, Coords, Year, WorldRegion } from "@palimpsest/schema";
+import type { ArcKind, Coords, WorldRegion, Year } from "@palimpsest/schema";
 
 export interface WorldItem {
   title: string;
@@ -78,7 +78,7 @@ export interface Contemporary {
   shared: number | null;
 }
 
-export interface LifeMoment extends WorldItem {
+interface LifeMoment extends WorldItem {
   year: Year;
   age: number;
 }

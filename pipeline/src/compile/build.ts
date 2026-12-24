@@ -69,6 +69,7 @@ import {
 } from "./dot-notes.ts";
 import {
   clearDirectoryFiles,
+  dossierNames,
   loadCliopatriaStratigraphy,
   writeD1SqlBundle,
   writeGroundStaticArtifacts,
@@ -855,6 +856,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     archives: archivesIndex,
     allLetters: localCorpus.allLetters,
     allTables: localCorpus.allTables,
+    dossierNames: new Map(dossiers.map((d) => [d.slug, dossierNames(d)])),
     cells: strat.cells,
     cultureWorks: cultureBundle.allWorks,
     cultureZeitgeists: cultureBundle.zeitgeists,

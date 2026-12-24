@@ -797,7 +797,7 @@ export async function buildSeedContent(
         yearSpan: [1543, 1543],
         label: "Twin Print Revolutions of 1543",
         summary:
-          "Heliocentric astronomy and empirical human anatomy rolled off printing presses the same spring.",
+          "Heliocentric astronomy and empirical human anatomy rolled off printing presses in the same year.",
         dossierSlug: "florence-venice-anatomy-1510",
         citations: ["wp1543"],
       },

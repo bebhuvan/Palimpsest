@@ -10,6 +10,7 @@ import {
   yearsBetween,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
+import IndexHead from "#lib/components/IndexHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -125,10 +126,7 @@ const jsonLd = {
 <SiteHeader current="people" />
 
 <main class="records">
-  <header>
-    <h1>Lives, side by side</h1>
-    <p class="dek">{peopleTotal} people on one line of time, and the events, works and objects of their years.</p>
-  </header>
+  <IndexHead title="Lives, side by side" dek={`${peopleTotal} people on one line of time, and the events, works and objects of their years.`} />
 
   <form class="tools" role="search" onsubmit={(ev) => ev.preventDefault()}>
     <label>
@@ -212,16 +210,6 @@ const jsonLd = {
     margin: 0 auto;
     padding: 72px var(--page-x) 40px;
   }
-  h1 {
-    margin: 0 0 var(--s-5);
-    font: var(--type-display);
-  }
-  .dek {
-    margin: 0;
-    max-width: 32em;
-    font: var(--type-dek);
-    color: var(--ink-2);
-  }
   .tools {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -243,6 +231,10 @@ const jsonLd = {
     background: var(--paper);
     font-family: var(--serif);
     font-size: var(--fs-heading);
+  }
+  /* The browser insets a select's text; pull it back to the rule's left end. */
+  .tools label select {
+    text-indent: -4px;
   }
   .tools ::placeholder {
     color: var(--faint);

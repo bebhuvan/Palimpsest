@@ -9,7 +9,9 @@ import {
   formatYear,
   formatYearSpan,
   type LiteratureWork,
+  nearestWorldYear,
   ORIGIN_TRAIL_THEMES,
+  readSearchTime,
   type OriginTrailSummary,
   type OriginTrailTheme,
   REGION_LABELS,
@@ -25,6 +27,7 @@ import {
   TRAIL_THEME_LABELS,
   WORLD_REGIONS,
   type WorldRegion,
+  worldYearSlug,
   type Year,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
@@ -53,6 +56,7 @@ import {
   type SearchEraId,
   searchHitHref,
 } from "#lib/runtime-client.ts";
+import { nearNames } from "#lib/near-spelling.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -174,7 +178,7 @@ async function runSearch(q: string) {
   try {
     await ensureCorpus();
     const res = await queryGlobalSearch(
-      { query: q, ...eraBounds(era), limit: 80 },
+      { query: q, ...eraBounds(era), limit: 100 },
       {
         index: { dossiers: allDossiers },
         trails: allTrails,
@@ -198,6 +202,20 @@ $effect(() => {
   if (query) void runSearch(query);
   else response = null;
 });
+
+/** A search for a date or a named period opens on every region side by side in those years. */
+const asked = $derived(query ? readSearchTime(query) : null);
+const askedYear = $derived(asked ? nearestWorldYear(asked.focus) : null);
+
+/** When a search finds nothing: names in the atlas spelled almost the same way. */
+const near = $derived(
+  response && response.total === 0 && query
+    ? nearNames(query, [
+        ...entities.map((e) => ({ name: e.name, note: e.dateLabel, href: `/entity/${e.slug}` })),
+        ...allDossiers.map((d) => ({ name: d.title, note: "Dossier", href: `/dossier/${d.slug}` })),
+      ])
+    : [],
+);
 
 const typed = $derived(
   (response?.hits ?? [])
@@ -383,7 +401,7 @@ async function pickSurpriseInsight() {
       const hop: InsightTrailHop = {
         theme: pickedTheme,
         entry,
-        reason: "Surprise Rabbit Hole",
+        reason: "Surprise me",
       };
       surpriseInsight = hop;
       sessionTrail = recordInsightTrailHop(sessionTrail, hop);
@@ -562,7 +580,7 @@ const jsonLd = $derived({
         {#if loading && !response}
           Searching for <em>{query}</em>…
         {:else}
-          <strong>{shown.length}</strong> of {response?.total ?? 0} results for <em>{query}</em>
+          {#if (response?.total ?? 0) > shown.length}<strong>{shown.length}</strong> of {response?.total.toLocaleString("en")} results{:else}<strong>{shown.length}</strong> {shown.length === 1 ? "result" : "results"}{/if} for <em>{query}</em>{#if asked?.exact}, nearest first{/if}
         {/if}
       </p>
       <label class="sort">
@@ -605,10 +623,22 @@ const jsonLd = $derived({
 
     <div class="results-layout">
       <div class="results">
+        {#if askedYear !== null && asked}
+          <a class="year-door" href={`/world/${worldYearSlug(askedYear)}`}>
+            <span class="yd-title">The world in {formatYear(askedYear)}</span>
+            <span class="yd-note">Every region side by side: who ruled, who was alive, what was made.{asked.exact ? "" : ` The nearest page to the middle of ${asked.label}, ${formatYearSpan(asked.from, asked.to)}.`}</span>
+          </a>
+        {/if}
         {#if shown.length === 0 && !loading}
           <div class="gz-empty">
             <h2>Nothing recorded here yet</h2>
             <p>We have not found sources that match this search. That is a gap in the atlas, not in history.</p>
+            {#if near.length > 0}
+              <p>Close in spelling:</p>
+              <ul class="near">
+                {#each near as n (n.href)}<li><a href={n.href}>{n.name}</a> <span>{n.note}</span></li>{/each}
+              </ul>
+            {/if}
             <a href="/explore">Browse every dossier →</a>
           </div>
         {/if}
@@ -622,7 +652,7 @@ const jsonLd = $derived({
                 <span class="hit-main">
                   <span class="hit-title">{titleOf(r.hit)}</span>
                   <span class="hit-what"
-                    >{TYPE_META[r.t].one}{#if r.hit.region}, {REGION_LABELS[r.hit.region]}{/if}{#if best !== undefined && i === 0}<span class="best-tag">, best match</span>{/if}</span
+                    >{TYPE_META[r.t].one}{#if r.hit.region}, {REGION_LABELS[r.hit.region]}{/if}{#if best !== undefined && i === 0}<span class="best-tag">, {asked?.exact ? "nearest" : "best match"}</span>{/if}</span
                   >
                   {#if blurb && blurb !== titleOf(r.hit)}<span class="hit-blurb">{blurb}</span>{/if}
                 </span>
@@ -677,7 +707,7 @@ const jsonLd = $derived({
     </header>
 
     <section id="trails" class="dir-block">
-      <h2>How We Are Braided — Everyday Origin Trails</h2>
+      <h2>Origin trails</h2>
       <p class="gz-intro">Nothing we eat, wear, count, or read arrived untouched: follow everyday things across borders and centuries.</p>
       <div class="filters trail-filters">
         <nav class="types" aria-label="Filter braided origin trails by theme">
@@ -840,12 +870,12 @@ const jsonLd = $derived({
     <section id="insights" class="dir-block">
       <div class="lit-dir-head">
         <div>
-          <h2>Deep Themes — Cross-Regional Synthesis</h2>
-          <p class="gz-intro">Eleven lazy-loaded thematic archives across non-English historiographies, love and private life, food and chemistry, law and dissent, everyday inventions, follies and satire, philosophical ruptures, economics, and moral reckonings.</p>
+          <h2>Deep themes</h2>
+          <p class="gz-intro">Eleven subjects followed across regions, from love and private life to food, law, satire and everyday inventions.</p>
         </div>
         <button type="button" class="gz-action" onclick={pickSurpriseInsight} disabled={surpriseLoading || threadLoading}>
           <span class="gz-medal"><Icon name="wander" size={16} /></span>
-          {surpriseLoading ? "Pulling a thread…" : "Surprise Rabbit Hole"}
+          {surpriseLoading ? "Pulling a thread…" : "Surprise me"}
         </button>
       </div>
       {#if sessionTrail.length > 0}
@@ -1016,6 +1046,34 @@ const jsonLd = $derived({
 <SiteFooter />
 
 <style>
+  .year-door {
+    display: grid;
+    gap: var(--s-1);
+    padding: var(--s-3) 0 var(--s-5);
+    border-bottom: 1px solid var(--ink);
+  }
+  .yd-title {
+    font: var(--type-title);
+  }
+  .year-door:hover .yd-title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .yd-note {
+    font: var(--type-label);
+    color: var(--ink-2);
+  }
+  .near {
+    list-style: none;
+    margin: 0 0 var(--s-5);
+    padding: 0;
+    display: grid;
+    gap: var(--s-2);
+  }
+  .near span {
+    color: var(--ink-2);
+  }
   .plain-links {
     list-style: none;
     margin: 24px 0 0;

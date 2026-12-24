@@ -1,7 +1,7 @@
 import { ShortHistoriesIndexSchema, ShortHistorySchema } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
-export const load: PageLoad = async ({ params, fetch }) => {
+export const load: PageLoad = async ({ params, fetch, data }) => {
   const [res, indexRes] = await Promise.all([
     fetch(`/api/v1/stories/${params.slug}.json`),
     fetch("/api/v1/stories-index.json"),
@@ -13,5 +13,5 @@ export const load: PageLoad = async ({ params, fetch }) => {
         (s) => s.slug !== params.slug,
       )
     : [];
-  return { story, others };
+  return { ...data, story, others };
 };

@@ -1,11 +1,18 @@
 import {
+  PERIOD_BOOST,
+  readSearchTime,
+  SEARCH_LIMIT_MAX,
   type SearchDocKind,
   SearchDocKindSchema,
   type SearchHit,
   SearchResponseSchema,
+  type SearchTime,
   sanitizeFtsQuery,
   WORLD_REGIONS,
   type WorldRegion,
+  YEAR_HALVING,
+  YEAR_REACH,
+  YEAR_SPAN_GAP,
   type Year,
   YearSchema,
 } from "@palimpsest/schema";
@@ -74,7 +81,7 @@ function parseSearchParams(url: URL): ParsedSearchParams | Response {
   const rawLimit = params.get("limit");
   const parsedLimit = rawLimit && rawLimit.trim() !== "" ? Number(rawLimit) : 20;
   const limit = Number.isFinite(parsedLimit)
-    ? Math.max(1, Math.min(50, Math.trunc(parsedLimit)))
+    ? Math.max(1, Math.min(SEARCH_LIMIT_MAX, Math.trunc(parsedLimit)))
     : 20;
 
   return {
@@ -91,12 +98,18 @@ function buildWhereClause(
   ftsQuery: string,
   filters: ParsedSearchParams,
   includeKind: boolean,
+  time: SearchTime | null,
 ): { whereSql: string; bindings: (string | number)[] } {
   const conditions: string[] = [
     "(d.slug IS NOT NULL OR d.dossier_slug IS NOT NULL OR d.entity_slug IS NOT NULL OR (d.lon IS NOT NULL AND d.lat IS NOT NULL))",
   ];
   const bindings: (string | number)[] = [];
-  if (ftsQuery.length > 0) {
+  if (time?.exact) {
+    conditions.push(
+      "((d.year_start <= ? AND COALESCE(d.year_end, d.year_start) >= ?) OR ABS(d.year_start - ?) <= ?)",
+    );
+    bindings.push(time.to, time.from, time.focus, YEAR_REACH);
+  } else if (ftsQuery.length > 0) {
     conditions.push("search_fts MATCH ?");
     bindings.push(ftsQuery);
   }
@@ -151,12 +164,43 @@ function rowToSearchHit(row: SearchDocRow): SearchHit {
   return hit;
 }
 
+/**
+ * A date lists records by how near they are to it. Words rank by text, lifted when the title is or
+ * opens with the query, or when the record belongs to the period named. bm25 is negative: lower is better.
+ */
+function buildOrderClause(
+  q: string,
+  hasText: boolean,
+  time: SearchTime | null,
+): { sql: string; bindings: (string | number)[] } {
+  if (time?.exact) {
+    return {
+      sql: `ORDER BY d.weight / (1.0 + MIN(ABS(d.year_start - ?), CASE WHEN d.year_start <= ? AND COALESCE(d.year_end, d.year_start) >= ? THEN ${YEAR_SPAN_GAP} ELSE 99999 END) / ${YEAR_HALVING}.0) DESC, d.title ASC`,
+      bindings: [time.focus, time.to, time.from],
+    };
+  }
+  if (!hasText) return { sql: "ORDER BY d.weight DESC, d.title ASC", bindings: [] };
+  const title = q.trim().toLowerCase();
+  const bindings: (string | number)[] = [title, title];
+  let period = "";
+  if (time) {
+    period = ` * CASE WHEN d.year_start BETWEEN ? AND ?${time.region ? " AND d.region = ?" : ""} THEN ${PERIOD_BOOST} ELSE 1 END`;
+    bindings.push(time.from, time.to, ...(time.region ? [time.region] : []));
+  }
+  return {
+    sql: `ORDER BY (bm25(search_fts, 8.0, 3.0, 1.0) * d.weight * CASE WHEN lower(d.title) = ? THEN 3 WHEN instr(lower(d.title), ?) = 1 THEN 1.6 ELSE 1 END${period}) ASC, d.weight DESC, d.title ASC`,
+    bindings,
+  };
+}
+
 export async function handleSearchRequest(url: URL, db: D1Database): Promise<Response> {
   const parsed = parseSearchParams(url);
   if (parsed instanceof Response) return parsed;
 
-  const ftsQuery = sanitizeFtsQuery(parsed.q);
-  if (parsed.q.trim().length > 0 && ftsQuery === "") {
+  const time = readSearchTime(parsed.q);
+  // A date is answered from the years themselves, so its digits are not also matched as text.
+  const ftsQuery = time?.exact ? "" : sanitizeFtsQuery(parsed.q);
+  if (!time?.exact && parsed.q.trim().length > 0 && ftsQuery === "") {
     return jsonResponse(
       SearchResponseSchema.parse({
         schemaVersion: 1,
@@ -169,18 +213,15 @@ export async function handleSearchRequest(url: URL, db: D1Database): Promise<Res
     );
   }
 
-  const facetWhere = buildWhereClause(ftsQuery, parsed, false);
-  const hitWhere = buildWhereClause(ftsQuery, parsed, true);
+  const facetWhere = buildWhereClause(ftsQuery, parsed, false, time);
+  const hitWhere = buildWhereClause(ftsQuery, parsed, true, time);
   const fromClause =
     ftsQuery.length > 0
       ? "FROM search_fts JOIN search_docs d ON d.rowid = search_fts.rowid"
       : "FROM search_docs d";
   const snippetCol =
     ftsQuery.length > 0 ? "snippet(search_fts, 2, '', '', '…', 18) AS snippet" : "NULL AS snippet";
-  const orderClause =
-    ftsQuery.length > 0
-      ? "ORDER BY (bm25(search_fts, 8.0, 3.0, 1.0) * d.weight) ASC, d.weight DESC, d.title ASC"
-      : "ORDER BY d.weight DESC, d.title ASC";
+  const order = buildOrderClause(parsed.q, ftsQuery.length > 0, time);
 
   const facetStmt = db
     .prepare(
@@ -189,9 +230,9 @@ export async function handleSearchRequest(url: URL, db: D1Database): Promise<Res
     .bind(...facetWhere.bindings);
   const hitStmt = db
     .prepare(
-      `SELECT d.id, d.kind, d.title, d.subtitle, ${snippetCol}, d.slug, d.dossier_slug, d.entity_slug, d.region, d.year_start, d.year_end, d.lon, d.lat, d.qid ${fromClause} ${hitWhere.whereSql} ${orderClause} LIMIT ?`,
+      `SELECT d.id, d.kind, d.title, d.subtitle, ${snippetCol}, d.slug, d.dossier_slug, d.entity_slug, d.region, d.year_start, d.year_end, d.lon, d.lat, d.qid ${fromClause} ${hitWhere.whereSql} ${order.sql} LIMIT ?`,
     )
-    .bind(...hitWhere.bindings, parsed.limit);
+    .bind(...hitWhere.bindings, ...order.bindings, parsed.limit);
 
   const [facetRes, hitRes] = await db.batch([facetStmt, hitStmt]);
   const facetRows = (facetRes?.results ?? []) as FacetRow[];

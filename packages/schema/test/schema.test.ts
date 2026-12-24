@@ -33,11 +33,13 @@ import {
   HistoricalVoicesSchema,
   haversineKm,
   interpolateCityPopulation,
+  isComparisonArc,
   LanguageCorePayloadSchema,
   LinksGraphPayloadSchema,
   languageNoteShard,
   libraryBookLine,
   MuseumArtifactSchema,
+  nearestWorldYear,
   neighborCellIds,
   OriginTrailSchema,
   type PolityBriefOverlay,
@@ -45,6 +47,7 @@ import {
   PolityBriefSchema,
   placeNoteShard,
   rankStaticSearch,
+  readSearchTime,
   type StaticSearchDoc,
   type SynthesisOverlay,
   SynthesisOverlaySchema,
@@ -60,6 +63,8 @@ import {
   verifyPolityBriefOverlay,
   verifySynthesisOverlay,
   warpedSliderToYear,
+  worldYearSlug,
+  worldYearWindow,
   YearSchema,
   yearsBetween,
   yearToWarpedSlider,
@@ -486,6 +491,36 @@ describe("historical time, spherical geo & schema invariants", () => {
     expect(res.total).toBe(1);
     expect(res.facets).toEqual({ polity: 1, letter: 1 });
     expect(res.hits[0]?.id).toBe("p:aksum");
+    // Letters inside a word are not a match, and a date is answered by nearness, not by its digits.
+    expect(rankStaticSearch(docs, { query: "sum" }).total).toBe(0);
+    expect(rankStaticSearch(docs, { query: "1800" }).hits.map((h) => h.id)).toEqual(["l:1"]);
+    expect(rankStaticSearch(docs, { query: "9th century" }).hits.map((h) => h.id)).toEqual([
+      "p:aksum",
+    ]);
+  });
+
+  it("reads dates and named periods out of a search, and leaves other text alone", () => {
+    const span = (q: string) => {
+      const t = readSearchTime(q);
+      return t && [t.from, t.to, t.exact];
+    };
+    expect(span("1500")).toEqual([1500, 1500, true]);
+    expect(span("c. 300 B.C.E.")).toEqual([-300, -300, true]);
+    expect(span("1500s")).toEqual([1500, 1599, true]);
+    expect(span("1920s")).toEqual([1920, 1929, true]);
+    expect(span("5th century BCE")).toEqual([-500, -401, true]);
+    expect(span("the Renaissance")).toEqual([1400, 1600, false]);
+    for (const q of ["12", "0", "9999", "1001 Nights", "Harlem Renaissance"]) {
+      expect(span(q)).toBeNull();
+    }
+  });
+
+  it("gives every year a nearby side-by-side page whose window holds it", () => {
+    expect(worldYearSlug(-500)).toBe("500-bce");
+    expect(nearestWorldYear(1543)).toBe(1550);
+    expect(worldYearWindow(-500)).toEqual([-550, -450]);
+    expect(isComparisonArc({ id: "arc-p6-nanmadol-hangzhou" })).toBe(true);
+    expect(isComparisonArc({ id: "arc-baghdad-cordoba" })).toBe(false);
   });
 
   it("verifies grounded synthesis overlays and rejects dangling citations, bad IDs, or AI-meta leaks", () => {

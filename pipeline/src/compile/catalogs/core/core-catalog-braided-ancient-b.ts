@@ -1469,7 +1469,7 @@ export const BRAIDED_ANCIENT_B_SPECS: readonly CoreDossierSpec[] = [
         facet: "rulers",
         name: "King Udayana Warmadewa",
         subtitle: "Bridge between Java and Bali charters",
-        dateLabel: "c. 989–1011 CE",
+        dateLabel: "r. c. 989–1011 CE",
         shortBlurb:
           "Co-ruled Bali with Javanese queen Mahendradatta, blending Sanskrit epics and Kawi laws onto local governance.",
         longBlurb:

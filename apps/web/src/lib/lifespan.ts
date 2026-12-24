@@ -26,12 +26,25 @@ function centurySpan(text: string, bce: boolean): [number, number] | null {
 /** Two years joined by a dash; each may carry its own era ("63 BCE–14 CE"). */
 function yearRange(text: string): [number, number] | null {
   const m =
-    /(\d{1,4})\s*(BCE|CE)?\s*[–-]\s*(?:c\.|after|before)?\s*(\d{1,4})\s*(BCE|CE)?(?!\d|st|nd|rd|th)/.exec(text);
+    /(\d{1,4})\s*(BCE|CE)?\s*[–-]\s*(?:c\.|after|before)?\s*(\d{1,4})\s*(BCE|CE)?(?!\d|st|nd|rd|th)/.exec(
+      text,
+    );
   if (!m) return null;
   const lastEra = m[4] ?? "CE";
   const firstEra = m[2] ?? lastEra;
   const to = Number(m[3]) * (lastEra === "BCE" ? -1 : 1);
   return [Number(m[1]) * (firstEra === "BCE" ? -1 : 1), to];
+}
+
+/** One year standing alone. "b. 1931" is a life still going; any other birth or death alone is no span. */
+function singleYear(text: string, bce: boolean, circa: boolean): DatedSpan | null {
+  const digits = /(?:^|\D)(\d{3,4})(?!\d)/.exec(text)?.[1];
+  const year = digits ? toYear(Number(digits) * (bce ? -1 : 1)) : null;
+  if (year === null) return null;
+  if (/^b\.\s/.test(text) && year > 1925) {
+    return { from: year, to: HISTORY_END, kind: "life", circa };
+  }
+  return /^[bd]\.\s/.test(text) ? null : { from: year, to: year, kind: "active", circa };
 }
 
 /** The span a label names, or null when it names no year this can read with certainty. */
@@ -42,25 +55,16 @@ export function readDateLabel(label: string): DatedSpan | null {
   const circa = /\bc\.\s*\d/.test(text);
   const century = centurySpan(text, bce);
   const range = century ?? yearRange(text.replace(/\b\d{1,2}[–-]\d{1,2}\s+(?=\p{Lu}\p{Ll})/u, ""));
-  if (range) {
-    const from = toYear(range[0]);
-    const to = toYear(range[1]);
-    if (from === null || to === null || from > to) return null;
-    const named = /^(?:r\.|reigned|fl\.|active|b\.|d\.)/i.test(text);
-    // Under about twenty years an unlabelled span is far likelier a career than a whole life.
-    const length = yearsBetween(from, to);
-    const life = !named && !century && length > 20 && length <= 110;
-    const vague = circa || century !== null || /after|before/.test(text);
-    return { from, to, kind: life ? "life" : "active", circa: vague };
-  }
-  const single = /(?:^|\D)(\d{3,4})(?!\d)/.exec(text);
-  const year = single ? toYear(Number(single[1]) * (bce ? -1 : 1)) : null;
-  // A recent birth with no death recorded is a life still going; any other single end is no span.
-  if (year !== null && /^b\.\s/.test(text) && year > 1925) {
-    return { from: year, to: HISTORY_END, kind: "life", circa };
-  }
-  if (year === null || /^[bd]\.\s/.test(text)) return null;
-  return { from: year, to: year, kind: "active", circa };
+  if (!range) return singleYear(text, bce, circa);
+  const from = toYear(range[0]);
+  const to = toYear(range[1]);
+  if (from === null || to === null || from > to) return null;
+  const named = /^(?:r\.|reigned|fl\.|active|b\.|d\.)/i.test(text);
+  // Under about twenty years an unlabelled span is far likelier a career than a whole life.
+  const length = yearsBetween(from, to);
+  const life = !named && !century && length > 20 && length <= 110;
+  const vague = circa || century !== null || /after|before/.test(text);
+  return { from, to, kind: life ? "life" : "active", circa: vague };
 }
 
 /** Whole years lived by `year`, or null outside the life. A birthday later in the year can take one off. */

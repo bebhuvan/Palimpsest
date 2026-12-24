@@ -459,7 +459,8 @@ function scoreTokenOverlap(
     const w = idf.get(key) ?? 0;
     if (w <= 0) continue;
     score += w;
-    if (w > topWeight) {
+    // Only a linked subject can name a rhyme; one ordinary word in common ("outside") is not a tie.
+    if (key.startsWith("wl:") && w > topWeight) {
       topWeight = w;
       topLabel = label;
     }

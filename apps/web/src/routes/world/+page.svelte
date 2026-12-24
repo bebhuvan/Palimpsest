@@ -1,5 +1,6 @@
 <script lang="ts">
 import { formatYear, worldYearSlug } from "@palimpsest/schema";
+import IndexHead from "#lib/components/IndexHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -42,10 +43,7 @@ const jsonLd = {
 <SiteHeader current="world" />
 
 <main class="years">
-  <header>
-    <h1>One year, the whole world</h1>
-    <p class="dek">Most histories follow one place through time. These pages hold time still and look around.</p>
-  </header>
+  <IndexHead title="One year, the whole world" dek="Most histories follow one place through time. These pages hold time still and look around." />
   {#each groups as g (g.label)}
     <section aria-labelledby={`age-${g.from}`}>
       <h2 id={`age-${g.from}`} class="label">{g.label}</h2>
@@ -76,16 +74,6 @@ const jsonLd = {
     max-width: var(--frame);
     margin: 0 auto;
     padding: 72px var(--page-x) 40px;
-  }
-  h1 {
-    margin: 0 0 var(--s-5);
-    font: var(--type-display);
-  }
-  .dek {
-    margin: 0;
-    max-width: 32em;
-    font: var(--type-dek);
-    color: var(--ink-2);
   }
   section {
     display: grid;

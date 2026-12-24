@@ -8,14 +8,17 @@ import {
   type HistoricalCity,
   type LanguagePoint,
   type MapLens,
+  nearestWorldYear,
   type OriginTrail,
   type OriginTrailSummary,
+  readSearchTime,
   REGION_LABELS,
   type RuntimeCapabilities,
   SEARCH_KIND_LABELS,
   type SearchDocKind,
   type SearchHit,
   type SearchResponse,
+  worldYearSlug,
   type Year,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
@@ -87,6 +90,10 @@ function openSearchPalette() {
   searchOpen = true;
   queueMicrotask(() => searchInput?.focus());
 }
+
+/** A date or a named period leads to that year's side-by-side page. */
+const askedTime = $derived(readSearchTime(query));
+const askedYear = $derived(askedTime ? nearestWorldYear(askedTime.focus) : null);
 
 const searchCtx = $derived<StaticSearchContext>({
   index,
@@ -282,6 +289,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
             />
           </div>
 
+          {#if askedYear !== null}
+            <a class="year-door" href={`/world/${worldYearSlug(askedYear)}`}>
+              <span class="row-title">The world in {formatYear(askedYear)}</span>
+              <span class="row-meta">Every region side by side</span>
+            </a>
+          {/if}
           <ul bind:this={listEl} class="search-list" role="listbox" aria-label="Results">
             {#if searchResponse && searchResponse.hits.length === 0}
               <li class="empty-hits">Nothing matches yet. Try another spelling, or clear a filter.</li>
@@ -326,6 +339,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 </SiteHeader>
 
 <style>
+  .year-door {
+    display: grid;
+    gap: 2px;
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
   .search-wrap {
     position: relative;
     flex: none;

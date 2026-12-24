@@ -8,8 +8,11 @@ import {
   FACET_LABELS,
   formatYear,
   formatYearSpan,
+  isComparisonArc,
+  nearestWorldYear,
   REGION_LABELS,
   segmentTextWithDoors,
+  worldYearSlug,
 } from "@palimpsest/schema";
 import {
   bridgeNote,
@@ -117,6 +120,10 @@ const facets = $derived(
 const mapName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 const near = (a: Coords, b: Coords) => Math.abs(a[0] - b[0]) < 0.6 && Math.abs(a[1] - b[1]) < 0.6;
 
+/** Recorded contacts are drawn and counted; two places set side by side are only read. */
+const contacts = $derived(dossier.connections.filter((a) => !isComparisonArc(a)));
+const comparisons = $derived(dossier.connections.filter(isComparisonArc));
+
 /**
  * The places a plate letters: the record's own place (the one cinnabar mark), then each end of its
  * recorded connections. The data holds only those ends, so routes are drawn as straight legs
@@ -126,7 +133,7 @@ const stops = $derived.by(() => {
   const out: { name: string; coords: Coords; focal?: boolean }[] = [
     { name: mapName(title.place), coords: dossier.coords, focal: true },
   ];
-  for (const arc of dossier.connections) {
+  for (const arc of contacts) {
     for (const end of [arc.from, arc.to]) {
       if (out.some((s) => near(s.coords, end.coords) || s.name === mapName(end.name))) continue;
       out.push({ name: mapName(end.name), coords: end.coords });
@@ -135,7 +142,7 @@ const stops = $derived.by(() => {
   return out;
 });
 const legs = $derived(
-  dossier.connections.map((a) => ({
+  contacts.map((a) => ({
     from: a.from.coords,
     to: a.to.coords,
     dashed: ARC_KIND_META[a.kind].dashed,
@@ -144,7 +151,7 @@ const legs = $derived(
 );
 /** The key under the map: each kind of route once, in the colour its line is drawn in. */
 const kindsDrawn = $derived(
-  [...new Map(dossier.connections.map((a) => [a.kind, LENS_COLOR[a.lenses[0] ?? "routes"]])).entries()].map(
+  [...new Map(contacts.map((a) => [a.kind, LENS_COLOR[a.lenses[0] ?? "routes"]])).entries()].map(
     ([kind, color]) => ({ kind, color }),
   ),
 );
@@ -154,8 +161,8 @@ const facts = $derived.by(() => {
   const out: { n: string; text: string }[] = [];
   const ruler = dossier.dynastyTree.find((n) => n.startYear <= dossier.focalYear && n.endYear >= dossier.focalYear);
   if (ruler) out.push({ n: formatYearSpan(ruler.startYear, ruler.endYear).replace(/ CE$/, ""), text: mapName(ruler.name) });
-  if (dossier.connections.length > 0)
-    out.push({ n: String(dossier.connections.length), text: dossier.connections.length === 1 ? "connection" : "connections" });
+  if (contacts.length > 0)
+    out.push({ n: String(contacts.length), text: contacts.length === 1 ? "connection" : "connections" });
   out.push({ n: String(dossier.sources.length), text: dossier.sources.length === 1 ? "source" : "sources" });
   return out;
 });
@@ -180,8 +187,10 @@ const line = $derived.by(() => {
 
 const voice = $derived(dossier.voices[voiceIdx] ?? dossier.voices[0]);
 const voiceSource = $derived(voice ? dossier.sources.find((s) => s.id === voice.citationId) : undefined);
+const worldYear = $derived(nearestWorldYear(dossier.focalYear));
 const whereNext = $derived([
-  { href: globeHref, kicker: "On the globe", title: `The world in ${formatYear(dossier.focalYear)}` },
+  { href: globeHref, kicker: "On the globe", title: `The map of ${formatYear(dossier.focalYear)}` },
+  { href: `/world/${worldYearSlug(worldYear)}`, kicker: "Side by side", title: `The world in ${formatYear(worldYear)}` },
   ...(dossier.hostPolitySlug && realm ? [{ href: polityHref(dossier.hostPolitySlug), kicker: "Realm", title: realm }] : []),
   ...dossier.relatedCards.flatMap((card) => {
     const view = bridgeView(card);
@@ -275,9 +284,9 @@ async function copyText(kind: "cite" | "share") {
         </p>
         <h1 class:long={title.place.length > 40}>{title.place}{#if title.theme}<span class="h1-theme">{title.theme}</span>{/if}</h1>
         <p class="dek">{dossier.subtitle}</p>
-        {#if dossier.connections.length > 0}
+        {#if contacts.length > 0}
           <ul class="threads" aria-label="Threads">
-            {#each dossier.connections.slice(0, 4) as arc (arc.id)}
+            {#each contacts.slice(0, 4) as arc (arc.id)}
               <li>
                 <i style:background={LENS_COLOR[arc.lenses[0] ?? "routes"]}></i>
                 <span class="t-name">{arc.label}</span>
@@ -291,7 +300,7 @@ async function copyText(kind: "cite" | "share") {
         {#if wideCover}
         <MiniGlobe
           center={dossier.coords}
-          arcs={dossier.connections}
+          arcs={contacts}
           label={`Globe showing ${title.place} and the places its threads reach`}
           fit
         />
@@ -378,19 +387,24 @@ async function copyText(kind: "cite" | "share") {
     <section id="connections" class="sec">
       {@render kicker("connections")}
       <h2 class="sec-title">
-        {sentenceCase(NUMBER_WORD[dossier.connections.length] ?? String(dossier.connections.length))}
-        {dossier.connections.length === 1 ? "thread ties" : "threads tie"} {title.place} to the wider world
+        {#if contacts.length > 0}
+          {sentenceCase(NUMBER_WORD[contacts.length] ?? String(contacts.length))}
+          {contacts.length === 1 ? "thread ties" : "threads tie"} {title.place} to the wider world
+        {:else}
+          {title.place} beside another place
+        {/if}
       </h2>
       <ul class="conn-list">
-        {#each dossier.connections as arc (arc.id)}
+        {#each [...contacts, ...comparisons] as arc (arc.id)}
+          {@const compared = isComparisonArc(arc)}
           <li style:--thread={LENS_COLOR[arc.lenses[0] ?? "routes"]}>
             <div class="conn-when">
-              <span class="conn-kind">{ARC_KIND_LABEL[arc.kind]}</span>
+              <span class="conn-kind">{compared ? "Comparison" : ARC_KIND_LABEL[arc.kind]}</span>
               <span class="conn-date">{formatYearSpan(arc.yearSpan[0], arc.yearSpan[1])}</span>
             </div>
             <span class="conn-label">{arc.label}</span>
-            <span class="conn-route">{mapName(arc.from.name)} to {mapName(arc.to.name)}</span>
-            <span class="conn-summary">{arc.summary}{@render cites(arc.citations)}</span>
+            <span class="conn-route">{mapName(arc.from.name)} {compared ? "beside" : "to"} {mapName(arc.to.name)}</span>
+            <span class="conn-summary">{#if compared}Set side by side; no contact between them is recorded.{" "}{/if}{arc.summary}{@render cites(arc.citations)}</span>
           </li>
         {/each}
       </ul>

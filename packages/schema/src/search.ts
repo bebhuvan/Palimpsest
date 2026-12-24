@@ -89,6 +89,100 @@ export interface StaticSearchDoc extends SearchHit {
   weight: number;
 }
 
+/** The stretch of time a search is about. `exact` means the whole query was a date. */
+export interface SearchTime {
+  label: string;
+  from: Year;
+  to: Year;
+  focus: Year;
+  exact: boolean;
+  region?: WorldRegion;
+}
+
+/** The most results one request may ask for. */
+export const SEARCH_LIMIT_MAX = 100;
+
+/** Shared by the browser's ranking and the Worker's SQL, so both order a year's records alike. */
+export const YEAR_REACH = 50;
+export const YEAR_SPAN_GAP = 40;
+export const YEAR_HALVING = 25;
+export const PERIOD_BOOST = 2.2;
+
+/** Period names people type, with their conventional dates and, where the name is regional, a region. */
+const PERIODS: readonly [RegExp, string, Year, Year, WorldRegion?][] = [
+  [/^(the )?bronze age$/, "the Bronze Age", -3000, -1200],
+  [/^(the )?axial age$/, "the Axial Age", -800, -200],
+  [/^late antiquity$/, "late antiquity", 250, 750],
+  [/^(the )?(middle ages|medieval( europe)?)$/, "the Middle Ages", 500, 1500, "europe"],
+  [/^(the )?islamic golden age$/, "the Islamic Golden Age", 750, 1258, "west-asia-north-africa"],
+  [/^(the )?mongol(s| empire)$/, "the Mongol Empire", 1206, 1368],
+  [/^(the )?black death$/, "the Black Death", 1346, 1353],
+  [/^(the )?renaissance$/, "the Renaissance", 1400, 1600, "europe"],
+  [/^(the )?age of (discovery|exploration)$/, "the Age of Discovery", 1415, 1600],
+  [/^(the )?scientific revolution$/, "the Scientific Revolution", 1543, 1687, "europe"],
+  [/^(the )?(age of )?enlightenment$/, "the Enlightenment", 1685, 1815, "europe"],
+  [/^(the )?industrial revolution$/, "the Industrial Revolution", 1760, 1840],
+  [/^(the )?french revolution$/, "the French Revolution", 1789, 1799, "europe"],
+  [/^(the )?meiji( era| restoration)?$/, "the Meiji era", 1868, 1912, "east-asia"],
+  [/^(the )?(first world war|world war (i|1|one))$/, "the First World War", 1914, 1918],
+  [/^(the )?(second world war|world war (ii|2|two))$/, "the Second World War", 1939, 1945],
+  [/^(the )?cold war$/, "the Cold War", 1947, 1991],
+];
+
+function searchSpan(from: number, to: number): SearchTime | null {
+  const [a, b] = [YearSchema.safeParse(from), YearSchema.safeParse(to)];
+  if (!a.success || !b.success) return null;
+  const mid = Math.round((from + to) / 2) || 1;
+  const label = from === to ? formatYear(a.data) : formatYearSpan(a.data, b.data);
+  return { label, from: a.data, to: b.data, focus: mid, exact: true };
+}
+
+type SpanReader = (m: RegExpExecArray) => SearchTime | null;
+
+/** Dates as people type them, each with how its match becomes a span of years. */
+const DATE_FORMS: readonly [RegExp, SpanReader][] = [
+  [
+    /^(?:(?:c|ca|circa|around|in|year|the year) ?)?(\d{1,4}) ?(bce?|ce|ad)?$/,
+    ([, digits, era]) => {
+      const n = Number(digits);
+      // "12" alone is more likely part of a name than a year; "12 CE" is a year.
+      if (!era && n < 100) return null;
+      const y = era?.startsWith("b") ? -n : n;
+      return searchSpan(y, y);
+    },
+  ],
+  [
+    /^(?:the )?(\d{2,3}0)s$/,
+    ([, digits]) => {
+      const n = Number(digits);
+      return searchSpan(n, n + (n % 100 === 0 ? 99 : 9));
+    },
+  ],
+  [
+    /^(?:the )?(\d{1,2})(?:st|nd|rd|th) century ?(bce?|ce|ad)?$/,
+    ([, digits, era]) => {
+      const c = Number(digits);
+      return era?.startsWith("b")
+        ? searchSpan(-c * 100, -(c - 1) * 100 - 1)
+        : searchSpan((c - 1) * 100 + 1, c * 100);
+    },
+  ],
+];
+
+/** Read "1500", "300 BCE", "1920s", "16th century" or "Renaissance" as a time, or null for other text. */
+export function readSearchTime(raw: string): SearchTime | null {
+  const q = normalizeForMatch(raw).replace(/\./g, "").replace(/\s+/g, " ").trim();
+  for (const [pattern, read] of DATE_FORMS) {
+    const match = pattern.exec(q);
+    if (match) return read(match);
+  }
+  const period = PERIODS.find(([pattern]) => pattern.test(q));
+  if (!period) return null;
+  const [, label, from, to, region] = period;
+  const focus = Math.round((from + to) / 2);
+  return { label, from, to, focus, exact: false, ...(region ? { region } : {}) };
+}
+
 const FTS_RESERVED = new Set(["AND", "OR", "NOT", "NEAR"]);
 
 /** Normalize user search text into safe quoted prefix FTS5 tokens (`"tok"*`). */
@@ -341,22 +435,57 @@ function matchesFilters(
   return true;
 }
 
-function scoreDocTokens(doc: StaticSearchDoc, tokens: readonly string[], rawNorm: string): number {
+/** Whole word 1, start of a word 0.65, absent 0. Letters inside a word never count: "art" is not in "party". */
+function wordMatch(text: string, token: string): number {
+  // Scripts written without spaces have no word starts to look for.
+  if (/[\u0900-\uffff]/.test(token)) return text.includes(token) ? 1 : 0;
+  let best = 0;
+  for (let at = text.indexOf(token); at !== -1; at = text.indexOf(token, at + 1)) {
+    if (at > 0 && /[\p{L}\p{N}]/u.test(text.charAt(at - 1))) continue;
+    if (!/[\p{L}\p{N}]/u.test(text.charAt(at + token.length))) return 1;
+    best = 0.65;
+  }
+  return best;
+}
+
+function scoreDocTokens(
+  doc: StaticSearchDoc,
+  tokens: readonly string[],
+  rawNorm: string,
+  time: SearchTime | null,
+): number {
   if (tokens.length === 0) return doc.weight;
   const titleNorm = normalizeForMatch(doc.title);
-  const subNorm = normalizeForMatch(doc.subtitle);
-  const bodyNorm = normalizeForMatch(doc.body);
+  const fields = [
+    { text: titleNorm, points: 12 },
+    { text: normalizeForMatch(doc.subtitle), points: 6 },
+    { text: normalizeForMatch(doc.body), points: 3 },
+  ];
 
   let score = 0;
   for (const tok of tokens) {
-    if (titleNorm.includes(tok)) score += titleNorm.startsWith(tok) ? 14 : 9;
-    else if (subNorm.includes(tok)) score += 5;
-    else if (bodyNorm.includes(tok)) score += 2.5;
-    else return 0;
+    const best = Math.max(...fields.map((f) => wordMatch(f.text, tok) * f.points));
+    if (best === 0) return 0;
+    score += best;
   }
   if (titleNorm === rawNorm) score += 25;
-  else if (titleNorm.startsWith(rawNorm)) score += 10;
-  return score * doc.weight;
+  else if (wordMatch(titleNorm, rawNorm) === 1) score += titleNorm.startsWith(rawNorm) ? 10 : 5;
+  const inPeriod =
+    time !== null &&
+    doc.year !== undefined &&
+    doc.year >= time.from &&
+    doc.year <= time.to &&
+    (!time.region || doc.region === time.region);
+  return score * doc.weight * (inPeriod ? PERIOD_BOOST : 1);
+}
+
+/** How close a record is to the years asked for, weighted by kind; 0 when it lies outside them. */
+function scoreDocYear(doc: StaticSearchDoc, time: SearchTime): number {
+  if (doc.year === undefined) return 0;
+  const contains = doc.year <= time.to && (doc.yearEnd ?? doc.year) >= time.from;
+  const gap = Math.abs(doc.year - time.focus);
+  if (!contains && gap > YEAR_REACH) return 0;
+  return doc.weight / (1 + (contains ? Math.min(gap, YEAR_SPAN_GAP) : gap) / YEAR_HALVING);
 }
 
 /** Filter, rank, and compute per-kind facet counts over the static search corpus. */
@@ -377,13 +506,16 @@ export function rankStaticSearch(
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  const limit = Math.max(1, Math.min(50, opts.limit ?? 20));
+  const limit = Math.max(1, Math.min(SEARCH_LIMIT_MAX, opts.limit ?? 20));
+  const time = readSearchTime(opts.query);
   const facets: Partial<Record<SearchDocKind, number>> = {};
   const matched: { doc: StaticSearchDoc; score: number }[] = [];
 
   for (const doc of docs) {
     if (!matchesFilters(doc, opts.region, opts.yearFrom, opts.yearTo)) continue;
-    const score = scoreDocTokens(doc, tokens, rawNorm);
+    const score = time?.exact
+      ? scoreDocYear(doc, time)
+      : scoreDocTokens(doc, tokens, rawNorm, time);
     if (score <= 0) continue;
     facets[doc.kind] = (facets[doc.kind] ?? 0) + 1;
     if (opts.kind && doc.kind !== opts.kind) continue;

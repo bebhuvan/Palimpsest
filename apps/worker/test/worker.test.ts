@@ -449,6 +449,16 @@ describe("Atlas Edge Worker API", () => {
     );
     expect(SearchResponseSchema.parse(await opsOnly.json()).hits).toEqual([]);
 
+    const ids = async (q: string) => {
+      const url = `https://atlas.example/api/v1/search?q=${encodeURIComponent(q)}`;
+      const r = await worker.fetch(new Request(url), env, ctx);
+      return SearchResponseSchema.parse(await r.json()).hits.map((h) => h.id);
+    };
+    expect(await ids("1785")).toEqual(["letter:tipu-1", "polity:2"]);
+    expect(await ids("16th century")).toEqual(["polity:2"]);
+    expect(await ids("enlightenment")).toEqual([]);
+    expect(await ids("Mughal Empire")).toEqual(["polity:2"]);
+
     const browseRes = await worker.fetch(
       new Request("https://atlas.example/api/v1/search?q=&from=1500&to=1600"),
       env,

@@ -25,6 +25,8 @@ import {
 } from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
+import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
+import { nearNames } from "../src/lib/near-spelling.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
 import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
@@ -539,5 +541,31 @@ describe("search result text", () => {
     const cut = searchDescription("abcdefg, ".repeat(30));
     expect(cut.length).toBeLessThanOrEqual(160);
     expect(cut).toMatch(/abcdefg…$/);
+  });
+});
+
+describe("lifetimes read from date labels", () => {
+  it("treats only a birth and death as a life, and counts across the missing year zero", () => {
+    const kind = (label: string) => {
+      const s = readDateLabel(label);
+      return s && [s.from, s.to, s.kind];
+    };
+    expect(kind("1471–1529 CE (reigned 1509–1529)")).toEqual([1471, 1529, "life"]);
+    expect(kind("63 BCE–14 CE")).toEqual([-63, 14, "life"]);
+    expect(kind("r. c. 40–10 BCE")).toEqual([-40, -10, "active"]);
+    expect(kind("1600–1610 CE")).toEqual([1600, 1610, "active"]);
+    expect(kind("6th c. BCE")).toEqual([-600, -501, "active"]);
+    expect(kind("undated")).toBeNull();
+    const augustus = readDateLabel("63 BCE–14 CE");
+    expect(augustus && ageAt(augustus, 1)).toBe(63);
+    const reign = readDateLabel("r. 1479–1458 BCE");
+    expect(reign && ageAt(reign, -1470)).toBeNull();
+    expect(augustus && overlapYears(augustus, { ...augustus, from: 10, to: 60 })).toBe(4);
+  });
+
+  it("offers names close in spelling and nothing when none is", () => {
+    const items = [{ name: "Samarkand" }, { name: "Michelangelo" }, { name: "Kyoto" }];
+    expect(nearNames("Samarkhand", items)).toEqual([{ name: "Samarkand" }]);
+    expect(nearNames("Tenochtitlan", items)).toEqual([]);
   });
 });

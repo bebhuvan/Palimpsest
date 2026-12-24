@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import {
   AtlasIndexSchema,
   type DossierSummary,
-  EntitySummariesSchema,
   type EntityRecord,
+  EntitySummariesSchema,
   type EntitySummary,
   formatYear,
   formatYearSpan,
@@ -92,7 +92,16 @@ const wordsOf = (name: string) =>
       .replace(/\([^)]*\)/g, "")
       .match(/\p{L}{4,}/gu) ?? [],
   );
-const GENERIC = new Set(["battle", "siege", "fall", "revolt", "rebellion", "great", "first", "second"]);
+const GENERIC = new Set([
+  "battle",
+  "siege",
+  "fall",
+  "revolt",
+  "rebellion",
+  "great",
+  "first",
+  "second",
+]);
 
 /** "Fall of Constantinople" from the war layer and "Fall of Constantinople (1453)" are one event. */
 function sameEvent(a: Dated, b: Dated): boolean {
@@ -111,7 +120,13 @@ const events = once((): Dated[] => {
     // A record that runs for generations is a condition of the age, not something that happened then.
     if (!span || yearsBetween(span.from, span.to) > 30) return [];
     return [
-      { name: bareTitle(e.name), year: span.from, region: e.region, note: e.shortBlurb, href: `/entity/${e.slug}` },
+      {
+        name: bareTitle(e.name),
+        year: span.from,
+        region: e.region,
+        note: e.shortBlurb,
+        href: `/entity/${e.slug}`,
+      },
     ];
   });
   const wars = ["ancient", "medieval-early-modern", "modern"].flatMap((era) =>
@@ -119,7 +134,13 @@ const events = once((): Dated[] => {
   );
   // A record has its own page, so it wins over the map layer's note on the same event.
   for (const w of wars) {
-    const d: Dated = { name: w.name, year: w.year, region: w.region, note: w.outcome, href: globeHref(w.coords, w.year) };
+    const d: Dated = {
+      name: w.name,
+      year: w.year,
+      region: w.region,
+      note: w.outcome,
+      href: globeHref(w.coords, w.year),
+    };
     if (!records.some((r) => sameEvent(r, d))) records.push(d);
   }
   return records;
@@ -155,7 +176,13 @@ const near = (year: Year) => (a: { year: Year }, b: { year: Year }) =>
   Math.abs(a.year - year) - Math.abs(b.year - year) || a.year - b.year;
 
 /** The nearest few to the year, then set in order of time. */
-function pickDated(list: readonly Dated[], region: WorldRegion, year: Year, window: [Year, Year], max: number): WorldItem[] {
+function pickDated(
+  list: readonly Dated[],
+  region: WorldRegion,
+  year: Year,
+  window: [Year, Year],
+  max: number,
+): WorldItem[] {
   const regional = list.filter((d) => d.region === region).sort(near(year));
   const inWindow = regional.filter((d) => isYearInSpan(d.year, window));
   // With nothing in these years, the nearest thing within a few generations still says something, dated.
@@ -163,10 +190,17 @@ function pickDated(list: readonly Dated[], region: WorldRegion, year: Year, wind
   return (inWindow.length > 0 ? inWindow : nearest)
     .slice(0, max)
     .sort((a, b) => a.year - b.year)
-    .map((d) => ({ title: d.name, href: d.href, when: formatYear(d.year), note: d.note, ...(inWindow.length === 0 ? { outside: true } : {}) }));
+    .map((d) => ({
+      title: d.name,
+      href: d.href,
+      when: formatYear(d.year),
+      note: d.note,
+      ...(inWindow.length === 0 ? { outside: true } : {}),
+    }));
 }
 
-const ruling = (p: PolityIndexEntry, year: Year) => Boolean(p.slug) && p.from <= year && p.to >= year;
+const ruling = (p: PolityIndexEntry, year: Year) =>
+  Boolean(p.slug) && p.from <= year && p.to >= year;
 const byArea = (a: PolityIndexEntry, b: PolityIndexEntry) => b.maxAreaKm2 - a.maxAreaKm2;
 const realmItem = (p: PolityIndexEntry): WorldItem => ({
   title: p.name,
@@ -175,13 +209,20 @@ const realmItem = (p: PolityIndexEntry): WorldItem => ({
 });
 
 function storyItem(d: DossierSummary): WorldItem {
-  return { title: bareTitle(d.title), href: `/dossier/${d.slug}`, when: formatYear(d.focalYear), note: d.subtitle };
+  return {
+    title: bareTitle(d.title),
+    href: `/dossier/${d.slug}`,
+    when: formatYear(d.focalYear),
+    note: d.subtitle,
+  };
 }
 
 /** People of a region alive in the year, those whose own story lies nearest first. */
 function alive(year: Year, region: WorldRegion): Person[] {
   return people()
-    .filter(({ entity, span }) => entity.region === region && isYearInSpan(year, [span.from, span.to]))
+    .filter(
+      ({ entity, span }) => entity.region === region && isYearInSpan(year, [span.from, span.to]),
+    )
     .filter(({ span }) => (ageAt(span, year) ?? 18) >= 5)
     .sort((a, b) => Math.abs(a.entity.focalYear - year) - Math.abs(b.entity.focalYear - year));
 }
@@ -191,7 +232,10 @@ function personItem({ entity, span }: Person, year: Year): WorldItem {
   return {
     title: entity.name,
     href: `/entity/${entity.slug}`,
-    when: age === null ? entity.dateLabel.replace(/\s*\([^)]*\)/, "") : `aged ${span.circa ? "about " : ""}${age}`,
+    when:
+      age === null
+        ? entity.dateLabel.replace(/\s*\([^)]*\)/, "")
+        : `aged ${span.circa ? "about " : ""}${age}`,
     note: entity.subtitle,
   };
 }
@@ -233,7 +277,11 @@ function contactsIn(year: Year, window: [Year, Year]): WorldContact[] {
     const kinds = new Set<string>();
     for (const arc of open) {
       if (picked.length >= 8) break;
-      if (kinds.has(arc.kind) || picked.some((p) => p.id === arc.id || (p.dossierSlug && p.dossierSlug === arc.dossierSlug))) continue;
+      if (
+        kinds.has(arc.kind) ||
+        picked.some((p) => p.id === arc.id || (p.dossierSlug && p.dossierSlug === arc.dossierSlug))
+      )
+        continue;
       kinds.add(arc.kind);
       picked.push(arc);
     }
@@ -257,7 +305,9 @@ function largestCities(year: Year): WorldCity[] {
   return cities()
     .flatMap((c): WorldCity[] => {
       if (c.endedYear !== undefined && c.endedYear < year) return [];
-      const sample = [...c.samples].sort((a, b) => Math.abs(a[0] - year) - Math.abs(b[0] - year))[0];
+      const sample = [...c.samples].sort(
+        (a, b) => Math.abs(a[0] - year) - Math.abs(b[0] - year),
+      )[0];
       if (!sample || Math.abs(sample[0] - year) > 60) return [];
       const href = c.dossierSlug ? `/dossier/${c.dossierSlug}` : globeHref(c.coords, year);
       return [{ name: c.name, population: sample[1], sampleYear: sample[0], href }];
@@ -276,7 +326,15 @@ export function buildWorldYear(year: Year): WorldYearPage {
     const first = alive(year, region).find((p) => (ageAt(p.span, year) ?? 0) >= 12);
     const age = first ? ageAt(first.span, year) : null;
     return first && age !== null
-      ? [{ name: first.entity.name, href: `/entity/${first.entity.slug}`, age, circa: first.span.circa, gap: Math.abs(first.entity.focalYear - year) }]
+      ? [
+          {
+            name: first.entity.name,
+            href: `/entity/${first.entity.slug}`,
+            age,
+            circa: first.span.circa,
+            gap: Math.abs(first.entity.focalYear - year),
+          },
+        ]
       : [];
   })
     .sort((a, b) => a.gap - b.gap)
@@ -292,8 +350,22 @@ export function buildWorldYear(year: Year): WorldYearPage {
     rows: WORLD_REGIONS.map((r) => regionRow(r, year, window)),
     contacts: contactsIn(year, window),
     cities: largestCities(year),
-    risen: prev === null ? [] : slugged.filter((p) => p.from > prev && p.from <= year && p.to >= year).sort(byArea).slice(0, 6).map(realmItem),
-    fallen: prev === null ? [] : slugged.filter((p) => p.from <= prev && p.to >= prev && p.to < year).sort(byArea).slice(0, 6).map(realmItem),
+    risen:
+      prev === null
+        ? []
+        : slugged
+            .filter((p) => p.from > prev && p.from <= year && p.to >= year)
+            .sort(byArea)
+            .slice(0, 6)
+            .map(realmItem),
+    fallen:
+      prev === null
+        ? []
+        : slugged
+            .filter((p) => p.from <= prev && p.to >= prev && p.to < year)
+            .sort(byArea)
+            .slice(0, 6)
+            .map(realmItem),
   };
 }
 
@@ -301,7 +373,9 @@ export function buildWorldYear(year: Year): WorldYearPage {
 function besideLife(slug: string, region: WorldRegion, life: DatedSpan): Contemporary[] {
   return WORLD_REGIONS.filter((r) => r !== region).flatMap((r) => {
     const best = people()
-      .filter(({ entity, span }) => entity.region === r && entity.slug !== slug && span.kind === "life")
+      .filter(
+        ({ entity, span }) => entity.region === r && entity.slug !== slug && span.kind === "life",
+      )
       .map((p) => ({ ...p, shared: overlapYears(life, p.span) }))
       .filter((p) => p.shared >= 10)
       .sort((a, b) => b.shared - a.shared)[0];
@@ -345,13 +419,22 @@ export function buildRecordYears(entity: EntityRecord): RecordYears {
         .filter((e) => (ageAt(life, e.year) ?? 0) >= 5)
         .sort((a, b) => a.year - b.year)
         .slice(0, 8)
-        .map((e) => ({ title: e.name, href: e.href, when: formatYear(e.year), note: e.note, year: e.year, age: ageAt(life, e.year) ?? 0 }))
+        .map((e) => ({
+          title: e.name,
+          href: e.href,
+          when: formatYear(e.year),
+          note: e.note,
+          year: e.year,
+          age: ageAt(life, e.year) ?? 0,
+        }))
     : [];
   return {
     year,
     worldYear: nearestWorldYear(year),
     life: life ? { from: life.from, to: life.to, circa: life.circa } : null,
-    contemporaries: life ? besideLife(entity.slug, entity.region, life) : aliveThen(year, entity.slug),
+    contemporaries: life
+      ? besideLife(entity.slug, entity.region, life)
+      : aliveThen(year, entity.slug),
     moments,
   };
 }

@@ -901,7 +901,7 @@ export const BRAIDED_ANCIENT_A_SPECS: readonly CoreDossierSpec[] = [
         facet: "voices",
         name: "King Piye of Kush",
         subtitle: "Author of the Victory Stela",
-        dateLabel: "744–714 BCE",
+        dateLabel: "r. 744–714 BCE",
         shortBlurb:
           "Devout reformer and horse enthusiast whose granite stela rebuked Delta lords for starving war-besieged steeds.",
         longBlurb:

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { formatYear, formatYearSpan } from "@palimpsest/schema";
+import { formatYear, formatYearSpan, nearestWorldYear, worldYearSlug, yearsBetween } from "@palimpsest/schema";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { citationNumbers, roman } from "#lib/dossier-view.ts";
 import MiniGlobe from "#lib/components/MiniGlobe.svelte";
@@ -107,7 +107,7 @@ const jsonLd = $derived({
             </a>
           </li>
           {#if next}
-            {@const gap = next.year - st.year}
+            {@const gap = yearsBetween(st.year, next.year)}
             <li class="it-gap">
               {gap === 0 ? "The same year" : `${gap} ${gap === 1 ? "year" : "years"}`}{#if st.arcToNext}<em>, {st.arcToNext.label}</em>{/if}
             </li>
@@ -130,16 +130,15 @@ const jsonLd = $derived({
           <p class="detail">
             {s.detail}<sup>{#each citationNumbers(s.citations, trail.sources) as n, k (n)}{k > 0 ? "," : ""}<a href="#sources" aria-label={`Source ${n}`}>{n}</a>{/each}</sup>
           </p>
-          {#if s.dossierSlug || s.entitySlug}
-            <div class="stop-doors">
-              {#if s.dossierSlug}
-                <a href={`/dossier/${s.dossierSlug}`} class="text-link">Read the dossier for this stop →</a>
-              {/if}
-              {#if s.entitySlug}
-                <a href={`/entity/${s.entitySlug}`} class="text-link">Open record →</a>
-              {/if}
-            </div>
-          {/if}
+          <div class="stop-doors">
+            {#if s.dossierSlug}
+              <a href={`/dossier/${s.dossierSlug}`} class="text-link">Read the dossier for this stop →</a>
+            {/if}
+            {#if s.entitySlug}
+              <a href={`/entity/${s.entitySlug}`} class="text-link">Open record →</a>
+            {/if}
+            <a href={`/world/${worldYearSlug(nearestWorldYear(s.year))}`} class="text-link">The world in {formatYear(nearestWorldYear(s.year))} →</a>
+          </div>
         </section>
         {#if s.arcToNext && i < trail.stops.length - 1}
           <p class="interlude">
@@ -173,14 +172,15 @@ const jsonLd = $derived({
 
 </main>
 
-{#if data.others.length > 0}
+{#if data.next.length > 0}
   <WhereNext
-    heading="Other long journeys"
-    items={data.others.map((t) => ({
+    heading="Where next"
+    items={data.next.map(({ trail: t, why }) => ({
       href: `/trail/${t.slug}`,
       kicker: t.everydayItem,
       title: t.title,
       meta: formatYearSpan(t.yearSpan[0], t.yearSpan[1]),
+      ...(why ? { note: why } : {}),
     }))}
   />
 {/if}

@@ -233,9 +233,6 @@ const jsonLd = $derived.by(() => {
 });
 
 const entity = $derived(data.entity);
-/** Coordinates as an atlas prints them: 16.8° N, 3.0° W. */
-const coordLabel = ([lon, lat]: readonly [number, number]) =>
-  `${Math.abs(lat).toFixed(1)}° ${lat < 0 ? "S" : "N"}, ${Math.abs(lon).toFixed(1)}° ${lon < 0 ? "W" : "E"}`;
 const chapterWord = $derived(
   entity.kind === "person" ? "A life in" : entity.kind === "polity" ? "A history in" : "In",
 );

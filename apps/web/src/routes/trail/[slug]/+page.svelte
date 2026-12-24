@@ -78,7 +78,7 @@ const jsonLd = $derived({
 
 <SeoHead
   title={`${trail.title} — Palimpsest`}
-  description={trail.summary}
+  description={trail.hook}
   canonicalPath={`/trail/${trail.slug}`}
   ogCard={`trail/${trail.slug}`}
   ogType="article"

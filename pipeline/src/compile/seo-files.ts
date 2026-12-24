@@ -7,6 +7,7 @@ export interface SeoCatalog {
   stats: AtlasIndex["stats"];
   dossiers: readonly { slug: string; title: string; subtitle: string }[];
   trails: readonly { slug: string; title: string; hook: string }[];
+  stories: readonly { slug: string; title: string; dek: string }[];
   entitySlugs: readonly string[];
   politySlugs: readonly string[];
 }
@@ -50,6 +51,11 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
       `directory of ${catalog.politySlugs.length.toLocaleString("en")} kingdoms, empires and republics; each has its own page at /polity/{slug}, e.g. ${siteUrl}/polity/ottoman-empire`,
     ),
     link(
+      "Short histories",
+      `${siteUrl}/stories`,
+      "two-to-four-minute readings on people, plants, instruments, laws and accidents",
+    ),
+    link(
       "Cultural almanac",
       `${siteUrl}/culture`,
       "literature, art, music and science across time",
@@ -75,6 +81,11 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
     "How an everyday thing travelled across the world, stop by stop.",
     "",
     ...catalog.trails.map((t) => link(t.title, `${siteUrl}/trail/${t.slug}`, t.hook)),
+    "",
+    "## Short histories",
+    "Brief readings, each anchored to a year and a place.",
+    "",
+    ...catalog.stories.map((s) => link(s.title, `${siteUrl}/story/${s.slug}`, s.dek)),
     "",
     "## Data",
     link("API manifest", api("manifest.json"), "every endpoint and URL pattern, with counts"),
@@ -128,22 +139,32 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
   ].join("\n");
 }
 
-function formatSitemap(siteUrl: string, lastMod: string, catalog: SeoCatalog): string {
-  const urls = [
-    `${siteUrl}/`,
-    `${siteUrl}/explore`,
-    `${siteUrl}/polity`,
-    `${siteUrl}/culture`,
-    `${siteUrl}/about`,
-    `${siteUrl}/ai`,
-    `${siteUrl}/credits`,
-    ...catalog.dossiers.map((d) => `${siteUrl}/dossier/${d.slug}`),
-    ...catalog.trails.map((t) => `${siteUrl}/trail/${t.slug}`),
-    ...catalog.politySlugs.map((slug) => `${siteUrl}/polity/${slug}`),
-    ...catalog.entitySlugs.map((slug) => `${siteUrl}/entity/${slug}`),
+function formatSitemap(
+  siteUrl: string,
+  lastChanged: ReadonlyMap<string, string>,
+  catalog: SeoCatalog,
+): string {
+  const paths = [
+    "/",
+    "/explore",
+    "/polity",
+    "/culture",
+    "/stories",
+    "/about",
+    "/ai",
+    "/credits",
+    ...catalog.dossiers.map((d) => `/dossier/${d.slug}`),
+    ...catalog.trails.map((t) => `/trail/${t.slug}`),
+    ...catalog.stories.map((s) => `/story/${s.slug}`),
+    ...catalog.politySlugs.map((slug) => `/polity/${slug}`),
+    ...catalog.entitySlugs.map((slug) => `/entity/${slug}`),
   ];
-  const entries = urls
-    .map((loc) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n  </url>`)
+  const entries = paths
+    .map((path) => {
+      const changed = lastChanged.get(path);
+      const lastmod = changed ? `\n    <lastmod>${changed}</lastmod>` : "";
+      return `  <url>\n    <loc>${siteUrl}${path}</loc>${lastmod}\n  </url>`;
+    })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
@@ -151,10 +172,14 @@ function formatSitemap(siteUrl: string, lastMod: string, catalog: SeoCatalog): s
 export function emitSeoFiles(
   webStatic: string,
   siteUrl: string,
-  lastMod: string,
+  lastChanged: ReadonlyMap<string, string>,
   catalog: SeoCatalog,
 ): void {
-  writeFileSync(join(webStatic, "sitemap.xml"), formatSitemap(siteUrl, lastMod, catalog), "utf8");
+  writeFileSync(
+    join(webStatic, "sitemap.xml"),
+    formatSitemap(siteUrl, lastChanged, catalog),
+    "utf8",
+  );
   writeFileSync(
     join(webStatic, "robots.txt"),
     `User-agent: *\nAllow: /\n\n# Agent & LLM guide: ${siteUrl}/llms.txt\nSitemap: ${siteUrl}/sitemap.xml\n`,

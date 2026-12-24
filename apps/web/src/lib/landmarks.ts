@@ -40,7 +40,7 @@ hall-of-worthies-hangul wittenberg-reformation-print harmandir-sahib-amritsar
 
 arc-ur-dilmun-meluhha-2100bce arc-berenike-muziris-60 arc-p7-xuanzang-nalanda
 arc-samarkand-baghdad-paper arc-m4-iceland-vinland arc-mali-cairo-mecca arc-caffa-alexandria-florence
-arc-chili-atlantic-1520 arc-mocha-cairo-istanbul-coffee arc-potosi-acapulco-manila
+arc-chili-atlantic-1520 arc-mocha-cairo-istanbul-coffee arc-manila-acapulco-pacific
 arc-p8-accra-jamaica-zong arc-suez-bombay-steam arc-p8-congo-antwerp-rubber
 arc-1918-troopships-bombay arc-hokulea-maui-tahiti-1976 arc-shenzhen-los-angeles-containers
 `;

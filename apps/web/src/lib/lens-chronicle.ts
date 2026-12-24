@@ -1,4 +1,5 @@
 import {
+  type ConnectionArc,
   type Coords,
   classifyRegionFromCoords,
   conflictYears,
@@ -58,6 +59,12 @@ function entry(
 
 /** What lasted longer weighs more: 0 for a single year, 1 for a decade, 2 for a century. */
 const lasting = ([from, to]: readonly [Year, Year]) => Math.log10(yearsBetween(from, to) + 1);
+
+/** A route opens with its span, unless its own name gives a year inside it ("1823 Free-Press Appeal"). */
+function routeYear(a: ConnectionArc): Year {
+  const named = Number(/\b1\d{3}\b/.exec(a.label)?.[0]);
+  return named > a.yearSpan[0] && named <= a.yearSpan[1] ? named : a.yearSpan[0];
+}
 
 function entriesFor(lens: MapLens, data: ReadingData, view: MapView | null): ChronicleEntry[] {
   switch (lens) {
@@ -145,7 +152,7 @@ function entriesFor(lens: MapLens, data: ReadingData, view: MapView | null): Chr
         .filter((a) => a.lenses.includes("routes"))
         .map((a) =>
           entry(
-            a.yearSpan[0],
+            routeYear(a),
             { kind: "arc", key: a.id, title: a.label, line: a.summary, coords: a.to.coords },
             haversineKm(a.from.coords, a.to.coords) / 4000,
             [a.from.coords, a.to.coords],

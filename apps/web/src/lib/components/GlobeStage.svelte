@@ -42,6 +42,7 @@ import {
   beaconsToGeoJson,
   beliefsToGeoJson,
   cargoToGeoJson,
+  drawnRouteToGeoJson,
   citiesToGeoJson,
   conflictsToGeoJson,
   discoveriesToGeoJson,
@@ -57,6 +58,7 @@ import { type CargoLeg, type MapView, nearYears, type ReadingItem } from "#lib/l
 import { loadDotNote } from "#lib/notes-client.ts";
 import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
 import Icon from "./Icon.svelte";
+import type { ChronicleEntry } from "#lib/lens-chronicle.ts";
 import ModelNote from "./ModelNote.svelte";
 import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
 
@@ -83,7 +85,8 @@ interface Props {
   /** The map given the whole width, the side columns folded away (desktop only). */
   fullMap?: boolean;
   onToggleFullMap?: (() => void) | undefined;
-  onDrillGround: (coords: Coords) => void;
+  /** `land` when the map draws land at the spot, which settles small islands the outline leaves out. */
+  onDrillGround: (coords: Coords, land: boolean) => void;
   onSelectPolity?: ((name: string, coords: Coords) => void) | undefined;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
   onPeekEntity?: ((slug: string) => void) | undefined;
@@ -99,6 +102,10 @@ interface Props {
   onSelectCargo?: ((leg: CargoLeg) => void) | undefined;
   /** The part of the world the reader has moved to; null for the whole globe. */
   onViewChange?: ((view: MapView | null) => void) | undefined;
+  /** While time plays: the next thing that happened, and whether time has come to it. */
+  stop?: ChronicleEntry | null;
+  stopReached?: boolean;
+  onChooseStop?: ((entry: ChronicleEntry) => void) | undefined;
 }
 
 type CatalogDotCardFields = {
@@ -232,6 +239,9 @@ const {
   cargo = [],
   onSelectCargo,
   onViewChange,
+  stop = null,
+  stopReached = false,
+  onChooseStop,
 }: Props = $props();
 
 let containerEl: HTMLDivElement | undefined = $state();
@@ -851,6 +861,10 @@ function syncDataToMap() {
 
   const artifactVis =
     (lens === "craft" || lens === "routes") && activeTrail === null ? "visible" : "none";
+  // While time plays the stories step aside, so the map tells one thing at a time.
+  for (const layerId of ["beacons-halo", "beacons-core"]) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", stop ? "none" : "visible");
+  }
   for (const layerId of ["artifacts-halo", "artifacts-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
   }
@@ -921,6 +935,7 @@ $effect(() => {
   groundPin;
   focusName;
   cargo;
+  stop;
   scheduleSync();
 });
 
@@ -959,6 +974,15 @@ function cardForItem(item: ReadingItem): InspectionCard | null {
   }
 }
 
+/** Another year or lens: the open card belongs to the map that was. Runs before the next, which opens one. */
+$effect(() => {
+  year;
+  lens;
+  untrack(() => {
+    if (inspectionCard && inspectionCard.kind !== "city") inspectionCard = null;
+  });
+});
+
 $effect(() => {
   if (!map || !mapReady || !chosenItem) return;
   const { item } = chosenItem;
@@ -966,15 +990,6 @@ $effect(() => {
     inspectionCard = cardForItem(item);
     flying = true;
     map?.flyTo({ center: item.coords, zoom: Math.max(map.getZoom(), 3), duration: 900, essential: true });
-  });
-});
-
-/** Another year or lens: the open card belongs to the map that was. */
-$effect(() => {
-  year;
-  lens;
-  untrack(() => {
-    if (inspectionCard && inspectionCard.kind !== "city") inspectionCard = null;
   });
 });
 
@@ -1024,6 +1039,58 @@ $effect(() => {
     const el = marker.getElement();
     if (el.dataset.item) el.classList.toggle("on", el.dataset.item === id);
   }
+});
+
+/** Time plays: turn the globe to face the next thing, unless the reader is watching one region. */
+$effect(() => {
+  if (!map || !mapReady || !stop) return;
+  if (map.getZoom() >= WORLD_ZOOM) return;
+  const [lng, lat] = stop.ends ? arcMidpointAndZoom(...stop.ends).coords : stop.item.coords;
+  flying = true;
+  // Leaning only partway to the latitude keeps north up and the globe from rolling about.
+  map.easeTo({ center: [lng, lat * 0.6], duration: 900 });
+});
+
+const ROUTE_DRAW_MS = 1400;
+
+/** Time waits: name the thing where it happened, and draw a route from its start to its end. */
+$effect(() => {
+  if (!map || !mapReady || !MarkerCtor || !stop || !stopReached) return;
+  const entry = stop;
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "stop-mark";
+  element.dataset.mapCover = "";
+  const name = document.createElement("span");
+  name.textContent = entry.item.title;
+  name.dataset.mapCover = "";
+  element.append(name);
+  element.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    onChooseStop?.(entry);
+  });
+  // The name runs toward the middle of the map, where there is room for it.
+  element.classList.toggle("leftward", map.project(entry.item.coords).x > map.getContainer().clientWidth * 0.52);
+  const mark = new MarkerCtor({ element, opacityWhenCovered: "0" }).setLngLat(entry.item.coords).addTo(map);
+  lastLabelKey = "";
+  refreshLabels();
+  let frame = 0;
+  if (entry.ends) {
+    const [from, to] = entry.ends;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const begun = performance.now();
+    const draw = (now: number) => {
+      const share = still ? 1 : Math.min(1, Math.max(0, now - begun) / ROUTE_DRAW_MS);
+      setSourceData("stop-src", drawnRouteToGeoJson(from, to, share));
+      if (share < 1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+  }
+  return () => {
+    cancelAnimationFrame(frame);
+    mark.remove();
+    setSourceData("stop-src", { type: "FeatureCollection", features: [] });
+  };
 });
 
 /** What part of the world the pane shows, once the reader has come closer than the whole globe. */
@@ -1225,6 +1292,7 @@ onMount(() => {
       "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "cargo-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "stop-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arc-endpoints-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "postmark-arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
@@ -1497,6 +1565,13 @@ onMount(() => {
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": LENS_COLOR.routes, "line-width": 1.6, "line-opacity": 0.85 },
       },
+      {
+        id: "stop-line",
+        type: "line",
+        source: "stop-src",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": LENS_COLOR.routes, "line-width": 2.4 },
+      },
       ...lensDots("postmarks", LENS_COLOR.voices),
       ...lensDots("artifacts", ["match", ["get", "kind"], ["mint", "hoard"], LENS_COLOR.routes, LENS_COLOR.craft]),
       ...lensDots("conflicts", LENS_COLOR.shocks),
@@ -1627,16 +1702,17 @@ onMount(() => {
 
     m.on("click", (ev) => {
       const clickedCoords = normalizeLngLat(ev.lngLat.lng, ev.lngLat.lat);
+      const onLand = () => m.queryRenderedFeatures(ev.point, { layers: ["land-base"] }).length > 0;
       if (drillMode) {
         inspectionCard = null;
-        onDrillGround(clickedCoords);
+        onDrillGround(clickedCoords, onLand());
         return;
       }
       const hits = m.queryRenderedFeatures(ev.point, { layers: clickableLayers });
       const top = hits[0];
       if (!top) {
         if (inspectionCard !== null) inspectionCard = null;
-        else onDrillGround(clickedCoords);
+        else onDrillGround(clickedCoords, onLand());
         return;
       }
       const p = top.properties ?? {};
@@ -1647,7 +1723,7 @@ onMount(() => {
       if (top.layer.id === "polities-fill" && p.name) {
         inspectionCard = null;
         if (onSelectPolity) onSelectPolity(String(p.name), clickedCoords);
-        else onDrillGround(clickedCoords);
+        else onDrillGround(clickedCoords, onLand());
         return;
       }
       const nextCard = buildLayerInspectionCard(top.layer.id, p, clickedCoords);
@@ -1986,7 +2062,7 @@ onMount(() => {
         class="ground-door-btn inspect-drill-btn"
         onclick={() => {
           inspectionCard = null;
-          onDrillGround(drillCoords);
+          onDrillGround(drillCoords, false);
         }}
       >
         {inspectionCard.kind === "city" ||
@@ -2119,6 +2195,43 @@ onMount(() => {
     z-index: 2;
     background: var(--pin);
     color: #fff;
+  }
+  /* Where time has stopped: a ring drawn once around the place, and its name. */
+  .globe-wrap :global(.stop-mark) {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1.5px solid var(--pin);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .globe-wrap :global(.stop-mark span) {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 8px);
+    width: max-content;
+    max-width: min(200px, 42cqi);
+    transform: translateY(-50%);
+    color: var(--map-place);
+    font: var(--type-item);
+    text-align: left;
+    text-shadow: var(--halo);
+  }
+  .globe-wrap :global(.stop-mark.leftward span) {
+    right: calc(100% + 8px);
+    left: auto;
+    text-align: right;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .globe-wrap :global(.stop-mark span) {
+      animation: stop-name 500ms var(--ease) both;
+    }
+  }
+  @keyframes -global-stop-name {
+    from {
+      opacity: 0;
+    }
   }
   /* A thing on its way, named along its route as a map names a river. */
   .globe-wrap :global(.cargo-name) {

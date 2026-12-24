@@ -1,33 +1,7 @@
-import type { HistoricalConflict, OriginTrailSummary } from "@palimpsest/schema";
+import type { OriginTrailSummary } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
-import { type ReadingData, readLens } from "../src/lib/lens-reading.ts";
-
-const shock = (over: Partial<HistoricalConflict>): HistoricalConflict => ({
-  id: "conflict:x",
-  slug: "x",
-  name: "X",
-  kind: "war",
-  year: 1500,
-  yearSpan: [1500, 1510],
-  coords: [40, 30],
-  region: "west-asia-north-africa",
-  blurb: "b",
-  belligerents: "A vs. B",
-  outcome: "Peace",
-  ...over,
-});
-const data = (over: Partial<ReadingData>): ReadingData => ({
-  arcs: [],
-  trails: [],
-  conflicts: [],
-  beliefs: [],
-  voices: [],
-  letters: [],
-  discoveries: [],
-  realms: [],
-  cities: [],
-  ...over,
-});
+import { readLens } from "../src/lib/lens-reading.ts";
+import { readingData as data, shock } from "./lens-fixtures.ts";
 
 describe("Lens readings", () => {
   it("does not count a battle in the years of the war recorded around it", () => {

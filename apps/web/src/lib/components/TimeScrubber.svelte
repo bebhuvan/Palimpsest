@@ -25,20 +25,33 @@ interface Props {
   tally: string;
   /** What the lens holds in each year of history (index 0 is FIRST_YEAR), from `coverage()`. */
   density: Int32Array;
+  playing: boolean;
+  onTogglePlay: () => void;
+  /** The reader moved the year; the page stops the play button's journey when this comes. */
   onInputYear: (year: Year) => void;
   onCommitYear: (year: Year) => void;
   onSelectBeacon: (beacon: StoryBeacon) => void;
 }
 
-const { year, lens, beacons, activeSlug, tally, density, onInputYear, onCommitYear, onSelectBeacon }: Props =
-  $props();
+const {
+  year,
+  lens,
+  beacons,
+  activeSlug,
+  tally,
+  density,
+  playing,
+  onTogglePlay,
+  onInputYear,
+  onCommitYear,
+  onSelectBeacon,
+}: Props = $props();
 
 /** Average advance of an italic Newsreader character at the name size, for laying names out. */
 const NAME_CHAR = 6.7;
 const STRIP_COLS = 240;
 
 let width = $state(1100);
-let playing = $state(false);
 let drag: { x: number; year: number; moved: boolean; strip: boolean } | null = null;
 
 const clampYear = (y: number): Year => {
@@ -171,7 +184,6 @@ const stripLabels = $derived(
 );
 
 function travel(y: number) {
-  playing = false;
   const to = clampYear(y);
   onInputYear(to);
   onCommitYear(to);
@@ -188,7 +200,7 @@ function storyStep(dir: -1 | 1) {
 }
 
 function onPointerDown(ev: PointerEvent, strip: boolean) {
-  playing = false;
+  if (playing) onTogglePlay();
   (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
   drag = { x: ev.clientX, year, moved: false, strip };
   if (strip) stripTo(ev);
@@ -234,29 +246,6 @@ function onKey(ev: KeyboardEvent) {
   ev.preventDefault();
 }
 
-$effect(() => {
-  if (!playing) return;
-  const id = setInterval(() => {
-    const next = yearToWarpedSlider(year) + 3;
-    if (next >= SLIDER_MAX) {
-      playing = false;
-      onCommitYear(LAST_YEAR as Year);
-      return;
-    }
-    onInputYear(warpedSliderToYear(next));
-  }, 160);
-  return () => clearInterval(id);
-});
-
-function togglePlay() {
-  if (playing) {
-    playing = false;
-    onCommitYear(year);
-    return;
-  }
-  if (year >= LAST_YEAR) onInputYear(FIRST_YEAR as Year);
-  playing = true;
-}
 </script>
 
 <footer class="time-bar" style:--mark={`var(--lens-${lens})`}>
@@ -271,7 +260,7 @@ function togglePlay() {
         aria-pressed={playing}
         aria-label={playing ? "Pause" : "Play through time"}
         title={playing ? "Pause" : "Play through time"}
-        onclick={togglePlay}
+        onclick={onTogglePlay}
       >
         {#if playing}
           <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5h3v11H2zM7 1.5h3v11H7z" /></svg>

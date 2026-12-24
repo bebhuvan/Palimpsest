@@ -18,14 +18,17 @@ import {
   yearToWarpedSlider,
 } from "@palimpsest/schema";
 import { fetchNearbyWiki, formatCoords, normalizeLngLat } from "#lib/runtime-client.ts";
-import { findNearestSeaBasin } from "#lib/seas.ts";
+import { findNearestSeaBasin, isOnLand } from "#lib/seas.ts";
 import CitySpark from "./CitySpark.svelte";
 import Icon from "./Icon.svelte";
+import { loadLand } from "./MiniGlobe.svelte";
 
 interface Props {
   ground: GroundDrillResponse | null;
   loading: boolean;
   year: Year;
+  /** The map showed land where the reader pressed. */
+  onLand?: boolean | undefined;
   embedded?: boolean | undefined;
   trails?: readonly OriginTrailSummary[] | undefined;
   onClose: () => void;
@@ -42,6 +45,7 @@ const {
   ground,
   loading,
   year,
+  onLand = false,
   embedded = false,
   trails = [],
   onClose,
@@ -109,7 +113,15 @@ $effect(() => {
     });
 });
 
-const seaBasin = $derived(ground?.isOcean ? findNearestSeaBasin(ground.coords) : null);
+/** The land outline, asked for only when no state is on record: open water, or a gap in the record? */
+let landRings = $state.raw<[number, number][][]>([]);
+$effect(() => {
+  if (ground?.isOcean && landRings.length === 0) void loadLand().then((rings) => (landRings = rings));
+});
+const atSea = $derived(
+  ground?.isOcean === true && !onLand && landRings.length > 0 && !isOnLand(ground.coords, landRings),
+);
+const seaBasin = $derived(atSea && ground ? findNearestSeaBasin(ground.coords) : null);
 const matchedSeaTrails = $derived.by(() => {
   if (!seaBasin) return [];
   const bySlug = new Map(trails.map((t) => [t.slug, t]));
@@ -335,12 +347,21 @@ function formatCompactPop(pop: number): string {
 
         {#if ground.isOcean}
           <div class="ocean-card">
-            <h3 class="serif ocean-title">{seaBasin ? seaBasin.name : "Open sea"}</h3>
-            <p>
-              {seaBasin ? seaBasin.note : ""}
-              No realm's border is drawn over this water, and Palimpsest does not invent one. The
-              coasts, cities, languages and letters nearby are below.
-            </p>
+            {#if seaBasin}
+              <h3 class="serif ocean-title">{seaBasin.name}</h3>
+              <p>
+                {seaBasin.note}
+                No realm's border is drawn over this water, and Palimpsest does not invent one. The
+                coasts, cities, languages and letters nearby are below.
+              </p>
+            {:else}
+              <h3 class="serif ocean-title">No state on record</h3>
+              <p>
+                The atlas has no border for this spot in any century. That is a gap in the record,
+                not a sign that nobody lived or ruled here. The cities, languages and letters nearby
+                are below.
+              </p>
+            {/if}
             {#if matchedSeaTrails.length > 0 && onSelectTrail}
               <div class="ocean-trails">
                 {#each matchedSeaTrails as trail (trail.slug)}

@@ -189,6 +189,30 @@ export function placeSeaLabels(
   return out;
 }
 
+/** Whether a point is inside an odd number of the outline's rings, so lakes and enclaves stay out. */
+function insideRings([x, y]: Coords, rings: readonly (readonly [number, number][])[]): boolean {
+  let inside = false;
+  for (const ring of rings) {
+    ring.forEach(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    });
+  }
+  return inside;
+}
+
+/** The outline is simplified to a degree and leaves slivers along borders, so its neighbours vote too. */
+export function isOnLand([x, y]: Coords, rings: readonly (readonly [number, number][])[]): boolean {
+  if (insideRings([x, y], rings)) return true;
+  const around: Coords[] = [
+    [x - 0.4, y],
+    [x + 0.4, y],
+    [x, y - 0.4],
+    [x, y + 0.4],
+  ];
+  return around.filter((p) => insideRings(p, rings)).length >= 3;
+}
+
 /** Match an ocean or open-water click to the nearest named basin and curated maritime trail slugs. */
 export function findNearestSeaBasin(coords: Coords): SeaBasin {
   let best = SEAS[0] ?? { name: "Atlantic Ocean", at: [-38, 22] as Coords };

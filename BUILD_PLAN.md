@@ -613,6 +613,9 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 
 - **Code writes every sentence** from dated, placed records (`apps/web/src/lib/lens-reading.ts`); no model is called. An empty year says so and names the nearest thing in time and distance.
 - **Numbers match.** Entries carry the same number in the list and on the map. The lens counts and the time bar's shape are what the lens holds in each year (`/api/v1/lens-spans.json`, 10 KB).
+- **Play is a journey, not a sweep** (`playback.svelte.ts`). The years run to the next thing that happened, the globe turns to face it, a route draws itself, and time waits long enough to read a name and a line. Stops are an editor's landmarks (`landmarks.ts`) plus the weightiest record in each stretch between them; a record of forty entries or fewer is played whole. Zoomed in, play stays with that part of the world. Reduced motion skips the running years and the drawing.
+- **The whole record.** Under each reading, every entry the lens holds for the place in view, first to last (`lens-chronicle.ts`); an entry takes the map to its year and place.
+- **No state is not the sea.** A spot without a border on record is called water only where the land outline or the map itself shows water.
 - **Solid and faint.** Solid is this year; faint is shortly before or after (25 years after 1450, widening to 150 before 1000 BCE). A battle counts only in its own year (`conflictYears`), because its span often covers the war around it.
 - **Place.** Once the reader zooms past the whole globe, the reading speaks for what is in view. Flights the site makes itself do not change it.
 - **Not built:** a climate strip. It needs a published temperature or eruption series in `data/raw/`; the atlas holds none yet.

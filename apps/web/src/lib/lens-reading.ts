@@ -103,7 +103,7 @@ export interface ReadingData {
 const MAX_ITEMS = 4;
 const MAX_CARGO = 3;
 /** Realms smaller than this at their height do not count as a turning point of their own. */
-const GREAT_REALM_KM2 = 1_000_000;
+export const GREAT_REALM_KM2 = 1_000_000;
 
 /** How many years either side of `year` still count as "around" it: the record thins as it ages. */
 export function nearYears(year: Year): number {
@@ -124,7 +124,7 @@ function countWord(n: number): string {
   const tens = TENS[Math.floor(n / 10) - 2] ?? "";
   return n % 10 === 0 ? tens : `${tens}-${UNITS[n % 10]}`;
 }
-const sentence = (s: string) => (/[.!?”]$/.test(s) ? s : `${s}.`);
+export const sentence = (s: string) => (/[.!?”]$/.test(s) ? s : `${s}.`);
 /** A route's end may be named as a chain ("Seville → Goa"); a sentence wants its first place. */
 const placeName = (s: string) => s.split(" → ")[0] ?? s;
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -152,7 +152,7 @@ function spanWhen(year: Year, span: readonly [Year, Year]): string {
   return `since ${yearLabel(span[0])}`;
 }
 
-function inView(view: MapView | null, coords: Coords): boolean {
+export function inView(view: MapView | null, coords: Coords): boolean {
   return view === null || haversineKm(view.center, coords) <= view.radiusKm;
 }
 
@@ -611,6 +611,14 @@ function furtherOut(
   return null;
 }
 
+/** A title set beside its year, which does not open or close with the same year again. */
+export const titleBesideYear = (title: string, year: Year) =>
+  bareTitle(title).replace(`${Math.abs(year)} `, "");
+
+/** The part of the world in view, by name; null for the whole of it. */
+export const placeInView = (view: MapView | null) =>
+  view === null ? null : REGION_LABELS[classifyRegionFromCoords(view.center)];
+
 /** The account a lens gives of `year`, for the whole world or the part of it in view. */
 export function readLens(
   lens: MapLens,
@@ -626,9 +634,7 @@ export function readLens(
     lead = `${lead} Further out, about ${km.toLocaleString("en")} km away, is ${outside.title}.`;
     items = [outside];
   }
-  // The year stands beside each title, so a title that opens or closes with it does not repeat it.
-  const plain = (t: ReadingTurn | null) =>
-    t && { ...t, title: bareTitle(t.title).replace(`${Math.abs(t.year)} `, "") };
+  const plain = (t: ReadingTurn | null) => t && { ...t, title: titleBesideYear(t.title, t.year) };
   // The years before and after lead somewhere new, never to an entry already in the list.
   const listed = new Set(items.map((i) => i.title));
   const { previous, next } = turns(
@@ -641,6 +647,6 @@ export function readLens(
     cargo: body.cargo ?? [],
     previous: plain(previous),
     next: plain(next),
-    place: view === null ? null : REGION_LABELS[classifyRegionFromCoords(view.center)],
+    place: placeInView(view),
   };
 }

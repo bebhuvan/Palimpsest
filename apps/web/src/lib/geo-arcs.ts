@@ -351,3 +351,19 @@ export function cargoToGeoJson(cargo: readonly CargoLeg[]) {
     })),
   };
 }
+
+/** A route drawn as far as `share` of its length, for the moment it is being drawn. */
+export function drawnRouteToGeoJson(from: Coords, to: Coords, share: number) {
+  const segments = greatCircleSegments(from, to, 96);
+  let left = Math.max(2, Math.round(segments.flat().length * share));
+  const drawn: Coords[][] = [];
+  for (const segment of segments) {
+    if (left >= 2) drawn.push(segment.slice(0, left));
+    left -= segment.length;
+  }
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "MultiLineString" as const, coordinates: drawn },
+  };
+}

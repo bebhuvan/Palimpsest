@@ -11,8 +11,8 @@ import LensIcon from "./LensIcon.svelte";
 interface Props {
   variant: "list" | "line";
   lens: MapLens;
-  /** Stories and connections drawn for each lens in this year. */
-  counts: Record<MapLens, number>;
+  /** What each lens holds in this very year (realms, routes, wars and so on); null until counted. */
+  counts: Record<MapLens, number | null>;
   onSelectLens: (lens: MapLens) => void;
 }
 
@@ -53,7 +53,7 @@ const GIST: Record<MapLens, string> = {
           <button type="button" aria-pressed={lens === id} title={LENS_META[id].question} onclick={() => onSelectLens(id)}>
             <LensIcon lens={id} />
             <span class="name">{LENS_NAME[id]}</span>
-            <span class="count">{counts[id]}</span>
+            <span class="count">{counts[id] ?? ""}</span>
           </button>
         </li>
       {/each}
@@ -71,13 +71,13 @@ const GIST: Record<MapLens, string> = {
     >
       <LensIcon lens={lens} />
       <span class="current-name">{LENS_NAME[lens]}</span>
-      <span class="count">{counts[lens]}</span>
+      <span class="count">{counts[lens] ?? ""}</span>
       <span class="visually-hidden">, choose another lens</span>
       <svg class:up={open} width="12" height="8" viewBox="0 0 14 9" aria-hidden="true"><path d="M1 1.5l6 6 6-6" /></svg>
     </button>
     {#if open}
       <ul id="lens-choices" class="lens-choices" aria-label="Lenses">
-        <li class="choices-head label" aria-hidden="true"><span>Read the map by</span><span>Stories</span></li>
+        <li class="choices-head label" aria-hidden="true"><span>Read the map by</span><span>This year</span></li>
         {#each MAP_LENSES as id (id)}
           <li>
             <button
@@ -96,7 +96,7 @@ const GIST: Record<MapLens, string> = {
               <span class="choice-count">
                 {#if lens === id}<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"
                     ><path d="M3 8.5l3.2 3L13 4.5" /></svg
-                  >{:else}{counts[id]}{/if}
+                  >{:else}{counts[id] ?? ""}{/if}
               </span>
             </button>
           </li>

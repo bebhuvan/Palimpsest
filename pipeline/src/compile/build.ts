@@ -17,6 +17,7 @@ import {
   AtlasIndexSchema,
   BeaconsIndexSchema,
   cityToPlaceSlug,
+  conflictYears,
   DOSSIER_FACETS,
   DossierSchema,
   EntityRecordSchema,
@@ -32,6 +33,7 @@ import {
   LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
+  LensSpansSchema,
   MAP_LENSES,
   MuseumArchivesShardSchema,
   OriginTrailsSchema,
@@ -708,6 +710,21 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeShardedNotesAndConflicts(apiOutData, apiOutWeb, r2AssetsMode, noteShards, conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
   writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "lens-spans.json",
+    LensSpansSchema.parse({
+      schemaVersion: 1,
+      beliefs: beliefs.map((b) => b.yearSpan),
+      shocks: conflicts.map(conflictYears),
+      craft: discoveries.map((d) => d.yearSpan),
+      voices: [
+        ...voices.map((v) => v.yearSpan),
+        ...archivesIndex.postmarkDispatches.map((d) => [d.year, d.year]),
+      ],
+    }),
+  );
   const STEM_DISCOVERY_KINDS = new Set(["math", "science", "medicine", "invention"]);
   writeJsonDual(
     apiOutData,
@@ -823,6 +840,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     yearSpan: t.yearSpan,
     stopCount: t.stops.length,
     stopCoords: t.stops.map((s) => s.coords),
+    stopMarks: t.stops.map((s) => ({ year: s.year, place: s.placeName })),
   }));
   const trailsIndex = TrailsIndexSchema.parse({
     schemaVersion: 1,

@@ -597,3 +597,22 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 6. **The Index stays.** The boards' desktop header has no menu; a quiet three-line glyph after Wander keeps About, Credits, "How AI is used", Search everything and Day/Night reachable, as on the phone board.
 7. **The owner's review, 2026-12-07.** Credits move off the map to its foot; the side columns fold away for a full map; the panel's tools become one family of circles; the small-capital lead-in goes (jarring); story titles stop repeating their dates; "Read the full dossier" ends the story instead of covering it; the Index sheet and the phone lens menu are rebuilt as index pages; the Culture page joins Daylight. In a second pass the owner found the realm timeline, the stories list and the Culture page still clumsy: the timeline became one plot, the list a ladder through time, and the Culture page dropped its contents grid and capital-letter region strings for a finder band and a gallery-or-list rule.
 8. **Map controls float.** The modernist rule "no pills" (§12) gives way to the boards: the map toolbar is a white pill, and the "Meanwhile" doors are cards on the quiet band. Everything else stays type, space and hairlines.
+
+## 14. Lens readings (2026-12-24)
+
+**Why.** A lens used to recolour the map and scatter dots: in 1914 the war lens drew 154 dots, of which 3 fell in 1914. A lens now answers its question for the year and the place on screen, in words, and the map draws only what the words are about.
+
+| Lens             | What its reading says                                                                         | Drawn from                          |
+| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Crowns & peoples | realms standing, those newly risen and those about to go, the largest cities and their change | Cliopatria index, Chandler/Modelski |
+| Trade & routes   | routes open, what most were for, the longest, and the everyday things between two trail stops | global arcs, origin trails          |
+| Faiths & scripts | places alive, the oldest and newest, those in their last century                              | belief sites                        |
+| Wars & plagues   | hunger, sickness and disaster first, then wars, rebellions, sieges and battles                | conflicts                           |
+| Craft & science  | traditions alive, split by field and region, and the breakthrough nearest the year            | discoveries                         |
+| Eyewitnesses     | the texts and letters of the year, nearest first                                              | voices, postmark dispatches         |
+
+- **Code writes every sentence** from dated, placed records (`apps/web/src/lib/lens-reading.ts`); no model is called. An empty year says so and names the nearest thing in time and distance.
+- **Numbers match.** Entries carry the same number in the list and on the map. The lens counts and the time bar's shape are what the lens holds in each year (`/api/v1/lens-spans.json`, 10 KB).
+- **Solid and faint.** Solid is this year; faint is shortly before or after (25 years after 1450, widening to 150 before 1000 BCE). A battle counts only in its own year (`conflictYears`), because its span often covers the war around it.
+- **Place.** Once the reader zooms past the whole globe, the reading speaks for what is in view. Flights the site makes itself do not change it.
+- **Not built:** a climate strip. It needs a published temperature or eruption series in `data/raw/`; the atlas holds none yet.

@@ -11,7 +11,7 @@ import { AGES, ageFor, binMax, FIRST_YEAR, LAST_YEAR, windowAround, yearLabel } 
 
 /**
  * The Daylight time bar (BUILD_PLAN §13.7). A bar for each year (or each few years, in deep time)
- * around the year being read, its height how much the atlas holds then; stories stand on it as a
+ * around the year being read, its height how much the chosen lens holds then; stories stand on it as a
  * dot and a stem with their names; the year read is the vermilion bar, and the window slides with
  * it, so it stays in the middle. Under it, the overview strip holds the whole of history, on the
  * same warped scale the atlas has always used (recent centuries wider, where the stories are).
@@ -21,16 +21,16 @@ interface Props {
   lens: MapLens;
   beacons: StoryBeacon[];
   activeSlug: string | null;
-  /** Realms standing in the year read, once the index has loaded. */
-  realms: number | null;
-  /** Entries alive in each year of history (index 0 is FIRST_YEAR), from `coverage()`. */
+  /** What the lens holds in the year read, in words ("4 wars and plagues"); empty until counted. */
+  tally: string;
+  /** What the lens holds in each year of history (index 0 is FIRST_YEAR), from `coverage()`. */
   density: Int32Array;
   onInputYear: (year: Year) => void;
   onCommitYear: (year: Year) => void;
   onSelectBeacon: (beacon: StoryBeacon) => void;
 }
 
-const { year, lens, beacons, activeSlug, realms, density, onInputYear, onCommitYear, onSelectBeacon }: Props =
+const { year, lens, beacons, activeSlug, tally, density, onInputYear, onCommitYear, onSelectBeacon }: Props =
   $props();
 
 /** Average advance of an italic Newsreader character at the name size, for laying names out. */
@@ -64,7 +64,7 @@ const binOf = (y: number) => Math.floor((y - win.from) / step);
 
 const age = $derived(ageFor(year));
 const caption = $derived(
-  `${yearLabel(win.from)}–${yearLabel(win.to)}${realms === null ? "" : ` · ${realms.toLocaleString("en")} realms`}`,
+  `${yearLabel(win.from)}–${yearLabel(win.to)}${tally ? ` · ${tally}` : ""}`,
 );
 const ageName = $derived(age.name.replace(/ age$/, " world"));
 

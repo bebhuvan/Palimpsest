@@ -14,7 +14,7 @@ interface Props {
   year: Year;
   realms: number | null;
   lens: MapLens;
-  counts: Record<MapLens, number>;
+  counts: Record<MapLens, number | null>;
   compact: boolean;
   onSelectLens: (lens: MapLens) => void;
 }
@@ -50,6 +50,7 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
   <CultureDoor {year} line="Writing, art and music" variant="column" />
 
   <ul class="key" aria-label="Map key">
+    <li><i class="around" style:--mark={`var(--lens-${lens})`}></i>Faint: shortly before or after</li>
     <li><i class="ring"></i>A story to open</li>
     <li><i class="here"></i>The story you have open</li>
   </ul>
@@ -153,6 +154,10 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     width: 10px;
     height: 10px;
     border-radius: 50%;
+  }
+  .around {
+    background: var(--mark);
+    opacity: 0.4;
   }
   .ring {
     border: 2px solid var(--faint);

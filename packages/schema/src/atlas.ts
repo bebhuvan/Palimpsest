@@ -510,6 +510,8 @@ const OriginTrailSummarySchema = z.object({
   ...trailHead,
   stopCount: z.number().int().min(3),
   stopCoords: z.array(CoordsSchema).min(2).optional(),
+  /** When and where each stop is, in the order of `stopCoords`: what the map needs to place a thing in a year. */
+  stopMarks: z.array(z.object({ year: YearSchema, place: z.string().min(1) })).optional(),
 });
 export type OriginTrailSummary = z.infer<typeof OriginTrailSummarySchema>;
 
@@ -656,6 +658,20 @@ export const TrailsIndexSchema = z.object({
   trails: z.array(OriginTrailSummarySchema).min(1),
 });
 export type TrailsIndex = z.infer<typeof TrailsIndexSchema>;
+
+const SpanListSchema = z.array(z.tuple([YearSchema, YearSchema]));
+/**
+ * The years each lens's own records cover, with nothing else: enough to count what a lens holds in
+ * a year and to draw its shape on the time bar without loading the records themselves.
+ */
+export const LensSpansSchema = z.object({
+  schemaVersion: z.literal(1),
+  beliefs: SpanListSchema,
+  shocks: SpanListSchema,
+  craft: SpanListSchema,
+  voices: SpanListSchema,
+});
+export type LensSpans = z.infer<typeof LensSpansSchema>;
 
 export const ApiManifestSchema = z.object({
   schemaVersion: z.literal(1),

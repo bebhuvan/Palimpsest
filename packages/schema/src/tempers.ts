@@ -1,4 +1,5 @@
-import type { ArcKind, OriginTrailTheme, WorldRegion } from "@palimpsest/schema";
+import type { ArcKind, OriginTrailTheme } from "./atlas.ts";
+import type { WorldRegion } from "./lenses.ts";
 
 /**
  * A story's temper: the one flat colour its sea takes, on the home globe and on its cover

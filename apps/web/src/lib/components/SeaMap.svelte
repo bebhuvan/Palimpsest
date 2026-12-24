@@ -35,9 +35,11 @@ interface Props {
   places?: readonly SeaPlace[];
   /** Join the places in order, as a journey. */
   route?: boolean;
+  /** The first place is where the page stands. A realm stands nowhere in particular. */
+  here?: boolean;
 }
 
-const { places = [], route = false }: Props = $props();
+const { places = [], route = false, here = true }: Props = $props();
 
 let w = $state(0);
 let h = $state(0);
@@ -88,22 +90,46 @@ const land = $derived(coast && w > 0 ? draw(coast) : null);
 const way = $derived(
   route && w > 0 ? draw({ type: "LineString", coordinates: places.map((p) => p.coords) }) : null,
 );
-const limb = $derived(places.length > 0 && w > 0 ? draw({ type: "Sphere" }) : null);
+
+const spot = (p: SeaPlace | undefined): [number, number] | null => (p && w > 0 ? proj(p.coords) : null);
+
+/** Which way the route runs from a place, so that its name can stand on the other side. */
+function heading(i: number, x: number, y: number): [number, number] {
+  let [sx, sy] = [0, 0];
+  for (const next of route ? [spot(places[i - 1]), spot(places[i + 1])] : []) {
+    if (!next) continue;
+    const d = Math.hypot(next[0] - x, next[1] - y) || 1;
+    sx += (next[0] - x) / d;
+    sy += (next[1] - y) / d;
+  }
+  return [sx, sy];
+}
 
 /** Every place has its point; a name that would run into another is left off. */
 const points = $derived.by(() => {
-  const kept: { name: string; x: number; y: number; end: boolean; lettered: boolean; first: boolean }[] = [];
+  const kept: {
+    name: string;
+    x: number;
+    y: number;
+    dy: number;
+    end: boolean;
+    lettered: boolean;
+    first: boolean;
+  }[] = [];
   for (const [i, p] of places.entries()) {
-    const [x, y] = (w > 0 && proj(p.coords)) || [-99, -99];
+    if (!here && !p.name) continue;
+    const [x, y] = spot(p) ?? [-99, -99];
+    const [sx, sy] = heading(i, x, y);
     const wide = p.name.length * 8.4 + 16;
-    const end = x + wide > w - 12;
+    const end = x + wide > w - 12 || (sx > 0.2 && x - wide > 12);
+    const dy = 5 - Math.sign(Math.round(sy * 2)) * 9;
     const from = end ? x - wide : x;
     const clear = kept.every((k) => {
       const kw = k.name.length * 8.4 + 16;
       const kFrom = k.end ? k.x - kw : k.x;
       return !k.lettered || Math.abs(k.y - y) > 21 || from > kFrom + kw || kFrom > from + wide;
     });
-    kept.push({ name: p.name, x, y, end, lettered: clear, first: i === 0 });
+    kept.push({ name: p.name, x, y, dy, end, lettered: clear, first: here && i === 0 });
   }
   return kept;
 });
@@ -113,12 +139,11 @@ const points = $derived.by(() => {
   {#if land}
     <svg width={w} height={h}>
       <path d={land} class="land" />
-      {#if limb}<path d={limb} class="limb" />{/if}
       {#if way}<path d={way} class="way" pathLength="1" />{/if}
       {#each points as p, i (i)}
         <circle cx={p.x} cy={p.y} r={p.first ? 7 : 4.5} class:first={p.first} />
         {#if p.lettered && p.name}
-          <text x={p.x + (p.end ? -13 : 13)} y={p.y + 5} text-anchor={p.end ? "end" : "start"}>{p.name}</text>
+          <text x={p.x + (p.end ? -13 : 13)} y={p.y + p.dy} text-anchor={p.end ? "end" : "start"}>{p.name}</text>
         {/if}
       {/each}
     </svg>
@@ -137,11 +162,6 @@ const points = $derived.by(() => {
   }
   .land {
     fill: #fff;
-  }
-  .limb {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 1;
   }
   .way {
     fill: none;

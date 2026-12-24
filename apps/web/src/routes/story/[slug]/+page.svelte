@@ -19,7 +19,7 @@ import SourceList from "#lib/components/SourceList.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import { responsiveImage } from "#lib/wikimedia-thumb.ts";
 import { keptSources } from "#lib/notebook.ts";
-import { REGION_TEMPER, TEMPER_SEA } from "#lib/tempers.ts";
+import { REGION_TEMPER, TEMPER_SEA } from "@palimpsest/schema";
 import type { PageData } from "./$types";
 
 interface Props {

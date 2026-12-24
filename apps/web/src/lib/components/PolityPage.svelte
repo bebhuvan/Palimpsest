@@ -9,7 +9,7 @@ import {
   type Year,
 } from "@palimpsest/schema";
 import { formatCompactPop, observeSectionToc, roman } from "#lib/dossier-view.ts";
-import { REGION_TEMPER } from "#lib/tempers.ts";
+import { REGION_TEMPER } from "@palimpsest/schema";
 import CitySpark from "./CitySpark.svelte";
 import FromTheSourceShelf from "./FromTheSourceShelf.svelte";
 import LiteratureShelf from "./LiteratureShelf.svelte";
@@ -161,6 +161,7 @@ async function copyCitation(kind: "cite" | "share") {
     title={brief.name}
     line={`Realm, ${REGION_LABELS[brief.region]}, ${formatYearSpan(brief.from, brief.to)}`}
     map={globePins}
+    here={false}
   >
     {#if brief.nativeLabel}<p class="realm-native">{brief.nativeLabel}</p>{/if}
     <p>{brief.headline}</p>

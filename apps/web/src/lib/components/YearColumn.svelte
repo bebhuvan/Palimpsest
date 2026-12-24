@@ -23,7 +23,7 @@ const age = $derived(ageFor(year));
 const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")} realms`);
 </script>
 
-<section class="year-col" class:compact aria-label="The year on the map">
+<section class="year-col on-sea" class:compact aria-label="The year on the map">
   {#if compact}
     <div class="label head">The world in</div>
   {:else}
@@ -56,7 +56,8 @@ const realmWord = $derived(realms === null ? "" : `${realms.toLocaleString("en")
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: var(--s-8) 28px var(--s-6) var(--s-8);
+    padding: var(--s-6) 28px var(--s-6) var(--s-8);
+    background: var(--paper);
     overflow-y: auto;
     scrollbar-width: none;
   }

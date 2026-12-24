@@ -57,7 +57,7 @@ import LensPanel from "#lib/components/LensPanel.svelte";
 import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
 import { bareTitle, countWord } from "#lib/dossier-view.ts";
-import { LENS_NAME, REGION_TONE } from "#lib/glaze.ts";
+import { LENS_NAME } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
@@ -1449,7 +1449,7 @@ onMount(() => {
                   </span>
                   <span class="what">
                     <span class="row-title">{bareTitle(n.d.title)}</span>
-                    <span class="row-meta" style:color={REGION_TONE[n.d.region].deep}>{rowMeta(n.d)}</span>
+                    <span class="row-meta">{rowMeta(n.d)}</span>
                   </span>
                 </a>
               </li>
@@ -1509,7 +1509,7 @@ onMount(() => {
     </section>
   </main>
 
-  <div class="time-dock" bind:clientHeight={dockHeight}>
+  <div class="time-dock on-sea" bind:clientHeight={dockHeight}>
     <button
       type="button"
       class="sheet-handle"
@@ -1579,6 +1579,10 @@ onMount(() => {
   .stage.open {
     grid-template-columns: 268px minmax(0, 1fr) 584px;
   }
+  /* Drawn in close, the land runs to the map's own edge, so the edge is ruled. */
+  .stage.open > .map-pane {
+    border-left: 1px solid rgb(18 20 23 / 0.4);
+  }
   /* Full map: the columns fold to nothing (kept in the page, so a story stays open behind). */
   .stage.full,
   .stage.full.open {
@@ -1642,8 +1646,7 @@ onMount(() => {
     list-style: none;
   }
   /* The stories as a plain list through time: the year in the margin, set like a page number,
-     with how far it lies from the map's year beneath; then the title and where it happens, in
-     the region's pigment. A hairline between rows, nothing else. */
+     with how far it lies from the map's year beneath; then the title and where it happens. A hairline between rows, nothing else. */
   .stories a {
     display: grid;
     grid-template-columns: 76px minmax(0, 1fr);
@@ -1923,10 +1926,7 @@ onMount(() => {
       z-index: 31;
       padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
       background: var(--paper);
-      border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-      box-shadow:
-        0 -1px 0 var(--line),
-        0 -12px 40px color-mix(in srgb, var(--ink) 10%, transparent);
+      border-top: 1px solid var(--ink);
       transition: bottom 220ms ease;
     }
     .workbench.dragging .side-pane,

@@ -237,7 +237,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 
 <svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
-<SiteHeader current="atlas" onSurprise={onSurpriseMe}>
+<SiteHeader current="atlas" onSea onSurprise={onSurpriseMe}>
   {#snippet search()}
     <div class="search-wrap" bind:this={searchWrapEl}>
       <button
@@ -350,6 +350,10 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex: none;
   }
   .search-popover {
+    /* The page's own white, not the sea the header stands on. */
+    --paper: #ffffff;
+    --line: #eceef1;
+    --paper-2: #f5f7fa;
     position: absolute;
     top: 0;
     right: 0;

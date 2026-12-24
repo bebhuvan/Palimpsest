@@ -5,7 +5,7 @@ import { onMount } from "svelte";
 import coastUrl from "#lib/assets/coast.json?url";
 import { blend, type HomeStory } from "#lib/home.ts";
 import type { EraFile } from "#lib/realm-borders.ts";
-import { TEMPER_SEA } from "#lib/tempers.ts";
+import { TEMPER_SEA } from "@palimpsest/schema";
 
 /**
  * The home page's globe: one flat sea in the open story's colour, white land, that year's borders in

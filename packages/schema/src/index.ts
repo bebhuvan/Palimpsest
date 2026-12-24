@@ -333,6 +333,7 @@ export {
   SynthesisOverlaySchema,
   verifySynthesisOverlay,
 } from "./synthesis.ts";
+export { REGION_TEMPER, TEMPER_SEA, type Temper, TRAIL_TEMPER, temperOf } from "./tempers.ts";
 export {
   addYears,
   type EraTileId,

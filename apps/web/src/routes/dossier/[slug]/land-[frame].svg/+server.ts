@@ -1,8 +1,7 @@
-import { DossierSchema } from "@palimpsest/schema";
+import { DossierSchema, temperOf } from "@palimpsest/schema";
 import { error } from "@sveltejs/kit";
 import { coverLand } from "#lib/server/cover.ts";
 import { loadManifestSlugEntries } from "#lib/server/entries.ts";
-import { temperOf } from "#lib/tempers.ts";
 import type { EntryGenerator, RequestHandler } from "./$types";
 
 export const prerender = true;

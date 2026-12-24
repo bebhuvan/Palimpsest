@@ -1140,6 +1140,7 @@ const jsonLd = $derived({
     font-weight: 600;
   }
   .results-head em {
+    font-style: normal;
     font-family: var(--serif);
   }
   .sort {

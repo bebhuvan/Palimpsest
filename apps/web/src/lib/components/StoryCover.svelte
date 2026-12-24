@@ -2,7 +2,7 @@
 import { type Dossier, formatYear } from "@palimpsest/schema";
 import type { Cover, CoverFrame, FrameName } from "#lib/cover.ts";
 import { titleParts } from "#lib/dossier-view.ts";
-import { TEMPER_SEA, type Temper } from "#lib/tempers.ts";
+import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
 
 /** A story's cover: its own sea, the ways across it, the year, the name. */
 interface Props {

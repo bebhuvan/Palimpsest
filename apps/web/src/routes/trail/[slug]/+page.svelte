@@ -11,7 +11,7 @@ import WhereNext from "#lib/components/WhereNext.svelte";
 import SeaHead from "#lib/components/SeaHead.svelte";
 import SourceList from "#lib/components/SourceList.svelte";
 import { keptSources } from "#lib/notebook.ts";
-import { TEMPER_SEA, TRAIL_TEMPER } from "#lib/tempers.ts";
+import { TEMPER_SEA, TRAIL_TEMPER } from "@palimpsest/schema";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -273,6 +273,7 @@ const jsonLd = $derived({
     color: var(--muted);
   }
   .it-gap em {
+    font-style: normal;
     font-family: var(--serif);
     font-size: var(--fs-small);
   }

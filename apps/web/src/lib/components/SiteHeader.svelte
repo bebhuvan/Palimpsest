@@ -13,10 +13,12 @@ interface Props {
   onSurprise?: () => void;
   /** Lie clear over what is beneath: a bright sea or a dark one. */
   over?: "bright" | "dark" | undefined;
+  /** Stand on the map's sea, as the atlas's own header does. */
+  onSea?: boolean;
   current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about" | undefined;
 }
 
-const { search, onSurprise, over, current }: Props = $props();
+const { search, onSurprise, over, onSea = false, current }: Props = $props();
 
 const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
@@ -70,7 +72,7 @@ function surprise() {
   onSurprise?.();
 }
 </script>
-<header class="site-header" class:over class:bright={over === "bright"} class:dark={over === "dark"}>
+<header class="site-header" class:on-sea={onSea} class:over class:bright={over === "bright"} class:dark={over === "dark"}>
   <a href="/" class="home">
     <span class="wide"><Wordmark /></span>
     <span class="narrow"><Wordmark size="phone" /></span>
@@ -205,6 +207,9 @@ function surprise() {
     border-bottom: 1px solid var(--line);
     background: var(--paper);
     z-index: 20;
+  }
+  .site-header.on-sea {
+    border: 0;
   }
   /* Over a cover or the home globe: no band and no rule, one ink for every word. */
   .site-header.over {
@@ -393,8 +398,6 @@ function surprise() {
     border-color: var(--ink);
   }
   .index-body {
-    max-width: 1100px;
-    margin: 0 auto;
     padding: var(--s-6) var(--s-8) max(40px, env(safe-area-inset-bottom));
   }
   /* The search line, as in the header: an italic serif prompt on a hairline. */
@@ -430,9 +433,9 @@ function surprise() {
     column-gap: 56px;
   }
   .index-list li {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--ink);
   }
-  /* A row: the engraved icon in a hairline circle, the name and its line, a faint arrow. */
+  /* A row: the engraved icon, the name and its line, a faint arrow. */
   .index-list a,
   .chance {
     display: grid;
@@ -451,15 +454,12 @@ function surprise() {
     place-items: center;
     width: 44px;
     height: 44px;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    color: var(--ink-2);
+    color: var(--ink);
   }
   .entry {
     display: block;
-    font: var(--type-item);
-    font-size: var(--fs-heading);
-    letter-spacing: -0.008em;
+    font: var(--type-title);
+    letter-spacing: -0.025em;
   }
   .line {
     display: block;
@@ -480,19 +480,9 @@ function surprise() {
   .index-list a[aria-current="page"] .entry {
     color: var(--rubric-ink);
   }
-  .index-list a[aria-current="page"] .glyph {
-    border-color: var(--ink);
-  }
-  /* Wander: the one vermilion row, set apart by a rule beneath. */
+  /* Wander: set apart by a rule beneath. */
   .chance {
     border-bottom: 1px solid var(--line);
-  }
-  .chance .glyph {
-    border-color: var(--rubric);
-    color: var(--muted);
-  }
-  .chance .entry {
-    color: var(--muted);
   }
   .index-foot {
     display: grid;

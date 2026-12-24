@@ -18,6 +18,7 @@ describe("OG cards", () => {
     const card = {
       path: "t",
       kicker: "Realm",
+      temper: "trade" as const,
       title: "Mali Empire",
       dek: "Gold and salt.",
       coords: [-8, 12] as [number, number],

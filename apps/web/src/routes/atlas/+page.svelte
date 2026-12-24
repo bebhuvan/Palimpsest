@@ -69,6 +69,7 @@ import {
   loadPolityBrief,
   queryGround,
 } from "#lib/runtime-client.ts";
+import { breadcrumbLd, PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import { coverage, realmCounter, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
@@ -1159,30 +1160,24 @@ onMount(() => {
 <svelte:window onpopstate={() => applyUrlState(window.location.search)} />
 
 <SeoHead
-  title="Palimpsest — An Atlas of When: Connected World History on a Globe"
-  description="Explore 5,400+ years of world history across 12,000+ polities, city timelines, language homelands, everyday origin trails, and digitized primary letters."
-  canonicalPath="/"
+  title="Historical World Map by Year, 3400 BCE to Today — Palimpsest"
+  description="Pick any year and see who ruled where, with the cities, languages, trade routes, wars and faiths of the time on one interactive map."
+  canonicalPath="/atlas"
   jsonLd={{
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "Palimpsest",
-    url: `${SITE_URL}/`,
-    description:
-      "A time-scrubbed 3D historical globe, connection atlas, and digitized primary archive workbench.",
-    license: `${SITE_URL}/credits`,
-    publisher: {
-      "@type": "Organization",
-      name: "Palimpsest",
-      url: `${SITE_URL}/`,
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/explore?q={search_term_string}`,
+    "@graph": [
+      {
+        "@type": "WebPage",
+        name: "Historical world map by year",
+        url: `${SITE_URL}/atlas`,
+        publisher: PUBLISHER,
+        isPartOf: WEBSITE,
       },
-      "query-input": "required name=search_term_string",
-    },
+      breadcrumbLd([
+        { name: "Palimpsest", path: "/" },
+        { name: "Atlas", path: "/atlas" },
+      ]),
+    ],
   }}
 />
 

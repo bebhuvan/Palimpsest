@@ -43,7 +43,7 @@ let copied = $state<"cite" | "share" | null>(null);
 let readingId = $state<string | null>(null);
 
 const tone = $derived(REGION_TONE[brief.region]);
-const globeHref = $derived(`/?polity=${brief.slug}&year=${brief.peakYear}`);
+const globeHref = $derived(`/atlas?polity=${brief.slug}&year=${brief.peakYear}`);
 
 const globePins = $derived([
   { name: brief.name, coords: brief.coords },
@@ -135,7 +135,7 @@ $effect(() => {
 function cityGlobeHref(coords: readonly [number, number], targetYear: Year): string {
   const lat = Math.round(coords[1] * 1000) / 1000;
   const lon = Math.round(coords[0] * 1000) / 1000;
-  return `/?ground=${lat},${lon}&year=${targetYear}`;
+  return `/atlas?ground=${lat},${lon}&year=${targetYear}`;
 }
 
 async function copyCitation(kind: "cite" | "share") {

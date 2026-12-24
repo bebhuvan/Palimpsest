@@ -141,6 +141,9 @@ export const shortTitle = (title: string) =>
 const LEADING_DATE =
   /^(?:\d{1,4}(?:\s*(?:BCE|CE))?:\s*|\d{1,4}\s*[–-]\s*\d{1,4}(?:\s*(?:BCE|CE))?:?\s+)/;
 
+/** A place name as a map letters it: "Fez / Tangier (Morocco)" becomes "Fez / Tangier". */
+export const mapName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
 /** A title as it reads beside its own date: no leading "1543 CE:" and no trailing "(1545)". */
 export const bareTitle = (title: string) => shortTitle(title).replace(LEADING_DATE, "");
 

@@ -28,9 +28,11 @@ interface Props {
   stops: readonly { name: string; coords: Coords; focal?: boolean }[];
   legs: readonly { from: Coords; to: Coords; dashed: boolean; color?: string }[];
   label: string;
+  /** The story's own sea, where it has one; else the map's blue. */
+  sea?: string | undefined;
 }
 
-const { mode, year, tiles, realm = null, stops, legs, label }: Props = $props();
+const { mode, year, tiles, realm = null, stops, legs, label, sea = MAP.ocean }: Props = $props();
 
 let frameEl = $state<HTMLDivElement>();
 let mapEl = $state<HTMLDivElement>();
@@ -123,7 +125,7 @@ function build(maplibregl: typeof import("maplibre-gl")) {
   }
   const realmFilter = ["all", inYear(year), ["==", ["get", "name"], realm ?? ""]] as never;
   const layers: object[] = [
-    { id: "sea", type: "background", paint: { "background-color": tone ? css("--plate-sea", "#124738") : MAP.ocean } },
+    { id: "sea", type: "background", paint: { "background-color": tone ? css("--plate-sea", "#124738") : sea } },
     {
       id: "land",
       type: "fill",

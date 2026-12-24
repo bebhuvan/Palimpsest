@@ -44,8 +44,8 @@ const storySegmented = $derived.by(() => {
 });
 const globeHref = $derived(
   story.rabbitHoles.dossiers[0]
-    ? `/?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0]}`
-    : `/?year=${story.year}`,
+    ? `/atlas?year=${story.year}&dossier=${story.rabbitHoles.dossiers[0]}`
+    : `/atlas?year=${story.year}`,
 );
 const relatedOthers = $derived(
   [...data.others]

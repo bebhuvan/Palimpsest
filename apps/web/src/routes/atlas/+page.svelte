@@ -654,7 +654,7 @@ function buildUrlQuery(): string {
     const lon = Math.round(groundPin[0] * 1000) / 1000;
     params.set("ground", `${lat},${lon}`);
   }
-  return `/?${params.toString()}`;
+  return `/atlas?${params.toString()}`;
 }
 
 function syncUrl(mode: "push" | "replace" = "replace") {

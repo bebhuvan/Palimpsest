@@ -133,6 +133,7 @@ function formatSitemap(siteUrl: string, lastMod: string, catalog: SeoCatalog): s
     `${siteUrl}/`,
     `${siteUrl}/explore`,
     `${siteUrl}/polity`,
+    `${siteUrl}/atlas`,
     `${siteUrl}/culture`,
     `${siteUrl}/about`,
     `${siteUrl}/ai`,

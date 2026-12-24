@@ -54,7 +54,7 @@
       "name": "Surprise me",
       "short_name": "Surprise me",
       "description": "Open a story somewhere in history, chosen at random",
-      "url": "/?surprise",
+      "url": "/atlas?surprise",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

@@ -320,7 +320,7 @@ const otherSources = $derived(entity.sources.filter((s) => s !== wikiSource));
         </dl>
       {/if}
       <div class="actions">
-        <a href={`/?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
+        <a href={`/atlas?dossier=${primaryDossier.slug}&year=${entity.focalYear}`} class="act primary">See this world in {formatYear(entity.focalYear)}</a>
         <a href={`/dossier/${primaryDossier.slug}`} class="act">Read the dossier</a>
       </div>
     </div>

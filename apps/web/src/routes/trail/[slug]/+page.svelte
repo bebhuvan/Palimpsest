@@ -114,7 +114,7 @@ const jsonLd = $derived({
           {/if}
         {/each}
       </ol>
-      <a href={`/?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
+      <a href={`/atlas?trail=${trail.slug}&step=1`} class="act primary">Follow it on the globe →</a>
     </section>
   </header>
 

@@ -1,0 +1,334 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type Dossier,
+  EntityCorePayloadSchema,
+  type EntityRecord,
+  EntityRecordSchema,
+  EntitySummariesSchema,
+  type EntitySummary,
+  type MediaAsset,
+  NEAREST_STORY_ROLE,
+  type Qid,
+  type ReadFurtherLink,
+  type StaticSearchDoc,
+  YearSchema,
+} from "@palimpsest/schema";
+import {
+  type LabelEntry,
+  loadPeopleLabels,
+  parseWikidataEntity,
+  summarizeWikidataEntity,
+} from "../sources/index.ts";
+import type { Vault } from "../vault/index.ts";
+import { loadPeopleSelection } from "./people-run.ts";
+import type { SelectedPerson } from "./people-select.ts";
+import {
+  PEOPLE_PASS_ID,
+  PEOPLE_PROMPT_VERSION,
+  type PeopleGround,
+  type PersonPacket,
+  preparePersonPacket,
+} from "./people-synthesis.ts";
+import { readFurtherLinks } from "./read-further.ts";
+import { makeMediaHelper } from "./seed-sources.ts";
+
+/**
+ * People of the Age, the build (BUILD_PLAN §17). Turns every published `people.core` profile
+ * into an entity record (the person's page), a line in the list of people and a search document.
+ * A profile whose cited sources are no longer in the vault (a newer revision was pinned since it
+ * was written) is left out and reported, never guessed.
+ */
+
+const PAGE_FACTS = new Set([
+  "Born",
+  "Died",
+  "Occupation",
+  "Position held",
+  "Notable work",
+  "Religion or school",
+  "Movement",
+  "Family or dynasty",
+]);
+const RELATION_FACTS: Record<string, string> = {
+  P1066: "Student of",
+  P802: "Teacher of",
+  P737: "Influenced by",
+  P22: "Father",
+  P25: "Mother",
+  P26: "Spouse",
+  P40: "Child",
+};
+
+export interface PeopleBuildResult {
+  records: EntityRecord[];
+  summaries: EntitySummary[];
+  slugs: string[];
+  searchDocs: StaticSearchDoc[];
+  stale: string[];
+}
+
+function clampYear(y: number): number {
+  const c = Math.max(-3400, Math.min(2024, Math.round(y)));
+  return c === 0 ? 1 : c;
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** The dossier nearest in time within the person's region: an honest "where next", not a role. */
+function nearestDossier(person: SelectedPerson, dossiers: readonly Dossier[]): Dossier | undefined {
+  const pool = dossiers.filter((d) => d.region === person.region);
+  return [...(pool.length > 0 ? pool : dossiers)].sort(
+    (a, b) =>
+      Math.abs(a.focalYear - person.focalYear) - Math.abs(b.focalYear - person.focalYear) ||
+      a.slug.localeCompare(b.slug),
+  )[0];
+}
+
+type ParsedEntity = ReturnType<typeof parseWikidataEntity>;
+type EntityCorePayload = ReturnType<typeof EntityCorePayloadSchema.parse>;
+type PassRecord = NonNullable<Awaited<ReturnType<Vault["getEnrichmentPass"]>>>;
+
+/** People with a profile written under the current prompt; people with an older page keep it. */
+async function publishedPeople(
+  vault: Vault,
+  ordered: readonly SelectedPerson[],
+  slugs: ReadonlyMap<Qid, string>,
+  existingByQid: ReadonlyMap<Qid, string>,
+): Promise<Array<{ person: SelectedPerson; slug: string }>> {
+  const published: Array<{ person: SelectedPerson; slug: string }> = [];
+  for (const person of ordered) {
+    if (existingByQid.has(person.qid)) continue;
+    const slug = slugs.get(person.qid) as string;
+    const rec = await vault.getEnrichmentPass("entity", slug, PEOPLE_PASS_ID);
+    if (rec?.promptVersion === PEOPLE_PROMPT_VERSION) published.push({ person, slug });
+  }
+  return published;
+}
+
+/** Teachers, students, influences and family who also have a page, at most once each. */
+function relatedPeople(
+  entity: ParsedEntity,
+  labels: ReadonlyMap<Qid, LabelEntry>,
+  slugByQid: ReadonlyMap<Qid, string>,
+  hasPage: (qid: Qid) => boolean,
+): EntityRecord["relatedEntities"] {
+  const related: EntityRecord["relatedEntities"] = [];
+  for (const [prop, label] of Object.entries(RELATION_FACTS)) {
+    for (const st of entity.claims[prop] ?? []) {
+      if (st.value.kind !== "item") continue;
+      const relSlug = slugByQid.get(st.value.qid);
+      if (!relSlug || !hasPage(st.value.qid)) continue;
+      if (related.some((r) => r.slug === relSlug)) continue;
+      related.push({
+        slug: relSlug,
+        name: labels.get(st.value.qid)?.label ?? relSlug,
+        subtitle: label,
+        kind: "person",
+      });
+    }
+  }
+  return related;
+}
+
+function personRole(packet: PersonPacket): string {
+  return capitalise(
+    packet.description ??
+      packet.facts.find((f) => f.label === "Occupation")?.value.split(";")[0] ??
+      "Historical figure",
+  );
+}
+
+/**
+ * The stored profile with the evidence it was written from, or why it is stale: the packet can
+ * no longer be built, or the profile cites a source revision that is no longer pinned.
+ */
+async function checkedEvidence(
+  vault: Vault,
+  person: SelectedPerson,
+  slug: string,
+  labels: ReadonlyMap<Qid, LabelEntry>,
+  ground: PeopleGround,
+): Promise<
+  | { stale: string }
+  | { rec: PassRecord; payload: EntityCorePayload; packet: PersonPacket; cited: string[] }
+> {
+  const rec = await vault.getEnrichmentPass("entity", slug, PEOPLE_PASS_ID);
+  const payload = EntityCorePayloadSchema.parse(rec?.payload);
+  const packet = await preparePersonPacket(vault, person, slug, labels, ground);
+  if ("skip" in packet || !rec) {
+    return { stale: `${slug}: ${"skip" in packet ? packet.skip : "no record"}` };
+  }
+  const sourceIds = new Set(packet.sources.map((s) => s.id));
+  const cited = rec.citations.filter((c) => sourceIds.has(c));
+  if (cited.length !== rec.citations.length) {
+    return { stale: `${slug}: cites a source revision no longer pinned` };
+  }
+  return { rec, payload, packet, cited };
+}
+
+interface PersonPage {
+  person: SelectedPerson;
+  slug: string;
+  packet: PersonPacket;
+  rec: PassRecord;
+  payload: EntityCorePayload;
+  cited: string[];
+  role: string;
+  dossier: Dossier;
+  portrait: MediaAsset | undefined;
+  related: EntityRecord["relatedEntities"];
+  readFurther: ReadFurtherLink[];
+}
+
+function personRecord(page: PersonPage): EntityRecord {
+  const { person, slug, packet, rec, payload, cited, role, dossier, portrait } = page;
+  const usedSources = packet.sources.filter((s) => cited.includes(s.id) || s.source === "wikidata");
+  return EntityRecordSchema.parse({
+    schemaVersion: 1,
+    slug,
+    qid: person.qid,
+    kind: "person",
+    name: packet.name,
+    ...(packet.nativeLabel ? { nativeLabel: packet.nativeLabel } : {}),
+    subtitle: role,
+    dateLabel: packet.dateLabel,
+    focalYear: YearSchema.parse(clampYear(person.focalYear)),
+    region: person.region,
+    coords: person.coords,
+    shortBlurb: payload.shortBlurb,
+    ...(portrait ? { media: portrait } : {}),
+    paragraphs: payload.paragraphs,
+    ...(payload.weirdFact ? { weirdFact: payload.weirdFact } : {}),
+    facts: packet.facts
+      .filter((f) => PAGE_FACTS.has(f.label))
+      .map((f) => ({ label: f.label, value: f.value.split("; ").slice(0, 4).join("; ") })),
+    multilingual: [],
+    dossierLinks: [
+      {
+        slug: dossier.slug,
+        title: dossier.title,
+        eraLabel: dossier.eraLabel,
+        roleInStory: NEAREST_STORY_ROLE,
+      },
+    ],
+    relatedEntities: page.related.slice(0, 8),
+    wikipediaUrl: packet.sources.find((s) => s.id.startsWith("wp-en-"))?.url,
+    ...(page.readFurther.length > 0 ? { readFurther: page.readFurther } : {}),
+    modelMeta: {
+      model: rec.model,
+      promptVersion: rec.promptVersion,
+      synthesizedAt: rec.synthesizedAt,
+    },
+    sources: usedSources,
+  });
+}
+
+function personSummary(record: EntityRecord, dossier: Dossier): EntitySummary {
+  const { slug, qid, kind, name, nativeLabel, subtitle, dateLabel, focalYear } = record;
+  const { region, coords, shortBlurb, media } = record;
+  return {
+    ...{ slug, qid, kind, name, nativeLabel, subtitle, dateLabel, focalYear },
+    ...{ region, coords, shortBlurb },
+    ...(media ? { thumbUrl: media.url } : {}),
+    primaryDossierSlug: dossier.slug,
+  };
+}
+
+function personSearchDoc(page: PersonPage, year: number): StaticSearchDoc {
+  const { person, slug, packet, payload, role, dossier } = page;
+  return {
+    id: `entity:${slug}`,
+    kind: "entity",
+    title: packet.name,
+    subtitle: `person · ${role} (${packet.dateLabel})`,
+    slug,
+    entitySlug: slug,
+    dossierSlug: dossier.slug,
+    region: person.region,
+    year,
+    coords: person.coords,
+    qid: person.qid,
+    body: `${packet.nativeLabel ?? ""} ${payload.shortBlurb}`,
+    weight: 2.7,
+  };
+}
+
+export async function buildPeopleOfTheAge(input: {
+  rootDir: string;
+  vault: Vault | null;
+  dossiers: readonly Dossier[];
+  /** The pages people already have, which a profile must not replace. */
+  curated: readonly { slug: string; qid?: Qid | undefined }[];
+  ground: PeopleGround;
+}): Promise<PeopleBuildResult> {
+  const { rootDir, vault, dossiers, curated, ground } = input;
+  const empty: PeopleBuildResult = {
+    records: [],
+    summaries: [],
+    slugs: [],
+    searchDocs: [],
+    stale: [],
+  };
+  // A build without the vault or the Wikidata pool (CI, a fresh clone) has no people to show.
+  if (!vault || !existsSync(join(rootDir, "data/raw/wikidata-people/pool.tsv"))) return empty;
+  const { ordered, slugs, existing } = loadPeopleSelection(rootDir, curated);
+  const labels = loadPeopleLabels(join(rootDir, "data/raw"));
+  const media = makeMediaHelper(vault);
+  const slugByQid = new Map<Qid, string>([...existing.byQid, ...slugs]);
+
+  const published = await publishedPeople(vault, ordered, slugs, existing.byQid);
+  const publishedQids = new Set(published.map((p) => p.person.qid));
+  const hasPage = (qid: Qid) => publishedQids.has(qid) || existing.byQid.has(qid);
+
+  const records: EntityRecord[] = [];
+  const summaries: EntitySummary[] = [];
+  const searchDocs: StaticSearchDoc[] = [];
+  const stale: string[] = [];
+
+  for (const { person, slug } of published) {
+    const evidence = await checkedEvidence(vault, person, slug, labels, ground);
+    if ("stale" in evidence) {
+      stale.push(evidence.stale);
+      continue;
+    }
+    const { rec, payload, packet, cited } = evidence;
+    const wdHit = await vault.get("wikidata", person.qid);
+    if (wdHit.status !== "hit") continue;
+    const entity = parseWikidataEntity(wdHit.bytes);
+    const related = relatedPeople(entity, labels, slugByQid, hasPage);
+
+    const dossier = nearestDossier(person, dossiers);
+    if (!dossier) throw new Error("People build needs at least one dossier.");
+    const portrait: MediaAsset | undefined = packet.imageFileTitle
+      ? await media(packet.imageFileTitle, `Portrait or image of ${packet.name}`)
+      : undefined;
+    const page: PersonPage = {
+      person,
+      slug,
+      packet,
+      rec,
+      payload,
+      cited,
+      role: personRole(packet),
+      dossier,
+      portrait,
+      related,
+      readFurther: readFurtherLinks(entity),
+    };
+    const record = personRecord(page);
+    records.push(record);
+    summaries.push(personSummary(record, dossier));
+    searchDocs.push(personSearchDoc(page, record.focalYear));
+  }
+
+  return {
+    records,
+    summaries: EntitySummariesSchema.parse(summaries),
+    slugs: records.map((r) => r.slug).sort(),
+    searchDocs,
+    stale,
+  };
+}

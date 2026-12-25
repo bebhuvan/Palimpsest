@@ -344,6 +344,8 @@ export interface D1BundleInput {
   cells: ReadonlyMap<number, number[]>;
   cultureWorks?: readonly CultureWork[] | undefined;
   cultureZeitgeists?: readonly YearZeitgeist[] | undefined;
+  /** Documents built elsewhere (People of the Age). */
+  extraDocs?: readonly StaticSearchDoc[] | undefined;
 }
 
 function buildArchiveGeoRows(archives: ArchivesIndex): string[] {
@@ -422,7 +424,8 @@ function buildAllSearchDocs(input: D1BundleInput): StaticSearchDoc[] {
     languages: input.languages,
     archives: input.archives,
   });
-  for (const doc of baseDocs) {
+  // The curated records come second, so one of them wins over a profile of the same person.
+  for (const doc of [...(input.extraDocs ?? []), ...baseDocs]) {
     const names = doc.kind === "dossier" && doc.slug && input.dossierNames?.get(doc.slug);
     byId.set(doc.id, names ? { ...doc, body: `${doc.body} ${names}` } : doc);
   }

@@ -36,6 +36,7 @@
     "knowledge:bench": "node --env-file-if-exists=.env pipeline/src/cli.ts knowledge-bench",
     "knowledge:plan": "node pipeline/src/cli.ts knowledge-plan",
     "knowledge:write": "node --env-file-if-exists=.env pipeline/src/cli.ts knowledge-write",
+    "people": "node --env-file-if-exists=.env pipeline/src/cli.ts people",
     "dev": "npm run --workspace=@palimpsest/web dev",
     "build": "npm run seed && npm run sheets && npm run og && npm run --workspace=@palimpsest/web build",
     "sheets": "UV_THREADPOOL_SIZE=16 node pipeline/src/cli.ts sheets",

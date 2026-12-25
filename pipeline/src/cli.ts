@@ -22,6 +22,7 @@ import {
   runKnowledgeWriteCommand,
   runLibraryBuild,
   runLibraryDescribeTrial,
+  runPeopleCommand,
   runR2Sync,
   runShortHistoriesBatch,
   runSynthesize,
@@ -757,6 +758,8 @@ if (command === "build") {
   console.log(
     `Vision QC complete: attempted=${result.attempted}, ok=${result.ok}, flagged=${result.flagged}, broken=${result.broken}`,
   );
+} else if (command === "people") {
+  await runPeopleCommand(process.argv[3], process.argv.slice(4));
 } else if (command === "library-seed-local" || command === "library-seed-remote") {
   runD1Seed(
     command === "library-seed-remote" ? "remote" : "local",

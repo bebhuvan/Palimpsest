@@ -83,6 +83,7 @@ import { compileLandOutline } from "./land-outline.ts";
 import { attachFurtherReadingQuotes, buildLiteratureArchivesShard } from "./literature-archives.ts";
 import { resolveCleanWikiArticle } from "./llm-batch.ts";
 import { datePages } from "./page-dates.ts";
+import { buildPeopleOfTheAge } from "./people-build.ts";
 import {
   assignDossierHostPolities,
   buildAllPolityBriefs,
@@ -105,6 +106,17 @@ import { emitSeoFiles, type SeoCatalog } from "./seo-files.ts";
 import { compileShortHistories } from "./short-histories.ts";
 import { pruneTrailStopLinks } from "./trail-links.ts";
 import { applyVisionGuideToMedia, loadVisionGuides } from "./vision-guides.ts";
+
+/** People of the Age (BUILD_PLAN §17): a record each, like any other person, and a list of their own. */
+function writePeopleFiles(
+  apiOutData: string,
+  apiOutWeb: string,
+  people: Awaited<ReturnType<typeof buildPeopleOfTheAge>>,
+): void {
+  for (const record of people.records)
+    writeJsonDual(apiOutData, apiOutWeb, `entities/${record.slug}.json`, record);
+  writeJsonDual(apiOutData, apiOutWeb, "people-index.json", people.summaries);
+}
 
 function writeEntitiesWithVisionGuides(
   rootDir: string,
@@ -609,6 +621,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   let literatureShard: Awaited<ReturnType<typeof buildLiteratureArchivesShard>>;
   let insightShards = new Map<ThematicInsightTheme, ThematicInsightShard>();
   let cultureBundle: Awaited<ReturnType<typeof compileCultureArtifacts>>;
+  let people: Awaited<ReturnType<typeof buildPeopleOfTheAge>>;
   try {
     const hydrated = await hydrateCitiesWithPlacePass(rawCities, vault);
     cities = hydrated.cities;
@@ -712,6 +725,23 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
         ...literatureShard.sources,
       ],
     });
+    people = await buildPeopleOfTheAge({
+      rootDir,
+      vault,
+      dossiers: seedContent.dossiers,
+      curated: validatedEntitySummaries,
+      ground: {
+        cells: strat.cells,
+        polities: new Map(
+          strat.polities.map((p) => [p.id, { name: p.name, from: p.from, to: p.to }]),
+        ),
+      },
+    });
+    if (people.stale.length > 0) {
+      console.warn(
+        `People of the Age: ${people.stale.length} profile(s) left out: ${people.stale.slice(0, 12).join("; ")}`,
+      );
+    }
   } finally {
     vault?.close();
   }
@@ -777,6 +807,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     entities,
     validatedEntitySummaries,
   );
+  writePeopleFiles(apiOutData, apiOutWeb, people);
   const bulkTargetWeb = r2AssetsMode ? null : apiOutWeb;
   for (const brief of polityResult.briefs) {
     const validatedBrief = PolityBriefSchema.parse(brief);
@@ -885,6 +916,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     cells: strat.cells,
     cultureWorks: cultureBundle.allWorks,
     cultureZeitgeists: cultureBundle.zeitgeists,
+    extraDocs: people.searchDocs,
   });
 
   const runtime = RuntimeCapabilitiesSchema.parse({
@@ -907,7 +939,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     regions: [...WORLD_REGIONS],
     dossierSlugs,
     trailSlugs,
-    entitySlugs,
+    entitySlugs: [...entitySlugs, ...people.slugs],
     endpoints: {
       index: "/api/v1/atlas-index.json",
       beacons: "/api/v1/beacons.json",
@@ -953,7 +985,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
         stories.map((s) => s.slug),
       ),
       ...pageRecords("polity", "polities", politySlugs),
-      ...pageRecords("entity", "entities", entitySlugs),
+      ...pageRecords("entity", "entities", [...entitySlugs, ...people.slugs]),
     ],
     (process.env.PALIMPSEST_BUILD_TIME ?? new Date().toISOString()).slice(0, 10),
   );
@@ -962,7 +994,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     dossiers: dossierSeo,
     trails: validatedTrails.map((t) => ({ slug: t.slug, title: t.title, hook: t.hook })),
     stories,
-    entitySlugs,
+    entitySlugs: [...entitySlugs, ...people.slugs],
     politySlugs,
   });
 

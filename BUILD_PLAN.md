@@ -655,7 +655,7 @@ The owner found the seas-everywhere look (§13.10, decision 13) unfinished, aske
 - 220 stories make 660 pictures, 116 MB. Finished pictures are kept in `data/sheets/`, named by what they show, so a second run draws only what changed. Raise `DRAWING` in `index.ts` when the drawing itself changes.
 - A route follows water where there is a way by water (`sea-lane.ts`). The record holds only its two ends, so the page says its course is approximate.
 - A comparison is never drawn as a route. The page lists it as "no contact recorded".
-- The *Zong* crossing is drawn as 132 marks, one for each person killed.
+- The _Zong_ crossing is drawn as 132 marks, one for each person killed.
 
 **The years in "How it happened"** are read from each step's own sentence by `turns.ts`. Every pick was read against its text on 25 December 2026, and the wrong ones are put right in `turns-by-hand.ts`. A step whose text gives no single year stays blank.
 

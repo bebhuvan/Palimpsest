@@ -236,6 +236,10 @@ describe("bareTitle", () => {
       "Cocoliztli Epidemics: Mesoamerica's Cataclysm",
     );
     expect(bareTitle("1001 Nights in Baghdad")).toBe("1001 Nights in Baghdad");
+    expect(bareTitle("755 An Lushan Rebellion: Du Fu's Witness (755)")).toBe(
+      "An Lushan Rebellion: Du Fu's Witness",
+    );
+    expect(bareTitle("Cambridge → Westminster: Newton")).toBe("Cambridge to Westminster: Newton");
   });
 });
 

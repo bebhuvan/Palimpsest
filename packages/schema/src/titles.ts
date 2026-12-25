@@ -8,7 +8,12 @@ const LEADING_DATE =
   /^(?:(?:The Year\s+)?\d{1,4}(?:\s*(?:BCE|CE))?:\s*|\d{1,4}\s*[–-]\s*\d{1,4}(?:\s*(?:BCE|CE))?:?\s+)/;
 
 /** A title as it reads beside its own date: no leading "1543 CE:" and no trailing "(1545)". */
-export const bareTitle = (title: string) => shortTitle(title).replace(LEADING_DATE, "");
+export const bareTitle = (title: string) =>
+  shortTitle(title)
+    // A number in front that the date behind repeats is a date too: "755 An Lushan Rebellion (755)".
+    .replace(/^(\d+) /, (whole, year) => (title.endsWith(`(${year})`) ? "" : whole))
+    .replace(LEADING_DATE, "")
+    .replace(" → ", " to ");
 
 /** "Place: theme" titles read as a name and a second line; a leading "1526:" repeats the date and goes. */
 export function titleParts(title: string): { place: string; theme: string | null } {

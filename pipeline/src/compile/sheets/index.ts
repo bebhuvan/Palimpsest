@@ -41,13 +41,52 @@ import { turnsOf } from "./turns.ts";
 const DRAWING = 1;
 const WIDTHS = { wide: [1440, 2400], tall: [1080] } as const;
 
-/** Stories whose title and data give no name for the place their point stands on. */
+/** Stories whose title does not simply name the place their point stands on. */
 const STANDS_ON: Readonly<Record<string, string>> = {
+  "amazonia-terra-preta-moxos-1000": "Llanos de Moxos",
+  "an-lushan-du-fu-tang-755": "Suiyang",
+  "baghdad-house-of-wisdom-830": "Baghdad",
+  "bali-subak-temples-1071": "Ubud",
+  "bandung-decolonization-1955": "Bandung",
+  "beijing-jesuit-observatory-1674": "Beijing",
+  "bronze-age-collapse-1177bce": "Ugarit",
+  "cairo-1919-revolution-1919": "Cairo",
+  "cairo-mamluk-1450": "Cairo",
+  "cambridge-1692": "Cambridge",
+  "carthage-etruria-iberians-500bce": "Caere",
+  "carthage-phoenicia-800bce": "Carthage",
+  "changan-silk-road-126bce": "Chang'an",
+  "changan-sogdiana-750": "Chang'an",
   "cocoliztli-epidemics-mexico-1545": "Tlatelolco",
+  "darwin-pasteur-science-1859": "London",
+  "deccan-surat-1665": "Surat",
+  "einstein-quantum-1927": "Brussels",
+  "gondishapur-sasanians-panchatantra-550": "Gondishapur",
+  "goryeo-ganghwa-1234": "Ganghwa",
+  "haudenosaunee-great-law-1450": "Onondaga",
+  "hokulea-pacific-revival-1976": "Honolulu",
+  "iceland-althing-sagas-1000": "Thingvellir",
+  "india-partition-1947": "New Delhi",
+  "isfahan-silk-1615": "Isfahan",
+  "kaifeng-song-1080": "Kaifeng",
+  "kashmir-kalhana-lal-ded-1148": "Srinagar",
+  "komnene-pantokrator-byzantium-1140": "Constantinople",
+  "lapita-oceanic-voyaging-1000bce": "Reef Islands",
+  "majapahit-trowulan-1365": "Trowulan",
+  "makuria-dongola-baqt-750": "Old Dongola",
+  "maragheh-observatory-1261": "Maragheh",
+  "novgorod-birchbark-onfim-1250": "Novgorod",
+  "polynesia-wayfinding-900": "Tahiti",
+  "samanid-bukhara-950": "Bukhara",
+  "silicon-internet-1991": "Silicon Valley",
+  "silla-gyeongju-seondeok-640": "Gyeongju",
+  "smallpox-eradication-1977": "Bhola",
+  "space-age-apollo-1969": "Cape Canaveral",
+  "tibetan-empire-samye-780": "Lhasa",
   "world-1918-influenza": "Oxford",
   "world-war-two-1942": "Stalingrad",
-  "lapita-oceanic-voyaging-1000bce": "Reef Islands",
-  "silicon-internet-1991": "Silicon Valley",
+  "xiongnu-modu-steppe-198bce": "Orkhon steppe",
+  "year-1453": "Constantinople",
 };
 /** A story of the whole world: its point in the data is only a middle, so nothing is marked there. */
 const NOWHERE = new Set(["year-1543"]);
@@ -79,7 +118,16 @@ function placesOf(dossier: Dossier, cities: World["cities"]): Place[] {
   const places: Place[] = [{ name: own, at: dossier.coords, here: true }];
   for (const { coords, name } of contacts.flatMap((c) => [c.from, c.to])) {
     if (places.every((p) => apart(coords, p.at)))
-      places.push({ name: placeName(name, coords, cities, own), at: coords, here: false });
+      places.push({
+        name: placeName(
+          name,
+          coords,
+          cities,
+          places.map((p) => p.name),
+        ),
+        at: coords,
+        here: false,
+      });
   }
   return NOWHERE.has(dossier.slug) ? places.slice(1) : places;
 }

@@ -155,20 +155,21 @@ const plain = (s: string) =>
 
 /**
  * One name for one point. The data sometimes gives several ("Potosí & Acapulco"): the city that is
- * really there wins, and never the name the story's own place already carries.
+ * really there wins, and never a name another point on the map already carries.
  */
 export function placeName(
   name: string,
   at: Coords,
   cities: readonly { name: string; coords: Coords }[],
-  taken?: string,
+  taken: readonly string[] = [],
 ): string {
   const all = name
     .replace(/\s*\([^)]*\)/g, "")
     .split(/ ?→ ?| ?\/ ?|, | & | – /)
     .map((s) => s.trim())
     .filter(Boolean);
-  const free = taken && all.length > 1 ? all.filter((n) => plain(n) !== plain(taken)) : all;
+  const used = new Set(taken.map(plain));
+  const free = all.length > 1 ? all.filter((n) => !used.has(plain(n))) : all;
   const close = cities
     .filter((c) => Math.hypot(c.coords[0] - at[0], c.coords[1] - at[1]) < 0.6)
     .map((c) => plain(c.name))

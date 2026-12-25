@@ -88,7 +88,8 @@ describe("names on a story map", () => {
 
   it("takes the city that is really there from a name that holds several", () => {
     const cities = [{ name: "Acapulco", coords: [-99.9, 16.85] as Coords }];
-    expect(placeName("Potosí & Acapulco", [-99.9, 16.8], cities, "Potosí")).toBe("Acapulco");
+    expect(placeName("Potosí & Acapulco", [-99.9, 16.8], cities, ["Potosí"])).toBe("Acapulco");
+    expect(placeName("Mari & Larsa", [45.85, 31.29], cities, ["Babylon", "Mari"])).toBe("Larsa");
     expect(placeName("Canton (Guangzhou)", [113.3, 23.1], cities)).toBe("Canton");
   });
 });

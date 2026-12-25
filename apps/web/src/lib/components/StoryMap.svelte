@@ -8,13 +8,16 @@ interface Props {
 }
 
 const { sheets, label }: Props = $props();
+/** Marks for lives stay apart however short the crossing is drawn, so that each can be counted. */
+const markSize = ([a, b]: readonly (readonly [number, number])[] = []) =>
+  a && b ? Math.min(5, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.32) : 5;
 const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w`).join(", ");
 </script>
 
 {#snippet over(sheet: MapSheet, frame: "wide" | "tall")}
   <svg class={frame} viewBox={`0 0 ${sheet.w} ${sheet.h}`} preserveAspectRatio="none" aria-hidden="true">
     {#each sheet.routes as d (d)}<path {d} pathLength="1" />{/each}
-    {#each sheet.lives ?? [] as [x, y], i (i)}<circle cx={x} cy={y} r="5" />{/each}
+    {#each sheet.lives ?? [] as [x, y], i (i)}<circle cx={x} cy={y} r={markSize(sheet.lives)} />{/each}
   </svg>
   <ul class={`marks ${frame}`} aria-label="Places on the map">
     {#each sheet.marks as m, i (i)}

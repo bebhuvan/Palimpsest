@@ -81,3 +81,34 @@ export function binMax(counts: Int32Array, from: number, to: number, step: numbe
   }
   return bins;
 }
+
+/** The line of all time. Later centuries hold more of the stories, so they get more of the line. */
+const LINE: readonly (readonly [year: number, at: number])[] = [
+  [FIRST_YEAR, 0],
+  [-1000, 0.1],
+  [1, 0.22],
+  [1000, 0.42],
+  [1500, 0.62],
+  [1800, 0.82],
+  [LAST_YEAR, 1],
+];
+
+/** Where a year stands on the line, from 0 to 1. */
+export function placeOnLine(year: number): number {
+  const i = LINE.findIndex(([y]) => year <= y);
+  const [y1, t1] = LINE[i < 0 ? LINE.length - 1 : i] ?? [0, 1];
+  const [y0, t0] = LINE[i < 0 ? LINE.length - 1 : Math.max(0, i - 1)] ?? [0, 1];
+  return y1 === y0 ? t1 : t0 + ((year - y0) / (y1 - y0)) * (t1 - t0);
+}
+
+/** The year at a place on the line; there was no year 0. */
+export function yearOnLine(at: number): number {
+  const i = Math.max(
+    1,
+    LINE.findIndex(([, t]) => at <= t),
+  );
+  const [y1, t1] = LINE[i] ?? [LAST_YEAR, 1];
+  const [y0, t0] = LINE[i - 1] ?? [FIRST_YEAR, 0];
+  const share = Math.max(0, Math.min(1, (at - t0) / (t1 - t0)));
+  return Math.round(y0 + share * (y1 - y0)) || 1;
+}

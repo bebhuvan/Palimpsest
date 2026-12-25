@@ -53,16 +53,17 @@ const last = $derived(entries[entries.length - 1]);
 
 <style>
   .chronicle {
-    margin-bottom: var(--s-9);
+    margin-top: 44px;
   }
   h2 {
     margin: 0;
-    font: var(--type-label);
-    color: var(--ink);
+    font: var(--type-heading);
+    letter-spacing: -0.01em;
   }
   .span {
     margin: var(--s-2) 0 var(--s-3);
-    font-size: var(--fs-data);
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
     color: var(--muted);
   }
   details {

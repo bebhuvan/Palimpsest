@@ -78,7 +78,7 @@ function sizeOn(flat: Projection, points: readonly Coords[]): number {
 export function planRealm(
   brief: PolityBrief,
   borders: readonly CliopatriaBorder[],
-): { sheet: RealmSheet; job: Job; shape: string } {
+): { sheet: RealmSheet; job: Job; shape: string; small: string } {
   const inOrder = borders.toSorted((a, b) => a.from - b.from);
   const widest = inOrder.toSorted(
     (a, b) => distance(a, brief.peakYear) - distance(b, brief.peakYear),
@@ -114,8 +114,9 @@ export function planRealm(
     },
     shapes: shapesOf(inOrder),
   });
-  const shape = land.length > 0 ? outline(land, project(viewOfLand(points, SMALL)), 4) : "";
-  return { sheet, job, shape };
+  const drawn = (fine: number) =>
+    land.length > 0 ? outline(land, project(viewOfLand(points, SMALL)), fine) : "";
+  return { sheet, job, shape: drawn(4), small: drawn(9) };
 }
 
 function shapesOf(borders: readonly CliopatriaBorder[]): RealmSheet["shapes"] {

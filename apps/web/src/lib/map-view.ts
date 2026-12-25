@@ -15,7 +15,18 @@ const scaleOf = (zoom: number, lat: number) =>
   (TILE_PX * 2 ** zoom) / (2 * Math.PI * Math.cos((lat * Math.PI) / 180));
 
 /** How large the globe stands at a zoom and latitude, in px. */
-export const globeRadius = (zoom: number, lat: number, h: number) => limbRadius(scaleOf(zoom, lat), h);
+export const globeRadius = (zoom: number, lat: number, h: number) =>
+  limbRadius(scaleOf(zoom, lat), h);
+
+/** Whether a name set in this box lies wholly on the globe, so that none hangs over its edge. */
+export function onGlobe(
+  box: { x: number; y: number; w: number; h: number },
+  rim: { x: number; y: number; r: number },
+): boolean {
+  return (
+    Math.hypot(Math.abs(box.x - rim.x) + box.w / 2, Math.abs(box.y - rim.y) + box.h / 2) < rim.r
+  );
+}
 
 /** The globe opens a little larger than its frame: on a phone it fills the width and more. */
 const OPENING_SHARE = { wide: 0.59, phone: 0.8 };
@@ -36,7 +47,10 @@ export interface Stance {
 }
 
 /** A running map's own stance, so that what is drawn for it can follow it. */
-export function stanceOf(m: { getCenter(): { lng: number; lat: number }; getZoom(): number }): Stance {
+export function stanceOf(m: {
+  getCenter(): { lng: number; lat: number };
+  getZoom(): number;
+}): Stance {
   const { lng, lat } = m.getCenter();
   return { center: [lng, lat], zoom: m.getZoom() };
 }

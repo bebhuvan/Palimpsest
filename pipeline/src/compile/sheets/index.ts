@@ -63,7 +63,7 @@ function planRealms(
     const file = join(api, "polities", `${r.slug}.json`);
     if (!existsSync(file)) return [];
     const brief = PolityBriefSchema.parse(readJson(file));
-    const { sheet, job, shape } = planRealm(
+    const { sheet, job, shape, small } = planRealm(
       brief,
       world.borders.filter((b) => b.name === r.name),
     );
@@ -72,7 +72,7 @@ function planRealms(
       doors: namedIn(brief, entities),
       wars: warsNaming(brief, conflicts).map((c) => ({ name: c.name, year: c.year })),
     };
-    return [{ slug: brief.slug, notes, job, sheet, shape }];
+    return [{ slug: brief.slug, notes, job, sheet, shape, small }];
   });
 }
 

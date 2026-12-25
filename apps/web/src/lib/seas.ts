@@ -148,11 +148,11 @@ export interface SeaLabel {
   ocean: boolean;
 }
 
-const SEA_LABEL_H = 20;
+export const SEA_LABEL_H = 20;
 const SEA_LABEL_MARGIN = 6;
 
 /** Rough set width of a sea name: 14px italic, wide-spaced for oceans. */
-function seaLabelWidth(name: string, ocean: boolean): number {
+export function seaLabelWidth(name: string, ocean: boolean): number {
   return name.length * (ocean ? 12 : 8.6);
 }
 

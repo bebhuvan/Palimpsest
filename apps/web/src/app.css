@@ -105,6 +105,8 @@
   --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
   --fs-title: clamp(32px, 3.3vw, 52px); /* panel title, section title */
+  --fs-timeyear: clamp(50px, 4.6vw, 68px); /* the year beside the atlas's line of time */
+  --fs-side: clamp(30px, 2.5vw, 40px); /* the head of the column beside the atlas */
   --fs-heading: clamp(20px, 1.6vw, 23px); /* a lens or card heading */
   --fs-item: 19.5px; /* a list row's title */
   --fs-lead: clamp(21px, 1.75vw, 25px); /* a story's first paragraph */
@@ -137,6 +139,8 @@
   --type-yearstop: 260 var(--fs-yearsm) / 0.9 var(--serif);
   --type-display: 340 var(--fs-display) / 1 var(--serif);
   --type-title: 340 var(--fs-title) / 1.06 var(--serif);
+  --type-timeyear: 260 var(--fs-timeyear) / 0.95 var(--serif);
+  --type-side: 360 var(--fs-side) / 1.05 var(--serif);
   --type-heading: 420 var(--fs-heading) / 1.22 var(--serif);
   --type-item: 420 var(--fs-item) / 1.22 var(--serif);
   --type-dek: 400 var(--fs-dek) / 1.42 var(--serif);

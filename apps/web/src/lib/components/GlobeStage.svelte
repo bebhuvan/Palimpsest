@@ -28,7 +28,6 @@ import {
   type OriginTrail,
   placeNoteShard,
   type PolityIndexEntry,
-  PolityTonesSchema,
   type StoryBeacon,
   type WikiLink,
   type WorldRegion,
@@ -58,13 +57,13 @@ import {
 import { DIAMOND, diamondSdf, MAP, polityToneExpression } from "#lib/glaze.ts";
 import { type CargoLeg, type MapView, nearYears, type ReadingItem } from "#lib/lens-reading.ts";
 import { loadDotNote } from "#lib/notes-client.ts";
-import { globeRadius, openingZoom, type Stance, stanceOf } from "#lib/map-view.ts";
-import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
+import { globeRadius, onGlobe, openingZoom, type Stance, stanceOf } from "#lib/map-view.ts";
+import { placeSeaLabels, SEA_LABEL_H, seaLabelWidth, SEAS, type SeaLabel } from "#lib/seas.ts";
 import FirstLand from "./FirstLand.svelte";
 import Icon from "./Icon.svelte";
 import type { ChronicleEntry } from "#lib/lens-chronicle.ts";
 import ModelNote from "./ModelNote.svelte";
-import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
+import { loadGroundManifest, loadPolitiesIndex, loadRealmTones, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
   index: AtlasIndex;
@@ -786,9 +785,7 @@ function syncDataToMap() {
     if (map.getLayer(id)) map.setFilter(id, polityFilter);
   }
   const focusFilter = buildFocusFilter(year, focusName);
-  for (const id of ["polity-focus", "focus-edge"]) {
-    if (map.getLayer(id)) map.setFilter(id, focusFilter);
-  }
+  if (map.getLayer("focus-edge")) map.setFilter("focus-edge", focusFilter);
 
   if (map.getLayer("detail-lines")) {
     map.setFilter("detail-lines", buildDetailFilter(year));
@@ -821,7 +818,7 @@ function syncDataToMap() {
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
   // The tints belong to the map of who ruled; for every other subject the land is bare plaster.
-  const washes = lens !== "peoples" ? 0 : activeDossier ? 0.5 : 1;
+  const washes = lens === "peoples" ? 1 : 0;
   if (map.getLayer("polities-fill")) map.setPaintProperty("polities-fill", "fill-opacity", washes);
   if (map.getLayer("polities-rim")) map.setPaintProperty("polities-rim", "line-opacity", washes * 0.8);
 
@@ -858,13 +855,13 @@ let keyOpen = $state(false);
 /** What the marks on this map mean, in the order they matter. */
 const keyRows = $derived<[string, string][]>([
   ...(lens === "peoples" ? ([["wash", "A realm, inside its border"]] as [string, string][]) : []),
-  ["number", "In the list beside the map"],
   ...(lens === "peoples"
     ? ([
         ["town", "A city, larger for more people"],
         ["tongue", "Where a language is spoken"],
       ] as [string, string][])
     : ([
+        ["number", "In the list beside the map"],
         ["dot", "Something from this year"],
         ["dot faint", "Shortly before or after"],
       ] as [string, string][])),
@@ -880,6 +877,13 @@ function drawLimb(m: MapLibreMap) {
   const r = globeRadius(m.getZoom(), m.getCenter().lat, m.getContainer().clientHeight);
   limbEl.hidden = projection !== "globe" || r > LIMB_MAX_PX || m.getPitch() > 1;
   limbEl.style.width = `${2 * r}px`;
+}
+
+/** The globe's outline on the screen, or null on a flat or tilted map, which has none. */
+function rimOf(m: MapLibreMap) {
+  if (projection !== "globe" || m.getPitch() > 1) return null;
+  const { clientWidth: w, clientHeight: h } = m.getContainer();
+  return { x: w / 2, y: h / 2, r: globeRadius(m.getZoom(), m.getCenter().lat, h) };
 }
 
 $effect(() => {
@@ -1122,7 +1126,7 @@ function refreshFocus() {
     return;
   }
   const hit = map.queryRenderedFeatures(map.project(activeDossier.coords), {
-    layers: ["polities-fill", "polity-focus"],
+    layers: ["polities-fill"],
   })[0];
   const name = hit?.properties?.name;
   focusName = typeof name === "string" ? name : null;
@@ -1171,6 +1175,7 @@ function refreshLabels() {
   const candidates = politiesForLabels
     .filter((p) => p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
+  const rim = rimOf(map);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
   const covers = mapCovers(map.getContainer());
   const limit = Math.min(LABEL_MAX, Math.max(LABEL_MIN, Math.round((viewW * viewH) / LABEL_AREA_PX)));
@@ -1186,13 +1191,14 @@ function refreshLabels() {
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
     const box = { x: pt.x, y: pt.y, w: longest * charW[size] + 10, h: lines.length * lineH[size] + 6 };
+    if (rim && !onGlobe(box, rim)) continue;
     // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
     if (box.y - box.h / 2 < 0 || box.y + box.h / 2 > viewH) continue;
     if (placed.some((q) => overlaps(q, box)) || covers.some((q) => overlaps(q, box))) continue;
     // Only now the hit-test, one point at a time: it is the costly step, and most candidates
     // have already fallen off the edge or under a larger name.
-    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
+    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill"] })[0];
     if (under?.properties?.name !== p.name) continue;
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
@@ -1216,13 +1222,13 @@ function refreshSeas(taken: readonly Box[]) {
     const pt = map.project(sea.at);
     candidates.push({ name: sea.name, x: pt.x, y: pt.y, ocean: Boolean(sea.ocean) });
   }
-  seaLabels = placeSeaLabels(candidates, taken, { width, height });
+  const rim = rimOf(map);
+  const onSea = rim ? candidates.filter((s) => onGlobe({ ...s, w: seaLabelWidth(s.name, s.ocean), h: SEA_LABEL_H }, rim)) : candidates;
+  seaLabels = placeSeaLabels(onSea, taken, { width, height });
 }
 
 async function loadPolityTones(m: MapLibreMap) {
-  const res = await fetch(dataUrl("/api/v1/polity-tones.json"));
-  if (!res.ok) throw new Error(`polity-tones.json ${res.status}`);
-  const { tones } = PolityTonesSchema.parse(await res.json());
+  const tones = await loadRealmTones();
   m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
   m.setPaintProperty("polities-rim", "line-color", polityToneExpression(tones, MAP.toneEdges) as never);
   m.setPaintProperty("polities-line", "line-color", polityToneExpression(tones, MAP.toneBorders) as never);
@@ -1351,14 +1357,6 @@ onMount(() => {
         layout: { "line-join": "round" },
         // The wash gathered along the inside of the border, as a brush leaves it.
         paint: { "line-color": MAP.toneEdges[0], "line-width": 5, "line-offset": 2.5, "line-blur": 3, "line-opacity": 0 },
-      },
-      {
-        id: "polity-focus",
-        type: "fill",
-        source: "polities-src",
-        "source-layer": "polities",
-        filter: buildFocusFilter(year, null),
-        paint: { "fill-color": MAP.ink, "fill-opacity": 0.07 },
       },
       ...(index.tiles.reliefFile || index.tiles.reliefTemplate
         ? [
@@ -2184,8 +2182,8 @@ onMount(() => {
     height: var(--touch);
     padding: 0;
     border: 0;
-    background: none;
-    color: #121417;
+    background: light-dark(transparent, var(--paper));
+    color: var(--ink);
     cursor: pointer;
   }
   .nearer svg {
@@ -2203,6 +2201,10 @@ onMount(() => {
     bottom: 12px;
     z-index: 5;
     font-family: var(--sans);
+    color: var(--ink);
+    /* The map is a sheet of white paper by day and by night; only by night do its tools need ground. */
+    background: light-dark(transparent, var(--paper));
+    text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
   }
   .ways {
     display: flex;
@@ -2214,8 +2216,7 @@ onMount(() => {
     border: 0;
     background: none;
     font: 500 var(--fs-ui) / 1.4 var(--sans);
-    color: #121417;
-    text-shadow: var(--halo);
+    color: inherit;
     cursor: pointer;
   }
   .ways button:hover,
@@ -2227,8 +2228,7 @@ onMount(() => {
     margin: 0;
     font-size: var(--fs-micro);
     line-height: 1.5;
-    color: #4a5059;
-    text-shadow: var(--halo);
+    color: var(--grey);
   }
   .credit a {
     color: inherit;

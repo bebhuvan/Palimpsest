@@ -24,14 +24,14 @@ interface Props {
 
 const { lens, year, reading, loading, onHover, onChoose, onFollow, onTravel, onWholeWorld }: Props = $props();
 
-/** The one question each lens is for, asked before it is answered. */
-const QUESTION: Record<MapLens, string> = {
-  peoples: "Who ruled, and what was rising or falling?",
-  routes: "What was moving, and how far did it go?",
-  beliefs: "Where did people pray, study and write?",
-  shocks: "What was breaking people’s lives apart?",
-  craft: "What were people making and working out?",
-  voices: "Who can we still hear?",
+/** What each way of looking shows, said plainly. */
+const HEAD: Record<MapLens, string> = {
+  peoples: "Who ruled",
+  routes: "What moved",
+  beliefs: "What people believed",
+  shocks: "Who fought",
+  craft: "What was worked out",
+  voices: "Who wrote it down",
 };
 </script>
 
@@ -42,10 +42,8 @@ const QUESTION: Record<MapLens, string> = {
   </button>
 {/snippet}
 
-<section class="reading" style:--pin={`var(--lens-${lens})`} aria-label={`${LENS_NAME[lens]} in ${yearLabel(year)}`} aria-busy={loading}>
-  <div class="head">
-    <h1 class="label">{LENS_NAME[lens]}, {yearLabel(year)}</h1>
-  </div>
+<section class="reading" aria-label={`${LENS_NAME[lens]} in ${yearLabel(year)}`} aria-busy={loading}>
+  <h1>{HEAD[lens]} in {yearLabel(year)}</h1>
 
   {#if reading.place}
     <p class="place">
@@ -53,8 +51,6 @@ const QUESTION: Record<MapLens, string> = {
       <button type="button" class="reset" onclick={onWholeWorld}>Show the whole world</button>
     </p>
   {/if}
-
-  <p class="question">{QUESTION[lens]}</p>
 
   {#if loading}
     <p class="lead waiting">Reading the map…</p>
@@ -85,7 +81,7 @@ const QUESTION: Record<MapLens, string> = {
     {/if}
 
     {#if reading.cargo.length > 0}
-      <h2 class="label sub">On their way in {yearLabel(year)}</h2>
+      <h2>On their way in {yearLabel(year)}</h2>
       <ul class="cargo">
         {#each reading.cargo as leg (leg.slug)}
           <li>
@@ -108,17 +104,16 @@ const QUESTION: Record<MapLens, string> = {
 </section>
 
 <style>
-  .reading {
-    margin-bottom: var(--s-9);
-  }
-  .label {
-    font: var(--type-label);
-    color: var(--ink);
+  h1 {
     margin: 0;
+    font: var(--type-side);
+    letter-spacing: -0.026em;
+    text-wrap: balance;
   }
-  .head {
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
+  h2 {
+    margin: 38px 0 6px;
+    font: var(--type-heading);
+    letter-spacing: -0.01em;
   }
   button {
     padding: 0;
@@ -147,16 +142,10 @@ const QUESTION: Record<MapLens, string> = {
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
   }
-  .question {
-    margin: var(--s-4) 0 0;
+  .lead {
+    margin: 14px 0 var(--s-3);
     font-family: var(--serif);
     font-size: var(--fs-small);
-    color: var(--muted);
-  }
-  .lead {
-    margin: var(--s-2) 0 var(--s-2);
-    font-family: var(--serif);
-    font-size: var(--fs-text);
     line-height: 1.5;
     color: var(--reading);
     text-wrap: pretty;
@@ -186,7 +175,7 @@ const QUESTION: Record<MapLens, string> = {
     place-items: center;
     width: 22px;
     height: 22px;
-    border: 1.5px solid var(--pin);
+    border: 1.3px solid var(--ink);
     border-radius: 50%;
     font: var(--type-label);
     font-variant-numeric: lining-nums tabular-nums;
@@ -196,8 +185,8 @@ const QUESTION: Record<MapLens, string> = {
     color: var(--muted);
   }
   .entries button:hover .pin {
-    background: var(--pin);
-    color: #fff;
+    background: var(--ink);
+    color: var(--paper);
   }
   .words {
     display: flex;
@@ -224,11 +213,6 @@ const QUESTION: Record<MapLens, string> = {
     font-family: var(--serif);
     font-size: var(--fs-data);
     color: var(--muted);
-  }
-  .sub {
-    margin-top: var(--s-6);
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--line);
   }
   .cargo button {
     display: flex;

@@ -1,38 +1,41 @@
 <script lang="ts">
-import CultureDoor from "#lib/components/CultureDoor.svelte";
-import Icon from "#lib/components/Icon.svelte";
-import { type ArchivesIndex, bareTitle, BeaconsIndexSchema, type ConnectionArc, type Coords, CoordsSchema, type Dossier, DossierSchema, type DossierSummary, EntitySummariesSchema, type EntitySummary, formatYear, GlobalArcsSchema, type GroundDrillResponse, type HistoricalBeliefSite, HistoricalBeliefSitesSchema, HistoricalCitiesSchema, type HistoricalCity, type HistoricalConflict, HistoricalDiscoveriesSchema, type HistoricalDiscovery, type HistoricalVoice, HistoricalVoicesSchema, isYearInSpan, type LanguagePoint, LanguagePointsSchema, type LensSpans, LensSpansSchema, MAP_LENSES, type MapLens, MapLensSchema, type MuseumArchivesShard, MuseumArchivesShardSchema, type OriginTrail, OriginTrailSchema, type OriginTrailSummary, type PolityBrief, type PolityIndexEntry, REGION_LABELS, type SearchHit, type StoryBeacon, TrailsIndexSchema, type VoicesArchivesShard, VoicesArchivesShardSchema, type VolumesArchivesShard, VolumesArchivesShardSchema, type Year, YearSchema } from "@palimpsest/schema";
+import { type ArchivesIndex, bareTitle, BeaconsIndexSchema, type ConnectionArc, type Coords, CoordsSchema, type Dossier, DossierSchema, type DossierSummary, EntitySummariesSchema, type EntitySummary, formatYear, GlobalArcsSchema, type GroundDrillResponse, type HistoricalBeliefSite, HistoricalBeliefSitesSchema, HistoricalCitiesSchema, type HistoricalCity, type HistoricalConflict, HistoricalDiscoveriesSchema, type HistoricalDiscovery, type HistoricalVoice, HistoricalVoicesSchema, isYearInSpan, type LanguagePoint, LanguagePointsSchema, type LensSpans, LensSpansSchema, MAP_LENSES, type MapLens, MapLensSchema, type MuseumArchivesShard, MuseumArchivesShardSchema, type OriginTrail, OriginTrailSchema, type OriginTrailSummary, type PolityBrief, type PolityIndexEntry, REGION_LABELS, type RealmSheet, type SearchHit, type StoryBeacon, TrailsIndexSchema, type VoicesArchivesShard, VoicesArchivesShardSchema, type VolumesArchivesShard, VolumesArchivesShardSchema, type Year, YearSchema } from "@palimpsest/schema";
 import { onDestroy, onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
 import AtlasTopBar from "#lib/components/AtlasTopBar.svelte";
-import DossierStudio from "#lib/components/DossierStudio.svelte";
 import GlobeStage from "#lib/components/GlobeStage.svelte";
-import GroundDrillPanel from "#lib/components/GroundDrillPanel.svelte";
 import LensChronicle from "#lib/components/LensChronicle.svelte";
-import LensPanel from "#lib/components/LensPanel.svelte";
+import GroundPanel from "#lib/components/GroundPanel.svelte";
+import LensRow from "#lib/components/LensRow.svelte";
+import RealmPanel from "#lib/components/RealmPanel.svelte";
+import SidePart from "#lib/components/SidePart.svelte";
+import SideRow from "#lib/components/SideRow.svelte";
+import Thumb from "#lib/components/Thumb.svelte";
+import SiteFooter from "#lib/components/SiteFooter.svelte";
+import StoryPanel from "#lib/components/StoryPanel.svelte";
+import TimeLine from "#lib/components/TimeLine.svelte";
+import TrailPanel from "#lib/components/TrailPanel.svelte";
+import YearPanel from "#lib/components/YearPanel.svelte";
+import type { AtlasSide } from "#lib/atlas-side.ts";
 import LensReading from "#lib/components/LensReading.svelte";
 import PlayPanel from "#lib/components/PlayPanel.svelte";
-import YearColumn from "#lib/components/YearColumn.svelte";
-import PolityStudio from "#lib/components/PolityStudio.svelte";
-import { countWord } from "#lib/dossier-view.ts";
-import { LENS_NAME } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import { type ChronicleEntry, chronicle, journey } from "#lib/lens-chronicle.ts";
 import { type CargoLeg, type MapView, placeInView, type ReadingItem, readLens } from "#lib/lens-reading.ts";
 import { Playback } from "#lib/playback.svelte.ts";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
-import TimeScrubber from "#lib/components/TimeScrubber.svelte";
 import {
   findPolityEntry,
   loadAllConflicts,
   loadPolitiesIndex,
   loadPolityBrief,
+  loadRealmTones,
   queryGround,
 } from "#lib/runtime-client.ts";
 import { breadcrumbLd, PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
-import { coverage, FIRST_YEAR, yearLabel } from "#lib/time-bar.ts";
+import { coverage, FIRST_YEAR, LAST_YEAR, yearLabel } from "#lib/time-bar.ts";
 import type { PageData } from "./$types";
 
 interface Props {
@@ -41,36 +44,14 @@ interface Props {
 
 const { data }: Props = $props();
 
-type SheetSnap = "peek" | "half" | "full";
-// Phone sheet geometry; the CSS for .workbench[data-sheet] uses the same three heights.
-const SHEET_PEEK_PX = 52;
-const SHEET_HALF_FRACTION = 0.42;
-const MOBILE_HEADER_PX = 60;
-const SHEET_DRAG_SLOP_PX = 6;
-const SHEET_FLICK_PX_PER_MS = 0.5;
-
-
-let year = $state<Year>(1543);
-let lens = $state<MapLens>("routes");
+/** The atlas opens on a world without a stretch of blank map: every inhabited continent has realms in 1400. */
+let year = $state<Year>(1400);
+let lens = $state<MapLens>("peoples");
 let activeDossier = $state.raw<Dossier | null>(null);
 let activeTrail = $state.raw<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "closed">("closed");
-let mobileSnap = $state<SheetSnap>("peek");
-// Phone layout: the year dock rides on top of the story sheet; both are measured or dragged here.
-let dockHeight = $state(150);
 let sidePaneEl = $state<HTMLElement | null>(null);
-let dragSheetPx = $state<number | null>(null);
-let sheetDrag: {
-  startY: number;
-  startPx: number;
-  samples: { y: number; t: number }[];
-  target: HTMLElement;
-  pointerId: number;
-} | null = null;
-// A drag ends with a click on some browsers and not on others; a click this soon after a drag is
-// the drag's own and must not also open a link or cycle the sheet.
-let suppressClickUntil = 0;
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
 // Loaded data is .raw: it is only ever replaced whole, and deep proxies over thousands of records
@@ -100,20 +81,9 @@ let groundPin = $state<Coords | null>(null);
 let landSpot = $state.raw<Coords | null>(null);
 let groundLoading = $state(false);
 let activePolity = $state.raw<PolityBrief | null>(null);
+let activeSheet = $state.raw<RealmSheet | null>(null);
 let activePolityEntry = $state.raw<PolityIndexEntry | null>(null);
 let polityLoading = $state(false);
-let hostBrief = $state.raw<PolityBrief | null>(null);
-let hostBriefLoading = $state(false);
-let drillMode = $state(false);
-/** The map across the whole width, both side columns folded away (desktop; the toolbar's last button). */
-let fullMap = $state(false);
-// Opening anything in the side pane (a story, a realm, a ground report, or the same story again
-// by Back) brings the columns back, or it would open out of sight. Turning full map on with a
-// panel already open still folds it away: none of these change then.
-$effect(() => {
-  const opened = studioMode !== "closed" && (activeDossier ?? activePolity ?? activePolityEntry ?? groundPin);
-  if (opened) fullMap = false;
-});
 let peekSlug = $state<string | null>(null);
 const peekSummary = $derived(
   peekSlug
@@ -125,7 +95,6 @@ let nonce = 0;
 let fetchSeq = 0;
 let groundSeq = 0;
 let politySeq = 0;
-let hostBriefSeq = 0;
 let trailSeq = 0;
 let recentSurprises: string[] = [];
 let museumPromise: Promise<MuseumArchivesShard | null> | null = null;
@@ -372,33 +341,9 @@ function clearGroundState() {
 function clearPolityState() {
   politySeq += 1;
   activePolity = null;
+  activeSheet = null;
   activePolityEntry = null;
   polityLoading = false;
-}
-
-function clearHostBriefState() {
-  hostBriefSeq += 1;
-  hostBrief = null;
-  hostBriefLoading = false;
-}
-
-async function loadHostBriefForDossier(dossier: Dossier): Promise<void> {
-  const slug = dossier.hostPolitySlug;
-  if (!slug) {
-    clearHostBriefState();
-    return;
-  }
-  const seq = ++hostBriefSeq;
-  hostBrief = null;
-  hostBriefLoading = true;
-  void ensureConflictsLoaded();
-  try {
-    const brief = await loadPolityBrief(slug);
-    if (seq !== hostBriefSeq) return;
-    hostBrief = brief;
-  } finally {
-    if (seq === hostBriefSeq) hostBriefLoading = false;
-  }
 }
 
 function clearTrailState() {
@@ -413,19 +358,18 @@ function clearTrailState() {
 const nearYear = $derived(
   [...hydratedIndex.dossiers]
     .sort((a, b) => scoreDossierForYearAndLens(a, year, lens) - scoreDossierForYearAndLens(b, year, lens))
-    .slice(0, 5)
-    .map((d) => ({ d, gap: d.focalYear - year })),
+    .slice(0, 6),
 );
-const nearRegions = $derived(new Set(nearYear.map((n) => n.d.region)).size);
+const storyYears = $derived(hydratedIndex.dossiers.map((d) => d.focalYear));
 const TABLE_OBJECTS: ReadonlyArray<{ slug: string; label: string }> = [
   { slug: "coffee-and-sugar", label: "Coffee" },
-  { slug: "salt-caravans-and-monopolies", label: "Pinch of Salt" },
-  { slug: "paper-and-print", label: "Sheet of Paper" },
+  { slug: "salt-caravans-and-monopolies", label: "Salt" },
+  { slug: "paper-and-print", label: "Paper" },
   { slug: "glass-sand-cristallo-mirrors", label: "Mirror" },
   { slug: "soap-alkali-aleppo-castile", label: "Soap" },
-  { slug: "chili-pepper-plot", label: "Chili Pepper" },
+  { slug: "chili-pepper-plot", label: "Chili" },
   { slug: "eyeglasses-optics-and-lenses", label: "Spectacles" },
-  { slug: "how-zero-reached-you", label: "Digit Zero" },
+  { slug: "how-zero-reached-you", label: "The number zero" },
 ];
 const TABLE_OBJECT_SLUGS = new Set(TABLE_OBJECTS.map((o) => o.slug));
 
@@ -436,23 +380,23 @@ const tableObjects = $derived(
     return trail ? [{ ...obj, trail }] : [];
   }),
 );
-const featuredTrails = $derived.by(() => {
-  const nonTable = hydratedIndex.trails.filter((t) => !TABLE_OBJECT_SLUGS.has(t.slug));
-  const pool = nonTable.length >= 8 ? nonTable : hydratedIndex.trails;
-  const matched = pool.filter((t) => t.lenses.includes(lens));
-  const rest = pool.filter((t) => !t.lenses.includes(lens));
-  return [...matched, ...rest].slice(0, 8);
-});
-const gapLabel = (gap: number) =>
-  gap === 0 ? "this year" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "year" : "years"} ${gap > 0 ? "later" : "earlier"}`;
-
 /* What each lens holds in each year. The realms and the span lists are asked for once the page is
    idle, out of first paint's way; the globe's labels share the realm index. */
 let realmList = $state.raw<PolityIndexEntry[]>([]);
 let lensSpans = $state.raw<LensSpans | null>(null);
+/** Outlines, faces and pictures for the column beside the map. */
+let side = $state.raw<AtlasSide | null>(null);
+let tones = $state.raw<ReadonlyMap<string, number>>(new Map());
 onMount(() => {
   const load = () => {
     void loadPolitiesIndex().then((list) => (realmList = list));
+    loadRealmTones().then(
+      (lists) => (tones = new Map(lists.flatMap((names, tone) => names.map((name) => [name, tone] as const)))),
+      (err: unknown) => console.error("Realm colours unavailable", err),
+    );
+    void fetch("/atlas/side.json").then(async (res) => {
+      if (res.ok) side = (await res.json()) as AtlasSide;
+    });
     void lazyFetchValidated(
       "/api/v1/lens-spans.json",
       (raw) => LensSpansSchema.parse(raw),
@@ -477,19 +421,6 @@ const lensCoverage = $derived<Record<MapLens, Int32Array | null>>({
   craft: lensSpans && coverage(lensSpans.craft),
   voices: lensSpans && coverage(lensSpans.voices),
 });
-const lensCounts = $derived(
-  Object.fromEntries(MAP_LENSES.map((l) => [l, lensCoverage[l]?.[year - FIRST_YEAR] ?? null])) as Record<
-    MapLens,
-    number | null
-  >,
-);
-const realms = $derived(lensCounts.peoples);
-
-/** The time bar's shape: the chosen lens through all of history, or the stories until it loads. */
-const storyCoverage = $derived(
-  coverage([...hydratedIndex.beacons.map((b) => b.yearSpan), ...globalArcs.map((a) => a.yearSpan)]),
-);
-const density = $derived(lensCoverage[lens] ?? storyCoverage);
 const LENS_UNIT: Record<MapLens, [string, string]> = {
   peoples: ["realm", "realms"],
   routes: ["route", "routes"],
@@ -499,8 +430,8 @@ const LENS_UNIT: Record<MapLens, [string, string]> = {
   voices: ["voice", "voices"],
 };
 const tally = $derived.by(() => {
-  const n = lensCounts[lens];
-  return n === null ? "" : `${n.toLocaleString("en")} ${LENS_UNIT[lens][n === 1 ? 0 : 1]}`;
+  const n = lensCoverage[lens]?.[year - FIRST_YEAR];
+  return n === undefined ? "" : `${n === 0 ? "no" : n.toLocaleString("en")} ${LENS_UNIT[lens][n === 1 ? 0 : 1]}`;
 });
 
 /* The lens's reading of the year, for the whole world or for the part the reader has moved to. */
@@ -536,7 +467,6 @@ function togglePlay() {
     return;
   }
   closeAll();
-  mobileSnap = "peek";
   player.start();
 }
 $effect(() => {
@@ -561,7 +491,6 @@ function chooseItem(item: ReadingItem) {
     void openPolity(item.key, item.coords);
     return;
   }
-  mobileSnap = "peek";
   chosenItem = { item, nonce: ++nonce };
 }
 
@@ -581,41 +510,10 @@ function travelTo(next: Year) {
 function showWholeWorld() {
   const center = mapView?.center ?? [45, 22];
   mapView = null;
-  flyTarget = { coords: center as Coords, zoom: 2.05, nonce: ++nonce };
+  flyTarget = { coords: center as Coords, zoom: 1.6, nonce: ++nonce };
 }
 
 const followCargo = (leg: CargoLeg) => void startTrail(leg.slug, leg.stepIdx);
-
-/* The list a story was opened from, kept as it stood, so the reading panel's pager steps along
-   it even though opening a story moves the year and reorders "Stories near". */
-let readingList = $state.raw<DossierSummary[]>([]);
-const pager = $derived.by(() => {
-  const slug = activeDossier?.slug;
-  const index = readingList.findIndex((d) => d.slug === slug);
-  if (index < 0) return undefined;
-  const go = (i: number) => {
-    const d = readingList[i];
-    if (d) void openDossier(d.slug, d.focalYear);
-  };
-  return { index, total: readingList.length, onPrev: () => go(index - 1), onNext: () => go(index + 1) };
-});
-
-/** By chance: one story from this stretch of time that the list above does not already show. */
-let chanceTurn = $state(0);
-const chance = $derived.by(() => {
-  const listed = new Set(nearYear.map((n) => n.d.slug));
-  const pool = hydratedIndex.beacons.filter(
-    (b) => Math.abs(b.year - year) <= 150 && !listed.has(b.dossierSlug),
-  );
-  const wide = pool.length > 0 ? pool : hydratedIndex.beacons.filter((b) => !listed.has(b.dossierSlug));
-  return wide.length === 0 ? null : (wide[(Math.abs(year) * 7 + chanceTurn * 13) % wide.length] ?? null);
-});
-
-/** A story row's meta line: where, and its lens when it is seen through only one. */
-const rowMeta = (d: DossierSummary) =>
-  d.lenses.length === 1 && d.lenses[0]
-    ? `${REGION_LABELS[d.region]} · ${LENS_NAME[d.lenses[0]]}`
-    : REGION_LABELS[d.region];
 
 // Which panel the side pane shows. When it changes the pane starts at its top: a story opened
 // from halfway down the year's list used to open halfway down the story.
@@ -629,115 +527,55 @@ const panelKey = $derived(
   ].join("|"),
 );
 
+/** On a phone the column lies under the map, in one page. */
+const stacked = () => window.matchMedia("(max-width: 860px)").matches;
 $effect(() => {
   panelKey;
   sidePaneEl?.scrollTo({ top: 0 });
+  // Something opened from far down the page would otherwise open above what is on the screen.
+  if (stacked() && sidePaneEl && sidePaneEl.getBoundingClientRect().top < 0) sidePaneEl.scrollIntoView();
 });
 
-function cycleSheet() {
-  mobileSnap = mobileSnap === "peek" ? "half" : mobileSnap === "half" ? "full" : "peek";
+/** Shows a place on the map, which on a phone may have been scrolled out of sight. */
+function showOnMap(coords: Coords, zoom: number) {
+  if (stacked()) window.scrollTo({ top: 0, behavior: "smooth" });
+  flyTarget = { coords, zoom, nonce: ++nonce };
 }
 
-/** Pixel heights of the three resting points, matching the CSS for `data-sheet` below. */
-function sheetSnapHeights(): Record<SheetSnap, number> {
-  const vh = window.innerHeight;
-  // The sheet's bottom padding is the phone's home-indicator inset; the CSS peek adds it too.
-  const safeBottom = sidePaneEl ? Number.parseFloat(getComputedStyle(sidePaneEl).paddingBottom) || 0 : 0;
-  const peek = SHEET_PEEK_PX + safeBottom;
-  return {
-    peek,
-    half: Math.round(vh * SHEET_HALF_FRACTION),
-    full: Math.max(peek, vh - MOBILE_HEADER_PX - dockHeight),
-  };
+/** What is open, by name: on a phone it stands over the time line and leads down to its telling. */
+const openName = $derived(
+  activeTrail?.title ??
+    (studioMode === "closed"
+      ? null
+      : activeDossier
+        ? bareTitle(activeDossier.title)
+        : (activePolity?.name ?? activePolityEntry?.name ?? (groundPin ? "This ground" : null))),
+);
+
+function backToYear() {
+  closeAll();
+  highlightedArcId = null;
+  syncUrl("push");
 }
 
-/** True where the story sheet is drawn: phones upright and narrow tablets, not desktops or phones on their side. */
-function sheetLayout(): boolean {
-  return (
-    window.matchMedia("(max-width: 860px)").matches &&
-    !window.matchMedia("(max-height: 500px) and (orientation: landscape)").matches
-  );
+/** Moving through time puts a story or a trail away, for each has years of its own; a place stays open. */
+function moveTo(next: Year) {
+  player.pause(true);
+  if (activeDossier || activeTrail) closeAll();
+  year = next;
 }
-
-/** How much of the map the raised sheet hides on a phone. */
-function coveredBottom(): number {
-  if (!sheetLayout() || mobileSnap === "peek") return 0;
-  // A sheet raised all the way leaves no map to centre on; the place waits where half would put it.
-  const { half, peek } = sheetSnapHeights();
-  return half - peek;
+function settleOn(next: Year) {
+  moveTo(next);
+  syncUrl("replace");
+  if (groundPin === null) return;
+  const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
+  void drillGround(groundPin, next, "replace", 4.2, false, keep);
 }
+const nextYearTo = (by: 1 | -1) => (year + by === 0 ? by : Math.max(FIRST_YEAR, Math.min(LAST_YEAR, year + by))) as Year;
 
-function onSheetHandleDown(event: PointerEvent) {
-  if (!sheetLayout()) return;
-  const startPx = sheetSnapHeights()[mobileSnap];
-  sheetDrag = {
-    startY: event.clientY,
-    startPx,
-    samples: [{ y: event.clientY, t: event.timeStamp }],
-    target: event.currentTarget as HTMLElement,
-    pointerId: event.pointerId,
-  };
-}
-
-/** The peeking sheet is a grip as a whole: a finger can take it anywhere, not only by the bar. */
-function onSheetPaneDown(event: PointerEvent) {
-  if (mobileSnap === "peek") onSheetHandleDown(event);
-}
-
-function onSheetHandleMove(event: PointerEvent) {
-  if (!sheetDrag) return;
-  const dy = event.clientY - sheetDrag.startY;
-  if (dragSheetPx === null && Math.abs(dy) < SHEET_DRAG_SLOP_PX) return;
-  // Captured only once it is a drag, so a plain tap still reaches the link under the finger.
-  if (!sheetDrag.target.hasPointerCapture(sheetDrag.pointerId)) {
-    sheetDrag.target.setPointerCapture(sheetDrag.pointerId);
-  }
-  sheetDrag.samples.push({ y: event.clientY, t: event.timeStamp });
-  // Keep ~100 ms of movement: one jittery frame must not decide whether a swipe was a flick.
-  while (sheetDrag.samples.length > 2 && event.timeStamp - (sheetDrag.samples[0]?.t ?? 0) > 100) {
-    sheetDrag.samples.shift();
-  }
-  const { peek, full } = sheetSnapHeights();
-  dragSheetPx = Math.min(full, Math.max(peek, sheetDrag.startPx - dy));
-}
-
-function onSheetHandleUp() {
-  const drag = sheetDrag;
-  sheetDrag = null;
-  if (!drag || dragSheetPx === null) return;
-  const heights = sheetSnapHeights();
-  const order: SheetSnap[] = ["peek", "half", "full"];
-  const current = dragSheetPx;
-  // A flick carries the sheet on in its direction; a slow release settles on the nearest stop.
-  let next = order.reduce((best, snap) =>
-    Math.abs(heights[snap] - current) < Math.abs(heights[best] - current) ? snap : best,
-  );
-  const first = drag.samples[0];
-  const last = drag.samples[drag.samples.length - 1];
-  const velocity = first && last && last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
-  if (Math.abs(velocity) > SHEET_FLICK_PX_PER_MS) {
-    const upward = velocity < 0;
-    const beyond = order.filter((snap) => (upward ? heights[snap] > current : heights[snap] < current));
-    next = (upward ? beyond[0] : beyond[beyond.length - 1]) ?? next;
-  }
-  mobileSnap = next;
-  dragSheetPx = null;
-  suppressClickUntil = performance.now() + 400;
-}
-
-function onSheetHandleClick() {
-  // Only a plain tap (or Enter) cycles the sheet, never the click that ends a drag.
-  if (performance.now() < suppressClickUntil) return;
-  cycleSheet();
-}
-
-/** A tap on the peeking sheet raises it to half, where its words can be read and its links used. */
-function onSheetPaneClickCapture(event: MouseEvent) {
-  const afterDrag = performance.now() < suppressClickUntil;
-  if (!afterDrag && (mobileSnap !== "peek" || !sheetLayout())) return;
-  event.preventDefault();
-  event.stopPropagation();
-  if (!afterDrag) mobileSnap = "half";
+function goTo(next: Year, look: MapLens) {
+  selectLens(look);
+  travelTo(next);
 }
 
 function buildUrlQuery(): string {
@@ -795,16 +633,13 @@ async function openDossier(
   const seq = ++fetchSeq;
   clearGroundState();
   clearPolityState();
-  clearHostBriefState();
   clearTrailState();
   if (jumpYear !== undefined) year = jumpYear;
   const loaded = await loadDossier(slug);
   if (!loaded || seq !== fetchSeq) return false;
   activeDossier = loaded;
-  void loadHostBriefForDossier(loaded);
   if (jumpYear === undefined) year = loaded.focalYear;
   if (studioMode === "closed") studioMode = "split";
-  mobileSnap = "half";
   highlightedArcId = null;
   flyTarget = {
     coords: focusCoords ?? loaded.coords,
@@ -825,14 +660,12 @@ async function drillGround(
 ): Promise<void> {
   const seq = ++groundSeq;
   activeDossier = null;
-  clearHostBriefState();
   clearTrailState();
   highlightedArcId = null;
   if (!keepPolity) clearPolityState();
   if (targetYear !== year) year = targetYear;
   groundPin = coords;
   studioMode = "split";
-  mobileSnap = "half";
   groundLoading = true;
   if (fly) {
     flyTarget = { coords, zoom, nonce: ++nonce };
@@ -868,15 +701,13 @@ async function openPolity(
 ): Promise<void> {
   const seq = ++politySeq;
   activeDossier = null;
-  clearHostBriefState();
   clearTrailState();
   highlightedArcId = null;
   polityLoading = true;
   activePolity = null;
+  activeSheet = null;
   activePolityEntry = null;
   studioMode = "split";
-  mobileSnap = "half";
-  void ensureConflictsLoaded();
   const resolvedYear = targetYear ?? year;
   if (targetYear !== undefined) year = targetYear;
 
@@ -901,9 +732,10 @@ async function openPolity(
       true,
       true,
     );
-    const brief = await briefPromise;
+    const record = await briefPromise;
     if (seq !== politySeq) return;
-    activePolity = brief;
+    activePolity = record?.brief ?? null;
+    activeSheet = record?.sheet ?? null;
   } finally {
     if (seq === politySeq) polityLoading = false;
   }
@@ -925,7 +757,6 @@ async function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "repl
   if (!found || seq !== trailSeq) return;
   clearGroundState();
   clearPolityState();
-  clearHostBriefState();
   activeDossier = null;
   studioMode = "closed";
   activeTrail = found;
@@ -1189,7 +1020,6 @@ function applyUrlState(search: string) {
 
 function closeAll() {
   activeDossier = null;
-  clearHostBriefState();
   clearTrailState();
   clearGroundState();
   clearPolityState();
@@ -1292,13 +1122,7 @@ onMount(() => {
   }}
 />
 
-<div
-  class="workbench"
-  class:dragging={dragSheetPx !== null}
-  data-sheet={mobileSnap}
-  style:--dock-h={`${dockHeight}px`}
-  style:--sheet-drag={dragSheetPx === null ? null : `${dragSheetPx}px`}
->
+<div class="workbench">
   <AtlasTopBar
     index={hydratedIndex}
     {cities}
@@ -1320,8 +1144,8 @@ onMount(() => {
     onSurpriseMe={handleSurpriseMe}
   />
 
-  <main class="stage" class:open={studioMode !== "closed"} class:full={fullMap}>
-    <YearColumn {year} {realms} {lens} counts={lensCounts} compact={studioMode !== "closed"} onSelectLens={selectLens} />
+  <main class="stage">
+    <div class="lenses"><LensRow {lens} onSelect={selectLens} /></div>
 
     <section class="map-pane">
       <GlobeStage
@@ -1353,7 +1177,7 @@ onMount(() => {
           void openDossier(slug, y);
         }}
         onPeekEntity={(slug) => (peekSlug = slug)}
-        readingItems={readingShown ? reading.items : []}
+        readingItems={readingShown && lens !== "peoples" ? reading.items : []}
         {hoveredItemId}
         {chosenItem}
         onChooseItem={chooseItem}
@@ -1365,198 +1189,94 @@ onMount(() => {
         onChooseStop={chooseEntry}
       />
 
-      <LensPanel variant="line" {lens} counts={lensCounts} onSelectLens={selectLens} />
-
-      {#if activeTrail}
-        {@const activeStop = activeTrail.stops[trailStopIdx]}
-        {#if activeStop}
-          <aside class="trail-runner" aria-label="Origin trail">
-            <div class="runner-head">
-              <span class="gz-meta">Origin trail · {activeTrail.everydayItem}</span>
-              <button
-                type="button"
-                class="gz-medal"
-                onclick={() => {
-                  clearTrailState();
-                  syncUrl("replace");
-                }}
-                aria-label="Close trail"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-            <h2 class="runner-title">{activeTrail.title}</h2>
-            <div class="stop-line">
-              <span class="stop-year tabular">{formatYear(activeStop.year)}</span>
-              <span class="gz-meta">Stop {trailStopIdx + 1} of {activeTrail.stops.length}, {activeStop.placeName}</span>
-            </div>
-            <h3 class="stop-title">{activeStop.headline}</h3>
-            <p class="stop-detail">{activeStop.detail}</p>
-            <div class="runner-actions">
-              <button
-                type="button"
-                class="text-btn"
-                disabled={trailStopIdx === 0}
-                onclick={() => jumpTrailStep(trailStopIdx - 1)}
-              >
-                ← Previous
-              </button>
-              {#if activeStop.dossierSlug}
-                {@const targetSlug = activeStop.dossierSlug}
-                <button type="button" class="text-btn" onclick={() => void openDossier(targetSlug, activeStop.year)}>
-                  Open dossier
-                </button>
-              {/if}
-              {#if activeStop.entitySlug}
-                {@const entitySlug = activeStop.entitySlug}
-                <button type="button" class="text-btn" onclick={() => (peekSlug = entitySlug)}>
-                  Open record
-                </button>
-              {/if}
-              <a href={`/trail/${activeTrail.slug}`} class="text-btn">Full trail</a>
-              <button
-                type="button"
-                class="gz-btn primary next-btn"
-                disabled={trailStopIdx >= activeTrail.stops.length - 1}
-                onclick={() => jumpTrailStep(trailStopIdx + 1)}
-              >
-                Next stop →
-              </button>
-            </div>
-          </aside>
-        {/if}
-      {/if}
     </section>
 
-    <section
-      class="side-pane"
-      aria-label="Side panel"
-      bind:this={sidePaneEl}
-      onpointerdown={onSheetPaneDown}
-      onpointermove={onSheetHandleMove}
-      onpointerup={onSheetHandleUp}
-      onpointercancel={onSheetHandleUp}
-      onclickcapture={onSheetPaneClickCapture}
-    >
-      {#if activeDossier !== null && studioMode !== "closed"}
-        <DossierStudio
+    <div class="time">
+      <div class="when">
+        <output class="year">{Math.abs(year)}{#if year < 1000}<small>{year < 0 ? "BCE" : "CE"}</small>{/if}</output>
+        <p class="acts">
+          <button type="button" class="play" onclick={togglePlay}>{player.playing ? "Pause" : "Play"}</button>
+          <span class="nudge">
+            <button type="button" aria-label="One year earlier" onclick={() => settleOn(nextYearTo(-1))}>‹</button><button type="button" aria-label="One year later" onclick={() => settleOn(nextYearTo(1))}>›</button>
+          </span>
+          {#if openName}<a class="open" href="#beside">{openName}</a>{/if}
+          <span class="count" class:hushed={openName !== null}>{tally}</span>
+        </p>
+      </div>
+      <TimeLine {year} stories={storyYears} onInput={moveTo} onCommit={settleOn} />
+    </div>
+
+    <section class="side-pane" id="beside" aria-label="Beside the map" bind:this={sidePaneEl}>
+      {#if activeTrail}
+        <TrailPanel
+          trail={activeTrail}
+          at={trailStopIdx}
+          back={yearLabel(year)}
+          onBack={backToYear}
+          onStep={jumpTrailStep}
+          onSelectDossier={(slug) => void openDossier(slug)}
+          onPeekEntity={(slug) => (peekSlug = slug)}
+        />
+      {:else if activeDossier !== null && studioMode !== "closed"}
+        <StoryPanel
           dossier={activeDossier}
-          activeLens={lens}
-          backLabel={`Stories near ${yearLabel(year)}`}
-          {pager}
-          {hostBrief}
-          {hostBriefLoading}
-          {conflicts}
-          {entities}
-          onClose={() => {
-            studioMode = "closed";
-            highlightedArcId = null;
-            syncUrl("push");
-          }}
+          back={yearLabel(year)}
+          onBack={backToYear}
+          onPeekEntity={(slug) => (peekSlug = slug)}
+          onOpenRealm={(slug) => void openPolity(slug)}
           onHoverArc={(id) => (highlightedArcId = id)}
-          onFlyTo={(coords, zoom = 4.0) => {
-            mobileSnap = "peek";
-            flyTarget = { coords, zoom, nonce: ++nonce };
-          }}
-          onSelectDossier={(slug, y) => {
-            void openDossier(slug, y);
-          }}
-          onSelectPolity={(slug, targetY) => {
-            void openPolity(slug, undefined, targetY ?? year, "push");
-          }}
-          onPeekEntity={(slug) => (peekSlug = slug)}
-          onJumpYear={(nextYear) => {
-            year = nextYear;
-            syncUrl("replace");
-          }}
+          onFlyTo={showOnMap}
         />
-      {:else if (activePolity !== null || activePolityEntry !== null || polityLoading) && studioMode === "split"}
-        <PolityStudio
-          brief={activePolity}
-          loading={polityLoading}
-          {year}
-          activeLens={lens}
-          ground={activeGround}
-          {groundLoading}
-          trails={hydratedIndex.trails}
-          {conflicts}
-          {entities}
-          onClose={() => {
-            clearPolityState();
-            clearGroundState();
-            studioMode = "closed";
-            syncUrl("push");
-          }}
-          onSelectPolity={(slugOrName, targetY) => {
-            void openPolity(slugOrName, undefined, targetY ?? year, "push");
-          }}
-          onSelectDossier={(slug, y) => {
-            void openDossier(slug, y);
-          }}
-          onPeekEntity={(slug) => (peekSlug = slug)}
-          onJumpYear={(nextYear) => {
-            year = nextYear;
-            syncUrl("replace");
-            if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false, true);
-          }}
-          onDrillCoords={(nextCoords) => {
-            void drillGround(nextCoords, year, "push", 4.2, true, false);
-          }}
-          onFlyTo={(coords, zoom = 4.2) => {
-            mobileSnap = "peek";
-            flyTarget = { coords, zoom, nonce: ++nonce };
-          }}
-          onSelectTrail={(slug) => {
-            void startTrail(slug);
-          }}
-        />
-      {:else if groundPin !== null && studioMode === "split"}
-        <GroundDrillPanel
-          ground={activeGround}
-          onLand={landSpot?.join() === groundPin.join()}
-          loading={groundLoading}
-          {year}
-          trails={hydratedIndex.trails}
-          onClose={() => {
-            clearGroundState();
-            clearPolityState();
-            studioMode = "closed";
-            syncUrl("push");
-          }}
-          onSelectYear={(nextYear) => {
-            year = nextYear;
-            if (groundPin) void drillGround(groundPin, nextYear, "replace", 4.2, false);
-          }}
-          onDrillCoords={(nextCoords) => {
-            void drillGround(nextCoords, year, "push", 4.2, true);
-          }}
-          onFlyTo={(coords, zoom = 4.6) => {
-            flyTarget = { coords, zoom, nonce: ++nonce };
-          }}
-          onSelectDossier={(slug, y) => {
-            void openDossier(slug, y);
-          }}
-          onPeekEntity={(slug) => (peekSlug = slug)}
-          onSelectPolity={(slug, peak) => {
-            void openPolity(slug, groundPin ?? undefined, peak ?? year, "push");
-          }}
-          onSelectTrail={(slug) => {
-            void startTrail(slug);
-          }}
-        />
-      {:else if player.playing}
-        <div class="start-here">
-          <PlayPanel
-            {lens}
+      {:else if studioMode === "split"}
+        {@const realmOpen = activePolity !== null || activePolityEntry !== null || polityLoading}
+        {#if realmOpen}
+          <RealmPanel
+            entry={activePolityEntry}
+            brief={activePolity}
+            sheet={activeSheet}
+            tone={tones.get(activePolityEntry?.name ?? "") ?? 0}
+            loading={polityLoading}
             {year}
-            place={placeInView(mapView)}
-            passed={player.passed}
-            onChoose={chooseEntry}
-            onPause={togglePlay}
+            reigns={side?.reigns ?? []}
+            back={yearLabel(year)}
+            onBack={backToYear}
+            onPeekEntity={(slug) => (peekSlug = slug)}
+            onJumpYear={settleOn}
           />
-        </div>
+        {/if}
+        {#if groundPin !== null}
+          <GroundPanel
+            ground={activeGround}
+            under={realmOpen}
+            onLand={landSpot?.join() === groundPin.join()}
+            loading={groundLoading}
+            {year}
+            trails={hydratedIndex.trails}
+            back={yearLabel(year)}
+            onBack={backToYear}
+            onSelectYear={settleOn}
+            onGo={(coords) => void drillGround(coords)}
+            onSelectDossier={(slug, y) => void openDossier(slug, y)}
+            onPeekEntity={(slug) => (peekSlug = slug)}
+            onSelectPolity={(slug, y) => void openPolity(slug, groundPin ?? undefined, y)}
+            onSelectTrail={(slug) => void startTrail(slug)}
+          />
+        {/if}
+      {:else if player.playing}
+        <PlayPanel {lens} {year} place={placeInView(mapView)} passed={player.passed} onChoose={chooseEntry} onPause={togglePlay} />
       {:else}
-        <div class="start-here">
+        {#if lens === "peoples"}
+          <YearPanel
+            {year}
+            lead={readingLoading ? "Reading the map." : reading.lead}
+            realms={realmList}
+            {side}
+            {tones}
+            onOpenRealm={(slug) => void openPolity(slug)}
+            onPeekEntity={(slug) => (peekSlug = slug)}
+            onGoTo={goTo}
+          />
+        {:else}
           <LensReading
             {lens}
             {year}
@@ -1568,126 +1288,31 @@ onMount(() => {
             onTravel={travelTo}
             onWholeWorld={showWholeWorld}
           />
-          <LensChronicle {lens} {year} place={placeInView(mapView)} {entries} onChoose={chooseEntry} />
-          <div class="list-head">
-            <h2 class="label">Stories near {yearLabel(year)}</h2>
-            <span class="order">Nearest first</span>
-          </div>
-          <ol class="stories">
-            {#each nearYear as n (n.d.slug)}
-              <li>
-                <a
-                  href={`/dossier/${n.d.slug}`}
-                  onclick={(ev) => {
-                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
-                    ev.preventDefault();
-                    readingList = nearYear.map((m) => m.d);
-                    void openDossier(n.d.slug, n.d.focalYear);
-                  }}
-                >
-                  <span class="when">
-                    <span class="row-year" class:now={n.gap === 0}>{yearLabel(n.d.focalYear)}</span>
-                    <span class="gap">{gapLabel(n.gap)}</span>
-                  </span>
-                  <span class="what">
-                    <span class="row-title">{bareTitle(n.d.title)}</span>
-                    <span class="row-meta">{rowMeta(n.d)}</span>
-                  </span>
-                </a>
-              </li>
-            {/each}
-          </ol>
-
-          <!-- The doorway to the year's culture, under the year's stories, so the phone sheet has it too. -->
-          <CultureDoor {year} line="What people wrote, painted and sang" />
-
-          {#if chance}
-            {@const c = chance}
-            <div class="chance">
-              <div class="chance-head">
-                <h2 class="label">By chance</h2>
-                <button type="button" class="another" onclick={() => (chanceTurn += 1)}>Another ↻</button>
-              </div>
-              <button type="button" class="chance-text" onclick={() => handleSelectBeacon(c)}>
-                <span class="chance-year">{yearLabel(c.year)}, {c.placeLabel}.</span>
-                {c.hook}
-              </button>
-            </div>
-          {/if}
-
-
-          {#if tableObjects.length > 0}
-            <h2 class="label section-label">Touch the table</h2>
-            <p class="section-dek">Pick one thing on your table to trace how four continents made it.</p>
-            <ul class="things" aria-label="Touch the table origin trails">
-              {#each tableObjects as item (item.slug)}
-                <li>
-                  <button
-                    type="button"
-                    title={`${item.trail.title} (${countWord(item.trail.stopCount)} stops)`}
-                    onclick={() => void startTrail(item.trail.slug)}>{item.label}</button
-                  >
-                </li>
-              {/each}
-            </ul>
-          {/if}
-
-          <h2 class="label section-label">Where did your morning come from?</h2>
-          <ul class="trail-list">
-            {#each featuredTrails as trail (trail.slug)}
-              <li>
-                <button type="button" class="trail-row" onclick={() => void startTrail(trail.slug)}>
-                  <span class="trail-item">{trail.everydayItem}</span>
-                  <span class="trail-stops">{countWord(trail.stopCount)} stops</span>
-                </button>
-              </li>
+        {/if}
+        <SidePart name="Stories near this year">
+          <ul>
+            {#each nearYear as d (d.slug)}
+              {@const picture = side?.pictures[d.slug]}
+              <SideRow title={bareTitle(d.title)} note={`${yearLabel(d.focalYear)}, ${REGION_LABELS[d.region]}`} href={`/dossier/${d.slug}`} onOpen={() => void openDossier(d.slug, d.focalYear)}>
+                {#snippet look()}{#if picture}<Thumb src={picture} />{/if}{/snippet}
+              </SideRow>
             {/each}
           </ul>
-          <p class="quiet-link">
-            <a href="/explore">All {data.index.stats.dossiersCount} dossiers and {data.index.stats.trailsCount} trails →</a>
-          </p>
-        </div>
+        </SidePart>
+        <p class="hint">Press anywhere on land to see everyone who has held that ground.</p>
+        <LensChronicle {lens} {year} place={placeInView(mapView)} {entries} onChoose={chooseEntry} />
+        {#if tableObjects.length > 0}
+          <SidePart name="Follow a thing on your table" note="Each one crossed the world to reach it.">
+            <p class="things">
+              {#each tableObjects as item (item.slug)}<button type="button" onclick={() => void startTrail(item.trail.slug)}>{item.label}</button>{/each}
+            </p>
+          </SidePart>
+        {/if}
+        <p class="onward"><a href={`/culture?year=${year}`}>What people wrote, painted and sang in {yearLabel(year)}</a><a href="/trail">Every trail</a></p>
       {/if}
     </section>
   </main>
-
-  <div class="time-dock on-sea" bind:clientHeight={dockHeight}>
-    <button
-      type="button"
-      class="sheet-handle"
-      aria-label={mobileSnap === "full" ? "Shrink panel" : "Expand panel"}
-      onpointerdown={onSheetHandleDown}
-      onpointermove={onSheetHandleMove}
-      onpointerup={onSheetHandleUp}
-      onpointercancel={onSheetHandleUp}
-      onclick={onSheetHandleClick}
-    >
-      <span></span>
-    </button>
-    <TimeScrubber
-      {year}
-      {lens}
-      beacons={hydratedIndex.beacons}
-      activeSlug={activeDossier?.slug ?? null}
-      {tally}
-      {density}
-      onSelectBeacon={handleSelectBeacon}
-      playing={player.playing}
-      onTogglePlay={togglePlay}
-      onInputYear={(next) => {
-        player.pause(true);
-        year = next;
-      }}
-      onCommitYear={(next) => {
-        year = next;
-        syncUrl("replace");
-        if (groundPin !== null && activeDossier === null) {
-          const keep = activePolity !== null || activePolityEntry !== null || polityLoading;
-          void drillGround(groundPin, next, "replace", 4.2, false, keep);
-        }
-      }}
-    />
-  </div>
+  <div class="foot"><SiteFooter /></div>
 
   {#if peekSlug !== null}
     <PeekCardPopover
@@ -1707,480 +1332,207 @@ onMount(() => {
 
 <style>
   .workbench {
-    height: 100dvh;
     display: flex;
     flex-direction: column;
+    height: 100dvh;
     overflow: hidden;
     background: var(--paper);
   }
-  /* Daylight Home: the year column, the map, the stories; with a story open the column narrows and
-     the reading panel widens (§13.7). */
   .stage {
+    --side: clamp(340px, 27vw, 440px);
+
     flex: 1;
-    min-height: 0;
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr) 432px;
-    position: relative;
-    transition: grid-template-columns var(--t-panel) var(--ease);
-  }
-  .stage.open {
-    grid-template-columns: 268px minmax(0, 1fr) 584px;
-  }
-  /* Drawn in close, the land runs to the map's own edge, so the edge is ruled. */
-  .stage.open > .map-pane {
-    border-left: 1px solid rgb(18 20 23 / 0.4);
-  }
-  /* Full map: the columns fold to nothing (kept in the page, so a story stays open behind). */
-  .stage.full,
-  .stage.full.open {
-    grid-template-columns: 0 minmax(0, 1fr) 0;
-  }
-  .stage.full > :global(.year-col),
-  .stage.full > .side-pane {
-    visibility: hidden;
-    overflow: hidden;
-  }
-  @media (max-width: 1279px) {
-    .stage {
-      grid-template-columns: 272px minmax(0, 1fr) 380px;
-    }
-    .stage.open {
-      grid-template-columns: 236px minmax(0, 1fr) 480px;
-    }
+    grid-template: "map lenses" auto "map side" minmax(0, 1fr) "time side" 126px / minmax(0, 1fr) var(--side);
+    min-height: 0;
   }
   .map-pane {
+    grid-area: map;
     position: relative;
     min-width: 0;
   }
-  .side-pane {
-    min-width: 0;
-    min-height: 0;
-    background: var(--paper);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
+  .lenses {
+    grid-area: lenses;
+    padding: 6px var(--page-x) 0 20px;
   }
-  .sheet-handle {
+  .side-pane {
+    grid-area: side;
+    --under: 48px;
+
+    padding: 30px var(--page-x) var(--under) 28px;
+    border-left: 1px solid var(--line);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .time {
+    grid-area: time;
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 28px;
+    padding: 16px 28px 0 var(--page-x);
+    border-top: 1px solid var(--line);
+  }
+  .foot {
     display: none;
   }
-  .time-dock {
-    flex: none;
+  .year {
+    display: block;
+    font: var(--type-timeyear);
+    letter-spacing: -0.05em;
+    white-space: nowrap;
   }
-  .start-here {
-    padding: var(--s-8) var(--s-8) var(--s-9);
+  .year small {
+    margin-left: 0.6em;
+    font: 500 var(--fs-label) / 1 var(--sans);
+    letter-spacing: 0;
   }
-  .label {
+  p {
     margin: 0;
-    font: var(--type-label);
-    font-variant-numeric: tabular-nums;
-    color: var(--faint);
   }
-  .list-head {
+  .acts {
     display: flex;
-    justify-content: space-between;
     align-items: baseline;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
+    gap: 16px;
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    white-space: nowrap;
   }
-  .order {
-    font-size: var(--fs-data);
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .play {
+    min-height: 36px;
+    font-weight: 500;
+  }
+  .play:hover,
+  .open:hover,
+  .things button:hover,
+  .onward a:hover {
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+  }
+  .nudge button {
+    width: 26px;
+    min-height: 36px;
+    font-size: var(--fs-item);
     line-height: 1;
     color: var(--muted);
   }
-  .stories {
+  .nudge button:hover {
+    color: var(--ink);
+  }
+  .count {
+    color: var(--muted);
+  }
+  /* On a wide screen what is open stands beside the map already. */
+  .open {
+    display: none;
+  }
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  /* The stories as a plain list through time: the year in the margin, set like a page number,
-     with how far it lies from the map's year beneath; then the title and where it happens. A hairline between rows, nothing else. */
-  .stories a {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
-    column-gap: var(--s-4);
-    padding: var(--s-4) 0;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .stories li + li a {
-    border-top: 1px solid var(--line);
-  }
-  .stories a:hover .row-title {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .when,
-  .what {
-    display: flex;
-    flex-direction: column;
-  }
-  .row-year {
-    font-family: var(--serif);
-    font-size: var(--fs-item);
-    line-height: 1.22;
-    font-variant-numeric: lining-nums tabular-nums;
-    color: var(--ink-2);
-  }
-  .row-year.now {
-    color: var(--rubric);
-  }
-  .gap {
-    margin-top: 2px;
-    font-family: var(--serif);
-    font-size: var(--fs-data);
-    line-height: 1.3;
-    color: var(--faint);
-  }
-  .row-title {
-    font: var(--type-item);
-    letter-spacing: -0.008em;
-    text-wrap: balance;
-    transition: color var(--t-quick) var(--ease);
-  }
-  .row-meta {
-    margin-top: 6px;
-    font: var(--type-label);
-  }
-  .chance {
-    margin-top: var(--s-7);
-  }
-  .chance-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-  }
-  .chance .label {
-    color: var(--muted);
-  }
-  .another,
-  .chance-text,
-  .things button,
-  .trail-row {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .another {
-    font-size: var(--fs-data);
-    font-weight: 500;
-    color: var(--muted);
-  }
-  .another:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .chance-text {
-    display: block;
-    margin-top: var(--s-3);
+  .hint {
+    margin-top: 30px;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.5;
-    color: var(--reading);
-  }
-  .chance-text:hover .chance-year {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .quiet-link {
-    margin: var(--s-6) 0 0;
-    font-size: var(--fs-data);
-  }
-  .quiet-link a {
-    color: var(--muted);
-    text-decoration: none;
-  }
-  .quiet-link a:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .section-label {
-    margin-top: var(--s-9);
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
-  }
-  .section-dek {
-    margin: var(--s-3) 0 0;
-    font-family: var(--serif);
-    font-size: var(--fs-ui);
     color: var(--muted);
   }
   .things {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s-2) var(--s-5);
-    margin: var(--s-3) 0 0;
-    padding: 0;
-    list-style: none;
+    gap: 2px 18px;
+    font-family: var(--serif);
   }
   .things button {
-    min-height: var(--touch);
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    text-decoration: underline;
-    text-decoration-color: var(--underline);
-    text-underline-offset: 4px;
+    min-height: 36px;
+    font-size: var(--fs-item);
   }
-  .things button:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .trail-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .trail-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    width: 100%;
-    min-height: var(--touch);
-    padding: var(--s-2) 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .trail-item {
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-  }
-  .trail-row:hover .trail-item {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .trail-stops {
-    font-size: var(--fs-data);
-    color: var(--faint);
-  }
-  .text-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-    padding: 0 4px;
-    border: 0;
-    background: transparent;
-    color: var(--lapis);
-    font-size: var(--fs-small);
-    font-weight: 500;
-  }
-  .text-btn:disabled {
-    color: var(--muted);
-    opacity: 0.6;
-    cursor: default;
-  }
-  .trail-runner {
-    position: absolute;
-    left: 24px;
-    bottom: 52px;
-    z-index: 7;
-    width: min(380px, calc(100% - 48px));
-    max-height: calc(100% - 100px);
-    overflow-y: auto;
-    padding: 16px 18px 12px;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-pop);
-  }
-  .runner-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .runner-title {
-    font: var(--type-heading);
-    margin: 4px 0 12px;
-    line-height: 1.25;
-  }
-  .stop-line {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-  .stop-year {
-    font: var(--type-heading);
-  }
-  .stop-title {
-    margin: 4px 0 6px;
-    font-size: var(--fs-text);
-    font-weight: 400;
-    line-height: 1.35;
-  }
-  .stop-detail {
-    margin: 0;
-    font-size: var(--fs-small);
-    line-height: 1.6;
-    color: var(--ink-2);
-  }
-  .runner-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    margin-top: 12px;
-    padding-top: 10px;
+  .onward {
+    display: grid;
+    gap: 14px;
+    margin-top: 38px;
+    padding-top: 20px;
     border-top: 1px solid var(--line);
+    font: 500 var(--fs-ui) / 1.4 var(--sans);
   }
-  .next-btn {
-    margin-left: auto;
+  .onward a {
+    color: inherit;
+    text-decoration: none;
   }
-  .next-btn:disabled {
-    opacity: 0.4;
-  }
+  /* A phone reads it as one page: the map, time under it, and the telling below. */
   @media (max-width: 860px) {
-    /* Phones: the year dock sits on top of a draggable story sheet, so time stays scrubbable at
-       every sheet height. --sheet-drag (set while a finger drags) wins over the resting height. */
     .workbench {
-      --sheet-peek: calc(52px + env(safe-area-inset-bottom));
-      --sheet-rest: var(--sheet-peek);
-      --sheet-h: var(--sheet-drag, var(--sheet-rest));
-      padding-bottom: calc(var(--dock-h) + var(--sheet-peek));
-    }
-    .workbench[data-sheet="half"] {
-      --sheet-rest: 42dvh;
-    }
-    .workbench[data-sheet="full"] {
-      --sheet-rest: calc(100dvh - 60px - var(--dock-h));
-    }
-    .stage,
-    .stage.open {
-      display: flex;
-      flex-direction: column;
-    }
-    .stage.full > .side-pane {
-      visibility: visible;
-    }
-    .stage > :global(.year-col) {
-      display: none;
-    }
-    .map-pane {
-      flex: 1 1 auto;
-      min-height: 0;
-    }
-    .side-pane {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      max-width: none;
-      height: var(--sheet-h);
-      padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      border-left: 0;
-      transition: height 220ms ease;
-    }
-    .time-dock {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: var(--sheet-h);
-      z-index: 31;
-      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-      background: var(--paper);
-      border-top: 1px solid var(--ink);
-      transition: bottom 220ms ease;
-    }
-    .workbench.dragging .side-pane,
-    .workbench.dragging .time-dock {
-      transition: none;
-    }
-    .time-dock :global(.time-bar) {
-      border-top: 0;
-      background: transparent;
-    }
-    .sheet-handle {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 20px;
-      padding: 0;
-      border: 0;
-      background: none;
-      cursor: grab;
-      touch-action: none;
-    }
-    /* The grip is drawn 28px tall but catches a finger 44px tall: the extra reaches up over the
-       sheet's top edge, so the dial below keeps all of its own room. */
-    .sheet-handle::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: -16px;
-      bottom: 0;
-    }
-    .sheet-handle span {
-      width: 44px;
-      height: 5px;
-      border-radius: 3px;
-      background: var(--muted);
-      opacity: 0.55;
-    }
-    /* Peeking, the sheet shows only its headline: it does not scroll but lifts, by a swipe or a tap. */
-    .workbench[data-sheet="peek"] .side-pane {
-      overflow: hidden;
-      touch-action: none;
-      cursor: grab;
-    }
-    /* Peeking, the sheet shows one line: "Stories near 1543". */
-    .start-here {
-      padding: 16px 20px 28px;
-    }
-    .trail-runner {
-      left: 12px;
-      right: 12px;
-      width: auto;
-      /* The map already ends above the time bar and the peeking sheet; only a raised sheet covers it. */
-      --raised: calc(var(--sheet-h) - var(--sheet-peek));
-      bottom: calc(var(--raised) + 12px);
-      max-height: min(45dvh, calc(100% - var(--raised) - 24px));
-    }
-  }
-  /* Phones on their side: below the header, a dock and a peeking sheet left the map a 60px strip.
-     Here the story stands in a column on the right at full height (as on a desktop) and the dial
-     sits under the map, so the map keeps every pixel the column does not need. */
-  @media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
-    .workbench {
-      --side-w: min(340px, 42vw);
-      padding-bottom: var(--dock-h);
+      display: block;
+      height: auto;
+      overflow: visible;
     }
     .stage {
-      /* The body already pads the right-hand notch inset; the column covers it. */
-      margin-right: calc(var(--side-w) - env(safe-area-inset-right));
+      display: block;
     }
-    .side-pane {
-      top: calc(56px + env(safe-area-inset-top));
-      left: auto;
-      width: var(--side-w);
-      padding-left: 0;
-      height: auto;
-      border-left: 1px solid var(--line);
-      transition: none;
+    .lenses {
+      padding: 0 calc(var(--page-x) - 8px);
+      border-bottom: 1px solid var(--line);
     }
-    .time-dock {
-      right: var(--side-w);
-      bottom: 0;
-      padding-right: 0;
-      padding-bottom: env(safe-area-inset-bottom);
-      border-radius: 0;
-      box-shadow: 0 -1px 0 var(--line);
-      transition: none;
+    .map-pane {
+      height: calc(100svh - var(--header-h) - 53px - 172px);
+      min-height: 300px;
     }
-    .sheet-handle {
+    .time {
+      display: block;
+      padding: 12px var(--page-x) 0;
+      border: 0;
+    }
+    .when {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .acts {
+      flex: 1;
+      min-width: 0;
+      gap: 10px;
+    }
+    .play {
+      order: 3;
+      min-height: var(--touch);
+    }
+    .nudge {
+      order: 2;
+      margin-left: auto;
+    }
+    .nudge button {
+      width: 34px;
+      min-height: var(--touch);
+    }
+    .open {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      text-decoration: underline 1px var(--muted);
+      text-underline-offset: 5px;
+    }
+    .hushed {
       display: none;
     }
-    .workbench[data-sheet] .side-pane {
-      overflow-y: auto;
-      touch-action: auto;
-      cursor: auto;
+    .side-pane {
+      --under: 0px;
+
+      padding: 32px var(--page-x) 0;
+      border: 0;
+      overflow: visible;
+      scroll-margin-top: 0;
     }
-    .trail-runner {
-      bottom: 12px;
-      max-height: calc(100% - 72px);
+    .foot {
+      display: block;
     }
   }
 </style>

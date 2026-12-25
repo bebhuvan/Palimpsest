@@ -53,8 +53,6 @@ const latest = $derived(passed[0]);
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--ink);
   }
   h1 {
     margin: 0;
@@ -70,8 +68,7 @@ const latest = $derived(passed[0]);
     cursor: pointer;
   }
   .pause {
-    font-size: var(--fs-data);
-    color: var(--ink);
+    font: 500 var(--fs-ui) / 1.4 var(--sans);
   }
   p {
     margin: 0;

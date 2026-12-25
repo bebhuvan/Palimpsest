@@ -135,6 +135,8 @@ export const ListMapsSchema = z.object({
     z.string(),
     z.object({ d: z.string().startsWith("M"), wash: z.number().int().nonnegative() }),
   ),
+  /** Every realm that was ever among the atlas's largest of a year, in a small, plain outline. */
+  largest: z.record(z.string(), z.string().startsWith("M")),
   /** Stories with no picture among their people and things, by the land they stand on. */
   stories: z.record(z.string(), PointMapSchema),
   trails: z.object({
@@ -155,3 +157,6 @@ export const ShortSheetsSchema = z.record(
   z.string(),
   z.object({ wide: MapSheetSchema, tall: MapSheetSchema }),
 );
+
+/** How many of a year's largest realms the atlas sets beside its map. */
+export const LARGEST_SHOWN = 6;

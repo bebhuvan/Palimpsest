@@ -246,6 +246,7 @@ export {
 export { ownName } from "./own-name.ts";
 export {
   LinksGraphPayloadSchema,
+  largestRealms,
   POLITY_CULTURAL_DOMAINS,
   type PolityAlmanac,
   PolityAlmanacSchema,
@@ -324,6 +325,7 @@ export {
 } from "./search.ts";
 export {
   EntityMapsSchema,
+  LARGEST_SHOWN,
   type ListMaps,
   ListMapsSchema,
   type MapSheet,

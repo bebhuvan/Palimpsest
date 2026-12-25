@@ -108,7 +108,7 @@ const TONE_WASHES = [2, 3, 0, 1, 1, 0, 3, 2] as const;
 /** A map tone's colours; neighbouring realms never share a tone (see `PolityTonesSchema`). */
 export function washOfTone(tone: number): { pale: string; rich: string; strong: string } {
   const [l, c, h] = WASHES[TONE_WASHES[tone] ?? 0] ?? [0.9, 0.027, 18];
-  const [low, more] = tone < 4 ? [0, 1] : [0.028, 1.35];
+  const [low, more] = tone < 4 ? [0, 1] : [0.016, 1.5];
   return {
     pale: rgb(l - low, c * more, h),
     rich: rgb(l - low - 0.045, c * more * 1.4, h),

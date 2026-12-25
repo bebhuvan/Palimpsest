@@ -272,7 +272,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
               bind:this={searchInput}
               bind:value={query}
               type="search"
-              placeholder="Muziris, Mughal, Tipu Sultan, 1543"
+              placeholder="Muziris, Mughal, Tipu Sultan, 1400"
               class="search-input"
             />
             <button type="button" class="gz-medal" aria-label="Close search" onclick={() => (searchOpen = false)}>
@@ -350,10 +350,6 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex: none;
   }
   .search-popover {
-    /* The page's own white, not the sea the header stands on. */
-    --paper: #ffffff;
-    --line: #eceef1;
-    --paper-2: #f5f7fa;
     position: absolute;
     top: 0;
     right: 0;
@@ -363,8 +359,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex-direction: column;
     max-height: min(78vh, 640px);
     background: var(--paper);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-float), var(--shadow-pop);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
   .search-field {
@@ -386,6 +382,9 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     color: var(--ink);
     font-family: var(--serif);
     font-size: var(--fs-small);
+  }
+  .search-input::-webkit-search-cancel-button {
+    display: none;
   }
   .search-input::placeholder {
     color: var(--faint);

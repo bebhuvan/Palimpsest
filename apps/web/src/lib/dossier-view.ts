@@ -2,6 +2,7 @@
 import {
   type BridgeCard,
   type Dossier,
+  formatYear,
   type SourceCitation,
   type Year,
   YearSchema,
@@ -99,27 +100,6 @@ export function formatCompactPop(pop: number): string {
   return pop.toLocaleString("en-US");
 }
 
-/** Observe broadsheet section IDs and emit the first intersecting section ID. */
-export function observeSectionToc(
-  ids: readonly string[],
-  onActive: (id: string) => void,
-): () => void {
-  const seen = new Map<string, boolean>();
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
-      const hit = ids.find((id) => seen.get(id));
-      if (hit) onActive(hit);
-    },
-    { rootMargin: "-15% 0px -70% 0px" },
-  );
-  for (const id of ids) {
-    const el = document.getElementById(id);
-    if (el) observer.observe(el);
-  }
-  return () => observer.disconnect();
-}
-
 /** Parse a primary source `yearLabel` (e.g. `"44 BCE"`, `"c. 1605 CE"`) into a valid `Year`, or `fallbackYear`. */
 export function parseNoteYear(yearLabel: string, fallbackYear: Year): Year {
   const hasBceMarker = /\b(?:BCE|BC)\b/i.test(yearLabel);
@@ -132,3 +112,15 @@ export function parseNoteYear(yearLabel: string, fallbackYear: Year): Year {
   }
   return fallbackYear;
 }
+
+/** A year as people write it. The era is said only where the figures alone could mislead. */
+export function plainYear(year: Year): string {
+  return year < 1000 ? formatYear(year) : String(year);
+}
+
+/** The chapters every long page ends on. */
+export const LAST_CHAPTERS = [
+  { id: "evidence", name: "How sure we are", show: true },
+  { id: "literature", name: "Read further", show: true },
+  { id: "next", name: "Read next", show: true },
+];

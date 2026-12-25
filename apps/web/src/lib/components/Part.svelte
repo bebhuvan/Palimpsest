@@ -33,6 +33,14 @@ const { id, name, note, children }: Props = $props();
     font-weight: 500;
     line-height: 1.4;
   }
+  .part > :global(.fine) {
+    max-width: 42em;
+    margin: 12px 0 0;
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    line-height: 1.5;
+    color: var(--muted);
+  }
   p {
     max-width: 42em;
     margin: -12px 0 22px;

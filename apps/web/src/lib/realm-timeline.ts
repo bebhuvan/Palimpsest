@@ -11,6 +11,9 @@ import {
   type PolityRulerProfile,
   type PolityRulerRef,
   type PolityWarShock,
+  plainWords,
+  titlesSimilar,
+  warsNaming,
   type Year,
 } from "@palimpsest/schema";
 
@@ -77,31 +80,6 @@ interface RealmTimelineInput {
 const SPAN_RE =
   /(?:c\.|ca\.|circa)?\s*(\d{1,4})\s*(BCE|BC|CE|AD)?\s*[–—-]\s*(?:c\.|ca\.|circa)?\s*(\d{1,4})\s*(BCE|BC|CE|AD)?/gi;
 
-const GENERIC_POLITY_WORDS = new Set([
-  "the",
-  "of",
-  "and",
-  "great",
-  "empire",
-  "kingdom",
-  "dynasty",
-  "republic",
-  "sultanate",
-  "caliphate",
-  "state",
-  "states",
-  "principality",
-  "duchy",
-  "confederacy",
-  "khanate",
-  "shogunate",
-  "union",
-  "federation",
-  "imperial",
-  "royal",
-  "grand",
-]);
-
 /** Roles of people at a court who did not themselves rule: chroniclers, viziers, royal children. */
 const NON_RULER_ROLE_RE =
   /\b(princess|prince(?! regent)|chronicler|historian|vizier|wazir|commander|general|architect|priest|priestess|poet|scholar|scribe|courtier|adviser|advisor|daughter|son|wife|mother|sister|brother)\b/i;
@@ -155,17 +133,6 @@ export function parseRulerDateSpan(
   return { spans, isReign };
 }
 
-function normalizeText(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\([^)]*\)/g, " ")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function spansOverlapNear(a: readonly [Year, Year][], b: readonly [Year, Year][]): boolean {
   for (const [a0, a1] of a) {
     for (const [b0, b1] of b) {
@@ -180,8 +147,8 @@ function isSameRuler(
   name: string,
   spans: readonly [Year, Year][],
 ): boolean {
-  const normA = normalizeText(existing.name);
-  const normB = normalizeText(name);
+  const normA = plainWords(existing.name);
+  const normB = plainWords(name);
   if (!normA || !normB) return false;
   if (normA === normB) return true;
 
@@ -309,28 +276,6 @@ function mergeRulers(brief: PolityBrief, dossier?: Dossier | null): RealmRulerBa
   );
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function polityStems(name: string): string[] {
-  const words = normalizeText(name)
-    .split(" ")
-    .filter((w) => w.length >= 3 && !GENERIC_POLITY_WORDS.has(w));
-  if (words.length > 0) return words;
-  const fallback = normalizeText(name);
-  return fallback ? [fallback] : [];
-}
-
-function conflictMatchesPolity(conflict: HistoricalConflict, stems: readonly string[]): boolean {
-  if (stems.length === 0) return false;
-  const wikiText = (conflict.wikiLinks ?? []).map((w) => w.label).join(" ");
-  const haystack = `${conflict.belligerents} ${wikiText} ${conflict.blurb} ${conflict.name}`;
-  return stems.some((stem) =>
-    new RegExp(`\\b${escapeRegExp(stem)}[a-z]{0,2}\\b`, "i").test(haystack),
-  );
-}
-
 function mapConflictKind(kind: HistoricalConflict["kind"]): RealmEventKind {
   if (kind === "siege") return "siege";
   if (kind === "rebellion") return "rebellion";
@@ -405,30 +350,6 @@ function eventFromMilestone(tp: PolityMilestone, idx: number): RealmTimelineEven
   };
 }
 
-function titleTokens(title: string): Set<string> {
-  return new Set(
-    normalizeText(title)
-      .split(" ")
-      .filter((t) => t.length >= 3 && t !== "the" && t !== "and"),
-  );
-}
-
-function titlesSimilar(a: string, b: string): boolean {
-  const normA = normalizeText(a);
-  const normB = normalizeText(b);
-  if (!normA || !normB) return false;
-  if (normA === normB || normA.includes(normB) || normB.includes(normA)) return true;
-
-  const setA = titleTokens(a);
-  const setB = titleTokens(b);
-  if (setA.size === 0 || setB.size === 0) return false;
-  let shared = 0;
-  for (const tok of setA) {
-    if (setB.has(tok)) shared += 1;
-  }
-  return shared / Math.min(setA.size, setB.size) >= 0.5;
-}
-
 function isDuplicateEvent(
   existing: readonly RealmTimelineEvent[],
   candidate: RealmTimelineEvent,
@@ -447,13 +368,7 @@ function mergeEvents(
     out.push(eventFromAlmanac(w, i));
   }
 
-  const stems = polityStems(brief.name);
-  for (const c of conflicts ?? []) {
-    if (c.year < brief.from - 2 || c.year > brief.to + 2) continue;
-    if (!conflictMatchesPolity(c, stems)) continue;
-    const ev = eventFromConflict(c);
-    if (!isDuplicateEvent(out, ev)) out.push(ev);
-  }
+  out.push(...warsNaming(brief, conflicts ?? []).map(eventFromConflict));
 
   for (const [i, tp] of brief.turningPoints.entries()) {
     const ev = eventFromMilestone(tp, i);

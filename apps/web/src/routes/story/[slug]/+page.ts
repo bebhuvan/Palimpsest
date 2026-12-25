@@ -1,4 +1,4 @@
-import { ShortHistoriesIndexSchema, ShortHistorySchema } from "@palimpsest/schema";
+import { ShortHistoriesIndexSchema, ShortHistorySchema, seaOf } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ params, fetch, data }) => {
@@ -13,5 +13,5 @@ export const load: PageLoad = async ({ params, fetch, data }) => {
         (s) => s.slug !== params.slug,
       )
     : [];
-  return { ...data, story, others };
+  return { ...data, story, others, water: seaOf(story.year) };
 };

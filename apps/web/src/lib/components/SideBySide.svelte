@@ -1,11 +1,12 @@
 <script lang="ts">
 import { formatYear, type Year } from "@palimpsest/schema";
+import { peekOnClick } from "#lib/peek.ts";
 import type { Life, SideBySide } from "#lib/side-by-side.ts";
 
 interface Props {
   chart: SideBySide;
   year: Year;
-  onPeek: (ev: MouseEvent, slug: string) => void;
+  onPeek: (slug: string) => void;
 }
 
 const { chart, year, onPeek }: Props = $props();
@@ -28,7 +29,7 @@ const legible = $derived(chart.ticks.filter((t) => Math.abs(t.at - chart.now) > 
           >
             {#if life.slug}
               {@const slug = life.slug}
-              <a href={`/entity/${slug}`} onclick={(ev) => onPeek(ev, slug)}><b>{life.name}</b></a>
+              <a href={`/entity/${slug}`} onclick={peekOnClick(slug, onPeek)}><b>{life.name}</b></a>
             {:else}<b>{life.name}</b>{/if}
             <small>{life.dates}{#if life.role}<span class:roomy={life.roomy}>, {life.role}</span>{/if}</small>
           </p>
@@ -51,7 +52,7 @@ const legible = $derived(chart.ticks.filter((t) => Math.abs(t.at - chart.now) > 
 </div>
 {#if chart.beyond.length > 0}
   <p class="beyond">
-    Earlier and later in the same line: {#each chart.beyond as b, i (i)}{#if b.slug}{@const slug = b.slug}<a href={`/entity/${slug}`} onclick={(ev) => onPeek(ev, slug)}>{b.name}</a>{:else}{b.name}{/if} ({b.dates}){i < chart.beyond.length - 1 ? ", " : "."}{/each}
+    Earlier and later in the same line: {#each chart.beyond as b, i (i)}{#if b.slug}{@const slug = b.slug}<a href={`/entity/${slug}`} onclick={peekOnClick(slug, onPeek)}>{b.name}</a>{:else}{b.name}{/if} ({b.dates}){i < chart.beyond.length - 1 ? ", " : "."}{/each}
   </p>
 {/if}
 

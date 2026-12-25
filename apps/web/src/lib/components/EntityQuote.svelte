@@ -28,27 +28,32 @@ const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["ar
 
 <style>
   .quote {
-    margin: 40px 0;
-    padding-left: 26px;
-    border-left: 2px solid var(--line-strong);
+    margin: 0;
   }
   .quote blockquote {
-    font: var(--type-dek);
+    max-width: 27em;
     margin: 0;
-    line-height: 1.45;
+    font-family: var(--serif);
+    font-size: var(--fs-quote);
+    font-weight: 350;
+    line-height: 1.3;
+    letter-spacing: -0.018em;
+    text-indent: -0.42em;
     text-wrap: pretty;
   }
   .quote figcaption {
-    margin-top: 10px;
-    font-size: var(--fs-data);
+    margin-top: 14px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .quote.compact {
     margin: 14px 0 4px;
-    padding-left: 14px;
   }
   .quote.compact blockquote {
     font-size: var(--fs-text);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-indent: 0;
     line-height: 1.5;
   }
   .quote.compact figcaption {

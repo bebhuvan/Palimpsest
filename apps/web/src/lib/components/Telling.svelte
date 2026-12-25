@@ -70,6 +70,31 @@ const { items, claim, telling, ruled = false }: Props = $props();
   .told :global(p + p) {
     margin-top: 0.8em;
   }
+  .claim :global(.turn) {
+    margin: 0 0 12px;
+    font-family: var(--serif);
+    font-size: var(--fs-turn);
+    font-weight: 300;
+    line-height: 0.9;
+    letter-spacing: -0.035em;
+  }
+  .told :global(summary) {
+    width: max-content;
+    padding: 12px 0;
+    list-style: none;
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: underline 1px var(--underline);
+    text-underline-offset: 6px;
+  }
+  .told :global(summary::-webkit-details-marker) {
+    display: none;
+  }
+  .told :global(summary:hover) {
+    text-decoration-color: currentColor;
+  }
   @media (max-width: 860px) {
     li {
       display: block;

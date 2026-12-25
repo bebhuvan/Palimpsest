@@ -4,10 +4,12 @@ import type { MapSheet, StorySheets } from "@palimpsest/schema";
 /** A still map of a story: drawn land on the year's own sea, with its routes and names laid over it. */
 interface Props {
   sheets: Pick<StorySheets, "wide" | "tall">;
+  /** What a phone shows: a tall sheet of its own, a square from the middle, or the whole width. */
+  phone?: "tall" | "square" | "strip";
   label: string;
 }
 
-const { sheets, label }: Props = $props();
+const { sheets, label, phone = "tall" }: Props = $props();
 /** Marks for lives stay apart however short the crossing is drawn, so that each can be counted. */
 const markSize = ([a, b]: readonly (readonly [number, number])[] = []) =>
   a && b ? Math.min(5, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.32) : 5;
@@ -19,14 +21,14 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
     {#each sheet.routes as d (d)}<path {d} pathLength="1" />{/each}
     {#each sheet.lives ?? [] as [x, y], i (i)}<circle cx={x} cy={y} r={markSize(sheet.lives)} />{/each}
   </svg>
-  <ul class={`marks ${frame}`} aria-label="Places on the map">
+  <ul class={`marks ${frame}`} aria-label="Names on the map">
     {#each sheet.marks as m, i (i)}
       <li class={`${m.kind} ${m.side}`} style:left={`${m.x}%`} style:top={`${m.y}%`}><i></i><b>{m.name}</b></li>
     {/each}
   </ul>
 {/snippet}
 
-<figure class="map" style:--wide={sheets.wide.w / sheets.wide.h} style:--tall={sheets.tall.w / sheets.tall.h}>
+<figure class={`map on-phone-${phone}`} style:--wide={sheets.wide.w / sheets.wide.h} style:--tall={sheets.tall.w / sheets.tall.h}>
   <div class="sheet">
     <picture>
       <source media="(max-width: 860px)" srcset={srcset(sheets.tall)} sizes="max(100vw, 51vh)" type="image/avif" />
@@ -110,7 +112,8 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
     border: 2px solid #fff;
     background: var(--rubric);
   }
-  .leaving i {
+  .leaving i,
+  .land i {
     display: none;
   }
   b {
@@ -160,6 +163,15 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
   .none b {
     display: none;
   }
+  /* A realm's name lies across its own land, as on an old atlas. */
+  .land b {
+    display: block;
+    left: 0;
+    transform: translateX(-50%);
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    font-weight: 440;
+  }
   .leaving b {
     font-family: var(--serif);
     font-size: var(--fs-small);
@@ -188,6 +200,12 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
     .map {
       --ar: var(--tall);
       --high: min(66svh, 620px);
+    }
+    .on-phone-square {
+      --high: 100vw;
+    }
+    .on-phone-strip {
+      --high: calc(100vw / var(--ar));
     }
     .tall {
       display: block;

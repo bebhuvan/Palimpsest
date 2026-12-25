@@ -1,4 +1,4 @@
-import { EntityRecordSchema } from "@palimpsest/schema";
+import { EntityRecordSchema, seaOf } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch, params, data }) => {
@@ -7,5 +7,6 @@ export const load: PageLoad = async ({ fetch, params, data }) => {
   return {
     ...data,
     entity: EntityRecordSchema.parse(await res.json()),
+    water: seaOf(data.realm?.sheet.year ?? data.years.year),
   };
 };

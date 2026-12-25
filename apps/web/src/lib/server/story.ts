@@ -1,18 +1,6 @@
 import { readFileSync } from "node:fs";
-import {
-  AtlasIndexSchema,
-  type StorySheets,
-  StorySheetsSchema,
-  titleParts,
-  type Year,
-} from "@palimpsest/schema";
+import { AtlasIndexSchema, titleParts, type Year } from "@palimpsest/schema";
 import { findApiFile } from "./entries.ts";
-
-export function loadStorySheets(slug: string): StorySheets {
-  return StorySheetsSchema.parse(
-    JSON.parse(readFileSync(findApiFile(`sheets/${slug}.json`), "utf8")),
-  );
-}
 
 export interface StoryDoor {
   slug: string;

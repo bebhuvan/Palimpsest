@@ -22,6 +22,7 @@ interface Props {
 
 const { drafted, sources, href, model, promptVersion, secondary, extras = [] }: Props = $props();
 const count = $derived(countWord(sources));
+const noun = $derived(sources === 1 ? "source" : "sources");
 const actor = $derived.by(() => {
   if (!model) return "a language model";
   const name = formatModelDisplayName(model);
@@ -45,9 +46,9 @@ const secondaryText = $derived.by(() => {
   <span class="text">
     <em>
       {#if drafted}
-        Drafted by {actor} from {count} cited sources{secondaryText}, and checked that every citation points to one of them.
+        Drafted by {actor} from {count} cited {noun}{secondaryText}, and checked that every citation points to {sources === 1 ? "it" : "one of them"}.
       {:else}
-        Written from {count} cited sources.
+        Written from {count} cited {noun}.
       {/if}
     </em>
     <a {href} class="text-link">See the evidence</a>

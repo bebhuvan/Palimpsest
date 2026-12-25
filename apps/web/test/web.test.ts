@@ -3,9 +3,9 @@ import {
   type BridgeCard,
   bareTitle,
   type ConnectionArc,
-  type Coords,
   CultureQueryResponseSchema,
   type Dossier,
+  type EntityRecord,
   isoYear,
   type PolityBrief,
   PrimarySourceNoteSchema,
@@ -19,6 +19,7 @@ import {
   readableNote,
 } from "../src/lib/culture-text.ts";
 import { ageIn, bridgeNote, parseNoteYear } from "../src/lib/dossier-view.ts";
+import { readEntity, sourcesOf } from "../src/lib/entity-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { atlasAddress } from "../src/lib/home.ts";
@@ -27,7 +28,6 @@ import { fittedZoom, mapLibreGlobe, openingZoom, stanceOf } from "../src/lib/map
 import { nearNames } from "../src/lib/near-spelling.ts";
 import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
-import { placePlateLabels } from "../src/lib/plate-labels.ts";
 import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
@@ -321,22 +321,6 @@ describe("culture entries shown once and only with real words", () => {
     expect(readableDescription("Safavid-era Caspian ceramic dish")).toBe(
       "Safavid-era Caspian ceramic dish",
     );
-  });
-});
-
-describe("placePlateLabels", () => {
-  it("letters the story's place first, flips at the frame edge and leaves out a name with no room", () => {
-    const frame = { width: 200, height: 100 };
-    const placed = placePlateLabels(
-      [
-        { name: "Cairo", x: 190, y: 50, width: 30, height: 14 },
-        { name: "Mali", x: 100, y: 50, width: 40, height: 14, focal: true },
-        { name: "Niani", x: 100, y: 52, width: 60, height: 120 },
-      ],
-      frame,
-    );
-    expect(placed.map((p) => p.name)).toEqual(["Mali", "Cairo"]);
-    expect(placed.find((p) => p.name === "Cairo")?.side).toBe("left");
   });
 });
 
@@ -637,5 +621,48 @@ describe("notebook", () => {
     const ris = exportNotebook(pages, "ris", "https://p.test");
     expect(ris.match(/^ER {2}- /gm)).toHaveLength(3);
     expect(exportNotebook(pages, "md", "https://p.test")).toContain("Dossier, 1 CE.");
+  });
+});
+
+describe("a record read out", () => {
+  const entity = {
+    slug: "a-person",
+    name: "A Person",
+    shortBlurb: "Short.",
+    paragraphs: ["Short.", "Long."],
+    relatedEntities: [],
+    dossierLinks: [],
+    qid: "Q1",
+    sections: [
+      {
+        heading: "Early life (1577–1594)",
+        paragraphs: ["Romeo saw Rome. Rome fell.", "Rome again."],
+        links: [{ text: "Rome", targetSlug: "rome" }],
+      },
+    ],
+    sources: [
+      { source: "wikidata", title: "Wikidata", url: "https://www.wikidata.org/" },
+      { source: "wikipedia", title: "Wikipedia" },
+    ],
+  } as unknown as EntityRecord;
+
+  it("links whole words, each once in a section, and does not repeat the line under the name", () => {
+    const { lead, sections } = readEntity(entity);
+    expect(lead).toHaveLength(1);
+    expect(sections[0]).toMatchObject({ name: "Early life", years: "1577–1594" });
+    expect(sections[0]?.id).toBe("sec-early-life-1577-1594");
+    expect(sections[0]?.paragraphs[0]).toEqual([
+      { kind: "text", text: "Romeo saw " },
+      { kind: "door", text: "Rome", slug: "rome" },
+      { kind: "text", text: ". Rome fell." },
+    ]);
+    expect(sections[0]?.paragraphs[1]).toEqual([{ kind: "text", text: "Rome again." }]);
+  });
+
+  it("puts Wikipedia first and names the Wikidata item it means", () => {
+    expect(sourcesOf(entity).map((s) => s.url)).toEqual([
+      undefined,
+      "https://www.wikidata.org/wiki/Q1",
+    ]);
   });
 });

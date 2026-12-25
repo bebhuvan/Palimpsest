@@ -2,6 +2,8 @@ import {
   type OriginTrail,
   OriginTrailSchema,
   type OriginTrailSummary,
+  seaOf,
+  TrailPageSchema,
   TrailsIndexSchema,
 } from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
@@ -33,11 +35,17 @@ export const load: PageLoad = async ({ params, fetch }) => {
   ]);
   if (!res.ok) throw new Error(`Unknown trail "${params.slug}" (${res.status})`);
   if (!indexRes.ok) throw new Error(`Failed to load trails-index.json (${indexRes.status})`);
-  const trail = OriginTrailSchema.parse(await res.json());
+  const body: unknown = await res.json();
+  const trail = OriginTrailSchema.parse(body);
   const next = TrailsIndexSchema.parse(await indexRes.json())
     .trails.filter((t) => t.slug !== params.slug)
     .map((t) => ({ trail: t, ...kinship(trail, t) }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, 8);
-  return { trail, next };
+    .slice(0, 6);
+  return {
+    trail,
+    next,
+    sheets: TrailPageSchema.parse(body).page,
+    water: seaOf(trail.stops.at(-1)?.year ?? trail.yearSpan[1]),
+  };
 };

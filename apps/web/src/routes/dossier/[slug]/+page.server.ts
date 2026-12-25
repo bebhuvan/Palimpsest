@@ -1,8 +1,9 @@
 import { DossierSchema, seaOf, temperOf } from "@palimpsest/schema";
 import { error } from "@sveltejs/kit";
 import { loadManifestSlugEntries } from "#lib/server/entries.ts";
+import { loadStorySheets } from "#lib/server/page-notes.ts";
 import { realmName } from "#lib/server/plate.ts";
-import { loadStorySheets, storiesBeside } from "#lib/server/story.ts";
+import { storiesBeside } from "#lib/server/story.ts";
 import type { EntryGenerator, PageServerLoad } from "./$types";
 
 export const entries: EntryGenerator = () => loadManifestSlugEntries("dossierSlugs");

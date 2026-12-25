@@ -42,7 +42,7 @@ const found = $derived(kept.length === data.stories.length ? "" : `${kept.length
 <SiteHeader current="dossiers" />
 <main>
   <ListHead title={`${data.stories.length} stories`}>
-    Each is about one place in one year: who was there, what it was joined to, and how anyone knows. One is told as a journey, <a href="/journey/krakatoa-1883">Krakatoa in 1883</a>, and the shorter ones are in <a href="/stories">Short histories</a>.
+    Each is about one place in one year: who was there, what it was joined to, and how anyone knows. The shorter ones are in <a href="/stories">Short histories</a>.
   </ListHead>
   <Sift what="a story" empty={ages.length === 0 && "No story here fits. Try another word or part of the world."} bind:words bind:place {found} />
   {#each ages as age (age.name)}

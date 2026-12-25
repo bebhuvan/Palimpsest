@@ -1805,7 +1805,7 @@ onMount(() => {
         <ModelNote certainty="may" />
       {:else if inspectionCard.kind === "artifact"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill" class:mint={inspectionCard.artifactKind === "mint" || inspectionCard.artifactKind === "hoard"}>
+          <span class="inspect-pill">
             {inspectionCard.providerLabel}
           </span>
           <span class="inspect-repo">{inspectionCard.repository}</span>
@@ -1888,7 +1888,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "conflict"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill shock">{inspectionCard.conflictKind}</span>
+          <span class="inspect-pill">{inspectionCard.conflictKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.belligerents}</p>
@@ -1899,7 +1899,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "belief"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill belief">{inspectionCard.beliefKind}</span>
+          <span class="inspect-pill">{inspectionCard.beliefKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.tradition}</p>
@@ -1910,7 +1910,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "voice"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill voice">{inspectionCard.voiceKind}</span>
+          <span class="inspect-pill">{inspectionCard.voiceKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.author} · {inspectionCard.work}</p>
@@ -1920,7 +1920,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "discovery"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill discovery">{inspectionCard.discoveryKind}</span>
+          <span class="inspect-pill">{inspectionCard.discoveryKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.creator}</p>
@@ -2215,7 +2215,7 @@ onMount(() => {
     padding: 0;
     border: 0;
     background: none;
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
     color: inherit;
     cursor: pointer;
   }
@@ -2396,26 +2396,11 @@ onMount(() => {
     color: var(--muted);
   }
   .inspect-pill {
+    display: inline-block;
     font-weight: 600;
-    color: var(--kind-object);
+    color: var(--ink);
   }
-  .inspect-pill.mint {
-    color: var(--kind-event);
-  }
-  .inspect-pill.shock {
-    color: var(--lens-shocks);
-    text-transform: capitalize;
-  }
-  .inspect-pill.belief {
-    color: var(--lens-beliefs);
-    text-transform: capitalize;
-  }
-  .inspect-pill.voice {
-    color: var(--lens-voices);
-    text-transform: capitalize;
-  }
-  .inspect-pill.discovery {
-    color: var(--lens-craft);
+  .inspect-pill::first-letter {
     text-transform: capitalize;
   }
   .inspect-thumb {

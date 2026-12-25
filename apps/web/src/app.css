@@ -12,7 +12,6 @@
   --paper: light-dark(#ffffff, #111215);
   --paper-2: light-dark(#f6f7f7, #18191d);
   --field: light-dark(#f0f1f2, #1e2024);
-  --select: light-dark(#fdf1ee, #2a1a17);
   --ink: light-dark(#121417, #f1f1ee);
   --ink-2: light-dark(#3a3f46, #c4c9d0);
   --reading: var(--ink);
@@ -24,23 +23,18 @@
   ); /* the lightest grey text may be: 4.6:1 on white and on --paper-2 */
   --ghost: light-dark(#b4bbc4, #565c66);
   --line: light-dark(#d9dcdf, #34373d);
-  --line-2: light-dark(#d9dcdf, #34373d);
   --line-strong: light-dark(#d5d9de, #3a414b);
   --underline: light-dark(#d9dde2, #48505b);
   /* The time bar: a year's grey bar. */
-  --bar: light-dark(#c9ced5, #3f4650);
   /* Red: where you are and what year it is. Never an action, a lens or decoration. */
   --rubric: light-dark(#e5402a, #ff6a4d);
   --focus-ring: light-dark(#121417, #eceef1);
   /* Links read as ink with a grey underline (see .inline-door); these keep older pages working. */
   --lapis: var(--ink);
   --lapis-deep: var(--ink);
-  --focus-polity: var(--ink);
 
   /* The six lenses. A lens colour marks its dots, routes, rules, icons and time-bar ticks, and
      nothing else. Wars are brick, never vermilion, so danger never reads as "click me". */
-  --lens-peoples: #d99a1e;
-  --lens-routes: #2f6fd6;
   --lens-beliefs: #7a55c9;
   --lens-shocks: #a63d2b;
   --lens-craft: #1f8a70;
@@ -50,34 +44,20 @@
   --kind-event: light-dark(#a63d2b, #ff9a7a);
   --kind-object: light-dark(#1b6f59, #6fd3a3);
   --kind-polity: light-dark(#3a3f46, #c4c9d0);
-  --same-sky: light-dark(#1b6f59, #6fd3a3);
 
   /* The map (also read by GlobeStage's MapLibre style through getComputedStyle). Pale relief on a
      blue sea, the shallows lighter near the coast; realms are soft multiply tints, no borders. */
   --map-sea: #7cc6ec;
-  --map-coast: #c8e7f7;
-  --map-land: #ffffff;
   --map-label: #5b616b;
   --map-place: #121417;
   --map-halo: rgba(255, 255, 255, 0.92);
-  --map-sea-label: #1d5573;
   /* The realm tints, eight pastels handed out so neighbours differ (polity-tones.json). */
-  --tint-1: #d3ecc4;
-  --tint-2: #d6cee6;
-  --tint-3: #f9d4d0;
-  --tint-4: #f2cfe6;
-  --tint-5: #c4e8d9;
-  --tint-6: #d9e6c9;
-  --tint-7: #fbcdb9;
-  --tint-8: #ffe4a8;
   /* Older names the locator globes and plates still use. */
-  --night: #121417;
 
   /* Faces. Source Serif 4 (with its optical-size axis) for everything read; Mona Sans for labels,
      controls and the names on a map. */
   --serif: "Source Serif 4", "Noto Serif", Georgia, serif;
   --sans: "Mona Sans", "Noto Sans", system-ui, sans-serif;
-  --display: var(--serif);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* The type scale: thirteen named sizes, taken from the mockups. Serif sizes first. */
@@ -86,23 +66,21 @@
      three or fewer; and the name set beside it. */
   --fs-coveryear: min(27vw, 56vh);
   --fs-coveryearshort: min(33vw, 62vh);
-  --fs-covername: clamp(32px, 3.5vw, 58px);
   --fs-covernamelong: clamp(26px, 2.4vw, 40px);
   /* The home page below its globe: one sentence, the ways in, and a story's year on its band. */
   --fs-statement: clamp(30px, 4.3vw, 68px);
   --fs-way: clamp(42px, 7.6vw, 120px);
   --fs-bandyear: min(19vw, 290px);
   /* A page's name on its sea (SeaHead): short, middling, long. */
-  --fs-seaname: clamp(54px, 10.4vw, 184px);
-  --fs-seanamemiddle: clamp(44px, 7vw, 122px);
-  --fs-seanamesmall: clamp(36px, 4.8vw, 82px);
   --fs-who: clamp(46px, 7.2vw, 124px); /* a person's name beside their picture */
   --fs-index: clamp(50px, 7.6vw, 132px); /* the name of a page that lists everything of a kind */
   --fs-head: clamp(42px, 5.6vw, 92px); /* a page's name on white, and a story's */
   /* A letter from the archive, read aloud across the page. */
-  --fs-voice: clamp(24px, 2.9vw, 46px);
-  --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
-  --fs-yearsm: clamp(64px, 6.7vw, 96px); /* the same year with a story open */
+  --fs-year: clamp(
+    72px,
+    8.6vw,
+    124px
+  ); /* the atlas's big year */ /* the same year with a story open */
   --fs-display: clamp(38px, 4vw, 58px); /* a page title */
   --fs-title: clamp(32px, 3.3vw, 52px); /* panel title, section title */
   --fs-timeyear: clamp(50px, 4.6vw, 68px); /* the year beside the atlas's line of time */
@@ -136,7 +114,6 @@
   /* Font shorthands for the serif display sizes (weight, size/leading, face). */
   --type-numeral: 260 var(--fs-numeral) / 0.82 var(--serif);
   --type-year: 260 var(--fs-year) / 0.82 var(--serif);
-  --type-yearstop: 260 var(--fs-yearsm) / 0.9 var(--serif);
   --type-display: 340 var(--fs-display) / 1 var(--serif);
   --type-title: 340 var(--fs-title) / 1.06 var(--serif);
   --type-timeyear: 260 var(--fs-timeyear) / 0.95 var(--serif);
@@ -148,6 +125,7 @@
   --type-text: 400 var(--fs-text) / 1.64 var(--serif);
   /* The one label style: plain words in Mona Sans. */
   --type-label: 500 var(--fs-label) / 1.35 var(--sans);
+  --type-word: 500 var(--fs-ui) / 1.4 var(--sans); /* a word to press */
 
   /* Space: a 4px base. Page margins are 64px on a desktop page, 40px in the atlas header, 20px on
      a phone; the grid is 12 columns with 24px gutters, labels in the first three. */
@@ -169,25 +147,18 @@
   --space: clamp(88px, 12vw, 184px); /* between the parts of a page */
   /* Every page starts its text at --page-x, under the name on its sea, however wide the screen;
      reading keeps to its own measure. */
-  --frame: 100%;
-  --measure: 36em;
   --header-h: 72px;
   --touch: 44px;
 
   /* Radii and shadows: only things that float (the map toolbar, popovers, sheets) are rounded. */
   --r-control: 4px;
-  --r-input: 3px;
-  --r-card: 6px;
   --r-sheet: 14px;
-  --r-pill: 999px;
-  --shadow-float: 0 0 0 1px var(--line-2), 0 8px 20px -10px rgba(18, 20, 23, 0.22);
   --shadow-pop: 0 1px 2px rgba(18, 20, 23, 0.05), 0 8px 24px rgba(18, 20, 23, 0.08);
   --halo: 0 0 1px #fff, 0 0 3px #fff, 0 0 6px rgba(255, 255, 255, 0.9);
 
   /* Motion: quick for hover, measured for panels, slow only for the map's flights. */
   --t-quick: 120ms;
   --t-base: 200ms;
-  --t-panel: 320ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light dark;
 }
@@ -220,7 +191,6 @@
   :root {
     --t-quick: 0ms;
     --t-base: 0ms;
-    --t-panel: 0ms;
   }
 }
 
@@ -232,21 +202,6 @@
 
 /* Furniture that stands on a sea instead of the page (the atlas's header, year column and time bar):
    the ground is the sea, and every grey becomes a thinner ink so it holds on colour. */
-.on-sea {
-  --paper: var(--map-sea);
-  --ink-2: #1c242b;
-  --grey: #26323b;
-  --muted: #26323b;
-  --faint: #26323b;
-  --line: rgb(18 20 23 / 0.2);
-  --line-2: rgb(18 20 23 / 0.2);
-  --line-strong: rgb(18 20 23 / 0.4);
-  --bar: rgb(18 20 23 / 0.36);
-  --field: rgb(255 255 255 / 0.4);
-  --select: rgb(255 255 255 / 0.5);
-  color: var(--ink);
-  color-scheme: light;
-}
 
 /* A record's cover: white, like the rest of the page. The name is historical. */
 .cover {
@@ -256,16 +211,6 @@
 }
 
 /* Inside a cover: the words on the left, the locator globe on the right. */
-.cover-grid {
-  position: relative;
-  max-width: var(--frame);
-  margin: 0 auto;
-  padding: 72px var(--page-x) 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 40px;
-  align-items: center;
-}
 /* Actions as words in Geist; */
 .act,
 .word,
@@ -390,8 +335,7 @@ blockquote {
   text-wrap: pretty;
 }
 
-code,
-.mono {
+code {
   font-family: var(--mono);
 }
 
@@ -426,10 +370,6 @@ a:hover {
 
 .tabular {
   font-variant-numeric: tabular-nums;
-}
-
-.prose-measure {
-  max-width: 65ch;
 }
 
 .visually-hidden {
@@ -471,12 +411,6 @@ a:hover {
 }
 
 /* A hand-ruled double line, for the few divisions that deserve weight. */
-.gz-rule {
-  height: 4px;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-  opacity: 0.85;
-}
 
 .gz-meta {
   font-size: var(--fs-data);
@@ -491,7 +425,6 @@ a:hover {
 }
 
 /* Actions are words, not slabs. "primary" is the one vermilion action on a view. */
-.gz-btn,
 .gz-action {
   display: inline-flex;
   align-items: center;
@@ -509,81 +442,13 @@ a:hover {
   text-underline-offset: 6px;
 }
 
-.gz-btn:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
-}
-
-.gz-btn.primary,
-.gz-btn.primary:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
-}
-
-.gz-btn:disabled {
-  color: var(--muted);
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* A two- or three-way choice set as words; the chosen one is ink and underlined. */
-.gz-segment {
-  display: flex;
-  gap: 16px;
-}
-
-.gz-segment button {
-  min-height: 36px;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-data);
-  font-weight: 500;
-}
-
-.gz-segment button:hover {
-  color: var(--ink);
-}
-
-.gz-segment button[aria-pressed="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-
-.gz-empty {
-  padding: 8px 0;
-}
-
-.gz-empty h2,
-.gz-empty h3 {
-  font: var(--type-heading);
-  margin: 0;
-}
-
-.gz-empty p {
-  margin: 8px 0 12px;
-  max-width: 32em;
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink-2);
-}
 
 /* Empty image slot: a tonal frame, never initials. */
-.gz-frame {
-  background: var(--field);
-}
 
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
-}
-
-.maplibregl-ctrl.maplibregl-ctrl-attrib {
-  font-size: 11px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  color: var(--muted);
 }
 
 /*
@@ -652,46 +517,13 @@ a.gz-medal:hover,
 }
 
 /* Italic serif for eras, places, dates and asides. */
-.gz-aside {
-  font-family: var(--serif);
-  font-variant-numeric: lining-nums;
-  color: var(--muted);
-}
 
 /* The one numeral: a lower-case roman figure in italic vermilion. It leads every numbered section,
    contents list and trail stop, so a number looks the same wherever the reader meets it. */
-.gz-n {
-  font-family: var(--serif);
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: lowercase;
-  color: var(--muted);
-}
 
 /* Section mark: the numeral, then the section's name in the label style. */
-.gz-numeral {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin-bottom: 8px;
-  font-family: var(--serif);
-  font-size: var(--fs-dek);
-  text-transform: lowercase;
-  color: var(--muted);
-}
-
-.gz-numeral > span {
-  font: var(--type-label);
-  text-wrap: balance;
-  color: var(--ink-2);
-}
 
 /* The one quotation or aside set off from the text: a hairline at its left, no fill, no box. */
-.gz-quote {
-  margin: 0;
-  padding: 2px 0 2px 20px;
-  border-left: 1px solid var(--line-strong);
-}
 
 /* A picture has no frame: no mat, no outline, no rounding. The grey is only its place while it loads. */
 .gz-pic {
@@ -699,17 +531,8 @@ a.gz-medal:hover,
   background: var(--field);
 }
 
-.gz-display {
-  font-weight: 380;
-  letter-spacing: -0.03em;
-}
-
 /* A record's or trail's long title (over 40 characters) at the full display size ran to four or
    five lines; it steps down so the reader takes it in at a glance. Outranks each page's h1 size. */
-h1.gz-display.long {
-  font: var(--type-display);
-  line-height: 1.04;
-}
 
 /* A quiet link set in the label face: "Read the source", "See them on the globe", "See the evidence". */
 .text-link {
@@ -728,248 +551,21 @@ h1.gz-display.long {
 }
 
 /* The italic line under a section title. */
-.gz-intro {
-  font: var(--type-dek);
-  margin: 0 0 28px;
-  max-width: 36em;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
 
 /* A tab or filter in the label style; the chosen one is ink over an ink rule. */
 /* A part of a long page (the Culture almanac's "Things made", "Words written", "On the shelf"):
    its italic vermilion numeral and name at the title size over an ink rule, a line of italic
    beside it saying what it holds. */
-.part-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 24px;
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--ink);
-  margin-bottom: var(--s-7);
-}
-.part-head h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin: 0;
-  font: var(--type-title);
-  letter-spacing: -0.012em;
-}
-.part-n {
-  font-weight: 340;
-  color: var(--muted);
-}
-.part-note {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: var(--fs-small);
-  color: var(--muted);
-}
-@media (max-width: 640px) {
-  .part-head {
-    margin-bottom: var(--s-5);
-  }
-  .part-head h2 {
-    font: var(--type-heading);
-    font-size: var(--fs-title);
-  }
-}
 
 /* A choice set as a word in a line of words (kinds of work, a shelf's regions): the chosen one
    underlined in vermilion. No pills, no buttons. */
-.filter-word {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  min-height: 44px;
-  padding: 12px 0 0;
-  border: 0;
-  border-bottom: 1.5px solid transparent;
-  background: none;
-  font-family: var(--serif);
-  font-size: var(--fs-small);
-  color: var(--ink-2);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.filter-word:hover {
-  color: var(--ink);
-}
-.filter-word[aria-pressed="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-
-.gz-tab {
-  font: var(--type-label);
-  border: 0;
-  border-bottom: 1.5px solid transparent;
-  background: none;
-  color: var(--faint);
-  cursor: pointer;
-  transition: color var(--t-quick) var(--ease);
-}
-
-.gz-tab:hover {
-  color: var(--ink);
-}
-
-.gz-tab[aria-selected="true"],
-.gz-tab[aria-pressed="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
 
 /* The reading panel's chrome (§13.7), shared by DossierStudio and PolityStudio: 44px margins,
    the title at --type-title, tabs in the label style under a hairline. */
-.gz-studio {
-  position: relative;
-}
-.gz-head-actions {
-  position: absolute;
-  top: 18px;
-  right: 22px;
-  z-index: 3;
-  display: flex;
-  gap: 6px;
-  --medal-size: 32px;
-}
-.gz-head {
-  padding: 22px 44px 18px;
-}
-.gz-head h1 {
-  font: var(--type-title);
-  margin: 14px 0 10px;
-  letter-spacing: -0.015em;
-}
-.gz-plate {
-  margin: 28px 0 26px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.gz-plate img {
-  display: block;
-  max-width: 100%;
-  max-height: 240px;
-  object-fit: contain;
-}
-.gz-plate figcaption {
-  margin-top: 10px;
-  max-width: 100%;
-  font-family: var(--serif);
-  font-size: var(--fs-data);
-  font-weight: 400;
-  color: var(--muted);
-}
-.gz-plate figcaption span {
-  color: var(--faint);
-}
-.gz-kicker-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  margin: 0;
-  padding-right: 92px;
-}
-.gz-head.with-plate .gz-kicker-row {
-  padding-right: 0;
-}
-.gz-kicker-kind {
-  font: var(--type-label);
-  color: var(--faint);
-}
-.gz-kicker-era {
-  font-family: var(--serif);
-  font-size: var(--fs-ui);
-  font-weight: 400;
-  color: var(--muted);
-}
 /* The sections in one line that never wraps (a word alone on a second line reads as a mistake);
    on a narrow panel it scrolls sideways. */
-.gz-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 12px 24px;
-  padding: 12px 44px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
-}
-.gz-tabs::-webkit-scrollbar {
-  display: none;
-}
-.gz-tabs button {
-  flex: none;
-  min-height: 32px;
-  padding: 0 0 10px;
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
-.gz-studio-body {
-  padding: 26px 44px 24px;
-}
-@media (max-width: 860px) {
-  .gz-head-actions {
-    top: 4px;
-    right: 14px;
-  }
-  .gz-head {
-    padding: 6px 20px 16px;
-  }
-  .gz-tabs {
-    padding: 10px 20px 0;
-  }
-  .gz-studio-body {
-    padding: 20px 20px 28px;
-  }
-}
 
 /* A reading page in the book's voice (/ai, /credits): one column, a large title, numbered sections. */
-.gz-page {
-  max-width: 760px;
-  margin: 0 auto 0 max(var(--page-x), 25vw);
-  padding: 72px var(--page-x) 88px 0;
-}
-.gz-page > .gz-kicker {
-  color: var(--ink);
-}
-.gz-page h1 {
-  font: var(--type-display);
-  margin: 20px 0 26px;
-  line-height: 1;
-}
-.gz-page p {
-  font-family: var(--serif);
-  font-size: var(--fs-text);
-  line-height: 1.6;
-  color: var(--reading);
-}
-.gz-page .lede {
-  margin: 0;
-  font-size: var(--fs-dek);
-}
-.gz-page section {
-  margin-top: 72px;
-}
-.gz-page h2 {
-  font: var(--type-title);
-  margin: 6px 0 18px;
-}
-@media (max-width: 600px) {
-  .gz-page {
-    margin-left: var(--page-x);
-    padding: 48px var(--page-x) 64px 0;
-  }
-}
 
 /* A city's population over time (from city-growth.ts): a soft area, the line, a vermilion peak. */
 .gz-spark {
@@ -998,53 +594,9 @@ h1.gz-display.long {
 
 /* Record covers (dossiers, realms) are white in Daylight (§13.10, decision 5): ink type, the day
    map's sea and land on the plate, the host realm banded in a tint. */
-.cover-root {
-  --cover-bg: var(--paper);
-  --cover-fg: var(--ink);
-  --cover-muted: var(--ink-2);
-  --cover-label: var(--faint);
-  --plate-sea: var(--map-sea);
-  --plate-land: var(--map-land);
-  --plate-ink: var(--map-label);
-  --plate-band: var(--tint-3);
-  --plate-border-alpha: 0.5;
-}
 
 /* A cover's head, shared by the dossier page and the cultural almanac (§13.7): a label line over
    an ink rule, then the year large with its era in italic vermilion. */
-.cover-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 20px;
-  margin: 0;
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--ink);
-  font: var(--type-label);
-  color: var(--faint);
-}
-.cover-label .dates {
-  text-transform: none;
-  font-variant-numeric: tabular-nums;
-}
-.cover-year {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: var(--s-7) 0 0;
-  font: var(--type-numeral);
-  letter-spacing: -0.05em;
-  font-variant-numeric: lining-nums proportional-nums;
-  color: var(--ink);
-}
-.cover-era {
-  margin-top: 0.12em;
-  font-family: var(--serif);
-  font-size: var(--fs-dek);
-  font-weight: 400;
-  letter-spacing: 0;
-}
 
 /* The year on a story's cover and on the home globe: the largest thing on the screen, in the
    thinnest cut. A phone sets the era above the last figure, where there is room. */
@@ -1086,4 +638,25 @@ h1.gz-display.long {
 ::view-transition-new(root) {
   animation-duration: 160ms;
   animation-timing-function: ease-out;
+}
+
+/* The column beside the atlas: the way on to the full page, and the line under a name. */
+.side-go {
+  margin: 22px 0 0;
+}
+.side-go a {
+  font: var(--type-word);
+  color: var(--ink);
+  text-decoration: underline 1px var(--muted);
+  text-underline-offset: 6px;
+}
+.side-go a:hover {
+  text-decoration-color: currentColor;
+}
+.side-note {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+  color: var(--muted);
 }

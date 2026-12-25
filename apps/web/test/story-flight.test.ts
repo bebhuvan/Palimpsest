@@ -14,11 +14,9 @@ it("places no names on a map that is still moving", () => {
   expect(guard).toBeLessThan(refresh.indexOf("map.project("));
 });
 
-/** Opening a story narrows the map; refitting the globe at once stopped the flight at its first step. */
-it("lets a flight to a story finish before the globe is refitted to a narrower pane", () => {
+/** Reframing the globe while it flew stopped the flight to a story at its first step. */
+it("never reframes the globe while it is flying, or once the reader has moved it", () => {
   const onResize = stage.match(/new ResizeObserver\(\(\) => \{([\s\S]*?)\n {4}\}\);/)?.[1] ?? "";
-  expect(onResize.indexOf("if (flying) refitAfterFlight = true")).toBeGreaterThan(-1);
-  for (const refit of ["frameGlobe(m)", "keepGlobeInside(m)"]) {
-    expect(onResize.indexOf("if (flying)"), refit).toBeLessThan(onResize.indexOf(refit));
-  }
+  expect(onResize).toMatch(/if \(!flying && !readerMoved && !activeDossier\) frameGlobe\(m\)/);
+  expect(onResize.match(/frameGlobe/g)).toHaveLength(1);
 });

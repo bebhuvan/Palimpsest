@@ -1,6 +1,4 @@
 import {
-  type Coords,
-  haversineKm,
   LARGEST_SHOWN,
   largestRealms,
   type MapLens,
@@ -34,7 +32,7 @@ export interface Happening {
 }
 
 /** How far to either side "around then" looks: the record is thinner the older it is. */
-export function reachOf(year: Year): number {
+function reachOf(year: Year): number {
   if (year < 0) return 200;
   if (year < 1000) return 70;
   return year < 1700 ? 22 : 12;
@@ -76,17 +74,4 @@ export function largestDrawn(
       ? [{ slug: r.slug, name: r.name, from: r.from, to: r.to, shape: side?.realms[r.slug] }]
       : [],
   );
-}
-
-/** Stories set near a place, the nearest first. */
-export function storiesNear<T extends { coords: Coords }>(
-  stories: readonly T[],
-  at: Coords,
-  withinKm: number,
-): T[] {
-  return stories
-    .map((s) => ({ s, km: haversineKm(at, s.coords) }))
-    .filter(({ km }) => km <= withinKm)
-    .toSorted((a, b) => a.km - b.km)
-    .map(({ s }) => s);
 }

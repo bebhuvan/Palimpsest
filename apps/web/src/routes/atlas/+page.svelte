@@ -1383,7 +1383,8 @@ onMount(() => {
   }
   .year small {
     margin-left: 0.6em;
-    font: 500 var(--fs-label) / 1 var(--sans);
+    font: var(--type-label);
+    line-height: 1;
     letter-spacing: 0;
   }
   p {
@@ -1460,7 +1461,7 @@ onMount(() => {
     margin-top: 38px;
     padding-top: 20px;
     border-top: 1px solid var(--line);
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
   }
   .onward a {
     color: inherit;

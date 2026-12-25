@@ -79,7 +79,7 @@ const turns = $derived(
       {#if facts.length > 0}
         <dl>{#each facts as f (f.says)}<dt>{f.says}</dt><dd>{f.value}</dd>{/each}</dl>
       {/if}
-      <p class="go"><a {href}>Everything about it</a></p>
+      <p class="side-go"><a {href}>Everything about it</a></p>
       {#if rulers.length > 0}
         <SidePart name="Who ruled it">
           {#if faces.length > 0}<SideFaces people={faces} {onPeekEntity} />{/if}
@@ -132,18 +132,6 @@ const turns = $derived(
   dd {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-  .go {
-    margin: 22px 0 0;
-  }
-  .go a {
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
-    color: var(--ink);
-    text-decoration: underline 1px var(--muted);
-    text-underline-offset: 6px;
-  }
-  .go a:hover {
-    text-decoration-color: currentColor;
   }
   ul {
     margin: 0;

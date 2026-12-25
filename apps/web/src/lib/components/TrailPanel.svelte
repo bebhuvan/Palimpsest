@@ -134,7 +134,7 @@ const last = $derived(trail.stops.length - 1);
   .doors button,
   nav button {
     min-height: var(--touch);
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
   }
   /* The way on stays in reach however long the list of stops is. */
   nav {

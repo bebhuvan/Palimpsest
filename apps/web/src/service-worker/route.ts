@@ -53,7 +53,7 @@ function passesThrough(req: RequestFacts, sameOrigin: boolean): boolean {
 
 function isData(url: URL, site: SiteFacts, sameOrigin: boolean): boolean {
   const ours = sameOrigin || (site.dataOrigin !== "" && url.origin === site.dataOrigin);
-  return ours && (url.pathname.startsWith("/api/") || url.pathname.endsWith("/__data.json"));
+  return ours && (url.pathname.startsWith("/api/") || url.pathname.endsWith(".json"));
 }
 
 export function decide(req: RequestFacts, site: SiteFacts): Route {

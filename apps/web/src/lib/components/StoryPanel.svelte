@@ -51,7 +51,7 @@ function follow(arc: Dossier["connections"][number]) {
   <p class="dek">{dossier.subtitle}</p>
   {#if picture}<div class="picture"><Picture media={picture} sizes="(max-width: 860px) 92vw, 380px" /></div>{/if}
   <p class="lead"><DoorText segments={lead} onPeek={onPeekEntity} /></p>
-  <p class="go"><a {href}>Read the story</a></p>
+  <p class="side-go"><a {href}>Read the story</a></p>
 
   {#if people.length > 0}
     <SidePart name="The people in it"><SideFaces {people} {onPeekEntity} /></SidePart>
@@ -67,7 +67,7 @@ function follow(arc: Dossier["connections"][number]) {
               onpointerenter={() => onHoverArc(arc.id)}
               onpointerleave={() => onHoverArc(null)}
             >
-              <b>{arc.label}</b><small>{mapName(arc.from.name)} to {mapName(arc.to.name)}</small>
+              <b>{arc.label}</b><small class="side-note">{mapName(arc.from.name)} to {mapName(arc.to.name)}</small>
             </button>
           </li>
         {/each}
@@ -75,7 +75,7 @@ function follow(arc: Dossier["connections"][number]) {
     </SidePart>
   {/if}
   {#if host}
-    <p class="go">
+    <p class="side-go">
       <a href={polityHref(host)} onclick={(ev) => {
         if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
         ev.preventDefault();
@@ -103,18 +103,6 @@ function follow(arc: Dossier["connections"][number]) {
     font-size: var(--fs-small);
     line-height: 1.55;
     text-wrap: pretty;
-  }
-  .go {
-    margin: 22px 0 0;
-  }
-  .go a {
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
-    color: var(--ink);
-    text-decoration: underline 1px var(--muted);
-    text-underline-offset: 6px;
-  }
-  .go a:hover {
-    text-decoration-color: currentColor;
   }
   ul {
     margin: 0;
@@ -147,12 +135,5 @@ function follow(arc: Dossier["connections"][number]) {
   li button:hover b {
     text-decoration: underline 1px;
     text-underline-offset: 4px;
-  }
-  small {
-    margin-top: 2px;
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    line-height: 1.45;
-    color: var(--muted);
   }
 </style>

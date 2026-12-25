@@ -313,7 +313,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
                     <span class="row-main">
                       <span class="row-title">{hit.title}</span>
                       <span class="row-meta">
-                        {[hit.region ? REGION_LABELS[hit.region] : "", hit.year !== undefined ? formatYear(hit.year) : "", hit.subtitle]
+                        {[hit.region ? REGION_LABELS[hit.region] : "", hit.year !== undefined ? formatYear(hit.year) : "", hit.subtitle.replace(/ · Q\d+$/, "")]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

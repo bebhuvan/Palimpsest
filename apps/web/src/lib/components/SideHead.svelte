@@ -23,7 +23,7 @@ const { back, onBack, title, href, when }: Props = $props();
     padding: 0;
     border: 0;
     background: none;
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
     color: var(--ink);
     cursor: pointer;
   }

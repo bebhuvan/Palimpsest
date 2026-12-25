@@ -31,17 +31,17 @@ export const SearchDocKindSchema = z.enum(SEARCH_DOC_KINDS);
 export type SearchDocKind = z.infer<typeof SearchDocKindSchema>;
 
 export const SEARCH_KIND_LABELS: Record<SearchDocKind, string> = {
-  dossier: "Dossiers",
-  entity: "People & Works",
-  trail: "Origin Trails",
-  polity: "Polities",
+  dossier: "Stories",
+  entity: "People and things",
+  trail: "Trails",
+  polity: "Realms",
   city: "Cities",
   language: "Languages",
   letter: "Letters",
-  volume: "Letter Volumes",
-  book: "Akshara Books",
-  table: "Archival Tables",
-  artifact: "Museum & Mints",
+  volume: "Volumes of letters",
+  book: "Books",
+  table: "Tables",
+  artifact: "Objects",
 };
 
 export const SearchHitSchema = z.object({

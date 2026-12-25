@@ -23,7 +23,7 @@ function open(ev: MouseEvent) {
 <li>
   <a {href} onclick={open} class:plain={!look}>
     {#if look}<span class="look">{@render look()}</span>{/if}
-    <span><b>{title}</b><small>{note}</small>{@render below?.()}</span>
+    <span><b>{title}</b><small class="side-note">{note}</small>{@render below?.()}</span>
   </a>
 </li>
 
@@ -62,12 +62,5 @@ function open(ev: MouseEvent) {
   a:hover b {
     text-decoration: underline 1px;
     text-underline-offset: 4px;
-  }
-  small {
-    margin-top: 2px;
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    line-height: 1.45;
-    color: var(--muted);
   }
 </style>

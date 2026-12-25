@@ -68,7 +68,7 @@ const latest = $derived(passed[0]);
     cursor: pointer;
   }
   .pause {
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
   }
   p {
     margin: 0;

@@ -6,7 +6,7 @@ const CAMERA_HEIGHTS = 1.5;
 const TILE_PX = 512;
 
 /** The globe's outline on the screen, in px, for a ground scale of `r` px to the earth's radius. */
-export function limbRadius(r: number, h: number): number {
+function limbRadius(r: number, h: number): number {
   const up = CAMERA_HEIGHTS * h;
   return r * Math.sqrt(up / (up + 2 * r));
 }

@@ -1,7 +1,6 @@
 /** Pure reading logic for dossier pages: no DOM, no fetching. */
 import {
   type BridgeCard,
-  type Dossier,
   formatYear,
   type SourceCitation,
   type Year,
@@ -17,19 +16,9 @@ export function citationNumbers(
   return [...new Set(nums)].sort((a, b) => a - b);
 }
 
-/** Age in a given year, counting across the missing year zero. */
-export function ageIn(year: Year, birthYear: Year): number {
-  const span = year - birthYear;
-  return birthYear < 0 && year > 0 ? span - 1 : span;
-}
-
 function yearGap(a: Year, b: Year): number {
   const gap = Math.abs(a - b);
   return a < 0 !== b < 0 ? gap - 1 : gap;
-}
-
-export function dossierKindLabel(dossier: Pick<Dossier, "kind">): string {
-  return dossier.kind === "year" ? "Year dossier" : "Place dossier";
 }
 
 /** Handoff §9.2: rhymes never show template `whyRelated`; they show the gap in years instead. */

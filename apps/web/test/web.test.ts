@@ -4,10 +4,8 @@ import {
   bareTitle,
   type ConnectionArc,
   CultureQueryResponseSchema,
-  type Dossier,
   type EntityRecord,
   isoYear,
-  type PolityBrief,
   PrimarySourceNoteSchema,
   type Year,
 } from "@palimpsest/schema";
@@ -18,17 +16,16 @@ import {
   readableExcerpt,
   readableNote,
 } from "../src/lib/culture-text.ts";
-import { ageIn, bridgeNote, parseNoteYear } from "../src/lib/dossier-view.ts";
+import { bridgeNote, parseNoteYear } from "../src/lib/dossier-view.ts";
 import { readEntity, sourcesOf } from "../src/lib/entity-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { atlasAddress } from "../src/lib/home.ts";
 import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
-import { globeRadius, mapLibreGlobe, openingZoom, stanceOf } from "../src/lib/map-view.ts";
+import { globeRadius, mapLibreGlobe, onGlobe, openingZoom, stanceOf } from "../src/lib/map-view.ts";
 import { nearNames } from "../src/lib/near-spelling.ts";
 import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
-import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { searchDescription, searchTitle } from "../src/lib/seo-text.ts";
@@ -58,7 +55,6 @@ describe("Glaze reading rules", () => {
       )?.tag,
     ).toBe("Unexpected rhyme: Byzantine Empire");
     expect(bridgeNote(card({ bridgeKind: "unexpected-rhyme" }), 10)).toBe("19 years apart");
-    expect(ageIn(5, -5)).toBe(9);
   });
 
   it("makes tone 0 the map fallback so the largest list is never inlined", () => {
@@ -123,51 +119,6 @@ describe("Glaze reading rules", () => {
         year: 1500,
       }),
     ).toBe("/atlas?ground=28.6,77.2&year=1500&lens=peoples");
-  });
-
-  it("keeps a story's own lineage and court figures out of a realm's ruler list", () => {
-    const brief = {
-      name: "Mughal Empire",
-      from: 1526,
-      to: 1858,
-      rulers: [],
-      turningPoints: [],
-      almanac: {
-        warsAndShocks: [],
-        rulerProfiles: [
-          { name: "Akbar", role: "Third Mughal emperor", reignLabel: "r. 1556–1605 CE" },
-          {
-            name: "Gulbadan Begum",
-            role: "Mughal princess and chronicler",
-            reignLabel: "1523–1603 CE",
-          },
-        ],
-      },
-    } as unknown as PolityBrief;
-    const dossier = {
-      lineageKind: "dynasty",
-      dynastyTree: [
-        {
-          id: "s",
-          name: "Shahaji Bhonsle",
-          role: "Maratha general",
-          reignLabel: "1624–1664",
-          startYear: 1624,
-          endYear: 1664,
-        },
-      ],
-    } as unknown as Dossier;
-    const rulers = buildRealmTimeline({ brief, dossier }).rulers;
-    expect(rulers.map((r) => [r.name, r.isReign])).toEqual([
-      ["Gulbadan Begum", false],
-      ["Akbar", true],
-    ]);
-  });
-
-  it("labels a realm's axis with round years, never quarters of its span", () => {
-    expect(computeAxisTicks(1594 as Year, 1818 as Year)).toEqual([1600, 1650, 1700, 1750, 1800]);
-    expect(computeAxisTicks(-250 as Year, 120 as Year)).toEqual([-200, -100, 1, 100]);
-    expect(computeAxisTicks(1803 as Year, 1818 as Year)).toEqual([1805, 1810, 1815]);
   });
 
   it("parses primary-source year labels across BCE/CE and falls back on ordinals or invalid years", () => {
@@ -331,6 +282,12 @@ describe("the globe drawn before the map starts", () => {
     const xs = Array.from({ length: 90 }, (_, i) => globe([45 + i, 0])?.[0] ?? 0);
     expect(Math.max(...xs) - 500).toBeGreaterThan(260);
     expect(Math.max(...xs) - 500).toBeLessThan(290);
+  });
+
+  it("sets no name over the globe's edge", () => {
+    const rim = { x: 500, y: 350, r: 300 };
+    expect(onGlobe({ x: 500, y: 350, w: 120, h: 20 }, rim)).toBe(true);
+    expect(onGlobe({ x: 760, y: 350, w: 120, h: 20 }, rim)).toBe(false);
   });
 
   it("opens on a globe a little larger than a wide pane, and larger still on a phone", () => {

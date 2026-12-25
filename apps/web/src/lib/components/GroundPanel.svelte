@@ -268,7 +268,7 @@ function standHere() {
     justify-self: start;
     min-height: var(--touch);
     padding: 0;
-    font: 500 var(--fs-ui) / 1.4 var(--sans);
+    font: var(--type-word);
     color: var(--ink);
     text-decoration: underline 1px var(--muted);
     text-underline-offset: 6px;

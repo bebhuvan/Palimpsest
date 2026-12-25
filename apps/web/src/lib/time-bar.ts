@@ -1,7 +1,6 @@
 /**
- * The Daylight time bar's arithmetic, kept apart from the component so it can be tested: the ages
- * (the era bar and the time bar's caption), the window of years in view, and the per-year density
- * of what the atlas holds (the grey bars and the overview strip's silhouette).
+ * The atlas's arithmetic of time, kept apart from the components so it can be tested: the ages, how
+ * much the atlas holds in each year, and where a year stands on the line.
  */
 
 /** The ages the era bar names. Year 0 does not exist: 1 BCE is -1 and 1 CE is 1 throughout. */
@@ -32,19 +31,6 @@ export function yearLabel(year: number): string {
 }
 
 /**
- * The window of years the bars show around `year`: about 110 years on a wide desktop bar (one
- * bar a year, as on the board), wider in deep time where the record is thin, narrower on a phone.
- * It is clamped to history, so the window slides rather than running past the ends.
- */
-export function windowAround(year: number, widthPx: number): { from: number; to: number } {
-  const perYear = year < -1000 ? 1 / 12 : year < 500 ? 1 / 4 : year < 1450 ? 1 / 2 : 1;
-  const span = Math.max(24, Math.round(widthPx / 10 / perYear));
-  let from = Math.round(year - span / 2);
-  from = Math.max(FIRST_YEAR, Math.min(LAST_YEAR - span, from));
-  return { from, to: from + span };
-}
-
-/**
  * How many entries are "alive" in each year of history: every span adds one to each year from
  * its start to its end (both included). One pass with a difference array, so the whole of history
  * costs the same however long the spans are. Index 0 is FIRST_YEAR.
@@ -66,20 +52,6 @@ export function coverage(spans: Iterable<readonly [number, number]>): Int32Array
     out[i] = run;
   }
   return out;
-}
-
-/** The largest yearly count in each bin of `step` years from `from` (exclusive of `to`). */
-export function binMax(counts: Int32Array, from: number, to: number, step: number): number[] {
-  const bins: number[] = [];
-  for (let y = from; y < to; y += step) {
-    let m = 0;
-    for (let k = y; k < Math.min(to, y + step); k += 1) {
-      const v = counts[k - FIRST_YEAR] ?? 0;
-      if (v > m) m = v;
-    }
-    bins.push(m);
-  }
-  return bins;
 }
 
 /** The line of all time. Later centuries hold more of the stories, so they get more of the line. */

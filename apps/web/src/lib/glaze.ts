@@ -1,5 +1,5 @@
 /**
- * Glaze design constants that code (not CSS) needs: MapLibre paint values, lens swatches and the
+ * Glaze design constants that code (not CSS) needs: MapLibre paint values and the
  * reader-facing labels the boards specify. CSS custom properties in app.css hold the same colours.
  */
 import {
@@ -8,24 +8,10 @@ import {
   type InsightDiscipline,
   type MapLens,
   POLITY_TONE_COUNT,
-  type WorldRegion,
   washOfTone,
 } from "@palimpsest/schema";
 
-/**
- * Lens colours (Daylight, BUILD_PLAN.md §13): the same six hues as the --lens-* CSS tokens. They
- * mark dots, routes, rules, icons and time-bar ticks; colour means a lens and nothing else.
- */
-export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#D99A1E",
-  routes: "#2F6FD6",
-  beliefs: "#7A55C9",
-  shocks: "#A63D2B",
-  craft: "#1F8A70",
-  voices: "#C2477F",
-};
-
-/** The lens names as the Daylight screens set them (sentence case, short enough for one line). */
+/** The lens names as the screens set them (sentence case, short enough for one line). */
 export const LENS_NAME: Record<MapLens, string> = {
   peoples: "Crowns & peoples",
   routes: "Trade & routes",
@@ -141,19 +127,3 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
   }
   return { tag: "Same thread" };
 }
-
-/**
- * A region's name colour and pale wash. In Daylight colour means a lens and nothing else, so every
- * region is set in the same grey ink; the record keeps the region in words, not in hue.
- */
-const NEUTRAL_TONE = { wash: "#F5F7FA", deep: "light-dark(#6A707A, #9AA0A9)" };
-export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: NEUTRAL_TONE,
-  americas: NEUTRAL_TONE,
-  "south-asia": NEUTRAL_TONE,
-  "central-asia-steppe": NEUTRAL_TONE,
-  "east-asia": NEUTRAL_TONE,
-  "southeast-asia-oceania": NEUTRAL_TONE,
-  "west-asia-north-africa": NEUTRAL_TONE,
-  africa: NEUTRAL_TONE,
-};

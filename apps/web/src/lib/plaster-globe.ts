@@ -28,7 +28,9 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
   a[2] + (b[2] - a[2]) * t,
 ];
 const css = (c: Rgb) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
-const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const setOff = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** For a flight that is turned aside: starting gently each time, a globe led quickly along never moves. */
+const carryOn = (t: number) => 1 - (1 - t) ** 3;
 
 const NIGHT = { sea: [0.075, 0.08, 0.095], deep: [0.42, 0.45, 0.5] } as const satisfies Record<
   string,
@@ -81,6 +83,7 @@ export class PlasterGlobe {
   private seen: { x: number; y: number; index: number }[] = [];
   private asked = 0;
   private flight = 0;
+  private flying = false;
   private colouring = 0;
   private gone = false;
 
@@ -149,6 +152,8 @@ export class PlasterGlobe {
 
   private flyTo(at: Coords, still: boolean): void {
     const way = geoInterpolate(this.middle, at);
+    const ease = this.flying ? carryOn : setOff;
+    this.flying = true;
     const started = performance.now();
     const mine = ++this.flight;
     const step = (now: number) => {
@@ -157,6 +162,7 @@ export class PlasterGlobe {
       this.middle = t === 1 ? at : way(ease(t));
       this.drawNow();
       if (t < 1) requestAnimationFrame(step);
+      else this.flying = false;
     };
     step(started);
   }
@@ -164,6 +170,7 @@ export class PlasterGlobe {
   /** Turned by hand, by this many pixels. */
   turnBy(dx: number, dy: number): void {
     this.flight += 1;
+    this.flying = false;
     const k = 180 / Math.PI / this.frame.r;
     const lon = ((this.middle[0] - dx * k + 540) % 360) - 180;
     this.middle = [lon, Math.max(-80, Math.min(80, this.middle[1] + dy * k))];

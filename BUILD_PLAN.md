@@ -636,7 +636,7 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 
 ## 16. Chapters: the design that replaces §13's look (2026-12-25, branch `design/chapters`, local only)
 
-The owner found the seas-everywhere look (§13.10, decision 13) unfinished, asked for "pure minimalist refinement", and approved a clickable mock of every kind of page before any code here changed. Where this section and §13 disagree, this one holds. Pages move over in this order: type, header and footer; the story page; realm, person, trail, short history and year; the atlas; the home page. A page not yet moved keeps its §13 body under the new header.
+The owner found the seas-everywhere look (§13.10, decision 13) unfinished, asked for "pure minimalist refinement", and approved a clickable mock of every kind of page before any code here changed. Where this section and §13 disagree, this one holds. Pages move over in this order: type, header and footer; the story page; realm, person, trail, short history and year; the atlas; the home page. All of them have moved.
 
 **Grammar**
 
@@ -662,5 +662,14 @@ The owner found the seas-everywhere look (§13.10, decision 13) unfinished, aske
 **Lists** (`/dossier`, `/polity`, `/entity`, `/trail`, `/stories`, `/culture`, `/explore`). Stories and trails have pages of their own, and `/explore` is only the search page; its old `#dossiers`, `#trails` and `#literature` addresses are forwarded. A long list opens on its best and narrows from one bar (`Sift`). A realm is a stroke as long as it lasted, or its own outline, never a pin.
 
 **Realms are filed by where they were ruled from** (`polity-seats.ts`), not by their largest piece of land, which put France in Africa and the United States in Europe. Cliopatria swaps the outlines of Qajar Iran and the Dutch East Indies for 1895 to 1897; `cliopatria.ts` puts them back.
+
+**The atlas** keeps its live map. Beside it is one column of pictures (realms by outline, people by portrait, stories by picture), and below it one line of time. On a phone the map comes first and the page scrolls on to the column. The column takes each realm's colour from the map, so the two never disagree.
+
+**The home page** opens on one place in one year, a different one each day from the twelve in `OPENING` (`apps/web/src/lib/home.ts`). The page is that year's sea; the globe stands on it in a deeper tone with a drawn edge, because a globe the colour of its page disappears. Only the story's own realm is coloured. The line of time across the foot reaches all 220 stories by hand, by arrow and by keyboard.
+
+- The globe is drawn by one small WebGL program (`plaster-pen.ts`) from two pictures the build makes (`sheets/globe.ts`): relief, and distance to the coast. Without WebGL it is a flat white outline. Raise `EDITION` there when the pictures change.
+- The page is written once but the story changes daily, so it stays white until the browser has read the date. Without a script the first story in the list appears.
+- "Alive in" puts people from outside Europe first, since Europe's portraits outnumber the rest, and leaves out anyone under twelve.
+- `@mapbox/vector-tile` and `pbf` were used only by the old home globe and are gone.
 
 **Rejected:** live maps on story pages (a map library on every page for a picture that does not move); full-screen covers (the title lay on the map); years for every step (most would be guesses).

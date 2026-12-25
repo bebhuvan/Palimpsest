@@ -8,5 +8,5 @@ if (!Array.isArray(live) || live.length < 1000)
   throw new Error("The live entity index looks wrong");
 const rows = live.map((e) => [e.slug, e.qid ?? null]).sort(([a], [b]) => (a < b ? -1 : 1));
 const file = new URL("../pipeline/src/compile/catalogs/published-entities.json", import.meta.url);
-writeFileSync(file, `${JSON.stringify(Object.fromEntries(rows), null, 1)}\n`);
+writeFileSync(file, `${JSON.stringify(Object.fromEntries(rows), null, 2)}\n`);
 console.log(`${rows.length} live pages listed`);

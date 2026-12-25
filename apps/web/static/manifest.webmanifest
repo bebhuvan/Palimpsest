@@ -78,14 +78,14 @@
       "sizes": "1280x800",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "The globe in a chosen year, with a story open beside it"
+      "label": "One place in one year, and the line of time that leads to the next"
     },
     {
       "src": "/screenshots/globe-narrow.png",
       "sizes": "780x1688",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "The globe on a phone, with the year dial and story sheet"
+      "label": "The opening globe on a phone"
     },
     {
       "src": "/screenshots/realms-narrow.png",

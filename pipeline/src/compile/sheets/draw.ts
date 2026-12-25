@@ -56,7 +56,8 @@ function washed(flat: Projection, realm: Washed, id: string, [gathered, edge]: r
   const { pale, rich, strong } = washOf(realm.wash);
   const d = realm.land
     .flat()
-    .map((ring) => `M${ring.map(([lon, lat]) => near(flat.to([lon, lat]))).join("L")}Z`)
+    .flatMap((ring) => flat.ring(ring))
+    .map((line) => `M${line.map(near).join("L")}Z`)
     .join("");
   return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${pale}"/><path d="${d}" clip-path="url(#${id})" fill="none" stroke="${rich}" stroke-width="${gathered}"/><path d="${d}" fill="none" stroke="${strong}" stroke-width="${edge}" stroke-linejoin="round"/>`;
 }

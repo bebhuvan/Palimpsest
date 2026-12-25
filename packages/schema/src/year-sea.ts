@@ -56,14 +56,18 @@ const WASHES: readonly (readonly [number, number, number])[] = [
   [0.895, 0.022, 262],
 ];
 
-/** The wash furthest from a sea's own hue among those a realm may take, so sand never lies on yellow water. */
-export function washFor(name: string, seaYear: Year): number {
+/**
+ * A realm's wash, among those far enough from the sea's own hue that sand never lies on yellow water.
+ * Washes its neighbours have already taken are passed over while there is another.
+ */
+export function washFor(name: string, seaYear: Year, taken?: ReadonlySet<number>): number {
   const { hue } = hueAt(seaYear);
   const apart = (h: number) => Math.abs(((((h - hue) % 360) + 540) % 360) - 180);
   const free = WASHES.map(([, , h], i) => ({ i, far: apart(h) })).filter((w) => w.far >= 42);
   let seed = 7;
   for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  return free[seed % free.length]?.i ?? 0;
+  const own = free.map((_, k) => free[(seed + k) % free.length]?.i ?? 0);
+  return own.find((i) => !taken?.has(i)) ?? own[0] ?? 0;
 }
 
 /** A wash, gathered darker inside the border, and the border itself. */

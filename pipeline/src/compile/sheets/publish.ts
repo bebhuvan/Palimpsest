@@ -10,6 +10,8 @@ import { loadTextures } from "./textures.ts";
 
 /** Raise this when the drawing itself changes, so that every sheet is drawn again. */
 const DRAWING = 1;
+/** Maps of the whole world were drawn again once borders stopped running back across them. */
+const WORLD_DRAWING = 2;
 
 /** A drawing and the pictures wanted of it, named by what they show. */
 export interface Job {
@@ -19,7 +21,7 @@ export interface Job {
 
 export function jobFor(drawing: Drawing, widths: readonly number[]): Job {
   const id = createHash("sha256")
-    .update(JSON.stringify([DRAWING, drawing]))
+    .update(JSON.stringify([drawing.view.world ? WORLD_DRAWING : DRAWING, drawing]))
     .digest("hex")
     .slice(0, 16);
   return { drawing, files: widths.map((width) => ({ name: `${id}-${width}.avif`, width })) };

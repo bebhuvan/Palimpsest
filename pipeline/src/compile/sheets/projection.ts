@@ -19,6 +19,8 @@ export interface Projection {
   to(at: Coords): Point;
   /** Null outside the globe's rim. */
   from(x: number, y: number): Coords | null;
+  /** A closed line, drawn once for every edge of the map it runs over. */
+  ring(line: readonly (readonly [number, number])[]): Point[][];
 }
 
 /** Equal Earth's four constants (Šavrič, Patterson and Jenny, 2018). */
@@ -30,11 +32,24 @@ const slope = (t: number) => A1 + 3 * A2 * t ** 2 + t ** 6 * (7 * A3 + 9 * A4 * 
 function flatWorld({ at: [lon0], rad, w, h, off }: View): Projection {
   const mx = w / 2 + off[0];
   const my = h / 2 + off[1];
+  /** Degrees round from the map's middle, by the shorter way. */
+  const round = (l: number) => ((((l + 180) % 360) + 360) % 360) - 180;
+  const lay = (l: number, lat: number): Point => {
+    const t = Math.asin(M * Math.sin(lat * RAD));
+    return [mx + (rad * l * RAD * Math.cos(t)) / (M * slope(t)), my - rad * rise(t)];
+  };
   return {
-    to([lon, lat]) {
-      const t = Math.asin(M * Math.sin(lat * RAD));
-      const l = ((((lon - lon0 + 180) % 360) + 360) % 360) - 180;
-      return [mx + (rad * l * RAD * Math.cos(t)) / (M * slope(t)), my - rad * rise(t)];
+    to: ([lon, lat]) => lay(round(lon - lon0), lat),
+    ring(line) {
+      const ls: number[] = [];
+      for (const [lon] of line) {
+        const last = ls.at(-1) ?? 0;
+        ls.push(last + round(lon - lon0 - last));
+      }
+      const [west, east] = [Math.min(...ls), Math.max(...ls)];
+      return [-360, 0, 360]
+        .filter((turn) => east + turn > -180 && west + turn < 180)
+        .map((turn) => line.map(([, lat], i) => lay((ls[i] as number) + turn, lat)));
     },
     from(x, y) {
       const up = (my - y) / rad;
@@ -56,14 +71,16 @@ function facing({ at: [lon0, lat0], rad, w, h, off }: View): Projection {
   const c1 = Math.cos(lat0 * RAD);
   const mx = w / 2 + off[0];
   const my = h / 2 + off[1];
+  const to = ([lon, lat]: readonly [number, number]): Point => {
+    const l = (lon - lon0) * RAD;
+    const s = Math.sin(lat * RAD);
+    const c = Math.cos(lat * RAD);
+    const k = Math.sqrt(2 / Math.max(1e-6, 1 + s1 * s + c1 * c * Math.cos(l)));
+    return [mx + rad * k * c * Math.sin(l), my - rad * k * (c1 * s - s1 * c * Math.cos(l))];
+  };
   return {
-    to([lon, lat]) {
-      const l = (lon - lon0) * RAD;
-      const s = Math.sin(lat * RAD);
-      const c = Math.cos(lat * RAD);
-      const k = Math.sqrt(2 / Math.max(1e-6, 1 + s1 * s + c1 * c * Math.cos(l)));
-      return [mx + rad * k * c * Math.sin(l), my - rad * k * (c1 * s - s1 * c * Math.cos(l))];
-    },
+    to,
+    ring: (line) => [line.map(to)],
     from(x, y) {
       const px = (x - mx) / rad;
       const py = -(y - my) / rad;

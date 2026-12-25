@@ -13,6 +13,7 @@ import {
 import { planRealm } from "../src/compile/sheets/realms.ts";
 import { wayBetween } from "../src/compile/sheets/sea-lane.ts";
 import { turnsOf } from "../src/compile/sheets/turns.ts";
+import { washedApart } from "../src/compile/sheets/years.ts";
 
 const POTOSI: Coords = [-65.75, -19.58];
 const MANILA: Coords = [121, 14.6];
@@ -104,6 +105,37 @@ describe("a map of what goes too far round the globe to face", () => {
       expect(back?.[1]).toBeCloseTo(at[1], 5);
     }
     expect(flat.from(2, 2)).toBeNull();
+  });
+
+  it("never runs a border back across the map from one edge to the other", () => {
+    const far: [number, number][] = [
+      [-172, 60],
+      [-166, 60],
+      [-166, 66],
+      [-172, 66],
+      [-172, 60],
+    ];
+    const lines = project({ ...view, at: [11, 0] }).ring(far);
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      const xs = line.map(([x]) => x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(view.w / 20);
+    }
+  });
+
+  it("tints neighbours apart", () => {
+    const box = (w: number): [number, number][][] => [
+      [
+        [w, 0],
+        [w + 10, 0],
+        [w + 10, 10],
+        [w, 10],
+        [w, 0],
+      ],
+    ];
+    const realms = ["A", "B", "C", "D"].map((name, i) => ({ name, land: [box(i * 10)] }));
+    const washes = washedApart(realms, 1900).map((r) => r.wash);
+    for (const [i, wash] of washes.slice(1).entries()) expect(wash).not.toBe(washes[i]);
   });
 
   it("breaks a way over the Pacific where the map ends", () => {

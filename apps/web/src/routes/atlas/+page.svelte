@@ -1221,9 +1221,9 @@ onMount(() => {
       <div class="when">
         <output class="year">{Math.abs(year)}{#if year < 1000}<small>{year < 0 ? "BCE" : "CE"}</small>{/if}</output>
         <p class="acts">
-          <button type="button" class="play" onclick={togglePlay}>{player.playing ? "Pause" : "Play"}</button>
+          <button type="button" class="play" class:spare={openName !== null} onclick={togglePlay}>{player.playing ? "Pause" : "Play"}</button>
           <span class="nudge">
-            <button type="button" aria-label="One year earlier" onclick={() => settleOn(nextYearTo(-1))}>‹</button><button type="button" aria-label="One year later" onclick={() => settleOn(nextYearTo(1))}>›</button>
+            <button type="button" aria-label="Earlier by one year" onclick={() => settleOn(nextYearTo(-1))}>‹ Earlier</button><button type="button" aria-label="Later by one year" onclick={() => settleOn(nextYearTo(1))}>Later ›</button>
           </span>
           {#if openName}<a class="open" href="#beside">{openName}</a>{/if}
           <span class="count" class:hushed={openName !== null}>{tally}</span>
@@ -1399,7 +1399,7 @@ onMount(() => {
   .time {
     grid-area: time;
     display: grid;
-    grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
     gap: 28px;
     padding: 16px 28px 0 var(--page-x);
     border-top: 1px solid var(--line);
@@ -1443,20 +1443,20 @@ onMount(() => {
   }
   .play:hover,
   .open:hover,
+  .nudge button:hover,
   .things button:hover,
   .onward a:hover {
     text-decoration: underline 1px;
     text-underline-offset: 5px;
   }
-  .nudge button {
-    width: 26px;
-    min-height: 36px;
-    font-size: var(--fs-item);
-    line-height: 1;
-    color: var(--muted);
+  /* In words, because years BCE count down as time goes on and a bare arrow then looks wrong. */
+  .nudge {
+    display: flex;
+    gap: 14px;
   }
-  .nudge button:hover {
-    color: var(--ink);
+  .nudge button {
+    min-height: 36px;
+    font-weight: 500;
   }
   .count {
     color: var(--muted);
@@ -1538,11 +1538,15 @@ onMount(() => {
     }
     .nudge {
       order: 2;
+      gap: 8px;
       margin-left: auto;
     }
     .nudge button {
-      width: 34px;
       min-height: var(--touch);
+    }
+    /* With something open there is room for its name or for Play, and its name leads on. */
+    .spare {
+      display: none;
     }
     .open {
       display: block;
@@ -1566,6 +1570,11 @@ onMount(() => {
     }
     .foot {
       display: block;
+    }
+  }
+  @media (max-width: 385px) {
+    .count {
+      display: none;
     }
   }
 </style>

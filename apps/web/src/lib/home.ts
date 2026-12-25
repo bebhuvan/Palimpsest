@@ -71,6 +71,12 @@ export function nearestStory(places: readonly number[], at: number): number {
   return best;
 }
 
+/** Which arrow of the year's handle a press fell on: back, on, or neither when it was on the year. */
+export function arrowAt(x: number, width: number): -1 | 0 | 1 {
+  if (x < width * 0.3) return -1;
+  return x > width * 0.7 ? 1 : 0;
+}
+
 const GROWN = 12;
 const FACES = 12;
 /** Who was alive in a year: the least told parts of the world first, since Europe's portraits outnumber the rest. */

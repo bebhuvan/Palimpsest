@@ -2,6 +2,7 @@ import type { WorldRegion, Year } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import {
   aliveIn,
+  arrowAt,
   frameOf,
   type Life,
   nearestStory,
@@ -36,6 +37,10 @@ describe("the home page", () => {
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(nearestStory(places, (places[3] ?? 0) + 0.01)).toBe(3);
     expect(nearestStory(places, 1)).toBe(4);
+  });
+
+  it("knows a tap on the handle's arrows from a tap on its year", () => {
+    expect([12, 60, 108].map((x) => arrowAt(x, 120))).toEqual([-1, 0, 1]);
   });
 
   it("counts nobody alive before their childhood is over or after their death, Europe last", () => {

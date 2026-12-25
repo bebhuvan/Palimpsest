@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import { type HomeStory, nearestStory, storyLine } from "#lib/home.ts";
+import { arrowAt, type HomeStory, nearestStory, storyLine } from "#lib/home.ts";
 import { yearLabel } from "#lib/time-bar.ts";
 
 /** The way through time: a line across the page, a tick for every story, and a handle that carries the year. */
@@ -67,10 +67,32 @@ function moved() {
   }
 }
 
-function slide(ev: Event & { currentTarget: HTMLInputElement }) {
-  held = ev.currentTarget.valueAsNumber;
-  const next = nearestStory(places, held);
+function carryTo(place: number) {
+  held = place;
+  const next = nearestStory(places, place);
   if (next !== at) onMove(next);
+}
+
+/** The handle under a finger: where it was taken hold of, and whether it has been carried since. */
+let grip: { x: number; from: number; carried: boolean } | null = null;
+type Press = PointerEvent & { currentTarget: HTMLElement };
+function take(ev: Press) {
+  ev.currentTarget.setPointerCapture(ev.pointerId);
+  grip = { x: ev.clientX, from: hand, carried: false };
+}
+function carry(ev: Press) {
+  if (!grip) return;
+  const far = ev.clientX - grip.x;
+  grip.carried ||= Math.abs(far) > 4;
+  if (grip.carried) carryTo(Math.max(0, Math.min(1, grip.from + far / width)));
+}
+/** Let go without being carried, it was a tap: its arrows go one story, as arrows should. */
+function letGo(ev: Press) {
+  const box = ev.currentTarget.getBoundingClientRect();
+  const by = grip && !grip.carried ? arrowAt(ev.clientX - box.left, box.width) : 0;
+  grip = null;
+  held = null;
+  if (by !== 0) onMove(at + by);
 }
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
 function key(ev: KeyboardEvent) {
@@ -95,11 +117,11 @@ function key(ev: KeyboardEvent) {
       value={hand}
       aria-label="Year, story by story"
       aria-valuetext={story ? `${label(story.year)}, ${story.place}` : undefined}
-      oninput={slide}
+      oninput={(ev) => carryTo(ev.currentTarget.valueAsNumber)}
       onchange={() => (held = null)}
       onkeydown={key}
     />
-    <div class="hand" aria-hidden="true"><span>{story ? label(story.year) : ""}</span></div>
+    <div class="hand" aria-hidden="true"><span role="presentation" onpointerdown={take} onpointermove={carry} onpointerup={letGo} onpointercancel={() => { grip = null; held = null; }}>{story ? label(story.year) : ""}</span></div>
   </div>
   {#each ways as w (w.id)}
     {@const next = stories[w.to]}
@@ -177,6 +199,10 @@ function key(ev: KeyboardEvent) {
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: pan-y;
+    user-select: none;
     transition: background-color 0.2s;
   }
   .hand span::before,
@@ -217,7 +243,8 @@ function key(ev: KeyboardEvent) {
     height: 48px;
     border: 0;
   }
-  input:is(:hover, :active) + .hand span {
+  input:is(:hover, :active) + .hand span,
+  .hand span:hover {
     background: #e5402a;
     color: #ffffff;
   }

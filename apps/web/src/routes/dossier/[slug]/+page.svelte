@@ -3,7 +3,6 @@ import { REGION_LABELS } from "@palimpsest/schema";
 import DossierPage from "#lib/components/DossierPage.svelte";
 import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
-import RelatedShortHistories from "#lib/components/RelatedShortHistories.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
@@ -63,21 +62,20 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<div class="cover-root">
+<div class="page" class:night={data.night} style:--sea-of-year={data.water.sea} style:--deep-of-year={data.water.deep}>
   <SiteHeader current="dossiers" />
   <main>
     <DossierPage
       dossier={data.dossier}
-      cover={data.cover}
-      temper={data.temper}
-      plateTiles={data.plateTiles}
+      sheets={data.sheets}
+      beside={data.beside}
       realm={data.realm}
+      shortHistories={data.relatedStories}
       onPeekEntity={(slug) => (peekSlug = slug)}
     />
   </main>
+  <SiteFooter />
 </div>
-<RelatedShortHistories stories={data.relatedStories} />
-<SiteFooter />
 
 {#if peekSlug !== null}
   <PeekCardPopover
@@ -88,3 +86,25 @@ const jsonLd = $derived({
     onSelectEntity={(next) => (peekSlug = next)}
   />
 {/if}
+
+<style>
+  /* A story takes the water of its year. The few that should not be coloured in are told at night. */
+  .page {
+    --sea: var(--sea-of-year);
+    --deep: var(--deep-of-year);
+    --door: var(--sea);
+    --on-map: #121417;
+    --map-ground: #fff;
+    overflow-x: clip;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .night {
+    --sea: #111215;
+    --deep: #a3a9b2;
+    --door: #4a4e56;
+    --on-map: #f1f1ee;
+    --map-ground: #111215;
+    color-scheme: dark;
+  }
+</style>

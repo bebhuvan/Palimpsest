@@ -1,9 +1,8 @@
-/// <reference types="vite/client" />
+import { readFileSync } from "node:fs";
 import type { Coords } from "@palimpsest/schema";
-import coastText from "#lib/assets/coast-fine.json?raw";
 
 /** Natural Earth 1:50m land (public domain), its countries dissolved and Antarctica left out. */
-export const COAST = JSON.parse(coastText) as {
+const COAST = JSON.parse(readFileSync(new URL("./coast-fine.json", import.meta.url), "utf8")) as {
   type: "MultiPolygon";
   coordinates: [number, number][][][];
 };
@@ -75,7 +74,7 @@ const land: Uint8Array = (() => {
   return grid;
 })();
 
-export const isLand = ([lon, lat]: Coords): boolean => land[rowOf(lat) * COLS + colOf(lon)] === 1;
+const isLand = ([lon, lat]: Coords): boolean => land[rowOf(lat) * COLS + colOf(lon)] === 1;
 
 /** What a step costs: open water least, water beside a shore a little more, land most. */
 const cost: Float32Array = Float32Array.from(land, (isDry, cell) => {
@@ -95,7 +94,7 @@ const cost: Float32Array = Float32Array.from(land, (isDry, cell) => {
 });
 
 /** Angle between two places, in degrees. */
-export function apart(a: Coords, b: Coords): number {
+function apart(a: Coords, b: Coords): number {
   const [la, lb] = [a[1] * RAD, b[1] * RAD];
   const h =
     Math.sin((lb - la) / 2) ** 2 +
@@ -186,7 +185,7 @@ function cheapest(start: number, goal: number): number[] | null {
 }
 
 /** The great circle between two places, `n` steps long. */
-export function greatCircle(a: Coords, b: Coords, n = 32): Coords[] {
+function greatCircle(a: Coords, b: Coords, n = 32): Coords[] {
   const vec = ([lon, lat]: Coords) =>
     [
       Math.cos(lat * RAD) * Math.cos(lon * RAD),
@@ -203,12 +202,16 @@ export function greatCircle(a: Coords, b: Coords, n = 32): Coords[] {
   });
 }
 
+/** The way a recorded contact is drawn: by water where there is one, else the shortest way over the globe. */
+export const wayBetween = (a: Coords, b: Coords): Coords[] =>
+  seaLane(a, b) ?? greatCircle(a, b, 40);
+
 /**
  * A plausible way by water between two places, or null where the direct line is mostly dry or the
  * way round would be absurdly long. The record holds only the two ends, so every page that draws
  * this says the line between them is approximate.
  */
-export function seaLane(a: Coords, b: Coords): Coords[] | null {
+function seaLane(a: Coords, b: Coords): Coords[] | null {
   const direct = greatCircle(a, b, 48);
   if (direct.filter((p) => !isLand(p)).length < direct.length * 0.2) return null;
   const cells = cheapest(rowOf(a[1]) * COLS + colOf(a[0]), rowOf(b[1]) * COLS + colOf(b[0]));

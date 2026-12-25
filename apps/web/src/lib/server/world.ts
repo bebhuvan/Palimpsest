@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import {
   AtlasIndexSchema,
+  bareTitle,
   type DossierSummary,
   type EntityRecord,
   EntitySummariesSchema,
@@ -30,7 +31,6 @@ import {
   type Year,
   yearsBetween,
 } from "@palimpsest/schema";
-import { bareTitle } from "#lib/dossier-view.ts";
 import { ageAt, type DatedSpan, overlapYears, readDateLabel } from "#lib/lifespan.ts";
 import { polityHref } from "#lib/polity-href.ts";
 import { round3 } from "#lib/search-href.ts";

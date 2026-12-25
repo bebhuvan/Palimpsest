@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import {
   type BridgeCard,
+  bareTitle,
   type ConnectionArc,
   type Coords,
   CultureQueryResponseSchema,
@@ -17,13 +18,7 @@ import {
   readableExcerpt,
   readableNote,
 } from "../src/lib/culture-text.ts";
-import {
-  ageIn,
-  bareTitle,
-  bridgeNote,
-  parseNoteYear,
-  splitCausalBeats,
-} from "../src/lib/dossier-view.ts";
+import { ageIn, bridgeNote, parseNoteYear } from "../src/lib/dossier-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
 import { atlasAddress } from "../src/lib/home.ts";
@@ -37,7 +32,6 @@ import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
 import { searchDescription, searchTitle } from "../src/lib/seo-text.ts";
-import { apart, isLand, seaLane } from "../src/lib/server/sea-lanes.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
 import { headImage, responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 import { decide, parseByteRange } from "../src/service-worker/route.ts";
@@ -54,21 +48,6 @@ const card = (over: Partial<BridgeCard>): BridgeCard => ({
 });
 
 describe("Glaze reading rules", () => {
-  it("splits causal beats only when all four markers appear in order", () => {
-    const beats = splitCausalBeats(
-      "Trigger: monsoon reversal. Mechanism: a round trip ate a year. Shockwave: factors lent alone. Echo: joint-stock capital.",
-    );
-    expect(beats?.map((b) => b.label)).toEqual([
-      "Trigger",
-      "How it worked",
-      "What followed",
-      "What lasted",
-    ]);
-    expect(beats?.[0]?.text).toBe("Monsoon reversal.");
-    expect(splitCausalBeats("Echo: late. Trigger: early. Mechanism: m. Shockwave: s.")).toBeNull();
-    expect(splitCausalBeats("Trigger: only one marker here.")).toBeNull();
-  });
-
   it("hides single-word rhymes, never shows rhyme template text, and counts across year zero", () => {
     expect(
       bridgeView(card({ bridgeKind: "unexpected-rhyme", sharedSignal: "Shared thread: winter" })),
@@ -459,27 +438,6 @@ describe("old map links to the home page", () => {
     expect(atlasAddress("?surprise")).toBe("/atlas?surprise");
     expect(atlasAddress("")).toBeNull();
     expect(atlasAddress("?utm_source=letter")).toBeNull();
-  });
-});
-
-describe("sea lanes on a cover", () => {
-  const wet = (lane: Coords[]) => lane.filter((p) => !isLand(p)).length / lane.length;
-
-  it("goes round Arabia and through the strait, not across the desert", () => {
-    const lane = seaLane([35.47, 23.91], [76.21, 10.16]) ?? [];
-    expect(wet(lane)).toBeGreaterThan(0.9);
-    expect(lane.some((p) => apart(p, [43.3, 12.6]) < 1.5)).toBe(true);
-  });
-
-  it("crosses the date line instead of running round the world", () => {
-    const lane = seaLane([121, 14.6], [-99.9, 16.8]) ?? [];
-    expect(wet(lane)).toBeGreaterThan(0.9);
-    expect(lane.some(([lon]) => Math.abs(lon) > 178)).toBe(true);
-    expect(lane.every(([lon]) => Math.abs(lon) > 90)).toBe(true);
-  });
-
-  it("draws no lane where the way is over land", () => {
-    expect(seaLane([108.9, 34.3], [66.9, 39.6])).toBeNull();
   });
 });
 

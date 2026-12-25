@@ -7,36 +7,6 @@ import {
   YearSchema,
 } from "@palimpsest/schema";
 
-const BEATS = [
-  ["Trigger:", "Trigger"],
-  ["Mechanism:", "How it worked"],
-  ["Shockwave:", "What followed"],
-  ["Echo:", "What lasted"],
-] as const;
-
-export interface Beat {
-  label: string;
-  text: string;
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
-}
-
-/**
- * Handoff §8: split a causal step into Trigger · How it worked · What followed · What lasted, but
- * only when all four markers appear in that order. Anything else stays one paragraph (null).
- */
-export function splitCausalBeats(detail: string): Beat[] | null {
-  const starts = BEATS.map(([marker]) => detail.indexOf(marker));
-  if (starts.some((s, i) => s < 0 || (i > 0 && s <= (starts[i - 1] as number)))) return null;
-  return BEATS.map(([marker, label], i) => {
-    const from = (starts[i] as number) + marker.length;
-    const to = i + 1 < BEATS.length ? (starts[i + 1] as number) : detail.length;
-    return { label, text: capitalise(detail.slice(from, to).trim()) };
-  });
-}
-
 /** Superscript numbers follow the order of `sources`, so the list at the foot matches. */
 export function citationNumbers(
   ids: readonly string[],
@@ -68,19 +38,6 @@ export function bridgeNote(card: BridgeCard, focalYear: Year): string | null {
   }
   if (card.bridgeKind === "same-sky") return null;
   return card.whyRelated;
-}
-
-/** Reign bars: "1530–1540; 1555–1556" draws two segments; otherwise start to end. */
-export function reignSpans(node: {
-  reignLabel: string;
-  startYear: Year;
-  endYear: Year;
-}): [Year, Year][] {
-  const parts = [...node.reignLabel.matchAll(/(\d{3,4})\s*[–-]\s*(\d{3,4})/g)];
-  if (parts.length > 1 && node.startYear > 0) {
-    return parts.map((m) => [Number(m[1]), Number(m[2])] as [Year, Year]);
-  }
-  return [[node.startYear, node.endYear]];
 }
 
 /** Glaze labels are sentence case: "Food & Daily Life" reads as "Food & daily life". */
@@ -132,27 +89,8 @@ export function countWord(n: number): string {
   return WORDS[n] ?? n.toLocaleString("en");
 }
 
-/** The date sits beside each title, so a trailing "(1665)" or "(1708 CE)" in the title is not repeated. */
-export const shortTitle = (title: string) =>
-  title.replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
-
-/* A leading date that only repeats the year shown beside the title: "1543 CE: ", "1526: " or a
-   span "1545–1576 ". A bare number with no colon, era or span ("1001 Nights") is part of the name. */
-const LEADING_DATE =
-  /^(?:\d{1,4}(?:\s*(?:BCE|CE))?:\s*|\d{1,4}\s*[–-]\s*\d{1,4}(?:\s*(?:BCE|CE))?:?\s+)/;
-
 /** A place name as a map letters it: "Fez / Tangier (Morocco)" becomes "Fez / Tangier". */
 export const mapName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
-
-/** A title as it reads beside its own date: no leading "1543 CE:" and no trailing "(1545)". */
-export const bareTitle = (title: string) => shortTitle(title).replace(LEADING_DATE, "");
-
-/** "Place: theme" titles read as a name and a second line; a leading "1526:" repeats the date and goes. */
-export function titleParts(title: string): { place: string; theme: string | null } {
-  const t = bareTitle(title);
-  const at = t.indexOf(": ");
-  return at > 0 ? { place: t.slice(0, at), theme: t.slice(at + 2) } : { place: t, theme: null };
-}
 
 /** Compact city population label (`1.25M`, `42k`, `850`). */
 export function formatCompactPop(pop: number): string {

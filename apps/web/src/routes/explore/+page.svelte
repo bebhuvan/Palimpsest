@@ -1,35 +1,5 @@
 <script lang="ts">
-import {
-  type ArchivesIndex,
-  ArchivesIndexSchema,
-  AtlasIndexSchema,
-  type DossierSummary,
-  EntitySummariesSchema,
-  type EntitySummary,
-  formatYear,
-  formatYearSpan,
-  type LiteratureWork,
-  nearestWorldYear,
-  ORIGIN_TRAIL_THEMES,
-  readSearchTime,
-  type OriginTrailSummary,
-  type OriginTrailTheme,
-  REGION_LABELS,
-  SLIDER_MAX,
-  THEMATIC_INSIGHT_META,
-  THEMATIC_INSIGHT_THEMES,
-  type ThematicInsightEntry,
-  type ThematicInsightTheme,
-  TrailsIndexSchema,
-  yearToWarpedSlider,
-  type SearchHit,
-  type SearchResponse,
-  TRAIL_THEME_LABELS,
-  WORLD_REGIONS,
-  type WorldRegion,
-  worldYearSlug,
-  type Year,
-} from "@palimpsest/schema";
+import { type ArchivesIndex, ArchivesIndexSchema, AtlasIndexSchema, type DossierSummary, EntitySummariesSchema, type EntitySummary, formatYear, formatYearSpan, type LiteratureWork, nearestWorldYear, ORIGIN_TRAIL_THEMES, type OriginTrailSummary, type OriginTrailTheme, readSearchTime, REGION_LABELS, type SearchHit, type SearchResponse, shortTitle, SLIDER_MAX, THEMATIC_INSIGHT_META, THEMATIC_INSIGHT_THEMES, type ThematicInsightEntry, type ThematicInsightTheme, titleParts, TRAIL_THEME_LABELS, TrailsIndexSchema, WORLD_REGIONS, type WorldRegion, worldYearSlug, type Year, yearToWarpedSlider } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { afterNavigate, goto } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
@@ -40,7 +10,7 @@ import MiniGlobe from "#lib/components/MiniGlobe.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SeaHead from "#lib/components/SeaHead.svelte";
-import { countWord, roman, shortTitle, titleParts } from "#lib/dossier-view.ts";
+import { countWord, roman } from "#lib/dossier-view.ts";
 import { REGION_TONE } from "#lib/glaze.ts";
 import {
   findNextCrossThemeHop,

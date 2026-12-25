@@ -5,7 +5,6 @@
 import type {
   ArcKind,
   BridgeCard,
-  Coords,
   InsightDiscipline,
   MapLens,
   WorldRegion,
@@ -184,16 +183,4 @@ export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = 
   "southeast-asia-oceania": NEUTRAL_TONE,
   "west-asia-north-africa": NEUTRAL_TONE,
   africa: NEUTRAL_TONE,
-};
-
-/** Where each region's medallion globe turns: a rough centre of the region's land, not a capital. */
-export const REGION_CENTRE: Record<WorldRegion, Coords> = {
-  africa: [20, 2],
-  "west-asia-north-africa": [32, 28],
-  europe: [12, 50],
-  "east-asia": [115, 35],
-  "south-asia": [79, 22],
-  "southeast-asia-oceania": [115, 0],
-  "central-asia-steppe": [68, 45],
-  americas: [-80, 10],
 };

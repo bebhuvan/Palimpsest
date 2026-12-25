@@ -35,6 +35,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
             <span class="entry-by">{note.author} · <span class="tabular">{note.yearLabel}</span></span>
           </header>
 
+          <div class="entry-body">
           <blockquote class="entry-quote">
             <p>“{note.passage}”</p>
           </blockquote>
@@ -50,10 +51,10 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
 
           <footer class="entry-links">
             <a href={`/culture?year=${cultureYear}`} class="text-link">
-              Explore {formatYear(cultureYear)} culture ↗
+              Explore {formatYear(cultureYear)} culture
             </a>
             <a href={note.sourceUrl} target="_blank" rel="noopener noreferrer" class="text-link">
-              Primary text ↗
+              Primary text
             </a>
             {#if sourcesHref}
               <a href={sourcesHref} class="text-link cite-anchor tabular" title={sourceTitle}>
@@ -61,6 +62,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
               </a>
             {/if}
           </footer>
+          </div>
         </li>
       {/each}
     </ol>
@@ -69,7 +71,14 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
 
 <style>
   .source-shelf {
-    margin-top: 18px;
+    container-type: inline-size;
+  }
+  /* On a full page a work's name takes the page's own three columns. */
+  @container (min-width: 700px) {
+    .shelf-entry {
+      grid-template-columns: calc((100% - 8 * var(--gap)) / 3 + 2 * var(--gap)) minmax(0, 1fr);
+      column-gap: var(--gap);
+    }
   }
   .source-shelf.compact {
     margin-top: 14px;
@@ -111,13 +120,12 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 10px;
+    align-content: start;
+    gap: 4px 10px;
   }
   .entry-work {
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 500;
-    line-height: 1.3;
+    font: var(--type-heading);
+    text-wrap: balance;
     color: var(--ink);
   }
   .source-shelf.compact .entry-work {
@@ -132,9 +140,11 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     font-size: var(--fs-data);
   }
   .entry-quote {
-    margin: 2px 0;
-    padding: 4px 0 4px 14px;
-    border-left: 2px solid var(--line-strong);
+    margin: 0;
+  }
+  .entry-body {
+    display: grid;
+    gap: 12px;
   }
   .entry-quote p {
     margin: 0;
@@ -142,9 +152,6 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
     font-size: var(--fs-text);
     line-height: 1.58;
     color: var(--reading, var(--ink));
-  }
-  .source-shelf.compact .entry-quote {
-    padding-left: 12px;
   }
   .source-shelf.compact .entry-quote p {
     font-size: var(--fs-small);

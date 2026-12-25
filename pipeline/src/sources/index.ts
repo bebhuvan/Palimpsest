@@ -19,9 +19,11 @@ export {
 } from "./archive-ocr-catalog.ts";
 export { parseChandler } from "./chandler.ts";
 export {
+  type CliopatriaBorder,
   type CliopatriaPolitySeed,
   type CliopatriaStratigraphy,
   compileCliopatriaStratigraphy,
+  readCliopatriaBorders,
   withSupplementalPolities,
 } from "./cliopatria.ts";
 export { parseCommonsPage } from "./commons.ts";

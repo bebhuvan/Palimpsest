@@ -1,6 +1,7 @@
 import {
   addYears,
   arcMidpointAndZoom,
+  bareTitle,
   type ConnectionArc,
   type Coords,
   classifyRegionFromCoords,
@@ -21,7 +22,6 @@ import {
   type Year,
   yearsBetween,
 } from "@palimpsest/schema";
-import { bareTitle } from "./dossier-view.ts";
 import { ARC_KIND_LABEL } from "./glaze.ts";
 import { yearLabel } from "./time-bar.ts";
 

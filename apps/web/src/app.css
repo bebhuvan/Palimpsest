@@ -108,7 +108,16 @@
   --fs-lead: clamp(21px, 1.75vw, 25px); /* a story's first paragraph */
   --fs-dek: clamp(19px, 1.45vw, 21px); /* the italic standfirst */
   --fs-text: 18.5px; /* reading text in the panel */
-  --fs-page: 20px; /* reading text on a full dossier page */
+  --fs-page: 19px; /* reading text on a full story page */
+  /* A story in chapters: its second line, a chapter's name, a claim beside its telling, the year a
+     step turns on, words quoted at length, and what comes next. */
+  --fs-sub: clamp(21px, 1.9vw, 30px);
+  --fs-chapter: clamp(27px, 2.3vw, 38px);
+  --fs-claim: clamp(21px, 1.7vw, 26px);
+  --fs-turn: 40px;
+  --fs-quote: clamp(24px, 2.3vw, 37px);
+  --fs-run: clamp(25px, 2.5vw, 40px);
+  --fs-next: clamp(22px, 1.9vw, 30px);
   --aa: 1; /* the reader's text size (lib/text-size.ts); reading sizes are multiplied by it */
   --fs-small: 17px; /* short reading: By chance, timeline notes */
   /* Mona Sans sizes. */

@@ -486,10 +486,7 @@ function updateAccumulator(
   return created;
 }
 
-/**
- * Compile Cliopatria GeoJSON polygons into unique polity metadata and merged 0.5° ground strata.
- */
-export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaStratigraphy {
+function readFeatures(zipBytes: Uint8Array): unknown[] {
   const files = unzipSync(zipBytes);
   const member = Object.keys(files).find(
     (name) => !name.startsWith("__MACOSX/") && name.endsWith(MEMBER),
@@ -497,13 +494,36 @@ export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaS
   if (member === undefined) throw new Error(`Cliopatria zip has no ${MEMBER}`);
   const bytes = files[member];
   if (bytes === undefined) throw new Error(`Cliopatria zip reader lost ${member}`);
-  const collection = CollectionSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+  return CollectionSchema.parse(JSON.parse(new TextDecoder().decode(bytes))).features;
+}
 
+export interface CliopatriaBorder {
+  name: string;
+  from: Year;
+  to: Year;
+  /** Polygons of rings, in degrees: the outline first, then any holes. */
+  land: Ring[][];
+}
+
+/** Every stretch of years in which one polity's borders stood still, with those borders. */
+export function readCliopatriaBorders(zipBytes: Uint8Array): CliopatriaBorder[] {
+  return readFeatures(zipBytes).flatMap((raw) => {
+    const parsed = parsePolityFeature(raw);
+    if (!parsed) return [];
+    const { name, from, to, geometry: g } = parsed;
+    return [{ name, from, to, land: g.type === "Polygon" ? [g.coordinates] : g.coordinates }];
+  });
+}
+
+/**
+ * Compile Cliopatria GeoJSON polygons into unique polity metadata and merged 0.5° ground strata.
+ */
+export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaStratigraphy {
   const accMap = new Map<string, PolityAccumulator>();
   const cellIntervals = new Map<number, Map<number, number[]>>();
   let featureCount = 0;
 
-  for (const raw of collection.features) {
+  for (const raw of readFeatures(zipBytes)) {
     const parsed = parsePolityFeature(raw);
     if (!parsed) continue;
     featureCount += 1;

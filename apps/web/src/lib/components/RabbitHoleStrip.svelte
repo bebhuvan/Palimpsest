@@ -53,7 +53,7 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
   <aside class="rh-strip" aria-label="Rabbit holes and backlinks">
     {#if shownWikiLinks.length > 0}
       <div class="rh-block">
-        <h2 class="gz-label">Further reading</h2>
+        <h2 class="gz-label">On Wikipedia</h2>
         <div class="rh-chips">
           {#each shownWikiLinks as link (link.url)}
             <a
@@ -63,7 +63,6 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
               class="rh-chip wiki"
             >
               <span>{link.label}</span>
-              <span class="arrow" aria-hidden="true">↗</span>
             </a>
           {/each}
         </div>
@@ -96,7 +95,7 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
 
 <style>
   .rh-strip {
-    margin-top: 36px;
+    margin-top: clamp(40px, 5vw, 72px);
     display: grid;
     gap: 32px;
   }
@@ -125,11 +124,6 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
   .rh-chip:hover {
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
-  }
-  .arrow {
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    color: var(--muted);
   }
   .rh-backlinks {
     list-style: none;

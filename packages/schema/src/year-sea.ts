@@ -1,0 +1,73 @@
+import type { Year } from "./time.ts";
+
+/**
+ * Colour is time (BUILD_PLAN §16): a page takes the hue of its sea from its year, running from rose
+ * through sand, green and blue to mauve. Written as sRGB because the same colours are drawn into
+ * pictures by tools that know nothing newer.
+ */
+
+/** Year, hue in degrees, chroma. Between two stops the colour is mixed. */
+const HUES: readonly (readonly [Year, number, number])[] = [
+  [-3000, 18, 0.052],
+  [-900, 45, 0.06],
+  [100, 86, 0.085],
+  [900, 150, 0.056],
+  [1250, 200, 0.045],
+  [1580, 236, 0.052],
+  [1850, 285, 0.045],
+  [2020, 345, 0.055],
+];
+
+function hueAt(year: Year): { hue: number; chroma: number } {
+  const next = HUES.findIndex(([y]) => year <= y);
+  const [y1, h1, c1] = HUES[next < 0 ? HUES.length - 1 : next] ?? [0, 0, 0];
+  const [y0, h0, c0] = HUES[next < 0 ? HUES.length - 1 : Math.max(0, next - 1)] ?? [0, 0, 0];
+  const t = y1 === y0 ? 0 : (year - y0) / (y1 - y0);
+  return { hue: h0 + (h1 - h0) * t, chroma: c0 + (c1 - c0) * t };
+}
+
+function rgb(lightness: number, chroma: number, hue: number): string {
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const channels = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((v) => Math.round(255 * Math.min(1, Math.max(0, gamma(v)))));
+  return `rgb(${channels.join(" ")})`;
+}
+
+const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+/** The sea of a year, and the same hue dark enough to draw with. */
+export function seaOf(year: Year): { sea: string; deep: string } {
+  const { hue, chroma } = hueAt(year);
+  return { sea: rgb(0.9, chroma, hue), deep: rgb(0.62, chroma * 1.5, hue) };
+}
+
+/** Realms are tinted as old atlases were by hand, in one of four washes: rose, straw, sage, slate. */
+const WASHES: readonly (readonly [number, number, number])[] = [
+  [0.9, 0.027, 18],
+  [0.925, 0.032, 78],
+  [0.905, 0.024, 160],
+  [0.895, 0.022, 262],
+];
+
+/** The wash furthest from a sea's own hue among those a realm may take, so sand never lies on yellow water. */
+export function washFor(name: string, seaYear: Year): number {
+  const { hue } = hueAt(seaYear);
+  const apart = (h: number) => Math.abs(((((h - hue) % 360) + 540) % 360) - 180);
+  const free = WASHES.map(([, , h], i) => ({ i, far: apart(h) })).filter((w) => w.far >= 42);
+  let seed = 7;
+  for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  return free[seed % free.length]?.i ?? 0;
+}
+
+/** A wash, gathered darker inside the border, and the border itself. */
+export function washOf(index: number): { pale: string; rich: string; strong: string } {
+  const [l, c, h] = WASHES[index] ?? [0.9, 0.027, 18];
+  return { pale: rgb(l, c, h), rich: rgb(l - 0.045, c * 1.4, h), strong: rgb(l - 0.3, c * 2.1, h) };
+}

@@ -321,6 +321,13 @@ export {
   YEAR_SPAN_GAP,
 } from "./search.ts";
 export {
+  type MapSheet,
+  NAME_SIDES,
+  type SheetMark,
+  type StorySheets,
+  StorySheetsSchema,
+} from "./sheets.ts";
+export {
   type ShortHistoriesIndex,
   ShortHistoriesIndexSchema,
   type ShortHistory,
@@ -363,3 +370,5 @@ export {
   yearsBetween,
   yearToWarpedSlider,
 } from "./time.ts";
+export { bareTitle, shortTitle, titleParts } from "./titles.ts";
+export { seaOf, washFor, washOf } from "./year-sea.ts";

@@ -1,55 +1,7 @@
 <script lang="ts">
 import CultureDoor from "#lib/components/CultureDoor.svelte";
 import Icon from "#lib/components/Icon.svelte";
-import {
-  type ArchivesIndex,
-  BeaconsIndexSchema,
-  type ConnectionArc,
-  type Coords,
-  CoordsSchema,
-  type Dossier,
-  DossierSchema,
-  type DossierSummary,
-  EntitySummariesSchema,
-  type EntitySummary,
-  formatYear,
-  GlobalArcsSchema,
-  type GroundDrillResponse,
-  type HistoricalBeliefSite,
-  HistoricalBeliefSitesSchema,
-  isYearInSpan,
-  HistoricalCitiesSchema,
-  type HistoricalCity,
-  type HistoricalConflict,
-  HistoricalDiscoveriesSchema,
-  type HistoricalDiscovery,
-  type HistoricalVoice,
-  HistoricalVoicesSchema,
-  type LanguagePoint,
-  LanguagePointsSchema,
-  type LensSpans,
-  LensSpansSchema,
-  MAP_LENSES,
-  type MapLens,
-  MapLensSchema,
-  type MuseumArchivesShard,
-  MuseumArchivesShardSchema,
-  type OriginTrail,
-  OriginTrailSchema,
-  type OriginTrailSummary,
-  type PolityBrief,
-  type PolityIndexEntry,
-  REGION_LABELS,
-  type SearchHit,
-  type VoicesArchivesShard,
-  VoicesArchivesShardSchema,
-  type VolumesArchivesShard,
-  VolumesArchivesShardSchema,
-  type StoryBeacon,
-  TrailsIndexSchema,
-  type Year,
-  YearSchema,
-} from "@palimpsest/schema";
+import { type ArchivesIndex, bareTitle, BeaconsIndexSchema, type ConnectionArc, type Coords, CoordsSchema, type Dossier, DossierSchema, type DossierSummary, EntitySummariesSchema, type EntitySummary, formatYear, GlobalArcsSchema, type GroundDrillResponse, type HistoricalBeliefSite, HistoricalBeliefSitesSchema, HistoricalCitiesSchema, type HistoricalCity, type HistoricalConflict, HistoricalDiscoveriesSchema, type HistoricalDiscovery, type HistoricalVoice, HistoricalVoicesSchema, isYearInSpan, type LanguagePoint, LanguagePointsSchema, type LensSpans, LensSpansSchema, MAP_LENSES, type MapLens, MapLensSchema, type MuseumArchivesShard, MuseumArchivesShardSchema, type OriginTrail, OriginTrailSchema, type OriginTrailSummary, type PolityBrief, type PolityIndexEntry, REGION_LABELS, type SearchHit, type StoryBeacon, TrailsIndexSchema, type VoicesArchivesShard, VoicesArchivesShardSchema, type VolumesArchivesShard, VolumesArchivesShardSchema, type Year, YearSchema } from "@palimpsest/schema";
 import { onDestroy, onMount } from "svelte";
 import { pushState, replaceState } from "$app/navigation";
 import { dataUrl, SITE_URL } from "#lib/api.ts";
@@ -63,7 +15,7 @@ import LensReading from "#lib/components/LensReading.svelte";
 import PlayPanel from "#lib/components/PlayPanel.svelte";
 import YearColumn from "#lib/components/YearColumn.svelte";
 import PolityStudio from "#lib/components/PolityStudio.svelte";
-import { bareTitle, countWord } from "#lib/dossier-view.ts";
+import { countWord } from "#lib/dossier-view.ts";
 import { LENS_NAME } from "#lib/glaze.ts";
 import { pickSurpriseBeacon, scoreDossierForYearAndLens } from "#lib/lens-focus.ts";
 import { type ChronicleEntry, chronicle, journey } from "#lib/lens-chronicle.ts";

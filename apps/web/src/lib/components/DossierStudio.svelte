@@ -6,24 +6,8 @@ import ProvenanceSeal from "./ProvenanceSeal.svelte";
 import RabbitHoleStrip from "./RabbitHoleStrip.svelte";
 import RealmAlmanac from "./RealmAlmanac.svelte";
 import RealmTimelineChart from "./RealmTimelineChart.svelte";
-import {
-  arcMidpointAndZoom,
-  type ConnectionArc,
-  type Coords,
-  type Dossier,
-  type DossierFacet,
-  type EntitySummary,
-  FACET_LABELS,
-  formatYear,
-  formatYearSpan,
-  type HistoricalConflict,
-  type MapLens,
-  type PolityBrief,
-  REGION_LABELS,
-  segmentTextWithDoors,
-  type Year,
-} from "@palimpsest/schema";
-import { ageIn, bareTitle, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
+import { arcMidpointAndZoom, bareTitle, type ConnectionArc, type Coords, type Dossier, type DossierFacet, type EntitySummary, FACET_LABELS, formatYear, formatYearSpan, type HistoricalConflict, type MapLens, type PolityBrief, REGION_LABELS, segmentTextWithDoors, type Year } from "@palimpsest/schema";
+import { ageIn, dossierKindLabel, sentenceCase } from "#lib/dossier-view.ts";
 import { bridgeView, DISCIPLINE_LABEL, LENS_COLOR, REGION_TONE } from "#lib/glaze.ts";
 import { nextTextSize, savedTextSize } from "#lib/text-size.ts";
 import { yearLabel } from "#lib/time-bar.ts";

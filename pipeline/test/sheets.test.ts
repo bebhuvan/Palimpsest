@@ -1,0 +1,176 @@
+import type { Coords } from "@palimpsest/schema";
+import { describe, expect, it } from "vitest";
+import { groundOf } from "../src/compile/sheets/ground.ts";
+import { letter, placeName } from "../src/compile/sheets/lettering.ts";
+import { drawWay, project, spaced, viewsOf } from "../src/compile/sheets/projection.ts";
+import { wayBetween } from "../src/compile/sheets/sea-lane.ts";
+import { turnsOf } from "../src/compile/sheets/turns.ts";
+
+const POTOSI: Coords = [-65.75, -19.58];
+const MANILA: Coords = [121, 14.6];
+
+describe("a story map's view", () => {
+  it("finds the same place again from where it was drawn", () => {
+    const { wide, tall } = viewsOf(POTOSI, [MANILA, [-99.9, 16.85]]);
+    for (const view of [wide, tall]) {
+      const flat = project(view);
+      const [x, y] = flat.to(POTOSI);
+      const back = flat.from(x, y);
+      expect(back?.[0]).toBeCloseTo(POTOSI[0], 6);
+      expect(back?.[1]).toBeCloseTo(POTOSI[1], 6);
+    }
+  });
+
+  it("keeps the story's own place well inside both sheets, however far its routes go", () => {
+    for (const home of [POTOSI, MANILA, [18.4, -33.9], [-22, 64]] as Coords[]) {
+      const { wide, tall } = viewsOf(home, [POTOSI, MANILA, [2.35, 48.85]]);
+      for (const view of [wide, tall]) {
+        const [x, y] = project(view).to(home);
+        expect(x / view.w).toBeGreaterThan(0.09);
+        expect(x / view.w).toBeLessThan(0.85);
+        expect(y / view.h).toBeGreaterThan(0.19);
+        expect(y / view.h).toBeLessThan(0.79);
+      }
+    }
+  });
+});
+
+describe("sea lanes on a story map", () => {
+  it("goes round Arabia and through the strait, not across the desert", () => {
+    const lane = wayBetween([35.47, 23.91], [76.21, 10.16]);
+    expect(lane.some(([lon, lat]) => Math.hypot(lon - 43.3, lat - 12.6) < 1.5)).toBe(true);
+    const desert = ([lon, lat]: Coords) => lon > 44 && lon < 55 && lat > 17 && lat < 30;
+    expect(lane.some(desert)).toBe(false);
+  });
+
+  it("crosses the date line instead of running round the world", () => {
+    const lane = wayBetween(MANILA, [-99.9, 16.8]);
+    expect(lane.some(([lon]) => Math.abs(lon) > 178)).toBe(true);
+    expect(lane.every(([lon]) => Math.abs(lon) > 90)).toBe(true);
+  });
+
+  it("goes straight where the way is over land", () => {
+    expect(wayBetween([108.9, 34.3], [66.9, 39.6])).toHaveLength(41);
+  });
+
+  it("spaces one point for each life along a crossing, clear of both ends", () => {
+    const flat = project(viewsOf(MANILA, [POTOSI]).wide);
+    const line = drawWay(flat, wayBetween(MANILA, [100, 5]));
+    const points = spaced(line, 132);
+    expect(points).toHaveLength(132);
+    const gaps = points.slice(1).map((p, i) => {
+      const q = points[i] ?? p;
+      return Math.hypot(p[0] - q[0], p[1] - q[1]);
+    });
+    expect(Math.max(...gaps)).toBeLessThan(Math.min(...gaps) * 2);
+    expect(points[0]).not.toEqual(line[0]);
+  });
+});
+
+describe("names on a story map", () => {
+  it("never sets two names over each other", () => {
+    const home: Coords = [12.3, 45.4];
+    const places = [
+      { name: "Venice", at: home, here: true },
+      { name: "Padua", at: [10.4, 45.4] as Coords, here: false },
+      { name: "Ravenna", at: [12.2, 43.6] as Coords, here: false },
+      { name: "Constantinople", at: [28.9, 41] as Coords, here: false },
+    ];
+    const { wide } = viewsOf(
+      home,
+      places.map((p) => p.at),
+    );
+    const marks = letter(wide, false, places, []);
+    expect(marks.map((m) => m.name)).toEqual(places.map((p) => p.name));
+    expect(marks[0]?.side).not.toBe("none");
+    expect(new Set(marks.map((m) => `${m.x} ${m.y}`)).size).toBe(places.length);
+  });
+
+  it("takes the city that is really there from a name that holds several", () => {
+    const cities = [{ name: "Acapulco", coords: [-99.9, 16.85] as Coords }];
+    expect(placeName("Potosí & Acapulco", [-99.9, 16.8], cities, "Potosí")).toBe("Acapulco");
+    expect(placeName("Canton (Guangzhou)", [113.3, 23.1], cities)).toBe("Canton");
+  });
+});
+
+describe("who has ruled a story's ground", () => {
+  const square = (w: number, s: number, e: number, n: number) => [
+    [
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+      [w, s],
+    ] as [number, number][],
+  ];
+  it("joins a realm's years, drops slivers, and leaves out realms that lay elsewhere", () => {
+    const land = [square(0, 0, 10, 10)];
+    const held = groundOf(
+      [5, 5],
+      [
+        { name: "First", from: 100, to: 150, land },
+        { name: "First", from: 151, to: 200, land },
+        { name: "Passing", from: 201, to: 203, land },
+        { name: "Second", from: 204, to: 300, land },
+        { name: "Elsewhere", from: 100, to: 300, land: [square(40, 40, 50, 50)] },
+        {
+          name: "Ringed",
+          from: 301,
+          to: 400,
+          land: [[...square(0, 0, 10, 10), ...square(3, 3, 7, 7)]],
+        },
+      ],
+      new Map([["Second", "second"]]),
+    );
+    expect(held).toEqual([
+      { name: "First", slug: null, from: 100, to: 200 },
+      { name: "Second", slug: "second", from: 204, to: 300 },
+    ]);
+  });
+});
+
+describe("the year a step turns on", () => {
+  const step = (title: string, detail: string) => ({ title, detail });
+  const read = (...steps: ReturnType<typeof step>[]) => turnsOf("a-story", steps, [1400, 1460]);
+
+  it("reads years, not counts, reigns or measures", () => {
+    expect(
+      read(
+        step("Ships", "The fleet carried 1200 men and 300 horses. In 1415 it reached Ceuta."),
+        step("Walls", "Builders raised 1,450 metres of wall by 1453."),
+      ),
+    ).toEqual([1415, 1453]);
+  });
+
+  it("prefers the sentence that names what the title names, and passes over scene-setting", () => {
+    expect(
+      read(
+        step(
+          "Murad lays siege",
+          "After Mehmed died in 1421, his heirs fought. In 1422 Murad attacked.",
+        ),
+        step("Varna", "A truce came in 1443. The armies met at Varna in 1444."),
+      ),
+    ).toEqual([1422, 1444]);
+  });
+
+  it("leaves steps blank when they never run forward or stand alone", () => {
+    expect(read(step("One", "It began in 1410."), step("Two", "No date is given."))).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("counts BCE backwards and lets a reading by hand win", () => {
+    const bce = [
+      step("Ionia", "The revolt ran between 499 and 494 BCE."),
+      step("Salamis", "In 480 BCE the fleets met."),
+    ];
+    expect(turnsOf("a-story", bce, [-500, -440])).toEqual([-499, -480]);
+    const tibet = [
+      step("Tang weakness", "It began in 751."),
+      step("Debate", "Monks were ordained in 779."),
+    ];
+    expect(turnsOf("tibetan-empire-samye-780", tibet, [630, 842])).toEqual([763, 779]);
+  });
+});

@@ -1,13 +1,5 @@
 <script lang="ts">
-import { bareTitle } from "#lib/dossier-view.ts";
-import {
-  type MapLens,
-  SLIDER_MAX,
-  type StoryBeacon,
-  warpedSliderToYear,
-  type Year,
-  yearToWarpedSlider,
-} from "@palimpsest/schema";
+import { bareTitle, type MapLens, SLIDER_MAX, type StoryBeacon, warpedSliderToYear, type Year, yearToWarpedSlider } from "@palimpsest/schema";
 import { AGES, ageFor, binMax, FIRST_YEAR, LAST_YEAR, windowAround, yearLabel } from "#lib/time-bar.ts";
 
 /**

@@ -158,5 +158,21 @@ export const ShortSheetsSchema = z.record(
   z.object({ wide: MapSheetSchema, tall: MapSheetSchema }),
 );
 
+/** What the home page's globe is drawn from: its pictures, and the realm each story stood in. */
+export const OpeningMapsSchema = z.object({
+  /** The world unrolled at each width: degrees to the nearest coast, and shaded relief. */
+  globe: z
+    .array(z.object({ width: z.number().int(), coast: z.string(), relief: z.string() }))
+    .min(1),
+  realms: z.record(
+    z.string(),
+    z.object({
+      wash: z.number().int().nonnegative(),
+      land: z.array(z.array(z.array(z.tuple([z.number(), z.number()])))),
+    }),
+  ),
+});
+export type OpeningMaps = z.infer<typeof OpeningMapsSchema>;
+
 /** How many of a year's largest realms the atlas sets beside its map. */
 export const LARGEST_SHOWN = 6;

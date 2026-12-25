@@ -1,13 +1,6 @@
-import {
-  AtlasIndexSchema,
-  bareTitle,
-  CultureDensitySchema,
-  DossierSchema,
-  type DossierSummary,
-  temperOf,
-} from "@palimpsest/schema";
-import type { HomeStory } from "#lib/home.ts";
-import { loadPolitySlugEntries } from "#lib/server/entries.ts";
+import { AtlasIndexSchema, DossierSchema, temperOf, titleParts } from "@palimpsest/schema";
+import { type HomeStory, OPENING } from "#lib/home.ts";
+import { openingMaps } from "#lib/server/page-notes.ts";
 import type { PageServerLoad } from "./$types";
 
 export const prerender = true;
@@ -18,28 +11,23 @@ export const load: PageServerLoad = async ({ fetch }) => {
     if (!res.ok) throw new Error(`Failed to load ${path} (${res.status})`);
     return res.json();
   };
-  const [index, density] = await Promise.all([
-    read("atlas-index.json").then((json) => AtlasIndexSchema.parse(json)),
-    read("culture/density.json").then((json) => CultureDensitySchema.parse(json)),
-  ]);
-  const storyOf = async (d: DossierSummary): Promise<HomeStory> => {
-    const { connections } = DossierSchema.parse(await read(`dossiers/${d.slug}.json`));
-    return {
-      slug: d.slug,
-      year: d.focalYear,
-      title: bareTitle(d.title),
-      at: d.coords,
-      temper: temperOf(d.slug, connections),
-    };
-  };
-  const stories = await Promise.all(index.dossiers.map(storyOf));
-  return {
-    stories: stories.sort((a, b) => a.year - b.year),
-    eras: index.tiles.eras.map(({ file, startYear, endYear }) => ({ file, startYear, endYear })),
-    counts: {
-      realms: loadPolitySlugEntries().length,
-      trails: index.stats.trailsCount,
-      works: density.totalWorks,
-    },
-  };
+  const short = new Map(OPENING);
+  const { dossiers } = AtlasIndexSchema.parse(await read("atlas-index.json"));
+  for (const slug of short.keys())
+    if (!dossiers.some((d) => d.slug === slug))
+      throw new Error(`The home page opens on ${slug}, which is not a story any more`);
+  const stories = await Promise.all(
+    dossiers.map(async ({ slug }): Promise<HomeStory> => {
+      const d = DossierSchema.parse(await read(`dossiers/${slug}.json`));
+      return {
+        slug,
+        year: d.focalYear,
+        place: short.get(slug) ?? titleParts(d.title).place,
+        headline: d.historianIntro.headline.replace(/\.$/, ""),
+        at: d.coords,
+        night: temperOf(slug, d.connections) === "night",
+      };
+    }),
+  );
+  return { stories: stories.sort((a, b) => a.year - b.year), pictures: openingMaps().globe };
 };

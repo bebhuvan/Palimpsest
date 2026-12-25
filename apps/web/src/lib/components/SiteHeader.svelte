@@ -65,7 +65,7 @@ function surprise() {
   onSurprise?.();
 }
 </script>
-<!-- The top line: white on every page, so that no word of it ever lies on a map. -->
+<!-- The top line: white on every page but the first, which is all one colour, so that no word of it ever lies on a map. -->
 <header class="top">
   <a href="/" class="brand">Palimpsest</a>
   <nav aria-label="Primary">
@@ -138,7 +138,7 @@ function surprise() {
     box-sizing: content-box;
     height: calc(var(--header-h) - 18px);
     padding: calc(18px + env(safe-area-inset-top)) var(--page-x) 0;
-    background: var(--paper);
+    background: var(--top-ground, var(--paper));
     color: var(--ink);
     font-size: var(--fs-ui);
     font-weight: 500;
@@ -209,7 +209,19 @@ function surprise() {
   .sheet::backdrop {
     background: var(--paper);
   }
+  /* The first page is lit by its year; the menu over it keeps to the reader's own day or night. */
+  .sheet {
+    color-scheme: light dark;
+    color: var(--ink);
+  }
+  :global(:root[data-theme="light"]) .sheet {
+    color-scheme: light;
+  }
+  :global(:root[data-theme="dark"]) .sheet {
+    color-scheme: dark;
+  }
   .sheet .top {
+    background: var(--paper);
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .inside {

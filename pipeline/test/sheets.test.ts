@@ -1,5 +1,6 @@
 import type { Coords, PolityBrief } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
+import { greyOf, onGlobe } from "../src/compile/sheets/globe.ts";
 import { groundOf } from "../src/compile/sheets/ground.ts";
 import { letter, placeName } from "../src/compile/sheets/lettering.ts";
 import {
@@ -284,5 +285,25 @@ describe("the year a step turns on", () => {
       step("Debate", "Monks were ordained in 779."),
     ];
     expect(turnsOf("tibetan-empire-samye-780", tibet, [630, 842])).toEqual([763, 779]);
+  });
+});
+
+describe("the home page's globe", () => {
+  it("keeps the shore finest, land lighter than sea, and nothing past the reach", () => {
+    expect([greyOf(0), greyOf(6), greyOf(90), greyOf(-90)]).toEqual([128, 255, 255, 1]);
+    expect(greyOf(0.1) - greyOf(0)).toBeGreaterThan(greyOf(3.1) - greyOf(3));
+    expect(greyOf(-0.2)).toBeLessThan(128);
+  });
+
+  it("drops a realm's islets but never the whole of a small realm", () => {
+    const square = (x: number, y: number, side: number): [number, number][] =>
+      [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((t) => [
+        x + side * Math.min(1, t),
+        y + side * Math.max(0, t - 1),
+      ]);
+    const main = [square(10, 10, 8)];
+    const islet = [square(30, 10, 0.2)];
+    expect(onGlobe([main, islet])).toEqual([main]);
+    expect(onGlobe([islet])).toEqual([islet]);
   });
 });

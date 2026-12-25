@@ -156,7 +156,10 @@ function planSheet(
 }
 
 /** A story's two maps, and what is lettered on them. */
-export function planStory(dossier: Dossier, world: World): { sheets: StorySheets; jobs: Job[] } {
+export function planStory(
+  dossier: Dossier,
+  world: World,
+): { sheets: StorySheets; jobs: Job[]; realm: Drawing["realm"] } {
   const host = dossier.hostPolitySlug ? world.realms.get(dossier.hostPolitySlug) : undefined;
   const then = world.borders.find(
     (b) => b.name === host?.name && b.from <= dossier.focalYear && b.to >= dossier.focalYear,
@@ -187,5 +190,5 @@ export function planStory(dossier: Dossier, world: World): { sheets: StorySheets
     ground: groundOf(dossier.coords, world.borders, world.slugOf),
     turns: turnsOf(dossier.slug, dossier.causalChain ?? [], dossier.yearSpan),
   });
-  return { sheets, jobs: [wide.job, tall.job] };
+  return { sheets, jobs: [wide.job, tall.job], realm };
 }

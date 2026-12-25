@@ -330,6 +330,8 @@ export {
   ListMapsSchema,
   type MapSheet,
   NAME_SIDES,
+  type OpeningMaps,
+  OpeningMapsSchema,
   type PointMap,
   type RealmNotes,
   RealmPageSchema,
@@ -390,4 +392,4 @@ export {
   yearToWarpedSlider,
 } from "./time.ts";
 export { bareTitle, shortTitle, titleParts } from "./titles.ts";
-export { atlasSeaOf, seaOf, washFor, washOf, washOfTone } from "./year-sea.ts";
+export { atlasSeaOf, globeSeaOf, seaOf, washFor, washOf, washOfTone } from "./year-sea.ts";

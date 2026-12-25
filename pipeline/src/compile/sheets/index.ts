@@ -8,6 +8,7 @@ import {
   HistoricalCitiesSchema,
   type HistoricalConflict,
   HistoricalConflictsSchema,
+  OpeningMapsSchema,
   OriginTrailSchema,
   PolitiesIndexSchema,
   type PolityBrief,
@@ -19,6 +20,7 @@ import {
   warsNaming,
 } from "@palimpsest/schema";
 import { readCliopatriaBorders } from "../../sources/index.ts";
+import { drawGlobe, GLOBE_FILES, GLOBE_PICTURES, onGlobe } from "./globe.ts";
 import { planLists } from "./lists.ts";
 import { planShort, pointMap } from "./points.ts";
 import { type Job, publishSheets } from "./publish.ts";
@@ -144,18 +146,29 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
   const kept = join(root, "data/sheets");
   for (const dir of [kept, join(site, "sheets"), join(pages, "stories")])
     mkdirSync(dir, { recursive: true });
+  await drawGlobe(raw, kept);
   const drawn = await publishSheets(
     [
       ...[...stories, ...trails, ...years, things, lists].flatMap((p) => p.jobs),
       ...[...realms, ...shorts].map((p) => p.job),
     ],
     { raw, kept, published: join(site, "sheets") },
+    GLOBE_FILES,
   );
 
   for (const { sheets } of stories)
     writeJson(join(pages, "stories", `${sheets.slug}.json`), sheets);
   writeJson(join(pages, "entities.json"), things.maps);
   writeJson(join(pages, "lists.json"), lists.maps);
+  const opening = OpeningMapsSchema.parse({
+    globe: GLOBE_PICTURES,
+    realms: Object.fromEntries(
+      stories.flatMap(({ sheets, realm }) =>
+        realm ? [[sheets.slug, { wash: realm.wash, land: onGlobe(realm.land) }] as const] : [],
+      ),
+    ),
+  });
+  writeJson(join(pages, "opening.json"), opening);
   writeJson(join(pages, "shorts.json"), Object.fromEntries(shorts.map((s) => [s.slug, s.sheets])));
   writeJson(join(pages, "years.json"), Object.fromEntries(years.map((y) => [y.year, y.sheet])));
   writeJson(join(site, "api/v1/trail-ways.json"), lists.ways);

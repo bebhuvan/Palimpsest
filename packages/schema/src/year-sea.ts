@@ -63,6 +63,12 @@ export function seaOf(year: Year): { sea: string; deep: string } {
   return { sea: rgb(0.9, chroma, hue), deep: rgb(0.62, chroma * 1.5, hue) };
 }
 
+/** The same sea a step deeper, for a globe that has to stand out from a page of its own colour. */
+export function globeSeaOf(year: Year): string {
+  const { hue, chroma } = hueAt(year);
+  return rgb(0.838, chroma * 1.22, hue);
+}
+
 /** The atlas's sea in a year, very pale under the realms' own tints, and its drawing colour. */
 export function atlasSeaOf(year: Year): { sea: string; deep: string } {
   const { hue, chroma } = hueAt(year, CALM_HUES);

@@ -1,15 +1,16 @@
 <script lang="ts">
-import { formatYear } from "@palimpsest/schema";
-import { onMount } from "svelte";
+import { globeSeaOf, seaOf } from "@palimpsest/schema";
+import { onMount, tick } from "svelte";
 import { goto } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
-import SeaGlobe from "#lib/components/SeaGlobe.svelte";
+import HomeGlobe from "#lib/components/HomeGlobe.svelte";
+import Portrait from "#lib/components/Portrait.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
-import YearRule from "#lib/components/YearRule.svelte";
-import { atlasAddress } from "#lib/home.ts";
-import { TEMPER_SEA } from "@palimpsest/schema";
+import StoryAxis from "#lib/components/StoryAxis.svelte";
+import { aliveIn, atlasAddress, OPENING, type OpeningExtras, openingOf } from "#lib/home.ts";
+import { yearLabel } from "#lib/time-bar.ts";
 import type { PageData, Snapshot } from "./$types";
 
 interface Props {
@@ -18,34 +19,21 @@ interface Props {
 
 const { data }: Props = $props();
 
-/** The story the page opens on, and one of each temper to end it. */
-const FIRST = "muziris-red-sea-60";
-const BANDS: readonly (readonly [slug: string, name: string])[] = [
-  [FIRST, "Muziris"],
-  ["baghdad-house-of-wisdom-830", "Baghdad"],
-  ["polynesia-wayfinding-900", "Polynesia"],
-  ["angkor-khmer-1190", "Angkor"],
-  ["black-death-1348", "The Black Death"],
-  ["zong-abolition-reckoning-1783", "The Zong"],
-  ["haiti-atlantic-1791", "Haiti"],
-];
+const indexOf = (slug: string | undefined) => Math.max(0, data.stories.findIndex((s) => s.slug === slug));
 
-// svelte-ignore state_referenced_locally
-let at = $state(Math.max(0, data.stories.findIndex((s) => s.slug === FIRST)));
-let globe: SeaGlobe;
-let flood: HTMLElement;
+let at = $state(indexOf(OPENING[0]?.[0]));
+/** The page is written once and the story changes daily, so it shows itself when it knows the day. */
+let ready = $state(false);
+let extras = $state.raw<OpeningExtras | null>(null);
+let words = $state<HTMLElement>();
+let ground = $state<HTMLElement>();
 
 const story = $derived(data.stories[at]);
-const night = $derived(story?.temper === "night");
-const year = $derived(String(Math.abs(story?.year ?? 0)));
-const bands = $derived(BANDS.flatMap(([slug, name]) => data.stories.filter((s) => s.slug === slug).map((s) => ({ ...s, name }))));
-const ways = $derived([
-  { label: "Atlas", href: "/atlas", note: "Any year, on the whole map" },
-  { label: "Stories", href: "/dossier", note: data.stories.length },
-  { label: "Realms", href: "/polity", note: data.counts.realms },
-  { label: "Trails", href: "/trail", note: data.counts.trails },
-  { label: "Culture", href: "/culture", note: `${data.counts.works.toLocaleString("en")} works` },
-]);
+const [figure, era] = $derived.by(() => {
+  const y = story?.year ?? 1;
+  return y > 0 && y < 1000 ? [String(y), "CE"] : yearLabel(y).split(" ");
+});
+const alive = $derived(story && extras ? aliveIn(extras.lives, story.year) : []);
 
 /** Coming back from a story finds the globe where it was left. */
 export const snapshot: Snapshot<number> = {
@@ -53,10 +41,23 @@ export const snapshot: Snapshot<number> = {
   restore: (kept) => show(kept),
 };
 
-// Map links made before the map had its own page still lead to it.
 onMount(() => {
+  // Map links made before the map had its own page still lead to it.
   const address = atlasAddress(window.location.search);
-  if (address) void goto(address, { replaceState: true });
+  if (address) {
+    void goto(address, { replaceState: true });
+    return;
+  }
+  at = indexOf(openingOf(new Date()));
+  ready = true;
+  const watch = new ResizeObserver(() => settle());
+  if (ground) watch.observe(ground);
+  void document.fonts.ready.then(settle);
+  void fetch("/opening.json")
+    .then((res) => (res.ok ? (res.json() as Promise<OpeningExtras>) : Promise.reject(new Error(`opening.json ${res.status}`))))
+    .then((got) => (extras = got))
+    .catch((err: unknown) => console.error("The realms and lives of the home page are unavailable", err));
+  return () => watch.disconnect();
 });
 
 function show(index: number) {
@@ -68,23 +69,26 @@ function chance() {
   show(other >= at ? other + 1 : other);
 }
 
-/** A story opens out of its own point: its sea rises over the page, and the cover is there. */
-async function open(ev: MouseEvent) {
-  if (!story || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  ev.preventDefault();
-  const [x, y] = globe.pointOf();
-  const from = `circle(0 at ${x}px ${y}px)`;
-  const to = `circle(150vmax at ${x}px ${y}px)`;
-  flood.style.background = TEMPER_SEA[story.temper];
-  flood.hidden = false;
-  await flood.animate([{ clipPath: from }, { clipPath: to }], {
-    duration: 700,
-    easing: "cubic-bezier(.6,0,.3,1)",
-    fill: "forwards",
-  }).finished;
-  await goto(`/dossier/${story.slug}`);
+/** A long name is set smaller until the words stand clear of the globe and the top line. */
+function settle() {
+  const name = words?.querySelector("h2");
+  if (!name || !words || !ground) return;
+  const phone = matchMedia("(max-width: 860px)").matches;
+  const top = ground.getBoundingClientRect().top + (phone ? (ground.querySelector(".globe")?.clientHeight ?? 0) - 6 : 24);
+  let widest = 0;
+  for (let fit = 1; fit > 0.34; fit -= 0.04) {
+    words.style.setProperty("--fit", fit.toFixed(2));
+    if (name.scrollWidth > name.clientWidth + 2) continue;
+    widest ||= fit;
+    if (words.getBoundingClientRect().top >= top) return;
+  }
+  // No size clears a very short screen, so a tiny name would gain nothing.
+  words.style.setProperty("--fit", Math.min(widest || 0.34, 0.7).toFixed(2));
 }
+$effect(() => {
+  void story;
+  void tick().then(settle);
+});
 </script>
 
 <SeoHead
@@ -107,236 +111,225 @@ async function open(ev: MouseEvent) {
   }}
 />
 
-<main>
-  <SiteHeader onSurprise={chance} />
-  <section class="globe" class:night aria-label="The world in a year">
-    <h1 class="visually-hidden">Palimpsest, an atlas of world history</h1>
-    <SeaGlobe bind:this={globe} stories={data.stories} {at} eras={data.eras} onPick={show} />
-    {#if story}
-      <p class="sea-year" class:short={year.length < 4} aria-hidden="true">
-        {year}<span class="sea-era">{story.year < 0 ? "BCE" : "CE"}</span>
-      </p>
-      <div class="name">
-        <h2><span class="visually-hidden">{formatYear(story.year)}: </span>{story.title}</h2>
-        <div class="go">
-          <a href={`/dossier/${story.slug}`} onclick={open}>Read</a>
-          <a href={`/atlas?dossier=${story.slug}&year=${story.year}`}>Map</a>
-          <button type="button" disabled={at === 0} onclick={() => show(at - 1)}>Earlier</button>
-          <button type="button" disabled={at === data.stories.length - 1} onclick={() => show(at + 1)}>Later</button>
-          <button type="button" onclick={chance}>By chance</button>
-        </div>
-      </div>
-    {/if}
-    <div class="time"><YearRule stories={data.stories} {at} onMove={show} /></div>
-  </section>
+{#if story}
+  <div
+    class="first"
+    class:ready
+    class:night={story.night}
+    style:--sea={seaOf(story.year).sea}
+    style:--deep={seaOf(story.year).deep}
+    style:--globe-sea={globeSeaOf(story.year)}
+  >
+    <SiteHeader onSurprise={chance} />
+    <main bind:this={ground}>
+      <h1 class="visually-hidden">Palimpsest, an atlas of world history</h1>
+      <HomeGlobe stories={data.stories} at={ready ? at : null} pictures={data.pictures} realms={extras?.realms ?? null} onPick={show} />
+      <section class="words" bind:this={words} aria-label="A place in a year">
+        <p class="year">{figure}{#if era}<small>{era}</small>{/if}</p>
+        <h2><a href={`/dossier/${story.slug}`}>{story.place}</a></h2>
+        <p class="dek">{story.headline}</p>
+        <p class="go"><a href={`/dossier/${story.slug}`}>Read the story</a><a href={`/atlas?dossier=${story.slug}&year=${story.year}`}>Open the map</a></p>
+      </section>
+      <StoryAxis stories={data.stories} {at} onMove={show} />
+    </main>
+  </div>
 
-  <section class="ways" aria-label="Ways in">
-    <p>Five thousand years of the world, and every place in it written over.</p>
-    <ul>
-      {#each ways as way (way.href)}
-        <li>
-          <a href={way.href}>
-            {way.label}
-            <span>{typeof way.note === "number" ? way.note.toLocaleString("en") : way.note}</span>
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </section>
+  <p class="promise">
+    Palimpsest is five thousand years of world history, told one place and one year at a time.
+    <a href="/dossier">{data.stories.length} stories</a>, every claim with its source.
+  </p>
 
-  <nav aria-label="Seven stories">
-    {#each bands as s (s.slug)}
-      <a class="band" class:dark={s.temper === "night"} href={`/dossier/${s.slug}`} style:background={TEMPER_SEA[s.temper]}>
-        <b>{Math.abs(s.year)}</b>
-        <span>{s.name}</span>
-      </a>
-    {/each}
-  </nav>
-</main>
+  {#if alive.length > 0}
+    <section class="alive" aria-labelledby="alive">
+      <header>
+        <h2 id="alive">Alive in {yearLabel(story.year)}</h2>
+        <p>These people breathed the same air. Most never heard of each other.</p>
+      </header>
+      <ul>
+        {#each alive as p (p.slug)}<li><Portrait name={p.name} about={p.about} href={`/entity/${p.slug}`} picture={p.picture} /></li>{/each}
+      </ul>
+    </section>
+  {/if}
+{/if}
 <SiteFooter />
-<div bind:this={flood} class="flood" hidden></div>
 
 <style>
-  .globe {
-    position: relative;
-    height: calc(100svh - var(--header-h));
-    min-height: 540px;
-    overflow: hidden;
-    background: var(--paper);
+  .first {
+    --ground: var(--sea);
+    --top-ground: transparent;
+    --foot: 124px;
+
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    min-height: 640px;
+    max-height: 1180px;
+    background: var(--ground);
     color: var(--ink);
     color-scheme: light;
-    transition:
-      background-color 0.9s ease,
-      color 0.6s ease;
+    transition: background-color 0.5s;
   }
-  .globe.night {
-    background: #15181c;
+  .night {
+    --ground: #111215;
+
     color-scheme: dark;
   }
-  .globe :global(.sea-year) {
-    bottom: calc(var(--page-x) * 0.6 + 92px);
+  /* Until the day's story is known the page stays white; without a script this one comes after all. */
+  .first:not(.ready) {
+    animation: colour 0.4s 1.2s both;
   }
-  .name {
+  .first:not(.ready) main {
+    animation: arrive 0.4s 1.2s both;
+  }
+  @keyframes colour {
+    from {
+      background: var(--paper);
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+  main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .words {
     position: absolute;
-    right: var(--page-x);
-    bottom: calc(var(--page-x) * 0.6 + 96px);
-    width: min(27vw, 430px);
+    left: var(--page-x);
+    bottom: calc(var(--foot) + 46px);
+    width: 40vw;
+    pointer-events: none;
   }
-  h2 {
+  .words a {
+    pointer-events: auto;
+  }
+  .year {
     margin: 0;
     font-family: var(--serif);
-    font-size: var(--fs-covernamelong);
-    font-weight: 400;
-    line-height: 1.06;
-    letter-spacing: -0.026em;
+    font-size: var(--fs-landingyear);
+    font-variant-numeric: lining-nums;
+    font-weight: 340;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .year small {
+    margin-left: 0.3em;
+    font-family: var(--sans);
+    font-size: var(--fs-landingera);
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .words h2 {
+    --fs-fitted: calc(var(--fs-landing) * var(--fit, 1));
+
+    margin: 14px 0 0 -0.03em;
+    font-family: var(--serif);
+    font-size: var(--fs-fitted);
+    font-weight: 300;
+    line-height: 0.92;
+    letter-spacing: -0.042em;
+    text-wrap: balance;
+  }
+  .words h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .dek {
+    max-width: 24em;
+    margin: 32px 0 18px;
+    font-family: var(--serif);
+    font-size: var(--fs-dek);
+    line-height: 1.38;
+    letter-spacing: -0.008em;
     text-wrap: balance;
   }
   .go {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 20px;
-    margin-top: 12px;
-  }
-  .go :is(a, button) {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font-family: var(--sans);
-    font-size: var(--fs-ui);
-    font-weight: 450;
+    gap: 28px;
+    margin: 0;
   }
   .go a {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
+    padding: 8px 0;
+    font: var(--type-word);
+    color: inherit;
+    white-space: nowrap;
+    text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent);
     text-underline-offset: 6px;
   }
-  .go :is(a, button):hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .go button:disabled {
-    visibility: hidden;
-  }
-  .time {
-    position: absolute;
-    left: var(--page-x);
-    right: var(--page-x);
-    bottom: calc(var(--page-x) * 0.35);
+  .go a:hover {
+    text-decoration-color: currentColor;
   }
 
-  .ways {
-    padding: clamp(72px, 11vw, 176px) var(--page-x);
-    font-family: var(--serif);
-  }
-  .ways p {
+  .promise {
     max-width: 21em;
-    margin: 0 0 clamp(48px, 7vw, 112px);
-    font-size: var(--fs-statement);
-    line-height: 1.06;
-    letter-spacing: -0.03em;
+    margin: clamp(72px, 8vw, 128px) var(--page-x) 0;
+    font-family: var(--serif);
+    font-size: var(--fs-promise);
+    font-weight: 340;
+    line-height: 1.18;
+    letter-spacing: -0.024em;
     text-wrap: balance;
   }
-  .ways ul {
+  .promise a {
+    color: inherit;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.16em;
+  }
+  .alive {
+    margin: var(--space) var(--page-x) 0;
+  }
+  .alive header {
+    margin-bottom: clamp(32px, 4vw, 60px);
+  }
+  .alive h2 {
+    margin: 0;
+    font: var(--type-title);
+    letter-spacing: -0.028em;
+  }
+  .alive header p {
+    margin: 12px 0 0;
+    font: var(--type-dek);
+    color: var(--muted);
+  }
+  .alive ul {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 56px var(--gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .ways li {
-    border-top: 1px solid var(--ink);
-  }
-  .ways li:last-child {
-    border-bottom: 1px solid var(--ink);
-  }
-  .ways a {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 24px;
-    padding: 0.16em 0 0.2em;
-    color: var(--ink);
-    font-size: var(--fs-way);
-    font-weight: 320;
-    line-height: 1.06;
-    letter-spacing: -0.045em;
-  }
-  .ways a:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  .ways a span {
-    font-size: var(--fs-dek);
-    font-weight: 400;
-    font-variant-numeric: lining-nums;
-    letter-spacing: 0;
-    text-align: right;
-  }
 
-  .band {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    height: clamp(128px, 17vw, 260px);
-    padding: 0 var(--page-x) 0.1em;
-    overflow: hidden;
-    color: var(--ink);
-    color-scheme: light;
-    font-family: var(--serif);
-  }
-  .band.dark {
-    color-scheme: dark;
-  }
-  .band b {
-    margin-left: -0.03em;
-    font-size: var(--fs-bandyear);
-    font-variant-numeric: lining-nums;
-    font-weight: 260;
-    line-height: 0.7;
-    letter-spacing: -0.06em;
-  }
-  .band span {
-    padding-bottom: clamp(14px, 1.7vw, 26px);
-    font-size: var(--fs-covernamelong);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    text-align: right;
-    text-wrap: balance;
-  }
-  .band:hover span {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.2em;
-  }
-  .flood {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    clip-path: circle(0);
-  }
+  @media (max-width: 860px) {
+    .first {
+      --foot: 130px;
+      --fs-landing: 17.5vw;
 
-  @media (max-width: 760px) {
-    .globe :global(.sea-year) {
-      bottom: 290px;
+      min-height: 600px;
     }
-    .name {
-      left: var(--page-x);
+    .words {
       right: var(--page-x);
-      bottom: 114px;
+      bottom: calc(var(--foot) + 38px);
       width: auto;
-      height: 158px;
     }
-    .go {
-      gap: 0 18px;
+    .dek {
+      margin: 20px 0 8px;
     }
-    .time {
-      bottom: 22px;
+    .alive ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 36px 16px;
     }
-    .ways a {
-      padding: 0.24em 0 0.28em;
+  }
+  @media (max-width: 860px) and (max-height: 740px) {
+    .first {
+      --foot: 132px;
+    }
+    .dek {
+      margin: 12px 0 2px;
+      font-size: var(--fs-small);
     }
   }
 </style>

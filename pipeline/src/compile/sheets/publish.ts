@@ -73,11 +73,12 @@ async function drawAll(jobs: readonly SheetJob[], rawDir: string, cacheDir: stri
 
 /**
  * Draws what is missing from `kept`, then makes `published` hold the pictures in use and no others.
- * Returns how many sheets had to be drawn.
+ * `others` are pictures already in `kept` that the site needs too. Returns how many sheets had to be drawn.
  */
 export async function publishSheets(
   jobs: readonly Job[],
   { raw, kept, published }: { raw: string; kept: string; published: string },
+  others: readonly string[] = [],
 ): Promise<number> {
   const wanted = new Map(jobs.map((job) => [job.files[0]?.name ?? "", job] as const));
   const missing = [...wanted.values()].filter((job) =>
@@ -91,7 +92,10 @@ export async function publishSheets(
     raw,
     join(kept, "world"),
   );
-  const names = new Set([...wanted.values()].flatMap((job) => job.files.map((f) => f.name)));
+  const names = new Set([
+    ...others,
+    ...[...wanted.values()].flatMap((job) => job.files.map((f) => f.name)),
+  ]);
   for (const name of names)
     if (!existsSync(join(published, name))) copyFileSync(join(kept, name), join(published, name));
   for (const old of readdirSync(published)) if (!names.has(old)) rmSync(join(published, old));

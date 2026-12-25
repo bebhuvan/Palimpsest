@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   EntityMapsSchema,
   ListMapsSchema,
+  OpeningMapsSchema,
   ShortSheetsSchema,
   type StorySheets,
   StorySheetsSchema,
@@ -34,3 +35,4 @@ export const entityMaps = once(() => EntityMapsSchema.parse(readNotes("entities.
 export const shortSheets = once(() => ShortSheetsSchema.parse(readNotes("shorts.json")));
 export const yearSheets = once(() => YearSheetsSchema.parse(readNotes("years.json")));
 export const listMaps = once(() => ListMapsSchema.parse(readNotes("lists.json")));
+export const openingMaps = once(() => OpeningMapsSchema.parse(readNotes("opening.json")));

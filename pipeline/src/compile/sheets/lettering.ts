@@ -14,6 +14,9 @@ const near = (a: Coords, b: Coords) => Math.hypot(a[0] - b[0], a[1] - b[1]) < SA
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 const meet = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
+/** How a sheet meets the screen it is lettered for. */
+export type Shown = "wide" | "tall" | "square" | "strip";
+
 interface Pin extends Omit<SheetMark, "side" | "x" | "y"> {
   at: Point;
 }
@@ -56,8 +59,11 @@ function pinsOf(
 }
 
 /** How big one screen pixel is on a sheet: a phone shows only the middle of its tall one. */
-function pixelOf(view: View, tall: boolean): { px: number; edge: number } {
-  if (!tall) return { px: 2, edge: 0.03 };
+function pixelOf(view: View, shown: Shown): { px: number; edge: number } {
+  if (shown === "wide") return { px: 2, edge: 0.03 };
+  // A phone shows a square from the middle of a realm's map, and the whole width of a world map.
+  if (shown === "square") return { px: view.h / 390, edge: (1 - view.h / view.w) / 2 + 0.01 };
+  if (shown === "strip") return { px: view.w / 390, edge: 0.01 };
   const px = 1 / Math.max(390 / view.w, 557 / view.h);
   return { px, edge: Math.max(0, (1 - (390 * px) / view.w) / 2) + 0.01 };
 }
@@ -115,12 +121,12 @@ function clearest(pin: Pin, { view, px, edge, lines, taken, dots }: Crowd) {
 /** Names go to whichever side of their point is clear. One with no room is left off; its point stays. */
 export function letter(
   view: View,
-  tall: boolean,
+  shown: Shown,
   places: readonly Place[],
   routes: readonly { ends: readonly [Coords, Coords]; line: readonly Point[] }[],
 ): SheetMark[] {
   const pins = pinsOf(view, project(view), places, routes);
-  const { px, edge } = pixelOf(view, tall);
+  const { px, edge } = pixelOf(view, shown);
   const dots = pins.map(({ at: [x, y], kind }): Box => {
     const r = (kind === "here" ? 9 : 7) * px;
     return [x - r, y - r, x + r, y + r];

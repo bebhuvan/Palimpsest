@@ -10,7 +10,14 @@ export type Land = readonly (readonly (readonly (readonly [number, number])[])[]
 export interface Drawing {
   view: View;
   night: boolean;
-  realm: { wash: number; land: Land } | null;
+  realm: Washed | null;
+  /** Every realm of a year at once, on a map of the world. */
+  realms?: readonly Washed[];
+}
+
+interface Washed {
+  wash: number;
+  land: Land;
 }
 
 type Colour = readonly [number, number, number];
@@ -44,16 +51,23 @@ function sample(grid: Float32Array | Uint8Array, x: number, y: number): number {
   return top * (1 - fy) + below * fy;
 }
 
-/** The realm as an old atlas washed it: a pale tint, gathered darker inside its border. */
-async function washSheet(flat: Projection, { view, realm }: Drawing, w: number, h: number) {
-  if (!realm) return null;
+/** A realm as an old atlas washed it: a pale tint, gathered darker inside its border. */
+function washed(flat: Projection, realm: Washed, id: string, [gathered, edge]: readonly number[]) {
   const { pale, rich, strong } = washOf(realm.wash);
   const d = realm.land
     .flat()
     .map((ring) => `M${ring.map(([lon, lat]) => near(flat.to([lon, lat]))).join("L")}Z`)
     .join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${view.w} ${view.h}"><clipPath id="in"><path d="${d}"/></clipPath><path d="${d}" fill="${pale}"/><path d="${d}" clip-path="url(#in)" fill="none" stroke="${rich}" stroke-width="26"/><path d="${d}" fill="none" stroke="${strong}" stroke-width="2.8" stroke-linejoin="round"/></svg>`;
-  return sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${pale}"/><path d="${d}" clip-path="url(#${id})" fill="none" stroke="${rich}" stroke-width="${gathered}"/><path d="${d}" fill="none" stroke="${strong}" stroke-width="${edge}" stroke-linejoin="round"/>`;
+}
+
+async function washSheet(flat: Projection, { view, realm, realms }: Drawing, w: number, h: number) {
+  const pen = realms ? [7, 1.6] : [26, 2.8];
+  const all = realms ?? (realm ? [realm] : []);
+  if (all.length === 0) return null;
+  const body = all.map((r, i) => washed(flat, r, `in${i}`, pen)).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${view.w} ${view.h}">${body}</svg>`;
+  return sharp(Buffer.from(svg), { unlimited: true }).ensureAlpha().raw().toBuffer();
 }
 const near = (p: readonly number[]) => p.map((v) => v.toFixed(1)).join(" ");
 

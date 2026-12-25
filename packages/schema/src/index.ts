@@ -243,6 +243,7 @@ export {
   LibraryQueryResponseSchema,
   libraryBookLine,
 } from "./library.ts";
+export { ownName } from "./own-name.ts";
 export {
   LinksGraphPayloadSchema,
   POLITY_CULTURAL_DOMAINS,
@@ -297,6 +298,7 @@ export {
   type WikiLink,
   WikiLinkSchema,
 } from "./provenance.ts";
+export { plainWords, titlesSimilar, warsNaming } from "./realm-wars.ts";
 export {
   buildStaticSearchCorpus,
   PERIOD_BOOST,
@@ -321,11 +323,22 @@ export {
   YEAR_SPAN_GAP,
 } from "./search.ts";
 export {
+  EntityMapsSchema,
   type MapSheet,
   NAME_SIDES,
+  type PointMap,
+  type RealmNotes,
+  RealmPageSchema,
+  type RealmSheet,
+  RealmSheetSchema,
   type SheetMark,
+  ShortSheetsSchema,
   type StorySheets,
   StorySheetsSchema,
+  TrailPageSchema,
+  type TrailSheets,
+  type YearSheet,
+  YearSheetsSchema,
 } from "./sheets.ts";
 export {
   type ShortHistoriesIndex,

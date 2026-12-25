@@ -11,6 +11,8 @@ export interface View {
   h: number;
   /** Where the centre stands, from the middle of the sheet. */
   off: Point;
+  /** The whole world laid flat (Equal Earth), for what spreads too far round the globe to face. */
+  world?: true;
 }
 
 export interface Projection {
@@ -19,7 +21,37 @@ export interface Projection {
   from(x: number, y: number): Coords | null;
 }
 
-export function project({ at: [lon0, lat0], rad, w, h, off }: View): Projection {
+/** Equal Earth's four constants (Šavrič, Patterson and Jenny, 2018). */
+const [A1, A2, A3, A4] = [1.340264, -0.081106, 0.000893, 0.003796] as const;
+const M = Math.sqrt(3) / 2;
+const rise = (t: number) => t * (A1 + A2 * t ** 2 + t ** 6 * (A3 + A4 * t ** 2));
+const slope = (t: number) => A1 + 3 * A2 * t ** 2 + t ** 6 * (7 * A3 + 9 * A4 * t ** 2);
+
+function flatWorld({ at: [lon0], rad, w, h, off }: View): Projection {
+  const mx = w / 2 + off[0];
+  const my = h / 2 + off[1];
+  return {
+    to([lon, lat]) {
+      const t = Math.asin(M * Math.sin(lat * RAD));
+      const l = ((((lon - lon0 + 180) % 360) + 360) % 360) - 180;
+      return [mx + (rad * l * RAD * Math.cos(t)) / (M * slope(t)), my - rad * rise(t)];
+    },
+    from(x, y) {
+      const up = (my - y) / rad;
+      let t = up / A1;
+      for (let i = 0; i < 6; i += 1) t -= (rise(t) - up) / slope(t);
+      const s = Math.sin(t) / M;
+      const l = (((x - mx) / rad) * M * slope(t)) / Math.cos(t) / RAD;
+      return Math.abs(s) > 1 || Math.abs(l) > 180 ? null : [lon0 + l, Math.asin(s) / RAD];
+    },
+  };
+}
+
+export function project(view: View): Projection {
+  return view.world ? flatWorld(view) : facing(view);
+}
+
+function facing({ at: [lon0, lat0], rad, w, h, off }: View): Projection {
   const s1 = Math.sin(lat0 * RAD);
   const c1 = Math.cos(lat0 * RAD);
   const mx = w / 2 + off[0];
@@ -60,6 +92,14 @@ const toCoords = ([x, y, z]: Vector): Coords => [
   Math.atan2(z, Math.hypot(x, y)) / RAD,
 ];
 
+/** The point on the globe that all of these stand round. */
+const middleOf = (points: readonly Coords[]): Coords =>
+  toCoords(
+    points
+      .map(toVector)
+      .reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]] as Vector, [0, 0, 0]),
+  );
+
 interface Framing {
   w: number;
   h: number;
@@ -73,10 +113,7 @@ interface Framing {
 
 /** A sheet that holds every one of the points, no closer and no further off than it is allowed. */
 function around(points: readonly Coords[], { w, h, pad, min, max, off }: Framing): View {
-  const sum = points
-    .map(toVector)
-    .reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]] as Vector, [0, 0, 0]);
-  const [lon, lat] = toCoords(sum);
+  const [lon, lat] = middleOf(points);
   const flat = project({ at: [lon, lat], rad: 1, w: 0, h: 0, off: [0, 0] });
   const spread = points.map((p) => flat.to(p));
   const x = Math.max(...spread.map((p) => Math.abs(p[0])), 0.01);
@@ -119,6 +156,49 @@ export function viewsOf(home: Coords, places: readonly Coords[]): { wide: View; 
   return { wide: stand(WIDE), tall: stand(TALL) };
 }
 
+/** What a sheet must hold, measured each way from its middle, and the least width it may span. */
+interface Fit {
+  w: number;
+  h: number;
+  half: readonly [number, number];
+  min: number;
+  /** How far round the globe, in radians, before the sheet becomes a map of the whole world. */
+  round?: number;
+}
+
+/** A sheet with a realm's land in its middle; the whole world where the land goes too far round. */
+export function viewOfLand(points: readonly Coords[], { w, h, half, min, round = 2 }: Fit): View {
+  const [lon, lat] = middleOf(points);
+  const at: Coords = [Number(lon.toFixed(2)), Number(lat.toFixed(2))];
+  const flat = facing({ at, rad: 1, w: 0, h: 0, off: [0, 0] });
+  const spread = points.map((p) => flat.to(p));
+  const [xs, ys] = [spread.map((p) => p[0]), spread.map((p) => p[1])];
+  const [west, east] = [Math.min(...xs), Math.max(...xs)];
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  const rad = Math.min(
+    (2 * half[0]) / Math.max(east - west, 0.01),
+    (2 * half[1]) / Math.max(bottom - top, 0.01),
+    w / (min * RAD),
+  );
+  if (east - west > round || bottom - top > round)
+    return {
+      at: [11, 0],
+      rad: Math.round(w * 0.188),
+      w,
+      h,
+      off: [0, Math.round(h * 0.03)],
+      world: true,
+    };
+  const middle = [(west + east) / 2, (top + bottom) / 2] as const;
+  return {
+    at,
+    rad: Math.round(rad),
+    w,
+    h,
+    off: [Math.round(-middle[0] * rad), Math.round(-middle[1] * rad)],
+  };
+}
+
 /** A way over the globe drawn on a sheet, its small turns eased and its two ends held. */
 export function drawWay(flat: Projection, way: readonly Coords[]): Point[] {
   let line = way.map((at) => flat.to(at));
@@ -153,4 +233,20 @@ export function spaced(line: readonly Point[], count: number): Point[] {
       step.from[1] + (step.to[1] - step.from[1]) * t,
     ];
   });
+}
+
+export const pathOf = (line: readonly Point[]) =>
+  `M${line.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}`;
+
+/** A way cut wherever it leaves one edge of a flat map of the world to come back at the other. */
+export function unbroken(flat: Projection, way: readonly Coords[], w: number): Coords[][] {
+  const pieces: Coords[][] = [];
+  let last: Point | null = null;
+  for (const at of way) {
+    const p = flat.to(at);
+    if (!last || Math.abs(p[0] - last[0]) > w / 3) pieces.push([]);
+    pieces.at(-1)?.push(at);
+    last = p;
+  }
+  return pieces.filter((piece) => piece.length > 1);
 }

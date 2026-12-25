@@ -1,8 +1,16 @@
-import type { Coords } from "@palimpsest/schema";
+import type { Coords, PolityBrief } from "@palimpsest/schema";
 import { describe, expect, it } from "vitest";
 import { groundOf } from "../src/compile/sheets/ground.ts";
 import { letter, placeName } from "../src/compile/sheets/lettering.ts";
-import { drawWay, project, spaced, viewsOf } from "../src/compile/sheets/projection.ts";
+import {
+  drawWay,
+  project,
+  spaced,
+  unbroken,
+  viewOfLand,
+  viewsOf,
+} from "../src/compile/sheets/projection.ts";
+import { planRealm } from "../src/compile/sheets/realms.ts";
 import { wayBetween } from "../src/compile/sheets/sea-lane.ts";
 import { turnsOf } from "../src/compile/sheets/turns.ts";
 
@@ -37,25 +45,39 @@ describe("a story map's view", () => {
 
 describe("sea lanes on a story map", () => {
   it("goes round Arabia and through the strait, not across the desert", () => {
-    const lane = wayBetween([35.47, 23.91], [76.21, 10.16]);
+    const lane = wayBetween([35.47, 23.91], [76.21, 10.16], 100);
     expect(lane.some(([lon, lat]) => Math.hypot(lon - 43.3, lat - 12.6) < 1.5)).toBe(true);
     const desert = ([lon, lat]: Coords) => lon > 44 && lon < 55 && lat > 17 && lat < 30;
     expect(lane.some(desert)).toBe(false);
   });
 
   it("crosses the date line instead of running round the world", () => {
-    const lane = wayBetween(MANILA, [-99.9, 16.8]);
+    const lane = wayBetween(MANILA, [-99.9, 16.8], 1600);
     expect(lane.some(([lon]) => Math.abs(lon) > 178)).toBe(true);
     expect(lane.every(([lon]) => Math.abs(lon) > 90)).toBe(true);
   });
 
+  it("sends ships from Atlantic Europe round Africa until the Suez Canal opens", () => {
+    const [lisbon, goa]: Coords[] = [
+      [-9.14, 38.72],
+      [73.9, 15.5],
+    ];
+    const south = (year: number) =>
+      Math.min(...wayBetween(lisbon as Coords, goa as Coords, year).map(([, lat]) => lat));
+    expect(south(1535)).toBeLessThan(-34);
+    expect(south(1535)).toBeGreaterThan(-45);
+    expect(south(1880)).toBeGreaterThan(5);
+    const venice = wayBetween([12.3, 45.4], [73.9, 15.5], 1535);
+    expect(Math.min(...venice.map(([, lat]) => lat))).toBeGreaterThan(5);
+  });
+
   it("goes straight where the way is over land", () => {
-    expect(wayBetween([108.9, 34.3], [66.9, 39.6])).toHaveLength(41);
+    expect(wayBetween([108.9, 34.3], [66.9, 39.6], 700)).toHaveLength(41);
   });
 
   it("spaces one point for each life along a crossing, clear of both ends", () => {
     const flat = project(viewsOf(MANILA, [POTOSI]).wide);
-    const line = drawWay(flat, wayBetween(MANILA, [100, 5]));
+    const line = drawWay(flat, wayBetween(MANILA, [100, 5], 1600));
     const points = spaced(line, 132);
     expect(points).toHaveLength(132);
     const gaps = points.slice(1).map((p, i) => {
@@ -64,6 +86,63 @@ describe("sea lanes on a story map", () => {
     });
     expect(Math.max(...gaps)).toBeLessThan(Math.min(...gaps) * 2);
     expect(points[0]).not.toEqual(line[0]);
+  });
+});
+
+describe("a map of what goes too far round the globe to face", () => {
+  const places: Coords[] = [POTOSI, MANILA, [2.35, 48.85], [28, -26]];
+  const view = viewOfLand(places, { w: 2880, h: 1560, half: [900, 520], min: 40 });
+
+  it("lays the whole world flat, and finds each place again", () => {
+    expect(view.world).toBe(true);
+    const flat = project(view);
+    for (const at of places) {
+      const [x, y] = flat.to(at);
+      expect(x > 0 && x < view.w && y > 0 && y < view.h).toBe(true);
+      const back = flat.from(x, y);
+      expect(back?.[0]).toBeCloseTo(at[0], 5);
+      expect(back?.[1]).toBeCloseTo(at[1], 5);
+    }
+    expect(flat.from(2, 2)).toBeNull();
+  });
+
+  it("breaks a way over the Pacific where the map ends", () => {
+    const way = wayBetween(MANILA, [-99.9, 16.8], 1600);
+    const pieces = unbroken(project(view), way, view.w);
+    expect(pieces).toHaveLength(2);
+    expect(pieces.flat().length).toBeGreaterThan(way.length - 3);
+  });
+});
+
+describe("a realm's map", () => {
+  const box = (w: number, s: number, e: number, n: number): [number, number][][] => [
+    [
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+      [w, s],
+    ],
+  ];
+  const brief = { slug: "a-realm", name: "A Realm", coords: [20, 20], peakYear: 500, cities: [] };
+  const plan = (land: [number, number][][][]) =>
+    planRealm(
+      brief as unknown as PolityBrief,
+      land.length > 0 ? [{ name: "A Realm", from: 400, to: 600, land }] : [],
+    ).sheet;
+
+  it("leaves a large realm unmarked, and points to one too small to see", () => {
+    expect(plan([box(0, 10, 40, 30)]).bordered).toBe(true);
+    expect(plan([box(0, 10, 40, 30)]).wide.marks).toEqual([]);
+    expect(plan([box(20, 20, 20.2, 20.2)]).wide.marks).toMatchObject([
+      { name: "A Realm", kind: "here" },
+    ]);
+  });
+
+  it("says so where no border is recorded, and still marks where it stood", () => {
+    const sheet = plan([]);
+    expect(sheet.bordered).toBe(false);
+    expect(sheet.wide.marks[0]?.x).toBeCloseTo(50, 0);
   });
 });
 
@@ -80,7 +159,7 @@ describe("names on a story map", () => {
       home,
       places.map((p) => p.at),
     );
-    const marks = letter(wide, false, places, []);
+    const marks = letter(wide, "wide", places, []);
     expect(marks.map((m) => m.name)).toEqual(places.map((p) => p.name));
     expect(marks[0]?.side).not.toBe("none");
     expect(new Set(marks.map((m) => `${m.x} ${m.y}`)).size).toBe(places.length);

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Coords } from "@palimpsest/schema";
+import type { Coords, Year } from "@palimpsest/schema";
 
 /** Natural Earth 1:50m land (public domain), its countries dissolved and Antarctica left out. */
 const COAST = JSON.parse(readFileSync(new URL("./coast-fine.json", import.meta.url), "utf8")) as {
@@ -94,7 +94,7 @@ const cost: Float32Array = Float32Array.from(land, (isDry, cell) => {
 });
 
 /** Angle between two places, in degrees. */
-function apart(a: Coords, b: Coords): number {
+export function apart(a: Coords, b: Coords): number {
   const [la, lb] = [a[1] * RAD, b[1] * RAD];
   const h =
     Math.sin((lb - la) / 2) ** 2 +
@@ -159,7 +159,25 @@ function trace(from: ReadonlyMap<number, number>, goal: number): number[] {
   return path.reverse();
 }
 
-function cheapest(start: number, goal: number): number[] | null {
+/**
+ * Between Vasco da Gama and the Suez Canal, ships of the Atlantic coasts reached the Indian Ocean
+ * round Africa. For them land is as good as closed, and Egypt most of all.
+ */
+const roundTheCape: Float32Array = cost.map((c, cell) => {
+  const [lon, lat] = centre(cell);
+  if (lon > 31 && lon < 35 && lat > 27 && lat < 32) return 400;
+  return c > 2 ? 40 : c;
+});
+const onAtlantic = ([lon, lat]: Coords) =>
+  (lon > -100 && lon < -5) || (lat > 43 && lon > -11 && lon < 11);
+const pastAfrica = ([lon, lat]: Coords) => lon > 38 && lon < 150 && lat < 32;
+
+function sailedRoundTheCape(a: Coords, b: Coords, year: Year): boolean {
+  if (year < 1498 || year >= 1869) return false;
+  return (onAtlantic(a) && pastAfrica(b)) || (onAtlantic(b) && pastAfrica(a));
+}
+
+function cheapest(start: number, goal: number, cost: Float32Array): number[] | null {
   const goalAt = centre(goal);
   const spent = new Map<number, number>([[start, 0]]);
   const from = new Map<number, number>();
@@ -203,21 +221,26 @@ function greatCircle(a: Coords, b: Coords, n = 32): Coords[] {
 }
 
 /** The way a recorded contact is drawn: by water where there is one, else the shortest way over the globe. */
-export const wayBetween = (a: Coords, b: Coords): Coords[] =>
-  seaLane(a, b) ?? greatCircle(a, b, 40);
+export const wayBetween = (a: Coords, b: Coords, year: Year): Coords[] =>
+  seaLane(a, b, year) ?? greatCircle(a, b, 40);
 
 /**
  * A plausible way by water between two places, or null where the direct line is mostly dry or the
  * way round would be absurdly long. The record holds only the two ends, so every page that draws
  * this says the line between them is approximate.
  */
-function seaLane(a: Coords, b: Coords): Coords[] | null {
+function seaLane(a: Coords, b: Coords, year: Year): Coords[] | null {
   const direct = greatCircle(a, b, 48);
   if (direct.filter((p) => !isLand(p)).length < direct.length * 0.2) return null;
-  const cells = cheapest(rowOf(a[1]) * COLS + colOf(a[0]), rowOf(b[1]) * COLS + colOf(b[0]));
+  const cape = sailedRoundTheCape(a, b, year);
+  const cells = cheapest(
+    rowOf(a[1]) * COLS + colOf(a[0]),
+    rowOf(b[1]) * COLS + colOf(b[0]),
+    cape ? roundTheCape : cost,
+  );
   if (!cells) return null;
   const path = [a, ...cells.slice(1, -1).map(centre), b];
   let length = 0;
   for (let i = 1; i < path.length; i += 1) length += apart(path[i - 1] ?? a, path[i] ?? b);
-  return length > apart(a, b) * 2.6 ? null : path;
+  return length > apart(a, b) * (cape ? 3.6 : 2.6) ? null : path;
 }

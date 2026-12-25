@@ -25,6 +25,7 @@ import {
   HistoricalBeliefSitesSchema,
   HistoricalCitiesSchema,
   HistoricalCitySchema,
+  type HistoricalConflict,
   HistoricalConflictSchema,
   HistoricalConflictsSchema,
   HistoricalDiscoveriesSchema,
@@ -42,6 +43,8 @@ import {
   nearestWorldYear,
   neighborCellIds,
   OriginTrailSchema,
+  ownName,
+  type PolityBrief,
   type PolityBriefOverlay,
   PolityBriefOverlaySchema,
   PolityBriefSchema,
@@ -63,6 +66,7 @@ import {
   verifyPolityBriefOverlay,
   verifySynthesisOverlay,
   warpedSliderToYear,
+  warsNaming,
   worldYearSlug,
   worldYearWindow,
   YearSchema,
@@ -1390,5 +1394,41 @@ describe("library book line", () => {
     expect(libraryBookLine({ subjects: ["Engraving -- Germany -- History -- 19th century"] })).toBe(
       "Subjects: Engraving — Germany — History — 19th century",
     );
+  });
+});
+
+describe("a people's own name", () => {
+  it("is shown only in a script that was theirs", () => {
+    const own = (region: "africa" | "east-asia" | "europe", nativeLabel: string) =>
+      ownName({ name: "A name", region, nativeLabel });
+    expect(own("africa", "贝宁青铜器")).toBeUndefined();
+    expect(own("europe", "アムステルダム銀行")).toBeUndefined();
+    expect(own("east-asia", "琉球國")).toBe("琉球國");
+    expect(own("europe", "Βασιλεία Ῥωμαίων")).toBe("Βασιλεία Ῥωμαίων");
+    expect(own("africa", "Manden Kurufaba")).toBe("Manden Kurufaba");
+  });
+});
+
+describe("the wars that name a realm", () => {
+  it("leaves out other realms' wars, other centuries', and those its own account tells", () => {
+    const war = (name: string, year: number, belligerents = "Ottoman Empire and Venice") => ({
+      name,
+      year,
+      belligerents,
+      outcome: "Peace",
+    });
+    const brief = {
+      name: "Ottoman Empire",
+      from: 1299,
+      to: 1922,
+      almanac: { warsAndShocks: [{ title: "The Siege of Candia", year: 1648 }] },
+    } as unknown as PolityBrief;
+    const found = warsNaming(brief, [
+      war("Siege of Candia", 1648),
+      war("Battle of Preveza", 1538),
+      war("Battle of Grunwald", 1410, "Poland and the Teutonic Order"),
+      war("An older war", 1100),
+    ] as unknown as HistoricalConflict[]);
+    expect(found.map((c) => c.name)).toEqual(["Battle of Preveza"]);
   });
 });

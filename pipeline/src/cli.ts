@@ -7,7 +7,7 @@ import { buildAppIcons } from "./compile/app-icons.ts";
 import {
   buildOgImages,
   buildReliefTiles,
-  buildStorySheets,
+  buildSheets,
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
   type EnrichOptions,
@@ -660,8 +660,8 @@ if (command === "build") {
   );
   console.log(`Relief tiles written to data/tiles/relief (${levels} zoom levels)`);
 } else if (command === "sheets") {
-  const { stories, drawn } = await buildStorySheets(process.cwd());
-  console.log(`Story maps OK: ${stories} stories, ${drawn} sheets drawn, the rest already here`);
+  const { pages, drawn } = await buildSheets(process.cwd());
+  console.log(`Maps OK: ${pages} pages, ${drawn} sheets drawn, the rest already here`);
 } else if (command === "synthesize") {
   await runSynthesize(parseSynthesizeArgs(process.argv.slice(3)));
 } else if (command === "synthesize-polities") {

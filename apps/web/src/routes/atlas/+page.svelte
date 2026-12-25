@@ -1292,7 +1292,7 @@ onMount(() => {
         <PlayPanel {lens} {year} place={placeInView(mapView)} passed={player.passed} onChoose={chooseEntry} onPause={togglePlay} />
       {:else}
         {#if couldNotOpen}
-          <p class="side-note" role="status">That {couldNotOpen} could not be opened. Check the link or your connection and try again.</p>
+          <p class="side-note missed" role="status">That {couldNotOpen} could not be opened. Check the link or your connection and try again.</p>
         {/if}
         {#if lens === "peoples"}
           <YearPanel
@@ -1360,6 +1360,9 @@ onMount(() => {
 </div>
 
 <style>
+  .missed {
+    margin: 0 0 24px;
+  }
   .workbench {
     display: flex;
     flex-direction: column;

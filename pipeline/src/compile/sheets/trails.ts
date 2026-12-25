@@ -69,30 +69,52 @@ function placesOf(calls: readonly Call[], cities: World["cities"]): Place[] {
   return places;
 }
 
-/** A trail's route from its first stop to its last, and the land round each. */
-export function planTrail(trail: OriginTrail, world: World): { sheets: TrailSheets; jobs: Job[] } {
+interface Way {
+  places: Place[];
+  legs: { ends: readonly [Coords, Coords]; way: Coords[] }[];
+}
+
+/** A trail's places, and the way between each and the next. */
+export function wayOf(trail: OriginTrail, world: World): Way {
   const calls = callsOf(trail);
   const places = placesOf(calls, world.cities);
   const legs = calls.slice(1).map((to, i) => {
     const from = calls[i] ?? to;
     return { ends: [from.at, to.at] as const, way: wayBetween(from.at, to.at, to.year) };
   });
-  const all = [...calls.map((c) => c.at), ...legs.flatMap((l) => l.way)];
+  return { places, legs };
+}
+
+/** A way and its names, set out for one sheet. */
+export function layWay(
+  { places, legs }: Way,
+  view: View,
+  shown: "wide" | "tall" | "strip",
+): Pick<MapSheet, "routes" | "marks"> {
+  const flat = project(view);
+  const routes = legs.flatMap(({ ends, way }) =>
+    (view.world ? unbroken(flat, way, view.w) : [way]).map((piece) => ({
+      ends,
+      line: drawWay(flat, piece),
+    })),
+  );
+  return {
+    routes: routes.map((r) => pathOf(r.line)),
+    marks: letter(view, shown, places, routes),
+  };
+}
+
+/** A trail's route from its first stop to its last, and the land round each. */
+export function planTrail(trail: OriginTrail, world: World): { sheets: TrailSheets; jobs: Job[] } {
+  const way = wayOf(trail, world);
+  const all = way.legs.flatMap((l) => [...l.ends, ...l.way]);
   const draw = (view: View, width: number, shown: "wide" | "tall" | "strip") => {
-    const flat = project(view);
-    const routes = legs.flatMap(({ ends, way }) =>
-      (view.world ? unbroken(flat, way, view.w) : [way]).map((piece) => ({
-        ends,
-        line: drawWay(flat, piece),
-      })),
-    );
     const job = jobFor({ view, night: false, realm: null }, [width]);
     const sheet: MapSheet = {
       w: view.w,
       h: view.h,
       files: publishedAs(job),
-      routes: routes.map((r) => pathOf(r.line)),
-      marks: letter(view, shown, places, routes),
+      ...layWay(way, view, shown),
     };
     return { job, sheet };
   };

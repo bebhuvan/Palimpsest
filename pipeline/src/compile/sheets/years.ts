@@ -56,7 +56,10 @@ function borderSquares(land: Land): Set<string> {
   return squares;
 }
 
-/** Each realm in a wash its neighbours have not taken, the largest choosing first. */
+/**
+ * Each realm in a wash its neighbours have not taken, the largest choosing first.
+ * @internal exported for tests
+ */
 export function washedApart<T extends { name: string; land: Land }>(
   realms: readonly T[],
   year: Year,

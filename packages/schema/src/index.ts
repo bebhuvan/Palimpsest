@@ -324,6 +324,8 @@ export {
 } from "./search.ts";
 export {
   EntityMapsSchema,
+  type ListMaps,
+  ListMapsSchema,
   type MapSheet,
   NAME_SIDES,
   type PointMap,
@@ -337,6 +339,8 @@ export {
   StorySheetsSchema,
   TrailPageSchema,
   type TrailSheets,
+  type TrailWays,
+  TrailWaysSchema,
   type YearSheet,
   YearSheetsSchema,
 } from "./sheets.ts";

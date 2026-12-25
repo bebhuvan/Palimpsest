@@ -41,16 +41,16 @@ function mainland(land: Land): Coords[] {
 
 const distance = (b: CliopatriaBorder, year: Year) => Math.max(b.from - year, year - b.to, 0);
 
-/** An outline in whole units, with the turns too small to see left out. */
-function outline(land: Land, flat: Projection): string {
+/** An outline in whole units, with turns smaller than `fine` left out. */
+function outline(land: Land, flat: Projection, fine = 2): string {
   return land
     .flat()
+    .flatMap((ring) => flat.ring(ring))
     .map((ring) => {
       const line: string[] = [];
       let last: readonly [number, number] = [Number.NEGATIVE_INFINITY, 0];
-      for (const [lon, lat] of ring) {
-        const [x, y] = flat.to([lon, lat]);
-        if (Math.hypot(x - last[0], y - last[1]) < 2) continue;
+      for (const [x, y] of ring) {
+        if (Math.hypot(x - last[0], y - last[1]) < fine) continue;
         last = [x, y];
         line.push(`${Math.round(x)} ${Math.round(y)}`);
       }
@@ -78,7 +78,7 @@ function sizeOn(flat: Projection, points: readonly Coords[]): number {
 export function planRealm(
   brief: PolityBrief,
   borders: readonly CliopatriaBorder[],
-): { sheet: RealmSheet; job: Job } {
+): { sheet: RealmSheet; job: Job; shape: string } {
   const inOrder = borders.toSorted((a, b) => a.from - b.from);
   const widest = inOrder.toSorted(
     (a, b) => distance(a, brief.peakYear) - distance(b, brief.peakYear),
@@ -114,7 +114,8 @@ export function planRealm(
     },
     shapes: shapesOf(inOrder),
   });
-  return { sheet, job };
+  const shape = land.length > 0 ? outline(land, project(viewOfLand(points, SMALL)), 4) : "";
+  return { sheet, job, shape };
 }
 
 function shapesOf(borders: readonly CliopatriaBorder[]): RealmSheet["shapes"] {

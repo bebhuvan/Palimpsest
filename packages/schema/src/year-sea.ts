@@ -70,8 +70,13 @@ export function washFor(name: string, seaYear: Year, taken?: ReadonlySet<number>
   return own.find((i) => !taken?.has(i)) ?? own[0] ?? 0;
 }
 
-/** A wash, gathered darker inside the border, and the border itself. */
-export function washOf(index: number): { pale: string; rich: string; strong: string } {
+/** A wash, gathered darker inside the border, and the border itself; `mid` is for a thin stroke on white. */
+export function washOf(index: number): { pale: string; rich: string; mid: string; strong: string } {
   const [l, c, h] = WASHES[index] ?? [0.9, 0.027, 18];
-  return { pale: rgb(l, c, h), rich: rgb(l - 0.045, c * 1.4, h), strong: rgb(l - 0.3, c * 2.1, h) };
+  return {
+    pale: rgb(l, c, h),
+    rich: rgb(l - 0.045, c * 1.4, h),
+    mid: rgb(l - 0.17, c * 3.2, h),
+    strong: rgb(l - 0.3, c * 2.1, h),
+  };
 }

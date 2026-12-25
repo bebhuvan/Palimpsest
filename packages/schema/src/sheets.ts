@@ -128,6 +128,29 @@ const YearSheetSchema = z.object({
 export type YearSheet = z.infer<typeof YearSheetSchema>;
 export const YearSheetsSchema = z.record(z.string(), YearSheetSchema);
 
+/** What the pages that list everything draw. */
+export const ListMapsSchema = z.object({
+  /** The largest realms of each part of the world, in outline. */
+  realms: z.record(
+    z.string(),
+    z.object({ d: z.string().startsWith("M"), wash: z.number().int().nonnegative() }),
+  ),
+  /** Stories with no picture among their people and things, by the land they stand on. */
+  stories: z.record(z.string(), PointMapSchema),
+  trails: z.object({
+    ground: PointMapSchema,
+    /** Each trail as a phone shows it, on a map of its own. */
+    tall: z.record(z.string(), MapSheetSchema),
+  }),
+});
+/** Every trail as it lies on the one map of the world, fetched by a screen wide enough to show it. */
+export const TrailWaysSchema = z.record(
+  z.string(),
+  MapSheetSchema.pick({ routes: true, marks: true }),
+);
+export type TrailWays = z.infer<typeof TrailWaysSchema>;
+export type ListMaps = z.infer<typeof ListMapsSchema>;
+
 export const ShortSheetsSchema = z.record(
   z.string(),
   z.object({ wide: MapSheetSchema, tall: MapSheetSchema }),

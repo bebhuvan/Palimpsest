@@ -19,6 +19,7 @@ import {
   warsNaming,
 } from "@palimpsest/schema";
 import { readCliopatriaBorders } from "../../sources/index.ts";
+import { planLists } from "./lists.ts";
 import { planShort, pointMap } from "./points.ts";
 import { type Job, publishSheets } from "./publish.ts";
 import { planRealm } from "./realms.ts";
@@ -62,7 +63,7 @@ function planRealms(
     const file = join(api, "polities", `${r.slug}.json`);
     if (!existsSync(file)) return [];
     const brief = PolityBriefSchema.parse(readJson(file));
-    const { sheet, job } = planRealm(
+    const { sheet, job, shape } = planRealm(
       brief,
       world.borders.filter((b) => b.name === r.name),
     );
@@ -71,7 +72,7 @@ function planRealms(
       doors: namedIn(brief, entities),
       wars: warsNaming(brief, conflicts).map((c) => ({ name: c.name, year: c.year })),
     };
-    return [{ slug: brief.slug, notes, job }];
+    return [{ slug: brief.slug, notes, job, sheet, shape }];
   });
 }
 
@@ -116,13 +117,14 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
     HistoricalConflictsSchema.parse(readJson(join(api, "conflicts", file))),
   );
 
-  const stories = readdirSync(join(api, "dossiers")).map((file) =>
-    planStory(DossierSchema.parse(readJson(join(api, "dossiers", file))), world),
+  const dossiers = readdirSync(join(api, "dossiers")).map((file) =>
+    DossierSchema.parse(readJson(join(api, "dossiers", file))),
   );
+  const stories = dossiers.map((d) => planStory(d, world));
   const realms = planRealms(api, world, entities, conflicts);
   const trails = readdirSync(join(api, "trails")).map((file) => {
     const trail = OriginTrailSchema.parse(readJson(join(api, "trails", file)));
-    return { slug: trail.slug, ...planTrail(trail, world) };
+    return { slug: trail.slug, trail, ...planTrail(trail, world) };
   });
   const things = planEntities(entities, world);
   const shorts = ShortHistoriesIndexSchema.parse(
@@ -130,12 +132,21 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
   ).stories.map((s) => ({ slug: s.slug, ...planShort(s, world) }));
   const years = WORLD_YEARS.map((year) => ({ year, ...planYear(year, world) }));
 
+  const lists = planLists(
+    {
+      realms,
+      stories: dossiers,
+      trails: trails.map(({ trail, sheets }) => ({ trail, tall: sheets.tall })),
+    },
+    world,
+  );
+
   const kept = join(root, "data/sheets");
   for (const dir of [kept, join(site, "sheets"), join(pages, "stories")])
     mkdirSync(dir, { recursive: true });
   const drawn = await publishSheets(
     [
-      ...[...stories, ...trails, ...years, things].flatMap((p) => p.jobs),
+      ...[...stories, ...trails, ...years, things, lists].flatMap((p) => p.jobs),
       ...[...realms, ...shorts].map((p) => p.job),
     ],
     { raw, kept, published: join(site, "sheets") },
@@ -144,8 +155,10 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
   for (const { sheets } of stories)
     writeJson(join(pages, "stories", `${sheets.slug}.json`), sheets);
   writeJson(join(pages, "entities.json"), things.maps);
+  writeJson(join(pages, "lists.json"), lists.maps);
   writeJson(join(pages, "shorts.json"), Object.fromEntries(shorts.map((s) => [s.slug, s.sheets])));
   writeJson(join(pages, "years.json"), Object.fromEntries(years.map((y) => [y.year, y.sheet])));
+  writeJson(join(site, "api/v1/trail-ways.json"), lists.ways);
   const annotate = (path: string, page: unknown) =>
     writeJson(join(site, "api/v1", path), {
       ...(readJson(join(api, path)) as Record<string, unknown>),

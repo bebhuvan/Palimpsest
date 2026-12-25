@@ -52,6 +52,8 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
       `${siteUrl}/explore`,
       "search and browse every dossier, trail, person and realm; ?q= runs a search",
     ),
+    link("Stories", `${siteUrl}/dossier`, "every dossier: one place in one year"),
+    link("Trails", `${siteUrl}/trail`, "everyday things followed back to where they began"),
     link(
       "Realms",
       `${siteUrl}/polity`,
@@ -160,6 +162,8 @@ function formatSitemap(
   const paths = [
     "/",
     "/explore",
+    "/dossier",
+    "/trail",
     "/polity",
     "/atlas",
     "/culture",

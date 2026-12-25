@@ -147,7 +147,9 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
     const trail = OriginTrailSchema.parse(readJson(join(api, "trails", file)));
     return { slug: trail.slug, trail, ...planTrail(trail, world) };
   });
-  const things = planEntities(entities, world);
+  // The people in the second list stay out of the realms' texts above: only their maps are wanted.
+  const profiles = EntitySummariesSchema.parse(readJson(join(api, "people-index.json")));
+  const things = planEntities([...entities, ...profiles], world);
   const shorts = ShortHistoriesIndexSchema.parse(
     readJson(join(api, "stories-index.json")),
   ).stories.map((s) => ({ slug: s.slug, ...planShort(s, world) }));

@@ -7,6 +7,7 @@ import ListHead from "#lib/components/ListHead.svelte";
 import LongRun from "#lib/components/LongRun.svelte";
 import Portrait from "#lib/components/Portrait.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import ShowAll from "#lib/components/ShowAll.svelte";
 import Sift from "#lib/components/Sift.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
@@ -39,6 +40,12 @@ const kept = $derived.by(() => {
 const people = $derived(kept.filter((r) => r.kind === "person"));
 const total = $derived(data.records.filter((r) => r.kind === "person").length);
 const ages = $derived(byAge(people, (r) => r.from as Year));
+
+/** Each age opens on its first four rows. The rest are in the page, a press away, for search engines too. */
+const FIRST = 20;
+let opened = $state<string[]>([]);
+const shows = (age: { name: string }, i: number) =>
+  i < FIRST || narrowed || opened.includes(age.name);
 
 const found = $derived.by(() => {
   if (aliveIn.trim() && year === null) return "Type a year from 3400 BCE to 2024.";
@@ -107,10 +114,13 @@ const jsonLd = {
   {#each ages as age (age.name)}
     <Band name={age.name}>
       <Grid across={5}>
-        {#each age.items as r (r.slug)}
-          <li><Portrait name={r.name} about={about(r)} href={`/entity/${r.slug}`} picture={r.picture} /></li>
+        {#each age.items as r, i (r.slug)}
+          <li hidden={!shows(age, i)}><Portrait name={r.name} about={about(r)} href={`/entity/${r.slug}`} picture={r.picture} /></li>
         {/each}
       </Grid>
+      {#if !shows(age, age.items.length - 1)}
+        <ShowAll onclick={() => (opened = [...opened, age.name])}>All {age.items.length} from “{age.name}”</ShowAll>
+      {/if}
     </Band>
   {/each}
 

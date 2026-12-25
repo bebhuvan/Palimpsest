@@ -46,8 +46,9 @@ import { makeMediaHelper } from "./seed-sources.ts";
 
 /**
  * Muhammad, his family and companions, and the Shia Imams go without a picture. Many Muslims hold
- * that they should not be shown, and Wikidata offers later paintings of them. The owner can decide
- * otherwise; until then the page says who they were without one.
+ * that they should not be shown, and Wikidata offers later paintings of them. Bahá'ís ask that
+ * pictures of the Báb and Bahá'u'lláh not be put on general display. The owner can decide
+ * otherwise; until then the page shows a map of where they lived.
  */
 const WITHOUT_PORTRAIT: ReadonlySet<Qid> = new Set<Qid>([
   "Q9458", // Muhammad
@@ -65,6 +66,9 @@ const WITHOUT_PORTRAIT: ReadonlySet<Qid> = new Set<Qid>([
   "Q314978", // Ali ibn Husayn Zayn al-Abidin
   "Q170046", // Ja'far al-Sadiq
   "Q25105", // Ali al-Rida
+  "Q297913", // Abu Talib (the picture shows Muhammad)
+  "Q104273", // the Báb
+  "Q101054", // Bahá'u'lláh
 ]);
 
 const PAGE_FACTS = new Set([

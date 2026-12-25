@@ -634,7 +634,7 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 - **Stored text is corrected on the way out.** Written text lives in the vault and the staged short histories, outside the repository. `pipeline/src/compile/corrections.ts` holds each correction with its reason. First use: no early source names what killed Cuitláhuac, so no page says smallpox did as plain fact.
 - **Letter collections have their own file.** `archives/voices.json` passed its 260 KB budget as Paper Lanterns grew. The list of collections, which only search and a chosen spot read, moved to `archives/volumes.json`, so the Eyewitnesses lens loads less.
 
-## 16. Chapters: the design that replaces §13's look (2026-12-25, branch `design/chapters`, local only)
+## 16. Chapters: the design that replaces §13's look (2026-12-25, branch `design/chapters`, live the same day)
 
 The owner found the seas-everywhere look (§13.10, decision 13) unfinished, asked for "pure minimalist refinement", and approved a clickable mock of every kind of page before any code here changed. Where this section and §13 disagree, this one holds. Pages move over in this order: type, header and footer; the story page; realm, person, trail, short history and year; the atlas; the home page. All of them have moved.
 
@@ -670,6 +670,7 @@ The owner found the seas-everywhere look (§13.10, decision 13) unfinished, aske
 - The globe is drawn by one small WebGL program (`plaster-pen.ts`) from two pictures the build makes (`sheets/globe.ts`): relief, and distance to the coast. Without WebGL it is a flat white outline. Raise `EDITION` there when the pictures change.
 - The page is written once but the story changes daily, so it stays white until the browser has read the date. Without a script the first story in the list appears.
 - "Alive in" puts people from outside Europe first, since Europe's portraits outnumber the rest, and leaves out anyone under twelve.
+- `light-dark()` is left as written. Browsers that do not know it (iOS 16 and older, Chrome before 123) get plain colours from `apps/web/older-browsers.ts`; a part with its own day or night must carry `own-day`, `own-night` or `own-theme` for that to reach it.
 - `@mapbox/vector-tile` and `pbf` were used only by the old home globe and are gone.
 
 **Rejected:** live maps on story pages (a map library on every page for a picture that does not move); full-screen covers (the title lay on the map); years for every step (most would be guesses).

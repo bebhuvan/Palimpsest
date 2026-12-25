@@ -11,8 +11,8 @@
 
 <p align="center">
   <a href="https://palimpsest.world"><b>palimpsest.world</b></a> ·
-  <a href="https://palimpsest.world/explore#dossiers">Stories</a> ·
-  <a href="https://palimpsest.world/explore#trails">Trails</a> ·
+  <a href="https://palimpsest.world/dossier">Stories</a> ·
+  <a href="https://palimpsest.world/trail">Trails</a> ·
   <a href="https://palimpsest.world/polity">Realms</a> ·
   <a href="https://palimpsest.world/ai">How AI is used</a>
 </p>
@@ -75,7 +75,7 @@ npm install          # install workspace dependencies
 npm run seed         # compile tiles, cities, languages, dossiers, trails, the API and sitemap into apps/web/static/
 npm run dev          # start the local site at http://localhost:5173
 npm run check        # guardrails, lint, type checks, dependency rules, dead code, duplication and tests
-npm run sheets       # draw each story's two maps into apps/web/static/sheets/ (needs a seed; the first run takes minutes)
+npm run sheets       # draw every page's still maps into apps/web/static/sheets/ (needs a seed; the first run takes minutes)
 npm run build        # seed + story maps + preview cards + the static production build
 npm run icons        # redraw the app icons in apps/web/static/icons/ from the Palimpsest mark (after changing it)
 ```

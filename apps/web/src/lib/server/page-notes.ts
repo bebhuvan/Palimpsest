@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   EntityMapsSchema,
+  ListMapsSchema,
   ShortSheetsSchema,
   type StorySheets,
   StorySheetsSchema,
@@ -32,3 +33,4 @@ export const loadStorySheets = (slug: string): StorySheets =>
 export const entityMaps = once(() => EntityMapsSchema.parse(readNotes("entities.json")));
 export const shortSheets = once(() => ShortSheetsSchema.parse(readNotes("shorts.json")));
 export const yearSheets = once(() => YearSheetsSchema.parse(readNotes("years.json")));
+export const listMaps = once(() => ListMapsSchema.parse(readNotes("lists.json")));

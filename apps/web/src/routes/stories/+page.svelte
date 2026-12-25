@@ -1,33 +1,41 @@
 <script lang="ts">
-import {
-  formatYear,
-  REGION_LABELS,
-  STORY_DIMENSION_LABELS,
-  STORY_DIMENSIONS,
-  type StoryDimension,
-} from "@palimpsest/schema";
+import { REGION_LABELS, STORY_DIMENSION_LABELS, STORY_DIMENSIONS, type StoryDimension } from "@palimpsest/schema";
 import { SITE_URL } from "#lib/api.ts";
+import Band from "#lib/components/Band.svelte";
+import Choices from "#lib/components/Choices.svelte";
+import ListHead from "#lib/components/ListHead.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import Sift from "#lib/components/Sift.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SeaHead from "#lib/components/SeaHead.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
+import YearTick from "#lib/components/YearTick.svelte";
+import { byAge, type Place, sifter } from "#lib/sift.ts";
 import type { PageData } from "./$types";
 
-interface Props {
-  data: PageData;
-}
+const { data }: { data: PageData } = $props();
 
-const { data }: Props = $props();
-let selectedDimension = $state<StoryDimension | "all">("all");
+let subject = $state<StoryDimension | "all">("all");
+let place = $state<Place>("all");
+let words = $state("");
 
-const filtered = $derived(
-  selectedDimension === "all"
-    ? data.stories
-    : data.stories.filter((s) => s.dimension === selectedDimension),
-);
+const subjects = $derived([
+  { id: "all" as const, label: "Every subject" },
+  ...STORY_DIMENSIONS.filter((d) => data.stories.some((s) => s.dimension === d)).map((id) => ({
+    id,
+    label: STORY_DIMENSION_LABELS[id],
+  })),
+]);
+const kept = $derived.by(() => {
+  const keeps = sifter(words, place);
+  return data.stories.filter(
+    (s) =>
+      (subject === "all" || s.dimension === subject) &&
+      keeps(s.region, `${s.title} ${s.dek} ${s.placeLabel} ${s.kicker}`),
+  );
+});
+const ages = $derived(byAge(kept, (s) => s.year));
+const found = $derived(kept.length === data.stories.length ? "" : `${kept.length} short histories`);
 
-const availableDimensions = $derived(
-  STORY_DIMENSIONS.filter((d) => data.stories.some((s) => s.dimension === d)),
-);
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
@@ -44,164 +52,90 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SeaHead current="explore" temper="plague" title="Stories behind the map" line="Short histories">
-  <p>
-    Two-to-four-minute readings on the people, plants, instruments, laws and accidents that braided the world
-    together, every one anchored to the globe and open archives.
-  </p>
-</SeaHead>
-
-<main class="stories-page">
-  {#if availableDimensions.length > 1}
-    <nav class="dim-strip" aria-label="Filter short histories by theme">
-      <button
-        type="button"
-        class="dim-btn"
-        aria-pressed={selectedDimension === "all"}
-        onclick={() => (selectedDimension = "all")}
-      >
-        All ({data.stories.length})
-      </button>
-      {#each availableDimensions as dim (dim)}
-        <button
-          type="button"
-          class="dim-btn"
-          aria-pressed={selectedDimension === dim}
-          onclick={() => (selectedDimension = dim)}
-        >
-          {STORY_DIMENSION_LABELS[dim]}
-        </button>
-      {/each}
-    </nav>
-  {/if}
-
-  {#if filtered.length === 0}
-    <p class="empty">No short histories compiled yet.</p>
-  {:else}
-    <ol class="story-list">
-      {#each filtered as story (story.slug)}
-        <li class="story-row">
-          <div class="row-year tabular">
-            <span class="yr">{formatYear(story.year)}</span>
-            <span class="mins">{story.readingMinutes} min read</span>
-          </div>
-          <div class="row-main">
-            <p class="row-kicker">
-              <span>{story.kicker}</span>
-              <span>· {REGION_LABELS[story.region]}</span>
-              <span>· {story.placeLabel}</span>
-            </p>
-            <h2><a href={`/story/${story.slug}`}>{story.title}</a></h2>
-            <p class="row-dek">{story.dek}</p>
-          </div>
-        </li>
-      {/each}
-    </ol>
-  {/if}
+<SiteHeader />
+<main>
+  <ListHead title="Short histories">
+    {data.stories.length} true things that take two to four minutes each: people, plants, instruments, laws and accidents.
+  </ListHead>
+  <Sift what="a history" empty={ages.length === 0 && "No short history here fits. Try another word, part of the world or subject."} bind:words bind:place {found}>
+    {#snippet more()}<Choices label="Subject" options={subjects} bind:value={subject} />{/snippet}
+  </Sift>
+  {#each ages as age (age.name)}
+    <Band name={age.name}>
+      <ol>
+        {#each age.items as s (s.slug)}
+          <li>
+            <a href={`/story/${s.slug}`}>
+              <YearTick year={s.year} />
+              <span class="what"><b>{s.title}</b><small>{s.dek}</small></span>
+              <span class="where">{s.placeLabel}<br />{REGION_LABELS[s.region]}, {s.readingMinutes} min</span>
+            </a>
+          </li>
+        {/each}
+      </ol>
+    </Band>
+  {/each}
 </main>
-
 <SiteFooter />
 
 <style>
-  .stories-page {
-    max-width: 980px;
-    margin: 0 auto;
-    padding: var(--s-9) var(--page-x) var(--s-11);
-  }
-  .dim-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    padding: var(--s-5) 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .dim-btn {
-    min-height: 44px;
-    padding: 0 var(--s-3);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ink-2);
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    cursor: pointer;
-  }
-  .dim-btn[aria-pressed="true"] {
-    border-color: var(--ink);
-    color: var(--ink);
-    font-weight: 500;
-  }
-  .story-list {
-    list-style: none;
-    margin: 0;
+  ol {
+    margin: -14px 0 0;
     padding: 0;
+    list-style: none;
   }
-  .story-row {
+  a {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: var(--s-3) var(--s-6);
-    padding: var(--s-6) 0;
-    border-bottom: 1px solid var(--line);
+    grid-template-columns: 7.5em minmax(0, 1fr) 15em;
+    column-gap: var(--gap);
     align-items: baseline;
-  }
-  .row-year {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-family: var(--sans);
-  }
-  .yr {
-    font-size: var(--fs-ui);
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .mins {
-    font-size: var(--fs-label);
-    color: var(--muted);
-  }
-  .row-kicker {
-    margin: 0 0 var(--s-1);
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    color: var(--muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 6px;
-  }
-  .row-main h2 {
-    font: var(--type-title);
-    margin: 0 0 var(--s-2);
-    line-height: 1.15;
-  }
-  .row-main h2 a {
-    color: var(--ink);
+    padding: 14px 0;
+    color: inherit;
     text-decoration: none;
   }
-  .row-main h2 a:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
+  b,
+  small {
+    display: block;
+    text-wrap: pretty;
   }
-  .row-dek {
-    margin: 0;
+  b {
     font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.55;
-    color: var(--reading);
-    max-width: 36em;
+    font-size: var(--fs-next);
+    font-weight: 360;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
   }
-  .empty {
-    margin: var(--s-7) 0;
+  a:hover b {
+    text-decoration: underline 1px;
+    text-underline-offset: 6px;
+  }
+  small {
+    max-width: 40em;
+    margin-top: 5px;
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.45;
     color: var(--muted);
-    font-size: var(--fs-text);
   }
-  @media (max-width: 640px) {
-    .story-row {
-      grid-template-columns: 1fr;
+  .where {
+    font-family: var(--sans);
+    font-size: var(--fs-label);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  @media (max-width: 860px) {
+    a {
+      display: block;
     }
-    .row-year {
-      flex-direction: row;
-      gap: var(--s-3);
-      align-items: baseline;
+    .what {
+      display: block;
+      margin: 3px 0 5px;
+    }
+    .where br {
+      display: none;
+    }
+    .where {
+      display: none;
     }
   }
 </style>

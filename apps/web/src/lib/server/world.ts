@@ -448,6 +448,7 @@ export function listRecords() {
       name: e.name,
       kind: e.kind,
       region: e.region,
+      picture: e.thumbUrl,
       dates: e.dateLabel.replace(/\s*\([^)]*\)/g, ""),
       subtitle: e.kind === "person" ? e.subtitle : "",
       from: span?.from ?? e.focalYear,

@@ -41,9 +41,9 @@ function setTheme(next: "light" | "dark") {
 
 const NAV = [
   { id: "atlas", label: "Atlas", href: "/atlas" },
-  { id: "dossiers", label: "Stories", href: "/explore#dossiers" },
+  { id: "dossiers", label: "Stories", href: "/dossier" },
   { id: "realms", label: "Realms", href: "/polity" },
-  { id: "trails", label: "Trails", href: "/explore#trails" },
+  { id: "trails", label: "Trails", href: "/trail" },
   { id: "people", label: "People", href: "/entity" },
   { id: "culture", label: "Library", href: "/culture" },
 ] as const;

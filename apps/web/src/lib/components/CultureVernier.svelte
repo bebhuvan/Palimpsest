@@ -7,6 +7,7 @@ import {
   formatYearSpan,
   HISTORY_END,
   HISTORY_START,
+  seaOf,
   SLIDER_MAX,
   warpedSliderToYear,
   type Year,
@@ -90,7 +91,7 @@ const chartBins = $derived.by(() => {
     const x0 = yearToWarpedSlider(bin.from);
     const x1 = yearToWarpedSlider(bin.to);
     const w = Math.max(2, x1 - x0 - 0.8);
-    const h = bin.count === 0 ? 0 : Math.max(2, (Math.sqrt(bin.count) / sqrtMax) * 30);
+    const h = bin.count === 0 ? 0 : Math.max(1, (Math.sqrt(bin.count) / sqrtMax) * 96);
     const active = bin.to >= year - windowYears && bin.from <= year + windowYears;
     return { bin, x: x0, w, h, active };
   });
@@ -123,7 +124,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <svg
     class="hist-svg"
-    viewBox={`0 0 ${SLIDER_MAX} 40`}
+    viewBox={`0 0 ${SLIDER_MAX} 100`}
     preserveAspectRatio="none"
     role="slider"
     tabindex="0"
@@ -136,22 +137,23 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     onkeydown={handleHistogramKeydown}
     onmouseleave={() => (hoveredBin = null)}
   >
-    <line x1="0" x2={SLIDER_MAX} y1="34" y2="34" class="baseline" />
+    <line x1="0" x2={SLIDER_MAX} y1="100" y2="100" class="baseline" />
     {#each chartBins as item (item.bin.from)}
       <rect
         x={item.x}
-        y={34 - item.h}
+        y={100 - item.h}
         width={item.w}
         height={item.h}
         class="bin-bar"
         class:active={item.active}
+        style:fill={seaOf(item.bin.from).deep}
         role="presentation"
         onmouseenter={() => (hoveredBin = item.bin)}
       >
         <title>{formatYearSpan(item.bin.from, item.bin.to)}: {item.bin.count} works</title>
       </rect>
     {/each}
-    <line x1={needleX} x2={needleX} y1="0" y2="36" class="needle" />
+    <line x1={needleX} x2={needleX} y1="0" y2="100" class="needle" />
   </svg>
 
   <div class="hist-axis" aria-hidden="true">
@@ -227,29 +229,29 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .hist-svg {
     display: block;
     width: 100%;
-    height: 44px;
+    height: min(30vh, 260px);
     cursor: crosshair;
     overflow: visible;
   }
   .baseline {
     stroke: var(--line-strong);
-    stroke-width: 1;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
   }
   .bin-bar {
-    fill: var(--ink-2);
-    opacity: 0.3;
+    opacity: 0.5;
     transition: opacity 120ms ease;
   }
   .bin-bar:hover {
-    opacity: 0.8;
+    opacity: 1;
   }
   .bin-bar.active {
-    fill: var(--rubric);
-    opacity: 0.85;
+    opacity: 1;
   }
   .needle {
     stroke: var(--rubric);
-    stroke-width: 1.6;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
   }
   .hist-axis {
     position: relative;
@@ -259,9 +261,8 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .hist-axis span {
     position: absolute;
     transform: translateX(-50%);
-    font-family: var(--serif);
-    font-variant-numeric: oldstyle-nums;
-    font-size: var(--fs-data);
+    font-family: var(--sans);
+    font-size: var(--fs-label);
     color: var(--muted);
     white-space: nowrap;
   }
@@ -279,7 +280,6 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     margin: 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    font-variant-numeric: oldstyle-nums;
   }
   .turn {
     display: grid;
@@ -316,13 +316,18 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     text-align: right;
   }
   .turn-year {
-    font: var(--type-heading);
+    font-family: var(--serif);
+    font-size: var(--fs-next);
+    font-weight: 380;
+    letter-spacing: -0.018em;
     line-height: 1.25;
-    font-variant-numeric: oldstyle-nums;
     transition: color 180ms ease;
   }
   .arrow {
-    font: var(--type-heading);
+    font-family: var(--serif);
+    font-size: var(--fs-next);
+    font-weight: 380;
+    letter-spacing: -0.018em;
     line-height: 1;
     color: var(--muted);
     transition: transform 180ms ease;
@@ -368,20 +373,11 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     font-family: var(--serif);
     font-style: normal;
     font-size: var(--fs-text);
-    font-variant-numeric: oldstyle-nums;
     color: var(--ink);
     -webkit-appearance: none;
     appearance: none;
   }
   .window select {
-    padding-right: 16px;
-    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-    background-position:
-      right 5px center,
-      right 1px center;
-    background-size: 4px 4px;
-    background-repeat: no-repeat;
     cursor: pointer;
   }
   .jump input {

@@ -659,4 +659,8 @@ The owner found the seas-everywhere look (§13.10, decision 13) unfinished, aske
 
 **The years in "How it happened"** are read from each step's own sentence by `turns.ts`. Every pick was read against its text on 25 December 2026, and the wrong ones are put right in `turns-by-hand.ts`. A step whose text gives no single year stays blank.
 
+**Lists** (`/dossier`, `/polity`, `/entity`, `/trail`, `/stories`, `/culture`, `/explore`). Stories and trails have pages of their own, and `/explore` is only the search page; its old `#dossiers`, `#trails` and `#literature` addresses are forwarded. A long list opens on its best and narrows from one bar (`Sift`). A realm is a stroke as long as it lasted, or its own outline, never a pin.
+
+**Realms are filed by where they were ruled from** (`polity-seats.ts`), not by their largest piece of land, which put France in Africa and the United States in Europe. Cliopatria swaps the outlines of Qajar Iran and the Dutch East Indies for 1895 to 1897; `cliopatria.ts` puts them back.
+
 **Rejected:** live maps on story pages (a map library on every page for a picture that does not move); full-screen covers (the title lay on the map); years for every step (most would be guesses).

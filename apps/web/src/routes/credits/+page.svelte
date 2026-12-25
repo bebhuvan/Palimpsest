@@ -3,44 +3,47 @@ import { SITE_URL } from "#lib/api.ts";
 import { PUBLISHER, WEBSITE } from "#lib/structured-data.ts";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SeaHead from "#lib/components/SeaHead.svelte";
-import { roman } from "#lib/dossier-view.ts";
+import Chapter from "#lib/components/Chapter.svelte";
+import ListHead from "#lib/components/ListHead.svelte";
+import Prose from "#lib/components/Prose.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
+import Terms from "#lib/components/Terms.svelte";
 
 interface Credit {
   name: string;
   href?: string;
-  gives: string;
-  licence: string;
+  text: string;
+  note: string;
 }
 
 /* Everything the atlas stands on, grouped by what it gives the reader. Licences as the source states them. */
-const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[] }[] = [
+const GROUPS: readonly { title: string; said?: string; credits: readonly Credit[] }[] = [
   {
     title: "The map",
     credits: [
       {
         name: "Cliopatria, from the Seshat Global History Databank",
         href: "https://github.com/Seshat-Global-History-Databank/cliopatria",
-        gives: "Every border on the globe: the shapes of more than twelve thousand polities through time.",
-        licence: "CC BY 4.0",
+        text: "Every border on the globe: the shapes of more than twelve thousand polities through time.",
+        note: "CC BY 4.0",
       },
       {
         name: "Natural Earth",
         href: "https://www.naturalearthdata.com/",
-        gives: "Coastlines, land and the shaded relief under the borders.",
-        licence: "Public domain",
+        text: "Coastlines, land and the shaded relief under the borders.",
+        note: "Public domain",
       },
       {
         name: "Glottolog 5.3",
         href: "https://glottolog.org/",
-        gives: "Languages and the homelands of language families.",
-        licence: "CC BY 4.0",
+        text: "Languages and the homelands of language families.",
+        note: "CC BY 4.0",
       },
       {
         name: "Reba, Reitsma and Seto, after Chandler and Modelski",
         href: "https://doi.org/10.1038/sdata.2016.34",
-        gives: "Historical cities and their populations, from 3700 BCE onward.",
-        licence: "CC BY 4.0",
+        text: "Historical cities and their populations, from 3700 BCE onward.",
+        note: "CC BY 4.0",
       },
     ],
   },
@@ -50,56 +53,56 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
       {
         name: "Wikipedia, in many languages",
         href: "https://www.wikipedia.org/",
-        gives: "The encyclopedic evidence behind most stories, read in several languages so English is not the only view.",
-        licence: "CC BY-SA 4.0",
+        text: "The encyclopedic evidence behind most stories, read in several languages so English is not the only view.",
+        note: "CC BY-SA 4.0",
       },
       {
         name: "Wikidata",
         href: "https://www.wikidata.org/",
-        gives: "Dates, rulers, places and the links between them.",
-        licence: "CC0",
+        text: "Dates, rulers, places and the links between them.",
+        note: "CC0",
       },
       {
         name: "Wikisource and Wikiquote",
         href: "https://wikisource.org/",
-        gives: "Primary texts and quotations in their own words.",
-        licence: "CC BY-SA 4.0",
+        text: "Primary texts and quotations in their own words.",
+        note: "CC BY-SA 4.0",
       },
     ],
   },
   {
     title: "The objects",
-    note: "Every image names its maker and licence where it appears.",
+    said: "Every image names its maker and licence where it appears.",
     credits: [
       {
         name: "Wikimedia Commons and its photographers",
         href: "https://commons.wikimedia.org/",
-        gives: "Most photographs of places, buildings and manuscripts.",
-        licence: "Per image",
+        text: "Most photographs of places, buildings and manuscripts.",
+        note: "Per image",
       },
       {
         name: "The Metropolitan Museum of Art",
         href: "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
-        gives: "Objects and their photographs from the Met's open-access collection.",
-        licence: "CC0",
+        text: "Objects and their photographs from the Met's open-access collection.",
+        note: "CC0",
       },
       {
         name: "The Cleveland Museum of Art",
         href: "https://www.clevelandart.org/open-access",
-        gives: "Objects, coins and their photographs from its open-access collection.",
-        licence: "CC0",
+        text: "Objects, coins and their photographs from its open-access collection.",
+        note: "CC0",
       },
       {
         name: "The Art Institute of Chicago",
         href: "https://www.artic.edu/open-access",
-        gives: "Objects from its public-domain collection.",
-        licence: "CC0",
+        text: "Objects from its public-domain collection.",
+        note: "CC0",
       },
       {
         name: "Nomisma.org",
         href: "https://nomisma.org/",
-        gives: "The shared vocabulary that identifies coins, mints and rulers.",
-        licence: "CC BY 3.0",
+        text: "The shared vocabulary that identifies coins, mints and rulers.",
+        note: "CC BY 3.0",
       },
     ],
   },
@@ -108,41 +111,41 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     credits: [
       {
         name: "Paper Lanterns",
-        gives: "Our own digitisation of primary letters, from East India Company dispatches to scientists' correspondence.",
-        licence: "Public domain sources",
+        text: "Our own digitisation of primary letters, from East India Company dispatches to scientists' correspondence.",
+        note: "Public domain sources",
       },
       {
         name: "Project Akshara",
-        gives: "Our own digitisation of rare books and district handbooks on Indian history, and the tables drawn from them.",
-        licence: "Public domain sources",
+        text: "Our own digitisation of rare books and district handbooks on Indian history, and the tables drawn from them.",
+        note: "Public domain sources",
       },
       {
         name: "The Internet Archive",
         href: "https://archive.org/",
-        gives: "The scans many of those letters and books were transcribed from.",
-        licence: "Per item",
+        text: "The scans many of those letters and books were transcribed from.",
+        note: "Per item",
       },
     ],
   },
   {
     title: "The tools",
     credits: [
-      { name: "MapLibre GL", href: "https://maplibre.org/", gives: "Draws the globe.", licence: "BSD 3-Clause" },
-      { name: "PMTiles", href: "https://protomaps.com/", gives: "Serves the map from plain files.", licence: "BSD 3-Clause" },
-      { name: "Svelte and SvelteKit", href: "https://svelte.dev/", gives: "Builds the pages.", licence: "MIT" },
-      { name: "Vite", href: "https://vite.dev/", gives: "Bundles the site.", licence: "MIT" },
-      { name: "Zod", href: "https://zod.dev/", gives: "Checks every record before it is published.", licence: "MIT" },
+      { name: "MapLibre GL", href: "https://maplibre.org/", text: "Draws the globe.", note: "BSD 3-Clause" },
+      { name: "PMTiles", href: "https://protomaps.com/", text: "Serves the map from plain files.", note: "BSD 3-Clause" },
+      { name: "Svelte and SvelteKit", href: "https://svelte.dev/", text: "Builds the pages.", note: "MIT" },
+      { name: "Vite", href: "https://vite.dev/", text: "Bundles the site.", note: "MIT" },
+      { name: "Zod", href: "https://zod.dev/", text: "Checks every record before it is published.", note: "MIT" },
       {
         name: "Source Serif 4, by Frank Grießhammer",
         href: "https://github.com/adobe-fonts/source-serif",
-        gives: "The titles, the large years and the reading text.",
-        licence: "SIL Open Font License",
+        text: "The titles, the large years and the reading text.",
+        note: "SIL Open Font License",
       },
       {
         name: "Mona Sans, by GitHub",
         href: "https://github.com/github/mona-sans",
-        gives: "Labels, figures and the lettering on the map.",
-        licence: "SIL Open Font License",
+        text: "Labels, figures and the lettering on the map.",
+        note: "SIL Open Font License",
       },
     ],
   },
@@ -165,105 +168,23 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
   }}
 />
 
-<SeaHead temper="making" title="Whose work this is." line="Credits" />
-
-<main class="gz-page">
-  <p class="lede">
+<SiteHeader />
+<main>
+  <ListHead title="Whose work this is">
     Nothing here was possible alone. Palimpsest is assembled from the patient public work of historians,
     cartographers, linguists, museum staff, archivists, photographers and thousands of volunteer editors,
     who chose to share what they made. This page thanks them by name. Where a licence asks for credit,
     this is it; where it does not, we give it anyway.
-  </p>
-
-  {#each GROUPS as group, i (group.title)}
-    <section>
-      <span class="gz-numeral">{roman(i + 1)}</span>
-      <h2>{group.title}</h2>
-      {#if group.note}<p class="note">{group.note}</p>{/if}
-      <dl>
-        {#each group.credits as c (c.name)}
-          <div class="credit">
-            <dt>{#if c.href}<a href={c.href} rel="noopener noreferrer" target="_blank">{c.name}</a>{:else}{c.name}{/if}</dt>
-            <dd class="gives">{c.gives}</dd>
-            <dd class="licence">{c.licence}</dd>
-          </div>
-        {/each}
-      </dl>
-    </section>
+  </ListHead>
+  {#each GROUPS as group (group.title)}
+    <Chapter id={group.title.toLowerCase().replaceAll(" ", "-")} name={group.title}>
+      {#if group.said}<Prose><p>{group.said}</p></Prose>{/if}
+      <Terms terms={group.credits} />
+    </Chapter>
   {/each}
-
-  <p class="after">
+  <Chapter id="missing" name="Something missing"><Prose><p>
     Our own text and code are open too. If you spot a missing credit or a wrong licence, it is a bug, and
-    we want to fix it. <a class="text-link" href="/ai">How AI is used</a>
-  </p>
+    we want to fix it. <a href="/ai">How AI is used</a>
+  </p></Prose></Chapter>
 </main>
-
 <SiteFooter />
-
-<style>
-  .note {
-    margin: -6px 0 18px;
-    font-size: var(--fs-text);
-    color: var(--ink-2);
-  }
-  dl {
-    margin: 0;
-  }
-  .credit {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 24px;
-    padding: 14px 0 15px;
-    border-top: 1px solid var(--line);
-  }
-  .credit:first-child {
-    border-top-color: var(--ink);
-  }
-  dt {
-    font: var(--type-heading);
-    grid-column: 1;
-    line-height: 1.3;
-  }
-  dt a {
-    color: var(--ink);
-    text-decoration: none;
-    transition: color 160ms ease;
-  }
-  dt a:hover {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-  dd {
-    margin: 0;
-  }
-  .gives {
-    grid-column: 1;
-    margin-top: 4px;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.5;
-    color: var(--ink-2);
-  }
-  .licence {
-    grid-column: 2;
-    grid-row: 1;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .after {
-    margin-top: 72px;
-    font-size: var(--fs-text);
-  }
-  @media (max-width: 600px) {
-    .credit {
-      grid-template-columns: 1fr;
-    }
-    .licence {
-      grid-column: 1;
-      grid-row: auto;
-      margin-top: 4px;
-    }
-  }
-</style>

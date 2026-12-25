@@ -220,7 +220,7 @@ const places = $derived.by(() => {
     const xy = project(pin.coords);
     if (!xy || seen.has(key)) continue;
     const c = project(center);
-    const focal = c !== null && Math.hypot(xy[0] - c[0], xy[1] - c[1]) < 6;
+    const focal = pins.length === 0 && c !== null && Math.hypot(xy[0] - c[0], xy[1] - c[1]) < 6;
     seen.set(key, { key, name: pin.name.replace(/\s*\(.*\)$/, ""), xy, focal });
   }
   return [...seen.values()];
@@ -327,8 +327,8 @@ const labels = $derived.by(() => {
     fill: var(--page-sea, var(--map-sea));
   }
   .engraved .land {
-    fill: #fff;
-    stroke: #fff;
+    fill: var(--page-land, #fff);
+    stroke: var(--page-land, #fff);
     stroke-width: 1.6;
     stroke-linejoin: round;
   }

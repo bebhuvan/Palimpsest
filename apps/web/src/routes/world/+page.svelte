@@ -1,6 +1,9 @@
 <script lang="ts">
-import { formatYear, worldYearSlug } from "@palimpsest/schema";
-import SeaHead from "#lib/components/SeaHead.svelte";
+import { worldYearSlug } from "@palimpsest/schema";
+import Band from "#lib/components/Band.svelte";
+import ListHead from "#lib/components/ListHead.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
+import YearTick from "#lib/components/YearTick.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import { breadcrumbLd } from "#lib/structured-data.ts";
@@ -39,88 +42,66 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SeaHead current="world" temper="voyage" title="One year, the whole world" map="world">
-  <p>Most histories follow one place through time. These pages hold time still and look around.</p>
-</SeaHead>
-
-<main class="years">
+<SiteHeader current="world" />
+<main>
+  <ListHead title="One year, the whole world">
+    Most histories follow one place through time. These pages hold time still and look around.
+  </ListHead>
   {#each groups as g (g.label)}
-    <section aria-labelledby={`age-${g.from}`}>
-      <h2 id={`age-${g.from}`} class="label">{g.label}</h2>
+    <Band name={g.label}>
       <ol>
         {#each g.years as y (y.year)}
           <li>
             <a href={`/world/${worldYearSlug(y.year)}`}>
-              <span class="yr">{formatYear(y.year)}</span>
-              <span class="hint">
-                {#if y.ages.length > 0}
-                  {y.ages.map((a) => `${a.name}, ${a.circa ? "about " : ""}${a.age}`).join(" · ")}
-                {:else}
-                  {y.happened.join(" · ")}
-                {/if}
-              </span>
+              <YearTick year={y.year} />
+              <span class="hint">{y.ages.length > 0 ? y.ages.map((a) => `${a.name}, ${a.circa ? "about " : ""}${a.age}`).join(". ") : y.happened.join(". ")}</span>
             </a>
           </li>
         {/each}
       </ol>
-    </section>
+    </Band>
   {/each}
 </main>
-
 <SiteFooter />
 
 <style>
-  .years {
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: 72px var(--page-x) 40px;
-  }
-  section {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-    gap: var(--s-4) var(--gutter);
-    margin-top: var(--s-9);
-    padding-top: var(--s-4);
-    border-top: 1px solid var(--ink);
-  }
-  h2 {
-    margin: 0;
-    color: var(--muted);
-  }
   ol {
-    list-style: none;
-    margin: 0;
+    margin: -8px 0 0;
     padding: 0;
-  }
-  li {
-    border-bottom: 1px solid var(--line);
+    list-style: none;
   }
   a {
     display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
-    gap: var(--s-5);
+    grid-template-columns: 9em minmax(0, 1fr);
+    column-gap: var(--gap);
     align-items: baseline;
-    min-height: var(--touch);
-    padding: var(--s-3) 0;
+    padding: 8px 0;
+    color: inherit;
+    text-decoration: none;
   }
-  .yr {
-    font: var(--type-heading);
-    font-variant-numeric: tabular-nums lining-nums;
+  a :global(span:first-child) {
+    font-family: var(--serif);
+    font-size: var(--fs-next);
+    letter-spacing: -0.018em;
+    color: var(--ink);
+  }
+  a:hover {
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
   }
   .hint {
-    font-size: var(--fs-ui);
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.45;
     color: var(--muted);
   }
-  @media (max-width: 700px) {
-    .years {
-      padding-top: 40px;
-    }
-    section {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  @media (max-width: 860px) {
     a {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
+      display: block;
+    }
+    .hint {
+      display: block;
+      padding-left: 15px;
     }
   }
 </style>

@@ -1,8 +1,10 @@
 <script lang="ts">
-import { formatYear } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { SITE_URL } from "#lib/api.ts";
-import SeaHead from "#lib/components/SeaHead.svelte";
+import Acts from "#lib/components/Acts.svelte";
+import ListHead from "#lib/components/ListHead.svelte";
+import SiteHeader from "#lib/components/SiteHeader.svelte";
+import YearTick from "#lib/components/YearTick.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import {
@@ -68,151 +70,149 @@ const jsonLd = {
   {jsonLd}
 />
 
-<SeaHead current="notebook" temper="letters" title="Your notebook">
-  <p>Pages you keep, in order of time, with your notes and their sources. It stays in this browser and is sent nowhere.</p>
-</SeaHead>
+<SiteHeader current="notebook" />
+<main>
+  <ListHead title="Your notebook">
+    Pages you keep, in order of time, with your notes and their sources. It stays in this browser and is sent nowhere.
+  </ListHead>
 
-<main class="notebook">
-  {#if removed}
-    <p class="undo" role="status">
-      Removed {removed.title}. <button type="button" class="act" onclick={putBack}>Put it back</button>
-    </p>
-  {/if}
+  <section aria-label="Kept pages">
+    {#if removed}
+      <p class="said" role="status">Removed {removed.title}. <button type="button" class="text-link" onclick={putBack}>Put it back</button></p>
+    {/if}
+    {#if unsaved}<p class="said" role="alert">This browser would not save that note. Copy it somewhere safe.</p>{/if}
 
-  {#if ready && pages.length === 0}
-    <div class="gz-empty">
-      <h2>Nothing kept yet</h2>
-      <p>Press Keep on any dossier, realm, person, trail or year, and it waits here with its sources.</p>
-      <a href="/world">Start with a year →</a>
-    </div>
-  {:else if pages.length > 0}
-    <div class="exports">
-      <span class="label">Take away the sources</span>
-      {#each FORMATS as f (f.id)}<button type="button" class="act" onclick={() => download(f)}>{f.label}</button>{/each}
-    </div>
-    {#if unsaved}<p class="undo" role="alert">This browser would not save that note. Copy it somewhere safe.</p>{/if}
-    <ol>
-      {#each pages as p, i (p.path)}
-        <li>
-          <span class="year">{formatYear(p.year)}</span>
-          <div class="what">
-            <h2><a href={p.path}>{p.title}</a></h2>
-            <p class="meta">{p.kind}{#if p.sources.length > 0}, {p.sources.length} {p.sources.length === 1 ? "source" : "sources"}{/if}</p>
-          </div>
-          <div class="write">
-            <label class="visually-hidden" for={`note-${i}`}>Your note on {p.title}</label>
-            <textarea
-              id={`note-${i}`}
-              rows="2"
-              placeholder="Your note"
-              value={p.note}
-              oninput={(ev) => setNote(p.path, ev.currentTarget.value)}
-            ></textarea>
-          </div>
-          <button type="button" class="act" onclick={() => remove(p)}>Remove<span class="visually-hidden"> {p.title}</span></button>
-        </li>
-      {/each}
-    </ol>
-  {/if}
+    {#if ready && pages.length === 0}
+      <p class="blank">Nothing kept yet. Press Keep on any story, realm, person, trail or year, and it waits here with its sources.</p>
+      <Acts><a class="act" href="/world">Start with a year</a><a class="act" href="/dossier">Start with a story</a></Acts>
+    {:else if pages.length > 0}
+      <ol>
+        {#each pages as p, i (p.path)}
+          <li>
+            <YearTick year={p.year} />
+            <div>
+              <h2><a href={p.path}>{p.title}</a></h2>
+              <p class="kind">{p.kind}{#if p.sources.length > 0}, {p.sources.length} {p.sources.length === 1 ? "source" : "sources"}{/if}. <button type="button" onclick={() => remove(p)}>Remove<span class="visually-hidden"> {p.title}</span></button></p>
+            </div>
+            <div>
+              <label class="visually-hidden" for={`note-${i}`}>Your note on {p.title}</label>
+              <textarea id={`note-${i}`} rows="1" placeholder="Your note" value={p.note} oninput={(ev) => setNote(p.path, ev.currentTarget.value)}></textarea>
+            </div>
+          </li>
+        {/each}
+      </ol>
+      <div class="exports">
+        <p>Take away the sources</p>
+        <Acts>{#each FORMATS as f (f.id)}<button type="button" class="act" onclick={() => download(f)}>{f.label}</button>{/each}</Acts>
+      </div>
+    {/if}
+  </section>
 </main>
-
 <SiteFooter />
 
 <style>
-  .notebook {
-    max-width: var(--frame);
-    min-height: 60vh;
-    margin: 0 auto;
-    padding: 72px var(--page-x) 40px;
+  section {
+    min-height: 34vh;
+    margin: 0 var(--page-x);
   }
-  .exports {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--s-6);
-    margin-top: var(--s-9);
-  }
-  .label {
+  .said,
+  .kind,
+  .exports p {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    line-height: 1.5;
     color: var(--muted);
   }
-  .undo {
-    margin: var(--s-6) 0 0;
-    font: var(--type-label);
-    color: var(--ink-2);
+  .said {
+    margin-bottom: 22px;
+  }
+  .blank {
+    max-width: 26em;
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: var(--fs-lead);
+    line-height: 1.42;
   }
   ol {
-    list-style: none;
-    margin: var(--s-4) 0 0;
+    margin: 0;
     padding: 0;
-    border-top: 1px solid var(--ink);
+    list-style: none;
   }
   li {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: var(--s-3) var(--s-6);
-    padding: var(--s-5) 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .year {
-    font: var(--type-item);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+    grid-template-columns: 8em minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--gap);
+    align-items: baseline;
+    padding: 16px 0;
   }
   h2 {
-    margin: 0;
-    font: var(--type-heading);
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-size: var(--fs-next);
+    font-weight: 380;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
-  .meta {
-    margin: var(--s-1) 0 0;
-    font: var(--type-label);
-    color: var(--muted);
+  h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+  h2 a:hover {
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+  }
+  .kind button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline 1px var(--underline);
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .kind button:hover {
+    color: var(--ink);
   }
   textarea {
     display: block;
     width: 100%;
-    min-height: 72px;
-    padding: 0 0 var(--s-2);
+    min-height: 40px;
+    padding: 0 0 6px;
     border: 0;
-    border-bottom: 1px solid var(--line-2);
+    border-bottom: 1px solid var(--line);
     border-radius: 0;
     background: none;
-    color: var(--ink);
     font-family: var(--serif);
     font-size: var(--fs-text);
     line-height: 1.5;
+    color: var(--ink);
     field-sizing: content;
-    resize: vertical;
+    resize: none;
   }
   textarea::placeholder {
     color: var(--muted);
+    opacity: 1;
   }
-  li .act {
-    align-self: start;
-    min-height: 28px;
+  .exports {
+    margin-top: 48px;
   }
-  @media (max-width: 900px) {
-    .notebook {
-      padding-top: 40px;
-    }
+  @media (max-width: 860px) {
     li {
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 6px;
+      padding: 20px 0;
     }
-    .what,
-    .write {
-      grid-column: 1 / -1;
-    }
-    .year {
-      grid-row: 1;
-    }
-    li .act {
-      grid-row: 1;
-      grid-column: 2;
+    .kind button {
       min-height: var(--touch);
     }
   }
   @media print {
     .exports,
-    li .act {
+    .kind button {
       display: none;
     }
   }

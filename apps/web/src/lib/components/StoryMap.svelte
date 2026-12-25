@@ -7,9 +7,11 @@ interface Props {
   /** What a phone shows: a tall sheet of its own, a square from the middle, or the whole width. */
   phone?: "tall" | "square" | "strip";
   label: string;
+  /** Not at the head of its page, so it can wait until it is near. */
+  later?: boolean;
 }
 
-const { sheets, label, phone = "tall" }: Props = $props();
+const { sheets, label, phone = "tall", later = false }: Props = $props();
 /** Marks for lives stay apart however short the crossing is drawn, so that each can be counted. */
 const markSize = ([a, b]: readonly (readonly [number, number])[] = []) =>
   a && b ? Math.min(5, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.32) : 5;
@@ -32,7 +34,7 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
   <div class="sheet">
     <picture>
       <source media="(max-width: 860px)" srcset={srcset(sheets.tall)} sizes="max(100vw, 51vh)" type="image/avif" />
-      <img src={sheets.wide.files[0]?.src} srcset={srcset(sheets.wide)} sizes="max(100vw, 133vh)" width={sheets.wide.w} height={sheets.wide.h} alt={label} fetchpriority="high" />
+      <img src={sheets.wide.files[0]?.src} srcset={srcset(sheets.wide)} sizes="max(100vw, 133vh)" width={sheets.wide.w} height={sheets.wide.h} alt={label} loading={later ? "lazy" : "eager"} fetchpriority={later ? "auto" : "high"} />
     </picture>
     {@render over(sheets.wide, "wide")}
     {@render over(sheets.tall, "tall")}

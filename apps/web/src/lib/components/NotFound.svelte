@@ -1,6 +1,8 @@
 <script lang="ts">
-import SeaHead from "./SeaHead.svelte";
+import Acts from "./Acts.svelte";
+import ListHead from "./ListHead.svelte";
 import SiteFooter from "./SiteFooter.svelte";
+import SiteHeader from "./SiteHeader.svelte";
 
 interface Props {
   /** A real failure (not a missing page) is said plainly, not dressed as a gap in the record. */
@@ -15,7 +17,6 @@ const said = $derived.by(() => {
   if (offline) {
     return {
       tab: "Offline",
-      line: "Offline",
       title: "Not on your device yet",
       note: "Pages you have opened before are kept for reading without a connection. This one has not been opened here, so it will appear once you are back online.",
     };
@@ -23,7 +24,6 @@ const said = $derived.by(() => {
   if (status === 404) {
     return {
       tab: "Not found",
-      line: "Not in the atlas",
       title: "Nothing recorded here yet",
       note: "This page does not exist in the atlas. That is a gap in the atlas, not in history.",
     };
@@ -42,34 +42,23 @@ const said = $derived.by(() => {
   <meta name="robots" content="noindex" />
 </svelte:head>
 
+<SiteHeader />
 <main>
-  <SeaHead temper="voyage" title={said.title} line={said.line}>
-    <p>{said.note}</p>
-    <p class="links">
-      {#if offline}<button type="button" onclick={() => location.reload()}>Try again</button>{/if}
-      <a href="/atlas">Go to the globe</a>
-      <a href="/explore">Explore everything</a>
-    </p>
-  </SeaHead>
+  <ListHead title={said.title}>{said.note}</ListHead>
+  <div class="on">
+    <Acts>
+      {#if offline}<button type="button" class="act" onclick={() => location.reload()}>Try again</button>{/if}
+      <a class="act" href="/atlas">Go to the globe</a>
+      <a class="act" href="/explore">Search for it</a>
+      <a class="act" href="/dossier">Read a story</a>
+    </Acts>
+  </div>
 </main>
 <SiteFooter />
 
 <style>
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 28px;
-  }
-  .links a,
-  .links button {
-    padding: 10px 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.24em;
-    cursor: pointer;
+  .on {
+    min-height: 30vh;
+    margin: 0 var(--page-x);
   }
 </style>

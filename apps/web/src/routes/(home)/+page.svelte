@@ -41,9 +41,9 @@ const year = $derived(String(Math.abs(story?.year ?? 0)));
 const bands = $derived(BANDS.flatMap(([slug, name]) => data.stories.filter((s) => s.slug === slug).map((s) => ({ ...s, name }))));
 const ways = $derived([
   { label: "Atlas", href: "/atlas", note: "Any year, on the whole map" },
-  { label: "Stories", href: "/explore#dossiers", note: data.stories.length },
+  { label: "Stories", href: "/dossier", note: data.stories.length },
   { label: "Realms", href: "/polity", note: data.counts.realms },
-  { label: "Trails", href: "/explore#trails", note: data.counts.trails },
+  { label: "Trails", href: "/trail", note: data.counts.trails },
   { label: "Culture", href: "/culture", note: `${data.counts.works.toLocaleString("en")} works` },
 ]);
 

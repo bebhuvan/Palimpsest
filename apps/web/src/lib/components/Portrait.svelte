@@ -7,23 +7,36 @@ interface Props {
   name: string;
   about: string;
   href: string;
-  picture: string;
+  /** Where there is none, a rule stands over the name instead. */
+  picture: string | undefined;
   onclick?: (ev: MouseEvent) => void;
 }
 
 const { name, about, href, picture, onclick }: Props = $props();
 let missed = $state(0);
-const sources = $derived([...new Set([headImage(picture).first ?? picture, picture])]);
+let broad = $state(false);
+const sources = $derived(picture ? [...new Set([headImage(picture).first ?? picture, picture])] : []);
+
+/** A picture much wider than a face is shown whole: cropped to a face it would show a wall. */
+function measure(node: HTMLElement) {
+  const img = node.querySelector("img");
+  const look = () => (broad = img !== null && img.naturalWidth > img.naturalHeight * 1.3);
+  if (img?.complete) look();
+  img?.addEventListener("load", look);
+  return { destroy: () => img?.removeEventListener("load", look) };
+}
 </script>
 
-<a {href} {onclick}>
-  <span class="face">
-    {#key missed}
-      {#if sources[missed]}
-        <span use:onBroken={() => (missed += 1)}><img src={sources[missed]} alt="" loading="lazy" decoding="async" /></span>
-      {/if}
-    {/key}
-  </span>
+<a {href} {onclick} class:bare={!picture}>
+  {#if picture}
+    <span class="face" class:broad>
+      {#key missed}
+        {#if sources[missed]}
+          <span use:onBroken={() => (missed += 1)} use:measure><img src={sources[missed]} alt="" loading="lazy" decoding="async" /></span>
+        {/if}
+      {/key}
+    </span>
+  {/if}
   <b>{name}</b><small>{about}</small>
 </a>
 
@@ -31,6 +44,11 @@ const sources = $derived([...new Set([headImage(picture).first ?? picture, pictu
   a {
     color: inherit;
     text-decoration: none;
+  }
+  .bare {
+    display: block;
+    padding-top: 12px;
+    border-top: 1px solid var(--ink);
   }
   .face {
     display: block;
@@ -48,6 +66,13 @@ const sources = $derived([...new Set([headImage(picture).first ?? picture, pictu
     height: 100%;
     object-fit: cover;
     object-position: 50% 18%;
+  }
+  .broad {
+    background: none;
+  }
+  .broad img {
+    object-fit: contain;
+    object-position: 50% 100%;
   }
   b,
   small {

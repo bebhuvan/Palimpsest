@@ -5,43 +5,46 @@ import { type GeoProjection, geoProjection } from "d3-geo";
 const CAMERA_HEIGHTS = 1.5;
 const TILE_PX = 512;
 
-/**
- * The opening zoom on a desktop (§13.7): as large a globe as the pane allows, up to the board's
- * 552px. Measured: at zoom 2.05 the globe's radius is about 275px.
- */
-export function openingZoom(w: number, h: number): number {
-  const r = Math.max(150, Math.min(276, w / 2 - 40, h / 2 - 72));
-  return 2.05 + Math.log2(r / 275);
+/** The globe's outline on the screen, in px, for a ground scale of `r` px to the earth's radius. */
+export function limbRadius(r: number, h: number): number {
+  const up = CAMERA_HEIGHTS * h;
+  return r * Math.sqrt(up / (up + 2 * r));
 }
 
-/** A whole-globe view (zoom under 3) shrunk until the globe fits the pane; a close-up is left alone. */
-export function fittedZoom(zoom: number, w: number, h: number): number {
-  if (zoom >= 3) return zoom;
-  return Math.min(zoom, 2.05 + Math.log2(Math.max(120, Math.min(w / 2 - 24, h / 2 - 56)) / 275));
+const scaleOf = (zoom: number, lat: number) =>
+  (TILE_PX * 2 ** zoom) / (2 * Math.PI * Math.cos((lat * Math.PI) / 180));
+
+/** How large the globe stands at a zoom and latitude, in px. */
+export const globeRadius = (zoom: number, lat: number, h: number) => limbRadius(scaleOf(zoom, lat), h);
+
+/** The globe opens a little larger than its frame: on a phone it fills the width and more. */
+const OPENING_SHARE = { wide: 0.59, phone: 0.8 };
+
+/** The zoom at which the globe looking at `lat` opens in a pane of this size. */
+export function openingZoom(w: number, h: number, lat: number, phone: boolean): number {
+  const limb = Math.min(w, h) * (phone ? OPENING_SHARE.phone : OPENING_SHARE.wide);
+  const up = CAMERA_HEIGHTS * h;
+  // limbRadius, solved for the scale.
+  const r = (limb * limb + Math.sqrt(limb ** 4 + (up * limb) ** 2)) / up;
+  return Math.log2((2 * Math.PI * r * Math.cos((lat * Math.PI) / 180)) / TILE_PX);
 }
 
-/** Where a map stands: what it looks at, how close, and how far its foot's padding lifts that point, in px. */
+/** Where a map stands: what it looks at, and how close. */
 export interface Stance {
   center: Coords;
   zoom: number;
-  lift: number;
 }
 
 /** A running map's own stance, so that what is drawn for it can follow it. */
-export function stanceOf(m: {
-  getCenter(): { lng: number; lat: number };
-  getZoom(): number;
-  getPadding(): { top?: number; bottom?: number };
-}): Stance {
+export function stanceOf(m: { getCenter(): { lng: number; lat: number }; getZoom(): number }): Stance {
   const { lng, lat } = m.getCenter();
-  const { top = 0, bottom = 0 } = m.getPadding();
-  return { center: [lng, lat], zoom: m.getZoom(), lift: (bottom - top) / 2 };
+  return { center: [lng, lat], zoom: m.getZoom() };
 }
 
 /** MapLibre's globe as a d3 projection: the same view in perspective, for drawing before it starts. */
 export function mapLibreGlobe(center: Coords, zoom: number, w: number, h: number): GeoProjection {
   const [lon, lat] = center;
-  const r = (TILE_PX * 2 ** zoom) / (2 * Math.PI * Math.cos((lat * Math.PI) / 180));
+  const r = scaleOf(zoom, lat);
   const eye = (r + h * CAMERA_HEIGHTS) / r;
   return geoProjection((x, y) => {
     const k = (eye - 1) / (eye - Math.cos(x) * Math.cos(y));

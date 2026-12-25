@@ -2,12 +2,14 @@
  * Glaze design constants that code (not CSS) needs: MapLibre paint values, lens swatches and the
  * reader-facing labels the boards specify. CSS custom properties in app.css hold the same colours.
  */
-import type {
-  ArcKind,
-  BridgeCard,
-  InsightDiscipline,
-  MapLens,
-  WorldRegion,
+import {
+  type ArcKind,
+  type BridgeCard,
+  type InsightDiscipline,
+  type MapLens,
+  POLITY_TONE_COUNT,
+  type WorldRegion,
+  washOfTone,
 } from "@palimpsest/schema";
 
 /**
@@ -33,54 +35,25 @@ export const LENS_NAME: Record<MapLens, string> = {
   voices: "Eyewitnesses",
 };
 
+const TONES = Array.from({ length: POLITY_TONE_COUNT }, (_, tone) => washOfTone(tone));
+
 /**
- * The map: white land on one flat blue sea, and realms as soft flat tints with a white hairline
- * between them (no dark borders: the owner called coloured fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
+ * The map as a plaster relief: white land on a very pale sea in the year's own hue (`atlasSeaOf`),
+ * realms tinted by hand in four washes, gathered a little darker inside a fine border. Everything
+ * the reader can press is ink on white; vermilion is only ever "you are here".
  */
 export const MAP = {
-  ocean: "#7CC6EC",
-  shallow: "#A6D9F3",
-  coast: "#C8E7F7",
-  land: "#FFFFFF",
-  tones: ["#D3ECC4", "#D6CEE6", "#F9D4D0", "#F2CFE6", "#C4E8D9", "#D9E6C9", "#FBCDB9", "#FFE4A8"],
-  /** The tint at the frontier: the same pastels, so the edge reads as a soft change of tone. */
-  toneEdges: [
-    "#D3ECC4",
-    "#D6CEE6",
-    "#F9D4D0",
-    "#F2CFE6",
-    "#C4E8D9",
-    "#D9E6C9",
-    "#FBCDB9",
-    "#FFE4A8",
-  ],
-  /** The realm you are looking into: ink, quietly, never a lens colour. */
-  focus: "#121417",
-  night: "#FFFFFF",
-  focusEdge: "#2A2E35",
-  edge: "#FFFFFF",
-  hair: "#5D7392",
-  arc: "#5B616B",
-  label: "#5B616B",
-  /** Vermilion: the open story, "you are here". */
-  rubric: "#E0482C",
-  muted: "#9AA0A9",
+  land: "#fcfcfc",
+  tones: TONES.map((t) => t.pale),
+  toneEdges: TONES.map((t) => t.rich),
+  toneBorders: TONES.map((t) => t.strong),
+  ink: "#121417",
+  white: "#ffffff",
+  rubric: "#e5402a",
 } as const;
 
 /** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
 export const DIAMOND = "palimpsest-diamond";
-
-/** Beacon fill: vermilion for the open story, the lens pigment for matches, a quiet grey otherwise. */
-export function beaconColor(lens: MapLens): unknown {
-  return [
-    "case",
-    ["==", ["get", "active"], 1],
-    MAP.rubric,
-    ["==", ["get", "lensMatch"], 1],
-    LENS_COLOR[lens],
-    MAP.muted,
-  ];
-}
 
 /**
  * A 32 px diamond as a signed distance field in MapLibre's encoding (edge at alpha 192, 8 px of

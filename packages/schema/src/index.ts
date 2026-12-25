@@ -388,4 +388,4 @@ export {
   yearToWarpedSlider,
 } from "./time.ts";
 export { bareTitle, shortTitle, titleParts } from "./titles.ts";
-export { seaOf, washFor, washOf } from "./year-sea.ts";
+export { atlasSeaOf, seaOf, washFor, washOf, washOfTone } from "./year-sea.ts";

@@ -127,6 +127,7 @@
   --fs-ui: 14.5px; /* nav, actions, lens rows */
   --fs-data: 12.5px; /* meta lines, toolbar words */
   --fs-label: 13px; /* the label style */
+  --fs-mapname: 11.5px; /* a realm's name on the atlas */
   --fs-micro: 10.5px; /* counts, scale ends */
   /* The wordmark, and the motto at the foot. */
   --fs-wordmark: 25px;

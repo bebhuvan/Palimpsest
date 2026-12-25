@@ -18,10 +18,25 @@ const HUES: readonly (readonly [Year, number, number])[] = [
   [2020, 345, 0.055],
 ];
 
-function hueAt(year: Year): { hue: number; chroma: number } {
-  const next = HUES.findIndex(([y]) => year <= y);
-  const [y1, h1, c1] = HUES[next < 0 ? HUES.length - 1 : next] ?? [0, 0, 0];
-  const [y0, h0, c0] = HUES[next < 0 ? HUES.length - 1 : Math.max(0, next - 1)] ?? [0, 0, 0];
+/**
+ * A map full of realms carries their tints, so there the sea keeps to a calmer run of hues: rose,
+ * mauve, blue, green, and never yellow, whose pale tints read as cream.
+ */
+const CALM_HUES: typeof HUES = [
+  [-3000, 382, 0.042],
+  [-900, 350, 0.038],
+  [100, 308, 0.036],
+  [900, 264, 0.04],
+  [1250, 238, 0.042],
+  [1580, 218, 0.038],
+  [1850, 178, 0.034],
+  [2020, 158, 0.036],
+];
+
+function hueAt(year: Year, hues: typeof HUES = HUES): { hue: number; chroma: number } {
+  const next = hues.findIndex(([y]) => year <= y);
+  const [y1, h1, c1] = hues[next < 0 ? hues.length - 1 : next] ?? [0, 0, 0];
+  const [y0, h0, c0] = hues[next < 0 ? hues.length - 1 : Math.max(0, next - 1)] ?? [0, 0, 0];
   const t = y1 === y0 ? 0 : (year - y0) / (y1 - y0);
   return { hue: h0 + (h1 - h0) * t, chroma: c0 + (c1 - c0) * t };
 }
@@ -46,6 +61,12 @@ const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4
 export function seaOf(year: Year): { sea: string; deep: string } {
   const { hue, chroma } = hueAt(year);
   return { sea: rgb(0.9, chroma, hue), deep: rgb(0.62, chroma * 1.5, hue) };
+}
+
+/** The atlas's sea in a year, very pale under the realms' own tints, and its drawing colour. */
+export function atlasSeaOf(year: Year): { sea: string; deep: string } {
+  const { hue, chroma } = hueAt(year, CALM_HUES);
+  return { sea: rgb(0.945, chroma * 0.5, hue), deep: rgb(0.56, chroma * 1.25, hue) };
 }
 
 /** Realms are tinted as old atlases were by hand, in one of four washes: rose, straw, sage, slate. */
@@ -77,6 +98,20 @@ export function washOf(index: number): { pale: string; rich: string; mid: string
     pale: rgb(l, c, h),
     rich: rgb(l - 0.045, c * 1.4, h),
     mid: rgb(l - 0.17, c * 3.2, h),
+    strong: rgb(l - 0.3, c * 2.1, h),
+  };
+}
+
+/** The wash each of the atlas's eight map tones is drawn in: the four washes, then each a step deeper. */
+const TONE_WASHES = [2, 3, 0, 1, 1, 0, 3, 2] as const;
+
+/** A map tone's colours; neighbouring realms never share a tone (see `PolityTonesSchema`). */
+export function washOfTone(tone: number): { pale: string; rich: string; strong: string } {
+  const [l, c, h] = WASHES[TONE_WASHES[tone] ?? 0] ?? [0.9, 0.027, 18];
+  const [low, more] = tone < 4 ? [0, 1] : [0.028, 1.35];
+  return {
+    pale: rgb(l - low, c * more, h),
+    rich: rgb(l - low - 0.045, c * more * 1.4, h),
     strong: rgb(l - 0.3, c * 2.1, h),
   };
 }

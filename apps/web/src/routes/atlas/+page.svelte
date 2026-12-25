@@ -1342,10 +1342,6 @@ onMount(() => {
         {highlightedArcId}
         {flyTarget}
         {groundPin}
-        {drillMode}
-        onToggleDrillMode={() => (drillMode = !drillMode)}
-        {fullMap}
-        onToggleFullMap={() => (fullMap = !fullMap)}
         onDrillGround={(coords, land) => {
           landSpot = land ? coords : null;
           void drillGround(coords);
@@ -1364,7 +1360,6 @@ onMount(() => {
         cargo={readingShown ? reading.cargo : []}
         onSelectCargo={followCargo}
         onViewChange={(view) => (mapView = view)}
-        {coveredBottom}
         stop={player.heading}
         stopReached={player.arrived}
         onChooseStop={chooseEntry}

@@ -2747,14 +2747,10 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       globalThis.fetch = (async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes("404_Missing")) return new Response("Not Found", { status: 404 });
-        if (url.endsWith("/bare")) {
-          return new Response(JSON.stringify({ title: "Valid_Zh", latest: { id: 7 } }), {
-            status: 200,
-          });
-        }
+        // The page and its revision come in one answer: the ETag names the revision.
         return new Response(
-          '<section data-mw-section-id="0"><p>一段足够长的中文历史简介，用来验证多语言抓取在遇到单个404页面后依然继续完成。</p></section>',
-          { status: 200 },
+          '<title>Valid_Zh</title><section data-mw-section-id="0"><p>一段足够长的中文历史简介，用来验证多语言抓取在遇到单个404页面后依然继续完成。</p></section>',
+          { status: 200, headers: { etag: 'W/"7/render"' } },
         );
       }) as typeof fetch;
 

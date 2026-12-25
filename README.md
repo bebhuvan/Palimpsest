@@ -92,6 +92,8 @@ To pin new Wikidata and Wikipedia material into the vault: `npm run harvest -- Q
 
 ### Map land and terrain (optional raw files)
 
+The story maps need `data/raw/cliopatria-v0.2.0.zip` and stop the build without it. To build from a bare checkout, as GitHub's check does, run `PALIMPSEST_STAND_IN_MAPS=1 npm run build`: every map is then a plain grey picture, so never deploy that build.
+
 Two public-domain Natural Earth files in `data/raw/` add land to the small globes and shaded terrain to the map. Without them the site still builds; the globes draw no land and the map has no relief.
 
 - `data/raw/ne50.geojson`: Natural Earth 1:50m admin-0 countries as GeoJSON. `npm run seed` turns it into `land.json`.

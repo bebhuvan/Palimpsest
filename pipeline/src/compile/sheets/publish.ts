@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { MapSheet } from "@palimpsest/schema";
+import sharp from "sharp";
 import type { Drawing, Land } from "./draw.ts";
 import type { SheetJob } from "./draw-worker.ts";
 import { loadTextures } from "./textures.ts";
@@ -43,6 +44,18 @@ export const thin = (land: Land): Land => {
   };
   return land.map((p) => p.map(round).filter((r) => r.length > 3)).filter((p) => p.length > 0);
 };
+
+/** A small grey picture under each name, where a build has no map data to draw from. */
+export async function layStandIns(dir: string, names: readonly string[]): Promise<void> {
+  mkdirSync(dir, { recursive: true });
+  const plain = sharp({ create: { width: 16, height: 16, channels: 3, background: "#ddd" } });
+  const as = {
+    avif: await plain.clone().avif().toBuffer(),
+    webp: await plain.clone().webp().toBuffer(),
+  };
+  for (const name of names)
+    writeFileSync(join(dir, name), name.endsWith(".webp") ? as.webp : as.avif);
+}
 
 /** Draws on every core but one, each thread taking the next sheet as it finishes the last. */
 async function drawAll(jobs: readonly SheetJob[], rawDir: string, cacheDir: string) {

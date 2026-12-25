@@ -23,7 +23,7 @@ import { readCliopatriaBorders } from "../../sources/index.ts";
 import { drawGlobe, GLOBE_FILES, GLOBE_PICTURES, onGlobe } from "./globe.ts";
 import { planLists } from "./lists.ts";
 import { planShort, pointMap } from "./points.ts";
-import { type Job, publishSheets } from "./publish.ts";
+import { type Job, layStandIns, publishSheets } from "./publish.ts";
 import { planRealm } from "./realms.ts";
 import { planStory } from "./stories.ts";
 import { planTrail } from "./trails.ts";
@@ -33,15 +33,30 @@ import { planYear } from "./years.ts";
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path: string, data: unknown) => writeFileSync(path, JSON.stringify(data));
 
-function readWorld(api: string, raw: string): World {
+const BORDERS = "cliopatria-v0.2.0.zip";
+
+/**
+ * Whether to build with stand-ins for the maps, as GitHub's check does: it has the code but not the
+ * map data. Asked for by name, so that a real build missing its data still stops, and refused where
+ * the data is present, so that no stand-in can end up among the real maps.
+ * @internal exported for tests
+ */
+export function wantsStandIns(setting: string | undefined, hasData: boolean): boolean {
+  if (setting !== "1") return false;
+  if (hasData)
+    throw new Error("PALIMPSEST_STAND_IN_MAPS is set, but the map data is here: unset it");
+  return true;
+}
+
+function readWorld(api: string, raw: string, standIns: boolean): World {
   const realms = PolitiesIndexSchema.parse(readJson(join(api, "polities-index.json")));
   return {
     realms: new Map(realms.flatMap((r) => (r.slug ? [[r.slug, r] as const] : []))),
     slugOf: new Map(realms.flatMap((r) => (r.slug ? [[r.name, r.slug] as const] : []))),
     cities: HistoricalCitiesSchema.parse(readJson(join(api, "cities.json"))),
-    borders: readCliopatriaBorders(
-      new Uint8Array(readFileSync(join(raw, "cliopatria-v0.2.0.zip"))),
-    ),
+    borders: standIns
+      ? []
+      : readCliopatriaBorders(new Uint8Array(readFileSync(join(raw, BORDERS)))),
   };
 }
 
@@ -113,7 +128,11 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
   const raw = join(root, "data/raw");
   const pages = join(root, "data/pages");
   const site = join(root, "apps/web/static");
-  const world = readWorld(api, raw);
+  const standIns = wantsStandIns(
+    process.env.PALIMPSEST_STAND_IN_MAPS,
+    existsSync(join(raw, BORDERS)),
+  );
+  const world = readWorld(api, raw, standIns);
   const entities = EntitySummariesSchema.parse(readJson(join(api, "entities-index.json")));
   const conflicts = readdirSync(join(api, "conflicts")).flatMap((file) =>
     HistoricalConflictsSchema.parse(readJson(join(api, "conflicts", file))),
@@ -146,12 +165,15 @@ export async function buildSheets(root: string): Promise<{ pages: number; drawn:
   const kept = join(root, "data/sheets");
   for (const dir of [kept, join(site, "sheets"), join(pages, "stories")])
     mkdirSync(dir, { recursive: true });
-  await drawGlobe(raw, kept);
+  const jobs = [
+    ...[...stories, ...trails, ...years, things, lists].flatMap((p) => p.jobs),
+    ...[...realms, ...shorts].map((p) => p.job),
+  ];
+  if (standIns)
+    await layStandIns(kept, [...GLOBE_FILES, ...jobs.flatMap((j) => j.files.map((f) => f.name))]);
+  else await drawGlobe(raw, kept);
   const drawn = await publishSheets(
-    [
-      ...[...stories, ...trails, ...years, things, lists].flatMap((p) => p.jobs),
-      ...[...realms, ...shorts].map((p) => p.job),
-    ],
+    jobs,
     { raw, kept, published: join(site, "sheets") },
     GLOBE_FILES,
   );

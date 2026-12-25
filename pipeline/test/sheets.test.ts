@@ -1,7 +1,12 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Coords, PolityBrief } from "@palimpsest/schema";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { greyOf, onGlobe } from "../src/compile/sheets/globe.ts";
 import { groundOf } from "../src/compile/sheets/ground.ts";
+import { wantsStandIns } from "../src/compile/sheets/index.ts";
 import { letter, placeName } from "../src/compile/sheets/lettering.ts";
 import {
   drawWay,
@@ -11,6 +16,7 @@ import {
   viewOfLand,
   viewsOf,
 } from "../src/compile/sheets/projection.ts";
+import { layStandIns } from "../src/compile/sheets/publish.ts";
 import { planRealm } from "../src/compile/sheets/realms.ts";
 import { wayBetween } from "../src/compile/sheets/sea-lane.ts";
 import { turnsOf } from "../src/compile/sheets/turns.ts";
@@ -305,5 +311,22 @@ describe("the home page's globe", () => {
     const islet = [square(30, 10, 0.2)];
     expect(onGlobe([main, islet])).toEqual([main]);
     expect(onGlobe([islet])).toEqual([islet]);
+  });
+});
+
+describe("stand-in maps", () => {
+  it("are used only when asked for by name, and never where the real data is", () => {
+    expect(wantsStandIns(undefined, false)).toBe(false);
+    expect(wantsStandIns("1", false)).toBe(true);
+    expect(() => wantsStandIns("1", true)).toThrow("unset it");
+  });
+
+  it("give every map a picture that opens", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stand-ins-"));
+    await layStandIns(dir, ["a.avif", "b.webp"]);
+    const kinds = await Promise.all(
+      ["a.avif", "b.webp"].map(async (f) => (await sharp(join(dir, f)).metadata()).format),
+    );
+    expect(kinds).toEqual(["heif", "webp"]);
   });
 });

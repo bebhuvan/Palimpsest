@@ -42,12 +42,14 @@ export function listRealms() {
       return [{ slug: p.slug, name: p.name, ...(own ? { own } : {}), from: p.from, to: p.to }];
     });
     const lost = PICKED[region].find((name) => !realms.some((r) => r.name === name));
-    if (lost) throw new Error(`No realm called ${lost} in ${region}`);
+    // GitHub's check builds without the map data, which is where realms come from.
+    if (lost && process.env.PALIMPSEST_STAND_IN_MAPS !== "1")
+      throw new Error(`No realm called ${lost} in ${region}`);
     const { realms: shapes } = listMaps();
     return {
       region,
       realms,
-      picked: PICKED[region],
+      picked: lost ? [] : PICKED[region],
       shapes: Object.fromEntries(
         realms.flatMap((r) => (shapes[r.slug] ? [[r.slug, shapes[r.slug]] as const] : [])),
       ),

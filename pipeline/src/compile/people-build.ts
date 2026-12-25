@@ -21,6 +21,7 @@ import {
   summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import { corrected } from "./corrections.ts";
 import { loadPeopleSelection } from "./people-run.ts";
 import type { SelectedPerson } from "./people-select.ts";
 import {
@@ -39,6 +40,29 @@ import { makeMediaHelper } from "./seed-sources.ts";
  * A profile whose cited sources are no longer in the vault (a newer revision was pinned since it
  * was written) is left out and reported, never guessed.
  */
+
+/**
+ * Muhammad, his family and companions, and the Shia Imams go without a picture. Many Muslims hold
+ * that they should not be shown, and Wikidata offers later paintings of them. The owner can decide
+ * otherwise; until then the page says who they were without one.
+ */
+const WITHOUT_PORTRAIT: ReadonlySet<Qid> = new Set<Qid>([
+  "Q9458", // Muhammad
+  "Q34408", // Abd Allah ibn Abd al-Muttalib
+  "Q293599", // Abbas ibn Abd al-Muttalib
+  "Q423600", // Abd Allah ibn Abbas
+  "Q334923", // Abu Bakr
+  "Q4730963", // Aisha
+  "Q39619", // Ali ibn Abi Talib
+  "Q493136", // Bilal ibn Rabah
+  "Q180123", // Fatima
+  "Q182914", // Hasan ibn Ali
+  "Q112128", // Husayn ibn Ali
+  "Q557378", // Salman the Persian
+  "Q314978", // Ali ibn Husayn Zayn al-Abidin
+  "Q170046", // Ja'far al-Sadiq
+  "Q25105", // Ali al-Rida
+]);
 
 const PAGE_FACTS = new Set([
   "Born",
@@ -302,9 +326,10 @@ export async function buildPeopleOfTheAge(input: {
 
     const dossier = nearestDossier(person, dossiers);
     if (!dossier) throw new Error("People build needs at least one dossier.");
-    const portrait: MediaAsset | undefined = packet.imageFileTitle
-      ? await media(packet.imageFileTitle, `Portrait or image of ${packet.name}`)
-      : undefined;
+    const portrait: MediaAsset | undefined =
+      packet.imageFileTitle && !WITHOUT_PORTRAIT.has(person.qid)
+        ? await media(packet.imageFileTitle, `Portrait or image of ${packet.name}`)
+        : undefined;
     const page: PersonPage = {
       person,
       slug,
@@ -318,7 +343,7 @@ export async function buildPeopleOfTheAge(input: {
       related,
       readFurther: readFurtherLinks(entity),
     };
-    const record = personRecord(page);
+    const record = corrected("entity", personRecord(page));
     records.push(record);
     summaries.push(personSummary(record, dossier));
     searchDocs.push(personSearchDoc(page, record.focalYear));

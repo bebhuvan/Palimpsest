@@ -57,6 +57,13 @@ const CORRECTIONS: Readonly<Record<string, readonly Edit[]>> = {
       "An Lushan rebellion, which began in 755 and lasted",
     ],
   ],
+  // The source gives the sum to him and his associates together.
+  "entity/charles-maurice-de-talleyrand-perigord": [
+    [
+      "amassed about 10 million francs during",
+      "with associates amassed about 10 million francs during",
+    ],
+  ],
   "entity/zhu-xi": [["played a pivotal role in shaping", "did much to shape"]],
 };
 

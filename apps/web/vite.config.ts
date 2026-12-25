@@ -1,6 +1,9 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
+import { olderBrowsers } from "./older-browsers.ts";
 import { PRODUCTION_TILE_ORIGIN } from "./src/lib/tile-origin.ts";
 
 type CspScheme = "http" | "https";
@@ -43,11 +46,16 @@ function parseCspOrigin(raw: string | undefined): CspOrigin | undefined {
   }
 }
 
+const vaultDir = fileURLToPath(new URL("../../data/vault", import.meta.url));
 const dataOrigin = parseCspOrigin(process.env.PUBLIC_DATA_ORIGIN);
 
 export default defineConfig({
   envPrefix: ["VITE_", "PUBLIC_"],
+  // These browsers read light-dark() themselves, so the build leaves it alone; older ones get plain
+  // colours from older-browsers.ts.
+  build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"] },
   plugins: [
+    olderBrowsers(),
     sveltekit({
       // Stylesheets up to 16 KB go inline in the page so first paint waits only for the large page
       // sheet; PageSpeed counted 9 render-blocking sheets on the home page.
@@ -63,6 +71,14 @@ export default defineConfig({
       // AppNotices.svelte registers the service worker itself, so a new edition waits for the
       // reader's word instead of swapping in mid-read.
       serviceWorker: { register: false },
+      prerender: {
+        // Short histories are staged in the gitignored data/ folder, so a fresh checkout (CI) has
+        // none and their route draws no page. With the vault present, losing them is still an error.
+        handleUnseenRoutes: ({ routes, message }) => {
+          const onlyStories = routes.every((route) => route === "/story/[slug]");
+          if (!onlyStories || existsSync(vaultDir)) throw new Error(message);
+        },
+      },
       // Strict CSP as a <meta> tag on every prerendered page, with hashes for SvelteKit's own
       // inline boot script. Images may come only from the four open-access hosts in the data.
       csp: {
@@ -80,6 +96,8 @@ export default defineConfig({
             "https://thumb.wikimedia.org",
             "https://upload.wikimedia.org",
             "https://images.metmuseum.org",
+            // images.metmuseum.org answers every picture with a redirect here.
+            "https://images2.metmuseum.org",
             "https://openaccess-cdn.clevelandart.org",
             "https://www.artic.edu",
             "https://archive.org",

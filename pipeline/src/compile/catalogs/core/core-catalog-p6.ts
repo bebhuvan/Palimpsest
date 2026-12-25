@@ -3733,7 +3733,7 @@ export const P6_DOSSIER_SPECS: readonly CoreDossierSpec[] = [
         facet: "daily-life",
         name: "Onfim (Schoolboy of Novgorod)",
         subtitle: "Seven-year-old boy behind birchbarks #199–210",
-        dateLabel: "c. 1240–1260 CE",
+        dateLabel: "fl. c. 1240–1260 CE",
         shortBlurb:
           "Wrote Cyrillic syllable drills ('ba, va, ga...') and psalms before turning the sheet over to draw six-fingered knights saying 'I am a wild beast.'",
         longBlurb:

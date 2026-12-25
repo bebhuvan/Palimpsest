@@ -66,7 +66,6 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
   .table-meta {
     margin: 0 0 22px;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--ink-2);
@@ -96,15 +95,12 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
     font: var(--type-label);
     padding: 12px 18px 10px 0;
     text-align: left;
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--ink);
     border-bottom: 1px solid var(--ink);
   }
   .compact th {
     padding: 8px 12px 7px 0;
     font-size: var(--fs-data);
-    letter-spacing: 0.085em;
   }
   td {
     padding: 13px 18px 13px 0;
@@ -116,7 +112,6 @@ const remainingCount = $derived(Math.max(0, table.rows.length - visibleRows.leng
     padding: 8px 12px 8px 0;
   }
   td:first-child {
-    font-style: italic;
     color: var(--ink);
   }
   tbody tr:hover td {

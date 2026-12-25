@@ -29,8 +29,10 @@ export function wikipediaArticleUrl(url: string): string {
   return title ? `${u.origin}/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}` : url;
 }
 
+type LinkedSource = Pick<SourceCitation, "title" | "url">;
+
 /** Sources as linked CreativeWorks, so engines can follow a claim back to where it came from. */
-function citationLd(sources: readonly SourceCitation[]): Record<string, unknown>[] {
+function citationLd(sources: readonly LinkedSource[]): Record<string, unknown>[] {
   return sources.map((s) => ({
     "@type": "CreativeWork",
     name: s.title,
@@ -57,7 +59,7 @@ export function articleLd(input: {
   path: string;
   from: Year;
   to: Year;
-  sources: readonly SourceCitation[];
+  sources: readonly LinkedSource[];
   media?: MediaAsset | undefined;
   extra?: Record<string, unknown>;
 }): Record<string, unknown> {

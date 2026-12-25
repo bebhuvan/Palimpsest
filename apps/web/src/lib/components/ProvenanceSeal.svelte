@@ -22,6 +22,7 @@ interface Props {
 
 const { drafted, sources, href, model, promptVersion, secondary, extras = [] }: Props = $props();
 const count = $derived(countWord(sources));
+const noun = $derived(sources === 1 ? "source" : "sources");
 const actor = $derived.by(() => {
   if (!model) return "a language model";
   const name = formatModelDisplayName(model);
@@ -45,9 +46,9 @@ const secondaryText = $derived.by(() => {
   <span class="text">
     <em>
       {#if drafted}
-        Drafted by {actor} from {count} cited sources{secondaryText}, and checked that every citation points to one of them.
+        Drafted by {actor} from {count} cited {noun}{secondaryText}, and checked that every citation points to {sources === 1 ? "it" : "one of them"}.
       {:else}
-        Written from {count} cited sources.
+        Written from {count} cited {noun}.
       {/if}
     </em>
     <a {href} class="text-link">See the evidence</a>
@@ -59,16 +60,15 @@ const secondaryText = $derived.by(() => {
   .seal {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: 8px;
     margin: 0;
   }
   .gz-medal {
     --medal-size: 24px;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .text {
     max-width: 36em;
-    padding-top: 4px;
     font-size: var(--fs-small);
     line-height: 1.5;
   }
@@ -79,10 +79,7 @@ const secondaryText = $derived.by(() => {
     color: var(--ink-2);
   }
   a {
-    margin-left: 6px;
+    margin-right: 14px;
     white-space: nowrap;
-  }
-  a + a {
-    margin-left: 14px;
   }
 </style>

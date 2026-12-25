@@ -105,9 +105,9 @@ export function buildOriginTrails(): OriginTrail[] {
           coords: [37.5, 11.8],
           year: 1450,
           eraLabel: "Botanical Homeland",
-          headline: "Wild highland Coffea arabica forests crossed the Red Sea into Aden & Zabid",
+          headline: "Coffee from Ethiopia's highland forests crossed the Red Sea to Aden & Zabid",
           detail:
-            "Communities in Ethiopia's southwestern forests harvested and chewed roasted beans centuries before European merchants ever tasted coffee.",
+            "Arabica coffee grows wild in Ethiopia's southwestern forests. The earliest firm accounts of it roasted and brewed come from the Sufi lodges of Yemen in the fifteenth century.",
           dossierSlug: "cairo-mamluk-1450",
           arcToNext: {
             id: "trail-coffee-1",

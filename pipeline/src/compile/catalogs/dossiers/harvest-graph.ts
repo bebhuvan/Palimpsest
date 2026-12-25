@@ -35,6 +35,7 @@ import {
   type WikipediaSection,
 } from "../../../sources/index.ts";
 import type { Vault } from "../../../vault/index.ts";
+import { publishedEntities } from "../../published-entities.ts";
 import { COMMON_SOURCES, makeMediaHelper } from "../../seed-sources.ts";
 import {
   DOSSIER_MULTILINGUAL_KEYS,
@@ -1174,8 +1175,9 @@ async function scoreVaultCandidate(
   row: { qid: Qid; title: string },
   referencedQids: ReadonlySet<Qid>,
   wdCache: Map<Qid, WikidataSummary | null>,
+  published: boolean,
 ): Promise<VaultCandidate | undefined> {
-  if (JUNK_TITLE_RE.test(row.title)) return undefined;
+  if (!published && JUNK_TITLE_RE.test(row.title)) return undefined;
   const wd = await hydrateFromWikidata(vault, row.qid, wdCache);
   if (!wd) return undefined;
   const focalYear = toValidYear(
@@ -1183,7 +1185,8 @@ async function scoreVaultCandidate(
   );
   if (focalYear === undefined) return undefined;
   const kind = refineEntityKind(wd, row.title);
-  if (isCandidateDisqualified(wd, row.qid, kind, focalYear, referencedQids)) return undefined;
+  if (!published && isCandidateDisqualified(wd, row.qid, kind, focalYear, referencedQids))
+    return undefined;
   const region =
     (wd.coords ? classifyRegionFromCoords(wd.coords) : undefined) ??
     inferRegionFromText(`${row.title} ${wd.description ?? ""}`) ??
@@ -1209,6 +1212,7 @@ async function materializeVaultCandidate(
   c: VaultCandidate,
   dossiers: readonly Dossier[],
   usedSlugs: Set<string>,
+  publishedSlug?: string,
 ): Promise<GraphSeedSpec | undefined> {
   const wpHit = await vault.get("wikipedia", `en:${c.title}`);
   if (wpHit.status !== "hit") return undefined;
@@ -1217,7 +1221,8 @@ async function materializeVaultCandidate(
   if (leadText.length < 150 || wp.leadSummary.length < 40) return undefined;
 
   const name = c.wd.label?.trim() || c.title;
-  const slug = slugifyUnique(name, usedSlugs, "entity");
+  const slug = publishedSlug ?? slugifyUnique(name, usedSlugs, "entity");
+  usedSlugs.add(slug);
   const dateLabel = deriveVaultDateLabel(c.wd, c.focalYear);
   const shortBlurb = trimCleanSentences(wp.leadSummary, 200);
   const subtitle = formatVaultSubtitle(c.wd, c.kind, c.region);
@@ -1249,6 +1254,28 @@ async function materializeVaultCandidate(
   };
 }
 
+/** The vault's candidates, with the ones that already have a live page set apart under its slug. */
+async function collectVaultCandidates(
+  vault: Vault,
+  reg: SeedRegistry,
+  wdCache: Map<Qid, WikidataSummary | null>,
+): Promise<{ live: Map<string, VaultCandidate>; others: VaultCandidate[] }> {
+  const published = publishedEntities();
+  const referencedQids = collectSeedReferencedQids(reg.seeds, wdCache);
+  const live = new Map<string, VaultCandidate>();
+  const others: VaultCandidate[] = [];
+  for (const row of vault.listPinnedEnWikiPairs()) {
+    if (reg.byQid.has(row.qid) || reg.byNameLower.has(row.title.toLowerCase())) continue;
+    const slug = published.get(row.qid);
+    const keep = slug !== undefined && !reg.usedSlugs.has(slug);
+    const scored = await scoreVaultCandidate(vault, row, referencedQids, wdCache, keep);
+    if (!scored) continue;
+    if (keep) live.set(slug, scored);
+    else others.push(scored);
+  }
+  return { live, others };
+}
+
 async function promoteTopVaultEntities(
   vault: Vault,
   dossiers: readonly Dossier[],
@@ -1256,22 +1283,20 @@ async function promoteTopVaultEntities(
   wdCache: Map<Qid, WikidataSummary | null>,
   targetTotalEntities = DEFAULT_TARGET_TOTAL_ENTITIES,
 ): Promise<void> {
-  const budget = Math.max(0, targetTotalEntities - reg.seeds.length);
-  if (budget === 0) return;
-
   for (const seed of reg.seeds) {
     if (seed.qid) await hydrateFromWikidata(vault, seed.qid, wdCache);
   }
-  const referencedQids = collectSeedReferencedQids(reg.seeds, wdCache);
-  const candidates: VaultCandidate[] = [];
+  const { live, others } = await collectVaultCandidates(vault, reg, wdCache);
 
-  for (const row of vault.listPinnedEnWikiPairs()) {
-    if (reg.byQid.has(row.qid) || reg.byNameLower.has(row.title.toLowerCase())) continue;
-    const scored = await scoreVaultCandidate(vault, row, referencedQids, wdCache);
-    if (scored) candidates.push(scored);
+  // A page readers can already link to outranks any newcomer, and keeps its address: otherwise each
+  // harvest into the vault would push live pages out from under the total.
+  for (const [slug, candidate] of live) {
+    const spec = await materializeVaultCandidate(vault, candidate, dossiers, reg.usedSlugs, slug);
+    if (spec) registerSeed(reg, spec);
   }
 
-  const ordered = pickBalancedCandidates(candidates, Math.min(candidates.length, budget + 80));
+  const budget = Math.max(0, targetTotalEntities - reg.seeds.length);
+  const ordered = pickBalancedCandidates(others, Math.min(others.length, budget + 80));
   let added = 0;
   for (const c of ordered) {
     if (added >= budget) break;

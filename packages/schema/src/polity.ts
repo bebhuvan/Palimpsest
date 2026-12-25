@@ -17,7 +17,7 @@ import {
   verifyCitationIds,
 } from "./provenance.ts";
 import { checkCitations, checkProse, SynthesisMetaSchema } from "./synthesis.ts";
-import { YearSchema } from "./time.ts";
+import { type Year, YearSchema } from "./time.ts";
 
 const SlugSchema = z.string().regex(/^[a-z0-9-]+$/);
 
@@ -309,4 +309,16 @@ function verifyAlmanacCitations(
   verifyAlmanacArrayCitations(sourceIds, almanac.disachievements, "disachievements", ctx);
   verifyAlmanacArrayCitations(sourceIds, almanac.culturalCuts, "culturalCuts", ctx);
   verifyAlmanacArrayCitations(sourceIds, almanac.strangeTruths, "strangeTruths", ctx);
+}
+
+/** The realms standing in a year, the largest first. A name in brackets is a union of several, not a realm. */
+export function largestRealms<T extends { name: string; from: Year; to: Year; maxAreaKm2: number }>(
+  realms: readonly T[],
+  year: Year,
+  count: number,
+): T[] {
+  return realms
+    .filter((r) => r.from <= year && r.to >= year && !r.name.startsWith("("))
+    .toSorted((a, b) => b.maxAreaKm2 - a.maxAreaKm2)
+    .slice(0, count);
 }

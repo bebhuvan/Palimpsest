@@ -71,6 +71,45 @@ const ConnectionArcSchema = z.object({
 });
 export type ConnectionArc = z.infer<typeof ConnectionArcSchema>;
 
+/**
+ * Arcs whose own note sets two places side by side ("While Song builders…, Pohnpeian engineers…") and
+ * records no contact between them. They are worth reading, but drawing one as a route, or listing it
+ * among contacts, would claim a meeting no source attests.
+ */
+const COMPARISON_ARCS: ReadonlySet<string> = new Set([
+  "arc-cahokia-chaco-solar",
+  "arc-paris-brno-biology",
+  "arc-m5-ghazna-chola-1030",
+  "arc-m5-puebla-beijing-1690",
+  "arc-m5-suriname-cambridge-1700",
+  "arc-p6-makuria-ellora",
+  "arc-p6-gondar-amritsar",
+  "arc-p6-gondar-beijing",
+  "arc-p6-pyu-aksum",
+  "arc-p6-nanmadol-hangzhou",
+  "arc-p6-nanmadol-angkor",
+  "arc-p6-kashmir-komnene",
+  "arc-p6-simaqian-meroe",
+  "arc-p6-silla-palenque",
+  "arc-p6-sogdia-aksum",
+  "arc-p6-ugarit-anyang",
+  "arc-p6-amazonia-djenne",
+  "arc-p6-amazonia-bali",
+  "arc-p6-texcoco-beijing",
+  "arc-p6-texcoco-chimor",
+  "arc-p6-cocoliztli-baku",
+  "arc-p6-komnene-bagan",
+  "arc-p6-komnene-hangzhou",
+  "arc-p6-novgorod-ganghwa",
+  "arc-p6-novgorod-hangzhou",
+  "arc-p7-kartini-manila",
+  "arc-p8-lapita-budj-bim-parallel",
+]);
+
+export function isComparisonArc(arc: Pick<ConnectionArc, "id">): boolean {
+  return COMPARISON_ARCS.has(arc.id);
+}
+
 const StoryBeaconSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -510,6 +549,8 @@ const OriginTrailSummarySchema = z.object({
   ...trailHead,
   stopCount: z.number().int().min(3),
   stopCoords: z.array(CoordsSchema).min(2).optional(),
+  /** When and where each stop is, in the order of `stopCoords`: what the map needs to place a thing in a year. */
+  stopMarks: z.array(z.object({ year: YearSchema, place: z.string().min(1) })).optional(),
 });
 export type OriginTrailSummary = z.infer<typeof OriginTrailSummarySchema>;
 
@@ -656,6 +697,20 @@ export const TrailsIndexSchema = z.object({
   trails: z.array(OriginTrailSummarySchema).min(1),
 });
 export type TrailsIndex = z.infer<typeof TrailsIndexSchema>;
+
+const SpanListSchema = z.array(z.tuple([YearSchema, YearSchema]));
+/**
+ * The years each lens's own records cover, with nothing else: enough to count what a lens holds in
+ * a year and to draw its shape on the time bar without loading the records themselves.
+ */
+export const LensSpansSchema = z.object({
+  schemaVersion: z.literal(1),
+  beliefs: SpanListSchema,
+  shocks: SpanListSchema,
+  craft: SpanListSchema,
+  voices: SpanListSchema,
+});
+export type LensSpans = z.infer<typeof LensSpansSchema>;
 
 export const ApiManifestSchema = z.object({
   schemaVersion: z.literal(1),

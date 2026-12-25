@@ -189,3 +189,31 @@ function ordinal(n: number): string {
   const suffix = ["th", "st", "nd", "rd"][n % 10] ?? "th";
   return `${n}${suffix}`;
 }
+
+/**
+ * The years that have their own side-by-side page at /world/{slug}: wide steps while records are
+ * few, closer ones as they thicken. Shared by the site (pages) and the pipeline (sitemap).
+ */
+export const WORLD_YEARS: readonly Year[] = [
+  -3000, -2500, -2000, -1500, -1200, -1000, -800, -600, -500, -400, -300, -200, -100, 1, 100, 200,
+  300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1450, 1500, 1550, 1600, 1650,
+  1700, 1750, 1800, 1825, 1850, 1875, 1900, 1920, 1940, 1960, 1980, 2000,
+];
+
+export function worldYearSlug(year: Year): string {
+  return year < 0 ? `${-year}-bce` : String(year);
+}
+
+/** The page year closest to any year, so every date on the site can open its side-by-side page. */
+export function nearestWorldYear(year: Year): Year {
+  return WORLD_YEARS.reduce((best, y) => (Math.abs(y - year) < Math.abs(best - year) ? y : best));
+}
+
+/** The stretch of years a side-by-side page speaks for: halfway to the page on either side. */
+export function worldYearWindow(year: Year): [Year, Year] {
+  const i = WORLD_YEARS.indexOf(year);
+  const prev = WORLD_YEARS[i - 1] ?? year;
+  const next = WORLD_YEARS[i + 1] ?? year;
+  const half = (a: Year, b: Year) => Math.floor(yearsBetween(a, b) / 2);
+  return [addYears(year, -half(prev, year)), addYears(year, half(year, next))];
+}

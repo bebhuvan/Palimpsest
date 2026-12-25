@@ -1,4 +1,9 @@
-import { PolityBriefSchema, ShortHistoriesIndexSchema } from "@palimpsest/schema";
+import {
+  PolityBriefSchema,
+  RealmPageSchema,
+  ShortHistoriesIndexSchema,
+  seaOf,
+} from "@palimpsest/schema";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch, params }) => {
@@ -12,8 +17,12 @@ export const load: PageLoad = async ({ fetch, params }) => {
         s.politySlugs.includes(params.slug),
       )
     : [];
+  const body: unknown = await res.json();
+  const { page } = RealmPageSchema.parse(body);
   return {
-    brief: PolityBriefSchema.parse(await res.json()),
+    brief: PolityBriefSchema.parse(body),
+    notes: page,
+    water: seaOf(page.sheet.year),
     relatedStories,
   };
 };

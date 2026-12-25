@@ -1,82 +1,59 @@
 <script lang="ts">
-import {
-  formatYearSpan,
-  type PolityIndexEntry,
-  REGION_LABELS,
-  SLIDER_MAX,
-  WORLD_REGIONS,
-  type WorldRegion,
-  type Year,
-  yearToWarpedSlider,
-} from "@palimpsest/schema";
+import { REGION_LABELS, SLIDER_MAX, washOf, type Year, yearToWarpedSlider } from "@palimpsest/schema";
 import { onMount } from "svelte";
 import { goto } from "$app/navigation";
 import { SITE_URL } from "#lib/api.ts";
-import Icon from "#lib/components/Icon.svelte";
+import Band from "#lib/components/Band.svelte";
+import Choices from "#lib/components/Choices.svelte";
+import Grid from "#lib/components/Grid.svelte";
+import ListHead from "#lib/components/ListHead.svelte";
+import LongRun from "#lib/components/LongRun.svelte";
+import RealmStrokes from "#lib/components/RealmStrokes.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
+import Sift from "#lib/components/Sift.svelte";
 import SiteFooter from "#lib/components/SiteFooter.svelte";
 import SiteHeader from "#lib/components/SiteHeader.svelte";
+import { plainYear } from "#lib/dossier-view.ts";
 import { polityHref } from "#lib/polity-href.ts";
-import { eraBounds, loadPolitiesIndex, SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
+import { eraBounds, SEARCH_ERAS, type SearchEraId } from "#lib/runtime-client.ts";
+import { type Place, sifter } from "#lib/sift.ts";
 import { breadcrumbLd } from "#lib/structured-data.ts";
+import type { PageData } from "./$types";
 
-let directory = $state<PolityIndexEntry[]>([]);
-let dirLoading = $state(true);
-let filterText = $state("");
+const { data }: { data: PageData } = $props();
+
+let words = $state("");
+let place = $state<Place>("all");
 let era = $state<SearchEraId>("all");
-let region = $state<WorldRegion | "all">("all");
-let visibleLimit = $state(80);
 
-$effect(() => {
-  filterText;
-  era;
-  region;
-  visibleLimit = 80;
+const total = $derived(data.parts.reduce((n, p) => n + p.realms.length, 0));
+const narrowed = $derived(words.trim() !== "" || place !== "all" || era !== "all");
+const parts = $derived.by(() => {
+  const keeps = sifter(words, place);
+  const { yearFrom = Number.NEGATIVE_INFINITY, yearTo = Number.POSITIVE_INFINITY } = eraBounds(era);
+  return data.parts
+    .map(({ region, realms, shapes }) => {
+      const kept = realms.filter(
+        (r) => r.to >= yearFrom && r.from <= yearTo && keeps(region, `${r.name} ${r.own ?? ""}`),
+      );
+      return {
+        region,
+        drawn: kept.flatMap((r) => (shapes[r.slug] ? [{ ...r, shape: shapes[r.slug] }] : [])),
+        named: kept.filter((r) => !shapes[r.slug]),
+      };
+    })
+    .filter((p) => p.drawn.length + p.named.length > 0);
 });
+const count = $derived(parts.reduce((n, p) => n + p.drawn.length + p.named.length, 0));
+const found = $derived(count === 1 ? "1 realm" : `${count.toLocaleString("en")} realms`);
 
-const filteredPolities = $derived.by(() => {
-  const bounds = eraBounds(era);
-  const q = filterText.trim().toLowerCase();
-  const list = directory.filter((p) => {
-    if (!p.slug) return false;
-    if (region !== "all" && p.region !== region) return false;
-    if (bounds.yearFrom !== undefined && p.to < bounds.yearFrom) return false;
-    if (bounds.yearTo !== undefined && p.from > bounds.yearTo) return false;
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) ||
-      (p.nativeLabel?.toLowerCase().includes(q) ?? false) ||
-      (p.summary?.toLowerCase().includes(q) ?? false)
-    );
-  });
-  return [...list].sort(
-    (a, b) =>
-      Number(Boolean(b.hasAlmanac)) - Number(Boolean(a.hasAlmanac)) ||
-      Number(Boolean(b.summary)) - Number(Boolean(a.summary)) ||
-      b.maxAreaKm2 - a.maxAreaKm2,
-  );
-});
-
-const totalMatching = $derived(filteredPolities.length);
-const realmCount = $derived(directory.filter((p) => p.slug).length);
-/** Where a span sits in all of history, on the home timeline's stretched scale. */
-const placeOf = (from: Year, to: Year) => {
-  const a = (yearToWarpedSlider(from) / SLIDER_MAX) * 100;
-  const b = (yearToWarpedSlider(to) / SLIDER_MAX) * 100;
-  return { left: `${a}%`, width: `max(2px, ${b - a}%)` };
-};
-const sluggedPolities = $derived(filteredPolities.slice(0, visibleLimit));
+const TICKS = [-3000, -1500, 1, 500, 1000, 1500, 1800, 2000] as Year[];
+const eras = SEARCH_ERAS.map((e) => ({ id: e.id, label: e.id === "all" ? "Any time" : e.shortLabel }));
 
 onMount(() => {
   // Old shared links used /polity?slug=…; the Worker 301s them, this covers client-side arrivals.
   const legacySlug = (new URL(window.location.href).searchParams.get("slug") ?? "").trim();
-  if (legacySlug) {
-    void goto(`${polityHref(legacySlug)}${window.location.hash}`, { replaceState: true });
-    return;
-  }
-  void loadPolitiesIndex()
-    .then((list) => (directory = list))
-    .finally(() => (dirLoading = false));
+  if (legacySlug) void goto(`${polityHref(legacySlug)}${window.location.hash}`, { replaceState: true });
 });
 
 const pageTitle = "Realms: every kingdom and empire in world history — Palimpsest";
@@ -109,253 +86,105 @@ const jsonLd = {
 />
 
 <SiteHeader current="realms" />
-
 <main>
-    <section class="dir-page">
-      <header class="dir-head">
-        <p class="gz-kicker">Realms</p>
-        <h1>Every realm, from its rise to its fall.</h1>
-        <p class="gz-intro">
-          {realmCount > 0 ? realmCount.toLocaleString("en") : "Over a thousand"} kingdoms, empires, republics and confederacies,
-          each with its rulers, its wars and its turning points. The line under each one places it in all of
-          recorded history.
-        </p>
-      </header>
+  <ListHead title={`${total.toLocaleString("en")} realms`}>
+    Each stroke is one kingdom, empire or republic, as long as it lasted. Some took a thousand years to end. Many took ten. A few are picked out in colour.
+  </ListHead>
 
-      <div class="dir-controls">
-        <label class="dir-search">
-          <span class="gz-medal"><Icon name="search" size={17} /></span>
-          <span class="visually-hidden">Filter realms</span>
-          <input type="search" bind:value={filterText} placeholder="Find a realm by name or script" />
-        </label>
-        <div class="dir-tabs" role="group" aria-label="Filter by era">
-          {#each SEARCH_ERAS as preset (preset.id)}
-            <button type="button" class="gz-tab" aria-pressed={era === preset.id} onclick={() => (era = preset.id)}>
-              {preset.shortLabel}
-            </button>
-          {/each}
-        </div>
-        <div class="dir-tabs" role="group" aria-label="Filter by region">
-          <button type="button" class="gz-tab" aria-pressed={region === "all"} onclick={() => (region = "all")}>
-            Every region
-          </button>
-          {#each WORLD_REGIONS as r (r)}
-            <button type="button" class="gz-tab" aria-pressed={region === r} onclick={() => (region = r)}>
-              {REGION_LABELS[r]}
-            </button>
-          {/each}
-        </div>
-      </div>
+  <section class="lives" aria-label="Every realm by how long it lasted">
+    {#each data.parts as p (p.region)}
+      <h2>{REGION_LABELS[p.region]}</h2>
+      <RealmStrokes realms={p.realms} picked={p.picked} />
+    {/each}
+    <p class="ticks" aria-hidden="true">
+      {#each TICKS as year (year)}<span style:left={`${(yearToWarpedSlider(year) / SLIDER_MAX) * 100}%`}>{plainYear(year)}</span>{/each}
+    </p>
+  </section>
 
-      {#if dirLoading}
-        <p class="dir-status">Opening the register of realms…</p>
-      {:else if sluggedPolities.length === 0}
-        <p class="dir-status">No realm matches. Try another name, era or region.</p>
-      {:else}
-        <p class="dir-status">{totalMatching.toLocaleString("en")} {totalMatching === 1 ? "realm" : "realms"}</p>
-        <ol class="dir-list">
-          {#each sluggedPolities as entry (entry.id)}
-            {@const at = placeOf(entry.from, entry.to)}
+  <Sift what="a realm" empty={parts.length === 0 && "No realm here fits. Try another name, part of the world or time."} bind:words bind:place found={narrowed ? found : ""}>
+    {#snippet more()}<Choices label="Time" options={eras} bind:value={era} />{/snippet}
+  </Sift>
+
+  {#each parts as p (p.region)}
+    <Band name={REGION_LABELS[p.region]}>
+      {#if p.drawn.length > 0}
+        <Grid across={5}>
+          {#each p.drawn as r (r.slug)}
+            {@const wash = washOf(r.shape?.wash ?? 0)}
             <li>
-              <a href={polityHref(entry.slug ?? "")} class="dir-link">
-                <span class="dir-span">{formatYearSpan(entry.from, entry.to)}</span>
-                <span class="dir-main">
-                  <span class="dir-name">{entry.name}</span>
-                  {#if entry.nativeLabel || entry.region}
-                    <span class="dir-native"
-                      >{entry.nativeLabel ?? ""}{#if entry.nativeLabel && entry.region}, {/if}{entry.region
-                        ? REGION_LABELS[entry.region]
-                        : ""}</span
-                    >
-                  {/if}
-                  {#if entry.summary}<span class="dir-sum">{entry.summary}</span>{/if}
-                  <span class="dir-when" aria-hidden="true"><span style:left={at.left} style:width={at.width}></span></span>
-                </span>
+              <a href={polityHref(r.slug)}>
+                <svg viewBox="0 0 480 400" aria-hidden="true"><path d={r.shape?.d} fill={wash.rich} stroke={wash.strong} /></svg>
+                <b>{r.name}</b>
+                <span>{plainYear(r.from)} to {plainYear(r.to)}</span>
               </a>
             </li>
           {/each}
-        </ol>
-        {#if totalMatching > visibleLimit}
-          <p class="dir-more-wrap">
-            <button type="button" class="text-link" onclick={() => (visibleLimit += 80)}>
-              Show {Math.min(80, totalMatching - visibleLimit)} more of {totalMatching - visibleLimit} remaining
-            </button>
-          </p>
-        {/if}
+        </Grid>
       {/if}
-    </section>
+      <LongRun items={p.named.map((r) => ({ name: r.name, href: polityHref(r.slug), note: plainYear(r.from) }))} all={`more in ${REGION_LABELS[p.region]}`} whole={narrowed} />
+    </Band>
+  {/each}
 </main>
-
-
 <SiteFooter />
 
 <style>
-  .dir-page {
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: 56px var(--page-x) 72px;
+  .lives {
+    margin: 0 var(--page-x);
   }
-  .dir-head h1 {
-    font: var(--type-display);
-    margin: 12px 0 14px;
-    line-height: 1.05;
+  h2 {
+    margin: 30px 0 10px;
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    line-height: 1.4;
   }
-  .dir-head .gz-kicker {
-    color: var(--rubric-ink);
-  }
-  .dir-head .gz-intro {
-    max-width: 36em;
-  }
-  .dir-controls {
-    display: grid;
-    gap: 14px;
-    margin-top: 36px;
-    padding: 18px 0 16px;
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--line);
-  }
-  .dir-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 520px;
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .dir-search input {
-    flex: 1;
-    min-width: 0;
-    height: 38px;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-  }
-  .dir-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 22px;
-  }
-  .dir-tabs .gz-tab {
-    padding: 4px 0 5px;
-    cursor: pointer;
-  }
-  .dir-status {
-    margin: 22px 0 10px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
+  .ticks {
+    position: relative;
+    height: 22px;
+    margin: 26px 0 0;
+    font-family: var(--sans);
+    font-size: var(--fs-label);
     color: var(--muted);
   }
-  /* The register: years in the margin, the realm, and a hairline of all history with its span firm. */
-  .dir-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
   }
-  .dir-link {
-    display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
-    column-gap: 24px;
-    padding: 18px 0 20px;
-    border-top: 1px solid var(--line);
-    color: var(--ink);
+  .ticks span:last-child {
+    transform: translateX(-85%);
   }
-  .dir-list li:first-child .dir-link {
-    border-top-color: var(--ink);
-  }
-  .dir-span {
-    padding-top: 4px;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.35;
-    font-variant-numeric: oldstyle-nums;
-    color: var(--muted);
-  }
-  .dir-main {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .dir-name {
-    font: var(--type-heading);
-    line-height: 1.25;
-    transition: color 180ms ease;
-  }
-  .dir-link:hover .dir-name {
-    color: var(--rubric-ink);
-  }
-  .dir-native {
-    margin-top: 3px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-text);
-    color: var(--ink-2);
-  }
-  .dir-sum {
-    margin-top: 6px;
-    max-width: 42em;
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    line-height: 1.55;
-    color: var(--ink-2);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
     overflow: hidden;
   }
-  .dir-when {
-    position: relative;
+  path {
+    fill-rule: evenodd;
+    stroke-width: 1px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  b {
     display: block;
-    height: 5px;
     margin-top: 12px;
-    max-width: 42em;
+    font-family: var(--serif);
+    font-size: var(--fs-text);
+    font-weight: 420;
+    line-height: 1.22;
   }
-  .dir-when::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 2px;
-    border-top: 1px solid var(--line-strong);
+  li span {
+    font-family: var(--sans);
+    font-size: var(--fs-label);
+    line-height: 1.4;
+    color: var(--muted);
   }
-  .dir-when span {
-    position: absolute;
-    top: 1px;
-    height: 3px;
-    background: var(--ink);
-    transition: background 180ms ease;
-  }
-  .dir-link:hover .dir-when span {
-    background: var(--rubric);
-  }
-  .dir-more-wrap {
-    margin: 28px 0 0;
-  }
-  /* Finger-sized filters on phones and tablets; each word grows upward so its underline stays put. */
-  @media (max-width: 600px), (pointer: coarse) {
-    .dir-tabs {
-      row-gap: 0;
-    }
-    .dir-tabs .gz-tab {
-      display: inline-flex;
-      align-items: flex-end;
-      min-height: 44px;
-    }
-    .dir-search input {
-      height: 44px;
-    }
-  }
-  @media (max-width: 600px) {
-    .dir-link {
-      grid-template-columns: 1fr;
-    }
-    .dir-span {
-      padding: 0 0 2px;
-      font-size: var(--fs-text);
+  @media (max-width: 860px) {
+    .ticks span:nth-child(2),
+    .ticks span:nth-child(4),
+    .ticks span:nth-child(7) {
+      display: none;
     }
   }
 </style>

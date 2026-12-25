@@ -8,14 +8,17 @@ import {
   type HistoricalCity,
   type LanguagePoint,
   type MapLens,
+  nearestWorldYear,
   type OriginTrail,
   type OriginTrailSummary,
+  readSearchTime,
   REGION_LABELS,
   type RuntimeCapabilities,
   SEARCH_KIND_LABELS,
   type SearchDocKind,
   type SearchHit,
   type SearchResponse,
+  worldYearSlug,
   type Year,
 } from "@palimpsest/schema";
 import { onMount } from "svelte";
@@ -87,6 +90,10 @@ function openSearchPalette() {
   searchOpen = true;
   queueMicrotask(() => searchInput?.focus());
 }
+
+/** A date or a named period leads to that year's side-by-side page. */
+const askedTime = $derived(readSearchTime(query));
+const askedYear = $derived(askedTime ? nearestWorldYear(askedTime.focus) : null);
 
 const searchCtx = $derived<StaticSearchContext>({
   index,
@@ -247,7 +254,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
           ><circle cx="7" cy="7" r="5.25" /><path d="M11 11l3.5 3.5" /></svg
         >
-        <span class="hint">People, places, years</span><kbd aria-hidden="true">/</kbd>
+        <span>Search</span><kbd aria-hidden="true">/</kbd>
       </button>
 
       {#if searchOpen}
@@ -265,7 +272,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
               bind:this={searchInput}
               bind:value={query}
               type="search"
-              placeholder="Muziris, Mughal, Tipu Sultan, 1543"
+              placeholder="Muziris, Mughal, Tipu Sultan, 1400"
               class="search-input"
             />
             <button type="button" class="gz-medal" aria-label="Close search" onclick={() => (searchOpen = false)}>
@@ -282,6 +289,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
             />
           </div>
 
+          {#if askedYear !== null}
+            <a class="year-door" href={`/world/${worldYearSlug(askedYear)}`}>
+              <span class="row-title">The world in {formatYear(askedYear)}</span>
+              <span class="row-meta">Every region side by side</span>
+            </a>
+          {/if}
           <ul bind:this={listEl} class="search-list" role="listbox" aria-label="Results">
             {#if searchResponse && searchResponse.hits.length === 0}
               <li class="empty-hits">Nothing matches yet. Try another spelling, or clear a filter.</li>
@@ -300,7 +313,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
                     <span class="row-main">
                       <span class="row-title">{hit.title}</span>
                       <span class="row-meta">
-                        {[hit.region ? REGION_LABELS[hit.region] : "", hit.year !== undefined ? formatYear(hit.year) : "", hit.subtitle]
+                        {[hit.region ? REGION_LABELS[hit.region] : "", hit.year !== undefined ? formatYear(hit.year) : "", hit.subtitle.replace(/ · Q\d+$/, "")]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
@@ -326,6 +339,12 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 </SiteHeader>
 
 <style>
+  .year-door {
+    display: grid;
+    gap: 2px;
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
   .search-wrap {
     position: relative;
     flex: none;
@@ -340,8 +359,8 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     flex-direction: column;
     max-height: min(78vh, 640px);
     background: var(--paper);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-float), var(--shadow-pop);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
   .search-field {
@@ -364,8 +383,10 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     font-family: var(--serif);
     font-size: var(--fs-small);
   }
+  .search-input::-webkit-search-cancel-button {
+    display: none;
+  }
   .search-input::placeholder {
-    font-style: italic;
     color: var(--faint);
   }
   .facet-box {
@@ -402,7 +423,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     background: var(--paper-2);
   }
   .search-row.current .row-title {
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   .row-main {
     min-width: 0;

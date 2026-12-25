@@ -1,11 +1,8 @@
 <script lang="ts">
 import { REGION_LABELS } from "@palimpsest/schema";
 import DossierPage from "#lib/components/DossierPage.svelte";
-import PeekCardPopover from "#lib/components/PeekCardPopover.svelte";
+import RecordPage from "#lib/components/RecordPage.svelte";
 import SeoHead from "#lib/components/SeoHead.svelte";
-import RelatedShortHistories from "#lib/components/RelatedShortHistories.svelte";
-import SiteFooter from "#lib/components/SiteFooter.svelte";
-import SiteHeader from "#lib/components/SiteHeader.svelte";
 import { articleLd, breadcrumbLd } from "#lib/structured-data.ts";
 import type { PageData } from "./$types";
 
@@ -14,12 +11,6 @@ interface Props {
 }
 
 const { data }: Props = $props();
-
-let peekSlug = $state<string | null>(null);
-
-const peekSummary = $derived(
-  peekSlug ? data.dossier.peekDoors?.find((e) => e.slug === peekSlug) : undefined,
-);
 
 const heroMedia = $derived(data.dossier.entities.find((e) => e.media !== undefined)?.media);
 const jsonLd = $derived({
@@ -63,26 +54,15 @@ const jsonLd = $derived({
   {jsonLd}
 />
 
-<div class="cover-root">
-  <SiteHeader current="dossiers" />
-  <main>
+<RecordPage current="dossiers" water={data.water} night={data.night} known={data.dossier.peekDoors}>
+  {#snippet children(onPeekEntity)}
     <DossierPage
       dossier={data.dossier}
-      plateTiles={data.plateTiles}
+      sheets={data.sheets}
+      beside={data.beside}
       realm={data.realm}
-      onPeekEntity={(slug) => (peekSlug = slug)}
+      shortHistories={data.relatedStories}
+      {onPeekEntity}
     />
-  </main>
-</div>
-<RelatedShortHistories stories={data.relatedStories} />
-<SiteFooter />
-
-{#if peekSlug !== null}
-  <PeekCardPopover
-    slug={peekSlug}
-    initialSummary={peekSummary}
-    standalone={true}
-    onClose={() => (peekSlug = null)}
-    onSelectEntity={(next) => (peekSlug = next)}
-  />
-{/if}
+  {/snippet}
+</RecordPage>

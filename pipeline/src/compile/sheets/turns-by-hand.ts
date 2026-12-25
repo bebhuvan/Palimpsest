@@ -1,0 +1,53 @@
+import type { Year } from "@palimpsest/schema";
+
+/**
+ * Every year the reader in `turns.ts` picks was read against its own sentence on 25 December 2026.
+ * These are the ones it got wrong or missed, by the step's place in the story (the first is 0). A
+ * null leaves the step undated, because its text spans too much time to turn on one year.
+ */
+export const TURNS_BY_HAND: Readonly<Record<string, Readonly<Record<number, Year | null>>>> = {
+  "aksum-red-sea-350": { 4: 330 },
+  "amsterdam-finance-1602": { 1: 1602 },
+  "anz-florey-blackburn-1940": { 1: 1932 },
+  "bagan-irrawaddy-1100": { 4: 1287 },
+  "baikonur-aral-space-1961": { 2: null, 4: null },
+  "banda-ternate-spices-1610": { 3: 1621 },
+  "bern-greenwich-standard-time-1884": { 4: 1884 },
+  "buenos-aires-mexico-arts-1944": { 1: 1938 },
+  "caffa-black-sea-1345": { 3: null },
+  "cairo-1919-revolution-1919": { 3: 1919 },
+  "cairo-beirut-nahda-1885": { 0: 1860, 3: null },
+  "calcutta-rammohun-press-1823": { 1: null, 2: 1823 },
+  "cape-coast-fanti-law-1897": { 2: 1897, 4: null },
+  "changan-xuanzang-pilgrimage-645": { 3: 645, 4: 645 },
+  "einstein-quantum-1927": { 1: 1905, 2: 1918 },
+  "fustat-maimonides-geniza-1190": { 1: 1168 },
+  "galileo-scientific-revolution-1610": { 2: 1628 },
+  "hoi-an-johor-trade-1650": { 2: null, 4: 1775 },
+  "hokulea-pacific-revival-1976": { 4: 1978 },
+  "jepara-kartini-java-1900": { 2: 1899 },
+  "komnene-pantokrator-byzantium-1140": { 2: 1118 },
+  "loja-cinchona-botany-1640": { 1: null },
+  "madras-ramanujan-notebooks-1914": { 3: 1913 },
+  "majapahit-trowulan-1365": { 2: null },
+  "manchester-steam-1785": { 2: null },
+  "nagasaki-rangaku-edo-1774": { 3: 1774 },
+  "palermo-toledo-translations-1150": { 1: null },
+  "palmyra-zenobia-caravan-271": { 2: null },
+  "persepolis-cyrus-539bce": { 2: -522 },
+  "quanzhou-zaytun-port-1280": { 3: 1292 },
+  "rochester-frederick-douglass-1845": { 1: 1838, 2: null },
+  "rome-kushan-han-150": { 3: 169 },
+  "ryukyu-ming-1453": { 2: 1449 },
+  "semey-bishkek-steppe-1895": { 2: null, 3: 1952 },
+  "smallpox-eradication-1977": { 0: 1796 },
+  "space-age-apollo-1969": { 0: 1957 },
+  "suez-telegraph-1869": { 3: 1875 },
+  "taiping-nanjing-rebellion-1853": { 0: 1842, 2: 1853 },
+  "tambora-1815": { 1: null },
+  "tehran-constitutional-revolution-1906": { 3: 1908 },
+  "tibetan-empire-samye-780": { 0: 763 },
+  "turkestan-revolt-jadids-1916": { 0: 1916, 1: null },
+  "world-war-one-1914": { 1: 1914 },
+  "year-1453": { 1: null, 2: 1453, 3: 1453 },
+};

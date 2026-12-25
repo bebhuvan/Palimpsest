@@ -7,6 +7,7 @@ import { buildAppIcons } from "./compile/app-icons.ts";
 import {
   buildOgImages,
   buildReliefTiles,
+  buildSheets,
   CORE_HARVEST_QIDS,
   CORE_WIKISOURCE_TITLES,
   type EnrichOptions,
@@ -658,6 +659,9 @@ if (command === "build") {
     join(process.cwd(), "data/tiles/relief"),
   );
   console.log(`Relief tiles written to data/tiles/relief (${levels} zoom levels)`);
+} else if (command === "sheets") {
+  const { pages, drawn } = await buildSheets(process.cwd());
+  console.log(`Maps OK: ${pages} pages, ${drawn} sheets drawn, the rest already here`);
 } else if (command === "synthesize") {
   await runSynthesize(parseSynthesizeArgs(process.argv.slice(3)));
 } else if (command === "synthesize-polities") {
@@ -761,7 +765,7 @@ if (command === "build") {
   );
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, knowledge-plan, knowledge-write, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
+    `Unknown command "${command}". Supported: build, og, relief, sheets, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, knowledge-plan, knowledge-write, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
   );
   process.exit(1);
 }

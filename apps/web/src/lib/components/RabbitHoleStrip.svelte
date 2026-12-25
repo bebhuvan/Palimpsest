@@ -53,7 +53,7 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
   <aside class="rh-strip" aria-label="Rabbit holes and backlinks">
     {#if shownWikiLinks.length > 0}
       <div class="rh-block">
-        <h2 class="gz-label">Further reading</h2>
+        <h2 class="gz-label">On Wikipedia</h2>
         <div class="rh-chips">
           {#each shownWikiLinks as link (link.url)}
             <a
@@ -63,7 +63,6 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
               class="rh-chip wiki"
             >
               <span>{link.label}</span>
-              <span class="arrow" aria-hidden="true">↗</span>
             </a>
           {/each}
         </div>
@@ -96,11 +95,9 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
 
 <style>
   .rh-strip {
-    margin-top: 26px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
+    margin-top: clamp(40px, 5vw, 72px);
     display: grid;
-    gap: 18px;
+    gap: 32px;
   }
   .rh-block h2 {
     margin: 0 0 10px;
@@ -125,26 +122,23 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
     transition: color 180ms ease;
   }
   .rh-chip:hover {
-    color: var(--rubric-ink);
-  }
-  .arrow {
-    font-family: var(--sans);
-    font-size: var(--fs-label);
-    color: var(--muted);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .rh-backlinks {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
+    border-top: 1px solid var(--line-strong);
   }
   .rh-backlink {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 2px 12px;
-    padding: 8px 0;
+    gap: 2px 20px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--line);
     text-decoration: none;
   }
@@ -154,11 +148,11 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
     color: var(--ink);
   }
   .rh-backlink:hover .bl-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .bl-rel {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-data);
     color: var(--muted);
   }

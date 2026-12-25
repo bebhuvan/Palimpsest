@@ -224,18 +224,32 @@ function resolveWikipediaTitle(name: string, rawTitle: string | undefined): stri
   return rawTitle;
 }
 
+/**
+ * For 1895 to 1897 the file gives Qajar Iran the outline of the Dutch East Indies and the Indies
+ * that of Iran. Each is put back under its own name; the years either side show which is which.
+ */
+const SWAPPED = { from: 1895, to: 1897, names: ["Qajar Dynasty", "Dutch East Indies"] } as const;
+
+/** Whose land an outline is, which is nearly always whose name it carries. */
+function ownerOfLand(name: string, from: Year, to: Year): string {
+  const [one, other] = SWAPPED.names;
+  if (from !== SWAPPED.from || to !== SWAPPED.to) return name;
+  return name === one ? other : name === other ? one : name;
+}
+
 function parsePolityFeature(raw: unknown): ParsedPolityFeature | undefined {
   if (RawFeatureSchema.parse(raw).properties.Type !== "POLITY") return undefined;
   const feature = FeatureSchema.parse(raw);
-  const name = stringField(feature.properties, ["Name"]);
-  if (name === undefined) throw new Error("Cliopatria POLITY feature has no Name");
+  const written = stringField(feature.properties, ["Name"]);
+  if (written === undefined) throw new Error("Cliopatria POLITY feature has no Name");
+  const { from, to } = yearsFrom(feature.properties);
+  const name = ownerOfLand(written, from, to);
   // Skip Cliopatria parenthesized macro-containers that overlap constituent states.
   if (name.startsWith("(") && name.endsWith(")")) return undefined;
   const areaKm2 = numberField(feature.properties, ["AreaKm2", "Area"]);
   if (areaKm2 === undefined) throw new Error(`Cliopatria polity ${name} has no Area`);
   const geom = GeometrySchema.safeParse(feature.geometry);
   if (!geom.success) throw new Error(`Cliopatria polity ${name} invalid geometry`);
-  const { from, to } = yearsFrom(feature.properties);
   const wikidata = resolvePolityQid(name, stringField(feature.properties, ["Wikidata"]));
   const wikipediaTitle = resolveWikipediaTitle(
     name,
@@ -486,10 +500,7 @@ function updateAccumulator(
   return created;
 }
 
-/**
- * Compile Cliopatria GeoJSON polygons into unique polity metadata and merged 0.5° ground strata.
- */
-export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaStratigraphy {
+function readFeatures(zipBytes: Uint8Array): unknown[] {
   const files = unzipSync(zipBytes);
   const member = Object.keys(files).find(
     (name) => !name.startsWith("__MACOSX/") && name.endsWith(MEMBER),
@@ -497,13 +508,36 @@ export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaS
   if (member === undefined) throw new Error(`Cliopatria zip has no ${MEMBER}`);
   const bytes = files[member];
   if (bytes === undefined) throw new Error(`Cliopatria zip reader lost ${member}`);
-  const collection = CollectionSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
+  return CollectionSchema.parse(JSON.parse(new TextDecoder().decode(bytes))).features;
+}
 
+export interface CliopatriaBorder {
+  name: string;
+  from: Year;
+  to: Year;
+  /** Polygons of rings, in degrees: the outline first, then any holes. */
+  land: Ring[][];
+}
+
+/** Every stretch of years in which one polity's borders stood still, with those borders. */
+export function readCliopatriaBorders(zipBytes: Uint8Array): CliopatriaBorder[] {
+  return readFeatures(zipBytes).flatMap((raw) => {
+    const parsed = parsePolityFeature(raw);
+    if (!parsed) return [];
+    const { name, from, to, geometry: g } = parsed;
+    return [{ name, from, to, land: g.type === "Polygon" ? [g.coordinates] : g.coordinates }];
+  });
+}
+
+/**
+ * Compile Cliopatria GeoJSON polygons into unique polity metadata and merged 0.5° ground strata.
+ */
+export function compileCliopatriaStratigraphy(zipBytes: Uint8Array): CliopatriaStratigraphy {
   const accMap = new Map<string, PolityAccumulator>();
   const cellIntervals = new Map<number, Map<number, number[]>>();
   let featureCount = 0;
 
-  for (const raw of collection.features) {
+  for (const raw of readFeatures(zipBytes)) {
     const parsed = parsePolityFeature(raw);
     if (!parsed) continue;
     featureCount += 1;

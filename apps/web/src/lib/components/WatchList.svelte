@@ -31,7 +31,6 @@ const { notes }: Props = $props();
   }
   .num {
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1.5;

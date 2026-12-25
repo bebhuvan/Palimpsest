@@ -37,7 +37,8 @@
     "knowledge:plan": "node pipeline/src/cli.ts knowledge-plan",
     "knowledge:write": "node --env-file-if-exists=.env pipeline/src/cli.ts knowledge-write",
     "dev": "npm run --workspace=@palimpsest/web dev",
-    "build": "npm run seed && npm run og && npm run --workspace=@palimpsest/web build",
+    "build": "npm run seed && npm run sheets && npm run og && npm run --workspace=@palimpsest/web build",
+    "sheets": "UV_THREADPOOL_SIZE=16 node pipeline/src/cli.ts sheets",
     "og": "node pipeline/src/cli.ts og",
     "icons": "node pipeline/src/cli.ts icons",
     "lint": "biome check .",
@@ -47,6 +48,7 @@
     "dup": "jscpd packages pipeline apps/web/src apps/worker/src",
     "guardrails": "node scripts/guardrails.mjs",
     "audit:corpus": "node scripts/audit-corpus.mjs",
+    "published": "node scripts/published-entities.mjs",
     "test": "vitest run",
     "check": "npm run guardrails && npm run lint && npm run typecheck && npm run deps && npm run dead && npm run dup && npm run test"
   },

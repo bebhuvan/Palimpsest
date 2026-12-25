@@ -11,8 +11,8 @@
 
 <p align="center">
   <a href="https://palimpsest.world"><b>palimpsest.world</b></a> ·
-  <a href="https://palimpsest.world/explore#dossiers">Stories</a> ·
-  <a href="https://palimpsest.world/explore#trails">Trails</a> ·
+  <a href="https://palimpsest.world/dossier">Stories</a> ·
+  <a href="https://palimpsest.world/trail">Trails</a> ·
   <a href="https://palimpsest.world/polity">Realms</a> ·
   <a href="https://palimpsest.world/ai">How AI is used</a>
 </p>
@@ -24,7 +24,7 @@ Most maps of the past show one empire at a time. Palimpsest shows everyone at on
 ## What you can do
 
 - **Scrub through time.** 1,556 realms, from the Sumerian city-states to the present, drawn year by year from the [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) border dataset.
-- **Look through six lenses**: Crowns & Peoples, Trade, Crops & Routes, Faiths & Scripts, Wars, Plagues & Earth, Craft, Science & Art, and Eyewitnesses.
+- **Look through six lenses**: Crowns & Peoples, Trade, Crops & Routes, Faiths & Scripts, Wars, Plagues & Earth, Craft, Science & Art, and Eyewitnesses. Each one gives a short account of the year and the part of the world on screen, with its entries numbered on the map. Press play and time stops at each great event under that lens while the globe turns to it, or open the whole record of the place in view, first to last.
 - **Read 220 story dossiers**: one place and moment each, such as Rome, Kushan Gandhara and Eastern Han in 150 CE, every one built from cited sources.
 - **Follow 84 origin trails** that start from something in your hand today (zero, coffee, paper, the chilli pepper) and walk back through the places that passed it on.
 - **Stand on any spot** and ask what was here in a given year: the realm, the nearest cities, the languages, letters and museum objects from that ground.
@@ -62,7 +62,7 @@ Everything is compiled ahead of time and served as static files, so the site is 
 - [`packages/schema`](./packages/schema): the data contracts (Zod), BCE/CE date maths and great-circle geometry. Bad data stops the build.
 - [`pipeline`](./pipeline): reads the raw datasets into a local SQLite vault and compiles map tiles (PMTiles), a versioned JSON API and the search index.
 - [`apps/web`](./apps/web): the site, in SvelteKit and Svelte 5, with the globe drawn by MapLibre GL. Every story, trail and realm is also a plain, prerendered page that works without WebGL.
-- The site is an installable web app. [`static/manifest.webmanifest`](./apps/web/static/manifest.webmanifest) names it, its icons and shortcuts; [`src/service-worker`](./apps/web/src/service-worker/index.ts) keeps the app's code, the globe page and every page and data file the reader has opened (and pictures from this site, or from sites that allow it), so they open offline. Map archives are read in byte ranges; the worker keeps each piece it has served (the Cache API cannot hold a 206, so a piece is kept as a 200 under a key naming its bytes) and answers from the device first, which is safe because an archive's file name changes whenever its content does. **Save the map** in the Index downloads the land, coastline and era archives whole ([`src/lib/offline-atlas.ts`](./apps/web/src/lib/offline-atlas.ts)); the shaded relief, half the bytes, is left to the pieces kept while reading. Addresses with a query (old `/polity?slug=` links) always ask the network first. Each deploy is a new "edition": it downloads in the background and the page offers "A new edition is ready, Reload" rather than swapping mid-read.
+- The site is an installable web app. [`static/manifest.webmanifest`](./apps/web/static/manifest.webmanifest) names it, its icons and shortcuts; [`src/service-worker`](./apps/web/src/service-worker/index.ts) keeps the app's code, the home and map pages and every page and data file the reader has opened (and pictures from this site, or from sites that allow it), so they open offline. Map archives are read in byte ranges; the worker keeps each piece it has served (the Cache API cannot hold a 206, so a piece is kept as a 200 under a key naming its bytes) and answers from the device first, which is safe because an archive's file name changes whenever its content does. **Save the map** in the Index downloads the land, coastline and era archives whole ([`src/lib/offline-atlas.ts`](./apps/web/src/lib/offline-atlas.ts)); the shaded relief, half the bytes, is left to the pieces kept while reading. Addresses with a query (old `/polity?slug=` links) always ask the network first. Each deploy is a new "edition": it downloads in the background and the page offers "A new edition is ready, Reload" rather than swapping mid-read.
 - If a deployed service worker ever breaks pages, readers stuck on it will not see the Reload offer. Deploy a replacement `apps/web/src/service-worker/index.ts` whose `install` calls `self.skipWaiting()` and whose `activate` deletes every cache (`caches.keys()`), calls `self.registration.unregister()`, then reloads each open window (`self.clients.matchAll()` → `client.navigate(client.url)`). Browsers check the worker on every visit (it is served `no-cache`), so this reaches readers as they come back. Restore the real worker in a later deploy.
 - [`apps/worker`](./apps/worker): a Cloudflare Worker that serves the build, with search and "what was here" queries answered from Cloudflare D1. Map tiles come from Cloudflare R2.
 
@@ -75,7 +75,8 @@ npm install          # install workspace dependencies
 npm run seed         # compile tiles, cities, languages, dossiers, trails, the API and sitemap into apps/web/static/
 npm run dev          # start the local site at http://localhost:5173
 npm run check        # guardrails, lint, type checks, dependency rules, dead code, duplication and tests
-npm run build        # seed + preview cards + the static production build
+npm run sheets       # draw every page's still maps into apps/web/static/sheets/ (needs a seed; the first run takes minutes)
+npm run build        # seed + story maps + preview cards + the static production build
 npm run icons        # redraw the app icons in apps/web/static/icons/ from the Palimpsest mark (after changing it)
 ```
 
@@ -90,6 +91,8 @@ chromium --headless=new --hide-scrollbars --virtual-time-budget=10000 --window-s
 To pin new Wikidata and Wikipedia material into the vault: `npm run harvest -- Q423644 --langs en,zh,ar,es`.
 
 ### Map land and terrain (optional raw files)
+
+The story maps need `data/raw/cliopatria-v0.2.0.zip` and stop the build without it. To build from a bare checkout, as GitHub's check does, run `PALIMPSEST_STAND_IN_MAPS=1 npm run build`: every map is then a plain grey picture, so never deploy that build.
 
 Two public-domain Natural Earth files in `data/raw/` add land to the small globes and shaded terrain to the map. Without them the site still builds; the globes draw no land and the map has no relief.
 
@@ -107,6 +110,7 @@ npx wrangler deploy --dry-run      # validate bundle and asset limits
 npm run r2:sync:tiles              # upload new/changed tiles (content-hashed names, so old pages keep working)
 npm run d1:seed:remote             # reload the live D1 database (drops and recreates its tables)
 npx wrangler deploy                # publish
+npm run published                  # list the pages now live, so later builds keep them; commit the file
 npx wrangler deploy -c wrangler.www.jsonc   # www → bare-domain redirect (only when it changes)
 ```
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { SITE_URL } from "#lib/api.ts";
+import { searchDescription, searchTitle } from "#lib/seo-text.ts";
 
 interface Props {
   title: string;
@@ -29,8 +30,8 @@ const ldScript = $derived.by(() => {
 </script>
 
 <svelte:head>
-  <title>{title}</title>
-  <meta name="description" content={description} />
+  <title>{searchTitle(title)}</title>
+  <meta name="description" content={searchDescription(description)} />
   <link rel="canonical" href={canonicalUrl} />
 
   <meta property="og:site_name" content="Palimpsest" />

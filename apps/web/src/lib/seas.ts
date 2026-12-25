@@ -148,11 +148,11 @@ export interface SeaLabel {
   ocean: boolean;
 }
 
-const SEA_LABEL_H = 20;
+export const SEA_LABEL_H = 20;
 const SEA_LABEL_MARGIN = 6;
 
 /** Rough set width of a sea name: 14px italic, wide-spaced for oceans. */
-function seaLabelWidth(name: string, ocean: boolean): number {
+export function seaLabelWidth(name: string, ocean: boolean): number {
   return name.length * (ocean ? 12 : 8.6);
 }
 
@@ -187,6 +187,30 @@ export function placeSeaLabels(
     boxes.push(box);
   }
   return out;
+}
+
+/** Whether a point is inside an odd number of the outline's rings, so lakes and enclaves stay out. */
+function insideRings([x, y]: Coords, rings: readonly (readonly [number, number][])[]): boolean {
+  let inside = false;
+  for (const ring of rings) {
+    ring.forEach(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay];
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    });
+  }
+  return inside;
+}
+
+/** The outline is simplified to a degree and leaves slivers along borders, so its neighbours vote too. */
+export function isOnLand([x, y]: Coords, rings: readonly (readonly [number, number][])[]): boolean {
+  if (insideRings([x, y], rings)) return true;
+  const around: Coords[] = [
+    [x - 0.4, y],
+    [x + 0.4, y],
+    [x, y - 0.4],
+    [x, y + 0.4],
+  ];
+  return around.filter((p) => insideRings(p, rings)).length >= 3;
 }
 
 /** Match an ocean or open-water click to the nearest named basin and curated maritime trail slugs. */

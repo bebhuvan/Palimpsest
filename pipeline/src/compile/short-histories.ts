@@ -15,6 +15,7 @@ import {
   type WorldRegion,
 } from "@palimpsest/schema";
 import { completeJsonObject } from "../sources/index.ts";
+import { corrected } from "./corrections.ts";
 import { writeJsonDual } from "./ground-and-d1.ts";
 
 interface ShortHistorySeed {
@@ -1716,7 +1717,7 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     yearSpan: [-3400, -1000],
     coords: [9.5, 25.5],
     placeLabel: "Tassili n'Ajjer, Algeria",
-    region: "africa",
+    region: "west-asia-north-africa",
     lens: "craft",
     angle:
       "Thousands of sandstone shelter paintings in today's hyper-arid Sahara depicting swimmers, crocodiles, and vast cattle herds from the African Humid Period.",
@@ -2256,7 +2257,7 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     yearSpan: [150, 400],
     coords: [32.3, 26.05],
     placeLabel: "Nag Hammadi, Upper Egypt",
-    region: "africa",
+    region: "west-asia-north-africa",
     lens: "beliefs",
     angle:
       "Thirteen leather-bound Coptic papyrus codices buried near Jabal al-Tarif preserved rival Gnostic cosmologies, the Gospel of Thomas, and fierce early Christian debates over creation and knowledge.",
@@ -3247,7 +3248,7 @@ export function compileShortHistories(
   const stories = [...staged.values()].sort((a, b) => a.year - b.year);
   const summaries: ShortHistorySummary[] = [];
   for (const story of stories) {
-    const validated = ShortHistorySchema.parse(story);
+    const validated = ShortHistorySchema.parse(corrected("story", story));
     writeJsonDual(apiOutData, apiOutWeb, `stories/${validated.slug}.json`, validated);
     summaries.push({
       slug: validated.slug,

@@ -17,6 +17,7 @@ import {
   AtlasIndexSchema,
   BeaconsIndexSchema,
   cityToPlaceSlug,
+  conflictYears,
   DOSSIER_FACETS,
   DossierSchema,
   EntityRecordSchema,
@@ -32,6 +33,7 @@ import {
   LandOutlineSchema,
   type LanguagePoint,
   LanguagePointSchema,
+  LensSpansSchema,
   MAP_LENSES,
   MuseumArchivesShardSchema,
   OriginTrailsSchema,
@@ -45,6 +47,7 @@ import {
   type ThematicInsightTheme,
   TrailsIndexSchema,
   VoicesArchivesShardSchema,
+  VolumesArchivesShardSchema,
   WORLD_REGIONS,
 } from "@palimpsest/schema";
 import { z } from "zod";
@@ -69,6 +72,7 @@ import {
 } from "./dot-notes.ts";
 import {
   clearDirectoryFiles,
+  dossierNames,
   loadCliopatriaStratigraphy,
   writeD1SqlBundle,
   writeGroundStaticArtifacts,
@@ -78,6 +82,7 @@ import { compileAllThematicInsightShards } from "./insight-shards.ts";
 import { compileLandOutline } from "./land-outline.ts";
 import { attachFurtherReadingQuotes, buildLiteratureArchivesShard } from "./literature-archives.ts";
 import { resolveCleanWikiArticle } from "./llm-batch.ts";
+import { datePages } from "./page-dates.ts";
 import {
   assignDossierHostPolities,
   buildAllPolityBriefs,
@@ -382,13 +387,13 @@ function pruneSources(
 function emitEdgeAndSeoFiles(
   webStatic: string,
   siteUrl: string,
-  lastMod: string,
+  lastChanged: ReadonlyMap<string, string>,
   catalog: SeoCatalog,
 ): void {
-  emitSeoFiles(webStatic, siteUrl, lastMod, catalog);
+  emitSeoFiles(webStatic, siteUrl, lastChanged, catalog);
   writeFileSync(
     join(webStatic, "_headers"),
-    `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/og/*\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n\n/manifest.webmanifest\n  Cache-Control: public, max-age=86400\n  Content-Type: application/manifest+json; charset=utf-8\n\n/service-worker.js\n  Cache-Control: no-cache\n\n/icons/*\n  Cache-Control: public, max-age=604800\n\n/screenshots/*\n  Cache-Control: public, max-age=604800\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
+    `/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/llms.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n/sitemap.xml\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: application/xml; charset=utf-8\n\n/robots.txt\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400\n  Content-Type: text/plain; charset=utf-8\n\n/og/*\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800\n\n/sheets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/manifest.webmanifest\n  Cache-Control: public, max-age=86400\n  Content-Type: application/manifest+json; charset=utf-8\n\n/service-worker.js\n  Cache-Control: no-cache\n\n/icons/*\n  Cache-Control: public, max-age=604800\n\n/screenshots/*\n  Cache-Control: public, max-age=604800\n\n/tiles/*\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\n\n/api/v1/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n  Access-Control-Allow-Origin: *\n  Access-Control-Allow-Methods: GET, HEAD, OPTIONS\n  Content-Type: application/json; charset=utf-8\n\n/*\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()\n`,
     "utf8",
   );
 }
@@ -474,7 +479,6 @@ function writeArchivesArtifacts(
     schemaVersion: 1,
     generatedAt: archivesIndex.generatedAt,
     sourceMode: archivesIndex.sourceMode,
-    paperLanternsVolumes: archivesIndex.paperLanternsVolumes,
     postmarkDispatches: archivesIndex.postmarkDispatches,
     aksharaBooks: archivesIndex.aksharaBooks,
     sources: pruneSources(
@@ -483,6 +487,13 @@ function writeArchivesArtifacts(
     ),
   });
   writeJsonDual(apiOutData, apiOutWeb, "archives/voices.json", voicesShard);
+  const volumesShard = VolumesArchivesShardSchema.parse({
+    schemaVersion: 1,
+    generatedAt: archivesIndex.generatedAt,
+    sourceMode: archivesIndex.sourceMode,
+    paperLanternsVolumes: archivesIndex.paperLanternsVolumes,
+  });
+  writeJsonDual(apiOutData, apiOutWeb, "archives/volumes.json", volumesShard);
 }
 
 function writeInsightShardFiles(
@@ -708,6 +719,21 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
   writeShardedNotesAndConflicts(apiOutData, apiOutWeb, r2AssetsMode, noteShards, conflicts);
   writeJsonDual(apiOutData, apiOutWeb, "beliefs.json", beliefs);
   writeJsonDual(apiOutData, apiOutWeb, "voices.json", voices);
+  writeJsonDual(
+    apiOutData,
+    apiOutWeb,
+    "lens-spans.json",
+    LensSpansSchema.parse({
+      schemaVersion: 1,
+      beliefs: beliefs.map((b) => b.yearSpan),
+      shocks: conflicts.map(conflictYears),
+      craft: discoveries.map((d) => d.yearSpan),
+      voices: [
+        ...voices.map((v) => v.yearSpan),
+        ...archivesIndex.postmarkDispatches.map((d) => [d.year, d.year]),
+      ],
+    }),
+  );
   const STEM_DISCOVERY_KINDS = new Set(["math", "science", "medicine", "invention"]);
   writeJsonDual(
     apiOutData,
@@ -743,7 +769,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     writeJsonDual(apiOutData, apiOutWeb, `dossiers/${validated.slug}.json`, validated);
   }
 
-  compileShortHistories(rootDir, apiOutData, apiOutWeb);
+  const { stories } = compileShortHistories(rootDir, apiOutData, apiOutWeb);
   const entitySlugs = writeEntitiesWithVisionGuides(
     rootDir,
     apiOutData,
@@ -823,6 +849,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     yearSpan: t.yearSpan,
     stopCount: t.stops.length,
     stopCoords: t.stops.map((s) => s.coords),
+    stopMarks: t.stops.map((s) => ({ year: s.year, place: s.placeName })),
   }));
   const trailsIndex = TrailsIndexSchema.parse({
     schemaVersion: 1,
@@ -854,6 +881,7 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     archives: archivesIndex,
     allLetters: localCorpus.allLetters,
     allTables: localCorpus.allTables,
+    dossierNames: new Map(dossiers.map((d) => [d.slug, dossierNames(d)])),
     cells: strat.cells,
     cultureWorks: cultureBundle.allWorks,
     cultureZeitgeists: cultureBundle.zeitgeists,
@@ -910,12 +938,32 @@ export async function runBuild(rootDir = process.cwd()): Promise<AtlasIndex["sta
     },
   });
   writeJsonDual(apiOutData, apiOutWeb, "manifest.json", manifest);
-  emitEdgeAndSeoFiles(webStatic, siteUrl, generatedAt.slice(0, 10), {
+  const politySlugs = polityResult.briefs.map((b) => b.slug);
+  const pageRecords = (page: string, folder: string, slugs: readonly string[]) =>
+    slugs.map((slug) => ({ path: `/${page}/${slug}`, record: `${folder}/${slug}.json` }));
+  const lastChanged = datePages(
+    join(dataDir, "research/page-dates.json"),
+    apiOutData,
+    [
+      ...pageRecords("dossier", "dossiers", dossierSlugs),
+      ...pageRecords("trail", "trails", trailSlugs),
+      ...pageRecords(
+        "story",
+        "stories",
+        stories.map((s) => s.slug),
+      ),
+      ...pageRecords("polity", "polities", politySlugs),
+      ...pageRecords("entity", "entities", entitySlugs),
+    ],
+    (process.env.PALIMPSEST_BUILD_TIME ?? new Date().toISOString()).slice(0, 10),
+  );
+  emitEdgeAndSeoFiles(webStatic, siteUrl, lastChanged, {
     stats,
     dossiers: dossierSeo,
     trails: validatedTrails.map((t) => ({ slug: t.slug, title: t.title, hook: t.hook })),
+    stories,
     entitySlugs,
-    politySlugs: polityResult.briefs.map((b) => b.slug),
+    politySlugs,
   });
 
   console.log(

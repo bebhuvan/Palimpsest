@@ -114,6 +114,7 @@ import {
 } from "../src/compile/place-synthesis.ts";
 import {
   assignDossierHostPolities,
+  assignPolitySlugs,
   buildAllPolityBriefs,
   clampNoDocumentedLinksReason,
   resolvePolityWikiBundle,
@@ -306,6 +307,43 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(strat.cells.get(coordsToCell([0.25, 0.25]).cellId)).toEqual([0, -3400, -1]);
     expect(strat.polities[1]?.peakYear).not.toBe(0);
     expect(strat.cells.get(coordsToCell([10.15, 10.15]).cellId)).toEqual([1, -10, 10]);
+  });
+
+  it("puts right the outlines the border file swapped, and files realms where they were ruled from", () => {
+    const land = (name: string, from: number, to: number, lon: number, lat: number) => ({
+      type: "Feature",
+      properties: { Type: "POLITY", Name: name, FromYear: from, ToYear: to, Area: 1000 },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [lon, lat],
+            [lon + 3, lat],
+            [lon + 3, lat + 3],
+            [lon, lat + 3],
+            [lon, lat],
+          ],
+        ],
+      },
+    });
+    const features = [
+      land("Qajar Dynasty", 1890, 1894, 53, 33),
+      land("Qajar Dynasty", 1895, 1897, 110, -8),
+      land("Dutch East Indies", 1895, 1897, 53, 33),
+      land("Kingdom of France", 1700, 1789, -16, 14),
+    ];
+    const strat = compileCliopatriaStratigraphy(
+      zipSync({
+        "cliopatria_polities_only.geojson": new TextEncoder().encode(
+          JSON.stringify({ type: "FeatureCollection", features }),
+        ),
+      }),
+    );
+    const realms = new Map(assignPolitySlugs(strat.polities).map((p) => [p.name, p]));
+    expect(realms.get("Qajar Dynasty")?.coords[0]).toBeGreaterThan(50);
+    expect(realms.get("Qajar Dynasty")?.coords[0]).toBeLessThan(60);
+    expect(realms.get("Dutch East Indies")?.region).toBe("southeast-asia-oceania");
+    expect(realms.get("Kingdom of France")?.region).toBe("europe");
   });
 
   it("gives touching, coexisting polities different tones but lets successors share one", () => {
@@ -1421,6 +1459,55 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
           }),
         ),
       );
+      // Two people the harvest added: one has a live page, the other is new.
+      for (const [qid, title] of [
+        ["Q9546", "Al-Ghazali"],
+        ["Q999004", "Newcomer"],
+      ] as const) {
+        const pin = { revision: "1", retrieved: "2026-12-13" };
+        const claim = (value: unknown, type: string, datatype: string) => [
+          { rank: "normal", mainsnak: { snaktype: "value", datatype, datavalue: { type, value } } },
+        ];
+        await vault.put(
+          { ...pin, source: "wikidata", key: qid, licence: "CC0" },
+          new TextEncoder().encode(
+            JSON.stringify({
+              id: qid,
+              lastrevid: 1,
+              labels: { en: { value: title } },
+              descriptions: { en: { value: "11th-century Persian theologian" } },
+              sitelinks: { enwiki: { title } },
+              claims: {
+                P31: claim(
+                  { "entity-type": "item", id: "Q5" },
+                  "wikibase-entityid",
+                  "wikibase-item",
+                ),
+                P569: claim(
+                  {
+                    time: "+1058-00-00T00:00:00Z",
+                    precision: 9,
+                    calendarmodel: "http://www.wikidata.org/entity/Q1985786",
+                  },
+                  "time",
+                  "time",
+                ),
+              },
+            }),
+          ),
+        );
+        const lead = `${title} was a theologian, jurist and philosopher who taught in Baghdad and wrote on the limits of philosophy, the sciences of religion and the inner life of the believer.`;
+        await vault.put(
+          { ...pin, source: "wikipedia", key: `en:${title}`, licence: "CC-BY-SA-4.0" },
+          new TextEncoder().encode(
+            JSON.stringify({
+              title,
+              latest: { id: 1 },
+              html: `<section data-mw-section-id="0"><p>${lead}</p></section>`,
+            }),
+          ),
+        );
+      }
       await vault.ensureSitelinkIndex(extractSitelinksFast);
 
       const sampleDossier = DossierSchema.parse({
@@ -1488,6 +1575,13 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
       expect(promoted?.relations?.some((r) => r.label === "Location")).toBe(true);
       expect(promoted?.multilingual.map((m) => m.langLabel)).toEqual(["العربية"]);
       expect(promoted?.multilingual.every((m) => m.summary.length >= 40)).toBe(true);
+      // With no room left under the total, the live page stays at its address and the newcomer waits.
+      const full = await harvestGraphIntoDossiers(vault, [sampleDossier], {
+        targetTotalEntities: 0,
+      });
+      const slugs = full.entities.map((e) => e.slug);
+      expect(slugs).toContain("al-ghazali");
+      expect(slugs).not.toContain("newcomer");
       vault.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

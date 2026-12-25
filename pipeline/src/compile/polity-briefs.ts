@@ -62,6 +62,7 @@ import {
   META_LEAK_RE,
   NO_LINKS_REASON_CONTAINER_RE,
 } from "./llm-batch.ts";
+import { seatRegion } from "./polity-seats.ts";
 import { extractWikiRabbitHoles } from "./rabbit-holes.ts";
 import { COMMON_SOURCES, makeMediaHelper } from "./seed-sources.ts";
 
@@ -133,7 +134,7 @@ export function assignPolitySlugs(seeds: readonly CliopatriaPolitySeed[]): Slott
   return seeds.map((seed) => ({
     ...seed,
     slug: slugifyUnique(seed.name, used, "polity"),
-    region: classifyRegionFromCoords(seed.coords),
+    region: seatRegion(seed.name) ?? classifyRegionFromCoords(seed.coords),
   }));
 }
 
@@ -1023,7 +1024,10 @@ async function resolveAnchorAndRegion(
   const capQid = wd?.capitalQids?.[0];
   const capWd = capQid ? await readWikidataCached(vault, capQid, wdCache) : undefined;
   const capCoords = capWd?.coords;
-  const useCapRegion = capCoords !== undefined && haversineKm(seed.coords, capCoords) > 2500;
+  const useCapRegion =
+    capCoords !== undefined &&
+    seatRegion(seed.name) === undefined &&
+    haversineKm(seed.coords, capCoords) > 2500;
   const resolvedSeed: SlottedPolitySeed = useCapRegion
     ? { ...seed, region: classifyRegionFromCoords(capCoords) }
     : seed;

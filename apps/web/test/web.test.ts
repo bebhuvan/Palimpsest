@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import {
   type BridgeCard,
+  bareTitle,
   type ConnectionArc,
   CultureQueryResponseSchema,
-  type Dossier,
+  type EntityRecord,
   isoYear,
-  type PolityBrief,
   PrimarySourceNoteSchema,
   type Year,
 } from "@palimpsest/schema";
@@ -16,22 +16,21 @@ import {
   readableExcerpt,
   readableNote,
 } from "../src/lib/culture-text.ts";
-import {
-  ageIn,
-  bareTitle,
-  bridgeNote,
-  parseNoteYear,
-  splitCausalBeats,
-} from "../src/lib/dossier-view.ts";
+import { bridgeNote, parseNoteYear } from "../src/lib/dossier-view.ts";
+import { readEntity, sourcesOf } from "../src/lib/entity-view.ts";
 import { arcsToGeoJson } from "../src/lib/geo-arcs.ts";
 import { bridgeView, MAP, polityToneExpression } from "../src/lib/glaze.ts";
+import { atlasAddress } from "../src/lib/home.ts";
+import { ageAt, overlapYears, readDateLabel } from "../src/lib/lifespan.ts";
+import { globeRadius, mapLibreGlobe, onGlobe, openingZoom, stanceOf } from "../src/lib/map-view.ts";
+import { nearNames } from "../src/lib/near-spelling.ts";
+import { exportNotebook, readNotebook } from "../src/lib/notebook.ts";
 import { atlasFiles } from "../src/lib/offline-atlas.ts";
-import { placePlateLabels } from "../src/lib/plate-labels.ts";
-import { buildRealmTimeline, computeAxisTicks } from "../src/lib/realm-timeline.ts";
 import { searchHitHref } from "../src/lib/search-href.ts";
 import { findNearestSeaBasin, placeSeaLabels } from "../src/lib/seas.ts";
+import { searchDescription, searchTitle } from "../src/lib/seo-text.ts";
 import { nextTextSize, savedTextSize } from "../src/lib/text-size.ts";
-import { responsiveImage } from "../src/lib/wikimedia-thumb.ts";
+import { headImage, responsiveImage } from "../src/lib/wikimedia-thumb.ts";
 import { decide, parseByteRange } from "../src/service-worker/route.ts";
 
 const card = (over: Partial<BridgeCard>): BridgeCard => ({
@@ -46,21 +45,6 @@ const card = (over: Partial<BridgeCard>): BridgeCard => ({
 });
 
 describe("Glaze reading rules", () => {
-  it("splits causal beats only when all four markers appear in order", () => {
-    const beats = splitCausalBeats(
-      "Trigger: monsoon reversal. Mechanism: a round trip ate a year. Shockwave: factors lent alone. Echo: joint-stock capital.",
-    );
-    expect(beats?.map((b) => b.label)).toEqual([
-      "Trigger",
-      "How it worked",
-      "What followed",
-      "What lasted",
-    ]);
-    expect(beats?.[0]?.text).toBe("Monsoon reversal.");
-    expect(splitCausalBeats("Echo: late. Trigger: early. Mechanism: m. Shockwave: s.")).toBeNull();
-    expect(splitCausalBeats("Trigger: only one marker here.")).toBeNull();
-  });
-
   it("hides single-word rhymes, never shows rhyme template text, and counts across year zero", () => {
     expect(
       bridgeView(card({ bridgeKind: "unexpected-rhyme", sharedSignal: "Shared thread: winter" })),
@@ -71,7 +55,6 @@ describe("Glaze reading rules", () => {
       )?.tag,
     ).toBe("Unexpected rhyme: Byzantine Empire");
     expect(bridgeNote(card({ bridgeKind: "unexpected-rhyme" }), 10)).toBe("19 years apart");
-    expect(ageIn(5, -5)).toBe(9);
   });
 
   it("makes tone 0 the map fallback so the largest list is never inlined", () => {
@@ -135,52 +118,7 @@ describe("Glaze reading rules", () => {
         coords: [77.2, 28.6],
         year: 1500,
       }),
-    ).toBe("/?ground=28.6,77.2&year=1500&lens=peoples");
-  });
-
-  it("keeps a story's own lineage and court figures out of a realm's ruler list", () => {
-    const brief = {
-      name: "Mughal Empire",
-      from: 1526,
-      to: 1858,
-      rulers: [],
-      turningPoints: [],
-      almanac: {
-        warsAndShocks: [],
-        rulerProfiles: [
-          { name: "Akbar", role: "Third Mughal emperor", reignLabel: "r. 1556–1605 CE" },
-          {
-            name: "Gulbadan Begum",
-            role: "Mughal princess and chronicler",
-            reignLabel: "1523–1603 CE",
-          },
-        ],
-      },
-    } as unknown as PolityBrief;
-    const dossier = {
-      lineageKind: "dynasty",
-      dynastyTree: [
-        {
-          id: "s",
-          name: "Shahaji Bhonsle",
-          role: "Maratha general",
-          reignLabel: "1624–1664",
-          startYear: 1624,
-          endYear: 1664,
-        },
-      ],
-    } as unknown as Dossier;
-    const rulers = buildRealmTimeline({ brief, dossier }).rulers;
-    expect(rulers.map((r) => [r.name, r.isReign])).toEqual([
-      ["Gulbadan Begum", false],
-      ["Akbar", true],
-    ]);
-  });
-
-  it("labels a realm's axis with round years, never quarters of its span", () => {
-    expect(computeAxisTicks(1594 as Year, 1818 as Year)).toEqual([1600, 1650, 1700, 1750, 1800]);
-    expect(computeAxisTicks(-250 as Year, 120 as Year)).toEqual([-200, -100, 1, 100]);
-    expect(computeAxisTicks(1803 as Year, 1818 as Year)).toEqual([1805, 1810, 1815]);
+    ).toBe("/atlas?ground=28.6,77.2&year=1500&lens=peoples");
   });
 
   it("parses primary-source year labels across BCE/CE and falls back on ordinals or invalid years", () => {
@@ -249,6 +187,10 @@ describe("bareTitle", () => {
       "Cocoliztli Epidemics: Mesoamerica's Cataclysm",
     );
     expect(bareTitle("1001 Nights in Baghdad")).toBe("1001 Nights in Baghdad");
+    expect(bareTitle("755 An Lushan Rebellion: Du Fu's Witness (755)")).toBe(
+      "An Lushan Rebellion: Du Fu's Witness",
+    );
+    expect(bareTitle("Cambridge → Westminster: Newton")).toBe("Cambridge to Westminster: Newton");
   });
 });
 
@@ -333,19 +275,32 @@ describe("culture entries shown once and only with real words", () => {
   });
 });
 
-describe("placePlateLabels", () => {
-  it("letters the story's place first, flips at the frame edge and leaves out a name with no room", () => {
-    const frame = { width: 200, height: 100 };
-    const placed = placePlateLabels(
-      [
-        { name: "Cairo", x: 190, y: 50, width: 30, height: 14 },
-        { name: "Mali", x: 100, y: 50, width: 40, height: 14, focal: true },
-        { name: "Niani", x: 100, y: 52, width: 60, height: 120 },
-      ],
-      frame,
-    );
-    expect(placed.map((p) => p.name)).toEqual(["Mali", "Cairo"]);
-    expect(placed.find((p) => p.name === "Cairo")?.side).toBe("left");
+describe("the globe drawn before the map starts", () => {
+  it("is MapLibre's own size: about 275px in radius at zoom 2.05", () => {
+    const globe = mapLibreGlobe([45, 22], 2.05, 1000, 700);
+    expect(globe([45, 22])).toEqual([500, 350]);
+    const xs = Array.from({ length: 90 }, (_, i) => globe([45 + i, 0])?.[0] ?? 0);
+    expect(Math.max(...xs) - 500).toBeGreaterThan(260);
+    expect(Math.max(...xs) - 500).toBeLessThan(290);
+  });
+
+  it("sets no name over the globe's edge", () => {
+    const rim = { x: 500, y: 350, r: 300 };
+    expect(onGlobe({ x: 500, y: 350, w: 120, h: 20 }, rim)).toBe(true);
+    expect(onGlobe({ x: 760, y: 350, w: 120, h: 20 }, rim)).toBe(false);
+  });
+
+  it("opens on a globe a little larger than a wide pane, and larger still on a phone", () => {
+    expect(globeRadius(openingZoom(1050, 700, 24, false), 24, 700)).toBeCloseTo(413, 0);
+    expect(globeRadius(openingZoom(390, 560, 24, true), 24, 560)).toBeCloseTo(312, 0);
+  });
+
+  it("follows the map to where it has moved, and how close it stands", () => {
+    const map = {
+      getCenter: () => ({ lng: -99, lat: 14 }),
+      getZoom: () => 4.4,
+    };
+    expect(stanceOf(map)).toEqual({ center: [-99, 14], zoom: 4.4 });
   });
 });
 
@@ -368,6 +323,20 @@ describe("responsiveImage", () => {
     ]) {
       expect(responsiveImage(url)).toEqual({ src: url });
     }
+  });
+
+  it("asks for a full-size original in standard widths, with a small copy first and the original kept", () => {
+    const url = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Al-Ghazali.png";
+    const at = (w: number) =>
+      `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Al-Ghazali.png/${w}px-Al-Ghazali.png`;
+    expect(headImage(url)).toEqual({
+      image: { src: at(500), srcset: `${at(500)} 500w, ${at(960)} 960w` },
+      first: at(330),
+      original: url,
+    });
+    expect(headImage(`${base}/960px-Toru_Dutt_portrait.jpg`).first).toContain("/330px-");
+    const met = "https://images.metmuseum.org/CRDImages/ep/original/DT1502.jpg";
+    expect(headImage(met)).toEqual({ image: { src: met } });
   });
 
   it("writes BCE spans as ISO 8601 years, which count a year zero", () => {
@@ -401,6 +370,17 @@ describe("arcsToGeoJson", () => {
       0, 1,
     ]);
     expect(quiet(arcsToGeoJson([arc("own"), arc("other")], null))).toEqual([0, 0]);
+  });
+});
+
+describe("old map links to the home page", () => {
+  it("go to the atlas with their whole query, and a plain or tagged visit stays home", () => {
+    expect(atlasAddress("?dossier=muziris-red-sea-60&year=60")).toBe(
+      "/atlas?dossier=muziris-red-sea-60&year=60",
+    );
+    expect(atlasAddress("?surprise")).toBe("/atlas?surprise");
+    expect(atlasAddress("")).toBeNull();
+    expect(atlasAddress("?utm_source=letter")).toBeNull();
   });
 });
 
@@ -457,6 +437,11 @@ describe("service worker decide", () => {
       },
       site,
     );
+
+  it("asks the network, never the device, whether there is a new edition", () => {
+    expect(req("https://palimpsest.world/_app/version.json")).toBeNull();
+    expect(req("https://palimpsest.world/atlas/side.json")).toBe("data");
+  });
 
   it("old query links go to the network first; plain pages answer from the device", () => {
     expect(req("https://palimpsest.world/polity?slug=rome", { mode: "navigate" })).toBe(
@@ -525,5 +510,119 @@ describe("service worker decide", () => {
     expect(req("https://palimpsest.world/_app/immutable/start.js")).toBe("shell");
     expect(req("https://palimpsest.world/api/v1/search?q=paris")).toBe("data");
     expect(req("https://upload.wikimedia.org/x.jpg", { destination: "image" })).toBe("image");
+  });
+});
+
+describe("search result text", () => {
+  it("drops the site name from long titles and ends descriptions on a whole sentence or word", () => {
+    expect(searchTitle("Xuanzang — Palimpsest")).toBe("Xuanzang — Palimpsest");
+    const long = "150 CE: Rome, Kushan Gandhara, Eastern Han and the plague";
+    expect(searchTitle(`${long} — Palimpsest`)).toBe(long);
+    const sentence = `${"word ".repeat(22)}end.`;
+    expect(searchDescription(`${sentence} ${"more ".repeat(20)}`)).toBe(sentence);
+    const cut = searchDescription("abcdefg, ".repeat(30));
+    expect(cut.length).toBeLessThanOrEqual(160);
+    expect(cut).toMatch(/abcdefg…$/);
+  });
+});
+
+describe("lifetimes read from date labels", () => {
+  it("treats only a birth and death as a life, and counts across the missing year zero", () => {
+    const kind = (label: string) => {
+      const s = readDateLabel(label);
+      return s && [s.from, s.to, s.kind];
+    };
+    expect(kind("1471–1529 CE (reigned 1509–1529)")).toEqual([1471, 1529, "life"]);
+    expect(kind("63 BCE–14 CE")).toEqual([-63, 14, "life"]);
+    expect(kind("r. c. 40–10 BCE")).toEqual([-40, -10, "active"]);
+    expect(kind("1600–1610 CE")).toEqual([1600, 1610, "active"]);
+    expect(kind("6th c. BCE")).toEqual([-600, -501, "active"]);
+    expect(kind("undated")).toBeNull();
+    const augustus = readDateLabel("63 BCE–14 CE");
+    expect(augustus && ageAt(augustus, 1)).toBe(63);
+    const reign = readDateLabel("r. 1479–1458 BCE");
+    expect(reign && ageAt(reign, -1470)).toBeNull();
+    expect(augustus && overlapYears(augustus, { ...augustus, from: 10, to: 60 })).toBe(4);
+  });
+
+  it("offers names close in spelling and nothing when none is", () => {
+    const items = [{ name: "Samarkand" }, { name: "Michelangelo" }, { name: "Kyoto" }];
+    expect(nearNames("Samarkhand", items)).toEqual([{ name: "Samarkand" }]);
+    expect(nearNames("Tenochtitlan", items)).toEqual([]);
+  });
+});
+
+describe("notebook", () => {
+  const page = (path: string, year: Year, note = "") => ({
+    path,
+    kind: "Dossier",
+    title: "Trade & {coins}",
+    year,
+    sources: [{ title: "Shared source", url: "https://a.test/x_y" }],
+    note,
+    kept: "2026-12-24",
+  });
+
+  it("reads back only well-formed pages of this site, earliest first", () => {
+    const good = [page("/dossier/b", 1500), page("/entity/a", -300)];
+    const bad = [{ ...page("//evil.test", 1) }, { path: "/dossier/x" }, null];
+    const read = readNotebook(JSON.stringify([...good, ...bad]));
+    expect(read.map((p) => p.path)).toEqual(["/entity/a", "/dossier/b"]);
+    expect(readNotebook("{broken")).toEqual([]);
+  });
+
+  it("exports each source once, escaped for BibTeX and one field to a line for RIS", () => {
+    const pages = [page("/dossier/a", 1, "50% of it\nER  - "), page("/dossier/b", 2)];
+    const bib = exportNotebook(pages, "bib", "https://p.test");
+    expect(bib.match(/@misc/g)).toHaveLength(3);
+    expect(bib).toContain("title = {Trade \\& \\{coins\\} (Palimpsest)}");
+    expect(bib).toContain("url = {https://a.test/x_y}");
+    expect(bib).toContain("annote = {50\\% of it ER -}");
+    const ris = exportNotebook(pages, "ris", "https://p.test");
+    expect(ris.match(/^ER {2}- /gm)).toHaveLength(3);
+    expect(exportNotebook(pages, "md", "https://p.test")).toContain("Dossier, 1 CE.");
+  });
+});
+
+describe("a record read out", () => {
+  const entity = {
+    slug: "a-person",
+    name: "A Person",
+    shortBlurb: "Short.",
+    paragraphs: ["Short.", "Long."],
+    relatedEntities: [],
+    dossierLinks: [],
+    qid: "Q1",
+    sections: [
+      {
+        heading: "Early life (1577–1594)",
+        paragraphs: ["Romeo saw Rome. Rome fell.", "Rome again."],
+        links: [{ text: "Rome", targetSlug: "rome" }],
+      },
+    ],
+    sources: [
+      { source: "wikidata", title: "Wikidata", url: "https://www.wikidata.org/" },
+      { source: "wikipedia", title: "Wikipedia" },
+    ],
+  } as unknown as EntityRecord;
+
+  it("links whole words, each once in a section, and does not repeat the line under the name", () => {
+    const { lead, sections } = readEntity(entity);
+    expect(lead).toHaveLength(1);
+    expect(sections[0]).toMatchObject({ name: "Early life", years: "1577–1594" });
+    expect(sections[0]?.id).toBe("sec-early-life-1577-1594");
+    expect(sections[0]?.paragraphs[0]).toEqual([
+      { kind: "text", text: "Romeo saw " },
+      { kind: "door", text: "Rome", slug: "rome" },
+      { kind: "text", text: ". Rome fell." },
+    ]);
+    expect(sections[0]?.paragraphs[1]).toEqual([{ kind: "text", text: "Rome again." }]);
+  });
+
+  it("puts Wikipedia first and names the Wikidata item it means", () => {
+    expect(sourcesOf(entity).map((s) => s.url)).toEqual([
+      undefined,
+      "https://www.wikidata.org/wiki/Q1",
+    ]);
   });
 });

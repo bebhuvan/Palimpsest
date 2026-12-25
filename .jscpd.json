@@ -2,6 +2,12 @@
   "threshold": 0,
   "minTokens": 60,
   "reporters": ["console"],
-  "ignore": ["**/node_modules/**", "**/test/**", "**/.svelte-kit/**", "**/build/**"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/test/**",
+    "**/.svelte-kit/**",
+    "**/build/**",
+    "**/lib/fonts/**"
+  ],
   "gitignore": true
 }

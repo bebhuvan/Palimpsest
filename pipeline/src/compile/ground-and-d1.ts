@@ -15,6 +15,7 @@ import {
   type CultureWork,
   cellToTileKey,
   coordsToCell,
+  type Dossier,
   type EntitySummary,
   formatYearSpan,
   GROUND_GRID_STEP,
@@ -315,8 +316,23 @@ function appendBatchedInserts(
   }
 }
 
+/** The names a dossier carries: its voices, contemporaries, rulers, things and linked places. */
+export function dossierNames(d: Dossier): string {
+  return [
+    ...new Set([
+      ...d.voices.flatMap((v) => [v.author, v.title]),
+      ...d.contemporaries.map((c) => c.name),
+      ...d.dynastyTree.map((n) => n.name),
+      ...d.entities.map((e) => e.name),
+      ...d.connections.flatMap((a) => [a.label, a.from.name, a.to.name]),
+    ]),
+  ].join(" · ");
+}
+
 export interface D1BundleInput {
   index: AtlasIndex;
+  /** Everyone and everything named inside each dossier, so a quoted voice can be searched for. */
+  dossierNames?: ReadonlyMap<string, string>;
   trails: readonly OriginTrail[];
   entitySummaries: readonly EntitySummary[];
   polities: readonly PolityIndexEntry[];
@@ -406,7 +422,10 @@ function buildAllSearchDocs(input: D1BundleInput): StaticSearchDoc[] {
     languages: input.languages,
     archives: input.archives,
   });
-  for (const doc of baseDocs) byId.set(doc.id, doc);
+  for (const doc of baseDocs) {
+    const names = doc.kind === "dossier" && doc.slug && input.dossierNames?.get(doc.slug);
+    byId.set(doc.id, names ? { ...doc, body: `${doc.body} ${names}` } : doc);
+  }
 
   for (const l of input.allLetters) {
     const id = `letter:${l.id}`;

@@ -16,6 +16,7 @@ import {
 } from "../../../sources/index.ts";
 import type { Vault } from "../../../vault/index.ts";
 import { buildCoreCatalogDossiers } from "../../auto-dossiers.ts";
+import { corrected } from "../../corrections.ts";
 import { COMMON_SOURCES, collectSources, makeMediaHelper, optMedia } from "../../seed-sources.ts";
 import { enrichSerendipityBridges, wireArcDossierDoors } from "../../serendipity-graph.ts";
 import { applyVaultSyntheses } from "../../synthesis.ts";
@@ -797,7 +798,7 @@ export async function buildSeedContent(
         yearSpan: [1543, 1543],
         label: "Twin Print Revolutions of 1543",
         summary:
-          "Heliocentric astronomy and empirical human anatomy rolled off printing presses the same spring.",
+          "Heliocentric astronomy and empirical human anatomy rolled off printing presses in the same year.",
         dossierSlug: "florence-venice-anatomy-1510",
         citations: ["wp1543"],
       },
@@ -1478,7 +1479,7 @@ export async function buildSeedContent(
     ...coreCompiled.dossiers,
   ];
   await applyS3Enrichments(dossiers, archives, museumById, vault);
-  const { entities, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers, {
+  const { entities: harvested, entitySummaries } = await harvestGraphIntoDossiers(vault, dossiers, {
     entitySeeds: coreCompiled.entitySeeds,
     multilingualKeys: coreCompiled.multilingualKeys,
   });
@@ -1488,6 +1489,8 @@ export async function buildSeedContent(
   if (options.applySynthesis !== false) {
     await applyVaultSyntheses(vault, dossiers);
   }
+  for (const [i, dossier] of dossiers.entries()) dossiers[i] = corrected("dossier", dossier);
+  const entities = harvested.map((entity) => corrected("entity", entity));
 
   return {
     dossiers,

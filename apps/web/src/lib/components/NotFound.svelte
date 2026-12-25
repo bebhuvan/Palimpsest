@@ -1,6 +1,7 @@
 <script lang="ts">
-import Icon from "./Icon.svelte";
-import Ornament from "./Ornament.svelte";
+import Acts from "./Acts.svelte";
+import ListHead from "./ListHead.svelte";
+import SiteFooter from "./SiteFooter.svelte";
 import SiteHeader from "./SiteHeader.svelte";
 
 interface Props {
@@ -11,74 +12,53 @@ interface Props {
 }
 
 const { status = 404, offline = false }: Props = $props();
-const missing = $derived(status === 404);
+
+const said = $derived.by(() => {
+  if (offline) {
+    return {
+      tab: "Offline",
+      title: "Not on your device yet",
+      note: "Pages you have opened before are kept for reading without a connection. This one has not been opened here, so it will appear once you are back online.",
+    };
+  }
+  if (status === 404) {
+    return {
+      tab: "Not found",
+      title: "Nothing recorded here yet",
+      note: "This page does not exist in the atlas. That is a gap in the atlas, not in history.",
+    };
+  }
+  return {
+    tab: "Something went wrong",
+    line: `Error ${status}`,
+    title: "This page could not be drawn",
+    note: "Something failed while loading it. Try again, or start from the globe.",
+  };
+});
 </script>
 
 <svelte:head>
-  <title>{offline ? "Offline" : missing ? "Not found" : "Something went wrong"} — Palimpsest</title>
+  <title>{said.tab} — Palimpsest</title>
   <meta name="robots" content="noindex" />
 </svelte:head>
 
 <SiteHeader />
-<main class="not-found">
-  <div class="gz-empty">
-    {#if offline}
-      <p class="gz-kicker">Offline</p>
-      <h1 class="gz-display">This page is not on your device yet</h1>
-      <p>
-        Pages you have opened before are kept for reading without a connection. This one has not been
-        opened here, so it will appear once you are back online.
-      </p>
-    {:else if missing}
-      <p class="gz-kicker">Not in the atlas</p>
-      <h1 class="gz-display">Nothing recorded here yet</h1>
-      <p>This page does not exist in the atlas. That is a gap in the atlas, not in history.</p>
-    {:else}
-      <p class="gz-kicker">Error {status}</p>
-      <h1 class="gz-display">This page could not be drawn</h1>
-      <p>Something failed while loading it. Try again, or start from the globe.</p>
-    {/if}
-    <div class="links">
-      {#if offline}
-        <button type="button" class="gz-action primary" onclick={() => location.reload()}>
-          <span class="gz-medal"><Icon name="north" /></span><span>Try again</span>
-        </button>
-      {/if}
-      <a href="/" class="gz-action" class:primary={!offline}><span class="gz-medal"><Icon name="globe" /></span><span>Go to the globe</span></a>
-      <a href="/explore" class="gz-action"><span class="gz-medal"><Icon name="search" /></span><span>Explore everything</span></a>
-    </div>
-    <div class="nf-ornament"><Ornament /></div>
+<main>
+  <ListHead title={said.title}>{said.note}</ListHead>
+  <div class="on">
+    <Acts>
+      {#if offline}<button type="button" class="act" onclick={() => location.reload()}>Try again</button>{/if}
+      <a class="act" href="/atlas">Go to the globe</a>
+      <a class="act" href="/explore">Search for it</a>
+      <a class="act" href="/dossier">Read a story</a>
+    </Acts>
   </div>
 </main>
+<SiteFooter />
 
 <style>
-  .not-found {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 112px 24px 96px;
-  }
-  .gz-kicker {
-    color: var(--rubric-ink);
-  }
-  h1 {
-    font: var(--type-display);
-    margin: 18px 0 0;
-    line-height: 1;
-  }
-  .gz-empty p:not(.gz-kicker) {
-    font: var(--type-dek);
-    max-width: 30em;
-    margin: 22px 0 28px;
-    line-height: 1.4;
-    color: var(--ink-2);
-  }
-  .nf-ornament {
-    margin-top: 40px;
-  }
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 26px;
-    margin-top: 8px;
+  .on {
+    min-height: 30vh;
+    margin: 0 var(--page-x);
   }
 </style>

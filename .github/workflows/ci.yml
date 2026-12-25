@@ -15,4 +15,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run check
+      # The map data is too large for the repo, so here the pages are built round stand-in pictures.
       - run: npm run build
+        env:
+          PALIMPSEST_STAND_IN_MAPS: "1"

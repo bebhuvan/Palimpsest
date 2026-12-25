@@ -1,112 +1,109 @@
 <script lang="ts">
-/** A record's last word, on night just before the foot: where the reader can go from here. */
+import { TEMPER_SEA, type Temper } from "@palimpsest/schema";
+
+/** A page's last word, on a flat band of its own sea just before the foot: where to go from here. */
 export interface WhereNextItem {
   href: string;
   title: string;
-  /** A short label line above the title: a region, a kind, an everyday thing. */
+  /** What it is, in a word or two: a region, a kind, an everyday thing. */
   kicker?: string;
-  /** Region tone for the kicker; the rubric when absent. */
-  tone?: string;
-  /** Italic line under the title: a date or span. */
+  /** A date or a span. */
   meta?: string;
   note?: string;
 }
 
 interface Props {
   items: readonly WhereNextItem[];
+  /** The sea the page opened on. */
+  temper?: Temper;
   heading?: string;
   /** One more door in words after the list, such as the globe in this year. */
   action?: { href: string; label: string } | null;
-  /** On night by default, running into the foot; a page with its own night foot sets it on white. */
-  night?: boolean;
 }
 
-const { items, heading = "Where next", action = null, night = true }: Props = $props();
+const { items, temper = "trade", heading = "Where next", action = null }: Props = $props();
 </script>
 
-<section class="where-next" class:night class:night-end={night} aria-label={heading}>
-  <div class="inner">
-    <h2>{heading}</h2>
-    <ol>
-      {#each items as item (item.href)}
-        <li>
-          <a href={item.href}>
-            {#if item.kicker}<span class="kicker" style:color={item.tone}>{item.kicker}</span>{/if}
-            <span class="title">{item.title}</span>
-            {#if item.meta}<span class="meta">{item.meta}</span>{/if}
-            {#if item.note}<span class="note">{item.note}</span>{/if}
-          </a>
-        </li>
-      {/each}
-    </ol>
-    {#if action}<a class="act primary" href={action.href}>{action.label}</a>{/if}
-  </div>
+<section class={["where-next", temper === "night" ? "dark own-night" : "own-day"]} style:--sea={TEMPER_SEA[temper]} aria-label={heading}>
+  <h2>{heading}</h2>
+  <ol>
+    {#each items as item (item.href)}
+      <li>
+        <a href={item.href}>
+          <span class="title">{item.title}</span>
+          <span class="about">
+            {#if item.kicker}<span>{item.kicker}</span>{/if}
+            {#if item.meta}<span>{item.meta}</span>{/if}
+            {#if item.note}<span>{item.note}</span>{/if}
+          </span>
+        </a>
+      </li>
+    {/each}
+  </ol>
+  {#if action}<a class="act" href={action.href}>{action.label}</a>{/if}
 </section>
 
 <style>
   .where-next {
-    margin-top: 56px;
+    margin-top: var(--s-11);
+    padding: var(--s-10) var(--page-x) var(--s-9);
+    background: var(--sea);
+    color: var(--ink);
+    color-scheme: light;
   }
-  .inner {
-    max-width: var(--frame);
-    margin: 0 auto;
-    padding: 56px var(--page-x) 40px;
+  .dark {
+    color-scheme: dark;
   }
   h2 {
-    font: var(--type-display);
-    margin: 0 0 28px;
+    margin: 0 0 var(--s-7);
+    font-family: var(--sans);
+    font-size: var(--fs-ui);
+    font-weight: 450;
   }
   ol {
-    list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    column-gap: 40px;
+    list-style: none;
+    border-bottom: 1px solid var(--ink);
   }
   li {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--ink);
   }
-  a:not(.act) {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 44px;
-    padding: 16px 0 22px;
+  li a {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    gap: 4px var(--s-8);
+    align-items: baseline;
+    padding: 0.7rem 0 0.95rem;
     color: var(--ink);
   }
-  .kicker {
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-    color: var(--rubric-ink);
-  }
   .title {
-    font: var(--type-heading);
-  }
-  a:not(.act):hover .title {
-    text-decoration: underline 1px var(--rubric);
-    text-underline-offset: 5px;
-  }
-  .meta {
     font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--ink-2);
+    font-size: var(--fs-title);
+    font-weight: 340;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
   }
-  .note {
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    line-height: 1.55;
-    color: var(--ink-2);
+  li a:hover .title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.16em;
   }
-  @media (max-width: 900px) {
-    .inner {
-      padding: 40px 20px 32px;
-    }
-    h2 {
-      font: var(--type-title);
-      margin-bottom: 16px;
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--fs-ui);
+    line-height: 1.45;
+  }
+  .act {
+    margin-top: var(--s-5);
+    font-size: var(--fs-ui);
+  }
+  @media (max-width: 760px) {
+    li a {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

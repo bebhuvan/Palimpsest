@@ -6,50 +6,35 @@ import {
   type Coords,
   DossierSchema,
   EntitySummariesSchema,
+  formatYear,
   formatYearSpan,
-  HISTORY_END,
-  HISTORY_START,
-  LandOutlineSchema,
   OriginTrailsSchema,
   PolitiesIndexSchema,
-  SLIDER_MAX,
-  type WorldRegion,
+  REGION_TEMPER,
+  ShortHistoriesIndexSchema,
+  TEMPER_SEA,
+  type Temper,
+  TRAIL_TEMPER,
+  temperOf,
   type Year,
-  yearToWarpedSlider,
 } from "@palimpsest/schema";
 import satori, { type Font } from "satori";
 import sharp from "sharp";
+import { z } from "zod";
 
 /**
- * Social and answer-engine preview cards, one per page, drawn at build time in the site's
- * printed-atlas manner: paper, ink, one vermilion accent, a small engraved globe turned to the
- * place, and a rule placing the period in all of history. No photographs, so nothing is fetched.
+ * Social and answer-engine preview cards, one per page, drawn at build time as the page itself
+ * opens (BUILD_PLAN §13.10): one flat sea, white land turned to the place, and the page's name, or
+ * a dossier's year, as large as it will go. No photographs, so nothing is fetched.
  */
 
 const W = 1200;
 const H = 630;
-const MARGIN = 72;
-
-// Light-mode tokens from apps/web/src/app.css and REGION_TONE in apps/web/src/lib/glaze.ts;
-// the pipeline may not import the web app, so the few values a card needs are restated here.
-const PAPER = "#ffffff";
-const INK = "#10131a";
-const INK_2 = "#3c4253";
-const MUTED = "#6c7385";
-const LINE = "#e7e9ed";
-const LINE_STRONG = "#c9ced7";
-const RUBRIC = "#cf3f28";
-const REGION: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: { wash: "#DCE4F5", deep: "#2E4A9E" },
-  americas: { wash: "#F4EAB0", deep: "#665600" },
-  "south-asia": { wash: "#F9DCD3", deep: "#953A22" },
-  "central-asia-steppe": { wash: "#E5E0F5", deep: "#56459A" },
-  "east-asia": { wash: "#F4E0E6", deep: "#8E3554" },
-  "southeast-asia-oceania": { wash: "#DAEBF3", deep: "#1F5F7E" },
-  "west-asia-north-africa": { wash: "#D3EBEA", deep: "#1C605B" },
-  africa: { wash: "#E1ECD6", deep: "#3E6A26" },
-};
-const NEUTRAL_TONE = { wash: "#EEF0F3", deep: INK_2 };
+const MARGIN = 56;
+const LAND = "#ffffff";
+const NIGHT_LAND = "#2b3036";
+const INK = "#121417";
+const RUBRIC = "#e0482c";
 
 interface OgCard {
   /** Written to `og/{path}.png` under the web static folder. */
@@ -57,14 +42,18 @@ interface OgCard {
   kicker: string;
   title: string;
   dek: string;
-  span?: readonly [Year, Year] | undefined;
-  /** How the period is written under the rule; defaults to the span. */
+  /** The sea it opens on. */
+  temper: Temper;
+  /** A realm has no one point: its land is shown, not a place in it. */
+  unmarked?: boolean | undefined;
+  /** A dossier's year, set where the name would be. */
+  year?: Year | undefined;
+  /** The period, beside the kicker. */
   when?: string | undefined;
-  /** Where the globe turns to; omitted cards show the whole-world plate. */
+  /** Where the globe turns to; omitted cards show one whole face of it. */
   coords?: Coords | undefined;
-  /** A journey drawn as joined vermilion legs, as on an origin trail. */
+  /** A journey drawn as joined legs in ink, as on an origin trail. */
   route?: readonly Coords[] | undefined;
-  region?: WorldRegion | undefined;
 }
 
 // ---------------------------------------------------------------- deciding: text and geometry
@@ -122,12 +111,20 @@ export function fitDek(text: string, max = 165): string {
   return `${head.slice(0, wordEnd > 0 ? wordEnd : max).replace(/[,;:–—-]+$/, "")}…`;
 }
 
+/** The year already stands beside it, so "1348 CE: " before a title or " (1783 CE)" after it goes. */
+const cardTitle = (title: string) =>
+  title
+    .replace(/^\d{1,4}(?:\s*[–-]\s*\d{1,4})?\s*(?:BCE|CE)?:\s+/, "")
+    .replace(/\s*\((?:c\.\s*)?\d{1,4}(?:\s*(?:BCE|CE))?\)$/, "");
+
 function titleSize(title: string): number {
-  if (title.length <= 24) return 78;
-  if (title.length <= 44) return 64;
-  if (title.length <= 64) return 54;
-  return 46;
+  if (title.length <= 16) return 148;
+  if (title.length <= 26) return 112;
+  if (title.length <= 48) return 82;
+  return 62;
 }
+
+const inkOf = (card: OgCard) => (card.temper === "night" ? "#ffffff" : INK);
 
 const RAD = Math.PI / 180;
 type Vec = [number, number, number];
@@ -170,13 +167,25 @@ function greatCircle(a: Coords, b: Coords, steps = 24): Coords[] {
   });
 }
 
+/** One place is seen from close by; a journey, or no place at all, shows a whole face of the globe. */
+function standpoint(card: OgCard): { cx: number; cy: number; r: number; view: Coords } {
+  const at = { cx: 850, cy: 236 };
+  if (card.route && card.route.length > 1) return { ...at, r: 330, view: viewFor(card.route) };
+  if (card.coords) return { ...at, r: 640, view: card.coords };
+  return { cx: 830, cy: 250, r: 420, view: [40, 24] };
+}
+
+/** Rings under about a degree across read as specks at this size, not as islands or lakes. */
+function isSpeck(ring: readonly Coords[]): boolean {
+  const lons = ring.map((c) => c[0]);
+  const lats = ring.map((c) => c[1]);
+  return Math.max(...lons) - Math.min(...lons) < 1.6 && Math.max(...lats) - Math.min(...lats) < 1.6;
+}
+
 function globeSvg(card: OgCard, land: readonly (readonly Coords[])[]): string {
-  const cx = 958;
-  const cy = 262;
-  const r = 178;
-  const tone = card.region ? REGION[card.region] : NEUTRAL_TONE;
-  const view =
-    card.route && card.route.length > 1 ? viewFor(card.route) : (card.coords ?? [30, 22]);
+  const { cx, cy, r, view } = standpoint(card);
+  const ink = inkOf(card);
+  const shore = card.temper === "night" ? NIGHT_LAND : LAND;
   // Orthographic projection as a change of basis: the view direction, local east and local north.
   const centre = toVec(view);
   const east: Vec = [-Math.sin(view[0] * RAD), Math.cos(view[0] * RAD), 0];
@@ -212,82 +221,47 @@ function globeSvg(card: OgCard, land: readonly (readonly Coords[])[]): string {
     return d;
   };
   const landPath = land
-    .filter((ring) => ring.some((pt) => orth(pt).visible))
+    .filter((ring) => !isSpeck(ring) && ring.some((pt) => orth(pt).visible))
     .map((ring) => `M${ring.map(clamped).join("L")}Z`)
     .join("");
-  const graticule = [
-    ...Array.from({ length: 12 }, (_, i) =>
-      open(Array.from({ length: 37 }, (_, j) => [i * 30 - 180, j * 5 - 90] as Coords)),
-    ),
-    ...[-60, -30, 0, 30, 60].map((lat) =>
-      open(Array.from({ length: 73 }, (_, j) => [j * 5 - 180, lat] as Coords)),
-    ),
-  ].join("");
   const marks: string[] = [];
   if (card.route && card.route.length > 1) {
     const legs = card.route.slice(1).map((to, i) => open(greatCircle(card.route?.[i] ?? to, to)));
     marks.push(
-      `<path d="${legs.join("")}" fill="none" stroke="${RUBRIC}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<path d="${legs.join("")}" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     );
     for (const stop of card.route) {
       const o = orth(stop);
       if (o.visible) {
         const [x, y] = xy(o.x, o.y).split(" ");
         marks.push(
-          `<circle cx="${x}" cy="${y}" r="5" fill="${PAPER}" stroke="${RUBRIC}" stroke-width="2.2"/>`,
+          `<circle cx="${x}" cy="${y}" r="7" fill="${LAND}" stroke="${ink}" stroke-width="2.4"/>`,
         );
       }
     }
-  } else if (card.coords) {
+  } else if (card.coords && !card.unmarked) {
     const o = orth(card.coords);
     if (o.visible) {
-      const [x, y] = xy(o.x, o.y).split(" ").map(Number) as [number, number];
-      const s = 9;
+      const [x, y] = xy(o.x, o.y).split(" ");
       marks.push(
-        `<path d="M${x} ${y - s - 4}L${x + s + 4} ${y}L${x} ${y + s + 4}L${x - s - 4} ${y}Z" fill="${PAPER}"/>`,
-        `<path d="M${x} ${y - s}L${x + s} ${y}L${x} ${y + s}L${x - s} ${y}Z" fill="${RUBRIC}"/>`,
+        `<circle cx="${x}" cy="${y}" r="11" fill="${RUBRIC}" stroke="${ink}" stroke-width="2.4"/>`,
       );
     }
   }
-  return [
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${PAPER}"/>`,
-    `<path d="${graticule}" fill="none" stroke="${LINE}" stroke-width="1"/>`,
-    `<path d="${landPath}" fill="${tone.wash}" stroke="${tone.deep}" stroke-width="0.8" stroke-opacity="0.4" stroke-linejoin="round"/>`,
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${INK_2}" stroke-width="1.4"/>`,
-    ...marks,
-  ].join("");
+  return [`<path fill-rule="evenodd" d="${landPath}" fill="${shore}"/>`, ...marks].join("");
 }
 
-/** A level rule for all of recorded history with the page's period struck in vermilion. */
-function historyRuleSvg(span: readonly [Year, Year] | undefined): string {
-  const x0 = 470;
-  const x1 = W - MARGIN;
-  const y = 572;
-  const parts = [`<path d="M${x0} ${y}H${x1}" stroke="${LINE_STRONG}" stroke-width="1"/>`];
-  for (const x of [x0, x1])
-    parts.push(`<path d="M${x} ${y - 5}V${y + 5}" stroke="${LINE_STRONG}" stroke-width="1"/>`);
-  if (span) {
-    const at = (year: Year) => x0 + (yearToWarpedSlider(year) / SLIDER_MAX) * (x1 - x0);
-    const a = at(span[0]);
-    const b = Math.max(at(span[1]), a + 6);
-    parts.push(
-      `<path d="M${a.toFixed(1)} ${y}H${b.toFixed(1)}" stroke="${RUBRIC}" stroke-width="5"/>`,
-    );
-  }
-  return parts.join("");
-}
-
-function markSvg(): string {
+function markSvg(ink: string): string {
   // PalimpsestMark.svelte at 40px: the bowl is the world, the stem the timeline's needle.
   const s = 40 / 32;
   const x = MARGIN;
-  const y = 44;
+  const y = 40;
   const t = (px: number, py: number) => `${(x + px * s).toFixed(1)} ${(y + py * s).toFixed(1)}`;
   return [
-    `<circle cx="${x + 17.5 * s}" cy="${y + 12 * s}" r="${8.5 * s}" fill="none" stroke="${INK}" stroke-width="1.6"/>`,
-    `<ellipse cx="${x + 17.5 * s}" cy="${y + 12 * s}" rx="${3.6 * s}" ry="${8.5 * s}" fill="none" stroke="${INK}" stroke-opacity="0.45" stroke-width="1"/>`,
-    `<path d="M${t(9, 12)}L${t(26, 12)}" stroke="${INK}" stroke-opacity="0.45" stroke-width="1"/>`,
-    `<path d="M${t(9, 2.5)}L${t(9, 29.5)}" stroke="${RUBRIC}" stroke-width="2.4" stroke-linecap="round"/>`,
+    `<circle cx="${x + 17.5 * s}" cy="${y + 12 * s}" r="${8.5 * s}" fill="none" stroke="${ink}" stroke-width="1.6"/>`,
+    `<ellipse cx="${x + 17.5 * s}" cy="${y + 12 * s}" rx="${3.6 * s}" ry="${8.5 * s}" fill="none" stroke="${ink}" stroke-opacity="0.45" stroke-width="1"/>`,
+    `<path d="M${t(9, 12)}L${t(26, 12)}" stroke="${ink}" stroke-opacity="0.45" stroke-width="1"/>`,
+    `<path d="M${t(9, 2.5)}L${t(9, 29.5)}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`,
   ].join("");
 }
 
@@ -298,7 +272,70 @@ const el = (type: string, style: Record<string, unknown>, children?: unknown): N
 });
 
 function layout(card: OgCard): Node {
-  const textWidth = 690;
+  const ink = inkOf(card);
+  const at = (style: Record<string, unknown>, text: string) =>
+    el("div", { position: "absolute", color: ink, ...style }, text);
+  const about = { fontFamily: "Figtree, Figtree Ext", fontWeight: 500, fontSize: 21 };
+  const name = {
+    fontWeight: 300,
+    lineHeight: 0.98,
+    letterSpacing: "-0.035em",
+  };
+  const words =
+    card.year === undefined
+      ? [
+          el(
+            "div",
+            {
+              position: "absolute",
+              left: MARGIN,
+              bottom: MARGIN - 10,
+              width: 900,
+              display: "flex",
+              flexDirection: "column",
+              color: ink,
+            },
+            [
+              el("div", about, [card.kicker, card.when].filter((x) => x !== undefined).join(", ")),
+              el(
+                "div",
+                { ...name, marginTop: 14, fontSize: titleSize(card.title) },
+                drawable(card.title),
+              ),
+              el(
+                "div",
+                { marginTop: 20, width: 760, fontSize: 27, lineHeight: 1.28 },
+                fitDek(card.dek, 120),
+              ),
+            ],
+          ),
+        ]
+      : [
+          at(
+            {
+              left: MARGIN - 14,
+              bottom: 0,
+              fontWeight: 200,
+              fontSize: 330,
+              lineHeight: 0.92,
+              letterSpacing: "-0.06em",
+            },
+            String(Math.abs(card.year)),
+          ),
+          at(
+            {
+              ...name,
+              right: MARGIN,
+              bottom: MARGIN,
+              width: 370,
+              fontSize: card.title.length > 48 ? 34 : 42,
+              lineHeight: 1.04,
+              letterSpacing: "-0.02em",
+              fontWeight: 400,
+            },
+            `${card.year < 0 ? "BCE. " : ""}${drawable(cardTitle(card.title))}`,
+          ),
+        ];
   return el(
     "div",
     {
@@ -306,125 +343,11 @@ function layout(card: OgCard): Node {
       height: H,
       display: "flex",
       position: "relative",
-      background: PAPER,
-      fontFamily: "Newsreader",
+      fontFamily: "Newsreader, Newsreader Ext",
     },
     [
-      el(
-        "div",
-        {
-          position: "absolute",
-          left: MARGIN + 54,
-          top: 46,
-          fontSize: 32,
-          color: INK,
-          letterSpacing: "-0.01em",
-        },
-        "Palimpsest",
-      ),
-      el(
-        "div",
-        {
-          position: "absolute",
-          left: MARGIN,
-          top: 150,
-          width: textWidth,
-          display: "flex",
-          flexDirection: "column",
-        },
-        [
-          el(
-            "div",
-            {
-              fontFamily: "Figtree, Figtree Ext",
-              fontWeight: 600,
-              fontSize: 17,
-              letterSpacing: "0.16em",
-              color: RUBRIC,
-              textTransform: "uppercase",
-            },
-            card.kicker,
-          ),
-          el(
-            "div",
-            {
-              marginTop: 18,
-              fontSize: titleSize(card.title),
-              lineHeight: 1.04,
-              color: INK,
-              letterSpacing: "-0.015em",
-            },
-            card.title,
-          ),
-          el(
-            "div",
-            { marginTop: 22, fontSize: 27, lineHeight: 1.32, fontStyle: "italic", color: INK_2 },
-            fitDek(card.dek),
-          ),
-        ],
-      ),
-      el("div", {
-        position: "absolute",
-        left: MARGIN,
-        right: MARGIN,
-        top: 530,
-        height: 1,
-        background: INK,
-      }),
-      el(
-        "div",
-        {
-          position: "absolute",
-          left: MARGIN,
-          top: 552,
-          fontSize: 28,
-          color: INK,
-          fontVariantNumeric: "oldstyle-nums",
-        },
-        card.when ?? (card.span ? formatYearSpan(card.span[0], card.span[1]) : "3400 BCE to today"),
-      ),
-      el(
-        "div",
-        {
-          position: "absolute",
-          left: 470,
-          top: 584,
-          fontFamily: "Figtree, Figtree Ext",
-          fontWeight: 500,
-          fontSize: 13,
-          color: MUTED,
-          letterSpacing: "0.06em",
-        },
-        "3400 BCE",
-      ),
-      el(
-        "div",
-        {
-          position: "absolute",
-          right: MARGIN,
-          top: 584,
-          fontFamily: "Figtree, Figtree Ext",
-          fontWeight: 500,
-          fontSize: 13,
-          color: MUTED,
-          letterSpacing: "0.06em",
-        },
-        "TODAY",
-      ),
-      el(
-        "div",
-        {
-          position: "absolute",
-          right: MARGIN,
-          top: 48,
-          fontFamily: "Figtree, Figtree Ext",
-          fontWeight: 600,
-          fontSize: 15,
-          color: INK_2,
-          letterSpacing: "0.14em",
-        },
-        "PALIMPSEST.WORLD",
-      ),
+      at({ left: MARGIN + 50, top: 40, fontSize: 33, letterSpacing: "-0.01em" }, "Palimpsest"),
+      ...words,
     ],
   );
 }
@@ -436,16 +359,11 @@ export function loadOgFonts(): Font[] {
   const require = createRequire(import.meta.url);
   const news = join(dirname(require.resolve("@fontsource/newsreader/package.json")), "files");
   const fig = join(dirname(require.resolve("@fontsource/figtree/package.json")), "files");
-  const font = (
-    file: string,
-    name: string,
-    weight: 400 | 500 | 600,
-    style: "normal" | "italic",
-  ): Font => ({
+  const font = (file: string, name: string, weight: 200 | 300 | 400 | 500): Font => ({
     name,
     data: readFileSync(join(file)),
     weight,
-    style,
+    style: "normal",
   });
   // Satori picks one face per family name, so the accented subset is its own family and the
   // styles below name both (Kumārajīva, Aśmaka).
@@ -453,10 +371,10 @@ export function loadOgFonts(): Font[] {
     ["latin", ""],
     ["latin-ext", " Ext"],
   ].flatMap(([subset, suffix]) => [
-    font(join(news, `newsreader-${subset}-400-normal.woff`), `Newsreader${suffix}`, 400, "normal"),
-    font(join(news, `newsreader-${subset}-400-italic.woff`), `Newsreader${suffix}`, 400, "italic"),
-    font(join(fig, `figtree-${subset}-500-normal.woff`), `Figtree${suffix}`, 500, "normal"),
-    font(join(fig, `figtree-${subset}-600-normal.woff`), `Figtree${suffix}`, 600, "normal"),
+    font(join(news, `newsreader-${subset}-200-normal.woff`), `Newsreader${suffix}`, 200),
+    font(join(news, `newsreader-${subset}-300-normal.woff`), `Newsreader${suffix}`, 300),
+    font(join(news, `newsreader-${subset}-400-normal.woff`), `Newsreader${suffix}`, 400),
+    font(join(fig, `figtree-${subset}-500-normal.woff`), `Figtree${suffix}`, 500),
   ]);
 }
 
@@ -471,10 +389,14 @@ export async function renderOgCard(
     height: H,
     fonts,
   });
-  const svg = text.replace(
-    /<\/svg>\s*$/,
-    `${globeSvg(card, land)}${historyRuleSvg(card.span)}${markSvg()}</svg>`,
-  );
+  // The sea and the land go beneath the words, which stand on both.
+  const svg = text
+    .replace(
+      /<svg[^>]*>/,
+      (open) =>
+        `${open}<rect width="${W}" height="${H}" fill="${TEMPER_SEA[card.temper]}"/>${globeSvg(card, land)}`,
+    )
+    .replace(/<\/svg>\s*$/, `${markSvg(inkOf(card))}</svg>`);
   return sharp(Buffer.from(svg)).png({ palette: true, colours: 96, effort: 7 }).toBuffer();
 }
 
@@ -492,60 +414,59 @@ function collectCards(apiDir: string): OgCard[] {
   const read = (file: string): unknown => JSON.parse(readFileSync(join(apiDir, file), "utf8"));
   const manifest = ApiManifestSchema.parse(read("manifest.json"));
   const s = manifest.stats;
-  const allHistory: [Year, Year] = [HISTORY_START as Year, HISTORY_END as Year];
   const cards: OgCard[] = [
     {
       path: "site",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "voyage",
       kicker: "An atlas of when",
       title: "Connected world history on a globe",
       dek: `${s.politiesCount.toLocaleString("en")} realms, ${s.citiesCount.toLocaleString("en")} cities and ${s.languagesCount.toLocaleString("en")} languages across 5,400 years, told from many sides at once, with every claim cited.`,
     },
     {
       path: "explore",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "trade",
       kicker: "Explore",
       title: "Search the atlas",
       dek: `${s.dossiersCount} dossiers, ${s.trailsCount} origin trails, ${s.entitiesCount.toLocaleString("en")} people, events and works, and every realm.`,
     },
     {
       path: "polity",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "war",
       kicker: "Realms",
       title: "Every realm, from its rise to its fall",
       dek: "Kingdoms, empires, republics and confederacies, each with its rulers, its wars and its turning points.",
     },
     {
+      path: "stories",
+      temper: "plague",
+      kicker: "Short histories",
+      title: "Stories behind the map",
+      dek: "Two-to-four-minute readings on the people, plants, instruments, laws and accidents that braided the world together.",
+    },
+    {
       path: "culture",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "making",
       kicker: "Cultural almanac",
       title: "What the world was making",
       dek: "Literature, poetry, art, architecture, music and science, year by year across world history.",
     },
     {
       path: "about",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "trade",
       kicker: "About",
       title: "Why Palimpsest exists",
       dek: "A globe of connected world history where no single nation is the protagonist and every claim carries its source.",
     },
     {
       path: "ai",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "plague",
       kicker: "Method",
       title: "How AI is used here",
       dek: "What the models draft, what they never touch, and how their work is checked against the sources.",
     },
     {
       path: "credits",
-      span: allHistory,
-      when: "3400 BCE to today",
+      temper: "making",
       kicker: "Credits",
       title: "Built on open knowledge",
       dek: "The open datasets, encyclopedias, museums, archives and tools Palimpsest stands on, with their licences.",
@@ -558,9 +479,9 @@ function collectCards(apiDir: string): OgCard[] {
       kicker: "Dossier",
       title: d.title,
       dek: d.subtitle,
-      span: d.yearSpan,
+      temper: temperOf(slug, d.connections),
+      year: d.focalYear,
       coords: d.coords,
-      region: d.region,
     });
   }
   for (const t of OriginTrailsSchema.parse(read("trails.json"))) {
@@ -569,8 +490,20 @@ function collectCards(apiDir: string): OgCard[] {
       kicker: "Origin trail",
       title: t.title,
       dek: t.hook,
-      span: t.yearSpan,
+      temper: TRAIL_TEMPER[t.theme ?? "kitchen-crops"],
+      when: formatYearSpan(t.yearSpan[0], t.yearSpan[1]),
       route: t.stops.map((stop) => stop.coords),
+    });
+  }
+  for (const story of ShortHistoriesIndexSchema.parse(read("stories-index.json")).stories) {
+    cards.push({
+      path: `story/${story.slug}`,
+      kicker: "Short history",
+      title: story.title,
+      dek: story.dek,
+      temper: REGION_TEMPER[story.region],
+      when: formatYear(story.year),
+      coords: story.coords,
     });
   }
   for (const p of PolitiesIndexSchema.parse(read("polities-index.json"))) {
@@ -580,9 +513,10 @@ function collectCards(apiDir: string): OgCard[] {
       kicker: "Realm",
       title: p.name,
       dek: p.summary ?? `${p.name} on the Palimpsest globe.`,
-      span: [p.from, p.to],
+      unmarked: true,
+      temper: p.region ? REGION_TEMPER[p.region] : "voyage",
+      when: formatYearSpan(p.from, p.to),
       coords: p.coords,
-      region: p.region,
     });
   }
   for (const e of EntitySummariesSchema.parse(read("entities-index.json"))) {
@@ -591,14 +525,17 @@ function collectCards(apiDir: string): OgCard[] {
       kicker: KIND_LABEL[e.kind],
       title: e.name,
       dek: e.shortBlurb,
-      span: [e.focalYear, e.focalYear],
+      temper: REGION_TEMPER[e.region],
       when: e.dateLabel,
       coords: e.coords,
-      region: e.region,
     });
   }
   return cards;
 }
+
+const CoastSchema = z.object({
+  coordinates: z.array(z.array(z.array(z.tuple([z.number(), z.number()])))),
+});
 
 /** Render every card into `{webStatic}/og/`, a few at a time so the rasteriser's threads stay busy. */
 export async function buildOgImages(
@@ -608,9 +545,11 @@ export async function buildOgImages(
   const apiDir = join(webStatic, "api/v1");
   const cards = collectCards(apiDir).filter((c) => opts.only?.(c.path) ?? true);
   const concurrency = opts.concurrency ?? 6;
-  const land = LandOutlineSchema.parse(
-    JSON.parse(readFileSync(join(apiDir, "land.json"), "utf8")),
-  ).rings;
+  // The website's own coastline, which is in the repository, so cards have land in every build.
+  const coast = CoastSchema.parse(
+    JSON.parse(readFileSync(join(webStatic, "../src/lib/assets/coast.json"), "utf8")),
+  );
+  const land = coast.coordinates.flat();
   const fonts = loadOgFonts();
   let next = 0;
   const worker = async () => {

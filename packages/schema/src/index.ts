@@ -25,6 +25,8 @@ export {
   PostmarkDispatchSchema,
   type VoicesArchivesShard,
   VoicesArchivesShardSchema,
+  type VolumesArchivesShard,
+  VolumesArchivesShardSchema,
 } from "./archives.ts";
 export {
   type ApiManifest,
@@ -54,9 +56,12 @@ export {
   HistoricalCitiesSchema,
   type HistoricalCity,
   HistoricalCitySchema,
+  isComparisonArc,
   type LanguagePoint,
   LanguagePointSchema,
   LanguagePointsSchema,
+  type LensSpans,
+  LensSpansSchema,
   type MultilingualPerspective,
   ORIGIN_TRAIL_THEMES,
   type OriginTrail,
@@ -113,6 +118,7 @@ export {
   BeliefCorePayloadSchema,
   ConflictCorePayloadSchema,
   cityToPlaceSlug,
+  conflictYears,
   DiscoveryCorePayloadSchema,
   type DotNote,
   type DotNotesShard,
@@ -237,8 +243,10 @@ export {
   LibraryQueryResponseSchema,
   libraryBookLine,
 } from "./library.ts";
+export { ownName } from "./own-name.ts";
 export {
   LinksGraphPayloadSchema,
+  largestRealms,
   POLITY_CULTURAL_DOMAINS,
   type PolityAlmanac,
   PolityAlmanacSchema,
@@ -291,22 +299,55 @@ export {
   type WikiLink,
   WikiLinkSchema,
 } from "./provenance.ts";
+export { plainWords, titlesSimilar, warsNaming } from "./realm-wars.ts";
 export {
   buildStaticSearchCorpus,
+  PERIOD_BOOST,
   type RuntimeCapabilities,
   RuntimeCapabilitiesSchema,
   rankStaticSearch,
+  readSearchTime,
   SEARCH_DOC_KINDS,
   SEARCH_KIND_LABELS,
+  SEARCH_LIMIT_MAX,
   type SearchDocKind,
   SearchDocKindSchema,
   type SearchHit,
   SearchHitSchema,
   type SearchResponse,
   SearchResponseSchema,
+  type SearchTime,
   type StaticSearchDoc,
   sanitizeFtsQuery,
+  YEAR_HALVING,
+  YEAR_REACH,
+  YEAR_SPAN_GAP,
 } from "./search.ts";
+export {
+  EntityMapsSchema,
+  LARGEST_SHOWN,
+  type ListMaps,
+  ListMapsSchema,
+  type MapSheet,
+  NAME_SIDES,
+  type OpeningMaps,
+  OpeningMapsSchema,
+  type PointMap,
+  type RealmNotes,
+  RealmPageSchema,
+  type RealmSheet,
+  RealmSheetSchema,
+  type SheetMark,
+  ShortSheetsSchema,
+  type StorySheets,
+  StorySheetsSchema,
+  TrailPageSchema,
+  type TrailSheets,
+  type TrailWays,
+  TrailWaysSchema,
+  type YearSheet,
+  YearSheetsSchema,
+} from "./sheets.ts";
 export {
   type ShortHistoriesIndex,
   ShortHistoriesIndexSchema,
@@ -325,6 +366,7 @@ export {
   SynthesisOverlaySchema,
   verifySynthesisOverlay,
 } from "./synthesis.ts";
+export { REGION_TEMPER, TEMPER_SEA, type Temper, TRAIL_TEMPER, temperOf } from "./tempers.ts";
 export {
   addYears,
   type EraTileId,
@@ -338,10 +380,16 @@ export {
   HistoricalDateSchema,
   isoYear,
   isYearInSpan,
+  nearestWorldYear,
   SLIDER_MAX,
+  WORLD_YEARS,
   warpedSliderToYear,
+  worldYearSlug,
+  worldYearWindow,
   type Year,
   YearSchema,
   yearsBetween,
   yearToWarpedSlider,
 } from "./time.ts";
+export { bareTitle, shortTitle, titleParts } from "./titles.ts";
+export { atlasSeaOf, globeSeaOf, seaOf, washFor, washOf, washOfTone } from "./year-sea.ts";

@@ -1,5 +1,7 @@
 <script lang="ts">
 import {
+  arcMidpointAndZoom,
+  atlasSeaOf,
   archiveNoteShard,
   type ArchivesIndex,
   type AtlasIndex,
@@ -11,11 +13,13 @@ import {
   type Dossier,
   eraTileIdForYear,
   formatYear,
+  haversineKm,
   type HistoricalBeliefSite,
   type HistoricalCity,
   type HistoricalConflict,
   type HistoricalDiscovery,
   type HistoricalVoice,
+  isComparisonArc,
   isYearInSpan,
   LENS_META,
   type LanguagePoint,
@@ -24,21 +28,22 @@ import {
   type OriginTrail,
   placeNoteShard,
   type PolityIndexEntry,
-  PolityTonesSchema,
   type StoryBeacon,
   type WikiLink,
   type WorldRegion,
   type Year,
 } from "@palimpsest/schema";
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { onMount } from "svelte";
+import { onMount, untrack } from "svelte";
 import { dataUrl, resolveTilePmtilesUrl, tileOrigin } from "#lib/api.ts";
 import {
   arcEndpointsToGeoJson,
   arcsToGeoJson,
   beaconsToGeoJson,
   beliefsToGeoJson,
+  cargoToGeoJson,
+  drawnRouteToGeoJson,
   citiesToGeoJson,
   conflictsToGeoJson,
   discoveriesToGeoJson,
@@ -49,12 +54,16 @@ import {
   postmarksToGeoJson,
   voicesToGeoJson,
 } from "#lib/geo-arcs.ts";
-import { beaconColor, DIAMOND, diamondSdf, LENS_COLOR, MAP, polityToneExpression } from "#lib/glaze.ts";
+import { DIAMOND, diamondSdf, MAP, polityToneExpression } from "#lib/glaze.ts";
+import { type CargoLeg, type MapView, nearYears, type ReadingItem } from "#lib/lens-reading.ts";
 import { loadDotNote } from "#lib/notes-client.ts";
-import { placeSeaLabels, SEAS, type SeaLabel } from "#lib/seas.ts";
+import { globeRadius, onGlobe, openingZoom, type Stance, stanceOf } from "#lib/map-view.ts";
+import { placeSeaLabels, SEA_LABEL_H, seaLabelWidth, SEAS, type SeaLabel } from "#lib/seas.ts";
+import FirstLand from "./FirstLand.svelte";
 import Icon from "./Icon.svelte";
+import type { ChronicleEntry } from "#lib/lens-chronicle.ts";
 import ModelNote from "./ModelNote.svelte";
-import { loadGroundManifest, loadPolitiesIndex, normalizeLngLat } from "#lib/runtime-client.ts";
+import { loadGroundManifest, loadPolitiesIndex, loadRealmTones, normalizeLngLat } from "#lib/runtime-client.ts";
 
 interface Props {
   index: AtlasIndex;
@@ -74,15 +83,27 @@ interface Props {
   highlightedArcId: string | null;
   flyTarget: { coords: Coords; zoom: number; nonce: number } | null;
   groundPin: Coords | null;
-  drillMode: boolean;
-  onToggleDrillMode: () => void;
-  /** The map given the whole width, the side columns folded away (desktop only). */
-  fullMap?: boolean;
-  onToggleFullMap?: (() => void) | undefined;
-  onDrillGround: (coords: Coords) => void;
+  /** `land` when the map draws land at the spot, which settles small islands the outline leaves out. */
+  onDrillGround: (coords: Coords, land: boolean) => void;
   onSelectPolity?: ((name: string, coords: Coords) => void) | undefined;
   onSelectDossier: (slug: string, jumpYear?: Year) => void;
   onPeekEntity?: ((slug: string) => void) | undefined;
+  /** The entries of the lens's reading, numbered on the map as they are in the list. */
+  readingItems?: readonly ReadingItem[] | undefined;
+  /** The entry under the pointer in the list, picked out on the map. */
+  hoveredItemId?: string | null | undefined;
+  /** An entry chosen in the list: the map goes to it and opens its card. */
+  chosenItem?: { item: ReadingItem; nonce: number } | null | undefined;
+  onChooseItem?: ((item: ReadingItem) => void) | undefined;
+  /** Everyday things between two stops of their trail, drawn and named on the trade map. */
+  cargo?: readonly CargoLeg[] | undefined;
+  onSelectCargo?: ((leg: CargoLeg) => void) | undefined;
+  /** The part of the world the reader has moved to; null for the whole globe. */
+  onViewChange?: ((view: MapView | null) => void) | undefined;
+  /** While time plays: the next thing that happened, and whether time has come to it. */
+  stop?: ChronicleEntry | null;
+  stopReached?: boolean;
+  onChooseStop?: ((entry: ChronicleEntry) => void) | undefined;
 }
 
 type CatalogDotCardFields = {
@@ -201,15 +222,25 @@ const {
   highlightedArcId,
   flyTarget,
   groundPin,
-  drillMode,
-  onToggleDrillMode,
-  fullMap = false,
-  onToggleFullMap,
   onDrillGround,
   onSelectPolity,
   onSelectDossier,
   onPeekEntity,
+  readingItems = [],
+  hoveredItemId = null,
+  chosenItem = null,
+  onChooseItem,
+  cargo = [],
+  onSelectCargo,
+  onViewChange,
+  stop = null,
+  stopReached = false,
+  onChooseStop,
 }: Props = $props();
+
+/** The tile host when it is not this site, so that its connection is open before the map asks. */
+const TILES_ELSEWHERE = tileOrigin("");
+const OPENING_CENTER: Coords = [34, 24];
 
 let containerEl: HTMLDivElement | undefined = $state();
 let wrapEl: HTMLDivElement | undefined = $state();
@@ -217,6 +248,10 @@ let map: MapLibreMap | null = $state(null);
 let mapReady = $state(false);
 /** True when the map could not start, most often because the browser has no WebGL2. */
 let mapFailed = $state(false);
+/** The map's own land is on screen, or the reader has turned it; until then FirstLand stands in. */
+let landDrawn = $state(false);
+/** Where the map has moved to while FirstLand stands in, which moves with it. */
+let firstStance = $state.raw<Stance | null>(null);
 let projection = $state<"globe" | "mercator">("globe");
 /** On a phone the map tools fold behind one mark, so they never sit on the stories. */
 let loadedEraId = $state<string | null>(null);
@@ -227,11 +262,20 @@ let noteFallbackLabel = $state<string | null>(null);
 let noteLoadSeq = 0;
 let focusName = $state<string | null>(null);
 let polityLabels = $state<PolityLabel[]>([]);
-let compactLabels = $state(false);
+/** Turned or tilted away from north; only then is there a way back to offer. */
+let turned = $state(false);
 let seaLabels = $state<SeaLabel[]>([]);
 let politiesForLabels: PolityIndexEntry[] = [];
 let lastLabelKey = "";
 let rafSyncId = 0;
+let MarkerCtor: typeof Marker | null = null;
+let markers: Marker[] = [];
+/** Set while the map moves by itself (a flight to a story), so only the reader's own moves change the view. */
+let flying = false;
+/** Relief and coast detail wait for the land and the realms, so those have the connection first. */
+const FINISH_WAIT_MS = 12_000;
+let finished = false;
+let finishTimer: ReturnType<typeof setTimeout> | undefined;
 
 const propStr = (v: unknown, fb = ""): string => (v == null ? fb : String(v));
 
@@ -548,6 +592,9 @@ $effect(() => {
   });
 });
 
+/** Closer than this, a lens speaks for the part of the world on screen instead of all of it. */
+const WORLD_ZOOM = 2.9;
+
 interface PolityLabel {
   name: string;
   /** The name broken into at most two lines, so a long realm does not run across its neighbours. */
@@ -559,31 +606,25 @@ interface PolityLabel {
 }
 
 /*
- * How many realm names a view can hold: one per ~30,000 px² of map, between 5 and 14, so a phone's
+ * How many realm names a view can hold: one per ~22,000 px² of map, between 8 and 30, so a phone's
  * small globe carries a handful of names and a desktop's the full set. The first quarter are the
  * large realms, set bigger.
  */
-const LABEL_AREA_PX = 30_000;
-const LABEL_MIN = 5;
-const LABEL_MAX = 14;
-/** Below this map width the names are set smaller and less widely spaced (see `.labels.compact`). */
-const COMPACT_LABEL_WIDTH = 600;
+const LABEL_AREA_PX = 22_000;
+const LABEL_MIN = 8;
+const LABEL_MAX = 30;
 
-/*
- * Routes of the year as pale-gold hairlines that let the realms show through; the open story's own
- * routes and the one under the pointer drawn firm in cinnabar, every other route faint behind them.
- */
-/** Story marker size (§13.5): 12px, a story of this very year 14px, the open story 16px. */
+/** A story is a small white disc ringed in ink; one of this very year is filled, the open one vermilion. */
 const BEACON_RADIUS: ExpressionSpecification = [
   "interpolate",
   ["linear"],
   ["zoom"],
   1,
-  ["case", ["==", ["get", "active"], 1], 6.5, ["==", ["get", "thisYear"], 1], 5.5, 4.5],
+  ["case", ["==", ["get", "active"], 1], 5.5, 3.2],
   4,
-  ["case", ["==", ["get", "active"], 1], 8, ["==", ["get", "thisYear"], 1], 7, 6],
+  ["case", ["==", ["get", "active"], 1], 6.5, 4.2],
 ];
-/** Every marker steps back to 35% while a story is open; off-lens stories are quieter still. */
+/** With a story open the others step back; so do those the chosen subject does not touch. */
 const BEACON_OPACITY: ExpressionSpecification = [
   "case",
   ["==", ["get", "active"], 1],
@@ -595,14 +636,57 @@ const BEACON_OPACITY: ExpressionSpecification = [
   0.5,
 ];
 const BEACON_SORT: ExpressionSpecification = ["+", ["get", "lensMatch"], ["*", 2, ["get", "active"]]];
-const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 2, ["==", ["get", "quiet"], 1], 0.7, 0.9];
-const ARC_COLOR: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], MAP.rubric, MAP.arc];
+/** Routes are fine ink lines, the one being read drawn firm. */
+const ARC_WIDTH: ExpressionSpecification = ["case", ["==", ["get", "highlighted"], 1], 1.6, 0.9];
 /** Opacity at a zoom: firm when highlighted, faint when quiet, `normal` otherwise. */
 function arcOpacityAt(normal: number): ExpressionSpecification {
-  return ["case", ["==", ["get", "highlighted"], 1], 1, ["==", ["get", "quiet"], 1], 0.28, normal];
+  return ["case", ["==", ["get", "highlighted"], 1], 1, ["==", ["get", "quiet"], 1], 0.2, normal];
 }
 // MapLibre allows "zoom" only at the top of an expression, so the zoom ramp wraps the cases.
-const ARC_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 1, arcOpacityAt(0.5), 3.5, arcOpacityAt(0.75)];
+const ARC_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 1, arcOpacityAt(0.4), 3.5, arcOpacityAt(0.55)];
+
+/** One subject's own records: ink dots, firm for the year being read and faint shortly before or after. */
+function lensDots(name: string): object {
+  const ifNow = (yes: number, no: number): ExpressionSpecification => ["case", ["==", ["get", "now"], 1], yes, no];
+  return {
+    id: `${name}-dots`,
+    type: "circle",
+    source: `${name}-src`,
+    layout: { visibility: "none", "circle-sort-key": ["get", "now"] },
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, ifNow(3.8, 2.8), 6, ifNow(6, 4.6)],
+      "circle-color": MAP.ink,
+      "circle-opacity": ifNow(1, 0.35),
+      "circle-stroke-width": 1.6,
+      "circle-stroke-color": MAP.white,
+      "circle-stroke-opacity": ifNow(1, 0.5),
+    },
+  };
+}
+
+/** Waterlines, as an engraver drew them: fine rules that follow the shore and fade out to sea. */
+const WATERLINES = [3, 7, 12, 18, 25];
+/** Each rule is a stroke of the drawing colour with the sea laid back over all but its outer edge. */
+function waterLayers(year: Year): object[] {
+  const { sea, deep } = atlasSeaOf(year);
+  return WATERLINES.toReversed().flatMap((out, i) =>
+    (["rule", "water"] as const).map((part) => ({
+      id: `shore-${part}-${out}`,
+      type: "line",
+      source: "land-src",
+      "source-layer": "land",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": part === "rule" ? deep : sea,
+        "line-width": 2 * out + (part === "rule" ? 1.1 : 0),
+        "line-opacity": part === "rule" ? 0.1 + i * 0.09 : 1,
+      },
+    })),
+  );
+}
+
+/** Seven thousand languages would freckle the whole globe. */
+const LANGUAGES_FROM_ZOOM = 3.4;
 
 /** Break a long name at the space nearest its middle; short names stay on one line. */
 function labelLines(name: string): string[] {
@@ -620,9 +704,11 @@ const visibleArcs = $derived.by((): ConnectionArc[] => {
     return activeTrail.stops.flatMap((stop) => (stop.arcToNext ? [stop.arcToNext] : []));
   }
   const merged = new Map<string, ConnectionArc>();
-  for (const arc of activeDossier?.connections ?? []) merged.set(arc.id, arc);
+  for (const arc of activeDossier?.connections ?? []) {
+    if (!isComparisonArc(arc)) merged.set(arc.id, arc);
+  }
   for (const arc of index.globalArcs) {
-    if (isYearInSpan(year, arc.yearSpan, 60)) merged.set(arc.id, arc);
+    if (isYearInSpan(year, arc.yearSpan, nearYears(year))) merged.set(arc.id, arc);
   }
   const dossierIds = new Set((activeDossier?.connections ?? []).map((c) => c.id));
   return [...merged.values()].filter((arc) =>
@@ -632,6 +718,7 @@ const visibleArcs = $derived.by((): ConnectionArc[] => {
 
 const effectiveHighlightedArcId = $derived.by(() => {
   if (highlightedArcId) return highlightedArcId;
+  if (hoveredItemId?.startsWith("arc:")) return hoveredItemId.slice(4);
   if (activeTrail) {
     return (
       activeTrail.stops[trailStopIdx]?.arcToNext?.id ??
@@ -658,35 +745,6 @@ function buildPolityFilter(targetYear: Year) {
 
 function buildFocusFilter(targetYear: Year, name: string | null) {
   return ["all", buildPolityFilter(targetYear), ["==", ["get", "name"], name ?? ""]] as never;
-}
-
-/** 10° graticule, split into short segments so it bends with the globe. */
-function graticuleGeoJson() {
-  const lines: [number, number][][] = [];
-  for (let lon = -180; lon < 180; lon += 10) {
-    lines.push(Array.from({ length: 33 }, (_, i) => [lon, -80 + i * 5] as [number, number]));
-  }
-  for (let lat = -80; lat <= 80; lat += 10) {
-    lines.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat] as [number, number]));
-  }
-  return {
-    type: "Feature" as const,
-    properties: {},
-    geometry: { type: "MultiLineString" as const, coordinates: lines },
-  };
-}
-
-/** The equator, the tropics and the polar circles, drawn dashed as on old charts. */
-function parallelsGeoJson() {
-  const lats = [0, 23.44, -23.44, 66.56, -66.56];
-  return {
-    type: "Feature" as const,
-    properties: {},
-    geometry: {
-      type: "MultiLineString" as const,
-      coordinates: lats.map((lat) => Array.from({ length: 145 }, (_, i) => [-180 + i * 2.5, lat] as [number, number])),
-    },
-  };
 }
 
 function buildDetailFilter(targetYear: Year) {
@@ -723,23 +781,22 @@ function syncDataToMap() {
   }
 
   const polityFilter = buildPolityFilter(year);
-  for (const id of ["polities-fill", "polities-line"]) {
+  for (const id of ["polities-fill", "polities-rim", "polities-line"]) {
     if (map.getLayer(id)) map.setFilter(id, polityFilter);
   }
   const focusFilter = buildFocusFilter(year, focusName);
-  for (const id of ["polity-focus", "focus-ribbon", "focus-edge"]) {
-    if (map.getLayer(id)) map.setFilter(id, focusFilter);
-  }
+  if (map.getLayer("focus-edge")) map.setFilter("focus-edge", focusFilter);
 
   if (map.getLayer("detail-lines")) {
     map.setFilter("detail-lines", buildDetailFilter(year));
-    map.setLayoutProperty("detail-lines", "visibility", LENS_META[lens].showDetail ? "visible" : "none");
+    map.setLayoutProperty("detail-lines", "visibility", finished && LENS_META[lens].showDetail ? "visible" : "none");
   }
 
   setSourceData("cities-src", citiesToGeoJson(cities, year));
   setSourceData("peoples-src", peoplesToGeoJson(peoples, year));
   const foreground = activeDossier && !activeTrail ? new Set(activeDossier.connections.map((c) => c.id)) : null;
-  setSourceData("arcs-src", arcsToGeoJson(visibleArcs, effectiveHighlightedArcId, foreground));
+  setSourceData("arcs-src", arcsToGeoJson(visibleArcs, effectiveHighlightedArcId, foreground, activeTrail ? null : year));
+  setSourceData("cargo-src", cargoToGeoJson(cargo));
   setSourceData("arc-endpoints-src", arcEndpointsToGeoJson(visibleArcs));
   setSourceData("beacons-src", beaconsToGeoJson(index.beacons, year, lens, activeDossier?.slug ?? null));
   setSourceData("ground-pin-src", groundPinToGeoJson(groundPin));
@@ -760,72 +817,84 @@ function syncDataToMap() {
   }
   const cityVis = lensCfg.showCities ? "visible" : "none";
   if (map.getLayer("cities-dots")) map.setLayoutProperty("cities-dots", "visibility", cityVis);
-  if (map.getLayer("beacons-core")) {
-    const ring = beaconColor(lens) as ExpressionSpecification;
-    map.setPaintProperty("beacons-core", "circle-stroke-color", ["case", ["==", ["get", "active"], 1], "#FFFFFF", ring]);
-    map.setPaintProperty("beacons-core", "circle-color", [
-      "case",
-      ["==", ["get", "active"], 1],
-      MAP.rubric,
-      ["==", ["get", "thisYear"], 1],
-      ring,
-      "#FFFFFF",
-    ]);
-  }
-  if (map.getLayer("polities-fill")) {
-    map.setPaintProperty("polities-fill", "fill-opacity", activeDossier ? 0.45 : 0.72);
-  }
+  // The tints belong to the map of who ruled; for every other subject the land is bare plaster.
+  const washes = lens === "peoples" ? 1 : 0;
+  if (map.getLayer("polities-fill")) map.setPaintProperty("polities-fill", "fill-opacity", washes);
+  if (map.getLayer("polities-rim")) map.setPaintProperty("polities-rim", "line-opacity", washes * 0.8);
 
   const postmarkVis = lens === "voices" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["postmark-arcs-line", "postmarks-dots", "voices-halo", "voices-dots"]) {
+  for (const layerId of ["postmark-arcs-line", "postmarks-dots", "voices-dots"]) {
     if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", postmarkVis);
   }
 
   const artifactVis =
     (lens === "craft" || lens === "routes") && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["artifacts-halo", "artifacts-dots"]) {
-    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", artifactVis);
-  }
+  // While time plays the stories step aside, so the map tells one thing at a time.
+  if (map.getLayer("beacons-core")) map.setLayoutProperty("beacons-core", "visibility", stop ? "none" : "visible");
+  if (map.getLayer("artifacts-dots")) map.setLayoutProperty("artifacts-dots", "visibility", artifactVis);
 
   const conflictVis = lens === "shocks" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["conflicts-halo", "conflicts-dots"]) {
-    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", conflictVis);
-  }
+  if (map.getLayer("conflicts-dots")) map.setLayoutProperty("conflicts-dots", "visibility", conflictVis);
 
   const beliefVis = lens === "beliefs" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["beliefs-halo", "beliefs-dots"]) {
-    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", beliefVis);
-  }
+  if (map.getLayer("beliefs-dots")) map.setLayoutProperty("beliefs-dots", "visibility", beliefVis);
 
   const discoveryVis = lens === "craft" && activeTrail === null ? "visible" : "none";
-  for (const layerId of ["discoveries-halo", "discoveries-dots"]) {
-    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", discoveryVis);
-  }
+  if (map.getLayer("discoveries-dots")) map.setLayoutProperty("discoveries-dots", "visibility", discoveryVis);
 }
 
-/**
- * The opening globe on a desktop (§13.7): as large as the pane allows, up to the board's 552px,
- * centred and lifted 24px so the toolbar at the foot has room. Measured: at zoom 2.05 the globe's
- * radius is about 275px.
- */
+/** The opening globe, a little larger than its pane. */
 function frameGlobe(m: MapLibreMap) {
-  if (projection !== "globe" || window.matchMedia("(max-width: 860px)").matches) return;
+  if (projection !== "globe") return;
   const { clientWidth: w, clientHeight: h } = m.getContainer();
-  const r = Math.max(150, Math.min(276, w / 2 - 40, h / 2 - 72));
-  m.jumpTo({ zoom: 2.05 + Math.log2(r / 275), padding: { left: 0, right: 0, top: 0, bottom: 48 } });
+  m.jumpTo({ zoom: openingZoom(w, h, m.getCenter().lat, window.matchMedia("(max-width: 860px)").matches) });
 }
 
-/**
- * When a column widens (a story opens) the pane narrows under a globe framed for the wider pane,
- * and its sides were cut off. A whole-globe view (zoom under 3) shrinks to fit; a close-up of a
- * region is left alone, since there the globe is meant to fill the pane.
- */
-function keepGlobeInside(m: MapLibreMap) {
-  if (projection !== "globe" || m.getZoom() >= 3) return;
-  const { clientWidth: w, clientHeight: h } = m.getContainer();
-  const fit = 2.05 + Math.log2(Math.max(120, Math.min(w / 2 - 24, h / 2 - 56)) / 275);
-  if (m.getZoom() > fit) m.easeTo({ zoom: fit, duration: 0 });
+/** The globe's edge, a fine line in the sea's own colour, kept on it as it turns and grows. */
+let keyOpen = $state(false);
+/** What the marks on this map mean, in the order they matter. */
+const keyRows = $derived<[string, string][]>([
+  ...(lens === "peoples" ? ([["wash", "A realm, inside its border"]] as [string, string][]) : []),
+  ...(lens === "peoples"
+    ? ([
+        ["town", "A city, larger for more people"],
+        ["tongue", "Where a language is spoken"],
+      ] as [string, string][])
+    : ([
+        ["number", "In the list beside the map"],
+        ["dot", "Something from this year"],
+        ["dot faint", "Shortly before or after"],
+      ] as [string, string][])),
+  ...(visibleArcs.length > 0 ? ([["way", "A route"]] as [string, string][]) : []),
+  ["ring", "A story to open"],
+  ["here", "The one you have open"],
+]);
+const waters = $derived(atlasSeaOf(year));
+let limbEl: HTMLDivElement | undefined = $state();
+const LIMB_MAX_PX = 6000;
+function drawLimb(m: MapLibreMap) {
+  if (!limbEl) return;
+  const r = globeRadius(m.getZoom(), m.getCenter().lat, m.getContainer().clientHeight);
+  limbEl.hidden = projection !== "globe" || r > LIMB_MAX_PX || m.getPitch() > 1;
+  limbEl.style.width = `${2 * r}px`;
 }
+
+/** The globe's outline on the screen, or null on a flat or tilted map, which has none. */
+function rimOf(m: MapLibreMap) {
+  if (projection !== "globe" || m.getPitch() > 1) return null;
+  const { clientWidth: w, clientHeight: h } = m.getContainer();
+  return { x: w / 2, y: h / 2, r: globeRadius(m.getZoom(), m.getCenter().lat, h) };
+}
+
+$effect(() => {
+  if (!map || !mapReady) return;
+  const { sea, deep } = waters;
+  map.setPaintProperty("ocean", "background-color", sea);
+  for (const out of WATERLINES) {
+    map.setPaintProperty(`shore-rule-${out}`, "line-color", deep);
+    map.setPaintProperty(`shore-water-${out}`, "line-color", sea);
+  }
+});
 
 function scheduleSync() {
   if (!map || !mapReady || rafSyncId !== 0) return;
@@ -852,17 +921,198 @@ $effect(() => {
   effectiveHighlightedArcId;
   groundPin;
   focusName;
+  cargo;
+  stop;
   scheduleSync();
 });
 
 $effect(() => {
   if (!map || !mapReady || !flyTarget) return;
-  map.flyTo({ center: flyTarget.coords, zoom: flyTarget.zoom, duration: 900, essential: true });
+  flying = true;
+  map.flyTo({
+    center: flyTarget.coords,
+    zoom: flyTarget.zoom,
+    duration: 900,
+    essential: true,
+  });
 });
+
+/** The layer an entry of the reading is drawn on, and what that layer knows it by. */
+function cardForItem(item: ReadingItem): InspectionCard | null {
+  switch (item.kind) {
+    case "conflict":
+    case "belief":
+    case "voice":
+      return buildLayerInspectionCard(`${item.kind}s-dots`, { slug: item.key }, item.coords);
+    case "discovery":
+      return buildLayerInspectionCard("discoveries-dots", { slug: item.key }, item.coords);
+    case "arc": {
+      const arc = index.globalArcs.find((a) => a.id === item.key);
+      const props = arc && arcsToGeoJson([arc], null).features[0]?.properties;
+      return props ? buildLayerInspectionCard("arcs-solid", props, item.coords) : null;
+    }
+    case "letter": {
+      const sent = (archives?.postmarkDispatches ?? []).filter((d) => d.id === item.key);
+      const props = sent[0] && postmarksToGeoJson(sent, sent[0].year).features[0]?.properties;
+      return props ? buildLayerInspectionCard("postmarks-dots", props, item.coords) : null;
+    }
+    case "city": {
+      const city = cities.filter((c) => `${c.name}:${c.country}` === item.key);
+      const props = citiesToGeoJson(city, year).features[0]?.properties;
+      return props ? buildLayerInspectionCard("cities-dots", props, item.coords) : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Another year or lens: the open card belongs to the map that was. Runs before the next, which opens one. */
+$effect(() => {
+  year;
+  lens;
+  untrack(() => {
+    if (inspectionCard && inspectionCard.kind !== "city") inspectionCard = null;
+  });
+});
+
+$effect(() => {
+  if (!map || !mapReady || !chosenItem) return;
+  const { item } = chosenItem;
+  untrack(() => {
+    inspectionCard = cardForItem(item);
+    flying = true;
+    map?.flyTo({ center: item.coords, zoom: Math.max(map.getZoom(), 3), duration: 900, essential: true });
+  });
+});
+
+/**
+ * The reading's numbers and the names of things on their way, as real buttons fixed to the globe
+ * (the style carries no glyphs). MapLibre turns them with the map and hides those behind it.
+ */
+$effect(() => {
+  if (!map || !mapReady || !MarkerCtor) return;
+  const Pin = MarkerCtor;
+  const m = map;
+  const add = (coords: Coords, className: string, text: string, label: string, onPick: () => void) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = className;
+    element.textContent = text;
+    element.setAttribute("aria-label", label);
+    element.dataset.mapCover = "";
+    element.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      onPick();
+    });
+    markers.push(new Pin({ element, opacityWhenCovered: "0" }).setLngLat(coords).addTo(m));
+    return element;
+  };
+  readingItems.forEach((item, i) => {
+    const el = add(item.coords, "reading-pin", String(i + 1), `${i + 1}. ${item.title}`, () => onChooseItem?.(item));
+    el.dataset.item = item.id;
+    el.classList.toggle("near", !item.now);
+  });
+  for (const leg of cargo) {
+    const mid = arcMidpointAndZoom(leg.from, leg.to).coords;
+    add(mid, "cargo-name", leg.label, `${leg.label}: follow its trail`, () => onSelectCargo?.(leg));
+  }
+  lastLabelKey = "";
+  refreshLabels();
+  return () => {
+    for (const marker of markers) marker.remove();
+    markers = [];
+  };
+});
+
+$effect(() => {
+  const id = hoveredItemId;
+  readingItems;
+  for (const marker of markers) {
+    const el = marker.getElement();
+    if (el.dataset.item) el.classList.toggle("on", el.dataset.item === id);
+  }
+});
+
+/** Time plays: turn the globe to face the next thing, unless the reader is watching one region. */
+$effect(() => {
+  if (!map || !mapReady || !stop) return;
+  if (map.getZoom() >= WORLD_ZOOM) return;
+  const [lng, lat] = stop.ends ? arcMidpointAndZoom(...stop.ends).coords : stop.item.coords;
+  flying = true;
+  // Leaning only partway to the latitude keeps north up and the globe from rolling about.
+  map.easeTo({ center: [lng, lat * 0.6], duration: 900 });
+});
+
+const ROUTE_DRAW_MS = 1400;
+
+/** Time waits: name the thing where it happened, and draw a route from its start to its end. */
+$effect(() => {
+  if (!map || !mapReady || !MarkerCtor || !stop || !stopReached) return;
+  const entry = stop;
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "stop-mark";
+  element.dataset.mapCover = "";
+  const name = document.createElement("span");
+  name.textContent = entry.item.title;
+  name.dataset.mapCover = "";
+  element.append(name);
+  element.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    onChooseStop?.(entry);
+  });
+  // The name runs toward the middle of the map, where there is room for it.
+  element.classList.toggle("leftward", map.project(entry.item.coords).x > map.getContainer().clientWidth * 0.52);
+  const mark = new MarkerCtor({ element, opacityWhenCovered: "0" }).setLngLat(entry.item.coords).addTo(map);
+  lastLabelKey = "";
+  refreshLabels();
+  let frame = 0;
+  if (entry.ends) {
+    const [from, to] = entry.ends;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const begun = performance.now();
+    const draw = (now: number) => {
+      const share = still ? 1 : Math.min(1, Math.max(0, now - begun) / ROUTE_DRAW_MS);
+      setSourceData("stop-src", drawnRouteToGeoJson(from, to, share));
+      if (share < 1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+  }
+  return () => {
+    cancelAnimationFrame(frame);
+    mark.remove();
+    setSourceData("stop-src", { type: "FeatureCollection", features: [] });
+  };
+});
+
+/** What part of the world the pane shows, once the reader has come closer than the whole globe. */
+function currentView(m: MapLibreMap): MapView | null {
+  if (m.getZoom() < WORLD_ZOOM) return null;
+  const { lng, lat } = m.getCenter();
+  const { clientWidth: w, clientHeight: h } = m.getContainer();
+  const centre: Coords = [lng, lat];
+  const mid = m.project(m.getCenter());
+  const edge = m.unproject([mid.x, mid.y - Math.min(w, h) / 2]);
+  return { center: normalizeLngLat(lng, lat), radiusKm: Math.max(600, Math.min(6000, haversineKm(centre, [edge.lng, edge.lat]))) };
+}
+
+$effect(() => {
+  if (map && mapReady && landDrawn) map.setPaintProperty("ocean", "background-opacity", 1);
+});
+
+/** Turned on once the map has settled, or after a while for a reader who never lets it. */
+function showFinish(m: MapLibreMap) {
+  if (finished || map !== m || !mapReady) return;
+  finished = true;
+  if (m.getLayer("relief")) m.setLayoutProperty("relief", "visibility", "visible");
+  scheduleSync();
+}
 
 function setProjection(next: "globe" | "mercator") {
   projection = next;
-  if (map && mapReady) map.setProjection({ type: projection });
+  if (!map || !mapReady) return;
+  map.setProjection({ type: projection });
+  drawLimb(map);
 }
 
 /** The selected polity or the polity under the open dossier's point becomes the one strong colour on the map. */
@@ -876,7 +1126,7 @@ function refreshFocus() {
     return;
   }
   const hit = map.queryRenderedFeatures(map.project(activeDossier.coords), {
-    layers: ["polities-fill", "polity-focus"],
+    layers: ["polities-fill"],
   })[0];
   const name = hit?.properties?.name;
   focusName = typeof name === "string" ? name : null;
@@ -912,6 +1162,8 @@ function mapCovers(container: HTMLElement): Box[] {
  */
 function refreshLabels() {
   if (!map || !mapReady || politiesForLabels.length === 0) return;
+  // A name placed mid-flight stays where the map was: the Kazakh Khanate over the Netherlands.
+  if (map.isMoving()) return;
   const { clientWidth: viewW, clientHeight: viewH } = map.getContainer();
   // The map goes idle again whenever any source settles, not only after a move; placing the same
   // names for the same view twice was a large share of a cold load's main-thread time.
@@ -923,18 +1175,14 @@ function refreshLabels() {
   const candidates = politiesForLabels
     .filter((p) => p.from <= year && p.to >= year)
     .sort((a, b) => b.maxAreaKm2 - a.maxAreaKm2);
+  const rim = rimOf(map);
   const placed: (PolityLabel & { w: number; h: number })[] = [];
   const covers = mapCovers(map.getContainer());
   const limit = Math.min(LABEL_MAX, Math.max(LABEL_MIN, Math.round((viewW * viewH) / LABEL_AREA_PX)));
   const majors = Math.ceil(limit / 4);
-  const compact = viewW < COMPACT_LABEL_WIDTH;
-  compactLabels = compact;
-  // Widths of the widely spaced capitals as set in the CSS below; narrower guesses let
-  // neighbouring names overprint each other.
-  const charW = compact ? { major: 9.8, minor: 9.2 } : { major: 12.2, minor: 9.4 };
-  const lineH = compact ? { major: 16, minor: 13 } : { major: 18, minor: 14 };
-  // On phones the lens bar lies over the map's top 48px; a name under it would be half hidden.
-  const topClear = window.matchMedia("(max-width: 860px)").matches ? 48 : 0;
+  // Average widths of the letters as set in the CSS below; narrower guesses let names overprint.
+  const charW = { major: 8.2, minor: 7.2 };
+  const lineH = { major: 17, minor: 15 };
   for (const p of candidates) {
     if (placed.length >= limit) break;
     const pt = map.project(p.coords);
@@ -943,13 +1191,14 @@ function refreshLabels() {
     const lines = labelLines(p.name);
     const longest = Math.max(...lines.map((l) => l.length));
     const box = { x: pt.x, y: pt.y, w: longest * charW[size] + 10, h: lines.length * lineH[size] + 6 };
+    if (rim && !onGlobe(box, rim)) continue;
     // Half a name cut off by the map's edge reads as a different word; on a phone that is common.
     if (box.x - box.w / 2 < 0 || box.x + box.w / 2 > viewW) continue;
-    if (box.y - box.h / 2 < topClear || box.y + box.h / 2 > viewH) continue;
+    if (box.y - box.h / 2 < 0 || box.y + box.h / 2 > viewH) continue;
     if (placed.some((q) => overlaps(q, box)) || covers.some((q) => overlaps(q, box))) continue;
     // Only now the hit-test, one point at a time: it is the costly step, and most candidates
     // have already fallen off the edge or under a larger name.
-    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill", "polity-focus"] })[0];
+    const under = map.queryRenderedFeatures(pt, { layers: ["polities-fill"] })[0];
     if (under?.properties?.name !== p.name) continue;
     placed.push({ ...box, name: p.name, lines, major, focus: p.name === focusName });
   }
@@ -973,24 +1222,16 @@ function refreshSeas(taken: readonly Box[]) {
     const pt = map.project(sea.at);
     candidates.push({ name: sea.name, x: pt.x, y: pt.y, ocean: Boolean(sea.ocean) });
   }
-  seaLabels = placeSeaLabels(candidates, taken, { width, height });
+  const rim = rimOf(map);
+  const onSea = rim ? candidates.filter((s) => onGlobe({ ...s, w: seaLabelWidth(s.name, s.ocean), h: SEA_LABEL_H }, rim)) : candidates;
+  seaLabels = placeSeaLabels(onSea, taken, { width, height });
 }
 
 async function loadPolityTones(m: MapLibreMap) {
-  const res = await fetch(dataUrl("/api/v1/polity-tones.json"));
-  if (!res.ok) throw new Error(`polity-tones.json ${res.status}`);
-  const { tones } = PolityTonesSchema.parse(await res.json());
-  if (m.getLayer("polities-fill")) {
-    m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
-  }
-}
-
-function handleDrillToggle() {
-  if (!drillMode) {
-    void loadGroundManifest();
-    void loadPolitiesIndex();
-  }
-  onToggleDrillMode();
+  const tones = await loadRealmTones();
+  m.setPaintProperty("polities-fill", "fill-color", polityToneExpression(tones) as never);
+  m.setPaintProperty("polities-rim", "line-color", polityToneExpression(tones, MAP.toneEdges) as never);
+  m.setPaintProperty("polities-line", "line-color", polityToneExpression(tones, MAP.toneBorders) as never);
 }
 
 function placeHoverTip(px: number, py: number, title: string, detail: string) {
@@ -1043,10 +1284,10 @@ onMount(() => {
         maxzoom: 7,
         url: resolveTilePmtilesUrl(startEra?.file ?? index.tiles.eras[0]?.file ?? "", origin),
       },
-      "graticule-src": { type: "geojson", data: graticuleGeoJson() },
-      "parallels-src": { type: "geojson", data: parallelsGeoJson() },
       "cities-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "peoples-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "cargo-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      "stop-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "arc-endpoints-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       "postmark-arcs-src": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
@@ -1089,29 +1330,9 @@ onMount(() => {
     const initialCityVis = initialLensCfg.showCities ? "visible" : "none";
 
     const layers: object[] = [
-      { id: "ocean", type: "background", paint: { "background-color": MAP.ocean } },
-      {
-        id: "graticule",
-        type: "line",
-        source: "graticule-src",
-        paint: { "line-color": MAP.graticule, "line-width": 0.6 },
-      },
-      // The shallows: three hairlines of paler blue stepping out from every coast, read together as
-      // a soft lighter band. Thin offset lines, not one wide blurred line: a blur that wide fills
-      // every coastal pixel several times a frame, which a phone's GPU felt on each spin.
-      ...[1, 2, 3].map((n) => ({
-        id: `shallows-${n}`,
-        type: "line",
-        source: "land-src",
-        "source-layer": "land",
-        layout: { "line-join": "round" },
-        paint: {
-          "line-color": MAP.ripple,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.5, 4, 4, 7, 6],
-          "line-opacity": 0.75 - n * 0.2,
-          "line-gap-width": ["interpolate", ["linear"], ["zoom"], 1, (n - 1) * 4, 4, (n - 1) * 7, 7, (n - 1) * 10],
-        },
-      })),
+      // Clear until the map's own land is drawn: FirstLand lies beneath, and dots and routes above it.
+      { id: "ocean", type: "background", paint: { "background-color": atlasSeaOf(year).sea, "background-opacity": 0 } },
+      ...waterLayers(year),
       {
         id: "land-base",
         type: "fill",
@@ -1125,32 +1346,17 @@ onMount(() => {
         source: "polities-src",
         "source-layer": "polities",
         filter: initialPolityFilter,
-        // Soft pastel tints (§13.5): .72, stepping back to .45 while a story is open. The relief
-        // above them shades through, which stands in for the mockup's multiply blend.
-        paint: { "fill-color": MAP.tones[0], "fill-opacity": activeDossier ? 0.45 : 0.72 },
+        paint: { "fill-color": MAP.tones[0], "fill-opacity": 0 },
       },
       {
-        id: "polity-focus",
-        type: "fill",
-        source: "polities-src",
-        "source-layer": "polities",
-        filter: buildFocusFilter(year, null),
-        paint: { "fill-color": MAP.focus, "fill-opacity": 0.2 },
-      },
-      {
-        id: "focus-ribbon",
+        id: "polities-rim",
         type: "line",
         source: "polities-src",
         "source-layer": "polities",
-        filter: buildFocusFilter(year, null),
+        filter: initialPolityFilter,
         layout: { "line-join": "round" },
-        paint: {
-          "line-color": MAP.focus,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 1, 4, 4, 9, 7, 13],
-          "line-offset": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 4.5, 7, 6.5],
-          "line-blur": ["interpolate", ["linear"], ["zoom"], 1, 2, 4, 6, 7, 9],
-          "line-opacity": 0.55,
-        },
+        // The wash gathered along the inside of the border, as a brush leaves it.
+        paint: { "line-color": MAP.toneEdges[0], "line-width": 5, "line-offset": 2.5, "line-blur": 3, "line-opacity": 0 },
       },
       ...(index.tiles.reliefFile || index.tiles.reliefTemplate
         ? [
@@ -1158,8 +1364,9 @@ onMount(() => {
               id: "relief",
               type: "raster",
               source: "relief-src",
+              layout: { visibility: "none" },
               paint: {
-                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.75, 5, 0.6, 8, 0.45],
+                "raster-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.8, 4, 0.9, 8, 0.7],
                 "raster-fade-duration": 200,
               },
             },
@@ -1172,8 +1379,7 @@ onMount(() => {
         "source-layer": "polities",
         filter: initialPolityFilter,
         layout: { "line-join": "round" },
-        // A white hairline between neighbours, never a dark border.
-        paint: { "line-color": MAP.edge, "line-width": 0.9, "line-opacity": 0.95 },
+        paint: { "line-color": MAP.toneBorders[0], "line-width": 0.8, "line-opacity": 0.75 },
       },
       {
         id: "focus-edge",
@@ -1182,18 +1388,7 @@ onMount(() => {
         "source-layer": "polities",
         filter: buildFocusFilter(year, null),
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.focusEdge, "line-width": 1.4 },
-      },
-      {
-        id: "parallels",
-        type: "line",
-        source: "parallels-src",
-        paint: {
-          "line-color": MAP.arc,
-          "line-width": 0.7,
-          "line-opacity": 0.35,
-          "line-dasharray": [6, 4],
-        },
+        paint: { "line-color": MAP.ink, "line-width": 1.4 },
       },
       {
         id: "coast",
@@ -1201,7 +1396,7 @@ onMount(() => {
         source: "land-src",
         "source-layer": "land",
         layout: { "line-join": "round" },
-        paint: { "line-color": MAP.coast, "line-width": 0.6 },
+        paint: { "line-color": MAP.ink, "line-width": 0.6, "line-opacity": 0.42 },
       },
     ];
 
@@ -1213,8 +1408,8 @@ onMount(() => {
         "source-layer": "detail",
         minzoom: 8,
         filter: buildDetailFilter(year),
-        layout: { visibility: initialLensCfg.showDetail ? "visible" : "none" },
-        paint: { "line-color": MAP.hair, "line-width": 0.6, "line-opacity": 0.3 },
+        layout: { visibility: "none" },
+        paint: { "line-color": MAP.ink, "line-width": 0.6, "line-opacity": 0.3 },
       });
     }
 
@@ -1223,7 +1418,8 @@ onMount(() => {
         id: "peoples-dots",
         type: "circle",
         source: "peoples-src",
-        minzoom: 1.5,
+        // Close in, when a reader has come to look at one part of the world.
+        minzoom: LANGUAGES_FROM_ZOOM,
         layout: { visibility: initialLensCfg.showPeoples ? "visible" : "none" },
         paint: {
           "circle-radius": [
@@ -1235,8 +1431,8 @@ onMount(() => {
             6,
             ["case", ["==", ["get", "homeland"], 1], 6.5, 3.6],
           ],
-          "circle-color": LENS_COLOR.peoples,
-          "circle-opacity": ["case", ["==", ["get", "homeland"], 1], 0.85, 0.5],
+          "circle-color": MAP.ink,
+          "circle-opacity": ["case", ["==", ["get", "homeland"], 1], 0.6, 0.22],
           "circle-stroke-width": ["case", ["==", ["get", "homeland"], 1], 1.5, 0],
           "circle-stroke-color": "#FFFFFF",
         },
@@ -1247,10 +1443,10 @@ onMount(() => {
         source: "cities-src",
         layout: { visibility: initialCityVis },
         paint: {
-          // Towns are small engraved points in ink, so they never compete with the story diamonds.
+          // Towns are small engraved points, so they never compete with the stories.
           "circle-radius": ["*", ["get", "radius"], 0.62],
-          "circle-color": MAP.hair,
-          "circle-opacity": 0.7,
+          "circle-color": MAP.ink,
+          "circle-opacity": 0.55,
         },
       },
       {
@@ -1259,7 +1455,7 @@ onMount(() => {
         source: "postmark-arcs-src",
         layout: { visibility: "none", "line-cap": "round" },
         paint: {
-          "line-color": MAP.arc,
+          "line-color": MAP.ink,
           "line-width": 1.4,
           "line-opacity": 0.45,
         },
@@ -1270,7 +1466,7 @@ onMount(() => {
         source: "arcs-src",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": MAP.night,
+          "line-color": MAP.white,
           "line-width": ["case", ["==", ["get", "highlighted"], 1], 4.5, 2.5],
           "line-opacity": ["case", ["==", ["get", "highlighted"], 1], 0.35, 0],
         },
@@ -1282,7 +1478,7 @@ onMount(() => {
         filter: ["==", ["get", "dashed"], 0],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": ARC_COLOR,
+          "line-color": MAP.ink,
           "line-width": ARC_WIDTH,
           "line-opacity": ARC_OPACITY,
         },
@@ -1294,7 +1490,7 @@ onMount(() => {
         filter: ["==", ["get", "dashed"], 1],
         layout: { "line-join": "round" },
         paint: {
-          "line-color": ARC_COLOR,
+          "line-color": MAP.ink,
           "line-width": ARC_WIDTH,
           "line-opacity": ARC_OPACITY,
           "line-dasharray": [2.7, 3.2],
@@ -1306,208 +1502,27 @@ onMount(() => {
         source: "arc-endpoints-src",
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.2, 4, 3],
-          "circle-color": MAP.arc,
+          "circle-color": MAP.ink,
           "circle-stroke-width": 1,
-          "circle-stroke-color": MAP.night,
+          "circle-stroke-color": MAP.white,
           "circle-stroke-opacity": 0.5,
         },
       },
       {
-        id: "postmarks-dots",
-        type: "circle",
-        source: "postmarks-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.5],
-          "circle-color": LENS_COLOR.voices,
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
+        id: "cargo-line",
+        type: "line",
+        source: "cargo-src",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": MAP.ink, "line-width": 1.4 },
       },
       {
-        id: "artifacts-halo",
-        type: "circle",
-        source: "artifacts-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8, 6, 11],
-          "circle-color": "rgba(46, 158, 131, 0.16)",
-        },
+        id: "stop-line",
+        type: "line",
+        source: "stop-src",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": MAP.rubric, "line-width": 2 },
       },
-      {
-        id: "artifacts-dots",
-        type: "circle",
-        source: "artifacts-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.5],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            ["mint", "hoard"],
-            LENS_COLOR.routes,
-            LENS_COLOR.craft,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      },
-      {
-        id: "conflicts-halo",
-        type: "circle",
-        source: "conflicts-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
-          "circle-color": "rgba(200, 62, 43, 0.16)",
-        },
-      },
-      {
-        id: "conflicts-dots",
-        type: "circle",
-        source: "conflicts-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.8],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            "plague",
-            "#7C2D12",
-            "famine",
-            "#9A3412",
-            "disaster",
-            "#B45309",
-            LENS_COLOR.shocks,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      },
-      {
-        id: "beliefs-halo",
-        type: "circle",
-        source: "beliefs-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
-          "circle-color": "rgba(122, 63, 160, 0.16)",
-        },
-      },
-      {
-        id: "beliefs-dots",
-        type: "circle",
-        source: "beliefs-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.8],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            "script",
-            "#4F46E5",
-            "learning",
-            "#9333EA",
-            "pilgrimage",
-            "#A21CAF",
-            LENS_COLOR.beliefs,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      },
-      {
-        id: "voices-halo",
-        type: "circle",
-        source: "voices-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
-          "circle-color": "rgba(181, 61, 102, 0.16)",
-        },
-      },
-      {
-        id: "voices-dots",
-        type: "circle",
-        source: "voices-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 6.8],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            "inscription",
-            "#9D174D",
-            "travel",
-            "#BE185D",
-            "treatise",
-            "#7E22CE",
-            "poem",
-            "#C026D3",
-            LENS_COLOR.voices,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      },
-      {
-        id: "discoveries-halo",
-        type: "circle",
-        source: "discoveries-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 8.5, 6, 12],
-          "circle-color": "rgba(15, 98, 254, 0.16)",
-        },
-      },
-      {
-        id: "discoveries-dots",
-        type: "circle",
-        source: "discoveries-src",
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.6, 6, 6.8],
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            "math",
-            "#1D4ED8",
-            "science",
-            "#0F62FE",
-            "medicine",
-            "#0D9488",
-            "invention",
-            "#0284C7",
-            "art",
-            "#D97706",
-            "literature",
-            "#9333EA",
-            "philosophy",
-            "#4338CA",
-            "maverick",
-            "#E11D48",
-            LENS_COLOR.craft,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      },
-      // Stories (§13.5): a white disc ringed in the lens colour; a story of this very year filled
-      // with it; the open story vermilion in a white ring. A faint ink shadow lifts each off the land.
-      {
-        id: "beacons-halo",
-        type: "circle",
-        source: "beacons-src",
-        layout: { "circle-sort-key": BEACON_SORT },
-        paint: {
-          "circle-radius": BEACON_RADIUS,
-          "circle-color": "rgba(0, 0, 0, 0)",
-          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 4.5, 3],
-          "circle-stroke-color": MAP.focus,
-          "circle-stroke-opacity": ["*", 0.16, BEACON_OPACITY],
-          "circle-pitch-alignment": "viewport",
-        },
-      },
+      ...["postmarks", "artifacts", "conflicts", "beliefs", "voices", "discoveries"].map(lensDots),
       {
         id: "beacons-core",
         type: "circle",
@@ -1520,16 +1535,11 @@ onMount(() => {
             ["==", ["get", "active"], 1],
             MAP.rubric,
             ["==", ["get", "thisYear"], 1],
-            beaconColor(lens) as ExpressionSpecification,
-            "#FFFFFF",
+            MAP.ink,
+            MAP.white,
           ],
-          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 3, 2],
-          "circle-stroke-color": [
-            "case",
-            ["==", ["get", "active"], 1],
-            "#FFFFFF",
-            beaconColor(lens) as ExpressionSpecification,
-          ],
+          "circle-stroke-width": ["case", ["==", ["get", "active"], 1], 2, 1.4],
+          "circle-stroke-color": ["case", ["==", ["get", "active"], 1], MAP.white, MAP.ink],
           "circle-opacity": BEACON_OPACITY,
           "circle-stroke-opacity": BEACON_OPACITY,
           "circle-pitch-alignment": "viewport",
@@ -1540,13 +1550,13 @@ onMount(() => {
         type: "symbol",
         source: "ground-pin-src",
         layout: { "icon-image": DIAMOND, "icon-size": 1, "icon-allow-overlap": true, "icon-ignore-placement": true },
-        paint: { "icon-color": MAP.rubric, "icon-halo-color": MAP.edge, "icon-halo-width": 1.8 },
+        paint: { "icon-color": MAP.rubric, "icon-halo-color": MAP.white, "icon-halo-width": 1.8 },
       },
     );
 
     const m = new maplibregl.Map({
       container: containerEl,
-      center: activeDossier?.coords ?? [45, 22],
+      center: activeDossier?.coords ?? OPENING_CENTER,
       zoom: activeDossier?.zoom ?? 2.05,
       attributionControl: false,
       // Sharp on a retina desktop (2x) without asking a phone's GPU to fill 3x the pixels on
@@ -1559,6 +1569,7 @@ onMount(() => {
     });
 
     instance = m;
+    MarkerCtor = maplibregl.Marker;
     map = m;
 
     let initialized = false;
@@ -1568,6 +1579,7 @@ onMount(() => {
       m.setProjection({ type: projection });
       mapReady = true;
       if (!activeDossier) frameGlobe(m);
+      drawLimb(m);
       syncDataToMap();
       loadPolityTones(m).catch((err: unknown) => {
         console.error("Polity tones unavailable; map falls back to one tone", err);
@@ -1584,12 +1596,30 @@ onMount(() => {
       polityLabels = [];
       seaLabels = [];
     });
+    m.on("moveend", () => {
+      if (flying) {
+        flying = false;
+      } else if (initialized) onViewChange?.(currentView(m));
+    });
     m.on("idle", () => {
       refreshFocus();
       refreshLabels();
     });
     m.on("styleimagemissing", (e: { id: string }) => {
       if (e.id === DIAMOND && !m.hasImage(DIAMOND)) m.addImage(DIAMOND, diamondSdf(), { sdf: true });
+    });
+    m.on("idle", () => {
+      if (!landDrawn) landDrawn = m.queryRenderedFeatures({ layers: ["land-base"] }).length > 0;
+    });
+    m.on("move", () => {
+      if (!landDrawn) firstStance = stanceOf(m);
+      drawLimb(m);
+      turned = Math.abs(m.getBearing()) > 1 || m.getPitch() > 1;
+    });
+    m.once("idle", () => showFinish(m));
+    finishTimer = setTimeout(() => showFinish(m), FINISH_WAIT_MS);
+    m.on("movestart", (e) => {
+      if (e.originalEvent) landDrawn = true;
     });
     m.on("style.load", initMapOnce);
     m.on("load", initMapOnce);
@@ -1611,16 +1641,12 @@ onMount(() => {
 
     m.on("click", (ev) => {
       const clickedCoords = normalizeLngLat(ev.lngLat.lng, ev.lngLat.lat);
-      if (drillMode) {
-        inspectionCard = null;
-        onDrillGround(clickedCoords);
-        return;
-      }
+      const onLand = () => m.queryRenderedFeatures(ev.point, { layers: ["land-base"] }).length > 0;
       const hits = m.queryRenderedFeatures(ev.point, { layers: clickableLayers });
       const top = hits[0];
       if (!top) {
         if (inspectionCard !== null) inspectionCard = null;
-        else onDrillGround(clickedCoords);
+        else onDrillGround(clickedCoords, onLand());
         return;
       }
       const p = top.properties ?? {};
@@ -1631,7 +1657,7 @@ onMount(() => {
       if (top.layer.id === "polities-fill" && p.name) {
         inspectionCard = null;
         if (onSelectPolity) onSelectPolity(String(p.name), clickedCoords);
-        else onDrillGround(clickedCoords);
+        else onDrillGround(clickedCoords, onLand());
         return;
       }
       const nextCard = buildLayerInspectionCard(top.layer.id, p, clickedCoords);
@@ -1664,8 +1690,8 @@ onMount(() => {
     });
     observer = new ResizeObserver(() => {
       m.resize();
-      if (!readerMoved && !activeDossier) frameGlobe(m);
-      else if (!readerMoved) keepGlobeInside(m);
+      if (!flying && !readerMoved && !activeDossier) frameGlobe(m);
+      drawLimb(m);
     });
     observer.observe(containerEl);
   })().catch((err: unknown) => {
@@ -1677,6 +1703,7 @@ onMount(() => {
     active = false;
     if (rafSyncId !== 0) cancelAnimationFrame(rafSyncId);
     observer?.disconnect();
+    clearTimeout(finishTimer);
     instance?.remove();
     map = null;
     mapReady = false;
@@ -1684,15 +1711,24 @@ onMount(() => {
 });
 </script>
 
+<svelte:head>
+  {#if TILES_ELSEWHERE}<link rel="preconnect" href={TILES_ELSEWHERE} crossorigin="anonymous" />{/if}
+</svelte:head>
+
 <div
   bind:this={wrapEl}
   class="globe-wrap"
-  class:drill-mode={drillMode}
+  style:--atlas-sea={waters.sea}
+  style:--atlas-deep={waters.deep}
   role="region"
   aria-label="Map"
   onmouseleave={() => (hoverTip = null)}
 >
+  {#if !landDrawn && !mapFailed && projection === "globe"}
+    <FirstLand center={activeDossier?.coords ?? OPENING_CENTER} zoom={activeDossier?.zoom} stance={firstStance} />
+  {/if}
   <div bind:this={containerEl} class="globe-canvas" aria-label="Historical globe"></div>
+  <div bind:this={limbEl} class="limb" hidden></div>
 
   {#if mapFailed}
     <div class="map-failed" role="status">
@@ -1702,7 +1738,7 @@ onMount(() => {
     </div>
   {/if}
 
-  <div class="labels" class:compact={compactLabels} aria-hidden="true">
+  <div class="labels" aria-hidden="true">
     {#each seaLabels as sl (`${sl.name}-${sl.x}`)}
       <span class="sea-label" class:ocean={sl.ocean} style:left={`${sl.x}px`} style:top={`${sl.y}px`}>{sl.name}</span>
     {/each}
@@ -1713,66 +1749,30 @@ onMount(() => {
     {/each}
   </div>
 
-  <!-- The map toolbar (§13.7): a floating pill at the foot of the map. -->
-  <div class="map-controls" role="toolbar" aria-label="Map view" hidden={mapFailed} data-map-cover>
-    <button type="button" class="view" aria-pressed={projection === "globe"} onclick={() => setProjection("globe")}>
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
-        ><circle cx="8" cy="8" r="6.2" /><path d="M8 1.8c-2.6 2-2.6 10.4 0 12.4M8 1.8c2.6 2 2.6 10.4 0 12.4M1.8 8h12.4" /></svg
-      ><span class="vw">Globe</span>
+  <div class="nearer" role="group" aria-label="Closer or farther" hidden={mapFailed} data-map-cover>
+    <button type="button" aria-label="Closer" title="Closer" onclick={() => map?.zoomIn()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
     </button>
-    <button type="button" class="view" aria-pressed={projection === "mercator"} onclick={() => setProjection("mercator")}>
-      <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
-        ><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1" /><path d="M1.8 8h12.4M6 3.2v9.6M10 3.2v9.6" /></svg
-      ><span class="vw">Flat map</span>
+    <button type="button" aria-label="Farther" title="Farther" onclick={() => map?.zoomOut()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
     </button>
-    <i class="divider"></i>
-    <button type="button" class="tool zoom" aria-label="Zoom out" title="Zoom out" onclick={() => map?.zoomOut()}>
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
-    </button>
-    <button type="button" class="tool zoom" aria-label="Zoom in" title="Zoom in" onclick={() => map?.zoomIn()}>
-      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6 2v8" /></svg>
-    </button>
-    <i class="divider zoom"></i>
-    <button type="button" class="tool" aria-label="Turn north up" title="North up" onclick={() => map?.resetNorthPitch()}>
-      <Icon name="north" size={16} />
-    </button>
-    <button
-      type="button"
-      class="tool"
-      aria-pressed={drillMode}
-      aria-label="Look beneath a spot: click the map to see every state that held it"
-      title="Look beneath a spot"
-      onclick={handleDrillToggle}
-    >
-      <Icon name="beneath" size={16} />
-    </button>
-    {#if onToggleFullMap}
-      <i class="divider full"></i>
-      <button
-        type="button"
-        class="tool full"
-        aria-pressed={fullMap}
-        aria-label={fullMap ? "Show the columns again" : "Full map"}
-        title={fullMap ? "Show the columns again" : "Full map"}
-        onclick={onToggleFullMap}
-      >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"
-          >{#if fullMap}<path d="M5 1.5v3.5H1.5M9 1.5v3.5h3.5M5 12.5V9H1.5M9 12.5V9h3.5" />{:else}<path
-              d="M1.5 5V1.5H5M12.5 5V1.5H9M1.5 9v3.5H5M12.5 9v3.5H9"
-            />{/if}</svg
-        >
-      </button>
-    {/if}
   </div>
 
-  <!-- Phones: the credit line is folded behind one word, so it does not lie across the map. -->
-  <p class="map-credit">
-    {#if focusName}
-      <span class="focus-swatch" aria-hidden="true"></span>
-      <span>In focus: <strong>{focusName}</strong> · </span>
+  <div class="foot">
+    <div class="ways" hidden={mapFailed} data-map-cover>
+      <button type="button" onclick={() => setProjection(projection === "globe" ? "mercator" : "globe")}
+        >{projection === "globe" ? "Flat map" : "Globe"}</button
+      >
+      {#if turned}<button type="button" onclick={() => map?.resetNorthPitch()}>North up</button>{/if}
+      <button type="button" aria-expanded={keyOpen} aria-controls="map-key" onclick={() => (keyOpen = !keyOpen)}>Key</button>
+    </div>
+    <p class="credit">Borders: Cliopatria, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? ". Relief: Natural Earth" : ""}. <a href="/credits">Credits</a></p>
+    {#if keyOpen}
+      <ul class="key" id="map-key" data-map-cover>
+        {#each keyRows as [mark, says] (mark)}<li><i class={mark}></i>{says}</li>{/each}
+      </ul>
     {/if}
-    <span>Borders: Cliopatria, CC BY 4.0{index.tiles.reliefFile || index.tiles.reliefTemplate ? " · Relief: Natural Earth" : ""} · <a href="/credits">Credits</a></span>
-  </p>
+  </div>
 
   {#if inspectionCard}
     {@const drillCoords = inspectionCard.coords}
@@ -1805,7 +1805,7 @@ onMount(() => {
         <ModelNote certainty="may" />
       {:else if inspectionCard.kind === "artifact"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill" class:mint={inspectionCard.artifactKind === "mint" || inspectionCard.artifactKind === "hoard"}>
+          <span class="inspect-pill">
             {inspectionCard.providerLabel}
           </span>
           <span class="inspect-repo">{inspectionCard.repository}</span>
@@ -1815,7 +1815,7 @@ onMount(() => {
             decoding="async"
             src={inspectionCard.thumbUrl}
             alt={inspectionCard.name}
-            class="inspect-thumb"
+            class="inspect-thumb gz-pic"
             loading="lazy"
           />
         {/if}
@@ -1888,7 +1888,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "conflict"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill shock">{inspectionCard.conflictKind}</span>
+          <span class="inspect-pill">{inspectionCard.conflictKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.belligerents}</p>
@@ -1899,7 +1899,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "belief"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill belief">{inspectionCard.beliefKind}</span>
+          <span class="inspect-pill">{inspectionCard.beliefKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.tradition}</p>
@@ -1910,7 +1910,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "voice"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill voice">{inspectionCard.voiceKind}</span>
+          <span class="inspect-pill">{inspectionCard.voiceKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.author} · {inspectionCard.work}</p>
@@ -1920,7 +1920,7 @@ onMount(() => {
         {/if}
       {:else if inspectionCard.kind === "discovery"}
         <div class="inspect-badge-row">
-          <span class="inspect-pill discovery">{inspectionCard.discoveryKind}</span>
+          <span class="inspect-pill">{inspectionCard.discoveryKind}</span>
           <span>{formatYear(inspectionCard.year)}</span>
         </div>
         <p class="inspect-meta">{inspectionCard.creator}</p>
@@ -1934,7 +1934,7 @@ onMount(() => {
       {#if activeExtras.wikipediaUrl || activeExtras.wikiLinks.length > 0}
         <div class="inspect-wiki-holes">
           {#if activeExtras.wikipediaUrl}
-            <a class="inspect-wiki-chip primary" href={activeExtras.wikipediaUrl} target="_blank" rel="noopener noreferrer">
+            <a class="inspect-wiki-chip" href={activeExtras.wikipediaUrl} target="_blank" rel="noopener noreferrer">
               Wikipedia ↗
             </a>
           {/if}
@@ -1969,7 +1969,7 @@ onMount(() => {
         class="ground-door-btn inspect-drill-btn"
         onclick={() => {
           inspectionCard = null;
-          onDrillGround(drillCoords);
+          onDrillGround(drillCoords, false);
         }}
       >
         {inspectionCard.kind === "city" ||
@@ -1997,10 +1997,21 @@ onMount(() => {
     width: 100%;
     height: 100%;
     overflow: hidden;
+    container-type: inline-size;
     background: var(--paper);
+    color: var(--ink);
   }
-  .globe-wrap.drill-mode :global(.maplibregl-canvas) {
-    cursor: crosshair;
+  .limb {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--atlas-deep);
+    border-radius: 50%;
+    opacity: 0.6;
+    pointer-events: none;
   }
   .globe-canvas {
     width: 100%;
@@ -2035,194 +2046,271 @@ onMount(() => {
     pointer-events: none;
     z-index: 3;
   }
-  /* Realm names (§13.5): Newsreader small capitals, widely spaced, in a soft white halo; the great
-     realms a step larger. */
+  /* Realm names, lettered on the map: the great realms a step larger. */
   .polity-label {
     position: absolute;
     transform: translate(-50%, -50%);
-    font-family: var(--serif);
-    font-size: var(--fs-micro);
+    font-family: var(--sans);
+    font-size: var(--fs-mapname);
     font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: 0.2em;
+    line-height: 1.18;
+    letter-spacing: 0.03em;
     text-align: center;
-    text-transform: uppercase;
-    color: var(--map-label);
+    color: #2b2f35;
     white-space: nowrap;
-    text-shadow:
-      0 0 2px var(--map-halo),
-      0 0 5px var(--map-halo);
+    text-shadow: var(--halo);
   }
   .polity-label.major {
     font-size: var(--fs-label);
   }
-  /* Phones: closer-set, so a name fits its realm on a small globe. */
-  .labels.compact .polity-label {
-    letter-spacing: 0.14em;
-  }
-  .labels.compact .sea-label {
-    font-size: var(--fs-data);
-    letter-spacing: 0.04em;
-  }
-  .labels.compact .sea-label.ocean {
-    font-size: var(--fs-data);
-    letter-spacing: 0.085em;
-  }
   .polity-label.focus {
-    color: var(--rubric-ink);
+    color: #121417;
+    font-weight: 600;
+  }
+  /* The reading's numbers: the same figure as in the list, in a white disc ringed in the lens colour. */
+  .globe-wrap :global(.reading-pin) {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1.3px solid #121417;
+    border-radius: 50%;
+    background: #fff;
+    color: #121417;
+    font: var(--type-label);
+    font-variant-numeric: lining-nums tabular-nums;
+    cursor: pointer;
+  }
+  /* A finger needs more than the disc's 22px. */
+  .globe-wrap :global(.reading-pin)::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
+  }
+  .globe-wrap :global(.reading-pin.near) {
+    border-style: dashed;
+    color: #62676e;
+  }
+  .globe-wrap :global(.reading-pin.on),
+  .globe-wrap :global(.reading-pin:hover) {
+    z-index: 2;
+    background: #121417;
+    color: #fff;
+  }
+  /* Where time has stopped: a ring drawn once around the place, and its name. */
+  .globe-wrap :global(.stop-mark) {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1.5px solid var(--rubric);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .globe-wrap :global(.stop-mark span) {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 8px);
+    width: max-content;
+    max-width: min(200px, 42cqi);
+    transform: translateY(-50%);
+    color: var(--map-place);
+    font: var(--type-item);
+    text-align: left;
+    text-shadow: var(--halo);
+  }
+  .globe-wrap :global(.stop-mark.leftward span) {
+    right: calc(100% + 8px);
+    left: auto;
+    text-align: right;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .globe-wrap :global(.stop-mark span) {
+      animation: stop-name 500ms var(--ease) both;
+    }
+  }
+  @keyframes -global-stop-name {
+    from {
+      opacity: 0;
+    }
+  }
+  /* A thing on its way, named along its route as a map names a river. */
+  .globe-wrap :global(.cargo-name) {
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--map-place);
+    font-family: var(--serif);
+    font-size: var(--fs-small);
+    line-height: 1.1;
+    text-shadow: var(--halo);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .globe-wrap :global(.cargo-name:hover) {
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .sea-label {
     position: absolute;
     transform: translate(-50%, -50%);
     font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    color: var(--map-sea-label);
+    font-size: var(--fs-ui);
+    color: var(--atlas-deep);
     white-space: nowrap;
   }
   .sea-label.ocean {
-    font-size: var(--fs-small);
-    letter-spacing: 0.32em;
+    letter-spacing: 0.24em;
   }
-  .map-controls[hidden] {
+  .nearer {
+    position: absolute;
+    right: 16px;
+    bottom: 12px;
+    z-index: 5;
+    display: grid;
+  }
+  .nearer[hidden],
+  .ways[hidden],
+  .limb[hidden] {
     display: none;
   }
-  .globe-wrap {
-    container-type: inline-size;
-  }
-  .map-controls {
-    position: absolute;
-    left: 50%;
-    bottom: 26px;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: 2px;
+  .nearer button {
+    display: grid;
+    place-items: center;
+    width: var(--touch);
     height: var(--touch);
-    padding: 4px;
-    transform: translateX(-50%);
-    border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--paper) 95%, transparent);
-    box-shadow: var(--shadow-float);
-    white-space: nowrap;
-  }
-  .map-controls button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 36px;
     padding: 0;
     border: 0;
-    border-radius: var(--r-pill);
-    background: none;
-    font-family: var(--sans);
-    font-size: var(--fs-data);
-    font-weight: 500;
-    color: var(--ink-2);
+    background: light-dark(transparent, var(--paper));
+    color: var(--ink);
     cursor: pointer;
-    transition:
-      background var(--t-quick) var(--ease),
-      color var(--t-quick) var(--ease);
   }
-  .map-controls .view {
-    padding: 0 15px 0 13px;
-  }
-  .map-controls .tool {
-    width: 36px;
-  }
-  .map-controls svg {
+  .nearer svg {
+    width: 24px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.4;
+    stroke-width: 1.6;
   }
-  .map-controls button:hover {
-    background: var(--field);
-    color: var(--ink);
+  .nearer button:hover svg {
+    stroke-width: 2.4;
   }
-  /* The view in use is said in vermilion, as the chosen tool is; no filled button. */
-  .map-controls .view[aria-pressed="true"] {
-    color: var(--rubric-ink);
-    font-weight: 500;
-  }
-  .map-controls .tool[aria-pressed="true"] {
-    color: var(--rubric-ink);
-  }
-  /* A narrow pane (a story open on a laptop): the view buttons drop their words. */
-  @container (max-width: 520px) {
-    .map-controls .vw {
-      display: none;
-    }
-    .map-controls .view {
-      width: 36px;
-      padding: 0;
-    }
-  }
-  /* A finger needs 44px (§13.3); a mouse is fine with the tighter 36px pill. */
-  @media (pointer: coarse) {
-    .map-controls button {
-      height: var(--touch);
-    }
-    .map-controls .tool,
-    .close-mini {
-      width: var(--touch);
-      height: var(--touch);
-    }
-  }
-  .divider {
-    width: 1px;
-    height: 20px;
-    margin: 0 6px;
-    background: var(--line-2);
-  }
-  .map-credit {
+  .foot {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 4px;
-    z-index: 4;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 0 6px;
-    padding: 0 var(--s-4);
-    font-size: var(--fs-micro);
-    line-height: 1.3;
-    text-align: center;
-    color: var(--faint);
-    text-shadow: 0 0 4px var(--paper);
-    pointer-events: none;
-  }
-  .map-credit a {
-    pointer-events: auto;
-  }
-  .map-credit strong {
+    left: var(--page-x);
+    bottom: 12px;
+    z-index: 5;
+    font-family: var(--sans);
     color: var(--ink);
-    font-weight: 600;
+    /* The map is a sheet of white paper by day and by night; only by night do its tools need ground. */
+    background: light-dark(transparent, var(--paper));
+    text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
   }
-  .focus-swatch {
-    width: 12px;
+  .ways {
+    display: flex;
+    gap: 20px;
+  }
+  .ways button {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--type-word);
+    color: inherit;
+    cursor: pointer;
+  }
+  .ways button:hover,
+  .ways button[aria-expanded="true"] {
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+  }
+  .credit {
+    margin: 0;
+    font-size: var(--fs-micro);
+    line-height: 1.5;
+    color: var(--grey);
+  }
+  .credit a {
+    color: inherit;
+  }
+  .key {
+    position: absolute;
+    left: -16px;
+    bottom: calc(100% + 8px);
+    display: grid;
+    gap: 8px;
+    width: max-content;
+    max-width: 290px;
+    margin: 0;
+    padding: 14px 18px 14px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: var(--fs-label);
+    line-height: 1.4;
+    list-style: none;
+  }
+  .key li {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    align-items: center;
+  }
+  .key i {
+    justify-self: start;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .key .wash {
+    width: 16px;
     height: 12px;
-    border-radius: 4px;
-    background: var(--focus-polity);
+    border: 1px solid #7a8f82;
+    border-radius: 0;
+    background: #d6e6dc;
+  }
+  .key .number,
+  .key .ring {
+    border: 1.3px solid var(--ink);
+    background: none;
+  }
+  .key .number {
+    width: 15px;
+    height: 15px;
+  }
+  .key .town {
+    width: 6px;
+    height: 6px;
+    margin-left: 2px;
+    opacity: 0.6;
+  }
+  .key .tongue {
+    width: 5px;
+    height: 5px;
+    margin-left: 2px;
+    opacity: 0.3;
+  }
+  .key .faint {
+    opacity: 0.35;
+  }
+  .key .way {
+    width: 16px;
+    height: 1px;
+    border-radius: 0;
+  }
+  .key .here {
+    background: var(--rubric);
   }
   .inspect-card {
     position: absolute;
-    bottom: 52px;
-    left: 24px;
+    top: 16px;
+    left: var(--page-x);
     z-index: 8;
     width: min(300px, calc(100% - 48px));
     max-height: min(62vh, 460px);
     overflow-y: auto;
     background: var(--paper);
     border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: var(--shadow-pop);
-    padding: 16px 18px 14px;
+    padding: var(--s-5) var(--s-5) var(--s-4);
   }
   .inspect-head {
     display: flex;
@@ -2238,10 +2326,11 @@ onMount(() => {
     flex: none;
     width: 36px;
     height: 36px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--paper);
-    color: var(--ink-2);
+    margin: -6px -8px 0 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
     font-size: var(--fs-text);
     font-weight: 400;
     line-height: 1;
@@ -2266,32 +2355,25 @@ onMount(() => {
   .inspect-fallback {
     font: var(--type-label);
     margin: 6px 0 -2px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--lapis);
   }
   .inspect-wiki-holes {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 6px var(--s-4);
     margin-top: 10px;
   }
   .inspect-wiki-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 8px;
-    border: 1px solid var(--line-strong);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--underline);
     font-size: var(--fs-data);
     color: var(--ink);
     text-decoration: none;
   }
-  .inspect-wiki-chip.primary {
-    border-color: var(--lapis);
-    color: var(--lapis);
-  }
   .inspect-wiki-chip:hover {
-    border-color: var(--lapis);
-    color: var(--lapis);
+    border-color: var(--ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .inspect-model-note {
     margin-top: 10px;
@@ -2314,26 +2396,11 @@ onMount(() => {
     color: var(--muted);
   }
   .inspect-pill {
+    display: inline-block;
     font-weight: 600;
-    color: var(--kind-object);
+    color: var(--ink);
   }
-  .inspect-pill.mint {
-    color: var(--kind-event);
-  }
-  .inspect-pill.shock {
-    color: #c83e2b;
-    text-transform: capitalize;
-  }
-  .inspect-pill.belief {
-    color: #7a3fa0;
-    text-transform: capitalize;
-  }
-  .inspect-pill.voice {
-    color: #b53d66;
-    text-transform: capitalize;
-  }
-  .inspect-pill.discovery {
-    color: #0f62fe;
+  .inspect-pill::first-letter {
     text-transform: capitalize;
   }
   .inspect-thumb {
@@ -2403,21 +2470,20 @@ onMount(() => {
   .tip-detail {
     margin-top: 3px;
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--map-label);
   }
-  /* Phones: the pill keeps the views and the two tools; zoom is a pinch. */
   @media (max-width: 860px) {
-    .map-controls .zoom,
-    .map-controls .full {
+    .nearer {
       display: none;
     }
-  }
-  @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) {
+    .foot {
+      bottom: 4px;
+    }
     .inspect-card {
       left: 12px;
-      bottom: 52px;
+      top: 12px;
+      width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
     }
   }
 </style>

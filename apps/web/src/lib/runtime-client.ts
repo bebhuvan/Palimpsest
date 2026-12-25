@@ -29,6 +29,10 @@ import {
   type PolityBrief,
   PolityBriefSchema,
   type PolityIndexEntry,
+  type PolityTones,
+  PolityTonesSchema,
+  RealmPageSchema,
+  type RealmSheet,
   type RuntimeCapabilities,
   RuntimeCapabilitiesSchema,
   rankStaticSearch,
@@ -138,7 +142,7 @@ let politiesPromise: Promise<PolityIndexEntry[]> | null = null;
 let politiesByIdCache: ReadonlyMap<number, PolityIndexEntry> | null = null;
 let groundManifestPromise: Promise<GroundManifest> | null = null;
 const groundTileCache = new Map<string, Promise<GroundTile | null>>();
-const polityBriefCache = new Map<string, Promise<PolityBrief | null>>();
+const polityBriefCache = new Map<string, Promise<RealmRecord | null>>();
 
 interface CorpusCache {
   index: Pick<AtlasIndex, "dossiers">;
@@ -212,8 +216,14 @@ export async function findPolityEntry(slugOrName: string): Promise<PolityIndexEn
   return list.find((p) => p.name.toLowerCase() === lower);
 }
 
+/** A realm's brief, with the outlines its own page draws. */
+export interface RealmRecord {
+  brief: PolityBrief;
+  sheet: RealmSheet | null;
+}
+
 /** Fetch and memoize a compiled Tier-1 PolityBrief JSON by URL slug. */
-export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
+export function loadPolityBrief(slug: string): Promise<RealmRecord | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
   const clean = slug.trim();
   if (!clean) return Promise.resolve(null);
@@ -222,7 +232,11 @@ export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
   const promise = fetch(dataUrl(`/api/v1/polities/${encodeURIComponent(clean)}.json`))
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return PolityBriefSchema.parse(await res.json());
+      const raw: unknown = await res.json();
+      return {
+        brief: PolityBriefSchema.parse(raw),
+        sheet: RealmPageSchema.safeParse(raw).data?.page.sheet ?? null,
+      };
     })
     .catch(() => {
       polityBriefCache.delete(clean);
@@ -230,6 +244,21 @@ export function loadPolityBrief(slug: string): Promise<PolityBrief | null> {
     });
   polityBriefCache.set(clean, promise);
   return promise;
+}
+
+let realmTones: Promise<PolityTones["tones"]> | null = null;
+/** The names of the realms drawn in each of the map's tones. */
+export function loadRealmTones(): Promise<PolityTones["tones"]> {
+  realmTones ??= fetch(dataUrl("/api/v1/polity-tones.json"))
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`polity-tones.json ${res.status}`);
+      return PolityTonesSchema.parse(await res.json()).tones;
+    })
+    .catch((err: unknown) => {
+      realmTones = null;
+      throw err;
+    });
+  return realmTones;
 }
 
 /** Fetch and memoize the 0.5-degree Ground stratigraphy shard manifest. */

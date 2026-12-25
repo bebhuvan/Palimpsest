@@ -1,30 +1,17 @@
 /**
- * Glaze design constants that code (not CSS) needs: MapLibre paint values, lens swatches and the
+ * Glaze design constants that code (not CSS) needs: MapLibre paint values and the
  * reader-facing labels the boards specify. CSS custom properties in app.css hold the same colours.
  */
-import type {
-  ArcKind,
-  BridgeCard,
-  Coords,
-  InsightDiscipline,
-  MapLens,
-  WorldRegion,
+import {
+  type ArcKind,
+  type BridgeCard,
+  type InsightDiscipline,
+  type MapLens,
+  POLITY_TONE_COUNT,
+  washOfTone,
 } from "@palimpsest/schema";
 
-/**
- * Lens colours (Daylight, BUILD_PLAN.md §13): the same six hues as the --lens-* CSS tokens. They
- * mark dots, routes, rules, icons and time-bar ticks; colour means a lens and nothing else.
- */
-export const LENS_COLOR: Record<MapLens, string> = {
-  peoples: "#D99A1E",
-  routes: "#2F6FD6",
-  beliefs: "#7A55C9",
-  shocks: "#A63D2B",
-  craft: "#1F8A70",
-  voices: "#C2477F",
-};
-
-/** The lens names as the Daylight screens set them (sentence case, short enough for one line). */
+/** The lens names as the screens set them (sentence case, short enough for one line). */
 export const LENS_NAME: Record<MapLens, string> = {
   peoples: "Crowns & peoples",
   routes: "Trade & routes",
@@ -34,57 +21,25 @@ export const LENS_NAME: Record<MapLens, string> = {
   voices: "Eyewitnesses",
 };
 
+const TONES = Array.from({ length: POLITY_TONE_COUNT }, (_, tone) => washOfTone(tone));
+
 /**
- * The Daylight map: pale relief on a blue sea with lighter shallows at the coast, and realms as
- * soft pastel tints with a white hairline between them (no dark borders: the owner called coloured
- * fills with hard outlines "cartoonish"). The same values live in app.css as --map-* and --tint-*.
+ * The map as a plaster relief: white land on a very pale sea in the year's own hue (`atlasSeaOf`),
+ * realms tinted by hand in four washes, gathered a little darker inside a fine border. Everything
+ * the reader can press is ink on white; vermilion is only ever "you are here".
  */
 export const MAP = {
-  ocean: "#7EA8CB",
-  shallow: "#B7D2E8",
-  coast: "#D6E7F4",
-  land: "#F3F4EF",
-  graticule: "rgba(255,255,255,0.22)",
-  ripple: "#B7D2E8",
-  tones: ["#CFDDB2", "#C9BEE6", "#EFC3C6", "#E3C1DB", "#B9DCC6", "#BFE0DD", "#F2CFB6", "#C8D3EE"],
-  /** The tint at the frontier: the same pastels, so the edge reads as a soft change of tone. */
-  toneEdges: [
-    "#CFDDB2",
-    "#C9BEE6",
-    "#EFC3C6",
-    "#E3C1DB",
-    "#B9DCC6",
-    "#BFE0DD",
-    "#F2CFB6",
-    "#C8D3EE",
-  ],
-  /** The realm you are looking into: ink, quietly, never a lens colour. */
-  focus: "#121417",
-  night: "#FFFFFF",
-  focusEdge: "#2A2E35",
-  edge: "#FFFFFF",
-  hair: "#5D7392",
-  arc: "#5B616B",
-  label: "#5B616B",
-  /** Vermilion: the open story, "you are here". */
-  rubric: "#E0482C",
-  muted: "#9AA0A9",
+  land: "#fcfcfc",
+  tones: TONES.map((t) => t.pale),
+  toneEdges: TONES.map((t) => t.rich),
+  toneBorders: TONES.map((t) => t.strong),
+  ink: "#121417",
+  white: "#ffffff",
+  rubric: "#e5402a",
 } as const;
 
 /** Name of the one map symbol: a small diamond, drawn as a signed-distance image so paint can colour it. */
 export const DIAMOND = "palimpsest-diamond";
-
-/** Beacon fill: vermilion for the open story, the lens pigment for matches, a quiet grey otherwise. */
-export function beaconColor(lens: MapLens): unknown {
-  return [
-    "case",
-    ["==", ["get", "active"], 1],
-    MAP.rubric,
-    ["==", ["get", "lensMatch"], 1],
-    LENS_COLOR[lens],
-    MAP.muted,
-  ];
-}
 
 /**
  * A 32 px diamond as a signed distance field in MapLibre's encoding (edge at alpha 192, 8 px of
@@ -172,31 +127,3 @@ export function bridgeView(card: BridgeCard): BridgeView | null {
   }
   return { tag: "Same thread" };
 }
-
-/**
- * A region's name colour and pale wash. In Daylight colour means a lens and nothing else, so every
- * region is set in the same grey ink; the record keeps the region in words, not in hue.
- */
-const NEUTRAL_TONE = { wash: "#F5F7FA", deep: "light-dark(#6A707A, #9AA0A9)" };
-export const REGION_TONE: Record<WorldRegion, { wash: string; deep: string }> = {
-  europe: NEUTRAL_TONE,
-  americas: NEUTRAL_TONE,
-  "south-asia": NEUTRAL_TONE,
-  "central-asia-steppe": NEUTRAL_TONE,
-  "east-asia": NEUTRAL_TONE,
-  "southeast-asia-oceania": NEUTRAL_TONE,
-  "west-asia-north-africa": NEUTRAL_TONE,
-  africa: NEUTRAL_TONE,
-};
-
-/** Where each region's medallion globe turns: a rough centre of the region's land, not a capital. */
-export const REGION_CENTRE: Record<WorldRegion, Coords> = {
-  africa: [20, 2],
-  "west-asia-north-africa": [32, 28],
-  europe: [12, 50],
-  "east-asia": [115, 35],
-  "south-asia": [79, 22],
-  "southeast-asia-oceania": [115, 0],
-  "central-asia-steppe": [68, 45],
-  americas: [-80, 10],
-};

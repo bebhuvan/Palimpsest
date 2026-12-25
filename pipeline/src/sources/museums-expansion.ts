@@ -18,6 +18,8 @@ export interface MuseumArtifactSpec {
   dateLabel: string;
   yearSpan: readonly [Year, Year];
   focalYear: Year;
+  /** Keep the date given here over the museum record's, where scholarship has since moved it. */
+  keepDate?: true;
   placeName: string;
   coords: Coords;
   region: WorldRegion;
@@ -256,9 +258,10 @@ export const MUSEUM_EXPANSION_SPECS: readonly MuseumArtifactSpec[] = [
     kind: "mint",
     title: "Kushan Gold Dinar of Huvishka",
     creatorOrCulture: "India, Mathura, Kushan period",
-    dateLabel: "c. 106–149 CE",
-    yearSpan: [106, 149],
-    focalYear: 130,
+    dateLabel: "c. 154–186 CE",
+    yearSpan: [154, 186],
+    focalYear: 170,
+    keepDate: true,
     placeName: "Mathura",
     coords: [77.674, 27.492],
     region: "south-asia",
@@ -266,7 +269,7 @@ export const MUSEUM_EXPANSION_SPECS: readonly MuseumArtifactSpec[] = [
     repository: "Cleveland Museum of Art",
     museumUrl: "https://clevelandart.org/art/1999.227",
     description:
-      "High-purity Kushan gold coin minted in northern India to anchor Silk Road and Indian Ocean bullion commerce.",
+      "High-purity Kushan gold coin minted in northern India to anchor Silk Road and Indian Ocean bullion commerce. Dated here by the years of Huvishka's inscriptions; the museum's label, c. 106–149, follows an older reckoning that would put him before Kanishka's reign had ended.",
     dossierSlug: "rome-kushan-han-150",
   },
   {

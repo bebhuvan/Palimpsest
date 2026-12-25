@@ -2,7 +2,7 @@
 import type { SourceCitation } from "@palimpsest/schema";
 
 interface Props {
-  sources: readonly SourceCitation[];
+  sources: readonly Pick<SourceCitation, "id" | "title" | "url" | "license">[];
 }
 
 const { sources }: Props = $props();
@@ -30,7 +30,7 @@ const { sources }: Props = $props();
     font-variant-numeric: oldstyle-nums;
   }
   .sources ::marker {
-    color: var(--rubric-ink);
+    color: var(--muted);
     font-size: var(--fs-small);
   }
   a {
@@ -43,11 +43,10 @@ const { sources }: Props = $props();
       text-decoration-color 180ms ease;
   }
   a:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .licence {
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }

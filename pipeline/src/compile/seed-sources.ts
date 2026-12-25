@@ -121,6 +121,14 @@ export const COMMON_SOURCES = {
     license: "CC-BY-SA-4.0",
     pdBasis: "cc-by-sa",
   },
+  wpCuitlahuac: {
+    id: "wpCuitlahuac",
+    source: "wikipedia",
+    title: "Wikipedia — Cuitláhuac",
+    url: "https://en.wikipedia.org/wiki/Cuitl%C3%A1huac",
+    license: "CC-BY-SA-4.0",
+    pdBasis: "cc-by-sa",
+  },
   wpSpices: {
     id: "wpSpices",
     source: "wikipedia",

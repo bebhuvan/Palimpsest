@@ -1,12 +1,19 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AtlasIndex, LENS_META, MAP_LENSES } from "@palimpsest/schema";
+import {
+  type AtlasIndex,
+  LENS_META,
+  MAP_LENSES,
+  WORLD_YEARS,
+  worldYearSlug,
+} from "@palimpsest/schema";
 
 /** What crawlers and answer engines are told about: every page that has its own address. */
 export interface SeoCatalog {
   stats: AtlasIndex["stats"];
   dossiers: readonly { slug: string; title: string; subtitle: string }[];
   trails: readonly { slug: string; title: string; hook: string }[];
+  stories: readonly { slug: string; title: string; dek: string }[];
   entitySlugs: readonly string[];
   politySlugs: readonly string[];
 }
@@ -38,16 +45,30 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
     ...MAP_LENSES.map((lens) => `- ${LENS_META[lens].label}: ${LENS_META[lens].question}`),
     "",
     "## Start here",
-    link("Globe", `${siteUrl}/`, "the interactive 3D globe; add ?year=1543 to open at a year"),
+    link("Home", `${siteUrl}/`, "a globe of every dossier, year by year"),
+    link("Map", `${siteUrl}/atlas`, "the full interactive map; add ?year=1543 to open at a year"),
     link(
       "Explore",
       `${siteUrl}/explore`,
       "search and browse every dossier, trail, person and realm; ?q= runs a search",
     ),
+    link("Stories", `${siteUrl}/dossier`, "every dossier: one place in one year"),
+    link("Trails", `${siteUrl}/trail`, "everyday things followed back to where they began"),
     link(
       "Realms",
       `${siteUrl}/polity`,
       `directory of ${catalog.politySlugs.length.toLocaleString("en")} kingdoms, empires and republics; each has its own page at /polity/{slug}, e.g. ${siteUrl}/polity/ottoman-empire`,
+    ),
+    link(
+      "Years side by side",
+      `${siteUrl}/world`,
+      `every region in one year, who ruled, who was alive and what was made; e.g. ${siteUrl}/world/1500 or ${siteUrl}/world/500-bce`,
+    ),
+    link("People", `${siteUrl}/entity`, "everyone in the atlas by lifetime; ?alive=1500 filters"),
+    link(
+      "Short histories",
+      `${siteUrl}/stories`,
+      "two-to-four-minute readings on people, plants, instruments, laws and accidents",
     ),
     link(
       "Cultural almanac",
@@ -75,6 +96,11 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
     "How an everyday thing travelled across the world, stop by stop.",
     "",
     ...catalog.trails.map((t) => link(t.title, `${siteUrl}/trail/${t.slug}`, t.hook)),
+    "",
+    "## Short histories",
+    "Brief readings, each anchored to a year and a place.",
+    "",
+    ...catalog.stories.map((s) => link(s.title, `${siteUrl}/story/${s.slug}`, s.dek)),
     "",
     "## Data",
     link("API manifest", api("manifest.json"), "every endpoint and URL pattern, with counts"),
@@ -128,22 +154,38 @@ function formatLlmsTxt(siteUrl: string, catalog: SeoCatalog): string {
   ].join("\n");
 }
 
-function formatSitemap(siteUrl: string, lastMod: string, catalog: SeoCatalog): string {
-  const urls = [
-    `${siteUrl}/`,
-    `${siteUrl}/explore`,
-    `${siteUrl}/polity`,
-    `${siteUrl}/culture`,
-    `${siteUrl}/about`,
-    `${siteUrl}/ai`,
-    `${siteUrl}/credits`,
-    ...catalog.dossiers.map((d) => `${siteUrl}/dossier/${d.slug}`),
-    ...catalog.trails.map((t) => `${siteUrl}/trail/${t.slug}`),
-    ...catalog.politySlugs.map((slug) => `${siteUrl}/polity/${slug}`),
-    ...catalog.entitySlugs.map((slug) => `${siteUrl}/entity/${slug}`),
+function formatSitemap(
+  siteUrl: string,
+  lastChanged: ReadonlyMap<string, string>,
+  catalog: SeoCatalog,
+): string {
+  const paths = [
+    "/",
+    "/explore",
+    "/dossier",
+    "/trail",
+    "/polity",
+    "/atlas",
+    "/culture",
+    "/stories",
+    "/entity",
+    "/world",
+    "/about",
+    "/ai",
+    "/credits",
+    ...catalog.dossiers.map((d) => `/dossier/${d.slug}`),
+    ...catalog.trails.map((t) => `/trail/${t.slug}`),
+    ...catalog.stories.map((s) => `/story/${s.slug}`),
+    ...WORLD_YEARS.map((year) => `/world/${worldYearSlug(year)}`),
+    ...catalog.politySlugs.map((slug) => `/polity/${slug}`),
+    ...catalog.entitySlugs.map((slug) => `/entity/${slug}`),
   ];
-  const entries = urls
-    .map((loc) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastMod}</lastmod>\n  </url>`)
+  const entries = paths
+    .map((path) => {
+      const changed = lastChanged.get(path);
+      const lastmod = changed ? `\n    <lastmod>${changed}</lastmod>` : "";
+      return `  <url>\n    <loc>${siteUrl}${path}</loc>${lastmod}\n  </url>`;
+    })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
@@ -151,10 +193,14 @@ function formatSitemap(siteUrl: string, lastMod: string, catalog: SeoCatalog): s
 export function emitSeoFiles(
   webStatic: string,
   siteUrl: string,
-  lastMod: string,
+  lastChanged: ReadonlyMap<string, string>,
   catalog: SeoCatalog,
 ): void {
-  writeFileSync(join(webStatic, "sitemap.xml"), formatSitemap(siteUrl, lastMod, catalog), "utf8");
+  writeFileSync(
+    join(webStatic, "sitemap.xml"),
+    formatSitemap(siteUrl, lastChanged, catalog),
+    "utf8",
+  );
   writeFileSync(
     join(webStatic, "robots.txt"),
     `User-agent: *\nAllow: /\n\n# Agent & LLM guide: ${siteUrl}/llms.txt\nSitemap: ${siteUrl}/sitemap.xml\n`,

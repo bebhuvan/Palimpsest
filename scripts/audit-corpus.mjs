@@ -57,7 +57,9 @@ const TOUR_GUIDE_OPENER_RE =
   /^(?:Stand|Walk|Climb|Step|Fly|Ride|Sit|Enter|Imagine|Picture)\s+(?:at|in|on|into|onto|down|up|over|through|across|beside|the|a|an|yourself)\b/i;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const INDEX_HTML_MAX_BYTES = 275 * 1024;
-const EXPLORE_MAX_BYTES = 140 * 1024;
+// Raised from 140 KB on 2026-12-24: the page links every dossier and trail in its HTML, for search
+// engines and readers without scripts (about 53 KB of links, 25 KB compressed).
+const EXPLORE_MAX_BYTES = 170 * 1024;
 const PALIMPSEST_INDEX_MAX_BYTES = 140 * 1024;
 const BEACONS_INDEX_MAX_BYTES = 250 * 1024;
 const TRAILS_INDEX_MAX_BYTES = 250 * 1024;
@@ -1188,7 +1190,7 @@ function printScorecard(dossiersCount, entitiesCount, stats) {
     `Polity briefs: ${stats.polityBriefsTotal} total · ${stats.polityBriefsWiki} wiki-linked · ${stats.polityBriefsSynthesized} synthesized · ${stats.polityBriefsWithAlmanac} almanacs · ${stats.polityBriefsWithDeepLenses} deep-lenses · ${stats.polityBriefsWithGraphLinks} graph-links (${stats.polityBriefsWithNoLinksReason} documented-isolated) · ${stats.citiesEnriched}/${stats.citiesTotal} cities enriched (doors: ${stats.citiesWithDossierDoor} dossier, ${stats.citiesWithEntityDoor} entity) · trailStops=${stats.trailStopsWithDossier}/${stats.trailStopsTotal} dossier, ${stats.trailStopsWithEntity}/${stats.trailStopsTotal} entity · max=${kb(stats.maxPolityBriefBytes)} (<=56 KB)`,
   );
   console.log(
-    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=140 KB) · beacons=${kb(stats.beaconsIndexBytes)} (<=250 KB) · trails-index=${kb(stats.trailsIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=400 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · conflictShards=${stats.conflictShardsCount} (${stats.conflictsTotal} shocks, max=${kb(stats.maxConflictShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=140 KB)`,
+    `Payloads: atlas-index=${kb(stats.atlasIndexBytes)} (<=140 KB) · beacons=${kb(stats.beaconsIndexBytes)} (<=250 KB) · trails-index=${kb(stats.trailsIndexBytes)} (<=250 KB) · archives=${kb(stats.archivesIndexBytes)} (<=400 KB) · archiveShards=${stats.archiveShardsCount} (max=${kb(stats.maxArchiveShardBytes)} <=260 KB, litWorks=${stats.literatureWorksCount}) · conflictShards=${stats.conflictShardsCount} (${stats.conflictsTotal} shocks, max=${kb(stats.maxConflictShardBytes)} <=260 KB) · discoveryShards=${stats.discoveriesShardsCount} (${stats.discoveriesTotal} dots, max=${kb(stats.maxDiscoveriesShardBytes)} <=260 KB) · insightShards=${stats.insightShardsCount} (${stats.insightEntriesTotal} entries, max=${kb(stats.maxInsightShardBytes)} <=260 KB) · culture=${stats.cultureTotalWorks} works (${stats.cultureShardsCount} shards, density=${kb(stats.cultureDensityBytes)} <=20 KB, maxShard=${kb(stats.maxCultureShardBytes)} <=250 KB, html=${kb(stats.cultureHtmlBytes)} <=250 KB) · maxDossier=${kb(stats.maxDossierBytes)} (<=65 KB) · noteShards=${stats.noteShardsCount} (${stats.dotNotesTotal} notes, max=${kb(stats.maxNoteShardBytes)} <=260 KB) · index.html=${kb(stats.indexHtmlBytes)} (<=275 KB) · explore.html=${kb(stats.exploreHtmlBytes)} (<=170 KB)`,
   );
 }
 
@@ -1355,6 +1357,27 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
   }
 }
 
+/** A page that is live must stay: people and search engines already link to it. */
+function checkPublishedEntities(entitySlugs, defects) {
+  const file = join(ROOT, "pipeline/src/compile/catalogs/published-entities.json");
+  const gone = Object.keys(readJson(file)).filter((slug) => !entitySlugs.has(slug));
+  if (gone.length > 0)
+    defects.push(
+      `[pages] ${gone.length} live /entity pages missing: ${gone.slice(0, 12).join(", ")}`,
+    );
+}
+
+/** The early sources do not name what killed Cuitláhuac, so no page may state it as fact. */
+const CUITLAHUAC_CAUSE_RE =
+  /(?:smallpox|epidemic|outbreak)\b[^.]{0,60}(?<!probably )\b(?:killed|kills|ended|removed)\b[^.]{0,20}Cuitl[aá]huac/i;
+
+function checkCuitlahuac(dossiers, defects) {
+  for (const record of [...dossiers, ...loadJsonDir(join(API_DIR, "stories"))]) {
+    const claim = CUITLAHUAC_CAUSE_RE.exec(JSON.stringify(record));
+    if (claim) defects.push(`[claim] "${claim[0]}" stated as fact in ${record.slug}`);
+  }
+}
+
 function runAudit() {
   if (!existsSync(API_DIR)) {
     console.error(
@@ -1375,6 +1398,8 @@ function runAudit() {
   const stats = createStats();
 
   auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats);
+  checkPublishedEntities(entitySlugs, defects);
+  checkCuitlahuac(dossiers, defects);
   checkMuseumCoherence(dossiersBySlug, archives, defects, stats);
   checkEntities(entities, entitySlugs, defects, stats);
   checkTrails(entitySlugs, dossierSlugs, defects, stats);

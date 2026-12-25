@@ -807,6 +807,7 @@ export const BRAIDED_MODERN_B_SPECS: readonly CoreDossierSpec[] = [
         lenses: ["voices", "routes"],
         from: ["Cairo Tuesday Literary Salon", [31.24, 30.05]],
         to: ["New York (Al-Rabitah Mahjar)", [-74.0, 40.71]],
+        yearSpan: [1912, 1931],
         label: "May Ziadeh & Khalil Gibran Pen Friendship",
         summary:
           "Lebanese-Egyptian host May Ziadeh exchanged twenty years of incandescent Arabic literary letters with Khalil Gibran in New York without meeting in person.",

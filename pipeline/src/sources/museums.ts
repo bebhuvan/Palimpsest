@@ -2740,14 +2740,19 @@ function hydrateObjectArtifact(
 ): MuseumArtifact {
   const parsed = raw !== undefined ? parseProviderObject(spec.provider, raw) : undefined;
   if (!parsed?.ok) return buildMuseumArtifact(spec, citationId);
+  const dates = spec.keepDate
+    ? {}
+    : {
+        dateLabel: parsed.dateLabel,
+        yearSpan: resolveYearSpan(spec.yearSpan, spec.focalYear, parsed.beginYear, parsed.endYear),
+      };
   return buildMuseumArtifact(spec, citationId, {
     creatorOrCulture: parsed.culture,
-    dateLabel: parsed.dateLabel,
-    yearSpan: resolveYearSpan(spec.yearSpan, spec.focalYear, parsed.beginYear, parsed.endYear),
+    ...dates,
     medium: parsed.medium,
     repository: parsed.repository,
     museumUrl: parsed.museumUrl,
-    media: { ...parsed.media, alt: `${spec.title} (${parsed.dateLabel})` },
+    media: { ...parsed.media, alt: `${spec.title} (${dates.dateLabel ?? spec.dateLabel})` },
   });
 }
 

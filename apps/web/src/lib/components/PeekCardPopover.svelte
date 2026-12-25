@@ -7,7 +7,6 @@ function focusOnOpen(node: HTMLElement) {
   node.focus();
 }
 import EntityQuote from "./EntityQuote.svelte";
-import Icon from "./Icon.svelte";
 import ModelNote from "./ModelNote.svelte";
 import RelationName from "./RelationName.svelte";
 import {
@@ -174,15 +173,14 @@ const topRelations = $derived.by(() => {
 });
 
 
-const KIND_LABEL: Record<string, { label: string; color: string }> = {
-  person: { label: "Person", color: "var(--kind-person)" },
-  event: { label: "Event", color: "var(--kind-event)" },
-  work: { label: "Work", color: "var(--kind-object)" },
-  artifact: { label: "Object", color: "var(--kind-object)" },
-  place: { label: "Place", color: "var(--kind-polity)" },
-  polity: { label: "Polity", color: "var(--kind-polity)" },
+const KIND_LABEL: Record<string, string> = {
+  person: "Person",
+  event: "Event",
+  work: "Work",
+  artifact: "Object",
+  place: "Place",
+  polity: "Realm",
 };
-const kindMeta = $derived(KIND_LABEL[activeKind] ?? { label: activeKind, color: "var(--muted)" });
 const thumb = $derived.by(() => {
   if (record?.media && !failedThumbs[record.media.url]) return { url: record.media.url, alt: record.media.alt };
   const t = initialSummary?.thumbUrl;
@@ -202,18 +200,13 @@ const relationGroups = $derived.by(() => {
 
   <div class="peek-card" role="dialog" aria-modal="true" aria-label={activeTitle}>
     <header class="head">
-      <p class="meta">
-        <span class="gz-kicker" style:--deep={kindMeta.color}>{kindMeta.label}</span>
-        <span class="gz-aside">{[activeRegion ? REGION_LABELS[activeRegion] : "", activeDate].filter(Boolean).join(", ")}</span>
-      </p>
-      <button type="button" class="gz-medal" onclick={onClose} aria-label="Close" use:focusOnOpen>
-        <Icon name="close" size={16} />
-      </button>
+      <p class="meta">{[KIND_LABEL[activeKind] ?? activeKind, activeRegion ? REGION_LABELS[activeRegion] : "", activeDate].filter(Boolean).join(", ")}</p>
+      <button type="button" class="word" onclick={onClose} use:focusOnOpen>Close</button>
     </header>
 
     {#if history.length > 1}
       <nav class="trail" aria-label="Records you opened">
-        <button type="button" class="link" onclick={goBack}>← Back</button>
+        <button type="button" class="link" onclick={goBack}>Back</button>
         {#each history as entry, idx (entry.slug)}
           {#if idx > 0}<span class="sep" aria-hidden="true">/</span>{/if}
           {#if idx === history.length - 1}
@@ -251,7 +244,7 @@ const relationGroups = $derived.by(() => {
       </p>
 
       {#if record?.weirdFact}
-        <p class="weird-fact"><span class="gz-label">Strange truth</span> {record.weirdFact}</p>
+        <p class="weird-fact"><span class="label">Strange but true</span>{record.weirdFact}</p>
       {/if}
 
       {#if record?.modelMeta}
@@ -287,16 +280,16 @@ const relationGroups = $derived.by(() => {
 
       {#if record && (record.wikipediaUrl || (record.wikiLinks && record.wikiLinks.length > 0))}
         <section class="wiki-holes">
-          <h3 class="gz-label">Go down the rabbit hole</h3>
-          <div class="wiki-chips">
+          <h3>Read elsewhere</h3>
+          <div class="links">
             {#if record.wikipediaUrl}
-              <a class="wiki-chip primary" href={record.wikipediaUrl} target="_blank" rel="noopener noreferrer">
-                Wikipedia ↗
+              <a class="word" href={record.wikipediaUrl} target="_blank" rel="noopener noreferrer">
+                Wikipedia
               </a>
             {/if}
             {#each (record.wikiLinks ?? []).slice(0, 3) as link (link.url)}
-              <a class="wiki-chip" href={link.url} target="_blank" rel="noopener noreferrer">
-                {link.label} ↗
+              <a class="word" href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.label}
               </a>
             {/each}
           </div>
@@ -305,13 +298,13 @@ const relationGroups = $derived.by(() => {
 
       {#if record && record.relatedEntities.length > 0}
         <section class="related">
-          <h3 class="gz-label">Doors onward</h3>
+          <h3>Connected</h3>
           <ul>
             {#each record.relatedEntities.slice(0, 6) as rel (rel.slug)}
               <li>
                 <a href={`/entity/${rel.slug}`} onclick={(ev) => handleChainLink(ev, rel.slug)}>
                   <span class="rel-name">{rel.name}</span>
-                  <span class="rel-kind">{KIND_LABEL[rel.kind]?.label ?? rel.kind}</span>
+                  <span class="rel-kind">{KIND_LABEL[rel.kind] ?? rel.kind}</span>
                 </a>
               </li>
             {/each}
@@ -323,25 +316,25 @@ const relationGroups = $derived.by(() => {
     <footer class="foot">
       <a
         href={`/dossier/${primaryDossier.slug}`}
-        class="gz-action primary"
+        class="word main"
         onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
       >
-        <span class="gz-medal"><Icon name="arrow" size={17} /></span>Open the dossier
+        Read its story
       </a>
       {#if !standalone && activeCoords && onFlyTo}
         {@const coords = activeCoords}
         <button
           type="button"
-          class="gz-action"
+          class="word"
           onclick={() => {
             onFlyTo(coords, 4.6);
             onClose();
           }}
         >
-          Show on the globe
+          Show on the map
         </button>
       {/if}
-      <a href={`/entity/${slug}`} class="gz-action full">Full record</a>
+      <a href={`/entity/${slug}`} class="word">Everything about it</a>
     </footer>
   </div>
 </div>
@@ -369,32 +362,45 @@ const relationGroups = $derived.by(() => {
     display: flex;
     flex-direction: column;
     background: var(--paper);
-    border: 1px solid var(--line-strong);
-    border-top: 2px solid var(--ink);
-    border-radius: 0;
+    border: 1px solid var(--line);
     box-shadow: var(--shadow-pop);
     overflow: hidden;
   }
   .head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 20px 0;
+    align-items: baseline;
+    gap: 16px;
+    padding: 24px 28px 0;
   }
   .meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 12px;
     margin: 0;
+    font-size: var(--fs-label);
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .word {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--type-word);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .word:hover,
+  .word.main,
+  .link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.32em;
   }
   .trail {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 8px;
-    padding: 6px 20px 0;
+    padding: 6px 28px 0;
     font-size: var(--fs-data);
     color: var(--muted);
   }
@@ -408,7 +414,7 @@ const relationGroups = $derived.by(() => {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--lapis);
+    color: var(--ink);
     font-size: var(--fs-small);
     font-weight: 500;
   }
@@ -419,7 +425,7 @@ const relationGroups = $derived.by(() => {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 10px 20px 18px;
+    padding: 16px 28px 28px;
   }
   .hero {
     display: grid;
@@ -427,23 +433,22 @@ const relationGroups = $derived.by(() => {
     align-items: center;
   }
   .hero.with-thumb {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
   }
   .thumb {
-    width: 88px;
-    height: 88px;
+    width: 112px;
+    height: 140px;
     object-fit: cover;
     background: var(--field);
   }
   h2 {
-    font: var(--type-title);
     margin: 0;
-    line-height: 1.08;
+    font: var(--type-side);
+    text-wrap: balance;
   }
   .sub {
     margin: 4px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     font-weight: 400;
     color: var(--reading);
@@ -453,21 +458,20 @@ const relationGroups = $derived.by(() => {
     font-family: var(--serif);
     font-size: var(--fs-text);
     font-weight: 400;
-    line-height: 1.7;
+    line-height: 1.55;
     color: var(--reading);
   }
   .weird-fact {
-    margin: 12px 0 0;
-    padding: 8px 12px;
-    border-left: 2px solid var(--rubric);
+    margin: 24px 0 0;
     font-family: var(--serif);
     font-size: var(--fs-small);
-    line-height: 1.55;
-    color: var(--ink);
+    line-height: 1.5;
   }
-  .weird-fact .gz-label {
+  .label {
     display: block;
     margin-bottom: 2px;
+    font: var(--type-label);
+    color: var(--muted);
   }
   .peek-model {
     margin-top: 10px;
@@ -475,50 +479,28 @@ const relationGroups = $derived.by(() => {
   .peek-model :global(.model-note) {
     margin: 0;
   }
-  .wiki-holes {
-    margin-top: 16px;
+  .wiki-holes,
+  .related {
+    margin-top: 28px;
   }
-  .wiki-holes h3 {
-    margin: 0 0 6px;
-    font-family: var(--sans);
-    letter-spacing: 0;
+  h3 {
+    margin: 0 0 8px;
+    font: var(--type-heading);
   }
-  .wiki-chips {
+  .links {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-  }
-  .wiki-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 9px;
-    border: 1px solid var(--line-strong);
-    font-family: var(--serif);
-    font-size: var(--fs-data);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .wiki-chip.primary {
-    border-color: var(--lapis);
-    color: var(--lapis);
-  }
-  .wiki-chip:hover {
-    border-color: var(--lapis);
-    color: var(--lapis);
+    gap: 8px 22px;
   }
   .facts {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px 20px;
-    margin: 18px 0 0;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    margin: 28px 0 0;
   }
   .facts dt,
   .relations dt {
     font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
     color: var(--muted);
   }
   .facts dd,
@@ -529,16 +511,8 @@ const relationGroups = $derived.by(() => {
   }
   .relations {
     display: grid;
-    gap: 10px;
-    margin: 16px 0 0;
-  }
-  .related {
-    margin-top: 18px;
-  }
-  .related h3 {
-    margin: 0 0 4px;
-    font-family: var(--sans);
-    letter-spacing: 0;
+    gap: 12px;
+    margin: 20px 0 0;
   }
   .related ul {
     list-style: none;
@@ -555,7 +529,9 @@ const relationGroups = $derived.by(() => {
     color: var(--ink);
   }
   .related a:hover .rel-name {
-    color: var(--lapis);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
   }
   .rel-name {
     font-family: var(--serif);
@@ -571,12 +547,9 @@ const relationGroups = $derived.by(() => {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 18px;
-    padding: 12px 20px 16px;
+    gap: 8px 26px;
+    padding: 18px 28px 20px;
     border-top: 1px solid var(--line);
-  }
-  .full {
-    margin-left: auto;
   }
   @media (max-width: 860px) {
     .peek-layer {
@@ -584,12 +557,12 @@ const relationGroups = $derived.by(() => {
       padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
     .foot {
-      padding-bottom: calc(16px + env(safe-area-inset-bottom));
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
     }
     .peek-card {
       width: 100%;
       max-height: 88dvh;
-      border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+      border-width: 1px 0 0;
     }
   }
 </style>

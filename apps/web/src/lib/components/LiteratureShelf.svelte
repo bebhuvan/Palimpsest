@@ -69,6 +69,9 @@ $effect(() => {
     void fetchWorks(seq);
   });
 });
+
+/** "by Homer", but "Compiled by …" as it stands. */
+const byline = (author: string) => (/^(compiled|edited|translated|by) /i.test(author) ? author : `by ${author}`);
 </script>
 
 {#if quotes.length > 0}
@@ -79,9 +82,9 @@ $effect(() => {
         <blockquote class="curated-quote">
           <p>“{q.quote}”</p>
           <footer>
-            <span>{q.author} — <em>{q.workTitle}</em>{#if q.yearLabel} ({q.yearLabel}){/if}</span>
+            <span>{q.author} — <em>{q.workTitle}</em>{q.yearLabel ? ` (${q.yearLabel})` : ""}</span>
             <a href={q.url} target="_blank" rel="noopener noreferrer" class="text-link">
-              {q.sourceLabel} ↗
+              {q.sourceLabel}
             </a>
           </footer>
         </blockquote>
@@ -102,15 +105,14 @@ $effect(() => {
     <ul class="lit-list">
       {#each works as w (w.id)}
         <li class="lit-row">
-          <div class="lit-head">
-            <span class="lit-meta">{LITERATURE_REPO_LABELS[w.repository]} · {w.dateLabel} · {w.kind}</span>
-            <a href={w.url} target="_blank" rel="noopener noreferrer" class="text-link">
-              Read source ↗
-            </a>
+          <div>
+            <strong class="lit-title">{w.title}</strong>
+            <span class="lit-meta">{byline(w.author)}, {w.dateLabel}</span>
           </div>
-          <strong class="lit-title">{w.title}</strong>
-          <span class="lit-author">by {w.author}</span>
-          <p class="lit-excerpt">{w.excerpt}</p>
+          <div>
+            <p class="lit-excerpt">{w.excerpt}</p>
+            <a href={w.url} target="_blank" rel="noopener noreferrer" class="text-link">Read it at {LITERATURE_REPO_LABELS[w.repository]}</a>
+          </div>
         </li>
       {/each}
     </ul>
@@ -119,29 +121,29 @@ $effect(() => {
 
 <style>
   .lit-sec {
-    margin-top: 22px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    container-type: inline-size;
+    margin-top: clamp(40px, 5vw, 72px);
+  }
+  .lit-sec:first-child {
+    margin-top: 0;
   }
   .lit-sec .gz-label {
     margin: 0 0 10px;
   }
   .quote-list {
     display: grid;
-    gap: 12px;
+    gap: 24px;
   }
   .curated-quote {
     margin: 0;
-    padding: 10px 14px;
-    border-left: 2px solid var(--deep, var(--lapis));
-    background: var(--paper-2, rgba(0, 0, 0, 0.02));
+    max-width: 44em;
   }
   .curated-quote p {
     margin: 0 0 6px;
     font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
+    font-size: var(--fs-text);
     line-height: 1.5;
+    color: var(--ink);
   }
   .curated-quote footer {
     display: flex;
@@ -154,7 +156,6 @@ $effect(() => {
   .lit-status {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -164,42 +165,35 @@ $effect(() => {
     padding: 0;
   }
   .lit-row {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .lit-row:last-child {
-    border-bottom: none;
-  }
-  .lit-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 3px;
-  }
-  .lit-meta {
-    font: var(--type-label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
+    display: grid;
+    gap: 8px var(--gap);
+    padding: 18px 0 22px;
+    border-top: 1px solid var(--line);
   }
   .lit-title {
-    font-family: var(--serif);
-    font-size: var(--fs-text);
-    font-weight: 500;
+    display: block;
+    font: var(--type-heading);
+    text-wrap: balance;
   }
-  .lit-author {
-    margin-left: 6px;
-    font-family: var(--serif);
-    font-style: italic;
-    font-size: var(--fs-small);
-    color: var(--ink-2);
+  .lit-meta {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--sans);
+    font-size: var(--fs-label);
+    line-height: 1.45;
+    color: var(--muted);
   }
   .lit-excerpt {
-    margin: 4px 0 0;
+    margin: 0 0 8px;
+    max-width: 36em;
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.5;
-    color: var(--reading, var(--ink-2));
+  }
+  /* On a full page a work's name takes the page's own three columns. */
+  @container (min-width: 700px) {
+    .lit-row {
+      grid-template-columns: calc((100% - 8 * var(--gap)) / 3 + 2 * var(--gap)) minmax(0, 1fr);
+    }
   }
 </style>

@@ -124,15 +124,15 @@ async function remove(): Promise<void> {
     border: 0;
     appearance: none;
     background: var(--line);
-    accent-color: var(--rubric);
+    accent-color: var(--ink);
   }
   progress::-webkit-progress-bar {
     background: var(--line);
   }
   progress::-webkit-progress-value {
-    background: var(--rubric);
+    background: var(--ink);
   }
   progress::-moz-progress-bar {
-    background: var(--rubric);
+    background: var(--ink);
   }
 </style>

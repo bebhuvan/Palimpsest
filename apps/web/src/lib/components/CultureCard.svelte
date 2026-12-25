@@ -6,7 +6,6 @@ import {
   type PdBasis,
   REGION_LABELS,
 } from "@palimpsest/schema";
-import { REGION_TONE } from "#lib/glaze.ts";
 import { readableDescription, readableExcerpt, readableNote } from "#lib/culture-text.ts";
 import { polityHref } from "#lib/polity-href.ts";
 
@@ -36,8 +35,8 @@ let dialogEl = $state<HTMLDialogElement | null>(null);
 
 const globeHref = $derived(
   work.coords
-    ? `/?ground=${work.coords[1]},${work.coords[0]}&year=${work.year}`
-    : `/?year=${work.year}`,
+    ? `/atlas?ground=${work.coords[1]},${work.coords[0]}&year=${work.year}`
+    : `/atlas?year=${work.year}`,
 );
 
 /* With a picture or a description already speaking for the work, a long excerpt (often raw OCR)
@@ -74,7 +73,6 @@ const dateText = $derived(
 );
 const thumbSrc = $derived(work.imageThumbUrl ?? work.imageUrl);
 const fullImageSrc = $derived(work.imageUrl ?? work.imageThumbUrl);
-const regionTone = $derived(REGION_TONE[work.region]);
 const repository = $derived(CULTURE_REPOSITORY_LABELS[work.repository]);
 const licenceWords = $derived(LICENCE_WORDS[work.pdBasis]);
 const language = $derived.by(() => {
@@ -100,7 +98,7 @@ const doors = $derived([
 ]);
 </script>
 
-<article class="entry" class:row={variant === "row"} style:--deep={regionTone.deep}>
+<article class="entry" class:row={variant === "row"}>
   {#if thumbSrc}
     <button
       type="button"
@@ -108,7 +106,7 @@ const doors = $derived([
       onclick={() => dialogEl?.showModal()}
       aria-label={`See ${work.title} larger`}
     >
-      <img
+      <img class="gz-pic"
         src={thumbSrc}
         alt={work.imageAlt ?? `${work.title} by ${work.creator}`}
         loading="lazy"
@@ -229,7 +227,7 @@ const doors = $derived([
         <button type="button" class="text-link lightbox-close" onclick={() => dialogEl?.close()}>Close</button>
       </div>
       <div class="lightbox-frame">
-        <img src={fullImageSrc} loading="lazy" alt={work.imageAlt ?? `${work.title} by ${work.creator}`} />
+        <img class="gz-pic" src={fullImageSrc} loading="lazy" alt={work.imageAlt ?? `${work.title} by ${work.creator}`} />
       </div>
       <p class="credit">
         <a href={work.sourceUrl} target="_blank" rel="noopener noreferrer">{repository}<span aria-hidden="true"> ↗</span></a>
@@ -266,7 +264,7 @@ const doors = $derived([
     margin: 0 0 var(--s-4);
     padding: 0;
     border: 0;
-    background: var(--field);
+    background: none;
     cursor: zoom-in;
   }
   .plate img {
@@ -274,13 +272,7 @@ const doors = $derived([
     width: 100%;
     aspect-ratio: 5 / 4;
     object-fit: contain;
-    padding: 10px;
-    box-sizing: border-box;
-    background: var(--field);
-    transition: opacity var(--t-quick) ease;
-  }
-  .plate:hover img {
-    opacity: 0.92;
+    object-position: 0 100%;
   }
   .label-line {
     display: flex;
@@ -288,23 +280,18 @@ const doors = $derived([
     justify-content: space-between;
     gap: 2px 12px;
     margin: 0 0 8px;
-    font: var(--type-label);
-    letter-spacing: 0.085em;
-    text-transform: uppercase;
-  }
-  .region {
-    color: var(--deep);
-  }
-  .when {
-    color: var(--faint);
-    text-transform: none;
-    letter-spacing: 0.04em;
-    font-variant-numeric: tabular-nums;
+    font-family: var(--sans);
+    font-size: var(--fs-label);
+    line-height: 1.45;
+    color: var(--muted);
   }
   .title {
-    font: var(--type-heading);
+    font-family: var(--serif);
+    font-size: var(--fs-claim);
+    font-weight: 420;
+    line-height: 1.2;
     margin: 0;
-    letter-spacing: -0.006em;
+    letter-spacing: -0.014em;
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
@@ -314,12 +301,12 @@ const doors = $derived([
     transition: color 180ms ease;
   }
   .title a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .creator {
     margin: 6px 0 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     line-height: 1.35;
     color: var(--ink-2);
@@ -332,10 +319,9 @@ const doors = $derived([
   }
   .stanzas {
     margin: 6px 0 0;
-    padding: 2px 0 2px 14px;
-    border-left: 1px solid var(--rubric);
+    padding: 2px 0;
+    border-left: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-text);
     line-height: 1.6;
     color: var(--reading);
@@ -358,9 +344,6 @@ const doors = $derived([
     overflow-wrap: anywhere;
   }
   /* The work's own words: italic, so a quotation never reads as our description. */
-  .excerpt {
-    font-style: italic;
-  }
   .toggle {
     align-self: flex-start;
     min-height: 32px;
@@ -435,7 +418,7 @@ const doors = $derived([
     font-family: var(--sans);
     font-size: var(--fs-data);
     line-height: 1.5;
-    color: var(--faint);
+    color: var(--muted);
   }
   .credit a {
     color: var(--ink-2);
@@ -444,7 +427,7 @@ const doors = $derived([
     text-underline-offset: 3px;
   }
   .credit a:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .doors {
@@ -460,7 +443,7 @@ const doors = $derived([
     min-height: 32px;
     font-size: var(--fs-data);
     font-weight: 500;
-    color: var(--rubric-ink);
+    color: var(--muted);
   }
   .globe-link:hover {
     color: var(--ink);
@@ -491,7 +474,8 @@ const doors = $derived([
     content: "−";
   }
   .fold summary:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .more[open],
   .doors:has(.more[open]) {
@@ -512,7 +496,6 @@ const doors = $derived([
     flex: none;
     width: 4.5em;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--muted);
   }
@@ -533,10 +516,9 @@ const doors = $derived([
     max-width: min(92vw, 960px);
     max-height: 92vh;
     padding: 0;
-    border: 1px solid var(--ink);
+    border: 0;
     background: var(--paper);
     color: var(--ink);
-    box-shadow: var(--shadow-pop);
   }
   .lightbox::backdrop {
     background: rgba(11, 14, 19, 0.78);
@@ -564,7 +546,6 @@ const doors = $derived([
   .lightbox-by {
     margin: 0;
     font-family: var(--serif);
-    font-style: italic;
     font-size: var(--fs-small);
     color: var(--ink-2);
   }
@@ -575,8 +556,6 @@ const doors = $derived([
   .lightbox-frame {
     display: flex;
     justify-content: center;
-    background: var(--field);
-    padding: 8px;
   }
   .lightbox-frame img {
     display: block;

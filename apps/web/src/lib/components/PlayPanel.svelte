@@ -71,7 +71,7 @@ const latest = $derived(passed[0]);
   }
   .pause {
     font-size: var(--fs-data);
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   p {
     margin: 0;
@@ -119,7 +119,8 @@ const latest = $derived(passed[0]);
     color: var(--ink-2);
   }
   .past:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .past-year {
     font-variant-numeric: lining-nums tabular-nums;

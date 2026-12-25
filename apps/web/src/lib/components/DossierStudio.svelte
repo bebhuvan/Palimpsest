@@ -729,7 +729,8 @@ function peek(ev: MouseEvent, slug: string) {
   }
   .back:hover,
   .meta-row button:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .tools {
     display: flex;
@@ -822,7 +823,8 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink-2);
   }
   .read-foot a.culture:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .progress {
     position: absolute;
@@ -987,7 +989,8 @@ function peek(ev: MouseEvent, slug: string) {
     transition: color 180ms ease;
   }
   .deep-pull:hover .deep-pull-meta {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   /* Sections open under a firm rule, as in a book; items inside are parted by hairlines. */
   .deep-sec + .deep-sec,
@@ -1094,7 +1097,8 @@ function peek(ev: MouseEvent, slug: string) {
     cursor: pointer;
   }
   .ent-btn:hover .ent-name {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .ent-meta {
     font-size: var(--fs-data);
@@ -1196,7 +1200,8 @@ function peek(ev: MouseEvent, slug: string) {
     border-color: color-mix(in srgb, var(--medal-fill) 45%, transparent);
   }
   .conn:hover .conn-label {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .conn-text {
     display: flex;
@@ -1249,7 +1254,8 @@ function peek(ev: MouseEvent, slug: string) {
     color: var(--ink);
   }
   a.life-name:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .life-place {
     font-family: var(--serif);
@@ -1324,7 +1330,8 @@ function peek(ev: MouseEvent, slug: string) {
     line-height: 1.3;
   }
   .next-thread:hover .next-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .next-era {
     font-family: var(--serif);

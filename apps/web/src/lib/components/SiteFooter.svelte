@@ -1,137 +1,71 @@
 <script lang="ts">
-import Wordmark from "./Wordmark.svelte";
-
-const GROUPS = [
-  {
-    title: "Read",
-    links: [
-      { href: "/", label: "Home" },
-      { href: "/atlas", label: "The map" },
-      { href: "/explore#dossiers", label: "Dossiers" },
-      { href: "/polity", label: "Realm almanac" },
-      { href: "/explore#trails", label: "Origin trails" },
-      { href: "/world", label: "Years side by side" },
-      { href: "/entity", label: "People by lifetime" },
-      { href: "/culture", label: "Cultural almanac" },
-      { href: "/notebook", label: "Your notebook" },
-    ],
-  },
-  {
-    title: "How it is made",
-    links: [
-      { href: "/about", label: "About" },
-      { href: "/ai", label: "How AI is used" },
-      { href: "/credits", label: "Credits & licences" },
-      { href: "/api/v1/manifest.json", label: "Open data" },
-      { href: "https://github.com/bebhuvan/Palimpsest", label: "Source code" },
-    ],
-  },
+const LINKS = [
+  { href: "/stories", label: "Short histories" },
+  { href: "/world", label: "The world in a year" },
+  { href: "/notebook", label: "Notebook" },
+  { href: "/about", label: "About" },
+  { href: "/ai", label: "How AI is used" },
+  { href: "/credits", label: "Sources and credits" },
+  { href: "/api/v1/manifest.json", label: "Open data" },
+  { href: "https://github.com/bebhuvan/Palimpsest", label: "Source code" },
 ] as const;
 </script>
 
-<!-- The page foot: the wordmark and motto on the page's left margin, the links in two columns at its right. -->
-<footer class="site-footer">
-  <div class="inner">
-    <div class="sign">
-      <a href="/" class="brand"><Wordmark size="header" /></a>
-      <p class="motto">The world's history is braided together. Every claim here carries its source.</p>
-    </div>
-    <nav aria-label="Footer">
-      {#each GROUPS as g (g.title)}
-        <div>
-          <h2>{g.title}</h2>
-          <ul>
-            {#each g.links as l (l.href)}<li><a href={l.href}>{l.label}</a></li>{/each}
-          </ul>
-        </div>
-      {/each}
-    </nav>
-    <p class="set-in">
-      Set in Newsreader and Geist. Code MIT, content
-      <a class="licence" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-    </p>
-  </div>
+<footer>
+  <p class="line">Every place is written over.</p>
+  <nav aria-label="Footer">
+    {#each LINKS as l (l.href)}<a href={l.href}>{l.label}</a>{/each}
+  </nav>
+  <p class="licence">
+    Code is MIT, words are <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Every claim carries its source.
+  </p>
 </footer>
 
 <style>
-  .site-footer {
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px 48px;
+    margin-top: var(--space);
+    padding: 0 var(--page-x) calc(40px + env(safe-area-inset-bottom));
+  }
+  /* After a band of colour the foot follows at once. */
+  :global(body:has(.where-next)) footer {
     margin-top: var(--s-10);
   }
-  /* After a band of colour the foot follows at once; anywhere else a rule opens it. */
-  :global(body:has(.where-next)) .site-footer {
-    margin-top: 0;
-  }
-  .inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--s-9) var(--s-8);
-    /* The home indicator on a notched phone sits over the last lines unless the page clears it. */
-    padding: var(--s-10) var(--page-x) calc(var(--s-8) + env(safe-area-inset-bottom));
-  }
-  .brand {
-    display: inline-block;
-    text-decoration: none;
-  }
-  .motto {
-    max-width: 24em;
-    margin: var(--s-4) 0 0;
+  .line {
+    margin: 0;
     font-family: var(--serif);
-    font-size: var(--fs-lead);
-    line-height: 1.3;
-    text-wrap: balance;
+    font-size: var(--fs-wordmark);
+    letter-spacing: -0.018em;
   }
   nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 200px));
-    column-gap: var(--s-8);
-  }
-  h2 {
-    margin: 0 0 var(--s-2);
-    font: var(--type-label);
-    color: var(--faint);
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  li a {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 26px;
+    font-size: var(--fs-ui);
+    font-weight: 500;
+  }
+  nav a {
+    display: inline-flex;
     align-items: center;
-    min-height: 34px;
-    font-family: var(--serif);
-    font-size: var(--fs-small);
-    color: var(--ink);
-    text-decoration: none;
-    transition: color var(--t-quick) ease;
+    min-height: var(--touch);
   }
-  li a:hover {
-    color: var(--rubric-ink);
+  a:hover {
+    text-decoration: underline 1px;
+    text-underline-offset: 6px;
   }
-  .set-in {
-    grid-column: 1 / -1;
+  .licence {
+    flex-basis: 100%;
     margin: 0;
-    padding-top: var(--s-4);
-    border-top: 1px solid var(--ink);
     font-size: var(--fs-data);
     color: var(--muted);
   }
-  .licence {
+  .licence a {
     color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  @media (max-width: 860px) {
-    .inner {
-      grid-template-columns: minmax(0, 1fr);
-      padding-top: var(--s-9);
-    }
-    nav {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--s-5);
-    }
-    li a {
-      min-height: var(--touch);
-    }
+    text-decoration: underline 1px;
+    text-underline-offset: 3px;
   }
 </style>

@@ -30,7 +30,7 @@ const QUOTE_ARCHIVE_LABELS: Record<NonNullable<EntityRecord["primaryQuote"]>["ar
   .quote {
     margin: 40px 0;
     padding-left: 26px;
-    border-left: 2px solid var(--rubric);
+    border-left: 2px solid var(--line-strong);
   }
   .quote blockquote {
     font: var(--type-dek);

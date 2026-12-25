@@ -323,7 +323,7 @@ const jsonLd = {
     background: var(--rubric);
   }
   .age a:hover .track i {
-    background: var(--rubric);
+    background: var(--ink);
   }
   .other + .other {
     margin-top: var(--s-4);
@@ -341,7 +341,8 @@ const jsonLd = {
     display: none;
   }
   summary:hover h2 {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .other ol {
     columns: 3;

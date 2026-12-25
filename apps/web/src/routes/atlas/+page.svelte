@@ -1859,7 +1859,8 @@ onMount(() => {
     border-top: 1px solid var(--line);
   }
   .stories a:hover .row-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .when,
   .what {
@@ -1874,7 +1875,7 @@ onMount(() => {
     color: var(--ink-2);
   }
   .row-year.now {
-    color: var(--rubric-ink);
+    color: var(--rubric);
   }
   .gap {
     margin-top: 2px;
@@ -1921,7 +1922,8 @@ onMount(() => {
     color: var(--muted);
   }
   .another:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .chance-text {
     display: block;
@@ -1932,7 +1934,8 @@ onMount(() => {
     color: var(--reading);
   }
   .chance-text:hover .chance-year {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .quiet-link {
     margin: var(--s-6) 0 0;
@@ -1943,7 +1946,8 @@ onMount(() => {
     text-decoration: none;
   }
   .quiet-link a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .section-label {
     margin-top: var(--s-9);
@@ -1973,7 +1977,8 @@ onMount(() => {
     text-underline-offset: 4px;
   }
   .things button:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .trail-list {
     margin: 0;
@@ -1994,7 +1999,8 @@ onMount(() => {
     font-size: var(--fs-small);
   }
   .trail-row:hover .trail-item {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .trail-stops {
     font-size: var(--fs-data);

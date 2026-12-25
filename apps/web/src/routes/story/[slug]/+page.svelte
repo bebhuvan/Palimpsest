@@ -312,7 +312,8 @@ const jsonLd = $derived({
     font-size: var(--fs-item);
   }
   .door:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .door.ext {
     color: var(--ink-2);
@@ -340,7 +341,8 @@ const jsonLd = $derived({
     align-items: baseline;
   }
   .more-stories a:hover .ms-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .ms-yr {
     font-family: var(--sans);

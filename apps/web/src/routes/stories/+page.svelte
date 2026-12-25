@@ -178,7 +178,8 @@ const jsonLd = {
     text-decoration: none;
   }
   .row-main h2 a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .row-dek {
     margin: 0;

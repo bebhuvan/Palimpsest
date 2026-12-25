@@ -6,8 +6,8 @@ import SeaMap, { type SeaPlace } from "./SeaMap.svelte";
 import SiteHeader from "./SiteHeader.svelte";
 
 /**
- * The top of every page that is not a story: one flat sea from edge to edge, the page's name as
- * large as it will go, and the land it is about, or its picture (BUILD_PLAN §13.10).
+ * The top of every page that is not a story: the page's name, and the map or the picture it is
+ * about. Colour belongs to maps, so a page with neither opens on white (BUILD_PLAN §16).
  */
 interface Props {
   current?: ComponentProps<typeof SiteHeader>["current"];
@@ -69,9 +69,9 @@ function orOriginal(img: HTMLImageElement) {
 }
 </script>
 
-<header bind:this={head} class="sea-head {size}" class:tall={map !== undefined || picture} class:pictured={picture} style:--sea={TEMPER_SEA[temper]}>
+<SiteHeader {current} />
+<header bind:this={head} class="sea-head {size}" class:tall={map !== undefined || picture} class:pictured={picture} class:plain={!map && !picture} style:--sea={TEMPER_SEA[temper]}>
   {#if map}<SeaMap places={map === "world" ? [] : map} {route} {here} {words} />{/if}
-  <SiteHeader {current} over="bright" />
   {#if picture}
     <img {@attach orOriginal} decoding="async" fetchpriority="high" src={picture.image.src}
       srcset={picture.image.srcset}
@@ -104,11 +104,11 @@ function orOriginal(img: HTMLImageElement) {
     color-scheme: light;
   }
   .tall {
-    min-height: max(600px, 86vh);
+    min-height: max(520px, 86vh - var(--header-h));
   }
   .words {
     position: relative;
-    padding: calc(var(--header-h) + 72px) var(--page-x) calc(var(--page-x) * 0.72);
+    padding: 72px var(--page-x) calc(var(--page-x) * 0.72);
     pointer-events: none;
   }
   .words :global(:is(a, button)) {
@@ -127,7 +127,7 @@ function orOriginal(img: HTMLImageElement) {
     margin: 0 0 0 -0.04em;
     font-family: var(--serif);
     font-size: var(--fs-seaname);
-    font-weight: 300;
+    font-weight: 320;
     line-height: 0.94;
     letter-spacing: -0.045em;
     text-wrap: balance;
@@ -148,7 +148,7 @@ function orOriginal(img: HTMLImageElement) {
     margin-left: -0.035em;
     font-size: var(--fs-coveryear);
     font-variant-numeric: lining-nums;
-    font-weight: 200;
+    font-weight: 260;
     line-height: 0.74;
     letter-spacing: -0.065em;
   }
@@ -179,14 +179,50 @@ function orOriginal(img: HTMLImageElement) {
     right: var(--page-x);
     bottom: 0;
     width: 36vw;
-    height: calc(100% - var(--header-h) - 24px);
+    height: calc(100% - 24px);
     background: right bottom / contain no-repeat;
     object-fit: contain;
     object-position: right bottom;
   }
+  .plain {
+    min-height: 0;
+    background: none;
+    color-scheme: inherit;
+  }
+  .plain .words {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+    align-items: end;
+    padding: clamp(56px, 7.4vw, 120px) var(--page-x) clamp(20px, 2.4vw, 40px);
+  }
+  .plain .words > * {
+    grid-column: 1 / 9;
+  }
+  .plain h1:not(.year) {
+    max-width: none;
+    font-size: var(--fs-head);
+    font-weight: 330;
+    line-height: 0.98;
+    letter-spacing: -0.036em;
+  }
+  .plain .words > .more {
+    grid-column: 9 / 13;
+    grid-row: 1 / span 2;
+    padding-bottom: 0.3em;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  @media (max-width: 860px) {
+    .plain .words {
+      display: block;
+      padding-bottom: 12px;
+    }
+  }
   @media (max-width: 760px) {
     .tall {
-      min-height: 88svh;
+      min-height: calc(88svh - var(--header-h));
     }
     .words {
       padding-bottom: 28px;
@@ -204,7 +240,7 @@ function orOriginal(img: HTMLImageElement) {
       height: auto;
       aspect-ratio: auto 4 / 5;
       max-height: 58svh;
-      margin: calc(var(--header-h) + 12px) auto 0;
+      margin: 12px auto 0;
       background-position: center bottom;
       object-position: center bottom;
     }

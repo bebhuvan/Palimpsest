@@ -87,7 +87,8 @@ const last = $derived(entries[entries.length - 1]);
   }
   summary:hover .age,
   button:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .count,
   .year {
@@ -117,6 +118,6 @@ const last = $derived(entries[entries.length - 1]);
     cursor: pointer;
   }
   .now .year {
-    color: var(--rubric-ink);
+    color: var(--rubric);
   }
 </style>

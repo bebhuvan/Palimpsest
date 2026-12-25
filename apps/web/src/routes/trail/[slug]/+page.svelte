@@ -257,7 +257,8 @@ const jsonLd = $derived({
     transition: color 180ms ease;
   }
   .it-stop a:hover .it-place {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .it-era {
     margin-top: 4px;

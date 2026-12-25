@@ -1076,7 +1076,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink);
   }
   a.reign-name:hover .name {
-    text-decoration: underline 1px var(--rubric);
+    text-decoration: underline 1px;
     text-underline-offset: 4px;
   }
   .reign-name .role {
@@ -1265,7 +1265,7 @@ async function copyText(kind: "cite" | "share") {
     color: var(--ink);
   }
   .thing h3 a:hover {
-    text-decoration: underline 1px var(--rubric);
+    text-decoration: underline 1px;
     text-underline-offset: 4px;
   }
   .thing-blurb {

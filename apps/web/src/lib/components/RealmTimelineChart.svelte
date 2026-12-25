@@ -353,11 +353,12 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   }
   .lane:hover .name,
   .lane[aria-pressed="true"] .name {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .lane:hover .bar,
   .lane[aria-pressed="true"] .bar {
-    background: var(--rubric);
+    background: var(--ink);
   }
   /* The list's key: the same tick, so a row and its mark read as one. */
   .key {
@@ -408,7 +409,8 @@ function rulerJumpYear(r: RealmRulerBar): Year {
   }
   .event:hover .title,
   .event[aria-pressed="true"] .title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .lane:focus-visible,
   .event:focus-visible {

@@ -328,7 +328,8 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
     transition: transform 180ms ease;
   }
   .turn-btn:hover .turn-year {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .turn-btn.prev:hover .arrow {
     transform: translateX(-3px);
@@ -396,7 +397,7 @@ function handleHistogramKeydown(ev: KeyboardEvent) {
   .jump input:focus,
   .window select:focus {
     outline: 0;
-    border-bottom-color: var(--rubric);
+    border-bottom-color: var(--ink);
   }
   .window select option {
     background: var(--paper);

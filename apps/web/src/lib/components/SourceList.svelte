@@ -43,7 +43,7 @@ const { sources }: Props = $props();
       text-decoration-color 180ms ease;
   }
   a:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .licence {

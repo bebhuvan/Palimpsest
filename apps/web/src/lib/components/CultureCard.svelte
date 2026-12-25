@@ -311,7 +311,8 @@ const doors = $derived([
     transition: color 180ms ease;
   }
   .title a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .creator {
     margin: 6px 0 0;
@@ -329,7 +330,7 @@ const doors = $derived([
   .stanzas {
     margin: 6px 0 0;
     padding: 2px 0 2px 14px;
-    border-left: 1px solid var(--rubric);
+    border-left: 1px solid var(--line-strong);
     font-family: var(--serif);
     font-size: var(--fs-text);
     line-height: 1.6;
@@ -436,7 +437,7 @@ const doors = $derived([
     text-underline-offset: 3px;
   }
   .credit a:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .doors {
@@ -483,7 +484,8 @@ const doors = $derived([
     content: "−";
   }
   .fold summary:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .more[open],
   .doors:has(.more[open]) {

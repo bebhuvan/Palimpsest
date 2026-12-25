@@ -123,7 +123,8 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
     transition: color 180ms ease;
   }
   .rh-chip:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .arrow {
     font-family: var(--sans);
@@ -153,7 +154,8 @@ const shownWikiLinks = $derived(wikiLinks.slice(0, 8));
     color: var(--ink);
   }
   .rh-backlink:hover .bl-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .bl-rel {
     font-family: var(--serif);

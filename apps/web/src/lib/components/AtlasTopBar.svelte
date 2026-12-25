@@ -237,7 +237,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
 
 <svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
-<SiteHeader current="atlas" onSea onSurprise={onSurpriseMe}>
+<SiteHeader current="atlas" onSurprise={onSurpriseMe}>
   {#snippet search()}
     <div class="search-wrap" bind:this={searchWrapEl}>
       <button
@@ -254,7 +254,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
           ><circle cx="7" cy="7" r="5.25" /><path d="M11 11l3.5 3.5" /></svg
         >
-        <span class="hint">People, places, years</span><kbd aria-hidden="true">/</kbd>
+        <span>Search</span><kbd aria-hidden="true">/</kbd>
       </button>
 
       {#if searchOpen}
@@ -424,7 +424,7 @@ function handlePopoverKeydown(ev: KeyboardEvent) {
     background: var(--paper-2);
   }
   .search-row.current .row-title {
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   .row-main {
     min-width: 0;

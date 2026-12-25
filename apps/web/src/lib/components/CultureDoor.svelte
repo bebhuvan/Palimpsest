@@ -60,7 +60,8 @@ const { year, line }: Props = $props();
       transform var(--t-quick) ease;
   }
   .culture-door:hover .door-name {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .culture-door:hover .door-go {
     color: var(--ink);

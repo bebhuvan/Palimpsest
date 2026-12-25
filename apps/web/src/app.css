@@ -1,43 +1,40 @@
 /*
- * Daylight: the design tokens. Every colour, face, size, space and duration a screen uses is named
- * here, and the rules for using them are written out in BUILD_PLAN.md §13 ("The Daylight
- * grammar"). Components never set a raw font size (the guardrail check fails on one) and never
- * write a hex colour that has a token.
+ * The design tokens. Every colour, face, size, space and duration a screen uses is named here, and
+ * the rules for using them are written out in BUILD_PLAN.md §16. Components never set a raw font
+ * size (the guardrail check fails on one) and never write a hex colour that has a token.
  *
- * In one breath: white ground and one ink; Newsreader for headings and everything read, Geist for
- * the interface; colour means a lens and nothing else; vermilion only for action, chance and
- * "you are here"; the map is real relief with soft realm tints, and it is the centrepiece.
+ * In one breath: a white page and black ink; Source Serif 4 for everything read, Mona Sans for
+ * labels; colour is time, and lives in the maps; one red, only for "you are here" and "now".
  */
 :root {
   /* Ground and ink. Dark mode (system or the Index toggle) swaps each token for its night value
      through light-dark(); the mockups are day-only, so night is a faithful inversion, not a style. */
-  --paper: light-dark(#ffffff, #0f1216);
-  --paper-2: light-dark(#f5f7fa, #161a20);
-  --field: light-dark(#f1f3f5, #1b2028);
+  --paper: light-dark(#ffffff, #111215);
+  --paper-2: light-dark(#f6f7f7, #18191d);
+  --field: light-dark(#f0f1f2, #1e2024);
   --select: light-dark(#fdf1ee, #2a1a17);
-  --ink: light-dark(#121417, #eceef1);
+  --ink: light-dark(#121417, #f1f1ee);
   --ink-2: light-dark(#3a3f46, #c4c9d0);
-  --reading: light-dark(#1f2227, #e3e6ea);
+  --reading: var(--ink);
   --grey: light-dark(#4a5059, #aab0b9);
-  --muted: light-dark(#5b616b, #aab0b9);
+  --muted: light-dark(#62676e, #9a9fa6);
   --faint: light-dark(
     #6a707a,
     #9aa0a9
   ); /* the lightest grey text may be: 4.6:1 on white and on --paper-2 */
   --ghost: light-dark(#b4bbc4, #565c66);
-  --line: light-dark(#eceef1, #252a32);
-  --line-2: light-dark(#e1e4e8, #2c323b);
+  --line: light-dark(#d9dcdf, #34373d);
+  --line-2: light-dark(#d9dcdf, #34373d);
   --line-strong: light-dark(#d5d9de, #3a414b);
   --underline: light-dark(#d9dde2, #48505b);
   /* The time bar: a year's grey bar. */
   --bar: light-dark(#c9ced5, #3f4650);
-  /* Vermilion: action, chance and "you are here". Never a lens, never decoration. */
-  --rubric: light-dark(#e0482c, #ff6a4d);
-  --rubric-ink: light-dark(#c23a20, #ff8a72);
+  /* Red: where you are and what year it is. Never an action, a lens or decoration. */
+  --rubric: light-dark(#e5402a, #ff6a4d);
   --focus-ring: light-dark(#121417, #eceef1);
   /* Links read as ink with a grey underline (see .inline-door); these keep older pages working. */
   --lapis: var(--ink);
-  --lapis-deep: var(--rubric);
+  --lapis-deep: var(--ink);
   --focus-polity: var(--ink);
 
   /* The six lenses. A lens colour marks its dots, routes, rules, icons and time-bar ticks, and
@@ -76,10 +73,10 @@
   /* Older names the locator globes and plates still use. */
   --night: #121417;
 
-  /* Faces. Newsreader (with its optical-size axis) for every heading and all reading; Geist for
-     interface text, numbers in tables and the one label style. */
-  --serif: "Newsreader Variable", Newsreader, Georgia, serif;
-  --sans: "Geist Variable", Geist, system-ui, sans-serif;
+  /* Faces. Source Serif 4 (with its optical-size axis) for everything read; Mona Sans for labels,
+     controls and the names on a map. */
+  --serif: "Source Serif 4", "Noto Serif", Georgia, serif;
+  --sans: "Mona Sans", "Noto Sans", system-ui, sans-serif;
   --display: var(--serif);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -99,6 +96,7 @@
   --fs-seaname: clamp(54px, 10.4vw, 184px);
   --fs-seanamemiddle: clamp(44px, 7vw, 122px);
   --fs-seanamesmall: clamp(36px, 4.8vw, 82px);
+  --fs-head: clamp(42px, 5.6vw, 92px); /* a page's name on white, and a story's */
   /* A letter from the archive, read aloud across the page. */
   --fs-voice: clamp(24px, 2.9vw, 46px);
   --fs-year: clamp(72px, 8.6vw, 124px); /* the atlas's big year */
@@ -113,27 +111,27 @@
   --fs-page: 20px; /* reading text on a full dossier page */
   --aa: 1; /* the reader's text size (lib/text-size.ts); reading sizes are multiplied by it */
   --fs-small: 17px; /* short reading: By chance, timeline notes */
-  /* Geist sizes. */
+  /* Mona Sans sizes. */
+  --fs-menu: clamp(40px, 5.2vw, 76px); /* the ways in, on the menu sheet */
   --fs-ui: 14.5px; /* nav, actions, lens rows */
   --fs-data: 12.5px; /* meta lines, toolbar words */
   --fs-label: 13px; /* the label style */
   --fs-micro: 10.5px; /* counts, scale ends */
-  /* The wordmark's own sizes (Mark board), not part of the reading scale. */
+  /* The wordmark, and the motto at the foot. */
   --fs-wordmark: 25px;
-  --fs-wordmarksm: 22px;
   /* Font shorthands for the serif display sizes (weight, size/leading, face). */
-  --type-numeral: 200 var(--fs-numeral) / 0.82 var(--serif);
-  --type-year: 200 var(--fs-year) / 0.82 var(--serif);
-  --type-yearstop: 200 var(--fs-yearsm) / 0.9 var(--serif);
-  --type-display: 300 var(--fs-display) / 1 var(--serif);
-  --type-title: 300 var(--fs-title) / 1.04 var(--serif);
-  --type-heading: 400 var(--fs-heading) / 1.22 var(--serif);
-  --type-item: 400 var(--fs-item) / 1.22 var(--serif);
+  --type-numeral: 260 var(--fs-numeral) / 0.82 var(--serif);
+  --type-year: 260 var(--fs-year) / 0.82 var(--serif);
+  --type-yearstop: 260 var(--fs-yearsm) / 0.9 var(--serif);
+  --type-display: 340 var(--fs-display) / 1 var(--serif);
+  --type-title: 340 var(--fs-title) / 1.06 var(--serif);
+  --type-heading: 420 var(--fs-heading) / 1.22 var(--serif);
+  --type-item: 420 var(--fs-item) / 1.22 var(--serif);
   --type-dek: 400 var(--fs-dek) / 1.42 var(--serif);
   --type-lead: 400 var(--fs-lead) / 1.42 var(--serif);
   --type-text: 400 var(--fs-text) / 1.64 var(--serif);
-  /* The one label style: Geist small capitals-style, add uppercase and tracking (see .label). */
-  --type-label: 450 var(--fs-label) / 1.35 var(--sans);
+  /* The one label style: plain words in Mona Sans. */
+  --type-label: 500 var(--fs-label) / 1.35 var(--sans);
 
   /* Space: a 4px base. Page margins are 64px on a desktop page, 40px in the atlas header, 20px on
      a phone; the grid is 12 columns with 24px gutters, labels in the first three. */
@@ -150,7 +148,9 @@
   --s-11: 88px;
   --s-12: 128px;
   --gutter: 24px;
-  --page-x: clamp(20px, 4.4vw, 64px);
+  --page-x: clamp(20px, 4.2vw, 72px);
+  --gap: clamp(16px, 2vw, 32px); /* between the twelve columns */
+  --space: clamp(88px, 12vw, 184px); /* between the parts of a page */
   /* Every page starts its text at --page-x, under the name on its sea, however wide the screen;
      reading keeps to its own measure. */
   --frame: 100%;
@@ -184,10 +184,11 @@
   color-scheme: dark;
 }
 
-/* Phones and tablets: one 20px margin down every page. */
-@media (max-width: 900px) {
+/* Phones: one 20px margin down every page, and a lower top line. */
+@media (max-width: 860px) {
   :root {
     --page-x: 20px;
+    --header-h: 60px;
   }
 }
 
@@ -249,7 +250,7 @@
   gap: 40px;
   align-items: center;
 }
-/* Actions as words in Geist; "primary" is the one vermilion action on a view. */
+/* Actions as words in Geist; */
 .act,
 .word,
 .text-link {
@@ -290,7 +291,7 @@
 .act.primary:hover,
 .word.primary,
 .word.primary:hover {
-  color: var(--rubric-ink);
+  color: var(--ink);
 }
 
 *,
@@ -342,7 +343,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--rubric) 18%, transparent);
+  background: color-mix(in srgb, var(--map-sea) 45%, transparent);
   color: var(--ink);
 }
 
@@ -358,7 +359,7 @@ h4,
   color: var(--ink);
 }
 
-/* The one label style: Geist 11.5px, weight 500, uppercase, tracked .085em, tabular figures. */
+/* The one label style: Mona Sans, as written, tabular figures. */
 .label {
   font: var(--type-label);
   font-variant-numeric: tabular-nums;
@@ -397,7 +398,7 @@ a {
 }
 
 a:hover {
-  color: var(--rubric-ink);
+  color: var(--ink);
 }
 
 /* Focus: a 2px ink ring with a white gap, visible on white, on the map and on a lens colour. */
@@ -437,8 +438,8 @@ a:hover {
 }
 
 .inline-door:hover {
-  color: var(--rubric-ink);
-  text-decoration-color: var(--rubric);
+  color: var(--ink);
+  text-decoration-color: currentColor;
 }
 
 /*
@@ -499,7 +500,7 @@ a:hover {
 
 .gz-btn.primary,
 .gz-btn.primary:hover {
-  color: var(--rubric-ink);
+  color: var(--ink);
   text-decoration-color: currentColor;
 }
 
@@ -624,7 +625,7 @@ a.gz-medal:hover,
 .gz-action.primary,
 .gz-action.primary:hover,
 .gz-action.primary .gz-medal {
-  color: var(--rubric-ink);
+  color: var(--ink);
   text-decoration-color: currentColor;
 }
 
@@ -706,7 +707,7 @@ h1.gz-display.long {
 }
 
 .text-link:hover {
-  color: var(--rubric-ink);
+  color: var(--ink);
   text-decoration-color: currentColor;
 }
 
@@ -742,7 +743,7 @@ h1.gz-display.long {
   letter-spacing: -0.012em;
 }
 .part-n {
-  font-weight: 300;
+  font-weight: 340;
   color: var(--muted);
 }
 .part-note {
@@ -783,7 +784,7 @@ h1.gz-display.long {
 }
 .filter-word[aria-pressed="true"] {
   color: var(--ink);
-  border-bottom-color: var(--rubric);
+  border-bottom-color: var(--ink);
 }
 
 .gz-tab {
@@ -923,7 +924,7 @@ h1.gz-display.long {
   padding: 72px var(--page-x) 88px 0;
 }
 .gz-page > .gz-kicker {
-  color: var(--rubric-ink);
+  color: var(--ink);
 }
 .gz-page h1 {
   font: var(--type-display);
@@ -1038,7 +1039,7 @@ h1.gz-display.long {
   font-family: var(--serif);
   font-size: var(--fs-coveryear);
   font-variant-numeric: lining-nums;
-  font-weight: 200;
+  font-weight: 260;
   line-height: 0.74;
   letter-spacing: -0.065em;
   pointer-events: none;

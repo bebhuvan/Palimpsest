@@ -809,7 +809,7 @@ function scrollToSection(secId: string): void {
     text-underline-offset: 3px;
   }
   .rabbit-link:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .more-btn {
@@ -842,7 +842,7 @@ function scrollToSection(secId: string): void {
     transition: color 160ms ease, text-decoration-color 160ms ease;
   }
   .jump-btn:hover {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .sec {
@@ -951,7 +951,8 @@ function scrollToSection(secId: string): void {
     transition: color var(--t-quick) var(--ease);
   }
   .turn-date:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .turn-title {
     font-family: var(--serif);
@@ -1108,7 +1109,8 @@ function scrollToSection(secId: string): void {
     transition: color 160ms ease;
   }
   .lin-link:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .lin-dates {
     flex: none;
@@ -1152,7 +1154,8 @@ function scrollToSection(secId: string): void {
     text-align: left;
   }
   .inline-action:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .sources-list {
     list-style: none;

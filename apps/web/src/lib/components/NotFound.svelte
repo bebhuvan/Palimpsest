@@ -55,9 +55,6 @@ const said = $derived.by(() => {
 <SiteFooter />
 
 <style>
-  main :global(.sea-head) {
-    min-height: 82vh;
-  }
   .links {
     display: flex;
     flex-wrap: wrap;

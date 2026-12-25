@@ -2272,7 +2272,8 @@ onMount(() => {
     cursor: pointer;
   }
   .globe-wrap :global(.cargo-name:hover) {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .sea-label {
     position: absolute;
@@ -2344,11 +2345,11 @@ onMount(() => {
   }
   /* The view in use is said in vermilion, as the chosen tool is; no filled button. */
   .map-controls .view[aria-pressed="true"] {
-    color: var(--rubric-ink);
+    color: var(--ink);
     font-weight: 500;
   }
   .map-controls .tool[aria-pressed="true"] {
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   /* A narrow pane (a story open on a laptop): the view buttons drop their words. */
   @container (max-width: 520px) {
@@ -2481,8 +2482,9 @@ onMount(() => {
     text-decoration: none;
   }
   .inspect-wiki-chip:hover {
-    border-color: var(--rubric);
-    color: var(--rubric-ink);
+    border-color: var(--ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .inspect-model-note {
     margin-top: 10px;

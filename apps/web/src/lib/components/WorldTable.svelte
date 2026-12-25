@@ -101,7 +101,7 @@ const answered = $derived(shown.filter((c) => rows.some((r) => r[c.id].length > 
     color: var(--ink);
     font-weight: 500;
     text-decoration: underline;
-    text-decoration-color: var(--rubric);
+    text-decoration-color: var(--ink);
     text-decoration-thickness: 2px;
     text-underline-offset: 8px;
   }

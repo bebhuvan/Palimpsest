@@ -620,7 +620,8 @@ const elsewhere = $derived.by(() => {
     color: var(--ink);
   }
   .chapters a:hover .ch-name {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .ch-span {
     font-family: var(--serif);
@@ -762,7 +763,8 @@ const elsewhere = $derived.by(() => {
     color: var(--ink);
   }
   .appears:hover .appears-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .appears-era {
     margin-top: 4px;

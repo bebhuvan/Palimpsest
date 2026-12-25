@@ -144,7 +144,8 @@ const QUESTION: Record<MapLens, string> = {
     text-underline-offset: 4px;
   }
   .reset:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .question {
     margin: var(--s-4) 0 0;
@@ -210,7 +211,8 @@ const QUESTION: Record<MapLens, string> = {
   }
   button:hover .title,
   .turn:hover .turn-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .line {
     margin-top: var(--s-1);

@@ -643,7 +643,7 @@ const jsonLd = $derived({
     margin: 6px 0 0;
     font-family: var(--serif);
     font-size: var(--fs-heading);
-    font-weight: 300;
+    font-weight: 340;
     color: var(--muted);
   }
   .overview-body {
@@ -730,7 +730,8 @@ const jsonLd = $derived({
     color: var(--faint);
   }
   .cited a:hover .cited-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .quill {
     display: inline-flex;
@@ -809,7 +810,8 @@ const jsonLd = $derived({
     text-underline-offset: 3px;
   }
   .sources a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .src-licence {
     font-family: var(--sans);

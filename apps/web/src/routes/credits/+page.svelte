@@ -133,14 +133,14 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
       { name: "Vite", href: "https://vite.dev/", gives: "Bundles the site.", licence: "MIT" },
       { name: "Zod", href: "https://zod.dev/", gives: "Checks every record before it is published.", licence: "MIT" },
       {
-        name: "Newsreader, by Production Type",
-        href: "https://fonts.google.com/specimen/Newsreader",
+        name: "Source Serif 4, by Frank Grießhammer",
+        href: "https://github.com/adobe-fonts/source-serif",
         gives: "The titles, the large years and the reading text.",
         licence: "SIL Open Font License",
       },
       {
-        name: "Geist, by Vercel",
-        href: "https://vercel.com/font",
+        name: "Mona Sans, by GitHub",
+        href: "https://github.com/github/mona-sans",
         gives: "Labels, figures and the lettering on the map.",
         licence: "SIL Open Font License",
       },
@@ -230,7 +230,8 @@ const GROUPS: readonly { title: string; note?: string; credits: readonly Credit[
     transition: color 160ms ease;
   }
   dt a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   dd {
     margin: 0;

@@ -501,7 +501,8 @@ async function copyCitation(kind: "cite" | "share") {
     color: var(--ink);
   }
   a.archive-title:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .archive-sub {
     margin: 4px 0 0;

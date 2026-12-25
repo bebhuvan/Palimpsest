@@ -64,7 +64,7 @@ const jsonLd = $derived({
 />
 
 <div class="cover-root">
-  <SiteHeader current="dossiers" over={data.temper === "night" ? "dark" : "bright"} />
+  <SiteHeader current="dossiers" />
   <main>
     <DossierPage
       dossier={data.dossier}

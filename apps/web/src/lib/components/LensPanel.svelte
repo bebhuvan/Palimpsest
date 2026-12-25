@@ -245,7 +245,7 @@ const GIST: Record<MapLens, string> = {
       letter-spacing: -0.005em;
     }
     .lens-choices button[aria-pressed="true"] .choice-name {
-      color: var(--rubric-ink);
+      color: var(--ink);
     }
     .choice-gist {
       display: block;

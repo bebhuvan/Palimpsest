@@ -522,7 +522,8 @@ function onKey(ev: KeyboardEvent) {
     transform: translateX(calc(-100% - 8px));
   }
   .name:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .head {
     top: 0;

@@ -458,7 +458,7 @@ const relationGroups = $derived.by(() => {
   .weird-fact {
     margin: 12px 0 0;
     padding: 8px 12px;
-    border-left: 2px solid var(--rubric);
+    border-left: 2px solid var(--line-strong);
     font-family: var(--serif);
     font-size: var(--fs-small);
     line-height: 1.55;

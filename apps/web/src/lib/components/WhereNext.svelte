@@ -80,7 +80,7 @@ const { items, temper = "trade", heading = "Where next", action = null }: Props 
   .title {
     font-family: var(--serif);
     font-size: var(--fs-title);
-    font-weight: 300;
+    font-weight: 340;
     line-height: 1.08;
     letter-spacing: -0.025em;
     text-wrap: balance;

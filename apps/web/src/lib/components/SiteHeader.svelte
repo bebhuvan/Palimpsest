@@ -1,29 +1,22 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
-import Icon, { type IconName } from "./Icon.svelte";
 import OfflineMap from "./OfflineMap.svelte";
-import PalimpsestMark from "./PalimpsestMark.svelte";
-import Wordmark from "./Wordmark.svelte";
 
 interface Props {
-  /** The home page passes its live search in place of the search line that links to Explore. */
+  /** The atlas passes its live search in place of the word that links to Explore. */
   search?: Snippet;
-  /** The home page's Wander (open a story by chance); elsewhere Wander goes home and does it there. */
+  /** A page with stories of its own opens one of them; elsewhere the atlas does it. */
   onSurprise?: () => void;
-  /** Lie clear over what is beneath: a bright sea or a dark one. */
-  over?: "bright" | "dark" | undefined;
-  /** Stand on the map's sea, as the atlas's own header does. */
-  onSea?: boolean;
   current?: "atlas" | "explore" | "culture" | "realms" | "trails" | "dossiers" | "world" | "people" | "notebook" | "about" | undefined;
 }
 
-const { search, onSurprise, over, onSea = false, current }: Props = $props();
+const { search, onSurprise, current }: Props = $props();
 
 const THEME_KEY = "palimpsest-theme";
 let dark = $state(false);
-let indexEl: HTMLDialogElement | undefined = $state();
-let indexOpened = $state(false);
+let menuEl: HTMLDialogElement | undefined = $state();
+let menuOpened = $state(false);
 
 onMount(() => {
   let saved: string | null = null;
@@ -46,313 +39,157 @@ function setTheme(next: "light" | "dark") {
   }
 }
 
-// The header's five words (Daylight): the atlas itself, then the four ways into the record.
-// Each carries its engraved icon for the Index sheet.
-const NAV: readonly { id: string; label: string; href: string; line: string; icon: IconName }[] = [
-  { id: "atlas", label: "Atlas", href: "/atlas", line: "The world in any year, on the globe", icon: "globe" },
-  { id: "dossiers", label: "Dossiers", href: "/explore#dossiers", line: "One place at one moment, read closely", icon: "quill" },
-  { id: "realms", label: "Realms", href: "/polity", line: "Every state and empire on the map, with its almanac", icon: "peoples" },
-  { id: "trails", label: "Trails", href: "/explore#trails", line: "Everyday things and the roads they travelled", icon: "routes" },
-  { id: "culture", label: "Culture", href: "/culture", line: "What was made, sung and printed in any year", icon: "beliefs" },
-];
-
-const MORE = [
-  { id: "world", label: "Years side by side", href: "/world" },
-  { id: "people", label: "People by lifetime", href: "/entity" },
-  { id: "notebook", label: "Your notebook", href: "/notebook" },
-  { id: "stories", label: "Short histories", href: "/stories" },
-  { id: "explore", label: "Search everything", href: "/explore" },
-  { id: "about", label: "About", href: "/about" },
-  { id: "credits", label: "Credits", href: "/credits" },
-  { id: "ai", label: "How AI is used", href: "/ai" },
+const NAV = [
+  { id: "atlas", label: "Atlas", href: "/atlas" },
+  { id: "dossiers", label: "Stories", href: "/explore#dossiers" },
+  { id: "realms", label: "Realms", href: "/polity" },
+  { id: "trails", label: "Trails", href: "/explore#trails" },
+  { id: "people", label: "People", href: "/entity" },
+  { id: "culture", label: "Library", href: "/culture" },
 ] as const;
 
+const MORE = [
+  { id: "explore", label: "Search", href: "/explore" },
+  { id: "world", label: "The world in a year", href: "/world" },
+  { id: "stories", label: "Short histories", href: "/stories" },
+  { id: "notebook", label: "Notebook", href: "/notebook" },
+  { id: "about", label: "About", href: "/about" },
+  { id: "ai", label: "How AI is used", href: "/ai" },
+  { id: "credits", label: "Sources and credits", href: "/credits" },
+] as const;
+
+const close = () => menuEl?.close();
+
 function surprise() {
-  indexEl?.close();
+  close();
   onSurprise?.();
 }
 </script>
-<header class="site-header" class:on-sea={onSea} class:over class:bright={over === "bright"} class:dark={over === "dark"}>
-  <a href="/" class="home">
-    <span class="wide"><Wordmark /></span>
-    <span class="narrow"><Wordmark size="phone" /></span>
-  </a>
-
-  <nav aria-label="Primary" class="nav">
+<!-- The top line: white on every page, so that no word of it ever lies on a map. -->
+<header class="top">
+  <a href="/" class="brand">Palimpsest</a>
+  <nav aria-label="Primary">
     {#each NAV as item (item.id)}
       <a href={item.href} aria-current={current === item.id ? "page" : undefined}>{item.label}</a>
     {/each}
   </nav>
-
-  <div class="actions">
+  <div class="tools">
     {#if search}
       {@render search()}
     {:else}
-      <a class="search-line" href="/explore" aria-label="Search people, places, years">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-          ><circle cx="7" cy="7" r="5.25" /><path d="M11 11l3.5 3.5" /></svg
-        >
-        <span class="hint">People, places, years</span>
-      </a>
+      <a class="search-line" href="/explore">Search</a>
     {/if}
     {#if onSurprise}
-      <button type="button" class="wander" onclick={onSurprise}>{@render wanderGlyph()}Wander</button>
+      <button type="button" class="chance" onclick={surprise}>Take me anywhere</button>
     {:else}
-      <a class="wander" href="/atlas?surprise">{@render wanderGlyph()}Wander</a>
+      <a class="chance" href="/atlas?surprise">Take me anywhere</a>
     {/if}
-    <button type="button" class="menu" aria-label="Index" aria-haspopup="dialog" onclick={() => {
-        indexOpened = true;
-        indexEl?.showModal();
-      }}>
-      <svg width="18" height="12" viewBox="0 0 18 12" stroke="currentColor" stroke-width="1.6" aria-hidden="true"
-        ><path d="M0 1H18M0 6H18M0 11H12" /></svg
-      >
-    </button>
+    <button type="button" aria-haspopup="dialog" onclick={() => {
+        menuOpened = true;
+        menuEl?.showModal();
+      }}>Menu</button>
   </div>
 </header>
 
-{#snippet wanderGlyph()}
-  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-    ><path d="M2 12c3-1 4-8 7-8s2 6 5 5" /><circle cx="14" cy="9" r="1.2" fill="currentColor" /></svg
-  >
-{/snippet}
-
-<!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Index".
-     Laid out like an atlas's index page: the search line, the five ways in with their engraved
-     icons, Wander in vermilion, then the colophon pages and the Day / Night choice. -->
-<dialog bind:this={indexEl} class="index" aria-label="Index">
-  <div class="index-top">
-    <a href="/" class="home" onclick={() => indexEl?.close()}><Wordmark size="phone" /></a>
-    <button type="button" class="shut" onclick={() => indexEl?.close()}
-      ><Icon name="close" size={18} /><span class="visually-hidden">Close the index</span></button
-    >
+<!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Menu". -->
+<dialog bind:this={menuEl} class="sheet" aria-label="Menu">
+  <div class="top">
+    <a href="/" class="brand" onclick={close}>Palimpsest</a>
+    <div class="tools"><button type="button" onclick={close}>Close</button></div>
   </div>
-  <div class="index-body">
-    <a class="find" href="/explore" onclick={() => indexEl?.close()}>
-      <Icon name="search" size={20} />
-      <span>People, places, years</span>
-    </a>
-
-    <h2 class="label sec">The atlas</h2>
-    <ol class="index-list">
+  <div class="inside">
+    <nav aria-label="All pages" class="ways">
       {#each NAV as item (item.id)}
-        <li>
-          <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}>
-            <span class="glyph"><Icon name={item.icon} size={22} /></span>
-            <span class="words">
-              <span class="entry">{item.label}</span>
-              <span class="line">{item.line}</span>
-            </span>
-            <span class="go"><Icon name="arrow" size={16} /></span>
-          </a>
-        </li>
+        <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={close}>{item.label}</a>
       {/each}
-    </ol>
-
-    {#if onSurprise}
-      <button type="button" class="chance" onclick={surprise}>{@render chanceRow()}</button>
-    {:else}
-      <a class="chance" href="/atlas?surprise" onclick={() => indexEl?.close()}>{@render chanceRow()}</a>
-    {/if}
-
-    <div class="index-foot">
+    </nav>
+    <div class="rest">
+      <nav aria-label="More">
+        {#each MORE as item (item.id)}
+          <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={close}>{item.label}</a>
+        {/each}
+        {#if onSurprise}
+          <button type="button" onclick={surprise}>Take me anywhere</button>
+        {:else}
+          <a href="/atlas?surprise" onclick={close}>Take me anywhere</a>
+        {/if}
+      </nav>
       <div>
-        <h2 class="label sec">About the atlas</h2>
-        <nav aria-label="About the atlas" class="more">
-          {#each MORE as item (item.id)}
-            <a href={item.href} aria-current={current === item.id ? "page" : undefined} onclick={() => indexEl?.close()}
-              >{item.label}</a
-            >
-          {/each}
-        </nav>
-      </div>
-      <div>
-        <h2 class="label sec" id="pages-label">Pages</h2>
-        <div class="pages" role="group" aria-labelledby="pages-label">
-          <button type="button" class="word" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
-          <button type="button" class="word" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
+        <div class="light" role="group" aria-label="Light">
+          <button type="button" aria-pressed={!dark} onclick={() => setTheme("light")}>Day</button>
+          <button type="button" aria-pressed={dark} onclick={() => setTheme("dark")}>Night</button>
         </div>
-        <OfflineMap active={indexOpened}>
-          {#snippet heading()}<h2 class="label sec">Offline</h2>{/snippet}
+        <OfflineMap active={menuOpened}>
+          {#snippet heading()}<h2 class="offline">Offline</h2>{/snippet}
         </OfflineMap>
       </div>
     </div>
-
-    <p class="colophon">
-      <PalimpsestMark size={20} />
-      <span>An atlas of when. Every story names its sources.</span>
-    </p>
   </div>
 </dialog>
 
-{#snippet chanceRow()}
-  <span class="glyph"><Icon name="wander" size={22} /></span>
-  <span class="words">
-    <span class="entry">Wander</span>
-    <span class="line">Open a story by chance</span>
-  </span>
-  <span class="go"><Icon name="arrow" size={16} /></span>
-{/snippet}
-
 <style>
-  /* Daylight header: 72px, wordmark left, five words centred, search line and Wander right. */
-  .site-header {
+  .top {
     position: relative;
+    z-index: 20;
     flex: none;
-    height: var(--header-h);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    padding: 0 var(--s-8);
-    border-bottom: 1px solid var(--line);
+    align-items: baseline;
+    box-sizing: content-box;
+    height: calc(var(--header-h) - 18px);
+    padding: calc(18px + env(safe-area-inset-top)) var(--page-x) 0;
     background: var(--paper);
-    z-index: 20;
-  }
-  .site-header.on-sea {
-    border: 0;
-  }
-  /* Over a cover or the home globe: no band and no rule, one ink for every word. */
-  .site-header.over {
-    position: absolute;
-    inset: 0 0 auto;
-    border: 0;
-    background: none;
     color: var(--ink);
-    transition: color var(--t-panel) ease;
-  }
-  .site-header.over.bright {
-    color-scheme: light;
-  }
-  .site-header.over.dark {
-    color-scheme: dark;
-  }
-  .over :is(.nav a, .wander, .menu),
-  .over .actions :global(.search-line),
-  .over .actions :global(.search-line svg) {
-    color: var(--ink);
-  }
-  .over .actions :global(.search-line) {
-    border-bottom-color: currentColor;
-  }
-  .home {
-    justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch);
-    color: var(--ink);
-  }
-  .home:hover {
-    color: var(--ink);
-  }
-  .narrow {
-    display: none;
-  }
-  .nav {
-    display: flex;
-    gap: 34px;
-    font-size: var(--fs-ui);
-    font-weight: 450;
-  }
-  .nav a {
-    position: relative;
-    padding: 6px 0;
-    color: var(--muted);
-  }
-  .nav a:hover {
-    color: var(--ink);
-  }
-  .nav a[aria-current="page"] {
-    color: var(--ink);
-  }
-  /* The current place: a 4px vermilion point under the word, the same point as the mark's. */
-  .nav a[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -6px;
-    width: 4px;
-    height: 4px;
-    margin-left: -2px;
-    border-radius: 50%;
-    background: var(--rubric);
-  }
-  .actions {
-    justify-self: end;
-    display: flex;
-    align-items: center;
-    gap: var(--s-6);
-    min-width: 0;
-    white-space: nowrap;
-  }
-  /* The search line: an italic serif prompt on a hairline, the "/" key shown as a small keycap. */
-  .actions :global(.search-line) {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 230px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    border-bottom: 1px solid var(--line-strong);
-    background: none;
-    color: var(--faint);
-    font-family: var(--serif);
-    font-size: var(--fs-ui);
-    text-align: left;
-    transition: border-color var(--t-quick) ease;
-  }
-  .actions :global(.search-line:hover) {
-    color: var(--muted);
-    border-bottom-color: var(--ink);
-  }
-  .actions :global(.search-line svg) {
-    color: var(--muted);
-    flex: none;
-  }
-  .actions :global(.search-line .hint) {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .actions :global(.search-line kbd) {
-    font: var(--type-label);
-    font-style: normal;
-    color: var(--muted);
-    border: 1px solid var(--line-2);
-    border-radius: 3px;
-    padding: 1px 5px;
-  }
-  .wander {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: var(--touch);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
     font-size: var(--fs-ui);
     font-weight: 500;
+    line-height: 1.4;
   }
-  .wander:hover {
-    color: var(--rubric-ink);
+  .brand {
+    justify-self: start;
+    padding-block: 6px;
+    font-family: var(--serif);
+    font-size: var(--fs-wordmark);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.022em;
   }
-  .menu {
-    display: grid;
-    place-items: center;
-    width: var(--touch);
-    height: var(--touch);
-    margin-right: -12px;
-    padding: 0;
+  .brand:hover {
+    text-decoration: none;
+  }
+  .top nav {
+    display: flex;
+    gap: clamp(16px, 2vw, 30px);
+  }
+  .tools {
+    justify-self: end;
+    display: flex;
+    align-items: baseline;
+    gap: 26px;
+    white-space: nowrap;
+  }
+  /* A word that does something: a thin line comes under it, and stays under the page you are on. */
+  .top nav a,
+  .tools > :is(a, button),
+  .tools :global(.search-line) {
+    padding: 8px 0;
     border: 0;
     background: none;
-    color: var(--muted);
-  }
-  .menu:hover {
     color: var(--ink);
+    font-weight: 500;
+    text-decoration: underline 1px transparent;
+    text-underline-offset: 7px;
+    transition: text-decoration-color var(--t-base) ease;
+  }
+  .top nav a:is(:hover, [aria-current="page"]),
+  .tools > :is(a, button):hover,
+  .tools :global(.search-line:hover) {
+    text-decoration-color: currentColor;
+  }
+  .tools :global(.search-line :is(svg, kbd)) {
+    display: none;
   }
 
-  .index {
+  .sheet {
     width: 100%;
     max-width: none;
     height: 100%;
@@ -365,253 +202,97 @@ function surprise() {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .index::backdrop {
+  .sheet[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet::backdrop {
     background: var(--paper);
   }
-  .index-top {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  .sheet .top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .inside {
+    flex: 1;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: space-between;
-    min-height: var(--header-h);
-    padding: 0 var(--s-8);
-    padding-top: env(safe-area-inset-top);
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
+    gap: 48px;
+    padding: 32px var(--page-x) max(32px, env(safe-area-inset-bottom));
   }
-  /* Close: the same hairline circle as the panel's tools. */
-  .shut {
-    display: grid;
-    place-items: center;
-    width: var(--touch);
-    height: var(--touch);
-    margin-right: -6px;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    background: none;
-    color: var(--ink);
-  }
-  .shut:hover {
-    border-color: var(--ink);
-  }
-  .index-body {
-    padding: var(--s-6) var(--s-8) max(40px, env(safe-area-inset-bottom));
-  }
-  /* The search line, as in the header: an italic serif prompt on a hairline. */
-  .find {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    border-bottom: 1px solid var(--line-strong);
-    color: var(--faint);
+  .ways a {
+    display: block;
+    width: max-content;
     font-family: var(--serif);
-    font-size: var(--fs-item);
+    font-size: var(--fs-menu);
+    font-weight: 340;
+    line-height: 1.18;
+    letter-spacing: -0.03em;
   }
-  .find:hover {
-    color: var(--muted);
-    border-bottom-color: var(--ink);
+  .ways a:is(:hover, [aria-current="page"]) {
+    text-decoration: underline 1px;
+    text-underline-offset: 0.14em;
   }
-  .find :global(svg) {
-    color: var(--ink);
+  .rest {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 20px 64px;
+    font-size: var(--fs-ui);
+    font-weight: 500;
   }
-  .sec {
-    margin: var(--s-8) 0 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--ink);
-    color: var(--faint);
+  .rest nav,
+  .light {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 26px;
   }
-  .index-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 56px;
-  }
-  .index-list li {
-    border-bottom: 1px solid var(--ink);
-  }
-  /* A row: the engraved icon, the name and its line, a faint arrow. */
-  .index-list a,
-  .chance {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 16px;
+  .rest :is(nav, .light) > * {
+    display: inline-flex;
     align-items: center;
-    gap: 16px;
-    width: 100%;
-    padding: 16px 0;
+    min-height: var(--touch);
+    padding: 0;
     border: 0;
     background: none;
     color: var(--ink);
-    text-align: left;
+    font-weight: 500;
+    text-decoration: underline 1px transparent;
+    text-underline-offset: 6px;
   }
-  .glyph {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--ink);
+  .rest :is(nav, .light) > :is(:hover, [aria-pressed="true"], [aria-current="page"]) {
+    text-decoration-color: currentColor;
   }
-  .entry {
-    display: block;
-    font: var(--type-title);
-    letter-spacing: -0.025em;
-  }
-  .line {
-    display: block;
-    margin-top: 3px;
-    font-size: var(--fs-data);
-    color: var(--muted);
-  }
-  .go {
-    color: var(--ghost);
-    transition: transform var(--t-quick) ease, color var(--t-quick) ease;
-  }
-  .index-list a:hover .go,
-  .chance:hover .go {
-    color: var(--ink);
-    transform: translateX(3px);
-  }
-  .index-list a:hover .entry,
-  .index-list a[aria-current="page"] .entry {
-    color: var(--rubric-ink);
-  }
-  /* Wander: set apart by a rule beneath. */
-  .chance {
-    border-bottom: 1px solid var(--line);
-  }
-  .index-foot {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 0 56px;
-  }
-  .more {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-  }
-  .more a {
-    display: flex;
-    align-items: center;
-    min-height: var(--touch);
-    border-bottom: 1px solid var(--line);
-    font-size: var(--fs-ui);
-    color: var(--ink-2);
-  }
-  .more a:hover,
-  .more a[aria-current="page"] {
-    color: var(--rubric-ink);
-  }
-  .pages {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    min-height: var(--touch);
-  }
-  .pages .word {
-    color: var(--muted);
-    font-size: var(--fs-ui);
-  }
-  .pages .word[aria-pressed="true"] {
-    color: var(--ink);
-    text-decoration-color: var(--rubric);
-  }
-  .colophon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: var(--s-8) 0 0;
-    font-family: var(--serif);
-    font-size: var(--fs-data);
+  .offline {
+    margin: 0;
+    font: var(--type-label);
     color: var(--muted);
   }
 
-  @media (max-width: 1180px) {
-    .actions :global(.search-line) {
-      width: 180px;
-    }
-    .nav {
-      gap: 24px;
-    }
-  }
-  @media (max-width: 1023px) {
-    .site-header {
+  @media (max-width: 1080px) {
+    .top {
       grid-template-columns: minmax(0, 1fr) auto;
     }
-    .nav {
+    .top nav {
       display: none;
     }
   }
-  /* Phone (Daylight Phone board): 56px, the wordmark at 22px, then two 44px icon doors. A phone
-     on its side takes the same header: at 390px tall every row of height goes to the map. */
-  @media (max-width: 760px), (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
-    /* Above the home page's story sheet (30) and year dock (31), so the full-screen search that
-       opens from the header is never drawn underneath them. */
-    .site-header {
+  @media (max-width: 860px) {
+    .top {
+      height: calc(var(--header-h) - 10px);
+      padding-top: calc(10px + env(safe-area-inset-top));
+    }
+    .tools {
+      gap: 22px;
+    }
+    .tools > .chance {
+      display: none;
+    }
+  }
+  /* Over the atlas's own sheet and dock, which stand at 30 and 31. */
+  @media (max-width: 860px) {
+    header.top {
       z-index: 32;
-      height: 56px;
-      padding: 0 var(--s-5);
-      padding-top: env(safe-area-inset-top);
-      box-sizing: content-box;
-    }
-    .wide {
-      display: none;
-    }
-    .narrow {
-      display: inline-flex;
-    }
-    .actions {
-      gap: var(--s-1);
-      margin-right: -12px;
-    }
-    .actions :global(.search-line) {
-      width: var(--touch);
-      height: var(--touch);
-      justify-content: center;
-      border: 0;
-      color: var(--ink);
-    }
-    .actions :global(.search-line svg) {
-      width: 18px;
-      height: 18px;
-      color: var(--ink);
-    }
-    .actions :global(.search-line .hint),
-    .actions :global(.search-line kbd) {
-      display: none;
-    }
-    .wander {
-      display: none;
-    }
-    .menu {
-      margin-right: 0;
-      color: var(--ink);
-    }
-    .index-top {
-      min-height: 56px;
-      padding-left: var(--s-5);
-      padding-right: var(--s-5);
-    }
-    .index-body {
-      padding: var(--s-3) var(--s-5) max(32px, env(safe-area-inset-bottom));
-    }
-    .shut {
-      margin-right: -4px;
-    }
-    .index-list,
-    .index-foot {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .sec {
-      margin-top: var(--s-6);
-    }
-    .index-list a,
-    .chance {
-      padding: 12px 0;
     }
   }
 </style>

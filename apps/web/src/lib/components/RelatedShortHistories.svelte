@@ -68,7 +68,8 @@ const { stories }: Props = $props();
     color: var(--ink);
   }
   a:hover .title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .meta {
     font-family: var(--sans);

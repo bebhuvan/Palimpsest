@@ -890,7 +890,7 @@ function formatCompactPop(pop: number): string {
     text-decoration-color: currentColor;
   }
   .action-btn.primary {
-    color: var(--rubric-ink);
+    color: var(--ink);
     text-decoration-color: currentColor;
   }
   .action-btn:disabled {
@@ -922,13 +922,14 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .jump-pill:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .jump-pill.active {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
-    text-decoration-color: var(--rubric);
+    text-decoration-color: var(--ink);
     text-underline-offset: 5px;
   }
   .panel-body {
@@ -1035,7 +1036,7 @@ function formatCompactPop(pop: number): string {
   }
   .active-stratum-card {
     padding: 12px 0 12px 14px;
-    border-left: 2px solid var(--rubric);
+    border-left: 2px solid var(--line-strong);
   }
   .active-stratum-card + .active-stratum-card {
     margin-top: 10px;
@@ -1150,7 +1151,8 @@ function formatCompactPop(pop: number): string {
     cursor: pointer;
   }
   .stack-span:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .stack-main {
     display: flex;
@@ -1175,10 +1177,11 @@ function formatCompactPop(pop: number): string {
     cursor: default;
   }
   button.stack-name:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .stack-row.active .stack-name {
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   .stack-native {
     font-family: var(--serif);
@@ -1218,7 +1221,8 @@ function formatCompactPop(pop: number): string {
   .city-card-btn:hover .city-name,
   .lang-card:hover strong,
   .dossier-card:hover .dossier-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .city-foot {
     display: flex;
@@ -1339,7 +1343,8 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .archive-title-btn:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .archive-sub,
   .dossier-sub {
@@ -1385,7 +1390,8 @@ function formatCompactPop(pop: number): string {
     transition: color 180ms ease;
   }
   .wiki-place-link:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .wiki-status {
     margin: 0;

@@ -108,8 +108,8 @@ async function open(ev: MouseEvent) {
 />
 
 <main>
+  <SiteHeader onSurprise={chance} />
   <section class="globe" class:night aria-label="The world in a year">
-    <SiteHeader over={night ? "dark" : "bright"} onSurprise={chance} />
     <h1 class="visually-hidden">Palimpsest, an atlas of world history</h1>
     <SeaGlobe bind:this={globe} stories={data.stories} {at} eras={data.eras} onPick={show} />
     {#if story}
@@ -159,9 +159,8 @@ async function open(ev: MouseEvent) {
 <style>
   .globe {
     position: relative;
-    height: 100vh;
-    height: 100svh;
-    min-height: 600px;
+    height: calc(100svh - var(--header-h));
+    min-height: 540px;
     overflow: hidden;
     background: var(--paper);
     color: var(--ink);
@@ -216,7 +215,8 @@ async function open(ev: MouseEvent) {
     text-underline-offset: 6px;
   }
   .go :is(a, button):hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .go button:disabled {
     visibility: hidden;
@@ -259,12 +259,13 @@ async function open(ev: MouseEvent) {
     padding: 0.16em 0 0.2em;
     color: var(--ink);
     font-size: var(--fs-way);
-    font-weight: 300;
+    font-weight: 320;
     line-height: 1.06;
     letter-spacing: -0.045em;
   }
   .ways a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .ways a span {
     font-size: var(--fs-dek);
@@ -293,7 +294,7 @@ async function open(ev: MouseEvent) {
     margin-left: -0.03em;
     font-size: var(--fs-bandyear);
     font-variant-numeric: lining-nums;
-    font-weight: 200;
+    font-weight: 260;
     line-height: 0.7;
     letter-spacing: -0.06em;
   }

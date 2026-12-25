@@ -134,7 +134,7 @@ const { notes, focalYear, sources = [], sourcesHref, compact = false }: Props = 
   .entry-quote {
     margin: 2px 0;
     padding: 4px 0 4px 14px;
-    border-left: 2px solid var(--rubric);
+    border-left: 2px solid var(--line-strong);
   }
   .entry-quote p {
     margin: 0;

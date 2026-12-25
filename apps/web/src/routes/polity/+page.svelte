@@ -285,7 +285,8 @@ const jsonLd = {
     transition: color 180ms ease;
   }
   .dir-link:hover .dir-name {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .dir-native {
     margin-top: 3px;
@@ -328,7 +329,7 @@ const jsonLd = {
     transition: background 180ms ease;
   }
   .dir-link:hover .dir-when span {
-    background: var(--rubric);
+    background: var(--ink);
   }
   .dir-more-wrap {
     margin: 28px 0 0;
@@ -364,7 +365,8 @@ const jsonLd = {
     color: var(--ink);
   }
   .dir-az a:hover {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   /* Finger-sized filters on phones and tablets; each word grows upward so its underline stays put. */
   @media (max-width: 600px), (pointer: coarse) {

@@ -1241,7 +1241,8 @@ const jsonLd = $derived({
     font: var(--type-title);
   }
   .hit:hover .hit-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .hit-what {
     margin-top: 3px;
@@ -1250,7 +1251,7 @@ const jsonLd = $derived({
     color: var(--ink-2);
   }
   .best-tag {
-    color: var(--rubric-ink);
+    color: var(--ink);
   }
   .hit-blurb {
     margin-top: 6px;
@@ -1378,7 +1379,8 @@ const jsonLd = $derived({
   }
   .trail-list a.on .trail-item,
   .trail-list a:hover .trail-item {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   .trail-span {
     font-family: var(--serif);
@@ -1503,7 +1505,8 @@ const jsonLd = $derived({
   }
   .dossier-row:hover .dossier-title,
   .dossier-row:focus-visible .dossier-title {
-    color: var(--rubric-ink);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
   }
   @media (max-width: 900px) {
     .explore {
@@ -1595,12 +1598,12 @@ const jsonLd = $derived({
   }
   .insight-card:hover,
   .insight-card:focus-visible {
-    border-color: var(--rubric);
+    border-color: var(--ink);
   }
   .insight-card.active {
-    border-color: var(--rubric);
-    border-top-color: var(--rubric);
-    background: color-mix(in srgb, var(--rubric) 5%, transparent);
+    border-color: var(--ink);
+    border-top-color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .insight-card-top {
     width: 100%;
@@ -1686,8 +1689,9 @@ const jsonLd = $derived({
     border-radius: 2px;
   }
   .door-badge:hover {
-    color: var(--rubric-ink);
-    border-color: var(--rubric);
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+    border-color: var(--ink);
   }
   .insight-doors {
     display: flex;
@@ -1701,9 +1705,9 @@ const jsonLd = $derived({
   .surprise-spotlight {
     margin: 18px 0 6px;
     padding: 18px 20px;
-    border: 1px solid var(--rubric);
-    border-left: 4px solid var(--rubric);
-    background: color-mix(in srgb, var(--rubric) 4%, transparent);
+    border: 1px solid var(--ink);
+    border-left: 4px solid var(--line-strong);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
     scroll-margin-top: 24px;
   }
   .spotlight-meta {
@@ -1720,7 +1724,7 @@ const jsonLd = $derived({
   .spotlight-foot {
     margin-top: 12px;
     padding-top: 10px;
-    border-top: 1px solid color-mix(in srgb, var(--rubric) 25%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
     display: flex;
     justify-content: flex-end;
   }
@@ -1729,7 +1733,7 @@ const jsonLd = $derived({
     align-items: center;
     gap: 7px;
     padding: 5px 12px;
-    border: 1px solid var(--rubric);
+    border: 1px solid var(--ink);
     border-radius: 2px;
     background: transparent;
     font-family: var(--sans);
@@ -1739,7 +1743,7 @@ const jsonLd = $derived({
     transition: background-color 160ms ease, color 160ms ease;
   }
   .thread-pull-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--rubric) 10%, transparent);
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
   }
   .thread-pull-btn:disabled,
   .thread-door:disabled {
@@ -1749,12 +1753,12 @@ const jsonLd = $derived({
   .thread-door {
     background: transparent;
     color: var(--muted);
-    border-color: color-mix(in srgb, var(--rubric) 45%, transparent);
+    border-color: color-mix(in srgb, var(--ink) 45%, transparent);
     cursor: pointer;
   }
   .thread-door:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--rubric) 8%, transparent);
-    border-color: var(--rubric);
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    border-color: var(--ink);
   }
   .trail-crumbs {
     display: flex;
@@ -1814,7 +1818,7 @@ const jsonLd = $derived({
   .crumb-btn:hover,
   .crumb-btn.active {
     color: var(--ink);
-    border-bottom-color: var(--rubric);
+    border-bottom-color: var(--ink);
   }
   .crumb-btn.active {
     font-weight: 500;
@@ -1824,7 +1828,7 @@ const jsonLd = $derived({
     font-size: var(--fs-data);
   }
   .insight-hit.focused {
-    border-left: 3px solid var(--rubric);
+    border-left: 3px solid var(--line-strong);
     padding-left: 14px;
   }
   .surprise-angle {

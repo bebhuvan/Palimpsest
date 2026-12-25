@@ -590,6 +590,7 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 
 ### 13.10 Decisions
 
+0. **Superseded in part.** §16 replaces the colours, type, page heads and story page described here, one kind of page at a time.
 1. **This section is the grammar, not a new file.** The brief asked for `docs/design-grammar.md` and a `DECISIONS.md`; the repo's 5-document guardrail (AGENTS.md, `scripts/guardrails.mjs`) refuses any other Markdown file, and design decisions already live here (§12.1). So the grammar is §13 and its decisions are §13.10.
 2. **Fonts.** `@fontsource-variable/newsreader` 5.3.0 and `@fontsource-variable/geist` 5.3.0, exact versions (5.3.1 of each was one day old on 2026-12-07 and was skipped; 5.3.0 dates from 2026-07-19). Fontsource is the maintained, widely used way to self-host Google's open fonts with unicode-range subsets; the platform cannot self-host a font without the files. Newsreader roman loads the optical-size file (132 KB Latin) because the year at weight 200 and 96–176px needs the display cut; the italic loads the weight-only file (65 KB) because italics are only set at reading sizes. Bodoni Moda, Source Serif 4 and Archivo are removed. This reverses §12.1's "the owner called Newsreader cliché": he approved Newsreader on the Daylight boards.
 3. **The map: light relief with soft tints.** The boards were drawn first with natural-colour terrain and charcoal realm borders; on 2026-12-07 the owner chose the earlier light relief (pale grey-white land, blue sea) with borderless pastel tints instead. Wars stay brick `#A63D2B`, labels stay Newsreader small capitals.
@@ -632,3 +633,30 @@ Tokens: `apps/web/src/app.css` (top block). Map paint: `apps/web/src/lib/glaze.t
 - **A live page stays.** `/entity` pages were the top 1,940 candidates in the vault, so harvesting people for another feature pushed 308 live pages out of the next build. The build now keeps every page listed in `catalogs/published-entities.json` at its address, then fills what is left of the total with newcomers. The audit fails if one is missing. `npm run published` rewrites the list after a deploy. Rejected: a higher total, which only delays the same loss.
 - **Stored text is corrected on the way out.** Written text lives in the vault and the staged short histories, outside the repository. `pipeline/src/compile/corrections.ts` holds each correction with its reason. First use: no early source names what killed Cuitláhuac, so no page says smallpox did as plain fact.
 - **Letter collections have their own file.** `archives/voices.json` passed its 260 KB budget as Paper Lanterns grew. The list of collections, which only search and a chosen spot read, moved to `archives/volumes.json`, so the Eyewitnesses lens loads less.
+
+## 16. Chapters: the design that replaces §13's look (2026-12-25, branch `design/chapters`, local only)
+
+The owner found the seas-everywhere look (§13.10, decision 13) unfinished, asked for "pure minimalist refinement", and approved a clickable mock of every kind of page before any code here changed. Where this section and §13 disagree, this one holds. Pages move over in this order: type, header and footer; the story page; realm, person, trail, short history and year; the atlas; the home page. A page not yet moved keeps its §13 body under the new header.
+
+**Grammar**
+
+- White page, black ink, one column grid (twelve columns, `--page-x`, `--gap`; one column under 860px). Source Serif 4 for reading and titles, Mona Sans for labels and controls, both self-hosted. No beige, gradients, cards, shadows or icons beside headings.
+- The header is its own white bar. Nothing is ever laid over a map but the map's own names.
+- **Colour belongs to maps, and colour is time.** `seaOf(year)` in `packages/schema/src/year-sea.ts` gives a page its sea from its year alone. A realm's wash (`washFor`) is chosen to stand off that sea.
+- Red means only "you are here" and "this is the year". Hover is an underline.
+- A few stories of mass death open at night (`BY_HAND` in `tempers.ts`), whatever the reader's theme.
+- A control looks like a control: it has an edge or an underline, and a touch target of 44px.
+
+**The story page** is a run of chapters, each named once at the left and holding parts at the right: how it happened, the people, in pictures, the place, how sure we are, read further, read next. Long passages under "Deeper currents" open on request. Everything the old page held is still there.
+
+**Story maps** (`pipeline/src/compile/sheets/`, `npm run sheets`)
+
+- Each story has two still maps, wide and tall, drawn in the build: Natural Earth relief and coast, the realm that held the ground that year (Cliopatria), and a sea left clear so the page's colour shows through. Lines and names are laid on by the page, so they stay sharp and can be read aloud.
+- 220 stories make 660 pictures, 116 MB. Finished pictures are kept in `data/sheets/`, named by what they show, so a second run draws only what changed. Raise `DRAWING` in `index.ts` when the drawing itself changes.
+- A route follows water where there is a way by water (`sea-lane.ts`). The record holds only its two ends, so the page says its course is approximate.
+- A comparison is never drawn as a route. The page lists it as "no contact recorded".
+- The *Zong* crossing is drawn as 132 marks, one for each person killed.
+
+**The years in "How it happened"** are read from each step's own sentence by `turns.ts`. Every pick was read against its text on 25 December 2026, and the wrong ones are put right in `turns-by-hand.ts`. A step whose text gives no single year stays blank.
+
+**Rejected:** live maps on story pages (a map library on every page for a picture that does not move); full-screen covers (the title lay on the map); years for every step (most would be guesses).

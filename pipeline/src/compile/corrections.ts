@@ -50,6 +50,13 @@ const CUITLAHUAC: Readonly<Record<string, readonly Edit[]>> = {
 
 const CORRECTIONS: Readonly<Record<string, readonly Edit[]>> = {
   ...CUITLAHUAC,
+  // The rebellion began in December 755; 751 is the battle of Talas, told elsewhere in the story.
+  "dossier/tibetan-empire-samye-780": [
+    [
+      "An Lushan rebellion, which began in 751 and lasted",
+      "An Lushan rebellion, which began in 755 and lasted",
+    ],
+  ],
   "entity/zhu-xi": [["played a pivotal role in shaping", "did much to shape"]],
 };
 

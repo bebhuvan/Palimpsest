@@ -1717,7 +1717,7 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     yearSpan: [-3400, -1000],
     coords: [9.5, 25.5],
     placeLabel: "Tassili n'Ajjer, Algeria",
-    region: "africa",
+    region: "west-asia-north-africa",
     lens: "craft",
     angle:
       "Thousands of sandstone shelter paintings in today's hyper-arid Sahara depicting swimmers, crocodiles, and vast cattle herds from the African Humid Period.",
@@ -2257,7 +2257,7 @@ const SHORT_HISTORY_SEEDS: readonly ShortHistorySeed[] = [
     yearSpan: [150, 400],
     coords: [32.3, 26.05],
     placeLabel: "Nag Hammadi, Upper Egypt",
-    region: "africa",
+    region: "west-asia-north-africa",
     lens: "beliefs",
     angle:
       "Thirteen leather-bound Coptic papyrus codices buried near Jabal al-Tarif preserved rival Gnostic cosmologies, the Gospel of Thomas, and fierce early Christian debates over creation and knowledge.",

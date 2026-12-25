@@ -114,6 +114,7 @@ import {
 } from "../src/compile/place-synthesis.ts";
 import {
   assignDossierHostPolities,
+  assignPolitySlugs,
   buildAllPolityBriefs,
   clampNoDocumentedLinksReason,
   resolvePolityWikiBundle,
@@ -306,6 +307,43 @@ describe("pipeline source hygiene, clearance & vault integrity", () => {
     expect(strat.cells.get(coordsToCell([0.25, 0.25]).cellId)).toEqual([0, -3400, -1]);
     expect(strat.polities[1]?.peakYear).not.toBe(0);
     expect(strat.cells.get(coordsToCell([10.15, 10.15]).cellId)).toEqual([1, -10, 10]);
+  });
+
+  it("puts right the outlines the border file swapped, and files realms where they were ruled from", () => {
+    const land = (name: string, from: number, to: number, lon: number, lat: number) => ({
+      type: "Feature",
+      properties: { Type: "POLITY", Name: name, FromYear: from, ToYear: to, Area: 1000 },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [lon, lat],
+            [lon + 3, lat],
+            [lon + 3, lat + 3],
+            [lon, lat + 3],
+            [lon, lat],
+          ],
+        ],
+      },
+    });
+    const features = [
+      land("Qajar Dynasty", 1890, 1894, 53, 33),
+      land("Qajar Dynasty", 1895, 1897, 110, -8),
+      land("Dutch East Indies", 1895, 1897, 53, 33),
+      land("Kingdom of France", 1700, 1789, -16, 14),
+    ];
+    const strat = compileCliopatriaStratigraphy(
+      zipSync({
+        "cliopatria_polities_only.geojson": new TextEncoder().encode(
+          JSON.stringify({ type: "FeatureCollection", features }),
+        ),
+      }),
+    );
+    const realms = new Map(assignPolitySlugs(strat.polities).map((p) => [p.name, p]));
+    expect(realms.get("Qajar Dynasty")?.coords[0]).toBeGreaterThan(50);
+    expect(realms.get("Qajar Dynasty")?.coords[0]).toBeLessThan(60);
+    expect(realms.get("Dutch East Indies")?.region).toBe("southeast-asia-oceania");
+    expect(realms.get("Kingdom of France")?.region).toBe("europe");
   });
 
   it("gives touching, coexisting polities different tones but lets successors share one", () => {

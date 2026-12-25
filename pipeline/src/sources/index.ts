@@ -145,6 +145,7 @@ export {
   type LabelEntry,
   loadPeopleLabels,
   loadPeoplePool,
+  ownLanguageName,
   PERSON_FACT_PROPS,
   type PeoplePoolRow,
   /** @internal exported for tests */

@@ -320,6 +320,19 @@ function languageItems(entity: ParsedEntity): Qid[] {
   return out;
 }
 
+/** The person's name in the first language of their own that writes it differently from ours. */
+export function ownLanguageName(
+  entity: ParsedEntity,
+  name: string,
+  labels: ReadonlyMap<Qid, LabelEntry>,
+): string | undefined {
+  for (const qid of languageItems(entity)) {
+    const label = entity.nativeLabels[labels.get(qid)?.wikiCode ?? ""];
+    if (label && label !== name && !/\p{Script=Latin}/u.test(label)) return label;
+  }
+  return undefined;
+}
+
 /** English first, then the person's own languages that have a Wikipedia article, then the region's. */
 export function chooseWikiLangs(
   entity: ParsedEntity,

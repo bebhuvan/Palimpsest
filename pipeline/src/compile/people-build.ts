@@ -12,16 +12,19 @@ import {
   type Qid,
   type ReadFurtherLink,
   type StaticSearchDoc,
+  type Year,
   YearSchema,
 } from "@palimpsest/schema";
 import {
   type LabelEntry,
   loadPeopleLabels,
+  ownLanguageName,
   parseWikidataEntity,
   summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import { corrected } from "./corrections.ts";
+import { lifeDates, withoutYears } from "./people-dates.ts";
 import { loadPeopleSelection } from "./people-run.ts";
 import type { SelectedPerson } from "./people-select.ts";
 import {
@@ -92,9 +95,9 @@ export interface PeopleBuildResult {
   stale: string[];
 }
 
-function clampYear(y: number): number {
+function clampYear(y: number): Year {
   const c = Math.max(-3400, Math.min(2024, Math.round(y)));
-  return c === 0 ? 1 : c;
+  return YearSchema.parse(c === 0 ? 1 : c);
 }
 
 function capitalise(s: string): string {
@@ -123,8 +126,11 @@ async function publishedPeople(
   existingByQid: ReadonlyMap<Qid, string>,
 ): Promise<Array<{ person: SelectedPerson; slug: string }>> {
   const published: Array<{ person: SelectedPerson; slug: string }> = [];
+  const seen = new Set<Qid>();
   for (const person of ordered) {
-    if (existingByQid.has(person.qid)) continue;
+    // The pool can list a person twice (Zayn al-Abidin, when his count of articles changed).
+    if (existingByQid.has(person.qid) || seen.has(person.qid)) continue;
+    seen.add(person.qid);
     const slug = slugs.get(person.qid) as string;
     const rec = await vault.getEnrichmentPass("entity", slug, PEOPLE_PASS_ID);
     if (rec?.promptVersion === PEOPLE_PROMPT_VERSION) published.push({ person, slug });
@@ -157,12 +163,16 @@ function relatedPeople(
   return related;
 }
 
+/** Up to four values. Only the two dates keep their years; an office is named once, without them. */
+function factLine(label: string, value: string): string {
+  if (label === "Born" || label === "Died") return value;
+  return [...new Set(value.split("; ").map(withoutYears))].slice(0, 4).join("; ");
+}
+
 function personRole(packet: PersonPacket): string {
-  return capitalise(
-    packet.description ??
-      packet.facts.find((f) => f.label === "Occupation")?.value.split(";")[0] ??
-      "Historical figure",
-  );
+  const given =
+    packet.description ?? packet.facts.find((f) => f.label === "Occupation")?.value.split(";")[0];
+  return capitalise(withoutYears(given ?? "") || "Historical figure");
 }
 
 /**
@@ -201,6 +211,8 @@ interface PersonPage {
   payload: EntityCorePayload;
   cited: string[];
   role: string;
+  dateLabel: string;
+  nativeLabel: string | undefined;
   dossier: Dossier;
   portrait: MediaAsset | undefined;
   related: EntityRecord["relatedEntities"];
@@ -216,10 +228,10 @@ function personRecord(page: PersonPage): EntityRecord {
     qid: person.qid,
     kind: "person",
     name: packet.name,
-    ...(packet.nativeLabel ? { nativeLabel: packet.nativeLabel } : {}),
+    ...(page.nativeLabel ? { nativeLabel: page.nativeLabel } : {}),
     subtitle: role,
-    dateLabel: packet.dateLabel,
-    focalYear: YearSchema.parse(clampYear(person.focalYear)),
+    dateLabel: page.dateLabel,
+    focalYear: clampYear(person.focalYear),
     region: person.region,
     coords: person.coords,
     shortBlurb: payload.shortBlurb,
@@ -228,7 +240,7 @@ function personRecord(page: PersonPage): EntityRecord {
     ...(payload.weirdFact ? { weirdFact: payload.weirdFact } : {}),
     facts: packet.facts
       .filter((f) => PAGE_FACTS.has(f.label))
-      .map((f) => ({ label: f.label, value: f.value.split("; ").slice(0, 4).join("; ") })),
+      .map(({ label, value }) => ({ label, value: factLine(label, value) })),
     multilingual: [],
     dossierLinks: [
       {
@@ -267,7 +279,7 @@ function personSearchDoc(page: PersonPage, year: number): StaticSearchDoc {
     id: `entity:${slug}`,
     kind: "entity",
     title: packet.name,
-    subtitle: `person · ${role} (${packet.dateLabel})`,
+    subtitle: `person · ${role} (${page.dateLabel})`,
     slug,
     entitySlug: slug,
     dossierSlug: dossier.slug,
@@ -275,7 +287,7 @@ function personSearchDoc(page: PersonPage, year: number): StaticSearchDoc {
     year,
     coords: person.coords,
     qid: person.qid,
-    body: `${packet.nativeLabel ?? ""} ${payload.shortBlurb}`,
+    body: `${page.nativeLabel ?? ""} ${payload.shortBlurb}`,
     weight: 2.7,
   };
 }
@@ -322,6 +334,7 @@ export async function buildPeopleOfTheAge(input: {
     const wdHit = await vault.get("wikidata", person.qid);
     if (wdHit.status !== "hit") continue;
     const entity = parseWikidataEntity(wdHit.bytes);
+    const life = summarizeWikidataEntity(entity);
     const related = relatedPeople(entity, labels, slugByQid, hasPage);
 
     const dossier = nearestDossier(person, dossiers);
@@ -338,6 +351,8 @@ export async function buildPeopleOfTheAge(input: {
       payload,
       cited,
       role: personRole(packet),
+      dateLabel: lifeDates(life.birthOrStart, life.deathOrEnd, clampYear(person.focalYear)),
+      nativeLabel: ownLanguageName(entity, packet.name, labels),
       dossier,
       portrait,
       related,

@@ -92,7 +92,7 @@ function surprise() {
 </header>
 
 <!-- A modal dialog: the platform keeps focus inside, closes on Escape and returns focus to "Menu". -->
-<dialog bind:this={menuEl} class="sheet" aria-label="Menu">
+<dialog bind:this={menuEl} class="sheet own-theme" aria-label="Menu">
   <div class="top">
     <a href="/" class="brand" onclick={close}>Palimpsest</a>
     <div class="tools"><button type="button" onclick={close}>Close</button></div>

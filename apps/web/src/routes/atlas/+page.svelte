@@ -51,6 +51,8 @@ let activeDossier = $state.raw<Dossier | null>(null);
 let activeTrail = $state.raw<OriginTrail | null>(null);
 let trailStopIdx = $state(0);
 let studioMode = $state<"split" | "closed">("closed");
+/** What was asked for and could not be opened, said in words beside the map. */
+let couldNotOpen = $state<"story" | "realm" | "trail" | null>(null);
 let sidePaneEl = $state<HTMLElement | null>(null);
 let highlightedArcId = $state<string | null>(null);
 let flyTarget = $state<{ coords: Coords; zoom: number; nonce: number } | null>(null);
@@ -623,6 +625,17 @@ async function loadDossier(slug: string): Promise<Dossier | null> {
   return parsed;
 }
 
+/** A record that could not be fetched is treated as one that is not there. */
+function unreadable(err: unknown): null {
+  console.error("A record could not be read", err);
+  return null;
+}
+
+function giveUpOn(what: "story" | "realm" | "trail") {
+  studioMode = "closed";
+  couldNotOpen = what;
+}
+
 async function openDossier(
   slug: string,
   jumpYear?: Year,
@@ -634,9 +647,14 @@ async function openDossier(
   clearGroundState();
   clearPolityState();
   clearTrailState();
+  couldNotOpen = null;
   if (jumpYear !== undefined) year = jumpYear;
-  const loaded = await loadDossier(slug);
-  if (!loaded || seq !== fetchSeq) return false;
+  const loaded = await loadDossier(slug).catch(unreadable);
+  if (seq !== fetchSeq) return false;
+  if (!loaded) {
+    if (activeDossier === null) giveUpOn("story");
+    return false;
+  }
   activeDossier = loaded;
   if (jumpYear === undefined) year = loaded.focalYear;
   if (studioMode === "closed") studioMode = "split";
@@ -707,17 +725,20 @@ async function openPolity(
   activePolity = null;
   activeSheet = null;
   activePolityEntry = null;
+  couldNotOpen = null;
   studioMode = "split";
   const resolvedYear = targetYear ?? year;
   if (targetYear !== undefined) year = targetYear;
 
   try {
-    const entry = await findPolityEntry(slugOrName);
+    const entry = await findPolityEntry(slugOrName).catch(unreadable);
     if (seq !== politySeq) return;
     if (!entry) {
       polityLoading = false;
       if (clickedCoords) {
         await drillGround(clickedCoords, resolvedYear, historyMode, 4.2, true, false);
+      } else {
+        giveUpOn("realm");
       }
       return;
     }
@@ -753,8 +774,13 @@ async function loadTrail(slug: string): Promise<OriginTrail | null> {
 
 async function startTrail(slug: string, stepIdx = 0, historyMode: "push" | "replace" = "push") {
   const seq = ++trailSeq;
-  const found = await loadTrail(slug);
-  if (!found || seq !== trailSeq) return;
+  couldNotOpen = null;
+  const found = await loadTrail(slug).catch(unreadable);
+  if (seq !== trailSeq) return;
+  if (!found) {
+    couldNotOpen = "trail";
+    return;
+  }
   clearGroundState();
   clearPolityState();
   activeDossier = null;
@@ -1265,6 +1291,9 @@ onMount(() => {
       {:else if player.playing}
         <PlayPanel {lens} {year} place={placeInView(mapView)} passed={player.passed} onChoose={chooseEntry} onPause={togglePlay} />
       {:else}
+        {#if couldNotOpen}
+          <p class="side-note" role="status">That {couldNotOpen} could not be opened. Check the link or your connection and try again.</p>
+        {/if}
         {#if lens === "peoples"}
           <YearPanel
             {year}

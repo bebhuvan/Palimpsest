@@ -23,6 +23,9 @@
   ); /* the lightest grey text may be: 4.6:1 on white and on --paper-2 */
   --ghost: light-dark(#b4bbc4, #565c66);
   --line: light-dark(#d9dcdf, #34373d);
+  --rest-dot: light-dark(#cfd3d7, #3f444c); /* a story not yet reached on the line of time */
+  --search-sea: light-dark(#dde6eb, #1d2429); /* the small globes among search results */
+  --search-land: light-dark(#ffffff, #434a50);
   --line-strong: light-dark(#d5d9de, #3a414b);
   --underline: light-dark(#d9dde2, #48505b);
   /* The time bar: a year's grey bar. */

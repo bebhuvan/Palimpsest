@@ -383,8 +383,8 @@ const jsonLd = $derived({
     grid-column: 1 / 9;
   }
   aside {
-    --page-sea: light-dark(#dde6eb, #1d2429);
-    --page-land: light-dark(#fff, #434a50);
+    --page-sea: var(--search-sea);
+    --page-land: var(--search-land);
     position: sticky;
     top: 40px;
     grid-column: 9 / 13;

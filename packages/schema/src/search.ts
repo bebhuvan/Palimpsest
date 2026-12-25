@@ -12,7 +12,7 @@ import { CoordsSchema } from "./geo.ts";
 import type { PolityIndexEntry } from "./ground.ts";
 import { LENS_META, REGION_LABELS, type WorldRegion, WorldRegionSchema } from "./lenses.ts";
 import { MUSEUM_PROVIDER_LABELS, QidSchema } from "./provenance.ts";
-import { formatYear, formatYearSpan, type Year, YearSchema } from "./time.ts";
+import { formatYear, formatYearSpan, HISTORY_END, type Year, YearSchema } from "./time.ts";
 
 export const SEARCH_DOC_KINDS = [
   "dossier",
@@ -164,7 +164,7 @@ const DATE_FORMS: readonly [RegExp, SpanReader][] = [
       const c = Number(digits);
       return era?.startsWith("b")
         ? searchSpan(-c * 100, -(c - 1) * 100 - 1)
-        : searchSpan((c - 1) * 100 + 1, c * 100);
+        : searchSpan((c - 1) * 100 + 1, Math.min(c * 100, HISTORY_END));
     },
   ],
 ];

@@ -31,17 +31,20 @@ const notice = $derived(
   waiting ? "update" : engaged && !installDismissed && (installEvent || iosHint) ? "install" : null,
 );
 
-function readStore(store: Storage, key: string): string | null {
+/** Named, not handed over: with storage blocked, even reaching for it throws. */
+type StoreName = "localStorage" | "sessionStorage";
+
+function readStore(store: StoreName, key: string): string | null {
   try {
-    return store.getItem(key);
+    return window[store].getItem(key);
   } catch {
     return null;
   }
 }
 
-function writeStore(store: Storage, key: string, value: string): void {
+function writeStore(store: StoreName, key: string, value: string): void {
   try {
-    store.setItem(key, value);
+    window[store].setItem(key, value);
   } catch {
     // Storage blocked (private window): the note may ask again next time, which is harmless.
   }
@@ -49,10 +52,10 @@ function writeStore(store: Storage, key: string, value: string): void {
 
 /** Counts this visit once per browser session and returns how many visits there have been. */
 function countVisit(): number {
-  const previous = Number(readStore(localStorage, VISITS_KEY)) || 0;
-  if (readStore(sessionStorage, VISIT_COUNTED_KEY)) return previous;
-  writeStore(sessionStorage, VISIT_COUNTED_KEY, "1");
-  writeStore(localStorage, VISITS_KEY, String(previous + 1));
+  const previous = Number(readStore("localStorage", VISITS_KEY)) || 0;
+  if (readStore("sessionStorage", VISIT_COUNTED_KEY)) return previous;
+  writeStore("sessionStorage", VISIT_COUNTED_KEY, "1");
+  writeStore("localStorage", VISITS_KEY, String(previous + 1));
   return previous + 1;
 }
 
@@ -110,7 +113,7 @@ function reloadIntoNewEdition() {
 
 function dismissInstall() {
   installDismissed = true;
-  writeStore(localStorage, INSTALL_DISMISSED_KEY, new Date().toISOString());
+  writeStore("localStorage", INSTALL_DISMISSED_KEY, new Date().toISOString());
 }
 
 async function install() {
@@ -152,7 +155,7 @@ onMount(() => {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   if (!isStandalone()) {
-    installDismissed = readStore(localStorage, INSTALL_DISMISSED_KEY) !== null;
+    installDismissed = readStore("localStorage", INSTALL_DISMISSED_KEY) !== null;
     iosHint = isIos();
     const visits = countVisit();
     timer = setTimeout(

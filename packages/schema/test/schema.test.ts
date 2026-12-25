@@ -512,6 +512,7 @@ describe("historical time, spherical geo & schema invariants", () => {
     expect(span("c. 300 B.C.E.")).toEqual([-300, -300, true]);
     expect(span("1500s")).toEqual([1500, 1599, true]);
     expect(span("1920s")).toEqual([1920, 1929, true]);
+    expect(span("21st century")).toEqual([2001, 2024, true]);
     expect(span("5th century BCE")).toEqual([-500, -401, true]);
     expect(span("the Renaissance")).toEqual([1400, 1600, false]);
     for (const q of ["12", "0", "9999", "1001 Nights", "Harlem Renaissance"]) {

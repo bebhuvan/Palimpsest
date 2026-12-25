@@ -48,6 +48,8 @@ function passesThrough(req: RequestFacts, sameOrigin: boolean): boolean {
   if (req.method !== "GET" || req.hasRange) return true;
   if (req.destination === "audio" || req.destination === "video") return true;
   const path = req.url.pathname;
+  // How an open page learns of a new edition: an answer from the device would always be "none".
+  if (sameOrigin && path === "/_app/version.json") return true;
   return sameOrigin && (path.startsWith("/tiles/") || path.startsWith("/cdn-cgi/"));
 }
 

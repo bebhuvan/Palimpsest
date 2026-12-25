@@ -113,9 +113,8 @@ $effect(() => {
 
 {#if story}
   <div
-    class="first"
+    class={["first", story.night ? "night own-night" : "own-day"]}
     class:ready
-    class:night={story.night}
     style:--sea={seaOf(story.year).sea}
     style:--deep={seaOf(story.year).deep}
     style:--globe-sea={globeSeaOf(story.year)}

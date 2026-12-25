@@ -24,7 +24,7 @@ interface Props {
 const { items, temper = "trade", heading = "Where next", action = null }: Props = $props();
 </script>
 
-<section class="where-next" class:dark={temper === "night"} style:--sea={TEMPER_SEA[temper]} aria-label={heading}>
+<section class={["where-next", temper === "night" ? "dark own-night" : "own-day"]} style:--sea={TEMPER_SEA[temper]} aria-label={heading}>
   <h2>{heading}</h2>
   <ol>
     {#each items as item (item.href)}

@@ -36,6 +36,8 @@ const TILE_LIMIT = 3000;
 
 const OFFLINE_PAGE = "/offline";
 const SHELL_PAGES = ["/", "/atlas", OFFLINE_PAGE];
+/** What the home page, and a press from it to the map, read besides the pages themselves. */
+const SHELL_DATA = ["/__data.json", "/opening.json", "/atlas/__data.json", "/atlas/side.json"];
 // `immutable` paths are relative to the site root; the fetch handler compares URL pathnames. The
 // few static files are named here rather than taken from `assets`, which would put all ~7,800
 // files of the static folder (data, tiles, preview cards) into this script.
@@ -68,7 +70,7 @@ async function storable(response: Response): Promise<Response> {
 async function precache(): Promise<void> {
   const cache = await caches.open(SHELL);
   await cache.addAll(SHELL_ASSETS);
-  for (const path of SHELL_PAGES) {
+  for (const path of [...SHELL_PAGES, ...SHELL_DATA]) {
     const response = await fetch(path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`Could not save ${path} for offline use: ${response.status}`);
     await cache.put(path, await storable(response));
@@ -143,7 +145,10 @@ async function freshPage(event: FetchEvent, url: URL): Promise<Response> {
 }
 
 async function staleWhileRevalidate(event: FetchEvent): Promise<Response> {
-  const cached = await caches.match(event.request, { cacheName: DATA, ignoreVary: true });
+  const cached =
+    (await caches.match(event.request, { cacheName: DATA, ignoreVary: true })) ??
+    // Pages are written in the build, so the query a press adds to their data changes nothing.
+    (await caches.match(event.request, { cacheName: SHELL, ignoreVary: true, ignoreSearch: true }));
   const network = fetch(event.request).then((response) => {
     if (response.ok) event.waitUntil(remember(DATA, event.request, response.clone(), DATA_LIMIT));
     return response;

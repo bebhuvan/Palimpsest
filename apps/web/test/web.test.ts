@@ -438,6 +438,11 @@ describe("service worker decide", () => {
       site,
     );
 
+  it("asks the network, never the device, whether there is a new edition", () => {
+    expect(req("https://palimpsest.world/_app/version.json")).toBeNull();
+    expect(req("https://palimpsest.world/atlas/side.json")).toBe("data");
+  });
+
   it("old query links go to the network first; plain pages answer from the device", () => {
     expect(req("https://palimpsest.world/polity?slug=rome", { mode: "navigate" })).toBe(
       "fresh-page",

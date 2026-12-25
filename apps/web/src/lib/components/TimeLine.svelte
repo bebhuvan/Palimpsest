@@ -105,7 +105,7 @@ const read = (ev: Event & { currentTarget: HTMLInputElement }) => yearOnLine(ev.
     fill: var(--line);
   }
   circle {
-    fill: light-dark(#cfd3d7, #3f444c);
+    fill: var(--rest-dot);
   }
   .past {
     fill: var(--deep);

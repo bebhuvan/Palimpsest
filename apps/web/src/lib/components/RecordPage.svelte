@@ -20,7 +20,7 @@ const { current, water, night = false, known = [], children }: Props = $props();
 let peekSlug = $state<string | null>(null);
 </script>
 
-<div class="page" class:night style:--sea-of-year={water.sea} style:--deep-of-year={water.deep}>
+<div class={["page", night && "night own-night"]} style:--sea-of-year={water.sea} style:--deep-of-year={water.deep}>
   <SiteHeader {current} />
   <main>{@render children((slug) => (peekSlug = slug))}</main>
   <SiteFooter />

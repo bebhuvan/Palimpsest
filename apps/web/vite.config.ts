@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
+import { olderBrowsers } from "./older-browsers.ts";
 import { PRODUCTION_TILE_ORIGIN } from "./src/lib/tile-origin.ts";
 
 type CspScheme = "http" | "https";
@@ -50,10 +51,11 @@ const dataOrigin = parseCspOrigin(process.env.PUBLIC_DATA_ORIGIN);
 
 export default defineConfig({
   envPrefix: ["VITE_", "PUBLIC_"],
-  // These browsers read light-dark() themselves. For older ones the build rewrites it into values
-  // settled once at the page's root, so a cover that sets its own color-scheme kept the wrong ink.
+  // These browsers read light-dark() themselves, so the build leaves it alone; older ones get plain
+  // colours from older-browsers.ts.
   build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"] },
   plugins: [
+    olderBrowsers(),
     sveltekit({
       // Stylesheets up to 16 KB go inline in the page so first paint waits only for the large page
       // sheet; PageSpeed counted 9 render-blocking sheets on the home page.

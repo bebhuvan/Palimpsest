@@ -20,7 +20,11 @@ function read(date: HistoricalDate | undefined): Reading | null {
   // A spread of years ("350 to 550") says more about our doubt than about the year inside it.
   if (date.precision === "century" || (date.between && spread(date.between) > 60))
     return { kind: "century", n: Math.ceil(n / 100), era };
-  const vague = date.qualifier === "circa" || date.precision === "decade" || date.between;
+  const vague =
+    date.qualifier === "circa" ||
+    date.qualifier === "disputed" ||
+    date.precision === "decade" ||
+    date.between;
   const edge =
     date.qualifier === "before" || date.qualifier === "after" ? `${date.qualifier} ` : "";
   return { kind: "year", text: `${edge}${vague && !edge ? "c. " : ""}${n}`, era };
@@ -79,12 +83,12 @@ export function asTold(
   const end = (say: (typeof told)["born"], was: HistoricalDate | undefined) => {
     if (say === undefined) return was;
     if (say === null) return undefined;
-    const [year, qualifier] = say;
+    const [year, sure] = say;
     return {
       year: YearSchema.parse(year),
-      precision: "year",
+      precision: sure === "century" ? sure : "year",
       calendar: "julian",
-      ...(qualifier ? { qualifier } : {}),
+      ...(sure && sure !== "century" ? { qualifier: sure } : {}),
     } satisfies HistoricalDate;
   };
   const birth = end(told.born, known.birth);

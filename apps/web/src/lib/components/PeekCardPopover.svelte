@@ -14,6 +14,7 @@ import {
   type EntityRecord,
   EntityRecordSchema,
   type EntitySummary,
+  NEAREST_STORY_ROLE,
   REGION_LABELS,
   type Year,
 } from "@palimpsest/schema";
@@ -147,6 +148,9 @@ const primaryDossier = $derived(
     roleInStory: "",
   },
 );
+
+/** Some people have only the nearest story in time, which is not theirs to offer. */
+const ownStory = $derived(record && primaryDossier.roleInStory !== NEAREST_STORY_ROLE);
 
 const topRelations = $derived.by(() => {
   const groups = record?.relations ?? [];
@@ -314,13 +318,15 @@ const relationGroups = $derived.by(() => {
     </div>
 
     <footer class="foot">
-      <a
-        href={`/dossier/${primaryDossier.slug}`}
-        class="word main"
-        onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
-      >
-        Read its story
-      </a>
+      {#if ownStory}
+        <a
+          href={`/dossier/${primaryDossier.slug}`}
+          class="word main"
+          onclick={(ev) => handleDossierNav(ev, primaryDossier.slug, activeFocalYear)}
+        >
+          Read its story
+        </a>
+      {/if}
       {#if !standalone && activeCoords && onFlyTo}
         {@const coords = activeCoords}
         <button

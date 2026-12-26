@@ -23,6 +23,12 @@ import {
   summarizeWikidataEntity,
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
+import {
+  NOT_A_PORTRAIT,
+  OTHER_TONGUE,
+  PLAIN_ROLES,
+  placed,
+} from "./catalogs/people-corrections.ts";
 import { corrected } from "./corrections.ts";
 import { asTold, lifeDates, withoutYears } from "./people-dates.ts";
 import { loadPeopleSelection } from "./people-run.ts";
@@ -173,7 +179,9 @@ function factLine(label: string, value: string): string {
   return [...new Set(value.split("; ").map(withoutYears))].slice(0, 4).join("; ");
 }
 
-function personRole(packet: PersonPacket): string {
+function personRole(slug: string, packet: PersonPacket): string {
+  const plain = PLAIN_ROLES[slug];
+  if (plain) return plain;
   const given =
     packet.description ?? packet.facts.find((f) => f.label === "Occupation")?.value.split(";")[0];
   return capitalise(withoutYears(given ?? "") || "Historical figure");
@@ -244,7 +252,7 @@ function personRecord(page: PersonPage): EntityRecord {
     paragraphs: payload.paragraphs,
     ...(payload.weirdFact ? { weirdFact: payload.weirdFact } : {}),
     facts: page.facts
-      .filter((f) => PAGE_FACTS.has(f.label))
+      .filter((f) => PAGE_FACTS.has(f.label) && !/millennium/.test(f.value))
       .map(({ label, value }) => ({ label, value: factLine(label, value) })),
     multilingual: [],
     dossierLinks: [
@@ -278,8 +286,8 @@ function personSummary(record: EntityRecord, dossier: Dossier): EntitySummary {
   };
 }
 
-function personSearchDoc(page: PersonPage, year: number): StaticSearchDoc {
-  const { person, slug, packet, payload, role, dossier } = page;
+function personSearchDoc(page: PersonPage, record: EntityRecord): StaticSearchDoc {
+  const { person, slug, packet, role, dossier } = page;
   return {
     id: `entity:${slug}`,
     kind: "entity",
@@ -289,10 +297,10 @@ function personSearchDoc(page: PersonPage, year: number): StaticSearchDoc {
     entitySlug: slug,
     dossierSlug: dossier.slug,
     region: person.region,
-    year,
+    year: record.focalYear,
     coords: person.coords,
     qid: person.qid,
-    body: `${page.nativeLabel ?? ""} ${payload.shortBlurb}`,
+    body: `${page.nativeLabel ?? ""} ${record.shortBlurb}`,
     weight: 2.7,
   };
 }
@@ -313,8 +321,11 @@ export async function buildPeopleOfTheAge(input: {
     searchDocs: [],
     stale: [],
   };
-  // A build without the vault or the Wikidata pool (CI, a fresh clone) has no people to show.
-  if (!vault || !existsSync(join(rootDir, "data/raw/wikidata-people/pool.tsv"))) return empty;
+  // A build without the vault (CI, a fresh clone) has no people to show.
+  if (!vault) return empty;
+  const pool = join(rootDir, "data/raw/wikidata-people/pool.tsv");
+  if (!existsSync(pool))
+    throw new Error(`The vault is here but ${pool} is not: every profile would go.`);
   const { ordered, slugs, existing } = loadPeopleSelection(rootDir, curated);
   const labels = loadPeopleLabels(join(rootDir, "data/raw"));
   const media = makeMediaHelper(vault);
@@ -329,15 +340,20 @@ export async function buildPeopleOfTheAge(input: {
   const searchDocs: StaticSearchDoc[] = [];
   const stale: string[] = [];
 
-  for (const { person, slug } of published) {
-    const evidence = await checkedEvidence(vault, person, slug, labels, ground);
+  for (const { person: selected, slug } of published) {
+    // The evidence is rebuilt as it was written from; only the page is put right.
+    const evidence = await checkedEvidence(vault, selected, slug, labels, ground);
+    const person = placed(selected);
     if ("stale" in evidence) {
       stale.push(evidence.stale);
       continue;
     }
     const { rec, payload, packet, cited } = evidence;
     const wdHit = await vault.get("wikidata", person.qid);
-    if (wdHit.status !== "hit") continue;
+    if (wdHit.status !== "hit") {
+      stale.push(`${slug}: its Wikidata page is no longer pinned`);
+      continue;
+    }
     const entity = parseWikidataEntity(wdHit.bytes);
     const { birthOrStart, deathOrEnd } = summarizeWikidataEntity(entity);
     const life = asTold(slug, { birth: birthOrStart, death: deathOrEnd }, packet.facts);
@@ -346,7 +362,7 @@ export async function buildPeopleOfTheAge(input: {
     const dossier = nearestDossier(person, dossiers);
     if (!dossier) throw new Error("People build needs at least one dossier.");
     const portrait: MediaAsset | undefined =
-      packet.imageFileTitle && !WITHOUT_PORTRAIT.has(person.qid)
+      packet.imageFileTitle && !WITHOUT_PORTRAIT.has(person.qid) && !NOT_A_PORTRAIT.has(person.qid)
         ? await media(packet.imageFileTitle, `Portrait or image of ${packet.name}`)
         : undefined;
     const page: PersonPage = {
@@ -356,10 +372,12 @@ export async function buildPeopleOfTheAge(input: {
       rec,
       payload,
       cited,
-      role: personRole(packet),
+      role: personRole(slug, packet),
       dateLabel: lifeDates(life.birth, life.death, clampYear(person.focalYear)),
       facts: life.facts,
-      nativeLabel: ownLanguageName(entity, packet.name, labels),
+      nativeLabel: OTHER_TONGUE.has(person.qid)
+        ? undefined
+        : ownLanguageName(entity, packet.name, labels),
       dossier,
       portrait,
       related,
@@ -368,7 +386,7 @@ export async function buildPeopleOfTheAge(input: {
     const record = corrected("entity", personRecord(page));
     records.push(record);
     summaries.push(personSummary(record, dossier));
-    searchDocs.push(personSearchDoc(page, record.focalYear));
+    searchDocs.push(personSearchDoc(page, record));
   }
 
   return {

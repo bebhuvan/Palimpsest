@@ -58,7 +58,11 @@ const elsewhere = $derived.by(() => {
 
 /** Its one story is only the nearest in time, not one it appears in. */
 const onlyNear = $derived(entity.dossierLinks.every((d) => d.roleInStory === NEAREST_STORY_ROLE));
-const globeHref = $derived(`/atlas?dossier=${entity.dossierLinks[0]?.slug}&year=${entity.focalYear}`);
+const globeHref = $derived(
+  onlyNear && entity.coords
+    ? `/atlas?ground=${entity.coords[1].toFixed(3)},${entity.coords[0].toFixed(3)}&year=${entity.focalYear}`
+    : `/atlas?dossier=${entity.dossierLinks[0]?.slug}&year=${entity.focalYear}`,
+);
 const worldYear = $derived(nearestWorldYear(years.year));
 const chapters = $derived(
   [

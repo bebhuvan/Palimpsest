@@ -1387,8 +1387,17 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
 
 /** A page that is live must stay: people and search engines already link to it. */
 function checkPublishedEntities(entitySlugs, defects) {
-  const file = join(ROOT, "pipeline/src/compile/catalogs/published-entities.json");
-  const gone = Object.keys(readJson(file)).filter((slug) => !entitySlugs.has(slug));
+  const live = (name) => {
+    const file = join(ROOT, "pipeline/src/compile/catalogs", name);
+    return existsSync(file) ? Object.keys(readJson(file)) : [];
+  };
+  // A build without the vault (GitHub's check) has no People of the Age at all.
+  const people = readJson(join(API_DIR, "people-index.json")).length > 0;
+  const listed = [
+    ...live("published-entities.json"),
+    ...(people ? live("published-people.json") : []),
+  ];
+  const gone = listed.filter((slug) => !entitySlugs.has(slug));
   if (gone.length > 0)
     defects.push(
       `[pages] ${gone.length} live /entity pages missing: ${gone.slice(0, 12).join(", ")}`,

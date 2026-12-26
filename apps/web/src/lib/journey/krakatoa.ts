@@ -90,7 +90,7 @@ export const KRAKATOA_JOURNEY: Journey = {
       id: "may",
       when: "Sunda Strait, May 1883",
       text: [
-        "Krakatoa had woken on 20 May. By the end of that week an excursion party had gone out to see it.",
+        "Krakatoa had woken on 20 May. A week later an excursion party went out to see it.",
         "They found the island under fine white dust, with an explosion every five or ten minutes.",
       ],
       note: "Coastlines are modern. The island is a point, because the shape it had is gone.",
@@ -107,7 +107,7 @@ export const KRAKATOA_JOURNEY: Journey = {
         by: "Captain W. J. Watson, the Charles Bal",
       },
       text: [
-        "The last phase began at about one that afternoon. Watson’s ship was ten miles south of the volcano, with stones falling on her.",
+        "The last phase began at about one that afternoon. By a quarter past four Watson’s ship was ten miles south of the volcano. From about five, warm stones fell on her.",
       ],
       note: "The ship is placed from the bearing Watson gives for a quarter past four.",
       cites: ["watson", "wikipedia"],
@@ -132,9 +132,9 @@ export const KRAKATOA_JOURNEY: Journey = {
       when: "Batavia to Singapore, by telegraph, 27 August",
       quote: { text: "unable communicate with Anjer—fear calamity there", by: "Telegram" },
       text: [
-        "In Batavia, 150 kilometres to the east, the gas lights had gone out in the night. By day it was almost dark.",
+        "In Batavia, 150 kilometres to the east, many of the gas lights had gone out in the night. By day it was almost dark.",
       ],
-      cites: ["morgan"],
+      cites: ["morgan", "living-age"],
       camera: { at: [106.1, -6.05], span: 240 },
       palette: ASH,
       marks: [
@@ -169,11 +169,11 @@ export const KRAKATOA_JOURNEY: Journey = {
       id: "sea",
       when: "Soon after ten",
       text: [
-        "The sea had already come. The largest wave took Merak, Anjer, Caringin and Telok Betong, and the villages between them.",
-        "It carried the steamer Berouw nearly two miles inland up a valley. On both coasts 165 villages were destroyed.",
+        "The sea had already wrecked Anjer and much of Telok Betong. Now came the largest wave. By the end Merak, Caringin and the villages between them were gone too.",
+        "The waves carried the steamer Berouw nearly two miles inland up a valley. On both coasts 165 villages were destroyed.",
       ],
       note: "Reports of the time put the wave at about a hundred feet at Merak. Later researchers could not verify that; about fifteen metres was typical.",
-      cites: ["living-age", "volcanolive", "geoscopy"],
+      cites: ["living-age", "van-sandick", "volcanolive", "geoscopy"],
       camera: { at: [105.6, -6.0], span: 230 },
       palette: NIGHT,
       marks: drowned,
@@ -383,7 +383,7 @@ export const KRAKATOA_JOURNEY: Journey = {
     },
     {
       id: "red-sky",
-      when: "Late November",
+      when: "November and December",
       quote: {
         text: "the glow is intense; that is what strikes everyone",
         by: "Gerard Manley Hopkins, in a letter to Nature",
@@ -392,7 +392,7 @@ export const KRAKATOA_JOURNEY: Journey = {
         "By the end of November the haze had reached the north, and evenings burned long after sunset. William Ascroft stood on the bank of the Thames on the 26th and sketched the sky as it changed.",
         "The next evening, in New York and Connecticut, fire brigades were called out to it.",
       ],
-      cites: ["morgan", "volcanocafe"],
+      cites: ["morgan", "volcanocafe", "hamblyn"],
       camera: { at: [-38, 38] },
       palette: RED,
       marks: [
@@ -546,6 +546,12 @@ export const KRAKATOA_JOURNEY: Journey = {
       id: "volcanocafe",
       title: "Krakatoa skies: when the Sun turned blue, VolcanoCafe",
       url: "https://www.volcanocafe.org/krakatoa-skies-when-the-sun-turned-blue/",
+      license: "Consulted for facts; Hopkins in the public domain",
+    },
+    {
+      id: "hamblyn",
+      title: "Richard Hamblyn, “The Krakatoa Sunsets”, The Public Domain Review (2012)",
+      url: "https://publicdomainreview.org/essay/the-krakatoa-sunsets/",
       license: "Consulted for facts; Hopkins in the public domain",
     },
     {

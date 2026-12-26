@@ -24,7 +24,7 @@ import {
 } from "../sources/index.ts";
 import type { Vault } from "../vault/index.ts";
 import { corrected } from "./corrections.ts";
-import { lifeDates, withoutYears } from "./people-dates.ts";
+import { asTold, lifeDates, withoutYears } from "./people-dates.ts";
 import { loadPeopleSelection } from "./people-run.ts";
 import type { SelectedPerson } from "./people-select.ts";
 import {
@@ -216,6 +216,7 @@ interface PersonPage {
   cited: string[];
   role: string;
   dateLabel: string;
+  facts: PersonPacket["facts"];
   nativeLabel: string | undefined;
   dossier: Dossier;
   portrait: MediaAsset | undefined;
@@ -242,7 +243,7 @@ function personRecord(page: PersonPage): EntityRecord {
     ...(portrait ? { media: portrait } : {}),
     paragraphs: payload.paragraphs,
     ...(payload.weirdFact ? { weirdFact: payload.weirdFact } : {}),
-    facts: packet.facts
+    facts: page.facts
       .filter((f) => PAGE_FACTS.has(f.label))
       .map(({ label, value }) => ({ label, value: factLine(label, value) })),
     multilingual: [],
@@ -338,7 +339,8 @@ export async function buildPeopleOfTheAge(input: {
     const wdHit = await vault.get("wikidata", person.qid);
     if (wdHit.status !== "hit") continue;
     const entity = parseWikidataEntity(wdHit.bytes);
-    const life = summarizeWikidataEntity(entity);
+    const { birthOrStart, deathOrEnd } = summarizeWikidataEntity(entity);
+    const life = asTold(slug, { birth: birthOrStart, death: deathOrEnd }, packet.facts);
     const related = relatedPeople(entity, labels, slugByQid, hasPage);
 
     const dossier = nearestDossier(person, dossiers);
@@ -355,7 +357,8 @@ export async function buildPeopleOfTheAge(input: {
       payload,
       cited,
       role: personRole(packet),
-      dateLabel: lifeDates(life.birthOrStart, life.deathOrEnd, clampYear(person.focalYear)),
+      dateLabel: lifeDates(life.birth, life.death, clampYear(person.focalYear)),
+      facts: life.facts,
       nativeLabel: ownLanguageName(entity, packet.name, labels),
       dossier,
       portrait,

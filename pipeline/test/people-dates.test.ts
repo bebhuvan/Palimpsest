@@ -1,6 +1,6 @@
 import { type HistoricalDate, HistoricalDateSchema, YearSchema } from "@palimpsest/schema";
 import { expect, it } from "vitest";
-import { lifeDates, withoutYears } from "../src/compile/people-dates.ts";
+import { asTold, lifeDates, withoutYears } from "../src/compile/people-dates.ts";
 
 const date = (year: number, more: Partial<HistoricalDate> = {}) =>
   HistoricalDateSchema.parse({ year, precision: "year", calendar: "gregorian", ...more });
@@ -30,4 +30,21 @@ it("drops the years a role or an office carries", () => {
     "Albanian noble and military commander",
   );
   expect(withoutYears("king of Joseon (1494 CE–1506 CE); prince")).toBe("king of Joseon; prince");
+});
+
+it("dates a life as the profile tells it, in the heading and the facts alike", () => {
+  const facts = [
+    { label: "Born", value: "1339 CE" },
+    { label: "Died", value: "20 June 1399 CE (Julian)" },
+    { label: "Occupation", value: "king" },
+  ];
+  const life = { birth: date(1339), death: date(1399) };
+  const barquq = asTold("barquq", life, facts);
+  expect(lifeDates(barquq.birth, barquq.death, at)).toBe("c. 1336–1399 CE");
+  expect(barquq.facts.map((f) => f.value)).toEqual(["c. 1336 CE", facts[1]?.value, "king"]);
+  // No birth year can be given for Seljuk, so neither place gives one.
+  const seljuk = asTold("seljuk", life, facts);
+  expect(lifeDates(seljuk.birth, seljuk.death, at)).toBe("d. c. 1008 CE");
+  expect(seljuk.facts.map((f) => f.label)).toEqual(["Died", "Occupation"]);
+  expect(asTold("someone-else", life, facts)).toEqual({ ...life, facts });
 });

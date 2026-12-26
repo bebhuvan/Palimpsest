@@ -1,4 +1,5 @@
-import { formatYear, type HistoricalDate, type Year } from "@palimpsest/schema";
+import { formatYear, type HistoricalDate, type Year, YearSchema } from "@palimpsest/schema";
+import { TOLD_LIVES } from "./catalogs/people-lives.ts";
 
 /** A date as a life's dates need it: a year, a century, or nothing finer than an age. */
 type Reading =
@@ -59,4 +60,41 @@ export function lifeDates(
 /** "Emperor of Japan (660 BCE–585 BCE)" without its years, which the page gives once, in one place. */
 export function withoutYears(text: string): string {
   return text.replace(/\s*\([^()]*\d[^()]*\)/g, "").trim();
+}
+
+export interface LifeEnds {
+  birth: HistoricalDate | undefined;
+  death: HistoricalDate | undefined;
+}
+
+type Fact = { label: string; value: string };
+
+/** The two ends of a life as the profile's own words date them, and its Born and Died lines to match. */
+export function asTold(
+  slug: string,
+  known: LifeEnds,
+  facts: readonly Fact[],
+): LifeEnds & { facts: Fact[] } {
+  const told = TOLD_LIVES[slug] ?? {};
+  const end = (say: (typeof told)["born"], was: HistoricalDate | undefined) => {
+    if (say === undefined) return was;
+    if (say === null) return undefined;
+    const [year, qualifier] = say;
+    return {
+      year: YearSchema.parse(year),
+      precision: "year",
+      calendar: "julian",
+      ...(qualifier ? { qualifier } : {}),
+    } satisfies HistoricalDate;
+  };
+  const birth = end(told.born, known.birth);
+  const death = end(told.died, known.death);
+  const line = (fact: Fact): Fact[] => {
+    const [say, date] =
+      fact.label === "Born" ? [told.born, birth] : fact.label === "Died" ? [told.died, death] : [];
+    if (say === undefined) return [fact];
+    const read = date && lifeDates(date, undefined, date.year);
+    return read ? [{ ...fact, value: read.replace(/^b\. /, "") }] : [];
+  };
+  return { birth, death, facts: facts.flatMap(line) };
 }

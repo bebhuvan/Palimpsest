@@ -62,8 +62,8 @@ export const TOLD_LIVES: Readonly<Record<string, { born?: Told; died?: Told }>> 
   "george-gurdjieff": { born: [1866, "circa"] },
   "ghazi-muhammad": { born: [1792, "circa"] },
   gorgo: { born: [-518, "circa"] },
-  // He came to the throne in 496 BCE, so a bare "6th century BCE" is wrong.
-  goujian: { born: null, died: null },
+  // He reigned from 496 to 465 BCE, so a bare "6th century BCE" is wrong.
+  goujian: { born: null, died: [-465] },
   "gregory-ix": { born: [1145, "circa"] },
   "gregory-viii": { born: [1105, "circa"] },
   "guru-amar-das": { born: [1479, "circa"] },

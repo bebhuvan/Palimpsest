@@ -50,10 +50,18 @@ const ShortHistoryExternalLinkSchema = z.object({
   url: HttpUrlSchema,
 });
 
+/** Page addresses, each once: a list on the page cannot be drawn with the same one twice. */
+const slugList = (most: number) =>
+  z
+    .array(z.string().min(1))
+    .max(most)
+    .default([])
+    .transform((slugs) => [...new Set(slugs)]);
+
 const ShortHistoryRabbitHolesSchema = z.object({
-  dossiers: z.array(z.string().min(1)).max(6).default([]),
-  entities: z.array(z.string().min(1)).max(8).default([]),
-  polities: z.array(z.string().min(1)).max(4).default([]),
+  dossiers: slugList(6),
+  entities: slugList(8),
+  polities: slugList(4),
   trails: z.array(z.string().min(1)).max(4).default([]),
   external: z.array(ShortHistoryExternalLinkSchema).max(4).default([]),
 });

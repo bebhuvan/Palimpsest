@@ -1,3 +1,7 @@
+export {
+  /** @internal exported for tests */
+  parsePeoplePool,
+} from "../sources/index.ts";
 export { runBuild } from "./build.ts";
 export { CORE_HARVEST_QIDS, CORE_WIKISOURCE_TITLES } from "./catalogs/core/core-catalog.ts";
 export { type EnrichOptions, runEnrich } from "./enrichment.ts";
@@ -33,6 +37,19 @@ export {
 } from "./library-descriptions.ts";
 export { harvestLiteratureIntoVault } from "./literature-archives.ts";
 export { buildOgImages } from "./og-images.ts";
+export { runPeopleCommand } from "./people-run.ts";
+export {
+  /** @internal exported for tests */
+  assignPeopleSlugs,
+  /** @internal exported for tests */
+  focalYearOf,
+  /** @internal exported for tests */
+  selectPeople,
+} from "./people-select.ts";
+export {
+  /** @internal exported for tests */
+  peopleStyleErrors,
+} from "./people-synthesis.ts";
 export { runHarvestPolities, runSynthesizePolities } from "./polity-synthesis.ts";
 export {
   /** @internal exported for tests */
@@ -43,6 +60,10 @@ export {
   runSynthesizeYearZeitgeists,
 } from "./primary-source-synthesis.ts";
 export { type R2SyncOptions, runR2Sync } from "./r2-sync.ts";
+export {
+  /** @internal exported for tests */
+  readFurtherLinks,
+} from "./read-further.ts";
 export { buildReliefTiles } from "./relief-tiles.ts";
 export { runSynthesize } from "./run-synthesize.ts";
 export { runKnowledgeBench } from "./scriptorium/bench.ts";

@@ -295,6 +295,13 @@ const EntitySummarySchema = z.object({
 export const EntitySummariesSchema = z.array(EntitySummarySchema);
 export type EntitySummary = z.infer<typeof EntitySummarySchema>;
 
+/** A link to a reference work that has its own entry on the subject; the text stays there. */
+export const ReadFurtherLinkSchema = z.object({
+  work: z.string().min(1),
+  url: HttpUrlSchema,
+});
+export type ReadFurtherLink = z.infer<typeof ReadFurtherLinkSchema>;
+
 export const EntityRecordSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -329,6 +336,7 @@ export const EntityRecordSchema = z
     wikipediaUrl: HttpUrlSchema.optional(),
     wikiLinks: z.array(WikiLinkSchema).max(40).optional(),
     backlinks: z.array(BacklinkSchema).max(8).optional(),
+    readFurther: z.array(ReadFurtherLinkSchema).max(8).optional(),
     modelMeta: ModelAttributionSchema.optional(),
     sources: z.array(SourceCitationSchema).min(1),
   })

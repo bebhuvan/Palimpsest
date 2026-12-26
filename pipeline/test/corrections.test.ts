@@ -26,6 +26,14 @@ it("dates the An Lushan rebellion to 755 and leaves the battle of Talas in 751",
   });
 });
 
+it("gives Talleyrand's ten million francs to him and his associates together", () => {
+  const talleyrand = {
+    slug: "charles-maurice-de-talleyrand-perigord",
+    text: "amassed about 10 million francs during the reorganisation of German lands",
+  };
+  expect(corrected("entity", talleyrand).text).toContain("with associates amassed about");
+});
+
 it("reads the live pages the build has to keep", () => {
   expect([...publishedEntities().values()]).toContain("al-ghazali");
 });

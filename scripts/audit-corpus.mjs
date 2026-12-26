@@ -1136,6 +1136,34 @@ function checkRuntimeAndBuild(defects, stats) {
     );
   }
   checkSitemapBuildParity(defects);
+  checkDeployFileCount(defects);
+}
+
+// Workers Paid allows 100,000 static asset files per deploy (20,000 on Free). People of the Age
+// added ~5,000 pages; report the count on every audit and fail well before the cap.
+const DEPLOY_FILE_CAP = 100_000;
+const DEPLOY_FILE_WARN = 80_000;
+
+function countFiles(dir) {
+  let n = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    n += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
+  }
+  return n;
+}
+
+function checkDeployFileCount(defects) {
+  const buildDir = join(ROOT, "apps/web/build");
+  if (!existsSync(buildDir)) return;
+  const files = countFiles(buildDir);
+  console.log(
+    `  Deploy files: ${files.toLocaleString("en")} of ${DEPLOY_FILE_CAP.toLocaleString("en")} allowed`,
+  );
+  if (files > DEPLOY_FILE_WARN) {
+    defects.push(
+      `[budget] ${files} deploy files exceeds the ${DEPLOY_FILE_WARN} warning line (cap ${DEPLOY_FILE_CAP})`,
+    );
+  }
 }
 
 function median(values) {
@@ -1359,8 +1387,17 @@ function auditDossiers(dossiers, dossierSlugs, entitySlugs, defects, stats) {
 
 /** A page that is live must stay: people and search engines already link to it. */
 function checkPublishedEntities(entitySlugs, defects) {
-  const file = join(ROOT, "pipeline/src/compile/catalogs/published-entities.json");
-  const gone = Object.keys(readJson(file)).filter((slug) => !entitySlugs.has(slug));
+  const live = (name) => {
+    const file = join(ROOT, "pipeline/src/compile/catalogs", name);
+    return existsSync(file) ? Object.keys(readJson(file)) : [];
+  };
+  // A build without the vault (GitHub's check) has no People of the Age at all.
+  const people = readJson(join(API_DIR, "people-index.json")).length > 0;
+  const listed = [
+    ...live("published-entities.json"),
+    ...(people ? live("published-people.json") : []),
+  ];
+  const gone = listed.filter((slug) => !entitySlugs.has(slug));
   if (gone.length > 0)
     defects.push(
       `[pages] ${gone.length} live /entity pages missing: ${gone.slice(0, 12).join(", ")}`,

@@ -1,0 +1,8 @@
+{
+  "source": "Wikidata via QLever",
+  "endpoint": "https://qlever.cs.uni-freiburg.de/api/wikidata",
+  "licence": "CC0-1.0",
+  "retrieved": "2026-12-13",
+  "rows": 206261,
+  "query": "PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\nPREFIX wikibase: <http://wikiba.se/ontology#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX schema: <http://schema.org/>\nSELECT ?p ?sl (SAMPLE(?lab) AS ?label) (SAMPLE(?enw) AS ?enwiki) (SAMPLE(?b) AS ?birth) (SAMPLE(?d) AS ?death) (SAMPLE(?fl) AS ?floruit) (SAMPLE(?bc) AS ?bcoord) (SAMPLE(?wc) AS ?wcoord) (SAMPLE(?dc) AS ?dcoord) (SAMPLE(?cc) AS ?ccoord) (GROUP_CONCAT(DISTINCT STR(?occ); separator=\" \") AS ?occs) WHERE {\n  ?p wdt:P31 wd:Q5 ; wikibase:sitelinks ?sl .\n  FILTER(?sl >= 8)\n  FILTER NOT EXISTS { ?p wdt:P31 ?myth . VALUES ?myth { wd:Q4271324 wd:Q13002315 wd:Q178885 wd:Q979507 wd:Q15632617 wd:Q95074 wd:Q20643955 } }\n  OPTIONAL { ?p wdt:P569 ?b }\n  OPTIONAL { ?p wdt:P570 ?d }\n  OPTIONAL { ?p wdt:P1317 ?fl }\n  FILTER(BOUND(?d) || BOUND(?fl))\n  OPTIONAL { ?p rdfs:label ?lab . FILTER(LANG(?lab) = \"en\") }\n  OPTIONAL { ?enw schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> }\n  OPTIONAL { ?p wdt:P19 ?bp . ?bp wdt:P625 ?bc }\n  OPTIONAL { ?p wdt:P937|wdt:P551 ?wp . ?wp wdt:P625 ?wc }\n  OPTIONAL { ?p wdt:P20|wdt:P119 ?dp . ?dp wdt:P625 ?dc }\n  OPTIONAL { ?p wdt:P27 ?cy . ?cy wdt:P625|(wdt:P36/wdt:P625) ?cc }\n  OPTIONAL { ?p wdt:P106 ?occ }\n} GROUP BY ?p ?sl"
+}

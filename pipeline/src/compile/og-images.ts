@@ -519,7 +519,9 @@ function collectCards(apiDir: string): OgCard[] {
       coords: p.coords,
     });
   }
-  for (const e of EntitySummariesSchema.parse(read("entities-index.json"))) {
+  for (const e of ["entities-index.json", "people-index.json"].flatMap((list) =>
+    EntitySummariesSchema.parse(read(list)),
+  )) {
     cards.push({
       path: `entity/${e.slug}`,
       kicker: KIND_LABEL[e.kind],

@@ -1,4 +1,6 @@
 <script lang="ts">
+import ShowAll from "./ShowAll.svelte";
+
 /**
  * Many names run on, the first of them shown and the rest one press away. All are in the page from
  * the start, so that a search engine can follow them.
@@ -22,7 +24,7 @@ const open = $derived(whole || asked || items.length <= FIRST + 10);
     {#each items as item, i (item.href)}<a href={item.href} hidden={!open && i >= FIRST}>{item.name}<sup>{item.note}</sup></a>{" "}{/each}
   </p>
 {/if}
-{#if !open}<button type="button" onclick={() => (asked = true)}>All {items.length} {all}</button>{/if}
+{#if !open}<ShowAll onclick={() => (asked = true)}>All {items.length} {all}</ShowAll>{/if}
 
 <style>
   .run {
@@ -54,22 +56,5 @@ const open = $derived(whole || asked || items.length <= FIRST + 10);
     vertical-align: baseline;
     white-space: nowrap;
     color: var(--muted);
-  }
-  button {
-    min-height: var(--touch);
-    margin-top: 12px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: var(--sans);
-    font-size: var(--fs-ui);
-    font-weight: 500;
-    color: var(--ink);
-    text-decoration: underline 1px var(--muted);
-    text-underline-offset: 6px;
-    cursor: pointer;
-  }
-  button:hover {
-    text-decoration-color: currentColor;
   }
 </style>

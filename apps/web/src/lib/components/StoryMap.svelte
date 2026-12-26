@@ -20,7 +20,7 @@ const srcset = (sheet: MapSheet) => sheet.files.map((f) => `${f.src} ${f.width}w
 
 {#snippet over(sheet: MapSheet, frame: "wide" | "tall")}
   <svg class={frame} viewBox={`0 0 ${sheet.w} ${sheet.h}`} preserveAspectRatio="none" aria-hidden="true">
-    {#each sheet.routes as d (d)}<path {d} pathLength="1" />{/each}
+    {#each sheet.routes as d, i (i)}<path {d} pathLength="1" />{/each}
     {#each sheet.lives ?? [] as [x, y], i (i)}<circle cx={x} cy={y} r={markSize(sheet.lives)} />{/each}
   </svg>
   <ul class={`marks ${frame}`} aria-label="Names on the map">

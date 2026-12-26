@@ -1,5 +1,5 @@
 <script lang="ts">
-import { type EntityRecord, formatYear, nearestWorldYear, ownName, type PointMap, type RealmNotes, REGION_LABELS, worldYearSlug } from "@palimpsest/schema";
+import { type EntityRecord, formatYear, NEAREST_STORY_ROLE, nearestWorldYear, ownName, type PointMap, type RealmNotes, REGION_LABELS, worldYearSlug } from "@palimpsest/schema";
 import { countWord, sentenceCase } from "#lib/dossier-view.ts";
 import { KIND_LABEL, readEntity, sourcesOf } from "#lib/entity-view.ts";
 import { keptSources } from "#lib/notebook.ts";
@@ -56,7 +56,13 @@ const elsewhere = $derived.by(() => {
   return entity.backlinks?.filter((b) => b.kind !== "entity" || !offered.has(b.slug));
 });
 
-const globeHref = $derived(`/atlas?dossier=${entity.dossierLinks[0]?.slug}&year=${entity.focalYear}`);
+/** Its one story is only the nearest in time, not one it appears in. */
+const onlyNear = $derived(entity.dossierLinks.every((d) => d.roleInStory === NEAREST_STORY_ROLE));
+const globeHref = $derived(
+  onlyNear && entity.coords
+    ? `/atlas?ground=${entity.coords[1].toFixed(3)},${entity.coords[0].toFixed(3)}&year=${entity.focalYear}`
+    : `/atlas?dossier=${entity.dossierLinks[0]?.slug}&year=${entity.focalYear}`,
+);
 const worldYear = $derived(nearestWorldYear(years.year));
 const chapters = $derived(
   [
@@ -65,7 +71,7 @@ const chapters = $derived(
     { id: "pictures", name: "In pictures", show: pictures.length > 0 },
     { id: "names", name: "Names and connections", show: entity.multilingual.length > 0 || relations.length > 0 },
     { id: "evidence", name: "How sure we are", show: true },
-    { id: "further", name: "Read further", show: Boolean(entity.wikiLinks?.length || elsewhere?.length) },
+    { id: "further", name: "Read further", show: Boolean(entity.readFurther?.length || entity.wikiLinks?.length || elsewhere?.length) },
     { id: "next", name: "Read next", show: true },
   ].filter((c) => c.show),
 );
@@ -191,12 +197,19 @@ const nameOf = $derived(new Map(chapters.map((c) => [c.id, c.name])));
   </Chapter>
 
   {#if nameOf.has("further")}
-    <Chapter id="further" name="Read further"><RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={elsewhere} {onPeekEntity} /></Chapter>
+    <Chapter id="further" name="Read further">
+      {#if entity.readFurther?.length}
+        <Part name="In reference works">
+          <NameList items={entity.readFurther.map((r) => ({ name: r.work, href: r.url, note: "Its own entry, on another site" }))} onPeek={onPeekEntity} />
+        </Part>
+      {/if}
+      <RabbitHoleStrip wikiLinks={entity.wikiLinks} backlinks={elsewhere} {onPeekEntity} />
+    </Chapter>
   {/if}
 
   <Chapter id="next" name="Read next">
-    <Part name="Stories it belongs to">
-      <DoorList doors={entity.dossierLinks.map((d) => ({ href: `/dossier/${d.slug}`, kicker: d.eraLabel, title: d.title, note: d.roleInStory === entity.shortBlurb ? null : d.roleInStory }))} />
+    <Part name={onlyNear ? "A story from the same part of the world" : "Stories it belongs to"}>
+      <DoorList doors={entity.dossierLinks.map((d) => ({ href: `/dossier/${d.slug}`, kicker: d.eraLabel, title: d.title, note: onlyNear || d.roleInStory === entity.shortBlurb ? null : d.roleInStory }))} />
     </Part>
     {#if entity.relatedEntities.length > 0}
       <Part name="Connected to it">

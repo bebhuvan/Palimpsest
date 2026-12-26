@@ -71,6 +71,8 @@ function once<T>(load: () => T): () => T {
 }
 
 const entities = once(() => EntitySummariesSchema.parse(readJson("entities-index.json")));
+/** People of the Age: listed with everyone else, but not yet drawn on for "alive in this year". */
+const profiles = once(() => EntitySummariesSchema.parse(readJson("people-index.json")));
 const dossiers = once(() => AtlasIndexSchema.parse(readJson("atlas-index.json")).dossiers);
 const polities = once(() => PolitiesIndexSchema.parse(readJson("polities-index.json")));
 const cities = once(() => HistoricalCitiesSchema.parse(readJson("cities.json")));
@@ -441,7 +443,7 @@ export function buildRecordYears(entity: EntityRecord): RecordYears {
 
 /** Everyone and everything with a page of its own, slim enough to list on one page. */
 export function listRecords() {
-  return entities().map((e) => {
+  return [...entities(), ...profiles()].map((e) => {
     const span = readDateLabel(e.dateLabel);
     return {
       slug: e.slug,

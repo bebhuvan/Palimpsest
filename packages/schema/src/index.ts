@@ -69,6 +69,8 @@ export {
   type OriginTrailSummary,
   OriginTrailsSchema,
   type OriginTrailTheme,
+  type ReadFurtherLink,
+  ReadFurtherLinkSchema,
   type StoryBeacon,
   TRAIL_THEME_LABELS,
   type TrailsIndex,
@@ -244,6 +246,11 @@ export {
   libraryBookLine,
 } from "./library.ts";
 export { ownName } from "./own-name.ts";
+export {
+  NEAREST_STORY_ROLE,
+  PEOPLE_ERA_BANDS,
+  type PeopleEraId,
+} from "./people.ts";
 export {
   LinksGraphPayloadSchema,
   largestRealms,

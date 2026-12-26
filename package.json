@@ -29,6 +29,8 @@
     "library:describe-trial": "node --env-file-if-exists=.env pipeline/src/cli.ts library-describe-trial",
     "library:build": "node pipeline/src/cli.ts library-build",
     "library:seed:local": "node pipeline/src/cli.ts library-seed-local",
+    "corpus:save": "node pipeline/src/cli.ts corpus-save",
+    "corpus:restore": "node pipeline/src/cli.ts corpus-restore",
     "library:seed:remote": "node pipeline/src/cli.ts library-seed-remote",
     "synthesize": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize",
     "synthesize:polities": "node --env-file-if-exists=.env pipeline/src/cli.ts synthesize-polities",

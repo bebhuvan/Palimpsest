@@ -398,6 +398,31 @@ export class Vault {
     return new Set(rows.map((r) => r.slug));
   }
 
+  /** Every text a model wrote for the site, one group per kind of text, in a settled order. */
+  async listWritten(): Promise<Array<{ group: string; slug: string; json: string }>> {
+    const rows = this.db
+      .prepare(
+        `SELECT 'story' AS "group", '' AS kind, slug, sha256 FROM syntheses
+         UNION ALL SELECT 'realm', '', slug, sha256 FROM polity_syntheses
+         UNION ALL SELECT pass_id, target_kind, slug, sha256 FROM enrichment_passes
+         ORDER BY 1, 2, 3`,
+      )
+      .all() as Array<{ group: string; slug: string; sha256: string }>;
+    const written = [];
+    for (const { group, slug, sha256 } of rows) {
+      const bytes = await this.readVerifiedObject(sha256, `${group}:${slug}`);
+      if (bytes === undefined) throw new Error(`vault missing text ${group}:${slug}: ${sha256}`);
+      written.push({ group, slug, json: DECODER.decode(bytes) });
+    }
+    return written;
+  }
+
+  /** Which revision of which source page was read, with its licence and fingerprint. */
+  listPins(): SourcePin[] {
+    const rows = this.db.prepare(`SELECT ${PIN_COLUMNS} FROM pins ORDER BY source, key`).all();
+    return rows.map((row) => SourcePinSchema.parse(row));
+  }
+
   close(): void {
     this.db.close();
   }

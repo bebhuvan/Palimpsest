@@ -99,6 +99,17 @@ Two public-domain Natural Earth files in `data/raw/` add land to the small globe
 - `data/raw/ne50.geojson`: Natural Earth 1:50m admin-0 countries as GeoJSON. `npm run seed` turns it into `land.json`.
 - `data/raw/SR_50M.zip`: Natural Earth 1:50m shaded relief, from `https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip`. Then run `node pipeline/src/cli.ts relief` once (needs the `vips` command-line tool), and `npm run seed` copies the tiles (27 MB) into the site.
 
+### The written text (`corpus/`)
+
+Everything a language model wrote for the site is in [`corpus/written`](./corpus/written), one line per text: `people.core.jsonl` holds the People of the Age, `story.jsonl` the dossiers, `realm.jsonl` and `polity.almanac.jsonl` the realms. Corrections made by hand are code, in `pipeline/src/compile/catalogs/`. `corpus/sources.tsv` lists every source page the texts were written from, with its revision, licence and SHA-256.
+
+```bash
+npm run corpus:restore   # put the texts back into data/ on a fresh checkout; never writes over what is already there
+npm run corpus:save      # save them again after writing or changing any; commit the result
+```
+
+What is not here, because it is too large for GitHub: the copies of those source pages (12 GB, in `data/vault`), the scanned-book catalogues and openings (870 MB), and the public datasets in `data/raw` (Cliopatria, Glottolog, Natural Earth). **A build without them has far fewer pages, so never deploy one.** `npm run published` guards the pages that are live.
+
 ## Deploy (Cloudflare)
 
 The site runs as one Cloudflare Worker (`wrangler.jsonc`) serving the static build from `apps/web/build`, plus a D1 database (`palimpsest-index`) for search, ground and culture queries. It is served only at `https://palimpsest.world` (the `workers.dev` address is off). Map tiles (`.pmtiles`) are served separately from the public R2 bucket `palimpsest-tiles` at `https://tiles.palimpsest.world`: Cloudflare's CDN answers the map's byte-range requests from cache there, so tiles never run (or bill) the Worker. Production builds point at that address automatically (`apps/web/src/lib/tile-origin.ts`); `npm run dev` keeps reading tiles locally.
@@ -111,6 +122,7 @@ npm run r2:sync:tiles              # upload new/changed tiles (content-hashed na
 npm run d1:seed:remote             # reload the live D1 database (drops and recreates its tables)
 npx wrangler deploy                # publish
 npm run published                  # list the pages now live, so later builds keep them; commit the file
+npm run corpus:save                # save the written text into corpus/; commit it
 npx wrangler deploy -c wrangler.www.jsonc   # www → bare-domain redirect (only when it changes)
 ```
 

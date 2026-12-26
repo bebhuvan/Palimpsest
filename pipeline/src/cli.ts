@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Qid, QidSchema } from "@palimpsest/schema";
 import { z } from "zod";
 import { buildAppIcons } from "./compile/app-icons.ts";
+import { restoreCorpus, saveCorpus } from "./compile/corpus.ts";
 import {
   buildOgImages,
   buildReliefTiles,
@@ -760,6 +761,14 @@ if (command === "build") {
   );
 } else if (command === "people") {
   await runPeopleCommand(process.argv[3], process.argv.slice(4));
+} else if (command === "corpus-save") {
+  const saved = await saveCorpus(process.cwd());
+  console.log(`Saved ${saved.texts} texts and a list of ${saved.sources} sources to corpus/`);
+} else if (command === "corpus-restore") {
+  const back = await restoreCorpus(process.cwd());
+  console.log(
+    `Put back ${back.texts} texts and ${back.files} files; kept ${back.kept} already here`,
+  );
 } else if (command === "library-seed-local" || command === "library-seed-remote") {
   runD1Seed(
     command === "library-seed-remote" ? "remote" : "local",
@@ -768,7 +777,7 @@ if (command === "build") {
   );
 } else {
   console.error(
-    `Unknown command "${command}". Supported: build, og, relief, sheets, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, knowledge-plan, knowledge-write, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build`,
+    `Unknown command "${command}". Supported: build, og, relief, sheets, harvest, harvest-polities, harvest-wikisource, harvest-wikiquote, harvest-museums, harvest-literature, harvest-culture, harvest-archive-ocr, synthesize, synthesize-polities, knowledge-bench, knowledge-plan, knowledge-write, enrich, r2-sync, d1-seed-local, d1-seed-remote, harvest-library, library-build, library-seed-local, library-seed-remote, library-describe-trial, harvest-wikisource-works, wikisource-works-build, corpus-save, corpus-restore`,
   );
   process.exit(1);
 }
